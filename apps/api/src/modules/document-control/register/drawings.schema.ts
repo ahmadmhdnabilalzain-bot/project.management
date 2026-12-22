@@ -1,0 +1,148 @@
+import { sql } from 'drizzle-orm';
+import {
+  check,
+  foreignKey,
+  index,
+  integer,
+  pgPolicy,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import {
+  actorColumns,
+  envelopeColumns,
+  inList,
+  tenantIdColumn,
+} from '../../../platform/database/schema/common.js';
+import { currentProjectId } from '../../../platform/database/schema/current-scope.js';
+import { currentTenantId } from '../../../platform/database/schema/current-tenant.js';
+import { projects } from '../../../platform/database/schema/projects.js';
+import { grtPolicies, grtWritePolicies } from '../../../platform/grants/grt-table.js';
+import { CONTAINERS, REVISION_PHASES } from './drawing-rules.js';
+
+export const DRAWING_REVISION_RECORD_TYPE = 'drawing_revision';
+
+export const DRAWING_TYPES = [
+  'concept',
+  'schematic',
+  'detailed_design',
+  'ifc',
+  'shop_drawing',
+  'as_built',
+] as const;
+export const DRAWING_STATUSES = ['active', 'void'] as const;
+export const ARCHIVE_REASONS = ['superseded', 'project_closed', 'withdrawn'] as const;
+
+/**
+ * The register row (design 02 §2.3): class WSH, so every company on the project sees that the
+ * drawing exists, and only its number, title and classification. The number is written once, by
+ * `NumberingService`; the migration's trigger refuses any other value.
+ */
+export const drawings = pgTable(
+  'drawings',
+  {
+    id: uuid('id').primaryKey(),
+    tenantId: tenantIdColumn(),
+    projectId: uuid('project_id').notNull(),
+    /** The originating organisation. */
+    ownerOrgId: uuid('owner_org_id').notNull(),
+    ref: text('ref').notNull(),
+    titleEn: text('title_en'),
+    titleAr: text('title_ar'),
+    disciplineCode: text('discipline_code').notNull(),
+    drawingType: text('drawing_type', { enum: DRAWING_TYPES }).notNull(),
+    phase: text('phase'),
+    locationNodeId: uuid('location_node_id'),
+    currentPublishedRevisionId: uuid('current_published_revision_id'),
+    revisionPhase: text('revision_phase', { enum: REVISION_PHASES })
+      .notNull()
+      .default('preliminary'),
+    status: text('status', { enum: DRAWING_STATUSES }).notNull().default('active'),
+    ...envelopeColumns(),
+    ...actorColumns(),
+  },
+  (table) => {
+    const scope = sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`;
+    return [
+      unique('drawings_tenant_project_id_uq').on(table.tenantId, table.projectId, table.id),
+      uniqueIndex('drawings_ref_uq').on(table.tenantId, table.projectId, table.ref),
+      index('drawings_discipline_idx').on(table.tenantId, table.projectId, table.disciplineCode),
+      foreignKey({
+        name: 'drawings_project_fk',
+        columns: [table.tenantId, table.projectId],
+        foreignColumns: [projects.tenantId, projects.id],
+      }).onDelete('restrict'),
+      check(
+        'drawings_title_present',
+        sql`coalesce(btrim(${table.titleEn}), btrim(${table.titleAr}), '') <> ''`,
+      ),
+      check('drawings_type_valid', inList(table.drawingType, DRAWING_TYPES)),
+      check('drawings_status_valid', inList(table.status, DRAWING_STATUSES)),
+      check('drawings_revision_phase_valid', inList(table.revisionPhase, REVISION_PHASES)),
+      pgPolicy('tenant_project_scope', {
+        for: 'all',
+        to: 'pm_app',
+        using: scope,
+        withCheck: scope,
+      }),
+      // Only an active party writes (migration 0025), as on every record with grants.
+      ...grtWritePolicies(),
+    ];
+  },
+).enableRLS();
+
+/**
+ * One revision of a drawing (class GRT): a company sees it only with a grant, which follows the
+ * container. Append-only apart from the container and the columns a move sets (migration trigger).
+ */
+export const drawingRevisions = pgTable(
+  'drawing_revisions',
+  {
+    id: uuid('id').primaryKey(),
+    tenantId: tenantIdColumn(),
+    projectId: uuid('project_id').notNull(),
+    drawingId: uuid('drawing_id').notNull(),
+    ownerOrgId: uuid('owner_org_id').notNull(),
+    seq: integer('seq').notNull(),
+    code: text('code').notNull(),
+    container: text('container', { enum: CONTAINERS }).notNull().default('wip'),
+    statusCode: text('status_code'),
+    reasonForIssue: text('reason_for_issue').notNull(),
+    attachmentId: uuid('attachment_id'),
+    fileSha256: text('file_sha256'),
+    archiveReason: text('archive_reason', { enum: ARCHIVE_REASONS }),
+    supersededByRevisionId: uuid('superseded_by_revision_id'),
+    supersedesRevisionId: uuid('supersedes_revision_id'),
+    issuedBy: uuid('issued_by'),
+    issuedAt: timestamp('issued_at', { withTimezone: true }),
+    publishedAt: timestamp('published_at', { withTimezone: true }),
+    archivedAt: timestamp('archived_at', { withTimezone: true }),
+    ...envelopeColumns(),
+    ...actorColumns(),
+  },
+  (table) => [
+    unique('drawing_revisions_seq_uq').on(table.tenantId, table.drawingId, table.seq),
+    unique('drawing_revisions_code_uq').on(table.tenantId, table.drawingId, table.code),
+    uniqueIndex('drawing_revisions_one_published_uq')
+      .on(table.tenantId, table.drawingId)
+      .where(sql`${table.container} = 'published'`),
+    index('drawing_revisions_container_idx').on(table.tenantId, table.projectId, table.container),
+    foreignKey({
+      name: 'drawing_revisions_drawing_fk',
+      columns: [table.tenantId, table.projectId, table.drawingId],
+      foreignColumns: [drawings.tenantId, drawings.projectId, drawings.id],
+    }).onDelete('restrict'),
+    check('drawing_revisions_container_valid', inList(table.container, CONTAINERS)),
+    check('drawing_revisions_seq_positive', sql`${table.seq} > 0`),
+    check('drawing_revisions_reason_present', sql`btrim(${table.reasonForIssue}) <> ''`),
+    check(
+      'drawing_revisions_archive_reason_set',
+      sql`(${table.container} = 'archived') = (${table.archiveReason} is not null)`,
+    ),
+    ...grtPolicies(table, DRAWING_REVISION_RECORD_TYPE),
+  ],
+).enableRLS();
