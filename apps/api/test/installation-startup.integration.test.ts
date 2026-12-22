@@ -221,7 +221,15 @@ describe('a recheck that cannot run', () => {
 });
 
 describe('a second tenant appearing while a process serves', () => {
-  it('closes the API and exits 1', async () => {
+  it.each([
+    ['a second tenant appears', forceSecondTenant, 'HAS_MANY_TENANTS', 'more than one tenant'],
+    [
+      'the database is set to take a second one',
+      () => allowMultipleTenants(postgres.adminPool),
+      'ACCEPTS_MANY_TENANTS',
+      'accepts more than one tenant',
+    ],
+  ])('closes the API and exits 1 when %s', async (_name, change, code, message) => {
     await addTenant('A');
     const exit = vi.fn<(code: number) => void>();
     const app = await createApp(apiConfig('production'), {
@@ -238,7 +246,7 @@ describe('a second tenant appearing while a process serves', () => {
       });
     await app.listen({ host: '127.0.0.1', port: 0 });
 
-    await forceSecondTenant();
+    await change();
 
     await vi.waitFor(
       () => {
@@ -249,8 +257,8 @@ describe('a second tenant appearing while a process serves', () => {
     expect(closed).toHaveBeenCalled();
     expect(fatal).toHaveBeenCalledWith(
       expect.objectContaining({
-        code: 'INSTALLATION_HAS_MANY_TENANTS',
-        msg: expect.stringContaining('more than one tenant') as unknown,
+        code: `INSTALLATION_${code}`,
+        msg: expect.stringContaining(message) as unknown,
       }),
     );
   });
