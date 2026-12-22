@@ -2,6 +2,7 @@ import type { EventEnvelope } from '@pm/contracts';
 import { Queue } from 'bullmq';
 import type { Redis } from 'ioredis';
 import { MAX_DELIVERY_ATTEMPTS } from '../consumers/retry-policy.js';
+import type { EventLogger } from '../observability/ports.js';
 import { queueNameFor } from '../subscriptions.js';
 import type { ValkeyInspector, ValkeyMemoryReport } from './valkey.js';
 import { parseInfo, toMemoryReport } from './valkey.js';
@@ -28,13 +29,23 @@ export const EVENT_JOB_OPTIONS = {
 export class BullmqEventTransport implements EventPublisher, ValkeyInspector {
   private readonly queues = new Map<string, Queue>();
 
-  constructor(private readonly connection: Redis) {}
+  constructor(
+    private readonly connection: Redis,
+    private readonly logger: Pick<EventLogger, 'warn'>,
+  ) {}
 
   private queue(consumer: string): Queue {
     const name = queueNameFor(consumer);
     let queue = this.queues.get(name);
     if (queue === undefined) {
       queue = new Queue(name, { connection: this.connection });
+      // Without a listener BullMQ prints the raw error. The message can carry the URL.
+      queue.on('error', (error) => {
+        this.logger.warn(
+          { code: 'VALKEY_QUEUE_ERROR', queue: name, cause: error.name },
+          'Valkey queue error',
+        );
+      });
       this.queues.set(name, queue);
     }
     return queue;

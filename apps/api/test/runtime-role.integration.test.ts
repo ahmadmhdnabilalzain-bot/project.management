@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/bootstrap/create-app.js';
+import pg from 'pg';
 import { loadConfig } from '../src/config/index.js';
+import { assertRestrictedRuntimeRole } from '../src/platform/database/runtime-role.js';
 import { type PostgresFixture, startPostgres } from './support/infrastructure.js';
 
 /**
@@ -25,6 +27,7 @@ const ROLES = {
   ],
   t_owner_member: ['create role t_owner_member login in role pm_migrator'],
   t_relay_member: ['create role t_relay_member login in role pm_relay'],
+  t_relay_app: ['create role t_relay_app login in role pm_relay, pm_app'],
   // Each of these roles has policies of its own that reach past one request's scope.
   t_timer_member: ['create role t_timer_member login in role pm_app, pm_timer'],
   t_definer_member: ['create role t_definer_member login in role pm_app, pm_workflow_definer'],
@@ -92,6 +95,34 @@ const readiness = async (app: Awaited<ReturnType<typeof boot>>): Promise<number>
   const response = await app.inject({ method: 'GET', url: '/api/ready' });
   return response.statusCode;
 };
+
+describe('the login of the relay process', () => {
+  const check = async (url: string): Promise<void> => {
+    const pool = new pg.Pool({ connectionString: url, max: 1 });
+    try {
+      await assertRestrictedRuntimeRole(pool, 'relay');
+    } finally {
+      await pool.end();
+    }
+  };
+
+  it('accepts pm_relay', async () => {
+    await expect(check(postgres.urlFor('pm_relay'))).resolves.toBeUndefined();
+  });
+
+  it.each([
+    ['the API login', 'pm_app', /is not the event relay role/],
+    ['a superuser', 't_superuser', /superuser/],
+    ['a relay member that also holds pm_app', 't_relay_app', /runtime role \(pm_app\)/],
+  ])('refuses %s and names its own variable', async (_name, role, reason) => {
+    const url = urlAs(role);
+
+    const attempt = check(url);
+
+    await expect(attempt).rejects.toThrow(reason);
+    await expect(attempt).rejects.toThrow(/EVENTS_RELAY_DATABASE_URL/);
+  });
+});
 
 describe('booting outside the local profile', () => {
   it.each(Object.keys(ROLES))('is refused for the login %s', async (role) => {
