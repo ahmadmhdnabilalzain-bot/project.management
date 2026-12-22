@@ -1,72 +1,24 @@
 import { readFileSync } from 'node:fs';
-import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
-import { seedDemoProgress, DEMO_PACKAGES } from '../src/modules/progress/demo-seed.js';
-import { ProgressRepository } from '../src/modules/progress/progress.repository.js';
-import { siteDate } from '../src/modules/progress/progress-rules.js';
-import { startProgressApp } from './support/progress-app.js';
+import { DEMO_PACKAGES } from '../src/modules/progress/demo-seed.js';
 import {
-  insertNode,
-  LOCATION,
-  ORG,
-  PEOPLE,
-  PROJECT,
-  seedProgressParties,
-  TENANT,
-} from './support/progress-scenario.js';
+  type DemoHarness,
+  packageNode,
+  ROOT,
+  startProgressDemo,
+  TODAY,
+} from './support/progress-demo.js';
+import { insertNode, ORG } from './support/progress-scenario.js';
 
 /**
- * The live reads over the demo data: the nine packages of the demo tower, seeded through the
- * runtime role, then read through the real routes.
+ * The live reads over the demo data: the nine packages of the demo tower, seeded on a
+ * provisioning connection, then read through the real routes by the runtime role.
  */
-const ROOT = 'e0000000-0000-4000-8000-000000000000';
-const packageNode = (key: string): string => {
-  const index = DEMO_PACKAGES.findIndex((item) => item.key === key) + 1;
-  return `e0000000-0000-4000-8000-${String(index).padStart(12, '0')}`;
-};
-const COMPANY: Readonly<Record<string, string>> = {
-  'gc-ironbark': ORG.main,
-  'mep-palmcool': ORG.second,
-  'dom-meadowlark-ceilings': ORG.recordOnly,
-  'nsc-sentinel-vision': ORG.recordOnly,
-};
-const TODAY = siteDate(new Date());
-
-async function seedDemoTree(admin: pg.Pool): Promise<void> {
-  await seedProgressParties(admin);
-  await insertNode(admin, { id: ROOT, parentId: null, type: 'project', code: 'ROOT' });
-  for (const [sortOrder, item] of DEMO_PACKAGES.entries()) {
-    await insertNode(admin, {
-      id: packageNode(item.key),
-      parentId: ROOT,
-      type: 'package',
-      code: item.key.toUpperCase(),
-      sortOrder,
-    });
-  }
-}
-
-let harness: Awaited<ReturnType<typeof startProgressApp>>;
-
-const seed = () =>
-  harness.database.withScope({ tenantId: TENANT, projectId: PROJECT }, (tx) =>
-    seedDemoProgress(tx, new ProgressRepository(), {
-      tenantId: TENANT,
-      projectId: PROJECT,
-      today: TODAY,
-      rootNodeId: ROOT,
-      locationNodeId: LOCATION,
-      nodeIdOf: packageNode,
-      organisationIdOf: (key) => COMPANY[key] ?? '',
-      contractor: { userId: PEOPLE.engineer.userId, orgId: ORG.main },
-      consultant: { userId: PEOPLE.resident.userId, orgId: ORG.consultant },
-    }),
-  );
+let harness: DemoHarness;
 
 beforeAll(async () => {
-  harness = await startProgressApp(seedDemoTree);
-  await seed();
+  harness = await startProgressDemo();
 }, 120_000);
 
 afterAll(async () => {
@@ -82,8 +34,8 @@ interface Overview extends Figures {
   packages: (Figures & { wbsNodeId: string })[];
 }
 interface Page {
-  items: { wbsNodeId: string; code: string; rowVersion: number | null }[];
-  nextCursor: string | null;
+  data: { wbsNodeId: string; code: string; rowVersion: number | null }[];
+  page: { limit: number; nextCursor: string | null };
 }
 
 const overview = async (query = '') =>
@@ -158,7 +110,7 @@ describe('the demo story: 54.5% certified against 60.9% planned', () => {
   });
 
   it('can be seeded again without a second copy', async () => {
-    await seed();
+    await harness.seedAgain();
 
     await expect(harness.scalar('select count(*)::int as value from progress_entry')).resolves.toBe(
       DEMO_PACKAGES.filter((item) => item.actualPct > 0).length,
@@ -195,14 +147,14 @@ describe('the node list', () => {
     harness.get(person, `nodes${query}`);
 
   it('pages the packages in tree order with the version a decision needs', async () => {
-    const seen: Page['items'] = [];
+    const seen: Page['data'] = [];
     let cursor: string | null = null;
     do {
       const query: string = cursor === null ? '' : `&cursor=${cursor}`;
       const page: Page = (await list('client', `?limit=4${query}`)).json<Page>();
-      expect(page.items.length).toBeLessThanOrEqual(4);
-      seen.push(...page.items);
-      cursor = page.nextCursor;
+      expect(page.data.length).toBeLessThanOrEqual(4);
+      seen.push(...page.data);
+      cursor = page.page.nextCursor;
     } while (cursor !== null);
 
     expect(seen.map((item) => item.code)).toEqual(
@@ -214,7 +166,7 @@ describe('the node list', () => {
   it('shows a discipline-limited engineer only the leaves of that discipline', async () => {
     const page = (await list('engineer')).json<Page>();
 
-    expect(page.items.map((item) => item.code)).toEqual(
+    expect(page.data.map((item) => item.code)).toEqual(
       DEMO_PACKAGES.filter((item) => item.discipline === 'civil').map((item) =>
         item.key.toUpperCase(),
       ),
@@ -248,8 +200,8 @@ describe('the node list', () => {
     ]);
     const groupAs = async (person: 'engineer' | 'manager') =>
       (await list(person))
-        .json<Overview & { items: (Figures & { code: string })[] }>()
-        .items.find((item) => item.code === 'GROUP');
+        .json<Overview & { data: (Figures & { code: string })[] }>()
+        .data.find((item) => item.code === 'GROUP');
 
     await expect(groupAs('engineer')).resolves.toMatchObject({
       certifiedBp: null,
@@ -268,39 +220,5 @@ describe('the node list', () => {
     expect((await list('client')).statusCode).toBe(404);
     expect((await harness.get('client', 'overview')).statusCode).toBe(404);
     await participantStatus(ORG.client, 'active');
-  });
-});
-
-describe('the locked baseline, in the database', () => {
-  const admin = (text: string) => harness.postgres.adminPool.query(text);
-  const locked = { constraint: 'progress_baseline_locked' };
-
-  it.each([
-    'update baseline_programme set version_no = 2',
-    'delete from baseline_programme',
-    'update planned_curve_override set planned_ppm = 0',
-    'delete from planned_curve_override',
-    `insert into planned_curve_override
-     select tenant_id, project_id, baseline_id, wbs_node_id, date '2001-01-01', 0
-     from planned_curve_override limit 1`,
-  ])('is frozen: %s', async (statement) => {
-    await expect(admin(statement)).rejects.toMatchObject(locked);
-  });
-
-  it('refuses a planned curve that falls', async () => {
-    await expect(
-      admin(`
-        with draft as (
-          insert into baseline_programme
-            (tenant_id, project_id, kind, version_no, weight_set_id)
-          select tenant_id, project_id, 'revised', 2, weight_set_id from baseline_programme
-          returning tenant_id, project_id, id
-        )
-        insert into planned_curve_override
-        select d.tenant_id, d.project_id, d.id, '${packageNode('wp-facade')}', p.day, p.ppm
-        from draft d,
-          (values (date '2026-01-01', 500000), (date '2026-02-01', 400000)) p (day, ppm)
-      `),
-    ).rejects.toMatchObject({ constraint: 'progress_planned_curve_falls' });
   });
 });

@@ -108,19 +108,23 @@ export const progressNodeSchema = z.object({
 });
 
 export const progressNodePageSchema = z.object({
-  items: z.array(progressNodeSchema),
-  nextCursor: z.string().nullable(),
+  data: z.array(progressNodeSchema),
+  page: z.object({ limit: z.number().int(), nextCursor: z.string().nullable() }),
 });
 export type ProgressNodePage = z.infer<typeof progressNodePageSchema>;
 
 export const progressOverviewQuerySchema = z.strictObject({
-  asOf: z.iso.date().optional(),
+  /** The claim side accepts no date before 2000 either. */
+  asOf: z.iso
+    .date()
+    .refine((date) => date >= '2000-01-01', 'TOO_SMALL')
+    .optional(),
 });
 export type ProgressOverviewQuery = z.infer<typeof progressOverviewQuerySchema>;
 
 export const progressNodesQuerySchema = z.strictObject({
   parentId: z.uuid().optional(),
-  cursor: z.string().max(400).optional(),
+  cursor: z.string().max(400, 'CURSOR_INVALID').optional(),
   limit: z.coerce.number().int().min(1).max(200).default(50),
 });
 export type ProgressNodesQuery = z.infer<typeof progressNodesQuerySchema>;

@@ -1,4 +1,4 @@
-import { Controller, Inject, Param, Query, Req } from '@nestjs/common';
+import { Controller, Inject, Param, Query, Req, Res } from '@nestjs/common';
 import {
   getProgressOverviewRoute,
   listProgressNodesRoute,
@@ -11,14 +11,14 @@ import {
   progressOverviewQuerySchema,
 } from '@pm/contracts';
 import type { Principal } from '@pm/policy';
-import type { FastifyRequest } from 'fastify';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { getRequestPrincipal, RequirePermission } from '../../platform/authz/index.js';
 import { DomainError } from '../../platform/errors/domain-error.js';
 import { Route } from '../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
 import { ProgressReadService } from './progress-read.service.js';
-import { nodeListResource, overviewResource } from './progress.resource.js';
+import { leafVisibilityOf, nodeListResource, overviewResource } from './progress.resource.js';
 
 const idPipe = new ZodValidationPipe(z.uuid());
 
@@ -52,7 +52,19 @@ export class ProgressReadController {
     @Req() request: FastifyRequest,
     @Param('projectId', idPipe) projectId: string,
     @Query(new ZodValidationPipe(progressNodesQuerySchema)) query: ProgressNodesQuery,
+    @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<ProgressNodePage> {
-    return this.service.nodes(principalOf(request), projectId, query);
+    const mayView = leafVisibilityOf(request);
+    const page = await this.service.nodes(principalOf(request), projectId, query, mayView);
+    const { nextCursor, limit } = page.page;
+    if (nextCursor !== null) {
+      const path = listProgressNodesRoute.path.replace('{projectId}', projectId);
+      const parent = query.parentId === undefined ? '' : `&parentId=${query.parentId}`;
+      reply.header(
+        'link',
+        `<${path}?limit=${String(limit)}${parent}&cursor=${nextCursor}>; rel="next"`,
+      );
+    }
+    return page;
   }
 }

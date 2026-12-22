@@ -1,7 +1,7 @@
--- M04-2a part 2: the locked baseline and its planned curves, and the grants the demo seed needs.
+-- M04-2a part 2: the locked baseline and its planned curves.
 -- Forward only. Rollback: DROP TABLE planned_curve_override, baseline_programme; DROP FUNCTION
--- progress_baseline_frozen, progress_planned_point_frozen, progress_planned_curve_rises; revoke the
--- grants at the end of this file.
+-- progress_baseline_frozen, progress_planned_point_frozen, progress_planned_curve_rises,
+-- progress_lock_baseline.
 CREATE TABLE "baseline_programme" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"tenant_id" uuid NOT NULL,
@@ -44,16 +44,32 @@ ALTER TABLE "planned_curve_override" ADD CONSTRAINT "planned_curve_override_base
 --> statement-breakpoint
 ALTER TABLE "planned_curve_override" ADD CONSTRAINT "planned_curve_override_node_fk" FOREIGN KEY ("tenant_id","project_id","wbs_node_id") REFERENCES "public"."wbs_nodes"("tenant_id","project_id","id") ON DELETE restrict ON UPDATE no action;
 --> statement-breakpoint
+ALTER TABLE "baseline_programme" ADD CONSTRAINT "baseline_programme_locked_by_fk" FOREIGN KEY ("tenant_id","locked_by") REFERENCES "public"."users"("tenant_id","id") ON DELETE restrict ON UPDATE no action;
+--> statement-breakpoint
 CREATE UNIQUE INDEX "baseline_programme_one_original_uq" ON "baseline_programme" USING btree ("tenant_id","project_id") WHERE "baseline_programme"."kind" = 'original' and "baseline_programme"."locked_at" is not null;
 --> statement-breakpoint
 CREATE POLICY "tenant_project_scope" ON "baseline_programme" AS PERMISSIVE FOR ALL TO "pm_app" USING ("baseline_programme"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "baseline_programme"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("baseline_programme"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "baseline_programme"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
 --> statement-breakpoint
 CREATE POLICY "tenant_project_scope" ON "planned_curve_override" AS PERMISSIVE FOR ALL TO "pm_app" USING ("planned_curve_override"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "planned_curve_override"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("planned_curve_override"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "planned_curve_override"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
 --> statement-breakpoint
+-- One writer at a time per baseline, held to commit, so that each check below sees what the other
+-- writers committed. Above read committed it would not see that, so it is refused.
+CREATE FUNCTION "progress_lock_baseline"(p_baseline uuid) RETURNS void
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+	IF current_setting('transaction_isolation') <> 'read committed' THEN
+		RAISE EXCEPTION 'changing a baseline needs a read committed transaction'
+			USING ERRCODE = 'check_violation', CONSTRAINT = 'progress_baseline_isolation';
+	END IF;
+	PERFORM pg_advisory_xact_lock(hashtextextended('pm.progress.baseline:' || p_baseline::text, 0));
+END;
+$$;
+--> statement-breakpoint
 -- A locked baseline is never changed or removed.
 CREATE FUNCTION "progress_baseline_frozen"() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
+	PERFORM public.progress_lock_baseline(OLD.id);
 	IF OLD.locked_at IS NOT NULL THEN
 		RAISE EXCEPTION 'baseline % is locked', OLD.id
 			USING ERRCODE = 'check_violation', CONSTRAINT = 'progress_baseline_locked';
@@ -72,6 +88,7 @@ CREATE FUNCTION "progress_planned_point_frozen"() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
 	baselines uuid[] := '{}';
+	baseline uuid;
 BEGIN
 	IF TG_OP <> 'INSERT' THEN
 		baselines := baselines || OLD.baseline_id;
@@ -79,6 +96,10 @@ BEGIN
 	IF TG_OP <> 'DELETE' THEN
 		baselines := baselines || NEW.baseline_id;
 	END IF;
+	-- In id order, so that two moves in opposite directions cannot deadlock.
+	FOR baseline IN SELECT DISTINCT id FROM unnest(baselines) AS t(id) ORDER BY id LOOP
+		PERFORM public.progress_lock_baseline(baseline);
+	END LOOP;
 	IF EXISTS (
 		SELECT 1 FROM public.baseline_programme b
 		WHERE b.id = ANY (baselines) AND b.locked_at IS NOT NULL
@@ -99,6 +120,7 @@ CREATE TRIGGER "planned_curve_override_frozen" BEFORE INSERT OR UPDATE OR DELETE
 CREATE FUNCTION "progress_planned_curve_rises"() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
+	PERFORM public.progress_lock_baseline(NEW.baseline_id);
 	IF EXISTS (
 		SELECT 1 FROM (
 			SELECT p.planned_ppm < lag(p.planned_ppm) OVER (ORDER BY p.point_date) AS falls
@@ -116,12 +138,10 @@ $$;
 --> statement-breakpoint
 CREATE CONSTRAINT TRIGGER "planned_curve_override_rises" AFTER INSERT OR UPDATE ON "planned_curve_override" DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION "progress_planned_curve_rises"();
 --> statement-breakpoint
--- The demo seed writes configuration, weights and the baseline as the runtime role; the baseline
--- import (M04-3a) uses the same grants. Triggers keep active sets and locked baselines frozen.
-GRANT SELECT, INSERT ON "baseline_programme", "planned_curve_override" TO "pm_app";
+CREATE TRIGGER "baseline_programme_no_truncate" BEFORE TRUNCATE ON "baseline_programme" FOR EACH STATEMENT EXECUTE FUNCTION "progress_refuse_change"();
 --> statement-breakpoint
-GRANT UPDATE ("locked_at", "locked_by") ON "baseline_programme" TO "pm_app";
+CREATE TRIGGER "planned_curve_override_no_truncate" BEFORE TRUNCATE ON "planned_curve_override" FOR EACH STATEMENT EXECUTE FUNCTION "progress_refuse_change"();
 --> statement-breakpoint
-GRANT INSERT ON "wbs_progress_config", "progress_weight_set", "progress_weight" TO "pm_app";
---> statement-breakpoint
-GRANT UPDATE ("status", "activated_by", "activated_at") ON "progress_weight_set" TO "pm_app";
+-- Read only for the runtime role: no route writes these tables. The demo seed runs on a
+-- provisioning connection; the slice that adds a write brings its own grants (M04-3a).
+GRANT SELECT ON "baseline_programme", "planned_curve_override" TO "pm_app";

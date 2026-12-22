@@ -122,15 +122,42 @@ export const nodeListResource: ResourceResolver = async (request) => {
   if (target === undefined) return undefined;
   const scope = await target.loadLeaves();
   if (!scope.participates) return undefined;
-  const seen = scope.leaves
-    .map((leaf) => leafResource(target.principal, target.projectId, leaf))
-    .find(
-      (resource) =>
-        decide({ principal: target.principal, permission: 'progress:view', resource }).effect ===
-        'allow',
-    );
-  return seen ?? { tenantId: target.principal.tenantId, projectId: target.projectId };
+  const mayView = (leaf: LeafScope): boolean =>
+    decide({
+      principal: target.principal,
+      permission: 'progress:view',
+      resource: leafResource(target.principal, target.projectId, leaf),
+    }).effect === 'allow';
+  const configured = new Set(scope.leaves.map((leaf) => leaf.id));
+  const seen = scope.leaves.filter(mayView);
+  const seenIds = new Set(seen.map((leaf) => leaf.id));
+  // Every leaf without configuration carries the same (empty) attributes: one decision for all.
+  const unconfigured = mayView({ ...NO_ATTRIBUTES, id: NO_NODE });
+  visibility.set(request, (id) => (configured.has(id) ? seenIds.has(id) : unconfigured));
+  const first = seen[0];
+  return first === undefined
+    ? { tenantId: target.principal.tenantId, projectId: target.projectId }
+    : leafResource(target.principal, target.projectId, first);
 };
+
+const NO_ATTRIBUTES = {
+  responsibleOrgId: null,
+  discipline: null,
+  locationPath: null,
+  actsForRecordOnly: false,
+};
+
+export type LeafVisibility = (wbsNodeId: string) => boolean;
+
+const visibility = new WeakMap<object, LeafVisibility>();
+
+/**
+ * The per-leaf decisions `nodeListResource` took for this request, so the handler filters with
+ * them instead of reading and deciding again. Without them nothing is visible.
+ */
+export function leafVisibilityOf(request: object): LeafVisibility {
+  return visibility.get(request) ?? (() => false);
+}
 
 /** The nil uuid: used to check participation when the body names no usable node. */
 const NO_NODE = '00000000-0000-0000-0000-000000000000';

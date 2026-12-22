@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { addDays, buildTree, computeEffectiveWeights } from '@pm/progress';
 import {
   baselineProgramme,
@@ -64,7 +64,8 @@ const BP_PER_PCT = 100;
 /**
  * Writes the demo progress: configuration, the active weight set, the locked baseline with its
  * planned curves, and one certified claim per started package. Runs in the demo project's
- * `withScope` transaction. A project that already has a weight set is left as it is.
+ * `withScope` transaction on a PROVISIONING connection: the runtime role `pm_app` may not write
+ * configuration, weights or a baseline. A project that already has a weight set is left as it is.
  */
 export async function seedDemoProgress(
   tx: TenantTransaction,
@@ -75,7 +76,10 @@ export async function seedDemoProgress(
   const [seeded] = await tx
     .select({ id: progressWeightSet.id })
     .from(progressWeightSet)
-    .where(eq(progressWeightSet.projectId, projectId))
+    .where(
+      // The tenant filter is explicit: a provisioning login may not be bound by row level security.
+      and(eq(progressWeightSet.tenantId, tenantId), eq(progressWeightSet.projectId, projectId)),
+    )
     .limit(1);
   if (seeded !== undefined) return;
 

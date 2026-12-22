@@ -22,7 +22,7 @@ export function decodeNodeCursor(cursor: string): NodePosition {
   }
   const parsed = positionSchema.safeParse(value);
   if (!parsed.success) {
-    throw new RequestValidationError([{ path: 'cursor', message: 'Not a cursor of this list.' }]);
+    throw new RequestValidationError([{ path: 'cursor', message: 'CURSOR_INVALID' }]);
   }
   const [sortOrder, code] = parsed.data;
   return { sortOrder, code };

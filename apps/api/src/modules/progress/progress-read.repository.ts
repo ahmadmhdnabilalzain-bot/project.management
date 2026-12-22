@@ -1,4 +1,5 @@
-import { and, asc, desc, eq, isNotNull, isNull, lte, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, isNotNull, isNull, lte, sql } from 'drizzle-orm';
+import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import {
   baselineProgramme,
   locationNodes,
@@ -46,6 +47,42 @@ const MAIN_CONTRACTOR: PartyTypeId = 'main_contractor';
  * Reads of the overview and the node list. Every method runs inside the caller's `withScope`
  * transaction, so row-level security bounds it to one tenant and project.
  */
+/** Newest first with NULLS LAST, as the ledger indexes are built: plain DESC would sort again. */
+const newest = (column: AnyPgColumn) => sql`${column} desc nulls last`;
+
+/**
+ * Of each node's curve only what fixes its value on `date`: the last point up to it and the first
+ * one after it. Two index probes per node, however long the curve is.
+ */
+async function curvePointsAround(
+  tx: TenantTransaction,
+  baselineId: string,
+  date: string,
+  nodeIds: readonly string[],
+): Promise<{ wbsNodeId: string; pointDate: string; plannedPpm: number }[]> {
+  if (nodeIds.length === 0) return [];
+  const t = plannedCurveOverride;
+  const node = sql`n.id`;
+  const result = await tx.execute<{ wbsNodeId: string; pointDate: string; plannedPpm: number }>(sql`
+    select p.wbs_node_id as "wbsNodeId", p.point_date::text as "pointDate",
+           p.planned_ppm as "plannedPpm"
+    from unnest(${uuidArray(nodeIds)}) as n(id)
+    cross join lateral (
+      (select ${t.wbsNodeId}, ${t.pointDate}, ${t.plannedPpm} from ${t}
+       where ${and(eq(t.baselineId, baselineId), eq(t.wbsNodeId, node), lte(t.pointDate, date))}
+       order by ${t.pointDate} desc limit 1)
+      union all
+      (select ${t.wbsNodeId}, ${t.pointDate}, ${t.plannedPpm} from ${t}
+       where ${and(eq(t.baselineId, baselineId), eq(t.wbsNodeId, node), gt(t.pointDate, date))}
+       order by ${t.pointDate} asc limit 1)
+    ) p
+    order by p.point_date`);
+  return result.rows;
+}
+
+/** A list of ids as one bound parameter. */
+const uuidArray = (ids: readonly string[]) => sql`${`{${ids.join(',')}}`}::uuid[]`;
+
 export class ProgressReadRepository {
   async nodes(tx: TenantTransaction, projectId: string): Promise<ViewNode[]> {
     return tx
@@ -134,7 +171,12 @@ export class ProgressReadRepository {
     };
   }
 
-  async lockedBaseline(tx: TenantTransaction, projectId: string): Promise<LockedBaseline | null> {
+  async lockedBaseline(
+    tx: TenantTransaction,
+    projectId: string,
+    date: string,
+    nodeIds: readonly string[],
+  ): Promise<LockedBaseline | null> {
     const [baseline] = await tx
       .select({ id: baselineProgramme.id, versionNo: baselineProgramme.versionNo })
       .from(baselineProgramme)
@@ -142,13 +184,8 @@ export class ProgressReadRepository {
       .orderBy(desc(baselineProgramme.versionNo))
       .limit(1);
     if (baseline === undefined) return null;
-    const points = await tx
-      .select()
-      .from(plannedCurveOverride)
-      .where(eq(plannedCurveOverride.baselineId, baseline.id))
-      .orderBy(asc(plannedCurveOverride.pointDate));
     const curves = new Map<string, { date: string; ppm: number }[]>();
-    for (const point of points) {
+    for (const point of await curvePointsAround(tx, baseline.id, date, nodeIds)) {
       const curve = curves.get(point.wbsNodeId) ?? [];
       curve.push({ date: point.pointDate, ppm: point.plannedPpm });
       curves.set(point.wbsNodeId, curve);
@@ -167,47 +204,53 @@ export class ProgressReadRepository {
 
   /**
    * The values as they stood for date `asOf`, from the ledger: per leaf the newest claim dated up
-   * to then, and the newest accepting decision on such a claim.
+   * to then, and the newest accepting decision on such a claim. Probed node by node, so the cost
+   * follows the number of nodes and not the length of the ledger.
    */
   async valuesAt(
     tx: TenantTransaction,
     projectId: string,
     asOf: string,
+    nodeIds: readonly string[],
   ): Promise<Map<string, LeafValue>> {
-    const upTo = and(eq(progressEntry.projectId, projectId), lte(progressEntry.asOfDate, asOf));
-    const claims = await tx
-      .selectDistinctOn([progressEntry.wbsNodeId], {
-        nodeId: progressEntry.wbsNodeId,
-        entryId: progressEntry.id,
-        ppm: progressEntry.claimedPpm,
-      })
-      .from(progressEntry)
-      .where(upTo)
-      .orderBy(progressEntry.wbsNodeId, desc(progressEntry.asOfDate), desc(progressEntry.entrySeq));
-    const decisions = await tx
-      .selectDistinctOn([progressEntry.wbsNodeId], {
-        nodeId: progressEntry.wbsNodeId,
-        ppm: progressVerification.verifiedPpm,
-      })
-      .from(progressVerification)
-      .innerJoin(progressEntry, eq(progressEntry.id, progressVerification.entryId))
-      .where(and(upTo, sql`${progressVerification.verifiedPpm} is not null`))
-      .orderBy(
-        progressEntry.wbsNodeId,
-        desc(progressEntry.asOfDate),
-        desc(progressEntry.entrySeq),
-        desc(progressVerification.verifiedAt),
-      );
-    const certified = new Map(decisions.map((row) => [row.nodeId, row.ppm]));
+    if (nodeIds.length === 0) return new Map();
+    const node = sql`n.id`;
+    const upTo = and(
+      eq(progressEntry.projectId, projectId),
+      eq(progressEntry.wbsNodeId, node),
+      lte(progressEntry.asOfDate, asOf),
+    );
+    const result = await tx.execute<{
+      nodeId: string;
+      entryId: string;
+      claimedPpm: number;
+      certifiedPpm: number | null;
+    }>(sql`
+      select n.id as "nodeId", claim.id as "entryId", claim.claimed_ppm as "claimedPpm",
+             decision.verified_ppm as "certifiedPpm"
+      from unnest(${uuidArray(nodeIds)}) as n(id)
+      cross join lateral (
+        select ${progressEntry.id}, ${progressEntry.claimedPpm} from ${progressEntry}
+        where ${upTo}
+        order by ${newest(progressEntry.asOfDate)}, ${newest(progressEntry.entrySeq)}
+        limit 1
+      ) claim
+      left join lateral (
+        select ${progressVerification.verifiedPpm} from ${progressEntry}
+        join ${progressVerification} on ${and(
+          eq(progressVerification.projectId, projectId),
+          eq(progressVerification.wbsNodeId, node),
+          eq(progressVerification.entryId, progressEntry.id),
+        )}
+        where ${upTo} and ${progressVerification.verifiedPpm} is not null
+        order by ${newest(progressEntry.asOfDate)}, ${newest(progressEntry.entrySeq)},
+                 ${newest(progressVerification.verifiedAt)}
+        limit 1
+      ) decision on true`);
     return new Map(
-      claims.map((claim) => [
-        claim.nodeId,
-        {
-          claimedPpm: claim.ppm,
-          certifiedPpm: certified.get(claim.nodeId) ?? null,
-          claimedEntryId: claim.entryId,
-          rowVersion: null,
-        },
+      result.rows.map(({ nodeId, entryId, ...value }) => [
+        nodeId,
+        { ...value, claimedEntryId: entryId, rowVersion: null },
       ]),
     );
   }

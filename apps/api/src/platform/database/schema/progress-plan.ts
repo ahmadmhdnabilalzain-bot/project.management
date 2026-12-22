@@ -13,6 +13,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { wbsNodes } from './project-structure.js';
+import { users } from './users.js';
 import { PPM_FULL, projectScopePolicy } from './progress-scope.js';
 import { progressWeightSet } from './progress.js';
 
@@ -47,6 +48,11 @@ export const baselineProgramme = pgTable(
         progressWeightSet.projectId,
         progressWeightSet.id,
       ],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'baseline_programme_locked_by_fk',
+      columns: [table.tenantId, table.lockedBy],
+      foreignColumns: [users.tenantId, users.id],
     }).onDelete('restrict'),
     check('baseline_programme_kind', sql`${table.kind} in ('original', 'revised')`),
     check('baseline_programme_version', sql`${table.versionNo} >= 1`),

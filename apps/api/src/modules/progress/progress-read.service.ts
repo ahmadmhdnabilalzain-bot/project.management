@@ -4,7 +4,7 @@ import {
   type ProgressOverview,
   PROBLEM_CODES,
 } from '@pm/contracts';
-import { decide, type Principal } from '@pm/policy';
+import type { Principal } from '@pm/policy';
 import { overrideCurvePpm } from '@pm/progress';
 import type { Database } from '../../platform/database/database.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
@@ -20,7 +20,7 @@ import {
   type ViewNode,
   visibilityOf,
 } from './progress-view.js';
-import { leafResource } from './progress.resource.js';
+import type { LeafVisibility } from './progress.resource.js';
 
 export interface ProgressReadDependencies {
   readonly database: Pick<Database, 'withScope'>;
@@ -69,12 +69,12 @@ export class ProgressReadService {
     principal: Principal,
     projectId: string,
     query: ProgressNodesQuery,
+    mayView: LeafVisibility,
   ): Promise<ProgressNodePage> {
     const date = siteDate(this.deps.clock.now());
     return this.inProject(principal, projectId, async (tx) => {
       const loaded = await this.load(tx, projectId, date, false);
-      const visible = await this.visibleLeaves(tx, principal, projectId, loaded);
-      return this.page(loaded, visible, query);
+      return this.page(loaded, visibleLeaves(loaded, mayView), query);
     });
   }
 
@@ -82,7 +82,7 @@ export class ProgressReadService {
     const { view, nodes, values, weightBp } = loaded;
     if (view === null) {
       if (query.parentId !== undefined) throw notFound();
-      return { items: [], nextCursor: null };
+      return { data: [], page: { limit: query.limit, nextCursor: null } };
     }
     const { shown, whole } = visibilityOf(view.tree, visible);
     const parentId = query.parentId ?? view.tree.rootId;
@@ -110,37 +110,7 @@ export class ProgressReadService {
     const last = children[query.limit - 1];
     const nextCursor =
       children.length > query.limit && last !== undefined ? encodeNodeCursor(last) : null;
-    return { items, nextCursor };
-  }
-
-  private async visibleLeaves(
-    tx: TenantTransaction,
-    principal: Principal,
-    projectId: string,
-    loaded: Loaded,
-  ): Promise<ReadonlySet<string>> {
-    if (loaded.view === null) return new Set();
-    const attributes = await this.deps.repository.leafAttributes(tx, projectId);
-    const oversight = await this.deps.repository.recordOnlyOversight(
-      tx,
-      projectId,
-      principal.orgId,
-    );
-    const { children } = loaded.view.tree;
-    return new Set(
-      [...children.keys()].filter((id) => {
-        if ((children.get(id)?.length ?? 0) > 0) return false;
-        const leaf = attributes.get(id);
-        const resource = leafResource(principal, projectId, {
-          id,
-          responsibleOrgId: leaf?.responsibleOrgId ?? null,
-          discipline: leaf?.discipline ?? null,
-          locationPath: leaf?.locationPath ?? null,
-          actsForRecordOnly: oversight.has(leaf?.responsibleOrgId ?? ''),
-        });
-        return decide({ principal, permission: 'progress:view', resource }).effect === 'allow';
-      }),
-    );
+    return { data: items, page: { limit: query.limit, nextCursor } };
   }
 
   private async load(
@@ -151,10 +121,11 @@ export class ProgressReadService {
   ): Promise<Loaded> {
     const { repository } = this.deps;
     const nodes = await repository.nodes(tx, projectId);
+    const nodeIds = nodes.map((node) => node.id);
     const weights = await repository.activeWeights(tx, projectId);
-    const baseline = await repository.lockedBaseline(tx, projectId);
+    const baseline = await repository.lockedBaseline(tx, projectId, date, nodeIds);
     const values = historical
-      ? await repository.valuesAt(tx, projectId, date)
+      ? await repository.valuesAt(tx, projectId, date, nodeIds)
       : await repository.currentValues(tx, projectId);
 
     const nanoByLeaf = new Map<string, bigint>();
@@ -192,6 +163,15 @@ export class ProgressReadService {
   ): Promise<T> {
     return this.deps.database.withScope({ tenantId: principal.tenantId, projectId }, work);
   }
+}
+
+/** The leaves of the tree the caller may see. */
+function visibleLeaves(loaded: Loaded, mayView: LeafVisibility): ReadonlySet<string> {
+  const children = loaded.view?.tree.children;
+  if (children === undefined) return new Set();
+  return new Set(
+    [...children.keys()].filter((id) => (children.get(id)?.length ?? 0) === 0 && mayView(id)),
+  );
 }
 
 function notFound(): DomainError {
