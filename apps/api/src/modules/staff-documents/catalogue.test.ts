@@ -99,11 +99,11 @@ describe('staff roles and requirements', () => {
     ['rigger', 'C-RIGGER', 'blocking'],
     ['rigger', 'C-SIGNAL', 'blocking'],
     ['foreman', 'C-LIFTSUP', 'conditional'],
-  ])('state the lifting law for %s %s in Dubai only', (role, type, severity) => {
+  ])('ask %s for %s by the Dubai circular, without calling it law', (role, type, severity) => {
     const rows = rowsOf(role).filter((row) => row.type === type);
 
     expect(rows.map((row) => [row.emirateProfile, row.basis, row.severity])).toEqual([
-      ['dubai', 'law', severity],
+      ['dubai', 'practice', severity],
       ['any', 'practice', 'conditional'],
     ]);
     expect(rows[0]?.note).toContain('does not state that it covers the rest of Dubai');
@@ -116,8 +116,15 @@ describe('staff roles and requirements', () => {
     expect(unverified.filter((row) => row.severity !== 'advisory')).toEqual([]);
   });
 
-  it('cite a page only where a row states a law', () => {
-    expect(requirements.filter((row) => row.sourceRef !== null && row.basis !== 'law')).toEqual([]);
+  it('cite a page only for a law, or for the Dubai lifting circular', () => {
+    const others = requirements.filter((row) => row.sourceRef !== null && row.basis !== 'law');
+
+    expect(others.map((row) => [row.type, row.emirateProfile])).toEqual([
+      ['C-LIFTSUP', 'dubai'],
+      ['C-CRANE', 'dubai'],
+      ['C-RIGGER', 'dubai'],
+      ['C-SIGNAL', 'dubai'],
+    ]);
   });
 
   it('block an HSE manager in Dubai, and only note the unverified Abu Dhabi registration', () => {

@@ -71,7 +71,7 @@ const setRequirement = (
     .set(values)
     .where(eq(documentRequirements.seedKey, seedKey));
 
-const LIFT_LAW_ROW = 'foreman/C-LIFTSUP/dubai/any';
+const ADVISORY_LAW_ROW = 'baseline/P-ILOE/any/any';
 const LAW_ROW = 'hse_manager/C-OHS-DM/dubai/any';
 const PRACTICE_ROW = 'hse_manager/C-NEBOSH/any/any';
 
@@ -199,11 +199,11 @@ describe('a requirement that states a law', () => {
 
   it('may be tightened, and its note edited', async () => {
     const row = await inTenant(TENANT_A, async (tx) => {
-      await setRequirement(tx, LIFT_LAW_ROW, { severity: 'blocking', note: 'Lifts' });
-      return requirementBySeedKey(tx, LIFT_LAW_ROW);
+      await setRequirement(tx, ADVISORY_LAW_ROW, { severity: 'blocking', note: 'Ours' });
+      return requirementBySeedKey(tx, ADVISORY_LAW_ROW);
     });
 
-    expect(row).toMatchObject({ severity: 'blocking', note: 'Lifts' });
+    expect(row).toMatchObject({ severity: 'blocking', note: 'Ours' });
   });
 
   it('cannot be declared by a tenant', async () => {

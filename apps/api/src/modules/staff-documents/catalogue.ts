@@ -118,8 +118,6 @@ const SOURCE_COVERAGE: Readonly<Record<string, readonly EmirateProfile[]>> = {
   'https://www.dubai.ae/living/jobs-employment/involuntary-loss-of-employment': FEDERAL,
   'https://dmpmedia.dm.gov.ae/uploads/2025/12/DM-HSD-S3_Certification-Scheme-for-OHS-Practitioner_V1.pdf':
     ['dubai'],
-  // A Dubai Development Authority circular: narrower than the emirate, see the rows' notes.
-  'https://dda.gov.ae/-/media/5C148AD33E5949DC98B5BC5829B073DD.pdf': ['dubai'],
   'https://dlp.dubai.gov.ae/Legislation%20Reference/2022/Executive%20Council%20Resolution%20No.%20(28)%20of%202022%20Concerning%20the%20Insurance%20Policy%20Required.html':
     ['dubai'],
 };
