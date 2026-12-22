@@ -6,6 +6,8 @@ import { Database } from '../src/platform/database/database.js';
 import {
   memberships,
   organisations,
+  participants,
+  projects,
   tenants,
   users,
 } from '../src/platform/database/schema/index.js';
@@ -16,6 +18,10 @@ const OTHER_TENANT = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const ORG = 'a1111111-1111-4111-8111-111111111111';
 const OTHER_ORG = 'a2222222-2222-4222-8222-222222222222';
 const USER = 'a3333333-3333-4333-8333-333333333333';
+const PROJECTS = [
+  'a4444444-4444-4444-8444-444444444444',
+  'a5555555-5555-4555-8555-555555555555',
+] as const;
 const caller = { tenantId: TENANT, userId: USER, orgId: ORG };
 
 let postgres: PostgresFixture;
@@ -34,7 +40,7 @@ beforeAll(async () => {
       id,
       tenantId: TENANT,
       legalNameEn: id,
-      partyTypes: ['consultant'],
+      partyTypes: ['supervision_consultant'],
     })),
   );
   await admin.insert(users).values({ id: USER, tenantId: TENANT, displayName: 'U' });
@@ -47,9 +53,28 @@ beforeAll(async () => {
     poolSettings.statementTimeoutMs,
   );
   membership = new DatabaseActiveMembership(database);
+  await admin
+    .insert(projects)
+    .values(PROJECTS.map((id) => ({ id, tenantId: TENANT, code: id.slice(0, 4).toUpperCase(), name: id })));
 });
 
+/** Appoints the caller's organisation, on one project per mode given. */
+async function appoint(...modes: ('user' | 'record_only')[]): Promise<void> {
+  await drizzle(postgres.adminPool)
+    .insert(participants)
+    .values(
+      modes.map((accessMode, index) => ({
+        tenantId: TENANT,
+        projectId: PROJECTS[index] ?? PROJECTS[0],
+        organisationId: ORG,
+        partyType: accessMode === 'user' ? 'main_contractor' : 'domestic_subcontractor',
+        accessMode,
+      })),
+    );
+}
+
 beforeEach(async () => {
+  await postgres.adminPool.query('delete from participants');
   await postgres.adminPool.query(
     `update memberships set status = 'active', deleted_at = null;
      update users set deleted_at = null; update organisations set deleted_at = null`,
@@ -81,5 +106,21 @@ describe('DatabaseActiveMembership', () => {
   ])('does not hold when %s', async (_case, change) => {
     await postgres.adminPool.query(change);
     expect(await membership.isActive(caller)).toBe(false);
+  });
+
+  it('does not hold for an organisation that is only ever on record (L-061)', async () => {
+    await appoint('record_only', 'record_only');
+    expect(await membership.isActive(caller)).toBe(false);
+  });
+
+  it('holds when any appointment of the organisation has a login', async () => {
+    await appoint('record_only', 'user');
+    expect(await membership.isActive(caller)).toBe(true);
+  });
+
+  it('ignores a removed appointment', async () => {
+    await appoint('record_only');
+    await postgres.adminPool.query(`update participants set status = 'removed'`);
+    expect(await membership.isActive(caller)).toBe(true);
   });
 });

@@ -1,7 +1,8 @@
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { Database } from '../database/database.js';
 import { memberships } from '../database/schema/memberships.js';
 import { organisations } from '../database/schema/organisations.js';
+import { participants } from '../database/schema/participants.js';
 import { users } from '../database/schema/users.js';
 import type { RequestPrincipal } from './request-principal.js';
 
@@ -13,8 +14,20 @@ export interface ActiveMembership {
 }
 
 /**
+ * True unless every live appointment of the organisation is record-only (L-061). One that is not
+ * appointed to any project, such as a new host organisation, is not on record.
+ */
+const notOnlyOnRecord = sql`(
+  select coalesce(bool_or(${participants.accessMode} <> 'record_only'), true)
+  from ${participants}
+  where ${participants.organisationId} = ${memberships.organisationId}
+    and ${participants.status} <> 'removed' and ${participants.deletedAt} is null
+)`;
+
+/**
  * Read on each request, so a removal takes effect at once. Membership, user and organisation must
- * all be live. A record-only organisation has no logins, so it has no member to ask about.
+ * all be live. A record-only organisation has no logins: a membership it should not have opens
+ * nothing.
  */
 export class DatabaseActiveMembership implements ActiveMembership {
   constructor(private readonly database: Pick<Database, 'withTenant'>) {}
@@ -38,6 +51,7 @@ export class DatabaseActiveMembership implements ActiveMembership {
             isNull(memberships.deletedAt),
             isNull(users.deletedAt),
             isNull(organisations.deletedAt),
+            notOnlyOnRecord,
           ),
         )
         .limit(1),
