@@ -27,9 +27,12 @@ export interface StageEvidence {
   readonly id: string;
 }
 
-export interface StageMove {
+export interface ProjectRef {
   readonly tenantId: string;
   readonly projectId: string;
+}
+
+export interface StageMove extends ProjectRef {
   readonly evidence: StageEvidence;
   /** Null when the platform moves the stage itself. */
   readonly actorId: string | null;
@@ -65,7 +68,8 @@ export class ProjectStages {
 
   /**
    * For a project that joins when work is already under way: from `appointment` to any stage, as
-   * its first move only. The caller checks the actor may advance stages.
+   * its first move, or forward from `design` where the only move so far is G1's. The caller
+   * checks the actor may advance stages.
    */
   async open(
     tx: TenantTransaction,
@@ -73,10 +77,47 @@ export class ProjectStages {
   ): Promise<void> {
     const reason = this.checkedReason(move.reason);
     const current = await this.lockStage(tx, move);
-    if (current !== 'appointment' || move.to === 'appointment') {
+    const forward = PROJECT_STAGES.indexOf(move.to) > PROJECT_STAGES.indexOf(current);
+    if (!forward || !(await this.isUnopened(tx, move, current))) {
       throw new ProjectStageMoveError(current, move.to);
     }
     await this.write(tx, move, current, move.to, 'opening', reason);
+  }
+
+  /** Whether {@link open} would be accepted now, to some stage. */
+  async canOpen(tx: TenantTransaction, project: ProjectRef): Promise<boolean> {
+    return this.isUnopened(tx, project, await this.stageOf(tx, project, false));
+  }
+
+  /** Nothing has moved it yet, or only its consultant joining did (G1). */
+  private async isUnopened(
+    tx: TenantTransaction,
+    { tenantId, projectId }: ProjectRef,
+    current: ProjectStage,
+  ): Promise<boolean> {
+    if (current === 'appointment') return true;
+    if (current !== 'design') return false;
+    const history = await tx
+      .select({
+        from: projectStageTransitions.fromStage,
+        reasonCode: projectStageTransitions.reasonCode,
+        evidenceKind: projectStageTransitions.evidenceKind,
+      })
+      .from(projectStageTransitions)
+      .where(
+        and(
+          eq(projectStageTransitions.tenantId, tenantId),
+          eq(projectStageTransitions.projectId, projectId),
+        ),
+      )
+      .limit(2);
+    const [only, ...more] = history;
+    return (
+      more.length === 0 &&
+      only?.from === 'appointment' &&
+      only.reasonCode === 'guard_met' &&
+      only.evidenceKind === 'participant'
+    );
   }
 
   /** Back from `tender` to `design`, the only way back. The caller checks no tender is issued. */
@@ -133,14 +174,22 @@ export class ProjectStages {
     return text;
   }
 
-  private async lockStage(tx: TenantTransaction, move: StageMove): Promise<ProjectStage> {
-    const [project] = await tx
+  private lockStage(tx: TenantTransaction, move: ProjectRef): Promise<ProjectStage> {
+    return this.stageOf(tx, move, true);
+  }
+
+  private async stageOf(
+    tx: TenantTransaction,
+    { tenantId, projectId }: ProjectRef,
+    lock: boolean,
+  ): Promise<ProjectStage> {
+    const query = tx
       .select({ stage: projects.stage })
       .from(projects)
-      .where(and(eq(projects.tenantId, move.tenantId), eq(projects.id, move.projectId)))
-      .for('no key update');
+      .where(and(eq(projects.tenantId, tenantId), eq(projects.id, projectId)));
+    const [project] = await (lock ? query.for('no key update') : query);
     if (project === undefined) {
-      throw new Error(`Project ${move.projectId} is not visible in this transaction.`);
+      throw new Error(`Project ${projectId} is not visible in this transaction.`);
     }
     return project.stage;
   }
