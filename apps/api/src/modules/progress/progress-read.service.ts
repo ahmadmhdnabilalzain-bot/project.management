@@ -12,7 +12,8 @@ import type { TenantTransaction } from '../../platform/database/tenant-transacti
 import { DomainError } from '../../platform/errors/domain-error.js';
 import { RequestValidationError } from '../../platform/errors/request-validation.error.js';
 import type { Clock } from '../../platform/events/clock.js';
-import { decodeNodeCursor, encodeNodeCursor, isAfterCursor } from './progress-cursor.js';
+import type { CursorScope, CursorSigner } from '../../platform/http/cursor/signed-cursor.js';
+import { isAfterCursor, NODE_CURSOR } from './progress-cursor.js';
 import type { LeafValue, ProgressReadRepository } from './progress-read.repository.js';
 import { siteDate } from './progress-rules.js';
 import {
@@ -28,6 +29,7 @@ export interface ProgressReadDependencies {
   readonly database: Pick<Database, 'withScope'>;
   readonly repository: ProgressReadRepository;
   readonly clock: Clock;
+  readonly cursors: CursorSigner;
 }
 
 interface Loaded {
@@ -81,11 +83,20 @@ export class ProgressReadService {
     const date = siteDate(this.deps.clock.now());
     return this.inProject(principal, projectId, async (tx) => {
       const loaded = await this.load(tx, projectId, date, false);
-      return this.page(loaded, visibleLeaves(loaded, mayView), query);
+      const scope = {
+        tenantId: principal.tenantId,
+        filters: { projectId, parentId: query.parentId },
+      };
+      return this.page(loaded, visibleLeaves(loaded, mayView), query, scope);
     });
   }
 
-  private page(loaded: Loaded, visible: ReadonlySet<string>, query: ProgressNodesQuery) {
+  private page(
+    loaded: Loaded,
+    visible: ReadonlySet<string>,
+    query: ProgressNodesQuery,
+    scope: CursorScope,
+  ) {
     const { view, nodes, values, weightBp } = loaded;
     if (view === null) {
       if (query.parentId !== undefined) throw notFound();
@@ -95,7 +106,9 @@ export class ProgressReadService {
     const parentId = query.parentId ?? view.tree.rootId;
     if (query.parentId !== undefined && !shown(parentId)) throw notFound();
 
-    const after = query.cursor === undefined ? undefined : decodeNodeCursor(query.cursor);
+    const { cursors } = this.deps;
+    const after =
+      query.cursor === undefined ? undefined : cursors.decode(NODE_CURSOR, scope, query.cursor);
     const children = (view.tree.children.get(parentId) ?? [])
       .filter(shown)
       .flatMap((id) => nodes.get(id) ?? [])
@@ -116,7 +129,9 @@ export class ProgressReadService {
     });
     const last = children[query.limit - 1];
     const nextCursor =
-      children.length > query.limit && last !== undefined ? encodeNodeCursor(last) : null;
+      children.length > query.limit && last !== undefined
+        ? cursors.encode(NODE_CURSOR, scope, { sortOrder: last.sortOrder, code: last.code })
+        : null;
     return { data: items, page: { limit: query.limit, nextCursor } };
   }
 

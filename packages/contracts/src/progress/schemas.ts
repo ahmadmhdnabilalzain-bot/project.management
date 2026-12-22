@@ -124,7 +124,7 @@ export type ProgressOverviewQuery = z.infer<typeof progressOverviewQuerySchema>;
 
 export const progressNodesQuerySchema = z.strictObject({
   parentId: z.uuid().optional(),
-  cursor: z.string().max(400, 'CURSOR_INVALID').optional(),
+  cursor: z.string().max(2048, 'CURSOR_INVALID').optional(),
   limit: z.coerce.number().int().min(1).max(200).default(50),
 });
 export type ProgressNodesQuery = z.infer<typeof progressNodesQuerySchema>;

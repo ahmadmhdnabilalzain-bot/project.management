@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decodeNodeCursor, encodeNodeCursor, isAfterCursor } from './progress-cursor.js';
+import { isAfterCursor } from './progress-cursor.js';
 import { NO_FIGURES, progressView, visibilityOf, type ViewNode } from './progress-view.js';
 
 const node = (id: string, parentId: string | null, sortOrder = 0): ViewNode => ({
@@ -92,14 +92,10 @@ describe('visibilityOf', () => {
 
 describe('node cursor', () => {
   it('continues after the position it names', () => {
-    const cursor = decodeNodeCursor(encodeNodeCursor({ sortOrder: 1, code: 'B' }));
+    const cursor = { sortOrder: 1, code: 'B' };
 
     expect(isAfterCursor({ sortOrder: 1, code: 'C' }, cursor)).toBe(true);
     expect(isAfterCursor({ sortOrder: 2, code: 'A' }, cursor)).toBe(true);
     expect(isAfterCursor({ sortOrder: 1, code: 'B' }, cursor)).toBe(false);
-  });
-
-  it('refuses a text that is not a cursor', () => {
-    expect(() => decodeNodeCursor('nonsense')).toThrow(/does not match the API contract/u);
   });
 });

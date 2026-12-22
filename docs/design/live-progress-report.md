@@ -749,6 +749,10 @@ Every route sits under `/v1/projects/{projectId}` (ruling R5). JSON field names 
 | `POST /document-jobs` (the unified ADR-0017 route, with `templateId` `progress_report.<profileKey>` and `recordRef` of the report) | Request a document (`202`, job id). No bespoke route. | `progress_report:export` |
 | `POST /progress-reports/{id}/filings` | Record filing with an authority | `progress_report:record_submission` |
 
+**Cursors.** Every list cursor is to be the signed one of conventions §2.2, from `platform/http/cursor`: bound to its list, sort order, tenant and filters, valid for 24 hours. The signing key is derived by HKDF, under the label `pm.list-cursor.v1`, from `AUTH_IP_PEPPER`, so an installation sets nothing more; changing that value only restarts open lists. A refused cursor is `CURSOR_INVALID` for every cause, and the debug log names the cause.
+
+The node list uses it. **Follow-ups, still unsigned**, each for the owner of its module: the drawing register, the notification feed, the roster lists, the meetings list, staff documents, contracts, blockers, responsibilities, the attachment list (`platform/http/instant-cursor.ts`), submittals, tenders, form definitions and project forms (`forms/list-page.ts`), attendance devices and weather readings.
+
 Work items for the certification steps are produced by the approval engine (E-03), so they appear in My Work.
 
 ## 10. Events
