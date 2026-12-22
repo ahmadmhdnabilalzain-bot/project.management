@@ -1,6 +1,6 @@
 import type { Database } from '../../../../platform/database/database.js';
 import type { TenantTransaction } from '../../../../platform/database/tenant-transaction.js';
-import { feedRows, findRow, setRead } from '../persistence/feed.repository.js';
+import { feedRows, findRow, readerLocale, setRead } from '../persistence/feed.repository.js';
 import type { NotificationViewer } from '../ports.js';
 import { type FeedItem, present, type PresentDependencies } from './present.js';
 
@@ -26,6 +26,21 @@ export interface FeedPage {
  */
 export class NotificationFeed {
   constructor(private readonly deps: FeedDependencies) {}
+
+  /** The signed-in person as a reader, with the language they chose. */
+  async viewerFor(principal: {
+    readonly tenantId: string;
+    readonly userId: string;
+    readonly orgId: string;
+  }): Promise<NotificationViewer> {
+    const reader = {
+      tenantId: principal.tenantId,
+      userId: principal.userId,
+      organisationId: principal.orgId,
+    };
+    const locale = await this.asReader(reader, (tx) => readerLocale(tx, principal.userId));
+    return { ...reader, locale };
+  }
 
   /** A page can hold fewer than `limit` items, when some rows are hidden from the viewer. */
   async list(
@@ -88,7 +103,7 @@ export class NotificationFeed {
   }
 
   private asReader<T>(
-    viewer: NotificationViewer,
+    viewer: Omit<NotificationViewer, 'locale'>,
     fn: (tx: TenantTransaction) => Promise<T>,
   ): Promise<T> {
     return this.deps.database.withScope(

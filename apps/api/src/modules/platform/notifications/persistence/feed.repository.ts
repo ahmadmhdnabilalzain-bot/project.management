@@ -1,5 +1,7 @@
 import { and, desc, eq, isNull, lt, lte, sql } from 'drizzle-orm';
 import type { TenantTransaction } from '../../../../platform/database/tenant-transaction.js';
+import { users } from '../../../../platform/database/schema/users.js';
+import type { NotificationLocale } from '../domain/notification-class.js';
 import { notifications } from './notification.schema.js';
 
 export type StoredNotification = typeof notifications.$inferSelect;
@@ -56,4 +58,13 @@ export async function setRead(
         'id' in which ? eq(notifications.id, which.id) : lte(notifications.seq, which.upToSeq),
       ),
     );
+}
+
+/** The language the reader chose. Anything the feed has no messages for reads as English. */
+export async function readerLocale(
+  tx: TenantTransaction,
+  userId: string,
+): Promise<NotificationLocale> {
+  const [user] = await tx.select({ locale: users.locale }).from(users).where(eq(users.id, userId));
+  return user?.locale === 'ar' ? 'ar' : 'en';
 }

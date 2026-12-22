@@ -5,6 +5,7 @@ import { AuthorityApprovalsModule } from './authority-approvals/authority-approv
 import { DocumentControlModule } from './document-control/document-control.module.js';
 import { HealthModule } from './health/health.module.js';
 import { OpenApiModule } from './openapi/openapi.module.js';
+import { NotificationsModule } from './platform/notifications/notifications.module.js';
 import { ProjectStructureModule } from './project-structure/project-structure.module.js';
 import { QualityModule } from './quality/quality.module.js';
 import { TenancyModule } from './tenancy/tenancy.module.js';
@@ -28,6 +29,7 @@ export const MODULES: readonly Type<unknown>[] = [
   AuthorityApprovalsModule,
   DocumentControlModule,
   HealthModule,
+  NotificationsModule,
   OpenApiModule,
   ProjectStructureModule,
   QualityModule,

@@ -148,6 +148,16 @@ afterAll(async () => {
   await postgres.stop();
 });
 
+describe('the reader', () => {
+  it('takes their organisation from the principal and their language from the user row', async () => {
+    const principal = { tenantId: TENANT, userId: USER, orgId: ORG };
+    expect(await feed().viewerFor(principal)).toMatchObject({ organisationId: ORG, locale: 'en' });
+    await postgres.adminPool.query(`update users set locale = 'ar' where id = $1`, [USER]);
+    expect(await feed().viewerFor(principal)).toMatchObject({ userId: USER, locale: 'ar' });
+    await postgres.adminPool.query(`update users set locale = 'en' where id = $1`, [USER]);
+  });
+});
+
 describe('listing', () => {
   it('returns the newest first with the title and the record as they are now', async () => {
     const first = await seed();
