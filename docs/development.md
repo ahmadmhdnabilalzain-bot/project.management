@@ -76,11 +76,11 @@ with it. Its image and flags live in `infra/renderer/compose.yaml`; `make dev-up
 the integration tests start exactly that definition. It does not convert Office files (its
 LibreOffice routes are off).
 
-| To                       | Do                                                                                              |
-| ------------------------ | ----------------------------------------------------------------------------------------------- |
-| Add or change a template | `packages/doc-templates/README.md`                                                              |
-| Render from a module     | `apps/api/src/platform/documents/renderer/README.md`                                            |
-| See why a render failed  | The job's `DOCGEN_*` code; search the renderer's log for the correlation id (`Gotenberg-Trace`) |
+| To | Do |
+| --- | --- |
+| Add or change a template | `packages/doc-templates/README.md` |
+| Render from a module | `apps/api/src/platform/documents/renderer/README.md` |
+| See why a render failed | The job's `DOCGEN_*` code; search the renderer's log for the correlation id (`Gotenberg-Trace`) |
 
 Any deployment that adds the renderer (no Helm chart or `render.yaml` runs it yet) takes its
 flags from that file, `HOME` included. Under an assigned user ID, as on OpenShift-like hosts,
@@ -133,11 +133,7 @@ A GRT table holds records that only the organisations granted on them may see (A
    ```ts
    export const submittals = pgTable(
      'submittals',
-     {
-       id: uuid('id').primaryKey(),
-       tenantId: uuid('tenant_id').notNull(),
-       projectId: uuid('project_id').notNull() /* ... */,
-     },
+     { id: uuid('id').primaryKey(), tenantId: uuid('tenant_id').notNull(), projectId: uuid('project_id').notNull() /* ... */ },
      (table) => [...grtPolicies(table, 'submittal')],
    ).enableRLS();
    ```
