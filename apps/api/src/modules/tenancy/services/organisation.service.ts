@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   createOrganisationSchema,
+  isRecordOnlyOrganisation,
   type Organisation,
   updateOrganisationSchema,
 } from '@pm/contracts';
@@ -75,10 +76,15 @@ export class OrganisationService {
           // Before any read of the tree: two re-parentings must not both pass the cycle check.
           await this.organisations.lockHierarchy(tx, context.tenantId);
         }
-        const current = await this.organisations.findById(tx, id);
+        // Locked before the membership check, so no membership can slip in behind it.
+        const current =
+          fields.partyTypes === undefined
+            ? await this.organisations.findById(tx, id)
+            : await this.organisations.findByIdLocked(tx, id, 'no key update');
         if (current === undefined) {
           throw new TenancyNotFoundError('Organisation');
         }
+        await this.requireNoUsersIfRecordOnly(tx, id, fields.partyTypes);
         await this.requireParentValid(tx, id, fields.parentOrgId);
         const row = await this.organisations.update(
           tx,
@@ -101,6 +107,23 @@ export class OrganisationService {
       'Organisation updated',
     );
     return updated;
+  }
+
+  private async requireNoUsersIfRecordOnly(
+    tx: TenantTransaction,
+    id: string,
+    partyTypes: Organisation['partyTypes'] | undefined,
+  ): Promise<void> {
+    if (
+      partyTypes !== undefined &&
+      isRecordOnlyOrganisation(partyTypes) &&
+      (await this.organisations.hasMemberships(tx, id))
+    ) {
+      throw new TenancyRuleError(
+        TENANCY_RULES.recordOnlyParticipant,
+        'The organisation has users. Remove their memberships before it becomes record-only.',
+      );
+    }
   }
 
   private async requireParentExists(tx: TenantTransaction, parentId: string | null): Promise<void> {
