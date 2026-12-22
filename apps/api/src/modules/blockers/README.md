@@ -11,8 +11,8 @@ The cross-party blocker register. Design: `docs/design/blocker-register.md`.
 | Who is told, and what they are shown | `blocker.recipients.ts`, `blocker.describe.ts`, `blocker.seats.ts` |
 | Every read and write of the tables   | `blocker.repository.ts`                                            |
 
-## Next commit
+## Replay safety
 
-Raise and the life cycle steps take `Idempotency-Key` through the shared idempotency service, with
-its `scope`, once that parameter is on `main` (P-ENG2 2a). Until then a repeated step is refused
-as `STALE_VERSION`.
+Every step needs `Idempotency-Key`; the raise takes it optionally, because a blocker raised offline
+is already safe to repeat by its `clientId`. Both run in the party scope, so a key used by one
+company is refused to another (`blocker.commands.ts`).

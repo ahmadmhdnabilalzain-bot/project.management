@@ -56,10 +56,7 @@ export class BlockerService extends Blockers {
     viewer: BlockerViewer,
     input: RaiseBlocker,
   ): Promise<RaisedBlocker> {
-    const standing = await this.access.requireStanding(tx, viewer);
-    // A suspended organisation writes nothing, and a replay is a retry of a write.
-    if (!standing.active) throw blockerForbidden();
-    if (!mayAnywhere(viewer, 'blocker:create')) throw blockerForbidden();
+    const standing = await this.assertMayRaise(tx, viewer);
     // Before the reference checks: a location removed since must not lose a saved blocker.
     const replay = await this.replayed(tx, viewer, input);
     if (replay !== null) return replay;
@@ -75,6 +72,15 @@ export class BlockerService extends Blockers {
     if (converged !== null) return converged;
     const parties = await partiesOf(this.deps.repository, tx, viewer, input);
     return this.create(tx, viewer, input, { ...parties, discipline });
+  }
+
+  /** May this caller raise at all. Also asked before a stored answer is replayed. */
+  async assertMayRaise(tx: TenantTransaction, viewer: BlockerViewer): Promise<Standing> {
+    const standing = await this.access.requireStanding(tx, viewer);
+    // A suspended organisation writes nothing, and a replay is a retry of a write.
+    if (!standing.active) throw blockerForbidden();
+    if (!mayAnywhere(viewer, 'blocker:create')) throw blockerForbidden();
+    return standing;
   }
 
   async canView(

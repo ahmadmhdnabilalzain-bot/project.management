@@ -192,10 +192,13 @@ export const raiseBlockerRoute = defineRoute({
   path: '/v1/projects/{projectId}/blockers',
   summary: 'Raise a blocker',
   tags: ['blockers'],
+  idempotency: 'optional',
   responses: {
     200: { description: 'The blocker already raised.', schema: raisedBlockerSchema },
     201: { description: 'Raised.', schema: raisedBlockerSchema },
-    422: problem('MONEY_IN_TEXT, REFERENCE_INVALID, BLOCKER_PROXY_REQUIRED or CLIENT_ID_REUSED.'),
+    422: problem(
+      'MONEY_IN_TEXT, REFERENCE_INVALID, BLOCKER_PROXY_REQUIRED, CLIENT_ID_REUSED or IDEMPOTENCY_KEY_REUSED.',
+    ),
     ...common,
   },
 });
@@ -207,10 +210,14 @@ const stepRoute = (step: string, operationId: string, summary: string) =>
     path: `/v1/projects/{projectId}/blockers/{blockerId}/${step}`,
     summary,
     tags: ['blockers'],
+    idempotency: 'required',
     responses: {
       200: { description: 'The blocker.', schema: blockerSchema },
-      409: problem('STALE_VERSION, or CONFLICT when the state does not allow the step.'),
-      422: problem('MONEY_IN_TEXT.'),
+      400: problem('IDEMPOTENCY_KEY_REQUIRED or IDEMPOTENCY_KEY_INVALID.'),
+      409: problem(
+        'STALE_VERSION, CONFLICT when the state does not allow the step, or IDEMPOTENCY_IN_PROGRESS.',
+      ),
+      422: problem('MONEY_IN_TEXT or IDEMPOTENCY_KEY_REUSED.'),
       428: problem('PRECONDITION_REQUIRED.'),
       ...common,
     },

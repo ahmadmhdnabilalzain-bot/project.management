@@ -4,8 +4,11 @@ import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { Database } from '../../platform/database/database.js';
 import { systemClock } from '../../platform/events/clock.js';
 import { Outbox } from '../../platform/events/outbox.js';
+import { IdempotencyModule } from '../../platform/idempotency/idempotency.module.js';
+import { IdempotencyService } from '../../platform/idempotency/index.js';
 import { MoneyGuard } from '../../platform/money-guard/index.js';
 import { NumberingService } from '../../platform/numbering/index.js';
+import { BlockerCommands } from './blocker.commands.js';
 import { BlockerController } from './blocker.controller.js';
 import { BlockerLifecycleService } from './blocker.lifecycle.service.js';
 import { BlockerRepository } from './blocker.repository.js';
@@ -19,6 +22,7 @@ import { Blockers, BlockerSources } from './blockers.port.js';
  * none touches the tables. Registered in `modules/registry.ts`.
  */
 @Module({
+  imports: [IdempotencyModule],
   controllers: [BlockerController],
   providers: [
     { provide: BlockerRepository, useFactory: () => new BlockerRepository() },
@@ -73,6 +77,15 @@ import { Blockers, BlockerSources } from './blockers.port.js';
           logger,
         });
       },
+    },
+    {
+      provide: BlockerCommands,
+      inject: [BlockerService, BlockerLifecycleService, IdempotencyService],
+      useFactory: (
+        service: BlockerService,
+        lifecycle: BlockerLifecycleService,
+        idempotency: IdempotencyService,
+      ): BlockerCommands => new BlockerCommands(service, lifecycle, idempotency),
     },
     { provide: Blockers, useExisting: BlockerService },
   ],

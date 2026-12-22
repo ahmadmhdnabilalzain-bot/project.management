@@ -124,7 +124,7 @@ describe('blocker routes', () => {
       app.inject({
         method: 'POST',
         url: `${URL_BASE}/${blockerId}/escalate`,
-        headers,
+        headers: { 'idempotency-key': `"${randomUUID()}"`, ...headers },
         payload: {},
       });
 

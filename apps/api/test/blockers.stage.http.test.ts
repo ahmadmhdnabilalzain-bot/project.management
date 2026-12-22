@@ -53,7 +53,10 @@ function step(who: Company, projectId: string, blockerId: string, name: string, 
   return app.inject({
     method: 'POST',
     url: `/api/v1/projects/${projectId}/blockers/${blockerId}/${name}`,
-    headers: { 'if-match': `"${String(version)}"` },
+    headers: {
+      'if-match': `"${String(version)}"`,
+      'idempotency-key': `"${randomUUID()}"`,
+    },
     payload: {},
   });
 }

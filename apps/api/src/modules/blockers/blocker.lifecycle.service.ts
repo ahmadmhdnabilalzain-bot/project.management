@@ -65,6 +65,16 @@ export class BlockerLifecycleService {
     return changed;
   }
 
+  /** Refuses as `apply` would for this caller, whatever the state: run before a replay. */
+  async assertMay(
+    tx: TenantTransaction,
+    viewer: BlockerViewer,
+    step: BlockerStep,
+    blockerId: string,
+  ): Promise<void> {
+    await this.authorised(tx, viewer, step, blockerId);
+  }
+
   /** Locks the blocker: `404` if unseen, `403` if seen and not the caller's step. */
   private async authorised(
     tx: TenantTransaction,
