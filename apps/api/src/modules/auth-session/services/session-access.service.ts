@@ -16,6 +16,12 @@ export interface ActiveSession {
 }
 
 export interface ProfileReader {
+  /** What the roles held in the company permit; nothing for a company that is not the user's. */
+  companyPermissions(
+    tenantId: string,
+    userId: string,
+    organisationId: string,
+  ): Promise<readonly string[]>;
   /** `null` once the user row is gone. */
   find(tenantId: string, userId: string): Promise<StoredProfile | null>;
 }
@@ -101,17 +107,28 @@ export class SessionAccessService {
   private async profileOf(session: ActiveSession, caller: CallerContext) {
     const { activeTenantId: tenantId, userId } = session.record;
     if (tenantId === null || userId === null) {
-      return { displayName: null, locale: null, organisations: [], organisationId: null };
+      return {
+        displayName: null,
+        locale: null,
+        organisations: [],
+        organisationId: null,
+        companyPermissions: [],
+      };
     }
     const profile = await this.profiles.find(tenantId, userId);
     if (profile === null) {
       return this.removed.end(session, tenantId, caller);
     }
+    const organisationId = activeOrganisation(session.record, profile);
     return {
       displayName: profile.displayName,
       locale: profile.locale,
       organisations: [...profile.organisations],
-      organisationId: activeOrganisation(session.record, profile),
+      organisationId,
+      companyPermissions:
+        organisationId === null
+          ? []
+          : [...(await this.profiles.companyPermissions(tenantId, userId, organisationId))],
     };
   }
 

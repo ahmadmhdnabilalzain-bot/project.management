@@ -7,6 +7,7 @@ import type { AppConfig } from '../config/index.js';
 import { INGEST_BODY_LIMIT_BYTES } from '../modules/attendance-devices/ingest.schema.js';
 import { OpenApiService } from '../modules/openapi/openapi.service.js';
 import { runWithRequestContext } from '../platform/context/request-context.js';
+import { API_PREFIX } from '../platform/http/api-prefix.js';
 import { registerRawJsonRoutes } from '../platform/http/raw-body.js';
 import { REQUEST_ID_HEADER, resolveRequestId } from '../platform/http/request-id.js';
 import { createFastifyOtel } from '../platform/telemetry/instrumentations.js';
@@ -14,8 +15,6 @@ import { createFastifyOtel } from '../platform/telemetry/instrumentations.js';
 /** Largest request body accepted (Standards §11: bound every payload). */
 const BODY_LIMIT_BYTES = 1_048_576;
 const REQUEST_TIMEOUT_MS = 30_000;
-/** Global route prefix. The web edge forwards `/api/*` unchanged (infra/edge/Caddyfile, Vite proxy). */
-export const API_PREFIX = 'api';
 /** Routes that take a signed JSON body as raw bytes. Keep in step with the device attendance contract. */
 const DEVICE_INGEST_PATHS = ['/v1/attendance-ingest', '/v1/attendance-quarantine-ingest'] as const;
 

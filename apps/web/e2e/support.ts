@@ -83,6 +83,7 @@ export async function fakeServer(page: Page, options: ServerOptions = {}) {
                 locale: 'en',
                 organisations: companies,
                 organisationId: state.organisationId,
+                companyPermissions: [],
               },
               idleExpiresAt: '2026-12-22T09:00:00.000Z',
               absoluteExpiresAt: '2026-12-22T20:00:00.000Z',

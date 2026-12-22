@@ -34,6 +34,7 @@ const HARMLESS: Readonly<Record<string, string>> = {
   'project_stage:view': 'Limited by the project: which stage it is in.',
   'material_check:view': 'Limited by the project: a material compared with its sample.',
   'calendar:view': 'Working days and holidays.',
+  'document_type:view': 'Names of document types only: no person, company or file.',
 };
 
 const ceilings: Readonly<Record<string, readonly Permission[]>> = PARTY_CEILINGS;

@@ -807,6 +807,7 @@ export const BASELINE_PERMISSIONS: readonly Permission[] = [
   'project_stage:view',
   'material_check:view',
   'calendar:view',
+  'document_type:view',
 ];
 
 /** Spec 01 section 3.4.1: the party classes, one per table column. */
@@ -942,6 +943,7 @@ export const PARTY_CEILINGS = {
     'project_stage:view',
     'material_check:view',
     'calendar:view',
+    'document_type:view',
   ],
   consultant: [
     'document:view',
@@ -1099,6 +1101,7 @@ export const PARTY_CEILINGS = {
     'project_stage:view',
     'material_check:view',
     'calendar:view',
+    'document_type:view',
   ],
   contractor: [
     'document:view',
@@ -1327,6 +1330,7 @@ export const PARTY_CEILINGS = {
     'project_stage:view',
     'material_check:view',
     'calendar:view',
+    'document_type:view',
   ],
   subcontractor: [
     'document:view',
@@ -1458,6 +1462,7 @@ export const PARTY_CEILINGS = {
     'project_stage:view',
     'material_check:view',
     'calendar:view',
+    'document_type:view',
   ],
   supplier: [
     'document:view',
@@ -1513,6 +1518,7 @@ export const PARTY_CEILINGS = {
     'project_stage:view',
     'material_check:view',
     'calendar:view',
+    'document_type:view',
   ],
   verifier: [
     'document:view',
@@ -1562,6 +1568,7 @@ export const PARTY_CEILINGS = {
     'project_stage:view',
     'material_check:view',
     'calendar:view',
+    'document_type:view',
   ],
   financier: [
     'search:query',
@@ -1591,6 +1598,7 @@ export const PARTY_CEILINGS = {
     'project_stage:view',
     'material_check:view',
     'calendar:view',
+    'document_type:view',
   ],
   authority: [
     'search:query',
@@ -1620,6 +1628,7 @@ export const PARTY_CEILINGS = {
     'project_stage:view',
     'material_check:view',
     'calendar:view',
+    'document_type:view',
   ],
   operator: [
     'search:query',
@@ -1649,6 +1658,7 @@ export const PARTY_CEILINGS = {
     'project_stage:view',
     'material_check:view',
     'calendar:view',
+    'document_type:view',
   ],
 } as const satisfies Record<PartyClassId, readonly string[]>;
 
@@ -1729,9 +1739,7 @@ export const PERMISSION_SCOPES: Readonly<
   'ai_platform:unlock_government': 'tenant',
   'compliance_settings:view': 'tenant',
   'compliance_settings:edit': 'tenant',
-  'document_type:view': 'tenant',
   'document_type:edit': 'tenant',
-  'document_requirement:view': 'tenant',
   'document_requirement:edit': 'tenant',
 };
 

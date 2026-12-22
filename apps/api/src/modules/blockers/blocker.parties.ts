@@ -17,7 +17,7 @@ export async function partiesOf(
   repository: BlockerRepository,
   tx: TenantTransaction,
   { principal, projectId }: BlockerViewer,
-  { blockedOrgId, blockingOrgId }: RaiseBlocker,
+  { blockedOrgId, blockingOrgId }: Pick<RaiseBlocker, 'blockedOrgId'> & { blockingOrgId: string },
 ): Promise<Parties> {
   const members = await repository.members(tx, projectId, [blockedOrgId, blockingOrgId]);
   if (!members.some((member) => member.organisationId === blockedOrgId)) {

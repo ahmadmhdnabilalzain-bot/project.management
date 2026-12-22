@@ -400,3 +400,26 @@ describe('party ceilings keep claim amounts and invoices narrow', () => {
     expect(ROLE_GRANTS.resident_engineer.permissions).toContain('ipc:view');
   });
 });
+
+// The whole-project progress view is the main contractor's; another contractor on the project
+// reads its own packages only.
+describe.each(['project_manager', 'planner'] as const)('%s and progress:view', (roleId) => {
+  const view = (partyTypeId: string | undefined, ownerOrgId: string | undefined) => {
+    return decide({
+      principal: principal([assignment(roleId)], 'contractor', { partyTypeId }),
+      permission: 'progress:view',
+      resource: resource({ ownerOrgId }),
+    });
+  };
+
+  it('reaches every record for the main contractor', () => {
+    expect(view('main_contractor', OTHER_ORG).effect).toBe('allow');
+    expect(view('main_contractor', undefined).effect).toBe('allow');
+  });
+
+  it.each(['enabling_contractor', undefined])('stops at its own records for %s', (partyTypeId) => {
+    expect(view(partyTypeId, ORG).effect).toBe('allow');
+    expect(view(partyTypeId, OTHER_ORG).reason).toBe(ReasonCode.OrgMismatch);
+    expect(view(partyTypeId, undefined).reason).toBe(ReasonCode.OrgMismatch);
+  });
+});

@@ -27,7 +27,10 @@ export interface BlockerSource {
 
 export interface RaiseBlocker {
   readonly blockedOrgId: string;
-  readonly blockingOrgId: string;
+  /** Absent: the responsibility matrix suggests it from `tradeId` or the activity. */
+  readonly blockingOrgId?: string | undefined;
+  /** Routes the raise through the matrix. Not kept on the blocker. */
+  readonly tradeId?: string | undefined;
   readonly reasonCategory: BlockerReason;
   readonly titleEn?: string | undefined;
   readonly titleAr?: string | undefined;
@@ -52,7 +55,16 @@ export interface RaisedBlocker {
   readonly blockerId: string;
   readonly ref: string;
   readonly created: boolean;
+  /** Present when the matrix chose the holder of a new blocker. Absent on a repeat. */
+  readonly routing?: MatrixRouting | undefined;
 }
+
+export interface MatrixRouting {
+  readonly source: 'matrix';
+  readonly rowId: string;
+}
+
+export type BlockerRouting = MatrixRouting | { readonly source: 'manual' };
 
 export interface Blocker {
   readonly id: string;

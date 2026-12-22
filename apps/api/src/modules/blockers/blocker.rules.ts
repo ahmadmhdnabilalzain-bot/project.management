@@ -61,16 +61,17 @@ export function raiseFingerprint(input: RaiseBlocker): string {
     source.refId,
     // Appended only when sent, so a fingerprint stored before the field existed still matches.
     ...(input.discipline === undefined ? [] : [input.discipline]),
+    ...(input.tradeId === undefined ? [] : [`trade:${input.tradeId}`]),
   ].map((value) => value ?? null);
   return createHash('sha256').update(JSON.stringify(content)).digest('hex');
 }
 
 /** The columns that come straight from the request. */
-export function newRow(input: RaiseBlocker) {
+export function newRow(input: RaiseBlocker, blockingOrgId: string) {
   const { source } = input;
   return {
     blockedOrgId: input.blockedOrgId,
-    blockingOrgId: input.blockingOrgId,
+    blockingOrgId,
     reasonCategory: input.reasonCategory,
     titleEn: input.titleEn ?? null,
     titleAr: input.titleAr ?? null,

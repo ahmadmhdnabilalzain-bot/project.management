@@ -535,3 +535,113 @@ describe('a step-up that failed', () => {
     expect(await screen.findByRole('alert')).not.toHaveTextContent(/second factor/i);
   });
 });
+
+describe('while the server asks for a wait', () => {
+  const PATH = '/status?step_up=wait&retry_in=2';
+  const button = (name: string) => screen.queryByRole('button', { name });
+  const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+  it('offers_only_to_close_and_offers_the_sign_in_when_the_time_has_passed', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    sessionStorage.clear();
+    const { assign } = await renderApp({ path: PATH });
+    const dialog = await screen.findByRole('dialog', { name: 'Please wait a moment' });
+    const close = within(dialog).getByText('Close', { selector: 'button' });
+    expect(close).toHaveFocus();
+    expect(button('Sign in again')).not.toBeInTheDocument();
+
+    await pass(119_000);
+    expect(button('Sign in again')).not.toBeInTheDocument();
+    await pass(1_000);
+
+    expect(dialog).toHaveAccessibleName('You can try again');
+    expect(within(dialog).getByRole('status')).toHaveTextContent('You can try again');
+    expect(within(dialog).getByRole('button', { name: 'Sign in again' })).toBeInTheDocument();
+    expect(assign).not.toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+
+  it('counts_from_the_first_time_it_was_shown_also_across_a_reload', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    sessionStorage.clear();
+    const first = await renderApp({ path: PATH });
+    await screen.findByRole('dialog');
+    first.unmount();
+    await pass(120_000);
+
+    await renderApp({ path: PATH });
+
+    expect(await screen.findByRole('button', { name: 'Sign in again' })).toBeInTheDocument();
+    vi.useRealTimers();
+  });
+
+  it('forgets_the_time_once_closed_so_that_a_later_wait_starts_in_full', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    sessionStorage.clear();
+    const first = await renderApp({ path: PATH });
+    await screen.findByRole('dialog');
+    await userEvent.click(screen.getByText('Close', { selector: 'button' }));
+    first.unmount();
+    await pass(120_000);
+
+    await renderApp({ path: PATH });
+
+    await screen.findByRole('dialog', { name: 'Please wait a moment' });
+    expect(button('Sign in again')).not.toBeInTheDocument();
+    vi.useRealTimers();
+  });
+
+  async function waitedOut(path = PATH) {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    sessionStorage.clear();
+    const app = await renderApp({ path });
+    await screen.findByRole('dialog');
+    await pass(120_000);
+    return app;
+  }
+
+  it('drops_the_stored_time_when_the_person_goes_on_to_sign_in', async () => {
+    const { assign } = await waitedOut();
+    expect(sessionStorage.getItem('pm.stepUpWaitUntil')).not.toBeNull();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in again' }));
+
+    await waitFor(() => {
+      expect(assign).toHaveBeenCalledTimes(1);
+    });
+    expect(sessionStorage.getItem('pm.stepUpWaitUntil')).toBeNull();
+    vi.useRealTimers();
+  });
+
+  it('does_not_wait_again_after_a_reload_when_the_sign_in_page_did_not_open', async () => {
+    const app = await waitedOut();
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in again' }));
+    await pass(15_000);
+
+    // The address no longer asks for a wait, so a reload of it shows none.
+    expect(app.router.history.location.href).toBe('/status');
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByRole('status')).toHaveTextContent('The sign-in page did not open');
+    expect(within(dialog).getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    vi.useRealTimers();
+  });
+
+  it.each([
+    ['still on screen', false],
+    ['closed', true],
+  ])('makes_an_action_wait_too_while_the_wait_is_%s', async (_name, isClosed) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    sessionStorage.clear();
+    const app = await renderApp({ path: PATH });
+    await screen.findByRole('dialog');
+    if (isClosed) await userEvent.click(screen.getByText('Close', { selector: 'button' }));
+
+    act(() => void app.stepUp.request(stepUpError()));
+
+    await screen.findByRole('dialog', { name: 'Please wait a moment' });
+    expect(button('Continue to sign-in')).not.toBeInTheDocument();
+    await pass(120_000);
+    expect(await screen.findByRole('button', { name: 'Continue to sign-in' })).toBeInTheDocument();
+    vi.useRealTimers();
+  });
+});

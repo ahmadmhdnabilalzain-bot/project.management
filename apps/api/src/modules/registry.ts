@@ -15,6 +15,7 @@ import { OpenApiModule } from './openapi/openapi.module.js';
 import { NotificationsModule } from './platform/notifications/notifications.module.js';
 import { ProgressModule } from './progress/progress.module.js';
 import { ProjectStructureModule } from './project-structure/project-structure.module.js';
+import { ResponsibilityModule } from './platform/responsibility/responsibility.module.js';
 import { QualityModule } from './quality/quality.module.js';
 import { WorkflowModule } from './platform/workflow/workflow.module.js';
 import { RosterModule } from './roster/roster.module.js';
@@ -58,6 +59,7 @@ export const REGISTRY: readonly RegisteredModule[] = [
   { id: 'progress', module: ProgressModule },
   { id: 'project-structure', module: ProjectStructureModule },
   { id: 'quality', module: QualityModule },
+  { id: 'responsibility', module: ResponsibilityModule },
   { id: 'roster', module: RosterModule },
   { id: 'site', module: SiteModule },
   { id: 'staff-documents', module: StaffDocumentsModule },

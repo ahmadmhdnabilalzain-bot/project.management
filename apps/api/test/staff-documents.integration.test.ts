@@ -101,6 +101,9 @@ describe('seeding a tenant', () => {
       staffRoles: SEED_CATALOGUE.staffRoles.length,
       requirements: SEED_CATALOGUE.requirements.length,
       conflicts: { documentTypes: [], staffRoles: [] },
+      lawRows: [],
+      inactiveRequirements: [],
+      reactivatedTypes: [],
     });
   });
 
