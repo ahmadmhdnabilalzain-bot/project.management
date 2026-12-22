@@ -32,6 +32,13 @@ controls it.
 
 The original author stays readable in the record itself and in the audit log.
 
+## Known limit: the people of a removed main contractor
+
+A main contractor holds the workers of record-only subcontractors (`worker`, `project_person`).
+If it is removed and replaced, those records stay with it: the replacement enters the people
+again, and the removed company keeps access to what it entered. The hand-over slice has to move
+them or close them; rule 6 covers record grants only.
+
 ## Before the payment claim module
 
 A party that reads a grant row can see which other organisations hold the same record. Before the
