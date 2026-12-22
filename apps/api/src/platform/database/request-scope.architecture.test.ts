@@ -21,6 +21,9 @@ const WITH_SCOPE_CALLERS = [
   // Device ingest while attendance is off: reads the one device its key names, writes nothing.
   'modules/attendance-devices/disabled-ingest.service.ts',
   'modules/attendance-devices/ingest-audit.ts',
+  // Files are class WSH: tenant and project of the route (the orphan sweep takes them from the
+  // storage key). No party binding: the parent record's permissions decide who reaches a file.
+  'modules/attachments/attachment.repository.ts',
   'modules/authority-approvals/refresh-requirements.job.ts',
   // Provisioning of the demo roster: binds the demo project and the holder it derived from the
   // participant rows, never anything from a request.
@@ -32,9 +35,13 @@ const WITH_SCOPE_CALLERS = [
   // One person's feed: binds the principal's organisation and own user key (see below).
   'modules/platform/notifications/feed/notification-feed.ts',
   'modules/platform/workflow/timer-sweeper.ts',
+  // Progress: tenant and project of the route, no party binding (its tables are project scoped).
+  // Reads the caller's participation and the leaf's attributes for the route guard.
+  'modules/progress/progress.scope-loader.ts',
   // An event consumer: tenant and project of the verified envelope. No user, so no party binding.
   'platform/events/consumers/run-consumer.ts',
-  // Passes on the scope its caller resolved from the principal; it builds none itself.
+  // The key row commits with the business row of a project table, under the tenant and project of
+  // the already authorised route. No party binding.
   'platform/idempotency/idempotency.service.ts',
   // Tenant and project of the route, no party binding. Changing and previewing a pattern check
   // first that the caller's organisation is the project's main contractor.
@@ -43,6 +50,8 @@ const WITH_SCOPE_CALLERS = [
 
 const PARTY_BINDING_FILES = [
   'modules/auth-session/domain/participation.ts', // the factory
+  // Passes on the organisation its caller took from the principal; it derives none itself.
+  'platform/idempotency/idempotency.service.ts',
   'platform/database/scope-transaction.ts',
   // Binds the organisation of the principal the factory built, never one from the request.
   'modules/attendance-devices/attendance-device.service.ts',
@@ -56,7 +65,9 @@ const PARTY_BINDING_FILES = [
   'modules/platform/workflow/timer-sweeper.ts',
   // The demo roster: the holder of each demo company, derived from its participant rows.
   'modules/roster/demo-seed.ts',
-  // Binds the organisation of the authenticated principal, never one from the request.
+  // Both bind the organisation of the authenticated principal, never one from the request: the
+  // controller for the idempotent add, the service for the rest.
+  'modules/roster/roster.controller.ts',
   'modules/roster/roster.service.ts',
 ];
 

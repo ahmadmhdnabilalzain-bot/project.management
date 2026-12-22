@@ -25,6 +25,7 @@ const PASSWORD_VARIABLES = {
   pm_migrator: 'PM_MIGRATOR_PASSWORD',
   pm_app: 'PM_APP_PASSWORD',
   pm_relay: 'PM_RELAY_PASSWORD',
+  pm_attachment_sweeper: 'PM_ATTACHMENT_SWEEPER_PASSWORD',
 } as const;
 type Role = keyof typeof PASSWORD_VARIABLES;
 

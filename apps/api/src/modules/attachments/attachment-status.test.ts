@@ -5,6 +5,7 @@ import {
   canTransition,
   IllegalAttachmentTransitionError,
   isDownloadable,
+  needsScan,
 } from './attachment-status.js';
 
 describe('attachment state machine', () => {
@@ -13,9 +14,14 @@ describe('attachment state machine', () => {
     ['pending_upload', 'rejected'],
     ['pending_upload', 'deleted'],
     ['quarantined', 'clean'],
+    ['quarantined', 'infected'],
+    ['quarantined', 'scan_failed'],
     ['quarantined', 'rejected'],
     ['quarantined', 'deleted'],
+    ['scan_failed', 'quarantined'],
+    ['scan_failed', 'deleted'],
     ['clean', 'deleted'],
+    ['infected', 'deleted'],
     ['rejected', 'deleted'],
   ] as const)('allows %s -> %s', (from, to) => {
     expect(canTransition(from, to)).toBe(true);
@@ -23,6 +29,12 @@ describe('attachment state machine', () => {
 
   it.each([
     ['pending_upload', 'clean'],
+    ['pending_upload', 'infected'],
+    ['scan_failed', 'clean'],
+    ['scan_failed', 'infected'],
+    ['infected', 'clean'],
+    ['infected', 'quarantined'],
+    ['clean', 'infected'],
     ['clean', 'quarantined'],
     ['clean', 'rejected'],
     ['rejected', 'clean'],
@@ -44,5 +56,9 @@ describe('attachment state machine', () => {
 
   it('makes only clean files downloadable', () => {
     expect(ATTACHMENT_STATUSES.filter(isDownloadable)).toEqual(['clean']);
+  });
+
+  it('scans exactly the confirmed uploads still waiting for a verdict', () => {
+    expect(ATTACHMENT_STATUSES.filter(needsScan)).toEqual(['quarantined', 'scan_failed']);
   });
 });

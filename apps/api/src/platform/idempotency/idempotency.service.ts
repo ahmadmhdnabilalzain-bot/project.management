@@ -1,7 +1,6 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { Database } from '../database/database.js';
-import type { RequestScope } from '../database/scope-transaction.js';
 import type { TenantTransaction } from '../database/tenant-transaction.js';
 import {
   IdempotencyInProgressError,
@@ -36,14 +35,20 @@ export interface IdempotentRequest {
   readonly tenantId: string;
   /** The tenant-scoped `users.id` of the session's active tenant, never the global identity id. */
   readonly userId: string;
+  /**
+   * The project a request acts on, when the work touches tables of class WSH, GRT, PRV or CON. The
+   * key row and the business change then share one `withScope` transaction (tenant and project
+   * bound); without it the transaction is a plain `withTenant` one.
+   */
+  readonly projectId?: string;
   readonly key: string;
   /** From `fingerprintRequest`. */
   readonly fingerprint: string;
   /**
-   * For a write to a project- or party-scoped table: the scope `work` runs in, resolved by the
-   * server from the principal. Without it the transaction carries the tenant only.
+   * With `projectId`, for work on tables held to one company (class PRV): the organisation the
+   * principal acts for, never one from the request. It is ignored without a project.
    */
-  readonly requestScope?: RequestScope;
+  readonly partyOrgId?: string;
 }
 
 export interface IdempotencyResult {
@@ -91,7 +96,7 @@ export class IdempotencyService {
     // A lock wait inside `work` belongs to the business change and keeps its own error.
     const progress: { phase: 'claim' | 'work' } = { phase: 'claim' };
     try {
-      const run = async (tx: TenantTransaction): Promise<IdempotencyResult> => {
+      const inTransaction = async (tx: TenantTransaction): Promise<IdempotencyResult> => {
         const replay = await this.claim(tx, scope, request.fingerprint);
         progress.phase = 'work';
         if (replay !== null) {
@@ -102,10 +107,13 @@ export class IdempotencyService {
         await this.store.record(tx, scope, response);
         return { response, replayed: false };
       };
-      const { requestScope } = request;
-      return await (requestScope === undefined
-        ? this.database.withTenant(request.tenantId, run)
-        : this.database.withScope({ ...requestScope, tenantId: request.tenantId }, run));
+      const { tenantId, projectId, partyOrgId } = request;
+      return projectId === undefined
+        ? await this.database.withTenant(tenantId, inTransaction)
+        : await this.database.withScope(
+            { tenantId, projectId, ...(partyOrgId === undefined ? {} : { partyOrgId }) },
+            inTransaction,
+          );
     } catch (error) {
       if (progress.phase === 'claim' && isLockTimeout(error)) {
         this.logger.warn(this.logFields(request), 'Idempotency key is held by another request');

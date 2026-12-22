@@ -41,6 +41,24 @@ beforeEach(() => {
 });
 
 describe('IdempotencyService.execute', () => {
+  it('opens a withScope transaction (tenant and project) when the request names a project, else withTenant', async () => {
+    const database = fakeDatabaseOver(store);
+    const withTenant = vi.spyOn(database, 'withTenant');
+    const withScope = vi.spyOn(database, 'withScope');
+    const scoped = new IdempotencyService(database, logger, store, DEFAULT_IDEMPOTENCY_OPTIONS);
+    const projectId = '33333333-3333-4333-8333-333333333333';
+
+    await scoped.execute({ ...REQUEST, projectId }, () => Promise.resolve(CREATED));
+    await scoped.execute({ ...REQUEST, key: 'other-key-1' }, () => Promise.resolve(CREATED));
+
+    expect(withScope).toHaveBeenCalledOnce();
+    expect(withScope).toHaveBeenCalledWith(
+      { tenantId: REQUEST.tenantId, projectId },
+      expect.any(Function),
+    );
+    expect(withTenant).toHaveBeenCalledOnce();
+  });
+
   it('runs the work once for a first use and stores the 2xx response with allow-listed headers only', async () => {
     const work = vi.fn(() => Promise.resolve(CREATED));
 
@@ -52,7 +70,7 @@ describe('IdempotencyService.execute', () => {
     expect(store.committed()).toBe(1);
   });
 
-  it('runs the work in the request’s own scope, under the tenant of the request', async () => {
+  it('binds the acting organisation with the project, when the request names one', async () => {
     const scopes: RequestScope[] = [];
     const scoped = new IdempotencyService(
       fakeDatabaseOver(store, scopes),
@@ -60,16 +78,9 @@ describe('IdempotencyService.execute', () => {
       store,
       DEFAULT_IDEMPOTENCY_OPTIONS,
     );
-    const work = () => Promise.resolve(CREATED);
 
-    await scoped.execute(REQUEST, work);
-    await scoped.execute(
-      {
-        ...REQUEST,
-        key: 'scoped-key-1',
-        requestScope: { tenantId: 'ignored', projectId: 'p', partyOrgId: 'o' },
-      },
-      work,
+    await scoped.execute({ ...REQUEST, projectId: 'p', partyOrgId: 'o' }, () =>
+      Promise.resolve(CREATED),
     );
 
     expect(scopes).toEqual([{ tenantId: REQUEST.tenantId, projectId: 'p', partyOrgId: 'o' }]);

@@ -10,6 +10,7 @@ import { HealthModule } from './health/health.module.js';
 import { ModuleSwitchesModule } from './module-switches/module-switches.module.js';
 import { OpenApiModule } from './openapi/openapi.module.js';
 import { NotificationsModule } from './platform/notifications/notifications.module.js';
+import { ProgressModule } from './progress/progress.module.js';
 import { ProjectStructureModule } from './project-structure/project-structure.module.js';
 import { QualityModule } from './quality/quality.module.js';
 import { RosterModule } from './roster/roster.module.js';
@@ -46,6 +47,7 @@ export const REGISTRY: readonly RegisteredModule[] = [
   { id: 'module-switches', module: ModuleSwitchesModule },
   { id: 'notifications', module: NotificationsModule },
   { id: 'openapi', module: OpenApiModule },
+  { id: 'progress', module: ProgressModule },
   { id: 'project-structure', module: ProjectStructureModule },
   { id: 'quality', module: QualityModule },
   { id: 'roster', module: RosterModule },

@@ -29,7 +29,7 @@ import {
   type RosterEntry,
 } from './roster.contract.js';
 import { rosterResource } from './roster.resource.js';
-import { RosterService, rosterScope } from './roster.service.js';
+import { RosterService } from './roster.service.js';
 
 const projectPipe = new ZodValidationPipe(projectIdParamSchema);
 
@@ -88,7 +88,8 @@ export class RosterController {
           pathParams: { projectId, organisationId: principal.orgId },
           body: request.body,
         }),
-        requestScope: rosterScope(principal, projectId),
+        projectId,
+        partyOrgId: principal.orgId,
       },
       async (tx) => {
         const entry = await this.service.addIn(tx, principal, projectId, body);

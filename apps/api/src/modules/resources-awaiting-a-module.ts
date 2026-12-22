@@ -114,7 +114,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   portal_link
   position
   pour
-  progress
   progress_report
   project
   project_stage
