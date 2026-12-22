@@ -24,6 +24,7 @@ export const ANSWER_CODES = {
   rowDuplicate: 'ROW_ID_DUPLICATE',
   ruleFailed: 'RULE_FAILED',
   tooLarge: 'ANSWERS_TOO_LARGE',
+  truncated: 'ISSUES_TRUNCATED',
 } as const;
 
 export type AnswerCode = (typeof ANSWER_CODES)[keyof typeof ANSWER_CODES];

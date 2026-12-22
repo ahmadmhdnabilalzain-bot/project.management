@@ -68,6 +68,10 @@ export const DEFINITION_MESSAGES: Readonly<
     en: 'Fields depend on each other: {cycle}.',
     ar: 'الحقول تعتمد على بعضها: {cycle}.',
   },
+  FORM_EXPRESSION_READS_SIGNATURE: {
+    en: 'A condition or formula may not read a signature field.',
+    ar: 'لا يجوز أن يقرأ شرط أو معادلة حقل توقيع.',
+  },
   FORM_BIND_HOST_UNKNOWN: {
     en: 'Unknown record type to attach to.',
     ar: 'نوع سجل غير معروف للربط.',

@@ -254,6 +254,9 @@ describe('lintWidgetCatalogue', () => {
     it.each([
       'allowed',
       'subtotalOverdue',
+      'totalizer',
+      'totaliserReading',
+      'totality',
       'overallStatus',
       'generatedAt',
       'corporate',

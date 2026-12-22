@@ -46,7 +46,7 @@ export function resolveState(compiled: CompiledForm, input: unknown): ResolvedSt
 
 export function resolveForm(compiled: CompiledForm, values: unknown): Resolution {
   const { answers, visible, required, computed } = resolveState(compiled, values);
-  return { visible, required, computed, issues: answers.issues };
+  return { visible, required, computed, issues: answers.issues.report() };
 }
 
 /** Every name an expression may read exists from the start, as unanswered. */

@@ -32,7 +32,9 @@ export function toComputedWire(
   value: Exclude<Value, null>,
 ): string | boolean | null {
   if (field.result !== 'number' || typeof value !== 'number') {
-    return typeof value === 'string' || typeof value === 'boolean' ? value : null;
+    // Joining two NFC strings need not give an NFC string (design §3.3).
+    if (typeof value === 'string') return value.normalize('NFC');
+    return typeof value === 'boolean' ? value : null;
   }
   const factor = 10 ** (field.scale ?? 6);
   const scaled = (Math.sign(value) * Math.round(Math.abs(value) * factor)) / factor;
