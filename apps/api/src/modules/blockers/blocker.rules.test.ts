@@ -9,7 +9,7 @@ import {
   type PartyType,
 } from '@pm/contracts';
 import { describe, expect, it } from 'vitest';
-import * as schema from '../../platform/database/schema/blockers.js';
+import * as schema from '../../platform/database/schema/blockers.values.js';
 import { causeOf, dubaiDate } from './blocker.rules.js';
 import { standingOf } from './blocker.visibility.js';
 

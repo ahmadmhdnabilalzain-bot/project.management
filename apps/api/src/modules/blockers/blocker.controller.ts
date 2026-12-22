@@ -13,6 +13,7 @@ import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
 import {
   type BlockerListResponse,
   type BlockerResponse,
+  blockerSchema,
   getBlockerRoute,
   idParamSchema,
   listBlockersQuerySchema,
@@ -30,11 +31,12 @@ import { BlockerService } from './blocker.service.js';
 const idPipe = new ZodValidationPipe(idParamSchema);
 
 export function toResponse(blocker: Blocker): BlockerResponse {
-  return {
+  // `parse` strips anything the response schema does not name.
+  return blockerSchema.parse({
     ...blocker,
     createdAt: blocker.createdAt.toISOString(),
     updatedAt: blocker.updatedAt.toISOString(),
-  };
+  });
 }
 
 export function encodeCursor(at: { createdAt: Date; id: string }): string {

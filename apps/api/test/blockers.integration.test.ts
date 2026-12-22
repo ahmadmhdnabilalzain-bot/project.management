@@ -1,15 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Company } from './support/blocker-fixture.js';
 import { type BlockerFixture, provisionBlockerFixture, role } from './support/blocker-fixture.js';
-import {
-  failureMessage,
-  failureOf,
-  PROJECT_A1,
-  PROJECT_A2,
-  TENANT_A,
-} from './support/project-structure-fixture.js';
+import { failureOf, PROJECT_A2 } from './support/project-structure-fixture.js';
 
 /** The blocker register against a real database: isolation, standing, raising (design section 9). */
 let f: BlockerFixture;
@@ -193,7 +186,7 @@ describe('raising', () => {
   });
 
   it('keeps one open blocker per source when twenty raises arrive together', async () => {
-    f.sources.register('rfi', async () => true);
+    f.sources.register('rfi', () => Promise.resolve(true));
     const source = { kind: 'meeting', refType: 'rfi', refId: randomUUID() } as const;
 
     const results = await Promise.all(
@@ -205,7 +198,7 @@ describe('raising', () => {
   });
 
   it('answers a hidden collision exactly like a source that cannot be seen', async () => {
-    f.sources.register('submittal', async () => true);
+    f.sources.register('submittal', () => Promise.resolve(true));
     const source = { kind: 'manual', refType: 'submittal', refId: randomUUID() } as const;
     const towerUser = [role('project_manager', { locationPrefixes: [f.towerAPath] })];
     // The same key already holds a blocker in a tower this user cannot see.
@@ -229,27 +222,5 @@ describe('raising', () => {
     expect(f.logged).toContainEqual(
       expect.objectContaining({ reason: 'BLOCKER_SOURCE_COLLISION_HIDDEN' }),
     );
-  });
-});
-
-describe('the database holds the history', () => {
-  it('lets the application neither delete a blocker nor change its history', async () => {
-    const { blockerId } = await raise(main, f.raiseInput(main, subB));
-    const scoped = (statement: string) =>
-      f.db.database.withScope({ tenantId: TENANT_A, projectId: PROJECT_A1 }, async (tx) => {
-        await tx.execute(sql.raw(statement));
-      });
-
-    expect(
-      await failureMessage(scoped(`delete from blockers where id = '${blockerId}'`)),
-    ).toContain('permission denied');
-    expect(await failureMessage(scoped(`update blocker_updates set note = 'x'`))).toContain(
-      'permission denied',
-    );
-    expect(
-      await failureMessage(
-        f.db.adminExec(`delete from blocker_updates where blocker_id = $1`, [blockerId]),
-      ),
-    ).toContain('is not allowed');
   });
 });

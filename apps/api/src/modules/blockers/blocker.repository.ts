@@ -1,5 +1,5 @@
 import type { PartyType } from '@pm/contracts';
-import { and, desc, eq, getTableColumns, inArray, isNull, type SQL, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, type SQL, sql } from 'drizzle-orm';
 import {
   blockers,
   blockerUpdates,
@@ -46,11 +46,54 @@ export interface ProjectMember extends Participation {
   readonly authorityKind: string | null;
 }
 
-const columns = getTableColumns(blockers);
+/**
+ * The columns of the `Blocker` model and no others, so a new column cannot reach a caller (or a
+ * response) without being added here and to the response schema.
+ */
+const columns = {
+  id: blockers.id,
+  projectId: blockers.projectId,
+  ref: blockers.ref,
+  ownerOrgId: blockers.ownerOrgId,
+  blockedOrgId: blockers.blockedOrgId,
+  blockingOrgId: blockers.blockingOrgId,
+  proxyOrgId: blockers.proxyOrgId,
+  reasonCategory: blockers.reasonCategory,
+  causeClass: blockers.causeClass,
+  causeAuthorityKind: blockers.causeAuthorityKind,
+  titleEn: blockers.titleEn,
+  titleAr: blockers.titleAr,
+  description: blockers.description,
+  lang: blockers.lang,
+  locationId: blockers.locationId,
+  wbsNodeId: blockers.wbsNodeId,
+  impactLevel: blockers.impactLevel,
+  crewIdleCount: blockers.crewIdleCount,
+  estimatedDelayDays: blockers.estimatedDelayDays,
+  neededBy: blockers.neededBy,
+  expectedClearDate: blockers.expectedClearDate,
+  status: blockers.status,
+  hasCost: blockers.hasCost,
+  sourceKind: blockers.sourceKind,
+  sourceRefType: blockers.sourceRefType,
+  sourceRefId: blockers.sourceRefId,
+  createdAt: blockers.createdAt,
+  updatedAt: blockers.updatedAt,
+  rowVersion: blockers.rowVersion,
+};
 
-function toBlocker(row: typeof blockers.$inferSelect): Blocker {
+type BlockerRow = Pick<typeof blockers.$inferSelect, keyof typeof columns>;
+
+/** The value lists behind the narrowed types are enforced by the table's CHECK constraints. */
+function toBlocker(row: BlockerRow): Blocker {
   return {
-    ...(row as unknown as Blocker),
+    ...row,
+    reasonCategory: row.reasonCategory as Blocker['reasonCategory'],
+    causeClass: row.causeClass as Blocker['causeClass'],
+    impactLevel: row.impactLevel as Blocker['impactLevel'],
+    status: row.status as Blocker['status'],
+    sourceKind: row.sourceKind as Blocker['sourceKind'],
+    sourceRefType: row.sourceRefType as Blocker['sourceRefType'],
     estimatedDelayDays: row.estimatedDelayDays === null ? null : Number(row.estimatedDelayDays),
   };
 }

@@ -16,6 +16,11 @@ import {
   revokeDeviceRoute,
   suspendDeviceRoute,
 } from './modules/attendance-devices/attendance-device.contract.js';
+import {
+  getBlockerRoute,
+  listBlockersRoute,
+  raiseBlockerRoute,
+} from './modules/blockers/blocker.contract.js';
 
 /**
  * Every route the API serves, for the OpenAPI document. `api-routes.test.ts` compares this list
@@ -36,4 +41,7 @@ export const API_ROUTES: readonly RouteContract[] = [
   revokeDeviceRoute,
   ingestRoute,
   quarantineIngestRoute,
+  listBlockersRoute,
+  getBlockerRoute,
+  raiseBlockerRoute,
 ];

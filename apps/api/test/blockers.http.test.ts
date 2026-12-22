@@ -107,6 +107,38 @@ describe('blocker routes', () => {
     expect(one.statusCode).toBe(200);
     expect(one.headers.etag).toBe('"1"');
     expect(one.json()).toMatchObject({ id: blockerId, status: 'open', description: null });
+    // Exactly these: no clientId, author or other internal column leaves the server.
+    expect(Object.keys(one.json<object>()).sort()).toEqual([
+      'blockedOrgId',
+      'blockingOrgId',
+      'causeAuthorityKind',
+      'causeClass',
+      'createdAt',
+      'crewIdleCount',
+      'description',
+      'estimatedDelayDays',
+      'expectedClearDate',
+      'hasCost',
+      'id',
+      'impactLevel',
+      'lang',
+      'locationId',
+      'neededBy',
+      'ownerOrgId',
+      'projectId',
+      'proxyOrgId',
+      'reasonCategory',
+      'ref',
+      'rowVersion',
+      'sourceKind',
+      'sourceRefId',
+      'sourceRefType',
+      'status',
+      'titleAr',
+      'titleEn',
+      'updatedAt',
+      'wbsNodeId',
+    ]);
   });
 
   it('pages newest first without repeating a row', async () => {
