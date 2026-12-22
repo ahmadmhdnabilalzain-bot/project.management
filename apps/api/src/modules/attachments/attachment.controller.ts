@@ -1,66 +1,79 @@
-import { Body, Controller, HttpCode, Inject, Param, Req, Res } from '@nestjs/common';
+import { Body, Controller, Headers, HttpCode, Inject, Param, Req, Res } from '@nestjs/common';
 import { PROBLEM_CODES } from '@pm/contracts';
-import {
-  decide,
-  type Permission,
-  type Principal,
-  ReasonCode,
-  type ResourceContext,
-} from '@pm/policy';
-import type { FastifyReply, FastifyRequest } from 'fastify';
-import {
-  AttachmentCompletionBusyError,
-  AttachmentCompletionCapacityError,
-} from './attachment.errors.js';
-import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
+import type { ResourceContext } from '@pm/policy';
+import { RequirePermission } from '../../platform/authz/require-permission.decorator.js';
 import {
   getRequestPrincipal,
   type PrincipalRequest,
-  RequirePermission,
-  type ResourceResolver,
-  TakesACopy,
-} from '../../platform/authz/index.js';
+} from '../../platform/authz/request-principal.js';
+import { TakesACopy } from '../../platform/authz/require-permission.decorator.js';
+import type { FastifyReply } from 'fastify';
+import {
+  fingerprintRequest,
+  IDEMPOTENCY_KEY_HEADER,
+  IdempotencyService,
+  parseIdempotencyKey,
+} from '../../platform/idempotency/index.js';
 import { DomainError } from '../../platform/errors/domain-error.js';
 import { Route } from '../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
 import {
   type AttachmentResponse,
   attachmentIdParamSchema,
-  type CompleteAttachmentRequest,
-  completeAttachmentRequestSchema,
   completeAttachmentRoute,
+  completeAttachmentRequestSchema,
+  type CompleteAttachmentRequest,
   createAttachmentRequestSchema,
   type CreateAttachmentRequest,
   createAttachmentRoute,
   type DownloadLinkResponse,
   downloadAttachmentRoute,
   getAttachmentRoute,
-  markAttachmentCleanRoute,
+  projectIdParamSchema,
   type UploadSlotResponse,
 } from './attachment.contract.js';
+import {
+  AttachmentCompletionBusyError,
+  AttachmentCompletionCapacityError,
+} from './attachment.errors.js';
 import { toAttachmentResponse } from './attachment.mapper.js';
-import { AttachmentCallerResolver } from './attachment.ports.js';
-import { AttachmentRepository } from './attachment.repository.js';
+import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
+import type { AttachmentCaller } from './attachment.model.js';
 import { AttachmentService } from './attachment.service.js';
 
 const idPipe = new ZodValidationPipe(attachmentIdParamSchema);
+const projectPipe = new ZodValidationPipe(projectIdParamSchema);
 
-/** What the module that owns a record says about it: its attributes and who may see or write it. */
-export interface AttachmentParent {
-  readonly resource: ResourceContext;
-  /** The permission that lets a caller see the record. */
-  readonly view: Permission;
-  /** Permissions of which one lets a caller add to the record (spec 01 3.3.1). */
-  readonly write: readonly Permission[];
+/**
+ * The attributes of "a record of the caller's own": the project from the path and the caller's
+ * own organisation, discipline and location. The route gate tests the role's grant and project
+ * scope only. The record-level conditions (organisation, discipline, location) are decided in the
+ * service on the real parent record's attributes (the catalogue says an attachment is only as
+ * visible as its parent); judging them here against a record the gate cannot see would deny
+ * every role that carries one.
+ */
+function ownRecordInProject(request: PrincipalRequest): ResourceContext | undefined {
+  const principal = getRequestPrincipal(request);
+  const { projectId } = request.params as { projectId?: string };
+  if (principal === undefined || projectId === undefined) {
+    return undefined;
+  }
+  const assignment = principal.assignments.find(
+    (candidate) => candidate.scope.level === 'tenant' || candidate.scope.projectId === projectId,
+  );
+  const discipline = assignment?.disciplines?.[0];
+  const locationPath = assignment?.locationPrefixes?.[0];
+  return {
+    tenantId: principal.tenantId,
+    projectId,
+    ownerOrgId: principal.orgId,
+    ...(discipline === undefined ? {} : { discipline }),
+    ...(locationPath === undefined ? {} : { locationPath }),
+  };
 }
 
-/** Loads a record's policy attributes, or `undefined` when it does not exist in the tenant. */
-export type AttachmentParentLoader = (
-  tenantId: string,
-  recordId: string,
-) => Promise<AttachmentParent | undefined>;
-
-const parentLoaders = new Map<string, AttachmentParentLoader>();
+const mayAddFiles = RequirePermission('attachment:add', ownRecordInProject);
+const mayViewFiles = RequirePermission('attachment:view', ownRecordInProject);
 
 /** A refusal that says when to come back also says so in the `Retry-After` header. */
 async function answeringRetryAfter<T>(reply: FastifyReply, work: () => Promise<T>): Promise<T> {
@@ -71,128 +84,89 @@ async function answeringRetryAfter<T>(reply: FastifyReply, work: () => Promise<T
       error instanceof AttachmentCompletionBusyError ||
       error instanceof AttachmentCompletionCapacityError
     ) {
-      reply.header('retry-after', String(error.retryAfterSeconds));
+      void reply.header('retry-after', String(error.retryAfterSeconds));
     }
     throw error;
   }
 }
 
-/**
- * A module that owns records with attachments registers each record type once. A type nobody
- * registered cannot be resolved, so its attachments are refused. Returns the undo function.
- */
-export function registerAttachmentParent(
-  recordType: string,
-  loader: AttachmentParentLoader,
-): () => void {
-  if (parentLoaders.has(recordType)) {
-    throw new Error(`Attachment parent "${recordType}" is already registered`);
+/** Builds the caller from the verified principal and the path's project; never from a body or header. */
+function toCaller(request: PrincipalRequest, projectId: string): AttachmentCaller {
+  const principal = getRequestPrincipal(request);
+  if (principal === undefined) {
+    // The global guard already answered 401; this keeps the type honest and fails closed if it is bypassed.
+    throw new DomainError(PROBLEM_CODES.unauthorized, 401, 'Authentication is required.');
   }
-  parentLoaders.set(recordType, loader);
-  return () => void parentLoaders.delete(recordType);
+  return { tenantId: principal.tenantId, projectId, userId: principal.userId, principal };
 }
-
-/** Set by the controller: `@RequirePermission` resolvers are plain functions, without injection. */
-let attachments: AttachmentRepository | undefined;
-let authzLog: Pick<PinoLogger, 'info'> | undefined;
-
-const parentOfBody = createAttachmentRequestSchema.pick({ recordType: true, recordId: true });
-
-async function recordOf(request: PrincipalRequest, tenantId: string) {
-  const { attachmentId } = request.params as { attachmentId?: string };
-  if (attachmentId === undefined) {
-    const { recordType, recordId } = (request.body ?? {}) as Record<string, unknown>;
-    return parentOfBody.safeParse({ recordType, recordId }).data;
-  }
-  const id = attachmentIdParamSchema.safeParse(attachmentId).data;
-  return id === undefined ? undefined : await attachments?.findById(tenantId, id);
-}
-
-/** The guard never decides this case, so log it in the guard's shape: identifiers and reason only. */
-function logWriteDenied(principal: Principal, parent: AttachmentParent): void {
-  const [first] = parent.write.map((permission) =>
-    decide({ principal, permission, resource: parent.resource }),
-  );
-  authzLog?.info(
-    {
-      principalId: principal.userId,
-      permission: 'attachment:add',
-      resourceType: 'attachment',
-      resourceId: parent.resource.id,
-      effect: 'deny',
-      visibility: 'visible',
-      reason: first?.reason ?? ReasonCode.NoGrant,
-    },
-    'Authorization decision',
-  );
-}
-
-/**
- * The resource of an attachment route is the parent record (S01 R-17): a caller who cannot see
- * the parent gets 404, and adding also needs a write permission on it, else 403.
- */
-const parentResource =
-  (access: 'view' | 'add'): ResourceResolver =>
-  async (request) => {
-    const principal = getRequestPrincipal(request);
-    if (principal === undefined) return undefined;
-    const record = await recordOf(request, principal.tenantId);
-    if (record === undefined) return undefined;
-    const parent = await parentLoaders.get(record.recordType)?.(
-      principal.tenantId,
-      record.recordId,
-    );
-    if (parent === undefined) return undefined;
-    const may = (permission: Permission): boolean =>
-      decide({ principal, permission, resource: parent.resource }).effect === 'allow';
-    if (!may(parent.view)) return undefined;
-    if (access === 'add' && !parent.write.some(may)) {
-      logWriteDenied(principal, parent);
-      throw new DomainError(
-        PROBLEM_CODES.forbidden,
-        403,
-        'You are not permitted to perform this action.',
-      );
-    }
-    return parent.resource;
-  };
 
 /** HTTP transport only: identify the caller, parse input, call the service, shape the output. */
 @Controller()
 export class AttachmentController {
   constructor(
     @Inject(AttachmentService) private readonly service: AttachmentService,
-    @Inject(AttachmentCallerResolver) private readonly callers: AttachmentCallerResolver,
-    @Inject(AttachmentRepository) repository: AttachmentRepository,
-    @InjectPinoLogger(AttachmentController.name) logger: PinoLogger,
-  ) {
-    attachments = repository;
-    authzLog = logger;
-  }
+    @Inject(IdempotencyService) private readonly idempotency: IdempotencyService,
+  ) {}
 
   @Route(createAttachmentRoute)
-  @RequirePermission('attachment:add', parentResource('add'))
+  @mayAddFiles
   async create(
-    @Req() request: FastifyRequest,
+    @Req() request: PrincipalRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', projectPipe) projectId: string,
+    @Headers(IDEMPOTENCY_KEY_HEADER) idempotencyHeader: string | undefined,
     @Body(new ZodValidationPipe(createAttachmentRequestSchema)) body: CreateAttachmentRequest,
   ): Promise<UploadSlotResponse> {
-    const slot = await this.service.requestUpload(this.callers.resolve(request), body);
-    return {
-      attachment: toAttachmentResponse(slot.attachment),
-      upload: { ...slot.upload, expiresAt: slot.upload.expiresAt.toISOString() },
+    const caller = toCaller(request, projectId);
+    const toResponse = async (tx?: TenantTransaction): Promise<UploadSlotResponse> => {
+      const slot = await this.service.requestUpload(caller, body, tx);
+      return {
+        attachment: toAttachmentResponse(slot.attachment),
+        upload: { ...slot.upload, expiresAt: slot.upload.expiresAt.toISOString() },
+      };
     };
+    // The key is optional on this route: without one the request simply runs. With one, the key row
+    // and the new attachment commit together, and a retry gets the first answer back (conventions 4).
+    const key = parseIdempotencyKey(idempotencyHeader, 'optional');
+    if (key === undefined) {
+      return toResponse();
+    }
+    const result = await this.idempotency.execute(
+      {
+        tenantId: caller.tenantId,
+        userId: caller.userId,
+        projectId,
+        key,
+        fingerprint: fingerprintRequest({
+          method: 'POST',
+          routeTemplate: createAttachmentRoute.path,
+          pathParams: { projectId },
+          body,
+        }),
+      },
+      async (tx) => ({
+        status: 201,
+        headers: { 'content-type': 'application/json' },
+        body: await toResponse(tx),
+      }),
+    );
+    if (result.replayed) {
+      void reply.header('idempotent-replayed', 'true');
+    }
+    return result.response.body as UploadSlotResponse;
   }
 
   @Route(completeAttachmentRoute)
-  @RequirePermission('attachment:add', parentResource('add'))
+  @mayAddFiles
   @HttpCode(200)
   async complete(
-    @Req() request: FastifyRequest,
+    @Req() request: PrincipalRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', projectPipe) projectId: string,
     @Param('attachmentId', idPipe) attachmentId: string,
     @Body(new ZodValidationPipe(completeAttachmentRequestSchema)) body: CompleteAttachmentRequest,
-    @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<AttachmentResponse> {
-    const caller = this.callers.resolve(request);
+    const caller = toCaller(request, projectId);
     return toAttachmentResponse(
       await answeringRetryAfter(reply, () =>
         this.service.completeUpload(caller, attachmentId, body.sha256),
@@ -201,39 +175,29 @@ export class AttachmentController {
   }
 
   @Route(getAttachmentRoute)
-  @RequirePermission('attachment:view', parentResource('view'))
+  @mayViewFiles
   async get(
-    @Req() request: FastifyRequest,
+    @Req() request: PrincipalRequest,
+    @Param('projectId', projectPipe) projectId: string,
     @Param('attachmentId', idPipe) attachmentId: string,
   ): Promise<AttachmentResponse> {
     return toAttachmentResponse(
-      await this.service.getAttachment(this.callers.resolve(request), attachmentId),
+      await this.service.getAttachment(toCaller(request, projectId), attachmentId),
     );
   }
 
   @Route(downloadAttachmentRoute)
   @TakesACopy()
-  @RequirePermission('attachment:view', parentResource('view'))
+  @mayViewFiles
   async download(
-    @Req() request: FastifyRequest,
+    @Req() request: PrincipalRequest,
+    @Param('projectId', projectPipe) projectId: string,
     @Param('attachmentId', idPipe) attachmentId: string,
   ): Promise<DownloadLinkResponse> {
-    const link = await this.service.requestDownload(this.callers.resolve(request), attachmentId);
+    const link = await this.service.requestDownload(toCaller(request, projectId), attachmentId);
     return {
       filename: link.filename,
       download: { ...link.download, expiresAt: link.download.expiresAt.toISOString() },
     };
-  }
-
-  @Route(markAttachmentCleanRoute)
-  @RequirePermission('attachment:add', parentResource('add'))
-  @HttpCode(200)
-  async markClean(
-    @Req() request: FastifyRequest,
-    @Param('attachmentId', idPipe) attachmentId: string,
-  ): Promise<AttachmentResponse> {
-    return toAttachmentResponse(
-      await this.service.markCleanForLocalDevelopment(this.callers.resolve(request), attachmentId),
-    );
   }
 }
