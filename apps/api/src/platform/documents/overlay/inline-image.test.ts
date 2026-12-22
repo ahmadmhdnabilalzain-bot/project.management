@@ -26,6 +26,14 @@ describe('an image written into a content stream', () => {
     expect(checkContent(bytes).closers).toBe('');
   });
 
+  it.each(['[/I /RGB 1 <000000ffffff>]', '[/Indexed /DeviceGray 1 (\\000\\377)]'])(
+    'may name a palette: %s',
+    (palette) => {
+      const bytes = image(`/W 4 /H 1 /BPC 8 /CS ${palette}`, 'abcd');
+      expect(rewritten(bytes)).toContain(`/CS ${palette} /F [/AHx] ID`);
+    },
+  );
+
   it('keeps its own encoding under the hexadecimal', () => {
     const packed = deflateSync(Buffer.from('abcd'));
     expect(rewritten(image(`${GREY} /F /Fl /DP <</Predictor 1>>`, packed))).toBe(
@@ -54,6 +62,13 @@ describe('an image written into a content stream', () => {
     ['writes a filter in code', image(`${GREY} /F /Fl#61teDecode`, 'abcd')],
     ['has a key that is not known', image(`${GREY} /Unheard 1`, 'abcd')],
     ['has no end', content(`BI ${GREY} ID abcd`)],
+    ['hides the start of the data in a list', image(`${GREY} /D [ID]`, 'abcd')],
+    ['has a width that is not a number', image('/W true /H 1 /BPC 8 /CS /G', 'abcd')],
+    ['has a word where yes or no belongs', image(`${GREY} /I Q`, 'abcd')],
+    ['names an encoding that is not known', image(`${GREY} /F /Unheard /L 4`, 'abcd')],
+    ['has a word in its palette', image('/W 4 /H 1 /BPC 8 /CS [/I /RGB Q <00>]', 'abcd')],
+    ['has a word among its parameters', image(`${GREY} /F /Fl /DP <</Predictor Q>> /L 4`, 'abcd')],
+    ['has an intent that is not a name', image(`${GREY} /Intent (Q)`, 'abcd')],
   ])('is refused when it %s', (_name, bytes) => {
     expect(() => checkContent(bytes)).toThrow(refusal);
   });

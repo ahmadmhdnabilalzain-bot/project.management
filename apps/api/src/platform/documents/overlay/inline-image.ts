@@ -5,6 +5,7 @@
  * and closes with `>`. The data keeps its own encoding underneath.
  */
 import { inflateSync } from 'node:zlib';
+import { assertPlainEntries } from './inline-entries.js';
 import { endOfDictionary, type Entries, isRegular, isSpace, unsafe } from './syntax.js';
 
 const MAX_UNPACKED = 64 * 1024 * 1024;
@@ -17,34 +18,6 @@ const COMPONENTS: Readonly<Record<string, number>> = {
   '/CMYK': 4,
   '/DeviceCMYK': 4,
 };
-/** Every key an image may have, by its short and long name. */
-const KEYS: readonly (readonly [string, string?])[] = [
-  ['/W', '/Width'],
-  ['/H', '/Height'],
-  ['/BPC', '/BitsPerComponent'],
-  ['/CS', '/ColorSpace'],
-  ['/IM', '/ImageMask'],
-  ['/D', '/Decode'],
-  ['/DP', '/DecodeParms'],
-  ['/F', '/Filter'],
-  ['/L', '/Length'],
-  ['/I', '/Interpolate'],
-  ['/Intent'],
-];
-const KNOWN = new Set(KEYS.flat());
-/** A name written with `#` codes, which viewers do not all read alike. */
-const CODED_NAME = /\/[^\s/<>()[\]{}%]*#/;
-
-function assertPlain(entries: Entries): void {
-  for (const [key, value] of entries) {
-    if (!KNOWN.has(key) || CODED_NAME.test(value)) throw unsafe();
-  }
-  // Both at once: viewers differ on which wins.
-  for (const [short, long] of KEYS) {
-    if (long !== undefined && entries.has(short) && entries.has(long)) throw unsafe();
-  }
-}
-
 const entry = (entries: Entries, short: string, long: string): string | undefined =>
   entries.get(short) ?? entries.get(long);
 
@@ -151,7 +124,7 @@ export interface InlineImage {
 /** Reads the image whose `BI` ends at `from`. */
 export function readInlineImage(bytes: Uint8Array, from: number): InlineImage {
   const { entries, end } = endOfDictionary(bytes, from, 'ID');
-  assertPlain(entries);
+  assertPlainEntries(entries);
   // Exactly one white-space byte stands between `ID` and the data.
   if (!isSpace(bytes[end])) throw unsafe();
   const data = end + 1;

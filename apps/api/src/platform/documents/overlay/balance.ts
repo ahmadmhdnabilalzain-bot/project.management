@@ -110,6 +110,9 @@ class Walk {
   /** What was already walked for a use: a stream with two uses is walked for each. */
   private readonly seen = new Map<Use | 'streamless', Set<PDFObject>>();
 
+  /** Checked once however it is used: a second pass would write an image in it again. */
+  private readonly streams = new Set<PDFRef>();
+
   constructor(private readonly document: PDFDocument) {}
 
   private first(use: Use | 'streamless', object: PDFObject): boolean {
@@ -174,6 +177,8 @@ class Walk {
     if (use === 'xobject' && stream.dict.lookup(name('Subtype')) === name('Image')) return;
     if (use !== 'drawing' && use !== 'xobject' && use !== 'pattern') throw unknownUse(use);
     if (!(value instanceof PDFRef)) throw new OverlayError('SOURCE_UNREADABLE');
+    if (this.streams.has(value)) return;
+    this.streams.add(value);
     const bytes = decode(stream);
     const checked = checkContent(bytes);
     if (changes(checked)) rewrite(this.document, value, mended(bytes, checked));
@@ -198,21 +203,30 @@ function rewrite(document: PDFDocument, ref: PDFRef, content: Buffer): void {
   context.assign(ref, written);
 }
 
+/** What was written for the contents of a page, kept for the pages that have the same. */
+type Written = Map<string, PDFRef>;
+
 function balancePage(
   document: PDFDocument,
   contents: PDFObject | undefined,
+  written: Written,
 ): PDFObject | undefined {
   const { context } = document;
   const target = context.lookup(contents);
   if (target === undefined) return contents;
   const streams = target instanceof PDFArray ? target.asArray() : [contents];
+  const key = streams.map(String).join(' ');
+  const before = written.get(key);
+  if (before !== undefined) return before;
   const parts = streams.map((item) => decode(context.lookup(item)));
   const bytes = Buffer.concat(parts.flatMap((part) => [part, Buffer.from('\n')]));
   const checked = checkContent(bytes);
   if (!changes(checked)) return contents;
   // Written as streams of the page's own: the old ones may be shared with another page.
   if (checked.content !== undefined) {
-    return context.register(context.flateStream(mended(bytes, checked)));
+    const ref = context.register(context.flateStream(mended(bytes, checked)));
+    written.set(key, ref);
+    return ref;
   }
   const end = context.register(context.flateStream(`\n${checked.closers}`));
   return context.obj([...streams, end] as PDFObject[]);
@@ -224,11 +238,12 @@ function balancePage(
  */
 export function balanceContent(document: PDFDocument): void {
   const walk = new Walk(document);
+  const written: Written = new Map();
   for (const page of document.getPages()) {
     const resources = page.node.Resources();
     if (resources !== undefined) walk.visit(resources, 'resources');
     const before = page.node.get(name('Contents'));
-    const after = balancePage(document, before);
+    const after = balancePage(document, before, written);
     if (after !== undefined && after !== before) page.node.set(name('Contents'), after);
   }
 }

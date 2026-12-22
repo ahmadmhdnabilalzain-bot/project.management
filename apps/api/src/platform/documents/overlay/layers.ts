@@ -73,23 +73,36 @@ interface Found {
   readonly memberships: { holder: PDFDict; key: PDFName; membership: PDFDict }[];
 }
 
+/**
+ * A layer that is listed is given its type where it names none: a viewer that asks for the type
+ * would show what another hides.
+ */
+function typeListed(document: PDFDocument, layers: Iterable<PDFRef>): void {
+  for (const layer of layers) {
+    const dict = document.context.lookup(layer, PDFDict);
+    const type = dict.lookup(name('Type'));
+    if (type === undefined) dict.set(name('Type'), name('OCG'));
+    else if (type !== name('OCG')) throw refused();
+  }
+}
+
 /** The entries by which a viewer treats a dictionary as a layer or a rule about layers. */
 const LAYER_ENTRIES = ['Usage', 'Intent', 'OCGs', 'VE'].map(name);
 
 /**
  * A dictionary used as optional content must say that it is: viewers differ on one that does
- * not, and its `Usage` could show it otherwise on paper.
+ * not. A marked-content property may be any dictionary, so there only one that has the entries
+ * of a layer is refused.
  */
 function assertNoUntypedLayer(key: PDFName, dict: PDFDict): void {
-  const isLayerPlace = key === name('OC') || key === name('Properties');
-  if (!isLayerPlace) return;
+  if (key !== name('OC') && key !== name('Properties')) return;
   const candidates =
-    key === name('Properties') ? dict.values().map((v) => dict.context.lookup(v)) : [dict];
+    key === name('OC') ? [dict] : dict.values().map((value) => dict.context.lookup(value));
   for (const candidate of candidates) {
     if (!(candidate instanceof PDFDict)) continue;
     const type = candidate.lookup(name('Type'));
     if (type === name('OCG') || type === name('OCMD')) continue;
-    if (LAYER_ENTRIES.some((entry) => candidate.has(entry))) throw refused();
+    if (key === name('OC') || LAYER_ENTRIES.some((entry) => candidate.has(entry))) throw refused();
   }
 }
 
@@ -125,6 +138,7 @@ export function fixLayers(document: PDFDocument): number {
   for (const listed of arrayAt(properties, 'OCGs')) {
     if (listed instanceof PDFRef) found.layers.add(listed);
   }
+  typeListed(document, found.layers);
   for (const [, object] of context.enumerateIndirectObjects()) search(document, object, found);
   if (found.layers.size === 0 && found.memberships.length === 0) {
     catalog.delete(name('OCProperties'));

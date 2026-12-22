@@ -106,6 +106,32 @@ describe('a drawing with layers', () => {
     });
   });
 
+  const untyped = (listed: string): Objects => ({
+    ...onePage('/F Do'),
+    1: `<</Type/Catalog/Pages 2 0 R/OCProperties<</OCGs[${listed}]/D<</OFF[${listed}]>>>>>>`,
+    3: '<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]/Resources<</XObject<</F 6 0 R>>>>/Contents 4 0 R>>',
+    5: '<</Name(Draft)>>',
+    6: stream('0 g 0 0 200 200 re f', '/Type/XObject/Subtype/Form/BBox[0 0 200 200]/OC 5 0 R'),
+  });
+
+  it('gives a listed layer its type, so that every viewer hides it', async () => {
+    const { canonical } = await harness.compositor.canonicalize(rawPdf(untyped('5 0 R')));
+    for (const render of Object.values(VIEWS)) {
+      expect(colourAt(await render(canonical, 1), 100, 100)).toBe('white');
+    }
+    const document = await PDFDocument.load(canonical);
+    const properties = document.catalog.lookup(PDFName.of('OCProperties'), PDFDict);
+    const [layer] = properties.lookup(PDFName.of('OCGs'), PDFArray).asArray();
+    const type = document.context.lookup(layer, PDFDict).get(PDFName.of('Type'));
+    expect(type).toBe(PDFName.of('OCG'));
+  });
+
+  it('refuses a layer that is not listed and says nothing of itself', async () => {
+    await expect(harness.compositor.canonicalize(rawPdf(untyped('')))).rejects.toMatchObject({
+      code: 'SOURCE_UNSAFE_CONTENT',
+    });
+  });
+
   it('has something to fix: pdf.js shows the source otherwise on paper than on screen', async () => {
     const source = rawPdf({ ...layered(CONFIG), 4: stream(square('A', 0)) });
     expect(shown(await RENDERERS['pdf.js'](source, 1))[0]).toBe(true);

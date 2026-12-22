@@ -143,6 +143,38 @@ describe('what counts as drawn', () => {
   });
 });
 
+describe('a stream that is used in many places', () => {
+  it('is written again once, however often it is named', async () => {
+    const document = await PDFDocument.create();
+    const { context } = document;
+    const bytes = 'BI /W 1 /H 1 /BPC 8 /CS /G ID a EI';
+    const form = context.register(context.flateStream(bytes, { Subtype: 'Form' }));
+    const names = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`F${String(i)}`, form]));
+    const resources = context.obj({ XObject: names, Pattern: names });
+    document.addPage().node.set(PDFName.of('Resources'), resources);
+
+    balanceContent(document);
+
+    const written = context.lookup(form) as PDFRawStream;
+    const text = Buffer.from(decodePDFRawStream(written).decode()).toString();
+    expect(text).toBe('BI /W 1 /H 1 /BPC 8 /CS /G /F [/AHx] ID 61> EI');
+  });
+
+  it('writes contents that pages share once for all of them', async () => {
+    const document = await PDFDocument.create();
+    const { context } = document;
+    const shared = context.register(context.flateStream('BI /W 1 /H 1 /BPC 8 /CS /G ID a EI'));
+    const pages = [document.addPage(), document.addPage()];
+    for (const page of pages) page.node.set(PDFName.of('Contents'), shared);
+
+    balanceContent(document);
+
+    const [first, second] = pages.map((page) => page.node.get(PDFName.of('Contents')));
+    expect(first).toBe(second);
+    expect(first).not.toBe(shared);
+  });
+});
+
 describe('closing what a page leaves open', () => {
   it.each([
     ['a tiling pattern', 'Pattern', { PatternType: 1 }],

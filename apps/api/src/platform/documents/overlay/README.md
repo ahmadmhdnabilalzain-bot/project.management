@@ -22,6 +22,7 @@ M02-3a, printed by the renderer of ADR-0017) over it. Nothing calls it yet; the 
 | `balance.ts`       | Finds every content stream by the key it is used under, and checks and closes it.        |
 | `content-check.ts` | What a content stream leaves open or restores without having saved it. Tokens only.      |
 | `inline-image.ts`  | Where an image written into a content stream ends.                                       |
+| `inline-entries.ts` | The entries such an image may have, and their forms.                                     |
 | `syntax.ts`        | Characters, strings and values of a content stream.                                      |
 | `page-tree.ts`     | Accepts a page tree only when every reader sees the same pages.                          |
 | `placement.ts`     | Where the overlay goes, for every rotation and crop box. Arithmetic only.                |
