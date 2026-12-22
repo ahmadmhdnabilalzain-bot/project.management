@@ -71,6 +71,17 @@ export class InMemoryAttachmentRepository extends AttachmentRepository {
     return Promise.resolve(row?.tenantId === tenantId ? row : undefined);
   }
 
+  /** The tenants this "database" knows. */
+  readonly tenantIds = new Set<string>([TENANT_A, TENANT_B]);
+
+  tenantExists(tenantId: string): Promise<boolean> {
+    return Promise.resolve(this.tenantIds.has(tenantId));
+  }
+
+  holdsAnyTenant(): Promise<boolean> {
+    return Promise.resolve(this.tenantIds.size > 0);
+  }
+
   findByStorageKey(tenantId: string, storageKey: string): Promise<AttachmentRecord | undefined> {
     return Promise.resolve(
       [...this.rows.values()].find(

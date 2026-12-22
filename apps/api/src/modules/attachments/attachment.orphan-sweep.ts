@@ -2,9 +2,10 @@
  * Removes upload objects nothing will ever use (ADR-0007): pending objects whose upload was never
  * completed, and objects no row refers to. One call examines one batch.
  *
- * Scheduling it is one line in the worker process, keeping the cursor between runs:
+ * `attachment.orphan-sweep.job.ts` schedules it and keeps the cursor between runs.
  *
- *   cursor = (await sweepOrphanedUploads(dependencies, { dryRun: false, cursor })).nextCursor;
+ * It judges only files of a tenant this database knows: pointed at another database, or an empty
+ * one, "no row" would be true of every file in the store.
  *
  * What keeps it away from a running completion:
  * - a pending object with a row is removed only after the sweep has taken the row's completion
@@ -60,7 +61,21 @@ export interface SweepDependencies {
   readonly counter?: TypedCounter<'pm.attachments.orphan_sweep.objects'>;
 }
 
-export type SweepVerdict = 'deleted' | 'wouldDelete' | 'failed' | 'kept' | 'unrecognised';
+export type SweepVerdict =
+  'deleted' | 'wouldDelete' | 'failed' | 'kept' | 'unrecognised' | 'unknownTenant';
+
+/** The database holds no tenant while the store holds files: nothing may be judged by it. */
+export class OrphanSweepRefusedError extends Error {
+  readonly code = 'ORPHAN_SWEEP_NO_TENANT';
+
+  constructor() {
+    super(
+      'The orphan sweep stopped: this database holds no tenant, so it cannot say which files are ' +
+        'unused. Check that DATABASE_URL points at the database of this file store.',
+    );
+    this.name = 'OrphanSweepRefusedError';
+  }
+}
 
 export type SweepReport = Readonly<Record<SweepVerdict | 'examined', number>> & {
   /** Absent once the last key has been examined. */
@@ -70,6 +85,8 @@ export type SweepReport = Readonly<Record<SweepVerdict | 'examined', number>> & 
 interface Sweep extends SweepDependencies {
   readonly dryRun: boolean;
   readonly cutoff: Date;
+  /** One answer per tenant for the whole batch. */
+  readonly tenants: Map<string, boolean>;
 }
 
 export async function sweepOrphanedUploads(
@@ -84,8 +101,16 @@ export async function sweepOrphanedUploads(
     throw new RangeError(`limit must be between 1 and ${String(MAX_BATCH)}`);
   }
   const cutoff = new Date(dependencies.runtime.now().getTime() - minAgeMs);
-  const sweep: Sweep = { ...dependencies, dryRun, cutoff };
-  const report = { examined: 0, deleted: 0, wouldDelete: 0, failed: 0, kept: 0, unrecognised: 0 };
+  const sweep: Sweep = { ...dependencies, dryRun, cutoff, tenants: new Map() };
+  const report = {
+    examined: 0,
+    deleted: 0,
+    wouldDelete: 0,
+    failed: 0,
+    kept: 0,
+    unrecognised: 0,
+    unknownTenant: 0,
+  };
   let cursor = options.cursor;
 
   for (const prefix of PREFIXES) {
@@ -142,6 +167,9 @@ async function judge(
   if (tenantId === undefined) {
     return 'unrecognised';
   }
+  if (!(await isKnownTenant(sweep, tenantId))) {
+    return 'unknownTenant';
+  }
   if (object.lastModified > sweep.cutoff) {
     return 'kept';
   }
@@ -160,6 +188,15 @@ async function judge(
     return held ? 'kept' : 'wouldDelete';
   }
   return (await closeAbandoned(sweep, row)) ? remove(sweep, object.key) : 'kept';
+}
+
+async function isKnownTenant(sweep: Sweep, tenantId: string): Promise<boolean> {
+  const known = sweep.tenants.get(tenantId) ?? (await sweep.repository.tenantExists(tenantId));
+  sweep.tenants.set(tenantId, known);
+  if (!known && !(await sweep.repository.holdsAnyTenant())) {
+    throw new OrphanSweepRefusedError();
+  }
+  return known;
 }
 
 /** Takes the row's completion lease and closes it. False if a completion got there first. */

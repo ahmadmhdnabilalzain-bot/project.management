@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, isNull, lte, or } from 'drizzle-orm';
+import { and, eq, isNull, lte, or, sql } from 'drizzle-orm';
 import { Database } from '../../platform/database/database.js';
-import { attachments } from '../../platform/database/schema/index.js';
+import { attachments, tenants } from '../../platform/database/schema/index.js';
 import type { AttachmentRecord } from './attachment.model.js';
 import type { AttachmentStatus } from './attachment-status.js';
 
@@ -50,6 +50,9 @@ export abstract class AttachmentRepository {
     tenantId: string,
     storageKey: string,
   ): Promise<AttachmentRecord | undefined>;
+  /** Whether this database has the tenant at all, for the orphan sweep. */
+  abstract tenantExists(tenantId: string): Promise<boolean>;
+  abstract holdsAnyTenant(): Promise<boolean>;
   /** `undefined` when the row changed since it was read. */
   abstract transition(change: AttachmentTransition): Promise<AttachmentRecord | undefined>;
   /** `undefined` when someone else holds the row or it changed since it was read. */
@@ -91,6 +94,21 @@ export class DrizzleAttachmentRepository extends AttachmentRepository {
       tx.select().from(attachments).where(eq(attachments.storageKey, storageKey)).limit(1),
     );
     return row;
+  }
+
+  async tenantExists(tenantId: string): Promise<boolean> {
+    const rows = await this.database.withTenant(tenantId, (tx) =>
+      tx.select({ id: tenants.id }).from(tenants).where(eq(tenants.id, tenantId)).limit(1),
+    );
+    return rows.length > 0;
+  }
+
+  /** Through the definer function: row-level security hides every tenant without a scope. */
+  async holdsAnyTenant(): Promise<boolean> {
+    const { rows } = await this.database.client.execute<{ state: string }>(
+      sql`select public.installation_tenant_state() as state`,
+    );
+    return rows[0]?.state !== 'none';
   }
 
   async transition(change: AttachmentTransition): Promise<AttachmentRecord | undefined> {

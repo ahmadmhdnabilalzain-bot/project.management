@@ -85,10 +85,10 @@ afterAll(async () => {
   await postgres.stop();
 });
 
-async function runJob(orphanSweep: SweepMode): Promise<JobSummary> {
+async function runJob(orphanSweep: SweepMode, from: Database = database): Promise<JobSummary> {
   const identity = minio.sweeper;
   const plan = attachmentOrphanSweepJob.create({
-    database,
+    database: from,
     storage: new S3ObjectStorage({ ...minio.config, ...identity, upload: identity }),
     orphanSweep,
     logger: recordingLogger(),
@@ -124,6 +124,14 @@ const statuses = async (): Promise<string[]> => {
 };
 
 describe('the orphan sweep job', () => {
+  it('learns from row-level security which tenants the database knows', async () => {
+    const repository = new DrizzleAttachmentRepository(database);
+
+    await expect(repository.tenantExists(TENANT_B)).resolves.toBe(true);
+    await expect(repository.tenantExists(RECORD_ID)).resolves.toBe(false);
+    await expect(repository.holdsAnyTenant()).resolves.toBe(true);
+  });
+
   it('counts and changes nothing in a dry run', async () => {
     await expect(runJob('dry-run')).resolves.toMatchObject({
       examined: 3,
@@ -147,6 +155,21 @@ describe('the orphan sweep job', () => {
     });
     await expect(stored()).resolves.toEqual([KEPT]);
     await expect(statuses()).resolves.toEqual(['deleted', 'clean']);
+  });
+
+  it('judges nothing by a database that holds no tenant', async () => {
+    // The same store, another database: freshly migrated, nobody in it.
+    const empty = await startMigratedPostgres();
+    try {
+      const other = empty.createAppDatabase(1);
+      await expect(new DrizzleAttachmentRepository(other).holdsAnyTenant()).resolves.toBe(false);
+      await expect(runJob('delete', other)).rejects.toMatchObject({
+        code: 'ORPHAN_SWEEP_NO_TENANT',
+      });
+      await expect(stored()).resolves.toEqual([KEPT]);
+    } finally {
+      await empty.stop();
+    }
   });
 
   it('runs with an identity that can neither read nor write a file', async () => {
