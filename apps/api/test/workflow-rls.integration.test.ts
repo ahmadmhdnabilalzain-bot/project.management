@@ -11,6 +11,7 @@ import {
   IDS,
   inScope,
   joinContract,
+  leaveContract,
   publishTemplate,
   scopeFor,
   seedWorld,
@@ -233,9 +234,7 @@ describe('CON: visible only to participants of the contract', () => {
   });
 
   it('loses sight when the participant leaves the contract', async () => {
-    await postgres.adminPool.query(`delete from contract_party where participant_id = $1`, [
-      IDS.participantConsultant,
-    ]);
+    await leaveContract(postgres, IDS.participantConsultant);
     try {
       expect(await instanceIdsSeenBy(actor.reviewer)).not.toContain(instance.con);
     } finally {
@@ -289,9 +288,7 @@ describe('PRV: a work item is private to its owner organisation', () => {
     );
     expect(Number(own.rows[0]?.n)).toBeGreaterThanOrEqual(1);
     // Owner organisation but not on the contract: nothing.
-    await postgres.adminPool.query(`delete from contract_party where participant_id = $1`, [
-      IDS.participantConsultant,
-    ]);
+    await leaveContract(postgres, IDS.participantConsultant);
     try {
       const rows = await harness.database.withScope(scopeFor(actor.reviewer), (tx) =>
         tx.execute<{ n: string }>(sql`select count(*) as n from con_work_item`),

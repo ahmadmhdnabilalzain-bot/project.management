@@ -33,6 +33,7 @@ const ROLE_NAMES = [
   'pm_timer',
   'pm_workflow_definer',
   'pm_notification_definer',
+  'pm_contract_definer',
 ] as const;
 
 export async function startWorkflowPostgres(): Promise<WorkflowPostgres> {

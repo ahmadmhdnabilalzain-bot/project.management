@@ -47,3 +47,9 @@ export {
   notifications,
   notificationUserSettings,
 } from '../../../modules/platform/notifications/persistence/notification.schema.js';
+export {
+  contract,
+  contractCommercial,
+  contractParty,
+  contractPartyAuthority,
+} from '../../../modules/contracts/persistence/schema.js';

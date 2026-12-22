@@ -13,7 +13,14 @@ export type TextColumnDeclaration =
   | { readonly notFreeText: string };
 
 /** Keyed `table.column`. */
-export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclaration>> = {};
+export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclaration>> = {
+  'contract.kind': { notFreeText: 'one of a fixed set (contract_kind_valid)' },
+  'contract.contract_form': { notFreeText: 'one of a fixed set (contract_form_valid)' },
+  'contract.pricing_basis': { notFreeText: 'one of a fixed set (contract_pricing_basis_valid)' },
+  // P-CON-1 ships no route or writer of these two; the service that adds one (P-CON-2) runs the guard.
+  'contract.reference': { guardedBy: 'contract service (P-CON-2)' },
+  'contract.title': { guardedBy: 'contract service (P-CON-2)' },
+};
 
 /**
  * Columns that existed before this rule and are not yet declared. This list only shrinks: a

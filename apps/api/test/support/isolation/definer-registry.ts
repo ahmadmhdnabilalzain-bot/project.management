@@ -68,4 +68,36 @@ export const DEFINER_REGISTRY: readonly DefinerEntry[] = [
     reason:
       "ADR-0015 D8: the planner learns which of the named people muted a class, within the transaction's tenant; ids only, and nothing where a person is bound.",
   },
+  {
+    signature: 'public.add_contract_party(uuid, uuid, text)',
+    owner: 'pm_contract_definer',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_app', 'pm_migrator'],
+    reason:
+      "ADR-0005 Amendment 4: the only writer of contract parties; the caller is the employer side or the creating transaction, within the transaction's tenant and project.",
+  },
+  {
+    signature: 'public.remove_contract_party(uuid, uuid, text)',
+    owner: 'pm_contract_definer',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_app', 'pm_migrator'],
+    reason:
+      'ADR-0005 Amendment 4: removes a non-contracting role; the same caller rule as add_contract_party.',
+  },
+  {
+    signature: 'public.set_contract_party_authority(uuid, uuid, text, uuid, bigint)',
+    owner: 'pm_contract_definer',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_app', 'pm_migrator'],
+    reason:
+      'ADR-0005 Amendment 4: the only writer of a PMC or PQS delegation; the employer side or the creating transaction.',
+  },
+  {
+    signature: 'public.contract_requires_parties()',
+    owner: 'pm_contract_definer',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_migrator'],
+    reason:
+      'ADR-0005 Amendment 4: the deferred trigger that refuses a contract without an employer and a contractor, whatever the writer may see.',
+  },
 ];

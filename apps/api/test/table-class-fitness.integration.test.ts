@@ -60,8 +60,10 @@ async function probe(
 }
 
 /** The class gate a CON table needs next to its scope policy. */
+const CON_MEMBERSHIP = `exists (select 1 from contract_party c where c.contract_id = notes.contract_id
+   and c.participant_id = nullif(current_setting('app.participant_id', true), '')::uuid)`;
 const conGate = `create policy con_contract_party on ${SCRATCH}.notes as restrictive for all to pm_app
-   using (true) with check (true);`;
+   using (${CON_MEMBERSHIP}) with check (${CON_MEMBERSHIP});`;
 
 const rules = (violations: { rule: string }[]) => violations.map((violation) => violation.rule);
 
@@ -185,8 +187,9 @@ describe('table-class fitness: the rules fire on a bad table', () => {
         tableClass
       ];
       const base = goodTable('notes', columns);
+      const body = tableClass === 'CON' ? CON_MEMBERSHIP : 'true';
       const gate = (name: string, kind: string) =>
-        `create policy ${name} on ${T} as ${kind} for all to pm_app using (true) with check (true);`;
+        `create policy ${name} on ${T} as ${kind} for all to pm_app using (${body}) with check (${body});`;
 
       const none = await probe(base, { [T]: tableClass });
       const wrongName = await probe(`${base}${gate('some_gate', 'restrictive')}`, {
@@ -333,5 +336,54 @@ describe('table-class fitness: mutating the real record_number_counter policy', 
 
   it('is clean again after the restore', async () => {
     await expect(findTableClassViolations(postgres.adminPool)).resolves.toEqual([]);
+  });
+  describe('class CON and money placement', () => {
+    const CON = ', contract_id uuid not null';
+    const T = `${SCRATCH}.notes`;
+    const conTable = goodTable('notes', CON);
+
+    it.each([
+      ['USING (true)', 'using (true) with check (true)'],
+      ['no WITH CHECK on the membership', `using (${CON_MEMBERSHIP}) with check (true)`],
+      [
+        'the participant compared with another setting',
+        `using (${CON_MEMBERSHIP.replace('app.participant_id', 'app.tenant_id')})`,
+      ],
+    ])('flags a membership policy with %s', async (_label, clauses) => {
+      const violations = await probe(
+        `${conTable}create policy con_contract_party on ${T} as restrictive for all to pm_app ${clauses};`,
+        { [T]: 'CON' },
+      );
+
+      expect(rules(violations)).toEqual(['class-con-policy-body']);
+    });
+
+    it('flags a CON row the runtime role can move to another contract', async () => {
+      const violations = await probe(`${conTable}${conGate}grant update on ${T} to pm_app;`, {
+        [T]: 'CON',
+      });
+
+      expect(new Set(rules(violations))).toEqual(new Set(['con-column-updatable']));
+    });
+
+    it.each(['cost_minor bigint', 'currency text'])(
+      'flags %s on a table that is not CON',
+      async (column) => {
+        const violations = await probe(goodTable('notes', `, ${column}`), { [T]: 'WSH' });
+
+        expect(rules(violations)).toEqual(['money-column-outside-con']);
+      },
+    );
+
+    it('flags a write grant on the contract membership', async () => {
+      await postgres.adminPool.query('grant insert on public.contract_party to pm_app');
+      try {
+        const violations = await findTableClassViolations(postgres.adminPool);
+
+        expect(violations.map((violation) => violation.rule)).toEqual(['membership-write-grant']);
+      } finally {
+        await postgres.adminPool.query('revoke insert on public.contract_party from pm_app');
+      }
+    });
   });
 });

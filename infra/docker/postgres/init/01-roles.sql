@@ -49,10 +49,16 @@ CREATE ROLE pm_notification_definer NOLOGIN
   NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
 GRANT pm_notification_definer TO pm_migrator;
 
+-- Owner of the functions that write contract parties (ADR-0005 Amendment 4, RULINGS §6): NOLOGIN,
+-- and it reaches the contract tables and reads participants only.
+CREATE ROLE pm_contract_definer NOLOGIN
+  NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+GRANT pm_contract_definer TO pm_migrator;
+
 SELECT format('ALTER DATABASE %I OWNER TO pm_migrator', current_database()) \gexec
-SELECT format('GRANT CONNECT ON DATABASE %I TO pm_app, pm_relay, pm_timer, pm_notification_definer', current_database()) \gexec
+SELECT format('GRANT CONNECT ON DATABASE %I TO pm_app, pm_relay, pm_timer, pm_notification_definer, pm_contract_definer', current_database()) \gexec
 
 ALTER SCHEMA public OWNER TO pm_migrator;
 -- Defence in depth: only the schema owner may create objects, whatever the server default.
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
-GRANT USAGE ON SCHEMA public TO pm_app, pm_relay, pm_timer, pm_identity, pm_notification_definer;
+GRANT USAGE ON SCHEMA public TO pm_app, pm_relay, pm_timer, pm_identity, pm_notification_definer, pm_contract_definer;

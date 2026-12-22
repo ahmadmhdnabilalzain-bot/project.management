@@ -8,6 +8,7 @@ import {
   type Harness,
   IDS,
   joinContract,
+  leaveContract,
   publishTemplate,
   scopeFor,
   seedWorld,
@@ -142,9 +143,7 @@ describe('the work-item functions', () => {
       );
     } finally {
       await admin(`delete from con_work_item where contract_id = $1`, [IDS.contract]);
-      await admin(`delete from contract_party where participant_id = $1`, [
-        IDS.participantContractor,
-      ]);
+      await leaveContract(postgres, IDS.participantContractor);
     }
   });
 
@@ -193,9 +192,7 @@ describe('the work-item functions', () => {
     await harness.database.withScope(scopeFor(actor.author), (tx) =>
       tx.execute(openItem('con', IDS.contract, stepId)),
     );
-    await admin(`delete from contract_party where participant_id = $1`, [
-      IDS.participantContractor,
-    ]);
+    await leaveContract(postgres, IDS.participantContractor);
     try {
       const closed = await harness.database.withScope(scopeFor(actor.client), (tx) =>
         tx.execute<{ closed: number }>(

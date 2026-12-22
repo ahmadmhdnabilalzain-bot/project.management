@@ -27,10 +27,11 @@ Create these before the first install. The migrations grant to them but do not c
 | `pm_workflow_definer` | owner of the two work-item functions | `NOLOGIN`; `pm_migrator` is a member, so it can hand over ownership |
 | `pm_identity` | owner of the identity lookup function | `NOLOGIN`; `pm_migrator` is a member, so it can hand over ownership |
 | `pm_notification_definer` | owner of the function that tells the planner who muted a class | `NOLOGIN`; `pm_migrator` is a member, so it can hand over ownership |
+| `pm_contract_definer` | owner of the functions that write contract parties | `NOLOGIN`; `pm_migrator` is a member, so it can hand over ownership |
 
 [`infra/neon/01-app-roles.sql`](../../neon/01-app-roles.sql) creates them all with these properties and checks the result. It is written for Neon and uses only standard PostgreSQL 16+: run it with `psql` as an administrator connected to the application database, with `PM_MIGRATOR_PASSWORD`, `PM_APP_PASSWORD` and `PM_RELAY_PASSWORD` in the environment (see the header of the file). A failed migration Job logs the SQLSTATE and the server's message, and names a missing role in `missingRole`.
 
-An existing database gains a new role only when the script is run again. Run it before upgrading to a release that adds one, such as `pm_notification_definer`, or the migration Job fails.
+An existing database gains a new role only when the script is run again. Run it before upgrading to a release that adds one, such as `pm_contract_definer`, or the migration Job fails.
 
 ## Images
 

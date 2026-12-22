@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
+import type pg from 'pg';
 import { AuditWriter } from '../../src/platform/audit/audit-writer.js';
 import type { Database } from '../../src/platform/database/database.js';
 import type { RequestScope } from '../../src/platform/database/scope-transaction.js';
@@ -223,17 +224,100 @@ export function grant(
   );
 }
 
-/** Makes a participant a party to the contract (CON). */
-export function joinContract(
+/** The two contracting parties every test contract has, apart from the participants under test. */
+const CONTRACT_EMPLOYER = 'e1e1e1e1-e1e1-4e1e-8e1e-e1e1e1e1e1e1';
+const CONTRACT_CONTRACTOR = 'e2e2e2e2-e2e2-4e2e-8e2e-e2e2e2e2e2e2';
+
+/** An organisation and its participation, keyed by one id. */
+async function ensureParticipant(
+  client: pg.PoolClient,
+  id: string,
+  partyType: string,
+  projectId: string,
+): Promise<void> {
+  await client.query(
+    `insert into organisations (id, tenant_id, legal_name_en, party_types)
+     values ($1, $2, 'Workflow contract party', array[$3]) on conflict (id) do nothing`,
+    [id, IDS.tenantA, partyType],
+  );
+  await client.query(
+    `insert into participants (id, tenant_id, project_id, organisation_id, party_type, status)
+     values ($1, $2, $3, $1, $4, 'active') on conflict do nothing`,
+    [id, IDS.tenantA, projectId, partyType],
+  );
+}
+
+/**
+ * Makes a participant a party to the contract (CON), creating the contract on first use. The
+ * engine's tests need only the membership, so the superuser writes it, with the scope settings the
+ * contract triggers require; `pm_app` writes it only through the party functions (test/contracts).
+ */
+export async function joinContract(
   postgres: WorkflowPostgres,
   participantId: string,
   contractId: string = IDS.contract,
   projectId: string = IDS.projectA1,
-): Promise<unknown> {
-  return postgres.adminPool.query(
-    `insert into contract_party (tenant_id, project_id, contract_id, participant_id) values ($1, $2, $3, $4)`,
-    [IDS.tenantA, projectId, contractId, participantId],
-  );
+): Promise<void> {
+  const client = await postgres.adminPool.connect();
+  try {
+    await client.query('begin');
+    await client.query(
+      `select set_config('app.tenant_id', $1, true), set_config('app.project_id', $2, true),
+              set_config('app.participant_id', $3, true)`,
+      [IDS.tenantA, projectId, CONTRACT_EMPLOYER],
+    );
+    await ensureParticipant(client, CONTRACT_EMPLOYER, 'developer', projectId);
+    await ensureParticipant(client, CONTRACT_CONTRACTOR, 'main_contractor', projectId);
+    await ensureParticipant(client, participantId, 'lead_consultant', projectId);
+    await client.query(
+      `insert into contract (id, tenant_id, project_id, kind, reference, created_by_participant_id)
+       values ($1, $2, $3, 'main', $4, $5) on conflict (id) do nothing`,
+      [contractId, IDS.tenantA, projectId, `CTR-${contractId}`, CONTRACT_EMPLOYER],
+    );
+    for (const [participant, role] of [
+      [CONTRACT_EMPLOYER, 'employer'],
+      [CONTRACT_CONTRACTOR, 'contractor'],
+      [participantId, 'administrator'],
+    ]) {
+      await client.query(
+        `insert into contract_party (tenant_id, project_id, contract_id, participant_id, role)
+         values ($1, $2, $3, $4, $5) on conflict do nothing`,
+        [IDS.tenantA, projectId, contractId, participant, role],
+      );
+    }
+    await client.query('commit');
+  } catch (error) {
+    await client.query('rollback');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+/** Ends a participant's membership of every contract of the project, under the scope the triggers require. */
+export async function leaveContract(
+  postgres: WorkflowPostgres,
+  participantId: string,
+  projectId: string = IDS.projectA1,
+): Promise<void> {
+  const client = await postgres.adminPool.connect();
+  try {
+    await client.query('begin');
+    await client.query(
+      `select set_config('app.tenant_id', $1, true), set_config('app.project_id', $2, true)`,
+      [IDS.tenantA, projectId],
+    );
+    await client.query(`delete from contract_party where participant_id = $1 and project_id = $2`, [
+      participantId,
+      projectId,
+    ]);
+    await client.query('commit');
+  } catch (error) {
+    await client.query('rollback');
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 export async function publishTemplate(
