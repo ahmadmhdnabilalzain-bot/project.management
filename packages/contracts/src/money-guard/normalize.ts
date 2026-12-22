@@ -107,12 +107,13 @@ function mapFolded(code: number, original: string): string {
 }
 
 /**
- * With `fold`, compatibility folding (NFKC) first, so superscript and mathematical digits and
- * letters and Arabic presentation forms read as the plain characters a person sees.
+ * Compatibility folding (NFKC) reads superscript and mathematical digits, and punctuation, as
+ * the plain characters a person sees. A character that folds to LETTERS is folded only with
+ * `foldLetters`, because a letter made this way can glue onto a code and hide it.
  */
-function mapCodePoint(code: number, original: string, fold: boolean): string {
-  const folded = fold && code !== RIAL_SIGN ? original.normalize('NFKC') : original;
-  if (folded === original) {
+function mapCodePoint(code: number, original: string, foldLetters: boolean): string {
+  const folded = code === RIAL_SIGN ? original : original.normalize('NFKC');
+  if (folded === original || (!foldLetters && LETTER.test(folded))) {
     return mapFolded(code, original);
   }
   return Array.from(folded, (part) => mapFolded(part.codePointAt(0) ?? 0, part)).join('');
@@ -121,7 +122,7 @@ function mapCodePoint(code: number, original: string, fold: boolean): string {
 /** True when folding can change what the guard reads. */
 export const hasCompatibilityForms = (input: string): boolean => input.normalize('NFKC') !== input;
 
-export function normaliseForMoneyScan(input: string, fold = false): NormalisedText {
+export function normaliseForMoneyScan(input: string, foldLetters = false): NormalisedText {
   // Collected in an array: reading the end of a growing string re-flattens it, which is quadratic.
   const units: string[] = [];
   const starts: number[] = [];
@@ -134,7 +135,7 @@ export function normaliseForMoneyScan(input: string, fold = false): NormalisedTe
   let index = 0;
   let invisibleSeen = false;
   for (const character of input) {
-    const mapped = mapCodePoint(character.codePointAt(0) ?? 0, character, fold);
+    const mapped = mapCodePoint(character.codePointAt(0) ?? 0, character, foldLetters);
     const end = index + character.length;
     const last = units.at(-1) ?? '';
     if (mapped === '') {

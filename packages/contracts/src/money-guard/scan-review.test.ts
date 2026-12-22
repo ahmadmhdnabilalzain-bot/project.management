@@ -34,12 +34,17 @@ describe('amounts written in ordinary ways', () => {
 });
 
 describe('folding compatibility characters never hides a code', () => {
-  it.each(['500 AED\u1d43', '\u00aaAED 500', 'x\u2122AED 500', '500 AED\u2460'])(
-    'still refuses %j',
-    (text) => {
-      expect(scanForMoney(text).clean).toBe(false);
-    },
-  );
+  it.each([
+    '500 AED\u1d43',
+    '\u00aaAED 500',
+    'x\u2122AED 500',
+    '500 AED\u2460',
+    '\u2075\u2070\u2070 AED\u2122',
+    'AED\u1d43 \u2075\u2070\u2070',
+    '\u00aaAED \u2075\u2070\u2070',
+  ])('still refuses %j', (text) => {
+    expect(scanForMoney(text).clean).toBe(false);
+  });
 });
 
 describe('a line break never joins a number and a currency', () => {

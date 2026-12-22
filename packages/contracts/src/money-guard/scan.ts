@@ -172,8 +172,9 @@ export function createMoneyScanner(
     }
     return { clean: false, match: { ruleId: best.ruleId, start, end } };
   };
-  // Two readings, and either one refuses. Folding reveals a superscript amount, but it can also
-  // glue a letter onto a code ("AED" before a superscript "a"), which only the plain one sees.
+  // Two readings, and either one refuses. Both fold digits. Only the second folds characters into
+  // letters (mathematical capitals, Arabic presentation forms), which can also glue a letter onto
+  // a code ("AED" before a superscript "a") that the first one still sees.
   return (text: string): MoneyScanResult => {
     if (text.length > MONEY_GUARD_MAX_LENGTH) {
       return { clean: false, match: { ruleId: TOO_LONG_RULE, start: 0, end: text.length } };
