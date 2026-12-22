@@ -27,8 +27,8 @@ const checkMs = process.argv[4];
 const options = checkMs === undefined ? {} : { installationCheckIntervalMs: Number(checkMs) };
 
 if (process.argv[2] === 'relay') {
-  runRelay([recorder], options);
+  runRelay(() => [recorder], options);
 } else {
   // `demo-worker` is the one demo process: the worker with the relay inside it.
-  runWorker([recorder], process.argv[2] === 'demo-worker' ? ['--with-relay'] : []);
+  runWorker(() => [recorder], process.argv[2] === 'demo-worker' ? ['--with-relay'] : [], options);
 }

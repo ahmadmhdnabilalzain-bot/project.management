@@ -182,14 +182,27 @@ tfoot td {
 .item-comment[open] summary {
   display: none;
 }
-.item-comment textarea {
-  width: 100%;
-  font: inherit;
+.item-comment .field {
+  margin-top: 4px;
+}
+.why summary {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  cursor: pointer;
+  list-style: none;
+}
+.why summary::-webkit-details-marker {
+  display: none;
+}
+.why summary .icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.why p {
   color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface);
-  padding: 8px 10px;
 }
 .act:disabled {
   background: transparent;
@@ -654,7 +667,7 @@ button:disabled {
     ) {
     padding-bottom: calc(min(60vh, 500px) + 16px);
   }
-  .site table {
+  .site .card table {
     display: table !important;
   }
   .segmented label {
