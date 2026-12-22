@@ -327,8 +327,10 @@ api node dist/modules/auth-session/cli/rotate-session-key.js <tenant uuid>
 Then restart the API (`docker compose restart <api service>`, or
 `kubectl rollout restart deploy/<release>-pm-platform-api`).
 
-Do not trim old versions while a backup may need them (ADR-0019 D5.3). Take a snapshot afterwards.
-Both commands write audit events.
+Do not trim old versions while a backup may need them (ADR-0019 D5.3). Right after a rotation,
+before new person data is wrapped (rotate at a quiet hour), check that `rewrap-keys.js` finished, so
+that every key has its escrow copy, and take a fresh store snapshot: an older snapshot lacks the new
+version. Both commands write audit events.
 
 ## 8. Escrow and canary
 
