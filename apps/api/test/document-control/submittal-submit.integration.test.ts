@@ -22,6 +22,7 @@ import {
 } from './submittal-submit.fixture.js';
 
 const STALE_VERSION = 7;
+const HTTP_BAD_REQUEST = 400;
 const HTTP_CONFLICT = 409;
 const HTTP_UNPROCESSABLE = 422;
 
@@ -74,7 +75,7 @@ describe('sending a submittal for review', () => {
 
     await expect(send(submittalId)).rejects.toMatchObject({
       code: 'VALIDATION_FAILED',
-      status: HTTP_UNPROCESSABLE,
+      status: HTTP_BAD_REQUEST,
       fieldErrors: expect.arrayContaining(
         [
           'disciplineCode',
