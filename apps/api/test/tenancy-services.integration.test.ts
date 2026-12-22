@@ -322,6 +322,37 @@ describe('tenancy services against the real database', () => {
     });
   });
 
+  it('lets a company log in where it may, and gives nothing on a project where it is on record only', async () => {
+    const users = usersService();
+    const organisation = await organisationsService().create(contextA, {
+      legalNameEn: 'Two Hats LLC',
+      partyTypes: ['main_contractor', 'domestic_subcontractor'],
+    });
+    const person = await createLinkedUser(
+      users,
+      contextA,
+      'Hadi',
+      'c1c1c1c1-0000-4000-8000-0000000000bc',
+    );
+    await users.addMembership(contextA, { userId: person.id, organisationId: organisation.id });
+    const participant = await participantsService().invite(contextA, {
+      projectId: A.project,
+      organisationId: organisation.id,
+      partyType: 'domestic_subcontractor',
+    });
+
+    expect(participant.accessMode).toBe('record_only');
+    await expect(
+      membersService().addMember(contextA, { participantId: participant.id, userId: person.id }),
+    ).rejects.toMatchObject({ rule: 'RECORD_ONLY_PARTICIPANT' });
+    // No seat means no role and no scope on the project: nothing to see.
+    const seats = await adminPool.query<{ count: string }>(
+      'select count(*) from project_members where user_id = $1',
+      [person.id],
+    );
+    expect(seats.rows[0]?.count).toBe('0');
+  });
+
   it('tenant B cannot invite tenant A organisations or projects (ids in the body: 422, never 404)', async () => {
     await expect(
       participantsService().invite(contextB, {

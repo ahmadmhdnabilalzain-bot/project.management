@@ -15,6 +15,7 @@ import {
   SPECIALISMS,
   SPECIALISMS_BY_TYPE,
 } from './party-catalogue.js';
+import type { PartyType } from './party-catalogue.js';
 import { inviteParticipantSchema } from './index.js';
 
 const ID = '00000000-0000-4000-8000-000000000001';
@@ -199,6 +200,51 @@ describe('party catalogue v2', () => {
     });
   });
 
+  // L-061 made these types record-only. The demo seed and its checker still give them a login until
+  // the seed slice changes both. Each exemption is named, and the test below fails once one is no
+  // longer needed, so none can stay behind.
+  const CHECKER_STILL_GIVES_LOGIN: readonly PartyType[] = [
+    'nominated_subcontractor',
+    'domestic_subcontractor',
+    'supplier',
+    'manpower_agency',
+  ];
+  const SEED_STILL_GIVES_LOGIN: Readonly<Record<string, readonly string[]>> = {
+    'nsc-sentinel-vision': ['u-lucia', 'u-zaid', 'u-petra'],
+    'nsc-skyhollow-lifts': ['u-emeka', 'u-bettina'],
+    'dom-meadowlark-ceilings': ['u-karim', 'u-joon'],
+    'dom-emberline-fire': ['u-hamid', 'u-ilse'],
+    'dom-quillon-hvac': ['u-dario', 'u-nuru'],
+    'dom-bluewren-plumbing': ['u-selim', 'u-tamsin'],
+    'dom-amberfield-boards': ['u-rafael', 'u-yara'],
+    'dom-glasswing-facade': ['u-anselm', 'u-farida'],
+    'dom-tidemark-wp': ['u-oskar', 'u-wanjiru'],
+  };
+
+  it('names every record-only company and persona the demo seed still gives a login', () => {
+    const source = readFileSync(
+      fileURLToPath(new URL('../../../../docs/design/demo-seed/02-parties.yaml', import.meta.url)),
+      'utf8',
+    );
+    // One block per list entry: companies and personas both start with `  - id:`.
+    const blocks = source.split(/^ {2}- id: /m).slice(1);
+    const field = (block: string, name: string) =>
+      new RegExp(`^ {4}${name}: '([^']+)'`, 'm').exec(block)?.[1];
+    const idOf = (block: string) => /^'([^']+)'/.exec(block)?.[1] ?? '';
+    const companies = blocks.filter(
+      (block) =>
+        CHECKER_STILL_GIVES_LOGIN.includes(field(block, 'party_type') as PartyType) &&
+        field(block, 'access_mode') === 'user',
+    );
+    const found = Object.fromEntries(
+      companies
+        .map(idOf)
+        .map((id) => [id, blocks.filter((block) => field(block, 'company') === id).map(idOf)]),
+    );
+
+    expect(found).toEqual(SEED_STILL_GIVES_LOGIN);
+  });
+
   it('agrees with the demo seed checker on class and tier for every type it knows', () => {
     const source = readFileSync(
       fileURLToPath(new URL('../../../../scripts/check_demo_seed.py', import.meta.url)),
@@ -208,14 +254,6 @@ describe('party catalogue v2', () => {
       ...source.matchAll(/^\s+"([a-z_]+)": \("([a-z]+)", "([a-z]+)", "(user|record)", "R\d"\),$/gm),
     ];
     expect(rows.length).toBeGreaterThan(10);
-    // L-061 made these record-only. The seed checker and the seed still give them `user` mode and
-    // personas until the seed slice changes both.
-    const seedStillGivesLogin = new Set([
-      'nominated_subcontractor',
-      'domestic_subcontractor',
-      'supplier',
-      'manpower_agency',
-    ]);
     for (const [, type, cls, tier, mode] of rows) {
       // L-055 removed `escrow_bank`. The seed checker and the seed still carry it until the seed owner
       // drops it, so it is the one type the checker may have and the catalogue may not.
@@ -226,7 +264,10 @@ describe('party catalogue v2', () => {
       expect(partyClassOf(known), `${known} class`).toBe(cls);
       expect(partyTierOf(known), `${known} tier`).toBe(tier);
       // The seed's R1 mode: `record` is the contract's record_only, and a seed `user` type allows login.
-      if (seedStillGivesLogin.has(known)) continue;
+      if (CHECKER_STILL_GIVES_LOGIN.includes(known)) {
+        expect(mode, `${known} no longer needs its exemption: remove it`).toBe('user');
+        continue;
+      }
       expect(
         isAccessModeAllowed(known, mode === 'record' ? 'record_only' : 'user'),
         `${known} mode`,

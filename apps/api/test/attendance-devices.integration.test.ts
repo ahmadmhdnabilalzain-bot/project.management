@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { sql } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   AttendanceDeviceError,
   DeviceAuthenticationError,
@@ -393,6 +393,116 @@ describe('organisation scope against the real database', () => {
     await expect(
       devices.suspend(APPROVE_A, PROJECT_A1, subDevice.device.id, 2, 'other'),
     ).resolves.toMatchObject({ status: 'suspended', ownerOrgId: ORG_A_SUB });
+  });
+});
+
+describe("a record-only organisation's devices and the database", () => {
+  const OTHER = 'a7a7a7a7-7a7a-47a7-87a7-a7a7a7a7a7a7';
+  let device: string;
+
+  beforeAll(async () => {
+    await fixture.adminExec(
+      `insert into organisations (id, tenant_id, legal_name_en, party_types)
+       values ($1, $2, 'Org A enabling', '{enabling_contractor}')`,
+      [OTHER, TENANT_A],
+    );
+    await fixture.adminExec(
+      `insert into participants (tenant_id, project_id, organisation_id, party_type, access_mode, status)
+       values ($1, $2, $3, 'enabling_contractor', 'user', 'active')`,
+      [TENANT_A, PROJECT_A1, OTHER],
+    );
+  });
+
+  /** A device write as the runtime role, past every check of the service. */
+  const suspendAs = (partyOrgId: string | undefined) =>
+    database.withScope(
+      {
+        tenantId: TENANT_A,
+        projectId: PROJECT_A1,
+        ...(partyOrgId === undefined ? {} : { partyOrgId }),
+      },
+      (tx) =>
+        tx.execute(sql`update attendance_devices set status = 'suspended',
+        suspended_by = ${APPROVER_A}, suspended_at = now(), suspend_reason = 'other'
+        where id = ${device}`),
+    );
+
+  beforeEach(async () => {
+    const enrolled = await devices.enrol(ENROL_A, PROJECT_A1, {
+      ownerOrganisationId: ORG_A_SUB,
+      clientId: clientId(),
+      name: 'Sub turnstile',
+      kind: 'turnstile',
+      locationId: locationA,
+      ...ENROL_BASE,
+    });
+    device = enrolled.device.id;
+    await devices.approve(APPROVE_A, PROJECT_A1, device, 1);
+  });
+
+  it.each([
+    ['another contractor', OTHER],
+    ['an organisation that is not on the project', ORG_B],
+    ['no organisation', undefined],
+  ])('refuses a write by %s', async (_name, acting) => {
+    await expect(failureMessage(suspendAs(acting))).resolves.toBe(
+      'the acting organisation may not manage this device',
+    );
+  });
+
+  it('lets the main contractor write, and ends the right when it leaves the project', async () => {
+    await expect(suspendAs(ORG_A)).resolves.toBeDefined();
+    await fixture.adminExec(
+      `update participants set status = 'suspended' where project_id = $1 and organisation_id = $2`,
+      [PROJECT_A1, ORG_A],
+    );
+    try {
+      await expect(failureMessage(suspendAs(ORG_A))).resolves.toBe(
+        'the acting organisation may not manage this device',
+      );
+      await expect(devices.revoke(APPROVE_A, PROJECT_A1, device, 3, 'other')).rejects.toMatchObject(
+        { status: 404 },
+      );
+    } finally {
+      await fixture.adminExec(
+        `update participants set status = 'active' where project_id = $1 and organisation_id = $2`,
+        [PROJECT_A1, ORG_A],
+      );
+    }
+  });
+
+  it('refuses the main contractor for an organisation that has its own login', async () => {
+    await expect(
+      devices.enrol(ENROL_A, PROJECT_A1, {
+        ownerOrganisationId: OTHER,
+        clientId: clientId(),
+        name: 'X',
+        kind: 'card_reader',
+        locationId: locationA,
+        ...ENROL_BASE,
+      }),
+    ).rejects.toMatchObject({ status: 422 });
+  });
+
+  it('says why when the project has no main contractor', async () => {
+    await fixture.adminExec(
+      `insert into participants (tenant_id, project_id, organisation_id, party_type, access_mode, status)
+       values ($1, $2, $3, 'domestic_subcontractor', 'record_only', 'active')`,
+      [TENANT_A, PROJECT_A2, ORG_A_SUB],
+    );
+    await expect(
+      devices.enrol(ENROL_A, PROJECT_A2, {
+        ownerOrganisationId: ORG_A_SUB,
+        clientId: clientId(),
+        name: 'X',
+        kind: 'card_reader',
+        locationId: locationA2,
+        ...ENROL_BASE,
+      }),
+    ).rejects.toMatchObject({
+      status: 422,
+      message: expect.stringContaining('no main contractor') as string,
+    });
   });
 });
 

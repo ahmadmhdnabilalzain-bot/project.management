@@ -109,9 +109,9 @@ describe('the party catalogue migration maps the old ids onto the v2 catalogue',
     // FORCE ROW LEVEL SECURITY was lifted for the data fix and must be back.
     const force = await superuser.query<{ relname: string; relforcerowsecurity: boolean }>(
       `select relname, relforcerowsecurity from pg_class
-        where relname in ('participants', 'organisations', 'project_members')`,
+        where relname in ('participants', 'organisations', 'project_members', 'memberships')`,
     );
-    expect(force.rows.map((r) => r.relforcerowsecurity)).toEqual([true, true, true]);
+    expect(force.rows.map((r) => r.relforcerowsecurity)).toEqual([true, true, true, true]);
     await owner.end();
     await superuser.end();
   });
@@ -158,6 +158,37 @@ describe('the party catalogue migration maps the old ids onto the v2 catalogue',
       `select party_type from participants`,
     );
     expect(left.rows).toEqual([{ party_type: 'subcontractor' }]);
+    await owner.end();
+    await superuser.end();
+  });
+
+  it('stops when a user belongs to an organisation that becomes record-only', async () => {
+    const { owner, superuser } = await server.database(
+      'pm_legacy_member',
+      PARTY_MIGRATION.stopBefore,
+    );
+    const organisation = '7c000000-0000-4000-8000-0000000000c1';
+    const user = '7c000000-0000-4000-8000-0000000000c2';
+    await superuser.query(`insert into tenants (id, name) values ($1, 'Member tenant')`, [
+      OLD_TENANT,
+    ]);
+    await superuser.query(
+      `insert into organisations (id, tenant_id, legal_name_en, party_types)
+       values ($1, $2, 'Member', '{supplier,subcontractor}')`,
+      [organisation, OLD_TENANT],
+    );
+    await superuser.query(
+      `insert into users (id, tenant_id, display_name) values ($1, $2, 'Member')`,
+      [user, OLD_TENANT],
+    );
+    await superuser.query(
+      `insert into memberships (tenant_id, user_id, organisation_id) values ($1, $2, $3)`,
+      [OLD_TENANT, user, organisation],
+    );
+
+    await expect(applyUnit(owner, PARTY_MIGRATION)).rejects.toThrow(/becomes record-only/);
+    const left = await superuser.query<{ count: string }>('select count(*) from memberships');
+    expect(left.rows).toEqual([{ count: '1' }]);
     await owner.end();
     await superuser.end();
   });

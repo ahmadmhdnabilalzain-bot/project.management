@@ -32,6 +32,8 @@ const OTHER_SUB = '33333333-3333-4333-8333-333333333333';
 const OUTSIDER = '44444444-4444-4444-8444-444444444444';
 const BASE = `/api/v1/projects/${PROJECT}/attendance-devices`;
 
+const OTHER_PROJECT = 'ddddddd2-dddd-4ddd-8ddd-ddddddddddd2';
+
 function principal(
   userSuffix: number,
   orgId: string,
@@ -56,6 +58,11 @@ const PEOPLE = {
   mainSecurity: principal(3, MAIN, 'contractor', 'security_supervisor'),
   outsiderSecurity: principal(6, OUTSIDER, 'contractor', 'security_supervisor'),
   outsiderHr: principal(9, OUTSIDER, 'contractor', 'hr_officer'),
+  // The subcontractor's company, with a role on another project only.
+  elsewhere: {
+    ...principal(10, SUB, 'contractor'),
+    assignments: [{ roleId: 'hr_officer', scope: { level: 'project', projectId: OTHER_PROJECT } }],
+  },
   nobody: principal(7, MAIN, 'contractor'),
   outsiderManager: principal(8, OUTSIDER, 'contractor', 'project_manager'),
 } as const;
@@ -104,9 +111,9 @@ beforeEach(() => {
   repository.locations.add(LOCATION);
   for (const org of [MAIN, SUB, OTHER_SUB, OUTSIDER]) repository.organisations.add(org);
   repository.parties = [
-    { organisationId: MAIN, partyType: 'main_contractor' },
-    { organisationId: SUB, partyType: 'domestic_subcontractor' },
-    { organisationId: OTHER_SUB, partyType: 'domestic_subcontractor' },
+    { organisationId: MAIN, partyType: 'main_contractor', accessMode: 'user' },
+    { organisationId: SUB, partyType: 'domestic_subcontractor', accessMode: 'record_only' },
+    { organisationId: OTHER_SUB, partyType: 'domestic_subcontractor', accessMode: 'record_only' },
   ];
 });
 
@@ -198,6 +205,16 @@ describe('list and get follow one visibility rule', () => {
 
     expect((await get('nobody')).statusCode).toBe(404);
     expect((await get('nobody', `/${id}`)).statusCode).toBe(404);
+  });
+});
+
+/** A company can be on record only here and log in on another project: that login sees nothing here. */
+describe('a person whose company is on record only on this project', () => {
+  it('sees no device of the company, in the list or by id', async () => {
+    const id = await enrol('mainHr', SUB);
+
+    expect((await get('elsewhere')).statusCode).toBe(404);
+    expect((await get('elsewhere', `/${id}`)).statusCode).toBe(404);
   });
 });
 

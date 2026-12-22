@@ -51,53 +51,53 @@ proves it against Postgres (25 decide-versus-recall races, exactly one winner, n
 
 ## One record, one chain of instances
 
-* At most one instance of a record is not closed. Closed is terminal: no command and no SQL changes
+- At most one instance of a record is not closed. Closed is terminal: no command and no SQL changes
   the row (a trigger refuses the update).
-* A new revision after a close calls `submit` with `previousInstanceId`, the latest closed instance.
+- A new revision after a close calls `submit` with `previousInstanceId`, the latest closed instance.
   The chain has one first instance and each instance has at most one successor.
-* `systemWithdraw` closes an open or returned instance for the owning module, with a reason from
+- `systemWithdraw` closes an open or returned instance for the owning module, with a reason from
   `WORKFLOW_SYSTEM_WITHDRAW_REASONS`. It takes no actor and checks no permission, so the module
   authorises the person first and records them in its own audit event.
-* `submit` takes an optional `submitter` for when the person acting is not the one the instance is
+- `submit` takes an optional `submitter` for when the person acting is not the one the instance is
   for (a reassignment keeps the raiser as submitter).
 
 ## Rules worth knowing before you call the service
 
-* **Resubmission** runs on the **then-current published** template version (ADR-0014 D3); the caller
+- **Resubmission** runs on the **then-current published** template version (ADR-0014 D3); the caller
   cannot name an older one. Only a member of the submitting organisation may resubmit (`FORBIDDEN`
   otherwise), and recall and withdraw need the submitter themselves.
-* **Signatures**: a decision that carries `signatureEventId` is checked by the `SignatureVerifier`
+- **Signatures**: a decision that carries `signatureEventId` is checked by the `SignatureVerifier`
   port (actor, step, cycle, unused; a missing or hidden event is `REFERENCE_INVALID`). With no
   verifier configured the decision is refused, never trusted. A unique index also lets a signature
   event sign one decision only. The signature service itself lands with U-14.
-* **Commercial block**: accepted only for a record of class CON.
+- **Commercial block**: accepted only for a record of class CON.
 
 ## Troubleshooting
 
-* **`PREVIOUS_INSTANCE_REQUIRED`, `PREVIOUS_INSTANCE_NOT_CLOSED`,
+- **`PREVIOUS_INSTANCE_REQUIRED`, `PREVIOUS_INSTANCE_NOT_CLOSED`,
   `PREVIOUS_INSTANCE_ALREADY_FOLLOWED`, `INSTANCE_ALREADY_OPEN`** on `submit`: read the chain with
   `select id, status, previous_instance_id from workflow_instance_all where record_type = $1 and
-  record_id = $2` (inside `withScope`). Name the one closed row that nothing points back to.
-* **`PREVIOUS_INSTANCE_CONTRACT_MISMATCH`**: the record moved to another contract since the named
+record_id = $2` (inside `withScope`). Name the one closed row that nothing points back to.
+- **`PREVIOUS_INSTANCE_CONTRACT_MISMATCH`**: the record moved to another contract since the named
   instance closed.
-* **`..._parent_open`** (database error): something wrote a step, decision or timer of a closed, or
+- **`..._parent_open`** (database error): something wrote a step, decision or timer of a closed, or
   hidden, instance. `InstanceRepository.save` therefore writes the instance row last.
-* **Why was it withdrawn?** `close_reason_code` on the instance, set only for a system withdrawal.
-* **`INSTANCE_CLOSED`**: `systemWithdraw` on an instance that is already closed.
-* **`STEP_NOT_OPEN` (409)**: the step is not open (decided, cancelled, or never opened) or the instance
+- **Why was it withdrawn?** `close_reason_code` on the instance, set only for a system withdrawal.
+- **`INSTANCE_CLOSED`**: `systemWithdraw` on an instance that is already closed.
+- **`STEP_NOT_OPEN` (409)**: the step is not open (decided, cancelled, or never opened) or the instance
   is closed or returned. Look at `workflow_step.status` and `workflow_instance.status`.
-* **`STALE_VERSION` (409)**: the `row_version` the caller sent no longer matches. Compare it with
+- **`STALE_VERSION` (409)**: the `row_version` the caller sent no longer matches. Compare it with
   `workflow_instance.row_version` or `workflow_step.row_version`.
-* **404 on a record you can see in the admin database**: a class policy hides it from this caller. Check
+- **404 on a record you can see in the admin database**: a class policy hides it from this caller. Check
   `record_party_grant` (GRT) or `contract_party` (CON) for the caller's organisation or participant, and
   that the transaction was opened with `withScope`, not `withTenant`.
-* **A timer that never fires**: `select * from workflow_timer where status = 'pending'`. The tick lists
+- **A timer that never fires**: `select * from workflow_timer where status = 'pending'`. The tick lists
   only rows with `fire_at <= now()`. A timer whose scope lost access to its instance stays pending and is
   reported as `no_access`; fix the grant or contract membership.
-* **No notification arrived**: the engine sends none. Look for the event in `outbox_event`
+- **No notification arrived**: the engine sends none. Look for the event in `outbox_event`
   (`workflow.step_opened.v1`, ...) and then at the ADR-0015 planner.
-* **No event for a commercial instance**: by design in slice 1, see the PR notes.
-* A `permission denied` on `work_item` means a code path tried to write it directly. Use
+- **No event for a commercial instance**: by design in slice 1, see the PR notes.
+- A `permission denied` on `work_item` means a code path tried to write it directly. Use
   `WorkItemGateway`.
 
 ## Running the integration tests without Docker

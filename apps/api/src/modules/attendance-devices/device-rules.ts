@@ -1,4 +1,4 @@
-import { partyClassOf, type PartyType } from '@pm/contracts';
+import type { AccessMode, PartyType } from '@pm/contracts';
 import { createHash } from 'node:crypto';
 import { canonicalizeJson } from '@pm/contracts';
 import type {
@@ -61,14 +61,16 @@ export function assertCanRevoke(device: DeviceLifecycleState): void {
 export interface ProjectParty {
   readonly organisationId: string;
   readonly partyType: PartyType;
+  readonly accessMode: AccessMode;
 }
 
 /**
- * The organisations whose devices `orgId` manages beyond its own: the project's record-only
- * subcontractors, and only when `orgId` is its **main** contractor (RULINGS §12: not an enabling
- * contractor). An organisation that is also a contractor there logs in and is nobody's
- * subcontractor for this purpose. Participants carry no parent yet, so every main contractor on the
- * project oversees every subcontractor; contract parties narrow it (P-CON-1).
+ * The organisations whose devices `orgId` manages beyond its own: those on record only on this
+ * project (every participation of theirs is record-only, at any tier), and only when `orgId` is the
+ * project's **main** contractor (RULINGS §12: not an enabling contractor; §14). `parties` are the
+ * project's active participants, so the right ends when either side leaves. Participants carry no
+ * parent yet, so every main contractor on the project oversees them; contract parties narrow it
+ * (P-CON-1). The database repeats this rule in the trigger `attendance_device_acting_organisation`.
  */
 export function overseenOrgIds(
   parties: readonly ProjectParty[],
@@ -80,16 +82,19 @@ export function overseenOrgIds(
   if (!isMain) {
     return new Set();
   }
-  const contractors = new Set(
-    parties
-      .filter((party) => partyClassOf(party.partyType) === 'contractor')
-      .map((party) => party.organisationId),
+  const withLogin = new Set(
+    parties.filter((party) => party.accessMode === 'user').map((party) => party.organisationId),
   );
-  return new Set(
-    parties
-      .filter((party) => partyClassOf(party.partyType) === 'subcontractor')
-      .map((party) => party.organisationId)
-      .filter((organisationId) => !contractors.has(organisationId)),
+  return new Set(parties.map((party) => party.organisationId).filter((id) => !withLogin.has(id)));
+}
+
+/** True when `orgId` is on record only here and the project has no main contractor to act for it. */
+export function hasNobodyToManage(parties: readonly ProjectParty[], orgId: string): boolean {
+  const own = parties.filter((party) => party.organisationId === orgId);
+  return (
+    own.length > 0 &&
+    own.every((party) => party.accessMode === 'record_only') &&
+    !parties.some((party) => party.partyType === 'main_contractor')
   );
 }
 
