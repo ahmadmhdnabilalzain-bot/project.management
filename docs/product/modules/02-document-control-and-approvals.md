@@ -291,8 +291,8 @@ stateDiagram-v2
     [*] --> Draft
     Draft --> Submitted: Contractor submits
     Submitted --> Contractor_check: Contractor document controller checks completeness
-    Contractor_check --> Returned_incomplete: Contractor rejects subcontractor package
-    Returned_incomplete --> Draft: Subcontractor revises
+    Contractor_check --> Returned_incomplete: Contractor rejects the package
+    Returned_incomplete --> Draft: Main contractor revises
     Contractor_check --> In_review: Forward to consultant (MAS and shop drawings)
     Contractor_check --> fork_review: Forward to consultant and HSE reviewer (MS and RAMS)
     fork_review --> Consultant_review
@@ -322,7 +322,7 @@ stateDiagram-v2
 
 | Transition | Allowed role | SLA (default) and escalation | Notifications |
 | --- | --- | --- | --- |
-| Draft to Submitted | Contractor or subcontractor site engineer or document controller | None | Consultant document controller, contractor document controller |
+| Draft to Submitted | Main contractor site engineer or document controller | None | Consultant document controller, contractor document controller |
 | Contractor check | Contractor document controller | 2 working days. Overdue goes to the contractor PM | The contractor's preparer on return |
 | In review | Assigned consultant reviewer (discipline match) | 14 calendar days for MAS and shop drawings, 7 for MS and RAMS (project setting, contract-driven). 80% elapsed warns the reviewer. Breach notifies resident engineer, then consultant PM | Reviewer assigned and reminded. Contractor sees the countdown |
 | B acknowledged | Contractor site engineer or document controller | 3 working days default. Breach notifies the contractor PM | Consultant reviewer |
@@ -727,7 +727,7 @@ Each criterion is a testable Given, When, Then.
 
 Design: `docs/design/02-document-control.md` sections 2.8, 2.4.4a, 2.5.1b and 2.4.7. The criteria adopt the proposed lines of `docs/product/gap-analysis-L041.md` section 5.5.
 
-1. **AC-56.** Given the main contractor submits a revision that names a subcontractor, when the submit succeeds, then exactly one transmittal with trigger `submit` exists for the main contractor organisation, with a number from the numbering service, the sender and recipient organisations, the exact file versions sent, the purpose `for_approval` and a link to the opened step. A repeated hook call creates no second one. (U-43 line 1)
+1. **AC-56.** Given the main contractor submits a revision that names a subcontractor, when the submit succeeds, then exactly one transmittal with trigger `submit` exists for the main contractor organisation when the receiving organisation differs from it (when sender and recipient are the same organisation, none is created and the submission record says so), with a number from the numbering service, the sender and recipient organisations, the exact file versions sent, the purpose `for_approval` and a link to the opened step. A repeated hook call creates no second one. (U-43 line 1)
 2. **AC-57.** Given a transmittal created by a hand-off, when the recipient first opens an item, then `first_viewed_at` is set by the server. No role can edit `sent_at`, `delivered_at` or `first_viewed_at`, and an automatic transmittal cannot be edited or voided (`TRANSMITTAL_AUTOMATIC_IMMUTABLE`). (U-43 line 2)
 3. **AC-58.** Given the main contractor forwards a code A or B, or the consultant returns a code, or a drawing revision is published with the issue-for-construction code, when each action succeeds, then one transmittal exists with trigger `forward`, `return` or `issue_for_construction` per recipient organisation. When creating the transmittal fails, the hand-off rolls back.
 4. **AC-59.** Given automatic and manual transmittals exist, when a document controller opens the transmittal register, then both appear in one list and the list filters by origin and trigger. An automatic transmittal sends no notification of its own unless the project turns `auto_transmittal_notify` on.

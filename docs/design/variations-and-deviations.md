@@ -51,6 +51,8 @@ The first plan put variations in R2, next to payment certificates. A variation r
 | EOT claim: delay events, days claimed and decided, responsible party, status | WSH | Everyone on the project |
 | EOT cost claimed | CON (main contract) | As the main-contract variation amounts |
 
+**R1 stores no variation money (L-062).** The CON rows above fix where an amount will live when R2 adds it. In R1 there is no amount, quotation value or cost figure in any variation, deviation or EOT record, only `hasCost`. Who may read amounts in R2 is a question for the owner when that work is planned.
+
 Three consequences shape the design:
 
 1. A subcontract variation has **no WSH row at all**. The existence of a priced subcontract change is itself commercial. What reaches the consultant and the owner is the delay (time only) and, if the main contractor chooses to pass the change up, a **new main-contract variation** that the main contractor raises on its own contract. The link runs from the subcontract side to the main side, never the other way (section 3.4).

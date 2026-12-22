@@ -79,10 +79,13 @@ Each row is a place where a spec says a signature (U-14) is part of the transiti
 | 04             | Taking-over certificate (TOC)                                                       | Consultant certifies, developer accepts                                                             | `signature`         | **yes**      |
 | 04             | Toolbox-talk attendance                                                             | Not a signature: `presenter_asserted` attendance (spec 04 R-32). Labourers never sign               | none                | n/a          |
 | 05             | Variation assessed to approved (`variation:approve`)                                | Developer                                                                                           | `signature`         | **yes**      |
-| 05             | IPC certification                                                                   | Consultant, then developer                                                                          | `signature`         | **yes**      |
+| 05             | Claim status steps                                                                  | Consultant, then developer                                                                          | `signature`         | **yes**      |
+| 05             | IPC record with amounts                                                             | The raising contractor only (L-062)                                                                 | `signature`         | **yes**      |
 | 06             | Comparative statement approval (`06.cs_approval`)                                   | Approvers by value                                                                                  | `signature`         | **yes**      |
 | 06 R-53        | Supervisor co-sign of a manual attendance event (R2)                                | Not a U-14 signature in the spec. Stays an engine decision unless spec 06 adds `signature_required` | none                | n/a          |
 | 07 R-26        | Every financial approval, including tax invoice approval and journal batch approval | Finance manager, approver                                                                           | `signature`         | **yes**      |
+
+The consultant and the client side sign the claim status step only, never the record with amounts (L-062).
 
 Boundaries:
 
