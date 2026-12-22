@@ -139,6 +139,8 @@ describe('ConsumerWorkers', () => {
       'events.beta.second',
     ]);
     expect(created.map((worker) => worker.options.concurrency)).toEqual([3, 8]);
+    // A transactional consumer keeps BullMQ's own stall limit.
+    expect(created.map((worker) => worker.options.maxStalledCount)).toEqual([undefined, undefined]);
     const strategy = first(created).options.backoffStrategy;
     expect(strategy(1, 'custom', new Error('HANDLER_RETRYABLE'))).toBe(100);
     expect(strategy(4, 'custom', new Error('HANDLER_RETRYABLE'))).toBe(-1);

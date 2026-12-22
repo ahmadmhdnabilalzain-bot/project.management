@@ -962,6 +962,32 @@ If the handler throws, the transaction rolls back, including the inbox row.
 - What leaves the wrapper on failure is only the reason code (for example `HANDLER_RETRYABLE`). The original error and its cause chain go to the structured log, never to Valkey.
 - `TENANT_GONE` (the tenant was deleted) is acknowledged and counted, not retried.
 
+#### Handle an effect outside the database
+
+A handler runs inside its transaction, so it must not call the network. Rendering a
+document or sending an email is a second consumer kind,
+`defineOutsideEffectConsumer` (`consumers/outside-effect.ts`). It registers, retries
+and dead-letters like any other consumer, but writes **no inbox row**: a job row of
+the feature gives idempotency. The producer writes that row in the same transaction
+as the event.
+
+| Step      | Transaction                | What happens                                                                                |
+| --------- | -------------------------- | ------------------------------------------------------------------------------------------- |
+| Claim     | short                      | A `queued` job, or one whose lease ran out, becomes `running` under a new lease             |
+| `prepare` | short                      | Reads what the effect needs                                                                 |
+| `effect`  | none, no pooled connection | The network work, with an abort signal and a stable `effectId`                              |
+| `record`  | short                      | Marks the job `succeeded` and writes the result, only if the lease is still this delivery's |
+
+- **The effect happens at least once.** If the record is lost (the process died, or the lease was taken over), the effect runs again. Pass `effectId` to the other side as its idempotency key, object key or message id.
+- **The effect must honour its abort signal.** Pass `signal` to every network call. The delivery fails at the timeout either way, so an effect that ignores the signal overlaps its own retry and exceeds the consumer's `concurrency`.
+- **Lease and timeout.** `leaseMs` must be longer than `timeoutMs`, or the process does not start. Leave room for the two short transactions around the effect.
+- **A live lease is not acknowledged.** A delivery that meets one is delayed until the lease can have run out, without spending an attempt. Acknowledging it would strand the job when the holder has died.
+- **Failures.** Throw `EffectFailure`, or any error with a constant `code` and a boolean `retryable`. A transient one returns the job to `queued` and retries with backoff. A permanent one ends it `failed`. When the attempts are used up the job stays `queued` with its failure code, the event goes to the failed set with the usual dead-letter alert, and `dlq.requeue` resumes it after the outage. The row and the log keep the code, never a message.
+- **A lease that ran out `maxExpiredLeases` times** (default 3) ends the job `failed` with `LEASE_EXPIRED`, without running the effect again.
+- **A job that is not visible is an error** (`JOB_NOT_FOUND`, dead-lettered): check the job id and that the consumer's scope (`projectBound`) lets it see the row. A job that can be read but not claimed (`JOB_NOT_CLAIMABLE`) has a write policy narrower than its read policy, or is `running` with no `lease_until`. A deleted tenant is acknowledged as `tenant_gone`.
+- **A `failed` job is final.** Requeueing its event from the dead-letter queue only acknowledges it; the feature must create a new job. An event in the failed set whose job is still `queued` or `running` (an outage, or a stall) does resume on requeue.
+- **The job table** has the columns of `leasedJobColumns()`, a check on `status`, its scope columns and row security, and grants `pm_app` SELECT and UPDATE. `createTableJobStore(table)` implements the port.
+
 #### Register a consumer
 
 1. Declare it with `defineConsumer` (above). `scope` defaults to `'project'`. A consumer
@@ -1103,8 +1129,9 @@ D5 is a follow-up (the events CLI is not built yet).
 | `events_outbox_quarantined_total` above 0                          | A row failed to sign or publish `EVENTS_RELAY_MAX_CLAIMS` times. Fix the cause, then release the row (`PgRelayStore.releaseQuarantine`).                                           |
 | `defineConsumer` throws "no declared scope class" or "ADR-0005 R9" | The event type is missing from `EVENT_SCOPE_CLASSES`, or a non-`contract_party` consumer subscribed to a CON event.                                                                |
 | A worker will not start with `VALKEY_POLICY_INVALID`               | Same as for the relay: Valkey must be `noeviction` with a `maxmemory` limit.                                                                                                       |
+| `LEASE_EXPIRED` in a consumer's log line                           | A job's worker kept dying or outliving its lease. Check the worker's memory, and that `timeoutMs` leaves room inside `leaseMs`.                                                    |
 | `JOB_STALLED` in a dead-letter line                                | A worker died or blocked the event loop past the lock time. Look at the worker's CPU and memory, and at handlers that run long without yielding.                                   |
-| An event sits in the failed set                                    | `dlq.list` shows its reason code. Fix the code or data, then `dlq.requeue`. `INVALID_ENVELOPE_SIGNATURE` is a security signal: a requeue skips or refuses it unless `force: true`. |
+| An event sits in the failed set                                    | `dlq.list` shows the code. Fix, then `dlq.requeue`. No effect on a `failed` effect job: create a new one. `INVALID_ENVELOPE_SIGNATURE` is a security signal: refused unless forced |
 | A job failed with `INVALID_ENVELOPE_SIGNATURE`                     | The envelope was altered, or the key that signed it is retired. Never retried. Treat as a security signal.                                                                         |
 
 ### Test the events code

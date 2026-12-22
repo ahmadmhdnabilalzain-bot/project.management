@@ -48,6 +48,7 @@ export {
 } from './progress.js';
 export { projects } from './projects.js';
 export { identity, identityRole } from './identity.js';
+export { siteProjectSettings, siteWeatherEntries, weatherObservations } from './site-weather.js';
 export { recordNumberCounter } from './record-number-counter.js';
 export { recordNumberIssue } from './record-number-issue.js';
 export { recordNumberingScheme } from './record-numbering-scheme.js';
@@ -76,6 +77,14 @@ export {
   notifications,
   notificationUserSettings,
 } from '../../../modules/platform/notifications/persistence/notification.schema.js';
+export {
+  FORM_DEFINITION_ORIGINS,
+  FORM_VERSION_STATUSES,
+  formDefinition,
+  formVersion,
+  formVersionCounter,
+  formVersionDraft,
+} from '../../../modules/forms/persistence/schema/form-templates.schema.js';
 export {
   documentRequirements,
   documentTypes,

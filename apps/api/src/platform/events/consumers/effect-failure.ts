@@ -1,0 +1,71 @@
+import { EVENT_ERROR_CODES, EventError, isRetryableCode, type EventErrorCode } from '../errors.js';
+import { classifyFailure } from './error-sanitiser.js';
+
+/** A code is a constant, never text built from content: anything else is not taken. */
+const CODE_PATTERN = /^[A-Z][A-Z0-9_]{1,63}$/;
+
+/**
+ * What an effect throws to say whether trying again can help. An adapter's own error needs no
+ * wrapping when it has the same two fields (`DocumentRenderError` does).
+ */
+export class EffectFailure extends Error {
+  readonly retryable: boolean;
+
+  constructor(
+    readonly code: string,
+    options: { readonly retryable: boolean; readonly cause?: unknown },
+  ) {
+    super(code, { cause: options.cause });
+    this.name = 'EffectFailure';
+    this.retryable = options.retryable;
+  }
+}
+
+export interface EffectVerdict {
+  readonly code: string;
+  readonly retryable: boolean;
+}
+
+/** The code the job row keeps and whether another attempt may succeed. Unknown errors retry. */
+export function classifyEffectFailure(error: unknown): EffectVerdict {
+  if (error instanceof EventError) {
+    return { code: error.code, retryable: isRetryableCode(error.code) };
+  }
+  if (typeof error === 'object' && error !== null && 'retryable' in error && 'code' in error) {
+    const { code, retryable } = error;
+    if (typeof retryable === 'boolean' && typeof code === 'string' && CODE_PATTERN.test(code)) {
+      return { code, retryable };
+    }
+  }
+  return { code: classifyFailure(error), retryable: true };
+}
+
+/** A failed effect delivery: the transport's reason code, plus the effect's own code for the log. */
+export class EffectDeliveryError extends EventError {
+  constructor(
+    reason: EventErrorCode,
+    readonly effectCode: string,
+    cause?: unknown,
+  ) {
+    super(reason, { cause });
+  }
+
+  static of(verdict: EffectVerdict, cause: unknown): EffectDeliveryError {
+    const reason = verdict.retryable
+      ? classifyFailure(cause)
+      : EVENT_ERROR_CODES.handlerNonRetryable;
+    return new EffectDeliveryError(reason, verdict.code, cause);
+  }
+}
+
+/**
+ * Not a failure: another delivery holds the job's lease. This one must come back once the lease
+ * can have run out, without spending an attempt. Acknowledging it instead would lose the job when
+ * the holder has died, because nothing else would ever deliver it again.
+ */
+export class DeliveryDeferred extends Error {
+  constructor(readonly delayMs: number) {
+    super('DELIVERY_DEFERRED');
+    this.name = 'DeliveryDeferred';
+  }
+}

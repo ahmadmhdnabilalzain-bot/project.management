@@ -48,7 +48,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   dispute_matter
   dlc
   dlp
-  dsr
   emergency_plan
   envlog
   eot_claim
@@ -58,8 +57,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   facility_asset
   feasibility_model
   forecast
-  form_submission
-  form_template
   fx
   green
   grn
@@ -114,7 +111,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   position
   pour
   progress_report
-  project
   project_stage
   ptw
   qr_code
