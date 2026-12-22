@@ -6,7 +6,6 @@ import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readJournal } from '../src/platform/database/migrations/migration-journal.js';
 import { applyAllMigrations } from './support/apply-migrations.js';
-import { perDatabaseStatements } from './support/postgres-init-scripts.js';
 import { startPostgres, type PostgresFixture } from './support/infrastructure.js';
 
 /**
@@ -40,8 +39,6 @@ describe('draft migrations (apply lane)', () => {
     const base = new URL(postgres.urlFor('pm_migrator'));
     base.pathname = `/${database}`;
     const pool = new pg.Pool({ connectionString: base.toString(), max: 2 });
-    // pm_migrator owns the database and is a member of the area roles, so it can set this up.
-    await pool.query(perDatabaseStatements().join('\n'));
     const drizzleDir = join(scratch, `drizzle_${String(counter)}`);
     cpSync(REAL_DRIZZLE_DIR, drizzleDir, { recursive: true });
     cpSync(join(REAL_DRIZZLE_DIR, 'drafts'), join(drizzleDir, 'drafts'), { recursive: true });

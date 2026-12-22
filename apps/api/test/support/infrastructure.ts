@@ -2,7 +2,7 @@ import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testconta
 import pg from 'pg';
 import { GenericContainer, type StartedTestContainer, Wait } from 'testcontainers';
 import { POSTGRES_IMAGE } from './postgres-image.js';
-import { POSTGRES_INIT_FILES } from './postgres-init-scripts.js';
+import { perDatabaseStatements, POSTGRES_INIT_FILES } from './postgres-init-scripts.js';
 import { createPoolShutdownGuard } from './pool-shutdown.js';
 import { applyAllMigrations } from './apply-migrations.js';
 
@@ -29,6 +29,23 @@ export interface PostgresFixture {
   stop(): Promise<void>;
 }
 
+/**
+ * A real database gets the area schemas from the init scripts. A database a test creates later is
+ * copied from `template1`, so the same statements go there once. The connection is closed again:
+ * PostgreSQL refuses to copy a template that is in use.
+ */
+async function prepareTemplateDatabase(superuserUri: string): Promise<void> {
+  const url = new URL(superuserUri);
+  url.pathname = '/template1';
+  const client = new pg.Client({ connectionString: url.toString() });
+  await client.connect();
+  try {
+    await client.query(perDatabaseStatements().join('\n'));
+  } finally {
+    await client.end();
+  }
+}
+
 /** Starts Postgres with the real role bootstrap script and applies every migration as `pm_migrator`. */
 export async function startPostgres(): Promise<PostgresFixture> {
   const container: StartedPostgreSqlContainer = await new PostgreSqlContainer(POSTGRES_IMAGE)
@@ -37,6 +54,7 @@ export async function startPostgres(): Promise<PostgresFixture> {
     .start();
   const urlFor = (role: DevRole): string =>
     `postgres://${role}:${DEV_PASSWORDS[role]}@${container.getHost()}:${String(container.getPort())}/${container.getDatabase()}`;
+  await prepareTemplateDatabase(container.getConnectionUri());
   const shutdown = createPoolShutdownGuard();
   const ownerPool = shutdown.watch(
     new pg.Pool({ connectionString: urlFor('pm_migrator'), max: 2 }),

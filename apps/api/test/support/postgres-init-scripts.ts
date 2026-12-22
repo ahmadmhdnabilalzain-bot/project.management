@@ -24,7 +24,7 @@ export const POSTGRES_INIT_FILES: readonly { source: string; target: string }[] 
 
 /**
  * The statements of the init scripts that live inside one database (area schemas and their USAGE
- * grants). Roles are cluster-wide, so a test that creates a second database runs only these in it.
+ * grants). Roles are cluster-wide, so `startPostgres` puts only these into `template1` for later databases.
  */
 export function perDatabaseStatements(): string[] {
   return POSTGRES_INIT_FILES.flatMap(({ source }) =>
