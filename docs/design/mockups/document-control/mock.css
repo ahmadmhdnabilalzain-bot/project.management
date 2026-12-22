@@ -1,0 +1,79 @@
+/* Static mock-up only. Colour values are copied from the light theme of apps/web/src/styles/tokens.css. */
+@font-face { font-family: 'IBM Plex Sans'; font-weight: 400; src: url('../../../../apps/web/node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'IBM Plex Sans'; font-weight: 500; src: url('../../../../apps/web/node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Alexandria'; font-weight: 400; src: url('../../../../apps/web/node_modules/@fontsource/alexandria/files/alexandria-arabic-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Alexandria'; font-weight: 500; src: url('../../../../apps/web/node_modules/@fontsource/alexandria/files/alexandria-arabic-500-normal.woff2') format('woff2'); }
+:root { --canvas:#f4f6f8; --surface:#fff; --surface2:#eef1f4; --line:#e6e9ed; --line2:#d0d5db; --border:#7c818a; --text:#14181e; --muted:#5b6068;
+  --accent:#0b6b57; --soft:#e6f3ee; --ok:#226b2f; --okt:#e8f3e6; --okl:#a3cfa8; --warn:#8a5300; --warnt:#fdf1dc; --warnl:#e6c27a; --bad:#b42318; --badt:#fceceb; --badl:#eba59d; --info:#1f5fa8; --infot:#e8f0fa; --infol:#a3c2e6; }
+* { box-sizing: border-box; margin: 0; }
+body { background: var(--canvas); color: var(--text); font: 400 13px/20px 'IBM Plex Sans','Alexandria',system-ui,sans-serif; }
+:lang(ar) { line-height: 1.7; }
+h1 { font-size: 22px; line-height: 1.3; font-weight: 500; } h2 { font-size: 15px; font-weight: 500; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button, select, input, textarea { border: 1px solid var(--border); border-radius: 8px; background: var(--surface); min-height: 32px; padding: 4px 12px; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 500; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.muted { color: var(--muted); }
+.top { display: flex; align-items: center; gap: 16px; padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.top .lang { margin-inline-start: auto; }
+.shell { display: flex; }
+.nav { width: 208px; padding: 12px 8px; border-inline-end: 1px solid var(--line); min-height: calc(100vh - 53px); }
+.nav a { display: block; padding: 8px 12px; border-radius: 8px; color: var(--muted); }
+.nav a[aria-current] { background: var(--soft); color: var(--accent); font-weight: 500; }
+main { flex: 1; min-width: 0; padding: 20px 24px; }
+.head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.head .primary { margin-inline-start: auto; }
+.views, .filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.views button { border-color: transparent; background: transparent; color: var(--muted); }
+.views button[aria-pressed='true'] { background: var(--soft); color: var(--accent); font-weight: 500; }
+.filters input { min-width: 240px; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+table { width: 100%; border-collapse: collapse; }
+th { background: var(--surface2); color: var(--muted); font-weight: 500; text-align: start; padding: 8px 12px; white-space: nowrap; }
+td { border-top: 1px solid var(--line); padding: 7px 12px; height: 36px; font-variant-numeric: tabular-nums; }
+td.num a { color: var(--accent); font-weight: 500; white-space: nowrap; }
+.foot { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; border-top: 1px solid var(--line); }
+.badge { display: inline-block; border: 1px solid var(--line2); background: var(--surface2); color: var(--muted); border-radius: 999px; padding: 0 8px; font-size: 12px; white-space: nowrap; }
+.ok { color: var(--ok); background: var(--okt); border-color: var(--okl); } .warn { color: var(--warn); background: var(--warnt); border-color: var(--warnl); }
+.bad { color: var(--bad); background: var(--badt); border-color: var(--badl); } .info { color: var(--info); background: var(--infot); border-color: var(--infol); }
+.cards { display: none; }
+/* Reviewer's screen */
+.review { display: grid; grid-template-columns: minmax(0,1fr) 380px; gap: 12px; height: calc(100vh - 190px); min-height: 520px; }
+.sheet { display: flex; flex-direction: column; }
+.tools { display: flex; gap: 6px; flex-wrap: wrap; padding: 8px; border-bottom: 1px solid var(--line); }
+.paper { flex: 1; background: var(--surface2); padding: 16px; display: flex; align-items: center; justify-content: center; }
+.paper svg { width: 100%; height: 100%; max-height: 100%; background: #fff; border: 1px solid var(--line2); }
+.side { display: flex; flex-direction: column; min-height: 0; }
+.tabs { display: flex; border-bottom: 1px solid var(--line); }
+.tabs button { border: 0; border-radius: 0; flex: 1; color: var(--muted); }
+.tabs button[aria-selected='true'] { color: var(--accent); box-shadow: inset 0 -2px var(--accent); font-weight: 500; }
+.list { flex: 1; overflow: auto; }
+.comment { display: flex; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.pin { flex: none; width: 22px; height: 22px; border-radius: 999px; background: var(--info); color: #fff; font-size: 12px; display: grid; place-items: center; }
+.decide { border-top: 1px solid var(--line2); padding: 12px; }
+.codes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 8px 0; border: 0; padding: 0; }
+.codes label { border: 1px solid var(--line2); border-radius: 8px; padding: 6px 8px; display: flex; gap: 6px; align-items: flex-start; }
+.codes label:has(:checked) { border-color: var(--accent); background: var(--soft); }
+.decide .primary { width: 100%; margin-top: 6px; }
+.steps { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; list-style: none; padding: 0; }
+.steps li { border: 1px solid var(--line2); border-radius: 8px; padding: 4px 10px; background: var(--surface); }
+.steps li[aria-current] { border-color: var(--accent); background: var(--soft); }
+@media (max-width: 767px) {
+  .nav, .top .project, .filters select, .table-panel table, .tools .wide, .views .wide { display: none; }
+  main { padding: 12px; }
+  button, input, select { min-height: 44px; }
+  .filters input { min-width: 0; flex: 1; }
+  .cards { display: block; list-style: none; padding: 0; }
+  .cards li { padding: 10px 12px; border-bottom: 1px solid var(--line); }
+  .cards .row { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+  .cards a { color: var(--accent); font-weight: 500; }
+  .review { display: block; height: auto; }
+  .paper { height: 300px; padding: 8px; }
+  .side { margin-top: 12px; }
+  .codes { grid-template-columns: 1fr; }
+  .decide { position: sticky; bottom: 0; background: var(--surface); }
+}
+/* Native radios use ink, as in apps/web/src/styles/index.css, and keep their own size on phones. */
+input[type='radio'] { accent-color: var(--text); min-height: 0; margin-top: 4px; }
+.nav a { text-decoration: none; }
+.codes label { min-height: 44px; }
