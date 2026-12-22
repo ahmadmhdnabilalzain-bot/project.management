@@ -1,3 +1,4 @@
+import type { CreateSubmittalRequest, ListSubmittalsQuery } from '@pm/contracts';
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -9,6 +10,10 @@ import { SubmittalRepository } from '../../src/modules/document-control/submitta
 import { AuditWriter } from '../../src/platform/audit/audit-writer.js';
 import { IdempotencyService } from '../../src/platform/idempotency/index.js';
 import { type GrantsFixture, IDS, startGrantsFixture } from '../grants/grants-fixture.js';
+import {
+  toSubmittalDetail,
+  toSubmittalResponse,
+} from '../../src/modules/document-control/submittals/submittal.mapper.js';
 
 // Drafts and the register against the real database: row security, grants, idempotency and
 // concurrency work together. Policy decisions are tested in `submittal.access.test.ts`.
@@ -61,13 +66,17 @@ const contractor: SubmittalCaller = {
 };
 const consultant = { ...contractor, orgId: IDS.consultant };
 
-const create = (titleEn: string, keyHeader = `"${titleEn.padEnd(16, '-')}"`) =>
+const create = (
+  titleEn: string,
+  extra: Partial<CreateSubmittalRequest> = {},
+  keyHeader = `"${titleEn.replaceAll(/[^A-Za-z0-9]/g, '-').padEnd(16, '-')}"`,
+) =>
   commands.create({
     caller: contractor,
     projectId: IDS.projectA1,
     access: everything,
     keyHeader,
-    body: { kind: 'mas', titleEn },
+    body: { kind: 'mas', titleEn, ...extra },
   });
 
 const list = (caller: SubmittalCaller, limit = 50, cursor?: string, access = everything) =>
@@ -174,6 +183,20 @@ describe('submittal drafts', () => {
     const seenBy = (caller: SubmittalCaller) =>
       drafts.get(caller, IDS.projectA1, everything, body.id);
     const before = await seenBy(consultant);
+    // What the consultant is sent: the detail, its register row and a search for the newer title.
+    const answerTo = async (caller: SubmittalCaller) => {
+      const viewer = { caller, access: everything };
+      const rows = await Promise.all(
+        [{}, { q: 'Stone' }, { q: 'revised' }, { 'filter[disciplineCode]': ['MEP'] }].map(
+          async (query) =>
+            (
+              await drafts.list(caller, IDS.projectA1, everything, { limit: 50, ...query })
+            ).items.map((item) => toSubmittalResponse(item, viewer)),
+        ),
+      );
+      return JSON.stringify([toSubmittalDetail(await seenBy(caller), viewer), rows]);
+    };
+    const answered = await answerTo(consultant);
     const second = randomUUID();
     await fixture.asParty(IDS.contractor, async (tx) => {
       await tx.execute(sql`
@@ -187,6 +210,8 @@ describe('submittal drafts', () => {
     });
 
     expect(await seenBy(consultant)).toEqual(before);
+    // Byte for byte, as the consultant is answered: the detail, its row and a search.
+    expect(await answerTo(consultant)).toBe(answered);
     expect(before).toMatchObject({ revisionNo: 1, state: 'in_review', disciplineCode: null });
     expect(await seenBy(contractor)).toMatchObject({
       revisionNo: 2,
@@ -196,10 +221,39 @@ describe('submittal drafts', () => {
     });
     const inState = async (caller: SubmittalCaller, state: 'draft' | 'in_review') =>
       (
-        await drafts.list(caller, IDS.projectA1, everything, { limit: 50, 'filter[state]': state })
+        await drafts.list(caller, IDS.projectA1, everything, {
+          limit: 50,
+          'filter[state]': [state],
+        })
       ).items.map((item) => item.id);
     expect(await inState(consultant, 'in_review')).toContain(body.id);
     expect(await inState(consultant, 'draft')).not.toContain(body.id);
+  });
+
+  it('narrows the register by discipline, several states and a search that takes % literally', async () => {
+    const civil = await create('Narrow 100% cotton', { disciplineCode: 'CIV' });
+    const other = await create('Narrow 1000 cotton', { disciplineCode: 'MEP' });
+    const found = async (query: Partial<ListSubmittalsQuery>) =>
+      (await drafts.list(contractor, IDS.projectA1, everything, { limit: 50, ...query })).items.map(
+        (item) => item.id,
+      );
+
+    expect(await found({ q: '100%' })).toEqual([civil.body.id]);
+    expect(await found({ q: 'narrow', 'filter[disciplineCode]': ['MEP', 'ARC'] })).toEqual([
+      other.body.id,
+    ]);
+    expect(await found({ q: 'narrow', 'filter[state]': ['draft', 'approved'] })).toHaveLength(2);
+    expect(await found({ q: 'narrow', 'filter[state]': ['approved'] })).toEqual([]);
+    expect(await found({ q: 'narrow', 'filter[kind]': ['shop_drawing'] })).toEqual([]);
+  });
+
+  it('refuses the filter it cannot answer yet instead of ignoring it', async () => {
+    await expect(
+      drafts.list(contractor, IDS.projectA1, everything, {
+        limit: 50,
+        'filter[waitingOn]': 'me',
+      }),
+    ).rejects.toMatchObject({ status: 400, fieldErrors: [{ path: 'filter[waitingOn]' }] });
   });
 
   it('pages past records with no readable revision, in the middle and at the end', async () => {

@@ -71,6 +71,11 @@ const titleRequired = () =>
     ]),
   );
 
+const waitingOnNotServed = () =>
+  new RequestValidationError([
+    { path: 'filter[waitingOn]', message: 'This filter is not available yet.' },
+  ]);
+
 const badReference = (what: string) =>
   new SubmittalError(
     SUBMITTAL_ERROR_REASONS.referenceInvalid,
@@ -156,16 +161,21 @@ export class SubmittalDraftService {
     query: ListSubmittalsQuery,
   ): Promise<SubmittalPage> {
     const { limit, cursor } = query;
-    const kind = query['filter[kind]'];
-    const state = query['filter[state]'];
+    // Review steps are not stored yet, so this cannot be answered: refused, never ignored.
+    if (query['filter[waitingOn]'] !== undefined) throw waitingOnNotServed();
+    const criteria = {
+      kinds: query['filter[kind]'],
+      states: query['filter[state]'],
+      disciplineCodes: query['filter[disciplineCode]'],
+      search: query.q,
+    };
     let after = cursor === undefined ? undefined : decodeSubmittalCursor(cursor);
     return this.inScope(caller, projectId, async (tx) => {
       const items: Submittal[] = [];
       for (let read = 0; read < MAX_PAGES_PER_REQUEST; read += 1) {
         const page = await this.repository.page(tx, projectId, {
           limit,
-          ...(kind === undefined ? {} : { kind }),
-          ...(state === undefined ? {} : { state }),
+          ...criteria,
           ...(after === undefined ? {} : { after }),
         });
         for (const [index, row] of page.items.entries()) {

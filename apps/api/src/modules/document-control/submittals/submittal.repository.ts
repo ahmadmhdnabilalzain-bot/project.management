@@ -1,5 +1,5 @@
 import type { PartyClass } from '@pm/contracts';
-import { and, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
+import { and, desc, eq, ilike, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import {
   locationNodes,
   organisations,
@@ -43,12 +43,22 @@ export interface NewSubmittal {
   readonly createdAt: Date;
 }
 
-export interface RegisterFilter {
-  readonly kind?: SubmittalKind;
-  readonly state?: SubmittalState;
+/** What a register page is narrowed to. Each list means any of its values. */
+export interface RegisterCriteria {
+  readonly kinds?: readonly SubmittalKind[] | undefined;
+  readonly states?: readonly SubmittalState[] | undefined;
+  readonly disciplineCodes?: readonly string[] | undefined;
+  /** Part of the reference or of either title. */
+  readonly search?: string | undefined;
+}
+
+export interface RegisterFilter extends RegisterCriteria {
   readonly after?: SubmittalPosition;
   readonly limit: number;
 }
+
+/** The text as `ILIKE` should see it: its own `%`, `_` and `\` are not wildcards. */
+const literally = (text: string) => `%${text.replaceAll(/[\\%_]/g, '\\$&')}%`;
 
 export interface RegisterPage {
   readonly items: readonly Submittal[];
@@ -153,32 +163,31 @@ export class SubmittalRepository {
     projectId: string,
     filter: RegisterFilter,
   ): Promise<RegisterPage> {
-    const { kind, state, after, limit } = filter;
+    const { after, limit, ...criteria } = filter;
     const rows = await this.read(
       tx,
       [
         eq(submittals.projectId, projectId),
-        ...(kind === undefined ? [] : [eq(submittals.kind, kind)]),
         ...(after === undefined
           ? []
           : [
               sql`(${submittals.createdAt}, ${submittals.id}) < (${after.createdAt.toISOString()}::timestamptz, ${after.id}::uuid)`,
             ]),
       ],
-      { state, limit: limit + 1 },
+      { criteria, limit: limit + 1 },
     );
     return { items: rows.slice(0, limit), more: rows.length > limit };
   }
 
   /**
    * Submittals, each with the latest revision row security lets this company read. A submittal with
-   * none is left out by the join, so it never shortens a page; the state filter is on what the
-   * company reads, not on a newer draft it cannot see.
+   * none is left out by the join, so it never shortens a page. Every criterion but the kind is on
+   * that revision, so a filter or a search never answers from a newer draft the company cannot see.
    */
   private async read(
     tx: TenantTransaction,
     conditions: Parameters<typeof and>,
-    { state, limit = 1 }: { state?: SubmittalState | undefined; limit?: number } = {},
+    { criteria = {}, limit = 1 }: { criteria?: RegisterCriteria; limit?: number } = {},
   ): Promise<Submittal[]> {
     const latest = tx
       .selectDistinctOn([submittalRevisions.submittalId])
@@ -186,6 +195,8 @@ export class SubmittalRepository {
       .where(ne(submittalRevisions.state, 'discarded'))
       .orderBy(submittalRevisions.submittalId, desc(submittalRevisions.revisionNo))
       .as('latest');
+    const { kinds, states, disciplineCodes, search } = criteria;
+    const pattern = search === undefined ? undefined : literally(search);
     const rows = await tx
       .select({
         record: submittals,
@@ -215,7 +226,16 @@ export class SubmittalRepository {
       .where(
         and(
           isNull(submittals.deletedAt),
-          ...(state === undefined ? [] : [eq(latest.state, state)]),
+          kinds && inArray(submittals.kind, [...kinds]),
+          states && inArray(latest.state, [...states]),
+          disciplineCodes && inArray(latest.disciplineCode, [...disciplineCodes]),
+          pattern === undefined
+            ? undefined
+            : or(
+                ilike(submittals.ref, pattern),
+                ilike(latest.titleEn, pattern),
+                ilike(latest.titleAr, pattern),
+              ),
           ...conditions,
         ),
       )

@@ -25,7 +25,7 @@ async function list(nextCursor: string | null) {
   const controller = new SubmittalController(drafts, createStub<SubmittalCommands>({}));
   await controller.list(request, createStub<FastifyReply>({ header }), PROJECT, {
     limit: 2,
-    'filter[kind]': 'mas',
+    'filter[kind]': ['mas', 'shop_drawing'],
   });
   return header;
 }
@@ -34,7 +34,7 @@ describe('SubmittalController.list', () => {
   it('names the next page in a Link header, keeping the filters', async () => {
     expect(await list('abc')).toHaveBeenCalledWith(
       'link',
-      `</api/v1/projects/${PROJECT}/submittals?limit=2&filter%5Bkind%5D=mas&cursor=abc>; rel="next"`,
+      `</api/v1/projects/${PROJECT}/submittals?limit=2&filter%5Bkind%5D=mas%2Cshop_drawing&cursor=abc>; rel="next"`,
     );
   });
 
