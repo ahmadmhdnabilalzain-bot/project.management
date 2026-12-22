@@ -51,6 +51,7 @@ const TITLES: Readonly<Record<ProblemCode, string>> = {
   [PROBLEM_CODES.stepNotOpen]: 'Step Not Open',
   [PROBLEM_CODES.outcomeNotAllowed]: 'Outcome Not Allowed',
   [PROBLEM_CODES.signatureRequired]: 'Signature Required',
+  [PROBLEM_CODES.signatureSubjectNotVisible]: 'Signature Subject Not Visible',
   [PROBLEM_CODES.recallNotAllowed]: 'Recall Not Allowed',
   [PROBLEM_CODES.templateInvalid]: 'Template Invalid',
   [PROBLEM_CODES.noApplicableStep]: 'No Applicable Step',
