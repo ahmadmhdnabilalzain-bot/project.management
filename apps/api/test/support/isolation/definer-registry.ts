@@ -83,6 +83,14 @@ export const DEFINER_REGISTRY: readonly DefinerEntry[] = [
     reason: 'L-059 startup guard: says none, one or many, never an id or a name.',
   },
   {
+    signature: 'public.installation_tenant_id()',
+    owner: 'pm_installation_definer',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_app', 'pm_migrator'],
+    reason:
+      "ADR-0019 D5.2: the API proves its keys against the installation's canary before any tenant is bound. Returns the id of the only tenant, or NULL.",
+  },
+  {
     signature: 'public.installation_allows_many_tenants()',
     owner: 'pm_installation_definer',
     // pm_migrator is a member of the owner, so that later migrations can change the function.

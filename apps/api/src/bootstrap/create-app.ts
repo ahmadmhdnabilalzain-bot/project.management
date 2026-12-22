@@ -3,6 +3,7 @@ import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Logger } from 'nestjs-pino';
 import { AppModule } from '../app.module.js';
 import type { AppConfig } from '../config/index.js';
+import { KeyProof } from '../platform/crypto/key-proof.js';
 import { Database } from '../platform/database/database.js';
 import { isSingleTenantProfile } from '../platform/installation/index.js';
 import { configureHttpApp, createFastifyAdapter } from './configure-http-app.js';
@@ -40,6 +41,19 @@ async function checkInstallation(app: NestFastifyApplication, config: AppConfig)
   }
 }
 
+/**
+ * Outside `local` and `demo`, a key store that cannot open the installation's data stops startup.
+ * One that could not be asked does not: readiness says so until the keys are proven.
+ */
+async function checkKeys(app: NestFastifyApplication): Promise<void> {
+  try {
+    await app.get(KeyProof).ensureAtStartup();
+  } catch (error) {
+    await app.close();
+    throw error;
+  }
+}
+
 export interface CreateAppOptions {
   /** Tests only: how often the installation is rechecked, and what stands in for exiting. */
   readonly installationWatch?: WatchAppOptions;
@@ -65,6 +79,7 @@ export async function createApp(
   app.enableShutdownHooks();
   await checkRuntimeRole(app, config);
   await checkInstallation(app, config);
+  await checkKeys(app);
   await configureHttpApp(app, config);
   app
     .get(Logger)

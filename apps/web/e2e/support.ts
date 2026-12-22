@@ -146,3 +146,32 @@ export async function seriousViolations(page: Page): Promise<string[]> {
     .filter((v) => v.impact === 'serious' || v.impact === 'critical')
     .map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`);
 }
+
+/**
+ * Makes changing the company answer as an action that needs a fresh sign-in would. No real
+ * action asks for one yet, so this one stands in.
+ */
+export async function askForStepUp(page: Page): Promise<void> {
+  await page.route(
+    (url) => url.pathname === '/api/auth/organisation',
+    (route) =>
+      route.fulfill({
+        status: 401,
+        contentType: 'application/problem+json',
+        json: {
+          type: 'about:blank',
+          title: 'Sign in again',
+          status: 401,
+          code: 'STEP_UP_REQUIRED',
+          params: { acr: 'pm-password', maxAge: 300 },
+          requestId: 'req-e2e',
+        },
+      }),
+  );
+}
+
+/** Opens the account menu of a two-company person and takes the other company. */
+export async function takeOtherCompany(page: Page): Promise<void> {
+  await page.getByRole('button', { name: /Account menu|قائمة الحساب/ }).click();
+  await page.getByRole('button', { name: new RegExp(SECOND_COMPANY.name) }).click();
+}

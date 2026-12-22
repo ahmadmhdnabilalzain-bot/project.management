@@ -19,6 +19,7 @@ export const AUTH_EVENTS = [
   'auth.backchannel.accepted',
   'auth.backchannel.rejected',
   'auth.stepup.requested',
+  'auth.stepup.reauthenticated',
   'auth.stepup.success',
   'auth.stepup.failure',
 ] as const;
@@ -59,6 +60,7 @@ export type TenantChainEventName =
   | 'auth.session.revoked'
   | 'auth.suspended.read'
   | 'auth.organisation.chosen'
+  | 'auth.stepup.reauthenticated'
   | 'auth.stepup.success'
   | 'auth.stepup.failure';
 
@@ -101,6 +103,7 @@ export const TENANT_CHAIN_EVENTS: ReadonlySet<AuthEventName> = new Set<TenantCha
   'auth.logout',
   'auth.session.revoked',
   'auth.organisation.chosen',
+  'auth.stepup.reauthenticated',
   'auth.stepup.success',
   'auth.stepup.failure',
 ]);
