@@ -41,6 +41,8 @@ export const recordNumberCounter = pgTable(
       .references(() => tenants.id, { onDelete: 'restrict' }),
     projectId: uuid('project_id').notNull(),
     series: text('series').notNull(),
+    /** Which counter of the series: '' for the whole project, else the originator or type and discipline. */
+    scopeKey: text('scope_key').notNull().default(''),
     nextValue: bigint('next_value', { mode: 'number' }).notNull(),
     /** Optimistic-concurrency column of the common envelope (spec 01 R-5). Bumped on every allocation. */
     rowVersion: bigint('row_version', { mode: 'number' }).notNull().default(1),
@@ -50,7 +52,7 @@ export const recordNumberCounter = pgTable(
   (table) => [
     primaryKey({
       name: 'record_number_counter_pk',
-      columns: [table.tenantId, table.projectId, table.series],
+      columns: [table.tenantId, table.projectId, table.series, table.scopeKey],
     }),
     foreignKey({
       name: 'record_number_counter_project_fk',
@@ -61,6 +63,7 @@ export const recordNumberCounter = pgTable(
       'record_number_counter_series_valid',
       sql`${table.series} ~ ${sql.raw(`'${SERIES_CODE_REGEX}'`)}`,
     ),
+    check('record_number_counter_scope_key_valid', sql`${table.scopeKey} ~ '^[A-Z0-9|]{0,40}$'`),
     check('record_number_counter_next_value_positive', sql`${table.nextValue} >= 2`),
     pgPolicy('tenant_project_scope', {
       for: 'all',

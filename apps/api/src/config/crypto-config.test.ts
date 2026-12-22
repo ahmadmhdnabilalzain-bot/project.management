@@ -80,6 +80,13 @@ describe('key provider configuration', () => {
     expect(issues[0]?.problem).toContain('production profile');
   });
 
+  it('refuses to start in the production profile with no provider', () => {
+    const issues = issuesOf({ ...productionBase, CRYPTO_KEY_PROVIDER: undefined });
+
+    expect(issues.map((issue) => issue.variable)).toEqual(['CRYPTO_KEY_PROVIDER']);
+    expect(issues[0]?.problem).toContain('production profile');
+  });
+
   it('treats an unset DEPLOYMENT_PROFILE outside tests as production, so the development provider is refused there too', () => {
     const issues = issuesOf({
       DATABASE_URL: base.DATABASE_URL,

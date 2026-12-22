@@ -20,6 +20,7 @@ const FEATURES = join(dirname(fileURLToPath(import.meta.url)), '..', 'features')
 
 const fake = (id: string, scope: RouteEntry['scope'], path: string): RouteEntry => ({
   id,
+  moduleId: 'health',
   scope,
   path,
   load: () => Promise.resolve(createLazyRoute('/')({})),
