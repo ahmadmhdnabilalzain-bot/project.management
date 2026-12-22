@@ -1594,6 +1594,26 @@ class EmergencyTests(unittest.TestCase):
                 self.assertTrue(has(found, "PROV-EMERGENCY", "+971 00 000 NNNN"))
         found = run(lambda d: d["rfis"][0].update(subject="Call +971 50 123 4567"))
         self.assertTrue(has(found, "PROV-EMERGENCY", "could ring"))
+        ringing = ("050 123 4567", "04 123 4567", "0501234567", "+971 (50) 123 4567", "00 971 50 123 4567", "+971.50.123.4567",
+                   "+971 (0) 50 123 4567", "971 50 123 4567", "Gate 12 050-123-4567", "\u0660\u0665\u0660 123 4567", "+44 20 7946 0958")
+        for number in ringing:
+            with self.subTest(number):
+                found = run(lambda d, n=number: d["rfis"][0].update(subject=f"Call {n}"))
+                self.assertTrue(has(found, "PROV-EMERGENCY", "could ring"))
+
+    def test_the_guard_leaves_ordinary_numbers_alone(self) -> None:
+        for text in ("Call 997", "+971 00 000 0101", "AED 6,600,000", "Ref 999-PRM-0005", "Levels 07 to 09", "Issued 2026-12-07"):
+            with self.subTest(text):
+                found = run(lambda d, s=text: d["rfis"][0].update(subject=s))
+                self.assertFalse(has(found, "PROV-EMERGENCY", "could ring"))
+
+    def test_the_employer_of_a_named_contact_is_a_company(self) -> None:
+        found = run(lambda d: self.entry(d, "named_contact").update(employer="nope"))
+        self.assertTrue(has(found, "PROV-EMERGENCY", "not a company"))
+
+    def test_every_poster_text_has_its_arabic(self) -> None:
+        found = run(lambda d: self.entry(d, "position").pop("role_label_ar"))
+        self.assertTrue(has(found, "PROV-EMERGENCY", "come together"))
 
     def test_an_entry_carries_exactly_the_fields_of_its_kind(self) -> None:
         found = run(lambda d: self.entry(d, "external").update(phone="+971 00 000 0999"))

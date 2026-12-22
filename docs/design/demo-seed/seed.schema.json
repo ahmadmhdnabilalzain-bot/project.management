@@ -3619,6 +3619,12 @@
             },
             "site_gate_note": {
               "$ref": "#/$defs/text"
+            },
+            "site_address_ar": {
+              "$ref": "#/$defs/text"
+            },
+            "site_gate_note_ar": {
+              "$ref": "#/$defs/text"
             }
           },
           "required": [
@@ -3626,7 +3632,9 @@
             "confirmed_day",
             "next_review_day",
             "site_address",
-            "site_gate_note"
+            "site_gate_note",
+            "site_address_ar",
+            "site_gate_note_ar"
           ],
           "additionalProperties": false
         },
@@ -3696,6 +3704,12 @@
               },
               "source_checked_on": {
                 "type": "string"
+              },
+              "label_ar": {
+                "$ref": "#/$defs/text"
+              },
+              "address_ar": {
+                "$ref": "#/$defs/text"
               }
             },
             "required": ["id", "service_kind", "label"],
@@ -3747,6 +3761,12 @@
               },
               "show_name_on_kiosk": {
                 "type": "boolean"
+              },
+              "role_label_ar": {
+                "$ref": "#/$defs/text"
+              },
+              "instruction_ar": {
+                "$ref": "#/$defs/text"
               }
             },
             "required": ["id", "emergency_kind", "call_order", "entry_kind", "show_name_on_kiosk"],

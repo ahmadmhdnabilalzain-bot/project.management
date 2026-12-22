@@ -7,7 +7,9 @@ provisional_emergency:
     confirmed_day: -20
     next_review_day: 70
     site_address: 'Larkspur Heights Tower, fictional plot 000'
+    site_address_ar: 'برج لاركسبور هايتس، قطعة أرض وهمية 000'
     site_gate_note: 'Gate 2, main entrance, ambulance meets a guide at the barrier.'
+    site_gate_note_ar: 'البوابة 2، المدخل الرئيسي، يستقبل مرشد سيارة الإسعاف عند الحاجز.'
   public_numbers:
     - code: 'uae_police'
       phone: '999'
@@ -28,29 +30,36 @@ provisional_emergency:
     - id: 'ext-hospital'
       service_kind: 'hospital'
       label: 'Harbour General Hospital (fictional)'
+      label_ar: 'مستشفى هاربور العام (وهمي)'
       phone: '+971 00 000 0101'
       verification: 'unverified'
       address: 'Fictional road 1'
+      address_ar: 'طريق وهمي 1'
     - id: 'ext-civil-defence-station'
       service_kind: 'civil_defence'
       label: 'Civil Defence'
+      label_ar: 'الدفاع المدني'
       public_number_code: 'uae_civil_defence'
     - id: 'ext-ambulance'
       service_kind: 'ambulance'
       label: 'Ambulance'
+      label_ar: 'الإسعاف'
       public_number_code: 'uae_ambulance'
     - id: 'ext-police'
       service_kind: 'police'
       label: 'Police'
+      label_ar: 'الشرطة'
       public_number_code: 'uae_police'
     - id: 'ext-utility'
       service_kind: 'utility'
       label: 'Utility emergency line (fictional)'
+      label_ar: 'خط طوارئ المرافق (وهمي)'
       phone: '+971 00 000 0102'
       verification: 'tenant_entered'
     - id: 'ext-control-room'
       service_kind: 'security'
       label: 'Site security control room'
+      label_ar: 'غرفة التحكم الأمني في الموقع'
       phone: '+971 00 000 0103'
       verification: 'tenant_entered'
   entries:
@@ -60,12 +69,14 @@ provisional_emergency:
       entry_kind: 'external'
       external: 'ext-civil-defence-station'
       instruction: 'Raise the alarm, then call 997'
+      instruction_ar: 'أطلق الإنذار ثم اتصل بالرقم 997'
       show_name_on_kiosk: false
     - id: 'ee-002'
       emergency_kind: 'fire'
       call_order: 2
       entry_kind: 'named_contact'
       role_label: 'Fire warden, podium'
+      role_label_ar: 'مراقب الحريق، البوديوم'
       employer: 'gc-ironbark'
       contact_name: 'Ilse Marbury'
       phone: '+971 00 000 0111'
@@ -76,6 +87,7 @@ provisional_emergency:
       call_order: 3
       entry_kind: 'position'
       role_label: 'HSE manager'
+      role_label_ar: 'مدير الصحة والسلامة والبيئة'
       position: 'pos-gc-hse'
       phone: '+971 00 000 0121'
       phone_basis: 'site_issued'
@@ -85,6 +97,7 @@ provisional_emergency:
       call_order: 4
       entry_kind: 'position'
       role_label: 'Construction manager'
+      role_label_ar: 'مدير التنفيذ'
       position: 'pos-gc-cm'
       phone: '+971 00 000 0122'
       phone_basis: 'site_issued'
@@ -94,6 +107,7 @@ provisional_emergency:
       call_order: 5
       entry_kind: 'position'
       role_label: 'Project manager'
+      role_label_ar: 'مدير المشروع'
       position: 'pos-gc-pm'
       phone: '+971 00 000 0123'
       phone_basis: 'site_issued'
@@ -104,12 +118,14 @@ provisional_emergency:
       entry_kind: 'external'
       external: 'ext-ambulance'
       instruction: 'Do not move the casualty'
+      instruction_ar: 'لا تحرّك المصاب'
       show_name_on_kiosk: false
     - id: 'ee-007'
       emergency_kind: 'injury'
       call_order: 2
       entry_kind: 'named_contact'
       role_label: 'First aider, tower'
+      role_label_ar: 'المسعف الأولي، البرج'
       employer: 'gc-ironbark'
       contact_name: 'Dario Quennell'
       phone: '+971 00 000 0112'
@@ -126,6 +142,7 @@ provisional_emergency:
       call_order: 4
       entry_kind: 'position'
       role_label: 'HSE manager'
+      role_label_ar: 'مدير الصحة والسلامة والبيئة'
       position: 'pos-gc-hse'
       phone: '+971 00 000 0121'
       phone_basis: 'site_issued'
@@ -135,6 +152,7 @@ provisional_emergency:
       call_order: 5
       entry_kind: 'position'
       role_label: 'Project manager'
+      role_label_ar: 'مدير المشروع'
       position: 'pos-gc-pm'
       phone: '+971 00 000 0123'
       phone_basis: 'site_issued'
@@ -156,6 +174,7 @@ provisional_emergency:
       call_order: 3
       entry_kind: 'position'
       role_label: 'HSE manager'
+      role_label_ar: 'مدير الصحة والسلامة والبيئة'
       position: 'pos-gc-hse'
       phone: '+971 00 000 0121'
       phone_basis: 'site_issued'
@@ -165,6 +184,7 @@ provisional_emergency:
       call_order: 4
       entry_kind: 'position'
       role_label: 'Project manager'
+      role_label_ar: 'مدير المشروع'
       position: 'pos-gc-pm'
       phone: '+971 00 000 0123'
       phone_basis: 'site_issued'
@@ -186,6 +206,7 @@ provisional_emergency:
       call_order: 3
       entry_kind: 'position'
       role_label: 'HSE manager'
+      role_label_ar: 'مدير الصحة والسلامة والبيئة'
       position: 'pos-gc-hse'
       phone: '+971 00 000 0121'
       phone_basis: 'site_issued'
@@ -195,6 +216,7 @@ provisional_emergency:
       call_order: 4
       entry_kind: 'position'
       role_label: 'Construction manager'
+      role_label_ar: 'مدير التنفيذ'
       position: 'pos-gc-cm'
       phone: '+971 00 000 0122'
       phone_basis: 'site_issued'
@@ -216,6 +238,7 @@ provisional_emergency:
       call_order: 3
       entry_kind: 'position'
       role_label: 'Construction manager'
+      role_label_ar: 'مدير التنفيذ'
       position: 'pos-gc-cm'
       phone: '+971 00 000 0122'
       phone_basis: 'site_issued'
@@ -225,6 +248,7 @@ provisional_emergency:
       call_order: 4
       entry_kind: 'position'
       role_label: 'Project manager'
+      role_label_ar: 'مدير المشروع'
       position: 'pos-gc-pm'
       phone: '+971 00 000 0123'
       phone_basis: 'site_issued'

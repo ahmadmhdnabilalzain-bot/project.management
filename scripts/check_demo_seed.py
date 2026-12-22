@@ -1076,16 +1076,36 @@ def check_responsibility(doc: dict) -> list[Finding]:
 EMERGENCY_KINDS = ("fire", "injury", "collapse", "utility_strike", "security")
 UAE_PUBLIC_NUMBERS = {"uae_police": "999", "uae_ambulance": "998", "uae_civil_defence": "997"}
 FICTIONAL_PHONE_RE = re.compile(r"\+971 00 000 \d{4}")
-UAE_DIALLABLE_RE = re.compile(r"(?:\+971|00971)(?![ -]?00[ -])[ -]?\d")
+# A run of digits with any of the usual separators, in any script (\d and \s are Unicode-aware).
+PHONE_RUN_RE = re.compile(r"\+?\(?\d[\d\s().\-\u2010-\u2015/]{5,}\d")
+DIGIT_GROUP_RE = re.compile(r"(?<!\d)(?=\+|\d)")
+
+
+def _could_ring(text: str) -> bool:
+    """True when text holds anything that could be dialled, other than the fictional +971 00 form.
+
+    Separators are dropped and every digit group is tried as a start, so a number after a room or gate number is seen.
+    """
+    for run in PHONE_RUN_RE.findall(unicodedata.normalize("NFKC", text)):
+        for start in DIGIT_GROUP_RE.finditer(run):
+            part = run[start.start():]
+            digits = "".join(str(unicodedata.digit(c)) for c in part if c.isdigit())
+            if part.startswith("+") or digits.startswith("00"):
+                national = digits if part.startswith("+") else digits[2:]
+                if len(national) >= 8 and not national.startswith("97100"):
+                    return True
+            elif re.fullmatch(r"971[1-9]\d{7,}|0[2-79]\d{7,}", digits):
+                return True
+    return False
 
 
 def check_emergency(doc: dict) -> list[Finding]:
     """U-86: the five call lists, and no number in the seed that could ring a real person."""
     base = "$.provisional_emergency"
     out: list[Finding] = [
-        Finding("PROV-EMERGENCY", path, "a UAE number that could ring; use +971 00 000 NNNN")
+        Finding("PROV-EMERGENCY", path, "a number that could ring; use +971 00 000 NNNN")
         for path, text in _walk_strings(doc)
-        if UAE_DIALLABLE_RE.search(text)
+        if _could_ring(text)
     ]
     section = _prov(doc, "provisional_emergency")
     if not section:
@@ -1112,6 +1132,13 @@ def check_emergency(doc: dict) -> list[Finding]:
         if row.get("verification") == "verified" and not ("source_url" in row and "source_checked_on" in row):
             bad(path, "a verified number needs its source and check day")
     seats = {p["id"]: p["company"] for p in _prov(doc, "provisional_organisation").get("positions", [])}
+    companies = {c["id"] for c in _items(doc, "companies")}
+    bilingual = [("plan", section["plan"]), *((f"external_contacts[{i}]", row) for i, row in enumerate(section["external_contacts"])),
+                 *((f"entries[{i}]", row) for i, row in enumerate(section["entries"]))]
+    for path, row in bilingual:  # the poster is printed in both languages
+        for field in ("site_address", "site_gate_note", "label", "address", "role_label", "instruction"):
+            if (field in row) != (f"{field}_ar" in row):
+                bad(path, f"{field} and {field}_ar come together")
     needed = {"position": {"role_label", "position", "phone", "phone_basis"},
               "named_contact": {"role_label", "employer", "contact_name", "phone", "phone_basis"},
               "external": {"external"}}
@@ -1124,6 +1151,8 @@ def check_emergency(doc: dict) -> list[Finding]:
             continue
         if "phone" in entry and not FICTIONAL_PHONE_RE.fullmatch(entry["phone"]):
             bad(f"{path}.phone", "must have the form +971 00 000 NNNN")
+        if "employer" in entry and entry["employer"] not in companies:
+            bad(f"{path}.employer", "is not a company of the seed")
         if "external" in entry and entry["external"] not in externals:
             bad(f"{path}.external", "unknown external contact")
         if "position" in entry and seats.get(entry["position"]) != "gc-ironbark":
