@@ -593,3 +593,33 @@ These were sent in worker messages before the L-056 handover. They are recorded 
 ### Drawings
 
 - Limits that the viewer adds to the PDF library are applied when the web app is built, and the build fails when the library no longer reads as expected. A file built to exhaust a device is a matter for the check at upload (P-SCAN).
+
+## 24. Rulings of 2026-12-22, tenth round
+
+### Companies and their roles
+
+- A company role on a project membership is ignored, and the database refuses to store one there (RULINGS §15).
+- A company role acts on records of the chosen company only. The one exception is the register of companies itself (`organisation:view`, `create`, `edit`), for the `tenant_admin` of the host.
+- A membership never moves to another company or person. Only the operator's database role sets the mark of the host company, and that company is never deleted.
+- The `organisation_admin` of a company manages its form templates. A seat on one project does not count, because a template serves all projects of the company.
+- A critical form version needs a second person. The same person in another role or company is not one.
+
+### Approvals, correction to §23
+
+- From an earlier cycle a maker-checker rule bars who submitted it, under any step name, and who decided a step of the name the rule gives. A template cannot say which other steps prepare a record, so their deciders are not barred.
+
+### Copies of drawings
+
+- Each uploaded PDF of a protected record gets one canonical copy. Review, stamp and signature all name the hash of that copy, and the original stays available for download.
+- The job row is GRT on the parent record, so that the reviewer can read how many layers are hidden. The answer has three states: made, still working, refused.
+- What a PDF library drops without a word (a truncated or missing content stream, a missing appearance) is found when the copy is made, and the uploader is told.
+- A colour profile that fails to load is a colour matter: a log line, no note on the sheet.
+
+### Site
+
+- A responsibility row whose company is no longer active on the project never routes a blocker. The database refuses two live rows for the same trade or work package and zone.
+
+### Tests
+
+- A test starts one attempt at a time when it expects each to fail. A promise that rejects before anyone listens fails the whole run.
+- A test that counts up to a limit per clock minute uses `holdClockDuringEachTest`.
