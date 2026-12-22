@@ -107,7 +107,7 @@ const ar: TransmittalMessages = {
   itemNumber: 'م',
   documentNumber: 'رقم المستند',
   title: 'العنوان',
-  revision: 'المراجعة',
+  revision: 'الإصدار',
   statusCode: 'الحالة',
   copies: 'النسخ',
   totalDocuments: 'عدد المستندات المرفقة',

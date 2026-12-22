@@ -65,6 +65,8 @@ export const chooseOrganisationBodySchema = z.strictObject({ organisationId: z.u
 export const sessionProjectSchema = z.object({
   projectId: z.uuid(),
   name: z.string(),
+  /** The short code used in record numbers; null for a project that has none yet. */
+  code: z.string().nullable(),
   /** The party type of the caller's seat, from the party catalogue. */
   partyType: z.string(),
   suspended: z.boolean(),

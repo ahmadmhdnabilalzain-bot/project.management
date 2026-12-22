@@ -14,6 +14,32 @@ with its fonts out. Pure functions, no network, no database.
   logical properties. Identifiers are isolated so that they read left to right.
 - The footer is CSS page margin boxes (`pageFurnitureCss`), so it uses the bundled fonts. Text
   in it goes through `cssString`.
+- One table per sheet. The renderer asks for that table's header on every page that shows one
+  of its `tableRowKeys`, so a second table would need the content check extended first.
+
+## Templates
+
+| Id             | What it prints                                                         |
+| -------------- | ---------------------------------------------------------------------- |
+| `transmittal`  | A document transmittal with its list of documents                      |
+| `review-sheet` | The result of one review of a submittal revision, with its comments    |
+
+On the review sheet the sentence under the code comes from the code's fixed meaning, never
+from the project's label, so a label cannot claim more than the code does. The box marked
+`data-slot="electronic-signature"` is where the signature record of `@pm/signature-core` goes
+(signatures design §5.4). The template signs nothing and takes no signature input yet.
+
+What the caller must give, and what is refused:
+
+- `review.chain` is required: `{ complete: true }`, or `{ complete: false, awaiting }` with the
+  organisation whose approval is pending. An A or B sheet then does not say work may proceed.
+- A code other than A needs at least one comment (module 02 R-25 for C and D), and an A
+  carries none that requires action.
+- A stamp picture is a complete PNG, not interlaced, of at most 2000 x 2000 pixels.
+
+A person's words (comments, titles) read in the sheet's direction unless the other script
+clearly dominates them (`src/core/words.tsx`). The totals and the closing block are the last
+row of the comments table: the renderer keeps a row with the one above it, and nothing else.
 
 ## Add a template
 
