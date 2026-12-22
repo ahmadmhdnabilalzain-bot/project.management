@@ -25,7 +25,8 @@ const SVG_ELEMENTS = new Set(
 );
 /** One whole tag, matched only where it starts (sticky). */
 const TAG = /<\/?([A-Za-z][\w:.-]*)((?:\s+[\w:.-]+\s*=\s*(?:"[^"<]*"|'[^'<]*'))*)\s*\/?>/y;
-const ATTRIBUTE = /([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
+/** Sticky: the attributes of a matched tag are read one after another, never from mid-word. */
+const ATTRIBUTE = /\s+([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/gy;
 /** The five built-in entities; anything else could spell a word the checks would not see. */
 const UNKNOWN_ENTITY = /&(?!(amp|lt|gt|quot|apos);)/;
 

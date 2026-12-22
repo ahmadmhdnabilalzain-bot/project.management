@@ -152,6 +152,11 @@ describe('logo', () => {
     expect(svgProblem(source)).toBeUndefined();
   });
 
+  it('checks every attribute of a tag, however long the earlier ones are', () => {
+    const long = `data-${'-'.repeat(100_000)}="${'-'.repeat(100_000)}"`;
+    expect(svgProblem(svg(`<rect ${long}  onclick = 'a()'/>`))).toContain('onclick');
+  });
+
   it('reads comments as comments, whatever they hold', () => {
     expect(svgProblem(svg('<!-- <script> & <!-- --><path d="M0 0"/>'))).toBeUndefined();
   });
