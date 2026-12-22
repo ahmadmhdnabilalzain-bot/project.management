@@ -37,6 +37,16 @@ describe('rewrapPersonKeys', () => {
     await expect(rewrapPersonKeys(inTenant, keys, 2)).rejects.toThrow('did not move');
   });
 
+  it('carries on when a whole batch is erased while it is being moved', async () => {
+    const lists = [['a'], [], []];
+    const keys = {
+      subjectsWrappedBy: () => Promise.resolve(lists.shift() ?? []),
+      rewrap: () => Promise.resolve(0),
+    };
+
+    await expect(rewrapPersonKeys(inTenant, keys, 2)).resolves.toBe(0);
+  });
+
   it('has nothing to do on the first version', async () => {
     const keys = { subjectsWrappedBy: vi.fn(), rewrap: vi.fn() };
 

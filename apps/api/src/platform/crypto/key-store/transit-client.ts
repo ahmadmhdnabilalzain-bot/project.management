@@ -68,7 +68,7 @@ export function ciphertextVersion(ciphertext: string): number {
 }
 
 export class TransitClient {
-  /** Set once the master key is seen to be derived. A key's derivation can never be changed. */
+  /** Whether the last check saw a derived master key. Use paths check again while it is false. */
   private derived = false;
 
   constructor(private readonly settings: TransitClientSettings) {}
@@ -123,30 +123,31 @@ export class TransitClient {
    */
   async checkMasterKey(): Promise<number> {
     const { derived, latest_version: latest } = await this.readKey(this.settings.keyName);
+    this.derived = derived;
     if (!derived) {
       throw new CryptoError(
         CRYPTO_ERROR_REASONS.keyStoreBadResponse,
         `The master key ${this.settings.keyName} was not created as a derived key; it is refused.`,
       );
     }
-    this.derived = true;
     return latest;
   }
 
   /** Creates an Ed25519 signing key; a key that exists is left as it is. */
   async createSigningKey(key: string): Promise<void> {
-    await this.post('create key', `keys/${key}`, { type: 'ed25519' });
+    await this.post('create key', `keys/${key}`, { type: 'ed25519' }, this.signingMount);
   }
 
   async sign(key: string, message: Uint8Array): Promise<Buffer> {
-    const reply = await this.post('sign', `sign/${key}`, { input: base64(message) });
+    const body = { input: base64(message) };
+    const reply = await this.post('sign', `sign/${key}`, body, this.signingMount);
     const { signature } = this.parse('sign', signResponse, reply).data;
     return Buffer.from(signature.slice(signature.lastIndexOf(':') + 1), 'base64');
   }
 
   /** The public half of a signing key's latest version, base64. */
   async publicKey(key: string): Promise<string> {
-    const data = await this.readKey(key);
+    const data = await this.readKey(key, this.signingMount);
     const latest = z
       .object({ public_key: z.string() })
       .safeParse(data.keys[String(data.latest_version)]);
@@ -164,8 +165,19 @@ export class TransitClient {
     await this.send('renew token', 'POST', '/v1/auth/token/renew-self', {});
   }
 
-  private async readKey(key: string): Promise<z.output<typeof keyResponse>['data']> {
-    const reply = await this.send('read key', 'GET', `/v1/${this.settings.mount}/keys/${key}`);
+  /**
+   * Signing keys are created at run time, so they have a mount of their own: the access policy can
+   * then grant any key name there without reaching a master key or a key's sub-paths.
+   */
+  private get signingMount(): string {
+    return `${this.settings.mount}-signing`;
+  }
+
+  private async readKey(
+    key: string,
+    mount = this.settings.mount,
+  ): Promise<z.output<typeof keyResponse>['data']> {
+    const reply = await this.send('read key', 'GET', `/v1/${mount}/keys/${key}`);
     return this.parse('read key', keyResponse, reply).data;
   }
 
@@ -176,8 +188,13 @@ export class TransitClient {
     return this.post(operation, `${operation}/${this.settings.keyName}`, body);
   }
 
-  private post(operation: string, path: string, body: object): Promise<Reply> {
-    return this.send(operation, 'POST', `/v1/${this.settings.mount}/${path}`, body);
+  private post(
+    operation: string,
+    path: string,
+    body: object,
+    mount = this.settings.mount,
+  ): Promise<Reply> {
+    return this.send(operation, 'POST', `/v1/${mount}/${path}`, body);
   }
 
   private parse<Schema extends z.ZodType>(
@@ -247,6 +264,8 @@ export class TransitClient {
           method,
           // A whole-exchange deadline, not an idle timeout.
           signal: AbortSignal.timeout(this.settings.timeoutMs),
+          // Explicit, so that NODE_TLS_REJECT_UNAUTHORIZED cannot turn certificate checks off.
+          rejectUnauthorized: true,
           headers: {
             'x-vault-token': token,
             ...(payload === null

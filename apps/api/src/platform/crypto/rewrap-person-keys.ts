@@ -3,7 +3,7 @@ import type { PersonDataKeys } from './person-data-keys.js';
 import { wrappingKeyIdOf } from './transit-key-port.js';
 
 /** People re-wrapped per transaction: small, so locks are short and a failure loses little. */
-const BATCH = 100;
+const BATCH = 20;
 
 /**
  * Moves one tenant's person data keys onto the latest version of the master key (ADR-0019 D5.3).
@@ -16,6 +16,8 @@ export async function rewrapPersonKeys(
   latestVersion: number,
 ): Promise<number> {
   let moved = 0;
+  const listWrappedBy = (version: number) =>
+    inTenant((tx) => keys.subjectsWrappedBy(tx, wrappingKeyIdOf(version), BATCH));
   for (let version = 1; version < latestVersion; version += 1) {
     for (;;) {
       const batch = await inTenant(async (tx) => {
@@ -24,11 +26,15 @@ export async function rewrapPersonKeys(
         for (const subject of subjects) {
           count += await keys.rewrap(tx, subject);
         }
-        return { people: subjects.length, count };
+        return { subjects, count };
       });
       moved += batch.count;
-      if (batch.people === 0) break;
-      if (batch.count === 0) {
+      if (batch.subjects.length === 0) break;
+      // Nothing moved: the whole batch may have been erased meanwhile. Only a person still listed is stuck.
+      if (
+        batch.count === 0 &&
+        (await listWrappedBy(version)).some((subject) => batch.subjects.includes(subject))
+      ) {
         throw new Error(`Keys under ${wrappingKeyIdOf(version)} did not move; stopping.`);
       }
     }

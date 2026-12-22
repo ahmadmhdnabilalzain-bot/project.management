@@ -1,3 +1,4 @@
+import { KEY_PORT } from '../src/platform/crypto/crypto.tokens.js';
 import { Test } from '@nestjs/testing';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { ALL_ROUTES, problemDetailsSchema, readinessResponseSchema } from '@pm/contracts';
@@ -55,6 +56,8 @@ async function startApp(options: {
           SESSION_KEY_PROVIDER: 'managed',
           KEY_STORE_URL: 'https://unused:8200',
           SESSION_KEY_STORE_TOKEN_FILE: '/unused',
+          CRYPTO_KEY_PROVIDER: 'transit',
+          DATA_KEY_STORE_TOKEN_FILE: '/unused-data',
         }
       : {}),
     NODE_ENV: options.nodeEnv ?? 'test',
@@ -78,7 +81,9 @@ async function startApp(options: {
       .overrideProvider(SESSION_KEY_PROVIDER)
       .useValue({})
       .overrideProvider(KEY_STORE)
-      .useValue({ sessions: null, personData: null });
+      .useValue({ sessions: null, personData: null })
+      .overrideProvider(KEY_PORT)
+      .useValue({});
   }
   const moduleRef = await builder.compile();
   const app = moduleRef.createNestApplication<NestFastifyApplication>(createFastifyAdapter(config));

@@ -174,7 +174,12 @@ A client installation needs a managed key adapter before it can start. Nothing p
 - **Binding the owner.** The owner context is the transit `context` of a derived key, not `associated_data`: OpenBao's `rewrap` refuses a ciphertext sealed with associated data. The store ignores the context of a key that is not derived, so the API refuses to use such a key.
 - **No upsert.** The global key setting `disable_upsert` is on and the policies grant `update` on use paths, so using a missing key never creates one.
 - **Fails closed.** A sealed or unreachable store, a refused token or a timeout (3 s, one retry for a network or server error) fails the operation with a `KEY_STORE_*` reason. The process still starts, so that an operator can unseal the store, and readiness reports `keyStore: down`. A missing token file stops the start.
-- **Rotation.** Rotate the key in the store; old versions stay readable. Person keys: `keys:rewrap <tenant>`. Session keys: `keys:rotate-session`, then restart the API. An erased person has no wrapped key, so no rotation brings one back.
+- **Rotation.** Rotate the key in the store; old versions stay readable. Signing keys are in their own mount, `transit-signing`, and only the operator rotates them. Person keys: `keys:rewrap <tenant>`. Session keys: `keys:rotate-session`, then restart the API. An erased person has no wrapped key, so no rotation brings one back.
 - **Erasure and backups.** A database backup taken before an erasure still holds the wrapped key until it expires (ADR-0019 D10.4). A retired key version is kept until the retention of ADR-0019 D5.3 has passed. Only then, and after a rewrap, may `min_decryption_version` be raised and older versions trimmed, which makes wrapped keys in expired backups unreadable.
 
 Packaging, unsealing after a restart, and backup follow in the deployment slice. The store has its own backup, kept apart from the database backups and restored before the database, with the escrow of ADR-0019 D5; a database backup alone cannot be decrypted. The session key is not part of what must be recovered: after a restore everyone signs in again.
+
+Outstanding before the first client installation:
+
+- the rotation commands do not yet write an audit event, which ADR-0019 D5.3 requires;
+- the escrow-wrapped data key set of ADR-0019 D5.2, with its canary row, is not built.

@@ -147,6 +147,8 @@ describe('browser session configuration (ADR-0011)', () => {
           TELEMETRY_MODE: 'off',
           SESSION_KEY_PROVIDER: 'managed',
           ...keyStore,
+          CRYPTO_KEY_PROVIDER: 'transit',
+          DATA_KEY_STORE_TOKEN_FILE: '/run/secrets/data-key-token',
           OIDC_CLIENT_SECRET: 'a-real-production-client-secret',
         }),
       ).not.toThrow();

@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
-import { writeFile } from 'node:fs/promises';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { readFile, writeFile } from 'node:fs/promises';
+import { request } from 'node:https';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { TransitSessionKeyProvider } from '../src/modules/auth-session/adapters/transit-session-key-provider.js';
 import { CryptoError, type CryptoErrorReason } from '../src/platform/crypto/crypto.errors.js';
 import { ed25519Verify } from '../src/platform/crypto/ed25519.js';
@@ -35,6 +36,23 @@ const client = (which: keyof KeyStore, overrides = {}): TransitClient => {
   return found;
 };
 const keyPort = (overrides = {}) => new TransitKeyPort(client('personData', overrides));
+
+/** The status the store gives the API's own person-data token. */
+async function asDataToken(method: string, path: string): Promise<number> {
+  const token = (await readFile(bao.dataTokenFile, 'utf8')).trim();
+  return new Promise((resolve, reject) => {
+    const call = request(
+      new URL(`/v1/${path}`, bao.url),
+      { method, ca: bao.ca, headers: { 'x-vault-token': token } },
+      (response) => {
+        response.resume();
+        resolve(response.statusCode ?? 0);
+      },
+    );
+    call.on('error', reject);
+    call.end();
+  });
+}
 
 /** The reason of the failure, after checking that nothing sensitive is in what would be logged. */
 async function reasonOf(
@@ -90,6 +108,20 @@ describe('person data keys in the key store', () => {
     const publicKey = await port.publicKey('seal.tenant:epoch-1');
 
     expect(ed25519Verify(publicKey, message, signature)).toBe(true);
+  });
+
+  it('cannot rotate or reconfigure a signing key', async () => {
+    const port = keyPort();
+    await port.sign('rotation-denied', Buffer.from('x'));
+    const key = `pm-sign-${Buffer.from('rotation-denied').toString('hex')}`;
+    const signing = `transit-signing/keys/${key}`;
+
+    for (const path of ['rotate', 'config', 'trim']) {
+      await expect(asDataToken('POST', `${signing}/${path}`)).resolves.toBe(403);
+    }
+    await expect(asDataToken('GET', signing)).resolves.toBe(200);
+    // The signing mount's wildcard does not reach the session master key.
+    await expect(asDataToken('GET', 'transit/keys/pm-session-kek')).resolves.toBe(403);
   });
 });
 
@@ -150,6 +182,17 @@ describe('fails closed', () => {
   it('does not trust a certificate from an unknown authority', async () => {
     const untrusting = client('personData', { caFile: null });
     await expect(reasonOf(untrusting.checkMasterKey())).resolves.toBe('KEY_STORE_UNREACHABLE');
+  });
+
+  it('verifies the certificate even when the process-wide switch turns checks off', async () => {
+    vi.stubEnv('NODE_TLS_REJECT_UNAUTHORIZED', '0');
+    try {
+      await expect(reasonOf(client('personData', { caFile: null }).checkMasterKey())).resolves.toBe(
+        'KEY_STORE_UNREACHABLE',
+      );
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('gives up within its time limit on a store that does not answer', async () => {

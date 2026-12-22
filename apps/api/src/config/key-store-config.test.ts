@@ -62,7 +62,8 @@ describe('production configuration with the key store', () => {
     ['a plain connection', { KEY_STORE_URL: 'http://key-store:8200' }, 'must use https'],
     ['a path in the address', { KEY_STORE_URL: 'https://key-store:8200/v1' }, 'origin only'],
     ['local session keys', { SESSION_KEY_PROVIDER: 'local' }, 'must not be "local"'],
-    ['development data keys', { CRYPTO_KEY_PROVIDER: 'development' }, 'must not be "development"'],
+    ['development data keys', { CRYPTO_KEY_PROVIDER: 'development' }, 'must be "transit"'],
+    ['no data key provider', { CRYPTO_KEY_PROVIDER: undefined }, 'must be "transit"'],
   ])('refuses %s', (_case, override, expected) => {
     expect(problems({ ...production, ...override })).toContain(expected);
   });
@@ -71,6 +72,7 @@ describe('production configuration with the key store', () => {
     const config = loadConfig({
       ...authTestEnvironment,
       SESSION_KEY_PROVIDER: 'local',
+      CRYPTO_KEY_PROVIDER: undefined,
       DEPLOYMENT_PROFILE: 'local',
       DATABASE_URL: production.DATABASE_URL,
     });

@@ -11,13 +11,14 @@ path "transit/rewrap/pm-person-data-kek" {
 path "transit/keys/pm-person-data-kek" {
   capabilities = ["read"]
 }
-# Signing keys are created on first use, Ed25519 only. No export, backup or delete path is granted.
-path "transit/keys/pm-sign-*" {
+# Signing keys live in their own mount and are created on first use, Ed25519 only. "+" matches one
+# path segment, so no sub-path (rotate, config, trim, export) is granted: those are the operator's.
+path "transit-signing/keys/+" {
   capabilities = ["create", "read", "update"]
   allowed_parameters = {
     "type" = ["ed25519"]
   }
 }
-path "transit/sign/pm-sign-*" {
+path "transit-signing/sign/+" {
   capabilities = ["update"]
 }

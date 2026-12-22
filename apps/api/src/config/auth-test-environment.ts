@@ -1,8 +1,8 @@
 import { randomBytes } from 'node:crypto';
 
 /**
- * The browser-session variables (ADR-0011), for tests that load a non-local configuration, where
- * they are mandatory. Values are fictional; the key is random per run, so no key is committed.
+ * The browser-session and key-store variables (ADR-0011, ADR-0012), for tests that load a non-local
+ * configuration, where they are mandatory. Values are fictional; the key is random per run, so no key is committed.
  */
 export const authTestEnvironment = {
   PUBLIC_ORIGIN: 'https://app.example.test',
@@ -15,6 +15,8 @@ export const authTestEnvironment = {
   // Never contacted: loading a configuration reads neither the store nor the token file.
   KEY_STORE_URL: 'https://key-store.example.test:8200',
   SESSION_KEY_STORE_TOKEN_FILE: '/run/secrets/session-key-token',
+  CRYPTO_KEY_PROVIDER: 'transit',
+  DATA_KEY_STORE_TOKEN_FILE: '/run/secrets/data-key-token',
   SESSION_LOCAL_KEK: randomBytes(32).toString('base64'),
   AUTH_IP_PEPPER: 'config-test-pepper-of-sixteen-chars',
 } as const;

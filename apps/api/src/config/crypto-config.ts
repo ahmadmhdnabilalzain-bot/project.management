@@ -8,8 +8,8 @@ import { DEVELOPMENT_ROOT_KEY_BYTES } from '../platform/crypto/development-key-p
  *
  * `transit` is the managed provider (OpenBao, settings in `key-store-config.ts`); `development` is
  * for local runs and the demo. A later adapter (AWS KMS) adds its own value to `KEY_PROVIDERS`.
- * Unset means no provider: the crypto module loads, and every key operation fails with
- * `PROVIDER_NOT_CONFIGURED` instead of guessing.
+ * Unset, outside production, means no provider: the crypto module loads, and every key operation
+ * fails with `PROVIDER_NOT_CONFIGURED` instead of guessing.
  */
 
 export const KEY_PROVIDERS = ['development', 'transit'] as const;
@@ -68,21 +68,21 @@ export const cryptoEnvShape = {
 
 type CryptoEnv = z.infer<z.ZodObject<typeof cryptoEnvShape>>;
 
-/** The development provider is for local runs and the demo. The production profile refuses it. */
+/** The production profile takes the managed provider only. `development` is for local runs and the demo. */
 export function checkCryptoEnv(
   env: CryptoEnv,
   profile: Profile,
   context: z.core.$RefinementCtx,
 ): void {
+  if (profile === 'production' && env.CRYPTO_KEY_PROVIDER !== 'transit') {
+    context.addIssue({
+      code: 'custom',
+      path: ['CRYPTO_KEY_PROVIDER'],
+      message:
+        'must be "transit" in the production profile: unset, no personal data could be encrypted, and "development" derives every key from one environment variable (ADR-0012)',
+    });
+  }
   if (env.CRYPTO_KEY_PROVIDER === 'development') {
-    if (profile === 'production') {
-      context.addIssue({
-        code: 'custom',
-        path: ['CRYPTO_KEY_PROVIDER'],
-        message:
-          'must not be "development" in the production profile: it derives every key from one environment variable. Use a managed key adapter (ADR-0012)',
-      });
-    }
     if (env.CRYPTO_DEV_ROOT_KEY === undefined) {
       context.addIssue({
         code: 'custom',

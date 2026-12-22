@@ -89,6 +89,7 @@ export async function startOpenBao(): Promise<OpenBaoFixture> {
 
   // The same provisioning a client installation does.
   await admin('POST', 'sys/mounts/transit', { type: 'transit' });
+  await admin('POST', 'sys/mounts/transit-signing', { type: 'transit' });
   await admin('POST', 'transit/config/keys', { disable_upsert: true });
   for (const key of ['pm-session-kek', 'pm-person-data-kek']) {
     await admin('POST', `transit/keys/${key}`, { type: 'aes256-gcm96', derived: true });
