@@ -107,18 +107,21 @@ function mapFolded(code: number, original: string): string {
 }
 
 /**
- * Compatibility folding first (NFKC), so superscript, mathematical and fullwidth digits and
+ * With `fold`, compatibility folding (NFKC) first, so superscript and mathematical digits and
  * letters and Arabic presentation forms read as the plain characters a person sees.
  */
-function mapCodePoint(code: number, original: string): string {
-  const folded = code === RIAL_SIGN ? original : original.normalize('NFKC');
+function mapCodePoint(code: number, original: string, fold: boolean): string {
+  const folded = fold && code !== RIAL_SIGN ? original.normalize('NFKC') : original;
   if (folded === original) {
     return mapFolded(code, original);
   }
   return Array.from(folded, (part) => mapFolded(part.codePointAt(0) ?? 0, part)).join('');
 }
 
-export function normaliseForMoneyScan(input: string): NormalisedText {
+/** True when folding can change what the guard reads. */
+export const hasCompatibilityForms = (input: string): boolean => input.normalize('NFKC') !== input;
+
+export function normaliseForMoneyScan(input: string, fold = false): NormalisedText {
   // Collected in an array: reading the end of a growing string re-flattens it, which is quadratic.
   const units: string[] = [];
   const starts: number[] = [];
@@ -131,7 +134,7 @@ export function normaliseForMoneyScan(input: string): NormalisedText {
   let index = 0;
   let invisibleSeen = false;
   for (const character of input) {
-    const mapped = mapCodePoint(character.codePointAt(0) ?? 0, character);
+    const mapped = mapCodePoint(character.codePointAt(0) ?? 0, character, fold);
     const end = index + character.length;
     const last = units.at(-1) ?? '';
     if (mapped === '') {

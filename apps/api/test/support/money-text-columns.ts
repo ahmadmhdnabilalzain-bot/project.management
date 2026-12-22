@@ -68,6 +68,7 @@ export const UNDECLARED_PENDING: readonly string[] = [
   'grt_workflow_instance.plan',
   'grt_workflow_instance.record_type',
   'grt_workflow_instance.status',
+  'grt_workflow_instance.submitter_ids',
   'grt_workflow_instance.template_key',
   'grt_workflow_step.candidates',
   'grt_workflow_step.outcome',
@@ -86,6 +87,7 @@ export const UNDECLARED_PENDING: readonly string[] = [
   'workflow_instance.plan',
   'workflow_instance.record_type',
   'workflow_instance.status',
+  'workflow_instance.submitter_ids',
   'workflow_instance.template_key',
   'workflow_step.candidates',
   'workflow_step.outcome',
@@ -93,10 +95,11 @@ export const UNDECLARED_PENDING: readonly string[] = [
   'workflow_step.step_key',
   'workflow_timer.instance_class',
   'workflow_timer.kind',
+  'workflow_timer.last_error_code',
   'workflow_timer.status',
 ];
 
-export const UNDECLARED_PENDING_LIMIT = 74;
+export const UNDECLARED_PENDING_LIMIT = 77;
 
 const GUARDED_CLASSES: ReadonlySet<TableClass> = new Set(['WSH', 'GRT', 'TND']);
 

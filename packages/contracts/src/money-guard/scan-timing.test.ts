@@ -54,6 +54,7 @@ describe('running time on hostile input of the maximum length', () => {
     ['every token among long digit runs', repeatTo(`${ALL_TOKENS}${'5 '.repeat(20)}`)],
     ['Arabic magnitude beside tokens', repeatTo('0" k\u062f\u0631\u0647\u0645=Dh;')],
     ['invisible characters between letters', repeatTo('a\u200bb 5 ~~~~ ')],
+    ['both readings of a folded text', `\u00aa${repeatTo(`${ALL_TOKENS}0" k=;`)}`],
   ])('stays within the bound on %s', (_label, text) => {
     const hostile = text.slice(0, MONEY_GUARD_MAX_LENGTH);
     expect(hostile.length).toBeLessThanOrEqual(MONEY_GUARD_MAX_LENGTH);

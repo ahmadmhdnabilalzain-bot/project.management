@@ -1,6 +1,6 @@
 import { GUARD_TABLE, MAGNITUDES, type GuardRow, type MagnitudeRow } from './guard-table.js';
 import { hideable, MARK } from './hideable.js';
-import { normaliseForMoneyScan } from './normalize.js';
+import { hasCompatibilityForms, normaliseForMoneyScan, type NormalisedText } from './normalize.js';
 
 /** Where in the ORIGINAL text a rule hit, as a half-open UTF-16 range, and which table row did. */
 export interface MoneyMatch {
@@ -147,11 +147,7 @@ export function createMoneyScanner(
     token: new RegExp(tokenSource(row), flagsOf(row)),
     pattern: compileRow(row, magnitudes),
   }));
-  return (text: string): MoneyScanResult => {
-    if (text.length > MONEY_GUARD_MAX_LENGTH) {
-      return { clean: false, match: { ruleId: TOO_LONG_RULE, start: 0, end: text.length } };
-    }
-    const normalised = normaliseForMoneyScan(text);
+  const scanReading = (text: string, normalised: NormalisedText): MoneyScanResult => {
     if (!/\d/.test(normalised.text)) {
       return CLEAN;
     }
@@ -175,6 +171,17 @@ export function createMoneyScanner(
       return { clean: false, match: { ruleId: best.ruleId, start: 0, end: text.length } };
     }
     return { clean: false, match: { ruleId: best.ruleId, start, end } };
+  };
+  // Two readings, and either one refuses. Folding reveals a superscript amount, but it can also
+  // glue a letter onto a code ("AED" before a superscript "a"), which only the plain one sees.
+  return (text: string): MoneyScanResult => {
+    if (text.length > MONEY_GUARD_MAX_LENGTH) {
+      return { clean: false, match: { ruleId: TOO_LONG_RULE, start: 0, end: text.length } };
+    }
+    const plain = scanReading(text, normaliseForMoneyScan(text));
+    return plain.clean && hasCompatibilityForms(text)
+      ? scanReading(text, normaliseForMoneyScan(text, true))
+      : plain;
   };
 }
 
