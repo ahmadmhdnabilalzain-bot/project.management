@@ -39,7 +39,7 @@ browser --https--> pm-demo-auth       Caddy: allows only /realms/* (not /realms/
                        v
                    Neon: database keycloak
 
-pm-demo-api --S3 API--> Cloudflare R2 bucket (config only; attachments are not built yet)
+pm-demo-api --S3 API--> Cloudflare R2 bucket (attachments: presigned upload and download)
 ```
 
 | Resource | Render type | Plan | Source |
@@ -237,6 +237,7 @@ output or in a shell history of the command line. The owner role's password in
 export PM_MIGRATOR_PASSWORD="$(openssl rand -hex 24)"
 export PM_APP_PASSWORD="$(openssl rand -hex 24)"
 export PM_RELAY_PASSWORD="$(openssl rand -hex 24)"
+export PM_ATTACHMENT_SWEEPER_PASSWORD="$(openssl rand -hex 24)"
 export KEYCLOAK_DB_PASSWORD="$(openssl rand -hex 24)"
 
 # Direct (non-pooled) host and the PROJECT OWNER role, from the Neon Console "Connect" dialog.
@@ -248,16 +249,17 @@ export PGSSLMODE=require
 PGDATABASE=app psql -v ON_ERROR_STOP=1 -f infra/neon/01-app-roles.sql
 PGDATABASE=keycloak psql -v ON_ERROR_STOP=1 -f infra/neon/02-keycloak-role.sql
 
-unset PGPASSWORD PM_MIGRATOR_PASSWORD PM_APP_PASSWORD PM_RELAY_PASSWORD KEYCLOAK_DB_PASSWORD
+unset PGPASSWORD PM_MIGRATOR_PASSWORD PM_APP_PASSWORD PM_RELAY_PASSWORD PM_ATTACHMENT_SWEEPER_PASSWORD KEYCLOAK_DB_PASSWORD
 ```
 
-Copy the four generated passwords into your password manager before the last line.
+Copy the five generated passwords into your password manager before the last line.
 Each script ends with an `OK:` line. A missing or empty password stops it with a non-zero
 exit code.
 
 **Re-running a script sets the passwords it is given.** On an existing project, do not
 generate new ones with the commands above: export the stored `PM_MIGRATOR_PASSWORD`,
-`PM_APP_PASSWORD` and `PM_RELAY_PASSWORD` (and `KEYCLOAK_DB_PASSWORD`) from your password
+`PM_APP_PASSWORD`, `PM_RELAY_PASSWORD` and `PM_ATTACHMENT_SWEEPER_PASSWORD` (and
+`KEYCLOAK_DB_PASSWORD`) from your password
 manager, or, to rotate
 on purpose, update `DATABASE_URL`, `DATABASE_MIGRATION_URL` and `KC_DB_PASSWORD` in Render
 at the same time and redeploy. A project set up before `pm_relay` was part of the script
@@ -267,7 +269,9 @@ needs it run again before migration `0011_workflow_engine`, which grants to `pm_
 `pm_workflow_definer`, and any project needs it before the notification migration that grants
 to `pm_notification_definer`. A project set up before the one-tenant guard needs it run again
 before the migration that creates the `installation` table, which grants to
-`pm_installation_definer`. These runs need all three stored passwords. Run
+`pm_installation_definer`, and before the `attachments_slice2` migration that grants to
+`pm_attachment_sweeper`: reuse the stored passwords and generate only
+`PM_ATTACHMENT_SWEEPER_PASSWORD`. These runs need all the stored passwords. Run
 `02-keycloak-role.sql` again too, with the stored password: earlier versions left the
 `keycloak` database open to every role for `CONNECT`. What
 `01-app-roles.sql` sets up:
@@ -292,7 +296,8 @@ before the migration that creates the `installation` table, which grants to
   set on the **role**; for `pm_app` they cover statements outside `withTenant`. Inside
   `withTenant` the API also sets `statement_timeout` for each transaction (see
   [Pooled connections](#pooled-connections)).
-- A closing check fails the script if one of the nine roles is a superuser, has
+- `pm_relay` is the event-outbox relay's login (ADR-0013) and `pm_attachment_sweeper` the abandoned-upload sweeper's (ADR-0007; the demo does not run it yet). Both are `NOBYPASSRLS` with no table privileges of their own: migration 0004 grants the relay its outbox access and the `attachments_slice2` migration grants the sweeper column-level access to `attachments` only. They must exist **before** the first deploy, or the pre-deploy migration fails.
+- A closing check fails the script if one of the ten roles is a superuser, has
   `BYPASSRLS`, `CREATEROLE` or `CREATEDB`, belongs to any other role (except `pm_migrator`, a member of `pm_workflow_definer`, `pm_grant_definer`, `pm_identity`, `pm_installation_definer` and `pm_notification_definer`), cannot connect or
   use the schema, or if `pm_migrator` does not own the database.
 - A failed migration logs the SQLSTATE and the server's message (`code`, `cause`); a
@@ -405,12 +410,12 @@ pip install pyyaml jsonschema
 python3 infra/render/validate-blueprint.py
 ```
 
-Expected: `OK: render.yaml is valid (5 resources: ...)`.
+Expected: `OK: render.yaml is valid (6 resources: ...)`.
 
 ### Create the Blueprint
 
 In the Render Dashboard: **New** > **Blueprint**, pick the repository and branch
-`main`, and keep the file path `render.yaml`. Render lists the five resources and
+`main`, and keep the file path `render.yaml`. Render lists the six resources and
 prompts for every `sync: false` value (they are asked only now, at creation).
 
 Auto-deploys are **off** in the Blueprint (`autoDeployTrigger: "off"`). A push to
@@ -449,7 +454,8 @@ Wired by the Blueprint: `API_UPSTREAM` (private address of the API), `KEYCLOAK_U
 
 Fixed in the Blueprint: `NODE_ENV=production`, `DEPLOYMENT_PROFILE=demo`,
 `VITE_DEPLOYMENT_PROFILE=demo`, `TRUST_PROXY_HOPS=1`, `PORT`, `KC_HTTP_PORT`, pool and
-log settings.
+log settings, and `CLIENT_NAME=demo` with `APP_VERSION=0.0.0-demo`. Those two are on every
+API log line; the commit is baked in from Render's `RENDER_GIT_COMMIT`.
 
 How the pieces use these values:
 
@@ -629,7 +635,7 @@ Then sign in with a browser:
    right-to-left.
 4. Open **System status**: both liveness and readiness are green.
 
-In the Render logs of `pm-demo-api`, find one line with `"context":"API started"` and
+In the Render logs of `pm-demo-api`, find one line with `"message":"API started"` and
 `"deploymentProfile":"demo"`. If it says anything else, stop: the demo is mis-configured.
 
 ### If something fails

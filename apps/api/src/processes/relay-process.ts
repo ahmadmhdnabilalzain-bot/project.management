@@ -1,3 +1,4 @@
+import { observePool } from '../platform/telemetry/metrics/db-pool-metrics.js';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { RelayConfig } from '../config/process-config.js';
 import { createPool } from '../platform/database/create-pool.js';
@@ -57,6 +58,7 @@ export async function startRelayProcess(
   const pool = createPool(config.database, (error) => {
     logger.error({ err: error }, 'database connection error');
   });
+  observePool(pool, 'relay');
   // Commands fail fast instead of queueing forever through an outage: the loop backs off.
   const valkey = connectValkey(config.valkeyUrl, { maxRetriesPerRequest: 1 }, logger);
   const transport = new BullmqEventTransport(valkey, logger);
