@@ -30,6 +30,8 @@ export const GRANT_DEFINER_PRIVILEGES: Readonly<Record<string, readonly string[]
     'SELECT(status)',
     'SELECT(tenant_id)',
   ],
+  'public.submittal_revisions': ['SELECT(id)', 'SELECT(project_id)', 'SELECT(tenant_id)'],
+  'public.submittals': ['SELECT(id)', 'SELECT(project_id)', 'SELECT(tenant_id)'],
 };
 
 /**

@@ -7,7 +7,11 @@ import { findRefWrites } from '../../../test/support/ref-write.rule.js';
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url));
 
 /** The only files that may write a `ref`. A slice that stores a number adds its file here. */
-const ALLOWED = new Set(['document-control.numbering.ts']);
+const ALLOWED = new Set([
+  'document-control.numbering.ts',
+  // Declares the column; it holds no logic that could write one.
+  'submittals/submittal.schema.ts',
+]);
 
 function sourceFiles(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
