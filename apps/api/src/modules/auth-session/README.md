@@ -70,6 +70,8 @@ credentials again (`max_age=0`), and the callback raises the session only when i
 person, at least at the level asked, authenticated after the step-up started, and the old
 session still lives. Otherwise it changes nothing and redirects to the page it started from
 with `step_up=failed`.
+After the take-over nothing is allowed to keep the new cookie from the browser; a session being
+stepped up is not evicted by the cap.
 The new session keeps the old one's start and end.
 
 - `services/session-raise.ts` swaps the two sessions: write the successor, append the audit row,

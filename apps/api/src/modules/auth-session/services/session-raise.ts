@@ -4,23 +4,26 @@ import type { AuthAuditService } from './auth-audit.service.js';
 import type { SessionService } from './session.service.js';
 import { keptAcrossStepUp } from './step-up-rules.js';
 
-export type RaiseOutcome = {
-  /** Sessions the cap ended while the successor was written: to audit whatever happens next. */
-  readonly evicted: readonly string[];
-} & (
+export type RaiseOutcome =
   | { readonly ok: true }
   /** `why` is for the log. */
-  | { readonly ok: false; readonly why: string }
-);
+  | { readonly ok: false; readonly why: string };
 
 /**
  * Puts the raised session in the place of the one it raises. The order matters: the successor is
  * written, its audit row is appended, and only then is the old session taken over, atomically. So
  * a failed append keeps the old session, an ending of the old one at any moment ends the new one,
  * and of two step-ups of one session only one gets it.
+ *
+ * Whatever can fail comes before the take-over. After it the old session is gone, so nothing here
+ * may stop the browser from getting the new one: later failures are logged, not thrown.
  */
 export async function raiseSession(
-  deps: { readonly sessions: SessionService; readonly audit: AuthAuditService },
+  deps: {
+    readonly sessions: SessionService;
+    readonly audit: AuthAuditService;
+    readonly log: { error(context: object, message: string): void };
+  },
   input: {
     readonly replaces: { readonly hash: string; readonly record: SessionRecord };
     readonly hash: string;
@@ -29,31 +32,53 @@ export async function raiseSession(
     readonly reauthenticated: AuthAuditEvent;
     /** Says the session was raised: recorded only once it is. */
     readonly raised: AuthAuditEvent;
+    /** Told at once of the sessions the cap ended, so they are audited even if this then throws. */
+    readonly onEvicted: (hashes: readonly string[]) => void;
   },
 ): Promise<RaiseOutcome> {
-  const { sessions, audit } = deps;
+  const { sessions, audit, log } = deps;
   const { replaces, hash, record } = input;
   const tenantId = replaces.record.activeTenantId;
-  const evicted = await sessions.createSuccessor(replaces, record, hash);
   const discard = async (why: string): Promise<RaiseOutcome> => {
     await sessions.destroy(hash, record);
-    return { ok: false, why, evicted };
+    return { ok: false, why };
   };
+  input.onEvicted(await sessions.createSuccessor(replaces, record, hash));
 
   const chained = await audit.recordEvidence(input.reauthenticated);
   if (tenantId !== null && !chained) return discard('the audit trail could not be written');
-  const taken = await sessions.takeOver(replaces, replaces.record.kcSid === record.kcSid);
+  const current = await sessions.find(replaces.hash);
+  if (current === null) return discard('the session has ended');
+  if (current.activeTenantId !== tenantId) return discard('the company account changed');
+
+  let taken: SessionRecord | null;
+  try {
+    taken = await sessions.takeOver(replaces, replaces.record.kcSid === record.kcSid);
+  } catch (error) {
+    // The old session is still there: nothing has changed, so the step-up simply fails.
+    if ((await sessions.find(replaces.hash)) !== null) {
+      await sessions.destroy(hash, record);
+      throw error;
+    }
+    log.error({ err: error }, 'Clean-up after a session take-over failed');
+    taken = current;
+  }
   if (taken === null) return discard('the session has ended');
   if (taken.activeTenantId !== tenantId) return discard('the company account changed');
 
-  // What another request chose meanwhile is kept; `null` when the successor has been ended.
-  const kept = await sessions.amend(hash, (current) => ({
-    ...current,
-    ...keptAcrossStepUp(taken),
-    ...(chained && tenantId !== null ? { authEventTenantId: tenantId } : {}),
-  }));
-  if (kept === null) return { ok: false, why: 'the session has ended', evicted };
-  await sessions.indexProviderSession(kept, hash);
+  let kept: SessionRecord | null = record;
+  try {
+    // What another request chose meanwhile is kept; `null` when the successor has been ended.
+    kept = await sessions.amend(hash, (latest) => ({
+      ...latest,
+      ...keptAcrossStepUp(taken),
+      ...(chained && tenantId !== null ? { authEventTenantId: tenantId } : {}),
+    }));
+    if (kept !== null) await sessions.indexProviderSession(kept, hash);
+  } catch (error) {
+    log.error({ err: error }, 'The raised session could not be completed');
+  }
+  if (kept === null) return { ok: false, why: 'the session has ended' };
   await audit.record(input.raised);
-  return { ok: true, evicted };
+  return { ok: true };
 }

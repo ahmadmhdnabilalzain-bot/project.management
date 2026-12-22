@@ -48,6 +48,19 @@ describe('a session taken over by its successor', () => {
     expect(await h.sessions.find(sessionHash('first'))).not.toBeNull();
   });
 
+  it('is not evicted while it is being stepped up', async () => {
+    const h = buildFlowHarness({ maxSessionsPerIdentity: 2 });
+    const stepping = await signedIn(h);
+    h.clock.nowMs += 1_000;
+    const idle = await signedIn(h);
+    await h.sessions.createSuccessor(stepping, { ...stepping.record }, sessionHash('next'));
+
+    const evicted = await h.sessions.create({ ...idle.record }, sessionHash('third'));
+
+    expect(evicted).toEqual([idle.hash]);
+    expect(await h.sessions.find(stepping.hash)).not.toBeNull();
+  });
+
   it('keeps the provider-session index that names another session', async () => {
     const { h, old, next } = await twoOnOneProviderSession();
     await h.sessions.indexProviderSession(next.record, next.hash);

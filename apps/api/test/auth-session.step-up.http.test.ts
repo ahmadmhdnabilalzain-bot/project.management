@@ -108,3 +108,20 @@ describe('step-up over HTTP', () => {
     expect(s.app.get(STEP_UP_CHECK, { strict: false })).toBeInstanceOf(StepUpService);
   });
 });
+
+describe('a step-up that fails over HTTP', () => {
+  it('goes back to its page with the mark, keeps the session and clears the transaction cookie', async () => {
+    const s = await startAuthApp();
+    const browser = await signedInLongAgo(s);
+    const session = browser.jar.get(SESSION_COOKIE);
+    const start = await browser.request('GET', '/api/auth/step-up?acr=pm-password&return_to=/sign');
+    const state = new URL(String(start.headers.location)).searchParams.get('state') ?? '';
+
+    const back = await browser.request('GET', `/api/auth/callback?error=access_denied&state=${state}`);
+
+    expect(back.statusCode).toBe(302);
+    expect(back.headers.location).toBe('/sign?step_up=failed');
+    expect(String(back.headers['set-cookie'])).toMatch(/__Host-pm_tx_[^=]+=;[^,]*Max-Age=0/);
+    expect(browser.jar.get(SESSION_COOKIE)).toBe(session);
+  });
+});

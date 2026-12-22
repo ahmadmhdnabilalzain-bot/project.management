@@ -297,3 +297,80 @@ describe('the small print of a step-up', () => {
     expect(result).toMatchObject({ ok: false, stepUpReturnTo: '/sign/1' });
   });
 });
+
+describe('a step-up that breaks half way', () => {
+  it('still hands over the new session when a step after the take-over throws', async () => {
+    const h = buildFlowHarness();
+    const session = await signedIn(h);
+    const start = await startStepUp(h, session);
+    vi.spyOn(h.sessions, 'indexProviderSession').mockRejectedValue(new Error('store down'));
+
+    const result = await finish(h, start, { sid: 'kc-1' });
+
+    if (!result.ok) throw new Error(result.code);
+    expect((await h.sessions.resolve(result.sessionId)).kind).toBe('active');
+    expect(h.chained.at(-1)?.event.name).toBe('auth.stepup.success');
+  });
+
+  it('still hands over when the take-over throws after the old session is gone', async () => {
+    const h = buildFlowHarness();
+    const session = await signedIn(h);
+    const start = await startStepUp(h, session);
+    vi.spyOn(h.store, 'setRemove').mockRejectedValueOnce(new Error('store down'));
+
+    const result = await finish(h, start, { sid: 'kc-1' });
+
+    if (!result.ok) throw new Error(result.code);
+    expect((await h.sessions.resolve(result.sessionId)).kind).toBe('active');
+  });
+
+  it('keeps the old session and records the failure when the take-over could not happen', async () => {
+    const h = buildFlowHarness();
+    const session = await signedIn(h);
+    const start = await startStepUp(h, session);
+    vi.spyOn(h.sessions, 'takeOver').mockRejectedValueOnce(new Error('store down'));
+
+    const result = await finish(h, start, { sid: 'kc-1' });
+
+    expect(result).toMatchObject({ ok: false, stepUpReturnTo: '/sign/1' });
+    expect((await h.sessions.resolve(session.sessionId)).kind).toBe('active');
+    expect(h.chained.at(-1)?.event.name).toBe('auth.stepup.failure');
+  });
+
+  it('audits an eviction when the raise then throws', async () => {
+    const h = buildFlowHarness();
+    const session = await signedIn(h);
+    const start = await startStepUp(h, session);
+    vi.spyOn(h.sessions, 'createSuccessor').mockResolvedValueOnce(['0123456789abcdef']);
+    vi.spyOn(h.sessions, 'takeOver').mockRejectedValueOnce(new Error('store down'));
+
+    await finish(h, start, { sid: 'kc-1' });
+
+    expect(h.events).toContainEqual(
+      expect.objectContaining({ name: 'auth.session.revoked', sidHash: '01234567' }),
+    );
+  });
+
+  it('logs that the store could not say whether a provider session is in use', async () => {
+    const h = buildFlowHarness();
+    vi.spyOn(h.sessions, 'providerSessionInUse').mockRejectedValue(new Error('store down'));
+    const start = await h.flow.start({ returnTo: undefined, transactionCookieCount: 0 }, caller);
+
+    await finish(h, start, { sub: 'nobody', sid: 'kc-9' });
+
+    expect(h.logs.map((entry) => entry.message)).toContainEqual(expect.stringContaining('in use'));
+  });
+
+  it('evicts neither session when two are stepped up at once at the cap', async () => {
+    const h = buildFlowHarness({ maxSessionsPerIdentity: 2 });
+    const first = await signedIn(h);
+    const second = await signedIn(h);
+    const starts = [await startStepUp(h, first), await startStepUp(h, second)];
+    const revoke = vi.spyOn(h.sessions, 'revoke');
+
+    const results = await Promise.all(starts.map((start) => finish(h, start, { sid: 'kc-1' })));
+
+    expect(results.map((result) => result.ok)).toEqual([true, true]);
+    expect(revoke).not.toHaveBeenCalled();
+  });
+});

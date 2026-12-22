@@ -92,15 +92,14 @@ export class SessionService {
     record: SessionRecord,
     sessionHash: string,
   ): Promise<string[]> {
-    await this.write(record, sessionHash);
+    // Marked before it is written, so that it is never seen as one more session of the person.
     await this.store.setAdd(
       storeKeys.successors(replaces.hash),
       sessionHash,
       replaces.record.absoluteExpiresAt,
     );
-    // Neither the old session nor any successor of it is one more session of the person.
-    const beside = (await this.successorsOf(replaces.hash)).map((next) => next.hash);
-    return this.enforceCap(record, [replaces.hash, ...beside]);
+    await this.write(record, sessionHash);
+    return this.enforceCap(record, [replaces.hash]);
   }
 
   /**
@@ -363,15 +362,30 @@ export class SessionService {
     if ((await this.store.get(key)) === hash) await this.store.delete([key]);
   }
 
-  /** `kept` never counts and is never evicted. */
+  /**
+   * `kept` never counts and is never evicted. A session being stepped up and its successor are one
+   * session of the person, and neither is evicted.
+   */
   private async enforceCap(record: SessionRecord, kept: readonly string[]): Promise<string[]> {
-    const live = (await this.listFor(record)).filter((entry) => !kept.includes(entry.hash));
+    const live = await this.listFor(record);
+    const successors = new Set<string>();
+    const steppingUp = new Set<string>();
+    // `kept` too: a session already taken over is no longer listed, and its successors are.
+    for (const hash of new Set([...live.map((entry) => entry.hash), ...kept])) {
+      for (const next of await this.successorsOf(hash)) {
+        successors.add(next.hash);
+        steppingUp.add(hash);
+      }
+    }
+    const counted = live.filter(
+      (entry) => !kept.includes(entry.hash) && !successors.has(entry.hash),
+    );
     // One place is for the session just written; a session it replaces holds none.
-    const excess = live.length + 1 - this.limits.maxSessionsPerIdentity;
+    const excess = counted.length + 1 - this.limits.maxSessionsPerIdentity;
     if (excess <= 0) {
       return [];
     }
-    const evicted = live.slice(0, excess);
+    const evicted = counted.filter((entry) => !steppingUp.has(entry.hash)).slice(0, excess);
     for (const entry of evicted) {
       await this.revoke(entry.hash, entry.record, 'cap_exceeded');
     }
