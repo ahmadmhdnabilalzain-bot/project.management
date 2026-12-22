@@ -38,7 +38,7 @@ rulings that sit between the two.
 - Every SECURITY DEFINER function pins `search_path`, revokes EXECUTE from PUBLIC, takes no tenant argument (it reads the transaction's tenant), is listed in the fitness registry and has mutation tests.
 - A definer is owned by a dedicated NOLOGIN role. Each table it reads or writes carries a policy `TO <that role>` with only the tenant predicate, plus the project predicate where the table has one, read from transaction settings. The role holds only the grants it needs. `pm_app` gets EXECUTE only. The pattern is ADR-0016 condition h.
 - Routine retention purges use a registered retention job role, never break-glass.
-- Amendment 2026-12-22: `pm_installation_definer` owns the function that tells a process which tenant the installation belongs to. It reads `installation` only, takes no argument and answers one id. Because it runs before a tenant is bound, it is listed in the fitness registry with that reason.
+- Amendment 2026-12-22: `pm_installation_definer` owns the three functions of the one-tenant guard (#214), the trigger on the tenant registry included. They take no tenant argument. They run before a tenant is bound, so the role alone has a policy `USING (true)` on the tenant registry, and each function is listed in the fitness registry with that reason.
 
 ## 4. API contract
 
@@ -260,7 +260,7 @@ These were sent in worker messages before the L-056 handover. They are recorded 
 
 ### Parties and access
 
-- **State of a participation.** `active` reads and writes as its roles allow. `suspended` reads only, and a write answers 403. `invited`, `removed` and soft-deleted participations and record-only organisations see nothing. The project then answers the same 404 as a project that does not exist. The database enforces the reading side with a RESTRICTIVE policy on `record_party_grant`. Granting and revoking needs an `active` caller, and the grantee is `invited` or `active`.
+- **State of a participation.** `active` reads and writes as its roles allow. `suspended` and `ended` read only, and a write answers 403. `nominated`, `invited`, `removed` and soft-deleted participations and record-only organisations see nothing. An invited organisation accepts through its invitation link, never through a route of the project. `nominated` and `ended` (spec 01 §5.5) are not in the schema yet: the slice that adds them extends the policy and its tests in the same change. The project then answers the same 404 as a project that does not exist. The database enforces the reading side with a RESTRICTIVE policy on `record_party_grant`. Granting and revoking needs an `active` caller, and the grantee is `invited` or `active`.
 - **Principal keys for roles** have the form `role:<participant uuid>:<role_key>`. There is no roles table.
 - **Conditions on a role assignment** are stored as `{disciplines: "all" | [codes], locations: "all" | [LBS paths]}` and validated when the role is assigned.
 - **Party type on the principal.** A permission that a type ceiling covers is refused when the type is missing, unknown or not narrowed yet. The narrowing only takes away from the ceiling of the class. It is encoded from spec 01 §3.7, and a case the spec leaves open is refused.
@@ -269,7 +269,7 @@ These were sent in worker messages before the L-056 handover. They are recorded 
 ### Timers and automatic decisions
 
 - A deemed decision is withheld when its timer fires more than 24 hours late, whatever the reason, and always when the timer was refused for lost access. The step stays open and overdue, both sides see why, and a person decides. Up to 24 hours late it is granted, with the original due date and `late_by_seconds` on the record.
-- A timer without access is never parked for good. After 8 tries it raises an alert and is tried every hour. It is cancelled when its step closes.
+- A timer that is refused for lost access is never parked for good. After 8 tries it raises an alert and is tried every hour. It is cancelled when its step closes. For this one cause it supersedes "after 8 tries it is parked as `failed`" in ADR-0014 Amendment 2.6; the timer follow-up amends the ADR. Other errors still park.
 
 ### Document numbers
 
@@ -280,8 +280,9 @@ These were sent in worker messages before the L-056 handover. They are recorded 
 
 - Every file is scanned before anyone can download it. Production does not start without a scanner. While the scanner is down, uploads wait as "being checked".
 - The scanner is ClamAV in its own container on the installation's own server: no database or storage login, a hard memory limit, and outbound access to its signature source only. It stays a separate, unmodified program (GPL-2.0).
-- The upload limit is never above the scan limit, 100 MiB in R1. A password-protected file is refused with its own message.
-- Adding or opening a file needs the permission to view the record it belongs to.
+- The limits per file type of spec 01 stay, but nothing larger than the scanner can scan is accepted: the ceiling of 5 GB falls to the scanner's own limit of about 2 GB. The slice proves by measurement that a 1 GB video and a 2 GB model are scanned within the memory limit. The process refuses to start when an upload limit is above the scan limit. A password-protected file is refused with its own message.
+- Content of a sealed tender bid never reaches the scanner's disk or log in clear text. How sealed files are scanned is settled in the tender slice.
+- Opening a file needs the permission to view the record it belongs to. Adding one needs that and the module's own write permission.
 
 ### Processes, logs and images
 

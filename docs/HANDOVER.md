@@ -23,7 +23,7 @@ History belongs in git and the ledger, not here.
   - three portals: client, main consultant, main contractor. Subcontractors and labourers have no login (L-061);
   - the client and the consultant do not see the amount of the contractor's payment claims, only their status and delays (L-062);
   - Alexandria is the Arabic typeface, in the app and in documents, and every bundled font must be free for commercial use (L-063);
-  - every installation includes the free virus scanner, on the server it already has; nothing paid (L-064);
+  - every installation includes the free virus scanner, on the server it already has; nothing paid, and the owner is asked again if a client's server is too small (L-064);
   - escrow is out of scope;
   - only a consultant may start a chat with the client side, and the client side may message anyone;
   - where the AI model runs does not matter;
@@ -147,6 +147,8 @@ History belongs in git and the ledger, not here.
 1. When the demo goes live: create Render, Neon and Cloudflare accounts with billing. An agent follows `docs/deployment/demo-render-neon.md`.
 2. Paste `docs/research/local-session-brief.md` into the owner's local Claude session. It covers the blocked government and hosting pages, attendance-system APIs, and the merged-branch cleanup.
 
+3. Before the first client installation: the leader tells the owner from which server size on the virus scanner costs nothing extra (L-064).
+
 No business question is open.
 
 ## Recommendation
@@ -183,7 +185,6 @@ No business question is open.
 7. **Other follow-ups:**
    - **Forms fuzz test (from the #181 review):** set `endOnFailure: true` on the long-input run in `hostile.test.ts`, because shrinking a failure there can take minutes. A test timeout cannot interrupt synchronous code, so only the CI job limit stops a true hang.
    - #163 notes: caps are enforced only in `parseExprLimits`. Brand `ExprLimits`, or have `parse()` assert the caps. `grandtotal` in all lower case is not caught by the M09-1 total rule.
-   - **Upload storage (from the #175 review), before a file's hash is stored or shown anywhere (#123, signatures):** sign uploads with a separate identity that may only `PutObject` on the pending prefix. Add a sweep and a bucket lifecycle rule for orphaned `stored/` and pending objects. Limit concurrent completions of one attachment.
    - **Permissions (from the #149 review):** the NCR module itself enforces who may decide a cost (the contract's employer, or the subcontractor's appointer), because the grant has no organisation limit. Submittal routes always pass `workflow.openStep` and refuse when no step is open. The record-only slice also removes `stamp:apply` from any role a subcontractor could hold, `site_engineer` included. The attachment denial log (`logWriteDenied`) should fall back to the record ID when a loader omits the resource ID.
    - **Database and engine (from the #176 and #134 reviews):** `TransactionRolledBackError.cause` should record only errors that carry a SQLSTATE. Add `pm_timer` to `RUNTIME_ROLES` in `isolation-fitness.ts` when it gets a login.
    - **Record-only employers (from the #182 and #139 reviews):** `owner_org_id` is defined as the employing organisation, but for a record-only employer the main contractor owns the records. The expiry rows of the staff-document design must name the main contractor's members as recipients. row security on PRV tables keys on `owner_org_id`, so the record-only slice must decide how the main contractor reads and writes their people. The project expiry watch passes the caller's organisation as the list's owner.
@@ -216,16 +217,16 @@ Status words:
 | #161 `claude/p3-party-catalogue` | Party catalogue v2, migration **0019** | MERGE, session `session_01VEtrwo1qBYCnfUauqx8BGL` | Approved at 2ce20c5. After #198: main, number, three tests. It carries the fix of `PersonDataKeyStore.destroy`. Then the demo seed for record-only companies as its own PR. |
 | #158 `claude/p3-record-grants` | Record grants, migration **0020** | FIX, session `session_01VEtrwjne6wgE2cj7GzE5fS` | The fixes and the read rule for participation states are ready locally (d11dfa3). One push after #161, then a delta security review. Next, same session: write checks for suspended parties, then P-CON-1. |
 | #201 `claude/p3-permission-catalogue` | Document numbers, draft migration | FIX, session `session_01VEtrwnewaHQH6QpSsB34SK` | Reviewed at e3b725d: sequence scopes block each other, plus uniqueness across series. Next, same session: the catalogue follow-up (ready locally), then P-NARROW, whose matrix the leader checks against the ledger. |
-| #205 `claude/p4-authority-rules` | Notification planner, draft migration | FIX, session `session_01VEtrwoDYPRN3DGujx3hLGU` | Security review at e83a50e: no leak, two test gaps. Part 3 (list, unread count) is built locally. |
+| #205 `claude/p4-authority-rules` | Notification planner, draft migration | FIX, session `session_01VEtrwoDYPRN3DGujx3hLGU` | Security review at e83a50e: no leak, two test gaps. On an existing database the role script runs before its migration. Part 3 (list, unread count) is built locally. |
 | #206 `claude/p1-adr-devices-qr` | Workflow timers as a table family, draft migration | REVIEW (security) at aad9092, session `session_01VEtrwngCUxJYMWpcYXVXz7` | The follow-up with late timers is ready locally (c4b25d1). Then P-ENG2 in the order 2a decisions, 2c My Work, 2b delegation, 2d first consumer. |
 | #208 `claude/pa-db-safety` | Relay and worker in images, Helm and compose | FIX, session `session_01VEtrwmHELibYzHxitvAMdF` | Reviewed at 6e1084a: the smoke test must prove that an event leaves the outbox. Then part 3: one scheduler for the timer tick and the orphan sweep, the operator CLI of ADR-0013 D5, and the row sweep after the one-tenant guard. The demo needs a paid Render worker: ask the owner when the first consumer needs it. |
 | #210 `claude/pd-observability-4` | Client, version and commit on every log line | FIX, session `session_01VEtrwnVfxnSCbKbNrHJkXL` | Reviewed at 06bbaff: JSON boot logger, one fatal handler, reserved keys. Pushes after #208 and uses its URL redaction. Then observability slice 4. |
 | #211 `claude/pd-module-switch` | Module on/off switch, API half | REVIEW at 1e13404, session `session_01VEtrwkpZTzDgtmYqjELSG9` | `ConsumerSpec` then requires `module`: whoever merges second of #205 and #211 adds it. The web half is a local commit and follows on the same branch. |
 | #212 `claude/pa-ci-images` | The `client/` folder: name, logo, theme and labels of a client's copy | DRAFT, session `session_01VEtrwjVCMzr2NeFBti2MSt` | Merges main, then review. It implements the module list port of #211. |
-| `claude/pd-one-tenant-guard`, no PR yet | One-tenant startup guard | building, session `session_01VEtrwjZjhiELqqYA4A8yPV` | Adds the global table `installation` (RULINGS §2 and §3). |
+| #214 `claude/pd-one-tenant-guard` | One-tenant startup guard | building, session `session_01VEtrwjZjhiELqqYA4A8yPV` | Adds the global table `installation` (RULINGS §2 and §3). On an existing database the role script runs before its migration. Merges main, then security review. |
 | #196 `claude/pa-attendance-staff` | PDF renderer, ADR-0017 S1 to S3 | REVIEW at e73e989, session `session_01VEtrwkrbFzZmUVKtkGMEgH` | A shadda with a vowel fails PDF/A; the fix goes into the same push as the review points. Follow-up: a render fails when text or a glyph is missing. |
 | #209 `claude/pc-owner-decisions` | Web design of document control with mock-ups | FIX, session `session_01VEtrwjAzVG6oPJUNyJWEvU` | The document is good. The mock-ups get a second round for the look, then the leader checks them and shows them to the owner. |
-| Attachments slice 2, replaces #123 | View permission of the parent, production needs a scanner, sweeps | ready locally on `claude/pa-uploads`, session `session_01VEtrwjWE8WgNJVdcaLrkL9` | Pushed after #198 and #158 are in main; then close #123. Next, same session: P-SCAN (L-064, RULINGS §15), then remove the local-only `mark-clean` route. |
+| Attachments slice 2, replaces #123 | View permission of the parent, production needs a scanner, sweeps | ready locally on `claude/pa-uploads`, session `session_01VEtrwjWE8WgNJVdcaLrkL9` | Pushed after #198 and #158 are in main; then close #123. Next, same session: P-SCAN (L-064, RULINGS §15), then remove the local-only `mark-clean` route and give tests a scanner double. |
 | Forms M18-2 and people privacy | Two new sessions | waiting for a cloud place, `session_01VEtrwnXP9pJPt6oRE3sGp4` and `session_01VEtrwnZpFmHhVQ7CAHtEqg` | If they never start, brief new workers from the build plan. |
 | Merged this round | leader | #165, #197, #186, #162, #199, #185, #192, #195, #191, #202, #193, #194, #204, #203, #207, #200, #213 | Done. The old sessions are left for the old account to archive. |
 
