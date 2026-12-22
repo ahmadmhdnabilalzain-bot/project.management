@@ -34,6 +34,7 @@ export const DRAWING_TYPES = [
   'shop_drawing',
   'as_built',
 ] as const;
+export type DrawingType = (typeof DRAWING_TYPES)[number];
 export const DRAWING_STATUSES = ['active', 'void'] as const;
 export const ARCHIVE_REASONS = ['superseded', 'project_closed', 'withdrawn'] as const;
 
