@@ -424,3 +424,29 @@ These were sent in worker messages before the L-056 handover. They are recorded 
 
 - A job that writes a file or sends a message claims its event for a limited time, works without a transaction, and finishes only if the claim still holds. A message carries a stable identifier, so that a repeat is recognised.
 - The API refuses to start in production when it cannot read the canary of its key store.
+
+## 19. Rulings of 2026-12-22, fifth round
+
+### Record grants
+
+- The first point of §18 changes: grants change under one advisory lock per tenant, project and organisation. Whoever gives a grant locks the giving and the receiving organisation, in a fixed order, before it checks them. A removal locks the organisation that leaves.
+- A company passes a record on through an open step only if it recorded a decision in an earlier stage. Being a candidate is not enough.
+
+### Reviewed and stamped files
+
+- A drawing gets one canonical copy after its upload, read the way viewers read it, with annotations and form fields drawn into the page. The viewer, the markup, the stamp and the signature all use that copy, and the review signs its hash beside the original's.
+- Nothing in a source file may cover, hide or move a stamp, or change what was reviewed. Tests prove it by pixels in two renderers. A file that cannot be made safe is refused with its own code.
+
+### Decisions and sign-in
+
+- A service that authorises by itself logs every decision, allowed and refused, in the guard's shape, and asks the module switch as well.
+- One idempotency key never answers for two companies: the acting organisation is part of the fingerprint.
+- A sign-out ends our own session first and tells the identity provider afterwards.
+
+### Signature evidence
+
+- Evidence is written only in the acting company's own name. The request to sign stays private to that company. Other companies see who signed, for which company, when and what, never network, device or session details.
+
+### Jobs with effects outside the database
+
+- A failure that a retry may cure leaves the job `queued`, also on the last attempt, so that a requeue resumes it. Only a permanent failure or an expired claim ends it.

@@ -147,3 +147,27 @@ describe('KeycloakOidcClient', () => {
     });
   });
 });
+
+describe('the signing keys', () => {
+  it('are fetched once for two tokens that name an unknown key at once', async () => {
+    const clock = { nowMs };
+    const idp = new FakeIdp({ issuer, clientId, now: () => clock.nowMs });
+    const client = new KeycloakOidcClient(
+      { issuer, clientId, clientSecret: 'test-only-value', clockLeewaySeconds: 30 },
+      { fetch: idp.fetch, now: () => clock.nowMs },
+    );
+    const certCalls = () => idp.requests.filter((r) => r.url.endsWith('/certs')).length;
+    await client.verifyLogoutToken(idp.logoutToken({ sid: 'kc-known' }));
+    // Old enough that an unknown key may trigger one refetch.
+    clock.nowMs += 61_000;
+    const unknown = () => idp.logoutToken({ sid: 'kc' }, { kid: 'rotated-away' });
+
+    const outcomes = await Promise.allSettled([
+      client.verifyLogoutToken(unknown()),
+      client.verifyLogoutToken(unknown()),
+    ]);
+
+    expect(outcomes.map((o) => o.status)).toEqual(['rejected', 'rejected']);
+    expect(certCalls()).toBe(2);
+  });
+});

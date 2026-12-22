@@ -5,6 +5,7 @@ import { buildOpenApiDocument } from '@pm/contracts';
 import { describe, expect, it } from 'vitest';
 import { AccountController } from './modules/auth-session/account.controller.js';
 import { AuthController } from './modules/auth-session/auth.controller.js';
+import { BackchannelLogoutController } from './modules/auth-session/backchannel-logout.controller.js';
 import { DYNAMIC_MODULES, MODULES } from './modules/registry.js';
 import { API_ROUTES } from './api-routes.js';
 
@@ -22,6 +23,7 @@ function registeredRoutes(): string[] {
     // A dynamic module carries its controllers in what `register` returns, so it is named here.
     AccountController,
     AuthController,
+    BackchannelLogoutController,
   ];
   return controllers.flatMap((controller) => {
     const base = (metadata(PATH_METADATA, controller) as string | undefined) ?? '';

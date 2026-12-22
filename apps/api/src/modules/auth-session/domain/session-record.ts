@@ -3,6 +3,14 @@ import { z } from 'zod';
 /** Schema version of the stored record; bump with a migration plan, never silently. */
 export const SESSION_RECORD_VERSION = 1;
 
+/** A session is revalidated this long before its access token expires (ADR-0011 D5). */
+export const REFRESH_SKEW_MS = 30_000;
+
+/** When a session whose access token lives for `expiresInSeconds` from `nowMs` is next revalidated. */
+export function nextRevalidationAt(nowMs: number, expiresInSeconds: number): number {
+  return nowMs + Math.max(0, expiresInSeconds * 1000 - REFRESH_SKEW_MS);
+}
+
 const timeMs = z.number().int().nonnegative();
 
 /**

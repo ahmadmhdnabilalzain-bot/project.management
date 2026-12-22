@@ -442,6 +442,9 @@ Nothing below is stored in the repository.
 | `pm-demo-keycloak` | `DEMO_WEB_ORIGIN` | `WEB` (no trailing slash) |
 | `pm-demo-keycloak` | `DEMO_OIDC_CLIENT_SECRET` | The same value as `OIDC_CLIENT_SECRET` on `pm-demo-api` (`openssl rand -hex 32`) |
 
+`DEMO_API_HOSTPORT` on `pm-demo-keycloak` is filled in by the blueprint: the realm posts
+back-channel logout to the API over the private network.
+
 Created by Render (`generateValue: true`; read them in the Dashboard under the
 service's **Environment** tab, never commit them): `KC_BOOTSTRAP_ADMIN_PASSWORD`,
 `DEMO_PASSWORD_DEVELOPER`, `DEMO_PASSWORD_CONSULTANT`, `DEMO_PASSWORD_CONTRACTOR`,
@@ -550,9 +553,22 @@ starts:
   `/opt/keycloak/bin/kcadm.sh` against `http://localhost:10000` (UNVERIFIED: the
   Dashboard shell was not tried here).
 - A demo whose realm was imported before the web app moved to server-side sign-in still
-  has the public browser client. Recreate its `keycloak` database (above), or change
-  `pm-web` in the console: confidential, redirect URI `WEB/api/auth/callback`, the same
-  secret as the API.
+  has the public browser client. Recreate its `keycloak` database (above).
+- A realm imported before sign-in began to follow the identity provider needs rotating refresh
+  tokens and the back-channel logout address. Recreating the `keycloak` database does it. To
+  keep the realm, run this in the shell above (`<api host:port>` is `DEMO_API_HOSTPORT`; the
+  commands were run against the pinned image, the Dashboard shell was not tried):
+
+  ```bash
+  K=/opt/keycloak/bin/kcadm.sh
+  $K config credentials --server http://localhost:10000 --realm master \
+    --user demo-admin --password "$KC_BOOTSTRAP_ADMIN_PASSWORD"
+  $K update realms/pm-demo -s revokeRefreshToken=true -s refreshTokenMaxReuse=0
+  ID=$($K get clients -r pm-demo -q clientId=pm-web --fields id --format csv --noquotes)
+  $K update "clients/$ID" -r pm-demo \
+    -s 'attributes."backchannel.logout.url"=http://<api host:port>/api/auth/backchannel-logout' \
+    -s 'attributes."backchannel.logout.session.required"=true'
+  ```
 
 ## Step 5: Smoke test
 

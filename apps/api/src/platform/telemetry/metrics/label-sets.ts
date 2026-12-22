@@ -36,6 +36,8 @@ export const PM_REASONS = [...CONSUMER_FAILURE_REASONS, ...RELAY_PAUSE_REASONS] 
 export const CONSUMER_OUTCOMES = ['applied', 'duplicate', 'skipped_stale', 'tenant_gone'] as const;
 /** What the orphan sweep did, or in a dry run would do, with an object it did not keep. */
 export const SWEEP_OUTCOMES = ['deleted', 'would_delete', 'failed'] as const;
+/** What the identity provider answered to a session refresh. */
+export const REFRESH_RESULTS = ['ok', 'invalid_grant', 'unavailable'] as const;
 export const QUEUE_STATES = ['wait', 'active', 'delayed', 'failed'] as const;
 /** Which pool of the process: `--with-relay` runs two of them. */
 export const DB_POOL_ROLES = ['app', 'relay', 'worker'] as const;
@@ -89,6 +91,7 @@ export const CLOSED_VALUES = {
   'pm.outcome': CONSUMER_OUTCOMES,
   'pm.state': QUEUE_STATES,
   'pm.sweep.outcome': SWEEP_OUTCOMES,
+  'pm.refresh.result': REFRESH_RESULTS,
   'db.system.name': ['postgresql'],
   'db.operation.name': DB_OPERATIONS,
   'db.client.connection.state': DB_CONNECTION_STATES,
