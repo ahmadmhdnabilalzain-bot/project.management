@@ -159,6 +159,28 @@ describe('the database, by any other way in', () => {
   });
 });
 
+describe('who can create, rename or remove a tenant', () => {
+  // The logins of running processes, and the roles that cannot log in at all.
+  it.each(['pm_app', 'pm_relay', 'pm_timer', 'pm_workflow_definer', 'pm_installation_definer'])(
+    'not %s, so the guard cannot be used to stop an installation',
+    async (role) => {
+      for (const statement of [
+        "insert into tenants (name) values ('intruder')",
+        'update tenants set id = gen_random_uuid()',
+        'delete from tenants',
+      ]) {
+        await rolledBack(async (client) => {
+          await client.query(`set local role ${role}`);
+
+          await expect(client.query(statement), statement).rejects.toMatchObject({
+            code: '42501',
+          });
+        });
+      }
+    },
+  );
+});
+
 describe('who can opt a database in', () => {
   it.each(['pm_app', 'pm_relay', 'pm_timer', 'pm_workflow_definer', 'pm_installation_definer'])(
     'not %s',
