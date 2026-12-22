@@ -81,6 +81,39 @@ describe('transmittal v1 output', () => {
     expect(indexHtml).toContain('class="checked" data-purpose="for_construction"');
   });
 
+  it('uses_latin_digits_in_arabic_unless_the_setting_says_otherwise', () => {
+    const { indexHtml } = transmittalV1.compose(arabic);
+    expect(indexHtml).toContain('17 مارس');
+    expect(indexHtml).not.toMatch(/[٠-٩]/);
+  });
+
+  it('formats_every_number_it_formats_in_arabic_indic_digits_on_request', () => {
+    const { indexHtml } = transmittalV1.compose({ ...arabic, digits: 'arab' });
+    const body = indexHtml.slice(indexHtml.indexOf('<body>'));
+    // Identifiers stay Latin (ADR-0017 D2) and typed text stays as it was typed.
+    const formatted = body
+      .replace(/<bdi[^>]*>.*?<\/bdi>/g, '')
+      .replace(/<p dir="auto">.*?<\/p>/gs, '')
+      .replace(/<[^>]*>/g, ' ');
+    expect(formatted).not.toMatch(/[0-9]/);
+    expect(formatted).toMatch(/[٠-٩]/);
+    expect(indexHtml).toContain('counter(page, arabic-indic)');
+  });
+
+  it('gives_a_long_number_room_without_squeezing_the_letterhead', () => {
+    const { indexHtml } = transmittalV1.compose(english);
+    expect(indexHtml).toContain('grid-template-columns:minmax(0,1fr) fit-content(55%)');
+  });
+
+  it('prints_the_footer_at_seven_points_or_more', () => {
+    const { indexHtml } = transmittalV1.compose(english);
+    const sizes = [...indexHtml.matchAll(/@bottom-[a-z]+\{[^}]*font-size:([0-9.]+)(pt|px)/g)];
+    expect(sizes).toHaveLength(2);
+    for (const [, size, unit] of sizes) {
+      expect(Number(size) * (unit === 'px' ? 0.75 : 1)).toBeGreaterThanOrEqual(7);
+    }
+  });
+
   it('formats_numbers_and_dates_in_arabic_indic_digits_on_request', () => {
     const { indexHtml } = transmittalV1.compose({ ...arabic, digits: 'arab' });
     expect(indexHtml).toContain('١٧');
@@ -186,6 +219,16 @@ describe('transmittal v1 hostile input', () => {
     ['very long text', 'x'.repeat(10_000)],
   ])('refuses_%s_in_the_subject', (_name, subject) => {
     expect(issuesOf(withData({ subject }))).toEqual(['data.subject']);
+  });
+
+  it.each([
+    ['a right-to-left mark', '\u200F'],
+    ['an Arabic letter mark', '\u061C'],
+  ])('refuses_%s_in_text_without_right_to_left_letters', (_name, mark) => {
+    const subject = `AED 1,234,567 ${mark}- A12-B7 (rev 3)`;
+    expect(issuesOf(withData({ subject }))).toEqual(['data.subject']);
+    expect(issuesOf(withData({ remarks: `12 ${mark}- 14` }))).toEqual(['data.remarks']);
+    expect(issuesOf(withData({ subject: `القيمة ${mark}- 500` }))).toEqual([]);
   });
 
   it('refuses_a_token_that_is_not_latin', () => {

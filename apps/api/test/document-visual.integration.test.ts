@@ -5,6 +5,8 @@
  */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { transmittalV1 } from '@pm/doc-templates';
+import { SAMPLE_THEME_EN, SAMPLE_TRANSMITTAL_EN } from '@pm/doc-templates/fixtures';
 import pixelmatch from 'pixelmatch';
 import { PNG } from 'pngjs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -42,33 +44,50 @@ afterAll(async () => {
 });
 
 describe('visual goldens', () => {
-  it.each(['en', 'ar'] as const)('keeps_the_transmittal_page_in_%s', async (locale) => {
-    const { pdf } = await rendererFor(fixture).render(requestFor(sampleBundle(locale)));
-    // Decoded first: only a well-formed image is ever written to disk.
-    const found = PNG.sync.read(await rasterise(pdf));
-    const golden = `${GOLDENS}transmittal-v1.${locale}.png`;
-    if (process.env['UPDATE_GOLDENS'] === '1') {
-      await mkdir(GOLDENS, { recursive: true });
-      await writeFile(golden, PNG.sync.write(found));
-    }
-    const expected = PNG.sync.read(await readFile(golden));
-    expect([found.width, found.height]).toEqual([expected.width, expected.height]);
-    const diff = new PNG({ width: expected.width, height: expected.height });
-    const different = pixelmatch(
-      expected.data,
-      found.data,
-      diff.data,
-      expected.width,
-      expected.height,
-      {
-        threshold: 0.1,
-      },
-    );
-    if (different > MAX_DIFFERENT_PIXELS) {
-      await mkdir(FAILURES, { recursive: true });
-      await writeFile(`${FAILURES}${locale}.actual.png`, PNG.sync.write(found));
-      await writeFile(`${FAILURES}${locale}.diff.png`, PNG.sync.write(diff));
-    }
-    expect(different, `see ${FAILURES}`).toBeLessThanOrEqual(MAX_DIFFERENT_PIXELS);
+  // Forty characters with no place to break: the letterhead must keep its room.
+  const longNumber = transmittalV1.compose({
+    data: { ...SAMPLE_TRANSMITTAL_EN, transmittalNumber: `MEC${'0'.repeat(37)}` },
+    theme: SAMPLE_THEME_EN,
+    locale: 'en',
   });
+
+  it.each([
+    ['en', sampleBundle('en')],
+    ['ar', sampleBundle('ar')],
+    ['en.long-number', longNumber],
+  ])(
+    'keeps_the_transmittal_page_in_%s',
+    async (name, bundle) => {
+      const { pdf } = await rendererFor(fixture).render(requestFor(bundle));
+      // Decoded first: only a well-formed image is ever written to disk.
+      const found = PNG.sync.read(await rasterise(pdf));
+      const golden = `${GOLDENS}transmittal-v1.${name}.png`;
+      if (process.env['UPDATE_GOLDENS'] === '1') {
+        await mkdir(GOLDENS, { recursive: true });
+        await writeFile(golden, PNG.sync.write(found));
+      }
+      const expected = PNG.sync.read(await readFile(golden));
+      expect([found.width, found.height]).toEqual([expected.width, expected.height]);
+      const diff = new PNG({ width: expected.width, height: expected.height });
+      const different = pixelmatch(
+        expected.data,
+        found.data,
+        diff.data,
+        expected.width,
+        expected.height,
+        {
+          threshold: 0.1,
+        },
+      );
+      if (different > MAX_DIFFERENT_PIXELS) {
+        await mkdir(FAILURES, { recursive: true });
+        await writeFile(`${FAILURES}${name}.actual.png`, PNG.sync.write(found));
+        await writeFile(`${FAILURES}${name}.diff.png`, PNG.sync.write(diff));
+      }
+      expect(different, `see ${FAILURES}`).toBeLessThanOrEqual(MAX_DIFFERENT_PIXELS);
+    },
+    // The render alone may take its 60 s deadline on a loaded runner, then the page is
+    // rasterised. The test's limit must not be the shorter of the two.
+    90_000,
+  );
 });

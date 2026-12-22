@@ -29,7 +29,7 @@ The caller decides what data the bundle holds. Load it under the requester's own
 | Code | Meaning | Look at |
 | --- | --- | --- |
 | `DOCGEN_INPUT_INVALID` | The renderer refused the page (for example a missing asset) | The message carries its reason |
-| `DOCGEN_RENDERER_UNAVAILABLE` | Down, busy, or wrong credentials | Its `/health`, then its log for the trace id |
+| `DOCGEN_RENDERER_UNAVAILABLE` | Down, busy, wrong credentials, an unreadable answer, or the bundled fonts cannot be loaded | `cause`, its `/health`, then its log for the trace id |
 | `DOCGEN_RENDER_TIMEOUT` | Over 60 seconds, waiting included | Queue depth and document size |
 | `DOCGEN_PDFA_NONCOMPLIANT` | The output is not PDF/A-2u | A template change or a renderer upgrade |
 | `DOCGEN_EXPORT_TOO_LARGE` | Over the input, output or page limit | `DEFAULT_RENDER_LIMITS` |
@@ -37,6 +37,9 @@ The caller decides what data the bundle holds. Load it under the requester's own
 
 A `DOCGEN_GLYPH_MISSING` warning on a successful render names the fields holding a character
 the bundled fonts cannot draw.
+
+Every failure is logged once as `document render failed` with the code and identifiers, never
+the message. The in-memory fake refuses the same inadmissible requests as the adapter.
 
 ## Limits to know
 

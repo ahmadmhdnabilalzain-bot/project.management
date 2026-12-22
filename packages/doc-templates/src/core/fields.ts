@@ -5,9 +5,13 @@
  */
 import { z } from 'zod';
 
-// Embeddings, overrides and isolates (U+202A-202E, U+2066-2069). The marks U+200E/200F are
-// ordinary in Arabic text and stay allowed.
+// Embeddings, overrides and isolates (U+202A-202E, U+2066-2069). The marks U+200E/200F and
+// U+061C are ordinary in Arabic text and stay allowed there.
 const BIDI_CONTROLS = /[\u202a-\u202e\u2066-\u2069]/u;
+// A right-to-left mark in a text with no right-to-left letters only reorders its parts.
+const RTL_MARKS = /[\u200f\u061c]/u;
+const RTL_LETTERS =
+  /[\p{L}&&[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}]]/v;
 // eslint-disable-next-line no-control-regex -- rejecting control characters is the point
 const CONTROLS = /[\u0000-\u001f\u007f-\u009f]/u;
 // eslint-disable-next-line no-control-regex -- as above, but a line feed is allowed
@@ -21,7 +25,11 @@ function safeText(max: number, controls: RegExp) {
     .max(max)
     .refine((value) => value.isWellFormed(), 'Text is not well-formed Unicode')
     .refine((value) => !controls.test(value), 'Control characters are not allowed')
-    .refine((value) => !BIDI_CONTROLS.test(value), 'Bidirectional overrides are not allowed');
+    .refine((value) => !BIDI_CONTROLS.test(value), 'Bidirectional overrides are not allowed')
+    .refine(
+      (value) => !RTL_MARKS.test(value) || RTL_LETTERS.test(value),
+      'A right-to-left mark needs right-to-left text',
+    );
 }
 
 /** One line of free text. */

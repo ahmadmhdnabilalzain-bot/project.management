@@ -5,37 +5,19 @@
  */
 import { createHash } from 'node:crypto';
 import { DOCUMENT_GENERATION_ERROR_CODES as CODES } from '@pm/contracts';
-import { findGlyphGaps, type RenderBundle } from '@pm/doc-templates';
+import { findGlyphGaps } from '@pm/doc-templates';
 import {
   DocumentRenderer,
   type RenderedDocument,
   type RenderRequest,
 } from './document-renderer.js';
-import { DocumentRenderError, tooLarge } from './errors.js';
+import { DocumentRenderError, rendererUnavailable, tooLarge } from './errors.js';
 import { type LoadedFonts, loadFonts } from './font-store.js';
 import { type GotenbergConnection, type GotenbergResponse, postForm } from './gotenberg-client.js';
+import { DEFAULT_RENDER_LIMITS, type RenderLimits } from './limits.js';
 import { countPages } from './page-count.js';
 import { RenderSlots } from './render-slots.js';
-
-export interface RenderLimits {
-  /** Whole render, queueing and validation included. */
-  readonly timeoutMs: number;
-  readonly concurrency: number;
-  readonly queued: number;
-  readonly maxInputBytes: number;
-  readonly maxOutputBytes: number;
-  readonly maxPages: number;
-}
-
-/** ADR-0017 D1 and D6. Concurrency matches `CHROMIUM_MAX_CONCURRENCY` of the instance. */
-export const DEFAULT_RENDER_LIMITS: RenderLimits = {
-  timeoutMs: 60_000,
-  concurrency: 3,
-  queued: 20,
-  maxInputBytes: 10 * 1024 * 1024,
-  maxOutputBytes: 100 * 1024 * 1024,
-  maxPages: 500,
-};
+import { assertAdmissible } from './request-guard.js';
 
 /** Identifiers only: never HTML, text or field values. */
 export interface RendererLogger {
@@ -49,20 +31,14 @@ export interface GotenbergRendererOptions {
   readonly password: string;
   readonly logger: RendererLogger;
   readonly limits?: Partial<RenderLimits>;
+  /** Where the pinned font files are. */
+  readonly fontDirectory?: URL;
 }
 
-const CORRELATION_ID = /^[A-Za-z0-9_-]{1,100}$/;
 const ARCHIVAL_PROFILE = 'PDF/A-2u';
 const PRODUCER = 'MubinFlow';
 
 const pdfDate = (date: Date): string => `D:${date.toISOString().replace(/[-:T]|\.\d{3}/g, '')}`;
-
-function bundleBytes(bundle: RenderBundle): number {
-  return (
-    Buffer.byteLength(bundle.indexHtml) +
-    bundle.assets.reduce((total, asset) => total + asset.bytes.byteLength, 0)
-  );
-}
 
 function conversionForm({ bundle, createdAt }: RenderRequest, fonts: LoadedFonts): FormData {
   const form = new FormData();
@@ -109,6 +85,16 @@ function assertRemediated({ headers }: GotenbergResponse): void {
   }
 }
 
+type ValidationReport = Record<string, { compliant?: unknown } | undefined>;
+
+function parseReport(body: Uint8Array, trace: string): ValidationReport {
+  try {
+    return JSON.parse(Buffer.from(body).toString('utf8')) as ValidationReport;
+  } catch (cause) {
+    throw rendererUnavailable(`The validator's report cannot be read (trace ${trace})`, { cause });
+  }
+}
+
 export class GotenbergRenderer extends DocumentRenderer {
   private readonly limits: RenderLimits;
   private readonly slots: RenderSlots;
@@ -129,12 +115,7 @@ export class GotenbergRenderer extends DocumentRenderer {
 
   async render(request: RenderRequest): Promise<RenderedDocument> {
     const { bundle, correlationId } = request;
-    if (!CORRELATION_ID.test(correlationId)) {
-      throw new DocumentRenderError(CODES.docgenInputInvalid, 'Invalid correlation id');
-    }
-    if (bundleBytes(bundle) > this.limits.maxInputBytes) {
-      throw tooLarge(`Template bundle is larger than ${this.limits.maxInputBytes} bytes`);
-    }
+    assertAdmissible(request, this.limits);
     const deadline = AbortSignal.timeout(this.limits.timeoutMs);
     const signal = request.signal ? AbortSignal.any([deadline, request.signal]) : deadline;
     const startedAt = performance.now();
@@ -154,8 +135,26 @@ export class GotenbergRenderer extends DocumentRenderer {
       );
       return result;
     } catch (error) {
-      throw this.failure(error, request, deadline);
+      const failure = this.failure(error, request, deadline);
+      this.logFailure(failure, request, Math.round(performance.now() - startedAt));
+      throw failure;
     }
+  }
+
+  /** The code and identifiers only: a message can quote what the renderer read on the page. */
+  private logFailure(failure: unknown, request: RenderRequest, durationMs: number): void {
+    const known = failure instanceof DocumentRenderError ? failure : undefined;
+    this.options.logger.warn(
+      {
+        code: known?.code,
+        retryable: known?.retryable,
+        errorName: failure instanceof Error ? failure.name : typeof failure,
+        correlationId: request.correlationId,
+        template: request.bundle.template,
+        durationMs,
+      },
+      'document render failed',
+    );
   }
 
   private failure(error: unknown, request: RenderRequest, deadline: AbortSignal): unknown {
@@ -216,18 +215,15 @@ export class GotenbergRenderer extends DocumentRenderer {
       correlationId,
       signal,
     });
-    const report = JSON.parse(Buffer.from(body).toString('utf8')) as Record<
-      string,
-      { compliant?: unknown } | undefined
-    >;
+    const report = parseReport(body, correlationId);
     if (report['document.pdf']?.compliant !== true) throw noncompliant('the validator refused it');
   }
 
   private loadedFonts(): Promise<LoadedFonts> {
     // A failed load is not cached: the next render tries again and reports the same cause.
-    this.fonts ??= loadFonts().catch((error: unknown) => {
+    this.fonts ??= loadFonts(this.options.fontDirectory).catch((cause: unknown) => {
       this.fonts = undefined;
-      throw error;
+      throw rendererUnavailable('The bundled fonts cannot be loaded', { cause });
     });
     return this.fonts;
   }

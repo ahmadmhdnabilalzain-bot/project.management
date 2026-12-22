@@ -45,6 +45,20 @@ async function readBounded(response: Response, maxBytes: number): Promise<Uint8A
   return Buffer.concat(chunks);
 }
 
+/** The start of an error body. The rest is never read: it may not end. */
+async function readDetail(response: Response, maxBytes = 200): Promise<string> {
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  if (response.body === null) return '';
+  // Leaving the loop cancels the stream.
+  for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>) {
+    chunks.push(chunk);
+    size += chunk.byteLength;
+    if (size >= maxBytes) break;
+  }
+  return Buffer.concat(chunks).subarray(0, maxBytes).toString('utf8');
+}
+
 export async function postForm(
   connection: GotenbergConnection,
   { route, form, correlationId, signal }: GotenbergCall,
@@ -62,8 +76,7 @@ export async function postForm(
       },
     });
     if (!response.ok) {
-      const detail = (await response.text()).slice(0, 200);
-      throw statusError(response.status, correlationId, detail);
+      throw statusError(response.status, correlationId, await readDetail(response));
     }
     return { body: await readBounded(response, maxResponseBytes), headers: response.headers };
   } catch (error) {

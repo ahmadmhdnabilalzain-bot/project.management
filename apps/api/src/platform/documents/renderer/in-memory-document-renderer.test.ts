@@ -29,4 +29,18 @@ describe('the in-memory renderer', () => {
     await expect(renderer.render(request)).rejects.toMatchObject({ retryable: true });
     await expect(renderer.render(request)).resolves.toMatchObject({ pageCount: 1 });
   });
+
+  it.each([
+    ['a_correlation_id_that_is_not_a_token', { correlationId: 'a b' }, 'DOCGEN_INPUT_INVALID'],
+    ['a_cancelled_request', { signal: AbortSignal.abort() }, 'DOCGEN_CANCELLED'],
+    [
+      'a_bundle_over_the_input_limit',
+      { bundle: { ...request.bundle, indexHtml: 'x'.repeat(10 * 1024 * 1024 + 1) } },
+      'DOCGEN_EXPORT_TOO_LARGE',
+    ],
+  ])('refuses_%s_as_the_real_one_does', async (_name, patch, code) => {
+    const renderer = new InMemoryDocumentRenderer();
+    await expect(renderer.render({ ...request, ...patch })).rejects.toMatchObject({ code });
+    expect(renderer.requests).toEqual([]);
+  });
 });

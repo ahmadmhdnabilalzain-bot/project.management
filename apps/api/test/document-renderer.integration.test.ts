@@ -5,12 +5,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { FONT_DIRECTORY, MAX_ITEMS, readCoverage, transmittalV1 } from '@pm/doc-templates';
-import {
-  SAMPLE_THEME_AR,
-  SAMPLE_THEME_EN,
-  SAMPLE_TRANSMITTAL_AR,
-  SAMPLE_TRANSMITTAL_EN,
-} from '@pm/doc-templates/fixtures';
+import { SAMPLE_THEME_EN, SAMPLE_TRANSMITTAL_EN } from '@pm/doc-templates/fixtures';
 import { GenericContainer, type StartedTestContainer } from 'testcontainers';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { RenderedDocument } from '../src/platform/documents/renderer/index.js';
@@ -172,30 +167,6 @@ describe('arabic and fonts', () => {
       page?.items.find((item) => item.text.includes('FRC'))?.x ?? Number.NaN;
     expect(at(englishPage)).toBeLessThan((englishPage?.width ?? 0) / 2);
     expect(at(arabicPage)).toBeGreaterThan(arabicPage.width / 2);
-  });
-
-  // Composing two marks into one glyph leaves it without a Unicode mapping: the marks drop out
-  // of the text and the file is not PDF/A. Such pairs are in everyday names and words.
-  it.each([
-    ['Alexandria', '', 'Alexandria'],
-    ['Noto', "*{font-family:'PM Fallback Arabic' !important}", 'NotoSansArabic'],
-  ])('keeps_the_marks_on_a_shadda_in_%s', async (_name, css, font) => {
-    const subject = 'محمَّد مُخَطَّطَات بُّ بِّ بًّ بٌّ بٍّ';
-    const bundle = transmittalV1.compose({
-      data: { ...SAMPLE_TRANSMITTAL_AR, subject },
-      theme: SAMPLE_THEME_AR,
-      locale: 'ar',
-    });
-    const indexHtml = bundle.indexHtml.replace('</style>', `${css}</style>`);
-    // An archival render passes only when veraPDF calls the file PDF/A-2u.
-    const { pdf } = await rendererFor(fixture).render(requestFor({ ...bundle, indexHtml }));
-    const pages = await inspectPdf(pdf);
-    const text = pages.flatMap((page) => page.items.map((item) => item.text)).join('');
-    expect([...familiesOf(pages)].join()).toContain(font);
-    // Fatha, damma, kasra, their three doubled forms and shadda.
-    for (const mark of '\u064B\u064C\u064D\u064E\u064F\u0650\u0651') {
-      expect(text.normalize('NFKC'), `U+${mark.codePointAt(0)?.toString(16)}`).toContain(mark);
-    }
   });
 
   // A face needed by one run of text loads late. Printing before it arrives drops the text

@@ -31,7 +31,7 @@ export function pageFurnitureCss(furniture: PageFurniture): string {
   // The reference sits at the start edge of the page and the page number at the end edge.
   const [start, end] = locale === 'ar' ? ['right', 'left'] : ['left', 'right'];
   const style = digits === 'arab' ? ', arabic-indic' : '';
-  const text = `font-family:${FONT_STACK};font-size:7.5px;color:#5b6875`;
+  const text = `font-family:${FONT_STACK};font-size:7pt;color:#5b6875`;
   return `@page{
 @bottom-${start}{content:${cssString(reference)};direction:ltr;${text}}
 @bottom-${end}{content:${cssString(`${pageLabel} `)} counter(page${style}) ${cssString(` ${ofLabel} `)} counter(pages${style});direction:${locale === 'ar' ? 'rtl' : 'ltr'};${text}}

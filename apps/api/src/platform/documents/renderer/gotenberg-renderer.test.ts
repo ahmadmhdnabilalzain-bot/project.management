@@ -5,7 +5,8 @@ import { transmittalV1 } from '@pm/doc-templates';
 import { SAMPLE_THEME_EN, SAMPLE_TRANSMITTAL_EN } from '@pm/doc-templates/fixtures';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { DocumentRenderError } from './errors.js';
-import { GotenbergRenderer, type RenderLimits } from './gotenberg-renderer.js';
+import { GotenbergRenderer } from './gotenberg-renderer.js';
+import type { RenderLimits } from './limits.js';
 import type { RenderRequest } from './document-renderer.js';
 
 const bundle = transmittalV1.compose({
@@ -142,6 +143,53 @@ describe('a successful render', () => {
 });
 
 describe('failures', () => {
+  it('types_an_answer_that_is_not_a_readable_pdf', async () => {
+    convert = respond(200, 'not a pdf', remediated);
+    const error = await failureOf(renderer().render(request));
+    expect(error).toMatchObject({ code: 'DOCGEN_RENDERER_UNAVAILABLE', retryable: false });
+    expect(error.message).toContain('cannot be read');
+  });
+
+  it('types_a_validator_report_that_is_not_json', async () => {
+    validate = respond(200, '<html>proxy error</html>');
+    const error = await failureOf(renderer().render(request));
+    expect(error).toMatchObject({ code: 'DOCGEN_RENDERER_UNAVAILABLE', retryable: false });
+  });
+
+  it('types_a_font_that_cannot_be_loaded', async () => {
+    const broken = new GotenbergRenderer({
+      baseUrl,
+      username: 'renderer',
+      password: 'test-only',
+      fontDirectory: new URL('file:///nonexistent/'),
+      logger: { info: () => undefined, warn: (entry) => warnings.push(entry) },
+    });
+    const error = await failureOf(broken.render(request));
+    expect(error).toMatchObject({ code: 'DOCGEN_RENDERER_UNAVAILABLE', retryable: false });
+    expect(error.message).toContain('fonts');
+  });
+
+  it('logs_a_failure_with_identifiers_and_no_text', async () => {
+    convert = respond(400, `bad page ${SAMPLE_TRANSMITTAL_EN.subject}`);
+    await failureOf(renderer().render(request));
+    expect(warnings).toEqual([
+      expect.objectContaining({ code: 'DOCGEN_INPUT_INVALID', correlationId: 'job-1' }),
+    ]);
+    expect(JSON.stringify(warnings)).not.toContain(SAMPLE_TRANSMITTAL_EN.subject);
+  });
+
+  it('does_not_read_an_endless_error_body', async () => {
+    convert = (_incoming, response) => {
+      response.writeHead(500);
+      const timer = setInterval(() => response.write('x'.repeat(1_000)), 1);
+      response.on('close', () => {
+        clearInterval(timer);
+      });
+    };
+    const error = await failureOf(renderer({ timeoutMs: 3_000 }).render(request));
+    expect(error.code).toBe('DOCGEN_RENDERER_UNAVAILABLE');
+  });
+
   it.each([
     [429, 'DOCGEN_RENDERER_UNAVAILABLE', true],
     [503, 'DOCGEN_RENDERER_UNAVAILABLE', true],

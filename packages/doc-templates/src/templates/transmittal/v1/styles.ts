@@ -13,12 +13,12 @@ html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 body{font-family:${FONT_STACK};font-size:9pt;line-height:1.45;color:var(--ink)}
 body:lang(ar){line-height:1.65}
 bdi,td,dd,p,li,span{overflow-wrap:anywhere}
-.masthead{display:grid;grid-template-columns:1fr auto;gap:8mm;align-items:end;padding-block-end:4mm;border-block-end:2pt solid var(--accent)}
+.masthead{display:grid;grid-template-columns:minmax(0,1fr) fit-content(55%);gap:8mm;align-items:end;padding-block-end:4mm;border-block-end:2pt solid var(--accent)}
 .brand{display:flex;gap:4mm;align-items:center;min-width:0}
 .brand img{max-width:36mm;max-height:16mm}
 .brand strong{display:block;font-size:12pt}
 .brand span{display:block;color:var(--muted);font-size:8pt}
-.identity{text-align:end}
+.identity{text-align:end;min-width:0}
 .identity h1{font-size:15pt;line-height:1.2;color:var(--accent)}
 .identity .number{font-size:11pt;font-weight:700;margin-block-start:1mm}
 .identity .label{color:var(--muted);font-size:8pt;font-weight:400;margin-inline-end:2mm}
