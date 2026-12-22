@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { canonicalizeJson, isAccessModeAllowed, PARTY_TYPES, partyClassOf } from '@pm/contracts';
+import { canonicalizeJson } from '@pm/contracts';
 import {
   MAX_CONDITION_DEPTH,
   MAX_CONDITION_NODES,
@@ -14,6 +14,7 @@ import {
   type WorkflowDefinition,
   definitionSchema,
   flattenSteps,
+  isUsableActorRef,
   stepOutcomePermissions,
 } from './definition.js';
 import { WORKFLOW_RULES, WorkflowRuleError, type WorkflowIssue } from './errors.js';
@@ -27,24 +28,6 @@ export interface ValidateOptions {
   /** When given, every permission named by the definition must be in it. */
   readonly catalogue?: PermissionCatalogue;
 }
-
-/**
- * Party types and classes whose people can never log in (RULINGS §14), so a step assigned to one
- * could never be acted on. A class is here when none of its types allows a login.
- */
-const PARTIES_WITHOUT_LOGIN: ReadonlySet<string> = (() => {
-  const withLogin = new Set(PARTY_TYPES.filter((type) => isAccessModeAllowed(type, 'user')));
-  const classesWithLogin = new Set([...withLogin].map(partyClassOf));
-  return new Set(
-    PARTY_TYPES.filter((type) => !withLogin.has(type)).flatMap((type) => [
-      type,
-      ...(classesWithLogin.has(partyClassOf(type)) ? [] : [partyClassOf(type)]),
-    ]),
-  );
-})();
-
-const ACTOR_NOT_SUBMITTER = 'instance.submitter';
-const ACTOR_NOT_STEP = /^step:([a-z][A-Za-z0-9]*)\.actor$/;
 
 /** The hash stored with a published version, so a later edit is detectable. */
 export function definitionHash(definition: WorkflowDefinition): string {
@@ -171,17 +154,16 @@ function checkStep(
     checkCondition(step.when, earlier, commercial, `${where}.when`, add);
   }
   for (const ref of step.constraints?.actorNot ?? []) {
-    const stepRef = ACTOR_NOT_STEP.exec(ref)?.[1];
-    if (ref !== ACTOR_NOT_SUBMITTER && (stepRef === undefined || !earlier.has(stepRef))) {
+    if (!isUsableActorRef(ref, entry, flat)) {
       add(
         `${where}.constraints`,
         `"${ref}" must be instance.submitter or step:<key>.actor of an earlier step`,
       );
     }
   }
-  const party = step.assigneeRule.kind === 'role' ? step.assigneeRule.partyType : undefined;
-  if (party !== undefined && PARTIES_WITHOUT_LOGIN.has(party)) {
-    add(`${where}.assigneeRule`, `"${party}" has no login, so it cannot be assigned a step`);
+  // Refused rather than ignored: the engine takes no sign-in evidence yet (M03).
+  if (step.stepUp) {
+    add(where, 'stepUp is not enforced yet; a step cannot ask for a fresh sign-in');
   }
   if (step.signatureRequired && step.allowDeemed) {
     add(where, 'a step that needs a signature cannot allow a deemed outcome');

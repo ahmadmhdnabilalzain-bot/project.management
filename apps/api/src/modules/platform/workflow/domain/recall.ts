@@ -3,10 +3,19 @@ import type { WorkflowDefinition } from './definition.js';
 import { WORKFLOW_RULES, WorkflowRuleError } from './errors.js';
 import { closeWithdrawn } from './lifecycle.js';
 import { newRun } from './stage.js';
-import { type EngineDeps, type Transition, type WorkflowState, draft } from './state.js';
+import {
+  type Candidate,
+  type EngineDeps,
+  type Transition,
+  type WorkflowState,
+  draft,
+} from './state.js';
 
-function requireSubmitter(state: WorkflowState, actorId: string): void {
-  if (state.submitterId !== actorId) {
+/** The submitter, still acting for the organisation they submitted for: a mover takes nothing along. */
+function requireSubmitter(state: WorkflowState, actor: Candidate): void {
+  const same =
+    state.submitterId === actor.userId && state.submitterOrganisationId === actor.organisationId;
+  if (!same) {
     throw new WorkflowRuleError(
       WORKFLOW_RULES.notSubmitter,
       'Only the author of the submission can do this.',
@@ -22,10 +31,10 @@ function requireSubmitter(state: WorkflowState, actorId: string): void {
 export function recallWorkflow(
   current: WorkflowState,
   definition: WorkflowDefinition,
-  actorId: string,
+  actor: Candidate,
   deps: EngineDeps,
 ): Transition {
-  requireSubmitter(current, actorId);
+  requireSubmitter(current, actor);
   const decided = current.decisions.some((decision) => decision.cycle === current.cycle);
   if (current.status !== 'open' || decided) {
     throw new WorkflowRuleError(
@@ -69,10 +78,10 @@ export function withdrawBySystem(
 export function withdrawReturned(
   current: WorkflowState,
   definition: WorkflowDefinition,
-  actorId: string,
+  actor: Candidate,
   deps: EngineDeps,
 ): Transition {
-  requireSubmitter(current, actorId);
+  requireSubmitter(current, actor);
   if (current.status !== 'awaiting_resubmission') {
     throw new WorkflowRuleError(
       WORKFLOW_RULES.instanceNotAwaitingResubmission,

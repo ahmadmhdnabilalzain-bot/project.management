@@ -276,6 +276,7 @@ An instrument is created only through the typed factory with the attributes belo
 | `events_publish_latency_seconds`, `events_outbox_unpublished_total`, `events_outbox_quarantined_total`, `events_relay_oldest_unpublished_age_seconds`, `events_relay_last_success_timestamp_seconds` | none | 1 each |
 | `events_relay_paused` | `pm.reason` (`memory`, `queue_depth`) | 2 |
 | `bullmq_job_count` | `pm.queue`, `pm.state` | consumers times 4 |
+| `workflow_timers_parked_total` | none | 1 |
 | `events_consumer_outcomes_total` | `pm.consumer`, `pm.outcome` | consumers times 4 |
 | `events_consumer_failures_total` | `pm.consumer`, `pm.event.type`, `pm.reason` | bounded: each value comes from a closed set (consumer registry, event catalogue, the reason codes in ADR-0013 D9), and a consumer handles only the event types it subscribes to. Slice 4's budget test checks the count, and the limit is set to 5,000 for this instrument |
 | `pm.email.send.duration`, `pm.email.send.count` | `pm.email.outcome` | 4 |
@@ -392,6 +393,12 @@ Rules:
 - **Adding a name.** A module that adds a CON field with a new money-bearing name adds it to this table and to the classifier in the same PR. The drift test fails if the two differ.
 - **Values are a later slice.** Slice 3 adds a value canary for declared keys, and a value-pattern blocklist in the exporter wrapper. Slice 4 adds the metric-label allow-list.
 - **Numbers and booleans skip the value blocklist.** The blocklist matches string patterns only. A declared numeric or boolean attribute must be an S0 count, duration or code, never an identifier or an amount. The allow-list review enforces that when the key is declared, and `telemetry-attributes.ts` pins it with a test (#143).
+
+### Amendment 2: parked workflow timers (2026-12-21)
+
+Adds one counter to the declared list, `workflow_timers_parked_total`, with no attributes. It counts
+timers the workflow tick has parked (ADR-0014 Amendment 2): an SLA action that has not happened, so
+any increase should page.
 
 ## Threat model for this decision
 

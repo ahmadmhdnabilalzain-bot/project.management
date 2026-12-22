@@ -1,6 +1,6 @@
 """Behaviour of the web edge (infra/edge/Caddyfile), served by the pinned Caddy image.
 
-`caddy validate` (CI job edge-config) only proves that the file parses. These tests start
+`caddy validate` (CI job images) only proves that the file parses. These tests start
 the real Caddy with a small web root and check what a browser would receive.
 
 They need a Docker daemon. Without one they are skipped on a developer machine and FAIL

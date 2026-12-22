@@ -18,6 +18,15 @@ The owner signed off R1 and said "the demo need to be perfect" (L-052). This mat
 - **Code status:** the whole of R1 is still unbuilt except the platform plumbing (API core, policy service, outbox, attachments slice 1, numbering, idempotency, web frame). So most rows say `none`. A design in an open PR does not count as code.
 - **NO_DEMO rule:** a story written only in a design, with no data in `docs/design/demo-seed/` and no checker rule for it, counts as `NO_DEMO`. The leader's aim is a demo that a visitor can click through.
 
+## Newer owner decisions (L-055, L-057, L-059, L-061, L-062)
+
+These prevail over any row below. The row ids and the sign-off list do not change.
+
+- Subcontractors have no user (L-061). Where a demo story signs in a subcontractor persona (`u-lucia` in U-38 and U-42, `u-zaid` in U-40), tell it from the main contractor, filtered to that subcontractor. The seed and the stories change with build slice L61-RECORD.
+- No party but the raising contractor sees a claim amount (L-062). No escrow (L-055). No vendor attendance adapter in R1.
+- One installation per client (L-059). AI hint gates need no co-signer and staff documents have no human checker (L-057).
+- L-061 items without an R1 slice before this change are in `docs/product/r1-build-plan.md` section 1.2; the L-059 slices are in 1.3.
+
 ## Gap counts
 
 | Gap type | Count |

@@ -143,7 +143,7 @@ beforeAll(async () => {
   );
   relayPool = createPool({ url: postgres.urlFor('pm_relay'), ...poolSettings }, onError);
   connection = new Redis(valkey.url, { maxRetriesPerRequest: null });
-  transport = new BullmqEventTransport(connection);
+  transport = new BullmqEventTransport(connection, { warn: () => undefined });
   queue = new Queue(queueNameFor(CONSUMER), { connection });
 });
 
@@ -265,7 +265,7 @@ describe('Valkey policy against a real server (ET-05)', () => {
     const server = await startValkey(options);
     const client = new Redis(server.url, { maxRetriesPerRequest: null });
     try {
-      const probe = new BullmqEventTransport(client);
+      const probe = new BullmqEventTransport(client, { warn: () => undefined });
       const relay = new EventRelay({
         settings: SETTINGS,
         store: new PgRelayStore(relayPool),

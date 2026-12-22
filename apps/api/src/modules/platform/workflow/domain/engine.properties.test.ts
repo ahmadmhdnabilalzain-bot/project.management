@@ -9,7 +9,7 @@ import { recallWorkflow, withdrawReturned } from './recall.js';
 import { resubmitWorkflow, startWorkflow } from './start.js';
 import type { Transition, WorkflowState } from './state.js';
 import { fireTimer } from './tick.js';
-import { everyDayCalendar, makeDeps, startInput, T0 } from './testing.js';
+import { everyDayCalendar, makeDeps, startInput, T0, by } from './testing.js';
 
 const USERS = ['u1', 'u2', 'u3', 'u4'] as const;
 const SUBMITTER = 'u1';
@@ -200,6 +200,7 @@ async function apply(
         {
           stepId: target.id,
           actorId: USERS[command.actor % USERS.length] ?? 'u1',
+          actorOrganisationId: 'org-a',
           outcome,
           signatureEventId: command.signed ? 'sig' : null,
         },
@@ -215,9 +216,9 @@ async function apply(
       });
     }
     if (command.kind === 'recall')
-      return recallWorkflow(state, definitionUnderTest, SUBMITTER, deps);
+      return recallWorkflow(state, definitionUnderTest, by(SUBMITTER), deps);
     if (command.kind === 'withdraw')
-      return withdrawReturned(state, definitionUnderTest, SUBMITTER, deps);
+      return withdrawReturned(state, definitionUnderTest, by(SUBMITTER), deps);
     return await resubmitWorkflow(
       state,
       definitionUnderTest,
@@ -280,7 +281,7 @@ describe('state machine properties', () => {
           await decideStep(
             started.state,
             template,
-            { stepId, actorId: 'reviewer', outcome: 'approved' },
+            { stepId, actorId: 'reviewer', actorOrganisationId: 'org-a', outcome: 'approved' },
             makeDeps(),
           )
         ).state;
@@ -308,7 +309,7 @@ describe('state machine properties', () => {
           const decided = state.decisions.some((d) => d.cycle === state.cycle);
           let recalled = true;
           try {
-            recallWorkflow(state, template, SUBMITTER, makeDeps());
+            recallWorkflow(state, template, by(SUBMITTER), makeDeps());
           } catch {
             recalled = false;
           }

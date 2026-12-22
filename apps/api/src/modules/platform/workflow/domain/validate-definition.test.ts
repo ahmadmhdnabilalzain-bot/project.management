@@ -58,6 +58,11 @@ describe('validateDefinition', () => {
     expect(issuesOf(definition(serial(own)), { catalogue }).join()).toContain('"submittal:reject"');
   });
 
+  it('refuses stepUp until the engine enforces a fresh sign-in', () => {
+    const asking = definition(serial(step('approve', { stepUp: true })));
+    expect(issuesOf(asking).join()).toContain('stepUp is not enforced yet');
+  });
+
   it('rejects nOfM larger than the group and an outcomeRank that misses an outcome', () => {
     const group = {
       group: {
@@ -213,29 +218,6 @@ describe('validateDefinition', () => {
       expect(issuesOf(definition(serial(deemedStep), { deemedBasis: 'contract' }))).toEqual([]);
     });
   });
-});
-
-describe('a step assigned to a party without a login', () => {
-  const assigned = (partyType: string) =>
-    definition(
-      serial(step('review', { assigneeRule: { kind: 'role', role: 'reviewer', partyType } })),
-    );
-
-  it.each(['subcontractor', 'supplier', 'domestic_subcontractor', 'authority'])(
-    'is refused for %s',
-    (partyType) => {
-      expect(issuesOf(assigned(partyType))).toEqual([
-        expect.stringContaining(`"${partyType}" has no login`),
-      ]);
-    },
-  );
-
-  it.each(['contractor', 'consultant', 'testing_lab', 'verifier'])(
-    'is accepted for %s',
-    (partyType) => {
-      expect(issuesOf(assigned(partyType))).toEqual([]);
-    },
-  );
 });
 
 describe('definitionHash', () => {
