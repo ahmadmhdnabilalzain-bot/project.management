@@ -15,15 +15,10 @@ import { type OpenBaoFixture, startOpenBao } from './support/openbao.js';
  * store for session keys and person data keys (what a client installation needs).
  */
 
-/**
- * Production does not start without a real malware scanner (RULINGS §15), and none is built yet, so
- * this one factory is replaced. Slice P-SCAN removes the replacement and configures ClamAV instead.
- * The refusal itself is tested in `attachments.module.test.ts`.
- */
-vi.mock('../src/modules/attachments/scan/create-virus-scanner.js', async () => {
-  const { ScriptedScanner } = await import('./support/attachments-fixtures.js');
-  return { createVirusScanner: () => new ScriptedScanner() };
-});
+vi.mock(
+  '../src/modules/attachments/scan/create-virus-scanner.js',
+  () => import('./support/scanner-factory-stub.js'),
+);
 
 /** Test-only, replacing the development password that production refuses. */
 const DB_PASSWORD = 'throwaway-test-only';

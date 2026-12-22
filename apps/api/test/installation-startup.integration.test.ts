@@ -21,6 +21,11 @@ import { installationDriver } from './support/installation.js';
  * tenants (L-059): at startup, and while it serves.
  */
 
+vi.mock(
+  '../src/modules/attachments/scan/create-virus-scanner.js',
+  () => import('./support/scanner-factory-stub.js'),
+);
+
 const PASSWORD = 'throwaway-test-only';
 const { privateKey, publicKey } = generateKeyPairSync('ed25519', {
   privateKeyEncoding: { type: 'pkcs8', format: 'der' },
