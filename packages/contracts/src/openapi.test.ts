@@ -18,13 +18,18 @@ describe('buildOpenApiDocument', () => {
 
   it('emits one path per route contract', () => {
     expect(Object.keys(document.paths).sort()).toEqual([
+      '/auth/backchannel-logout',
       '/auth/callback',
       '/auth/login',
       '/auth/logout',
+      '/auth/organisation',
+      '/auth/projects',
+      '/auth/projects/{projectId}',
       '/auth/session',
       '/auth/sessions',
       '/auth/sessions/{sessionRef}',
       '/health',
+      '/health/details',
       '/modules',
       '/openapi.json',
       '/ready',

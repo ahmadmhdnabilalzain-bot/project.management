@@ -16,7 +16,7 @@ What it does, in order:
      admin paths do not.
 
 Run it locally after building the images:
-    docker buildx bake -f scripts/ci/docker-bake.hcl --load
+    APP_COMMIT=$(git rev-parse HEAD) docker buildx bake -f scripts/ci/docker-bake.hcl --load
     python3 scripts/ci/smoke_images.py
 
 Every password is generated per run and passed through the environment, never on a
@@ -68,6 +68,8 @@ DB_OWNER = "neondb_owner"
 # What the API says when it refuses a login: by name (app-config.ts) and by catalog (runtime-role.ts).
 OWNER_LOGIN_REFUSAL = "must not use the migration owner role"
 CATALOG_REFUSAL = "Refusing to serve: the database login"
+SMOKE_CLIENT = "smoke"
+COMMIT = re.compile(r"[0-9a-f]{7,40}")
 MISSING_ASSET = "/assets/does-not-exist-0000.js"
 DISCOVERY = "/realms/pm-demo/.well-known/openid-configuration"
 # The public address of the Keycloak container this run starts (its KC_HOSTNAME and realm).
@@ -276,6 +278,47 @@ def check_app(base: str, failures: list[str]) -> None:
         "a missing /assets file is 404",
         status == 404,
         f"got {status} {headers.get('content-type')} cache-control={headers.get('cache-control')}",
+    )
+
+
+def build_facts(image: str) -> dict[str, str]:
+    """The release and commit baked into an image, as the API's log lines must report them."""
+    env = json.loads(docker("image", "inspect", "--format", "{{json .Config.Env}}", image))
+    baked = dict(entry.split("=", 1) for entry in env)
+    return {"version": baked.get("APP_VERSION", ""), "commit": baked.get("APP_COMMIT", "")}
+
+
+def log_lines(text: str) -> list[dict]:
+    """The JSON log lines of a container; anything else it printed is left out."""
+    lines = []
+    for raw in text.splitlines():
+        try:
+            line = json.loads(raw)
+        except ValueError:
+            continue
+        if isinstance(line, dict):
+            lines.append(line)
+    return lines
+
+
+def check_identity(image: str, logs: str, service: str, failures: list[str]) -> None:
+    facts = build_facts(image)
+    check(
+        failures,
+        f"the {service} image carries a version and a commit",
+        bool(facts["version"]) and bool(COMMIT.fullmatch(facts["commit"])),
+        f"{facts}",
+    )
+    expected = {"service": service, "client": SMOKE_CLIENT, **facts}
+    lines = log_lines(logs)
+    wrong = [
+        line for line in lines if any(line.get(k) != v for k, v in expected.items())
+    ]
+    check(
+        failures,
+        f"every {service} log line carries {expected}",
+        bool(lines) and not wrong,
+        f"{len(lines)} lines, first wrong: {wrong[:1]}",
     )
 
 
@@ -508,6 +551,31 @@ def check_event_is_consumed(
     )
 
 
+# The release gate of ADR-0013 D5: the command ships in the image and reads with its own logins.
+REPUBLISH_DRY_RUN = (
+    "node",
+    "dist/processes/republish.js",
+    "--consumer=notifications.planner",
+    "--since=2020-01-01T00:00:00Z",
+)
+
+
+def check_republish_dry_run(
+    stack: Stack, image: str, env: dict[str, str], failures: list[str]
+) -> None:
+    """The republish command runs from the shipped image and, without --execute, only counts."""
+    name = stack.run("republish", image, *REPUBLISH_DRY_RUN, env=env, options=HARDENED)
+    exit_code = docker("wait", name).strip()
+    output = docker("logs", name)
+    check(
+        failures,
+        "the republish command of the shipped image does a dry run",
+        exit_code == "0" and "dry run: nothing was sent" in output,
+        f"exit {exit_code}: {output[-500:]}",
+    )
+    check_identity(image, output, "republish", failures)
+
+
 def check_event_processes(
     stack: Stack, image: str, postgres: str, password: dict[str, str], failures: list[str]
 ) -> None:
@@ -518,6 +586,7 @@ def check_event_processes(
     common = {
         "NODE_ENV": "production",
         "DEPLOYMENT_PROFILE": "demo",
+        "CLIENT_NAME": SMOKE_CLIENT,
         "VALKEY_URL": "redis://valkey:6379",
     }
     processes = {
@@ -534,6 +603,13 @@ def check_event_processes(
             {
                 "DATABASE_URL": f"postgres://pm_app:{password['app']}@postgres:5432/app",
                 "EVENTS_VERIFY_PUBLIC_KEYS": f"smoke:{public_key}",
+                # The worker's recurring jobs need a store; nothing listens at this one, so the
+                # orphan sweep fails and the worker must carry on.
+                "S3_ENDPOINT": "http://storage.invalid:9000",
+                "S3_REGION": "smoke",
+                "S3_BUCKET": "smoke",
+                "S3_ACCESS_KEY_ID": "smoke-sweep",
+                "S3_SECRET_ACCESS_KEY": password["s3"],
             },
         ),
     }
@@ -579,6 +655,18 @@ def check_event_processes(
                 lambda: stack.assert_running(running[1]),
             )
         stop(running)
+        check_identity(image, docker("logs", running[1]), entrypoint, failures)
+
+    check_republish_dry_run(
+        stack,
+        image,
+        {
+            **common,
+            **processes["relay"][1],
+            "DATABASE_URL": processes["worker"][1]["DATABASE_URL"],
+        },
+        failures,
+    )
 
     # The same code with one consumer, so that an event has somewhere to go.
     consuming = [
@@ -643,6 +731,7 @@ def smoke(stack: Stack, images: argparse.Namespace) -> list[str]:
         "migrator",
         "app",
         "relay",
+        "sweeper",
         "keycloak_db",
         "keycloak_admin",
         "demo_user",
@@ -705,6 +794,7 @@ def smoke(stack: Stack, images: argparse.Namespace) -> list[str]:
             "PM_MIGRATOR_PASSWORD": password["migrator"],
             "PM_APP_PASSWORD": password["app"],
             "PM_RELAY_PASSWORD": password["relay"],
+            "PM_ATTACHMENT_SWEEPER_PASSWORD": password["sweeper"],
         },
     )
     run_role_script(
@@ -745,6 +835,8 @@ def smoke(stack: Stack, images: argparse.Namespace) -> list[str]:
             "KC_BOOTSTRAP_ADMIN_USERNAME": "smoke-admin",
             "KC_BOOTSTRAP_ADMIN_PASSWORD": password["keycloak_admin"],
             "DEMO_WEB_ORIGIN": "https://web.smoke.invalid",
+            "DEMO_API_HOSTPORT": "api.smoke.invalid:3000",
+            "DEMO_OIDC_CLIENT_SECRET": password["oidc_client"],
             "DEMO_PASSWORD_DEVELOPER": password["demo_user"],
             "DEMO_PASSWORD_CONSULTANT": password["demo_user"],
             "DEMO_PASSWORD_CONTRACTOR": password["demo_user"],
@@ -755,6 +847,7 @@ def smoke(stack: Stack, images: argparse.Namespace) -> list[str]:
     api_env = {
         "NODE_ENV": "production",
         "DEPLOYMENT_PROFILE": "demo",
+        "CLIENT_NAME": SMOKE_CLIENT,
         "TRUST_PROXY_HOPS": "1",
         "DATABASE_URL": f"postgres://pm_app:{password['app']}@postgres:5432/app",
         "VALKEY_URL": "redis://valkey:6379",
@@ -798,16 +891,14 @@ def smoke(stack: Stack, images: argparse.Namespace) -> list[str]:
     web = stack.run(
         "web",
         images.web_image,
-        env={
-            "API_UPSTREAM": "http://api:3000",
-            "KEYCLOAK_ORIGIN": "https://auth.smoke.invalid",
-        },
+        env={"API_UPSTREAM": "http://api:3000"},
         options=(*HARDENED, "--publish", "127.0.0.1::10000"),
     )
     stack.wait_healthy(api, 90)
     stack.wait_healthy(web, 60)
 
     check_app(stack.base_url(web, 10000), failures)
+    check_identity(images.api_image, docker("logs", api), "api", failures)
     check_login_redirect(stack.base_url(web, 10000), failures)
 
     stack.wait_healthy(keycloak, 240)

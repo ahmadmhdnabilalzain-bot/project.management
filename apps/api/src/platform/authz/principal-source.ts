@@ -9,10 +9,12 @@ export const PRINCIPAL_SOURCE = Symbol('PRINCIPAL_SOURCE');
  */
 export interface PrincipalSource {
   /**
-   * Sets `request.principal` and `request.scope` for a signed-in caller, or throws the 401, 403
-   * or 404 that answers the request. A request with no credentials is left without a principal.
+   * Sets `request.principal` for a signed-in caller, and `request.scope` on a project route, or
+   * throws the 401, 403 or 404 that answers the request. A request with no credentials is left
+   * without a principal. `ownData` marks a route over the caller's own data, which names no
+   * project: its principal holds no role, only the company the person acts for.
    */
-  authenticate(request: PrincipalRequest): Promise<void>;
+  authenticate(request: PrincipalRequest, route: { readonly ownData: boolean }): Promise<void>;
 
   /** Writes the audit record of a read with effects (download, export) by a suspended party. */
   recordSuspendedRead(request: PrincipalRequest, permission: string): Promise<void>;

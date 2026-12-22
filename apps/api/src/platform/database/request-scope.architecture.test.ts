@@ -21,22 +21,39 @@ const WITH_SCOPE_CALLERS = [
   // Device ingest while attendance is off: reads the one device its key names, writes nothing.
   'modules/attendance-devices/disabled-ingest.service.ts',
   'modules/attendance-devices/ingest-audit.ts',
+  // Files are class WSH: tenant and project of the route (the orphan sweep takes them from the
+  // storage key). No party binding: the parent record's permissions decide who reaches a file.
+  'modules/attachments/attachment.repository.ts',
   'modules/authority-approvals/refresh-requirements.job.ts',
+  // The register binds the tenant and project of the route and the organisation of the principal.
+  'modules/blockers/blocker.controller.ts',
+  // The path of the location a raise names, for the permission check: tenant and project only.
+  'modules/blockers/blockers.module.ts',
   // The stage gate: tenant and project of a resource `decide` has already allowed, reads only, no
   // party binding.
   'platform/authz/project-stage-reader.ts',
   // Tenant and project of an appointment already read under the tenant, no party binding: a
   // change of status may meet a stage guard, which writes the project's stage history.
   'modules/tenancy/services/participant.service.ts',
-  // The project-stage routes and the idempotency key row of a project command: tenant and project
-  // of the route the guard allowed, no party binding.
-  'platform/idempotency/idempotency.service.ts',
+  // The project-stage routes: tenant and project of the route the guard allowed, no party binding.
   'platform/project-stages/project-stage.service.ts',
   // One person's feed: binds the principal's organisation and own user key (see below).
   'modules/platform/notifications/feed/notification-feed.ts',
   'modules/platform/workflow/timer-sweeper.ts',
+  // Progress: tenant and project of the route, no party binding (its tables are project scoped).
+  // Reads the caller's participation and the leaf's attributes for the route guard.
+  'modules/progress/progress.scope-loader.ts',
+  // Site: tenant and project of the route. Weather and manual entries add the acting organisation
+  // of the authenticated principal (see below); ingest is a system context with no party binding.
+  'modules/site/site-settings.service.ts',
+  'modules/site/weather/weather-entry.service.ts',
+  'modules/site/weather/weather-ingest.service.ts',
+  'modules/site/weather/weather.service.ts',
   // An event consumer: tenant and project of the verified envelope. No user, so no party binding.
   'platform/events/consumers/run-consumer.ts',
+  // The key row commits with the business row of a project table, under the tenant and project of
+  // the already authorised route. No party binding.
+  'platform/idempotency/idempotency.service.ts',
   // Tenant and project of the route, no party binding. Changing and previewing a pattern check
   // first that the caller's organisation is the project's main contractor.
   'platform/numbering/numbering-scheme.service.ts',
@@ -47,6 +64,8 @@ const PARTY_BINDING_FILES = [
   'platform/database/scope-transaction.ts',
   // Binds the organisation of the principal the factory built, never one from the request.
   'modules/attendance-devices/attendance-device.service.ts',
+  // Binds the organisation of the principal the factory built, never one from the request.
+  'modules/blockers/blocker.controller.ts',
   // Binds the organisation and user of the authenticated principal, nothing from the request.
   'modules/platform/notifications/feed/notification-feed.ts',
   // The engine's own columns and the scope it is handed; it takes no scope from a caller's input.
@@ -55,6 +74,10 @@ const PARTY_BINDING_FILES = [
   'modules/platform/workflow/persistence/row-writers.ts',
   'modules/platform/workflow/persistence/instance-repository.ts',
   'modules/platform/workflow/timer-sweeper.ts',
+  // Manual weather entries belong to one organisation: these bind the principal's, so the row
+  // policies decide which entries it reads and writes. Nothing comes from the request.
+  'modules/site/weather/weather-entry.service.ts',
+  'modules/site/weather/weather.service.ts',
 ];
 
 function filesMatching(pattern: RegExp): string[] {

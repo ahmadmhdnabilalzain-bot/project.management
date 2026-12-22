@@ -277,6 +277,20 @@ const COPY_ACTIONS: ReadonlySet<string> = new Set(['download', 'export']);
 /** Set-up work on a gated resource: numbering patterns are agreed before the first drawing exists. */
 const SET_UP_PERMISSIONS: ReadonlySet<Permission> = new Set(['drawing:manage_register']);
 
+/**
+ * Record types the stage never refuses although their permission is otherwise gated. Safety and
+ * people records do not wait for a stage (tender design section 2.2), and typed weather is written
+ * under the daily report's permission. Adding a type is a security decision.
+ */
+const TYPES_NEVER_GATED: ReadonlyMap<string, ReadonlySet<Permission>> = new Map([
+  ['weather_entry', new Set<Permission>(['dsr:edit'])],
+]);
+
+/** True when this record type is written at every stage under this permission. */
+export function isExemptFromStageGate(permission: Permission, resourceType?: string): boolean {
+  return TYPES_NEVER_GATED.get(resourceType ?? '')?.has(permission) === true;
+}
+
 /** True when the stage of the project can refuse this permission. */
 export function isStageGated(permission: Permission): boolean {
   const { resource, action } = parts(permission);

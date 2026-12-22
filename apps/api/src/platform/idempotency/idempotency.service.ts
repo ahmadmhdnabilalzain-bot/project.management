@@ -35,14 +35,15 @@ export interface IdempotentRequest {
   readonly tenantId: string;
   /** The tenant-scoped `users.id` of the session's active tenant, never the global identity id. */
   readonly userId: string;
+  /**
+   * The project a request acts on, when the work touches tables of class WSH, GRT, PRV or CON. The
+   * key row and the business change then share one `withScope` transaction (tenant and project
+   * bound); without it the transaction is a plain `withTenant` one.
+   */
+  readonly projectId?: string;
   readonly key: string;
   /** From `fingerprintRequest`. */
   readonly fingerprint: string;
-  /**
-   * Set when `work` touches project records: the transaction is then scoped to the project, as
-   * their row security requires. It must be the project the request was authorised on.
-   */
-  readonly projectId?: string;
 }
 
 export interface IdempotencyResult {
@@ -90,7 +91,7 @@ export class IdempotencyService {
     // A lock wait inside `work` belongs to the business change and keeps its own error.
     const progress: { phase: 'claim' | 'work' } = { phase: 'claim' };
     try {
-      return await this.inTransaction(request, async (tx) => {
+      const inTransaction = async (tx: TenantTransaction): Promise<IdempotencyResult> => {
         const replay = await this.claim(tx, scope, request.fingerprint);
         progress.phase = 'work';
         if (replay !== null) {
@@ -100,7 +101,13 @@ export class IdempotencyService {
         const response = this.toStorable(await work(tx));
         await this.store.record(tx, scope, response);
         return { response, replayed: false };
-      });
+      };
+      return request.projectId === undefined
+        ? await this.database.withTenant(request.tenantId, inTransaction)
+        : await this.database.withScope(
+            { tenantId: request.tenantId, projectId: request.projectId },
+            inTransaction,
+          );
     } catch (error) {
       if (progress.phase === 'claim' && isLockTimeout(error)) {
         this.logger.warn(this.logFields(request), 'Idempotency key is held by another request');
@@ -108,15 +115,6 @@ export class IdempotencyService {
       }
       throw error;
     }
-  }
-
-  private inTransaction<T>(
-    { tenantId, projectId }: IdempotentRequest,
-    work: (tx: TenantTransaction) => Promise<T>,
-  ): Promise<T> {
-    return projectId === undefined
-      ? this.database.withTenant(tenantId, work)
-      : this.database.withScope({ tenantId, projectId }, work);
   }
 
   /** Returns the stored response to replay, or `null` when this request owns the key and must run. */

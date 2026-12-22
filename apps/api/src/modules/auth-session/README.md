@@ -40,10 +40,27 @@ for the design and the "Not in this slice" list below for what is missing.
   event name in `event`. They carry `sidHash` (8 hex characters), `ipHash` and
   `requestId`, never tokens, cookies, codes or state.
 
+## Staying in step with the identity provider
+
+- **Refresh** (`services/session-revalidation.service.ts`). 30 seconds before the access token expires,
+  one request refreshes it and the others wait. `invalid_grant` ends the session. An unreachable
+  provider is tolerated until the token expires, then every session route answers 503
+  `IDENTITY_PROVIDER_UNAVAILABLE`; the session is kept. Look for the audit event `auth.refresh.failure`.
+- **Back-channel logout** (`POST /api/auth/backchannel-logout`). In the realm, on the API's client, set
+  the back-channel logout URL to the API's **internal** address with that path, and turn "Backchannel
+  logout session required" on. The web edge answers 404 for it. With the Helm chart, set
+  `networkPolicy.identityProviderFrom` so the provider can reach the API pods. A refusal is logged
+  with its reason and audited as `auth.backchannel.rejected`.
+- **A lost logout call.** The provider does not send it again. The session then ends at its next
+  refresh, which the provider refuses: within the life of the access token (5 minutes).
+- **Known limits.** A logout token naming only a `sid` ends the one session the index holds for it
+  (Keycloak sends `sub` too, which ends all of them). A logout that arrives between the code
+  exchange and the creation of our session finds nothing, and is caught at the first refresh, within
+  five minutes.
+
 ## Not in this slice
 
-Token refresh and its failure audit, tenant switching and the project picker,
-step-up, back-channel logout, the credential-change events endpoint, stream
+Step-up, the credential-change events endpoint, stream
 binding, and the web app swap. The device-revoke endpoints check only the age of
 the last sign-in, not the ACR level, until step-up lands.
 
@@ -53,3 +70,23 @@ the last sign-in, not the ACR level, until step-up lands.
 their reasons are in `docs/design/auth-session-slice-2.md` section 2.1. To debug a refusal, read the
 `Authorization decision` and `SessionPrincipal` log lines of the request id: a 404 before any decision
 means no usable seat, and a role that was left out is named in a warning.
+
+## The picker routes
+
+`account.controller.ts` serves `/auth/projects` and `/auth/organisation`, and
+`services/session-project.service.ts` decides what they list, with the same factory as the guard. A
+project missing from the picker therefore has the same causes as a 404 on its routes: no live seat
+or membership, or a participation that is not active or suspended. A person in several companies sees
+nothing until one is chosen.
+
+## Routes over the caller's own data
+
+A route marked `@RequireOwnData` names no project. Its principal carries the chosen company and no
+role, so it permits only what membership itself grants; the guard checks membership on each request.
+
+| Answer                        | Why                                      | Where to look                       |
+| ----------------------------- | ---------------------------------------- | ----------------------------------- |
+| 401 `SESSION_REVOKED`         | The user was removed                     | `services/removed-user-sessions.ts` |
+| 403 "Choose a company first." | Member of several companies, none chosen | `POST /auth/organisation`           |
+| 409 on "mark all read"        | The screen was made for another company  | reload the screen                   |
+| 403 on a change               | Every seat of the company is suspended   | `participants.status`               |

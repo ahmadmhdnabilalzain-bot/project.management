@@ -59,6 +59,12 @@ export const PRODUCT_MODULES = {
     resources: ['authority_inspection', 'noc'],
     recordTypes: ['authority_inspection', 'authority_requirement'],
   },
+  blockers: {
+    kind: 'switchable',
+    requires: [],
+    resources: ['blocker'],
+    recordTypes: ['blocker'],
+  },
   'document-control': {
     kind: 'switchable',
     requires: [],
@@ -85,13 +91,28 @@ export const PRODUCT_MODULES = {
       'transmittal',
     ],
   },
-  health: core('Liveness and readiness probes.'),
+  forms: {
+    kind: 'switchable',
+    requires: [],
+    resources: ['form_submission', 'form_template'],
+    recordTypes: ['form_submission'],
+  },
+  health: {
+    ...core('Liveness and readiness probes, and what is installed.'),
+    resources: ['tenant'],
+  },
   'module-switches': core('Tells the web which modules are off.'),
   notifications: {
     ...core('Platform: every module notifies through it.'),
     resources: ['notification'],
   },
   openapi: core('The published description of the API.'),
+  progress: {
+    kind: 'switchable',
+    requires: [],
+    resources: ['progress'],
+    recordTypes: ['progress_entry', 'progress_verification'],
+  },
   'project-structure': {
     ...core('Locations and work breakdown that records hang on.'),
     recordTypes: ['project'],
@@ -104,11 +125,38 @@ export const PRODUCT_MODULES = {
         because:
           'inspections check the drawing revision and the approved submittal, and snags sit on drawing pins (design 04)',
       },
+      { module: 'forms', because: 'inspection checklists are forms (design forms-builder)' },
     ],
     resources: ['itp', 'mir', 'ncr', 'snag', 'wir'],
     recordTypes: ['capa', 'mir', 'ncr', 'snag', 'wir'],
   },
-  tenancy: core('Organisations, users and project membership: nothing works without them.'),
+  site: {
+    kind: 'switchable',
+    requires: [],
+    resources: ['dsr'],
+    recordTypes: ['site_project_settings', 'site_weather_entry'],
+  },
+  signatures: core('Platform: approvals and stamps are sealed with it.'),
+  'staff-documents': {
+    kind: 'switchable',
+    requires: [],
+    resources: [
+      'company_document',
+      'compliance_settings',
+      'compliance_status',
+      'document_requirement',
+      'document_type',
+      'expiry_watch',
+      'person_certificate',
+      'person_document',
+      'pro_case',
+    ],
+    recordTypes: [],
+  },
+  tenancy: {
+    ...core('Organisations, users and project membership: nothing works without them.'),
+    resources: ['project'],
+  },
   workflow: core('Platform: every approval runs on it.'),
 } as const satisfies Readonly<Record<string, ProductModule>>;
 

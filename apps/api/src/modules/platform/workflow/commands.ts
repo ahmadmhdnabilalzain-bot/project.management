@@ -80,7 +80,8 @@ export interface WorkflowSnapshot {
   readonly state: WorkflowState;
 }
 
-export type TimerOutcome = 'fired' | 'not_due' | 'not_pending' | 'no_access' | 'busy';
+export type TimerOutcome =
+  'fired' | 'not_due' | 'not_pending' | 'no_access' | 'busy' | 'deemed_withheld';
 
 export interface WorkflowEngineOptions {
   readonly instances: InstanceRepository;

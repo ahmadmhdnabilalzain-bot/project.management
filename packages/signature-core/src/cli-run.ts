@@ -16,6 +16,7 @@ const trustSchema: z.ZodType<BundleTrust> = z.strictObject({
       kid: z.string().min(1),
       publicKey: z.unknown(),
       status: z.enum(['active', 'retired', 'compromised']),
+      retiredAt: z.string().nullable(),
       compromisedAt: z.string().nullable(),
     }),
   ),
@@ -36,7 +37,7 @@ export interface CliIo {
 /**
  * The offline verifier command:
  * `pm-verify-bundle <bundle.json> --trust <trust.json>`. The trusted keys
- * file is a JSON array of `{ kid, publicKey, status, compromisedAt }` obtained
+ * file is a JSON array of `{ kid, publicKey, status, retiredAt, compromisedAt }` obtained
  * out of band; keys inside the bundle are never trusted. Prints the result as
  * JSON. All I/O is injected so it stays testable; only `cli.ts` wires the real
  * file system and clock.

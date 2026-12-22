@@ -1,7 +1,8 @@
 # Runbook: relay and worker
 
-The relay moves committed outbox rows to Valkey. The worker runs the consumers.
-While either is down, the API keeps working and events wait in PostgreSQL.
+The relay moves committed outbox rows to Valkey. The worker runs the consumers and
+the recurring jobs. While either is down, the API keeps working and events wait in
+PostgreSQL.
 
 ## Is it alive?
 
@@ -52,7 +53,8 @@ process died. A restart is safe: BullMQ redelivers and the inbox drops repeats.
 exits 0. `SHUTDOWN_TIMEOUT` in the log means the deadline passed
 (`SHUTDOWN_TIMEOUT_MS`, 25 s) and the process exited 1; unfinished work is
 redelivered. A worker stopped while Valkey is down always ends this way, because it
-cannot close its queues. The relay still exits 0. Give the platform more time than
+cannot close its queues. A running job is asked to stop after its current step and
+is waited for within the same deadline. The relay still exits 0. Give the platform more time than
 the deadline before it kills the process.
 
 ## Upgrade a release that adds a consumer
@@ -66,7 +68,128 @@ sends it again by itself (ADR-0013 Amendment 1).
    `--with-relay`.
 3. Upgrade.
 4. Check that the relay is ready. A consumer that needs events from before the upgrade needs a
-   catch-up; see the amendment.
+   catch-up: "Republish past events" with `--reason consumer-added`.
+
+## Recurring jobs
+
+The worker schedules them. However many workers run, a job runs once per interval and never
+beside itself. A worker that starts runs no extra one. After Valkey loses its data the schedules
+are written again within a minute.
+
+| Job | Every | Time limit | What it does |
+| --- | --- | --- | --- |
+| `attachments.orphan-sweep` | 1 hour | 10 min | Removes upload objects older than 24 hours that nothing refers to |
+
+Each run logs one line, `job run finished`, with `job`, `outcome`, `durationMs` and the job's
+counts, and records `pm.jobs.run.duration`. Alert A-16 (ADR-0018 O8): a scheduled job with no
+`succeeded` run for three times its period, so 3 hours for the orphan sweep. The rule files do not
+exist yet (ADR-0018 slice 8); until then, set this rule up in the client's alerting. A job that is
+switched off records nothing and must be left out.
+
+| `outcome` | Meaning |
+| --- | --- |
+| `succeeded` | Done. `complete: 0` means it stopped part way; the next run goes on from there, and its counts include this one's. |
+| `failed` | `cause` names the error class. It runs again at the next interval; consumers are not affected. |
+| `timed_out` | Over its time limit and abandoned. Find what hangs: the store or the database. |
+| `skipped` | The abandoned run is still going in this process. Restart the worker if it stays. |
+
+If a worker dies during a run, the job pauses for about a minute, then the interrupted run is
+repeated on another worker.
+
+A job missing from `jobs` in the `worker started` line has a `job not scheduled` line with the reason.
+
+### The attachment orphan sweep
+
+`ATTACHMENT_ORPHAN_SWEEP` (Helm: `worker.orphanSweep`) is `dry-run` by default: it counts
+(`wouldDelete`) and removes nothing.
+
+- The counts are those of the whole pass so far, over as many runs as it takes. **Before
+  `delete`:** read the line with `complete: 1` and `dryRun: 1`. Changing the mode drops the saved
+  place, so the first delete pass starts at the first file.
+- It judges only files of a tenant in its database. Others are left and counted as
+  `unknownTenant`: above 0 means the database or the bucket is not the other's. A database with no
+  tenant stops the pass with `OrphanSweepRefusedError`, deleting nothing.
+- **After restoring the database from a backup: set `dry-run` or `off` before the worker starts.**
+  Files stored after the restore point have no row any more, and `delete` would remove them once
+  they are 24 hours old. Turn it back on only after each object under `t/` written after the
+  restore point has its row restored, or a written decision to lose it.
+- **A copy of a production database must never point at the production bucket in `delete` mode**
+  (a rehearsed restore, a debugging or staging copy). The copy stopped learning about files when
+  it was taken, so every later production file has no row there and would be deleted from
+  production. The `unknownTenant` guard does not catch it: the tenant is the same. Give a copy its
+  own bucket, or set `off`.
+- Its storage identity (`infra/storage/sweep-policy.json`) may list and delete, never read or write.
+
+### What the worker does not run, and why
+
+The abandoned-upload sweeper logs in as `pm_attachment_sweeper`, which reads pending uploads of
+every tenant, so it stays its own CronJob. The worker runs handlers of every module; giving it
+that login would give each of them that reach. The same holds for the workflow timer tick and
+`pm_timer`. A job belongs here only when the worker's own login and storage identity are enough.
+
+## Republish past events
+
+For a consumer added by a release, or after Valkey lost its data. It sends events still in the
+outbox to **one** consumer. What the consumer already handled is dropped by its inbox, or, for a
+consumer whose effect is outside the database (renders, email), by its job row. So a second run
+repeats nothing. Events the consumer never saw are acted on now: a notification consumer sends
+notifications about them.
+
+**Consumers with an effect outside the database** act on a job row that the producer writes with
+its event. A finished job, succeeded or failed, is only acknowledged; a queued one is run. An
+event **without** a job row is dead-lettered (`HANDLER_NON_RETRYABLE`; the worker's log line has
+`effectCode: JOB_NOT_FOUND`). So for such a consumer, set
+`--since` no earlier than the release that began writing its jobs. A dry run cannot tell which
+events have a job.
+
+| Flag | Meaning |
+| --- | --- |
+| `--consumer <name>` | Required. An unknown name prints the registered ones. |
+| `--since <time>` | Required. ISO time with offset, by when the event was written. |
+| `--until <time>` | Default: the start of the run. |
+| `--execute` | Without it the command only counts and changes nothing. |
+| `--reason <code>` | Required with `--execute`: `consumer-added`, `queue-data-lost`, `rollback` or `handler-fixed`. |
+
+Run it without `--execute` first and read `eligible`. `tooOld` (over 33 days, which no consumer
+accepts) and `quarantined` rows are not sent. Each tenant's audit log gets one
+`events.republish.<reason>.<consumer>` event before anything is sent for it.
+
+**The time window is not readable in the audit log.** It has no column for such values: the window
+and the counts are stored as a hash only. They are readable on the `republish started` log line
+(`since`, `until`, `reason`). Keep the command's output with the change record.
+
+**Kubernetes and OpenShift.** A one-off Job, rendered from the values of the running release with
+the chart of the same version:
+
+```bash
+helm get values <release> -n <namespace> -o yaml > /tmp/values.yaml
+helm template <release> infra/helm/pm-platform -n <namespace> -f /tmp/values.yaml \
+  --set republish.consumer=notifications.planner \
+  --set republish.since=2027-01-31T08:00:00Z \
+  --show-only templates/republish-job.yaml | kubectl create -n <namespace> -f -
+kubectl logs -n <namespace> -f job/<name printed by kubectl create>
+```
+
+To send, add `--set republish.execute=true --set republish.reason=consumer-added`.
+
+**Compose.** The Compose files in this repository run the dependencies only, not the application,
+so run the API image of the running release with the relay's environment file. Add the `pm_app`
+login (`DATABASE_URL`, exported in your shell from the secret store, never typed on the command
+line):
+
+```bash
+docker run --rm --env-file <relay environment file> -e DATABASE_URL \
+  --network <network of the database and Valkey> <API image of the release> \
+  node dist/processes/republish.js --consumer notifications.planner --since 2027-01-31T08:00:00Z
+```
+
+To send, add `--execute --reason consumer-added`.
+
+The result is the last log line: `sent`, `alreadyQueued` (the queue still holds the job; finished
+jobs are kept for an hour) and `failedInQueue` (the job is dead-lettered and is **not** sent
+again; requeue it as in "Events troubleshooting" in `docs/development.md`). Exit code 0 is done,
+2 is a command it did not understand, 1 is anything else. After `REPUBLISH_NO_ROOM` or any other
+failure part way, let the worker drain and run the same command again.
 
 ## Signing keys
 
@@ -91,3 +214,11 @@ No event is lost, because the worker accepts several public keys at once.
 If a private key may have been exposed, do steps 1 to 3 at once, then step 5
 without waiting. Events signed with the old key then fail with
 `INVALID_ENVELOPE_SIGNATURE` and need a security review before any requeue.
+
+## Requests wait for a database connection
+
+Alert when `db.client.connection.pending_requests` stays above 0 for some minutes. Either the pool
+is too small for the load or a query hangs. Look at `db.client.connection.count` for the same
+`pm.db.pool.role`: all connections `used` while `db.client.operation.duration` records few
+completions means queries are stuck, so look for locks and long statements in PostgreSQL. Many
+completions mean load: raise the pool size. Only the API exports these metrics today.

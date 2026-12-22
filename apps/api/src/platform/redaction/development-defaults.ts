@@ -7,6 +7,7 @@ export const DEV_DEFAULT_PASSWORDS: ReadonlySet<string> = new Set([
   'pm_app_dev',
   'pm_migrator_dev',
   'pm_relay_dev',
+  'pm_attachment_sweeper_dev',
   'postgres_dev',
 ]);
 
@@ -14,6 +15,7 @@ export const DEV_DEFAULT_STORAGE_SECRETS: ReadonlySet<string> = new Set([
   'minio_dev_password',
   'minio_api_dev_password',
   'minio_upload_dev_password',
+  'minio_sweep_dev_password',
 ]);
 
 export const DEV_DEFAULT_OIDC_SECRETS: ReadonlySet<string> = new Set(['pm-web-dev-client-secret']);

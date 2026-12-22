@@ -6,6 +6,12 @@ import {
   attendanceEnvShape,
   toAttendanceConfig,
 } from './attendance-config.js';
+import { blankToUndefined } from './env-values.js';
+import {
+  type InstallationIdentity,
+  checkInstallationEnv,
+  installationEnvShape,
+} from './installation-config.js';
 import {
   DEV_DEFAULT_OIDC_SECRETS,
   DEV_DEFAULT_PASSWORDS,
@@ -73,8 +79,7 @@ export const DEPLOYMENT_PROFILES = ['local', 'demo', 'production'] as const;
 export type DeploymentProfile = (typeof DEPLOYMENT_PROFILES)[number];
 
 /** An optional variable: unset and blank both mean "not configured", anything else is validated. */
-export const blankToUndefined = (value: unknown) =>
-  typeof value === 'string' && value.trim() === '' ? undefined : value;
+export { blankToUndefined };
 const optionalText = z.preprocess(blankToUndefined, z.string().min(1).optional());
 
 const baseEnvSchema = z.object({
@@ -89,8 +94,8 @@ const baseEnvSchema = z.object({
   SECURITY_LOG_CLIENT_IP: z.preprocess(blankToUndefined, z.enum(['true', 'false']).optional()),
   ...telemetryEnvShape,
   ...cryptoEnvShape,
+  ...installationEnvShape,
   ...keyStoreEnvShape,
-  APP_VERSION: z.string().min(1).default('0.0.0-dev'),
   /**
    * Defaults to `local` under NODE_ENV=test and to `production` otherwise (see `effectiveProfile`):
    * a deployment that forgets to set it gets the strict rules, never the dev shortcuts.
@@ -128,6 +133,15 @@ const baseEnvSchema = z.object({
   /** Large files hashed at once in one process; each holds memory and a storage connection. */
   ATTACHMENT_MAX_CONCURRENT_COMPLETIONS: integerVariable(1, 64).default(4),
   ...attendanceEnvShape,
+  /** Scan runs per attachment before it stays `scan_failed` for a person to look at. */
+  ATTACHMENT_SCAN_MAX_ATTEMPTS: integerVariable(1, 10).default(3),
+  /**
+   * Which malware scanner the API binds. `local-signature` recognises only the EICAR test string and
+   * calls everything else clean: it is not an antivirus, so it is never the default outside the
+   * `local` profile and production refuses it. `none` binds a scanner that fails every scan, so no
+   * upload is ever served. Unset means `local-signature` in the `local` profile, `none` elsewhere.
+   */
+  ATTACHMENT_SCANNER: z.enum(['local-signature', 'none']).optional(),
   ...moduleSwitchEnvShape,
   // Event transport (ADR-0013). Only the relay and worker processes need these; the API does not.
   VALKEY_URL: z.url({ protocol: /^rediss?$/ }).optional(),
@@ -201,6 +215,26 @@ const S3_REQUIRED_KEYS = [
 const MIGRATION_OWNER_ROLE = 'pm_migrator';
 const EVENT_RELAY_ROLE = 'pm_relay';
 
+/** The signature scanner reads a whole file into memory, so it cannot take larger ones. */
+const LOCAL_SCANNER_MAX_BYTES = 104_857_600;
+
+/** One upload limit: a file the API accepts is a file the bound scanner can judge. */
+function checkScannerCeiling(
+  env: Parameters<typeof effectiveScanner>[0] & { readonly ATTACHMENT_MAX_SIZE_BYTES: number },
+  context: z.core.$RefinementCtx,
+): void {
+  if (
+    effectiveScanner(env) === 'local-signature' &&
+    env.ATTACHMENT_MAX_SIZE_BYTES > LOCAL_SCANNER_MAX_BYTES
+  ) {
+    context.addIssue({
+      code: 'custom',
+      path: ['ATTACHMENT_MAX_SIZE_BYTES'],
+      message: `must be at most ${String(LOCAL_SCANNER_MAX_BYTES)} with the local-signature scanner`,
+    });
+  }
+}
+
 /**
  * Production guard, in force outside the `local` profile whatever `NODE_ENV` is: the runtime
  * must connect as the restricted application role with a real password. Messages name the rule, never the value, so a bad
@@ -232,6 +266,8 @@ export const envSchema = baseEnvSchema.superRefine((env, context) => {
   checkCryptoEnv(env, effectiveProfile(env), context);
   checkKeyStoreEnv(env, effectiveProfile(env), context);
   checkRelayLease(env, context);
+  checkInstallationEnv(env, effectiveProfile(env), context);
+  checkScannerCeiling(env, context);
   if (env.NODE_ENV !== 'production' && effectiveProfile(env) === 'local') {
     return;
   }
@@ -244,6 +280,15 @@ export const envSchema = baseEnvSchema.superRefine((env, context) => {
       code: 'custom',
       path: ['S3_SECRET_ACCESS_KEY'],
       message: 'must not use a local-development default secret outside the local profile',
+    });
+  }
+  // By profile, not NODE_ENV: the demo runs a production build and may opt in (synthetic data).
+  if (effectiveProfile(env) === 'production' && env.ATTACHMENT_SCANNER === 'local-signature') {
+    context.addIssue({
+      code: 'custom',
+      path: ['ATTACHMENT_SCANNER'],
+      message:
+        'must not be "local-signature" in production: it only recognises a test string and is not an antivirus',
     });
   }
   if (env.DATABASE_MIGRATION_URL !== undefined) {
@@ -522,20 +567,30 @@ export function effectiveProfile(
   return env.DEPLOYMENT_PROFILE ?? (env.NODE_ENV === 'test' ? 'local' : 'production');
 }
 
+/** The scanner in force: explicit, else the signature scanner for `local` only. Fail closed elsewhere. */
+function effectiveScanner(
+  env: Pick<Env, 'NODE_ENV' | 'DEPLOYMENT_PROFILE' | 'ATTACHMENT_SCANNER'>,
+): 'local-signature' | 'none' {
+  return env.ATTACHMENT_SCANNER ?? (effectiveProfile(env) === 'local' ? 'local-signature' : 'none');
+}
+
 export interface AttachmentConfig {
   readonly maxSizeBytes: number;
   /** Lower-case media types, without parameters. Anything else is refused. */
   readonly allowedContentTypes: readonly string[];
   readonly urlTtlSeconds: number;
   readonly maxConcurrentCompletions: number;
+  readonly scan: {
+    readonly engine: 'local-signature' | 'none';
+    readonly maxAttempts: number;
+  };
 }
 
 /** Typed, immutable configuration handed to the rest of the application. */
-export interface AppConfig {
+export interface AppConfig extends InstallationIdentity {
   /** The client folder's settings and switched-off modules (`client/`, L-059). */
   readonly clientFolder: ClientSettings;
   readonly serviceName: 'api';
-  readonly version: string;
   readonly nodeEnv: Env['NODE_ENV'];
   readonly isProduction: boolean;
   /** `local`, `demo` (synthetic data only) or `production`. */
@@ -648,6 +703,19 @@ function toObjectStorage(env: Env): ObjectStorageConfig | null {
   };
 }
 
+function toAttachments(env: Env): AttachmentConfig {
+  return {
+    maxSizeBytes: env.ATTACHMENT_MAX_SIZE_BYTES,
+    allowedContentTypes: env.ATTACHMENT_ALLOWED_CONTENT_TYPES,
+    urlTtlSeconds: env.ATTACHMENT_URL_TTL_SECONDS,
+    maxConcurrentCompletions: env.ATTACHMENT_MAX_CONCURRENT_COMPLETIONS,
+    scan: {
+      engine: effectiveScanner(env),
+      maxAttempts: env.ATTACHMENT_SCAN_MAX_ATTEMPTS,
+    },
+  };
+}
+
 function toAuth(env: Env): AuthConfig | null {
   const {
     PUBLIC_ORIGIN,
@@ -685,11 +753,12 @@ function toAuth(env: Env): AuthConfig | null {
   };
 }
 
-export function toAppConfig(env: Env): Omit<AppConfig, 'clientFolder' | 'moduleSwitches'> {
+export function toAppConfig(
+  env: Env,
+): Omit<AppConfig, 'clientFolder' | 'moduleSwitches' | keyof InstallationIdentity> {
   const isProduction = env.NODE_ENV === 'production';
   return {
     serviceName: 'api',
-    version: env.APP_VERSION,
     nodeEnv: env.NODE_ENV,
     isProduction,
     deploymentProfile: effectiveProfile(env),
@@ -713,12 +782,7 @@ export function toAppConfig(env: Env): Omit<AppConfig, 'clientFolder' | 'moduleS
     },
     objectStorage: toObjectStorage(env),
     auth: toAuth(env),
-    attachments: {
-      maxSizeBytes: env.ATTACHMENT_MAX_SIZE_BYTES,
-      allowedContentTypes: env.ATTACHMENT_ALLOWED_CONTENT_TYPES,
-      urlTtlSeconds: env.ATTACHMENT_URL_TTL_SECONDS,
-      maxConcurrentCompletions: env.ATTACHMENT_MAX_CONCURRENT_COMPLETIONS,
-    },
+    attachments: toAttachments(env),
     attendance: toAttendanceConfig(env),
     events: {
       valkeyUrl: env.VALKEY_URL,

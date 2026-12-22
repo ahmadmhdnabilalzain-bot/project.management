@@ -18,12 +18,8 @@ import { failureFields, objectRef } from './attachment.log-fields.js';
 import type { AttachmentRecord } from './attachment.model.js';
 import type { AttachmentRuntime } from './attachment.ports.js';
 import type { AttachmentRepository } from './attachment.repository.js';
-import {
-  type AttachmentLogger,
-  callStorage,
-  statusChange,
-  storedKeyFor,
-} from './attachment.storage.js';
+import { type AttachmentLogger, statusChange, storedKeyFor } from './attachment.storage.js';
+import { callStorage } from './storage-call.js';
 
 /** How often one request re-inspects a pending object that keeps being replaced under it. */
 const MAX_INSPECTIONS = 3;
@@ -61,7 +57,7 @@ export class UploadCompletion {
         return this.reject(attachment, 'declaration_mismatch');
       }
 
-      const storedKey = storedKeyFor(attachment.tenantId, this.runtime.newId());
+      const storedKey = storedKeyFor(attachment, this.runtime.newId());
       try {
         await callStorage(() =>
           this.storage.copy({
@@ -195,7 +191,10 @@ export class UploadCompletion {
   }
 
   private async reread(attachment: AttachmentRecord): Promise<AttachmentRecord> {
-    const current = await this.repository.findById(attachment.tenantId, attachment.id);
+    const current = await this.repository.findById(
+      { tenantId: attachment.tenantId, projectId: attachment.projectId },
+      attachment.id,
+    );
     if (current === undefined) {
       throw new AttachmentNotFoundError();
     }

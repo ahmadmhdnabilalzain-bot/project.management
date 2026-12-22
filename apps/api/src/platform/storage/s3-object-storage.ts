@@ -200,7 +200,7 @@ export class S3ObjectStorage extends ObjectStorage {
       for await (const chunk of output.Body as AsyncIterable<Buffer>) {
         sizeBytes += chunk.length;
         if (sizeBytes > input.maxBytes) {
-          throw new ObjectTooLargeError();
+          throw new ObjectTooLargeError(sizeBytes, input.maxBytes);
         }
         hash.update(chunk);
       }
@@ -239,6 +239,28 @@ export class S3ObjectStorage extends ObjectStorage {
       };
     } catch (error) {
       throw new ObjectStorageError('list', { cause: error });
+    }
+  }
+
+  async readBytes(key: string, maxBytes: number): Promise<Uint8Array> {
+    // Size first, so an oversized object is refused without downloading it.
+    const head = await this.head(key);
+    if (head === undefined) {
+      throw new ObjectStorageError('readBytes', { cause: new Error('The object does not exist.') });
+    }
+    if (head.sizeBytes > maxBytes) {
+      throw new ObjectTooLargeError(head.sizeBytes, maxBytes);
+    }
+    try {
+      const output = await this.client.send(
+        new GetObjectCommand({ Bucket: this.bucket, Key: key, IfMatch: head.etag }),
+      );
+      if (output.Body === undefined) {
+        throw new Error('The provider returned no body.');
+      }
+      return await output.Body.transformToByteArray();
+    } catch (error) {
+      throw new ObjectStorageError('readBytes', { cause: error });
     }
   }
 

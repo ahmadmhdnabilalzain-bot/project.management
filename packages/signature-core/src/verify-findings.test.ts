@@ -159,7 +159,13 @@ describe('verifySignature: findings', () => {
         ...input,
         key: {
           status: 'ok',
-          value: { kid: KEY_ID, publicKey: 'junk', status: 'active', compromisedAt: null },
+          value: {
+            kid: KEY_ID,
+            publicKey: 'junk',
+            status: 'active',
+            retiredAt: null,
+            compromisedAt: null,
+          },
         },
       }),
     ).toEqual(['SEAL_INVALID']);

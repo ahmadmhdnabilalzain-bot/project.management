@@ -5,11 +5,23 @@ import type { SessionStore } from '../ports/session-store.port.js';
 
 /** The idle timer is refreshed at most once a minute, so a busy page is not a write per request (ADR-0011 D5). */
 const TOUCH_INTERVAL_MS = 60_000;
+/** Each retry means another request wrote the same session in between. */
+const WRITE_ATTEMPTS = 5;
+
+/** The note of a session the identity provider refused; not a `RevokeReason`: nobody revoked it. */
+export const PROVIDER_REFUSED = 'provider';
 
 export interface SessionLimits {
   readonly idleSeconds: number;
   readonly absoluteSeconds: number;
   readonly maxSessionsPerIdentity: number;
+}
+
+export class SessionWriteContendedError extends Error {
+  constructor() {
+    super('The session was changed by other requests too often; nothing was written.');
+    this.name = 'SessionWriteContendedError';
+  }
 }
 
 export type RevokeReason =
@@ -25,6 +37,8 @@ export type RevokeReason =
 export type ResolvedSession =
   | { readonly kind: 'none' }
   | { readonly kind: 'revoked'; readonly reason: string }
+  /** The identity provider no longer honoured it: the same answer for every request (ADR-0011 D5). */
+  | { readonly kind: 'refused' }
   | {
       readonly kind: 'expired';
       readonly limit: 'idle' | 'absolute';
@@ -77,7 +91,10 @@ export class SessionService {
     const raw = await this.store.get(storeKeys.session(hash));
     if (raw === null) {
       const tombstone = await this.store.get(storeKeys.revoked(hash));
-      return tombstone === null ? { kind: 'none' } : { kind: 'revoked', reason: tombstone };
+      if (tombstone === null) return { kind: 'none' };
+      return tombstone === PROVIDER_REFUSED
+        ? { kind: 'refused' }
+        : { kind: 'revoked', reason: tombstone };
     }
     const record = parseSessionRecord(raw);
     if (record === null) {
@@ -94,7 +111,7 @@ export class SessionService {
       await this.destroy(hash, record);
       return { kind: 'expired', limit: 'idle', record };
     }
-    return { kind: 'active', hash, record: await this.touch(hash, record) };
+    return { kind: 'active', hash, record: await this.touch(hash, raw, record) };
   }
 
   /** The stored record behind a session hash, without touching or expiry-checking it. */
@@ -111,6 +128,63 @@ export class SessionService {
     return record === null ? null : { hash, record };
   }
 
+  /**
+   * Keeps the person's choice of company over whatever the record holds by then. `false` when the
+   * session has ended meanwhile: it is not brought back.
+   */
+  async chooseOrganisation(hash: string, organisationId: string): Promise<boolean> {
+    const chosen = await this.amend(hash, (record) => ({
+      ...record,
+      activeOrganisationId: organisationId,
+    }));
+    return chosen !== null;
+  }
+
+  /**
+   * Changes a stored session over what it holds now, so that a change another request made is not
+   * undone. `null` when the session has ended meanwhile: it is not brought back. A `change` that
+   * returns the record it was given writes nothing.
+   */
+  async amend(
+    hash: string,
+    change: (record: SessionRecord) => SessionRecord,
+  ): Promise<SessionRecord | null> {
+    const key = storeKeys.session(hash);
+    for (let attempt = 0; attempt < WRITE_ATTEMPTS; attempt += 1) {
+      const raw = await this.store.get(key);
+      const record = raw === null ? null : parseSessionRecord(raw);
+      if (raw === null || record === null) return null;
+      const next = change(record);
+      if (next === record) return record;
+      const written = await this.store.replaceIfUnchanged(
+        key,
+        raw,
+        JSON.stringify(next),
+        this.expiresAtMs(next),
+      );
+      if (written) return next;
+    }
+    throw new SessionWriteContendedError();
+  }
+
+  /**
+   * Destroys a session whose provider session a new sign-in takes over, saying so first: a refresh
+   * of the old session still under way must not end it.
+   */
+  async destroyHandingOn(hash: string, record: SessionRecord): Promise<void> {
+    await this.store.put(storeKeys.providerSessionHandedOn(hash), '1', record.absoluteExpiresAt);
+    await this.destroy(hash, record);
+  }
+
+  async providerSessionWasHandedOn(hash: string): Promise<boolean> {
+    return (await this.store.get(storeKeys.providerSessionHandedOn(hash))) !== null;
+  }
+
+  /** Why a session that is gone was ended, when something other than the user ended it. */
+  revocationReason(hash: string): Promise<string | null> {
+    return this.store.get(storeKeys.revoked(hash));
+  }
+
   /** Removes the record and both index entries. Safe to call twice. */
   async destroy(hash: string, record: SessionRecord): Promise<void> {
     const keys = [storeKeys.session(hash)];
@@ -123,8 +197,7 @@ export class SessionService {
 
   /** Ends a session for a reason other than the user's own logout, leaving a note so their browser learns why. */
   async revoke(hash: string, record: SessionRecord, reason: RevokeReason): Promise<void> {
-    await this.destroy(hash, record);
-    await this.store.put(storeKeys.revoked(hash), reason, record.absoluteExpiresAt);
+    await this.endHere(hash, record, reason);
     // Here first, so it has ended whatever the provider does. A provider session that another of
     // our sessions still uses is left alone.
     if (!(await this.providerSessionStillUsed(record))) {
@@ -132,7 +205,23 @@ export class SessionService {
     }
   }
 
-  /** Every live session of the record's identity, oldest first. Index entries with no record are dropped. */
+  /** Ends a session the provider refused to refresh, leaving the note later requests answer from. */
+  async endRefused(hash: string, record: SessionRecord): Promise<void> {
+    await this.store.put(storeKeys.revoked(hash), PROVIDER_REFUSED, record.absoluteExpiresAt);
+    await this.destroy(hash, record);
+  }
+
+  /** `revoke` without calling the provider, for a session the provider itself has ended. */
+  async endHere(hash: string, record: SessionRecord, reason: RevokeReason): Promise<void> {
+    await this.destroy(hash, record);
+    await this.store.put(storeKeys.revoked(hash), reason, record.absoluteExpiresAt);
+  }
+
+  /** The session our provider-session index names, if any. */
+  hashForProviderSession(issuer: string, sid: string): Promise<string | null> {
+    return this.store.get(storeKeys.kcSession(issuer, sid));
+  }
+
   /**
    * Whether another of the person's sessions lives on the same provider session. Ask after the
    * session in question is destroyed: ending the provider session would end those too.
@@ -144,7 +233,8 @@ export class SessionService {
     );
   }
 
-  async listFor(record: SessionRecord): Promise<DeviceEntry[]> {
+  /** Every live session of the record's identity, oldest first. Index entries with no record are dropped. */
+  async listFor(record: Pick<SessionRecord, 'iss' | 'sub'>): Promise<DeviceEntry[]> {
     const indexKey = storeKeys.userSessions(record.iss, record.sub);
     const members = await this.store.setMembers(indexKey);
     const entries: DeviceEntry[] = [];
@@ -203,16 +293,18 @@ export class SessionService {
     return evicted.map((entry) => entry.hash);
   }
 
-  private async touch(hash: string, record: SessionRecord): Promise<SessionRecord> {
+  private async touch(hash: string, raw: string, record: SessionRecord): Promise<SessionRecord> {
     const nowMs = this.now();
     if (nowMs - record.lastSeenAt < TOUCH_INTERVAL_MS) {
       return record;
     }
     const touched = { ...record, lastSeenAt: nowMs };
     const expireAt = this.expiresAtMs(touched);
-    // XX: a session destroyed meanwhile (logout, revoke) is not resurrected by a late touch.
-    const written = await this.store.replaceIfExists(
+    // Only over what was read: a session ended meanwhile is not resurrected, and a change another
+    // request made is not undone. The next request refreshes the timer then.
+    const written = await this.store.replaceIfUnchanged(
       storeKeys.session(hash),
+      raw,
       JSON.stringify(touched),
       expireAt,
     );

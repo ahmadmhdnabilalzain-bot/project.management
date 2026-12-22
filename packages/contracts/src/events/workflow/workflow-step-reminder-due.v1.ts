@@ -20,5 +20,7 @@ export const workflowStepReminderDueV1 = defineEventContract({
     step_id: workflowStepIdField,
     step_key: workflowStepKeyField,
     cycle: workflowCycleField,
+    /** How long after its due moment the tick fired, when a timer caused this. */
+    late_by_seconds: z.number().int().min(0).optional().meta({ sensitivity: 'S0' }),
   }),
 });

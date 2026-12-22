@@ -5,13 +5,18 @@ import { AttachmentsModule } from './attachments/attachments.module.js';
 import { AttendanceDevicesModule } from './attendance-devices/attendance-devices.module.js';
 import { AttendanceDevicesOffModule } from './attendance-devices/attendance-devices.off-module.js';
 import { AuthorityApprovalsModule } from './authority-approvals/authority-approvals.module.js';
+import { BlockersModule } from './blockers/blockers.module.js';
 import { DocumentControlModule } from './document-control/document-control.module.js';
+import { FormsModule } from './forms/forms.module.js';
 import { HealthModule } from './health/health.module.js';
 import { ModuleSwitchesModule } from './module-switches/module-switches.module.js';
 import { OpenApiModule } from './openapi/openapi.module.js';
 import { NotificationsModule } from './platform/notifications/notifications.module.js';
+import { ProgressModule } from './progress/progress.module.js';
 import { ProjectStructureModule } from './project-structure/project-structure.module.js';
 import { QualityModule } from './quality/quality.module.js';
+import { SiteModule } from './site/site.module.js';
+import { StaffDocumentsModule } from './staff-documents/staff-documents.module.js';
 import { TenancyModule } from './tenancy/tenancy.module.js';
 
 export interface RegisteredModule {
@@ -39,13 +44,18 @@ export const REGISTRY: readonly RegisteredModule[] = [
   { id: 'attachments', module: AttachmentsModule },
   { id: 'attendance', module: AttendanceDevicesModule, whenOff: AttendanceDevicesOffModule },
   { id: 'authority-approvals', module: AuthorityApprovalsModule },
+  { id: 'blockers', module: BlockersModule },
   { id: 'document-control', module: DocumentControlModule },
+  { id: 'forms', module: FormsModule },
   { id: 'health', module: HealthModule },
   { id: 'module-switches', module: ModuleSwitchesModule },
   { id: 'notifications', module: NotificationsModule },
   { id: 'openapi', module: OpenApiModule },
+  { id: 'progress', module: ProgressModule },
   { id: 'project-structure', module: ProjectStructureModule },
   { id: 'quality', module: QualityModule },
+  { id: 'site', module: SiteModule },
+  { id: 'staff-documents', module: StaffDocumentsModule },
   { id: 'tenancy', module: TenancyModule },
 ];
 

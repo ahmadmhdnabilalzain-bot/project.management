@@ -87,12 +87,6 @@ Call with a dict: root, component, constraints. */}}
 {{- end }}
 {{- end -}}
 
-{{/* Origin (scheme://host[:port]) of the OIDC issuer, for the web edge's CSP. */}}
-{{- define "pm.oidcOrigin" -}}
-{{- $u := urlParse .Values.oidc.issuerUrl -}}
-{{- printf "%s://%s" $u.scheme $u.host -}}
-{{- end -}}
-
 {{/* Guard: Ingress and Route are alternatives. */}}
 {{- define "pm.validate" -}}
 {{- if and .Values.ingress.enabled .Values.route.enabled -}}
@@ -113,14 +107,19 @@ Call with a dict: root, component, constraints. */}}
 {{- end -}}
 {{- end -}}
 
+{{/* The object store's port: the endpoint's, or 443 for the provider's own endpoint. */}}
+{{- define "pm.storagePort" -}}
+{{- if .Values.objectStorage.endpoint -}}
+{{- include "pm.urlPort" .Values.objectStorage.endpoint -}}
+{{- else -}}
+443
+{{- end -}}
+{{- end -}}
+
 {{/* Destination ports of the API's external egress (unique), as NetworkPolicy port entries. */}}
 {{- define "pm.apiEgressPorts" -}}
 {{- $ports := list (toString .Values.database.port) (toString .Values.valkey.port) (toString .Values.smtp.port) (include "pm.urlPort" .Values.oidc.issuerUrl) -}}
-{{- if .Values.objectStorage.endpoint -}}
-{{- $ports = append $ports (include "pm.urlPort" .Values.objectStorage.endpoint) -}}
-{{- else -}}
-{{- $ports = append $ports "443" -}}
-{{- end -}}
+{{- $ports = append $ports (include "pm.storagePort" .) -}}
 {{- if not .Values.keyStore.deploy.enabled -}}
 {{- $ports = append $ports (include "pm.urlPort" (include "pm.keyStoreUrl" .)) -}}
 {{- end -}}

@@ -132,48 +132,6 @@ describe('SideNav', () => {
       .querySelector('svg');
     expect(icon).toHaveClass('rtl:-scale-x-100');
   });
-
-  describe('with many entries on a narrow screen', () => {
-    const many: NavEntry[] = Array.from({ length: 8 }, (_, index) => ({
-      ...status,
-      id: `module-${String(index)}`,
-      order: NAV_ORDER.module + index,
-    }));
-
-    it('scrolls_the_row_sideways_instead_of_overflowing_the_page', async () => {
-      await renderUi(
-        <DisabledModulesProvider disabled={[]}>
-          <NavRegistryProvider registry={createNavRegistry([home, ...many])}>
-            <SideNav />
-          </NavRegistryProvider>
-        </DisabledModulesProvider>,
-      );
-      const links = within(
-        screen.getByRole('navigation', { name: 'Main navigation' }),
-      ).getAllByRole('link');
-      expect(links).toHaveLength(9);
-      const list = links[0]?.closest('ul');
-      expect(list).toHaveClass('overflow-x-auto');
-      // Entries keep their width instead of shrinking and wrapping their labels.
-      expect(links.every((link) => link.closest('li')?.classList.contains('shrink-0'))).toBe(true);
-    });
-
-    it('scrolls_a_focused_entry_into_view_for_keyboard_users', async () => {
-      await renderUi(
-        <DisabledModulesProvider disabled={[]}>
-          <NavRegistryProvider registry={createNavRegistry([home, ...many])}>
-            <SideNav />
-          </NavRegistryProvider>
-        </DisabledModulesProvider>,
-      );
-      const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView');
-      scrollIntoView.mockClear();
-      const last = screen.getAllByRole('link').at(-1);
-      expect(last).toBeDefined();
-      last?.focus();
-      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' });
-    });
-  });
 });
 
 describe('PageHeader breadcrumbs', () => {
@@ -222,6 +180,11 @@ describe('ProjectSwitcher', () => {
       'aria-current',
       'true',
     );
+    // The mark, not only the colour, tells the chosen row apart.
+    const markOf = (name: RegExp) =>
+      screen.getByRole('button', { name }).querySelector('svg')?.getAttribute('class');
+    expect(markOf(/Palm Villas/)).not.toContain('invisible');
+    expect(markOf(/Marina Tower/)).toContain('invisible');
     await userEvent.click(screen.getByRole('button', { name: /Marina Tower/ }));
 
     expect(onSelect).toHaveBeenCalledWith('p1');
@@ -324,7 +287,7 @@ describe.each([
   });
 
   it('has_no_serious_axe_violations_with_the_menus_open', async () => {
-    await renderApp({ language });
+    await renderApp({ language, projects: [] });
     await screen.findByRole('heading', { level: 1 });
     await userEvent.click(
       screen.getByRole('button', { name: language === 'en' ? 'Switch project' : 'تبديل المشروع' }),

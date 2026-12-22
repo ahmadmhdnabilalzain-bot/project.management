@@ -1,7 +1,11 @@
 import type { EventContract } from './contract.js';
+import { progressEntryRecordedV1 } from './progress/progress-entry-recorded.v1.js';
+import { progressNodeCertifiedV1 } from './progress/progress-node-certified.v1.js';
+import { weatherObservedV1 } from './site/weather-observed.v1.js';
 import { workflowClosedV1 } from './workflow/workflow-closed.v1.js';
 import { workflowReturnedV1 } from './workflow/workflow-returned.v1.js';
 import { workflowSlaBreachedV1 } from './workflow/workflow-sla-breached.v1.js';
+import { workflowStepDeemedWithheldV1 } from './workflow/workflow-step-deemed-withheld.v1.js';
 import { workflowStepDecidedV1 } from './workflow/workflow-step-decided.v1.js';
 import { workflowStepOpenedV1 } from './workflow/workflow-step-opened.v1.js';
 import { workflowStepReminderDueV1 } from './workflow/workflow-step-reminder-due.v1.js';
@@ -10,9 +14,13 @@ export * from './canonical-json.js';
 export * from './contract-rules.js';
 export * from './contract.js';
 export * from './envelope.js';
+export { progressEntryRecordedV1 } from './progress/progress-entry-recorded.v1.js';
+export { progressNodeCertifiedV1 } from './progress/progress-node-certified.v1.js';
+export { weatherObservedV1 } from './site/weather-observed.v1.js';
 export { workflowClosedV1 } from './workflow/workflow-closed.v1.js';
 export { workflowReturnedV1 } from './workflow/workflow-returned.v1.js';
 export { workflowSlaBreachedV1 } from './workflow/workflow-sla-breached.v1.js';
+export { workflowStepDeemedWithheldV1 } from './workflow/workflow-step-deemed-withheld.v1.js';
 export { workflowStepDecidedV1 } from './workflow/workflow-step-decided.v1.js';
 export { workflowStepOpenedV1 } from './workflow/workflow-step-opened.v1.js';
 export { workflowStepReminderDueV1 } from './workflow/workflow-step-reminder-due.v1.js';
@@ -22,10 +30,14 @@ export { workflowStepReminderDueV1 } from './workflow/workflow-step-reminder-due
  * listed here (ADR-0013 D6); `contract-rules.test.ts` walks this list.
  */
 export const EVENT_CONTRACTS: readonly EventContract[] = [
+  progressEntryRecordedV1,
+  progressNodeCertifiedV1,
+  weatherObservedV1,
   workflowClosedV1,
   workflowReturnedV1,
   workflowSlaBreachedV1,
   workflowStepDecidedV1,
+  workflowStepDeemedWithheldV1,
   workflowStepOpenedV1,
   workflowStepReminderDueV1,
 ];

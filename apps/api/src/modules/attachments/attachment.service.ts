@@ -1,5 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { InjectPinoLogger } from 'nestjs-pino';
+import { PROBLEM_CODES } from '@pm/contracts';
+import { ReasonCode } from '@pm/policy';
+import { DomainError } from '../../platform/errors/domain-error.js';
+import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
+import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { type AppConfig, APP_CONFIG } from '../../config/index.js';
 import { ObjectStorage, type PresignedRequest } from '../../platform/storage/index.js';
 import {
@@ -7,28 +11,22 @@ import {
   normaliseContentType,
   normaliseFilename,
 } from './attachment-filename.js';
+import { AttachmentScanService } from './attachment-scan.service.js';
 import { HashingSlots, underCompletionLease } from './attachment.completion-admission.js';
-import { assertTransition, type AttachmentStatus, isDownloadable } from './attachment-status.js';
+import { isDownloadable } from './attachment-status.js';
 import {
-  AttachmentConcurrentChangeError,
   AttachmentContentTypeNotAllowedError,
   AttachmentFilenameInvalidError,
   AttachmentNotFoundError,
-  AttachmentOperationNotAllowedError,
   AttachmentRecordInvalidError,
   AttachmentTooLargeError,
 } from './attachment.errors.js';
-import type { AttachmentCaller, AttachmentRecord } from './attachment.model.js';
+import type { AttachmentCaller, AttachmentRecord, RecordReference } from './attachment.model.js';
 import { AttachmentAccessPolicy, AttachmentRuntime } from './attachment.ports.js';
 import { AttachmentRepository } from './attachment.repository.js';
-import {
-  type AttachmentLogger,
-  callStorage,
-  pendingKeyFor,
-  statusChange,
-  assertOwnKey,
-} from './attachment.storage.js';
+import { assertOwnKey, pendingKeyFor } from './attachment.storage.js';
 import { UploadCompletion } from './attachment.upload-completion.js';
+import { callStorage } from './storage-call.js';
 
 export interface UploadSlotRequest {
   readonly recordType: string;
@@ -48,32 +46,43 @@ export interface DownloadLink {
   readonly download: PresignedRequest;
 }
 
+type ServiceLogger = Pick<PinoLogger, 'info' | 'warn'>;
+
 /**
- * Upload slots, upload confirmation, quarantine and downloads (ADR-0007, slice 1).
+ * Upload slots, upload confirmation, quarantine and downloads (ADR-0007).
  *
- * Storage keys are `pending/<tenantId>/<uuid>` and `t/<tenantId>/stored/<uuid>`: random, naming
- * their tenant, with no filename and no content hash, so a key can never act as an existence oracle across or within tenants (D-16).
- * The client can only write to the `pending` key. What is served is a `stored` copy under a key
- * made fresh for each confirmation attempt, checked against the uploader's SHA-256, so neither a
- * still-valid presigned URL nor another attempt can change it after the check.
+ * Storage keys ({@link pendingKeyFor}, `storedKeyFor`) name the tenant and are random, with no
+ * filename and no content hash, so a key can never act as an existence oracle across or within tenants (D-16).
+ * The client can only write to the `pending` key. On confirmation the server inspects that object,
+ * copies exactly the inspected bytes (pinned by etag) to the `stored` key, deletes the pending
+ * one, and has the scanner reach a verdict. Only `clean` files are ever served, and only through a
+ * parent record the caller may read.
  */
 @Injectable()
 export class AttachmentService {
-  /** One per service, so one per process. */
-  private readonly hashing: HashingSlots;
-
   constructor(
     @Inject(AttachmentRepository) private readonly repository: AttachmentRepository,
     @Inject(ObjectStorage) private readonly storage: ObjectStorage,
     @Inject(AttachmentAccessPolicy) private readonly policy: AttachmentAccessPolicy,
     @Inject(AttachmentRuntime) private readonly runtime: AttachmentRuntime,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
-    @InjectPinoLogger(AttachmentService.name) private readonly logger: AttachmentLogger,
+    @Inject(AttachmentScanService) private readonly scans: AttachmentScanService,
+    @InjectPinoLogger(AttachmentService.name) private readonly logger: ServiceLogger,
   ) {
     this.hashing = new HashingSlots(config.attachments.maxConcurrentCompletions);
   }
 
-  async requestUpload(caller: AttachmentCaller, request: UploadSlotRequest): Promise<UploadSlot> {
+  private readonly hashing: HashingSlots;
+
+  /**
+   * Issues an upload slot. `tx` is the transaction of the caller's idempotency claim, so the row
+   * and the key commit or roll back together; without it the insert opens its own.
+   */
+  async requestUpload(
+    caller: AttachmentCaller,
+    request: UploadSlotRequest,
+    tx?: TenantTransaction,
+  ): Promise<UploadSlot> {
     const contentType = normaliseContentType(request.contentType);
     if (
       contentType === undefined ||
@@ -89,18 +98,24 @@ export class AttachmentService {
       throw new AttachmentFilenameInvalidError();
     }
     const record = { recordType: request.recordType, recordId: request.recordId };
-    if (!(await this.policy.canAttach(caller, record))) {
-      throw new AttachmentRecordInvalidError();
-    }
+    await this.requireAttachable(caller, record, new AttachmentRecordInvalidError());
 
     const id = this.runtime.newId();
-    const storageKey = pendingKeyFor(caller.tenantId, id);
+    const storageKey = pendingKeyFor(caller, id);
     // Presigning is local computation: do it before the insert so a failure leaves no orphan row.
-    const upload = await this.presignUpload(storageKey, contentType, request.sizeBytes);
+    const upload = await callStorage(() =>
+      this.storage.presignPut({
+        key: storageKey,
+        contentType,
+        sizeBytes: request.sizeBytes,
+        expiresInSeconds: this.config.attachments.urlTtlSeconds,
+      }),
+    );
     const attachment = await this.repository.insert(
       {
         id,
         tenantId: caller.tenantId,
+        projectId: caller.projectId,
         ...record,
         uploadedBy: caller.userId,
         originalFilename: filename,
@@ -111,6 +126,7 @@ export class AttachmentService {
         createdAt: this.runtime.now(),
       },
       this.runtime.now(),
+      tx,
     );
     this.logger.info(
       { attachmentId: id, recordType: record.recordType, sizeBytes: request.sizeBytes },
@@ -120,8 +136,10 @@ export class AttachmentService {
   }
 
   /**
-   * Confirms the uploader's bytes and quarantines a private copy of them ({@link UploadCompletion}).
-   * Idempotent: confirming an attachment that is already past `pending_upload` returns it unchanged.
+   * Confirms the uploader's bytes, quarantines a private copy of them ({@link UploadCompletion})
+   * and has it scanned. Idempotent: confirming an attachment that is past `pending_upload` returns
+   * it as it stands, except that a still-unscanned (`quarantined`) or `scan_failed` file is scanned
+   * again, which is the retry path for a scanner outage.
    */
   async completeUpload(
     caller: AttachmentCaller,
@@ -129,17 +147,21 @@ export class AttachmentService {
     sha256: string,
   ): Promise<AttachmentRecord> {
     const attachment = await this.requireVisible(caller, id);
+    await this.requireAttachable(caller, attachment, new AttachmentNotFoundError());
     if (attachment.uploadedBy !== caller.userId) {
       throw new AttachmentNotFoundError();
     }
+    // Hashing and scanning both read the whole file, so both run inside the slot.
     if (attachment.status !== 'pending_upload') {
-      return attachment;
+      return this.hashing.use(attachment.sizeBytes, () => this.scans.scan(attachment));
     }
     const { repository, runtime, logger } = this;
     const completion = new UploadCompletion(repository, this.storage, runtime, logger);
-    return this.hashing.use(attachment.sizeBytes, () =>
-      underCompletionLease({ repository, runtime, logger }, attachment, (leased) =>
-        completion.confirm(leased, sha256),
+    return this.hashing.use(attachment.sizeBytes, async () =>
+      this.scans.scan(
+        await underCompletionLease({ repository, runtime, logger }, attachment, (leased) =>
+          completion.confirm(leased, sha256),
+        ),
       ),
     );
   }
@@ -149,7 +171,7 @@ export class AttachmentService {
     return this.requireVisible(caller, id);
   }
 
-  /** A short-lived link to a clean file. Anything not yet clean is reported as not found. */
+  /** A short-lived link to a clean file. Anything not clean (including infected) is reported as not found. */
   async requestDownload(caller: AttachmentCaller, id: string): Promise<DownloadLink> {
     const attachment = await this.requireVisible(caller, id);
     if (!isDownloadable(attachment.status)) {
@@ -169,65 +191,51 @@ export class AttachmentService {
   }
 
   /**
-   * Development shortcut that stands in for the malware scan (slice 2). Refused unless
-   * `DEPLOYMENT_PROFILE=local`, so no deployed environment can skip scanning.
+   * Adding a file needs a write action on the parent record (spec 01 3.3.1). A caller who sees the
+   * record but may not add to it gets 403; one who cannot see it gets `hidden`, the same answer as
+   * for a record that does not exist.
    */
-  async markCleanForLocalDevelopment(
+  private async requireAttachable(
     caller: AttachmentCaller,
-    id: string,
-  ): Promise<AttachmentRecord> {
-    if (this.config.deploymentProfile !== 'local') {
-      throw new AttachmentOperationNotAllowedError();
+    { recordType, recordId }: RecordReference,
+    hidden: Error,
+  ): Promise<void> {
+    const record = { recordType, recordId };
+    if (await this.policy.canAttach(caller, record)) {
+      return;
     }
-    const attachment = await this.requireVisible(caller, id);
-    const updated = await this.moveTo(attachment, 'clean');
-    this.logger.warn(
-      { attachmentId: id },
-      'Attachment marked clean without a scan (local profile)',
+    if (!(await this.policy.canView(caller, record))) {
+      throw hidden;
+    }
+    // The guard never decides this case, so log it in the guard's shape: identifiers and reason only.
+    this.logger.info(
+      {
+        principalId: caller.userId,
+        permission: 'attachment:add',
+        resourceType: 'attachment',
+        resourceId: recordId,
+        effect: 'deny',
+        visibility: 'visible',
+        reason: ReasonCode.NoGrant,
+      },
+      'Authorization decision',
     );
-    return updated;
+    throw new DomainError(
+      PROBLEM_CODES.forbidden,
+      403,
+      'You are not permitted to perform this action.',
+    );
   }
 
   private async requireVisible(caller: AttachmentCaller, id: string): Promise<AttachmentRecord> {
-    const attachment = await this.repository.findById(caller.tenantId, id);
+    const attachment = await this.repository.findById(
+      { tenantId: caller.tenantId, projectId: caller.projectId },
+      id,
+    );
     if (attachment === undefined || !(await this.policy.canView(caller, attachment))) {
       throw new AttachmentNotFoundError();
     }
     assertOwnKey(attachment);
     return attachment;
-  }
-
-  private async moveTo(
-    attachment: AttachmentRecord,
-    to: AttachmentStatus,
-  ): Promise<AttachmentRecord> {
-    assertTransition(attachment.status, to);
-    const updated = await this.repository.transition(
-      statusChange(attachment, to, this.runtime.now()),
-    );
-    if (updated !== undefined) {
-      return updated;
-    }
-    // A concurrent request moved the row first. If it got where we wanted, that is success.
-    const current = await this.repository.findById(attachment.tenantId, attachment.id);
-    if (current?.status === to) {
-      return current;
-    }
-    throw new AttachmentConcurrentChangeError();
-  }
-
-  private presignUpload(
-    key: string,
-    contentType: string,
-    sizeBytes: number,
-  ): Promise<PresignedRequest> {
-    return callStorage(() =>
-      this.storage.presignPut({
-        key,
-        contentType,
-        sizeBytes,
-        expiresInSeconds: this.config.attachments.urlTtlSeconds,
-      }),
-    );
   }
 }

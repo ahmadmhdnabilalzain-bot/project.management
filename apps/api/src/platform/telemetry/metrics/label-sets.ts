@@ -1,6 +1,7 @@
 import { EVENT_CONTRACTS } from '@pm/contracts';
 import { isRouteTemplate } from '../span-name.js';
 import { isRegisteredConsumerName } from '../../events/consumers/consumer-names.js';
+import { isDeclaredJobName } from '../../jobs/job-names.js';
 
 /**
  * Closed value sets and patterns for metric attribute values (ADR-0018 O8). Every attribute value
@@ -36,7 +37,16 @@ export const PM_REASONS = [...CONSUMER_FAILURE_REASONS, ...RELAY_PAUSE_REASONS] 
 export const CONSUMER_OUTCOMES = ['applied', 'duplicate', 'skipped_stale', 'tenant_gone'] as const;
 /** What the orphan sweep did, or in a dry run would do, with an object it did not keep. */
 export const SWEEP_OUTCOMES = ['deleted', 'would_delete', 'failed'] as const;
+/** How a run of a recurring job ended. */
+export const JOB_OUTCOMES = ['succeeded', 'failed', 'timed_out', 'skipped'] as const;
+export type JobOutcome = (typeof JOB_OUTCOMES)[number];
+/** What the identity provider answered to a session refresh. */
+export const REFRESH_RESULTS = ['ok', 'invalid_grant', 'unavailable'] as const;
 export const QUEUE_STATES = ['wait', 'active', 'delayed', 'failed'] as const;
+/** Which pool of the process: `--with-relay` runs two of them. */
+export const DB_POOL_ROLES = ['app', 'relay', 'worker'] as const;
+export type DbPoolRole = (typeof DB_POOL_ROLES)[number];
+export const DB_CONNECTION_STATES = ['idle', 'used'] as const;
 export const HTTP_METHODS = [
   'GET',
   'HEAD',
@@ -85,8 +95,12 @@ export const CLOSED_VALUES = {
   'pm.outcome': CONSUMER_OUTCOMES,
   'pm.state': QUEUE_STATES,
   'pm.sweep.outcome': SWEEP_OUTCOMES,
+  'pm.job.outcome': JOB_OUTCOMES,
+  'pm.refresh.result': REFRESH_RESULTS,
   'db.system.name': ['postgresql'],
   'db.operation.name': DB_OPERATIONS,
+  'db.client.connection.state': DB_CONNECTION_STATES,
+  'pm.db.pool.role': DB_POOL_ROLES,
 } as const satisfies Record<string, readonly string[]>;
 
 /**
@@ -101,6 +115,8 @@ export const VALUE_PATTERNS = {
   /** Two-character SQLSTATE class. */
   'pm.db.error.class': /^[0-9A-Z]{2}$/,
   'db.collection.name': /^[a-z_][a-z0-9_]{0,62}$/,
+  /** V8's heap spaces; the set differs between Node versions. */
+  'v8js.heap.space.name': /^[a-z_]{1,40}_space$/,
 } as const satisfies Record<string, RegExp>;
 
 /**
@@ -111,6 +127,7 @@ export const REGISTRY_CHECKS = {
   /** A route template or `unmatched`: literal, `{param}` and `:param` segments only (no raw ids). */
   'http.route': isRouteTemplate,
   'pm.consumer': isRegisteredConsumerName,
+  'pm.job': isDeclaredJobName,
   'pm.event.type': (value: string) => EVENT_TYPES.has(value),
 } as const satisfies Record<string, (value: string) => boolean>;
 

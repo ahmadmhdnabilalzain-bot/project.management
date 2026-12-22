@@ -10,6 +10,15 @@ import { OWN_DATA_KEY } from '../../src/platform/authz/require-own-data.decorato
 
 const NAMES_SOMEONE =
   /user|member|person|people|employee|staff|worker|owner|actor|principal|organi[sz]ation|orgid|recipient/i;
+/**
+ * Inputs that name a company only to be compared with the caller's own, and select nothing. Each
+ * entry is one route and one field, and the route must answer 409 to any other value.
+ */
+const CONFIRMS_OWN: ReadonlySet<string> = new Set([
+  // "Mark all read" from a screen left open across a change of company.
+  'NotificationController.markAllRead:organisationId',
+]);
+
 const INPUT_KINDS = new Set<number>([
   RouteParamtypes.BODY,
   RouteParamtypes.QUERY,
@@ -99,7 +108,10 @@ function violationsOf(controller: Type<unknown>, method: string, handler: object
     if (!INPUT_KINDS.has(kind)) continue;
     const names = namesOf(argument);
     if (names === undefined) found.add('input without a schema');
-    names?.filter((name) => NAMES_SOMEONE.test(name)).forEach((name) => found.add(`takes ${name}`));
+    names
+      ?.filter((name) => NAMES_SOMEONE.test(name))
+      .filter((name) => !CONFIRMS_OWN.has(`${controller.name}.${method}:${name}`))
+      .forEach((name) => found.add(`takes ${name}`));
   }
   return [...found].map((problem) => `${controller.name}.${method}: ${problem}`);
 }

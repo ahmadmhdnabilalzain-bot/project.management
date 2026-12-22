@@ -41,6 +41,8 @@ export const PROBLEM_CODES = {
   deviceStateInvalid: 'DEVICE_STATE_INVALID',
   /** 403: the device was revoked and may only use the quarantine route. */
   deviceRevoked: 'DEVICE_REVOKED',
+  /** A record-only blocking party has no main contractor to act for it (blocker register). */
+  blockerProxyRequired: 'BLOCKER_PROXY_REQUIRED',
   /** 401: no or invalid credentials. */
   unauthorized: 'UNAUTHORIZED',
   /**
@@ -103,6 +105,22 @@ export const PROBLEM_CODES = {
   /** 422: the named instance already has a successor; only the latest can be followed. */
   previousInstanceAlreadyFollowed: 'PREVIOUS_INSTANCE_ALREADY_FOLLOWED',
   previousInstanceContractMismatch: 'PREVIOUS_INSTANCE_CONTRACT_MISMATCH',
+  /** 422: progress is claimed on a leaf; this WBS node has children. */
+  progressNodeNotLeaf: 'PROGRESS_NODE_NOT_LEAF',
+  /** 422: a WBS node with progress entries cannot become a parent. */
+  progressNodeHasEntries: 'PROGRESS_NODE_HAS_ENTRIES',
+  /** 422: the leaf has no progress method yet (set by the baseline import). */
+  progressNodeNotConfigured: 'PROGRESS_NODE_NOT_CONFIGURED',
+  /** 422: a step of a sequential leaf was ticked before an earlier one. */
+  progressStepOrderInvalid: 'PROGRESS_STEP_ORDER_INVALID',
+  /** 422: a claim below the last certified value needs a correction reason. */
+  progressClaimBelowCertified: 'PROGRESS_CLAIM_BELOW_CERTIFIED',
+  /** 422: a later correction replaced this claim, so it can no longer be certified. */
+  progressClaimSuperseded: 'PROGRESS_CLAIM_SUPERSEDED',
+  /** 422: an adjusted or rejected verification needs a comment. */
+  progressVerificationCommentRequired: 'PROGRESS_VERIFICATION_COMMENT_REQUIRED',
+  /** 422: a hold point is not released. `params` names it and the releasing party. */
+  progressHoldPointBlocked: 'PROGRESS_HOLD_POINT_BLOCKED',
   methodNotAllowed: 'METHOD_NOT_ALLOWED',
   payloadTooLarge: 'PAYLOAD_TOO_LARGE',
   uriTooLong: 'URI_TOO_LONG',
@@ -119,6 +137,8 @@ export const PROBLEM_CODES = {
   csrfRejected: 'CSRF_REJECTED',
   /** 503: the session store is unreachable or refused a write. Never treated as anonymous (ADR-0011 D2). */
   sessionStoreUnavailable: 'SESSION_STORE_UNAVAILABLE',
+  /** 503: the session could not be revalidated and its access token has expired (ADR-0011 D5). */
+  identityProviderUnavailable: 'IDENTITY_PROVIDER_UNAVAILABLE',
   /** 503: the session key provider is unreachable and the data key is not cached (ADR-0011 D2). */
   sessionKeyUnavailable: 'SESSION_KEY_UNAVAILABLE',
   /** 503: too many login transactions are pending (ADR-0011 D11). */

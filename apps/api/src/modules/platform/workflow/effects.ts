@@ -4,6 +4,7 @@ import {
   workflowReturnedV1,
   workflowSlaBreachedV1,
   workflowStepDecidedV1,
+  workflowStepDeemedWithheldV1,
   workflowStepOpenedV1,
   workflowStepReminderDueV1,
 } from '@pm/contracts';
@@ -19,6 +20,8 @@ export interface EffectContext {
   readonly effects: readonly WorkflowEffect[];
   /** Who caused the transition: a person, or the system for a timer. */
   readonly actor: EventActor;
+  /** How long after its due moment the timer behind the effects fired; absent for a person's act. */
+  readonly lateBySeconds?: number | undefined;
 }
 
 /**
@@ -77,6 +80,7 @@ export class EffectApplier {
         await this.emitStep(tx, context, workflowStepDecidedV1, step.id, {
           outcome: decision?.outcome ?? step.outcome,
           decided_by: decision?.actorId === null ? 'system' : 'user',
+          ...lateness(context),
         });
         return;
       }
@@ -84,11 +88,18 @@ export class EffectApplier {
         await this.workItems.close(tx, effect.stepId, 'cancelled');
         return;
       case 'reminder_due':
-        await this.emitStep(tx, context, workflowStepReminderDueV1, effect.stepId, {});
+        await this.emitStep(
+          tx,
+          context,
+          workflowStepReminderDueV1,
+          effect.stepId,
+          lateness(context),
+        );
         return;
       case 'sla_breached':
         await this.emitStep(tx, context, workflowSlaBreachedV1, effect.stepId, {
           escalation_level: effect.level,
+          ...lateness(context),
         });
         return;
       case 'returned':
@@ -100,6 +111,11 @@ export class EffectApplier {
           decisive_outcome: after.decisiveOutcome,
           closed_by: after.closedBy ?? 'user',
           ...(after.closeReasonCode === null ? {} : { reason_code: after.closeReasonCode }),
+        });
+        return;
+      case 'deemed_withheld':
+        await this.emitStep(tx, context, workflowStepDeemedWithheldV1, effect.stepId, {
+          ...lateness(context),
         });
         return;
       case 'step_skipped':
@@ -162,6 +178,9 @@ export class EffectApplier {
     });
   }
 }
+
+const lateness = ({ lateBySeconds }: EffectContext): { late_by_seconds?: number } =>
+  lateBySeconds === undefined ? {} : { late_by_seconds: lateBySeconds };
 
 function stepOf(state: WorkflowState, stepId: string): WorkflowState['steps'][number] {
   const step = state.steps.find((candidate) => candidate.id === stepId);

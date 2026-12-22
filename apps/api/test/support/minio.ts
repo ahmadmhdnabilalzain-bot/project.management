@@ -33,6 +33,8 @@ export interface MinioFixture {
   readonly config: ObjectStorageConfig;
   /** An administrator's SDK client, for what the application deliberately cannot do. */
   readonly client: S3Client;
+  /** The worker's identity: it may only list and delete. */
+  readonly sweeper: Identity;
   /**
    * The same store with uploads signed by an administrator, standing in for a provider that
    * cannot restrict an identity: the content checks must hold there too.
@@ -61,7 +63,7 @@ async function mc(container: StartedTestContainer, ...args: string[]): Promise<v
 /** Creates one application user and gives it the shipped policy of that name. */
 async function addUser(
   container: StartedTestContainer,
-  name: 'api' | 'upload',
+  name: 'api' | 'upload' | 'sweep',
   who: Identity,
 ): Promise<void> {
   await mc(container, 'admin', 'user', 'add', 'it', who.accessKeyId, who.secretAccessKey);
@@ -70,11 +72,11 @@ async function addUser(
 }
 
 /** Starts MinIO with one empty bucket, the shipped policies and the shipped lifecycle rule. */
-export async function startMinio(): Promise<MinioFixture> {
+export async function startMinio(bucket = 'pm-test-files'): Promise<MinioFixture> {
   const root = identity('root');
   const api = identity('api');
   const upload = identity('upload');
-  const bucket = 'pm-test-files';
+  const sweeper = identity('sweep');
   const container = await new GenericContainer(MINIO_IMAGE)
     .withEnvironment({
       MINIO_ROOT_USER: root.accessKeyId,
@@ -84,6 +86,7 @@ export async function startMinio(): Promise<MinioFixture> {
     .withCopyContentToContainer([
       { content: shipped('api-policy.json', bucket), target: '/tmp/api-policy.json' },
       { content: shipped('upload-policy.json', bucket), target: '/tmp/upload-policy.json' },
+      { content: shipped('sweep-policy.json', bucket), target: '/tmp/sweep-policy.json' },
     ])
     .withExposedPorts(PORT)
     .withWaitStrategy(Wait.forHttp('/minio/health/live', PORT))
@@ -118,6 +121,7 @@ export async function startMinio(): Promise<MinioFixture> {
   );
   await addUser(container, 'api', api);
   await addUser(container, 'upload', upload);
+  await addUser(container, 'sweep', sweeper);
 
   return {
     config: {
@@ -128,6 +132,7 @@ export async function startMinio(): Promise<MinioFixture> {
       ...api,
       upload,
     },
+    sweeper,
     unrestricted: {
       endpoint,
       region: 'us-east-1',

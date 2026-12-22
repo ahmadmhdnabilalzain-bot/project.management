@@ -12,6 +12,7 @@ import {
   type DecideOptions,
   type Decision,
   decideOwnData,
+  isExemptFromStageGate,
   isStageGated,
   type OwnDataPermission,
   type Permission,
@@ -90,7 +91,17 @@ export class PolicyGuard implements CanActivate {
       return true;
     }
     const request = context.switchToHttp().getRequest<PrincipalRequest>();
-    await this.source?.authenticate(request);
+    const requirement = this.reflector.getAllAndOverride<PermissionRequirement | undefined>(
+      REQUIRE_PERMISSION_KEY,
+      targets,
+    );
+    const ownData = this.reflector.get<OwnDataPermission | undefined>(
+      OWN_DATA_KEY,
+      context.getHandler(),
+    );
+    await this.source?.authenticate(request, {
+      ownData: ownData !== undefined && requirement === undefined,
+    });
     const principal = getRequestPrincipal(request);
     if (principal === undefined) {
       throw new DomainError(
@@ -107,14 +118,6 @@ export class PolicyGuard implements CanActivate {
       );
       throw forbidden();
     }
-    const requirement = this.reflector.getAllAndOverride<PermissionRequirement | undefined>(
-      REQUIRE_PERMISSION_KEY,
-      targets,
-    );
-    const ownData = this.reflector.get<OwnDataPermission | undefined>(
-      OWN_DATA_KEY,
-      context.getHandler(),
-    );
     if (ownData !== undefined && requirement === undefined) {
       return this.allowOwnData(request, principal, ownData);
     }
@@ -198,9 +201,9 @@ export class PolicyGuard implements CanActivate {
   private async assertStageAllows(
     principal: RequestPrincipal,
     permission: Permission,
-    { projectId }: ResourceContext,
+    { projectId, resourceType }: ResourceContext,
   ): Promise<void> {
-    if (!isStageGated(permission)) {
+    if (!isStageGated(permission) || isExemptFromStageGate(permission, resourceType)) {
       return;
     }
     if (projectId === undefined || this.stages === undefined) {

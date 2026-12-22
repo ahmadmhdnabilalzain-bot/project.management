@@ -63,12 +63,32 @@ A user has at most one seat on a project (a unique index), so a project route ne
 
 **Fail closed, and still open:** unknown role keys and unusable conditions are ignored and logged once per process and role; no principal is marked host tenant or has clearances; routes that find their project through a record (attachments) need a resolver of their own.
 
+### 2.2 What the web reads (2b)
+
+| Route                            | Answers                                                                                                                                            |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /auth/session`              | `displayName`, `locale`, the caller's `organisations` (never one on record only), and `organisationId`: the only one, or the one chosen, else null |
+| `GET /auth/projects`             | The seats of that company that give access, with `partyType` and `suspended`; empty while none is chosen                                           |
+| `GET /auth/projects/{projectId}` | The same for one seat, plus `organisationId` and `permissions`; 404 for any project that is not the caller's                                       |
+| `POST /auth/organisation`        | Chooses among the caller's own companies; CSRF checked; kept in the session                                                                        |
+
+The picker and the guard use the same factory, so the picker never offers what a route would refuse. The choice of company filters what is listed and adds no right: a project route never needs it (section 2.1).
+
+**Two companies, web rules.** A project fixes the company (one seat per person and project), so the server cannot mix two companies' records. The screens must keep that visible:
+
+- a project screen shows the company of the project (`organisationId` of its detail), other screens the chosen one;
+- cached data and drafts are keyed by company and project;
+- after a change of company the web drops its cache and leaves the project screen;
+- "mark all read" sends the company the screen showed, and a mismatch answers 409.
+
+`permissions` cover grants, party, scope, suspension and explicit denies, not the conditions of a single record. They decide what the screens show; every request is still decided on its own.
+
 ## 3. Portals (RULINGS §14)
 
 The portal is a look and a destination, so the API does not take it.
 
 - The web keeps the sign-in page choice in `sessionStorage` and sends an ordinary `return_to`.
-- After sign-in the web reads `partyType` of the chosen project from `GET /auth/tenants`: `developer` is the client side, `consultant` the consultant, `contractor` the main contractor.
+- After sign-in the web reads `partyType` of the chosen project from `GET /auth/projects`: `developer` is the client side, `consultant` the consultant, `contractor` the main contractor.
 - If the choice differs, the web says so and opens the account's own portal.
 - No API route, policy, session field or log line holds the choice. A test sends it as a header and a query and gets the same answer.
 
@@ -134,3 +154,54 @@ Blocking P-WEB2:
 - **2b**, for the picker, the display name (`use-session.ts`), the portal and the permissions (the web shell denies all until it has them).
 
 Not blocking the swap: 2c (needs one web page later), 2d, 2e, 2f. Step-up screens wait for 2e.
+
+## 7. What the web designs still need from sign-in and the project shell
+
+Compared on `main` after #258: `document-control-web.md`, `people-web.md` and this note against the registered routes. Module routes (registers, work items, staff records) belong to their modules and are not listed.
+
+| Id | Gap | Effect | State |
+| --- | --- | --- | --- |
+| G-1 | `/auth/projects` returned no project code, which the project switcher shows | The switcher cannot show it | Closed: `code`, null for a project without one |
+| G-2 | A route that names no project answers 403 (section 2.1), and no table holds a role outside a project seat | `/v1/compliance/*` and `/v1/organisations/{organisationId}/*` refuse every signed-in person, and the shell has no permissions for app-wide screens | Open, needs a ruling (below) |
+| G-3 | No step-up or recent re-authentication | Submit and stamp cannot meet "fresh within 5 minutes" | Planned as 2e-2, after 2e-1 |
+| G-4 | `/v1/attachments*` named no project, so it answered 403 (section 2.1, "resolver of their own") | No upload or download from the browser | Closed by attachments slice 2: the routes are under `/v1/projects/{projectId}/attachments` |
+
+**G-2, proposed.** A table `organisation_member_roles` (membership, role key from a closed list of organisation-level roles, tenant row security). A route that names no project resolves the roles of the chosen company's membership; an `organisationId` in the path must be that company. `GET /auth/session` returns the permissions those roles hold. Roles are granted by the operator command (2c-2) and by invitations (2c-1), never by an open route.
+
+Three questions decide it, and none is answered in a design:
+
+1. Which roles may be held at organisation level, and which of them only by the host organisation (`tenant_admin`)?
+2. Which party type narrows such an action? A company has a type per project appointment, and the policy refuses a principal without one.
+3. When is the principal marked as the host tenant? Today none is.
+
+## 8. What signing takes from sign-in (port, built in 2e-2)
+
+A module never reads the session or a token. It declares what it needs and gets back the facts for its evidence. The port lives in `platform/authz`; the auth-session module provides it.
+
+```ts
+/** What an action demands of the sign-in behind it (ADR-0011 D5). */
+export interface AuthenticationLevel {
+  readonly minAcr: 'pm-password' | 'pm-mfa';
+  readonly maxAgeSeconds: number; // signing: 300, configurable per template
+}
+
+/** What the server session knows. Every value comes from a validated ID token, none from the request. */
+export interface SessionAuthentication {
+  readonly authTime: Date;
+  readonly acr: string;
+  readonly amr: readonly string[]; // empty when the provider sends none
+  readonly issuerClass: 'platform';
+  readonly sidHash: string;
+  /** Request id of the `auth.login.success` or `auth.stepup.success` event that set `authTime`. */
+  readonly eventRequestId: string;
+}
+
+export interface StepUpCheck {
+  /** Returns the facts, or throws `401 STEP_UP_REQUIRED` with `acr` and `maxAge`. Fails closed. */
+  require(request: PrincipalRequest, level: AuthenticationLevel): Promise<SessionAuthentication>;
+}
+```
+
+- A route may also carry `@RequireStepUp(level)`. The guard runs it after the permission decision, so a caller who may not act learns nothing about step-up.
+- The service call is for a level that depends on the record, such as a signature template. Call it inside the request that writes, and store what it returns with the evidence.
+- A bearer caller and a request without a session are refused. The server never replays the refused request.
