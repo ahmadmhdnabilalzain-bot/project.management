@@ -2,9 +2,14 @@ import { sidHashPrefix } from '../domain/ids.js';
 import { storeKeys } from '../domain/keys.js';
 import { LOGOUT_TOKEN_MAX_AGE_SECONDS, type LogoutTokenClaims } from '../domain/logout-token.js';
 import type { SessionRecord } from '../domain/session-record.js';
-import { LogoutTokenInvalidError, type OidcClient } from '../ports/oidc-client.port.js';
+import {
+  LogoutTokenInvalidError,
+  type OidcClient,
+  SigningKeysUnavailableError,
+} from '../ports/oidc-client.port.js';
 import type { SessionStore } from '../ports/session-store.port.js';
 import type { AuthAuditService } from './auth-audit.service.js';
+import { IdentityProviderUnavailableError } from './auth-errors.js';
 import type { CallerContext } from './auth-flow.service.js';
 import type { SessionService } from './session.service.js';
 
@@ -40,12 +45,17 @@ export class BackchannelLogoutService {
     try {
       claims = await this.deps.oidc.verifyLogoutToken(logoutToken);
     } catch (error) {
+      if (error instanceof SigningKeysUnavailableError) {
+        // Our outage, not a bad token: the provider must not be told to give up.
+        this.deps.log.warn({ err: error }, 'Signing keys of the identity provider are unavailable');
+        throw new IdentityProviderUnavailableError();
+      }
       if (!(error instanceof LogoutTokenInvalidError)) throw error;
-      return this.reject(error.reason, caller);
+      return this.refuse(error.reason, caller);
     }
     const seen = storeKeys.logoutTokenSeen(claims.jti);
     if (!(await this.deps.store.putIfAbsent(seen, '1', this.now() + SEEN_TTL_MS))) {
-      return this.reject('replay', caller);
+      return this.refuse('replay', caller);
     }
     try {
       await this.end(claims, caller);
@@ -72,6 +82,8 @@ export class BackchannelLogoutService {
         detail: { reason: 'backchannel' },
       });
     }
+    // Nothing left to end is the usual answer to our own sign-out: not an event of its own.
+    if (ended.length === 0) return;
     await this.deps.audit.record({
       name: 'auth.backchannel.accepted',
       ipHash: caller.ipHash,
@@ -98,7 +110,8 @@ export class BackchannelLogoutService {
     return [...named.values()];
   }
 
-  private async reject(reason: string, caller: CallerContext): Promise<false> {
+  /** Logs and audits why nothing was done. `false`, for the caller to answer with. */
+  async refuse(reason: string, caller: CallerContext): Promise<false> {
     this.deps.log.warn({ reason }, 'Back-channel logout token refused');
     await this.deps.audit.record({
       name: 'auth.backchannel.rejected',

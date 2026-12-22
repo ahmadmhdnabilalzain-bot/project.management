@@ -9,6 +9,8 @@ import {
 import type { OidcClient } from '../ports/oidc-client.port.js';
 import type { SessionStore } from '../ports/session-store.port.js';
 import type { AuthAuditService } from './auth-audit.service.js';
+import type { RefreshResult } from './refresh-metric.js';
+import { PROVIDER_REFUSED, type SessionService } from './session.service.js';
 import {
   IdentityProviderUnavailableError,
   NotSignedInError,
@@ -18,7 +20,6 @@ import {
 import type { CallerContext } from './auth-flow.service.js';
 import type { DataKeyService } from './data-key.service.js';
 import { decryptRefreshToken, encryptRefreshToken } from './refresh-token-crypto.js';
-import type { SessionService } from './session.service.js';
 
 /** Longer than the token call's own timeout, so the lock never runs out under a live call. */
 const LOCK_TTL_MS = 15_000;
@@ -27,6 +28,8 @@ const WAIT_STEP_MS = 100;
 const WAIT_STEPS = 60;
 /** After a failed call, how long the session is served (or refused) without asking again. */
 const BACK_OFF_MS = 10_000;
+/** An outage still going on after an access token's life is recorded again. */
+const OUTAGE_AUDIT_MS = 5 * 60_000;
 
 export interface RevalidatedSession {
   readonly hash: string;
@@ -40,7 +43,7 @@ export interface SessionRevalidationDeps {
   readonly dataKeys: DataKeyService;
   readonly audit: AuthAuditService;
   /** Reports each call to the provider by its result. */
-  readonly refreshed: (result: 'ok' | 'invalid_grant' | 'unavailable') => void;
+  readonly refreshed: (result: RefreshResult) => void;
   readonly log: {
     warn(fields: Record<string, unknown>, message: string): void;
     error(fields: Record<string, unknown>, message: string): void;
@@ -101,34 +104,33 @@ export class SessionRevalidationService {
       return record;
     }
     const token = await this.refreshTokenOf(hash, record);
+    // Before the provider rotates: a key failure afterwards would lose the only usable token.
+    const key = await this.deps.dataKeys.activeKey();
     const outcome = await this.deps.oidc.refresh(token);
     this.deps.refreshed(outcome.kind);
     if (outcome.kind === 'ok') {
-      return this.rotate(hash, record, outcome.refreshToken, outcome.expiresInSeconds);
+      return this.rotate(hash, record, key, outcome.refreshToken, outcome.expiresInSeconds);
     }
     // Ended by something else during the call: say why, not that the provider refused.
     const latest = await this.current(hash);
     if (latest.rev !== record.rev) {
       return latest;
     }
-    await this.deps.audit.record({
-      name: 'auth.refresh.failure',
-      sidHash: sidHashPrefix(hash),
-      iss: record.iss,
-      sub: record.sub,
-      identityId: record.identityId,
-      ipHash: caller.ipHash,
-      requestId: caller.requestId,
-      detail: { reason: outcome.kind },
-    });
     if (outcome.kind === 'invalid_grant') {
-      await this.deps.sessions.destroy(hash, latest);
+      await this.recordFailure(hash, latest, outcome.kind, caller);
+      await this.deps.sessions.endRefused(hash, latest);
       throw new SessionExpiredError('provider');
     }
+    const { status, providerError, cause } = outcome;
     this.deps.log.warn(
-      { sid: sidHashPrefix(hash) },
+      { sid: sidHashPrefix(hash), status, providerError, err: cause },
       'The identity provider could not be reached to revalidate a session',
     );
+    // An outage is one event per session, not one per attempt.
+    const recorded = storeKeys.refreshFailureRecorded(hash);
+    if (await this.deps.store.putIfAbsent(recorded, '1', this.now() + OUTAGE_AUDIT_MS)) {
+      await this.recordFailure(hash, latest, outcome.kind, caller);
+    }
     await this.deps.store.put(
       storeKeys.refreshBackOff(hash),
       'unavailable',
@@ -137,19 +139,44 @@ export class SessionRevalidationService {
     return this.unrefreshed(latest);
   }
 
+  private recordFailure(
+    hash: string,
+    record: SessionRecord,
+    reason: 'invalid_grant' | 'unavailable',
+    caller: CallerContext,
+  ): Promise<void> {
+    return this.deps.audit.record({
+      name: 'auth.refresh.failure',
+      sidHash: sidHashPrefix(hash),
+      iss: record.iss,
+      sub: record.sub,
+      identityId: record.identityId,
+      ...(record.activeTenantId === null ? {} : { tenantId: record.activeTenantId }),
+      ...(record.userId === null ? {} : { userId: record.userId }),
+      ipHash: caller.ipHash,
+      requestId: caller.requestId,
+      detail: { reason },
+    });
+  }
+
   private async rotate(
     hash: string,
     spent: SessionRecord,
+    key: Awaited<ReturnType<DataKeyService['activeKey']>>,
     refreshToken: string,
     expiresInSeconds: number,
   ): Promise<SessionRecord> {
-    const key = await this.deps.dataKeys.activeKey();
-    const rotated = await this.deps.sessions.amend(hash, (record) => ({
-      ...record,
-      rev: record.rev + 1,
-      nextRevalidateAt: nextRevalidationAt(this.now(), expiresInSeconds),
-      refreshTokenEnc: encryptRefreshToken(refreshToken, key.key, key.kid, hash),
-    }));
+    // Fenced on `rev` (ADR-0011 D5): a rotation made meanwhile is newer than this one.
+    const rotated = await this.deps.sessions.amend(hash, (record) =>
+      record.rev !== spent.rev
+        ? record
+        : {
+            ...record,
+            rev: record.rev + 1,
+            nextRevalidateAt: nextRevalidationAt(this.now(), expiresInSeconds),
+            refreshTokenEnc: encryptRefreshToken(refreshToken, key.key, key.kid, hash),
+          },
+    );
     if (rotated !== null) {
       return rotated;
     }
@@ -193,6 +220,9 @@ export class SessionRevalidationService {
       return record;
     }
     const reason = await this.deps.sessions.revocationReason(hash);
+    if (reason === PROVIDER_REFUSED) {
+      throw new SessionExpiredError('provider');
+    }
     throw reason === null ? new NotSignedInError() : new SessionRevokedError(reason);
   }
 

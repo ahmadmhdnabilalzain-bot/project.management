@@ -33,8 +33,9 @@ export class BackchannelLogoutController {
     await this.checks.limit('backchannel', caller, request, undefined, reply);
     noStore(reply);
     const body = bodySchema.safeParse(request.body);
-    const accepted =
-      body.success && (await this.backchannel.handle(body.data.logout_token, caller));
+    const accepted = body.success
+      ? await this.backchannel.handle(body.data.logout_token, caller)
+      : await this.backchannel.refuse('malformed-request', caller);
     if (!accepted) {
       // Says nothing about why: the reason is in the log and the audit trail.
       throw new DomainError(PROBLEM_CODES.badRequest, 400, 'The request was refused.');

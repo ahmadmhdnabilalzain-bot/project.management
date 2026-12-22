@@ -53,6 +53,10 @@ for the design and the "Not in this slice" list below for what is missing.
   with its reason and audited as `auth.backchannel.rejected`.
 - **A lost logout call.** The provider does not send it again. The session then ends at its next
   refresh, which the provider refuses: within the life of the access token (5 minutes).
+- **Known limits.** A logout token naming only a `sid` ends the one session the index holds for it
+  (Keycloak sends `sub` too, which ends all of them). A logout that arrives between the code
+  exchange and the creation of our session finds nothing, and is caught at the first refresh, within
+  five minutes.
 
 ## Not in this slice
 

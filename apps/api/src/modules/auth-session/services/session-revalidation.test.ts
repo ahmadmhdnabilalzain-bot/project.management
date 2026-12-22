@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { sessionHash } from '../domain/ids.js';
+import { storeKeys } from '../domain/keys.js';
 import { buildFlowHarness, type FlowHarness, ISSUER, signIn } from '../testing/flow-harness.js';
 import { BackchannelLogoutService } from './backchannel-logout.service.js';
 import { IdentityProviderUnavailableError, SessionExpiredError } from './auth-errors.js';
@@ -10,6 +11,7 @@ const caller = { ipHash: 'iphash-1', requestId: 'req-1' };
 function setup() {
   const h = buildFlowHarness();
   const results: string[] = [];
+  const warnings: Record<string, unknown>[] = [];
   const service = () =>
     new SessionRevalidationService({
       store: h.store,
@@ -18,11 +20,11 @@ function setup() {
       dataKeys: h.dataKeys,
       audit: h.audit,
       refreshed: (result) => results.push(result),
-      log: { warn: () => undefined, error: () => undefined },
+      log: { warn: (fields) => warnings.push(fields), error: () => undefined },
       now: h.now,
       sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms / 100)),
     });
-  return { h, results, service };
+  return { h, results, warnings, service };
 }
 
 async function signedIn(h: FlowHarness) {
@@ -166,20 +168,155 @@ describe('session revalidation (ADR-0011 D5)', () => {
     expect((await service().revalidate({ ...session, record: back }, caller)).rev).toBe(1);
   });
 
-  it('does not bring back a session that was ended during the call', async () => {
-    const { h, service } = setup();
-    const session = await signedIn(h);
-    later(h, 270);
-    h.idp.refreshDelayMs = 30;
+  /** A refresh whose answer is on the way: whatever happens before `release` happens during the call. */
+  async function inFlight() {
+    const context = setup();
+    const session = await signedIn(context.h);
+    later(context.h, 270);
+    const held = context.h.idp.holdRefresh();
+    const pending = context.service().revalidate(session, caller);
+    pending.catch(() => undefined);
+    await held.arrived;
+    const [issued = ''] = [...context.h.idp.refreshTokens.keys()];
+    return { ...context, session, pending, release: held.release, issued };
+  }
 
-    const pending = service().revalidate(session, caller);
+  it('ends the token issued to a session that was ended during the call, and stays ended', async () => {
+    const { h, session, pending, release, issued } = await inFlight();
     await h.sessions.revoke(session.hash, session.record, 'admin');
+    release();
 
     await expect(pending).rejects.toMatchObject({ reason: 'admin' });
     expect(await h.sessions.find(session.hash)).toBeNull();
-    // The token the provider just issued is not left alive.
-    const [issued] = [...h.idp.refreshTokens.keys()];
     expect(h.idp.endedRefreshTokens).toContain(issued);
+  });
+
+  it('leaves that token alone while another session lives on the same provider session', async () => {
+    const { h, session, pending, release, issued } = await inFlight();
+    await h.sessions.create(session.record, 'another-session-hash');
+    await h.sessions.revoke(session.hash, session.record, 'admin');
+    release();
+
+    await expect(pending).rejects.toMatchObject({ reason: 'admin' });
+    expect(h.idp.endedRefreshTokens).not.toContain(issued);
+  });
+
+  it('writes nothing over a session another rotation has moved on', async () => {
+    const { h, session, pending, release } = await inFlight();
+    const newer = await h.sessions.amend(session.hash, (r) => ({ ...r, rev: r.rev + 1 }));
+    release();
+
+    expect(await pending).toEqual(newer);
+    expect(await h.sessions.find(session.hash)).toEqual(newer);
+  });
+
+  it('keeps a session that was rotated while its own refresh was being refused', async () => {
+    const { h, service } = setup();
+    const session = await signedIn(h);
+    h.idp.revokeAllRefreshTokens();
+    later(h, 270);
+    const held = h.idp.holdRefresh();
+    const pending = service().revalidate(session, caller);
+    await held.arrived;
+    const newer = await h.sessions.amend(session.hash, (r) => ({ ...r, rev: r.rev + 1 }));
+    held.release();
+
+    expect(await pending).toEqual(newer);
+    expect(await h.sessions.find(session.hash)).not.toBeNull();
+  });
+
+  it('looks again under the lock before spending the token', async () => {
+    const { h, service } = setup();
+    const session = await signedIn(h);
+    later(h, 270);
+    const acquire = h.store.putIfAbsent.bind(h.store);
+    vi.spyOn(h.store, 'putIfAbsent').mockImplementationOnce(async (...args) => {
+      // Another request finished between this one's last look and its taking the lock.
+      await h.sessions.amend(session.hash, (r) => ({ ...r, nextRevalidateAt: h.now() + 1_000 }));
+      return acquire(...args);
+    });
+
+    await service().revalidate(session, caller);
+
+    expect(refreshCalls(h)).toBe(0);
+  });
+
+  it('deletes only its own lock', async () => {
+    const { h, session, pending, release } = await inFlight();
+    const lock = storeKeys.refreshLock(session.hash);
+    await h.store.put(lock, 'someone-else', h.now() + 15_000);
+    release();
+    await pending;
+
+    expect(await h.store.get(lock)).toBe('someone-else');
+  });
+
+  it('gives the data key first, so that a key failure cannot lose a new token', async () => {
+    const { h, service } = setup();
+    const session = await signedIn(h);
+    later(h, 270);
+    vi.spyOn(h.dataKeys, 'activeKey').mockRejectedValue(new Error('key store down'));
+
+    await expect(service().revalidate(session, caller)).rejects.toThrow('key store down');
+    expect(refreshCalls(h)).toBe(0);
+  });
+
+  it('answers every request of a refused session the same way', async () => {
+    const { h, service } = setup();
+    const session = await signedIn(h);
+    h.idp.revokeAllRefreshTokens();
+    later(h, 270);
+    h.idp.refreshDelayMs = 20;
+
+    const outcomes = await Promise.allSettled(
+      [1, 2, 3].map(() => service().revalidate(session, caller)),
+    );
+
+    for (const outcome of outcomes) {
+      expect(outcome).toMatchObject({ status: 'rejected', reason: { limit: 'provider' } });
+    }
+    expect(await h.sessions.revocationReason(session.hash)).toBe('provider');
+  });
+
+  it('records an outage once per session while it lasts, with the tenant and the user', async () => {
+    const { h, service } = setup();
+    const session = await signedIn(h);
+    h.idp.failRefreshWith = 'server_error';
+    later(h, 270);
+    for (let i = 0; i < 3; i += 1) {
+      await service().revalidate(session, caller);
+      later(h, 11);
+    }
+
+    const failures = h.events.filter((e) => e.name === 'auth.refresh.failure');
+    expect(refreshCalls(h)).toBe(3);
+    expect(failures).toHaveLength(1);
+    expect(failures[0]).toMatchObject({
+      tenantId: session.record.activeTenantId,
+      userId: session.record.userId,
+    });
+  });
+
+  it('logs what the provider answered when a refresh fails, and never the body', async () => {
+    const { h, service, warnings } = setup();
+    const session = await signedIn(h);
+    h.idp.failRefreshWith = 'server_error';
+    later(h, 270);
+
+    await service().revalidate(session, caller);
+
+    expect(warnings).toEqual([
+      expect.objectContaining({ status: 503, providerError: 'server_error' }),
+    ]);
+  });
+
+  it('sends the refresh token to no redirect target', async () => {
+    const { h, service } = setup();
+    const session = await signedIn(h);
+    later(h, 270);
+    await service().revalidate(session, caller);
+
+    expect(h.idp.requests.at(-1)).toMatchObject({ redirect: 'error' });
   });
 
   it('keeps the session when the key for its token cannot be fetched just now', async () => {

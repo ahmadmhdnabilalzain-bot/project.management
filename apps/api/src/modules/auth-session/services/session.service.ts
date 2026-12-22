@@ -8,6 +8,9 @@ const TOUCH_INTERVAL_MS = 60_000;
 /** Each retry means another request wrote the same session in between. */
 const WRITE_ATTEMPTS = 5;
 
+/** The note of a session the identity provider refused; not a `RevokeReason`: nobody revoked it. */
+export const PROVIDER_REFUSED = 'provider';
+
 export interface SessionLimits {
   readonly idleSeconds: number;
   readonly absoluteSeconds: number;
@@ -34,6 +37,8 @@ export type RevokeReason =
 export type ResolvedSession =
   | { readonly kind: 'none' }
   | { readonly kind: 'revoked'; readonly reason: string }
+  /** The identity provider no longer honoured it: the same answer for every request (ADR-0011 D5). */
+  | { readonly kind: 'refused' }
   | {
       readonly kind: 'expired';
       readonly limit: 'idle' | 'absolute';
@@ -86,7 +91,10 @@ export class SessionService {
     const raw = await this.store.get(storeKeys.session(hash));
     if (raw === null) {
       const tombstone = await this.store.get(storeKeys.revoked(hash));
-      return tombstone === null ? { kind: 'none' } : { kind: 'revoked', reason: tombstone };
+      if (tombstone === null) return { kind: 'none' };
+      return tombstone === PROVIDER_REFUSED
+        ? { kind: 'refused' }
+        : { kind: 'revoked', reason: tombstone };
     }
     const record = parseSessionRecord(raw);
     if (record === null) {
@@ -134,7 +142,8 @@ export class SessionService {
 
   /**
    * Changes a stored session over what it holds now, so that a change another request made is not
-   * undone. `null` when the session has ended meanwhile: it is not brought back.
+   * undone. `null` when the session has ended meanwhile: it is not brought back. A `change` that
+   * returns the record it was given writes nothing.
    */
   async amend(
     hash: string,
@@ -146,6 +155,7 @@ export class SessionService {
       const record = raw === null ? null : parseSessionRecord(raw);
       if (raw === null || record === null) return null;
       const next = change(record);
+      if (next === record) return record;
       const written = await this.store.replaceIfUnchanged(
         key,
         raw,
@@ -180,6 +190,12 @@ export class SessionService {
     if (!(await this.providerSessionStillUsed(record))) {
       await this.endAtProvider(hash, record);
     }
+  }
+
+  /** Ends a session the provider refused to refresh, leaving the note later requests answer from. */
+  async endRefused(hash: string, record: SessionRecord): Promise<void> {
+    await this.store.put(storeKeys.revoked(hash), PROVIDER_REFUSED, record.absoluteExpiresAt);
+    await this.destroy(hash, record);
   }
 
   /** `revoke` without calling the provider, for a session the provider itself has ended. */

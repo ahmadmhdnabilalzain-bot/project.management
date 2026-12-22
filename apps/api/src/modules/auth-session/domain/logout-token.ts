@@ -15,6 +15,7 @@ const claimsSchema = z
     iss: z.string(),
     aud: z.union([z.string(), z.array(z.string())]),
     iat: z.number(),
+    exp: z.number(),
     jti: z.string().min(1).max(200),
     sub: z.string().min(1).optional(),
     sid: z.string().min(1).optional(),
@@ -52,7 +53,11 @@ export function verifyLogoutToken(
     throw new JwtVerificationError('audience');
   }
   const age = Math.floor(expected.nowMs / 1000) - claims.iat;
-  if (age > LOGOUT_TOKEN_MAX_AGE_SECONDS + expected.leewaySeconds) {
+  const expiredFor = Math.floor(expected.nowMs / 1000) - claims.exp;
+  if (
+    age > LOGOUT_TOKEN_MAX_AGE_SECONDS + expected.leewaySeconds ||
+    expiredFor >= expected.leewaySeconds
+  ) {
     throw new JwtVerificationError('expired');
   }
   if (age < -expected.leewaySeconds) {

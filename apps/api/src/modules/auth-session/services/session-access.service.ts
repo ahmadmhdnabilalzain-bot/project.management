@@ -48,6 +48,8 @@ export class SessionAccessService {
         return { authenticated: false };
       case 'revoked':
         throw new SessionRevokedError(resolved.reason);
+      case 'refused':
+        throw new SessionExpiredError('provider');
       case 'expired':
         await this.recordExpiry(resolved.limit, resolved.record, caller);
         throw new SessionExpiredError(resolved.limit);
@@ -87,6 +89,8 @@ export class SessionAccessService {
         throw new NotSignedInError();
       case 'revoked':
         throw new SessionRevokedError(resolved.reason);
+      case 'refused':
+        throw new SessionExpiredError('provider');
       case 'expired':
         await this.recordExpiry(resolved.limit, resolved.record, caller);
         throw new SessionExpiredError(resolved.limit);

@@ -115,6 +115,7 @@ export async function startKeycloak(): Promise<KeycloakFixture> {
   const password = randomBytes(18).toString('base64url');
   const adminPassword = randomBytes(18).toString('base64url');
   const receiver = await logoutReceiver();
+  // Nothing to stop if the container fails to start, but the receiver must not stay open.
   const container: StartedTestContainer = await new GenericContainer(devStackKeycloak())
     .withCommand(['start-dev', '--import-realm'])
     .withEnvironment({
@@ -135,7 +136,11 @@ export async function startKeycloak(): Promise<KeycloakFixture> {
     .withExposedPorts(PORT)
     .withWaitStrategy(Wait.forHttp('/realms/pm', PORT))
     .withStartupTimeout(180_000)
-    .start();
+    .start()
+    .catch(async (error: unknown) => {
+      await receiver.close();
+      throw error;
+    });
   const base = `http://${container.getHost()}:${String(container.getMappedPort(PORT))}`;
 
   return {

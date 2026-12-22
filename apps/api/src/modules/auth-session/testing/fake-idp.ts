@@ -34,7 +34,11 @@ export class FakeIdp {
   /** The provider session of each sign-in, in order. */
   readonly issuedSids: string[] = [];
   /** Requests received, in order, for assertions. */
-  readonly requests: { url: string; body: URLSearchParams | null }[] = [];
+  readonly requests: { url: string; body: URLSearchParams | null; redirect?: string }[] = [];
+  /** Called while the logout endpoint is still answering, as Keycloak posts its back-channel call. */
+  onLogout: (() => Promise<unknown>) | null = null;
+  failCertsEndpoint = false;
+  private held: { arrived: () => void; released: Promise<void> } | null = null;
   failTokenEndpoint = false;
   failLogoutWith: 'down' | 'invalid_grant' | null = null;
   failRefreshWith: 'down' | 'server_error' | null = null;
@@ -150,11 +154,21 @@ export class FakeIdp {
     return json({ refresh_token: next, expires_in: 300, token_type: 'Bearer' });
   }
 
+  /** Holds the answer of the next refresh: `arrived` resolves once it is made, `release` sends it. */
+  holdRefresh(): { arrived: Promise<void>; release: () => void } {
+    let arrive = (): void => undefined;
+    let release = (): void => undefined;
+    const arrived = new Promise<void>((resolve) => (arrive = resolve));
+    const released = new Promise<void>((resolve) => (release = resolve));
+    this.held = { arrived: arrive, released };
+    return { arrived, release };
+  }
+
   /** Drop-in for `fetch`. */
   readonly fetch = (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
     const body = init?.body instanceof URLSearchParams ? init.body : null;
-    this.requests.push({ url, body });
+    this.requests.push({ url, body, ...(init?.redirect ? { redirect: init.redirect } : {}) });
     const json = (value: unknown, status = 200): Response =>
       new Response(JSON.stringify(value), {
         status,
@@ -162,11 +176,24 @@ export class FakeIdp {
       });
 
     if (url.endsWith('/protocol/openid-connect/certs')) {
-      return Promise.resolve(json({ keys: [this.jwk] }));
+      return this.failCertsEndpoint
+        ? Promise.resolve(json({ error: 'server_error' }, 503))
+        : Promise.resolve(json({ keys: [this.jwk] }));
     }
     if (url.endsWith('/protocol/openid-connect/token')) {
       if (body?.get('grant_type') === 'refresh_token') {
-        return this.refresh(body, json);
+        const held = this.held;
+        this.held = null;
+        const answer = this.refresh(body, json);
+        if (held === null) return answer;
+        // The provider has done its part; only its answer is still on the way.
+        return answer
+          .finally(() => undefined)
+          .then(async (response) => {
+            held.arrived();
+            await held.released;
+            return response;
+          });
       }
       if (this.failTokenEndpoint || body === null) {
         return Promise.resolve(json({ error: 'invalid_grant' }, 400));
@@ -210,7 +237,7 @@ export class FakeIdp {
       }
       const token = body?.get('refresh_token') ?? '';
       this.endedRefreshTokens.push(token);
-      return Promise.resolve(new Response(null, { status: 204 }));
+      return Promise.resolve(this.onLogout?.()).then(() => new Response(null, { status: 204 }));
     }
     return Promise.resolve(json({ error: 'not_found' }, 404));
   };

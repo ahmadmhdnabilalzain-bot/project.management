@@ -1,27 +1,18 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
+import { SessionStoreUnavailableError } from '../src/modules/auth-session/ports/session-store.port.js';
 import { AUTH_LIMITS } from '../src/modules/auth-session/services/rate-limiter.js';
 import {
   Browser,
   closeAuthApps,
+  postLogoutToken as notify,
   startAuthApp,
-  type StartedAuthApp,
 } from './support/auth-session-harness.js';
 import { holdClockDuringEachTest } from './support/hold-clock.js';
 
 afterEach(closeAuthApps);
 
-const URL_PATH = '/api/auth/backchannel-logout';
 const SUBJECT = 'sub-backchannel';
-
-/** What Keycloak sends: a form, no cookie, no origin, no CSRF header. */
-const notify = (s: StartedAuthApp, logoutToken: string) =>
-  s.app.inject({
-    method: 'POST',
-    url: URL_PATH,
-    headers: { 'content-type': 'application/x-www-form-urlencoded' },
-    payload: new URLSearchParams({ logout_token: logoutToken }).toString(),
-  });
 
 async function twoBrowsers() {
   const s = await startAuthApp();
@@ -81,6 +72,31 @@ describe('back-channel logout (ADR-0011 D6)', () => {
     expect(await state(first)).toMatchObject({ authenticated: true });
   });
 
+  it('takes the same token again when acting on it failed', async () => {
+    const { s, first, sids } = await twoBrowsers();
+    const token = s.idp.logoutToken({ sid: sids[0] });
+    vi.spyOn(s.store, 'put').mockRejectedValueOnce(new SessionStoreUnavailableError());
+
+    expect((await notify(s, token)).statusCode).toBe(503);
+    await first.signIn(SUBJECT);
+    expect((await notify(s, token)).statusCode).toBe(200);
+  });
+
+  it('answers 503, not 400, when the provider keys cannot be fetched', async () => {
+    const s = await startAuthApp();
+    s.idp.failCertsEndpoint = true;
+    const certCalls = () => s.idp.requests.filter((r) => r.url.endsWith('/certs')).length;
+
+    const answers = await Promise.all(
+      [1, 2, 3].map(() => notify(s, s.idp.logoutToken({ sid: 'kc-any' }))),
+    );
+    const later = await notify(s, s.idp.logoutToken({ sid: 'kc-any' }));
+
+    expect([...answers, later].map((r) => r.statusCode)).toEqual([503, 503, 503, 503]);
+    // One fetch for all of them: a failure is not repeated for every caller.
+    expect(certCalls()).toBe(1);
+  });
+
   it('refuses a token a second time', async () => {
     const { s, sids } = await twoBrowsers();
     const token = s.idp.logoutToken({ sid: sids[0] });
@@ -99,6 +115,8 @@ describe('back-channel logout (ADR-0011 D6)', () => {
     ['another event', () => ({ events: { 'https://example.test/other': {} } }), {}],
     ['a nonce', () => ({ nonce: 'n' }), {}],
     ['an old iat', () => ({ iat: nowS() - 151 }), {}],
+    ['no exp', () => ({ exp: undefined }), {}],
+    ['a past exp', () => ({ exp: nowS() - 31 }), {}],
     ['a future iat', () => ({ iat: nowS() + 31 }), {}],
     ['no iat', () => ({ iat: undefined }), {}],
     ['no jti', () => ({ jti: undefined }), {}],

@@ -16,7 +16,13 @@ export interface IdentityClaims {
 export type TokenRefreshResult =
   | { readonly kind: 'ok'; readonly refreshToken: string; readonly expiresInSeconds: number }
   | { readonly kind: 'invalid_grant' }
-  | { readonly kind: 'unavailable' };
+  | {
+      readonly kind: 'unavailable';
+      /** For the log: the HTTP status and OAuth error code, or the failure. Never the body. */
+      readonly status?: number;
+      readonly providerError?: string;
+      readonly cause?: unknown;
+    };
 
 export type IdpLogoutResult = 'ended' | 'failed' | 'already_ended';
 
@@ -25,6 +31,14 @@ export class TokenExchangeError extends Error {
   constructor(message: string, options?: { readonly cause?: unknown }) {
     super(message, options);
     this.name = 'TokenExchangeError';
+  }
+}
+
+/** The provider's signing keys cannot be fetched, so no token can be judged just now. */
+export class SigningKeysUnavailableError extends Error {
+  constructor(options?: { readonly cause?: unknown }) {
+    super('The signing keys of the identity provider could not be fetched.', options);
+    this.name = 'SigningKeysUnavailableError';
   }
 }
 
@@ -78,7 +92,7 @@ export interface OidcClient {
   refresh(refreshToken: string): Promise<TokenRefreshResult>;
   /** Verifies signature, issuer, audience, expiry and nonce; returns the identity claims. */
   verifyIdToken(idToken: string, expected: { readonly nonce: string }): Promise<IdentityClaims>;
-  /** Verifies a back-channel logout token; throws `LogoutTokenInvalidError`. */
+  /** Verifies a back-channel logout token; throws `LogoutTokenInvalidError` or `SigningKeysUnavailableError`. */
   verifyLogoutToken(logoutToken: string): Promise<LogoutTokenClaims>;
   /** The one place that calls the Keycloak logout endpoint (ADR-0011 D6 caveat). Never throws. */
   endIdpSession(refreshToken: string): Promise<IdpLogoutResult>;

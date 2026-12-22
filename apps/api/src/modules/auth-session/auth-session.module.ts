@@ -1,3 +1,4 @@
+import { createRefreshRecorder } from './services/refresh-metric.js';
 import { endProviderSession } from './services/provider-logout.js';
 import { type DynamicModule, Inject, Module, type OnApplicationShutdown } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
@@ -223,9 +224,7 @@ export class AuthSessionModule implements OnApplicationShutdown {
               oidc,
               dataKeys,
               audit,
-              refreshed: (result) => {
-                logger.info({ result }, 'Session revalidated against the identity provider');
-              },
+              refreshed: createRefreshRecorder(),
               log: logger,
             });
           },

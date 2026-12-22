@@ -8,6 +8,7 @@ import {
   type TokenRefreshResult,
   IdTokenInvalidError,
   LogoutTokenInvalidError,
+  SigningKeysUnavailableError,
   type OidcClient,
   TokenExchangeError,
 } from '../ports/oidc-client.port.js';
@@ -16,6 +17,8 @@ const REQUEST_TIMEOUT_MS = 5_000;
 const JWKS_TTL_MS = 10 * 60_000;
 /** A token naming an unknown key may trigger one refetch, at most this often (key rotation, not an amplifier). */
 const JWKS_MIN_REFETCH_MS = 60_000;
+/** How long a failed key fetch is remembered. */
+const KEY_FETCH_BACK_OFF_MS = 10_000;
 
 export interface KeycloakOidcConfig {
   /** Realm URL, for example `https://idp.example/realms/pm`. Pinned: it is also the expected `iss`. */
@@ -55,6 +58,8 @@ export class KeycloakOidcClient implements OidcClient {
   private readonly fetchImpl: FetchLike;
   private readonly now: () => number;
   private jwks: { keys: Jwk[]; fetchedAt: number } | undefined;
+  private fetchingKeys: Promise<Jwk[]> | undefined;
+  private keyFailure: { at: number; cause: unknown } | undefined;
 
   constructor(
     private readonly config: KeycloakOidcConfig,
@@ -155,15 +160,21 @@ export class KeycloakOidcClient implements OidcClient {
         return { kind: 'invalid_grant' };
       }
       const parsed = refreshResponseSchema.safeParse(body);
-      return response.ok && parsed.success
-        ? {
-            kind: 'ok',
-            refreshToken: parsed.data.refresh_token,
-            expiresInSeconds: parsed.data.expires_in,
-          }
-        : { kind: 'unavailable' };
-    } catch {
-      return { kind: 'unavailable' };
+      if (response.ok && parsed.success) {
+        return {
+          kind: 'ok',
+          refreshToken: parsed.data.refresh_token,
+          expiresInSeconds: parsed.data.expires_in,
+        };
+      }
+      const code = (body as { error?: unknown } | null)?.error;
+      return {
+        kind: 'unavailable',
+        status: response.status,
+        ...(typeof code === 'string' ? { providerError: code.slice(0, 64) } : {}),
+      };
+    } catch (cause) {
+      return { kind: 'unavailable', cause };
     }
   }
 
@@ -192,6 +203,7 @@ export class KeycloakOidcClient implements OidcClient {
         verifyLogoutToken(logoutToken, keys, this.expectations()),
       );
     } catch (error) {
+      if (error instanceof SigningKeysUnavailableError) throw error;
       throw new LogoutTokenInvalidError(reasonOf(error), { cause: error });
     }
   }
@@ -253,17 +265,36 @@ export class KeycloakOidcClient implements OidcClient {
     ) {
       return cached.keys;
     }
-    const response = await this.fetchImpl(this.endpoint('certs'), {
-      headers: { accept: 'application/json' },
-      redirect: 'error',
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-    });
-    if (!response.ok) {
-      throw new Error(`The key endpoint answered ${String(response.status)}.`);
+    // One fetch at a time, and none for a while after one failed: a token naming an unknown key
+    // must not let its sender make us call the provider at will.
+    const failure = this.keyFailure;
+    if (failure !== undefined && this.now() - failure.at < KEY_FETCH_BACK_OFF_MS) {
+      throw new SigningKeysUnavailableError({ cause: failure.cause });
     }
-    const parsed = jwksSchema.parse(await response.json());
-    const keys = parsed.keys.map((key) => key as Jwk);
-    this.jwks = { keys, fetchedAt: this.now() };
-    return keys;
+    this.fetchingKeys ??= this.fetchKeys().finally(() => {
+      this.fetchingKeys = undefined;
+    });
+    return this.fetchingKeys;
+  }
+
+  private async fetchKeys(): Promise<Jwk[]> {
+    try {
+      const response = await this.fetchImpl(this.endpoint('certs'), {
+        headers: { accept: 'application/json' },
+        redirect: 'error',
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+      if (!response.ok) {
+        throw new Error(`The key endpoint answered ${String(response.status)}.`);
+      }
+      const parsed = jwksSchema.parse(await response.json());
+      const keys = parsed.keys.map((key) => key as Jwk);
+      this.jwks = { keys, fetchedAt: this.now() };
+      this.keyFailure = undefined;
+      return keys;
+    } catch (cause) {
+      this.keyFailure = { at: this.now(), cause };
+      throw new SigningKeysUnavailableError({ cause });
+    }
   }
 }

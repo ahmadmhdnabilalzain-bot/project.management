@@ -408,9 +408,8 @@ describe('auth-session revalidation over HTTP (ADR-0011 D5)', () => {
 
     expect(gone.statusCode).toBe(401);
     expect(gone.json<{ code: string }>().code).toBe('SESSION_EXPIRED');
-    expect((await browser.request('GET', '/api/auth/session')).json()).toEqual({
-      authenticated: false,
-    });
+    const again = await browser.request('GET', '/api/auth/sessions');
+    expect(again.json<{ code: string }>().code).toBe('SESSION_EXPIRED');
   });
 
   it('answers 503 on every session route while the provider is down and the token has expired', async () => {
