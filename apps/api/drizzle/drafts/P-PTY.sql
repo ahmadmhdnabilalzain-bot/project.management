@@ -170,6 +170,8 @@ AS $$
   SELECT types <@ ARRAY['nominated_subcontractor', 'domestic_subcontractor', 'supplier', 'manpower_agency',
     'authority', 'master_developer', 'fm_operator']::text[]
 $$;--> statement-breakpoint
+-- Both triggers rely on READ COMMITTED: after waiting for a row lock they must see what the other
+-- writer committed. `isolation-level.test.ts` fails if any code asks for another level.
 CREATE FUNCTION "membership_needs_login_organisation"() RETURNS trigger
   LANGUAGE plpgsql
   SET search_path = pg_catalog, public

@@ -529,6 +529,27 @@ describe("a record-only organisation's devices and the database", () => {
     await expect(failureMessage(rawAs(ORG_A, suspendDevice(theirs)))).resolves.toBe(REFUSED);
   });
 
+  it('refuses the main contractor for an employer that also has a login appointment', async () => {
+    const mixed = 'a3a3a3a3-3a3a-43a3-83a3-a3a3a3a3a3a3';
+    await fixture.adminExec(
+      `insert into organisations (id, tenant_id, legal_name_en, party_types)
+       values ($1, $2, 'Org A both ways', '{domestic_subcontractor,enabling_contractor}')`,
+      [mixed, TENANT_A],
+    );
+    await fixture.adminExec(
+      `insert into participants (tenant_id, project_id, organisation_id, party_type, access_mode, status)
+       values ($1, $2, $3, 'domestic_subcontractor', 'record_only', 'active'),
+              ($1, $2, $3, 'enabling_contractor', 'user', 'active')`,
+      [TENANT_A, PROJECT_A1, mixed],
+    );
+    const theirs = await ownDeviceOf(mixed);
+
+    await expect(failureMessage(rawAs(ORG_A, suspendDevice(theirs)))).resolves.toBe(REFUSED);
+    await expect(devices.suspend(APPROVE_A, PROJECT_A1, theirs, 1, 'other')).rejects.toMatchObject({
+      status: 404,
+    });
+  });
+
   it('guards the credential and the insert, not only the device update', async () => {
     await expect(
       failureMessage(
@@ -623,6 +644,33 @@ describe("a record-only organisation's devices and the database", () => {
           ...ENROL_BASE,
         }),
       ).rejects.toMatchObject({ status: 422 });
+    });
+
+    it('lets a credential be revoked but not issued or brought back', async () => {
+      const revoke = sql`update attendance_device_credentials set state = 'revoked',
+          revoked_at = now() where device_id = ${live.id}`;
+      await expect(rawAs(ORG_A, revoke)).resolves.toBeDefined();
+
+      await expect(
+        failureMessage(
+          rawAs(
+            ORG_A,
+            sql`update attendance_device_credentials set state = 'active', revoked_at = null
+                where device_id = ${live.id}`,
+          ),
+        ),
+      ).resolves.toBe(REFUSED);
+      await expect(
+        failureMessage(
+          rawAs(
+            ORG_A,
+            sql`insert into attendance_device_credentials
+                  (tenant_id, project_id, device_id, sealed_secret, sealing_key_id)
+                select tenant_id, project_id, device_id, sealed_secret, sealing_key_id
+                from attendance_device_credentials where device_id = ${live.id}`,
+          ),
+        ),
+      ).resolves.toBe(REFUSED);
     });
 
     it('keeps the punches as evidence, flagged and audited', async () => {
