@@ -10,10 +10,27 @@ const alert = {
 };
 
 describe('timer alerts', () => {
+  it('raises an error once for a blocked timer and for a withheld deemed outcome', () => {
+    const logger = { warn: vi.fn(), error: vi.fn() };
+    const counters = { parked: { add: vi.fn() }, blocked: { add: vi.fn() } };
+    const alerts = loggingTimerAlerts(logger, counters);
+    const about = { timerId: 't', tenantId: 'n', projectId: 'p' };
+
+    alerts.blocked({ ...about, attempts: 8, errorCode: 'NO_ACCESS' });
+    alerts.deemedWithheld(about);
+
+    expect(counters.blocked.add).toHaveBeenCalledExactlyOnceWith(1, {});
+    expect(counters.parked.add).not.toHaveBeenCalled();
+    expect(logger.error.mock.calls.map(([fields]) => (fields as { event: string }).event)).toEqual([
+      'workflow.timer_blocked',
+      'workflow.deemed_withheld',
+    ]);
+  });
+
   it('warns on a failure and raises an error when a timer is parked', () => {
     const logger = { warn: vi.fn(), error: vi.fn() };
     const parkedTimers = { add: vi.fn() };
-    const alerts = loggingTimerAlerts(logger, parkedTimers);
+    const alerts = loggingTimerAlerts(logger, { parked: parkedTimers, blocked: { add: vi.fn() } });
 
     alerts.failed(alert);
     alerts.parked(alert);

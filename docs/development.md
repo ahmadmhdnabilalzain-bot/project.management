@@ -153,7 +153,7 @@ A grant gives sight of a record, not the right to act on it: what the party may 
 
 **GRT satellite tables.** The GRT workflow tables hold rows about another record, so they follow that record's grants and are not declared with `grt_declare_table`. They are listed in `GRT_SATELLITE_TABLES` (`apps/api/test/support/grt-class-fitness.ts`), and the fitness rule checks that each policy ties the caller's grant to the row's `tenant_id`, `record_type` and `record_id`.
 
-**Troubleshooting.** A refusal carries a custom SQLSTATE of class `GR` and the service maps it to a stable problem code: `GR004` record not found or no grant on it (404), `GR005` caller holds a grant but does not control the record (403), `GR014` caller is not `active` on the project with a login (403), `GR006` grantee is not a participant (422 `REFERENCE_INVALID`), `GR007` grantee holds another role (422 `GRANT_ROLE_CONFLICT`), `GR008` last originator (422 `LAST_ORIGINATOR`), `GR012` record-only grantee (422 `RECORD_ONLY_PARTICIPANT`). `GR001`, `GR002`, `GR003`, `GR009` and `GR013` (the transaction is stricter than `READ COMMITTED`) are caller bugs (500): the transaction was not scoped with `withScope` (project and party), an argument was malformed, the record type was never declared, or the record was inserted without an originator grant. A table that returns no rows to its own originator usually has no `grant` call in the inserting transaction, or runs under a scope with no `partyOrgId`. `role "pm_grant_definer" does not exist` or `schema "pm_grants" does not exist` while migrating means the database was created without `02-grants.sql`.
+**Troubleshooting.** A refusal carries a custom SQLSTATE of class `GR` and the service maps it to a stable problem code: `GR004` record not found or no grant on it (404), `GR005` caller holds a grant but does not control the record (403), `GR014` caller is not `active` on the project with a login (403), `GR006` grantee is not a participant (422 `REFERENCE_INVALID`), `GR007` grantee holds another role (422 `GRANT_ROLE_CONFLICT`), `GR008` last originator that is `active` or `suspended` with a login (422 `LAST_ORIGINATOR`), `GR012` record-only grantee (422 `RECORD_ONLY_PARTICIPANT`). Ending an appointment (removed, soft-deleted, deleted or moved) revokes all the organisation's grants on the project unless another of its appointments there is `active` or `suspended` with a login, so grants that vanished after a change to a participant are expected. `GR015` refuses that change while the organisation is the only originator of a record. A timer on a contract step that fails or parks with `NO_ACCESS` means the appointment it runs under no longer counts (`WF001` from the work-item functions, whose message names the step). `GR001`, `GR002`, `GR003`, `GR009` and `GR013` (the transaction is stricter than `READ COMMITTED`) are caller bugs (500): the transaction was not scoped with `withScope` (project and party), an argument was malformed, the record type was never declared, or the record was inserted without an originator grant. A table that returns no rows to its own originator usually has no `grant` call in the inserting transaction, or runs under a scope with no `partyOrgId`. `role "pm_grant_definer" does not exist` or `schema "pm_grants" does not exist` while migrating means the database was created without `02-grants.sql`.
 
 ### Project structure
 
@@ -1115,21 +1115,25 @@ Testcontainers, so they need Docker: `pnpm --filter @pm/api test:integration`.
 ## Web app
 
 `apps/web` (`@pm/web`) is the React/Vite client: app shell, English and Arabic
-(with full right-to-left layout) and Keycloak sign-in. Stack: Vite, React,
-TanStack Router and Query, Tailwind CSS v4, i18next, `oidc-client-ts`.
+(with full right-to-left layout) and server-side sign-in. Stack: Vite, React,
+TanStack Router and Query, Tailwind CSS v4, i18next.
 
 ```bash
 docker compose -f infra/docker/docker-compose.yml up -d --wait keycloak
 pnpm --filter @pm/web dev       # http://127.0.0.1:5173 (strict port)
 ```
 
-An anonymous visit redirects to Keycloak. Sign in with the **dev-only** realm
+The web app signs in through the API (ADR-0011), so the API must be running with
+its browser-session settings and `PUBLIC_ORIGIN=http://127.0.0.1:5173`. An anonymous
+visit then redirects to Keycloak. Sign in with the **dev-only** realm
 user below, which exists only in the local `pm-dev` realm
-(`infra/docker/keycloak/import/pm-dev-realm.json`, imported on first Keycloak start):
+(`infra/docker/keycloak/import/pm-dev-realm.json`, imported on first Keycloak start).
+A local API needs `OIDC_CLIENT_ID=pm-web` and, as `OIDC_CLIENT_SECRET`, the
+development-only value of that client's `secret` field in the same file:
 
 | Realm    | Client                  | Username   | Password            |
 | -------- | ----------------------- | ---------- | ------------------- |
-| `pm-dev` | `pm-web` (public, PKCE) | `dev.user` | `dev-only-password` |
+| `pm-dev` | `pm-web` (confidential) | `dev.user` | `dev-only-password` |
 
 The standalone `pnpm --filter @pm/web ...` commands (lint, typecheck, test, e2e) read `@pm/contracts` from its `dist`, so run `pnpm --filter @pm/contracts build` first. The root commands (`pnpm lint`, `pnpm test`, ...) build it for you.
 
@@ -1139,13 +1143,14 @@ To re-import the realm after editing the JSON, wipe the Keycloak volume:
 | Task                                                                                                                 | Command                       |
 | -------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
 | Unit and accessibility tests                                                                                         | `pnpm --filter @pm/web test`  |
-| End-to-end smoke (needs Keycloak and a Chromium; run once: `pnpm --filter @pm/web exec playwright install chromium`) | `pnpm --filter @pm/web e2e`   |
+| End-to-end tests (need a Chromium only; run once: `pnpm --filter @pm/web exec playwright install chromium`)          | `pnpm --filter @pm/web e2e`   |
 | Production build, then the 200 KB gzip initial-JS budget check                                                       | `pnpm --filter @pm/web build` |
 | Lint, including the physical-direction check                                                                         | `pnpm --filter @pm/web lint`  |
 
-The e2e suite signs in through Keycloak, checks the shell, switches to Arabic
-(`dir=rtl`), runs axe (including colour contrast) in both directions, and signs
-out. It runs locally and in CI (next section).
+The e2e suite answers the API itself, at the network edge (`apps/web/e2e/support.ts`), so
+it needs no Keycloak or API. It signs in and out, checks the frame in English and
+Arabic (`dir=rtl`) at phone and desktop widths, and runs axe (including colour
+contrast). It runs locally and in CI (next section).
 
 ### End-to-end tests in CI
 
@@ -1153,22 +1158,18 @@ The workflow `.github/workflows/web-e2e.yml` (job `web-e2e`) runs every spec in
 `apps/web/e2e/` on each pull request and each push to `main`. It is not a
 required check yet.
 
-- **What it starts:** only Keycloak, from `infra/docker/docker-compose.yml`, with
-  `docker compose up --wait --wait-timeout 240`. Keycloak runs in dev mode with an
-  embedded database, so there is no separate database service. No spec calls the
-  API. Playwright starts the Vite dev server itself.
+- **What it starts:** nothing but the tests. Playwright starts the Vite dev server
+  itself.
 - **Steps:** install from the frozen lockfile, build `@pm/web` and its
-  dependencies, start Keycloak, install Playwright Chromium with system
+  dependencies, install Playwright Chromium with system
   dependencies, then run `playwright test --trace off`.
 - **Security:** `contents: read` only, actions pinned by full commit SHA, no
-  secrets. The realm and user are the dev-only ones from the repository.
+  secrets.
 - **On failure:** the HTML report and screenshots are uploaded as the artifact
-  `web-e2e-report` (kept 7 days), and the last 200 lines of the Keycloak log
-  are printed in the job log. There are no retries, so a flaky test fails the
+  `web-e2e-report` (kept 7 days). There are no retries, so a flaky test fails the
   run and must be fixed. Download the artifact and run
   `pnpm --filter @pm/web exec playwright show-report <folder>`.
-- **Reproduce locally:** start Keycloak as shown above, then
-  `pnpm --filter @pm/web e2e`. Add `CI=1` to get the CI settings (HTML
+- **Reproduce locally:** `pnpm --filter @pm/web e2e`. Add `CI=1` to get the CI settings (HTML
   report, screenshots, a fresh dev server). Add `--trace on` to record a trace.
 
 ### Configuration
@@ -1180,8 +1181,6 @@ secret here.
 
 | Variable                  | Required   | Description                                                                                                                                                                                            |
 | ------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `VITE_OIDC_AUTHORITY`     | production | Keycloak realm URL. Development default: `http://127.0.0.1:8080/realms/pm-dev`.                                                                                                                        |
-| `VITE_OIDC_CLIENT_ID`     | production | Public OIDC client id. Development default: `pm-web`.                                                                                                                                                  |
 | `VITE_API_BASE_PATH`      | production | Path the browser calls the API on. Development default: `/api`.                                                                                                                                        |
 | `VITE_DEPLOYMENT_PROFILE` | no         | Build-time `local` (default), `demo` or `production`. `demo` shows the permanent "Demo: synthetic data only" banner (English and Arabic). Any other value stops the app with a message naming the key. |
 
@@ -1190,7 +1189,7 @@ the path unchanged, so no CORS is needed. See `apps/web/.env.example`.
 
 ### Rules the web app enforces
 
-- **Tokens stay in memory.** The access, refresh and ID tokens are never written to `localStorage`, `sessionStorage` or a cookie. A reload signs in again silently through Keycloak's session. Only the short-lived sign-in request state (no tokens) uses `sessionStorage`.
+- **No token reaches the browser.** The API keeps them; the browser holds only the HttpOnly session cookie. Changes carry the `X-PM-CSRF` header, added by the API client.
 - **Logical CSS only.** Use `ms-*`, `me-*`, `ps-*`, `pe-*`, `start-*`, `end-*`, `text-start`, `text-end`, `rounded-s|e`, never `ml-`, `pr-`, `left-`, `text-left` and friends. `pnpm lint` fails otherwise, so the same markup mirrors for Arabic. A deliberate exception needs `physical-direction-ok: <reason>` on the line.
 - **Strings live in locale files.** Add a key to both `src/locales/en/<namespace>.json` and `src/locales/ar/<namespace>.json`; a test fails if the key sets differ.
 - **Numbers and dates** go through `src/i18n/format.ts` (`en-AE` / `ar-AE`, Latin digits by default, UAE time zone).
@@ -1205,7 +1204,7 @@ The look follows MubinFlow. Full reference: `docs/design/brand-and-theme.md`.
 - **Where tokens live:** `apps/web/src/styles/tokens.css` is the only place a colour is written (light in `@theme static`, dark in `:root[data-theme='dark']`). Components use names such as `bg-surface`, `text-text-muted` or `border-divider`. Tailwind's default palette is removed.
 - **Add a colour:** add it to both theme blocks in `tokens.css`, name it by role, add its pairs to `src/theme/tokens.test.ts`, then use it by name. A hex, `rgb()`, `hsl()` or palette class outside `tokens.css` fails `src/theme/no-raw-colour.test.ts`.
 - **Contrast test:** `src/theme/tokens.test.ts` checks every text and UI pair in both themes against WCAG 2.2 AA (4.5:1 text, 3:1 UI parts and the focus ring), plus the accent, status and chart rules. It runs in `pnpm --filter @pm/web test`.
-- **Light and dark:** the person chooses System, Light or Dark in the top bar. The choice is kept under `pm.theme` (guarded storage) and applied as `data-theme` by `public/theme-boot.js` before first paint. It is a separate file because the CSP allows `script-src 'self'` only.
+- **Light and dark:** the person chooses System, Light or Dark in the account menu (and on the sign-in screens). The choice is kept under `pm.theme` (guarded storage) and applied as `data-theme` by `public/theme-boot.js` before first paint. It is a separate file because the CSP allows `script-src 'self'` only.
 - **Name and logo:** `src/brand.ts` holds the product name and `documentTitle()`. `src/brand.test.ts` fails on a stray copy of the name. Logo files are in `public/brand/`.
 
 ### Web app troubleshooting
@@ -1213,7 +1212,7 @@ The look follows MubinFlow. Full reference: `docs/design/brand-and-theme.md`.
 | Symptom                                              | Likely cause and fix                                                                                                                                                   |
 | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | The web app shows "Application cannot start"         | A `VITE_*` value is missing or invalid in a production build. The message names each key; see **Web app** above.                                                       |
-| Sign-in fails with "Invalid parameter: redirect_uri" | The page is not on `http://127.0.0.1:5173` or `http://localhost:5173`, the only redirect URIs the dev realm allows. Vite uses a strict port for this reason.           |
+| Sign-in fails with "Invalid parameter: redirect_uri" | `PUBLIC_ORIGIN` is not the dev address, or the realm is from before server sign-in: wipe the Keycloak volume.                                                          |
 | Keycloak shows no `pm-dev` realm                     | The realm is imported only when Keycloak starts with an empty data volume. Run `docker compose -f infra/docker/docker-compose.yml down -v`, then start Keycloak again. |
 
 ## Troubleshooting

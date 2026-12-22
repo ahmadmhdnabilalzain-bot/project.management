@@ -69,7 +69,12 @@ beforeAll(async () => {
     new DueTimerFinder(postgres.timerPool),
     harness.database,
     harness.engine,
-    { failed: () => undefined, parked: () => undefined },
+    {
+      failed: () => undefined,
+      parked: () => undefined,
+      blocked: () => undefined,
+      deemedWithheld: () => undefined,
+    },
   );
 });
 
@@ -129,6 +134,13 @@ describe('the timer tick', () => {
     advance(1);
     await sweepFor(timers);
 
+    // The reminder fired late on the database clock of this harness, and says by how much.
+    const late = await postgres.adminPool.query<{ late: number | null }>(
+      `select (payload->>'late_by_seconds')::int as late from outbox_event
+        where event_type = 'workflow.step_reminder_due.v1' and payload->>'workflow_instance_id' = $1`,
+      [state.id],
+    );
+    expect(late.rows).toEqual([{ late: expect.any(Number) as number }]);
     expect(await eventTypes(state.id)).toEqual([
       'workflow.step_opened.v1',
       'workflow.step_reminder_due.v1',

@@ -58,6 +58,7 @@ describe('the real schema, before any GRT table exists', () => {
       grt_record_table: false,
       grt_reject_reused_id: false,
       grt_require_originator: false,
+      revoke_grants_of_removed_party: false,
       revoke_record_access: true,
     });
   });
@@ -312,7 +313,9 @@ describe('the grant functions in the definer registry', () => {
     );
     // The step grant names the organisation of the open step, which the caller reads on the step
     // anyway, so that the audit event can name who was let in.
+    // The removal of a party is a trigger: nobody can call it.
     const returns: Record<string, string> = {
+      'pm_grants.revoke_grants_of_removed_party()': 'trigger',
       'pm_grants.grant_record_access(text, uuid, uuid, text)': 'boolean',
       'pm_grants.revoke_record_access(text, uuid, uuid)': 'boolean',
       'pm_grants.grant_step_reviewer_access(uuid, text, uuid)':

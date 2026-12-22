@@ -140,13 +140,14 @@ describe('a caller that no longer takes part (GR014)', () => {
     return { org, record };
   }
 
+  // The last column: how many originators are left. Removal revokes the party's grants (P-GRTX).
   it.each([
-    ['invited', `status = 'invited'`],
-    ['suspended', `status = 'suspended'`],
-    ['removed', `status = 'removed'`],
-    ['soft-deleted', `deleted_at = now()`],
-    ['record-only', `access_mode = 'record_only'`],
-  ])('refuses a %s originator both grant and revoke', async (_name, change) => {
+    ['invited', `status = 'invited'`, 2],
+    ['suspended', `status = 'suspended'`, 2],
+    ['removed', `status = 'removed'`, 1],
+    ['soft-deleted', `deleted_at = now()`, 1],
+    ['record-only', `access_mode = 'record_only'`, 2],
+  ])('refuses a %s originator both grant and revoke', async (_name, change, left) => {
     const { org, record } = await originatorThen(change);
 
     await expect(helpers.grantAs(org, record, IDS.consultant, 'copy')).rejects.toMatchObject(
@@ -155,7 +156,7 @@ describe('a caller that no longer takes part (GR014)', () => {
     await expect(helpers.revokeAs(org, record, IDS.contractor)).rejects.toMatchObject(
       sqlState('GR014'),
     );
-    expect(await originators(record)).toHaveLength(2);
+    expect(await originators(record)).toHaveLength(left);
   });
 
   it('refuses an organisation with no participation before looking for the record', async () => {

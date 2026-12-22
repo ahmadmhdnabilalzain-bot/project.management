@@ -33,6 +33,8 @@ export interface StepState {
   readonly remindersFired: number;
   /** 0 until the step is overdue, 1 at the breach, 2 and up for each escalation level after it. */
   readonly breachLevel: number;
+  /** When a deemed outcome was due but not granted because the system was late; a person decides. */
+  readonly deemedWithheldAt: Date | null;
   readonly rowVersion: number;
 }
 
@@ -117,6 +119,7 @@ export type WorkflowEffect =
   | { readonly type: 'step_decided'; readonly stepId: string; readonly decisionId: string }
   | { readonly type: 'reminder_due'; readonly stepId: string }
   | { readonly type: 'sla_breached'; readonly stepId: string; readonly level: number }
+  | { readonly type: 'deemed_withheld'; readonly stepId: string }
   | { readonly type: 'returned'; readonly outcome: 'revise_and_resubmit' | 'rejected' }
   | { readonly type: 'closed' };
 

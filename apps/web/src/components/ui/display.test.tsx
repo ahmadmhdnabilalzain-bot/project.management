@@ -98,26 +98,35 @@ describe('ErrorState', () => {
     expect(alert).toHaveTextContent('Try again, and contact support');
   });
 
-  it('shows_the_problem_title_and_the_request_id_of_an_api_error', async () => {
-    const error = new ApiError({
+  const forbidden = new ApiError({
+    code: 'FORBIDDEN',
+    message: 'internal detail that must not be shown',
+    operation: 'getReady',
+    status: 403,
+    requestId: 'req-7',
+    problem: {
+      type: 'about:blank',
+      title: 'Server English that must not be shown',
+      status: 403,
       code: 'FORBIDDEN',
-      message: 'internal detail that must not be shown',
-      operation: 'getReady',
       requestId: 'req-7',
-      problem: {
-        type: 'about:blank',
-        title: 'You may not view this project',
-        status: 403,
-        code: 'FORBIDDEN',
-        requestId: 'req-7',
-      },
-    });
-    await renderUi(<ErrorState error={error} />);
-    const alert = screen.getByRole('alert');
-    expect(alert).toHaveTextContent('You may not view this project');
-    expect(alert).toHaveTextContent('Reference: req-7');
-    expect(alert).not.toHaveTextContent('internal detail');
+    },
   });
+
+  it.each([
+    ['en', 'You do not have permission to do this.', 'Reference: req-7'],
+    ['ar', 'ليست لديكم صلاحية لهذا الإجراء.', 'req-7'],
+  ] as const)(
+    'shows_the_words_for_the_problem_code_and_the_request_id_in_%s',
+    async (language, words, reference) => {
+      await renderUi(<ErrorState error={forbidden} />, { language });
+      const alert = screen.getByRole('alert');
+      expect(alert).toHaveTextContent(words);
+      expect(alert).toHaveTextContent(reference);
+      expect(alert).not.toHaveTextContent('internal detail');
+      expect(alert).not.toHaveTextContent('Server English');
+    },
+  );
 
   it('never_renders_the_message_or_stack_of_an_unknown_error', async () => {
     const error = new Error('SELECT * FROM users failed');
