@@ -93,6 +93,25 @@ describe('ways round the guard that must be refused', () => {
       `${mark} taking turns, with a word glued by an invisible character`,
       `fee\u200bAED ${`${mark}\u200b`.repeat(30)}500`,
     ]),
+    ['the suffix split after the slash, beside a glued word', '500/\u200b- AED\u200bnow'],
+    ['approx split before its stop, beside a glued word', 'fee\u200bAED approx\u200b. 500'],
+    ['a tight dash after an invisible slash', '500/\u200b\u2013AED'],
+    ['the suffix with an en dash', '500/\u2013 AED'],
+    ['the suffix with an en dash and the short code', '500/\u2013 Dh'],
+    // Every place in an amount where an invisible character can sit, with a glued word as well.
+    ...[
+      '500/- AED',
+      'AED approx. .75',
+      'AED circa 1,000',
+      '(AED) 500',
+      '5 million AED',
+      '500-AED',
+    ].flatMap((amount) =>
+      Array.from(amount.slice(1), (_character, at): [string, string] => [
+        `"${amount}" split at ${String(at + 1)}`,
+        `fee\u200b${amount.slice(0, at + 1)}\u200b${amount.slice(at + 1)}\u200bnow`,
+      ]),
+    ),
   ])('refuses %s', (_label, text) => {
     expect(refused(text)).toBe(true);
   });

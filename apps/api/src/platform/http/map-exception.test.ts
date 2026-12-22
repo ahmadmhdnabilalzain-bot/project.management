@@ -1,7 +1,10 @@
 import { BadRequestException, HttpException, NotFoundException } from '@nestjs/common';
 import { PROBLEM_CODES, problemDetailsSchema } from '@pm/contracts';
 import { describe, expect, it } from 'vitest';
-import { WORKFLOW_RULES, WorkflowRuleError } from '../../modules/platform/workflow/domain/errors.js';
+import {
+  WORKFLOW_RULES,
+  WorkflowRuleError,
+} from '../../modules/platform/workflow/domain/errors.js';
 import { DomainError } from '../errors/domain-error.js';
 import { NUMBERING_ERROR_REASONS, NumberingError } from '../numbering/numbering.errors.js';
 import { RequestValidationError } from '../errors/request-validation.error.js';

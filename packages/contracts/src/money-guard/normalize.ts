@@ -41,31 +41,22 @@ const inRanges = (code: number): boolean =>
   IGNORED_RANGES.some(([low, high]) => code >= low && code <= high);
 
 /**
- * What an invisible character becomes. It may be hiding inside a token ("AE<filler>D") or standing
- * where a space would be ("cost<filler>AED"), even both in one string. So it stays as a marker
- * that the patterns read both ways: skipped inside a word or number, a boundary beside it.
+ * Stands for invisible characters found between two letters, the one place where they matter:
+ * they may hide inside a word ("AE<filler>D") or stand for a space ("cost<filler>AED"), even both
+ * in one text. The patterns read it both ways: skipped inside a word, a boundary beside one.
+ * Anywhere else an invisible character changes no boundary and is dropped.
  */
 export const INVISIBLE_MARK = '\u0001';
 
+const LETTER = /\p{L}/u;
+
 /** Decoration whose repetition means nothing: a run reads as one, so it cannot pad out a gap. */
-const REPEATABLE: ReadonlySet<string> = new Set([
-  ' ',
-  '*',
-  '_',
-  '~',
-  '=',
-  '"',
-  "'",
-  INVISIBLE_MARK,
-]);
+const REPEATABLE: ReadonlySet<string> = new Set([' ', '*', '_', '~', '=', '"', "'"]);
 
 /** The replacement for one code point: '' drops it, otherwise the text to emit. */
-function mapCodePoint(code: number, original: string, invisibleAs: string): string {
-  if (inRanges(code)) {
+function mapCodePoint(code: number, original: string): string {
+  if (inRanges(code) || INVISIBLE.test(original)) {
     return '';
-  }
-  if (INVISIBLE.test(original)) {
-    return invisibleAs;
   }
   if (code >= 0x0660 && code <= 0x0669) {
     return String.fromCharCode(0x30 + code - 0x0660); // Arabic-Indic digits
@@ -94,43 +85,35 @@ function mapCodePoint(code: number, original: string, invisibleAs: string): stri
   return original;
 }
 
-export function normaliseForMoneyScan(
-  input: string,
-  invisibleAs: typeof INVISIBLE_MARK | '' = INVISIBLE_MARK,
-): NormalisedText {
+export function normaliseForMoneyScan(input: string): NormalisedText {
   // Collected in an array: reading the end of a growing string re-flattens it, which is quadratic.
   const units: string[] = [];
   const starts: number[] = [];
   const ends: number[] = [];
-  let index = 0;
-  const extendLast = (end: number): void => {
-    ends[ends.length - 1] = end;
+  const push = (unit: string, start: number, end: number): void => {
+    units.push(unit);
+    starts.push(start);
+    ends.push(end);
   };
+  let index = 0;
+  let invisibleSeen = false;
   for (const character of input) {
-    const code = character.codePointAt(0) ?? 0;
-    const mapped = mapCodePoint(code, character, invisibleAs);
+    const mapped = mapCodePoint(character.codePointAt(0) ?? 0, character);
     const end = index + character.length;
-    const last = units.at(-1);
-    if (REPEATABLE.has(mapped) && mapped === last) {
-      extendLast(end);
-    } else if (REPEATABLE.has(mapped) && last === INVISIBLE_MARK && units.at(-2) === mapped) {
-      // The same mark on both sides of a marker is still one run.
-      units.pop();
-      starts.pop();
-      ends.pop();
-      extendLast(end);
-    } else if (mapped === INVISIBLE_MARK && last === ' ') {
-      // Beside a space the marker adds nothing, and taking turns with spaces must not pad a gap.
-      extendLast(end);
-    } else if (mapped === ' ' && last === INVISIBLE_MARK) {
-      units[units.length - 1] = ' ';
-      extendLast(end);
+    const last = units.at(-1) ?? '';
+    if (mapped === '') {
+      invisibleSeen ||= INVISIBLE.test(character);
+    } else if (REPEATABLE.has(mapped) && mapped === last) {
+      ends[ends.length - 1] = end;
+      invisibleSeen = false;
     } else {
+      if (invisibleSeen && LETTER.test(last) && LETTER.test(mapped)) {
+        push(INVISIBLE_MARK, index, index);
+      }
+      invisibleSeen = false;
       // One entry per UTF-16 unit, so `units` indexes match the positions in the joined text.
       for (let offset = 0; offset < mapped.length; offset += 1) {
-        units.push(mapped.charAt(offset));
-        starts.push(index);
-        ends.push(end);
+        push(mapped.charAt(offset), index, end);
       }
     }
     index = end;

@@ -171,10 +171,14 @@ describe('normalisation', () => {
     expect(normalised.ends).toHaveLength(normalised.text.length);
   });
 
-  it('drops diacritics and tatweel, and keeps each invisible character as a marker', () => {
-    expect(normaliseForMoneyScan('\u200f\u062f\u0650\u0631\u0647\u0640\u0645\u200e').text).toBe(
-      `${INVISIBLE_MARK}\u062f\u0631\u0647\u0645${INVISIBLE_MARK}`,
-    );
+  it('drops diacritics, tatweel and invisible characters that separate nothing', () => {
+    expect(
+      normaliseForMoneyScan('\u200f\u062f\u0650\u0631\u0647\u0640\u0645\u200e 5\u200b0').text,
+    ).toBe('\u062f\u0631\u0647\u0645 50');
+  });
+
+  it('keeps one marker where invisible characters sit between two letters', () => {
+    expect(normaliseForMoneyScan('fee\u200b\u200b\u00adAED').text).toBe(`fee${INVISIBLE_MARK}AED`);
   });
 
   it('makes every alef variant a bare alef', () => {

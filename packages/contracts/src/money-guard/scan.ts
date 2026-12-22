@@ -1,5 +1,5 @@
 import { GUARD_TABLE, MAGNITUDES, type GuardRow, type MagnitudeRow } from './guard-table.js';
-import { INVISIBLE_MARK, normaliseForMoneyScan, type NormalisedText } from './normalize.js';
+import { normaliseForMoneyScan } from './normalize.js';
 
 /** Where in the ORIGINAL text a rule hit, as a half-open UTF-16 range, and which table row did. */
 export interface MoneyMatch {
@@ -29,7 +29,7 @@ const MARK = '\\u0001';
  * Lets the marker sit between the letters of a Latin or Arabic token or magnitude: before every
  * letter, class or literal stop of a regex source except the first. Escapes are kept whole.
  */
-const REGEX_ATOM = /\\u[0-9a-f]{4}|\\.|\[[^\]]*\]|\(\?:|\p{L}|./gu;
+const REGEX_ATOM = /\\u[0-9a-f]{4}|\\.|\[[^\][]*\]|\(\?:|\p{L}|./gu;
 const hideable = (source: string): string =>
   (source.match(REGEX_ATOM) ?? [])
     .map((atom, position) => {
@@ -71,7 +71,7 @@ function separatorSource(row: GuardRow): string {
  * The number-first shape starts only where no digit, dot or comma comes before, which keeps the
  * scan linear on a long chain of digit groups; the bare `\\d` fallback keeps `item.5 AED` caught.
  */
-const NUMBER = '\\d+(?:[.,\\u0001]\\d+)*';
+const NUMBER = '\\d+(?:[.,]\\d+)*';
 
 function magnitudeSource(magnitude: MagnitudeRow): string {
   return magnitude.script === 'latin'
@@ -91,7 +91,8 @@ function tokenSource(row: GuardRow): string {
 }
 
 /** A dash written tight between a number and its token: "500-AED", never "Level 2 - AED". */
-const TIGHT_DASH = '(?<!\\s)[\\-\\u2212\\u2013\\u2014\\u2015](?!\\s)';
+const DASH = '[\\-\\u2212\\u2013\\u2014\\u2015]';
+const TIGHT_DASH = `(?<!\\s)${DASH}(?!\\s)`;
 /** The bound on the number-first gap: enough for "** " and the like, and it keeps the scan linear. */
 const MAX_GAP = 16;
 
@@ -103,8 +104,9 @@ const MAX_GAP = 16;
 function gapSource(row: GuardRow): string {
   // Each character of a gap must have exactly one way to match, or a near miss backtracks
   // exponentially. So "/-" and "/=" are one unit only where "/" cannot stand alone.
+  // Autocorrect turns the "/-" suffix into "/" and a longer dash, so any dash closes it.
   const slashes =
-    row.bareDashMatches === false ? `/${MARK}?[-=]` : `[/_]|(?<=/)-|(?<!/)${TIGHT_DASH}`;
+    row.bareDashMatches === false ? `/(?:=|${DASH})` : `[/_]|(?<=/)${DASH}|(?<!/)${TIGHT_DASH}`;
   const marks = '[\\s\\u0001=+)\\]{}~\\u00b1\\u2243\\u2245\\u2248\\u223c\\u2264\\u2265<>#*"\']';
   return `(?:${marks}|${APPROXIMATION}|${slashes}){0,${String(MAX_GAP)}}`;
 }
@@ -120,12 +122,12 @@ function compileRow(row: GuardRow, magnitudes: readonly MagnitudeRow[]): RegExp 
   const token = tokenSource(row);
   const magnitude =
     magnitudes.length === 0 ? undefined : `(?:${magnitudes.map(magnitudeSource).join('|')})`;
-  const tokenThenNumber = `${token}${separatorSource(row)}(?:\\.(?=${MARK}?\\d)${MARK}?)?${NUMBER}`;
+  const tokenThenNumber = `${token}${separatorSource(row)}(?:\\.(?=\\d))?${NUMBER}`;
   // An opening bracket counts only when it closes round the token: "500 (AED)", not "2 (AED station)".
-  const inside = `[\\s\\u0001*_"']{0,4}`;
+  const inside = `[\\s*_"']{0,4}`;
   const closed = `(?:[(\\[{]${inside}${token}${inside}[)\\]}]|${token})`;
   const gap = gapSource(row);
-  const numberThenToken = `(?:(?<![\\d.,\\u0001])${NUMBER}|\\d)${gap}${magnitude === undefined ? '' : `(?:${magnitude}${gap})?`}${closed}`;
+  const numberThenToken = `(?:(?<![\\d.,])${NUMBER}|\\d)${gap}${magnitude === undefined ? '' : `(?:${magnitude}${gap})?`}${closed}`;
   return new RegExp(`(?:${tokenThenNumber}|${numberThenToken})`, row.caseInsensitive ? 'iu' : 'u');
 }
 
@@ -141,7 +143,8 @@ export function createMoneyScanner(
   magnitudes: readonly MagnitudeRow[] = MAGNITUDES,
 ): MoneyScanner {
   const compiled = rows.map((row) => ({ id: row.id, pattern: compileRow(row, magnitudes) }));
-  const scanReading = (text: string, normalised: NormalisedText): MoneyScanResult => {
+  return (text: string): MoneyScanResult => {
+    const normalised = normaliseForMoneyScan(text);
     if (!/\d/.test(normalised.text)) {
       return CLEAN;
     }
@@ -162,15 +165,6 @@ export function createMoneyScanner(
       return { clean: false, match: { ruleId: best.ruleId, start: 0, end: text.length } };
     }
     return { clean: false, match: { ruleId: best.ruleId, start, end } };
-  };
-  // Two readings, and either one refuses. The marked one sees an invisible character as a possible
-  // boundary; the joined one has none at all, so it cannot split any word, suffix or number.
-  return (text: string): MoneyScanResult => {
-    const marked = normaliseForMoneyScan(text);
-    const result = scanReading(text, marked);
-    return result.clean && marked.text.includes(INVISIBLE_MARK)
-      ? scanReading(text, normaliseForMoneyScan(text, ''))
-      : result;
   };
 }
 
