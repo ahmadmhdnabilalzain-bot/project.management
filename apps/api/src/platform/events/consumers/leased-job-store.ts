@@ -13,8 +13,10 @@ export interface JobLease {
 export type JobClaim =
   | { readonly status: 'claimed'; readonly expiredLeases: number }
   | { readonly status: 'held'; readonly retryInMs: number }
-  /** Succeeded, failed, or not there for this scope. */
-  | { readonly status: 'finished' };
+  /** Succeeded or failed. */
+  | { readonly status: 'finished' }
+  /** No such row under this transaction's scope. */
+  | { readonly status: 'missing' };
 
 export type JobEnd =
   | { readonly status: 'succeeded' }
@@ -76,7 +78,10 @@ export function createTableJobStore(table: LeasedJobTable): LeasedJobStore {
                (extract(epoch from ${leaseUntil} - now()) * 1000)::int as remaining
         from ${table} where ${table.id} = ${jobId}`);
       const [row] = current.rows;
-      if (row === undefined || row.status === 'succeeded' || row.status === 'failed') {
+      if (row === undefined) {
+        return { status: 'missing' };
+      }
+      if (row.status === 'succeeded' || row.status === 'failed') {
         return { status: 'finished' };
       }
       return { status: 'held', retryInMs: Math.max(0, row.remaining ?? 0) };

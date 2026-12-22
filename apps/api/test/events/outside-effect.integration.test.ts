@@ -141,7 +141,7 @@ describe('an outside-effect delivery', () => {
     expect(await taker).toBe('applied');
   });
 
-  it('cannot claim a job of another tenant', async () => {
+  it('dead-letters an event whose job it cannot see, such as one of another tenant', async () => {
     const { consumer, calls } = effectConsumer(() => Promise.resolve('done'));
     const job = await newJob(consumer.name);
     const foreign = await signedEnvelopeFor(consumer.name, harness.keys, {
@@ -149,7 +149,8 @@ describe('an outside-effect delivery', () => {
       tenantId: TENANT_B,
     });
 
-    expect(await deliver(consumer, foreign)).toBe('duplicate');
+    expect(await deliver(consumer, foreign)).toBe('HANDLER_NON_RETRYABLE');
+    expect(harness.logger.lines.some((line) => line.includes('JOB_NOT_FOUND'))).toBe(true);
 
     expect(calls).toHaveLength(0);
     expect((await jobRow(job.id)).status).toBe('queued');
