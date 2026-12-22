@@ -1,3 +1,4 @@
+import { PRE_AUTH_REQUESTS_PER_ADDRESS_PER_MINUTE } from './ingest-limits.js';
 import { Module, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { Inject } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
@@ -25,7 +26,6 @@ const AUDIT_EVENTS_PER_DEVICE_PER_MINUTE = 10;
 const SUPPRESSED_AUDIT_REPORT_MS = 30_000;
 /** Unauthenticated requests allowed per (address, claimed device) and per address a minute, before any database work. */
 const PRE_AUTH_REQUESTS_PER_MINUTE = 600;
-const PRE_AUTH_REQUESTS_PER_ADDRESS_PER_MINUTE = 1_200;
 
 /**
  * Device attendance, slice 1 (ADR-0010, L-053): the device registry with two-person activation,

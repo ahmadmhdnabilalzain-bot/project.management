@@ -32,7 +32,7 @@ checklists. Authority approvals only links softly to other modules, so it requir
 | Code | The Nest module is not imported: no services, hooks or timers |
 | Its routes | 404 `MODULE_DISABLED` for every caller, built from its controllers' metadata |
 | Core routes on its records | The policy guard answers `MODULE_DISABLED` for its resources |
-| Signed device ingest | 503 `MODULE_DISABLED` with `Retry-After: 3600` once the signature verifies, so the device keeps its events; everyone else gets the 404. Nothing is written |
+| Signed device ingest | 503 `MODULE_DISABLED` with `Retry-After: 3600` once the signature verifies, so the device keeps its events; everyone else gets the 404. Nothing is written. An address over its limit still gets 429, and an unreadable device secret 503 |
 | Web | No navigation entry; its page shows "not found" |
 | Events and schedules | See below |
 | Data, grants, database roles | Unchanged |

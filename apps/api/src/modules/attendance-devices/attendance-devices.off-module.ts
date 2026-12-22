@@ -10,11 +10,11 @@ import {
 import { attendanceSecretSealer } from './attendance-secret-sealer.js';
 import { DisabledIngestController } from './disabled-ingest.controller.js';
 import { DisabledIngestService } from './disabled-ingest.service.js';
+import {
+  FAILED_SIGNATURES_PER_MINUTE,
+  PRE_AUTH_REQUESTS_PER_ADDRESS_PER_MINUTE,
+} from './ingest-limits.js';
 import { FixedWindowRateLimiter } from './replay-guards.js';
-
-/** Limits per source address before any database work, and on failed signatures, a minute. */
-const REQUESTS_PER_ADDRESS_PER_MINUTE = 600;
-const FAILED_SIGNATURES_PER_MINUTE = 10;
 
 /**
  * What attendance still does while it is switched off: tell a signed device to keep its events.
@@ -43,7 +43,10 @@ const FAILED_SIGNATURES_PER_MINUTE = 10;
           repository,
           sealer,
           {
-            perAddress: new FixedWindowRateLimiter(systemClock, REQUESTS_PER_ADDRESS_PER_MINUTE),
+            perAddress: new FixedWindowRateLimiter(
+              systemClock,
+              PRE_AUTH_REQUESTS_PER_ADDRESS_PER_MINUTE,
+            ),
             failedSignatures: new FixedWindowRateLimiter(systemClock, FAILED_SIGNATURES_PER_MINUTE),
           },
           logger,

@@ -5,6 +5,7 @@ import { getRawBody } from '../../platform/http/raw-body.js';
 import { Route } from '../../platform/http/route.decorator.js';
 import { ModuleDisabledError } from '../../platform/modules/module-disabled.error.js';
 import { ingestRoute, quarantineIngestRoute } from './attendance-device.contract.js';
+import { IngestRateLimitedError } from './attendance-device.errors.js';
 import { DisabledIngestService } from './disabled-ingest.service.js';
 
 /** How long a device waits before it tries a switched-off installation again. */
@@ -38,7 +39,9 @@ export class DisabledIngestController {
         sourceAddress: request.ip,
       });
     } catch (error) {
-      if (error instanceof ModuleDisabledError && error.status === 503) {
+      if (error instanceof IngestRateLimitedError) {
+        reply.header('retry-after', String(error.retryAfterSeconds));
+      } else if (error instanceof ModuleDisabledError && error.status === 503) {
         reply.header('retry-after', String(DISABLED_INGEST_RETRY_AFTER_SECONDS));
       }
       throw error;
