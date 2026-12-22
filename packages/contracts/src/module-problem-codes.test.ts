@@ -16,7 +16,6 @@ describe('contract problem codes', () => {
 });
 
 describe.each([
-  ['contract', CONTRACT_PROBLEM_CODES, CONTRACT_PROBLEM_STATUS],
   ['document control', DOCUMENT_CONTROL_PROBLEM_CODES, DOCUMENT_CONTROL_PROBLEM_STATUS],
   ['quality', QUALITY_PROBLEM_CODES, QUALITY_PROBLEM_STATUS],
 ] as const)('%s problem codes', (_name, codes, statuses) => {
