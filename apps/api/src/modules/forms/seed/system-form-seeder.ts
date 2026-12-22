@@ -10,6 +10,7 @@ import { checkDefinition } from '../check-definition.js';
 import type { FormTemplateRepository } from '../form-template.repository.js';
 import { earlierDefinitions } from '../published-definitions.js';
 import { SYSTEM_CHECKLISTS } from './system-checklists.js';
+import { SystemFormRepository } from './system-form.repository.js';
 
 export interface SeedTarget {
   readonly tenantId: string;
@@ -36,6 +37,8 @@ type ShippedDocument = Readonly<Record<string, unknown>>;
  * editing it. The whole run is one transaction.
  */
 export class SystemFormSeeder {
+  private readonly shipped = new SystemFormRepository();
+
   constructor(
     private readonly database: Pick<Database, 'withTenant'>,
     private readonly repository: FormTemplateRepository,
@@ -76,7 +79,7 @@ export class SystemFormSeeder {
     document: ShippedDocument,
   ): Promise<{ readonly key: string; readonly outcome: Outcome }> {
     const key = String(document['key']);
-    const existing = await this.repository.findDefinitionByKey(tx, key);
+    const existing = await this.shipped.findDefinitionByKey(tx, key);
     if (existing !== undefined && existing.origin !== 'system') return { key, outcome: 'conflict' };
     const versions =
       existing === undefined ? [] : await this.repository.listVersions(tx, existing.id);
@@ -85,10 +88,13 @@ export class SystemFormSeeder {
     if (versions.some((version) => version.documentSha256 === hash)) {
       return { key, outcome: 'unchanged' };
     }
-    checkDefinition(document, earlierDefinitions(versions));
+    if (existing !== undefined) {
+      const earlier = await this.repository.listVersionDocuments(tx, existing.id);
+      checkDefinition(document, earlierDefinitions(earlier));
+    }
     const definition =
       existing ??
-      (await this.repository.insertSystemDefinition(tx, {
+      (await this.shipped.insertDefinition(tx, {
         tenantId: target.tenantId,
         ownerOrgId: target.hostOrgId,
         key,

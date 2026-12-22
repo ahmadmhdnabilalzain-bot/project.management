@@ -41,7 +41,7 @@ const seed = (documents?: readonly Readonly<Record<string, unknown>>[]) =>
   provider(SystemFormSeeder).seed({ tenantId: TENANT_A, hostOrgId: HOST_ORG }, documents);
 
 async function definitions(): Promise<Definition[]> {
-  return body<{ items: Definition[] }>(await send('GET', DEFINITIONS)).items;
+  return body<{ data: Definition[] }>(await send('GET', DEFINITIONS)).data;
 }
 
 async function versionsOf(key: string): Promise<Definition['versions']> {
@@ -66,9 +66,9 @@ describe('seeding the shipped checklists', () => {
     expect(shipped.map((item) => [item.origin, item.ownerIsHost])).toEqual(
       KEYS.map(() => ['system', true]),
     );
-    const used = body<{ items: { key: string }[] }>(
+    const used = body<{ data: { key: string }[] }>(
       await send('GET', `/api/v1/projects/${PROJECT}/forms`),
-    ).items.map((item) => item.key);
+    ).data.map((item) => item.key);
     expect(used).toEqual(expect.arrayContaining(KEYS));
   });
 
@@ -100,6 +100,18 @@ describe('seeding the shipped checklists', () => {
 
     expect([changed.versions, again.versions, older.versions]).toEqual([1, 0, 0]);
     expect((await versionsOf(first.key)).map((version) => version.number)).toEqual([2, 1]);
+  });
+
+  it('refuses a change that gives a field key another meaning', async () => {
+    await seed();
+    const [details, ...rest] = first.sections;
+    const retyped = details?.fields.map((field) =>
+      field.key === 'inspected_on' ? { ...field, type: 'text' } : field,
+    );
+
+    await expect(
+      seed([{ ...first, sections: [{ ...details, fields: retyped }, ...rest] }]),
+    ).rejects.toThrow();
   });
 
   it('does not bring back a version the tenant retired', async () => {

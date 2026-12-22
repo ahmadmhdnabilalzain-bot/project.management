@@ -10,11 +10,32 @@ import { SYSTEM_CHECKLISTS } from './system-checklists.js';
 
 const guard = new MoneyGuard({ warn: () => undefined });
 
+/** Every `title` and `label` anywhere in a document: what a person reads on the form. */
+function titlesAndLabels(value: unknown): unknown[] {
+  if (typeof value !== 'object' || value === null) return [];
+  return Object.entries(value).flatMap(([name, child]: [string, unknown]) =>
+    name === 'title' || name === 'label' ? [child] : titlesAndLabels(child),
+  );
+}
+
 describe.each(SYSTEM_CHECKLISTS.map((document) => [document.key, document] as const))(
   'the shipped checklist %s',
   (_key, document) => {
     it('would be accepted as a draft and published', () => {
       expect(() => checkDefinition(parseDraftDocument(document), [])).not.toThrow();
+    });
+
+    it('gives every title and label in English and in Arabic', () => {
+      const shown = titlesAndLabels(document);
+
+      // The document itself, its three sections, and at least the six checks of a list.
+      expect(shown.length).toBeGreaterThan(9);
+      for (const value of shown) {
+        expect(value).toEqual({
+          en: expect.stringMatching(/^[^\u0600-\u06FF]+$/) as string,
+          ar: expect.stringMatching(/[\u0600-\u06FF]/) as string,
+        });
+      }
     });
 
     it('reads as free of amounts', () => {
