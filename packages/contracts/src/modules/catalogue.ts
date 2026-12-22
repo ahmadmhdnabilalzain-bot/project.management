@@ -105,6 +105,22 @@ export const PRODUCT_MODULES = {
     resources: ['itp', 'mir', 'ncr', 'snag', 'wir'],
     recordTypes: ['capa', 'mir', 'ncr', 'snag', 'wir'],
   },
+  'staff-documents': {
+    kind: 'switchable',
+    requires: [],
+    resources: [
+      'company_document',
+      'compliance_settings',
+      'compliance_status',
+      'document_requirement',
+      'document_type',
+      'expiry_watch',
+      'person_certificate',
+      'person_document',
+      'pro_case',
+    ],
+    recordTypes: [],
+  },
   tenancy: core('Organisations, users and project membership: nothing works without them.'),
   workflow: core('Platform: every approval runs on it.'),
 } as const satisfies Readonly<Record<string, ProductModule>>;

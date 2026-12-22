@@ -1,0 +1,368 @@
+{
+  "catalogueVersion": 1,
+  "rows": [
+    {
+      "code": "project_director",
+      "nameEn": "Project director",
+      "nameAr": "مدير المشاريع",
+      "departmentCode": "management",
+      "tier": "management",
+      "partyTypes": [
+        "main_contractor",
+        "enabling_contractor",
+        "lead_consultant",
+        "mep_consultant",
+        "supervision_consultant",
+        "pmc"
+      ],
+      "position": null,
+      "sortOrder": 10
+    },
+    {
+      "code": "project_manager",
+      "nameEn": "Project manager",
+      "nameAr": "مدير المشروع",
+      "departmentCode": "management",
+      "tier": "management",
+      "partyTypes": [
+        "main_contractor",
+        "enabling_contractor",
+        "nominated_subcontractor",
+        "domestic_subcontractor",
+        "pmc"
+      ],
+      "position": "project_manager",
+      "sortOrder": 20
+    },
+    {
+      "code": "project_engineer",
+      "nameEn": "Project engineer",
+      "nameAr": "مهندس المشروع",
+      "departmentCode": "engineering",
+      "tier": "engineer",
+      "partyTypes": [
+        "main_contractor",
+        "enabling_contractor",
+        "nominated_subcontractor",
+        "domestic_subcontractor",
+        "lead_consultant",
+        "mep_consultant",
+        "supervision_consultant"
+      ],
+      "position": "project_engineer",
+      "sortOrder": 30
+    },
+    {
+      "code": "site_engineer",
+      "nameEn": "Site engineer",
+      "nameAr": "مهندس الموقع",
+      "departmentCode": "engineering",
+      "tier": "engineer",
+      "partyTypes": [
+        "main_contractor",
+        "enabling_contractor",
+        "nominated_subcontractor",
+        "domestic_subcontractor",
+        "lead_consultant",
+        "mep_consultant",
+        "supervision_consultant"
+      ],
+      "position": "site_engineer",
+      "sortOrder": 40
+    },
+    {
+      "code": "mep_engineer",
+      "nameEn": "MEP engineer",
+      "nameAr": "مهندس الأعمال الكهروميكانيكية",
+      "departmentCode": "mep",
+      "tier": "engineer",
+      "partyTypes": ["nominated_subcontractor", "domestic_subcontractor", "mep_consultant"],
+      "position": "mep_engineer",
+      "sortOrder": 50
+    },
+    {
+      "code": "qa_qc_engineer",
+      "nameEn": "QA/QC engineer",
+      "nameAr": "مهندس ضبط وتوكيد الجودة",
+      "departmentCode": "quality",
+      "tier": "engineer",
+      "partyTypes": [
+        "main_contractor",
+        "enabling_contractor",
+        "nominated_subcontractor",
+        "domestic_subcontractor"
+      ],
+      "position": "qa_qc",
+      "sortOrder": 60
+    },
+    {
+      "code": "qa_qc_manager",
+      "nameEn": "QA/QC manager",
+      "nameAr": "مدير ضبط وتوكيد الجودة",
+      "departmentCode": "quality",
+      "tier": "management",
+      "partyTypes": ["main_contractor", "enabling_contractor"],
+      "position": "qa_qc",
+      "sortOrder": 70
+    },
+    {
+      "code": "hse_manager",
+      "nameEn": "HSE manager",
+      "nameAr": "مدير الصحة والسلامة والبيئة",
+      "departmentCode": "hse",
+      "tier": "management",
+      "partyTypes": ["main_contractor", "enabling_contractor"],
+      "position": "hse_manager",
+      "sortOrder": 80
+    },
+    {
+      "code": "hse_officer",
+      "nameEn": "HSE officer",
+      "nameAr": "ضابط الصحة والسلامة والبيئة",
+      "departmentCode": "hse",
+      "tier": "supervisor",
+      "partyTypes": [
+        "main_contractor",
+        "enabling_contractor",
+        "nominated_subcontractor",
+        "domestic_subcontractor"
+      ],
+      "position": "hse_officer",
+      "sortOrder": 90
+    },
+    {
+      "code": "surveyor",
+      "nameEn": "Surveyor",
+      "nameAr": "مساح",
+      "departmentCode": "engineering",
+      "tier": "engineer",
+      "partyTypes": [
+        "main_contractor",
+        "enabling_contractor",
+        "lead_consultant",
+        "mep_consultant",
+        "supervision_consultant"
+      ],
+      "position": "surveyor",
+      "sortOrder": 100
+    },
+    {
+      "code": "planner",
+      "nameEn": "Planning engineer",
+      "nameAr": "مهندس التخطيط",
+      "departmentCode": "planning",
+      "tier": "engineer",
+      "partyTypes": ["main_contractor", "enabling_contractor", "pmc"],
+      "position": "planner",
+      "sortOrder": 110
+    },
+    {
+      "code": "quantity_surveyor",
+      "nameEn": "Quantity surveyor",
+      "nameAr": "مساح الكميات",
+      "departmentCode": "commercial",
+      "tier": "engineer",
+      "partyTypes": [
+        "main_contractor",
+        "enabling_contractor",
+        "nominated_subcontractor",
+        "domestic_subcontractor",
+        "lead_consultant",
+        "mep_consultant",
+        "supervision_consultant",
+        "cost_consultant"
+      ],
+      "position": "quantity_surveyor",
+      "sortOrder": 120
+    },
+    {
+      "code": "document_controller",
+      "nameEn": "Document controller",
+      "nameAr": "مراقب المستندات",
+      "departmentCode": "administration",
+      "tier": "supervisor",
+      "partyTypes": [
+        "main_contractor",
+        "enabling_contractor",
+        "nominated_subcontractor",
+        "domestic_subcontractor",
+        "lead_consultant",
+        "mep_consultant",
+        "supervision_consultant",
+        "pmc"
+      ],
+      "position": "document_controller",
+      "sortOrder": 130
+    },
+    {
+      "code": "foreman",
+      "nameEn": "Foreman",
+      "nameAr": "ملاحظ العمال",
+      "departmentCode": "construction",
+      "tier": "supervisor",
+      "partyTypes": [
+        "main_contractor",
+        "enabling_contractor",
+        "nominated_subcontractor",
+        "domestic_subcontractor"
+      ],
+      "position": "foreman",
+      "sortOrder": 140
+    },
+    {
+      "code": "chargehand",
+      "nameEn": "Chargehand",
+      "nameAr": "رئيس مجموعة",
+      "departmentCode": "construction",
+      "tier": "trade",
+      "partyTypes": [
+        "main_contractor",
+        "enabling_contractor",
+        "nominated_subcontractor",
+        "domestic_subcontractor"
+      ],
+      "position": "chargehand",
+      "sortOrder": 150
+    },
+    {
+      "code": "crane_operator",
+      "nameEn": "Crane operator",
+      "nameAr": "مشغل رافعة",
+      "departmentCode": "plant",
+      "tier": "trade",
+      "partyTypes": [
+        "main_contractor",
+        "enabling_contractor",
+        "nominated_subcontractor",
+        "domestic_subcontractor"
+      ],
+      "position": "operator",
+      "sortOrder": 160
+    },
+    {
+      "code": "forklift_operator",
+      "nameEn": "Forklift operator",
+      "nameAr": "مشغل رافعة شوكية",
+      "departmentCode": "plant",
+      "tier": "trade",
+      "partyTypes": [
+        "main_contractor",
+        "enabling_contractor",
+        "nominated_subcontractor",
+        "domestic_subcontractor"
+      ],
+      "position": "operator",
+      "sortOrder": 170
+    },
+    {
+      "code": "mewp_operator",
+      "nameEn": "MEWP operator",
+      "nameAr": "مشغل منصة عمل مرتفعة",
+      "departmentCode": "plant",
+      "tier": "trade",
+      "partyTypes": [
+        "main_contractor",
+        "enabling_contractor",
+        "nominated_subcontractor",
+        "domestic_subcontractor"
+      ],
+      "position": "operator",
+      "sortOrder": 180
+    },
+    {
+      "code": "rigger",
+      "nameEn": "Rigger and signalman",
+      "nameAr": "عامل ربط الأحمال والإشارة",
+      "departmentCode": "plant",
+      "tier": "trade",
+      "partyTypes": [
+        "main_contractor",
+        "enabling_contractor",
+        "nominated_subcontractor",
+        "domestic_subcontractor"
+      ],
+      "position": "rigger_signalman",
+      "sortOrder": 190
+    },
+    {
+      "code": "scaffolder",
+      "nameEn": "Scaffolder",
+      "nameAr": "فني سقالات",
+      "departmentCode": "construction",
+      "tier": "trade",
+      "partyTypes": ["nominated_subcontractor", "domestic_subcontractor"],
+      "position": "scaffolder",
+      "sortOrder": 200
+    },
+    {
+      "code": "electrician",
+      "nameEn": "Electrician",
+      "nameAr": "فني كهرباء",
+      "departmentCode": "mep",
+      "tier": "trade",
+      "partyTypes": ["nominated_subcontractor", "domestic_subcontractor"],
+      "position": "electrician",
+      "sortOrder": 210
+    },
+    {
+      "code": "plumber",
+      "nameEn": "Plumber",
+      "nameAr": "سباك",
+      "departmentCode": "mep",
+      "tier": "trade",
+      "partyTypes": ["nominated_subcontractor", "domestic_subcontractor"],
+      "position": "plumber",
+      "sortOrder": 220
+    },
+    {
+      "code": "hvac_technician",
+      "nameEn": "HVAC technician",
+      "nameAr": "فني تكييف",
+      "departmentCode": "mep",
+      "tier": "trade",
+      "partyTypes": ["nominated_subcontractor", "domestic_subcontractor"],
+      "position": "hvac_technician",
+      "sortOrder": 230
+    },
+    {
+      "code": "fire_technician",
+      "nameEn": "Fire technician",
+      "nameAr": "فني أنظمة الحريق",
+      "departmentCode": "mep",
+      "tier": "trade",
+      "partyTypes": ["nominated_subcontractor", "domestic_subcontractor"],
+      "position": "fire_technician",
+      "sortOrder": 240
+    },
+    {
+      "code": "labourer",
+      "nameEn": "Labourer",
+      "nameAr": "عامل",
+      "departmentCode": "construction",
+      "tier": "labour",
+      "partyTypes": [
+        "main_contractor",
+        "enabling_contractor",
+        "nominated_subcontractor",
+        "domestic_subcontractor"
+      ],
+      "position": "labourer",
+      "sortOrder": 250
+    },
+    {
+      "code": "driver",
+      "nameEn": "Driver",
+      "nameAr": "سائق",
+      "departmentCode": "logistics",
+      "tier": "trade",
+      "partyTypes": [
+        "main_contractor",
+        "enabling_contractor",
+        "nominated_subcontractor",
+        "domestic_subcontractor"
+      ],
+      "position": "driver",
+      "sortOrder": 260
+    }
+  ]
+}
