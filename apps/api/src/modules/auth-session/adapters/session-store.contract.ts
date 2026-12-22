@@ -47,6 +47,17 @@ export function sessionStoreContract(
         expect(await store.get(key)).toBe('first');
       }));
 
+    it('replaceIfUnchanged writes only over the value the caller read', () =>
+      withStore(async (store, now) => {
+        const key = unique('k');
+        expect(await store.replaceIfUnchanged(key, 'a', 'b', now() + 60_000)).toBe(false);
+        await store.put(key, 'a', now() + 60_000);
+        expect(await store.replaceIfUnchanged(key, 'stale', 'b', now() + 60_000)).toBe(false);
+        expect(await store.get(key)).toBe('a');
+        expect(await store.replaceIfUnchanged(key, 'a', 'b', now() + 60_000)).toBe(true);
+        expect(await store.get(key)).toBe('b');
+      }));
+
     it('replaceIfExists never resurrects a deleted key', () =>
       withStore(async (store, now) => {
         const key = unique('k');

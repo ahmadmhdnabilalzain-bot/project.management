@@ -104,3 +104,11 @@ if (state === 'flag') for (const details of all('.why')) details.open = true;
 
 // After the decision nothing is editable, so no comment is shown as being worked on.
 if (state === 'stamped') for (const el of all('.comment')) el.classList.remove('active');
+
+// A control that leads to another screen, keeping language and theme.
+for (const el of all('[data-href]')) {
+  el.addEventListener('click', () => {
+    params.delete('state');
+    location.href = `${el.dataset.href}?${params}`;
+  });
+}

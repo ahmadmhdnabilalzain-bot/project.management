@@ -50,19 +50,42 @@ export function readCoverage(font: Uint8Array): Range[] {
   throw new Error('Font has no Unicode cmap of format 4 or 12');
 }
 
-// Line breaks, joiners and direction marks have no glyph of their own.
-const INVISIBLE = /[\n\u200b-\u200f]/u;
+// Line breaks, joiners, direction marks and variation selectors have no glyph of their own.
+const INVISIBLE = /[\n\u200b-\u200f\p{Variation_Selector}]/u;
 
-/** Field paths holding at least one character that no font covers. Values are never returned. */
+/**
+ * Letters the fonts can draw in parts but not archive: the drawn glyph has no Unicode value,
+ * and the PDF/A conversion fails without saying why. They are compared composed (NFC), so the
+ * same letter typed as a base and a mark is found too.
+ */
+const UNARCHIVABLE: ReadonlySet<number> = new Set([0x1e7, 0x1f5, 0x1e21]);
+
+export interface GlyphGap {
+  /** Path of the field that holds the character. */
+  readonly field: string;
+  readonly codePoint: number;
+}
+
+export function covers(font: readonly Range[], codePoint: number): boolean {
+  return font.some(([first, last]) => codePoint >= first && codePoint <= last);
+}
+
+/**
+ * Each character no font covers, once per field. The field's value is never returned: the
+ * code point is enough to find it, and says nothing else about a person's text.
+ */
 export function findGlyphGaps(
   textFields: Readonly<Record<string, string>>,
   coverage: readonly (readonly Range[])[],
-): string[] {
-  const covered = (codePoint: number): boolean =>
-    coverage.some((font) => font.some(([first, last]) => codePoint >= first && codePoint <= last));
-  return Object.entries(textFields)
-    .filter(([, value]) =>
-      Array.from(value).some((char) => !INVISIBLE.test(char) && !covered(char.codePointAt(0) ?? 0)),
-    )
-    .map(([path]) => path);
+): GlyphGap[] {
+  return Object.entries(textFields).flatMap(([field, value]) =>
+    [...new Set(value.normalize('NFC'))]
+      .filter((char) => !INVISIBLE.test(char))
+      .map((char) => char.codePointAt(0) ?? 0)
+      .filter(
+        (codePoint) =>
+          UNARCHIVABLE.has(codePoint) || !coverage.some((font) => covers(font, codePoint)),
+      )
+      .map((codePoint) => ({ field, codePoint })),
+  );
 }

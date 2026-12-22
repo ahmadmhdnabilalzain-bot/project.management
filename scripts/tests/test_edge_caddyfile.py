@@ -129,7 +129,11 @@ class WebEdge(unittest.TestCase):
                     response = error
                 with response:
                     self.assertEqual(response.headers.get("X-Content-Type-Options"), "nosniff")
-                    self.assertIn("default-src 'none'", response.headers.get("Content-Security-Policy", ""))
+                    policy = response.headers.get("Content-Security-Policy", "")
+                    self.assertIn("default-src 'none'", policy)
+                    # Sign-in runs on the server: the page calls its own origin only.
+                    self.assertIn("connect-src 'self';", policy)
+                    self.assertIn("form-action 'self';", policy)
 
 
 if __name__ == "__main__":

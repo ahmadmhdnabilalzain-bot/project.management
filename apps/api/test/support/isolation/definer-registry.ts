@@ -53,6 +53,28 @@ export const DEFINER_REGISTRY: readonly DefinerEntry[] = [
       "ADR-0014 D7: closes the work items of a step, within the transaction's tenant and project only.",
   },
   {
+    signature: 'public.installation_refuse_second_tenant()',
+    owner: 'pm_installation_definer',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_migrator'],
+    reason:
+      'L-059: trigger on tenants that refuses a second one. It counts every tenant through the policy installation_count (USING true, this role only, column id only) and locks the setting row.',
+  },
+  {
+    signature: 'public.installation_tenant_state()',
+    owner: 'pm_installation_definer',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_app', 'pm_migrator', 'pm_relay'],
+    reason: 'L-059 startup guard: says none, one or many, never an id or a name.',
+  },
+  {
+    signature: 'public.installation_allows_many_tenants()',
+    owner: 'pm_installation_definer',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_app', 'pm_migrator', 'pm_relay'],
+    reason: 'L-059 startup guard: says whether the database would accept a second tenant.',
+  },
+  {
     signature: 'pm_grants.grant_record_access(text, uuid, uuid, text)',
     owner: 'pm_grant_definer',
     // pm_migrator is a member of the owner, so that later migrations can change the function.

@@ -30,18 +30,18 @@
       "name": "Project Management web app (demo)",
       "enabled": true,
       "protocol": "openid-connect",
-      "publicClient": true,
+      "publicClient": false,
+      "secret": "${DEMO_OIDC_CLIENT_SECRET}",
       "standardFlowEnabled": true,
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": false,
       "rootUrl": "${DEMO_WEB_ORIGIN}",
       "baseUrl": "/",
-      "redirectUris": ["${DEMO_WEB_ORIGIN}/"],
-      "webOrigins": ["${DEMO_WEB_ORIGIN}"],
+      "redirectUris": ["${DEMO_WEB_ORIGIN}/api/auth/callback"],
+      "webOrigins": [],
       "attributes": {
-        "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "${DEMO_WEB_ORIGIN}/"
+        "pkce.code.challenge.method": "S256"
       }
     }
   ],

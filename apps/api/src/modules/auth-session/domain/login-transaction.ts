@@ -8,6 +8,8 @@ export const loginTransactionSchema = z.object({
   returnTo: z.string().startsWith('/'),
   createdAt: z.number().int().nonnegative(),
   ipHash: z.string(),
+  /** Hash of the session this sign-in replaces. */
+  replaces: z.string().optional(),
 });
 export type LoginTransaction = z.infer<typeof loginTransactionSchema>;
 

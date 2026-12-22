@@ -6,7 +6,7 @@ import { fromRepository, processModuleSwitches } from './client-folder-config.js
 import { ConfigValidationError, loadConfig } from './load-config.js';
 
 const environment = {
-  DATABASE_URL: 'postgres://pm_app:pw@localhost:5432/pm',
+  DATABASE_URL: 'postgres://pm_app:pw-fixture@localhost:5432/pm',
   DEPLOYMENT_PROFILE: 'local',
 } as const;
 

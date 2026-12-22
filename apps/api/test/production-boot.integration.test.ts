@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/bootstrap/create-app.js';
 import { loadConfig } from '../src/config/index.js';
 import {
@@ -7,12 +7,19 @@ import {
   startPostgres,
   startValkey,
 } from './support/infrastructure.js';
+import { TEST_INSTALLATION } from './support/installation-identity.js';
+import { installationDriver } from './support/installation.js';
 import { type OpenBaoFixture, startOpenBao } from './support/openbao.js';
 
 /**
  * The API starts in the production profile, with every production check in force, using the key
  * store for session keys and person data keys (what a client installation needs).
  */
+
+vi.mock(
+  '../src/modules/attachments/scan/create-virus-scanner.js',
+  () => import('./support/scanner-factory-stub.js'),
+);
 
 /** Test-only, replacing the development password that production refuses. */
 const DB_PASSWORD = 'throwaway-test-only';
@@ -24,6 +31,8 @@ let bao: OpenBaoFixture;
 beforeAll(async () => {
   [postgres, valkey, bao] = await Promise.all([startPostgres(), startValkey(), startOpenBao()]);
   await postgres.adminPool.query(`alter role pm_app password '${DB_PASSWORD}'`);
+  // The harness lets its databases take many tenants; a client installation does not (L-059).
+  await installationDriver(() => postgres.adminPool).reset();
 });
 
 afterAll(async () => {
@@ -36,6 +45,7 @@ const productionEnvironment = (): Record<string, string> => {
   return {
     NODE_ENV: 'production',
     DEPLOYMENT_PROFILE: 'production',
+    ...TEST_INSTALLATION,
     TELEMETRY_MODE: 'off',
     LOG_LEVEL: 'silent',
     DATABASE_URL: database.toString(),
@@ -78,7 +88,7 @@ describe('booting in the production profile', () => {
       const before = await ready();
       expect(before.json()).toEqual({
         status: 'ready',
-        checks: { database: 'up', keyStore: 'up' },
+        checks: { database: 'up', keyStore: 'up', installation: 'up' },
       });
 
       await bao.admin('PUT', 'sys/seal');
@@ -87,7 +97,7 @@ describe('booting in the production profile', () => {
       expect(sealed.statusCode).toBe(503);
       expect(sealed.json()).toEqual({
         status: 'not_ready',
-        checks: { database: 'up', keyStore: 'down' },
+        checks: { database: 'up', keyStore: 'down', installation: 'up' },
       });
     } finally {
       await app.close();

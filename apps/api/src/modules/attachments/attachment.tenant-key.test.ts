@@ -1,7 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { setup, uploaded } from '../../../test/support/attachment-service-context.js';
-import { callerA1, TENANT_B, UPLOADED_SHA256 } from '../../../test/support/attachments-fixtures.js';
-import { AttachmentKeyMismatchError, tenantOfKey } from './attachment.storage.js';
+import {
+  callerA1,
+  PROJECT_2,
+  TENANT_B,
+  UPLOADED_SHA256,
+} from '../../../test/support/attachments-fixtures.js';
+import { AttachmentKeyMismatchError, scopeOfKey } from './attachment.storage.js';
 
 const OTHER_ID = '6c3f9a52-1d4e-4b8a-9f27-0c5e8d7a1b23';
 const SIZE = 2048;
@@ -49,13 +54,32 @@ describe('a storage key of another tenant', () => {
 
   it('is recognised from every layout an upload key can have', () => {
     const keys = [
-      `pending/${TENANT_B}/${OTHER_ID}`,
-      `t/${TENANT_B}/pending/${OTHER_ID}`,
-      `t/${TENANT_B}/stored/${OTHER_ID}`,
+      `pending/${TENANT_B}/${PROJECT_2}/${OTHER_ID}`,
+      `t/${TENANT_B}/${PROJECT_2}/stored/${OTHER_ID}`,
     ];
+    const scope = { tenantId: TENANT_B, projectId: PROJECT_2 };
 
-    expect(keys.map(tenantOfKey)).toEqual([TENANT_B, TENANT_B, TENANT_B]);
-    expect(tenantOfKey(`pending/${TENANT_B}/../${OTHER_ID}`)).toBeUndefined();
-    expect(tenantOfKey(`t/${TENANT_B}/exports/${OTHER_ID}`)).toBeUndefined();
+    expect(keys.map(scopeOfKey)).toEqual([scope, scope]);
+    expect(scopeOfKey(`pending/${TENANT_B}/${PROJECT_2}/../${OTHER_ID}`)).toBeUndefined();
+    expect(scopeOfKey(`t/${TENANT_B}/${PROJECT_2}/exports/${OTHER_ID}`)).toBeUndefined();
+    expect(scopeOfKey(`pending/${TENANT_B}/${OTHER_ID}`)).toBeUndefined();
+  });
+});
+
+describe('a storage key of another project', () => {
+  it('is never signed for download', async () => {
+    const context = setup();
+    const attachment = await uploaded(context);
+    context.repository.rows.set(attachment.id, {
+      ...attachment,
+      status: 'clean',
+      storageKey: attachment.storageKey.replace(callerA1.projectId, PROJECT_2),
+    });
+    const presign = vi.spyOn(context.memory, 'presignGet');
+
+    await expect(context.service.requestDownload(callerA1, attachment.id)).rejects.toBeInstanceOf(
+      AttachmentKeyMismatchError,
+    );
+    expect(presign).not.toHaveBeenCalled();
   });
 });

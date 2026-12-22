@@ -283,9 +283,9 @@ describe('tenancy services against the real database', () => {
     const role = await membersService().assignRole(contextA, {
       projectMemberId: member.id,
       roleKey: 'foreman',
-      abacConditions: { A3: 'MEP' },
+      abacConditions: { disciplines: ['MEP'], locations: 'all' },
     });
-    expect(role.abacConditions).toEqual({ A3: 'MEP' });
+    expect(role.abacConditions).toEqual({ disciplines: ['MEP'], locations: 'all' });
 
     await expect(
       membersService().addMember(contextA, { participantId: participant.id, userId: A.otherUser }),

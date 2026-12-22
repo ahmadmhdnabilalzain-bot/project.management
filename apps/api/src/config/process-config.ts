@@ -5,20 +5,32 @@
  * and the rule, never the value.
  */
 import type { ModuleSwitches } from '@pm/contracts';
+import { loadClientSettings } from '@pm/client-config';
 import { z } from 'zod';
+import { registerSensitiveEnvironment } from '../platform/redaction/registered-values.js';
 import {
   blankToUndefined,
   checkProductionConnection,
   checkProductionProfile,
   checkRelayLease,
+  checkUrlPassword,
   DEPLOYMENT_PROFILES,
   type DeploymentProfile,
   effectiveProfile,
   integerVariable,
   LOG_LEVELS,
 } from './app-config.js';
+import {
+  type InstallationIdentity,
+  checkInstallationEnv,
+  installationEnvShape,
+} from './installation-config.js';
 import { ConfigValidationError } from './load-config.js';
-import { processModuleSwitches } from './client-folder-config.js';
+import {
+  installationFor,
+  processModuleSwitches,
+  readingClientFolder,
+} from './client-folder-config.js';
 import { moduleSwitchEnvShape } from './module-switch-config.js';
 import { checkTelemetryEnv, telemetryEnvShape, toTelemetryConfig } from './telemetry-config.js';
 
@@ -28,10 +40,12 @@ const requiredText = z.string().trim().min(1);
 const databaseUrl = z.url({ protocol: /^postgres(ql)?$/ });
 
 const commonShape = {
+  /** Declared only to be refused. */
+  DATABASE_MIGRATION_URL: z.string().optional(),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   DEPLOYMENT_PROFILE: z.enum(DEPLOYMENT_PROFILES).optional(),
   LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
-  APP_VERSION: z.string().min(1).default('0.0.0-dev'),
+  ...installationEnvShape,
   HOST: z.string().min(1).default('0.0.0.0'),
   VALKEY_URL: z.url({ protocol: /^rediss?$/ }),
   DATABASE_CONNECT_TIMEOUT_MS: integerVariable(100, 60_000).default(5_000),
@@ -46,6 +60,8 @@ const commonShape = {
 };
 
 const relayShape = {
+  /** Declared only to be refused: the worker's login. */
+  DATABASE_URL: z.string().optional(),
   ...commonShape,
   EVENTS_RELAY_HEALTH_PORT: integerVariable(0, 65535).default(3001),
   EVENTS_RELAY_DATABASE_URL: databaseUrl,
@@ -98,15 +114,24 @@ const workerShape = {
 type CommonEnv = z.infer<z.ZodObject<typeof commonShape>>;
 
 function checkCommon(env: CommonEnv, context: z.core.$RefinementCtx): void {
+  // The migration owner's login belongs to the pre-deploy migration only.
+  refuseLogin(env, 'DATABASE_MIGRATION_URL', env.DATABASE_MIGRATION_URL, context);
   checkTelemetryEnv(env, effectiveProfile(env), context);
   checkProductionProfile(env, context);
+  checkInstallationEnv(env, effectiveProfile(env), context);
+  if (effectiveProfile(env) === 'production') {
+    checkUrlPassword('VALKEY_URL', env.VALKEY_URL, context);
+  }
 }
 
-const isStrict = (env: CommonEnv): boolean =>
+/** The part of a process environment that decides how strictly a login is checked. */
+type ProfileEnv = Pick<CommonEnv, 'NODE_ENV' | 'DEPLOYMENT_PROFILE'>;
+
+const isStrict = (env: ProfileEnv): boolean =>
   env.NODE_ENV === 'production' || effectiveProfile(env) !== 'local';
 
 function checkLogin(
-  env: CommonEnv,
+  env: ProfileEnv,
   variable: string,
   url: string,
   context: z.core.$RefinementCtx,
@@ -115,10 +140,30 @@ function checkLogin(
   if (isStrict(env) && URL.canParse(url)) {
     checkProductionConnection(variable, new URL(url), context);
   }
+  if (effectiveProfile(env) === 'production') {
+    checkUrlPassword(variable, url, context);
+  }
+}
+
+/** As in the API: outside the local profile a process is handed only the logins it uses. */
+function refuseLogin(
+  env: CommonEnv,
+  variable: string,
+  value: string | undefined,
+  context: z.core.$RefinementCtx,
+): void {
+  if (isStrict(env) && value !== undefined) {
+    context.addIssue({
+      code: 'custom',
+      path: [variable],
+      message: 'is a login this process must not have; remove it from its environment',
+    });
+  }
 }
 
 const relaySchema = z.object(relayShape).superRefine((env, context) => {
   checkCommon(env, context);
+  refuseLogin(env, 'DATABASE_URL', env.DATABASE_URL, context);
   checkLogin(env, 'EVENTS_RELAY_DATABASE_URL', env.EVENTS_RELAY_DATABASE_URL, context);
   checkRelayLease(env, context);
 });
@@ -128,8 +173,7 @@ const workerSchema = z.object(workerShape).superRefine((env, context) => {
   checkLogin(env, 'DATABASE_URL', env.DATABASE_URL, context);
 });
 
-export interface ProcessConfig {
-  readonly version: string;
+export interface ProcessConfig extends InstallationIdentity {
   readonly nodeEnv: CommonEnv['NODE_ENV'];
   readonly isProduction: boolean;
   readonly deploymentProfile: DeploymentProfile;
@@ -194,8 +238,9 @@ function toProcess(
   healthPort: number,
 ): ProcessConfig {
   const profile = effectiveProfile(env);
+  const folderSlug = readingClientFolder(environment, loadClientSettings).client?.slug;
   return {
-    version: env.APP_VERSION,
+    ...installationFor(env, profile, folderSlug),
     nodeEnv: env.NODE_ENV,
     isProduction: env.NODE_ENV === 'production',
     deploymentProfile: profile,
@@ -270,11 +315,77 @@ export function loadWorkerConfig(
     ...toProcess(environment, env, env.DATABASE_URL, env.EVENTS_WORKER_HEALTH_PORT),
     serviceName: 'worker',
     verifyKeys: env.EVENTS_VERIFY_PUBLIC_KEYS,
-    relay: withRelay ? loadRelayConfig(environment) : null,
+    // One demo process holds both logins: the relay's loader must not see the worker's.
+    relay: withRelay ? loadRelayConfig({ ...environment, DATABASE_URL: undefined }) : null,
   };
 }
 
-export const loadRelayConfigFromProcess = (): RelayConfig => loadRelayConfig(process.env);
-export const loadWorkerConfigFromProcess = (options: {
+const sweeperSchema = z
+  .object({
+    NODE_ENV: commonShape.NODE_ENV,
+    DEPLOYMENT_PROFILE: commonShape.DEPLOYMENT_PROFILE,
+    LOG_LEVEL: commonShape.LOG_LEVEL,
+    ...installationEnvShape,
+    DATABASE_CONNECT_TIMEOUT_MS: commonShape.DATABASE_CONNECT_TIMEOUT_MS,
+    DATABASE_STATEMENT_TIMEOUT_MS: commonShape.DATABASE_STATEMENT_TIMEOUT_MS,
+    /** Connection of the sweeper's own database role (`pm_attachment_sweeper`). */
+    ATTACHMENT_SWEEPER_DATABASE_URL: databaseUrl,
+    ATTACHMENT_SWEEPER_BATCH_SIZE: integerVariable(1, 1_000).default(100),
+    /** An upload never confirmed after this long is abandoned (ADR-0007 slice 2). */
+    ATTACHMENT_PENDING_MAX_AGE_SECONDS: integerVariable(600, 2_592_000).default(86_400),
+  })
+  .superRefine((env, context) => {
+    checkProductionProfile(env, context);
+    checkInstallationEnv(env, effectiveProfile(env), context);
+    checkLogin(
+      env,
+      'ATTACHMENT_SWEEPER_DATABASE_URL',
+      env.ATTACHMENT_SWEEPER_DATABASE_URL,
+      context,
+    );
+  });
+
+/** The abandoned-upload sweeper asks only for its own login: no API database, no object storage. */
+export interface SweeperConfig extends InstallationIdentity {
+  readonly logLevel: CommonEnv['LOG_LEVEL'];
+  readonly database: {
+    readonly url: string;
+    readonly connectTimeoutMs: number;
+    readonly statementTimeoutMs: number;
+  };
+  readonly pendingMaxAgeSeconds: number;
+  readonly batchSize: number;
+}
+
+export function loadSweeperConfig(environment: Environment): SweeperConfig {
+  const env = parse(sweeperSchema, environment);
+  const folderSlug = readingClientFolder(environment, loadClientSettings).client?.slug;
+  return {
+    ...installationFor(env, effectiveProfile(env), folderSlug),
+    logLevel: env.LOG_LEVEL,
+    database: {
+      url: env.ATTACHMENT_SWEEPER_DATABASE_URL,
+      connectTimeoutMs: env.DATABASE_CONNECT_TIMEOUT_MS,
+      statementTimeoutMs: env.DATABASE_STATEMENT_TIMEOUT_MS,
+    },
+    pendingMaxAgeSeconds: env.ATTACHMENT_PENDING_MAX_AGE_SECONDS,
+    batchSize: env.ATTACHMENT_SWEEPER_BATCH_SIZE,
+  };
+}
+
+export function loadSweeperConfigFromProcess(): SweeperConfig {
+  registerSensitiveEnvironment(process.env);
+  return loadSweeperConfig(process.env);
+}
+
+export function loadRelayConfigFromProcess(): RelayConfig {
+  registerSensitiveEnvironment(process.env);
+  return loadRelayConfig(process.env);
+}
+
+export function loadWorkerConfigFromProcess(options: {
   readonly withRelay: boolean;
-}): WorkerConfig => loadWorkerConfig(process.env, options);
+}): WorkerConfig {
+  registerSensitiveEnvironment(process.env);
+  return loadWorkerConfig(process.env, options);
+}
