@@ -28,6 +28,10 @@ const WITH_SCOPE_CALLERS = [
   // Tenant and project of an appointment already read under the tenant, no party binding: a
   // change of status may meet a stage guard, which writes the project's stage history.
   'modules/tenancy/services/participant.service.ts',
+  // The project-stage routes and the idempotency key row of a project command: tenant and project
+  // of the route the guard allowed, no party binding.
+  'platform/idempotency/idempotency.service.ts',
+  'platform/project-stages/project-stage.service.ts',
   // One person's feed: binds the principal's organisation and own user key (see below).
   'modules/platform/notifications/feed/notification-feed.ts',
   'modules/platform/workflow/timer-sweeper.ts',
