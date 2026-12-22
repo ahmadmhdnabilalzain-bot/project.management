@@ -28,9 +28,9 @@ import { RequestValidationError } from '../../platform/errors/request-validation
 import { Route } from '../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
 import { ContractRegisterService } from './contract-register.service.js';
-import { ContractCommands, type ContractCommandResult } from './contract.commands.js';
+import { ContractCommands } from './contract.commands.js';
 import { atCommit } from './contract-errors.js';
-import { contractRequest } from './contract.http.js';
+import { contractRequest, send } from './contract.http.js';
 
 const idPipe = new ZodValidationPipe(z.uuid());
 
@@ -43,13 +43,6 @@ function decodeCursor(cursor: string): string {
     throw new RequestValidationError([{ path: 'cursor', message: 'Not a cursor of this list.' }]);
   }
   return reference;
-}
-
-function send(reply: FastifyReply, { response, replayed }: ContractCommandResult): unknown {
-  reply.status(response.status);
-  reply.headers(response.headers);
-  if (replayed) reply.header('idempotent-replayed', 'true');
-  return response.body;
 }
 
 /** HTTP transport of the register: headers and parties. No amount travels here. */

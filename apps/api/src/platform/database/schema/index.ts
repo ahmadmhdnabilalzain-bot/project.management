@@ -85,6 +85,7 @@ export {
 export { prvSignatureDetail } from '../../../modules/signatures/signature-detail.schema.js';
 export { recordPartyGrant } from '../../grants/record-party-grant.schema.js';
 export { blockers, blockerUpdates } from './blockers.js';
+export { grtDocumentJobs } from '../../documents/jobs/document-job.schema.js';
 export * from '../../../modules/platform/workflow/persistence/schema/index.js';
 export { authorityRequirements } from '../../../modules/authority-approvals/authority-requirements.schema.js';
 export {
@@ -100,6 +101,7 @@ export {
   contractParty,
   contractPartyAuthority,
 } from '../../../modules/contracts/persistence/schema.js';
+export { contractDateEntries } from '../../../modules/contracts/persistence/date-schema.js';
 export {
   FORM_DEFINITION_ORIGINS,
   FORM_VERSION_STATUSES,
@@ -114,6 +116,10 @@ export {
   documentTypes,
   staffRoles,
 } from '../../../modules/staff-documents/staff-documents.schema.js';
+export {
+  drawingRevisions,
+  drawings,
+} from '../../../modules/document-control/register/drawings.schema.js';
 export {
   RESPONSIBILITY_KINDS,
   RESPONSIBILITY_STATUSES,

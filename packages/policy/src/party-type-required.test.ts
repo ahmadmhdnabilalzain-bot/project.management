@@ -97,7 +97,6 @@ describe('party types the spec narrows', () => {
       'developer',
       'lead_consultant',
       'main_contractor',
-      'mep_consultant',
       'pmc',
     ]);
   });

@@ -69,6 +69,11 @@ database:
 objectStorage:
   # -- S3 API endpoint URL. Leave empty for AWS S3 (the SDK picks the regional endpoint).
   endpoint: ""
+  # -- The origin browsers use to read files, i.e. the origin of the signed links, for the web
+  # app's content security policy: e.g. https://files.client.example. One origin, no wildcard, no
+  # path. With virtual-hosted addressing it includes the bucket. Empty: no file opens in the app.
+  # The bucket also needs the CORS rule in infra/storage/cors.template.json.
+  publicOrigin: ""
   # -- Bucket name. REQUIRED. The bucket needs object lock for the audit anchor (ADR-0012).
   bucket: ""
   # -- Region. REQUIRED (any non-empty value for providers that ignore it).

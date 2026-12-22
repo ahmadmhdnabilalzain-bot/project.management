@@ -69,11 +69,24 @@ export const invalidContractValue = (): ContractError =>
     'The currency is three capital letters and each amount is a whole number of minor units, 0 or more.',
   );
 
+export const staleContractDates = (): ContractError =>
+  new ContractError(
+    PROBLEM_CODES.staleVersion,
+    HTTP_CONFLICT,
+    'The completion date has changed. Read it again and retry.',
+  );
+
+/** The ledger's trigger: the entry does not continue the latest one. */
+export const isMovedChain = (error: unknown): boolean => postgresFields(error).code === '40001';
+
 const HINT_CODES: ReadonlySet<string> = new Set(Object.values(CONTRACT_PROBLEM_CODES));
 
 const CONSTRAINT_CODES: Readonly<Record<string, ContractProblemCode>> = {
   contract_commercial_aed_match: CONTRACT_PROBLEM_CODES.contractAedAmountMismatch,
   contract_reference_uq: CONTRACT_PROBLEM_CODES.contractReferenceTaken,
+  contract_reference_folded_uq: CONTRACT_PROBLEM_CODES.contractReferenceTaken,
+  contract_date_entries_eot_claim_uq: CONTRACT_PROBLEM_CODES.contractDateClaimApplied,
+  contract_date_entries_corrects_fk: CONTRACT_PROBLEM_CODES.contractDateCorrectionInvalid,
   contract_party_pk: CONTRACT_PROBLEM_CODES.contractPartyTaken,
   contract_party_contracting_uq: CONTRACT_PROBLEM_CODES.contractRoleConflict,
 };

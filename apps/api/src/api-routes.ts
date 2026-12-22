@@ -7,6 +7,9 @@ import {
   listContractPartiesRoute,
   listContractsRoute,
   putContractAuthorityRoute,
+  getProjectContractDatesRoute,
+  getContractDatesRoute,
+  appendContractDateRoute,
   putContractValueRoute,
   removeContractPartyRoute,
   updateContractRoute,
@@ -32,6 +35,9 @@ import {
   recordProgressEntryRoute,
   type RouteContract,
   verifyProgressEntryRoute,
+  getDrawingRevisionFileRoute,
+  getDrawingRoute,
+  listDrawingsRoute,
   getProgressOverviewRoute,
   listProgressNodesRoute,
 } from '@pm/contracts';
@@ -63,6 +69,14 @@ import {
   escalateBlockerRoute,
 } from './modules/blockers/blocker.contract.js';
 
+import {
+  createDrawingRoute,
+  createRevisionRoute,
+  publishRevisionRoute,
+  shareRevisionRoute,
+  withdrawRevisionRoute,
+  withdrawToWipRoute,
+} from './modules/document-control/register/drawing.contract.js';
 import {
   listNotificationsRoute,
   markAllReadRoute,
@@ -116,6 +130,15 @@ export const COMPANY_ROUTES: readonly RouteContract[] = [];
  */
 export const API_ROUTES: readonly RouteContract[] = [
   ...ALL_ROUTES,
+  createDrawingRoute,
+  listDrawingsRoute,
+  getDrawingRevisionFileRoute,
+  getDrawingRoute,
+  createRevisionRoute,
+  shareRevisionRoute,
+  withdrawToWipRoute,
+  publishRevisionRoute,
+  withdrawRevisionRoute,
   createAttachmentRoute,
   listAttachmentsRoute,
   completeAttachmentRoute,
@@ -199,4 +222,7 @@ export const API_ROUTES: readonly RouteContract[] = [
   putContractValueRoute,
   getContractAuthorityRoute,
   putContractAuthorityRoute,
+  getProjectContractDatesRoute,
+  getContractDatesRoute,
+  appendContractDateRoute,
 ];

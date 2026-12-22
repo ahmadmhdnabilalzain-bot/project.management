@@ -1,7 +1,7 @@
 import { forbidden, notFound } from '../../../platform/authz/authz-errors.js';
 import type { readProjectStage } from '../../../platform/authz/project-stage-reader.js';
 import { assertStageAllows } from '../../../platform/authz/stage-check.js';
-import { type ModuleSwitches, PROBLEM_CODES } from '@pm/contracts';
+import type { ModuleSwitches } from '@pm/contracts';
 import { decide, type Permission, type Principal } from '@pm/policy';
 import type { PinoLogger } from 'nestjs-pino';
 import { ModuleDisabledError } from '../../../platform/modules/module-disabled.error.js';
@@ -16,16 +16,6 @@ import type { TemplateRepository } from './persistence/template-repository.js';
 import type { ActorContext, ModuleRegistry } from './ports.js';
 import type { WorkflowEngineService } from './workflow-engine.service.js';
 
-/**
- * Outcomes that may not be recorded without a written reason. Nothing stores that text yet, so they
- * are refused rather than recorded without it (ADR-0014 D1 amendment).
- */
-const OUTCOMES_NEEDING_TEXT: ReadonlySet<WorkflowDecisionOutcome> = new Set([
-  'approved_with_comments',
-  'revise_and_resubmit',
-  'rejected',
-]);
-
 export interface StepDecisionRequest {
   readonly principal: Principal;
   readonly actor: ActorContext;
@@ -33,6 +23,7 @@ export interface StepDecisionRequest {
   readonly projectId: string;
   readonly stepId: string;
   readonly outcome: WorkflowDecisionOutcome;
+  readonly comment?: string | undefined;
   /** `If-Match`: the step `row_version` the caller last saw. */
   readonly expectedStepRowVersion: number;
   readonly signatureEventId?: string | undefined;
@@ -86,10 +77,7 @@ export class StepDecisionService {
         outcome: request.outcome,
         expectedStepRowVersion: request.expectedStepRowVersion,
         signatureEventId: request.signatureEventId,
-        // The engine asks after its own checks, so a decided step is reported as such first.
-        assertRecordable: () => {
-          assertReasonNotNeeded(request.outcome);
-        },
+        comment: request.comment,
       });
       return currentStep(decided.state, request.stepId);
     } catch (error) {
@@ -217,16 +205,6 @@ export class StepDecisionService {
       throw new Error(`Step ${stepKey} is not in template ${templateKey} v${String(version)}.`);
     }
     return definition;
-  }
-}
-
-function assertReasonNotNeeded(outcome: WorkflowDecisionOutcome): void {
-  if (OUTCOMES_NEEDING_TEXT.has(outcome)) {
-    throw new DomainError(
-      PROBLEM_CODES.decisionCommentUnavailable,
-      422,
-      'This outcome needs a written reason, and decision comments are not available yet.',
-    );
   }
 }
 

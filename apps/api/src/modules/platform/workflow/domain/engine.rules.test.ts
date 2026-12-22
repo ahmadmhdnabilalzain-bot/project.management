@@ -100,6 +100,8 @@ describe('decision checks and their order', () => {
         instanceId: state.id,
         stepId: target.id,
         cycle: 1,
+        actorOrganisationId: 'org-a',
+        outcome: 'approved',
       },
     ]);
   });
@@ -294,5 +296,43 @@ describe('parallel groups', () => {
       code: 'SEGREGATION_OF_DUTIES',
       params: { ruleKey: 'distinct_actors' },
     });
+  });
+});
+
+describe('an outcome that needs a reason', () => {
+  const flow = definition(
+    serial(step('review', { outcomes: ['approved', 'approved_with_comments', 'rejected'] })),
+  );
+  const options = { candidates: { review: ['checker'] } };
+
+  it.each(['approved_with_comments', 'rejected'] as const)(
+    'refuses %s without a comment',
+    async (outcome) => {
+      const opened = await start(flow, options);
+
+      await expect(
+        decide(
+          opened.state,
+          flow,
+          'review',
+          { actorId: 'checker', outcome, comment: undefined },
+          options,
+        ),
+      ).rejects.toMatchObject({ rule: 'DECISION_COMMENT_REQUIRED' });
+    },
+  );
+
+  it('keeps the comment on the decision', async () => {
+    const opened = await start(flow, options);
+
+    const decided = await decide(
+      opened.state,
+      flow,
+      'review',
+      { actorId: 'checker', outcome: 'rejected', comment: 'Wrong grid.' },
+      options,
+    );
+
+    expect(decided.state.decisions).toMatchObject([{ comment: 'Wrong grid.', hasText: true }]);
   });
 });

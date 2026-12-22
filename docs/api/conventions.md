@@ -329,7 +329,7 @@ Field errors: `path` is the dot-separated path in the request (`items.3.quantity
 
 | Code | Status | Meaning | Owner |
 | --- | --- | --- | --- |
-| `DECISION_COMMENT_UNAVAILABLE` | 422 | The outcome needs a written reason, and decision comments are not stored yet | ADR-0014 |
+| `DECISION_COMMENT_REQUIRED` | 422 | The outcome may not be recorded without a comment that says why | ADR-0014 |
 | `SEGREGATION_OF_DUTIES` | 422 | The same person may not take both parts of a maker-checker or approval pair | ADR-0014 |
 | `SIGNATURE_REQUIRED` | 422 | The action needs a signature that is not present | ADR-0014 |
 | `STAMP_NOT_CONFIGURED` | 422 | The organisation has no company stamp configured for this action | The signatures design |

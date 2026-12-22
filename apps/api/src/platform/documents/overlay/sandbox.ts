@@ -133,8 +133,9 @@ export function createOverlayCompositor({
         ...(qpdfPath !== undefined && { qpdfPath }),
         signal,
       };
-      return withRewrite(source, options, async (rewritten) => {
-        const result = await run({ kind: 'flatten', rewritten }, signal, [rewritten]);
+      return withRewrite(source, options, async (files) => {
+        const work = { kind: 'flatten', ...files } as const;
+        const result = await run(work, signal, [files.rewritten, files.upload, files.xref]);
         return result as Canonical;
       });
     },

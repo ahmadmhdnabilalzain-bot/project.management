@@ -31,7 +31,6 @@ const HARMLESS: Readonly<Record<string, string>> = {
   'periodic_report:view': 'Limited by the project: a filed report, no money.',
   'code_basis:view': 'Limited by the project: the codes and standards in force.',
   'emergency_plan:view': 'Limited by the project: safety contacts everyone on site needs.',
-  'project_stage:view': 'Limited by the project: which stage it is in.',
   'material_check:view': 'Limited by the project: a material compared with its sample.',
   'calendar:view': 'Working days and holidays.',
   'document_type:view': 'Names of document types only: no person, company or file.',

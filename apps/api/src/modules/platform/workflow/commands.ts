@@ -1,3 +1,4 @@
+import type { MoneyGuard } from '../../../platform/money-guard/money-guard.service.js';
 import type { HookLogger } from './record-hooks.js';
 import type { WorkflowDecisionOutcome } from '@pm/contracts';
 import type { Clock } from '../../../platform/events/clock.js';
@@ -56,9 +57,8 @@ export interface DecideCommand {
   readonly signatureEventId?: string | null | undefined;
   /** The step `row_version` the caller last saw (If-Match). */
   readonly expectedStepRowVersion?: number | undefined;
-  readonly hasText?: boolean | undefined;
-  /** See `DecideInput.assertRecordable`. */
-  readonly assertRecordable?: (() => void) | undefined;
+  /** Why. Required by some outcomes; checked by the engine, also for a module's own call. */
+  readonly comment?: string | undefined;
 }
 
 export interface InstanceCommand {
@@ -84,6 +84,8 @@ export type TimerOutcome =
 export interface WorkflowEngineOptions {
   /** Where a failed record hook is logged. */
   readonly logger: HookLogger;
+  /** Refuses an amount in a comment (conventions section 7.8). */
+  readonly moneyGuard: Pick<MoneyGuard, 'check'>;
   readonly instances: InstanceRepository;
   readonly templates: TemplateRepository;
   readonly workItems: WorkItemGateway;

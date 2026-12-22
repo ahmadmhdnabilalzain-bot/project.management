@@ -27,6 +27,7 @@ import {
   type PresignedRequest,
   type PresignGetInput,
   type PresignPutInput,
+  type PutInput,
 } from './object-storage.js';
 
 /** Time to connect. A slower round trip is also logged by the SDK, which does not abort it. */
@@ -261,6 +262,21 @@ export class S3ObjectStorage extends ObjectStorage {
       return await output.Body.transformToByteArray();
     } catch (error) {
       throw new ObjectStorageError('readBytes', { cause: error });
+    }
+  }
+
+  async put({ key, contentType, body }: PutInput): Promise<void> {
+    try {
+      await this.client.send(
+        new PutObjectCommand({
+          Bucket: this.bucket,
+          Key: key,
+          Body: body,
+          ContentType: contentType,
+        }),
+      );
+    } catch (error) {
+      throw new ObjectStorageError('put', { cause: error });
     }
   }
 
