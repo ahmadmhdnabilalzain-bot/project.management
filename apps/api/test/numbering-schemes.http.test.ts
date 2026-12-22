@@ -90,7 +90,7 @@ const put = (series: string, pattern: string, ifMatch?: string) =>
     payload: { pattern },
     headers: ifMatch === undefined ? {} : { 'if-match': ifMatch },
   });
-const codeOf = (response: { json: <T>() => T }) => response.json<{ code: string }>().code;
+const codeOf = (response: { body: string }) => (JSON.parse(response.body) as { code: string }).code;
 
 describe('number pattern HTTP API', () => {
   it('reads the default, stores a pattern with If-Match and previews it', async () => {
