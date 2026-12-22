@@ -12,6 +12,7 @@ spec.loader.exec_module(pins)
 
 KC = "quay.io/keycloak/keycloak:26.8.4@sha256:" + "a" * 64
 CADDY = "caddy:2.11.9-alpine@sha256:" + "b" * 64
+NODE = "node:26.15.1-bookworm-slim@sha256:" + "e" * 64
 
 
 class ImagePinTest(unittest.TestCase):
@@ -21,7 +22,10 @@ class ImagePinTest(unittest.TestCase):
         self.root = Path(tmp.name)
         self.write("infra/docker/docker-compose.yml", f"services:\n  keycloak:\n    image: {KC}\n")
         self.write("infra/render/keycloak/Dockerfile", f"ARG KEYCLOAK_IMAGE={KC}\nFROM ${{KEYCLOAK_IMAGE}}\n")
-        self.write("apps/web/Dockerfile", f"ARG CADDY_IMAGE={CADDY}\n")
+        self.write(".nvmrc", "26.15.1\n")
+        self.write("package.json", '{"engines": {"node": ">=26.15.1 <27"}}')
+        self.write("apps/api/Dockerfile", f"FROM {NODE} AS build\nFROM {NODE} AS runtime\n")
+        self.write("apps/web/Dockerfile", f"FROM {NODE} AS build\nFROM {CADDY}\n")
         self.write("infra/render/auth-edge/Dockerfile", f"ARG CADDY_IMAGE={CADDY}\n")
         self.write(".github/workflows/ci.yml", f"env:\n  CADDY_IMAGE: {CADDY}\n")
 
@@ -53,7 +57,7 @@ class ImagePinTest(unittest.TestCase):
         self.assertEqual(status, 1, output)
 
     def test_a_pin_without_a_digest_cannot_be_read(self) -> None:
-        self.write("apps/web/Dockerfile", "ARG CADDY_IMAGE=caddy:2.11.9-alpine\n")
+        self.write("apps/web/Dockerfile", f"FROM {NODE} AS build\nFROM caddy:2.11.9-alpine\n")
         status, output = self.run_check()
         self.assertEqual(status, 2, output)
         self.assertIn("apps/web/Dockerfile", output)
@@ -74,6 +78,100 @@ class ImagePinTest(unittest.TestCase):
                 self.assertEqual(status, 2, output)
                 self.assertIn(relative, output)
                 (self.root / relative).unlink()
+
+    def test_an_unlisted_pin_with_a_registry_prefix_is_refused(self) -> None:
+        digest = "@sha256:" + "d" * 64
+        for reference in (
+            "docker.io/library/caddy:2.10.0",
+            "mirror.gcr.io/library/caddy:2.10.0",
+            "registry.example:5000/library/caddy:2.10.0",
+            "${MIRROR}/caddy:2.10.0",
+            f"caddy{digest}",
+            "docker.io/quay.io/keycloak/keycloak:25.0.0",
+        ):
+            with self.subTest(reference=reference):
+                self.write("apps/other/Dockerfile", f"FROM {reference}\n")
+                status, output = self.run_check()
+                self.assertEqual(status, 2, output)
+                self.assertIn("apps/other/Dockerfile", output)
+
+    def test_an_unlisted_pin_in_a_suffixed_dockerfile_is_refused(self) -> None:
+        for relative in ("Dockerfile.dev", "apps/web/Dockerfile.dev", "infra/render/auth-edge/Dockerfile.test"):
+            with self.subTest(file=relative):
+                self.write(relative, "FROM caddy:2.10.0\n")
+                status, output = self.run_check()
+                self.assertEqual(status, 2, output)
+                self.assertIn(relative, output)
+                (self.root / relative).unlink()
+
+    def test_a_prefixed_pin_in_a_listed_file_differs_from_the_others(self) -> None:
+        self.write("apps/web/Dockerfile", f"FROM {NODE} AS build\nFROM mirror.gcr.io/library/{CADDY}\n")
+        status, output = self.run_check()
+        self.assertEqual(status, 1, output)
+
+    def test_a_longer_image_name_is_not_a_pin(self) -> None:
+        self.write("apps/other/Dockerfile", "FROM example/foocaddy:2.10.0\n")
+        status, output = self.run_check()
+        self.assertEqual(status, 0, output)
+
+    def test_a_node_version_other_than_nvmrc_fails(self) -> None:
+        for version in ("26.14.0", "26.15.10"):
+            with self.subTest(nvmrc=version):
+                self.write(".nvmrc", f"{version}\n")
+                status, output = self.run_check()
+                self.assertEqual(status, 1, output)
+                self.assertIn(".nvmrc", output)
+                self.assertIn("26.15.1", output)
+
+    def test_a_leading_v_in_nvmrc_is_accepted(self) -> None:
+        self.write(".nvmrc", "v26.15.1\n")
+        status, output = self.run_check()
+        self.assertEqual(status, 0, output)
+
+    def test_a_missing_nvmrc_cannot_be_read(self) -> None:
+        (self.root / ".nvmrc").unlink()
+        status, output = self.run_check()
+        self.assertEqual(status, 2, output)
+
+    def test_engines_must_follow_nvmrc(self) -> None:
+        for engines in (">=26.14.0 <27", ">=26.15.1", ">=26 <27", "26.x"):
+            with self.subTest(engines=engines):
+                self.write("package.json", '{"engines": {"node": "%s"}}' % engines)
+                status, output = self.run_check()
+                self.assertEqual(status, 1, output)
+                self.assertIn("package.json", output)
+
+    def test_an_unreadable_engines_value_cannot_be_checked(self) -> None:
+        for text in ("{}", "not json", '{"engines": {}}'):
+            with self.subTest(text=text):
+                self.write("package.json", text)
+                status, output = self.run_check()
+                self.assertEqual(status, 2, output)
+
+    def test_a_bare_or_non_numeric_tag_is_refused(self) -> None:
+        for relative, text in (
+            ("apps/api/Dockerfile", f"FROM {NODE} AS build\nFROM node:lts-slim\n"),
+            ("apps/api/Dockerfile", f"FROM {NODE} AS build\nFROM node AS runtime\n"),
+            ("apps/api/Dockerfile", f"FROM {NODE} AS build\nCOPY --from=node:latest /a /a\n"),
+            ("apps/other/Dockerfile", "FROM --platform=linux/amd64 docker.io/library/node:current\n"),
+            ("apps/other/Dockerfile", "ARG BASE_IMAGE=caddy:alpine\n"),
+            ("infra/x/compose.yml", "services:\n  a:\n    image: \"caddy:latest\"\n"),
+            (".github/workflows/x.yml", "env:\n  NODE_IMAGE: node\n"),
+        ):
+            with self.subTest(text=text):
+                path = self.root / relative
+                before = path.read_text(encoding="utf-8") if path.exists() else None
+                self.write(relative, text)
+                status, output = self.run_check()
+                self.assertEqual(status, 2, output)
+                self.assertIn(relative, output)
+                path.unlink() if before is None else self.write(relative, before)
+
+    def test_other_images_and_node_protocol_imports_are_not_pins(self) -> None:
+        self.write("apps/other/Dockerfile", "FROM build AS x\nFROM nginx:latest\nRUN node -e \"require('node:fs')\"\n")
+        self.write("infra/x/compose.yml", "services:\n  a:\n    image: axllent/mailpit\n    test: node:http\n")
+        status, output = self.run_check()
+        self.assertEqual(status, 0, output)
 
     def test_the_repository_pins_are_aligned(self) -> None:
         out = io.StringIO()

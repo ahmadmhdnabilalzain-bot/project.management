@@ -4,7 +4,7 @@
 --
 -- pm_grant_definer owns the SECURITY DEFINER functions that write `record_party_grant`
 -- (grant_record_access, revoke_record_access). It is NOLOGIN, NOBYPASSRLS, owns no table, and
--- holds only the grants migration 0012 gives it, so row-level security and every WITH CHECK
+-- holds only the grants migration 0013 gives it, so row-level security and every WITH CHECK
 -- apply to it inside those functions.
 --
 -- It owns the schema `pm_grants`, which holds the grant functions and helpers. A schema of its

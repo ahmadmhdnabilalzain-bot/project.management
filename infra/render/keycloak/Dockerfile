@@ -11,15 +11,13 @@
 # The base image is pinned by digest (verified against the registry on 2026-12-21);
 # it already runs as the non-root user `keycloak` (uid 1000).
 
-ARG KEYCLOAK_IMAGE=quay.io/keycloak/keycloak:26.8.4@sha256:787cf57bff6f1b363a17e15bb87e08b9807159c67c22dc643cf794b740157504
-
-FROM ${KEYCLOAK_IMAGE} AS builder
+FROM quay.io/keycloak/keycloak:26.8.4@sha256:787cf57bff6f1b363a17e15bb87e08b9807159c67c22dc643cf794b740157504 AS builder
 ENV KC_DB=postgres \
     KC_HEALTH_ENABLED=true \
     KC_METRICS_ENABLED=false
 RUN /opt/keycloak/bin/kc.sh build
 
-FROM ${KEYCLOAK_IMAGE} AS runtime
+FROM quay.io/keycloak/keycloak:26.8.4@sha256:787cf57bff6f1b363a17e15bb87e08b9807159c67c22dc643cf794b740157504 AS runtime
 COPY --from=builder /opt/keycloak/ /opt/keycloak/
 
 # `--import-realm` reads *.json from this folder on first start; `${NAME}` placeholders

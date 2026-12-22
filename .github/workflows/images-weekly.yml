@@ -1,0 +1,59 @@
+# A vulnerability can be published for an image that nobody has changed. This builds
+# and scans what `main` ships once a week, so that it shows without waiting for a code
+# change. The steps are those of job `image-scan` in ci.yml; a test keeps them equal
+# (scripts/tests/test_ci_scripts.py). A finding fails the run, which is the only notice.
+name: images-weekly
+
+on:
+  schedule:
+    - cron: "41 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # Trivy, for `sbom`, `image-scan` and `image-scan-dev-stack`. Must match TRIVY_VERSION in
+  # the Makefile. The sha256 of the Linux-64bit tarball is copied from the release's checksums file.
+  TRIVY_VERSION: 0.77.0
+  TRIVY_SHA256: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  image-scan:
+    name: weekly-image-scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Install Python dev dependencies (hash-pinned)
+        run: python3 -m pip install --require-hashes -r requirements-dev.txt
+      - name: Check the image-scan exceptions
+        run: python3 scripts/ci/check_trivyignore.py
+      - uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c # v4.2.0
+      - name: Build the images
+        uses: docker/bake-action@d3418bd7d0e9324001bca92fa8ba175ea7e6dc9b # v7.3.0
+        with:
+          source: .
+          files: scripts/ci/docker-bake.hcl
+          load: true
+        env:
+          GHA_CACHE: read # the `images` job writes the cache
+      - name: Install Trivy
+        run: |
+          set -euo pipefail
+          url="https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          curl --fail --silent --show-error --location --output "${RUNNER_TEMP}/trivy.tar.gz" "${url}"
+          echo "${TRIVY_SHA256}  ${RUNNER_TEMP}/trivy.tar.gz" | sha256sum --check --strict
+          mkdir "${RUNNER_TEMP}/trivy"
+          tar -xzf "${RUNNER_TEMP}/trivy.tar.gz" -C "${RUNNER_TEMP}/trivy" trivy
+      - name: Scan (fail on fixable HIGH and CRITICAL)
+        run: TRIVY_BIN="${RUNNER_TEMP}/trivy/trivy" scripts/ci/scan_images.sh pm-api:ci pm-web:ci pm-auth-edge:ci pm-keycloak:ci
