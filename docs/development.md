@@ -372,6 +372,10 @@ While a draft waits, the check that the TS schema equals the latest snapshot
 `ALTER TABLE`, RULINGS §11). Every other table must still match, and a draft that names a table the
 TS schema does not define fails the test, naming it. So a slice that changes a table must say so
 with an `ALTER TABLE` or `CREATE TABLE` in its draft.
+The snapshot step also forgets those tables before it runs drizzle-kit, so a draft that renames or
+replaces columns never stops at drizzle-kit's interactive "renamed or created?" prompt.
+If a draft changes only a table's policy (`ALTER POLICY`), name the table with a no-op
+`ALTER TABLE ... ENABLE ROW LEVEL SECURITY` line, as `ALTER POLICY` alone does not mark it as altered.
 
 A branch adds a draft **or** a numbered migration, never both. `drafts/` holds only its
 `README.md` on `main`. `make governance` and CI enforce both, and a draft file whose name is not a
