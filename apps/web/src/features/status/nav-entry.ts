@@ -3,6 +3,7 @@ import { NAV_ORDER, type NavEntry } from '../../shell/nav-registry';
 
 export const navEntry: NavEntry = {
   id: 'status',
+  moduleId: 'health',
   labelKey: 'nav.status',
   icon: PulseIcon,
   to: '/status',
