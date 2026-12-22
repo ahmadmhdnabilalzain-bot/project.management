@@ -1,0 +1,47 @@
+import { Global, Module } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
+import { type AppConfig, APP_CONFIG } from '../../config/index.js';
+import { ColumnEncryption } from './column-encryption.js';
+import { createKeyPort } from './key-port.factory.js';
+import { KEY_PORT } from './crypto.tokens.js';
+import type { KeyPort } from './key-port.js';
+import { DrizzlePersonDataKeyStore } from './person-data-key-store.js';
+import { PersonDataKeys } from './person-data-keys.js';
+
+/**
+ * The platform crypto module: the key port, per-person data keys and column encryption.
+ * Global, like numbering and audit: record modules inject `ColumnEncryption` and `PersonDataKeys`
+ * and call them inside their own transaction. The key port is built once at start-up, so a
+ * production deployment with the development adapter fails to boot (`createKeyPort`).
+ *
+ * Loggers come from factories, not `@InjectPinoLogger`, so module import order does not matter
+ * (as in `NumberingModule`).
+ */
+@Global()
+@Module({
+  providers: [
+    {
+      provide: KEY_PORT,
+      inject: [APP_CONFIG],
+      useFactory: (config: AppConfig): KeyPort => createKeyPort(config),
+    },
+    {
+      provide: PersonDataKeys,
+      inject: [KEY_PORT, PinoLogger],
+      useFactory: (keyPort: KeyPort, logger: PinoLogger): PersonDataKeys => {
+        logger.setContext(PersonDataKeys.name);
+        return new PersonDataKeys(keyPort, new DrizzlePersonDataKeyStore(), logger);
+      },
+    },
+    {
+      provide: ColumnEncryption,
+      inject: [PersonDataKeys, PinoLogger],
+      useFactory: (keys: PersonDataKeys, logger: PinoLogger): ColumnEncryption => {
+        logger.setContext(ColumnEncryption.name);
+        return new ColumnEncryption(keys, logger);
+      },
+    },
+  ],
+  exports: [KEY_PORT, PersonDataKeys, ColumnEncryption],
+})
+export class CryptoModule {}
