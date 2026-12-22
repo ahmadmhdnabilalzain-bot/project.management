@@ -21,11 +21,9 @@ const reasonFor = (permission: Permission, partyTypeId?: string) => {
       ROLE_GRANTS[id].parties.includes('developer'),
   );
   if (roleId === undefined) throw new Error(`no developer role holds ${permission}`);
-  const p = principal(
-    [assignment(roleId, { scope: { level: 'tenant' } })],
-    'developer',
-    partyTypeId === undefined ? {} : { partyTypeId },
-  );
+  const p = principal([assignment(roleId, { scope: { level: 'tenant' } })], 'developer', {
+    partyTypeId,
+  });
   return decide({ principal: p, permission, resource: resource() }).reason;
 };
 

@@ -24,24 +24,27 @@ describe('party classes are data (L-038)', () => {
     expect(Object.keys(PARTY_TYPE_NARROWING)).toEqual([]);
   });
 
-  it('a principal without a party type id is judged by its class alone', async () => {
-    const p = principal([assignment('site_engineer')], 'contractor');
-    expect((await run(p, 'rfi:view')).effect).toBe('allow');
+  it('a principal without a party type id gets nothing under a ceiling', async () => {
+    const p = principal([assignment('site_engineer')], 'contractor', { partyTypeId: undefined });
+    expect((await run(p, 'rfi:view')).reason).toBe(ReasonCode.PartyTypeRequired);
   });
 
   it('an unknown party type id fails closed on a ceiling-covered resource', async () => {
     const p = principal([assignment('site_engineer')], 'contractor', { partyTypeId: 'nope' });
-    expect((await run(p, 'rfi:view')).reason).toBe(ReasonCode.PartyCeiling);
+    expect((await run(p, 'rfi:view')).reason).toBe(ReasonCode.PartyTypeRequired);
   });
 });
 
 describe('party type narrowing hook', () => {
-  const mockNarrowing = (entry: { class: string; permissions: string[] }) => {
+  const mockNarrowing = (
+    entry: { class: string; permissions: string[] },
+    principalClass = 'contractor',
+  ) => {
     vi.resetModules();
     vi.doMock('./party-narrowing.js', () => ({
       PARTY_TYPE_NARROWING: { narrow: entry },
       PARTY_TYPE_EXCLUSIONS: {},
-      PARTY_TYPE_CLASSES: {},
+      PARTY_TYPE_CLASSES: { narrow: principalClass },
       UNNARROWED_PARTY_TYPES: new Set(),
     }));
   };
@@ -54,11 +57,11 @@ describe('party type narrowing hook', () => {
   });
 
   it('cannot widen: a permission outside the class ceiling stays denied', async () => {
-    mockNarrowing({ class: 'consultant', permissions: ['rfi:view'] });
+    mockNarrowing({ class: 'consultant', permissions: ['rfi:view'] }, 'consultant');
     const consultant = principal([assignment('site_engineer')], 'consultant', {
       partyTypeId: 'narrow',
     });
-    expect((await run(consultant, 'rfi:create')).effect).toBe('deny');
+    expect((await run(consultant, 'rfi:create')).reason).toBe(ReasonCode.PartyCeiling);
   });
 
   it('a type mapped to a different class fails closed', async () => {
