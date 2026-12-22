@@ -150,6 +150,12 @@ describe('a successful render', () => {
 });
 
 describe('incomplete content', () => {
+  it('says_what_to_write_in_place_of_the_dirham_sign', async () => {
+    const withSign = { ...bundle, textFields: { 'data.subject': '500 \u{20C3}' } };
+    const error = await failureOf(renderer().render({ ...request, bundle: withSign }));
+    expect(error.message).toContain('write AED in English and درهم in Arabic');
+  });
+
   it('refuses_a_character_no_font_has_before_calling_the_renderer', async () => {
     const withGap = { ...bundle, textFields: { 'data.subject': 'سري 工' } };
     const error = await failureOf(renderer().render({ ...request, bundle: withGap }));

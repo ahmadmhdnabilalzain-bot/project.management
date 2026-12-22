@@ -50,7 +50,8 @@ font has. Read `defects` to show the requester the rest; do not log it.
 - For lost text the fields listed are all those holding the character: the PDF cannot say
   which occurrence is gone.
 - A bundled fallback standing in for a face that did not load is a replaced font.
-- No bundled font has the dirham sign (U+20C3): write `AED` until one does.
+- No bundled font has the dirham sign (U+20C3). The refusal says to write `AED` in English and
+  `درهم` in Arabic.
 
 Every failure is logged once as `document render failed` with the code and identifiers, never
 the message. The in-memory fake refuses the same inadmissible requests as the adapter.

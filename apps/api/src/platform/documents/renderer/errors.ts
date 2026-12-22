@@ -31,6 +31,11 @@ export interface ContentDefect {
 
 const MAX_DEFECTS = 20;
 
+/** Characters people will type that no bundled font has, and what to write instead. */
+const REPLACEMENTS: Readonly<Record<string, string>> = {
+  'U+20C3': 'no bundled font has the dirham sign: write AED in English and درهم in Arabic',
+};
+
 // Messages reach logs. Beside a field, the code point of lost text would tell a letter of it,
 // so it is named only for a character no font has.
 const describe = ({ kind, field, codePoint, font }: ContentDefect): string =>
@@ -43,7 +48,8 @@ export class DocumentContentError extends DocumentRenderError {
   constructor(code: DocumentGenerationErrorCode, defects: readonly ContentDefect[]) {
     const kept = defects.slice(0, MAX_DEFECTS);
     const named = [...new Set(kept.map(describe))].join('; ');
-    super(code, `Document content is incomplete: ${named}`);
+    const hints = kept.flatMap((defect) => REPLACEMENTS[defect.codePoint ?? ''] ?? []);
+    super(code, [`Document content is incomplete: ${named}`, ...new Set(hints)].join('. '));
     this.name = 'DocumentContentError';
     this.#defects = kept;
   }
