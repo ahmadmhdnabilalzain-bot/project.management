@@ -7,6 +7,8 @@
 - **Leader rulings applied (2026-12-07):** R1 camelCase JSON, R2 `If-Match` and `rowVersion`, R3 409 only for the concurrent-change family, R4 404 and `REFERENCE_INVALID`, R5 project routes, R6 the platform idempotency store (`docs/api/conventions.md`, PR #71), R7 no money outside CON records, R8 one shared piece per job.
 - **Not covered:** the dashboard widgets themselves (the dashboards design owns them, section 6.3 lists what they read), the responsibility matrix itself (`docs/design/responsibility-matrix.md`), cost claims arising from a blocker (spec 05, CON), UI layouts.
 
+**Two main contractors.** Participants do not record who appointed whom, so the proxy for a record-only party is the raiser when it is a main contractor, else the longest appointed. Once participants record it, the appointment decides.
+
 **Record-only subcontractors (L-061, RULINGS §14).** Subcontractors and suppliers have no user. The main contractor raises, edits, confirms and closes a blocker on their behalf and names the subcontractor as the blocked or blocking party. Nothing is sent to the subcontractor. Where this design has a subcontractor user acting, listing or being notified, read the main contractor. This paragraph prevails over the text below.
 
 ## 1. Scope
@@ -180,6 +182,8 @@ The database enforces tenant and project (WSH). Party scope is enforced by the p
 
 Location scope (A4) and trade (A3) narrow what a user sees inside an organisation exactly as for other records.
 
+**Discipline** (leader ruling of 2026-12-22). A blocker has an optional discipline: the source record's when it has one, else chosen by the raiser from the disciplines they may act in. A blocker without a discipline concerns everyone at its location: a discipline-limited role passes the discipline check for it and is still held to its locations. One with a discipline is seen and raised only by roles of that discipline or without a limit. A role that must be limited and lists no discipline sees nothing (fails closed). The rule lives in the blocker resource alone (`blocker.visibility.ts`); `decide()` is unchanged, and the SQL filter is built from the same check.
+
 ### 3.1 Acceptance tests (required in the slice that ships the read side)
 
 | ID | Test |
@@ -274,6 +278,10 @@ Base path `/v1/projects/{projectId}` (R5). JSON is camelCase (R1). Errors are `a
 | `POST /workflow/steps/{stepId}/decisions` | The step's permission (`blocker:edit`) | The clearing decision, through the engine route (ADR-0014, R5). The work item carries the `stepId`. This module adds no duplicate endpoint |
 
 Proposed problem codes: `MONEY_IN_TEXT`, `BLOCKER_PROXY_REQUIRED`, `BLOCKER_NOT_OPEN`, `BLOCKER_NOT_RESOLVED`, `BLOCKER_SOURCE_ALREADY_ASSIGNED`. They go into the code catalogue in `packages/contracts`.
+
+**As built in M05-2a, before the workflow engine's routes (P-ENG2).** The life cycle is direct routes, `POST .../blockers/{blockerId}/{acknowledge|resolve|confirm|reopen|escalate}`, each with `If-Match`. Every step needs `Idempotency-Key`: a repeat returns the stored answer, and the same key from another company is `422 IDEMPOTENCY_KEY_REUSED`. The raise takes the header optionally, beside `clientId`. Blockers are site records: the raise and every step are `422 STAGE_GATE_CLOSED` before construction (unless early works are marked) and remain open through handover. The blocking organisation or its proxy acknowledges and resolves (`blocker:edit`), the raising organisation confirms or reopens (`blocker:close`), and the blocked side escalates by hand (`blocker:edit`). Cancel, reassign, "not ours", re-dating after the acknowledgement, the timers and the work items are not built. When the engine slice arrives, `resolve`, `confirm` and `reopen` become its decisions and the routes stay.
+
+**Notices as built in M05-2a.** One type, `platform.blocker_raised` (in-app), on `blocker.raised.v1`. It goes to the seated users of the proxy organisation, else of the blocking one, whose own roles hold `blocker:edit` at the blocker's place and discipline, read through the same seat-to-principal mapping as a request. A record-only company therefore never hears; the organisation that keeps it does. A reader's notification shows the blocker only while their seat shows it. Status changes are emitted but not yet notified. The person who raised it is not told, and a delivery that arrives after the blocker left `open` tells nobody. A blocker on a removed location keeps its place's path, for who sees it, who may move it and who is told.
 
 ### 6.1 Assistant reads (L-048)
 

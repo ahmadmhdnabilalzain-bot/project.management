@@ -55,7 +55,7 @@ describe('raise guards', () => {
   });
 
   it('makes a second raise of one source wait for the first, then return it', async () => {
-    f.sources.register('snag', () => Promise.resolve(true));
+    f.sources.register('snag', () => Promise.resolve({ discipline: null }));
     const source = { kind: 'inspection', refType: 'snag', refId: randomUUID() } as const;
     const input = f.raiseInput(main, other, { source });
     let release: () => void = () => undefined;
@@ -89,7 +89,7 @@ describe('raise guards', () => {
   it('cannot register a GRT source before grt_blockers exists', () => {
     for (const type of ['submittal', 'rfi', 'drawing_revision', 'minutes_item'] as const) {
       expect(() => {
-        f.sources.register(type, () => Promise.resolve(true));
+        f.sources.register(type, () => Promise.resolve({ discipline: null }));
       }).toThrow('GRT');
     }
   });
