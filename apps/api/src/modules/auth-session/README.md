@@ -60,11 +60,25 @@ for the design and the "Not in this slice" list below for what is missing.
   another, a later sign-out whose provider call fails, while a refresh of the replaced session is
   still in flight, leaves that provider session to end by its own idle limit.
 
+## Step-up (ADR-0011 D5)
+
+A module asks `StepUpCheck` (`platform/authz`), or marks a route `@RequireStepUp(level)`. A
+session that falls short gets `401 STEP_UP_REQUIRED` with `params.acr` and `params.maxAge`; the
+web app then navigates to `GET /api/auth/step-up?acr=&return_to=`. The provider asks for the
+credentials again (`max_age=0`), and the callback raises the session only when it is the same
+person, at least at the level asked, authenticated after the step-up started, and the old
+session still lives. Otherwise it redirects with `STEP_UP_NOT_SATISFIED` and changes nothing.
+The new session keeps the old one's start and end.
+
+- The realm must map its levels (`acr.loa.map`); without it `acr` is `1` and meets nothing.
+- `pm-mfa` cannot be met until the realm has a second-factor flow: a later slice.
+- Trace a refusal by request id: audit `auth.stepup.*`, log `Login callback failed` with `why`.
+
 ## Not in this slice
 
-Step-up, the credential-change events endpoint, stream
+The credential-change events endpoint, stream
 binding, and the web app swap. The device-revoke endpoints check only the age of
-the last sign-in, not the ACR level, until step-up lands.
+the last sign-in, not the ACR level.
 
 ## The principal of a business route
 

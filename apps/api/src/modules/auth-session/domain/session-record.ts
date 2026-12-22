@@ -34,6 +34,9 @@ export const sessionRecordSchema = z.object({
   absoluteExpiresAt: timeMs,
   authTime: timeMs,
   acr: z.string(),
+  /** Absent on sessions written before step-up; those satisfy no step-up requirement. */
+  amr: z.array(z.string()).optional(),
+  authRequestId: z.string().optional(),
   /** Revision for compare-and-set (token refresh, slice 2). */
   rev: z.number().int().nonnegative(),
   nextRevalidateAt: timeMs,

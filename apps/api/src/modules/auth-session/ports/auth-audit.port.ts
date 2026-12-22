@@ -18,6 +18,9 @@ export const AUTH_EVENTS = [
   'auth.refresh.failure',
   'auth.backchannel.accepted',
   'auth.backchannel.rejected',
+  'auth.stepup.requested',
+  'auth.stepup.success',
+  'auth.stepup.failure',
 ] as const;
 export type AuthEventName = (typeof AUTH_EVENTS)[number];
 
@@ -51,7 +54,9 @@ export type TenantChainEventName =
   | 'auth.logout'
   | 'auth.session.revoked'
   | 'auth.suspended.read'
-  | 'auth.organisation.chosen';
+  | 'auth.organisation.chosen'
+  | 'auth.stepup.success'
+  | 'auth.stepup.failure';
 
 /**
  * An event of the tenant chain must say which tenant and which user (the chain entry's actor),
@@ -92,6 +97,8 @@ export const TENANT_CHAIN_EVENTS: ReadonlySet<AuthEventName> = new Set<TenantCha
   'auth.logout',
   'auth.session.revoked',
   'auth.organisation.chosen',
+  'auth.stepup.success',
+  'auth.stepup.failure',
 ]);
 
 /** Appends an auth event to a tenant's audit chain (its own transaction, the tenant's context). */

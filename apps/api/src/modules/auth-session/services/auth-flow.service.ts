@@ -12,6 +12,7 @@ import {
   sidHashPrefix,
   timingSafeEqualStrings,
 } from '../domain/ids.js';
+import { type AcrLevel } from '../../../platform/authz/step-up.js';
 import { storeKeys } from '../domain/keys.js';
 import {
   LOGIN_TRANSACTION_TTL_SECONDS,
@@ -20,6 +21,7 @@ import {
 import { safeReturnTo } from '../domain/return-to.js';
 import { nextRevalidationAt, type SessionRecord } from '../domain/session-record.js';
 import {
+  type IdentityClaims,
   IdTokenInvalidError,
   type IdpLogoutResult,
   type OidcClient,
@@ -32,7 +34,9 @@ import type { AuthAuditService } from './auth-audit.service.js';
 import type { DataKeyService } from './data-key.service.js';
 import { encryptRefreshToken } from './refresh-token-crypto.js';
 import { RateLimitedError } from './rate-limiter.js';
+import type { ActiveSession } from './session-access.service.js';
 import type { SessionService } from './session.service.js';
+import { keptAcrossStepUp, unmetStepUp } from './step-up-rules.js';
 
 /**
  * Pending-login cap per address (ADR-0011 D11). A site office of about 100 people shares one
@@ -106,6 +110,8 @@ export class AuthFlowService {
       transactionCookieCount: number;
       /** The browser's session when sign-in starts, which the new one replaces. */
       currentSessionId?: string | undefined;
+      /** Raises an active session to a level: the same person authenticates again. */
+      stepUp?: { readonly acr: AcrLevel; readonly session: ActiveSession } | undefined;
     },
     caller: CallerContext,
   ): Promise<LoginStart> {
@@ -147,6 +153,12 @@ export class AuthFlowService {
           ...(input.currentSessionId === undefined || input.currentSessionId === ''
             ? {}
             : { replaces: sessionHash(input.currentSessionId) }),
+          ...(input.stepUp === undefined
+            ? {}
+            : {
+                replaces: input.stepUp.session.hash,
+                stepUp: { acr: input.stepUp.acr, sub: input.stepUp.session.record.sub },
+              }),
         }),
         expireAtMs,
       );
@@ -160,21 +172,43 @@ export class AuthFlowService {
         .catch(() => undefined);
       throw error;
     }
-    await this.deps.audit.record({
-      name: 'auth.login.started',
-      ipHash: caller.ipHash,
-      requestId: caller.requestId,
-      detail: { step_up: false },
-    });
+    await this.recordStart(input.stepUp, caller);
     return {
       redirectUrl: this.deps.oidc.authorizationUrl({
         state,
         nonce,
         codeChallenge: createHash('sha256').update(codeVerifier).digest('base64url'),
         redirectUri: this.redirectUri,
+        reauthenticate: input.stepUp === undefined ? undefined : { acr: input.stepUp.acr },
       }),
       txCookie: { name: txCookieName(sha256Hex(state)), value: txId },
     };
+  }
+
+  private recordStart(
+    stepUp: { readonly acr: AcrLevel; readonly session: ActiveSession } | undefined,
+    caller: CallerContext,
+  ): Promise<void> {
+    const from = { ipHash: caller.ipHash, requestId: caller.requestId };
+    if (stepUp === undefined) {
+      return this.deps.audit.record({
+        ...from,
+        name: 'auth.login.started',
+        detail: { step_up: false },
+      });
+    }
+    const { hash, record } = stepUp.session;
+    return this.deps.audit.record({
+      ...from,
+      name: 'auth.stepup.requested',
+      sidHash: sidHashPrefix(hash),
+      iss: record.iss,
+      sub: record.sub,
+      identityId: record.identityId,
+      ...(record.activeTenantId === null ? {} : { tenantId: record.activeTenantId }),
+      ...(record.userId === null ? {} : { userId: record.userId }),
+      detail: { minAcr: stepUp.acr },
+    });
   }
 
   async callback(
@@ -249,9 +283,13 @@ export class AuthFlowService {
     // Set once the provider has opened a session: every refusal after that must end it, or the
     // next attempt silently reuses the refused account.
     let issuedRefreshToken: string | undefined;
+    // The provider session of a signed-in user whom a refused step-up leaves signed in.
+    let spared: string | null = null;
+    let issuedSid: string | null = null;
     const refuse = async (refusal: LoginFailedCode, why?: string): Promise<CallbackResult> => {
       if (
         issuedRefreshToken !== undefined &&
+        (spared === null || spared !== issuedSid) &&
         (await this.deps.oidc.endIdpSession(issuedRefreshToken)) === 'failed'
       ) {
         this.deps.log.error(
@@ -261,8 +299,31 @@ export class AuthFlowService {
       }
       return fail(refusal, cookieName, why);
     };
+    const { stepUp } = tx.data;
+    const refuseStepUp = async (
+      session: SessionRecord | null,
+      why: string,
+    ): Promise<CallbackResult> => {
+      await this.deps.audit.record({
+        name: 'auth.stepup.failure',
+        tenantId: session?.activeTenantId ?? null,
+        userId: session?.userId ?? null,
+        ...(session === null
+          ? {}
+          : { iss: session.iss, sub: session.sub, identityId: session.identityId }),
+        ipHash: caller.ipHash,
+        requestId: caller.requestId,
+        detail: { code: 'STEP_UP_NOT_SATISFIED' },
+      });
+      return refuse('STEP_UP_NOT_SATISFIED', why);
+    };
 
     try {
+      let raised: SessionRecord | null = null;
+      if (stepUp !== undefined && tx.data.replaces !== undefined) {
+        raised = await this.deps.sessions.find(tx.data.replaces);
+        spared = raised?.kcSid ?? null;
+      }
       const tokens = await this.deps.oidc.exchangeCode({
         code,
         codeVerifier: tx.data.codeVerifier,
@@ -270,6 +331,17 @@ export class AuthFlowService {
       });
       issuedRefreshToken = tokens.refreshToken;
       const claims = await this.deps.oidc.verifyIdToken(tokens.idToken, { nonce: tx.data.nonce });
+      issuedSid = claims.sid;
+
+      if (stepUp !== undefined) {
+        const unmet = unmetStepUp(stepUp, claims, raised, {
+          startedAtMs: tx.data.createdAt,
+          leewaySeconds: this.deps.config.clockLeewaySeconds,
+        });
+        if (unmet !== null) {
+          return await refuseStepUp(raised, unmet);
+        }
+      }
 
       const identity = await this.deps.identities.findIdentityId(claims.iss, claims.sub);
       const tenants = identity === null ? [] : await this.deps.identities.tenantsFor(identity);
@@ -293,6 +365,8 @@ export class AuthFlowService {
           input.oldSessionId === undefined ? undefined : sessionHash(input.oldSessionId),
         ].filter((hash) => hash !== undefined),
       );
+      // From here the old session goes, and nothing of it is left to spare.
+      spared = null;
       for (const oldHash of replaced) {
         await this.replaceSession(oldHash, claims.sid);
       }
@@ -307,14 +381,19 @@ export class AuthFlowService {
         activeTenantId,
         activeProjectId: null,
         userId,
+        ...(raised === null ? {} : keptAcrossStepUp(raised)),
         iss: claims.iss,
         sub: claims.sub,
         kcSid: claims.sid,
-        createdAt: nowMs,
+        createdAt: raised?.createdAt ?? nowMs,
         lastSeenAt: nowMs,
-        absoluteExpiresAt: nowMs + this.deps.config.absoluteSeconds * 1000,
+        // A step-up never lengthens a session (ADR-0011 D5).
+        absoluteExpiresAt:
+          raised?.absoluteExpiresAt ?? nowMs + this.deps.config.absoluteSeconds * 1000,
         authTime: claims.authTimeSeconds * 1000,
         acr: claims.acr,
+        amr: [...claims.amr],
+        ...(caller.requestId === undefined ? {} : { authRequestId: caller.requestId }),
         rev: 0,
         nextRevalidateAt: nextRevalidationAt(nowMs, tokens.expiresInSeconds),
         deviceLabel: input.userAgentLabel,
@@ -324,7 +403,7 @@ export class AuthFlowService {
       const evicted = await this.deps.sessions.create(record, hash);
 
       await this.deps.audit.record({
-        name: 'auth.login.success',
+        name: stepUp === undefined ? 'auth.login.success' : 'auth.stepup.success',
         sidHash: sidHashPrefix(hash),
         iss: claims.iss,
         sub: claims.sub,

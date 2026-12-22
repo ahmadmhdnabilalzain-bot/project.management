@@ -33,6 +33,12 @@ import {
   REQUIRE_PERMISSION_KEY,
   TAKES_A_COPY_KEY,
 } from './require-permission.decorator.js';
+import {
+  type AuthenticationLevel,
+  STEP_UP_CHECK,
+  STEP_UP_KEY,
+  type StepUpCheck,
+} from './step-up.js';
 
 export const AUTHZ_OPTIONS = Symbol('AUTHZ_OPTIONS');
 
@@ -72,6 +78,7 @@ export class PolicyGuard implements CanActivate {
     @Optional() @Inject(AUTHZ_OPTIONS) private readonly options: DecideOptions = {},
     @Optional() @Inject(ACTIVE_MEMBERSHIP) private readonly membership?: ActiveMembership,
     @Optional() @Inject(PRINCIPAL_SOURCE) private readonly source?: PrincipalSource,
+    @Optional() @Inject(STEP_UP_CHECK) private readonly stepUp?: StepUpCheck,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -110,7 +117,7 @@ export class PolicyGuard implements CanActivate {
       throw forbidden();
     }
     if (ownData !== undefined && requirement === undefined) {
-      return this.allowOwnData(request, principal, ownData);
+      return this.allowOwnData(context, request, principal, ownData);
     }
     if (requirement === undefined || ownData !== undefined) {
       this.logger.error(
@@ -160,6 +167,7 @@ export class PolicyGuard implements CanActivate {
       if (principal.suspended === true && (marked === true || takesACopy(requirement.permission))) {
         await this.source?.recordSuspendedRead(request, requirement.permission);
       }
+      await this.assertSteppedUp(context, request);
       request.actor = toActor(principal);
       return true;
     }
@@ -168,6 +176,7 @@ export class PolicyGuard implements CanActivate {
 
   /** No resource: the route serves the principal's own data, and membership is what grants it. */
   private async allowOwnData(
+    context: ExecutionContext,
     request: PrincipalRequest,
     principal: RequestPrincipal,
     permission: OwnDataPermission,
@@ -183,8 +192,31 @@ export class PolicyGuard implements CanActivate {
     if (decision.effect !== 'allow') {
       throw forbidden();
     }
+    await this.assertSteppedUp(context, request);
     request.actor = toActor(principal);
     return true;
+  }
+
+  /** Only for a caller the decision has already allowed. */
+  private async assertSteppedUp(
+    context: ExecutionContext,
+    request: PrincipalRequest,
+  ): Promise<void> {
+    const level = this.reflector.get<AuthenticationLevel | undefined>(
+      STEP_UP_KEY,
+      context.getHandler(),
+    );
+    if (level === undefined) {
+      return;
+    }
+    if (this.stepUp === undefined) {
+      this.logger.error(
+        { route: context.getHandler().name },
+        'No step-up check is wired for this route',
+      );
+      throw forbidden();
+    }
+    await this.stepUp.require(request, level);
   }
 
   /** A core route can still ask for a permission of a module that is off. */
