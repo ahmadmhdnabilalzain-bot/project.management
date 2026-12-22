@@ -13,7 +13,32 @@ export type TextColumnDeclaration =
   | { readonly notFreeText: string };
 
 /** Keyed `table.column`. */
-export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclaration>> = {};
+export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclaration>> = {
+  'blocker_updates.kind': { notFreeText: 'CHECK list' },
+  'blocker_updates.lang': { notFreeText: 'CHECK list' },
+  'blocker_updates.note': {
+    guardedBy: 'no path writes it yet: the slice that adds the write passes it through MoneyGuard',
+  },
+  'blocker_updates.status_after': { notFreeText: 'CHECK list' },
+  'blocker_updates.status_before': { notFreeText: 'CHECK list' },
+  'blockers.cancel_reason': {
+    guardedBy: 'no path writes it yet: the slice that adds the write passes it through MoneyGuard',
+  },
+  'blockers.cause_authority_kind': { notFreeText: 'CHECK list' },
+  'blockers.cause_class': { notFreeText: 'CHECK list' },
+  'blockers.description': { guardedBy: 'BlockerService.raise: MoneyGuard.checkAll' },
+  'blockers.impact_level': { notFreeText: 'CHECK list' },
+  'blockers.lang': { notFreeText: 'CHECK list' },
+  'blockers.neutral_cause': { notFreeText: 'CHECK keeps it NULL' },
+  'blockers.reason_category': { notFreeText: 'CHECK list' },
+  'blockers.ref': { notFreeText: 'issued by NumberingService' },
+  'blockers.resolution_basis': { notFreeText: 'CHECK list' },
+  'blockers.source_kind': { notFreeText: 'CHECK list' },
+  'blockers.source_ref_type': { notFreeText: 'CHECK list' },
+  'blockers.status': { notFreeText: 'CHECK list' },
+  'blockers.title_ar': { guardedBy: 'BlockerService.raise: MoneyGuard.checkAll' },
+  'blockers.title_en': { guardedBy: 'BlockerService.raise: MoneyGuard.checkAll' },
+};
 
 /**
  * Columns that existed before this rule and are not yet declared. This list only shrinks: a

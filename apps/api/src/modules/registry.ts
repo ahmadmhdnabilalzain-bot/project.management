@@ -5,6 +5,7 @@ import { AttachmentsModule } from './attachments/attachments.module.js';
 import { AttendanceDevicesModule } from './attendance-devices/attendance-devices.module.js';
 import { AttendanceDevicesOffModule } from './attendance-devices/attendance-devices.off-module.js';
 import { AuthorityApprovalsModule } from './authority-approvals/authority-approvals.module.js';
+import { BlockersModule } from './blockers/blockers.module.js';
 import { DocumentControlModule } from './document-control/document-control.module.js';
 import { HealthModule } from './health/health.module.js';
 import { ModuleSwitchesModule } from './module-switches/module-switches.module.js';
@@ -38,6 +39,7 @@ export const REGISTRY: readonly RegisteredModule[] = [
   { id: 'attachments', module: AttachmentsModule },
   { id: 'attendance', module: AttendanceDevicesModule, whenOff: AttendanceDevicesOffModule },
   { id: 'authority-approvals', module: AuthorityApprovalsModule },
+  { id: 'blockers', module: BlockersModule },
   { id: 'document-control', module: DocumentControlModule },
   { id: 'health', module: HealthModule },
   { id: 'module-switches', module: ModuleSwitchesModule },
