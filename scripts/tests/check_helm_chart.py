@@ -482,6 +482,18 @@ class EventProcesses(unittest.TestCase):
                 self.assertGreater(spec["terminationGracePeriodSeconds"], 25, label)
 
 
+class AttachmentSweeperJob(unittest.TestCase):
+    def test_it_is_told_the_client_and_neither_the_release(self) -> None:
+        for label, spec in pod_specs(objects(render().stdout)):
+            if label.startswith("CronJob/") and label.endswith("-attachment-sweeper"):
+                env = {e["name"]: e for e in spec["containers"][0]["env"]}
+                self.assertEqual(env["CLIENT_NAME"]["value"], "ci-client")
+                self.assertNotIn("APP_VERSION", env)
+                self.assertNotIn("APP_COMMIT", env)
+                return
+        raise AssertionError("no attachment sweeper CronJob")
+
+
 class Lint(unittest.TestCase):
     def test_helm_lint_with_ci_values(self) -> None:
         helm = require(HELM, "helm")

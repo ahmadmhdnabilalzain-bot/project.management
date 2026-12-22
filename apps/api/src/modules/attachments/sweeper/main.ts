@@ -1,6 +1,11 @@
-import { loadSweeperConfigFromProcess } from '../../../config/process-config.js';
+import { readInstallationFromProcess } from '../../../config/client-folder-config.js';
+import {
+  loadSweeperConfigFromProcess,
+  type SweeperConfig,
+} from '../../../config/process-config.js';
 import { createPool } from '../../../platform/database/create-pool.js';
 import { Database } from '../../../platform/database/database.js';
+import { reportStartupFailure } from '../../../platform/logging/startup-failure.js';
 import { createProcessLogger } from '../../../processes/process-runtime.js';
 import { SystemAttachmentRuntime } from '../attachment.runtime.js';
 import { DrizzleAbandonedUploadStore } from './abandoned-upload.store.js';
@@ -12,7 +17,13 @@ import { AttachmentSweeper } from './attachment-sweeper.js';
  * (logged per row) or a startup problem.
  */
 async function run(): Promise<number> {
-  const config = loadSweeperConfigFromProcess();
+  let config: SweeperConfig;
+  try {
+    config = loadSweeperConfigFromProcess();
+  } catch (error) {
+    reportStartupFailure('attachment-sweeper', error);
+    return 1;
+  }
   const logger = createProcessLogger(config, 'attachment-sweeper');
   const pool = createPool({ ...config.database, poolMax: 2 }, (error) => {
     logger.error({ err: error }, 'Idle database client error');
@@ -37,7 +48,10 @@ run().then(
     process.exitCode = code;
   },
   (error: unknown) => {
-    process.stderr.write(`Attachment sweeper failed: ${String(error)}\n`);
+    createProcessLogger(
+      { logLevel: 'info', ...readInstallationFromProcess() },
+      'attachment-sweeper',
+    ).fatal({ err: error, code: 'ATTACHMENT_SWEEP_FAILED' }, 'attachment sweep failed');
     process.exitCode = 1;
   },
 );

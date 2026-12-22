@@ -299,6 +299,20 @@ describe('the abandoned-upload sweeper', () => {
     });
   });
 
+  it('knows which installation it is, for its log lines (L-059)', () => {
+    expect(loadSweeperConfig(env)).toMatchObject({
+      client: TEST_INSTALLATION.CLIENT_NAME,
+      version: TEST_INSTALLATION.APP_VERSION,
+      commit: TEST_INSTALLATION.APP_COMMIT,
+    });
+  });
+
+  it.each(['CLIENT_NAME', 'APP_VERSION', 'APP_COMMIT'])('needs %s in production', (variable) => {
+    expect(problems(() => loadSweeperConfig({ ...env, [variable]: undefined }))).toEqual([
+      variable,
+    ]);
+  });
+
   it('reads its tuning', () => {
     expect(
       loadSweeperConfig({

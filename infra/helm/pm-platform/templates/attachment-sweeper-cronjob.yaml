@@ -51,6 +51,9 @@ spec:
                   value: production
                 - name: DEPLOYMENT_PROFILE
                   value: production
+                # APP_VERSION and APP_COMMIT are baked into the image: do not set them here.
+                - name: CLIENT_NAME
+                  value: {{ .Values.config.clientName | quote }}
                 - name: LOG_LEVEL
                   value: {{ .Values.config.logLevel | quote }}
                 - name: ATTACHMENT_PENDING_MAX_AGE_SECONDS

@@ -325,7 +325,7 @@ const sweeperSchema = z
     NODE_ENV: commonShape.NODE_ENV,
     DEPLOYMENT_PROFILE: commonShape.DEPLOYMENT_PROFILE,
     LOG_LEVEL: commonShape.LOG_LEVEL,
-    APP_VERSION: commonShape.APP_VERSION,
+    ...installationEnvShape,
     DATABASE_CONNECT_TIMEOUT_MS: commonShape.DATABASE_CONNECT_TIMEOUT_MS,
     DATABASE_STATEMENT_TIMEOUT_MS: commonShape.DATABASE_STATEMENT_TIMEOUT_MS,
     /** Connection of the sweeper's own database role (`pm_attachment_sweeper`). */
@@ -336,6 +336,7 @@ const sweeperSchema = z
   })
   .superRefine((env, context) => {
     checkProductionProfile(env, context);
+    checkInstallationEnv(env, effectiveProfile(env), context);
     checkLogin(
       env,
       'ATTACHMENT_SWEEPER_DATABASE_URL',
@@ -345,8 +346,7 @@ const sweeperSchema = z
   });
 
 /** The abandoned-upload sweeper asks only for its own login: no API database, no object storage. */
-export interface SweeperConfig {
-  readonly version: string;
+export interface SweeperConfig extends InstallationIdentity {
   readonly logLevel: CommonEnv['LOG_LEVEL'];
   readonly database: {
     readonly url: string;
@@ -359,8 +359,9 @@ export interface SweeperConfig {
 
 export function loadSweeperConfig(environment: Environment): SweeperConfig {
   const env = parse(sweeperSchema, environment);
+  const folderSlug = readingClientFolder(environment, loadClientSettings).client?.slug;
   return {
-    version: env.APP_VERSION,
+    ...installationFor(env, effectiveProfile(env), folderSlug),
     logLevel: env.LOG_LEVEL,
     database: {
       url: env.ATTACHMENT_SWEEPER_DATABASE_URL,
