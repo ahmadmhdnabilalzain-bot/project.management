@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { Logger } from 'nestjs-pino';
 import { createApp } from './bootstrap/create-app.js';
 import { ConfigValidationError, loadConfigFromProcess } from './config/index.js';
+import { scrubString } from './platform/redaction/sensitive-data.js';
 import { assertTelemetryRegistered, shutdownTelemetry } from './platform/telemetry/index.js';
 
 async function main(): Promise<void> {
@@ -30,6 +31,6 @@ main().catch((error: unknown) => {
     error instanceof ConfigValidationError
       ? error.message
       : `Startup failed: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`;
-  process.stderr.write(`${message}\n`);
+  process.stderr.write(`${scrubString(message)}\n`);
   process.exit(1);
 });
