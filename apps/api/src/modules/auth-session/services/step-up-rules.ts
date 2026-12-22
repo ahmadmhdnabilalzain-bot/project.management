@@ -11,9 +11,13 @@ export function unmetStepUp(
   claims: IdentityClaims,
   raised: SessionRecord | null,
   started: { readonly startedAtMs: number; readonly leewaySeconds: number },
+  tenants: readonly string[],
 ): string | null {
   if (raised?.sub !== asked.sub) return 'the session has ended';
   if (claims.sub !== asked.sub) return 'another person signed in';
+  if (raised.activeTenantId !== null && !tenants.includes(raised.activeTenantId)) {
+    return 'the company account is no longer theirs';
+  }
   if (!acrSatisfies(claims.acr, asked.acr)) return 'the level is below the one asked';
   // `auth_time` counts whole seconds, and the two clocks may differ by the leeway.
   const earliest = started.startedAtMs - started.leewaySeconds * 1000;

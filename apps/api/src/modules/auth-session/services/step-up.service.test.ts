@@ -26,7 +26,7 @@ const record = (changes: Partial<SessionRecord> = {}): SessionRecord => ({
   authTime: NOW - 300_000,
   acr: 'pm-password',
   amr: ['pwd'],
-  authRequestId: 'req-signed-in',
+  authEventId: 'event-signed-in',
   rev: 0,
   nextRevalidateAt: NOW,
   deviceLabel: 'test',
@@ -61,7 +61,7 @@ describe('StepUpService', () => {
       amr: ['pwd'],
       issuerClass: 'platform',
       sidHash: 'a'.repeat(64),
-      eventRequestId: 'req-signed-in',
+      eventId: 'event-signed-in',
     });
     expect(requireActive).toHaveBeenCalledWith('sid-1', expect.anything());
   });
@@ -70,7 +70,7 @@ describe('StepUpService', () => {
     ['the sign-in is too old', { authTime: NOW - 300_001 }, 'pm-password'],
     ['the level is too low', {}, 'pm-mfa'],
     ['the realm names no level', { acr: '1' }, 'pm-password'],
-    ['the session predates step-up', { authRequestId: undefined }, 'pm-password'],
+    ['the session predates step-up', { authEventId: undefined }, 'pm-password'],
   ])('asks for a step-up when %s', async (_label, changes, minAcr) => {
     const { service, audit } = setup(changes);
 

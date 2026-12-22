@@ -36,7 +36,7 @@ export class StepUpService implements StepUpCheck {
     const { hash, record } = await this.deps.access.requireActive(sessionId, caller);
     const ageMs = (this.deps.now ?? Date.now)() - record.authTime;
     if (
-      record.authRequestId === undefined ||
+      record.authEventId === undefined ||
       !acrSatisfies(record.acr, level.minAcr) ||
       ageMs > level.maxAgeSeconds * 1000
     ) {
@@ -60,7 +60,7 @@ export class StepUpService implements StepUpCheck {
       amr: record.amr ?? [],
       issuerClass: 'platform',
       sidHash: hash,
-      eventRequestId: record.authRequestId,
+      eventId: record.authEventId,
     };
   }
 }

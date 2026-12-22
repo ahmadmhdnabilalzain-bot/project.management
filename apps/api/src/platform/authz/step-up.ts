@@ -27,8 +27,11 @@ export interface SessionAuthentication {
   readonly amr: readonly string[];
   readonly issuerClass: 'platform';
   readonly sidHash: string;
-  /** Request id of the `auth.login.success` or `auth.stepup.success` event that set `authTime`. */
-  readonly eventRequestId: string;
+  /**
+   * `detail.eventId` of the `auth.login.success` or `auth.stepup.success` event that set
+   * `authTime`. Made by the server: a request id can be chosen by the caller.
+   */
+  readonly eventId: string;
 }
 
 export interface StepUpCheck {

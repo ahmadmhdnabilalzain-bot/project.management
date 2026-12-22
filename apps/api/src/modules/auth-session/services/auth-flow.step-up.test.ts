@@ -112,11 +112,50 @@ describe('a step-up the provider satisfies', () => {
       activeTenantId: tenant,
       authTime: Math.floor(h.clock.nowMs / 1000) * 1000,
       acr: 'pm-password',
-      authRequestId: 'req-step-up',
     });
     expect(h.idp.endedRefreshTokens).toHaveLength(0);
     expect(names(h)).toContain('auth.stepup.success');
     expect(names(h).filter((name) => name === 'auth.login.success')).toHaveLength(1);
+  });
+
+  // A caller can set the request id, so it cannot name the event that evidence points to.
+  it('names its audit event with an id of the server, kept in the session', async () => {
+    const h = buildFlowHarness();
+    const session = await signedIn(h);
+
+    const result = await finish(h, await startStepUp(h, session), { sid: 'kc-1' });
+
+    if (!result.ok) throw new Error(result.code);
+    const next = await h.sessions.find(sessionHash(result.sessionId));
+    const event = h.events.find((e) => e.name === 'auth.stepup.success');
+    expect(next?.authEventId).toMatch(/^[0-9a-f-]{36}$/);
+    expect(event?.detail).toMatchObject({ eventId: next?.authEventId });
+    expect(next?.authEventId).not.toBe(session.record.authEventId);
+  });
+
+  it('records the company account the session keeps, not one worked out again', async () => {
+    const h = buildFlowHarness();
+    const session = await signedIn(h);
+    const other = randomUUID();
+    h.identities.link('sub-1', [tenant, other]);
+
+    await finish(h, await startStepUp(h, session), { sid: 'kc-1' });
+
+    expect(h.events.find((e) => e.name === 'auth.stepup.success')).toMatchObject({
+      tenantId: tenant,
+    });
+  });
+
+  it('is refused once the company account of the session is no longer the person’s', async () => {
+    const h = buildFlowHarness();
+    const session = await signedIn(h);
+    h.identities.link('sub-1', [randomUUID()]);
+
+    const result = await finish(h, await startStepUp(h, session), { sid: 'kc-1' });
+
+    expect(result).toMatchObject({ ok: false, code: 'STEP_UP_NOT_SATISFIED' });
+    expect(await kind(h, session.sessionId)).toBe('active');
+    expect(h.idp.endedRefreshTokens).toHaveLength(0);
   });
 });
 

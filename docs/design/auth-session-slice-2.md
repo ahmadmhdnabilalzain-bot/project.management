@@ -159,12 +159,12 @@ Not blocking the swap: 2c (needs one web page later), 2d, 2e, 2f. Step-up screen
 
 Compared on `main` after #258: `document-control-web.md`, `people-web.md` and this note against the registered routes. Module routes (registers, work items, staff records) belong to their modules and are not listed.
 
-| Id | Gap | Effect | State |
-| --- | --- | --- | --- |
-| G-1 | `/auth/projects` returned no project code, which the project switcher shows | The switcher cannot show it | Closed: `code`, null for a project without one |
-| G-2 | A route that names no project answers 403 (section 2.1), and no table holds a role outside a project seat | `/v1/compliance/*` and `/v1/organisations/{organisationId}/*` refuse every signed-in person, and the shell has no permissions for app-wide screens | Open, needs a ruling (below) |
-| G-3 | No step-up or recent re-authentication | Submit and stamp cannot meet "fresh within 5 minutes" | Planned as 2e-2, after 2e-1 |
-| G-4 | `/v1/attachments*` named no project, so it answered 403 (section 2.1, "resolver of their own") | No upload or download from the browser | Closed by attachments slice 2: the routes are under `/v1/projects/{projectId}/attachments` |
+| Id  | Gap                                                                                                       | Effect                                                                                                                                             | State                                                                                      |
+| --- | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| G-1 | `/auth/projects` returned no project code, which the project switcher shows                               | The switcher cannot show it                                                                                                                        | Closed: `code`, null for a project without one                                             |
+| G-2 | A route that names no project answers 403 (section 2.1), and no table holds a role outside a project seat | `/v1/compliance/*` and `/v1/organisations/{organisationId}/*` refuse every signed-in person, and the shell has no permissions for app-wide screens | Open, needs a ruling (below)                                                               |
+| G-3 | No step-up or recent re-authentication                                                                    | Submit and stamp cannot meet "fresh within 5 minutes"                                                                                              | Planned as 2e-2, after 2e-1                                                                |
+| G-4 | `/v1/attachments*` named no project, so it answered 403 (section 2.1, "resolver of their own")            | No upload or download from the browser                                                                                                             | Closed by attachments slice 2: the routes are under `/v1/projects/{projectId}/attachments` |
 
 **G-2, proposed.** A table `organisation_member_roles` (membership, role key from a closed list of organisation-level roles, tenant row security). A route that names no project resolves the roles of the chosen company's membership; an `organisationId` in the path must be that company. `GET /auth/session` returns the permissions those roles hold. Roles are granted by the operator command (2c-2) and by invitations (2c-1), never by an open route.
 
@@ -192,8 +192,8 @@ export interface SessionAuthentication {
   readonly amr: readonly string[]; // empty when the provider sends none
   readonly issuerClass: 'platform';
   readonly sidHash: string;
-  /** Request id of the `auth.login.success` or `auth.stepup.success` event that set `authTime`. */
-  readonly eventRequestId: string;
+  /** Server-made `detail.eventId` of the `auth.login.success` or `auth.stepup.success` event. */
+  readonly eventId: string;
 }
 
 export interface StepUpCheck {

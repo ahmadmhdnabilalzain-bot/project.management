@@ -1,5 +1,5 @@
 import { endProviderSession } from './provider-logout.js';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { PROBLEM_CODES, type LoginFailedCode } from '@pm/contracts';
 import { DomainError } from '../../../platform/errors/domain-error.js';
 import type { AuthConfig } from '../../../config/index.js';
@@ -332,18 +332,21 @@ export class AuthFlowService {
       const claims = await this.deps.oidc.verifyIdToken(tokens.idToken, { nonce: tx.data.nonce });
       issuedSid = claims.sid;
 
+      const identity = await this.deps.identities.findIdentityId(claims.iss, claims.sub);
+      const tenants = identity === null ? [] : await this.deps.identities.tenantsFor(identity);
       if (stepUp !== undefined) {
-        const unmet = unmetStepUp(stepUp, claims, raised, {
-          startedAtMs: tx.data.createdAt,
-          leewaySeconds: this.deps.config.clockLeewaySeconds,
-        });
+        const unmet = unmetStepUp(
+          stepUp,
+          claims,
+          raised,
+          { startedAtMs: tx.data.createdAt, leewaySeconds: this.deps.config.clockLeewaySeconds },
+          tenants,
+        );
         if (unmet !== null) {
           return await refuseStepUp(raised, unmet);
         }
       }
 
-      const identity = await this.deps.identities.findIdentityId(claims.iss, claims.sub);
-      const tenants = identity === null ? [] : await this.deps.identities.tenantsFor(identity);
       if (identity === null || tenants.length === 0) {
         return await refuse('IDENTITY_NOT_LINKED');
       }
@@ -354,6 +357,10 @@ export class AuthFlowService {
           : await this.deps.database.withTenant(activeTenantId, (tx2) =>
               this.deps.identities.findUserIdInTenant(tx2, identity),
             );
+
+      // A raised session keeps what it had chosen, and the audit trail says the same.
+      const seat = raised === null ? { activeTenantId, userId } : keptAcrossStepUp(raised);
+      const eventId = randomUUID();
 
       // Replace first: the browser's old session goes before the new one is written (D1 step 7).
       // It is remembered from `/login`, because a `SameSite=Strict` cookie does not come back with
@@ -377,10 +384,8 @@ export class AuthFlowService {
       const record: SessionRecord = {
         v: 1,
         identityId: identity,
-        activeTenantId,
         activeProjectId: null,
-        userId,
-        ...(raised === null ? {} : keptAcrossStepUp(raised)),
+        ...seat,
         iss: claims.iss,
         sub: claims.sub,
         kcSid: claims.sid,
@@ -392,7 +397,7 @@ export class AuthFlowService {
         authTime: claims.authTimeSeconds * 1000,
         acr: claims.acr,
         amr: [...claims.amr],
-        ...(caller.requestId === undefined ? {} : { authRequestId: caller.requestId }),
+        authEventId: eventId,
         rev: 0,
         nextRevalidateAt: nextRevalidationAt(nowMs, tokens.expiresInSeconds),
         deviceLabel: input.userAgentLabel,
@@ -407,19 +412,19 @@ export class AuthFlowService {
         iss: claims.iss,
         sub: claims.sub,
         identityId: identity,
-        tenantId: activeTenantId,
-        userId,
+        tenantId: seat.activeTenantId,
+        userId: seat.userId,
         ipHash: caller.ipHash,
         requestId: caller.requestId,
-        detail: { acr: claims.acr },
+        detail: { acr: claims.acr, eventId },
       });
       for (const evictedHash of evicted) {
         await this.deps.audit.record({
           name: 'auth.session.revoked',
           sidHash: sidHashPrefix(evictedHash),
           identityId: identity,
-          tenantId: activeTenantId,
-          userId,
+          tenantId: seat.activeTenantId,
+          userId: seat.userId,
           ipHash: caller.ipHash,
           requestId: caller.requestId,
           detail: { reason: 'cap_exceeded' },
