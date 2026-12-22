@@ -141,6 +141,21 @@ describe('whether the copies of some uploads are there', () => {
     });
   });
 
+  it('says why the last attempt did not make a copy that is still awaited', async () => {
+    const file = await upload();
+    await ask(file);
+    await fixture.postgres.adminPool.query(
+      `update grt_document_jobs set failure_code = 'EFFECT_TIMEOUT' where attachment_id = $1`,
+      [file.id],
+    );
+
+    expect(await readiness([file.id])).toEqual({
+      answer: 'working',
+      attachmentIds: [file.id],
+      lastFailures: [{ attachmentId: file.id, failureCode: 'EFFECT_TIMEOUT' }],
+    });
+  });
+
   it('says why a copy was refused, before anything that is still working', async () => {
     const failed = await upload();
     await fail(failed);

@@ -131,7 +131,8 @@ The worker makes it (consumer `documents.canonical-copy`) while the `document-co
 - One file at a time per worker. Its child process may take 768 MiB, and `/tmp` holds the file and
   its copy.
 - A job's state and refusal code are in `grt_document_jobs`. A file that stays `queued` after its
-  deliveries ran out is in the dead-letter queue; fix the cause, then replay it.
+  deliveries ran out is in the dead-letter queue; fix the cause, then replay it. The record's module
+  can also ask again (`restartCanonicalCopy`), at most once in five minutes.
 - Switching `document-control` off leaves queued jobs as they are.
 
 ### What the worker does not run, and why

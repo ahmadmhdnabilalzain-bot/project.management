@@ -21,7 +21,12 @@ export interface RefusedCopy {
 
 export type CanonicalCopyReadiness =
   | { readonly answer: 'made'; readonly copies: readonly MadeCopy[] }
-  | { readonly answer: 'working'; readonly attachmentIds: readonly string[] }
+  | {
+      readonly answer: 'working';
+      readonly attachmentIds: readonly string[];
+      /** Why the last attempt did not make a copy, for those that had one; a retry may. */
+      readonly lastFailures?: readonly RefusedCopy[];
+    }
   | { readonly answer: 'refused'; readonly refused: readonly RefusedCopy[] };
 
 type FileAndJob = Awaited<ReturnType<typeof readFiles>>[number];
@@ -29,7 +34,7 @@ type FileAndJob = Awaited<ReturnType<typeof readFiles>>[number];
 type Outcome =
   | { readonly kind: 'none' }
   | { readonly kind: 'made'; readonly copy: MadeCopy }
-  | { readonly kind: 'working'; readonly attachmentId: string }
+  | { readonly kind: 'working'; readonly attachmentId: string; readonly lastFailure?: string }
   | { readonly kind: 'refused'; readonly refusal: RefusedCopy };
 
 /** Upload states that end a file's chance of a copy. */
@@ -67,7 +72,8 @@ function outcomeOf({ attachmentId, origin, contentType, status, job }: FileAndJo
     job.resultAttachmentId === null ||
     job.resultSha256 === null
   ) {
-    return { kind: 'working', attachmentId };
+    const lastFailure = job?.failureCode ?? undefined;
+    return { kind: 'working', attachmentId, ...(lastFailure !== undefined && { lastFailure }) };
   }
   return {
     kind: 'made',
@@ -108,9 +114,16 @@ export async function canonicalCopyReadiness(
   if (refused.length > 0) {
     return { answer: 'refused', refused };
   }
-  const working = outcomes.flatMap((o) => (o.kind === 'working' ? [o.attachmentId] : []));
+  const working = outcomes.flatMap((o) => (o.kind === 'working' ? [o] : []));
   if (working.length > 0) {
-    return { answer: 'working', attachmentIds: working };
+    const lastFailures = working.flatMap(({ attachmentId, lastFailure }) =>
+      lastFailure === undefined ? [] : [{ attachmentId, failureCode: lastFailure }],
+    );
+    return {
+      answer: 'working',
+      attachmentIds: working.map((o) => o.attachmentId),
+      ...(lastFailures.length > 0 && { lastFailures }),
+    };
   }
   return { answer: 'made', copies: outcomes.flatMap((o) => (o.kind === 'made' ? [o.copy] : [])) };
 }

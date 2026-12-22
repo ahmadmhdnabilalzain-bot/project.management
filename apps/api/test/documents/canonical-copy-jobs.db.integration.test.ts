@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   readCanonicalCopy,
   requestCanonicalCopy,
+  restartCanonicalCopy,
   type CanonicalCopyRequest,
 } from '../../src/platform/documents/jobs/request-canonical-copy.js';
 import { Outbox } from '../../src/platform/events/outbox.js';
@@ -136,6 +137,62 @@ describe('asking for a canonical copy', () => {
         ),
       ),
     ).rejects.toThrow();
+  });
+});
+
+describe('asking again for a copy that stays queued', () => {
+  const askedLongAgo = (jobId: string) =>
+    fixture.postgres.adminPool.query(
+      `update grt_document_jobs set requested_at = now() - interval '6 minutes' where id = $1`,
+      [jobId],
+    );
+  const restart = (attachmentId: string, as: string = IDS.contractor) =>
+    fixture.asParty(as, (tx) => restartCanonicalCopy(tx, outbox, attachmentId));
+
+  it('sends the event again, and no sooner than five minutes after the last one', async () => {
+    const request = await cleanPdf();
+    const { jobId } = await ask(request);
+
+    expect(await restart(request.attachmentId)).toBe(false);
+    await askedLongAgo(jobId);
+    expect(await restart(request.attachmentId)).toBe(true);
+    expect(await restart(request.attachmentId)).toBe(false);
+
+    expect(await eventsFor(jobId)).toHaveLength(2);
+  });
+
+  it.each(['failed', 'running'])('leaves a job alone that is %s', async (status) => {
+    const request = await cleanPdf();
+    const { jobId } = await ask(request);
+    await fixture.postgres.adminPool.query(
+      `update grt_document_jobs set status = $2, lease_until = now() + interval '1 minute'
+        where id = $1`,
+      [jobId, status],
+    );
+    await askedLongAgo(jobId);
+
+    expect(await restart(request.attachmentId)).toBe(false);
+    expect(await eventsFor(jobId)).toHaveLength(1);
+  });
+
+  it('is for the company whose file it is', async () => {
+    const request = await cleanPdf();
+    const { jobId } = await ask(request);
+    await fixture.asParty(IDS.contractor, (tx) =>
+      fixture.grants.grant(
+        tx,
+        { userId: IDS.user },
+        {
+          recordType: SAMPLE_RECORD_TYPE,
+          recordId: request.recordId,
+          orgId: IDS.consultant,
+          grantRole: 'reviewer',
+        },
+      ),
+    );
+    await askedLongAgo(jobId);
+
+    expect(await restart(request.attachmentId, IDS.consultant)).toBe(false);
   });
 });
 
