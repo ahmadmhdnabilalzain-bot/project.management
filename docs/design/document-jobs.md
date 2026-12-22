@@ -24,8 +24,9 @@ one around the whole handler, and ADR-0013 forbids network calls there.
 
 **Decided:** a second consumer kind in the event platform, for an effect outside the database:
 
-1. A short transaction claims the job: `queued` or an expired lease becomes `rendering`, with a
-   new lease. No row claimed means another delivery has it or it is finished: acknowledge.
+1. A short transaction claims the job: `queued` or an expired lease becomes `running`, with a
+   new lease. A finished job is acknowledged. A live lease delays the delivery until it can have
+   run out, and a job that is not visible is dead-lettered (ADR-0013 Amendment 2).
 2. Render and upload with no transaction open.
 3. A short transaction records the file, the hash, `succeeded`, the audit event and
    `document.generated`, only if the lease is still this delivery's.
