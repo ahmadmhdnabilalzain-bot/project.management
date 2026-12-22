@@ -210,6 +210,26 @@ class SmokeVerdictTests(unittest.TestCase):
         # An image that serves no browser-session module is a failed run.
         self.assertEqual(len(self.check_app(missing_status=404, session_status=404)), 1)
 
+    def check_login(self, status: int, location: str) -> list[str]:
+        failures: list[str] = []
+        with mock.patch.object(smoke_images, "redirect_of", lambda url: (status, location)), contextlib.redirect_stdout(io.StringIO()):
+            smoke_images.check_login_redirect("", failures)
+        return failures
+
+    def test_login_must_redirect_to_the_issuer_with_state_nonce_and_pkce(self):
+        endpoint = f"{smoke_images.ISSUER}/protocol/openid-connect/auth"
+        query = "state=s&nonce=n&code_challenge=c&code_challenge_method=S256"
+        self.assertEqual(self.check_login(302, f"{endpoint}?{query}"), [])
+        for status, location in (
+            (200, ""),
+            (302, f"https://other.invalid/auth?{query}"),
+            (302, f"{endpoint}?nonce=n&code_challenge=c&code_challenge_method=S256"),
+            (302, f"{endpoint}?state=s&code_challenge=c&code_challenge_method=S256"),
+            (302, f"{endpoint}?state=s&nonce=n&code_challenge=c&code_challenge_method=plain"),
+        ):
+            with self.subTest(location=location):
+                self.assertEqual(len(self.check_login(status, location)), 1)
+
     def test_an_image_must_declare_a_non_root_user(self):
         for user in ("", "root", "0", "0:0", "root:root", "0:10001", "00"):
             with self.subTest(user=user):
@@ -241,7 +261,7 @@ class SmokeVerdictTests(unittest.TestCase):
 
     def test_the_smoke_run_checks_both_database_logins(self):
         images = argparse.Namespace(api_image="a", web_image="w", edge_image="e", keycloak_image="k")
-        stubbed = ("check_image_users", "compose_images", "psql", "run_role_script", "wait_until", "check_app", "check_auth")
+        stubbed = ("check_image_users", "compose_images", "psql", "run_role_script", "wait_until", "check_app", "check_login_redirect", "check_auth")
         with (
             mock.patch.multiple(smoke_images, **{name: mock.DEFAULT for name in stubbed}) as stubs,
             mock.patch.object(smoke_images, "check_relay_login") as relay,
@@ -252,6 +272,7 @@ class SmokeVerdictTests(unittest.TestCase):
             stubs["compose_images"].return_value = {"postgres": "p", "valkey": "v"}
             self.assertEqual(smoke_images.smoke(mock.Mock(), images), [])
         relay.assert_called_once()
+        stubs["check_login_redirect"].assert_called_once()
         tried = [(call.args[3]["DATABASE_URL"].split(":")[1], call.args[4]) for call in refused.call_args_list]
         self.assertEqual(
             tried,

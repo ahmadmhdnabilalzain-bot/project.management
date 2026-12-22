@@ -39,6 +39,7 @@ import subprocess
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections.abc import Callable
 from pathlib import Path
@@ -66,6 +67,8 @@ OWNER_LOGIN_REFUSAL = "must not use the migration owner role"
 CATALOG_REFUSAL = "Refusing to serve: the database login"
 MISSING_ASSET = "/assets/does-not-exist-0000.js"
 DISCOVERY = "/realms/pm-demo/.well-known/openid-configuration"
+# The public address of the Keycloak container this run starts (its KC_HOSTNAME and realm).
+ISSUER = "https://auth.smoke.invalid/realms/pm-demo"
 # No proxy: every request goes to a port on this machine.
 OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
@@ -157,6 +160,42 @@ def http_get(url: str) -> tuple[int, dict[str, str], str]:
         status,
         {k.lower(): v for k, v in headers.items()},
         body.decode("utf-8", "replace"),
+    )
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args: object) -> None:
+        return None
+
+
+def redirect_of(url: str) -> tuple[int, str]:
+    """(status, `Location`) of one GET, without following the redirect."""
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect)
+    try:
+        with opener.open(url, timeout=10) as response:
+            return response.status, response.headers.get("location", "")
+    except urllib.error.HTTPError as error:
+        return error.code, error.headers.get("location", "")
+    except OSError:
+        return 0, ""
+
+
+def check_login_redirect(base: str, failures: list[str]) -> None:
+    status, location = redirect_of(base + "/api/auth/login")
+    target = urllib.parse.urlsplit(location)
+    query = urllib.parse.parse_qs(target.query)
+    ok = (
+        status == 302
+        and location.startswith(f"{ISSUER}/protocol/openid-connect/auth?")
+        and all(query.get(name) for name in ("state", "nonce", "code_challenge"))
+        and query.get("code_challenge_method") == ["S256"]
+    )
+    # Only the address and the parameter names: the values belong to one sign-in.
+    check(
+        failures,
+        "GET /api/auth/login redirects to the issuer with state, nonce and PKCE",
+        ok,
+        f"{status} {target.scheme}://{target.netloc}{target.path} {sorted(query)}",
     )
 
 
@@ -532,7 +571,7 @@ def smoke(stack: Stack, images: argparse.Namespace) -> list[str]:
         # The browser-session module is required outside the local profile. Nothing calls the
         # identity provider at start-up.
         "PUBLIC_ORIGIN": "https://web.smoke.invalid",
-        "OIDC_ISSUER_URL": "https://auth.smoke.invalid/realms/pm-demo",
+        "OIDC_ISSUER_URL": ISSUER,
         "OIDC_CLIENT_ID": "pm-web",
         "OIDC_CLIENT_SECRET": password["oidc_client"],
         "SESSION_VALKEY_URL": "redis://session-valkey:6379",
@@ -571,6 +610,7 @@ def smoke(stack: Stack, images: argparse.Namespace) -> list[str]:
     stack.wait_healthy(web, 60)
 
     check_app(stack.base_url(web, 10000), failures)
+    check_login_redirect(stack.base_url(web, 10000), failures)
 
     stack.wait_healthy(keycloak, 240)
     edge = stack.run(
