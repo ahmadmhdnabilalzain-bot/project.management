@@ -1,9 +1,9 @@
 import { randomBytes as nodeRandomBytes, randomUUID } from 'node:crypto';
-import { sql } from 'drizzle-orm';
 import type { PinoLogger } from 'nestjs-pino';
 import { z } from 'zod';
 import type { TenantTransaction } from '../database/tenant-transaction.js';
 import { AES_KEY_BYTES } from './aes-gcm.js';
+import type { EscrowSealer } from './escrow.js';
 import { CRYPTO_ERROR_REASONS, CryptoError } from './crypto.errors.js';
 import type { KeyPort } from './key-port.js';
 import type {
@@ -12,19 +12,29 @@ import type {
   StoredDataKey,
   NewDataKey,
 } from './person-data-key-store.js';
+import {
+  boundScope,
+  type DataKey,
+  destroyed,
+  lost,
+  parseSubjectId,
+  unwrapStored,
+  wipe,
+  wrapContext,
+} from './person-key-material.js';
 
-/** A plain data key in memory. Hold it only as long as one operation needs it, then call `wipe()`. */
-export interface DataKey {
-  readonly keyId: string;
-  /** Whose key it is. Sealing binds both into the field's authenticated data. */
-  readonly tenantId: string;
-  readonly subjectId: string;
-  readonly keyMaterial: Uint8Array;
-}
-
+export { type DataKey, wipe };
 export type { DestroyOutcome };
 
-const subjectIdSchema = z.uuid();
+export interface PersonDataKeyOptions {
+  /** When set, every new key also gets an escrow copy (ADR-0019 D5.2). */
+  readonly escrow?: EscrowSealer | null;
+  /** Called before a new key is wrapped, and throws to refuse it. */
+  readonly beforeNewKey?: () => void;
+  /** Test seams. */
+  readonly randomBytes?: (size: number) => Uint8Array;
+  readonly newKeyId?: () => string;
+}
 
 /**
  * Per-person data keys: 32-byte keys, one **current** per person plus earlier **versions**,
@@ -35,35 +45,47 @@ const subjectIdSchema = z.uuid();
  *   key. Tenant, person and key id are bound in the wrap context, so a wrapped key copied to
  *   another person, tenant or version fails to unwrap. No code destroys keys on tenant offboarding yet:
  *   the offboarding slice must destroy every person row (ADR-0019 D5.3, amendment).
- * - **Tenant from the transaction.** There is no tenant argument. The transaction must be opened
- *   with `withTenant` or `withScope`; RLS then confines every statement to that tenant.
+ * - **Tenant and holder from the transaction.** There is no tenant or organisation argument. The
+ *   transaction must be opened with `withScope` naming the organisation that holds the person's
+ *   records (`partyOrgId`); RLS then shows that organisation its own people's keys and no others.
  * - **Never in the clear at rest.** The plain key exists in memory for one call.
  * - **Two rotations, both lazy (ADR-0019 D5.3).** {@link rotate} starts a new data-key version:
  *   new writes use it, and a value sealed under an older version stays readable (the envelope names
- *   its key) until its owner re-seals it. {@link rewrap} moves a person's keys to the provider's
+ *   its key) until its owner re-seals it. `PersonKeyUpkeep.rewrap` moves a person's keys to the provider's
  *   current master key after a master-key rotation. Neither re-encrypts any data.
  * - **Crypto-shredding.** {@link destroy} tombstones every version. Everything sealed under them is
  *   unreadable in the live database from then on. A backup taken before still holds the wrapped key
  *   and stays readable until it expires (ADR-0019 D10.4), unless the restore replays the tombstones
  *   before the restored system is opened. An erased person is never handed a new key
  *   (`DATA_KEY_DESTROYED`).
+ * - **Records only.** What a person's records need is here. What an operator or a job does to the
+ *   keys (rotation of the master key, escrow copies, recovery, proof) is `PersonKeyUpkeep`.
  *
  * No caching in this slice: each `forSubject` or `byKeyId` is one select and one `unwrapDataKey`.
  * A cache needs an invalidation rule on destroy, so it is a separate, measured change (Standards §11).
  */
 export class PersonDataKeys {
+  protected readonly escrow: EscrowSealer | null;
+  private readonly randomBytes: (size: number) => Uint8Array;
+  private readonly newKeyId: () => string;
+  private readonly beforeNewKey: () => void;
+
   constructor(
-    private readonly keyPort: KeyPort,
-    private readonly store: PersonDataKeyStore,
-    private readonly logger: Pick<PinoLogger, 'info' | 'debug'>,
-    private readonly randomBytes: (size: number) => Uint8Array = nodeRandomBytes,
-    private readonly newKeyId: () => string = randomUUID,
-  ) {}
+    protected readonly keyPort: KeyPort,
+    protected readonly store: PersonDataKeyStore,
+    protected readonly logger: Pick<PinoLogger, 'info' | 'debug'>,
+    options: PersonDataKeyOptions = {},
+  ) {
+    this.escrow = options.escrow ?? null;
+    this.randomBytes = options.randomBytes ?? nodeRandomBytes;
+    this.newKeyId = options.newKeyId ?? randomUUID;
+    this.beforeNewKey = options.beforeNewKey ?? (() => undefined);
+  }
 
   /** The person's current key, creating and wrapping the first one on first use. Refuses an erased person. */
   async forSubject(tx: TenantTransaction, subjectId: string): Promise<DataKey> {
     const subject = parseSubjectId(subjectId);
-    const tenantId = await boundTenant(tx);
+    const tenantId = await boundScope(tx);
     const existing = await this.store.findCurrent(tx, subject);
     return this.unwrap(existing ?? (await this.createCurrent(tx, tenantId, subject)), tenantId);
   }
@@ -75,7 +97,7 @@ export class PersonDataKeys {
    */
   async byKeyId(tx: TenantTransaction, keyId: string, subjectId: string): Promise<DataKey> {
     const subject = parseSubjectId(subjectId);
-    const tenantId = await boundTenant(tx);
+    const tenantId = await boundScope(tx);
     const stored = z.uuid().safeParse(keyId).success
       ? await this.store.findByKeyId(tx, keyId)
       : null;
@@ -101,10 +123,13 @@ export class PersonDataKeys {
    */
   async rotate(tx: TenantTransaction, subjectId: string): Promise<{ readonly keyId: string }> {
     const subject = parseSubjectId(subjectId);
-    const tenantId = await boundTenant(tx);
+    const tenantId = await boundScope(tx);
     const current = await this.store.findCurrent(tx, subject);
     if (current === null) {
       return { keyId: (await this.createCurrent(tx, tenantId, subject)).keyId };
+    }
+    if (current.lostAt !== null) {
+      throw lost(current.keyId);
     }
     if (current.wrapped === null) {
       throw destroyed(current.keyId);
@@ -136,64 +161,15 @@ export class PersonDataKeys {
   }
 
   /**
-   * Master-key rotation: re-wraps every live version of the person under the provider's current
-   * wrapping key. Returns how many keys moved (0 when all were already current). Idempotent, and
-   * safe to run lazily, for example the first time a person's data is touched after a rotation.
-   */
-  async rewrap(tx: TenantTransaction, subjectId: string): Promise<number> {
-    const subject = parseSubjectId(subjectId);
-    const tenantId = await boundTenant(tx);
-    let moved = 0;
-    for (const stored of await this.store.listLive(tx, subject)) {
-      if (stored.wrapped === null) {
-        continue;
-      }
-      const rewrapped = await this.keyPort.rewrapDataKey(
-        stored.wrapped,
-        wrapContext(tenantId, subject, stored.keyId),
-      );
-      if (rewrapped.wrappingKeyId === stored.wrapped.wrappingKeyId) {
-        continue;
-      }
-      if (await this.store.updateWrapped(tx, stored.keyId, rewrapped)) {
-        moved += 1;
-        this.logger.info(
-          {
-            subjectId: subject,
-            keyId: stored.keyId,
-            fromWrappingKeyId: stored.wrapped.wrappingKeyId,
-            toWrappingKeyId: rewrapped.wrappingKeyId,
-          },
-          'Person data key re-wrapped',
-        );
-      }
-    }
-    return moved;
-  }
-
-  /**
-   * Who still has a live key under a wrapping key, in this tenant. A master-key rotation re-wraps
-   * these people until the list is empty, and only then may the retired root be dropped. The
-   * check cannot run at start-up: no tenant is bound then, so row security shows no key at all.
-   */
-  async subjectsWrappedBy(
-    tx: TenantTransaction,
-    wrappingKeyId: string,
-    limit = 500,
-  ): Promise<readonly string[]> {
-    await boundTenant(tx);
-    return this.store.listSubjectsWrappedBy(tx, wrappingKeyId, limit);
-  }
-
-  /**
-   * Crypto-shredding for PDPL erasure: destroys every version of the person's wrapped key.
+   * Crypto-shredding for PDPL erasure: destroys every version of the person's wrapped key held by
+   * the bound organisation. A person with keys at two holders is erased once for each.
    * Idempotent, and fail-closed: a person who has no key yet gets a tombstone, so a later or
    * concurrent first use cannot give an erased person a fresh key. The caller writes the
    * erasure-ledger record and the audit event in the same transaction (ADR-0019 D10).
    */
   async destroy(tx: TenantTransaction, subjectId: string): Promise<DestroyOutcome> {
     const subject = parseSubjectId(subjectId);
-    await boundTenant(tx);
+    await boundScope(tx);
     const { outcome, keyIds } = await this.store.destroy(tx, subject);
     if (outcome !== 'already_destroyed') {
       this.logger.info({ keyIds, subjectId: subject, outcome }, 'Person data key destroyed');
@@ -211,14 +187,14 @@ export class PersonDataKeys {
 
   /** A new data key, wrapped and not yet stored. The plain key material does not outlive the call. */
   private async wrapNewKey(tenantId: string, subjectId: string): Promise<NewDataKey> {
+    this.beforeNewKey();
     const keyMaterial = new Uint8Array(this.randomBytes(AES_KEY_BYTES));
     const keyId = this.newKeyId();
     try {
-      const wrapped = await this.keyPort.wrapDataKey(
-        keyMaterial,
-        wrapContext(tenantId, subjectId, keyId),
-      );
+      const context = wrapContext(tenantId, subjectId, keyId);
+      const wrapped = await this.keyPort.wrapDataKey(keyMaterial, context);
       return {
+        escrow: this.escrow?.wrap(keyMaterial, context) ?? null,
         subjectId,
         keyId,
         wrappingKeyId: wrapped.wrappingKeyId,
@@ -248,56 +224,7 @@ export class PersonDataKeys {
     return stored;
   }
 
-  private async unwrap(stored: StoredDataKey, tenantId: string): Promise<DataKey> {
-    if (stored.wrapped === null) {
-      throw destroyed(stored.keyId);
-    }
-    const keyMaterial = await this.keyPort.unwrapDataKey(
-      stored.wrapped,
-      wrapContext(tenantId, stored.subjectId, stored.keyId),
-    );
-    return { keyId: stored.keyId, tenantId, subjectId: stored.subjectId, keyMaterial };
+  protected unwrap(stored: StoredDataKey, tenantId: string): Promise<DataKey> {
+    return unwrapStored(this.keyPort, stored, tenantId);
   }
-}
-
-/** Zeroes a data key's memory. Call it in a `finally` once the operation that needed it is done. */
-export function wipe(key: DataKey): void {
-  key.keyMaterial.fill(0);
-}
-
-function destroyed(keyId: string): CryptoError {
-  return new CryptoError(
-    CRYPTO_ERROR_REASONS.dataKeyDestroyed,
-    `Data key ${keyId} was destroyed; what it protected cannot be read.`,
-  );
-}
-
-function parseSubjectId(subjectId: string): string {
-  const parsed = subjectIdSchema.safeParse(subjectId);
-  if (!parsed.success) {
-    throw new CryptoError(
-      CRYPTO_ERROR_REASONS.invalidSubject,
-      'A person key subject must be a UUID.',
-    );
-  }
-  return parsed.data.toLowerCase();
-}
-
-function wrapContext(tenantId: string, subjectId: string, keyId: string): string {
-  return `pm.person-data-key.v2:tenant:${tenantId.toLowerCase()}:subject:${subjectId.toLowerCase()}:key:${keyId.toLowerCase()}`;
-}
-
-/** The tenant bound to the transaction, or a `TENANT_NOT_BOUND` caller-bug error. */
-async function boundTenant(tx: TenantTransaction): Promise<string> {
-  const result = await tx.execute<{ tenant_id: string | null }>(
-    sql`select nullif(current_setting('app.tenant_id', true), '') as tenant_id`,
-  );
-  const tenantId = result.rows[0]?.tenant_id ?? null;
-  if (tenantId === null) {
-    throw new CryptoError(
-      CRYPTO_ERROR_REASONS.tenantNotBound,
-      'The transaction is not bound to a tenant. Open it with withTenant or withScope.',
-    );
-  }
-  return tenantId;
 }

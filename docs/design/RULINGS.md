@@ -503,3 +503,51 @@ These were sent in worker messages before the L-056 handover. They are recorded 
 ### Meetings
 
 - The chair of a series cannot be removed from a project before it hands its records over. After the hand-over, the right to run the series follows the originator grant. The series keeps its numbers.
+
+## 22. Rulings of 2026-12-22, eighth round
+
+### Counts of people
+
+- A headcount line is shown when it holds at least five people and either one holder put all of it there or at least five remain after the largest holder's share. The rule holds for a company, a trade and the pools, and the answer never says which case applies or how many holders there are.
+
+### Approvals
+
+- A module that is switched off stops neither the start of the API nor the records that already run. Its routes answer `MODULE_DISABLED`.
+- A step hook never calls the engine. It is told who acts and for which company.
+- Who started, prepared or submitted an earlier instance of a record is stored independent of step keys, and the keys that a maker-checker rule names are permanent.
+- The comment of a decision is stored with it, append only and through the money guard. The engine, not the module, enforces that an outcome needs one. Logs and audit payloads carry its hash.
+- The state of a record that a company reads follows the latest revision it may read, version and time included. It learns nothing of a newer draft.
+- A command on a stored draft that is not complete answers 422 and names every missing field.
+
+### Signatures
+
+- One step-up may back several signatures within five minutes. Each signature has a challenge of its own, used once. No signature exists without the id of its step-up event.
+- Every column that a reader trusts is tied to the sealed statement or envelope by a constraint, and one server function verifies a signature from its rows.
+- After an erasure a signature stays valid, with the finding `PRIVATE_DETAILS_ERASED`. A key that is lost or cannot be reached gives `indeterminate`.
+- `signed_at` strictly increases along the chain of a record. A removed company keeps reading its own private rows.
+
+### Contracts
+
+- No route shows a consultant or the site representative of the developer an amount in the first release. The finance role of the developer reads and writes the values of contracts to which its own company is a party.
+- Who sees a contract is told that a value is not shown, and never whether one exists.
+- Before award only consultancy contracts are recorded, others from design when the project has early works. A route that approves or closes a contract checks the stage itself.
+- A number typed by a person never blocks the automatic numbering: the next free number is taken. A typed number has no control, zero-width or direction characters.
+
+### Drawings and files
+
+- A drawing never leaves anything out in silence. A warning of the PDF library while a sheet is read or drawn puts a note on it, unless it is on a short list of harmless ones, each with its reason.
+- A picture on a sheet may have 40 million pixels, soft masks included. A real 4 GB tablet is tried before site use; 25 million is the safer limit if it fails.
+- The canonical copy of a PDF fixes the layers as the file opens and reports how many are hidden. A stream whose use is not known is refused.
+
+### Sign-in and stages
+
+- A call that needs a step-up waits until the dialog closes. Closing the dialog in any way cancels the sign-in and every waiting call.
+- `auth.stepup.reauthenticated` is the event that a signature names. `auth.stepup.success` says that the session was raised.
+- A cost consultant neither administers nor reopens a project stage.
+- A valid logout token that ends no session is logged and not audited.
+
+### Progress and people
+
+- Only the client side, the consultants and the main contractor see the progress of the whole project. Another company sees the packages it owns.
+- A date after today is refused where a report is asked for as of a day.
+- A person whose current key is lost gets a new key version. Only the HR officer ends the employment of a worker.

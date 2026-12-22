@@ -45,7 +45,14 @@ describe('key provider configuration', () => {
       provider: null,
       developmentRootKey: null,
       developmentRetiredRootKeys: [],
+      escrowKeyFile: null,
     });
+  });
+
+  it('refuses to start in the production profile without an escrow key', () => {
+    const issues = issuesOf({ ...productionBase, CRYPTO_ESCROW_KEY_FILE: undefined });
+
+    expect(issues.map((issue) => issue.variable)).toEqual(['CRYPTO_ESCROW_KEY_FILE']);
   });
 
   it.each(['local', 'demo'])(

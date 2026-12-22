@@ -6,6 +6,7 @@
  * - a cap per process on how many large files are being hashed, so they cannot take all the
  *   memory and storage connections.
  */
+import { rowAddress, scopeOfRow } from './attachment.repository.js';
 import {
   AttachmentCompletionBusyError,
   AttachmentCompletionCapacityError,
@@ -81,19 +82,19 @@ export async function underCompletionLease(
   attachment: AttachmentRecord,
   work: (leased: LeasedAttachment) => Promise<AttachmentRecord>,
 ): Promise<AttachmentRecord> {
-  const { id, tenantId, projectId } = attachment;
+  const { id } = attachment;
+  const address = rowAddress(attachment);
   const now = runtime.now();
   const leaseUntil = new Date(now.getTime() + completionLeaseMs(attachment.sizeBytes));
   const claimed = await repository.claimCompletion({
     id,
-    tenantId,
-    projectId,
+    ...address,
     expectedRowVersion: attachment.rowVersion,
     now,
     leaseUntil,
   });
   if (claimed === undefined) {
-    const current = await repository.findById({ tenantId, projectId }, id);
+    const current = await repository.findById(scopeOfRow(attachment), id);
     if (current !== undefined && current.status !== attachment.status) {
       return current;
     }
@@ -103,7 +104,7 @@ export async function underCompletionLease(
     return await work({ attachment: claimed, leaseUntil });
   } finally {
     try {
-      await repository.releaseCompletion({ id, tenantId, projectId, leaseUntil });
+      await repository.releaseCompletion({ id, ...address, leaseUntil });
     } catch (error) {
       // Never replaces the outcome of `work`.
       logger.warn(

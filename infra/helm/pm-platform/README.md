@@ -70,6 +70,8 @@ Create these in the release namespace before installing. The chart only referenc
 | `session.valkeyUrlSecretRef` | `SESSION_VALKEY_URL` (a separate Valkey; `session.valkeyMaxmemoryPolicy` must stay `noeviction`, the schema refuses any other value, and the API checks it at startup) | API |
 | `keyStore.caSecretRef` | `ca.crt` | API, as a file |
 | `keyStore.sessionTokenSecretRef` | `token` (policy `pm-sessions`) | API, as a file |
+| `keyStore.guard.backupTokenSecretRef` | `token` (policy `pm-backup`) | Key guard, as a file |
+| `keyStore.escrowKeySecretRef` | `escrow.key` from the key ceremony | API, as a file |
 | `keyStore.dataTokenSecretRef` | `token` (policy `pm-person-data`) | API, as a file |
 | `session.ipPepperSecretRef` | `AUTH_IP_PEPPER` (16 or more characters) | API |
 | `smtp.authSecretRef` | `SMTP_USERNAME`, `SMTP_PASSWORD` | API |
@@ -110,7 +112,7 @@ The master keys live in an OpenBao store, never in the release's variables. Choo
 
 The three token and CA Secrets can only be made once the store is initialised, so install first, then follow [the key store runbook](../../key-store/README.md): the API pods wait for the Secrets, and report not ready while the store is sealed. `helm uninstall` keeps the store's volume claim; deleting that claim destroys the keys.
 
-> **Not yet for real data.** The escrowed key set of ADR-0019 D5.2, the canary and the rotation audit events are not built.
+> **Before real data:** hold the key ceremony and plant the canary ([runbook section 8](../../key-store/README.md)). No command erases a person yet, and this chart has never run on a real cluster.
 
 ## Install
 
@@ -161,6 +163,11 @@ helm upgrade pm ./infra/helm/pm-platform -n pm -f my-values.yaml --set image.api
 helm rollback pm <revision> -n pm
 ```
 
+- **Do not go back to a release from before the escrow copies once person keys have them** (the
+  release that added `CRYPTO_ESCROW_KEY_FILE`). The older code does not remove a key's escrow copy
+  or name its holder, so the database refuses its erasures and its new keys. Fix forward.
+- **This chart has never run on a real cluster.** Install it on one, with the key store and the key
+  guard, before the first client installation.
 - Each upgrade runs the migration Job first (`pre-upgrade`). If it fails, nothing rolls out and the old version keeps serving.
 - From a release without the recurring jobs: create the third storage identity and set `objectStorage.sweepCredentialsSecretRef.name` before the upgrade ([Object storage identities](#object-storage-identities)), or set `worker.orphanSweep: off`, which needs neither.
 - Migrations are **forward-only**. A rollback returns the Deployments to the older image but does **not** undo the schema. Migrations must therefore stay backward compatible for one release (expand, then contract), and a restore from backup is the only way back across a destructive change.

@@ -8,6 +8,7 @@ import { AppServices } from '../app/providers';
 import { createAppRouter } from '../app/router';
 import { AuthPlatformProvider } from '../features/auth/platform';
 import { createSessionLossHandler } from '../features/auth/session';
+import { createStepUpRequests } from '../features/auth/step-up-requests';
 import { createI18n } from '../i18n';
 import type { Language } from '../i18n/resources';
 import { disabledModulesQueryKey, sessionQueryKey } from '../api/query-keys';
@@ -56,8 +57,12 @@ export async function renderApp(options: RenderAppOptions = {}) {
   const api = createFakeApi(server, apiClient);
   const assign = vi.fn<(url: string) => void>();
 
+  const stepUp = createStepUpRequests();
+
   const view = render(
-    <AuthPlatformProvider platform={{ apiBasePath: '/api', assign, storage: sessionStorage }}>
+    <AuthPlatformProvider
+      platform={{ apiBasePath: '/api', assign, storage: sessionStorage, stepUp }}
+    >
       <AppServices
         i18n={i18n}
         queryClient={queryClient}
@@ -69,5 +74,5 @@ export async function renderApp(options: RenderAppOptions = {}) {
     </AuthPlatformProvider>,
   );
   const onUnauthorized = createSessionLossHandler(queryClient);
-  return { ...view, i18n, router, api, assign, queryClient, onUnauthorized };
+  return { ...view, i18n, router, api, assign, queryClient, onUnauthorized, stepUp };
 }
