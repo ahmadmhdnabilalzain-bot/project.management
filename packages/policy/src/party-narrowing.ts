@@ -52,3 +52,19 @@ export const PARTY_TYPE_CLASSES: Readonly<Record<string, PartyClassId>> = {
   hotel_operator: 'verifier',
   fm_operator: 'operator',
 };
+
+/**
+ * Types that spec 01 3.7 marks "none": they hold their whole class ceiling. Every other type needs
+ * a `PARTY_TYPE_NARROWING` entry, and until it has one it gets nothing under a ceiling.
+ */
+export const UNNARROWED_PARTY_TYPES: ReadonlySet<string> = new Set([
+  'developer',
+  'pmc',
+  'lead_consultant',
+  'mep_consultant',
+  'main_contractor',
+  'nominated_subcontractor',
+  'domestic_subcontractor',
+  'supplier',
+  'commissioning_agent',
+]);
