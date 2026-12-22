@@ -15,6 +15,8 @@ export const CRYPTO_ERROR_REASONS = {
   unknownWrappingKey: 'UNKNOWN_WRAPPING_KEY',
   /** The wrapped key failed authentication: tampered bytes or the wrong owner context. */
   unwrapFailed: 'UNWRAP_FAILED',
+  /** The configured escrow key is not a usable RSA key. */
+  escrowKeyInvalid: 'ESCROW_KEY_INVALID',
   invalidDataKey: 'INVALID_DATA_KEY',
   envelopeMalformed: 'ENVELOPE_MALFORMED',
   envelopeUnsupportedVersion: 'ENVELOPE_UNSUPPORTED_VERSION',
@@ -26,12 +28,34 @@ export const CRYPTO_ERROR_REASONS = {
   dataKeyNotFound: 'DATA_KEY_NOT_FOUND',
   /** The person's data key was destroyed (crypto-shredding): the data is gone for good. */
   dataKeyDestroyed: 'DATA_KEY_DESTROYED',
+  /** An operator marked the key as one nothing can open. Not an erasure: a copy may yet be found. */
+  dataKeyLost: 'DATA_KEY_LOST',
+  /** A recovery from escrow was asked for, and the store in front of the database already works. */
+  recoveryNotNeeded: 'RECOVERY_NOT_NEEDED',
+  /** A recovery would move keys into a store the operator did not name. */
+  recoveryNotConfirmed: 'RECOVERY_NOT_CONFIRMED',
+  /** The canary does not open: it may be the wrong store, so nothing is marked. */
+  canaryDoesNotOpen: 'CANARY_DOES_NOT_OPEN',
+  /** Asked to mark as lost a key that opens. */
+  keyOpens: 'KEY_OPENS',
+  /** Asked to remove the lost mark of a key that still does not open. */
+  keyStillUnreadable: 'KEY_DOES_NOT_OPEN',
+  /** The store lacks the master key version that wrapped the key: it may be an older snapshot. */
+  wrappingKeyNotInStore: 'WRAPPING_KEY_NOT_IN_STORE',
+  /** A recovery left keys behind; their ids are logged. */
+  keysLeftBehind: 'KEYS_LEFT_BEHIND',
+  /** The store has not yet been proven to open this installation's data: no new key is wrapped. */
+  keyStoreNotProven: 'KEY_STORE_NOT_PROVEN',
   /** A value names the data key of another person: refused, since that person's erasure would not cover it. */
   dataKeySubjectMismatch: 'DATA_KEY_SUBJECT_MISMATCH',
   invalidSubject: 'INVALID_SUBJECT',
   /** The transaction was not opened with `withTenant` or `withScope`: a caller bug. */
   tenantNotBound: 'TENANT_NOT_BOUND',
+  /** The transaction names no holding organisation (`app.party_org_id`): a caller bug. */
+  holderNotBound: 'HOLDER_NOT_BOUND',
   storageInvariant: 'STORAGE_INVARIANT',
+  /** No canary was ever planted for this tenant, so nothing can prove its keys. */
+  canaryMissing: 'CANARY_MISSING',
   /** The key store did not answer, or answered with a server error. */
   keyStoreUnreachable: 'KEY_STORE_UNREACHABLE',
   /** The key store did not answer within the time limit. */
@@ -45,6 +69,12 @@ export const CRYPTO_ERROR_REASONS = {
 } as const;
 
 export type CryptoErrorReason = (typeof CRYPTO_ERROR_REASONS)[keyof typeof CRYPTO_ERROR_REASONS];
+
+/** The store was asked and this key did not open. Every other reason says nothing about the key. */
+export const KEY_DOES_NOT_OPEN: ReadonlySet<CryptoErrorReason> = new Set([
+  CRYPTO_ERROR_REASONS.unwrapFailed,
+  CRYPTO_ERROR_REASONS.unknownWrappingKey,
+]);
 
 const HTTP_INTERNAL = 500;
 const HTTP_UNAVAILABLE = 503;
@@ -63,6 +93,7 @@ const UNAVAILABLE: ReadonlySet<CryptoErrorReason> = new Set([
   CRYPTO_ERROR_REASONS.keyStoreSealed,
   CRYPTO_ERROR_REASONS.keyStoreDenied,
   CRYPTO_ERROR_REASONS.keyStoreBadResponse,
+  CRYPTO_ERROR_REASONS.keyStoreNotProven,
 ]);
 
 const REASON_PROBLEMS: Readonly<

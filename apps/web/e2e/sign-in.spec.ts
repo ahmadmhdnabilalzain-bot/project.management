@@ -6,7 +6,7 @@ test('signs in and returns to the page asked for, then signs out', async ({ page
   const server = await fakeServer(page);
   await page.goto('/status');
 
-  await expect(page).toHaveURL('http://127.0.0.1:5173/status');
+  await expect(page).toHaveURL('/status');
   await expect(
     page.getByRole('button', { name: new RegExp(`Account menu for ${DEV_DISPLAY_NAME}`) }),
   ).toBeVisible();
@@ -21,7 +21,7 @@ test('signs in and returns to the page asked for, then signs out', async ({ page
   await page.getByRole('button', { name: /Account menu/ }).click();
   await page.getByRole('button', { name: 'Sign out' }).click();
 
-  await expect(page).toHaveURL('http://127.0.0.1:5173/signed-out');
+  await expect(page).toHaveURL('/signed-out');
   await expect(page.getByRole('heading', { level: 1, name: 'You are signed out' })).toBeVisible();
   expect(server.signedIn).toBe(false);
   expect(server.changes).toEqual([{ path: '/auth/logout', csrf: '1' }]);

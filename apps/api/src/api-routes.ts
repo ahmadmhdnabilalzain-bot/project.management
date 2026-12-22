@@ -27,6 +27,7 @@ import {
   createAttachmentRoute,
   downloadAttachmentRoute,
   getAttachmentRoute,
+  listAttachmentsRoute,
 } from './modules/attachments/attachment.contract.js';
 import {
   approveDeviceRoute,
@@ -77,6 +78,7 @@ import {
 export const API_ROUTES: readonly RouteContract[] = [
   ...ALL_ROUTES,
   createAttachmentRoute,
+  listAttachmentsRoute,
   completeAttachmentRoute,
   getAttachmentRoute,
   downloadAttachmentRoute,

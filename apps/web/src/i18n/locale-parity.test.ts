@@ -15,36 +15,36 @@ function flatten(tree: Tree, prefix = ''): Map<string, string> {
   return entries;
 }
 
+const PLURAL = /_(zero|one|two|few|many|other)$/;
+
+/** The key a form belongs to: plural forms of one message count as one key. */
+function baseKey(key: string, keys: ReadonlyMap<string, string>): string {
+  const base = key.replace(PLURAL, '');
+  return base !== key && keys.has(`${base}_other`) ? base : key;
+}
+
+const baseKeys = (entries: ReadonlyMap<string, string>): string[] =>
+  [...new Set([...entries.keys()].map((key) => baseKey(key, entries)))].sort();
+
+/** The plural forms a message lacks or has too many of, for that language's rules. */
+function wrongForms(entries: ReadonlyMap<string, string>, language: string): string[] {
+  const wanted = new Intl.PluralRules(language).resolvedOptions().pluralCategories;
+  return baseKeys(entries)
+    .filter((base) => entries.has(`${base}_other`))
+    .filter((base) => {
+      const has = [...entries.keys()].filter((key) => baseKey(key, entries) === base);
+      return (
+        has.sort().join() !==
+        wanted
+          .map((form) => `${base}_${form}`)
+          .sort()
+          .join()
+      );
+    });
+}
+
 const placeholders = (text: string): string[] =>
   [...text.matchAll(/\{\{\s*(\w+)\s*\}\}/g)].map((m) => m[1] ?? '').sort();
-
-const PLURAL_SUFFIX = /_(zero|one|two|few|many|other)$/;
-
-/**
- * A counted message has one key per plural category of its language, and the languages differ:
- * English has two, Arabic six. Keys are compared without the suffix, and the placeholders on
- * `_other`, since a form such as the Arabic dual says the number in words.
- */
-function collapsePlurals(entries: Map<string, string>): Map<string, string> {
-  return new Map(
-    [...entries]
-      .filter(([key]) => !PLURAL_SUFFIX.test(key) || key.endsWith('_other'))
-      .map(([key, text]) => [key.replace(PLURAL_SUFFIX, ''), text]),
-  );
-}
-
-/** The plural forms a language lacks, for each counted message. */
-function missingForms(language: string, entries: Map<string, string>): string[] {
-  const categories = new Intl.PluralRules(language).resolvedOptions().pluralCategories;
-  const bases = new Set(
-    [...entries.keys()]
-      .filter((key) => PLURAL_SUFFIX.test(key))
-      .map((key) => key.replace(PLURAL_SUFFIX, '')),
-  );
-  return [...bases].flatMap((base) =>
-    categories.map((category) => `${base}_${category}`).filter((key) => !entries.has(key)),
-  );
-}
 
 // Every locale file on disk, including the namespaces that load lazily with their feature.
 const files = import.meta.glob<Tree>('../locales/*/*.json', { eager: true, import: 'default' });
@@ -63,14 +63,12 @@ describe('locale files', () => {
     const ar = flatten(resources.ar[namespace] ?? {});
 
     it('has_identical_key_sets_in_en_and_ar', () => {
-      expect([...collapsePlurals(ar).keys()].sort()).toEqual(
-        [...collapsePlurals(en).keys()].sort(),
-      );
+      expect(baseKeys(ar)).toEqual(baseKeys(en));
     });
 
-    it('has_every_plural_form_of_each_language', () => {
-      expect(missingForms('en', en)).toEqual([]);
-      expect(missingForms('ar', ar)).toEqual([]);
+    it('has_every_plural_form_its_language_uses', () => {
+      expect(wrongForms(en, 'en')).toEqual([]);
+      expect(wrongForms(ar, 'ar')).toEqual([]);
     });
 
     it('has_no_empty_translations', () => {
@@ -84,19 +82,22 @@ describe('locale files', () => {
     });
 
     it('uses_the_same_interpolation_placeholders_in_both_languages', () => {
-      const arabic = collapsePlurals(ar);
-      for (const [key, text] of collapsePlurals(en)) {
-        expect(placeholders(arabic.get(key) ?? ''), `${namespace}.${key}`).toEqual(
-          placeholders(text),
-        );
+      for (const [key, text] of ar) {
+        const base = baseKey(key, ar);
+        const english = base === key ? en.get(key) : en.get(`${base}_other`);
+        const wanted = placeholders(english ?? '');
+        // A form that names its number in words ("two minutes") may leave the placeholder out.
+        if (base === key || key.endsWith('_other'))
+          expect(placeholders(text), `${namespace}.${key}`).toEqual(wanted);
+        else
+          expect(wanted, `${namespace}.${key}`).toEqual(expect.arrayContaining(placeholders(text)));
       }
     });
   });
 
-  it('parity_check_detects_a_missing_arabic_plural_form', () => {
-    const arabic = flatten({ n_one: 'x', n_other: 'y' });
-    const expected = ['n_few', 'n_many', 'n_two', 'n_zero'];
-    expect(missingForms('ar', arabic).sort()).toEqual(expected);
+  it('parity_check_detects_a_missing_plural_form', () => {
+    const ar = flatten({ n_one: 'x', n_other: 'y' });
+    expect(wrongForms(ar, 'ar')).toEqual(['n']);
   });
 
   it('parity_check_detects_a_missing_arabic_key', () => {

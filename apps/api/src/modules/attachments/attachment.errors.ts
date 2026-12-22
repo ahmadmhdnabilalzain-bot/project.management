@@ -116,6 +116,13 @@ export class AttachmentConcurrentChangeError extends DomainError {
   }
 }
 
+/** The parent record takes no more files, for example a submitted revision. */
+export class AttachmentRecordClosedError extends DomainError {
+  constructor() {
+    super(PROBLEM_CODES.attachmentRecordClosed, 422, 'The record no longer takes files.');
+  }
+}
+
 /** The record type is not registered for attachments, or the registry refused it. A programming error. */
 export class AttachmentRecordTypeNotRegisteredError extends Error {
   constructor(recordType: string) {
