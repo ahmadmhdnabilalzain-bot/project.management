@@ -94,6 +94,7 @@ export { projectPeople, trades, workers } from '../../../modules/roster/roster.s
 export {
   contract,
   contractCommercial,
+  contractDateEntries,
   contractParty,
   contractPartyAuthority,
 } from '../../../modules/contracts/persistence/schema.js';

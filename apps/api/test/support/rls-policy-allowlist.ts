@@ -192,6 +192,12 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     reason:
       'RULINGS §14 (L-062), RESTRICTIVE: money is read by the employer and the contractor of that contract only. Mutation-tested in contracts-money.integration.test.ts.',
   },
+  'public.contract_date_entries.con_employer_insert': {
+    roles: ['pm_app'],
+    command: 'INSERT',
+    reason:
+      'RESTRICTIVE: an active party of the contract writes under its own participant; only the employer records or corrects a date. Mutation-tested in contracts-dates.integration.test.ts.',
+  },
   'public.contract.con_employer_update': {
     roles: ['pm_app'],
     command: 'UPDATE',

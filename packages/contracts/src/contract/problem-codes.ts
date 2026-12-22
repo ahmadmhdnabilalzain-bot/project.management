@@ -34,6 +34,16 @@ export const CONTRACT_PROBLEM_CODES = {
   contractReferenceTaken: 'CONTRACT_REFERENCE_TAKEN',
   /** A participant already holds that role on the contract. */
   contractPartyTaken: 'CONTRACT_PARTY_TAKEN',
+  /** A completion date is recorded on a main contract only. */
+  contractDateNotMain: 'CONTRACT_DATE_NOT_MAIN',
+  /** A change of a completion date that was never recorded. */
+  contractDateNotSet: 'CONTRACT_DATE_NOT_SET',
+  /** A second first date: a recorded date is changed by a correction. */
+  contractDateAlreadySet: 'CONTRACT_DATE_ALREADY_SET',
+  /** A correction that names no earlier entry of the contract. */
+  contractDateCorrectionInvalid: 'CONTRACT_DATE_CORRECTION_INVALID',
+  /** A date on a contract whose contracting party no longer takes part in the project. */
+  contractTerminated: 'CONTRACT_TERMINATED',
   /** The caller sees the contract's header but not its value. Says nothing about whether one exists. */
   contractValueNotShown: 'CONTRACT_VALUE_NOT_SHOWN',
   /** An appointment whose holder still has a role on another employer's contract (RULINGS §3). */

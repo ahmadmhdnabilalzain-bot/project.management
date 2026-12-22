@@ -44,9 +44,19 @@ Each step is one reviewable commit group with its tests. All under
 
 Step 6, the demo seed and its end-to-end test, is a PR of its own.
 
-Open (Q10): may a PMC record the date? The designs give it to the `employer`, `pmc` or
-`administrator` role with `contract:edit`, and a PMC no longer holds `contract:edit`. Proposed: no
-in R1. The employer side records it, and nothing new is granted.
+### As built
+
+- **Each entry locks its contract's chain** with a transaction advisory lock, taken by the port and
+  again by the trigger, so no writer can skip it. A row lock on the header was not used: row
+  security hides the header's update path from the party that will append an accepted extension.
+  `POST` also moves the contract's version; `appendAccepted` leaves that to the slice that calls it.
+- **A correction names the entry it corrects** (`corrects_seq`), held by a CHECK and a foreign key.
+  `date_before` is always the latest date, so the chain stays one line.
+- **A contract that is over takes no new date** (`422 CONTRACT_TERMINATED`, held by the trigger).
+  R1 records no termination, so "over" means that its employer or its contractor is removed from
+  the project. The closing of contracts (spec 05) widens this to the contract's status.
+- **The database checks who writes:** the entry carries the writer's own participant, an active
+  party of the contract, and only the employer records or corrects. `appendAccepted` has no route.
 
 ## Answers
 
@@ -62,6 +72,7 @@ in R1. The employer side records it, and nothing new is granted.
 
 | Q8 | Which role writes for the developer? | `developer_finance` holds `contract:view`, `create`, `edit` and `view_value` in R1, on contracts its own company is a party to; the routes read that as its employer when it creates. `developer_representative` sees headers only. Where the host is a consultant, no consultant role holds any of the four for the contracts of others. |
 | Q9 | A main contractor that employs subcontracts cannot have its appointment ended. Keep that? | Yes. Suspension closes access; the refusal says so. Ending comes with the closing of contracts. |
+| Q10 | May a PMC record the completion date? | No, not in R1. The employer side records it. |
 
 ## Rules added by the review of the build
 

@@ -74,6 +74,8 @@ const HINT_CODES: ReadonlySet<string> = new Set(Object.values(CONTRACT_PROBLEM_C
 const CONSTRAINT_CODES: Readonly<Record<string, ContractProblemCode>> = {
   contract_commercial_aed_match: CONTRACT_PROBLEM_CODES.contractAedAmountMismatch,
   contract_reference_uq: CONTRACT_PROBLEM_CODES.contractReferenceTaken,
+  contract_reference_folded_uq: CONTRACT_PROBLEM_CODES.contractReferenceTaken,
+  contract_date_entries_corrects_fk: CONTRACT_PROBLEM_CODES.contractDateCorrectionInvalid,
   contract_party_pk: CONTRACT_PROBLEM_CODES.contractPartyTaken,
   contract_party_contracting_uq: CONTRACT_PROBLEM_CODES.contractRoleConflict,
 };

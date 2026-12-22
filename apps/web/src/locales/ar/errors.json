@@ -104,6 +104,11 @@
     "CONTRACT_AED_AMOUNT_MISMATCH": "في العقد المبرم بالدرهم يجب أن يتطابق المبلغان.",
     "CONTRACT_REFERENCE_TAKEN": "يوجد عقد آخر في هذا المشروع بالرقم المرجعي نفسه.",
     "CONTRACT_PARTY_TAKEN": "تشغل هذه الشركة هذا الدور في العقد بالفعل.",
+    "CONTRACT_DATE_NOT_MAIN": "يُسجَّل تاريخ الإنجاز على العقد الرئيسي فقط.",
+    "CONTRACT_DATE_NOT_SET": "لم يُسجَّل تاريخ إنجاز بعد.",
+    "CONTRACT_DATE_ALREADY_SET": "تاريخ الإنجاز مسجَّل بالفعل.",
+    "CONTRACT_DATE_CORRECTION_INVALID": "يجب أن يحدد التصحيح قيدًا سابقًا.",
+    "CONTRACT_TERMINATED": "انتهى هذا العقد.",
     "CONTRACT_VALUE_NOT_SHOWN": "قيمة هذا العقد غير معروضة لك أو لشركتك.",
     "APPOINTMENT_HAS_FOREIGN_CONTRACT_ROLES": "لا تزال لهذه الشركة أدوار في عقد لصاحب عمل آخر. يمكنك إيقافها مؤقتاً لإغلاق وصولها فوراً."
   }
