@@ -447,7 +447,7 @@ Added after a review of engine slice 1. It adds to D2, D3, D4 and D8.
 5. **`stepUp`** is refused at publish until the sign-in evidence is enforced.
 6. **Failing timers.** A timer that fails, or whose scope cannot see its instance, is retried after 1 minute, doubling to 1 hour. After 8 tries it is parked as `failed`, logged, counted (`workflow_timers_parked_total`) and can be retried. It has not fired. Closing its step cancels it.
 
-**Open point: the submitter has left.** Nobody can then recall or withdraw. Resubmission is not affected: any member of the submitting organisation may resubmit. Recommendation: allow recall and withdraw also to a member of the submitting organisation who holds a dedicated permission (for example `workflow:withdraw_for_organisation`, for the organisation's administrator), checked by the policy service and audited under that person. It needs the permission in the catalogue and a policy port on the engine, so it is not part of this amendment.
+**Decided: the submitter has left** (leader, 2026-12-22). Recall and withdraw are also allowed to a holder of the dedicated permission `workflow:withdraw_for_organisation`, held by the organisation's administrator role, for their own organisation's submissions only, and audited under that person. Not built yet: it is a named item of P-ENG2 and must be in place before a module goes live with the engine. Until then nobody can recall or withdraw such a submission. Resubmission is not affected: any member of the submitting organisation may resubmit.
 
 ## Sources
 

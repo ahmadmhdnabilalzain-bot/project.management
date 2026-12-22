@@ -73,7 +73,8 @@ proves it against Postgres (25 decide-versus-recall races, exactly one winner, n
   A reference must be `instance.submitter` or a step of an earlier stage: anything else (the same step,
   a later one, a parallel sibling) could never take effect and is refused.
 * **Recall and withdraw** need the current submitter, acting for the organisation they submitted for.
-  If that person has left, nobody can do either yet (open point in ADR-0014, Amendment 2).
+  If that person has left, nobody can do either yet (an administrator permission is decided
+  for P-ENG2: ADR-0014, Amendment 2).
 * **`stepUp`** cannot be published yet: nothing enforces a fresh sign-in until its evidence is carried.
 * **Organisation**: a decider must be a candidate as that person *and* for that organisation. The
   decision row records it (`actor_organisation_id`).
