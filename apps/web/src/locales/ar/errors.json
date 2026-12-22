@@ -48,6 +48,7 @@
     "STEP_NOT_OPEN": "هذه الخطوة غير مفتوحة.",
     "OUTCOME_NOT_ALLOWED": "هذا القرار غير مسموح في هذه الخطوة.",
     "SIGNATURE_REQUIRED": "التوقيع مطلوب.",
+    "DECISION_COMMENT_UNAVAILABLE": "يحتاج هذا القرار إلى ذكر السبب، ولا يمكن تسجيله بعد. اختاروا نتيجة أخرى.",
     "RECALL_NOT_ALLOWED": "لم يعد ممكنًا استرجاع هذا.",
     "TEMPLATE_INVALID": "قالب سير العمل غير صالح.",
     "NO_APPLICABLE_STEP": "لا تنطبق هنا أي خطوة من سير العمل.",
