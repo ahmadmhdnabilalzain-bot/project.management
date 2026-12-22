@@ -62,6 +62,16 @@ describe('a page stream that is cut short', () => {
 describe('a part that the file names and does not hold', () => {
   it.each<[string, Objects]>([
     ['the only content stream', page('/Resources<<>>/Contents 99 0 R')],
+    ['a page', { ...page(''), 2: '<</Type/Pages/Kids[3 0 R 98 0 R]/Count 2>>' }],
+    [
+      'the soft mask of an image',
+      page('/Resources<</XObject<</P 5 0 R>>>>/Contents 4 0 R', {
+        5: stream(
+          '0',
+          '/Type/XObject/Subtype/Image/Width 1/Height 1/BitsPerComponent 8/ColorSpace/DeviceGray/SMask 99 0 R',
+        ),
+      }),
+    ],
     ['one content stream of two', page('/Resources<<>>/Contents[4 0 R 99 0 R]')],
     ['an image or form', page('/Resources<</XObject<</F 99 0 R>>>>/Contents 4 0 R')],
     ['an appearance', annotated('/Subtype/Square/AP<</N 99 0 R>>')],
@@ -89,6 +99,7 @@ describe('what only looks like a missing part', () => {
       annotated('/Subtype/Widget/FT/Btn/V/Off/AS/Off/AP<</N<</On 5 0 R>>>>', MARK),
     ],
     ['an empty field with no appearance', annotated('/Subtype/Widget/FT/Tx')],
+    ['a link to a place that is gone', annotated('/Subtype/Link/Dest 99 0 R/A 98 0 R/P 97 0 R')],
   ])('is accepted: %s', async (_what, objects) => {
     await expect(canonicalize(objects)).resolves.toMatchObject({ hiddenLayers: 0 });
   });

@@ -1,31 +1,67 @@
 /**
- * Refuses a file that refers to an object it does not hold: a drawing, an image or a mark that is
- * gone. The rewrite drops such a reference without a word, so it is looked for in qpdf's listing
- * of the upload. The listing is as untrusted as the upload: it is read in the sandboxed process.
+ * Refuses an upload whose pages refer to an object the file does not hold: a drawing, an image or
+ * a mark that is gone. qpdf's rewrite drops such a reference without a word, and some versions do
+ * so before anything can list it, so the upload itself is read here, in the sandboxed process.
  */
-import { createReadStream } from 'node:fs';
-import { createInterface } from 'node:readline';
+import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRef, PDFStream } from '@cantoo/pdf-lib';
 import { OverlayError } from './errors.js';
 
-/** The two lines that say so. A text in the file is quoted and indented, so it cannot pass. */
-const OBJECT_LINE = /^ {6}"obj:\d+ \d+ R": \{$/;
-const ABSENT_LINE = '        "value": null';
+/** Where the object stands: a page tree node, an annotation, or anything else. */
+type Kind = 'page' | 'annotation' | 'other';
 
-export async function assertNothingAbsent(listing: string): Promise<void> {
-  const input = createReadStream(listing);
-  const lines = createInterface({ input });
-  let inObject = false;
-  try {
-    for await (const line of lines) {
-      if (inObject && line === ABSENT_LINE) {
-        throw new OverlayError('SOURCE_DAMAGED', {
-          cause: new Error('the file refers to an object that it does not hold'),
-        });
-      }
-      inObject = OBJECT_LINE.test(line);
+/** Ways from a page or an annotation to what is not drawn. A dead one loses nothing. */
+const NOT_DRAWN = ['Parent', 'P', 'Dest', 'A', 'AA', 'B', 'Popup', 'IRT', 'PieceInfo', 'Metadata']
+  .concat('Thumb')
+  .map((key) => PDFName.of(key));
+const ANNOTS = PDFName.of('Annots');
+
+function entriesOf(value: unknown, kind: Kind): [unknown, Kind][] {
+  if (value instanceof PDFArray) return value.asArray().map((entry) => [entry, kind]);
+  const dict = value instanceof PDFStream ? value.dict : value;
+  if (!(dict instanceof PDFDict)) return [];
+  // Only there: a resource may well be named `A` or `P`.
+  const skipped = kind === 'other' ? [] : NOT_DRAWN;
+  return dict
+    .entries()
+    .filter(([key]) => !skipped.includes(key))
+    .map(([key, entry]) => {
+      if (key === ANNOTS) return [entry, 'annotation'];
+      if (kind === 'page' && key === PDFName.of('Kids')) return [entry, 'page'];
+      return [entry, 'other'];
+    });
+}
+
+function absentUnder(document: PDFDocument): boolean {
+  const seen = new Set<PDFRef>();
+  const open: [unknown, Kind][] = [[document.catalog.get(PDFName.of('Pages')), 'page']];
+  for (let next = open.pop(); next !== undefined; next = open.pop()) {
+    let [value, kind] = next;
+    if (value instanceof PDFRef) {
+      if (seen.has(value)) continue;
+      seen.add(value);
+      value = document.context.lookup(value);
+      if (value === undefined) return true;
     }
-  } finally {
-    lines.close();
-    input.destroy();
+    for (const entry of entriesOf(value, kind)) open.push(entry);
+  }
+  return false;
+}
+
+export async function assertNothingAbsent(upload: Uint8Array): Promise<void> {
+  let absent: boolean;
+  try {
+    const document = await PDFDocument.load(upload, {
+      ignoreEncryption: true,
+      updateMetadata: false,
+    });
+    // A protected file is refused as such by the next step.
+    if (document.isEncrypted) return;
+    absent = absentUnder(document);
+  } catch (cause) {
+    throw new OverlayError('SOURCE_UNREADABLE', { cause });
+  }
+  if (absent) {
+    const cause = new Error('a page refers to an object that the file does not hold');
+    throw new OverlayError('SOURCE_DAMAGED', { cause });
   }
 }

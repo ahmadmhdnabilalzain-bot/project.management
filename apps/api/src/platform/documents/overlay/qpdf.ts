@@ -117,20 +117,16 @@ async function qpdf(folder: string, args: string[], options: QpdfOptions): Promi
   }
 }
 
-/** The objects of the upload as qpdf finds them, for `assertNothingAbsent`. */
-const LISTING = ['--suppress-recovery', '--json=2', '--json-key=qpdf', '--json-stream-data=none'];
-
-/** Calls `use` with the rewrite and the listing, which are removed when `use` is done. */
+/** Calls `use` with the rewrite and the upload, which are removed when `use` is done. */
 export async function withRewrite<Result>(
   source: Uint8Array,
   options: QpdfOptions,
-  use: (rewritten: string, listing: string) => Promise<Result>,
+  use: (rewritten: string, upload: string) => Promise<Result>,
 ): Promise<Result> {
   options.signal?.throwIfAborted();
   return withFolder(async (folder) => {
     await writeFile(join(folder, 'in.pdf'), source);
     await qpdf(folder, [...REWRITE, 'in.pdf', 'out.pdf'], options);
-    await qpdf(folder, [...LISTING, 'in.pdf', 'objects.json'], options);
-    return use(join(folder, 'out.pdf'), join(folder, 'objects.json'));
+    return use(join(folder, 'out.pdf'), join(folder, 'in.pdf'));
   });
 }
