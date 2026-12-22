@@ -2,15 +2,7 @@ import type { DrawingDetail, DrawingRevision } from '@pm/contracts';
 import { Link, useParams, useSearch } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../api/errors';
-import {
-  Badge,
-  Button,
-  buttonStyles,
-  Card,
-  ErrorState,
-  PageHeader,
-  Skeleton,
-} from '../../components/ui';
+import { Badge, Button, buttonStyles, ErrorState, PageHeader, Skeleton } from '../../components/ui';
 import { NotFoundPage } from '../../routes/not-found-page';
 import { useCan } from '../../shell/permissions';
 import { useDocumentTitle } from '../../shell/use-document-title';
@@ -20,8 +12,9 @@ import { useDrawing, useDrawingFile } from './drawing-queries';
 import { Details, Revisions } from './drawing-side';
 import { useDrawingText } from './drawing-text';
 import { revisionState, revisionTone } from './revision-state';
-import { DOWNLOAD_PERMISSION, isRefusal } from './file-access';
+import { DOWNLOAD_PERMISSION, isRefusal, refusalKey } from './file-access';
 import { SheetPanel } from './sheet-panel';
+import { Statement } from './sheet-statement';
 
 const DRAWING_PATH = '/projects/$projectId/document-control/drawings/$drawingId';
 
@@ -90,17 +83,7 @@ function Drawing({
         subtitle={
           <p className="flex flex-wrap items-center gap-3">
             <bdi className="text-lg font-semibold">{drawing.ref}</bdi>
-            {revision ? (
-              <Badge tone={revisionTone(revision)}>
-                {t(`currency.${revisionState(revision)}`, { code: revision.code })}
-              </Badge>
-            ) : (
-              <Badge>
-                {current
-                  ? t('drawing.currentIs', { code: current.code })
-                  : t('register.notPublished')}
-              </Badge>
-            )}
+            <StateBadge revision={revision} currentCode={current?.code} />
           </p>
         }
         {...(revision === undefined
@@ -111,7 +94,7 @@ function Drawing({
               ),
             })}
       />
-      {closedMessage && <Note>{closedMessage}</Note>}
+      {closedMessage && revision && <Note>{closedMessage}</Note>}
       {revision?.container === 'archived' && (
         <NotCurrentWarning
           projectId={projectId}
@@ -129,12 +112,13 @@ function Drawing({
             revision={revision}
           />
         ) : (
-          <Card className="grid min-h-48 place-items-center text-center text-text-muted">
-            {t('viewer.nothing')}
-          </Card>
+          // One message, with who to ask, where the sheet would be.
+          <Statement>{closedMessage ?? t('viewer.nothing')}</Statement>
         )}
         <div className="flex flex-col gap-4">
-          <Revisions projectId={projectId} drawing={drawing} shownId={revision?.id} />
+          {drawing.revisions.length > 0 && (
+            <Revisions projectId={projectId} drawing={drawing} shownId={revision?.id} />
+          )}
           <Details drawing={drawing} />
         </div>
       </div>
@@ -148,6 +132,27 @@ function Note({ children }: { readonly children: string }) {
     <p role="status" className="mb-4 rounded-card border border-info-line bg-info-tint p-4">
       {children}
     </p>
+  );
+}
+
+/** The one format for a revision and its state, as on the register. */
+function StateBadge({
+  revision,
+  currentCode,
+}: {
+  readonly revision: DrawingRevision | undefined;
+  readonly currentCode: string | undefined;
+}) {
+  const { t } = useTranslation('document-control');
+  const code = revision?.code ?? currentCode;
+  if (code === undefined) return <Badge>{t('register.notPublished')}</Badge>;
+  return (
+    <Badge tone={revision ? revisionTone(revision) : 'neutral'}>
+      {/* One text node with one separator: the badge spaces its children apart. */}
+      <span>
+        <bdi>{code}</bdi> · {t(`state.${revision ? revisionState(revision) : 'current'}`)}
+      </span>
+    </Badge>
   );
 }
 
@@ -217,7 +222,7 @@ function Download({
           ? t('drawing.downloadMarked')
           : t('drawing.download', { code: revision.code })}
       </Button>
-      {isRefused && <Note>{t('drawing.downloadRefused')}</Note>}
+      {isRefused && <Note>{t(refusalKey(revision))}</Note>}
       {file.error && !isRefused && (
         <ErrorState title={t('drawing.downloadFailed')} error={file.error} />
       )}

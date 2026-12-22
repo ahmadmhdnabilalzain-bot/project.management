@@ -26,53 +26,51 @@ export function Revisions({
       <Heading level={2} id={headingId} className="mb-3 text-lg">
         {t('drawing.revisions')}
       </Heading>
-      {drawing.revisions.length === 0 ? (
-        <p className="text-text-muted">{t('drawing.none')}</p>
-      ) : (
-        <ol className="overflow-hidden rounded-card border border-card-line bg-surface">
-          {drawing.revisions.map((revision) => {
-            const date = revision.publishedAt ?? revision.issuedAt;
-            return (
-              <li key={revision.id} className="border-b border-divider last:border-b-0">
-                <Link
-                  to={DRAWING_PATH}
-                  params={{ projectId, drawingId: drawing.id }}
-                  search={{ rev: revision.id }}
-                  aria-current={revision.id === shownId ? 'true' : undefined}
-                  className="flex flex-col gap-1 p-3 -outline-offset-2 hover:bg-surface-2 aria-[current=true]:bg-surface-2"
-                >
-                  <span className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-medium">
-                      <bdi>{revision.code}</bdi>
-                    </span>
-                    <Badge tone={revisionTone(revision)}>
-                      {t(`state.${revisionState(revision)}`)}
-                    </Badge>
+      {/* The same frame and inner margins as the details card below. */}
+      <ol className="overflow-hidden rounded-card border border-card-line bg-surface shadow-elev-1">
+        {drawing.revisions.map((revision) => {
+          const date = revision.publishedAt ?? revision.issuedAt;
+          return (
+            <li key={revision.id} className="border-b border-divider last:border-b-0">
+              <Link
+                to={DRAWING_PATH}
+                params={{ projectId, drawingId: drawing.id }}
+                search={{ rev: revision.id }}
+                aria-current={revision.id === shownId ? 'true' : undefined}
+                className="flex flex-col gap-1 px-4 py-3 -outline-offset-2 md:px-6 hover:bg-surface-2 aria-[current=true]:bg-surface-2"
+              >
+                <span className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-medium">
+                    <bdi>{revision.code}</bdi>
                   </span>
-                  <span>
-                    <bdi>{revision.reasonForIssue}</bdi>
-                  </span>
-                  {(revision.container === 'wip' || revision.container === 'shared') && (
-                    <span className="text-sm text-text-muted">
-                      {t(`drawing.${revision.container}`)}
-                    </span>
-                  )}
+                  <Badge tone={revisionTone(revision)}>
+                    {t(`state.${revisionState(revision)}`)}
+                  </Badge>
+                </span>
+                {/* The reason says in words what the status code abbreviates. */}
+                <span>
+                  <bdi>{revision.reasonForIssue || revision.statusCode}</bdi>
+                </span>
+                {(revision.container === 'wip' || revision.container === 'shared') && (
                   <span className="text-sm text-text-muted">
-                    <bdi>{drawing.originatorName}</bdi>
-                    {date !== null && <> · {format.date(new Date(date))}</>}
-                    {revision.statusCode !== null && (
-                      <>
-                        {' · '}
-                        <bdi>{revision.statusCode}</bdi>
-                      </>
-                    )}
+                    {t(`drawing.${revision.container}`)}
                   </span>
-                </Link>
-              </li>
-            );
-          })}
-        </ol>
-      )}
+                )}
+                <span className="text-sm text-text-muted">
+                  <bdi>{drawing.originatorName}</bdi>
+                  {date !== null && (
+                    <>
+                      {' '}
+                      {/* A separator stays with what follows it. */}
+                      <span className="whitespace-nowrap">· {format.date(new Date(date))}</span>
+                    </>
+                  )}
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ol>
     </section>
   );
 }

@@ -2,6 +2,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { clientFolder } from './vite-plugins/client-folder';
+import { pdfjsAssets } from './vite-plugins/pdfjs-assets';
 
 /** Dev ports are fixed: the Keycloak dev realm only allows these redirect URIs. */
 const WEB_DEV_PORT = 5173;
@@ -9,7 +10,7 @@ const API_DEV_ORIGIN = 'http://127.0.0.1:3000';
 
 export default defineConfig({
   // The client folder first: it edits the stylesheet before Tailwind compiles it.
-  plugins: [clientFolder(), react(), tailwindcss()],
+  plugins: [clientFolder(), react(), tailwindcss(), pdfjsAssets()],
   // Imported only by a lazy chunk, so the dev server would otherwise find it late and reload.
   optimizeDeps: { include: ['pdfjs-dist'] },
   server: {

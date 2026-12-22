@@ -49,12 +49,6 @@
     "published": "Current",
     "archived": "Superseded"
   },
-  "currency": {
-    "current": "Current (rev {{code}})",
-    "superseded": "Superseded (rev {{code}})",
-    "notPublished": "Not published (rev {{code}})",
-    "withdrawn": "Withdrawn (rev {{code}})"
-  },
   "drawing": {
     "errorTitle": "The drawing could not be loaded",
     "superseded": "Superseded by {{code}}. Do not build from this.",
@@ -67,11 +61,9 @@
     "noRevisions": "No revision is open to your company yet. Ask {{originator}} for it.",
     "details": "Details",
     "phase": "Phase",
-    "currentIs": "Current revision: {{code}}",
     "currentNotOpen": "Revision {{code}} is not open to your company. Ask {{originator}} for it.",
     "askedNotOpen": "The revision you asked for is not open to your company. Ask {{originator}} for it.",
     "downloadRefused": "This file is not available to your company or your role.",
-    "none": "No revisions to show.",
     "wip": "In progress, only your company",
     "shared": "Shared for review"
   },
@@ -107,6 +99,7 @@
     "loading": "Loading the sheet",
     "nothing": "No sheet to show.",
     "notPdf": "This kind of file cannot be shown here: {{name}}",
-    "failedBody": "Download the file to read it, or try again later."
+    "failedBody": "Download the file to read it, or try again later.",
+    "noMarkedCopy": "A marked copy of this revision is not available yet."
   }
 }

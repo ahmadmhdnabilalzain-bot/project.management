@@ -5,15 +5,22 @@ import { logger } from '../../observability/logger';
 import { refusal, TEST_PROJECT } from '../../test/fake-api';
 import { detail, fakeDrawings, revision, SUPERSEDED } from '../../test/fake-drawings';
 import { renderApp } from '../../test/render-app';
+import type { SheetHooks } from './sheet-renderer';
+import { SheetRefusedError } from './sheet-source';
 
 // jsdom cannot draw: the PDF library is replaced at its one seam.
 const openSheet = vi.hoisted(() => vi.fn());
 vi.mock('./sheet-renderer', () => ({ openSheet }));
-openSheet.mockResolvedValue({
+const SHEET = {
   pageCount: 2,
   render: () => ({ done: Promise.resolve(), cancel: () => undefined }),
   destroy: () => undefined,
-});
+};
+openSheet.mockResolvedValue(SHEET);
+
+/** A badge: one element whose text is split only by the direction isolate. */
+const badge = (text: string) => (_: string, element: Element | null) =>
+  element?.firstElementChild?.tagName === 'BDI' && element.textContent === text;
 
 const base = `/projects/${TEST_PROJECT.projectId}/document-control/drawings/${detail().id}`;
 
@@ -42,7 +49,7 @@ describe('one drawing', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Level 5 toilet core layout' }),
     ).toBeInTheDocument();
-    expect(screen.getByText('Current (rev C02)')).toBeInTheDocument();
+    expect(screen.getByText(badge('C02 · Current'))).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Download C02' })).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
@@ -52,17 +59,61 @@ describe('one drawing', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Superseded by C02. Do not build from this.',
     );
-    expect(screen.getByText('Superseded (rev C01)')).toBeInTheDocument();
+    expect(screen.getByText(badge('C01 · Superseded'))).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Download watermarked copy' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('link', { name: 'Open C02' }));
-    expect(await screen.findByText('Current (rev C02)')).toBeInTheDocument();
+    expect(await screen.findByText(badge('C02 · Current'))).toBeInTheDocument();
   });
 
   it('never_calls_a_work_in_progress_revision_current', async () => {
     const wip = revision({ container: 'wip', code: 'P01', publishedAt: null });
     await open({ detail: detail({ currentRevision: null, revisions: [wip] }) });
-    expect(await screen.findByText('Not published (rev P01)')).toBeInTheDocument();
+    expect(await screen.findByText(badge('P01 · Not published'))).toBeInTheDocument();
     expect(screen.getByText('In progress, only your company')).toBeInTheDocument();
+  });
+
+  it('shows_the_refusal_when_a_read_is_refused_after_the_sheet_opened', async () => {
+    let failLater: (error: unknown) => void = () => undefined;
+    openSheet.mockImplementationOnce((_url: string, hooks: SheetHooks) => {
+      failLater = hooks.onFailure;
+      return Promise.resolve(SHEET);
+    });
+    await open({ detail: detail() });
+    await screen.findByText('Page 1 of 2');
+    act(() => {
+      failLater(new SheetRefusedError('The file was refused.'));
+    });
+    expect(
+      screen.getByText('This file is not available to your company or your role.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: /^Sheet of/ })).not.toBeInTheDocument();
+  });
+
+  it('asks_for_a_new_link_without_opening_the_sheet_again', async () => {
+    let renew: () => Promise<string> = () => Promise.resolve('');
+    openSheet.mockClear();
+    openSheet.mockImplementationOnce((_url: string, hooks: SheetHooks) => {
+      renew = hooks.renewUrl;
+      return Promise.resolve(SHEET);
+    });
+    await open({ detail: detail() });
+    await userEvent.click(await screen.findByRole('button', { name: 'Next page' }));
+    await act(async () => {
+      expect(await renew()).toBe('https://files.example/drawing.pdf');
+    });
+    expect(openSheet).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('Page 2 of 2')).toBeInTheDocument();
+  });
+
+  it('says_that_a_superseded_revision_has_no_marked_copy_yet', async () => {
+    await open({
+      detail: detail(),
+      path: `${base}?rev=${SUPERSEDED.id}`,
+      fileFailure: refusal(404, 'NOT_FOUND', 'file'),
+    });
+    expect(
+      await screen.findByText('A marked copy of this revision is not available yet.'),
+    ).toBeInTheDocument();
   });
 
   it('says_when_the_company_may_see_no_revision', async () => {
@@ -71,6 +122,9 @@ describe('one drawing', () => {
       await screen.findByText('No revision is open to your company yet. Ask Gulf Build for it.'),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Download/ })).not.toBeInTheDocument();
+    // One message, in the sheet's place: no empty list of revisions, no second notice.
+    expect(screen.queryByRole('heading', { name: 'Revisions' })).not.toBeInTheDocument();
+    expect(screen.queryByText('No sheet to show.')).not.toBeInTheDocument();
   });
 
   it('draws_the_sheet_of_the_revision_shown_and_turns_its_pages', async () => {
@@ -78,7 +132,10 @@ describe('one drawing', () => {
     expect(
       await screen.findByRole('img', { name: 'Sheet of MT-AR-L05-202, revision C02' }),
     ).toBeInTheDocument();
-    expect(openSheet).toHaveBeenLastCalledWith('https://files.example/drawing.pdf');
+    expect(openSheet).toHaveBeenLastCalledWith(
+      'https://files.example/drawing.pdf',
+      expect.anything(),
+    );
     expect(await screen.findByText('Page 1 of 2')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
     expect(screen.getByText('Page 2 of 2')).toBeInTheDocument();
@@ -112,7 +169,7 @@ describe('one drawing', () => {
     );
     await open({ detail: detail() });
     expect(await screen.findByText('The sheet could not be shown')).toBeInTheDocument();
-    expect(warn).toHaveBeenCalledWith('The sheet could not be opened.', { errorName: 'Error' });
+    expect(warn).toHaveBeenCalledWith('The sheet could not be read.', { errorName: 'Error' });
     expect(JSON.stringify(warn.mock.calls)).not.toContain('sig=abc');
     expect(screen.queryByText(/Unexpected response/)).not.toBeInTheDocument();
     warn.mockRestore();
@@ -144,7 +201,7 @@ describe('one drawing', () => {
 
   it('names_the_current_revision_even_when_the_company_may_not_open_it', async () => {
     await open({ detail: detail({ revisions: [] }) });
-    expect(await screen.findByText('Current revision: C02')).toBeInTheDocument();
+    expect(await screen.findByText(badge('C02 · Current'))).toBeInTheDocument();
     expect(
       screen.getByText('Revision C02 is not open to your company. Ask Gulf Build for it.'),
     ).toBeInTheDocument();
@@ -168,7 +225,7 @@ describe('one drawing', () => {
         'The revision you asked for is not open to your company. Ask Gulf Build for it.',
       ),
     ).toBeInTheDocument();
-    expect(screen.getByText('Current (rev C02)')).toBeInTheDocument();
+    expect(screen.getByText(badge('C02 · Current'))).toBeInTheDocument();
   });
 
   it('shows_not_found_for_a_drawing_the_server_does_not_give', async () => {

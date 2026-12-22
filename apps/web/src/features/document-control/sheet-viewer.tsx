@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { Button, ChevronIcon, ErrorState, IconButton, Skeleton } from '../../components/ui';
 import { describeError, logger } from '../../observability/logger';
 import { openSheet, type Sheet } from './sheet-renderer';
+import { SheetRefusedError } from './sheet-source';
+import { Statement } from './sheet-statement';
 
 /** Multiples of "fit the width". */
 const ZOOMS = [1, 1.5, 2, 3, 4] as const;
@@ -15,13 +17,23 @@ interface SheetViewerProps {
   readonly url: string;
   /** Names the sheet for assistive technology. */
   readonly label: string;
+  /** A new signed link, for when the one in hand has expired. */
+  readonly renewUrl: () => Promise<string>;
+  /** What to say when the file is refused. */
+  readonly refusal: string;
 }
 
 /** One sheet, read only: fit, zoom and pages. Scrolls in both directions when zoomed. */
-export function SheetViewer({ url, label }: SheetViewerProps) {
+export function SheetViewer({ url, label, renewUrl, refusal }: SheetViewerProps) {
   const { t } = useTranslation('document-control');
   const [sheet, setSheet] = useState<Sheet>();
-  const [hasFailed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<'refused' | 'broken'>();
+  // The file is opened once: a renewed link must not throw away the page and zoom.
+  const [firstUrl] = useState(url);
+  const renew = useRef(renewUrl);
+  useEffect(() => {
+    renew.current = renewUrl;
+  });
   const [page, setPage] = useState(1);
   const [zoom, setZoom] = useState(0);
   const [width, setWidth] = useState(0);
@@ -31,26 +43,24 @@ export function SheetViewer({ url, label }: SheetViewerProps) {
   useEffect(() => {
     let opened: Sheet | undefined;
     let isGone = false;
-    openSheet(url).then(
-      (next) => {
-        if (isGone) {
-          next.destroy();
-          return;
-        }
-        opened = next;
-        setSheet(next);
-      },
-      (error: unknown) => {
-        if (isGone) return;
-        logger.warn('The sheet could not be opened.', safeFields(error));
-        setFailed(true);
-      },
-    );
+    const fail = (error: unknown) => {
+      if (isGone) return;
+      logger.warn('The sheet could not be read.', safeFields(error));
+      setFailure(error instanceof SheetRefusedError ? 'refused' : 'broken');
+    };
+    openSheet(firstUrl, { renewUrl: () => renew.current(), onFailure: fail }).then((next) => {
+      if (isGone) {
+        next.destroy();
+        return;
+      }
+      opened = next;
+      setSheet(next);
+    }, fail);
     return () => {
       isGone = true;
       opened?.destroy();
     };
-  }, [url]);
+  }, [firstUrl]);
 
   useEffect(() => {
     const element = frame.current;
@@ -72,7 +82,7 @@ export function SheetViewer({ url, label }: SheetViewerProps) {
     rendering.done.catch((error: unknown) => {
       if (isStale) return;
       logger.warn('The sheet could not be drawn.', safeFields(error));
-      setFailed(true);
+      setFailure('broken');
     });
     return () => {
       isStale = true;
@@ -80,8 +90,10 @@ export function SheetViewer({ url, label }: SheetViewerProps) {
     };
   }, [sheet, page, scale, width]);
 
-  if (hasFailed)
+  if (failure === 'refused') return <Statement>{refusal}</Statement>;
+  if (failure) {
     return <ErrorState title={t('viewer.failed')} description={t('viewer.failedBody')} />;
+  }
 
   const pages = sheet?.pageCount ?? 1;
   const zoomBy = (step: number) => {
@@ -117,7 +129,10 @@ export function SheetViewer({ url, label }: SheetViewerProps) {
 
   return (
     <div className="overflow-hidden rounded-card border border-card-line bg-surface">
-      <div className="flex flex-wrap items-center gap-2 border-b border-divider p-2">
+      <div
+        className="flex flex-wrap items-center gap-2 border-b border-divider p-2"
+        data-testid="sheet-toolbar"
+      >
         {pages > 1 && (
           <>
             <IconButton
@@ -139,33 +154,35 @@ export function SheetViewer({ url, label }: SheetViewerProps) {
             />
           </>
         )}
-        {/* Plus and minus do not mirror. */}
-        <span className="ms-auto flex items-center gap-1" dir="ltr">
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-label={t('viewer.zoomOut')}
-            disabled={zoom === 0}
-            onClick={() => {
-              zoomBy(-1);
-            }}
-          >
-            −
-          </Button>
-          <Button variant="ghost" size="sm" onClick={fit}>
-            {t('viewer.fit')}
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-label={t('viewer.zoomIn')}
-            disabled={zoom === ZOOMS.length - 1}
-            onClick={() => {
-              zoomBy(1);
-            }}
-          >
-            +
-          </Button>
+        {/* Placed by the page's direction; plus and minus themselves do not mirror. */}
+        <span className="ms-auto">
+          <span className="flex items-center gap-1" dir="ltr" data-testid="sheet-zoom">
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={t('viewer.zoomOut')}
+              disabled={zoom === 0}
+              onClick={() => {
+                zoomBy(-1);
+              }}
+            >
+              −
+            </Button>
+            <Button variant="ghost" size="sm" onClick={fit}>
+              {t('viewer.fit')}
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={t('viewer.zoomIn')}
+              disabled={zoom === ZOOMS.length - 1}
+              onClick={() => {
+                zoomBy(1);
+              }}
+            >
+              +
+            </Button>
+          </span>
         </span>
       </div>
       {!sheet && (

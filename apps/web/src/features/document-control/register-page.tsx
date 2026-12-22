@@ -209,6 +209,7 @@ function Results({ projectId, rows, isLoading, empty, footer }: ResultsProps) {
     {
       key: 'updated',
       header: t('column.updated'),
+      isSortable: true,
       align: 'end',
       cell: (row) => (
         <span className="whitespace-nowrap">{format.date(new Date(row.updatedAt))}</span>
@@ -221,6 +222,8 @@ function Results({ projectId, rows, isLoading, empty, footer }: ResultsProps) {
       isCaptionHidden
       hasStickyFirstColumn
       columns={columns}
+      // The server's one order for the register; see the list route's contract.
+      sort={{ key: 'updated', direction: 'descending' }}
       rows={rows}
       getRowId={(row) => row.id}
       isLoading={isLoading}

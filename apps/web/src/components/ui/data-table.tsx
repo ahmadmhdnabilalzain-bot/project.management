@@ -114,6 +114,12 @@ export function DataTable<Row>({
                       {column.header}
                       <SortIcon direction={direction ?? 'none'} />
                     </button>
+                  ) : direction ? (
+                    // A fixed order: stated, with nothing to press.
+                    <span className="inline-flex items-center gap-1">
+                      {column.header}
+                      <SortIcon direction={direction} />
+                    </span>
                   ) : (
                     column.header
                   )}

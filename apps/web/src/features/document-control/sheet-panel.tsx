@@ -1,18 +1,13 @@
 import type { DrawingDetail, DrawingRevision } from '@pm/contracts';
 import { lazy, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Button,
-  Card,
-  ErrorState,
-  PHONE_QUERY,
-  Skeleton,
-  useMediaQuery,
-} from '../../components/ui';
+import { Button, ErrorState, PHONE_QUERY, Skeleton, useMediaQuery } from '../../components/ui';
 import { useCan } from '../../shell/permissions';
 import { useSignedInUser } from '../auth/session-context';
 import { useSheetLink } from './drawing-queries';
-import { DOWNLOAD_PERMISSION, isRefusal } from './file-access';
+import { DOWNLOAD_PERMISSION, isRefusal, refusalKey } from './file-access';
+import { SheetRefusedError } from './sheet-source';
+import { Statement } from './sheet-statement';
 
 /** The PDF library is its own chunk, fetched only when a sheet is shown. */
 const SheetViewer = lazy(async () => ({ default: (await import('./sheet-viewer')).SheetViewer }));
@@ -49,20 +44,21 @@ export function SheetPanel(props: SheetPanelProps) {
   return <LinkedSheet {...props} />;
 }
 
-function Statement({ children }: { readonly children: string }) {
-  return (
-    <Card className="grid min-h-48 place-items-center text-center text-text-muted">{children}</Card>
-  );
-}
-
 function LinkedSheet({ projectId, drawing, revision }: SheetPanelProps) {
   const { t } = useTranslation('document-control');
   const user = useSignedInUser();
   const link = useSheetLink(user, projectId, drawing.id, revision.id);
 
-  if (link.error && isRefusal(link.error)) {
-    return <Statement>{t('drawing.downloadRefused')}</Statement>;
-  }
+  const refusal = t(refusalKey(revision));
+  /** For a link that expired while the sheet was open. */
+  const renewUrl = async (): Promise<string> => {
+    const next = await link.refetch();
+    if (next.error && isRefusal(next.error)) throw new SheetRefusedError('The link was refused.');
+    if (next.error || !next.data) throw next.error ?? new Error('No new link.');
+    return next.data.url;
+  };
+
+  if (link.error && isRefusal(link.error)) return <Statement>{refusal}</Statement>;
   if (link.error) {
     return (
       <ErrorState
@@ -80,6 +76,8 @@ function LinkedSheet({ projectId, drawing, revision }: SheetPanelProps) {
     <Suspense fallback={<Skeleton />}>
       <SheetViewer
         url={link.data.url}
+        renewUrl={renewUrl}
+        refusal={refusal}
         label={t('viewer.label', { ref: drawing.ref, code: revision.code })}
       />
     </Suspense>

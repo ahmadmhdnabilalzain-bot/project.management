@@ -92,11 +92,16 @@ const hidden = {
   contentType: PROBLEM_CONTENT_TYPE,
 };
 
+/**
+ * The order is part of the contract: most recently updated first, then by number, and the cursor
+ * continues that order. The register marks the column, so a server that orders otherwise would
+ * make the screen state something false.
+ */
 export const listDrawingsRoute = defineRoute({
   operationId: 'listDrawings',
   method: 'get',
   path: BASE,
-  summary: 'The drawing register, by number',
+  summary: 'The drawing register, most recently updated first',
   tags,
   responses: { 200: { description: 'A page of drawings.', schema: drawingPageSchema } },
 });
@@ -110,7 +115,13 @@ export const getDrawingRoute = defineRoute({
   responses: { 200: { description: 'The drawing.', schema: drawingDetailSchema }, 404: hidden },
 });
 
-/** Not served yet: planned with the attach step of the register (M02-2a). */
+/**
+ * Not served yet: planned with the attach step of the register (M02-2a).
+ *
+ * For a superseded revision this must never return the original file: only its watermarked copy,
+ * and until that copy can be made, a refusal (404). The viewer shows whatever this returns, and an
+ * unmarked superseded sheet looks like a valid one.
+ */
 export const getDrawingRevisionFileRoute = defineRoute({
   operationId: 'getDrawingRevisionFile',
   method: 'get',
