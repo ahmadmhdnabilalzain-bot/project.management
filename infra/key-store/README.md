@@ -226,6 +226,7 @@ With Docker Compose, after `provision.sh`:
 cd /path/to/the/repository/infra/key-store
 export KEY_STORE_TLS_DIR=/etc/pm/key-store-tls
 export PM_API_IMAGE=<the API image of the installed release>
+export CLIENT_NAME=<as for the API>
 export KEY_BACKUP_TOKEN_FILE=/etc/pm/backup-token        # readable by uid 1000 only
 export KEY_BACKUP_HOST_DIR=/var/backups/pm-key-store     # writable by uid 1000
 export KEY_ALERT_RECIPIENTS=<addresses, comma-separated>

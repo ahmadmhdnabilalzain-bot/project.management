@@ -1,6 +1,7 @@
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
+import { readInstallationFromProcess } from '../../config/client-folder-config.js';
 import { createProcessLogger } from '../../processes/process-runtime.js';
 import { logFailure } from '../audit/cli/log-failure.js';
 import { loadKeyGuardConfig } from './config.js';
@@ -16,14 +17,12 @@ import { HttpGuardedStore } from './store-api.js';
  * directory after every round, for the health check.
  */
 /** The background processes' logger: it removes registered values from every line. */
-const logger = createProcessLogger(
-  { logLevel: 'info', version: process.env['APP_VERSION'] ?? 'unknown' },
-  'key-guard',
-);
+const installation = readInstallationFromProcess();
+const logger = createProcessLogger({ logLevel: 'info', ...installation }, 'key-guard');
 
 async function main(): Promise<void> {
   const config = loadKeyGuardConfig(process.env);
-  const alerter = smtpAlerter(config.smtp, config.alerts.recipients);
+  const alerter = smtpAlerter(config.smtp, config.alerts.recipients, installation.client);
   if (process.argv[2] === 'test-alert') {
     await alerter.send('Test: key store alerts', 'Alerts about the key store reach this address.');
     logger.info('Test alert sent');

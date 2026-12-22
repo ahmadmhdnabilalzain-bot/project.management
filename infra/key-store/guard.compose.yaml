@@ -17,6 +17,7 @@ services:
     tmpfs: [/tmp]
     restart: unless-stopped
     environment:
+      CLIENT_NAME: ${CLIENT_NAME:?the short name of the client, as for the API}
       KEY_STORE_URL: https://key-store:8200
       KEY_STORE_CA_FILE: /run/key-guard/ca.crt
       KEY_STORE_BACKUP_TOKEN_FILE: /run/key-guard/token

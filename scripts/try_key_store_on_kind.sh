@@ -53,7 +53,7 @@ await_mail() {
 }
 
 say 'build the API image and create the cluster'
-docker build -f apps/api/Dockerfile -t pm-api:try .
+docker build -f apps/api/Dockerfile --build-arg APP_COMMIT="$(git rev-parse HEAD)" -t pm-api:try .
 kind create cluster --name "$cluster" --kubeconfig "$KUBECONFIG" --wait 180s
 kind load docker-image pm-api:try --name "$cluster"
 

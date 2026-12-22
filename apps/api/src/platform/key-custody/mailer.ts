@@ -4,7 +4,11 @@ import type { Alerter } from './guard.js';
 
 const TIMEOUT_MS = 20_000;
 
-export function smtpAlerter(smtp: KeyGuardConfig['smtp'], recipients: readonly string[]): Alerter {
+export function smtpAlerter(
+  smtp: KeyGuardConfig['smtp'],
+  recipients: readonly string[],
+  client: string,
+): Alerter {
   const transport = nodemailer.createTransport({
     host: smtp.host,
     port: smtp.port,
@@ -19,7 +23,9 @@ export function smtpAlerter(smtp: KeyGuardConfig['smtp'], recipients: readonly s
   });
   return {
     send: async (subject, text) => {
-      await transport.sendMail({ from: smtp.from, to: [...recipients], subject, text });
+      // Someone who holds shares of several installations must see which one this is.
+      const body = `${text}\n\nInstallation: ${client}`;
+      await transport.sendMail({ from: smtp.from, to: [...recipients], subject, text: body });
     },
   };
 }

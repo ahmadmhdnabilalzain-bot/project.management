@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { authTestEnvironment } from './auth-test-environment.js';
 import { ConfigValidationError, loadConfig } from './load-config.js';
+import { TEST_INSTALLATION } from '../../test/support/installation-identity.js';
 
 const ROOT_KEY = randomBytes(32).toString('base64');
 
@@ -14,6 +15,7 @@ const productionBase = {
   ...base,
   NODE_ENV: 'production',
   DEPLOYMENT_PROFILE: 'production',
+  ...TEST_INSTALLATION,
   TELEMETRY_MODE: 'off',
   S3_REGION: 'auto',
   S3_BUCKET: 'pm-files',
@@ -98,6 +100,7 @@ describe('key provider configuration', () => {
     const issues = issuesOf({
       DATABASE_URL: base.DATABASE_URL,
       NODE_ENV: 'development',
+      ...TEST_INSTALLATION,
       ...authTestEnvironment,
       S3_REGION: 'auto',
       S3_BUCKET: 'b',

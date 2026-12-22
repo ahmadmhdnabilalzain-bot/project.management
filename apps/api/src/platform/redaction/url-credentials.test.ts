@@ -212,11 +212,15 @@ describe('the request and response of a log line', () => {
 
   it('are scrubbed by the logger of the relay and the worker', () => {
     const lines: string[] = [];
-    const logger = createProcessLogger({ logLevel: 'info', version: '1' }, 'relay', {
-      write: (line) => {
-        lines.push(line);
+    const logger = createProcessLogger(
+      { logLevel: 'info', client: 'acme-build', version: '1', commit: 'abcdef1' },
+      'relay',
+      {
+        write: (line) => {
+          lines.push(line);
+        },
       },
-    });
+    );
 
     logger.warn({ req: { url, password: SECRET }, res: { target: url, iban: SECRET } }, 'x');
     logger.child({ req: { url } }).warn('y');

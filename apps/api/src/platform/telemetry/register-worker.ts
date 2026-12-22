@@ -2,6 +2,6 @@
 import { loadWorkerConfigFromProcess } from '../../config/process-config.js';
 import { registerTelemetry } from './register-process.js';
 
-registerTelemetry(() =>
+registerTelemetry('worker', () =>
   loadWorkerConfigFromProcess({ withRelay: process.argv.includes('--with-relay') }),
 );

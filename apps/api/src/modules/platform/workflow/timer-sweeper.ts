@@ -1,6 +1,7 @@
 import type pg from 'pg';
 import type { RequestScope } from '../../../platform/database/scope-transaction.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import { markSystemWriter } from '../../../platform/grants/system-writer.js';
 import { DUE_TIMERS_SQL } from './persistence/due-timers.js';
 import {
   MAX_TIMER_ATTEMPTS,
@@ -127,9 +128,7 @@ export class TimerSweeper {
     for (const timer of due) {
       const { timerId, scope } = timer;
       try {
-        const outcome = await this.runner.withScope(scope, (tx) =>
-          this.engine.fireTimer(tx, timerId),
-        );
+        const outcome = await this.runAsTimer(scope, (tx) => this.engine.fireTimer(tx, timerId));
         if (outcome === 'no_access') {
           await this.defer(timer, NO_ACCESS);
         }
@@ -147,6 +146,17 @@ export class TimerSweeper {
     return this.runner.withScope(scope, (tx) => retryParkedTimer(tx, timerId));
   }
 
+  /** The tick acts for the system: what falls due happens even when the party was suspended. */
+  private runAsTimer<T>(
+    scope: RequestScope,
+    fn: (transaction: TenantTransaction) => Promise<T>,
+  ): Promise<T> {
+    return this.runner.withScope(scope, async (tx) => {
+      await markSystemWriter(tx, 'workflow_timer');
+      return fn(tx);
+    });
+  }
+
   private async defer(timer: DueTimer, errorCode: string): Promise<void> {
     const { timerId, scope } = timer;
     const about = { timerId, tenantId: scope.tenantId, projectId: scope.projectId };
@@ -155,7 +165,7 @@ export class TimerSweeper {
     try {
       // Read first: the application may not read the count in the transaction that adds to it.
       before = await this.finder.attemptState(timer);
-      const counted = await this.runner.withScope(scope, (tx) =>
+      const counted = await this.runAsTimer(scope, (tx) =>
         recordTimerFailure(tx, timerId, storedCodeOf(errorCode)),
       );
       if (!counted) {

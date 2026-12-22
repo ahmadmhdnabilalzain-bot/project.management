@@ -63,8 +63,9 @@ spec:
           securityContext:
             {{- include "pm.containerSecurityContext" . | nindent 12 }}
           env:
-            - name: APP_VERSION
-              value: {{ .Chart.AppVersion | quote }}
+            # APP_VERSION and APP_COMMIT are baked into the image: do not set them here.
+            - name: CLIENT_NAME
+              value: {{ .Values.config.clientName | quote }}
             - name: KEY_STORE_URL
               value: {{ include "pm.keyStoreUrl" . | quote }}
             - name: KEY_STORE_CA_FILE

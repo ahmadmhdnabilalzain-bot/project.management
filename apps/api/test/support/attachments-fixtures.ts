@@ -17,6 +17,7 @@ import {
   type CompletionRelease,
   type NewAttachment,
 } from '../../src/modules/attachments/attachment.repository.js';
+import { TEST_INSTALLATION } from './installation-identity.js';
 import { throwawayEscrowKeyFile } from './escrow-key.js';
 
 const escrowKeyFile = throwawayEscrowKeyFile();
@@ -40,6 +41,7 @@ export function testConfig(overrides: Record<string, string> = {}): AppConfig {
     DATABASE_URL: 'postgres://pm_app:pw-fixture@localhost:5432/pm',
     LOG_LEVEL: 'silent',
     NODE_ENV: 'test',
+    ...TEST_INSTALLATION,
     // Dummy values: any non-local profile requires storage. Services under test get an injected fake.
     S3_REGION: 'auto',
     S3_BUCKET: 'pm-files',
