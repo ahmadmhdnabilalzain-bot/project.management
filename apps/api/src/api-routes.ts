@@ -33,6 +33,12 @@ import {
 } from './modules/blockers/blocker.contract.js';
 
 import {
+  createSubmittalRoute,
+  getSubmittalRoute,
+  listSubmittalsRoute,
+  updateSubmittalRoute,
+} from './modules/document-control/submittals/submittal.contract.js';
+import {
   listNotificationsRoute,
   markAllReadRoute,
   markReadRoute,
@@ -81,4 +87,8 @@ export const API_ROUTES: readonly RouteContract[] = [
   getStageRoute,
   openStageRoute,
   markEarlyWorksRoute,
+  createSubmittalRoute,
+  listSubmittalsRoute,
+  getSubmittalRoute,
+  updateSubmittalRoute,
 ];

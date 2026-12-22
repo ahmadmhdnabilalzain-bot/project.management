@@ -1,9 +1,49 @@
 import { Module } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
+import { AuditWriter } from '../../platform/audit/audit-writer.js';
+import { Database } from '../../platform/database/database.js';
+import { type Clock, systemClock } from '../../platform/events/clock.js';
+import { RecordGrantService } from '../../platform/grants/record-grant.service.js';
+import { IdempotencyModule, IdempotencyService } from '../../platform/idempotency/index.js';
+import { SubmittalCommands } from './submittals/submittal.commands.js';
+import { SubmittalController } from './submittals/submittal.controller.js';
+import { SubmittalRepository } from './submittals/submittal.repository.js';
+import { SubmittalDraftService } from './submittals/submittal-draft.service.js';
+
+const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
 
 /**
- * Document control (spec 02, design `docs/design/02-document-control.md`). Skeleton only: it has no
- * controllers, services or tables yet. Slices DC-1 onward add them inside this directory, and a
- * table adds its class to `document-control.table-classes.ts`. Registered in `modules/registry.ts`.
+ * Document control (spec 02, design `docs/design/02-document-control.md`). Each slice adds its
+ * directory and wires it here; a table adds its class to `document-control.table-classes.ts`.
+ * Registered in `modules/registry.ts`. So far: submittal drafts and the register.
  */
-@Module({})
+@Module({
+  imports: [IdempotencyModule],
+  controllers: [SubmittalController],
+  providers: [
+    { provide: CLOCK, useValue: systemClock },
+    { provide: SubmittalRepository, useFactory: () => new SubmittalRepository() },
+    {
+      provide: SubmittalDraftService,
+      inject: [Database, SubmittalRepository, RecordGrantService, AuditWriter, CLOCK, PinoLogger],
+      useFactory: (
+        database: Database,
+        repository: SubmittalRepository,
+        grants: RecordGrantService,
+        audit: AuditWriter,
+        clock: Clock,
+        logger: PinoLogger,
+      ): SubmittalDraftService => {
+        logger.setContext(SubmittalDraftService.name);
+        return new SubmittalDraftService(database, repository, grants, audit, clock, logger);
+      },
+    },
+    {
+      provide: SubmittalCommands,
+      inject: [SubmittalDraftService, IdempotencyService],
+      useFactory: (drafts: SubmittalDraftService, idempotency: IdempotencyService) =>
+        new SubmittalCommands(drafts, idempotency),
+    },
+  ],
+})
 export class DocumentControlModule {}

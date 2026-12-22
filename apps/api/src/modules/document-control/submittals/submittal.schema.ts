@@ -1,0 +1,176 @@
+import { type SQL, sql } from 'drizzle-orm';
+import {
+  type AnyPgColumn,
+  check,
+  foreignKey,
+  index,
+  integer,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import { actorForeignKeys } from '../../../platform/database/schema/actor-keys.js';
+import { actorColumns, inList, tenantIdColumn } from '../../../platform/database/schema/common.js';
+import { organisations } from '../../../platform/database/schema/organisations.js';
+import { locationNodes, wbsNodes } from '../../../platform/database/schema/project-structure.js';
+import { projects } from '../../../platform/database/schema/projects.js';
+import { users } from '../../../platform/database/schema/users.js';
+import { grtPolicies } from '../../../platform/grants/grt-table.js';
+import { SUBMITTAL_KINDS } from './domain/submittal-requirements.js';
+import { SUBMITTAL_STATES } from './domain/submittal-state.js';
+
+/**
+ * Submittals (design 02 §2.4.1), class GRT: a company reads a row only while it holds a grant on
+ * that record. A submittal and each of its revisions are granted separately, so a draft revision is
+ * read by its owner alone even after earlier revisions were shared. No money column, ever.
+ */
+
+export const SUBMITTAL_RECORD_TYPE = 'submittal';
+export const SUBMITTAL_REVISION_RECORD_TYPE = 'submittal_revision';
+
+export const REVISION_STATUSES = ['draft', 'submitted', 'closed', 'discarded'] as const;
+export type RevisionStatus = (typeof REVISION_STATUSES)[number];
+
+const recordColumns = () => ({
+  id: uuid('id').primaryKey().defaultRandom(),
+  tenantId: tenantIdColumn(),
+  projectId: uuid('project_id').notNull(),
+  /** The submitting company. A record-only subcontractor is named, never the owner (L-061). */
+  ownerOrgId: uuid('owner_org_id').notNull(),
+  rowVersion: integer('row_version').notNull().default(1),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  ...actorColumns(),
+});
+
+interface RecordColumns {
+  readonly tenantId: AnyPgColumn;
+  readonly projectId: AnyPgColumn;
+  readonly ownerOrgId: AnyPgColumn;
+  readonly createdBy: AnyPgColumn;
+  readonly updatedBy: AnyPgColumn;
+  readonly rowVersion: AnyPgColumn;
+}
+
+const recordKeys = (table: RecordColumns, prefix: string) => [
+  foreignKey({
+    name: `${prefix}_project_fk`,
+    columns: [table.tenantId, table.projectId],
+    foreignColumns: [projects.tenantId, projects.id],
+  }),
+  foreignKey({
+    name: `${prefix}_owner_org_fk`,
+    columns: [table.tenantId, table.ownerOrgId],
+    foreignColumns: [organisations.tenantId, organisations.id],
+  }),
+  ...actorForeignKeys(table, prefix),
+  check(`${prefix}_row_version_positive`, sql`${table.rowVersion} >= 1`),
+];
+
+const blankOrNull = (column: AnyPgColumn): SQL => sql`coalesce(btrim(${column}), '') = ''`;
+
+export const submittals = pgTable(
+  'submittals',
+  {
+    ...recordColumns(),
+    /** From `NumberingService` at the first submit; null on a draft and never changed after. */
+    ref: text('ref'),
+    kind: text('kind').notNull(),
+    state: text('state').notNull().default('draft'),
+    disciplineCode: text('discipline_code'),
+    wbsNodeId: uuid('wbs_node_id'),
+    locationNodeId: uuid('location_node_id'),
+    subcontractorOrgId: uuid('subcontractor_org_id'),
+    /** The person on the submitting side who answers comment actions. */
+    handlerUserId: uuid('handler_user_id').notNull(),
+    currentRevisionNo: integer('current_revision_no').notNull().default(1),
+    /** The current engine instance. No key: modules do not reference engine tables. */
+    workflowInstanceId: uuid('workflow_instance_id'),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+  },
+  (table) => [
+    ...recordKeys(table, 'submittals'),
+    unique('submittals_tenant_project_id_uq').on(table.tenantId, table.projectId, table.id),
+    uniqueIndex('submittals_ref_uq')
+      .on(table.tenantId, table.projectId, table.ref)
+      .where(sql`${table.ref} is not null`),
+    index('submittals_register_idx').on(table.tenantId, table.projectId, table.createdAt, table.id),
+    foreignKey({
+      name: 'submittals_wbs_fk',
+      columns: [table.tenantId, table.projectId, table.wbsNodeId],
+      foreignColumns: [wbsNodes.tenantId, wbsNodes.projectId, wbsNodes.id],
+    }),
+    foreignKey({
+      name: 'submittals_location_fk',
+      columns: [table.tenantId, table.projectId, table.locationNodeId],
+      foreignColumns: [locationNodes.tenantId, locationNodes.projectId, locationNodes.id],
+    }),
+    foreignKey({
+      name: 'submittals_subcontractor_fk',
+      columns: [table.tenantId, table.subcontractorOrgId],
+      foreignColumns: [organisations.tenantId, organisations.id],
+    }),
+    foreignKey({
+      name: 'submittals_handler_fk',
+      columns: [table.tenantId, table.handlerUserId],
+      foreignColumns: [users.tenantId, users.id],
+    }),
+    check('submittals_kind_valid', inList(table.kind, SUBMITTAL_KINDS)),
+    check('submittals_state_valid', inList(table.state, SUBMITTAL_STATES)),
+    check('submittals_revision_positive', sql`${table.currentRevisionNo} >= 1`),
+    check('submittals_discipline_code_valid', sql`${table.disciplineCode} ~ '^[A-Z0-9]{1,10}$'`),
+    // A numbered record is never deleted: it is withdrawn, and the number is never reused.
+    check(
+      'submittals_numbered_not_deleted',
+      sql`${table.deletedAt} is null or ${table.ref} is null`,
+    ),
+    ...grtPolicies(table, SUBMITTAL_RECORD_TYPE),
+  ],
+).enableRLS();
+
+export const submittalRevisions = pgTable(
+  'submittal_revisions',
+  {
+    ...recordColumns(),
+    submittalId: uuid('submittal_id').notNull(),
+    revisionNo: integer('revision_no').notNull(),
+    status: text('status').notNull().default('draft'),
+    titleEn: text('title_en'),
+    titleAr: text('title_ar'),
+    specSection: text('spec_section'),
+    countryOfOrigin: text('country_of_origin'),
+    drawingRef: text('drawing_ref'),
+    workflowInstanceId: uuid('workflow_instance_id'),
+    workflowCycle: integer('workflow_cycle'),
+    submittedAt: timestamp('submitted_at', { withTimezone: true }),
+  },
+  (table) => [
+    ...recordKeys(table, 'submittal_revisions'),
+    foreignKey({
+      name: 'submittal_revisions_submittal_fk',
+      columns: [table.tenantId, table.projectId, table.submittalId],
+      foreignColumns: [submittals.tenantId, submittals.projectId, submittals.id],
+    }),
+    unique('submittal_revisions_number_uq').on(table.tenantId, table.submittalId, table.revisionNo),
+    unique('submittal_revisions_workflow_uq').on(
+      table.tenantId,
+      table.workflowInstanceId,
+      table.workflowCycle,
+    ),
+    check('submittal_revisions_number_positive', sql`${table.revisionNo} >= 1`),
+    check('submittal_revisions_status_valid', inList(table.status, REVISION_STATUSES)),
+    check(
+      'submittal_revisions_title_present',
+      sql`not (${blankOrNull(table.titleEn)} and ${blankOrNull(table.titleAr)})`,
+    ),
+    check('submittal_revisions_country_valid', sql`${table.countryOfOrigin} ~ '^[A-Z]{2}$'`),
+    check(
+      'submittal_revisions_workflow_pair',
+      sql`(${table.workflowInstanceId} is null) = (${table.workflowCycle} is null)`,
+    ),
+    ...grtPolicies(table, SUBMITTAL_REVISION_RECORD_TYPE),
+  ],
+).enableRLS();

@@ -34,6 +34,7 @@ const TITLES: Readonly<Record<ProblemCode, string>> = {
   [PROBLEM_CODES.decisionCommentUnavailable]: 'Decision Comment Unavailable',
   [PROBLEM_CODES.clientIdReused]: 'Client Id Reused',
   [PROBLEM_CODES.deviceStateInvalid]: 'Device State Invalid',
+  [PROBLEM_CODES.recordStateInvalid]: 'Record State Invalid',
   [PROBLEM_CODES.deviceRevoked]: 'Device Revoked',
   [PROBLEM_CODES.blockerProxyRequired]: 'Blocker Proxy Required',
   [PROBLEM_CODES.rateLimited]: 'Too Many Requests',

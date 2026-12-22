@@ -60,6 +60,20 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'project_stage_transitions.reason': { guardedBy: 'ProjectStages.open and reopenDesign' },
   'project_stage_transitions.reason_code': { notFreeText: 'A closed list (CHECK constraint).' },
   'project_stage_transitions.to_stage': { notFreeText: 'One of the six stages (CHECK).' },
+  'submittal_revisions.country_of_origin': {
+    notFreeText: 'Two capital letters (CHECK constraint).',
+  },
+  'submittal_revisions.drawing_ref': { guardedBy: 'createSubmittalRequestSchema.drawingRef' },
+  'submittal_revisions.spec_section': { guardedBy: 'createSubmittalRequestSchema.specSection' },
+  'submittal_revisions.status': { notFreeText: 'A closed list (CHECK constraint).' },
+  'submittal_revisions.title_ar': { guardedBy: 'createSubmittalRequestSchema.titleAr' },
+  'submittal_revisions.title_en': { guardedBy: 'createSubmittalRequestSchema.titleEn' },
+  'submittals.discipline_code': {
+    notFreeText: 'A short code of capitals and digits (CHECK constraint).',
+  },
+  'submittals.kind': { notFreeText: 'A closed list (CHECK constraint).' },
+  'submittals.ref': { notFreeText: 'Formatted by the numbering service, then write-once.' },
+  'submittals.state': { notFreeText: 'A closed list (CHECK constraint).' },
   'record_number_counter.scope_key': {
     notFreeText: 'Built by the numbering service from validated codes.',
   },

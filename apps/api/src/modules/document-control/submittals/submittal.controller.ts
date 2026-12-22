@@ -1,0 +1,136 @@
+import { Body, Controller, Headers, Inject, Param, Query, Req, Res } from '@nestjs/common';
+import { PROBLEM_CODES } from '@pm/contracts';
+import type { FastifyReply, FastifyRequest } from 'fastify';
+import {
+  getRequestPrincipal,
+  RequirePermission,
+  type RequestPrincipal,
+} from '../../../platform/authz/index.js';
+import { formatRowVersionEtag, parseIfMatch } from '../../../platform/concurrency/index.js';
+import { DomainError } from '../../../platform/errors/domain-error.js';
+import { Route } from '../../../platform/http/route.decorator.js';
+import { ZodValidationPipe } from '../../../platform/http/zod-validation.pipe.js';
+import { IDEMPOTENCY_KEY_HEADER } from '../../../platform/idempotency/index.js';
+import { submittalAccess } from './submittal.access.js';
+import { SubmittalCommands } from './submittal.commands.js';
+import {
+  type CreateSubmittalRequest,
+  createSubmittalRequestSchema,
+  createSubmittalRoute,
+  getSubmittalRoute,
+  type ListSubmittalsQuery,
+  listSubmittalsQuerySchema,
+  listSubmittalsRoute,
+  projectIdParamSchema,
+  submittalIdParamSchema,
+  type SubmittalListResponse,
+  type SubmittalResponse,
+  type UpdateSubmittalRequest,
+  updateSubmittalRequestSchema,
+  updateSubmittalRoute,
+} from './submittal.contract.js';
+import { SubmittalDraftService } from './submittal-draft.service.js';
+import { toSubmittalResponse } from './submittal.mapper.js';
+import type { SubmittalCaller } from './submittal.model.js';
+import { submittalRouteResource } from './submittal.resource.js';
+
+const projectPipe = new ZodValidationPipe(projectIdParamSchema);
+const submittalPipe = new ZodValidationPipe(submittalIdParamSchema);
+
+function principalOf(request: FastifyRequest): RequestPrincipal {
+  const principal = getRequestPrincipal(request);
+  if (principal === undefined) {
+    // The guard answers 401 first; this only protects against a route wired without it.
+    throw new DomainError(PROBLEM_CODES.unauthorized, 401, 'Authentication is required.');
+  }
+  return principal;
+}
+
+function contextOf(request: FastifyRequest, projectId: string) {
+  const principal = principalOf(request);
+  const caller: SubmittalCaller = {
+    tenantId: principal.tenantId,
+    userId: principal.userId,
+    orgId: principal.orgId,
+  };
+  return { caller, access: submittalAccess(principal, projectId) };
+}
+
+@Controller()
+export class SubmittalController {
+  constructor(
+    @Inject(SubmittalDraftService) private readonly drafts: SubmittalDraftService,
+    @Inject(SubmittalCommands) private readonly commands: SubmittalCommands,
+  ) {}
+
+  @Route(createSubmittalRoute)
+  @RequirePermission('submittal:create', submittalRouteResource('submittal:create'))
+  async create(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', projectPipe) projectId: string,
+    @Headers(IDEMPOTENCY_KEY_HEADER) keyHeader: string | undefined,
+    @Body(new ZodValidationPipe(createSubmittalRequestSchema)) body: CreateSubmittalRequest,
+  ): Promise<SubmittalResponse> {
+    const created = await this.commands.create({
+      ...contextOf(request, projectId),
+      projectId,
+      keyHeader,
+      body,
+    });
+    reply.status(created.status).headers(created.headers);
+    return created.body;
+  }
+
+  @Route(listSubmittalsRoute)
+  @RequirePermission('submittal:view', submittalRouteResource('submittal:view'))
+  async list(
+    @Req() request: FastifyRequest,
+    @Param('projectId', projectPipe) projectId: string,
+    @Query(new ZodValidationPipe(listSubmittalsQuerySchema)) query: ListSubmittalsQuery,
+  ): Promise<SubmittalListResponse> {
+    const { caller, access } = contextOf(request, projectId);
+    const page = await this.drafts.list(caller, projectId, access, query);
+    return {
+      data: page.items.map(toSubmittalResponse),
+      page: { limit: query.limit, nextCursor: page.nextCursor },
+    };
+  }
+
+  @Route(getSubmittalRoute)
+  @RequirePermission('submittal:view', submittalRouteResource('submittal:view'))
+  async get(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', projectPipe) projectId: string,
+    @Param('submittalId', submittalPipe) submittalId: string,
+  ): Promise<SubmittalResponse> {
+    const { caller, access } = contextOf(request, projectId);
+    const submittal = await this.drafts.get(caller, projectId, access, submittalId);
+    reply.header('etag', formatRowVersionEtag(submittal.rowVersion));
+    return toSubmittalResponse(submittal);
+  }
+
+  @Route(updateSubmittalRoute)
+  @RequirePermission('submittal:edit', submittalRouteResource('submittal:edit'))
+  async update(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', projectPipe) projectId: string,
+    @Param('submittalId', submittalPipe) submittalId: string,
+    @Headers('if-match') ifMatch: string | undefined,
+    @Body(new ZodValidationPipe(updateSubmittalRequestSchema)) body: UpdateSubmittalRequest,
+  ): Promise<SubmittalResponse> {
+    const { caller, access } = contextOf(request, projectId);
+    const submittal = await this.drafts.update(
+      caller,
+      projectId,
+      access,
+      submittalId,
+      parseIfMatch(ifMatch),
+      body,
+    );
+    reply.header('etag', formatRowVersionEtag(submittal.rowVersion));
+    return toSubmittalResponse(submittal);
+  }
+}

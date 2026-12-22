@@ -37,6 +37,8 @@ const WITH_SCOPE_CALLERS = [
   'modules/tenancy/services/participant.service.ts',
   // The project-stage routes: tenant and project of the route the guard allowed, no party binding.
   'platform/project-stages/project-stage.service.ts',
+  // Submittals, class GRT: tenant and project of the route, and the principal's organisation.
+  'modules/document-control/submittals/submittal-draft.service.ts',
   // One person's feed: binds the principal's organisation and own user key (see below).
   'modules/platform/notifications/feed/notification-feed.ts',
   'modules/platform/workflow/timer-sweeper.ts',
@@ -66,6 +68,10 @@ const PARTY_BINDING_FILES = [
   'modules/attendance-devices/attendance-device.service.ts',
   // Binds the organisation of the principal the factory built, never one from the request.
   'modules/blockers/blocker.controller.ts',
+  // Binds the organisation of the authenticated principal, nothing from the request: on reads
+  // and edits directly, on create through the idempotency transaction.
+  'modules/document-control/submittals/submittal-draft.service.ts',
+  'modules/document-control/submittals/submittal.commands.ts',
   // Binds the organisation and user of the authenticated principal, nothing from the request.
   'modules/platform/notifications/feed/notification-feed.ts',
   // The engine's own columns and the scope it is handed; it takes no scope from a caller's input.
