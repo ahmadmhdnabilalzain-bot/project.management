@@ -205,10 +205,6 @@ export class MeetingService {
     });
   }
 
-  /**
-   * Every change to a meeting: the chair organisation's, in an allowed state, at the version the
-   * caller read. A meeting that ends makes the next one of its series.
-   */
   /** The attendance `PUT`: no key, so it opens its own transaction. */
   async putAttendance(
     command: Omit<Command, 'from'>,
@@ -233,6 +229,10 @@ export class MeetingService {
     if (seen.ownerOrgId !== orgId) throw new NotChairError();
   }
 
+  /**
+   * Every change to a meeting: the chair organisation's, in an allowed state, at the version the
+   * caller read. A meeting that ends makes the next one of its series.
+   */
   private async command(
     tx: TenantTransaction,
     { principal, projectId, meetingId, expectedVersion, from }: Command,

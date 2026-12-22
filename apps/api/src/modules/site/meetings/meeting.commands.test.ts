@@ -20,7 +20,7 @@ describe('MeetingCommands', () => {
       response: { status: 200, headers: {}, body: { readAgain: 'm1' } },
     });
     const get = vi.fn().mockResolvedValue(detail);
-    const response = await new MeetingCommands({ execute }, { get }).run(
+    const response = await new MeetingCommands({ execute }, { get }, { info: vi.fn() }).run(
       {
         principal,
         projectId: 'p',
@@ -36,5 +36,35 @@ describe('MeetingCommands', () => {
     expect(get).toHaveBeenCalledWith(principal, 'p', 'm1');
     expect(response.headers).toEqual({ etag: '"7"', 'idempotent-replayed': 'true' });
     expect(response.body.id).toBe('m1');
+  });
+
+  it.each([
+    ['once_after_the_commit', false, 1],
+    ['never_for_a_replay', true, 0],
+  ])('logs_the_change_%s', async (_when, replayed, times) => {
+    const info = vi.fn();
+    const stored = { status: 201, headers: {}, body: { id: 'm1' } };
+    const execute = vi
+      .fn()
+      .mockImplementation(async (_request: unknown, work: (tx: unknown) => Promise<unknown>) => {
+        const response = replayed ? stored : await work({});
+        expect(info).not.toHaveBeenCalled();
+        return { replayed, response };
+      });
+    await new MeetingCommands({ execute }, { get: vi.fn() }, { info }).run(
+      {
+        principal,
+        projectId: 'p',
+        routeTemplate: '/x',
+        pathParams: {},
+        headers: { 'idempotency-key': '"aaaaaaaaaaaa"' },
+        body: {},
+        status: 201,
+        committed: 'Meeting series created',
+      },
+      () => Promise.resolve(detail),
+      () => Promise.resolve(),
+    );
+    expect(info).toHaveBeenCalledTimes(times);
   });
 });

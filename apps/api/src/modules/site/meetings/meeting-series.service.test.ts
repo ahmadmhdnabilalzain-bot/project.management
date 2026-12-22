@@ -20,7 +20,6 @@ const service = (upcoming: boolean) => {
     generator as unknown as MeetingGenerator,
     { find: vi.fn().mockResolvedValue({ timeZone: 'Asia/Dubai' }), projectExists: vi.fn() },
     { record: vi.fn() },
-    { info: vi.fn() },
   );
   return { subject, generator };
 };

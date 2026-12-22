@@ -1,5 +1,6 @@
 import type { MeetingDetailResponse } from '@pm/contracts';
 import type { Principal } from '@pm/policy';
+import type { PinoLogger } from 'nestjs-pino';
 import { formatRowVersionEtag } from '../../../platform/concurrency/index.js';
 import { isUniqueViolation } from '../../../platform/database/pg-errors.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
@@ -23,6 +24,8 @@ export interface MeetingCommand {
   readonly headers: Readonly<Record<string, string | string[] | undefined>>;
   readonly body: unknown;
   readonly status: 200 | 201;
+  /** Logged once the change is committed: never for a replay or a rolled back transaction. */
+  readonly committed?: string;
 }
 
 export interface MeetingCommandResponse {
@@ -64,6 +67,7 @@ export class MeetingCommands {
   constructor(
     private readonly idempotency: Pick<IdempotencyService, 'execute'>,
     private readonly meetings: Pick<MeetingService, 'get'>,
+    private readonly logger: Pick<PinoLogger, 'info'>,
   ) {}
 
   async run(
@@ -110,6 +114,9 @@ export class MeetingCommands {
     const { status, body } = result.response;
     const replayed = result.replayed ? { 'idempotent-replayed': 'true' } : {};
     if (fresh !== undefined && !result.replayed) {
+      if (command.committed !== undefined) {
+        this.logger.info({ projectId, meetingId: fresh.body.id }, command.committed);
+      }
       return { status, headers: { etag: fresh.etag }, body: fresh.body };
     }
     if (isPointer(body)) {

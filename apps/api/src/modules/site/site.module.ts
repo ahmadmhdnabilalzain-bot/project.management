@@ -68,28 +68,26 @@ import { WeatherService } from './weather/weather.service.js';
     },
     {
       provide: MeetingCommands,
-      inject: [IdempotencyService, MeetingService],
-      useFactory: (idempotency: IdempotencyService, meetings: MeetingService): MeetingCommands =>
-        new MeetingCommands(idempotency, meetings),
+      inject: [IdempotencyService, MeetingService, PinoLogger],
+      useFactory: (
+        idempotency: IdempotencyService,
+        meetings: MeetingService,
+        logger: PinoLogger,
+      ): MeetingCommands => {
+        logger.setContext(MeetingCommands.name);
+        return new MeetingCommands(idempotency, meetings, logger);
+      },
     },
     {
       provide: MeetingSeriesService,
-      inject: [
-        MeetingRepository,
-        MeetingGenerator,
-        SiteSettingsRepository,
-        AuditWriter,
-        PinoLogger,
-      ],
+      inject: [MeetingRepository, MeetingGenerator, SiteSettingsRepository, AuditWriter],
       useFactory: (
         repository: MeetingRepository,
         generator: MeetingGenerator,
         settings: SiteSettingsRepository,
         audit: AuditWriter,
-        logger: PinoLogger,
       ): MeetingSeriesService => {
-        logger.setContext(MeetingSeriesService.name);
-        return new MeetingSeriesService(repository, generator, settings, audit, logger);
+        return new MeetingSeriesService(repository, generator, settings, audit);
       },
     },
     {

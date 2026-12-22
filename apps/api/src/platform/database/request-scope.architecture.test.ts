@@ -78,10 +78,10 @@ const PARTY_BINDING_FILES = [
   'modules/platform/workflow/persistence/row-writers.ts',
   'modules/platform/workflow/persistence/instance-repository.ts',
   'modules/platform/workflow/timer-sweeper.ts',
-  // Meetings are readable by record grant: these bind the principal's organisation, never one
-  // from the request.
   // Puts the principal's organisation into the idempotency scope, never one from the request.
   'modules/site/meetings/meeting.commands.ts',
+  // Meetings are readable by record grant: these bind the principal's organisation, never one
+  // from the request.
   'modules/site/meetings/meeting.service.ts',
   'modules/site/meetings/my-meetings.service.ts',
   // Reads the organisation and participant of the seat scope the session built, to name the

@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { CreateMeetingSeriesRequest } from '@pm/contracts';
 import type { Principal } from '@pm/policy';
-import type { PinoLogger } from 'nestjs-pino';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import { civilDate } from '../../../platform/calendar/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
@@ -38,7 +37,6 @@ export class MeetingSeriesService {
     private readonly generator: MeetingGenerator,
     private readonly settings: Pick<SiteSettingsRepository, 'find' | 'projectExists'>,
     private readonly audit: Pick<AuditWriter, 'record'>,
-    private readonly logger: Pick<PinoLogger, 'info'>,
     private readonly now: () => Date = () => new Date(),
   ) {}
 
@@ -127,7 +125,6 @@ export class MeetingSeriesService {
       recordId: id,
       after: series,
     });
-    this.logger.info({ projectId, meetingId }, 'Meeting series created');
     return meetingDetail(this.meetings, tx, projectId, meetingId);
   }
 

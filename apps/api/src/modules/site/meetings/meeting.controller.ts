@@ -83,6 +83,7 @@ export class MeetingController {
         headers: request.headers,
         body,
         status: 201,
+        committed: 'Meeting series created',
       },
       (tx) => this.series.createSeries(tx, principal, projectId, body),
       (tx) => this.series.assertMayCreate(tx, projectId, principal.orgId),
