@@ -153,7 +153,7 @@ A grant gives sight of a record, not the right to act on it: what the party may 
 
 **GRT satellite tables.** The GRT workflow tables hold rows about another record, so they follow that record's grants and are not declared with `grt_declare_table`. They are listed in `GRT_SATELLITE_TABLES` (`apps/api/test/support/grt-class-fitness.ts`), and the fitness rule checks that each policy ties the caller's grant to the row's `tenant_id`, `record_type` and `record_id`.
 
-**Troubleshooting.** A refusal carries a custom SQLSTATE of class `GR` and the service maps it to a stable problem code: `GR004` record not found or no grant on it (404), `GR005` caller holds a grant but does not control the record (403), `GR014` caller is not `active` on the project with a login (403), `GR006` grantee is not a participant (422 `REFERENCE_INVALID`), `GR007` grantee holds another role (422 `GRANT_ROLE_CONFLICT`), `GR008` last originator (422 `LAST_ORIGINATOR`), `GR012` record-only grantee (422 `RECORD_ONLY_PARTICIPANT`). `GR001`, `GR002`, `GR003`, `GR009` and `GR013` (the transaction is stricter than `READ COMMITTED`) are caller bugs (500): the transaction was not scoped with `withScope` (project and party), an argument was malformed, the record type was never declared, or the record was inserted without an originator grant. A table that returns no rows to its own originator usually has no `grant` call in the inserting transaction, or runs under a scope with no `partyOrgId`. `role "pm_grant_definer" does not exist` or `schema "pm_grants" does not exist` while migrating means the database was created without `02-grants.sql`.
+**Troubleshooting.** A refusal carries a custom SQLSTATE of class `GR` and the service maps it to a stable problem code: `GR004` record not found or no grant on it (404), `GR005` caller holds a grant but does not control the record (403), `GR014` caller is not `active` on the project with a login (403), `GR006` grantee is not a participant (422 `REFERENCE_INVALID`), `GR007` grantee holds another role (422 `GRANT_ROLE_CONFLICT`), `GR008` last originator that is `active` or `suspended` with a login (422 `LAST_ORIGINATOR`), `GR012` record-only grantee (422 `RECORD_ONLY_PARTICIPANT`). Ending an appointment (removed, soft-deleted, deleted or moved) revokes all the organisation's grants on the project unless another of its appointments there is `active` or `suspended` with a login, so grants that vanished after a change to a participant are expected. `GR015` refuses that change while the organisation is the only originator of a record. A timer on a contract step that fails or parks with `NO_ACCESS` means the appointment it runs under no longer counts (`WF001` from the work-item functions, whose message names the step). `GR001`, `GR002`, `GR003`, `GR009` and `GR013` (the transaction is stricter than `READ COMMITTED`) are caller bugs (500): the transaction was not scoped with `withScope` (project and party), an argument was malformed, the record type was never declared, or the record was inserted without an originator grant. A table that returns no rows to its own originator usually has no `grant` call in the inserting transaction, or runs under a scope with no `partyOrgId`. `role "pm_grant_definer" does not exist` or `schema "pm_grants" does not exist` while migrating means the database was created without `02-grants.sql`.
 
 ### Project structure
 
@@ -549,6 +549,7 @@ message listing **every** problem. Nothing else in the code reads `process.env`.
 | `KEY_STORE_TIMEOUT_MS`                                               | no                  | `3000`                                                                   | Time limit of one call, at most 10000.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `SESSION_KEY_STORE_TOKEN_FILE`                                       | if `managed`        | none                                                                     | File with the token of the `pm-sessions` policy.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `DATA_KEY_STORE_TOKEN_FILE`                                          | if `transit`        | none                                                                     | File with the token of the `pm-person-data` policy.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `CRYPTO_ESCROW_KEY_FILE`                                             | if `production`     | none                                                                     | `escrow.key` from the key ceremony (`infra/key-store/README.md` section 8). Seals a second copy of each person data key; the API never holds the private key.                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `TELEMETRY_MODE`                                                     | in production       | `off` in `local` and `demo` (in `demo`, `otlp` when the endpoint is set) | `off`, `otlp` or `console` (`console` is refused in production). There is no default in the production profile: startup fails naming the key unless it is set, so `off` is a deliberate choice. The Helm chart sets `off` until the collector assets ship. ADR-0018 O3.                                                                                                                                                                                                                                                                                                  |
 | `OTEL_EXPORTER_OTLP_ENDPOINT`                                        | when mode is `otlp` | none                                                                     | `http` or `https` URL. In production it must be `https`, except for a `localhost` sidecar.                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `OTEL_EXPORTER_OTLP_PROTOCOL`                                        | no                  | `http/protobuf`                                                          | `http/protobuf` or `http/json`. gRPC is not supported.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
@@ -695,23 +696,14 @@ expired requests a new slot with a new key. No attachment route is a `PATCH`, `P
 
 **Orphan sweep.** `sweepOrphanedUploads` (`attachment.orphan-sweep.ts`) removes pending objects
 whose upload was never confirmed and objects no row refers to, once older than 24 hours (never
-less than 1 hour). It is a dry run unless told otherwise, examines 500 objects per call (at most
-1,000), returns a cursor for the next call, logs `Orphan sweep batch finished` and counts
-`pm.attachments.orphan_sweep.objects`. **Nothing schedules it yet**: the worker process adds one
-line, shown in the file. The bucket lifecycle rule (`infra/storage/lifecycle.json`) expires
-`pending/` objects after two days as a second net. Before the first real run against a bucket,
-run it dry and check the counts: an API pointed at the wrong database sees every object as an
-orphan.
+less than 1 hour). It returns a cursor for the next batch and counts
+`pm.attachments.orphan_sweep.objects`. The worker runs it every hour
+(`attachment.orphan-sweep.job.ts`) as a dry run until `ATTACHMENT_ORPHAN_SWEEP=delete`; see
+"Recurring jobs" in [the runbook](runbooks/background-processes.md), also before turning deletion
+on and after restoring a database. The bucket lifecycle rule (`infra/storage/lifecycle.json`)
+expires `pending/` objects after two days as a second net.
 
-**After a point-in-time restore of the database, the sweep stays off.** Files stored after the
-restore point have no row any more, so a real run would delete them once they are 24 hours old.
-To switch it off, stop whatever calls it: remove the call from the worker process (or do not add
-it), and run it by hand only as a dry run, which is the default (`dryRun: true`). Switch it back
-on only after the restore is reconciled: list the objects under `t/` whose last-modified time is
-after the restore point and, for each, restore its row or decide in writing to lose the file.
-The bucket lifecycle rule expires only `pending/` objects and can stay.
-
-**Try it against the dev MinIO.** `make dev-up` creates the bucket `pm-files`, both identities
+**Try it against the dev MinIO.** `make dev-up` creates the bucket `pm-files`, the three identities
 with the shipped policies and the lifecycle rule (`infra/storage/minio-setup.sh`):
 
 ```bash
@@ -721,11 +713,14 @@ export DEPLOYMENT_PROFILE=local S3_ENDPOINT=http://localhost:9000 \
   S3_UPLOAD_ACCESS_KEY_ID=pm_upload_dev S3_UPLOAD_SECRET_ACCESS_KEY=minio_upload_dev_password
 ```
 
+For the worker, use `S3_ACCESS_KEY_ID=pm_sweep_dev S3_SECRET_ACCESS_KEY=minio_sweep_dev_password`
+and leave the upload pair unset.
+
 **Implementation notes** (decisions and deferrals):
 
 - **Key layout.** ADR-0007 describes content-addressed storage. Slice 1 uses `pending/<tenant>/<project>/<uuid>` and `t/<tenant>/<project>/stored/<uuid>` instead (pending keys start with a fixed prefix because bucket policies and lifecycle rules match literal prefixes): a random key carries no content hash, so it is no existence oracle and allows no dedup, inside or across tenants (D-16). `complete` checks the client's SHA-256 against the stored copy and does not persist it; a persisted hash would live in the database, never in the key.
 - **Error mapping.** An attachment id in the URL that is missing or hidden is `404 NOT_FOUND` (D-04). A `recordId` in the request body that the caller cannot attach to is `422 REFERENCE_INVALID`. Each `complete` rule has its own stable 422 code: `UPLOAD_INCOMPLETE`, `UPLOAD_CONTENT_MISMATCH`, `ATTACHMENT_STATE_CHANGED`.
-- **Not built yet.** (1) The sibling tables for GRT, CON and PRV records and the `security_invoker` UNION ALL views (slice 2b): the scope platform now binds `app.party_org_id` and `app.participant_id`, but the grant tables, `contract_party` and the PRV staff tables do not exist in code yet (ADR-0005 Amendments 2 and 4). A filename on a CON record is CON. (2) The per-tenant data key through the key-management port (D-07). (3) The SHA-256 recompute and the `locked/<version_id>` stage for S3 object lock. (4) EXIF stripping (T-19). (5) A real malware engine adapter and running the scan as an outbox-driven job. (6) Previews, text extraction and OCR. (7) An audit event on each infected detection (today it is a warning log with the signature). (8) Persisting the SHA-256. (9) Scheduling the orphan sweep.
+- **Not built yet.** (1) The sibling tables for GRT, CON and PRV records and the `security_invoker` UNION ALL views (slice 2b): the scope platform now binds `app.party_org_id` and `app.participant_id`, but the grant tables, `contract_party` and the PRV staff tables do not exist in code yet (ADR-0005 Amendments 2 and 4). A filename on a CON record is CON. (2) The per-tenant data key through the key-management port (D-07). (3) The SHA-256 recompute and the `locked/<version_id>` stage for S3 object lock. (4) EXIF stripping (T-19). (5) A real malware engine adapter and running the scan as an outbox-driven job. (6) Previews, text extraction and OCR. (7) An audit event on each infected detection (today it is a warning log with the signature). (8) Persisting the SHA-256.
 - **Deployment.** `render.yaml` sets `ATTACHMENT_SCANNER=local-signature` for the demo (its profile is `demo`) and runs no row sweeper yet; `infra/neon/01-app-roles.sql` creates the `pm_attachment_sweeper` role (it must exist before the migration that grants to it). The Helm chart has the `attachmentSweeper` CronJob, its Secret and its NetworkPolicy. Production needs a real scanner adapter before attachments can be served.
 
 **Tests.** Unit tests (service rules, scan service, scanners, state machine, registry, the parent-record
@@ -961,6 +956,32 @@ If the handler throws, the transaction rolls back, including the inbox row.
 - What leaves the wrapper on failure is only the reason code (for example `HANDLER_RETRYABLE`). The original error and its cause chain go to the structured log, never to Valkey.
 - `TENANT_GONE` (the tenant was deleted) is acknowledged and counted, not retried.
 
+#### Handle an effect outside the database
+
+A handler runs inside its transaction, so it must not call the network. Rendering a
+document or sending an email is a second consumer kind,
+`defineOutsideEffectConsumer` (`consumers/outside-effect.ts`). It registers, retries
+and dead-letters like any other consumer, but writes **no inbox row**: a job row of
+the feature gives idempotency. The producer writes that row in the same transaction
+as the event.
+
+| Step      | Transaction                | What happens                                                                                |
+| --------- | -------------------------- | ------------------------------------------------------------------------------------------- |
+| Claim     | short                      | A `queued` job, or one whose lease ran out, becomes `running` under a new lease             |
+| `prepare` | short                      | Reads what the effect needs                                                                 |
+| `effect`  | none, no pooled connection | The network work, with an abort signal and a stable `effectId`                              |
+| `record`  | short                      | Marks the job `succeeded` and writes the result, only if the lease is still this delivery's |
+
+- **The effect happens at least once.** If the record is lost (the process died, or the lease was taken over), the effect runs again. Pass `effectId` to the other side as its idempotency key, object key or message id.
+- **The effect must honour its abort signal.** Pass `signal` to every network call. The delivery fails at the timeout either way, so an effect that ignores the signal overlaps its own retry and exceeds the consumer's `concurrency`.
+- **Lease and timeout.** `leaseMs` must be longer than `timeoutMs`, or the process does not start. Leave room for the two short transactions around the effect.
+- **A live lease is not acknowledged.** A delivery that meets one is delayed until the lease can have run out, without spending an attempt. Acknowledging it would strand the job when the holder has died.
+- **Failures.** Throw `EffectFailure`, or any error with a constant `code` and a boolean `retryable`. A transient one returns the job to `queued` and retries with backoff. A permanent one ends it `failed`. When the attempts are used up the job stays `queued` with its failure code, the event goes to the failed set with the usual dead-letter alert, and `dlq.requeue` resumes it after the outage. The row and the log keep the code, never a message.
+- **A lease that ran out `maxExpiredLeases` times** (default 3) ends the job `failed` with `LEASE_EXPIRED`, without running the effect again.
+- **A job that is not visible is an error** (`JOB_NOT_FOUND`, dead-lettered): check the job id and that the consumer's scope (`projectBound`) lets it see the row. A job that can be read but not claimed (`JOB_NOT_CLAIMABLE`) has a write policy narrower than its read policy, or is `running` with no `lease_until`. A deleted tenant is acknowledged as `tenant_gone`.
+- **A `failed` job is final.** Requeueing its event from the dead-letter queue only acknowledges it; the feature must create a new job. An event in the failed set whose job is still `queued` or `running` (an outage, or a stall) does resume on requeue.
+- **The job table** has the columns of `leasedJobColumns()`, a check on `status`, its scope columns and row security, and grants `pm_app` SELECT and UPDATE. `createTableJobStore(table)` implements the port.
+
 #### Register a consumer
 
 1. Declare it with `defineConsumer` (above). `scope` defaults to `'project'`. A consumer
@@ -1051,6 +1072,9 @@ process reads only its own settings:
 | `EVENTS_VERIFY_PUBLIC_KEYS`                             | worker  | required       | `keyId:base64` SPKI DER public keys, comma separated: the active key and every one not yet retired. |
 | `EVENTS_RELAY_HEALTH_PORT`, `EVENTS_WORKER_HEALTH_PORT` | each    | `3001`, `3002` | `GET /healthz` and `GET /readyz`. No other route.                                                   |
 | `SHUTDOWN_TIMEOUT_MS`                                   | both    | `25000`        | Upper bound of a graceful stop on `SIGTERM`.                                                        |
+| `ATTACHMENT_ORPHAN_SWEEP`                               | worker  | `dry-run`      | `delete`, `dry-run` or `off`.                                                                       |
+| `S3_REGION`, `S3_BUCKET`                                | worker  | required       | The store, as for the API; also `S3_ENDPOINT`, `S3_FORCE_PATH_STYLE`. Not needed in `local`.        |
+| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`              | worker  | required       | The sweep identity (`infra/storage/sweep-policy.json`). The upload pair is refused.                 |
 
 Make a key pair for one installation (keep the private half in the platform's secret store):
 
@@ -1071,6 +1095,16 @@ The relay pauses publishing above 80 percent memory or above
 Consumers are listed in `platform/events/registered-consumers.ts`, which both
 processes read. While it is empty the relay marks events published with no receiver.
 Stuck or unready processes: `docs/runbooks/background-processes.md`.
+
+### Add a recurring job
+
+Declare it with `defineJob` (`platform/jobs/define-job.ts`) in a `*.job.ts` file of the owning
+module: a name `module.kebab-name`, the module id, an interval, a time limit and `create`, which
+returns the run or says why the job cannot run here. Add it to `platform/jobs/registered-jobs.ts`.
+The fitness test (`registered-jobs.test.ts`) fails on an unregistered job, and on a `*sweep*` or
+`*purge*` file that no job runs. A run must be safe to repeat and to overlap (a run past its time
+limit is abandoned, not killed), stop between steps when `signal` aborts, and return numbers only.
+Never call `upsertJobScheduler` elsewhere.
 
 ### Publish failures
 
@@ -1102,8 +1136,9 @@ D5 is a follow-up (the events CLI is not built yet).
 | `events_outbox_quarantined_total` above 0                          | A row failed to sign or publish `EVENTS_RELAY_MAX_CLAIMS` times. Fix the cause, then release the row (`PgRelayStore.releaseQuarantine`).                                           |
 | `defineConsumer` throws "no declared scope class" or "ADR-0005 R9" | The event type is missing from `EVENT_SCOPE_CLASSES`, or a non-`contract_party` consumer subscribed to a CON event.                                                                |
 | A worker will not start with `VALKEY_POLICY_INVALID`               | Same as for the relay: Valkey must be `noeviction` with a `maxmemory` limit.                                                                                                       |
+| `LEASE_EXPIRED` in a consumer's log line                           | A job's worker kept dying or outliving its lease. Check the worker's memory, and that `timeoutMs` leaves room inside `leaseMs`.                                                    |
 | `JOB_STALLED` in a dead-letter line                                | A worker died or blocked the event loop past the lock time. Look at the worker's CPU and memory, and at handlers that run long without yielding.                                   |
-| An event sits in the failed set                                    | `dlq.list` shows its reason code. Fix the code or data, then `dlq.requeue`. `INVALID_ENVELOPE_SIGNATURE` is a security signal: a requeue skips or refuses it unless `force: true`. |
+| An event sits in the failed set                                    | `dlq.list` shows the code. Fix, then `dlq.requeue`. No effect on a `failed` effect job: create a new one. `INVALID_ENVELOPE_SIGNATURE` is a security signal: refused unless forced |
 | A job failed with `INVALID_ENVELOPE_SIGNATURE`                     | The envelope was altered, or the key that signed it is retired. Never retried. Treat as a security signal.                                                                         |
 
 ### Test the events code
@@ -1221,8 +1256,10 @@ The look follows MubinFlow. Full reference: `docs/design/brand-and-theme.md`.
 | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | The API exits at start with `Invalid configuration: ...`                       | An environment variable is missing or invalid. The message names each one; see the table above.                                                                                           |
 | `role "pm_grant_definer" does not exist` while migrating                       | The database was created without `02-grants.sql`. Run it as the superuser (or recreate the dev volume as above).                                                                          |
+| `role "pm_contract_definer" does not exist` while migrating                    | An older local database. Wipe it as above, or run that role's statements from `01-roles.sql` as the superuser.                                                                            |
 | `role "pm_app" does not exist` while migrating                                 | The database was created without the bootstrap script. Run `docker compose -f infra/docker/docker-compose.yml down -v`, then `make dev-up`, or run `01-roles.sql` as the superuser.       |
 | `role "pm_notification_definer" does not exist` while migrating                | An older local database. Wipe it as above, or run that role's statements from `01-roles.sql` as the superuser.                                                                            |
+| `role "pm_roster_definer" does not exist` while migrating                      | An older local database. Wipe it as above, or run that role's statements from `01-roles.sql` as the superuser.                                                                            |
 | `/api/ready` returns 503                                                       | The API cannot reach Postgres. Run `docker compose -f infra/docker/docker-compose.yml ps`, check `DATABASE_URL`, and look for `Readiness check failed` in the logs: it carries the cause. |
 | Integration tests fail to start (`Could not find a working container runtime`) | Docker is not running or not reachable. Start Docker, or set `DOCKER_HOST`. Unit tests do not need Docker.                                                                                |
 | Image pull fails with `429 Too Many Requests`                                  | Docker Hub anonymous pull rate limit. Run `docker login`, or retry later.                                                                                                                 |
@@ -1250,3 +1287,12 @@ release checksum file, then runs `CI=true make helm-check` (helm lint, a render 
 secret-scope assertions). Locally, install both tools (versions at the top of the
 `Makefile`) and run `make helm-check`; without them the checks skip, and with `CI=true`
 they fail.
+
+### Key guard (`node dist/platform/key-custody/main.js`)
+
+Its own process with its own settings: `KEY_STORE_URL`, `KEY_STORE_CA_FILE`,
+`KEY_STORE_BACKUP_TOKEN_FILE`, `KEY_BACKUP_DIR`, `KEY_ALERT_RECIPIENTS` and the `SMTP_*` variables.
+Defaults: a snapshot every 24 hours (`KEY_BACKUP_INTERVAL_HOURS`), an alert when the newest is older
+than 26 (`KEY_BACKUP_MAX_AGE_HOURS`), kept 180 days (`KEY_BACKUP_KEEP_DAYS`), a check every 60
+seconds (`KEY_GUARD_CHECK_SECONDS`), a repeat alert every 60 minutes (`KEY_ALERT_REPEAT_MINUTES`).
+Runbook: `infra/key-store/README.md` section 5.

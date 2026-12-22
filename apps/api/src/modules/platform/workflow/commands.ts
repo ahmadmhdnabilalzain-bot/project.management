@@ -2,13 +2,7 @@ import type { WorkflowDecisionOutcome } from '@pm/contracts';
 import type { Clock } from '../../../platform/events/clock.js';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import type { Outbox } from '../../../platform/events/outbox.js';
-import type {
-  BusinessCalendar,
-  CommercialInput,
-  ExtraConstraint,
-  Scalar,
-  WorkflowState,
-} from './domain/index.js';
+import type { CommercialInput, ExtraConstraint, Scalar, WorkflowState } from './domain/index.js';
 import type { InstanceRepository, LoadedInstance } from './persistence/instance-repository.js';
 import type { TemplateRepository } from './persistence/template-repository.js';
 import type { WorkItemGateway } from './persistence/work-item-gateway.js';
@@ -19,6 +13,7 @@ import type {
   RecordRef,
   SignatureVerifier,
 } from './ports.js';
+import type { BusinessCalendarSource } from './tenant-business-calendar.js';
 
 /** The commands the engine service accepts and the snapshot it returns (slice 1: no HTTP routes yet). */
 
@@ -61,6 +56,8 @@ export interface DecideCommand {
   /** The step `row_version` the caller last saw (If-Match). */
   readonly expectedStepRowVersion?: number | undefined;
   readonly hasText?: boolean | undefined;
+  /** See `DecideInput.assertRecordable`. */
+  readonly assertRecordable?: (() => void) | undefined;
 }
 
 export interface InstanceCommand {
@@ -91,7 +88,7 @@ export interface WorkflowEngineOptions {
   readonly resolver: AssigneeResolver;
   /** Without one, a decision that carries a signature event is refused (fail closed). */
   readonly signatures?: SignatureVerifier;
-  readonly calendar: BusinessCalendar;
+  readonly calendars: BusinessCalendarSource;
   readonly outbox: Outbox;
   readonly audit: AuditWriter;
   readonly clock?: Clock;

@@ -424,3 +424,130 @@ These were sent in worker messages before the L-056 handover. They are recorded 
 
 - A job that writes a file or sends a message claims its event for a limited time, works without a transaction, and finishes only if the claim still holds. A message carries a stable identifier, so that a repeat is recognised.
 - The API refuses to start in production when it cannot read the canary of its key store.
+
+## 19. Rulings of 2026-12-22, fifth round
+
+### Record grants
+
+- The first point of §18 changes: grants change under one advisory lock per tenant, project and organisation. Whoever gives a grant locks the giving and the receiving organisation, in a fixed order, before it checks them. A removal locks the organisation that leaves.
+- A company passes a record on through an open step only if it recorded a decision in an earlier stage. Being a candidate is not enough.
+
+### Reviewed and stamped files
+
+- A drawing gets one canonical copy after its upload, read the way viewers read it, with annotations and form fields drawn into the page. The viewer, the markup, the stamp and the signature all use that copy, and the review signs its hash beside the original's.
+- Nothing in a source file may cover, hide or move a stamp, or change what was reviewed. Tests prove it by pixels in two renderers. A file that cannot be made safe is refused with its own code.
+
+### Decisions and sign-in
+
+- A service that authorises by itself logs every decision, allowed and refused, in the guard's shape, and asks the module switch as well.
+- One idempotency key never answers for two companies: the acting organisation is part of the fingerprint.
+- A sign-out ends our own session first and tells the identity provider afterwards.
+
+### Signature evidence
+
+- Evidence is written only in the acting company's own name. The request to sign stays private to that company. Other companies see who signed, for which company, when and what, never network, device or session details.
+
+### Jobs with effects outside the database
+
+- A failure that a retry may cure leaves the job `queued`, also on the last attempt, so that a requeue resumes it. Only a permanent failure or an expired claim ends it.
+
+## 20. Rulings of 2026-12-22, sixth round
+
+### Record grants
+
+- The first point of §19 is withdrawn and the lock of §18 stands: one advisory lock per tenant and project, shared when a grant is given or taken back, exclusive when a party is removed.
+
+### Numbers that name a company
+
+- A project participant has a short code: 2 to 6 capitals or digits, unique in the project, one per organisation. It can change until the organisation's first number is issued in the project, and never after. Record numbers take it from there. A generated hash never stands in a number people read.
+
+### What stays on a screen
+
+- A drawing sheet that is open when its revision is superseded reloads as the marked copy. Its status is part of what the page keys and caches by, and the page asks again while it stays open.
+- A screen merges after the API it reads from, so main never shows a page that cannot load.
+
+### Counts of people
+
+- Comparing two readings of a headcount can give the number of people of a small company. That is accepted, without damping: it gives a number, never a person.
+
+### Recurring jobs
+
+- A recurring job that deletes starts by counting only, and an operator switches deletion on. A lookup that fails stops the run, and never counts as "not found".
+
+## 21. Rulings of 2026-12-22, seventh round
+
+### Approvals
+
+- Who prepared or submitted a record cannot approve it, also after it is withdrawn and started again in a new instance.
+- A step hook runs in the transaction of the decision. A hook that throws rolls the decision back.
+- The steps of a site blocker are stage gated like raising one: allowed in construction and in handover, so that none stays open for good.
+
+### Shared records and their files
+
+- A guard trigger on a child table of a shared record fires before every update of a row, without a column list and without a `WHEN`.
+- A company passes on its part of a record only while it holds a grant on the record itself. It attaches a file only to a record or part that it holds and may write. The database checks both.
+- The job that cleans orphaned files keeps every object marked as protected. Protected orphans are cleaned by the attachment sweeper job, under its own database role.
+
+### Signing in again, and signatures
+
+- A step-up asks the provider with `max_age=0`. It replaces the old session in one atomic step, never brings back a session that has ended, and never ends a provider session that a live session uses.
+- The sign-in event is written to the audit chain of the tenant acted for, with its event id in a column that can be looked up. Signing accepts no other evidence. The evidence names it `eventId`.
+- A signature can be verified from the database alone: the sealed envelope, the statement and the key versions are stored with it.
+- Session, network and device details of a signature, the signer snapshot and the raw content shown to the signer stand in a table that only the signer's company reads. Other holders of the record verify the event, the envelope and the seal.
+
+### Key store
+
+- A key is marked lost only by an audited command, only while the store in use proves to be the right one, and the mark can be taken back when the key opens.
+- Erasures are applied after a restore and before the API starts. A release that has no erasure command says so in the runbook.
+
+### Meetings
+
+- The chair of a series cannot be removed from a project before it hands its records over. After the hand-over, the right to run the series follows the originator grant. The series keeps its numbers.
+
+## 22. Rulings of 2026-12-22, eighth round
+
+### Counts of people
+
+- A headcount line is shown when it holds at least five people and either one holder put all of it there or at least five remain after the largest holder's share. The rule holds for a company, a trade and the pools, and the answer never says which case applies or how many holders there are.
+
+### Approvals
+
+- A module that is switched off stops neither the start of the API nor the records that already run. Its routes answer `MODULE_DISABLED`.
+- A step hook never calls the engine. It is told who acts and for which company.
+- Who started, prepared or submitted an earlier instance of a record is stored independent of step keys, and the keys that a maker-checker rule names are permanent.
+- The comment of a decision is stored with it, append only and through the money guard. The engine, not the module, enforces that an outcome needs one. Logs and audit payloads carry its hash.
+- The state of a record that a company reads follows the latest revision it may read, version and time included. It learns nothing of a newer draft.
+- A command on a stored draft that is not complete answers 422 and names every missing field.
+
+### Signatures
+
+- One step-up may back several signatures within five minutes. Each signature has a challenge of its own, used once. No signature exists without the id of its step-up event.
+- Every column that a reader trusts is tied to the sealed statement or envelope by a constraint, and one server function verifies a signature from its rows.
+- After an erasure a signature stays valid, with the finding `PRIVATE_DETAILS_ERASED`. A key that is lost or cannot be reached gives `indeterminate`.
+- `signed_at` strictly increases along the chain of a record. A removed company keeps reading its own private rows.
+
+### Contracts
+
+- No route shows a consultant or the site representative of the developer an amount in the first release. The finance role of the developer reads and writes the values of contracts to which its own company is a party.
+- Who sees a contract is told that a value is not shown, and never whether one exists.
+- Before award only consultancy contracts are recorded, others from design when the project has early works. A route that approves or closes a contract checks the stage itself.
+- A number typed by a person never blocks the automatic numbering: the next free number is taken. A typed number has no control, zero-width or direction characters.
+
+### Drawings and files
+
+- A drawing never leaves anything out in silence. A warning of the PDF library while a sheet is read or drawn puts a note on it, unless it is on a short list of harmless ones, each with its reason.
+- A picture on a sheet may have 40 million pixels, soft masks included. A real 4 GB tablet is tried before site use; 25 million is the safer limit if it fails.
+- The canonical copy of a PDF fixes the layers as the file opens and reports how many are hidden. A stream whose use is not known is refused.
+
+### Sign-in and stages
+
+- A call that needs a step-up waits until the dialog closes. Closing the dialog in any way cancels the sign-in and every waiting call.
+- `auth.stepup.reauthenticated` is the event that a signature names. `auth.stepup.success` says that the session was raised.
+- A cost consultant neither administers nor reopens a project stage.
+- A valid logout token that ends no session is logged and not audited.
+
+### Progress and people
+
+- Only the client side, the consultants and the main contractor see the progress of the whole project. Another company sees the packages it owns.
+- A date after today is refused where a report is asked for as of a day.
+- A person whose current key is lost gets a new key version. Only the HR officer ends the employment of a worker.

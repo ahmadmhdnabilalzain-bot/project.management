@@ -1,6 +1,10 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/bootstrap/create-app.js';
 import { loadConfig } from '../src/config/index.js';
+import { generateEscrowKeys } from '../src/platform/crypto/escrow.js';
 import {
   type PostgresFixture,
   type ValkeyFixture,
@@ -27,9 +31,14 @@ const DB_PASSWORD = 'throwaway-test-only';
 let postgres: PostgresFixture;
 let valkey: ValkeyFixture;
 let bao: OpenBaoFixture;
+let escrowDirectory: string;
+let escrowKeyFile: string;
 
 beforeAll(async () => {
   [postgres, valkey, bao] = await Promise.all([startPostgres(), startValkey(), startOpenBao()]);
+  escrowDirectory = await mkdtemp(path.join(tmpdir(), 'pm-escrow-'));
+  escrowKeyFile = path.join(escrowDirectory, 'escrow.key');
+  await writeFile(escrowKeyFile, generateEscrowKeys().sealerFile, { mode: 0o400 });
   await postgres.adminPool.query(`alter role pm_app password '${DB_PASSWORD}'`);
   // The harness lets its databases take many tenants; a client installation does not (L-059).
   await installationDriver(() => postgres.adminPool).reset();
@@ -37,6 +46,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await Promise.all([postgres.stop(), valkey.stop(), bao.stop()]);
+  await rm(escrowDirectory, { recursive: true, force: true });
 });
 
 const productionEnvironment = (): Record<string, string> => {
@@ -63,6 +73,7 @@ const productionEnvironment = (): Record<string, string> => {
     AUTH_IP_PEPPER: 'boot-test-pepper-of-sixteen-chars',
     SESSION_KEY_PROVIDER: 'managed',
     CRYPTO_KEY_PROVIDER: 'transit',
+    CRYPTO_ESCROW_KEY_FILE: escrowKeyFile,
     KEY_STORE_URL: bao.url,
     KEY_STORE_CA_FILE: bao.caFile,
     SESSION_KEY_STORE_TOKEN_FILE: bao.sessionTokenFile,

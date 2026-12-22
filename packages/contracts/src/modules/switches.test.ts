@@ -84,11 +84,13 @@ describe('module switches', () => {
     expect(core.map(([id]) => id).sort()).toEqual([
       'attachments',
       'auth-session',
+      'contracts',
       'health',
       'module-switches',
       'notifications',
       'openapi',
       'project-structure',
+      'roster',
       'signatures',
       'tenancy',
       'workflow',

@@ -15,6 +15,8 @@ import { NotificationsModule } from './platform/notifications/notifications.modu
 import { ProgressModule } from './progress/progress.module.js';
 import { ProjectStructureModule } from './project-structure/project-structure.module.js';
 import { QualityModule } from './quality/quality.module.js';
+import { WorkflowModule } from './platform/workflow/workflow.module.js';
+import { RosterModule } from './roster/roster.module.js';
 import { SiteModule } from './site/site.module.js';
 import { StaffDocumentsModule } from './staff-documents/staff-documents.module.js';
 import { TenancyModule } from './tenancy/tenancy.module.js';
@@ -54,9 +56,11 @@ export const REGISTRY: readonly RegisteredModule[] = [
   { id: 'progress', module: ProgressModule },
   { id: 'project-structure', module: ProjectStructureModule },
   { id: 'quality', module: QualityModule },
+  { id: 'roster', module: RosterModule },
   { id: 'site', module: SiteModule },
   { id: 'staff-documents', module: StaffDocumentsModule },
   { id: 'tenancy', module: TenancyModule },
+  { id: 'workflow', module: WorkflowModule },
 ];
 
 export const MODULES: readonly Type<unknown>[] = REGISTRY.map((entry) => entry.module);

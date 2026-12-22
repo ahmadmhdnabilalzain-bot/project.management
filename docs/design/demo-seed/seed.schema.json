@@ -99,6 +99,25 @@
         },
         "host_persona": {
           "$ref": "#/$defs/id"
+        },
+        "opening": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "const": "construction"
+            },
+            "day": {
+              "$ref": "#/$defs/day"
+            },
+            "reason": {
+              "$ref": "#/$defs/text"
+            },
+            "contract": {
+              "$ref": "#/$defs/id"
+            }
+          },
+          "required": ["stage", "day", "reason", "contract"],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -113,7 +132,8 @@
         "handover_day",
         "currency",
         "host_company",
-        "host_persona"
+        "host_persona",
+        "opening"
       ],
       "additionalProperties": false
     },
@@ -198,6 +218,10 @@
           "access_mode": {
             "enum": ["user", "record"]
           },
+          "short_code": {
+            "type": "string",
+            "pattern": "^[A-Z0-9]{2,6}$"
+          },
           "appointed_by": {
             "$ref": "#/$defs/id"
           },
@@ -242,7 +266,7 @@
             ]
           }
         },
-        "required": ["id", "name", "party_type", "access_mode"],
+        "required": ["id", "name", "party_type", "access_mode", "short_code"],
         "additionalProperties": false
       },
       "minItems": 1

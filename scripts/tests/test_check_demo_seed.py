@@ -183,6 +183,9 @@ class RuleTests(unittest.TestCase):
             d["submittals"][6]["comment_actions"][1]["id"] = d["submittals"][6]["comment_actions"][0]["id"]
         self.assertIn("UNIQUE", rules(run(mutate)))
 
+    def test_unique_rejects_a_duplicate_short_code(self) -> None:
+        self.assertIn("UNIQUE", rules(run(lambda d: d["companies"][1].update(short_code=d["companies"][0]["short_code"]))))
+
     def test_unique_rejects_a_duplicate_email(self) -> None:
         self.assertIn("UNIQUE", rules(run(lambda d: d["personas"][1].update(email=d["personas"][0]["email"]))))
 
@@ -628,6 +631,28 @@ class ReferenceProjectTests(unittest.TestCase):
     def test_a_system_on_a_non_subcontractor_is_refused(self) -> None:
         found = run(lambda d: by_id(d, "companies", "gc-ironbark").update(system="facade"))
         self.assertTrue(has(found, "PARTY", "only a subcontractor has a system"))
+
+
+class OpeningStageTests(unittest.TestCase):
+    """The demo joins under way: without its opening move the stage gate refuses every story."""
+
+    def test_the_demo_project_opens_at_construction(self) -> None:
+        self.assertEqual("construction", DOC["project"]["opening"]["stage"])
+
+    def test_an_opening_is_required(self) -> None:
+        self.assertIn("SCHEMA", rules(run(lambda d: d["project"].pop("opening"))))
+
+    def test_the_evidence_must_be_the_main_contract(self) -> None:
+        def mutate(doc: dict) -> None:
+            other = next(c for c in doc["contracts"] if c["kind"] != "main_contract")
+            doc["project"]["opening"]["contract"] = other["id"]
+
+        self.assertEqual({"STAGE"}, rules(run(mutate)))
+
+    def test_the_opening_falls_between_the_start_and_today(self) -> None:
+        for day in (DOC["project"]["start_day"] - 1, 1):
+            found = run(lambda d, day=day: d["project"]["opening"].update(day=day))
+            self.assertEqual({"STAGE"}, rules(found), day)
 
 
 class IdentifierTests(unittest.TestCase):

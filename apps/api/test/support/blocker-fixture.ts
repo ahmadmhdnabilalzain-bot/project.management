@@ -2,11 +2,13 @@ import { randomUUID } from 'node:crypto';
 import { PARTY_TYPE_CATALOGUE, type PartyType } from '@pm/contracts';
 import type { Principal, RoleAssignment } from '@pm/policy';
 import type { BlockerViewer, RaiseBlocker } from '../../src/modules/blockers/blocker.model.js';
+import { BlockerLifecycleService } from '../../src/modules/blockers/blocker.lifecycle.service.js';
 import { BlockerRepository } from '../../src/modules/blockers/blocker.repository.js';
 import { BlockerService } from '../../src/modules/blockers/blocker.service.js';
 import { BlockerSources } from '../../src/modules/blockers/blockers.port.js';
 import { AuditWriter } from '../../src/platform/audit/audit-writer.js';
 import type { TenantTransaction } from '../../src/platform/database/tenant-transaction.js';
+import { Outbox } from '../../src/platform/events/outbox.js';
 import { MoneyGuard } from '../../src/platform/money-guard/index.js';
 import { NumberingService } from '../../src/platform/numbering/index.js';
 import {
@@ -36,6 +38,7 @@ export interface CompanyOptions {
 export interface BlockerFixture {
   readonly db: ProjectStructureFixture;
   readonly service: BlockerService;
+  readonly lifecycle: BlockerLifecycleService;
   readonly sources: BlockerSources;
   readonly logged: Record<string, unknown>[];
   readonly towerA: string;
@@ -63,7 +66,7 @@ export const principalOf = (company: Company, roles: RoleAssignment[]): Principa
   userId: company.userId,
   tenantId: TENANT_A,
   orgId: company.orgId,
-  partyType: 'contractor',
+  partyType: PARTY_TYPE_CATALOGUE[company.partyType].class,
   assignments: roles,
 });
 
@@ -71,20 +74,35 @@ export async function provisionBlockerFixture(poolMax = 8): Promise<BlockerFixtu
   const db = await provisionProjectStructureFixture(poolMax);
   await db.adminExec(`update projects set code = 'MT1' where id = $1`, [PROJECT_A1]);
   await db.adminExec(`update projects set code = 'MT2' where id = $1`, [PROJECT_A2]);
+  // Blockers are site records, so both projects join at construction.
+  await db.adminExec(
+    `insert into project_stage_transitions
+       (tenant_id, project_id, from_stage, to_stage, reason_code, reason, evidence_kind,
+        evidence_id)
+     select tenant_id, id, 'appointment', 'construction', 'opening', 'Work under way', 'contract',
+       gen_random_uuid()
+       from projects where id in ($1, $2)`,
+    [PROJECT_A1, PROJECT_A2],
+  );
   const tower = await createNode(db.locations, ctxA, PROJECT_A1, null, 'plot', 'TA');
   const towerA = tower.id;
   const towerB = (await createNode(db.locations, ctxA, PROJECT_A1, null, 'plot', 'TB')).id;
   const logged: Record<string, unknown>[] = [];
   const sources = new BlockerSources();
-  const service = new BlockerService({
+  const shared = {
     repository: new BlockerRepository(),
-    sources,
-    numbering: new NumberingService({ debug: () => undefined }),
     moneyGuard: new MoneyGuard({ warn: () => undefined }),
     audit: new AuditWriter(),
+    outbox: new Outbox(),
     clock: { now: () => NOW },
     logger: { info: (fields: unknown) => logged.push(fields as Record<string, unknown>) },
+  };
+  const service = new BlockerService({
+    ...shared,
+    sources,
+    numbering: new NumberingService({ debug: () => undefined }),
   });
+  const lifecycle = new BlockerLifecycleService(shared);
 
   const company = async (partyType: PartyType, options: CompanyOptions = {}): Promise<Company> => {
     const orgId = randomUUID();
@@ -115,6 +133,7 @@ export async function provisionBlockerFixture(poolMax = 8): Promise<BlockerFixtu
   return {
     db,
     service,
+    lifecycle,
     sources,
     logged,
     towerA,
@@ -123,7 +142,12 @@ export async function provisionBlockerFixture(poolMax = 8): Promise<BlockerFixtu
     company,
     as: (who, work, options = {}) => {
       const projectId = options.projectId ?? PROJECT_A1;
-      const roles = options.roles ?? [role('project_manager', {}, projectId)];
+      // Each party class gets a role it can hold; the consultant's is limited by place and trade.
+      const roles = options.roles ?? [
+        PARTY_TYPE_CATALOGUE[who.partyType].class === 'consultant'
+          ? role('resident_engineer', { disciplines: ['MEP'], locationPrefixes: [tower.path] })
+          : role('project_manager', {}, projectId),
+      ];
       return db.database.withScope({ tenantId: TENANT_A, projectId, partyOrgId: who.orgId }, (tx) =>
         work(tx, { principal: principalOf(who, roles), projectId }),
       );

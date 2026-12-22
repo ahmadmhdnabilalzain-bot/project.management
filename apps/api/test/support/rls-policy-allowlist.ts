@@ -12,6 +12,12 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     reason:
       'L-059: the NOLOGIN owner of the installation functions counts every tenant, which no tenant predicate can do. Its functions return no id and no name. Mutation-tested in installation.integration.test.ts.',
   },
+  'public.person_data_key.prv_owner_org': {
+    roles: ['pm_app'],
+    command: 'ALL',
+    reason:
+      'L61-PEOPLE: a RESTRICTIVE policy that ANDs with tenant_isolation; a key is visible only to the organisation that holds the person. No OR. Mutation-tested in person-data-key-holder.integration.test.ts.',
+  },
   'public.record_party_grant.grant_definer_select': {
     roles: ['pm_grant_definer'],
     command: 'SELECT',
@@ -36,6 +42,12 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     reason:
       'Leader ruling section 3: grant_record_access and revoke_record_access check the participation of the caller and of the grantee. SELECT on six columns, tenant and project only.',
   },
+  'public.participants.workflow_definer_scope': {
+    roles: ['pm_workflow_definer'],
+    command: 'SELECT',
+    reason:
+      'Leader ruling section 3: the work-item functions check the participation behind a contract appointment. SELECT only, tenant and project.',
+  },
   'public.outbox_event.relay_select': {
     roles: ['pm_relay'],
     command: 'SELECT',
@@ -53,6 +65,18 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     command: 'UPDATE',
     reason:
       'ADR-0007 slice 2: the sweeper may only move a pending upload to deleted (WITH CHECK status = deleted); its UPDATE grant covers status, updated_at and row_version only.',
+  },
+  'public.grt_attachments.sweeper_select': {
+    roles: ['pm_attachment_sweeper'],
+    command: 'SELECT',
+    reason:
+      'RULINGS section 6: the same sweeper reads pending uploads of grant-protected files, bookkeeping columns only, never a filename or content type.',
+  },
+  'public.grt_attachments.sweeper_update': {
+    roles: ['pm_attachment_sweeper'],
+    command: 'UPDATE',
+    reason:
+      'RULINGS section 6: the sweeper may only move a pending upload of a grant-protected file to deleted.',
   },
   'public.outbox_event.relay_update': {
     roles: ['pm_relay'],
@@ -126,6 +150,66 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     reason:
       'Leader ruling R10: the NOLOGIN owner of the two work-item SECURITY DEFINER functions reaches only the transaction tenant and project; it cannot connect and holds no other privilege. Mutation-tested in workflow-work-item.integration.test.ts.',
   },
+  'public.contract.definer_scope': {
+    roles: ['pm_contract_definer'],
+    command: 'ALL',
+    reason:
+      'RULINGS §3 and §6: the NOLOGIN owner of the contract party functions reaches only the transaction tenant and project. Mutation-tested in contracts-money.integration.test.ts.',
+  },
+  'public.contract_party.definer_scope': {
+    roles: ['pm_contract_definer'],
+    command: 'ALL',
+    reason:
+      'RULINGS §3 and §6: the NOLOGIN owner of the contract party functions reaches only the transaction tenant and project. Mutation-tested in contracts-money.integration.test.ts.',
+  },
+  'public.contract_party_authority.definer_scope': {
+    roles: ['pm_contract_definer'],
+    command: 'ALL',
+    reason:
+      'RULINGS §3 and §6: the NOLOGIN owner of the contract party functions reaches only the transaction tenant and project. Mutation-tested in contracts-money.integration.test.ts.',
+  },
+  'public.contract_party_authority.con_contract_party': {
+    roles: ['pm_app'],
+    command: 'ALL',
+    reason:
+      'ADR-0005 Amendment 4, class CON: RESTRICTIVE, ANDs with tenant_project_scope; only participants on the contract. No OR. Mutation-tested in contracts-money.integration.test.ts.',
+  },
+  'public.contract_party_authority.con_money_side': {
+    roles: ['pm_app'],
+    command: 'ALL',
+    reason:
+      'RULINGS §14 (L-062), RESTRICTIVE: money is read by the employer and the contractor of that contract only. Mutation-tested in contracts-money.integration.test.ts.',
+  },
+  'public.contract_commercial.con_contract_party': {
+    roles: ['pm_app'],
+    command: 'ALL',
+    reason:
+      'ADR-0005 Amendment 4, class CON: RESTRICTIVE, ANDs with tenant_project_scope; only participants on the contract. No OR. Mutation-tested in contracts-money.integration.test.ts.',
+  },
+  'public.contract_commercial.con_money_side': {
+    roles: ['pm_app'],
+    command: 'ALL',
+    reason:
+      'RULINGS §14 (L-062), RESTRICTIVE: money is read by the employer and the contractor of that contract only. Mutation-tested in contracts-money.integration.test.ts.',
+  },
+  'public.contract.con_employer_update': {
+    roles: ['pm_app'],
+    command: 'UPDATE',
+    reason:
+      'RESTRICTIVE: only the employer, while active, edits a contract header. Mutation-tested in contracts-money.integration.test.ts.',
+  },
+  'public.contract_commercial.con_employer_insert': {
+    roles: ['pm_app'],
+    command: 'INSERT',
+    reason:
+      'RESTRICTIVE: only the employer, while active, records or changes a contract value. Mutation-tested in contracts-money.integration.test.ts.',
+  },
+  'public.contract_commercial.con_employer_update': {
+    roles: ['pm_app'],
+    command: 'UPDATE',
+    reason:
+      'RESTRICTIVE: only the employer, while active, records or changes a contract value. Mutation-tested in contracts-money.integration.test.ts.',
+  },
   'public.contract_party.definer_read': {
     roles: ['pm_workflow_definer'],
     command: 'SELECT',
@@ -191,6 +275,18 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     command: 'SELECT',
     reason:
       'RULINGS §3: the NOLOGIN owner of notification_muted_recipients reads only the transaction tenant; it cannot connect and holds SELECT on five columns. Mutation-tested in notifications-rls.integration.test.ts.',
+  },
+  'public.project_person.roster_definer_read': {
+    roles: ['pm_roster_definer'],
+    command: 'SELECT',
+    reason:
+      'RULINGS §3: the NOLOGIN owner of roster_deployed_headcount reads the assignments of the transaction project across holders. It cannot connect, holds SELECT on eight columns and returns counts only. Mutation-tested in roster-headcount.integration.test.ts.',
+  },
+  'public.worker.roster_definer_read': {
+    roles: ['pm_roster_definer'],
+    command: 'SELECT',
+    reason:
+      'RULINGS §3: the NOLOGIN owner of roster_deployed_headcount reads which workers of the transaction tenant are offboarded. It holds SELECT on three columns, none of them a name. Mutation-tested in roster-headcount.integration.test.ts.',
   },
   'public.notification_preference.recipient_only': {
     roles: ['pm_app'],

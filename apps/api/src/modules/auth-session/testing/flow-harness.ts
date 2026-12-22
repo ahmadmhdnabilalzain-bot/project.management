@@ -131,7 +131,15 @@ export function buildFlowHarness(configOverrides: Partial<AuthConfig> = {}) {
   );
   const identities = new FakeIdentities();
   const events: AuthAuditEvent[] = [];
-  const audit = new AuthAuditService({ record: (e) => events.push(e) }, store, now);
+  // The tenant chain, kept in memory; a test can make it fail or hook the moment of the append.
+  const chained: { tenantId: string; event: AuthAuditEvent }[] = [];
+  const chain = {
+    record: (tenantId: string, event: AuthAuditEvent): Promise<void> => {
+      chained.push({ tenantId, event });
+      return Promise.resolve();
+    },
+  };
+  const audit = new AuthAuditService({ record: (e) => events.push(e) }, store, now, chain);
   const database = {
     withTenant: <T>(_tenant: string, fn: (tx: unknown) => Promise<T>) => fn({}),
   } as unknown as Database;
@@ -158,9 +166,45 @@ export function buildFlowHarness(configOverrides: Partial<AuthConfig> = {}) {
     dataKeys,
     identities,
     events,
+    chain,
+    chained,
     logs,
     audit,
     flow,
   };
 }
 export type FlowHarness = ReturnType<typeof buildFlowHarness>;
+
+const harnessCaller = { ipHash: 'iphash-1', requestId: 'req-1' };
+
+/** The browser's side of a whole sign-in; returns the new session's id. */
+export async function signIn(
+  h: FlowHarness,
+  subject: string,
+  tenants: string[],
+): Promise<{ sessionId: string }> {
+  if (!h.identities.identityBySubject.has(`${ISSUER}|${subject}`)) {
+    h.identities.link(subject, tenants);
+  }
+  const start = await h.flow.start(
+    { returnTo: undefined, transactionCookieCount: 0 },
+    harnessCaller,
+  );
+  const url = new URL(start.redirectUrl);
+  const code = h.idp.issueCode({
+    sub: subject,
+    nonce: url.searchParams.get('nonce') ?? '',
+    challenge: url.searchParams.get('code_challenge') ?? '',
+  });
+  const result = await h.flow.callback(
+    {
+      query: { code, state: url.searchParams.get('state') ?? '' },
+      cookies: new Map([[start.txCookie.name, start.txCookie.value]]),
+      oldSessionId: undefined,
+      userAgentLabel: 'Chrome on Linux',
+    },
+    harnessCaller,
+  );
+  if (!result.ok) throw new Error(`sign-in failed: ${result.code}`);
+  return { sessionId: result.sessionId };
+}

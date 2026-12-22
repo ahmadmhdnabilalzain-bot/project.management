@@ -79,6 +79,118 @@ export function isGrtDefinerPolicy(policy: GrtPolicyRow): boolean {
   );
 }
 
+/** Every table declared as a part of a record, with the parent's record type and the column; `$1` filters the schemas. */
+export const GRT_CHILD_DECLARATIONS_SQL = `select n.nspname || '.' || c.relname as qualified_name,
+        split_part(encode(t.tgargs, 'escape'), chr(92) || '000', 1) as parent_type,
+        split_part(encode(t.tgargs, 'escape'), chr(92) || '000', 2) as parent_column
+   from pg_trigger t
+   join pg_class c on c.oid = t.tgrelid
+   join pg_namespace n on n.oid = c.relnamespace
+  where t.tgname = 'grt_child_of' and not t.tgisinternal
+    and ($1::text[] is null or n.nspname = any ($1::text[]))`;
+
+export interface GrtChildDeclarationRow {
+  qualified_name: string;
+  parent_type: string;
+  parent_column: string;
+}
+
+/** A part's predicate, read and write, must ask for a grant on its parent. */
+function childPredicateProblems(
+  clause: 'USING' | 'WITH CHECK',
+  expression: string | null,
+  table: string,
+  child: GrtChildDeclarationRow,
+): string[] {
+  const name = table.slice(table.indexOf('.') + 1);
+  const problems = trivialGrtPredicateProblems('USING', expression, child.parent_type).map(
+    (problem) => problem.replace(/^USING/, clause),
+  );
+  const link = new RegExp(`record_id = ${name}\\.${child.parent_column}\\b`);
+  return link.test(expression ?? '')
+    ? problems
+    : [...problems, `${clause} does not tie the grant to ${child.parent_column}`];
+}
+
+/** The triggers that keep a record's or a part's identity and parent; `$1` filters the schemas. */
+export const GRT_GUARD_TRIGGERS_SQL = `select n.nspname || '.' || c.relname as qualified_name,
+        t.tgname as name, t.tgenabled::text as enabled,
+        t.tgtype::int as type, t.tgattr::text as columns, t.tgqual is not null as conditional,
+        pn.nspname || '.' || p.proname as function_name
+   from pg_trigger t
+   join pg_class c on c.oid = t.tgrelid
+   join pg_namespace n on n.oid = c.relnamespace
+   join pg_proc p on p.oid = t.tgfoid
+   join pg_namespace pn on pn.oid = p.pronamespace
+  where t.tgname in ('grt_identity_immutable', 'grt_child_of', 'grt_record_parent')
+    and not t.tgisinternal
+    and ($1::text[] is null or n.nspname = any ($1::text[]))`;
+
+export interface GrtGuardTriggerRow {
+  qualified_name: string;
+  name: string;
+  enabled: string;
+  /** pg_trigger.tgtype: the bits for row, timing and events. */
+  type: number;
+  /** pg_trigger.tgattr: the columns of `UPDATE OF`; empty for any update. */
+  columns: string;
+  /** Whether the trigger has a `WHEN` clause. */
+  conditional: boolean;
+  function_name: string;
+}
+
+const GUARD_FUNCTIONS: Readonly<Record<string, string>> = {
+  grt_identity_immutable: 'pm_grants.grt_forbid_identity_change',
+  grt_child_of: 'pm_grants.grt_forbid_parent_change',
+  grt_record_parent: 'pm_grants.grt_forbid_parent_change',
+};
+
+/** ROW (1) + BEFORE (2) + UPDATE (16): every changed row, before it is written, and nothing else. */
+const BEFORE_EACH_ROW_UPDATE = 19;
+
+/** `O` fires in normal sessions, `A` always; `D` and `R` do not guard the application. */
+const FIRING = new Set(['O', 'A']);
+
+/** Why an existing guard trigger does not guard; empty when it does. */
+function guardTriggerFaults(row: GrtGuardTriggerRow): string[] {
+  const faults: readonly (readonly [boolean, string])[] = [
+    [!FIRING.has(row.enabled), 'is disabled'],
+    [row.function_name !== GUARD_FUNCTIONS[row.name], 'calls another function'],
+    [row.type !== BEFORE_EACH_ROW_UPDATE, 'is not BEFORE UPDATE FOR EACH ROW'],
+    [row.columns !== '', 'fires for named columns only'],
+    [row.conditional, 'has a WHEN condition'],
+  ];
+  return faults.filter(([broken]) => broken).map(([, fault]) => fault);
+}
+
+/**
+ * Every declared record and part has its identity trigger, and each guard trigger that exists is
+ * enabled, calls its own function and fires on every update of every row. (A missing declaration trigger shows as an unguarded table,
+ * a missing `grt_record_parent` as a definer column grant nobody declared.)
+ */
+export function guardTriggerViolations(
+  declaredTables: Iterable<string>,
+  triggers: readonly GrtGuardTriggerRow[],
+): TableClassViolation[] {
+  const invalid = (table: string, detail: string): TableClassViolation => ({
+    rule: 'grt-guard-trigger-invalid',
+    table,
+    detail,
+  });
+  const missing = [...declaredTables]
+    .filter(
+      (table) =>
+        !triggers.some(
+          (row) => row.qualified_name === table && row.name === 'grt_identity_immutable',
+        ),
+    )
+    .map((table) => invalid(table, 'has no grt_identity_immutable trigger'));
+  const wrong = triggers.flatMap((row) =>
+    guardTriggerFaults(row).map((fault) => invalid(row.qualified_name, `${row.name} ${fault}`)),
+  );
+  return [...missing, ...wrong];
+}
+
 /**
  * GRT satellite tables: their rows are not records of their own. Each row names the record it
  * belongs to (`record_type`, `record_id`) and is visible to whoever holds a grant on that record,
@@ -89,6 +201,12 @@ export const GRT_SATELLITE_TABLES: ReadonlySet<string> = new Set([
   'public.grt_workflow_step',
   'public.grt_workflow_decision',
   'public.grt_workflow_timer',
+  // Files of a grant-protected record (RULINGS section 6). Its definer policy serves one
+  // function that returns a status for a storage key, for the orphan sweep.
+  'public.grt_attachments',
+  'public.agenda_items',
+  'public.meeting_attendees',
+  'public.meeting_series_invitees',
 ]);
 
 /** A satellite predicate must tie the caller's grant to the row's own record. */
@@ -145,6 +263,7 @@ export function grtViolations(
   table: string,
   onTable: readonly GrtPolicyRow[],
   declaration: GrtDeclarationRow | undefined,
+  child?: GrtChildDeclarationRow,
 ): TableClassViolation[] {
   const restrictive = onTable.find(
     (policy) => policy.policyname === 'grt_record_grant' && policy.permissive === 'RESTRICTIVE',
@@ -159,6 +278,14 @@ export function grtViolations(
     return [...unguarded, ...trivial];
   }
   const found: TableClassViolation[] = [...unguarded];
+  if (child !== undefined && declaration === undefined) {
+    if (restrictive === undefined) return found; // class-restrictive-policy-missing is reported
+    const trivial = [
+      ...childPredicateProblems('USING', restrictive.qual, table, child),
+      ...childPredicateProblems('WITH CHECK', restrictive.with_check, table, child),
+    ].map((problem) => trivialPolicy(table, problem));
+    return [...found, ...trivial];
+  }
   if (declaration === undefined) {
     found.push({
       table,

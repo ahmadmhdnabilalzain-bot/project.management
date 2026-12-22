@@ -1,15 +1,21 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   foreignKey,
   index,
+  pgPolicy,
+  pgRole,
   pgTable,
   text,
+  timestamp,
   unique,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { actorForeignKeys } from './actor-keys.js';
+import { currentProjectId } from './current-scope.js';
+import { currentTenantId } from './current-tenant.js';
 import { actorColumns, envelopeColumns, inList, tenantIdColumn, tenantPolicy } from './common.js';
 import { organisations } from './organisations.js';
 import { projects } from './projects.js';
@@ -17,6 +23,7 @@ import {
   ACCESS_MODES,
   AUTHORITY_KINDS,
   DESIGN_SPECIALISMS,
+  HOST_PARTY_TYPES,
   PARTICIPANT_STATUSES,
   RECORD_ONLY_TYPES,
   PARTY_TYPE_CLASS,
@@ -26,6 +33,8 @@ import {
   USER_ONLY_TYPES,
 } from './tenancy-enums.js';
 import { users } from './users.js';
+
+const pmWorkflowDefiner = pgRole('pm_workflow_definer').existing();
 
 const quoted = (values: readonly string[]): string => values.map((v) => `'${v}'`).join(', ');
 
@@ -65,6 +74,18 @@ export const participants = pgTable(
     status: text('status').notNull().default('invited'),
     invitedBy: uuid('invited_by'),
     contractReference: text('contract_reference'),
+    /**
+     * The organisation's code on this project, printed in document numbers. One per organisation,
+     * unique in the project; the database proposes one when none is given ('' is never stored).
+     */
+    shortCode: text('short_code').notNull().default(''),
+    /** Set with the first number that prints the code; from then on the code cannot change. */
+    shortCodeUsedAt: timestamp('short_code_used_at', { withTimezone: true }),
+    /**
+     * The participant the project is hosted by (L-043). Set when the project is created and
+     * never changed: a trigger refuses it for every role.
+     */
+    isHost: boolean('is_host').notNull().default(false),
     ...actorColumns(),
     ...envelopeColumns(),
   },
@@ -95,6 +116,9 @@ export const participants = pgTable(
         sql`coalesce(${table.authorityKind}, '')`,
       )
       .where(sql`${table.status} <> 'removed' and ${table.deletedAt} is null`),
+    uniqueIndex('participants_project_host_unique')
+      .on(table.tenantId, table.projectId)
+      .where(sql`${table.isHost}`),
     index('participants_tenant_id_idx').on(table.tenantId),
     index('participants_organisation_idx').on(table.tenantId, table.organisationId),
     foreignKey({
@@ -130,12 +154,24 @@ export const participants = pgTable(
       'participants_authority_kind_valid',
       sql`${table.authorityKind} is null or (${table.partyType} = 'authority' and ${table.authorityKind} in (${sql.raw(quoted(AUTHORITY_KINDS))}))`,
     ),
+    check(
+      'participants_host_party_type',
+      sql`not ${table.isHost} or ${table.partyType} in (${sql.raw(quoted(HOST_PARTY_TYPES))})`,
+    ),
     check('participants_status_valid', inList(table.status, PARTICIPANT_STATUSES)),
     check(
       'participants_contract_reference_not_blank',
       sql`${table.contractReference} is null or length(btrim(${table.contractReference})) > 0`,
     ),
+    check('participants_short_code_shape', sql`${table.shortCode} ~ '^[A-Z0-9]{2,6}$'`),
     check('participants_version_positive', sql`${table.version} >= 1`),
     tenantPolicy(table),
+    // RULINGS §3: the work-item functions see the participants of the bound tenant and project only.
+    pgPolicy('workflow_definer_scope', {
+      as: 'permissive',
+      for: 'select',
+      to: pmWorkflowDefiner,
+      using: sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`,
+    }),
   ],
 ).enableRLS();

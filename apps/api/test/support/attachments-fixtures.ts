@@ -23,6 +23,8 @@ import {
   type CompletionClaim,
   type CompletionRelease,
   type NewAttachment,
+  type RecordPage,
+  type RowAddress,
 } from '../../src/modules/attachments/attachment.repository.js';
 import {
   ScanFailedError,
@@ -31,6 +33,9 @@ import {
   VirusScanner,
 } from '../../src/modules/attachments/scan/virus-scanner.js';
 import { TEST_INSTALLATION } from './installation-identity.js';
+import { throwawayEscrowKeyFile } from './escrow-key.js';
+
+const escrowKeyFile = throwawayEscrowKeyFile();
 
 export const TENANT_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 export const TENANT_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -102,12 +107,15 @@ export function testConfig(overrides: Record<string, string> = {}): AppConfig {
     S3_SECRET_ACCESS_KEY: 'test-secret-value',
     // Sign-in is mandatory outside the local profile (ADR-0011); the module itself is never started here.
     ...(overrides['DEPLOYMENT_PROFILE'] !== undefined && overrides['DEPLOYMENT_PROFILE'] !== 'local'
-      ? authTestEnvironment
+      ? // These tests may boot the whole application, which reads the escrow key file.
+        { ...authTestEnvironment, CRYPTO_ESCROW_KEY_FILE: escrowKeyFile }
       : {}),
     S3_UPLOAD_ACCESS_KEY_ID: 'upload-key-id',
     S3_UPLOAD_SECRET_ACCESS_KEY: 'upload-secret-value',
     // Some tests boot the whole app and there is no key store: only production requires one.
-    ...(overrides['DEPLOYMENT_PROFILE'] === 'demo' ? { CRYPTO_KEY_PROVIDER: '' } : {}),
+    ...(overrides['DEPLOYMENT_PROFILE'] === 'demo'
+      ? { CRYPTO_KEY_PROVIDER: '', CRYPTO_ESCROW_KEY_FILE: '' }
+      : {}),
     ...overrides,
   });
 }
@@ -134,6 +142,17 @@ export class InMemoryAttachmentRepository extends AttachmentRepository {
   findById(scope: AttachmentScope, id: string): Promise<AttachmentRecord | undefined> {
     const row = this.rows.get(id);
     return Promise.resolve(row !== undefined && key(row) === key(scope) ? row : undefined);
+  }
+
+  /** The tenants this "database" knows. */
+  readonly tenantIds = new Set<string>([TENANT_A, TENANT_B]);
+
+  tenantExists(tenantId: string): Promise<boolean> {
+    return Promise.resolve(this.tenantIds.has(tenantId));
+  }
+
+  holdsAnyTenant(): Promise<boolean> {
+    return Promise.resolve(this.tenantIds.size > 0);
   }
 
   findByStorageKey(
@@ -180,6 +199,28 @@ export class InMemoryAttachmentRepository extends AttachmentRepository {
     return Promise.resolve();
   }
 
+  listByRecord(
+    address: RowAddress,
+    { recordType, recordId }: { recordType: string; recordId: string },
+    { limit, after }: RecordPage,
+  ): Promise<AttachmentRecord[]> {
+    const files = [...this.rows.values()]
+      .filter(
+        (row) =>
+          row.tenantId === address.tenantId &&
+          row.projectId === address.projectId &&
+          row.recordType === recordType &&
+          row.recordId === recordId &&
+          row.status !== 'rejected' &&
+          row.status !== 'deleted' &&
+          (after === undefined ||
+            row.createdAt < after.at ||
+            (row.createdAt.getTime() === after.at.getTime() && row.id > after.id)),
+      )
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || a.id.localeCompare(b.id));
+    return Promise.resolve(files.slice(0, limit + 1));
+  }
+
   transition(change: AttachmentTransition): Promise<AttachmentRecord | undefined> {
     const row = this.rows.get(change.id);
     if (
@@ -219,7 +260,17 @@ export class FixedRuntime extends AttachmentRuntime {
 }
 
 /** A policy the test controls; defaults to allowing everything. */
+export const ALL_MODULES_ON = { isRecordTypeEnabled: (): boolean => true };
+
 export class StubPolicy extends AttachmentAccessPolicy {
+  isGrantProtected(): boolean {
+    return false;
+  }
+
+  assertAdmits(): Promise<void> {
+    return Promise.resolve();
+  }
+
   canAttachResult = true;
   canViewResult = true;
   readonly canView = vi.fn((): Promise<boolean> => Promise.resolve(this.canViewResult));

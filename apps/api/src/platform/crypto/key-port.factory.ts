@@ -22,6 +22,9 @@ export class UnconfiguredKeyPort implements KeyPort {
   rewrapDataKey(_wrapped: WrappedDataKey, _context: string): Promise<WrappedDataKey> {
     return Promise.reject(notConfigured());
   }
+  holdsWrappingKey(_wrappingKeyId: string): Promise<boolean> {
+    return Promise.reject(notConfigured());
+  }
   sign(_keyRef: KeyRef, _message: Uint8Array): Promise<Uint8Array> {
     return Promise.reject(notConfigured());
   }

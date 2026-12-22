@@ -220,6 +220,9 @@ const APPOINTMENT_REFUSALS = {
   },
 } as const;
 
+/** A company's code on a project, printed in document numbers. */
+export const shortCodeSchema = z.string().regex(/^[A-Z0-9]{2,6}$/);
+
 export const inviteParticipantSchema = z
   .object({
     projectId: idSchema,
@@ -232,6 +235,8 @@ export const inviteParticipantSchema = z
     /** `authority` only. */
     authorityKind: authorityKindSchema.nullable().default(null),
     contractReference: nonBlank.nullable().default(null),
+    /** Omitted: proposed from the organisation's name. */
+    shortCode: shortCodeSchema.optional(),
   })
   .strict()
   .superRefine((value, ctx) => {
@@ -263,6 +268,7 @@ export const participantSchema = z.object({
   status: participantStatusSchema,
   invitedBy: idSchema.nullable(),
   contractReference: z.string().nullable(),
+  shortCode: shortCodeSchema,
   ...envelopeShape,
 });
 export type Participant = z.infer<typeof participantSchema>;

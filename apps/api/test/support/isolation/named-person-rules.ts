@@ -9,6 +9,9 @@ export type NamedPersonProtection = 'unreadable' | 'owner-only';
 
 export const NAMED_PERSON_TABLES: Readonly<Record<string, NamedPersonProtection>> = {
   'public.attendance_ingest': 'unreadable',
+  'public.person_data_key': 'owner-only',
+  'public.project_person': 'owner-only',
+  'public.worker': 'owner-only',
 };
 
 /**
@@ -21,7 +24,7 @@ export const NAMED_PERSON_EXEMPT: Readonly<Record<string, string>> = {
 
 /** A column that names a worker or carries their contact or identity data. */
 const PERSON_COLUMN = [
-  '^([a-z_]*_)?(worker|person|project_person|person_record|employee|labourer)_(ref|id|name)$',
+  '^([a-z_]*_)?(worker|person|project_person|person_record|employee|labourer|subject)_(ref|id|name)$',
   '^full_name(_[a-z]{2})?$',
   '^([a-z_]*_)?(mobile|phone)(_(number|no))?$',
   'date_of_birth|birth_date|emirates_id|passport|labour_card',
@@ -55,6 +58,8 @@ const PERSON_COLUMNS = `
       where p.polrelid = c.oid and p.polname = 'prv_owner_org' and not p.polpermissive
         and p.polcmd in ('r', '*')
         and pg_get_expr(p.polqual, p.polrelid) = $3
+        -- Without a WITH CHECK of its own, a FOR ALL policy checks writes with USING.
+        and coalesce(pg_get_expr(p.polwithcheck, p.polrelid), $3) = $3
         and not exists (
           select 1 from unnest(reading.readers) r
           where not (0 = any(p.polroles) or r::regrole = any(p.polroles))

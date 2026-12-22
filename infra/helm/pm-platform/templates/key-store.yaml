@@ -160,7 +160,7 @@ spec:
             storage: {{ $deploy.storage.size | quote }}
 {{- if .Values.networkPolicy.enabled }}
 ---
-# Only the API reaches the store, and the store reaches nothing.
+# Only the API and the key guard reach the store, and the store reaches nothing.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -179,6 +179,9 @@ spec:
         - podSelector:
             matchLabels:
               {{- include "pm.selectorLabels" (dict "root" . "component" "api") | nindent 14 }}
+        - podSelector:
+            matchLabels:
+              {{- include "pm.selectorLabels" (dict "root" . "component" "key-guard") | nindent 14 }}
       ports:
         - port: 8200
           protocol: TCP

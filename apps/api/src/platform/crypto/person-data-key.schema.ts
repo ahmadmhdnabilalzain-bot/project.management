@@ -12,6 +12,7 @@ import {
   unique,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { currentPartyOrgId } from '../database/schema/current-scope.js';
 import { currentTenantId } from '../database/schema/current-tenant.js';
 import { tenants } from '../database/schema/tenants.js';
 
@@ -24,6 +25,7 @@ const bytea = customType<{ data: Uint8Array; driverData: Buffer }>({
 /** A wrapped 32-byte key is 60 bytes under the development adapter; a KMS blob is larger. Both fit. */
 export const WRAPPED_KEY_MIN_BYTES = 16;
 export const WRAPPED_KEY_MAX_BYTES = 512;
+export const LOST_REASON_MAX = 500;
 
 /**
  * Data keys per person record, stored wrapped by the key port (D-07 envelope encryption). A person
@@ -48,6 +50,13 @@ export const WRAPPED_KEY_MAX_BYTES = 512;
  * stay as tombstones, so an erased person can never be handed a fresh key by accident, and the
  * ciphertexts that named any `key_id` become unreadable for good. No row is ever deleted. A
  * trigger (migration) makes the tombstone one-way: once `destroyed_at` is set, no column changes.
+ *
+ * **Holder** (L61-PEOPLE, `docs/design/named-people-privacy.md`): every key row belongs to the
+ * organisation that holds the person's records, and only that organisation's scope sees it, so
+ * that no other party can count an installation's people from their key ids. For a record-only
+ * employer the holder is the main contractor (RULINGS §14). One person may hold a key at two
+ * organisations; an erasure runs once for each holder. A record another party may read must not
+ * rely on that party opening this key.
  */
 export const personDataKey = pgTable(
   'person_data_key',
@@ -55,6 +64,8 @@ export const personDataKey = pgTable(
     tenantId: uuid('tenant_id')
       .notNull()
       .references(() => tenants.id, { onDelete: 'restrict' }),
+    /** The organisation that holds the person's records; the reserved id for the canary. */
+    ownerOrgId: uuid('owner_org_id').notNull(),
     subjectId: uuid('subject_id').notNull(),
     /** The id written into every envelope sealed under this key. Not secret. */
     keyId: uuid('key_id').notNull().defaultRandom(),
@@ -64,6 +75,20 @@ export const personDataKey = pgTable(
     wrappedKey: bytea('wrapped_key'),
     /** The key new values are sealed under. Exactly one row per person is current. */
     isCurrent: boolean('is_current').notNull().default(true),
+    /**
+     * The same data key wrapped to the offline escrow key (ADR-0019 D5.2). It lives on the key's
+     * own row so that it is written, backed up and destroyed with the key. NULL when the
+     * installation has no escrow key, or once destroyed.
+     */
+    escrowKeyId: text('escrow_key_id'),
+    escrowWrappedKey: bytea('escrow_wrapped_key'),
+    /**
+     * Set by an operator for a key nothing can open (a damaged row, a missing escrow copy). The
+     * wrapped bytes stay, so that a copy found later still recovers it. Not an erasure: reads
+     * answer `DATA_KEY_LOST`, never `DATA_KEY_DESTROYED`.
+     */
+    lostAt: timestamp('lost_at', { withTimezone: true }),
+    lostReason: text('lost_reason'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     destroyedAt: timestamp('destroyed_at', { withTimezone: true }),
   },
@@ -73,10 +98,10 @@ export const personDataKey = pgTable(
       columns: [table.tenantId, table.subjectId, table.keyId],
     }),
     unique('person_data_key_key_id_uq').on(table.tenantId, table.keyId),
-    // At most one current key per person. A tombstoned person keeps its current row, which is
+    // At most one current key per person and holder. A tombstoned person keeps its current row, which is
     // what stops a new key from being created for them.
     uniqueIndex('person_data_key_current_uq')
-      .on(table.tenantId, table.subjectId)
+      .on(table.tenantId, table.ownerOrgId, table.subjectId)
       .where(sql`${table.isCurrent}`),
     check(
       'person_data_key_state',
@@ -87,6 +112,48 @@ export const personDataKey = pgTable(
       'person_data_key_wrapped_size',
       sql`${table.wrappedKey} is null or octet_length(${table.wrappedKey}) between ${sql.raw(String(WRAPPED_KEY_MIN_BYTES))} and ${sql.raw(String(WRAPPED_KEY_MAX_BYTES))}`,
     ),
+    check(
+      'person_data_key_escrow',
+      sql`(${table.escrowWrappedKey} is null) = (${table.escrowKeyId} is null)
+        and (${table.destroyedAt} is null or ${table.escrowWrappedKey} is null)`,
+    ),
+    check(
+      'person_data_key_lost',
+      sql`(${table.lostAt} is null) = (${table.lostReason} is null)
+        and (${table.destroyedAt} is null or ${table.lostAt} is null)
+        and char_length(${table.lostReason}) between 1 and ${sql.raw(String(LOST_REASON_MAX))}`,
+    ),
+    pgPolicy('tenant_isolation', {
+      for: 'all',
+      to: 'pm_app',
+      using: sql`${table.tenantId} = ${currentTenantId}`,
+      withCheck: sql`${table.tenantId} = ${currentTenantId}`,
+    }),
+    pgPolicy('prv_owner_org', {
+      as: 'restrictive',
+      for: 'all',
+      to: 'pm_app',
+      using: sql`${table.ownerOrgId} = ${currentPartyOrgId}`,
+      withCheck: sql`${table.ownerOrgId} = ${currentPartyOrgId}`,
+    }),
+  ],
+).enableRLS();
+
+/**
+ * One known value per tenant, sealed like any personal field (ADR-0019 D5.2). Opening it proves
+ * that the keys in front of the database are the right ones, without reading anybody's data.
+ * Class TEN. Written once, never changed.
+ */
+export const keyCanary = pgTable(
+  'key_canary',
+  {
+    tenantId: uuid('tenant_id')
+      .primaryKey()
+      .references(() => tenants.id, { onDelete: 'restrict' }),
+    envelope: bytea('envelope').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
     pgPolicy('tenant_isolation', {
       for: 'all',
       to: 'pm_app',

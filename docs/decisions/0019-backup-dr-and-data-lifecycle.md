@@ -90,6 +90,8 @@ A physical backup can carry a silent corruption forward and can only restore the
 
 ### D4. Object storage: versioning, write-once, replication
 
+> **Superseded in part by Amendment 2 (2026-12-22):** escrow copies are kept on the key's database row, not in a separate bucket.
+
 Objects are content-addressed and immutable (ADR-0007), which makes replication safe: a stored object is never rewritten.
 
 | Control                                 | Rule                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
@@ -125,6 +127,8 @@ Object Lock availability in `me-central-1` is still an ADR-0009 staging step (st
 
 #### D5.2 Escrow
 
+> **Superseded in part by Amendment 2 (2026-12-22):** there is no escrow bucket. Each copy is on the key's own row, so it is written with the key and destroyed with it.
+
 - **Cloud KMS keys cannot be exported.** AWS states KMS never deletes a key unless it is scheduled for deletion and a mandatory waiting period passes. We therefore protect the key itself (dual control for disable and schedule-deletion, alarm on any such call, an explicit deny in policy for the application roles) **and** keep an independent way to recover the data keys.
 - **Escrow-wrapped DEK set (mandatory in production).** At key creation and at every rotation, each tenant DEK is also wrapped to an **escrow public key** using a vetted scheme (HPKE, RFC 9180, or RSA-OAEP from a reviewed library). Each tenant's entry is written as its own object to the **governance-mode escrow bucket** (D4), never to the compliance-locked anchor bucket, so a tenant's entry can be deleted at offboarding (D10.4). The escrow **private key** is generated offline at a key ceremony and split with Shamir's secret sharing, **3 of 5** by default, among named custodians. It is never stored online.
 - **Custodians.** At least three of the five hold shares for the **data controller** (the client). At most one share is held by us. We alone can never decrypt, and the client can always recover or leave. Each share is held by a named person, recorded in the deployment sheet, and reconfirmed at the yearly ceremony dry run (D8).
@@ -153,6 +157,13 @@ A restore needs things in this order. The runbook and the restore tool follow it
 3. The database is restored to a new instance.
 4. DEK unwrap and canary checks pass for every tenant.
 5. Only then do objects, the application and the rest come back.
+
+- **Amendment, 2026-12-22 (orphan sweep).** Before any process of the application starts on a
+  restored database, **set the attachment orphan sweep to `dry-run` or `off`** (`ATTACHMENT_ORPHAN_SWEEP`,
+  Helm `worker.orphanSweep`). A restored
+  database is older than the file store: it has no row for a file uploaded after the restore point,
+  so a sweep in delete mode would remove that file. Turn delete mode on again only after step 7 of
+  D7 and after a dry run whose counts have been read.
 
 ### D6. Recovery targets as numbers
 
@@ -338,6 +349,8 @@ The floor is stored per project as `retention_floor_until`, computed from the ha
 - Placing and lifting a hold are audit events with ids only.
 
 #### D10.4 Offboarding and deletion
+
+> **Superseded in part by Amendment 2 (2026-12-22):** there is no escrow bucket entry to delete. Destroying a key removes its escrow copy; older database backups hold both until they expire.
 
 - **Archive first.** A closed project stays archived (read-only, cold storage tier, ADR-0007 lifecycle) for its retention period. This is the normal end state, and it is what the host pays for.
 - **Early deletion** is possible only for records **outside** the floor and any hold. Inside the floor it needs the host's administrator plus a second approver, a written reason and a **hash-verified export receipt**, that is, the host confirmed that the downloaded package matches the manifest hash. The platform is a processor: the legal duty to keep the records sits with the host, and the receipt is the evidence that the host holds the copy. For government tenants this override is **off by default**.
@@ -534,3 +547,63 @@ Accessed 2026-12-07.
 3. Whether an opaque identifier in the erasure ledger is personal data.
 4. Whether a backup that ages out within 35 days (13 weeks for a logical export) satisfies erasure.
 5. Whether erasure that is complete only when the escrow entry is deleted **and** the last backup holding the tenant's wrapped keys has expired (D10.4) meets PDPL, and whether a delayed crypto-shredding of that kind needs a stated end date in the purge record.
+
+## Amendment 2 (2026-12-22): unsealing, escrow copy and key store backups
+
+**Unsealing is by hand, with three of five shares, in Compose and in Kubernetes.** The consequence,
+plainly: **after every restart of the key store the application is down until three shares are
+entered.** A power cut at night keeps it down until three holders act. No data is lost. One person
+may hold more than one share only if the client accepts that in writing: the more shares one person
+holds, the less the threshold protects.
+
+| Way to unseal | After a restart | Protects against a copied disk | Cost |
+| --- | --- | --- | --- |
+| **Shares, by hand (default)** | Down until people act | Yes: the disk alone opens nothing | Three people reachable at any hour |
+| Static key file on the server | Starts by itself | No, unless something outside the server encrypts the disk | Nothing |
+| A second key store (transit seal) | Starts by itself while the second is open | Yes, if it is on another server | A second server, itself unsealed by hand |
+| A provider's key service | Starts by itself | Yes | A paid service outside the installation |
+
+The static key file is offered only with the client's written acceptance. It gives up this: whoever
+copies the server's disk or a backup of the machine holds the key file and the store together, and
+so every key. It also adds a second thing to lose. The last two options are not part of the product.
+
+**Alerts.** A process of the API image (`key-guard`) mails the share holders when the store is
+sealed or unreachable, repeats hourly until it is open, and does the same when the newest snapshot
+is older than 26 hours. The alert cannot unseal anything; it shortens the outage.
+
+**Key store backups.** The same process takes a daily Raft snapshot with a token that can do nothing
+else, keeps 180 days, and writes to its own volume, **never next to the database backups** (D5).
+A snapshot on the same server does not survive the loss of the server: copying it elsewhere is part
+of the client's backup, and D5 still forbids the database backups' location.
+
+**The escrow copy (D5.2) as built.**
+
+- It is stored **on the key's own row**, not as an object in an escrow bucket: written in the same
+  transaction as the key, destroyed with it, and part of the database backup. So an erasure removes
+  it, and a single-server installation needs no extra storage.
+- A copy is RSA-OAEP (4096 bit, SHA-256) with the tenant, person and key id bound in, plus an HMAC
+  tag. Encryption alone would let someone who can write the database plant a key that a recovery
+  would then trust. The tag key comes from the ceremony, is a secret file on the server, travels
+  inside the shares and is never in the database.
+- The private key is generated in a ceremony without a network, split 3 of 5 and never written whole.
+  Custody follows D5.2. The production profile does not start without `escrow.key`.
+- The canary is one row per tenant. Planting and checking are separate commands, so that a check can
+  never pass by planting. A check also opens one person key under every master key version in use,
+  and the API makes it at start-up outside `local` and `demo`.
+- A person key is private to the organisation that holds the person (RULINGS §14 and §16): row
+  security on `owner_org_id`. Jobs for the whole installation visit one holder at a time.
+- Rotation, recovery and canary planting write audit events, with no key material.
+- A key nothing can open is marked **lost** by an operator, with a reason and an audit event, only
+  after the canary has opened under the same store: a wrong store opens nothing. Its bytes stay, the
+  start-up proof skips it, and reading what it protects answers `DATA_KEY_LOST`, not erased. So one
+  damaged row does not keep an installation down. The mark comes off when the key opens again.
+- The proof fails when any sample key does not open, however many others under the same master key
+  version do. Until it has succeeded once, the API makes no new person key.
+- Recovery leaves alone every key that already opens. It refuses a store that opens the canary
+  unless told otherwise, and moves keys that do not open only into a store the operator names by its
+  id.
+- **No command erases a person yet**, so there is nothing to apply again after a restore. The release
+  that adds erasure adds the erasure ledger and its restore step (D7 step 5): without them a recovery
+  would bring erased people's keys back.
+- **Open, for the people slice:** a person whose current key is lost needs a way to start a new key
+  version. Until then nothing new can be stored for them.

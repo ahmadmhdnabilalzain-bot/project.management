@@ -25,6 +25,9 @@ const SOURCE_TYPES = Object.keys(BLOCKER_SOURCE_TYPES) as [
   ...BlockerSourceType[],
 ];
 
+/** The same shape as the CHECK constraint `blockers_discipline_valid`. */
+const disciplineCode = z.string().regex(/^[A-Za-z0-9_-]{1,32}$/);
+
 const title = z.string().trim().min(1).max(MAX_TITLE);
 
 export const sourceSchema = z
@@ -52,6 +55,7 @@ export const raiseBlockerRequestSchema = z
     lang: z.enum(['en', 'ar']).optional(),
     locationId: z.uuid().optional(),
     wbsNodeId: z.uuid().optional(),
+    discipline: disciplineCode.optional(),
     neededBy: z.iso.date(),
     impactLevel: z.enum(BLOCKER_IMPACT_LEVELS),
     crewIdleCount: z.number().int().min(0).max(100_000).optional(),
@@ -74,6 +78,18 @@ export const raiseBlockerRequestSchema = z
 export type RaiseBlockerRequest = z.infer<typeof raiseBlockerRequestSchema>;
 
 export const idParamSchema = z.uuid();
+
+const note = z.string().trim().min(1).max(MAX_DESCRIPTION);
+const noted = { note: note.optional(), lang: z.enum(['en', 'ar']).optional() };
+
+export const acknowledgeRequestSchema = z.strictObject({
+  ...noted,
+  expectedClearDate: z.iso.date().optional(),
+});
+export const stepRequestSchema = z.strictObject(noted);
+export const reopenRequestSchema = z.strictObject({ ...noted, note });
+export type AcknowledgeRequest = z.infer<typeof acknowledgeRequestSchema>;
+export type StepRequest = z.infer<typeof stepRequestSchema>;
 
 export const listBlockersQuerySchema = z.strictObject({
   limit: z.coerce.number().int().min(1).max(MAX_LIST_LIMIT).default(DEFAULT_LIST_LIMIT),
@@ -108,12 +124,17 @@ export const blockerSchema = z.object({
   lang: z.string().nullable(),
   locationId: z.uuid().nullable(),
   wbsNodeId: z.uuid().nullable(),
+  discipline: z.string().nullable(),
   impactLevel: z.enum(BLOCKER_IMPACT_LEVELS),
   crewIdleCount: z.number().int().nullable(),
   estimatedDelayDays: z.number().nullable(),
   neededBy: z.iso.date(),
   expectedClearDate: z.iso.date().nullable(),
   status: z.enum(BLOCKER_STATUSES),
+  acknowledgedAt: z.iso.datetime().nullable(),
+  resolvedAt: z.iso.datetime().nullable(),
+  closedAt: z.iso.datetime().nullable(),
+  escalationLevel: z.number().int(),
   hasCost: z.boolean(),
   sourceKind: z.enum(BLOCKER_SOURCE_KINDS),
   sourceRefType: z.enum(SOURCE_TYPES).nullable(),
@@ -171,10 +192,43 @@ export const raiseBlockerRoute = defineRoute({
   path: '/v1/projects/{projectId}/blockers',
   summary: 'Raise a blocker',
   tags: ['blockers'],
+  idempotency: 'optional',
   responses: {
     200: { description: 'The blocker already raised.', schema: raisedBlockerSchema },
     201: { description: 'Raised.', schema: raisedBlockerSchema },
-    422: problem('MONEY_IN_TEXT, REFERENCE_INVALID, BLOCKER_PROXY_REQUIRED or CLIENT_ID_REUSED.'),
+    422: problem(
+      'MONEY_IN_TEXT, REFERENCE_INVALID, BLOCKER_PROXY_REQUIRED, CLIENT_ID_REUSED, IDEMPOTENCY_KEY_REUSED or STAGE_GATE_CLOSED.',
+    ),
     ...common,
   },
 });
+
+const stepRoute = (step: string, operationId: string, summary: string) =>
+  defineRoute({
+    operationId,
+    method: 'post',
+    path: `/v1/projects/{projectId}/blockers/{blockerId}/${step}`,
+    summary,
+    tags: ['blockers'],
+    idempotency: 'required',
+    responses: {
+      200: { description: 'The blocker.', schema: blockerSchema },
+      400: problem('IDEMPOTENCY_KEY_REQUIRED or IDEMPOTENCY_KEY_INVALID.'),
+      409: problem(
+        'STALE_VERSION, CONFLICT when the state does not allow the step, or IDEMPOTENCY_IN_PROGRESS.',
+      ),
+      422: problem('MONEY_IN_TEXT, IDEMPOTENCY_KEY_REUSED or STAGE_GATE_CLOSED.'),
+      428: problem('PRECONDITION_REQUIRED.'),
+      ...common,
+    },
+  });
+
+export const acknowledgeBlockerRoute = stepRoute(
+  'acknowledge',
+  'acknowledgeBlocker',
+  'The blocking side has seen it',
+);
+export const resolveBlockerRoute = stepRoute('resolve', 'resolveBlocker', 'Cleared');
+export const confirmBlockerRoute = stepRoute('confirm', 'confirmBlocker', 'Cleared, confirmed');
+export const reopenBlockerRoute = stepRoute('reopen', 'reopenBlocker', 'Not cleared');
+export const escalateBlockerRoute = stepRoute('escalate', 'escalateBlocker', 'Raise its level');

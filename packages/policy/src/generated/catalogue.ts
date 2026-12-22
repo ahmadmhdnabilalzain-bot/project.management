@@ -666,6 +666,7 @@ export const PERMISSIONS = [
   'emergency_plan:edit',
   'project_stage:view',
   'project_stage:reopen',
+  'project_stage:admin',
   'incident_action:complete',
   'incident_cost:view',
   'incident_cost:edit',

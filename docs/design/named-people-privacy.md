@@ -13,19 +13,25 @@ with.
 | Table                                          | Exists | Class                 | Holds                             | Rule                                |
 | ---------------------------------------------- | ------ | --------------------- | --------------------------------- | ----------------------------------- |
 | `attendance_ingest`                            | yes    | WSH                   | worker reference, time, direction | No process reads the person columns |
-| `person_data_key`                              | yes    | TEN                   | opaque subject id, wrapped key    | No name or status. See §6           |
+| `person_data_key`                              | yes    | TEN                   | opaque subject id, wrapped key    | Holder only. See §6                 |
 | `person_record`, `person_document`             | no     | PRV                   | identity and documents            | Holder only                         |
-| `project_person`                               | no     | PRV                   | roster                            | Holder only                         |
+| `worker`, `project_person`                     | yes    | PRV                   | name, roster                      | Holder only                         |
 | `attendance_event`, `_day`, `_review`          | no     | GRT                   | presence                          | Grant guard, §3                     |
 | `person_site_status`, `person_induction_state` | no     | GRT                   | status                            | Grant guard, §3                     |
 
 ## 2. Row security rests on who holds the record
 
 Policies cannot ask "is the caller a consultant": they read the request settings, never the
-participant table (RULINGS §2). Ownership needs no such question. A client or a consultant
-never holds a worker's record, so a RESTRICTIVE `prv_owner_org` policy
-(`owner_org_id = app.party_org_id`) returns them no row, whatever permission they were
-given and whether or not they are the host.
+participant table (RULINGS §2). Ownership needs no such question. Any company with logins,
+a client or a consultant included, may hold its **own** employees: it is their own data.
+None of them ever holds another company's people, so a RESTRICTIVE `prv_owner_org` policy
+(`owner_org_id = app.party_org_id`) returns them no row of the contractor's or a
+subcontractor's workers, whatever permission they were given and whether or not they are
+the host. Nobody else reads theirs either, the main contractor included.
+
+A company that is record-only on one project and has logins on another can be put on the
+first by nobody in R1: it is not record-only for its worker record, and is record-only for
+the assignment. This fails closed, and is accepted.
 
 `owner_org_id` is the organisation that holds the record. The employer is a separate
 column. For a record-only subcontractor the holder is the main contractor, so it reads and
@@ -73,6 +79,15 @@ people.
 The three counts are on site now, present today and deployed. A consultant or client gets
 *not found* from every route that returns a person.
 
+### As built for the roster (M11-4b)
+
+Deployed is the only count that exists before attendance does. It is not stored: the definer
+function `roster_deployed_headcount()` (owner `pm_roster_definer`) reads the assignments of the
+request's tenant and project and applies section 5 before it returns, so a raw call shows no
+more than the route. There is no recount to wait for, so the answer has no `state`, and it
+takes no day: today only, on the UAE calendar. The presence counts and their stored tables
+come with attendance.
+
 ## 5. Small counts
 
 The threshold is five deployed people. It is applied when the rows are written, not by the
@@ -82,12 +97,16 @@ route, so a raw read shows no more than the route does.
 - Inside it, trades under five go into *other trades*. That pool takes the next smallest
   trades until it holds five, which is always possible because the company has five or
   more. No person is lost from the total and no hidden cell can be worked out.
-- Companies under five fold into *other employers* (spec 06 AC-56), shown only if it holds
-  at least five. It has no trades.
+- Companies under five fold into *other employers* (spec 06 AC-56). It has no trades. It is
+  shown only if at least five remain after taking away the largest share one holding
+  organisation put into it: otherwise that holder subtracts its own people and learns a
+  small count of another. Record-only companies count with their holder.
 - A project total is the sum of the published rows. When people are left out, the screen
   says so without giving the number.
-- Left open: comparing two days can show that one person arrived in a published cell. It
-  names nobody.
+- Left open: comparing two readings (two days, or before and after a change) can give the
+  exact count of a small company, or of a small trade in a company. Two holders comparing notes
+  can learn the same about a third. Both are accepted without damping (leader, 22 December):
+  each gives a number and never a person.
 
 Worked example:
 
@@ -97,19 +116,20 @@ Worked example:
 | B (12)  | masons 9, steel 2, painters 1                 | other trades 12              |
 | C (3)   | painters 3                                    | in *other employers*         |
 | D (4)   | steel 4                                       | in *other employers*         |
+| E (4)   | carpenters 4                                  | in *other employers*         |
 
-The screen shows A 14, B 12, *other employers* 7 and a total of 33. In B, the three small
-trades hold only 3, so the pool takes the masons too. Without company D, *other employers*
-would hold 3: it is not shown, the total is 26, and the screen says some people are not
-counted here.
+The screen shows A 14, B 12, *other employers* 11 and a total of 37. In B, the three small
+trades hold only 3, so the pool takes the masons too. Without company E, *other employers*
+would hold 7 and company C could subtract its 3 to learn that D has 4: it is not shown, the
+total is 26, and the screen says some people are not counted.
 
 ## 6. What this slice enforces now
 
-The tables of §1 marked "no" do not exist yet. The roster (M11-4a) creates them, with the
-policies of §2; the grant guard of §3 comes with M10-2a; the counts and their route come
-with the slice that first writes a counted row.
+The roster (M11-4a) created `worker` and `project_person` with the policies of §2; the other
+tables of §1 marked "no" do not exist yet. The grant guard of §3 comes with M10-2a, and so do
+the presence counts. M11-4b added the deployed counts and their route (section 4).
 
-No migration here. The one existing table with named workers already gives no running process
+The attendance table with named workers gives no running process
 `SELECT` on a person column; it can insert, and it can compare the stored payload hash.
 A restrictive policy there would break replay detection, which has no party bound.
 
@@ -125,5 +145,7 @@ The guard is a fitness rule over the real catalogue (`named-person-rules.ts`):
 So a mistaken grant or a new table without the policy fails CI.
 
 Not covered: a definer function that returns names (the definer registry and RULINGS §3
-apply), and `person_data_key`, whose subject ids let any party of the installation count
-people without naming them. Giving it a holder belongs to the key store's next change.
+apply).
+
+`person_data_key` is registered too: its subject ids would let any party count people, so
+each key row names the holding organisation (`owner_org_id`, `prv_owner_org`).

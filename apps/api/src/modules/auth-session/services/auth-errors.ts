@@ -9,7 +9,8 @@ export class NotSignedInError extends DomainError {
 }
 
 export class SessionExpiredError extends DomainError {
-  constructor(readonly limit: 'idle' | 'absolute') {
+  /** `provider`: the identity provider no longer honours the session. */
+  constructor(readonly limit: 'idle' | 'absolute' | 'provider') {
     super(PROBLEM_CODES.sessionExpired, 401, 'Your session expired. Sign in again.');
   }
 }
@@ -20,16 +21,20 @@ export class SessionRevokedError extends DomainError {
   }
 }
 
-export class CsrfRejectedError extends DomainError {
-  constructor(readonly reason: string) {
-    super(PROBLEM_CODES.csrfRejected, 403, 'The request was refused.');
+/** The session cannot be revalidated and its access token has expired. The session is kept. */
+export class IdentityProviderUnavailableError extends DomainError {
+  constructor() {
+    super(
+      PROBLEM_CODES.identityProviderUnavailable,
+      503,
+      'The sign-in service is temporarily unavailable. Try again shortly.',
+    );
   }
 }
 
-/** The action needs a more recent sign-in (ADR-0011 D12). */
-export class RecentSignInRequiredError extends DomainError {
-  constructor(readonly maxAgeSeconds: number) {
-    super(PROBLEM_CODES.stepUpRequired, 401, 'Sign in again to confirm this action.');
+export class CsrfRejectedError extends DomainError {
+  constructor(readonly reason: string) {
+    super(PROBLEM_CODES.csrfRejected, 403, 'The request was refused.');
   }
 }
 

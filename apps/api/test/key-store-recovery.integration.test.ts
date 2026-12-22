@@ -9,6 +9,7 @@ import { PersonDataKeys } from '../src/platform/crypto/person-data-keys.js';
 import { TransitKeyPort } from '../src/platform/crypto/transit-key-port.js';
 import { Database } from '../src/platform/database/database.js';
 import { type PostgresFixture, startPostgres } from './support/infrastructure.js';
+import { HOLDER_A, insertHolder } from './support/key-holder-fixture.js';
 import { type Certificates, KeyStoreNode, makeCertificates } from './support/key-store-node.js';
 
 /**
@@ -66,7 +67,9 @@ async function personKey(databaseName: string, store: KeyStore): Promise<unknown
     quiet,
   );
   try {
-    return await database.withTenant(TENANT, (tx) => keys.forSubject(tx, PERSON));
+    return await database.withScope({ tenantId: TENANT, partyOrgId: HOLDER_A }, (tx) =>
+      keys.forSubject(tx, PERSON),
+    );
   } finally {
     await database.onApplicationShutdown();
   }
@@ -98,6 +101,7 @@ describe('backup and restore of an installation', () => {
       await postgres.adminPool.query(`insert into tenants (id, name) values ($1, 'Recovery')`, [
         TENANT,
       ]);
+      await insertHolder(postgres.adminPool, TENANT, HOLDER_A);
       const data = await personKey('pm', before);
       const sessions = sessionKeys(before);
       const sessionKey = await sessions.wrap(Buffer.alloc(32, 7), 'session-key-1');

@@ -14,12 +14,18 @@
   "supportedLocales": ["en", "ar"],
   "defaultLocale": "en",
   "accessTokenLifespan": 300,
+  "attributes": { "acr.loa.map": "{\"pm-password\":1,\"pm-mfa\":2}" },
+  "revokeRefreshToken": true,
+  "refreshTokenMaxReuse": 0,
   "ssoSessionIdleTimeout": 3600,
   "ssoSessionMaxLifespan": 28800,
   "roles": {
     "realm": [
       { "name": "party-developer", "description": "Demo party type: developer (client or owner)" },
-      { "name": "party-consultant", "description": "Demo party type: consultant (engineer or supervisor)" },
+      {
+        "name": "party-consultant",
+        "description": "Demo party type: consultant (engineer or supervisor)"
+      },
       { "name": "party-contractor", "description": "Demo party type: main contractor" },
       { "name": "party-subcontractor", "description": "Demo party type: subcontractor" }
     ]
@@ -41,7 +47,9 @@
       "redirectUris": ["${DEMO_WEB_ORIGIN}/api/auth/callback"],
       "webOrigins": [],
       "attributes": {
-        "pkce.code.challenge.method": "S256"
+        "pkce.code.challenge.method": "S256",
+        "backchannel.logout.url": "http://${DEMO_API_HOSTPORT}/api/auth/backchannel-logout",
+        "backchannel.logout.session.required": "true"
       }
     }
   ],
@@ -54,7 +62,9 @@
       "lastName": "Developer",
       "email": "demo.developer@example.com",
       "realmRoles": ["party-developer"],
-      "credentials": [{ "type": "password", "value": "${DEMO_PASSWORD_DEVELOPER}", "temporary": false }]
+      "credentials": [
+        { "type": "password", "value": "${DEMO_PASSWORD_DEVELOPER}", "temporary": false }
+      ]
     },
     {
       "username": "demo.consultant@example.com",
@@ -64,7 +74,9 @@
       "lastName": "Consultant",
       "email": "demo.consultant@example.com",
       "realmRoles": ["party-consultant"],
-      "credentials": [{ "type": "password", "value": "${DEMO_PASSWORD_CONSULTANT}", "temporary": false }]
+      "credentials": [
+        { "type": "password", "value": "${DEMO_PASSWORD_CONSULTANT}", "temporary": false }
+      ]
     },
     {
       "username": "demo.contractor@example.com",
@@ -74,7 +86,9 @@
       "lastName": "Contractor",
       "email": "demo.contractor@example.com",
       "realmRoles": ["party-contractor"],
-      "credentials": [{ "type": "password", "value": "${DEMO_PASSWORD_CONTRACTOR}", "temporary": false }]
+      "credentials": [
+        { "type": "password", "value": "${DEMO_PASSWORD_CONTRACTOR}", "temporary": false }
+      ]
     },
     {
       "username": "demo.subcontractor@example.com",
@@ -84,7 +98,9 @@
       "lastName": "Subcontractor",
       "email": "demo.subcontractor@example.com",
       "realmRoles": ["party-subcontractor"],
-      "credentials": [{ "type": "password", "value": "${DEMO_PASSWORD_SUBCONTRACTOR}", "temporary": false }]
+      "credentials": [
+        { "type": "password", "value": "${DEMO_PASSWORD_SUBCONTRACTOR}", "temporary": false }
+      ]
     }
   ]
 }
