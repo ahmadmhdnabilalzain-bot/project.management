@@ -292,12 +292,13 @@ export class DrawingController {
     work: (tx: TenantTransaction) => Promise<T>,
   ): Promise<T> {
     const key = parseIdempotencyKey(header, 'required');
+    if (key === undefined) throw new Error('A required idempotency key is never undefined.');
     const result = await this.idempotency.execute(
       {
         tenantId: caller.tenantId,
         userId: caller.userId,
-        projectId: caller.projectId,
-        partyOrgId: caller.orgId,
+        // Binds the company for the protected writes, and ties the key to it.
+        scope: { tenantId: caller.tenantId, projectId: caller.projectId, partyOrgId: caller.orgId },
         key,
         fingerprint: fingerprintRequest({
           method: 'POST',

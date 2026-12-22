@@ -104,9 +104,6 @@ const PARTY_BINDING_FILES = [
   // Reads the organisation and participant of the seat scope the session built, to name the
   // actor. It binds that scope unchanged: nothing from headers or body.
   'modules/platform/workflow/step-decision.commands.ts',
-  // Puts the organisation of the scope it is handed into the stored fingerprint, so that a key
-  // answers for one company. It binds the scope unchanged.
-  'platform/idempotency/idempotency.service.ts',
   // Manual weather entries belong to one organisation: these bind the principal's, so the row
   // policies decide which entries it reads and writes. Nothing comes from the request.
   'modules/site/weather/weather-entry.service.ts',

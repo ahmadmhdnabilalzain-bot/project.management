@@ -25,6 +25,15 @@ beforeAll(async () => {
     `insert into users (id, tenant_id, display_name) values ($1, $2, 'Document controller')`,
     [IDS.user, IDS.tenantA],
   );
+  // Drawings are design work: the stage gate keeps them closed until the project leaves appointment.
+  await fixture.postgres.adminPool.query(
+    `insert into project_stage_transitions
+       (tenant_id, project_id, from_stage, to_stage, reason_code, reason, evidence_kind,
+        evidence_id)
+     values ($1, $2, 'appointment', 'design', 'opening', 'Design under way', 'contract',
+       gen_random_uuid())`,
+    [IDS.tenantA, IDS.projectA1],
+  );
   const config = testConfig();
   const moduleRef = await Test.createTestingModule({ imports: [AppModule.register(config)] })
     .overrideProvider(SESSION_STORE)
