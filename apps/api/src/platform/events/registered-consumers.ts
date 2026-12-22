@@ -1,9 +1,12 @@
+import { notificationConsumers } from '../../modules/platform/notifications/registration.js';
 import type { ConsumerDefinition } from './consumers/define-consumer.js';
+import type { EventLogger } from './observability/ports.js';
 
 /**
  * Every consumer of the application. The relay and the worker both build from this list, so they
- * cannot disagree about who receives an event. A module adds its consumer here.
- *
- * While the list is empty the relay marks every event published with no receiver (ADR-0013 D2).
+ * cannot disagree about who receives an event. A module adds its consumers here. An event that
+ * no consumer subscribes to is marked published with no receiver (ADR-0013 D2).
  */
-export const REGISTERED_CONSUMERS: readonly ConsumerDefinition[] = [];
+export function registeredConsumers(logger: EventLogger): readonly ConsumerDefinition[] {
+  return [...notificationConsumers(logger)];
+}

@@ -1,16 +1,13 @@
 import { Module } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { Database } from '../../../platform/database/database.js';
-import { createRecordDescribers } from './domain/record-describers.js';
-import { createNotificationTypeRegistry } from './domain/notification-type.js';
 import { NotificationFeed } from './feed/notification-feed.js';
 import { NotificationController } from './http/notification.controller.js';
-import { workflowStepAssigned } from './types/workflow-step-assigned.js';
+import { notificationSources } from './registration.js';
 
 /**
- * In-app notifications (ADR-0015). The record types that can be told about, and their content
- * ports, are listed here: both are empty until the first module registers a record type, so
- * until then the feed shows nothing. A record type without its port stops start-up.
+ * In-app notifications (ADR-0015): the read API. What it can show is listed in `registration.ts`,
+ * which the planner uses too.
  */
 @Module({
   controllers: [NotificationController],
@@ -22,8 +19,7 @@ import { workflowStepAssigned } from './types/workflow-step-assigned.js';
         logger.setContext(NotificationFeed.name);
         return new NotificationFeed({
           database,
-          types: createNotificationTypeRegistry([workflowStepAssigned]),
-          describers: createRecordDescribers([], []),
+          ...notificationSources(),
           logger,
         });
       },

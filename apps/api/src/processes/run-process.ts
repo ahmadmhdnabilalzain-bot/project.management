@@ -1,6 +1,7 @@
 /** The body of every background entrypoint: check, start, then wait for SIGTERM. */
 import type { ProcessConfig } from '../config/process-config.js';
 import type { ConsumerDefinition } from '../platform/events/consumers/define-consumer.js';
+import type { EventLogger } from '../platform/events/observability/ports.js';
 import { assertTelemetryRegistered, shutdownTelemetry } from '../platform/telemetry/index.js';
 import { ConfigValidationError } from '../config/index.js';
 import {
@@ -15,6 +16,9 @@ import {
 } from './process-runtime.js';
 import { startRelayProcess } from './relay-process.js';
 import { startWorkerProcess } from './worker-process.js';
+
+/** The consumers log through the process's logger, which exists once the configuration is read. */
+export type BuildConsumers = (logger: EventLogger) => readonly ConsumerDefinition[];
 
 const WITH_RELAY_FLAG = '--with-relay';
 
@@ -48,19 +52,21 @@ const withTelemetryFlush = (running: RunningProcess): RunningProcess => ({
   },
 });
 
-export function runRelay(consumers: readonly ConsumerDefinition[]): void {
+export function runRelay(build: BuildConsumers): void {
   run('relay', async () => {
     const config = loadRelayConfigFromProcess();
     assertTelemetryRegistered(config);
+    const consumers = build(createProcessLogger(config, 'relay'));
     return [config, withTelemetryFlush(await startRelayProcess(config, consumers))];
   });
 }
 
 /** `--with-relay` (demo only) runs the relay loop in the same process (ADR-0013 D11). */
-export function runWorker(consumers: readonly ConsumerDefinition[], args: readonly string[]): void {
+export function runWorker(build: BuildConsumers, args: readonly string[]): void {
   run('worker', async () => {
     const config = loadWorkerConfigFromProcess({ withRelay: args.includes(WITH_RELAY_FLAG) });
     assertTelemetryRegistered(config);
+    const consumers = build(createProcessLogger(config, 'worker'));
     if (config.relay === null) {
       return [config, withTelemetryFlush(await startWorkerProcess(config, consumers))];
     }
