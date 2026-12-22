@@ -210,11 +210,7 @@ export class PolicyGuard implements CanActivate {
       );
       throw forbidden();
     }
-    const state = await this.stages.stateOf({
-      tenantId: principal.tenantId,
-      projectId,
-      partyOrgId: principal.orgId,
-    });
+    const state = await this.stages.stateOf({ tenantId: principal.tenantId, projectId });
     if (state === undefined) {
       throw notFound();
     }

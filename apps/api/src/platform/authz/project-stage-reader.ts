@@ -13,8 +13,11 @@ export interface ProjectStageState {
   readonly earlyWorks: boolean;
 }
 
-/** The scope the read runs in: the early-works mark is a project record. */
-export type StageScope = Required<Pick<RequestScope, 'tenantId' | 'projectId' | 'partyOrgId'>>;
+/**
+ * The scope the read runs in: the early-works mark is a project record. No party setting: neither
+ * table is limited to one organisation.
+ */
+export type StageScope = Required<Pick<RequestScope, 'tenantId' | 'projectId'>>;
 
 /** Where a project is now, or undefined when the tenant has no such project. */
 export interface ProjectStageReader {

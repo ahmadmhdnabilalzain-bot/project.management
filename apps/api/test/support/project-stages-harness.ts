@@ -59,7 +59,6 @@ export function useStageDatabase() {
     new DatabaseProjectStageReader(database).stateOf({
       tenantId,
       projectId: project,
-      partyOrgId: ORG,
     });
 
   return {
