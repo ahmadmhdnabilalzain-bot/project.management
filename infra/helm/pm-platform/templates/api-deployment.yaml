@@ -96,7 +96,8 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.objectStorage.credentialsSecretRef.name }}
                   key: {{ .Values.objectStorage.credentialsSecretRef.secretAccessKeyKey }}
-            {{- with .Values.attendance.sealingKey }}
+            {{- /* Nil-safe: an upgrade with --reuse-values from an older release has no block. */}}
+            {{- with ((.Values.attendance).sealingKey) }}
             {{- if .secretRef.name }}
             - name: ATTENDANCE_DEVICE_SECRET_SEALING_KEY
               valueFrom:

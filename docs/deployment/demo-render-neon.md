@@ -208,8 +208,10 @@ migrations use the direct host because Neon says to (schema migrations and
 
 The role names are `pm_migrator`, `pm_app` and `pm_relay`, not `app_migrator` and
 `app_runtime`: the migrations grant to `pm_app` and `pm_relay`, and the API's production
-guard already refuses `pm_migrator` as a runtime role. All three must exist **before
-the first migration run**; the migrations do not create them. Using the same names as local
+guard already refuses `pm_migrator` as a runtime role. The script also creates two roles
+that cannot log in, `pm_timer` and `pm_workflow_definer`, for the workflow engine
+(ADR-0014). All five must exist **before the first migration run**; the migrations do not
+create them. Using the same names as local
 development and the integration tests keeps one role model (ADR-0005).
 
 Do **not** create these roles in the Neon Console or API. Roles made there are
@@ -250,12 +252,15 @@ Each script ends with an `OK:` line. A missing or empty password stops it with a
 exit code.
 
 **Re-running a script sets the passwords it is given.** On an existing project, do not
-generate new ones with the commands above: export the stored `PM_MIGRATOR_PASSWORD` and
-`PM_APP_PASSWORD` (and `KEYCLOAK_DB_PASSWORD`) from your password manager, or, to rotate
+generate new ones with the commands above: export the stored `PM_MIGRATOR_PASSWORD`,
+`PM_APP_PASSWORD` and `PM_RELAY_PASSWORD` (and `KEYCLOAK_DB_PASSWORD`) from your password
+manager, or, to rotate
 on purpose, update `DATABASE_URL`, `DATABASE_MIGRATION_URL` and `KC_DB_PASSWORD` in Render
 at the same time and redeploy. A project set up before `pm_relay` was part of the script
 needs `01-app-roles.sql` run again before the next deploy: reuse the two stored passwords
-and generate only `PM_RELAY_PASSWORD`. Run
+and generate only `PM_RELAY_PASSWORD`. A project set up before the workflow engine also
+needs it run again before migration `0011_workflow_engine`, which grants to `pm_timer` and
+`pm_workflow_definer`; that run needs all three stored passwords. Run
 `02-keycloak-role.sql` again too, with the stored password: earlier versions left the
 `keycloak` database open to every role for `CONNECT`. What
 `01-app-roles.sql` sets up:
@@ -266,12 +271,15 @@ and generate only `PM_RELAY_PASSWORD`. Run
 - `pm_relay`, the event relay (ADR-0013), can connect and use the schema. It gets
   privileges on the outbox tables only, from the migrations, and has no `BYPASSRLS`. No
   process connects as it yet, so Render needs no variable for it; keep the password.
+- `pm_timer`, for the workflow timer (ADR-0014), may only read timers that are due.
+  `pm_workflow_definer` owns the engine's work-item functions. Neither can log in, so
+  neither has a password.
 - `pm_app` and `pm_relay` have `statement_timeout = 10s` and `idle_in_transaction_session_timeout = 30s`
   set on the **role**; for `pm_app` they cover statements outside `withTenant`. Inside
   `withTenant` the API also sets `statement_timeout` for each transaction (see
   [Pooled connections](#pooled-connections)).
-- A closing check fails the script if one of the three roles is a superuser, has
-  `BYPASSRLS`, `CREATEROLE` or `CREATEDB`, belongs to any other role, cannot connect or
+- A closing check fails the script if one of the five roles is a superuser, has
+  `BYPASSRLS`, `CREATEROLE` or `CREATEDB`, belongs to any other role (except `pm_migrator`, a member of `pm_workflow_definer`), cannot connect or
   use the schema, or if `pm_migrator` does not own the database.
 - A failed migration logs the SQLSTATE and the server's message (`code`, `cause`); a
   missing role is also named in `missingRole`.

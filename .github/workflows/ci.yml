@@ -10,10 +10,17 @@ on:
 permissions:
   contents: read
 
-# One run per workflow+ref. Cancel superseded PR runs, but never cancel runs
-# on main so every merged commit gets a complete result.
+env:
+  # Trivy, for `sbom`, `image-scan` and `image-scan-dev-stack`. Must match TRIVY_VERSION in
+  # the Makefile. The sha256 of the Linux-64bit tarball is copied from the release's checksums file.
+  TRIVY_VERSION: 0.77.0
+  TRIVY_SHA256: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
+
+# Pull requests: one run per branch, and a newer push cancels the older run.
+# Everything else: one group per commit. A shared group would not be enough even
+# without cancel-in-progress, because GitHub replaces a PENDING run in a group.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -85,6 +92,8 @@ jobs:
         run: python3 scripts/sync_traceability.py --check
       - name: Check Postgres pins agree
         run: python3 scripts/check_postgres_pin.py
+      - name: Check image pins agree
+        run: python3 scripts/check_image_pins.py
       - name: Blueprint validator unit tests
         run: python3 -m unittest discover -s infra/render -p 'test_*.py' -v
       - name: Validate render.yaml against the vendored Blueprint schema
@@ -419,18 +428,75 @@ jobs:
             GPL-1.0-only, GPL-1.0-or-later, GPL-2.0-only, GPL-2.0-or-later,
             GPL-3.0-only, GPL-3.0-or-later, SSPL-1.0
 
+  # The images we ship (apps/*, infra/render/*), built once from a clean checkout and
+  # then started the way a deployment starts them. Fails closed like the code jobs.
+  images:
+    name: images
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code != 'false') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c # v4.2.0
+      - name: Build the images
+        uses: docker/bake-action@d3418bd7d0e9324001bca92fa8ba175ea7e6dc9b # v7.3.0
+        with:
+          source: . # build this checkout, not a Git URL
+          files: scripts/ci/docker-bake.hcl
+          load: true
+        env:
+          GHA_CACHE: ${{ github.event_name == 'push' && 'write' || 'read' }}
+      - name: Start the images and check them
+        run: python3 scripts/ci/smoke_images.py
+
+  # Threat model T-34. Separate from `images` so that a failed smoke test does not
+  # hide the findings, and the other way round.
+  image-scan:
+    name: image-scan
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code != 'false') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Install Python dev dependencies (hash-pinned)
+        run: python3 -m pip install --require-hashes -r requirements-dev.txt
+      - name: Check the image-scan exceptions
+        run: python3 scripts/ci/check_trivyignore.py
+      - uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c # v4.2.0
+      - name: Build the images
+        uses: docker/bake-action@d3418bd7d0e9324001bca92fa8ba175ea7e6dc9b # v7.3.0
+        with:
+          source: .
+          files: scripts/ci/docker-bake.hcl
+          load: true
+        env:
+          GHA_CACHE: read # the `images` job writes the cache
+      - name: Install Trivy
+        run: |
+          set -euo pipefail
+          url="https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          curl --fail --silent --show-error --location --output "${RUNNER_TEMP}/trivy.tar.gz" "${url}"
+          echo "${TRIVY_SHA256}  ${RUNNER_TEMP}/trivy.tar.gz" | sha256sum --check --strict
+          mkdir "${RUNNER_TEMP}/trivy"
+          tar -xzf "${RUNNER_TEMP}/trivy.tar.gz" -C "${RUNNER_TEMP}/trivy" trivy
+      - name: Scan (fail on fixable HIGH and CRITICAL)
+        run: TRIVY_BIN="${RUNNER_TEMP}/trivy/trivy" scripts/ci/scan_images.sh pm-api:ci pm-web:ci pm-auth-edge:ci pm-keycloak:ci
+
   sbom:
     name: sbom
     # One SBOM per commit that lands on main.
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    env:
-      # Must match TRIVY_VERSION in the Makefile (and the image-scan-dev-stack job).
-      TRIVY_VERSION: 0.77.0
-      # sha256 of the Linux-64bit tarball, copied from the release's checksums
-      # file. Keep in step with the image-scan-dev-stack job.
-      TRIVY_SHA256: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -462,8 +528,8 @@ jobs:
   # third-party, dev-only and never shipped. Their findings clear only when the
   # upstream maintainers rebuild, and they change daily, so a blocking gate
   # would flap red and teach people to ignore red. Results go to code scanning
-  # (Security tab) and the job summary. The blocking `image-scan` job is
-  # reserved for the images we build ourselves (see docs/development.md).
+  # (Security tab) and the job summary. The blocking `image-scan` job covers
+  # the images we build ourselves (see docs/development.md).
   compose-images:
     name: compose-images
     needs: changes
@@ -508,9 +574,6 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.compose-images.outputs.matrix) }}
     env:
-      # Must match TRIVY_VERSION in the Makefile (and the sbom job).
-      TRIVY_VERSION: 0.77.0
-      TRIVY_SHA256: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
       IMAGE: ${{ matrix.image }}
       IMAGE_NAME: ${{ matrix.name }}
     steps:
@@ -559,7 +622,7 @@ jobs:
           github.actor != 'dependabot[bot]' &&
           (github.event_name != 'pull_request' ||
           github.event.pull_request.head.repo.full_name == github.repository)
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: ${{ runner.temp }}/result.sarif
           category: trivy-dev-stack/${{ matrix.name }}
