@@ -240,15 +240,15 @@ Status words:
 | #246 `claude/pa-isolation-fitness` | M18-3a, form templates and versions, storage only | REVIEW at 277a945d, session `session_01VEtrwoQnZvfrc6eiJr8qDR` | The API follows as its own PR. To decide there: only the contractor's project manager may manage templates today. |
 | #248 `claude/pa-ci-images` | P-KEYS part 2: key store in Helm and compose, backups, runbook | FIX, session `session_01VEtrwjVCMzr2NeFBti2MSt` | Reviewed at 2e221d25: Helm commands and the restart steps of the README fail as written; policy tests. Then part 3: the escrowed key set of ADR-0019 D5.2, scheduled backups, and hand unsealing or an automatic seal. **No client installation starts before part 2, none holds real data before part 3.** |
 | #243 `claude/pa-images-deploy` | M05-1a, site blockers | FIX, session `session_01VEtrwoHfgXRMepaaJaHqi6` | Reviewed at 02080265: a retry by an offline foreman, record type limits. Then M05-2a. |
-| #235 `claude/p3-money-guard-calendar` | M06-1a weather, draft migration | FIX, session `session_01VEtrwkW8CNZb6ShXjFguDm` |  |
+| #235 `claude/p3-money-guard-calendar` | M06-1a weather, draft migration | FIX, session `session_01VEtrwkW8CNZb6ShXjFguDm` | Its fix list is being worked on. Then the next M06 slice. |
 | #233 `claude/pa-attendance-staff` | A document render fails when it loses text or a glyph | FIX, session `session_01VEtrwkrbFzZmUVKtkGMEgH` | Do not merge 7f3ff55b, although it is green: footer and table header are not compared. Then the stamped review sheet. |
 | #250 `claude/p1-adr-devices-qr` | P-TMR2: lost access delays a timer, no late deemed outcome, draft migration | REVIEW at 453b3720, session `session_01VEtrwngCUxJYMWpcYXVXz7` | Then P-ENG2 2a, the decision route. |
 | Version stamp, replaces #210 | Client, version and commit on every log line | in-process agent of the leader | Its session has no cloud place. If the agent is lost, continue #210 from 692158eb. |
 | Background services part 3 | One scheduler, the sweeps, the republish command | in-process agent of the leader | No release goes out without the republish command. The demo needs a paid Render worker: ask the owner when it is needed. |
-| Number tokens LEVEL, YYYY, ZONE | Follow-up of #201 | building, session `session_01VEtrwnewaHQH6QpSsB34SK` |  |
-| M03-2, then P-NTF3 | Signing keys, then email | sent, waits for a cloud place, session `session_01VEtrwoDYPRN3DGujx3hLGU` |  |
-| People screens | Design of My Work, staff documents and attendance | sent, waits for a cloud place, session `session_01VEtrwjAzVG6oPJUNyJWEvU` |  |
-| Dashboard seed records | `docs/design/dashboards-and-reports.md` §11.8 | not started, session `session_01VEtrwo1qBYCnfUauqx8BGL` |  |
+| Number tokens LEVEL, YYYY, ZONE | Follow-up of #201 | building, session `session_01VEtrwnewaHQH6QpSsB34SK` | A new PR is expected. |
+| M03-2, then P-NTF3 | Signing keys, then email | sent, waits for a cloud place, session `session_01VEtrwoDYPRN3DGujx3hLGU` | M03-2 is on the critical path of the stamped review. |
+| People screens | Design of My Work, staff documents and attendance | sent, waits for a cloud place, session `session_01VEtrwjAzVG6oPJUNyJWEvU` | `docs/design/people-web.md` with mock-ups; a client or consultant sees counts only. |
+| Dashboard seed records | `docs/design/dashboards-and-reports.md` §11.8 | not started, session `session_01VEtrwo1qBYCnfUauqx8BGL` | The brief was sent at 08:40 UTC; check that it started. |
 | Idle sessions | none | no cloud place | `session_01VEtrwmHELibYzHxitvAMdF`, `session_01VEtrwnVfxnSCbKbNrHJkXL`. Not needed, tell them to stop if they start: `session_01VEtrwnXP9pJPt6oRE3sGp4`, `session_01VEtrwnZpFmHhVQ7CAHtEqg`. |
 | Merged this round | leader | #165, #197, #186, #162, #199, #185, #192, #195, #191, #202, #193, #194, #204, #203, #207, #200, #213, #154, #215, #198, #216, #217, #209, #212, #161, #205, #220, #222, #211, #219, #196, #229, #230, #223, #158, #231, #201, #232, #221, #234, #225, #236, #241, #238, #237, #242, #206, #239, #224, #247, #249 | Done. #122 and #208 are closed. |
 
