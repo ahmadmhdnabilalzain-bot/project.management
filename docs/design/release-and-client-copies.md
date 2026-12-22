@@ -5,10 +5,10 @@ Status: proposed design, no tooling yet. Sources: L-059, L-060, RULINGS §13, AD
 ## 1. Releases of the master
 
 - **Version.** `vMAJOR.MINOR.PATCH`. MAJOR needs a manual step, MINOR adds features or migrations, PATCH is a fix. One regular release a month; fixes any time.
-- **Cut.** One manual workflow on a green `main` commit. It builds the four images, pushes them to a private container registry, then creates the tag and release notes. Today CI builds images but publishes none.
+- **Cut.** One manual workflow on a green `main` commit. It builds the four images, pushes them to a private container registry, then creates the tag and release notes. CI publishes none today.
 - **Manifest** (`release.json`, attached to the release): version, commit, image digests, SBOM, first and last migration, `minUpgradeFrom`, `codeRollbackSafe`, new settings.
 - **Notes.** Changes from the commit messages, migrations, settings to add, and any step by hand.
-- Tags are never moved. A wrong release gets a new PATCH.
+- Tags never move; a wrong release gets a new PATCH.
 
 ## 2. A client copy
 
@@ -20,8 +20,8 @@ Status: proposed design, no tooling yet. Sources: L-059, L-060, RULINGS §13, AD
 | `client/code/**`: code for this client only, through the module registry | Yes, last resort |
 | Shared code, master migrations and their journal, CI, checks | **Never.** Fix it in the master and take a release |
 
-- **Client migrations** live in `client/migrations/`, with their own journal and history table, applied after the master's. They may create objects in a `client` schema only, never alter a master object, and pass the same isolation fitness tests. Master numbering therefore never collides.
-- **Drift check**, a step inside the required `governance` job: every path that differs from the base release tag must be under `client/`. It fails naming each file. It also compares the manifest's base release with the merged tag.
+- **Client migrations** live in `client/migrations/`, with their own journal and history table, applied after the master's. They may create objects in a `client` schema only, never alter a master object, and pass the same isolation fitness tests. 
+- **Drift check**, a step inside the required `governance` job: every path that differs from the base release tag must be under `client/`. It names each offending file and checks the manifest's base release against the merged tag.
 - This needs settings, theme and labels to be read from `client/`. That is a slice before the first copy.
 
 ## 3. Upgrades
@@ -34,7 +34,7 @@ Status: proposed design, no tooling yet. Sources: L-059, L-060, RULINGS §13, AD
    4. migrate (master, then client);
    5. start, then smoke test: health, version, sign-in, one read per enabled module, tenant isolation;
    6. record client, version, time and result.
-3. **Way back.** If `codeRollbackSafe` (expand, then contract: the old code runs on the new schema), redeploy the previous digests. If not, restore the backup into a **new** database and point the old release at it (ADR-0019 D2). Writes were stopped, so nothing is lost if the smoke test fails before reopening. After reopening, fix forward. Down migrations are not written.
+3. **Way back.** If `codeRollbackSafe` (expand, then contract: the old code runs on the new schema), redeploy the previous digests. If not, restore the backup into a **new** database and point the old release at it (ADR-0019 D2). Writes are stopped until the smoke test passes, so nothing is lost; after reopening, fix forward. Down migrations are not written.
 
 A release with a destructive migration is rehearsed on a restored copy of that client's data first.
 
@@ -72,9 +72,9 @@ Prices, read 2026-12-22: standard Linux 2-core is [$0.006 a minute](https://docs
 | 5 | 3,750 | $22.50 | $4.50 |
 | 15 | 5,250 | $31.50 | $13.50 |
 
-All fit in $50. Two things would not:
+All fit in $50. Two things would push past that or waste it:
 
-- **Today's build pace** (34 commits to `main` since 2026-12-20) in a private master would be over $100 a month. Keep the master public until the build slows (L-008 already says until finished).
+- **Today's build pace** (34 commits to `main` since 2026-12-20) in a private master would be over $100 a month. Keep the master public until the build slows (L-008).
 - **Schedules left on in copies:** the daily scan alone is $1.26 a month per repository, about $19 at 15 clients.
 
 **Switch off in copies:** the dev-stack scan, `images-weekly` (the master scans each release; rescan deployed digests from the master), CodeQL, Dependabot version updates and the SBOM job (the release carries it). Keep the eight required checks. Set a $50 spending limit with alerts.
