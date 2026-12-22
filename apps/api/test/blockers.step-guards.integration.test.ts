@@ -153,7 +153,9 @@ describe('who and when', () => {
   it('lets those who see a blocker on a removed location still move it', async () => {
     const building = await createNode(f.db.locations, ctxA, PROJECT_A1, f.towerA, 'building', 'B9');
     const blockerId = await raised({ locationId: building.id });
-    await f.db.adminExec(`update location_nodes set deleted_at = now() where id = $1`, [building.id]);
+    await f.db.adminExec(`update location_nodes set deleted_at = now() where id = $1`, [
+      building.id,
+    ]);
     const towerOnly = [role('project_manager', { locationPrefixes: [f.towerAPath] })];
 
     await expect(
