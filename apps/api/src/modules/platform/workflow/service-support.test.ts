@@ -23,4 +23,19 @@ describe('the state an audit entry hashes', () => {
     ]);
     expect(JSON.stringify(hashed)).not.toContain('grid');
   });
+
+  it('hashes stored text as it is, also text a later rule would refuse', async () => {
+    const flow = definition(serial(step('only')));
+    const opened = await start(flow);
+    const decided = await decide(opened.state, flow, 'only');
+    const stored = 'Old \u202E words ';
+    const state = {
+      ...decided.state,
+      decisions: decided.state.decisions.map((decision) => ({ ...decision, comment: stored })),
+    };
+
+    expect(summary(state)['comments']).toMatchObject([
+      { sha256: createHash('sha256').update(stored, 'utf8').digest('hex') },
+    ]);
+  });
 });

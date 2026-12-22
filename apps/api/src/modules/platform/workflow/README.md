@@ -180,7 +180,7 @@ Only `onClosed` is required. Every `onStepOpened` is followed by exactly one `on
 
 ## The comment of a decision
 
-`decide` takes `comment`. The engine requires it for `COMMENT_REQUIRED_OUTCOMES` (`@pm/contracts`), trims it, refuses a blank one, more than 4,000 characters or an amount, and stores it on the decision row, which nothing can change. `decisionComment` (`decision-comment.ts`) is the one function that trims and hashes it: use it for anything that binds the words, such as a signature seal. A module shows it with `decisionsOf(tx, instanceId)` after its own read check. It is free text: never log it, emit it or put it in an audit payload.
+`decide` takes `comment`. The engine requires it for `COMMENT_REQUIRED_OUTCOMES` (`@pm/contracts`), trims it, stores line breaks as `\n` in NFC, refuses one that shows nothing, a lone surrogate, a direction override, a control character other than line break and tab, more than 4,000 characters or an amount, and stores it on the decision row, which nothing can change. `decisionComment` (`decision-comment.ts`) is the one function that trims and hashes it: use it for anything that binds the words, such as a signature seal. A module shows it with `decisionsOf(tx, instanceId)` after its own read check. It is free text: never log it, emit it or put it in an audit payload.
 
 ## Decisions and their log
 

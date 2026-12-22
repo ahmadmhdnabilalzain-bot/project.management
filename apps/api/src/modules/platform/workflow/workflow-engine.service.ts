@@ -168,7 +168,7 @@ export class WorkflowEngineService {
       actorUserId: decision.actorId,
       organisationId: decision.actorOrganisationId,
       decidedAt: decision.decidedAt.toISOString(),
-      hasComment: decision.hasText,
+      hasComment: decision.comment !== null,
       comment: decision.comment,
     }));
   }

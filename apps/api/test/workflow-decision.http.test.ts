@@ -279,6 +279,9 @@ describe('POST a step decision with a comment', () => {
     ['a blank one', '  ', 400, 'VALIDATION_FAILED'],
     ['one over the limit', 'x'.repeat(4001), 400, 'VALIDATION_FAILED'],
     ['one that states an amount', 'Add AED 25,000.', 422, 'MONEY_IN_TEXT'],
+    ['one that shows nothing', '\u200B\u2060', 400, 'VALIDATION_FAILED'],
+    ['one with a direction override', 'Grid \u202E A', 400, 'VALIDATION_FAILED'],
+    ['one with a lone surrogate', 'Grid \uD800 A', 400, 'VALIDATION_FAILED'],
   ])('refuses %s', async (_case, comment, status, code) => {
     principal = reviewer;
     const open = await openStep();
