@@ -53,8 +53,8 @@ describe('a drawing with layers', () => {
         expect(shown(await render(file, 1)), name).toEqual([true, false, false, true, false]);
       }
     }
-    // Two layers, and the combination of layers that is off.
-    expect(hiddenLayers).toBe(3);
+    // The two layers of the file, not the stand-in for the combination that is off.
+    expect(hiddenLayers).toBe(2);
   });
 
   it('counts the other way round when all layers start off', async () => {
@@ -79,8 +79,25 @@ describe('a drawing with layers', () => {
     expect([...listed(config, 'ON'), ...listed(config, 'OFF')].sort()).toEqual(
       listed(properties, 'OCGs'),
     );
-    const text = Buffer.from(canonical).toString('latin1');
-    expect(text).not.toMatch(/\/Usage|\/Intent|\/OCMD|\/AS\b|\/Configs/);
+    // Object by object: the bytes of the file are compressed.
+    const entries = document.context
+      .enumerateIndirectObjects()
+      .flatMap(([, object]) => (object instanceof PDFDict ? [object] : []))
+      .flatMap((dict) => dict.entries().map(([key, value]) => `${String(key)} ${String(value)}`));
+    expect(entries.join('\n')).not.toMatch(/^\/(Usage|Intent|AS|Configs) | \/OCMD$/m);
+  });
+
+  it('says that something is hidden when only a combination of layers is', async () => {
+    const source = rawPdf(layered('', { 9: '<</Type/OCMD/OCGs[5 0 R]/P/AllOff>>' }));
+    const { hiddenLayers } = await harness.compositor.canonicalize(source);
+    expect(hiddenLayers).toBe(1);
+  });
+
+  it('refuses a listed layer that says it is something else', async () => {
+    const source = rawPdf(layered(CONFIG, { 5: '<</Type/Font/Name(Screen)>>' }));
+    await expect(harness.compositor.canonicalize(source)).rejects.toMatchObject({
+      code: 'SOURCE_UNSAFE_CONTENT',
+    });
   });
 
   it('refuses a visibility rule it cannot work out', async () => {

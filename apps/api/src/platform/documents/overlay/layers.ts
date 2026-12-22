@@ -129,7 +129,10 @@ function search(document: PDFDocument, object: PDFObject, found: Found): void {
   }
 }
 
-/** Returns how many layers the file opens with hidden. */
+/**
+ * Returns how many layers of the file it opens with hidden; at least one when only a combination
+ * of layers is hidden, so that the reviewer is still told that not all is shown.
+ */
 export function fixLayers(document: PDFDocument): number {
   const { context, catalog } = document;
   const properties = catalog.lookupMaybe(name('OCProperties'), PDFDict);
@@ -156,8 +159,11 @@ export function fixLayers(document: PDFDocument): number {
     }
     return ref;
   };
+  let combinationHidden = false;
   for (const { holder, key, membership } of found.memberships) {
-    holder.set(key, standIn(memberShown(document, membership, shown)));
+    const visible = memberShown(document, membership, shown);
+    combinationHidden ||= !visible;
+    holder.set(key, standIn(visible));
   }
 
   const on: PDFRef[] = [];
@@ -168,11 +174,12 @@ export function fixLayers(document: PDFDocument): number {
     dict.delete(name('Intent'));
     (shown(layer) ? on : off).push(layer);
   }
+  const hidden = off.length;
   for (const [visible, ref] of standIns) (visible ? on : off).push(ref);
   const all = [...on, ...off];
   catalog.set(
     name('OCProperties'),
     context.obj({ OCGs: all, D: { ON: on, OFF: off, Locked: all } }),
   );
-  return off.length;
+  return Math.max(hidden, combinationHidden ? 1 : 0);
 }

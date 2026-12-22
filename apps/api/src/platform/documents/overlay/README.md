@@ -22,6 +22,7 @@ M02-3a, printed by the renderer of ADR-0017) over it. Nothing calls it yet; the 
 | `balance.ts`        | Finds every content stream by the key it is used under, and checks and closes it.        |
 | `content-check.ts`  | What a content stream leaves open or restores without having saved it. Tokens only.      |
 | `inline-image.ts`   | Where an image written into a content stream ends.                                       |
+| `pdf-keys.ts`       | The names of the format that may appear in a log.                                        |
 | `inline-entries.ts` | The entries such an image may have, and their forms.                                     |
 | `syntax.ts`         | Characters, strings and values of a content stream.                                      |
 | `page-tree.ts`      | Accepts a page tree only when every reader sees the same pages.                          |
@@ -88,8 +89,9 @@ larger than 256 MiB is refused.
   signalling others run by the same user.
 - Layer buttons of a viewer do nothing on a canonical copy: a hidden layer cannot be shown there.
   The upload is kept for that.
-- An image written into a content stream is refused only when its entries can be read two ways
-  or its end cannot be found.
+- An image written into a content stream is refused when its entries can be read two ways: parameters
+  that do not stand one for one beside their filters, or unpacked data whose length is not said and
+  cannot be worked out. We have no evidence that drawing tools write either.
 - Nothing limits how many files run at once. The calling job must.
 
 ## Measured (4 vCPU)
@@ -112,15 +114,15 @@ The time grows with the number of drawing instructions, not with the size of ima
 
 `errors.ts` holds each code with what the person is told to do.
 
-| Code                                                 | Meaning                                                    |
-| ---------------------------------------------------- | ---------------------------------------------------------- |
-| `SOURCE_UNREADABLE`, `SOURCE_ENCRYPTED`              | Not a readable PDF, or protected.                          |
-| `SOURCE_DAMAGED`                                     | qpdf could not read all of it without repairing.           |
-| `SOURCE_UNFLATTENABLE`                               | Annotations or fields that only their own program draws.   |
-| `SOURCE_UNSAFE_CONTENT`                              | Drawing instructions that could reach past the drawing.    |
-| `SOURCE_UNKNOWN_CONTENT`                             | A kind of content we do not know; the cause names the key. |
-| `SOURCE_UNSUPPORTED_PAGE`                            | An odd page angle, or a crop box off the sheet.            |
-| `INTERRUPTED`                                        | Stopped from outside, as at a shutdown. Try again.         |
-| `TIME_LIMIT`, `MEMORY_LIMIT`                         | Too heavy or hostile.                                      |
-| `NOT_CANONICAL`, `OVERLAY_UNUSABLE`, `PAGE_MISMATCH` | A defect of ours.                                          |
-| `FAILED`                                             | A process died for another reason; the cause says how.     |
+| Code                                                 | Meaning                                                         |
+| ---------------------------------------------------- | --------------------------------------------------------------- |
+| `SOURCE_UNREADABLE`, `SOURCE_ENCRYPTED`              | Not a readable PDF, or protected.                               |
+| `SOURCE_DAMAGED`                                     | qpdf could not read all of it without repairing.                |
+| `SOURCE_UNFLATTENABLE`                               | Annotations or fields that only their own program draws.        |
+| `SOURCE_UNSAFE_CONTENT`                              | Drawing instructions that could reach past the drawing.         |
+| `SOURCE_UNKNOWN_CONTENT`                             | A kind of content we do not know; a key of the format is named. |
+| `SOURCE_UNSUPPORTED_PAGE`                            | An odd page angle, or a crop box off the sheet.                 |
+| `INTERRUPTED`                                        | Stopped from outside, as at a shutdown. Try again.              |
+| `TIME_LIMIT`, `MEMORY_LIMIT`                         | Too heavy or hostile.                                           |
+| `NOT_CANONICAL`, `OVERLAY_UNUSABLE`, `PAGE_MISMATCH` | A defect of ours.                                               |
+| `FAILED`                                             | A process died for another reason; the cause says how.          |
