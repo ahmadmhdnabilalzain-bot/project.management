@@ -621,8 +621,8 @@ A **party class** is the ceiling column in 3.4.1. A **party type** is the specif
 | Party type | Tier | Class | Narrowing of the class ceiling | Attribute |
 | --- | --- | --- | --- | --- |
 | `developer` | ownership | `developer` | none. Default type of the class | |
-| `pmc` | ownership | `developer` | none in the ceiling. What it may approve is limited by its delegation record (`contract_party` delegation, section 4.6) | |
-| `cost_consultant` | ownership | `developer` | limited to `document`, `correspondence`, `meeting`, `minutes`, `meeting_action`, `report`, `ball_in_court`, `dashboard` and view-only `submittal`, `rfi`, and `deviation` (view, and create for `sample_mismatch` only). Commercial access comes from contract roles (section 4.6) | |
+| `pmc` | ownership | `developer` | none in the ceiling, except that it never holds `contract:view_value`. What it may approve is limited by its delegation record (`contract_party` delegation, section 4.6) | |
+| `cost_consultant` | ownership | `developer` | limited to `document`, `correspondence`, `meeting`, `minutes`, `meeting_action`, `report`, `ball_in_court`, `dashboard` and view-only `submittal`, `rfi`, and `deviation` (view, and create for `sample_mismatch` only). Never holds `contract:view_value`. Commercial access comes from contract roles (section 4.6) | |
 | `lead_consultant` | consultancy | `consultant` | none. Default type of the class. Keeps `noc:create`, `noc:edit`, `noc:submit` | |
 | `mep_consultant` | consultancy | `consultant` | none. Appointed directly by the owner under a parentless `consultancy` contract (L-045). Keeps `noc:create`, `noc:edit`, `noc:submit` | |
 | `design_subconsultant` | consultancy | `consultant` | removes `drawing:publish`, `drawing:manage_register`, `transmittal:void`, `rfi:close`, `noc:create`, `noc:edit`, `noc:submit`. Appointed by the lead consultant or by the main contractor (R-69): the ceiling is the same either way | `specialism`: `architecture`, `structural`, `geotechnical`, `mep`, `facade`, `acoustic`, `vertical_transport`, `fire_life_safety`, `sustainability`, `bim`, `landscape`, `interior_design`, `traffic`, `surveying` |

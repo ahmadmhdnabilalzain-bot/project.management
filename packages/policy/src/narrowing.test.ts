@@ -37,7 +37,10 @@ describe('party classes are data (L-038)', () => {
 describe('party type narrowing hook', () => {
   const mockNarrowing = (entry: { class: string; permissions: string[] }) => {
     vi.resetModules();
-    vi.doMock('./party-narrowing.js', () => ({ PARTY_TYPE_NARROWING: { narrow: entry } }));
+    vi.doMock('./party-narrowing.js', () => ({
+      PARTY_TYPE_NARROWING: { narrow: entry },
+      PARTY_TYPE_EXCLUSIONS: {},
+    }));
   };
   const p = principal([assignment('site_engineer')], 'contractor', { partyTypeId: 'narrow' });
 

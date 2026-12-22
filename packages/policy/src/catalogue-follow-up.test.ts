@@ -3,6 +3,7 @@ import { exceedsPartyCeiling } from './decision-rules.js';
 import { principal } from './fixtures.js';
 import { PARTY_CEILINGS, PERMISSIONS, type Permission } from './generated/catalogue.js';
 import { ROLE_GRANTS, ROLE_IDS } from './generated/role-grants.js';
+import { PARTY_TYPE_EXCLUSIONS } from './party-narrowing.js';
 import type { RoleDefinition } from './types.js';
 
 const holdersOf = (permission: string) =>
@@ -92,5 +93,54 @@ describe('a host-tenant role that is not built in keeps the party ceiling', () =
         exceedsPartyCeiling(host, ROLE_GRANTS.tenant_admin, permission),
       ),
     ).toEqual([]);
+  });
+});
+
+// Ruling on CAT-CON-1: amounts go to the developer and main contractor classes only, never to a
+// consultant. The ceiling enforces it, because a role name says nothing about who holds it.
+describe('the contract value never reaches a consultant', () => {
+  const VALUE = 'contract:view_value' as Permission;
+  const custom: RoleDefinition = {
+    id: 'custom_commercial',
+    name: 'Custom',
+    parties: ['any', 'host_tenant'],
+    abac: [],
+    permissions: [VALUE],
+    conditions: {},
+  };
+  const roles = (): RoleDefinition[] => [
+    ROLE_GRANTS.project_manager,
+    ROLE_GRANTS.quantity_surveyor,
+    custom,
+  ];
+  const denied = (p: ReturnType<typeof principal>) =>
+    roles().map((role) => exceedsPartyCeiling(p, role, VALUE));
+
+  it.each([false, true])('denies the consultant class (host: %s)', (hostTenant) => {
+    expect(denied(principal([], 'consultant', { hostTenant }))).toEqual([true, true, true]);
+  });
+
+  // PMC and cost consultant are consultants that sit in the developer class (spec 01 3.7).
+  it.each(['pmc', 'cost_consultant'])('denies the %s party type, host or not', (partyTypeId) => {
+    for (const hostTenant of [false, true]) {
+      expect(denied(principal([], 'developer', { partyTypeId, hostTenant }))).toEqual([
+        true,
+        true,
+        true,
+      ]);
+    }
+  });
+
+  it.each(['developer', 'contractor'] as const)('allows the %s class', (party) => {
+    expect(denied(principal([], party))).toEqual([false, false, false]);
+  });
+
+  it.each(['subcontractor', 'supplier'] as const)('denies the %s class', (party) => {
+    expect(denied(principal([], party))).toEqual([true, true, true]);
+  });
+
+  // The exclusion must not depend on the narrowing table, which is still empty.
+  it('names the excluded party types apart from the narrowing table', () => {
+    expect(PARTY_TYPE_EXCLUSIONS).toEqual({ pmc: [VALUE], cost_consultant: [VALUE] });
   });
 });

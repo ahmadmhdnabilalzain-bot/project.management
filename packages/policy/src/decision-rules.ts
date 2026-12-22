@@ -5,7 +5,7 @@ import {
   PERMISSIONS,
   type Permission,
 } from './generated/catalogue.js';
-import { PARTY_TYPE_NARROWING } from './party-narrowing.js';
+import { PARTY_TYPE_EXCLUSIONS, PARTY_TYPE_NARROWING } from './party-narrowing.js';
 import { ROLE_GRANTS } from './generated/role-grants.js';
 import { type Principal, ReasonCode, type ResourceContext, type RoleAssignment } from './model.js';
 import { isWithinPrefix } from './location.js';
@@ -93,7 +93,14 @@ export function exceedsPartyCeiling(
   const ceilings: Readonly<Record<string, readonly string[]>> = PARTY_CEILINGS;
   if (!Object.hasOwn(ceilings, principal.partyType)) return false;
   if (!(ceilings[principal.partyType]?.includes(permission) ?? false)) return true;
+  if (isExcludedForPartyType(principal, permission)) return true;
   return exceedsPartyTypeNarrowing(principal, permission);
+}
+
+function isExcludedForPartyType(principal: Principal, permission: Permission): boolean {
+  const id = principal.partyTypeId;
+  if (id === undefined || !Object.hasOwn(PARTY_TYPE_EXCLUSIONS, id)) return false;
+  return PARTY_TYPE_EXCLUSIONS[id]?.includes(permission) ?? false;
 }
 
 /** A party type only narrows its class ceiling. Unknown ids and class mismatches fail closed. */
