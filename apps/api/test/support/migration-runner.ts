@@ -19,7 +19,7 @@ export interface RunnerResult {
 
 export interface Runner {
   /** `preload` is module source imported before the runner, to force a failure it cannot reach. */
-  run(databaseUrl: string, preload?: string): Promise<RunnerResult>;
+  run(databaseUrl: string, preload?: string, env?: NodeJS.ProcessEnv): Promise<RunnerResult>;
   remove(): void;
 }
 
@@ -47,7 +47,7 @@ export function prepareRunner(migrations?: readonly string[]): Runner {
     );
   }
   return {
-    run: (databaseUrl, preload) =>
+    run: (databaseUrl, preload, env = {}) =>
       new Promise((resolve) => {
         const nodeArgs: string[] = [];
         if (preload !== undefined) {
@@ -59,7 +59,7 @@ export function prepareRunner(migrations?: readonly string[]): Runner {
           [...nodeArgs, 'migrate.mjs'],
           {
             cwd: directory,
-            env: { PATH: process.env['PATH'], DATABASE_MIGRATION_URL: databaseUrl },
+            env: { ...env, PATH: process.env['PATH'], DATABASE_MIGRATION_URL: databaseUrl },
           },
           (error, stdout, stderr) => {
             const lines = stdout

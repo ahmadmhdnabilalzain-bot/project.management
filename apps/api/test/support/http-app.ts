@@ -13,6 +13,7 @@ import { SESSION_KEY_PROVIDER } from '../../src/modules/auth-session/ports/sessi
 import { SESSION_STORE } from '../../src/modules/auth-session/ports/session-store.port.js';
 import type { PrincipalRequest } from '../../src/platform/authz/request-principal.js';
 import { Database } from '../../src/platform/database/database.js';
+import { InstallationMonitor } from '../../src/platform/installation/index.js';
 import { TEST_INSTALLATION } from './installation-identity.js';
 
 const baseEnvironment = {
@@ -71,6 +72,7 @@ export async function startApp(options: {
     ...options.environment,
   });
   const databaseStub = {
+    installation: new InstallationMonitor(() => Promise.resolve()),
     ping: () =>
       options.databaseUp ? Promise.resolve() : Promise.reject(new Error('connection refused')),
   };

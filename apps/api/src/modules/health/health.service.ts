@@ -24,10 +24,15 @@ export class HealthService {
       this.repository.checkDatabase(),
       this.repository.checkKeyStore(),
     ]);
+    const installation = this.repository.installationStatus();
     const ready = database === 'up' && keyStore !== 'down';
     return {
       status: ready ? 'ready' : 'not_ready',
-      checks: { database, ...(keyStore === undefined ? {} : { keyStore }) },
+      checks: {
+        database,
+        ...(keyStore === undefined ? {} : { keyStore }),
+        ...(installation === undefined ? {} : { installation }),
+      },
     };
   }
 }

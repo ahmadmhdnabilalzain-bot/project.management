@@ -14,6 +14,8 @@ export const readinessResponseSchema = z.object({
   status: z.enum(['ready', 'not_ready']),
   checks: z.object({
     database: dependencyStatusSchema,
+    /** Only where the one-tenant rule is checked (L-059). `down` leaves the status `ready`. */
+    installation: dependencyStatusSchema.optional(),
     /** Present where a key provider uses the key store: down when unreachable, sealed or refused. */
     keyStore: dependencyStatusSchema.optional(),
   }),
