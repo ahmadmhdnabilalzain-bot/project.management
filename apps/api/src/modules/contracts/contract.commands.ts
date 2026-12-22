@@ -21,6 +21,7 @@ import {
   parseIdempotencyKey,
   type StoredResponse,
 } from '../../platform/idempotency/index.js';
+import { servedPath } from '../../platform/http/api-prefix.js';
 import type { ContractCaller } from './contract-caller.js';
 import type { ContractDates } from './contract-dates.service.js';
 import type { ContractDecisions } from './contract-decisions.js';
@@ -139,4 +140,4 @@ interface Created {
 }
 
 const contractPath = (projectId: string, contractId: string): string =>
-  `/api/v1/projects/${projectId}/contracts/${contractId}`;
+  servedPath(`/v1/projects/${projectId}/contracts/${contractId}`);

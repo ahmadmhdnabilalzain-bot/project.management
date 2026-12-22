@@ -200,6 +200,16 @@ describe('recording and correcting the completion date', () => {
     expect([201, 409]).toContain(response.statusCode);
   });
 
+  it('takes an extension back with zero days, and no further', async () => {
+    const id = await recorded();
+    await extend(id, 30);
+    const below = await append(id, correction('2027-06-29', 2, 2));
+    expect([below.statusCode, code(below)]).toEqual([422, 'CONTRACT_DATE_CORRECTION_INVALID']);
+    const back = await append(id, correction('2027-06-30', 2, 2));
+    expect(back.statusCode, back.body).toBe(201);
+    expect((await read(id)).currentCompletionDate).toBe('2027-06-30');
+  });
+
   it('corrects no correction', async () => {
     const id = await recorded();
     await append(id, correction('2027-07-10'));

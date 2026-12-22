@@ -55,7 +55,8 @@ Step 6, the demo seed and its end-to-end test, is a PR of its own.
   accepted extension (`corrects_seq`, never another correction) and states the date that entry
   should have given (`date_stated`). The accepted days of later entries are added on top again, and
   a correction of the first date also replaces the original date. `date_after` is the date that
-  follows, and every row is kept. To correct the same entry again, name it again.
+  follows, and every row is kept. To correct the same entry again, name it again. A corrected
+  extension may end at zero days (taken back), never below.
 - **A correction sends back `lastSeq`,** the number of the latest entry it read. It is compared
   under the ledger's lock, and a difference answers `409 STALE_VERSION`, so an extension accepted
   in between is never lost. `appendAccepted` takes only that lock and leaves the contract's version

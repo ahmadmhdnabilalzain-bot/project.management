@@ -27,6 +27,8 @@ export interface LedgerDates {
   /** `null` before the first date. */
   readonly initial: string | null;
   readonly current: string | null;
+  /** The accepted days of each extension, after corrections, by its entry number. */
+  readonly accepted: ReadonlyMap<number, number>;
 }
 
 export function ledgerDates(entries: readonly LedgerEntry[]): LedgerDates {
@@ -46,5 +48,5 @@ export function ledgerDates(entries: readonly LedgerEntry[]): LedgerDates {
     }
   }
   const current = initial === null ? null : addDays(initial, acceptedBefore(Infinity));
-  return { initial, current };
+  return { initial, current, accepted };
 }

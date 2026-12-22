@@ -192,10 +192,17 @@ function entryFor(rows: readonly ContractDateRow[], input: AppendContractDate): 
     );
   }
   const { lastSeq, ...correction } = input;
-  const { current } = ledgerDates([
+  const { current, accepted } = ledgerDates([
     ...rows,
     { ...correction, seq: lastSeq + 1, dateStated: input.dateAfter, daysDelta: 0 },
   ]);
+  // Zero days takes back an extension entered by mistake; less than zero is no extension.
+  if ((accepted.get(input.correctsSeq) ?? 0) < 0) {
+    throw refused(
+      CONTRACT_PROBLEM_CODES.contractDateCorrectionInvalid,
+      'A corrected extension does not end before the date it extended.',
+    );
+  }
   if (current === null || current < CONTRACT_DATE_MIN || current > CONTRACT_DATE_MAX) {
     throw outOfRange();
   }
