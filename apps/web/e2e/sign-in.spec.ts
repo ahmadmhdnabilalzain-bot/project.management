@@ -46,8 +46,8 @@ test('a person of two companies chooses one, then picks a project', async ({ pag
   await page.getByRole('button', { name: 'Marina Tower' }).click();
 
   await expect(page.getByRole('heading', { level: 1, name: 'Marina Tower' })).toBeVisible();
-  await page.getByRole('navigation').getByRole('link', { name: 'Document control' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Document control' })).toBeVisible();
+  await page.getByRole('navigation').getByRole('link', { name: 'Drawings' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Drawings' })).toBeVisible();
   expect(server.changes).toEqual([{ path: '/auth/organisation', csrf: '1' }]);
 });
 

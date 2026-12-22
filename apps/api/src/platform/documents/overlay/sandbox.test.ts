@@ -1,12 +1,14 @@
-import { fork } from 'node:child_process';
-import { mkdtemp, stat, utimes } from 'node:fs/promises';
+import { execFileSync, fork } from 'node:child_process';
+import { mkdtemp, stat, utimes, writeFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { PDFName } from '@cantoo/pdf-lib';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { addStandIn, buildCompositor } from '../../../../test/support/overlay-build.js';
 import { overlayPdf, seenText, sourcePdf } from '../../../../test/support/overlay-fixtures.js';
+import { permissionFlags } from './permissions.js';
 import { createOverlayCompositor, type OverlayCompositor } from './sandbox.js';
 import { ABANDONED_AFTER_MS } from './workspace.js';
 
@@ -115,6 +117,27 @@ describe('the overlay compositor process', () => {
     await expect(fixture('terminated').pageFrames(new Uint8Array())).rejects.toMatchObject({
       code: 'INTERRUPTED',
     });
+  });
+
+  it('bounds what the child itself sends back', async () => {
+    const entry = await buildCompositor('sandbox-test');
+    const rewritten = join(await mkdtemp(join(tmpdir(), 'overlay-bound-')), 'in.pdf');
+    await writeFile(rewritten, await onePage());
+    const xref = join(dirname(rewritten), 'xref.txt');
+    await writeFile(
+      xref,
+      execFileSync('qpdf', ['--show-xref', '--show-object=trailer', rewritten]),
+    );
+    const child = fork(fileURLToPath(entry), {
+      env: {},
+      execArgv: permissionFlags(entry, [rewritten, xref]),
+      serialization: 'advanced',
+      stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+    });
+    const limits = { timeoutMs: 20_000, maxMemoryBytes: 400 * MiB, maxOutputBytes: 10 };
+    const answer = new Promise((resolve) => child.once('message', resolve));
+    child.send({ kind: 'flatten', rewritten, upload: rewritten, xref, ...limits });
+    expect(await answer).toMatchObject({ ok: false, code: 'MEMORY_LIMIT' });
   });
 
   it('returns no file larger than the caller said it can hold', async () => {

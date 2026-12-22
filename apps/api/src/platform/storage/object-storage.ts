@@ -62,6 +62,12 @@ export interface ObjectDigest {
   readonly sha256: string;
 }
 
+export interface PutInput {
+  readonly key: string;
+  readonly contentType: string;
+  readonly body: Uint8Array;
+}
+
 export interface ListInput {
   readonly prefix: string;
   /** Returns only keys that sort after this one. */
@@ -93,6 +99,11 @@ export abstract class ObjectStorage {
   abstract digest(input: DigestInput): Promise<ObjectDigest>;
   /** Idempotent: deleting a missing object succeeds. */
   abstract delete(key: string): Promise<void>;
+  /**
+   * Stores bytes this process made itself; an upload goes through {@link presignPut}. It
+   * OVERWRITES, so a job that runs again writes the same object.
+   */
+  abstract put(input: PutInput): Promise<void>;
   /**
    * The whole object, for in-process scanning. Refuses an object larger than `maxBytes` with
    * {@link ObjectTooLargeError} before reading it, so one big file cannot exhaust memory.

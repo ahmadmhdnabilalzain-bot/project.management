@@ -231,7 +231,7 @@ describe('a project', () => {
 
     const menu = await screen.findByRole('navigation', { name: 'Main navigation' });
     expect(await within(menu).findByRole('link', { name: 'Quality' })).toBeInTheDocument();
-    expect(within(menu).queryByRole('link', { name: 'Document control' })).not.toBeInTheDocument();
+    expect(within(menu).queryByRole('link', { name: 'Drawings' })).not.toBeInTheDocument();
   });
 
   it('is_not_found_when_the_person_has_no_seat_on_it', async () => {

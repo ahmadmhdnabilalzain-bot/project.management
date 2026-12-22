@@ -10,6 +10,7 @@ export const WORKFLOW_RULES = {
   segregationOfDuties: 'SEGREGATION_OF_DUTIES',
   outcomeNotAllowed: 'OUTCOME_NOT_ALLOWED',
   signatureRequired: 'SIGNATURE_REQUIRED',
+  commentRequired: 'DECISION_COMMENT_REQUIRED',
   recallNotAllowed: 'RECALL_NOT_ALLOWED',
   templateInvalid: 'TEMPLATE_INVALID',
   noApplicableStep: 'NO_APPLICABLE_STEP',
@@ -52,6 +53,10 @@ const RULE_PROBLEMS = {
   },
   [WORKFLOW_RULES.signatureRequired]: {
     code: PROBLEM_CODES.signatureRequired,
+    status: HTTP_UNPROCESSABLE,
+  },
+  [WORKFLOW_RULES.commentRequired]: {
+    code: PROBLEM_CODES.decisionCommentRequired,
     status: HTTP_UNPROCESSABLE,
   },
   [WORKFLOW_RULES.recallNotAllowed]: {

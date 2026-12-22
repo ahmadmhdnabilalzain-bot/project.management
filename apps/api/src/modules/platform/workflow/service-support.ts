@@ -1,3 +1,4 @@
+import { sha256Hex } from '../../../platform/audit/canonical-json.js';
 import { sql } from 'drizzle-orm';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { EventActor } from '../../../platform/events/outbox.js';
@@ -12,6 +13,9 @@ import type { ActorContext } from './ports.js';
 /** What an audit entry hashes: ids and counters only, never facts. */
 export function summary(state: WorkflowState): Record<string, unknown> {
   return {
+    comments: state.decisions.flatMap(({ id, comment }) =>
+      comment === null ? [] : [{ id, sha256: sha256Hex(comment) }],
+    ),
     status: state.status,
     cycle: state.cycle,
     rowVersion: state.rowVersion,
