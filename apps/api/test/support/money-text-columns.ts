@@ -74,6 +74,14 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'project_stage_transitions.reason': { guardedBy: 'ProjectStages.open and reopenDesign' },
   'project_stage_transitions.reason_code': { notFreeText: 'A closed list (CHECK constraint).' },
   'project_stage_transitions.to_stage': { notFreeText: 'One of the six stages (CHECK).' },
+  'responsibility_rows.kind': { notFreeText: 'A closed list (CHECK constraint).' },
+  'responsibility_rows.note': {
+    guardedBy: 'ResponsibilityService.create and change: MoneyGuard.checkAll',
+  },
+  'responsibility_rows.retired_reason': {
+    guardedBy: 'ResponsibilityService.retire: MoneyGuard.checkAll',
+  },
+  'responsibility_rows.status': { notFreeText: 'A closed list (CHECK constraint).' },
   'record_number_counter.scope_key': {
     notFreeText: 'Built by the numbering service from validated codes.',
   },

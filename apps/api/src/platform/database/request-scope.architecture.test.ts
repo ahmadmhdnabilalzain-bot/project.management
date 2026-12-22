@@ -53,6 +53,10 @@ const WITH_SCOPE_CALLERS = [
   'platform/project-stages/project-stage.service.ts',
   // One person's feed: binds the principal's organisation and own user key (see below).
   'modules/platform/notifications/feed/notification-feed.ts',
+  // Demo provisioning binds the demo project and the main contractor, nothing from a request.
+  'modules/platform/responsibility/demo-seed.ts',
+  // The matrix: tenant and project of the route and the organisation of the principal.
+  'modules/platform/responsibility/responsibility.controller.ts',
   'modules/platform/workflow/timer-sweeper.ts',
   // Progress: tenant and project of the route, no party binding (its tables are project scoped).
   // Reads the caller's participation and the leaf's attributes for the route guard.
@@ -86,6 +90,10 @@ const PARTY_BINDING_FILES = [
   'modules/attendance-devices/attendance-device.service.ts',
   // Binds the organisation of the principal the factory built, never one from the request.
   'modules/blockers/blocker.controller.ts',
+  // The matrix binds the tenant and project of the route and the organisation of the principal.
+  'modules/platform/responsibility/responsibility.controller.ts',
+  // Binds the demo main contractor the provisioning caller names.
+  'modules/platform/responsibility/demo-seed.ts',
   // Binds the organisation and user of the authenticated principal, nothing from the request.
   'modules/platform/notifications/feed/notification-feed.ts',
   // Names the columns it compares with the setting; binds nothing.

@@ -45,6 +45,14 @@ export const PROBLEM_CODES = {
   deviceRevoked: 'DEVICE_REVOKED',
   /** A record-only blocking party has no main contractor to act for it (blocker register). */
   blockerProxyRequired: 'BLOCKER_PROXY_REQUIRED',
+  /** 422: a raise names no holder and the responsibility matrix suggests none. */
+  blockerHolderUnresolved: 'BLOCKER_HOLDER_UNRESOLVED',
+  /** 422: the matrix names several companies equally; the raiser must choose. */
+  blockerHolderAmbiguous: 'BLOCKER_HOLDER_AMBIGUOUS',
+  /** 422: an active matrix row already covers this kind, scope and zone. */
+  responsibilityScopeTaken: 'RESPONSIBILITY_SCOPE_TAKEN',
+  /** 422: a retired matrix row cannot be changed or retired again. */
+  responsibilityRowRetired: 'RESPONSIBILITY_ROW_RETIRED',
   /** 401: no or invalid credentials. */
   unauthorized: 'UNAUTHORIZED',
   /**
