@@ -1,5 +1,6 @@
 import type { ProductModuleId } from '@pm/contracts';
-import { createRoute, Outlet, type AnyRoute, type LazyRoute } from '@tanstack/react-router';
+import { createRoute, type AnyRoute, type LazyRoute } from '@tanstack/react-router';
+import { ProjectHomePage, ProjectLayout } from './project-layout';
 
 /**
  * One feature's route, declared in `features/<name>/route-entry.ts` as `export const routeEntry`.
@@ -61,14 +62,24 @@ function assertValid(entries: readonly RouteEntry[]): void {
 
 /**
  * Attaches the entries under the root: app routes directly, project routes inside the project
- * group. The group is a layout with no page of its own.
+ * group. The group loads the project and shows its front page at its own address.
  */
-export function buildFeatureRoutes(rootRoute: AnyRoute, entries: readonly RouteEntry[]): AnyRoute {
+export function buildFeatureRoutes(
+  rootRoute: AnyRoute,
+  entries: readonly RouteEntry[],
+  /** Routes of the app itself that belong to no feature, such as the public sign-in pages. */
+  extraRoutes: readonly AnyRoute[] = [],
+): AnyRoute {
   assertValid(entries);
   const projectGroup = createRoute({
     getParentRoute: () => rootRoute,
     path: PROJECT_GROUP_PATH,
-    component: Outlet,
+    component: ProjectLayout,
+  });
+  const projectHome = createRoute({
+    getParentRoute: () => projectGroup,
+    path: '/',
+    component: ProjectHomePage,
   });
   const appRoutes = entries
     .filter((entry) => entry.scope === 'app')
@@ -88,5 +99,9 @@ export function buildFeatureRoutes(rootRoute: AnyRoute, entries: readonly RouteE
         staticData: { moduleId: entry.moduleId },
       }).lazy(entry.load),
     );
-  return rootRoute.addChildren([...appRoutes, projectGroup.addChildren(projectRoutes)]);
+  return rootRoute.addChildren([
+    ...extraRoutes,
+    ...appRoutes,
+    projectGroup.addChildren([projectHome, ...projectRoutes]),
+  ]);
 }

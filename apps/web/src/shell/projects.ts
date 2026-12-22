@@ -1,3 +1,6 @@
+import { useProjectListQuery } from '../api/projects';
+import { useSignedInUser } from '../features/auth/session-context';
+
 export interface Project {
   readonly id: string;
   readonly name: string;
@@ -13,12 +16,13 @@ export interface ProjectsResult {
   readonly error?: unknown;
 }
 
-const NO_PROJECTS: ProjectsResult = { projects: [], isLoading: false };
-
-/**
- * The port the shell reads projects through. The projects module (spec 01) is not built
- * yet, so this returns an empty list; that module replaces this body and nothing else changes.
- */
+/** The projects of the signed-in person, as the shell reads them. */
 export function useProjects(): ProjectsResult {
-  return NO_PROJECTS;
+  const user = useSignedInUser();
+  const query = useProjectListQuery(user.organisationId);
+  return {
+    projects: (query.data ?? []).map(({ projectId, name }) => ({ id: projectId, name })),
+    isLoading: query.isPending,
+    ...(query.error ? { error: query.error } : {}),
+  };
 }

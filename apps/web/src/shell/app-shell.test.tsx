@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { LANGUAGE_STORAGE_KEY } from '../i18n/language-preference';
 import type { Language } from '../i18n/resources';
 import { seriousViolations } from '../test/axe';
-import { fakeAuth, renderApp } from '../test/render-app';
+import { renderApp } from '../test/render-app';
 
 describe.each([
   { language: 'en', dir: 'ltr' },
@@ -106,8 +106,7 @@ describe('language switch', () => {
 
 describe('user menu', () => {
   it('opens_closes_with_escape_returning_focus_and_signs_out', async () => {
-    const auth = fakeAuth();
-    await renderApp({ auth });
+    const { api, assign } = await renderApp();
     const trigger = await screen.findByRole('button', { name: /Account menu for Dev User/ });
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
 
@@ -119,7 +118,10 @@ describe('user menu', () => {
 
     await userEvent.click(trigger);
     await userEvent.click(screen.getByRole('button', { name: 'Sign out' }));
-    expect(auth.signoutRedirect).toHaveBeenCalledTimes(1);
+    await waitFor(() => {
+      expect(assign).toHaveBeenCalledWith('/signed-out');
+    });
+    expect(api.call.mock.calls.map(([route]) => route.operationId)).toContain('logout');
   });
 
   it('closes_when_the_user_clicks_elsewhere', async () => {

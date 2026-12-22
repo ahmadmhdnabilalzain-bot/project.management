@@ -1,0 +1,105 @@
+import {
+  chooseOrganisationRoute,
+  getProjectRoute,
+  listProjectsRoute,
+  logoutRoute,
+  sessionRoute,
+  type RouteContract,
+  type SessionProject,
+} from '@pm/contracts';
+import { vi } from 'vitest';
+import type { ApiClient, CallOptions } from '../api/client';
+import { ApiError } from '../api/errors';
+import type { SignedInUser } from '../features/auth/session';
+
+/** Synthetic people and places only. */
+export const TEST_ORGANISATION_ID = '0190c7a1-0000-7000-8000-00000000000a';
+export const OTHER_ORGANISATION_ID = '0190c7a1-0000-7000-8000-00000000000b';
+export const TEST_PROJECT: SessionProject = {
+  projectId: '0190c7a1-0000-7000-8000-0000000000f1',
+  name: 'Marina Tower',
+  partyType: 'main_contractor',
+  suspended: false,
+};
+
+export function testUser(changes: Partial<SignedInUser> = {}): SignedInUser {
+  return {
+    identityId: '0190c7a1-0000-7000-8000-000000000001',
+    activeTenantId: '0190c7a1-0000-7000-8000-000000000002',
+    userId: '0190c7a1-0000-7000-8000-000000000003',
+    displayName: 'Dev User',
+    locale: 'en',
+    organisations: [{ organisationId: TEST_ORGANISATION_ID, name: 'Gulf Build' }],
+    organisationId: TEST_ORGANISATION_ID,
+    ...changes,
+  };
+}
+
+export function refusal(status: number, code: string, operation: string): ApiError {
+  return new ApiError({
+    code,
+    status,
+    operation,
+    requestId: 'req-test',
+    message: `Refused with ${status}.`,
+  });
+}
+
+export interface FakeServer {
+  /** `null`: no session. `'revoked'`: the server ended it. An error: the call fails. */
+  user?: SignedInUser | null | 'revoked' | Error;
+  projects?: readonly SessionProject[];
+  /** What the server grants on any listed project. */
+  permissions?: readonly string[];
+}
+
+const ok = <T>(data: T) => Promise.resolve({ status: 200, data });
+
+/**
+ * A stand-in for the sign-in and project routes, at the client's edge. Every other route goes to
+ * `rest`. Its answers follow the contracts of `@pm/contracts`.
+ */
+export function createFakeApi(server: FakeServer, rest: ApiClient) {
+  const state = {
+    user: server.user === undefined ? testUser() : server.user,
+    projects: server.projects ?? [TEST_PROJECT],
+  };
+  const call = vi.fn((route: RouteContract, options: CallOptions = {}): Promise<unknown> => {
+    const { operationId } = route;
+    const { user } = state;
+    switch (operationId) {
+      case sessionRoute.operationId:
+        if (user instanceof Error) return Promise.reject(user);
+        if (user === 'revoked') {
+          return Promise.reject(refusal(401, 'SESSION_REVOKED', operationId));
+        }
+        return ok(user ? { authenticated: true, user } : { authenticated: false });
+      case logoutRoute.operationId:
+        return ok({ idpLogout: 'ended' });
+      case chooseOrganisationRoute.operationId: {
+        const { organisationId } = options.body as { organisationId: string };
+        if (typeof user === 'object' && user && 'organisations' in user) {
+          state.user = { ...user, organisationId };
+        }
+        return ok({ organisationId });
+      }
+      case listProjectsRoute.operationId:
+        return ok({ projects: state.projects });
+      case getProjectRoute.operationId: {
+        const project = state.projects.find(
+          (own) => own.projectId === options.params?.['projectId'],
+        );
+        return project
+          ? ok({
+              ...project,
+              organisationId: TEST_ORGANISATION_ID,
+              permissions: server.permissions ?? [],
+            })
+          : Promise.reject(refusal(404, 'NOT_FOUND', operationId));
+      }
+      default:
+        return rest.call(route, options);
+    }
+  });
+  return { client: { call } as unknown as ApiClient, call, state };
+}

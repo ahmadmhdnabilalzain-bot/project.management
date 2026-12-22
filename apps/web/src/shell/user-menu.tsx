@@ -1,12 +1,18 @@
+import { useNavigate } from '@tanstack/react-router';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDismissible } from '../components/ui';
+import { useChooseOrganisation } from '../features/auth/use-choose-organisation';
 import { useSession } from '../features/auth/use-session';
 
-/** Disclosure-style account menu: a button that reveals "Sign out". Escape and outside clicks close it. */
+/** Disclosure-style account menu: a button that reveals the company and "Sign out". Escape and outside clicks close it. */
 export function UserMenu() {
-  const { t } = useTranslation('shell');
-  const { displayName, signOut } = useSession();
+  const { t } = useTranslation(['shell', 'auth']);
+  const { displayName, companyName, companies, organisationId, signOut, hasSignOutFailed } =
+    useSession();
+  const navigate = useNavigate();
+  // A project belongs to the company that was shown, so leave it after switching.
+  const choose = useChooseOrganisation(() => void navigate({ to: '/' }));
   const { isOpen, toggle, containerRef, triggerRef } = useDismissible();
   const panelId = useId();
 
@@ -34,6 +40,44 @@ export function UserMenu() {
           id={panelId}
           className="absolute end-0 top-full z-10 mt-1 min-w-40 rounded-panel border border-card-line bg-raised p-1 text-text shadow-elev-2"
         >
+          {companies.length > 1 ? (
+            <div
+              role="group"
+              aria-label={t('userMenu.company')}
+              className="border-b border-divider"
+            >
+              <p className="px-3 pt-2 text-xs text-text-muted">{t('userMenu.company')}</p>
+              <ul className="py-1">
+                {companies.map((company) => (
+                  <li key={company.organisationId}>
+                    <button
+                      type="button"
+                      className="min-h-11 w-full rounded-control px-3 py-2 text-start hover:bg-surface-2 aria-[current=true]:bg-accent-soft aria-[current=true]:text-accent-text md:min-h-9"
+                      aria-current={company.organisationId === organisationId ? 'true' : undefined}
+                      onClick={() => {
+                        if (!choose.isPending && company.organisationId !== organisationId) {
+                          choose.mutate(company.organisationId);
+                        }
+                      }}
+                    >
+                      <bdi>{company.name}</bdi>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : (
+            companyName && (
+              <p className="border-b border-divider px-3 py-2 text-xs text-text-muted">
+                <bdi>{companyName}</bdi>
+              </p>
+            )
+          )}
+          {(hasSignOutFailed || choose.error) && (
+            <p role="alert" className="max-w-56 px-3 py-2 text-sm text-danger">
+              {hasSignOutFailed ? t('signOutFailed', { ns: 'auth' }) : t('userMenu.companyFailed')}
+            </p>
+          )}
           <button
             type="button"
             className="min-h-11 w-full rounded-control px-3 py-2 text-start hover:bg-surface-2 md:min-h-9"

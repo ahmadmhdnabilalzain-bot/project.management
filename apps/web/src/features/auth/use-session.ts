@@ -1,26 +1,30 @@
 import { useTranslation } from 'react-i18next';
-import { useAuth } from 'react-oidc-context';
-import { describeError, logger } from '../../observability/logger';
+import { companyName, useSignedInUser } from './session-context';
+import { useSignOut } from './use-sign-out';
 
 export interface Session {
   /** Name to show in the UI; never logged. */
   readonly displayName: string;
+  /** The company shown now. */
+  readonly companyName: string | undefined;
+  /** Every company the person can act for, the current one included. */
+  readonly companies: readonly { readonly organisationId: string; readonly name: string }[];
+  readonly organisationId: string | null;
   readonly signOut: () => void;
+  readonly hasSignOutFailed: boolean;
 }
 
-/** The signed-in user as the shell needs it. The only place that reads OIDC profile claims. */
+/** The signed-in user as the shell needs it. */
 export function useSession(): Session {
-  const auth = useAuth();
+  const user = useSignedInUser();
   const { t } = useTranslation('auth');
-  const profile = auth.user?.profile;
-  const displayName = profile?.name ?? profile?.preferred_username ?? t('unknownUser');
-
-  const signOut = (): void => {
-    // Ends the Keycloak session too (end-session endpoint), not just the local one.
-    auth.signoutRedirect().catch((error: unknown) => {
-      logger.error('Sign-out failed.', { operation: 'signoutRedirect', ...describeError(error) });
-    });
+  const { signOut, hasFailed } = useSignOut();
+  return {
+    displayName: user.displayName ?? t('unknownUser'),
+    companyName: companyName(user),
+    companies: user.organisations,
+    organisationId: user.organisationId,
+    signOut,
+    hasSignOutFailed: hasFailed,
   };
-
-  return { displayName, signOut };
 }

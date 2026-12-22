@@ -1,0 +1,57 @@
+import { useTranslation } from 'react-i18next';
+import { EmptyState, ErrorState } from '../../components/ui';
+import { useSignedInUser } from './session-context';
+import { useChooseOrganisation } from './use-choose-organisation';
+
+/**
+ * Which company the screens show. The choice is kept on the server with the session; it never
+ * decides what a person may do, which every request checks on its own (L-061).
+ */
+export function OrganisationChooser() {
+  const { t } = useTranslation('auth');
+  const user = useSignedInUser();
+  const choose = useChooseOrganisation();
+
+  if (user.organisations.length === 0) {
+    return (
+      <EmptyState
+        title={t('company.noneTitle')}
+        description={t('company.noneBody')}
+        headingLevel={1}
+      />
+    );
+  }
+
+  return (
+    <section className="flex flex-col gap-3">
+      <h1 className="text-2xl">{t('company.title')}</h1>
+      <p className="text-text-muted">{t('company.body')}</p>
+      {choose.error && <ErrorState error={choose.error} />}
+      <ul className="flex flex-col gap-2">
+        {user.organisations.map((organisation) => {
+          const isCurrent = organisation.organisationId === user.organisationId;
+          const isBusy = choose.isPending && choose.variables === organisation.organisationId;
+          return (
+            <li key={organisation.organisationId}>
+              <button
+                type="button"
+                className="flex min-h-14 w-full items-center justify-between gap-3 rounded-card border border-card-line bg-surface px-4 py-3 text-start font-medium shadow-elev-1 hover:border-text aria-[current=true]:border-accent aria-disabled:opacity-60"
+                aria-current={isCurrent ? 'true' : undefined}
+                aria-disabled={choose.isPending ? true : undefined}
+                aria-busy={isBusy ? true : undefined}
+                onClick={() => {
+                  if (!choose.isPending) choose.mutate(organisation.organisationId);
+                }}
+              >
+                <bdi>{organisation.name}</bdi>
+                {isCurrent && (
+                  <span className="text-sm text-accent-text">{t('company.current')}</span>
+                )}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}

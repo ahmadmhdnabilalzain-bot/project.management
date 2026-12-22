@@ -6,7 +6,9 @@
   },
   "userMenu": {
     "label": "Account menu for {{name}}",
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "company": "Company",
+    "companyFailed": "The company could not be changed. Try again."
   },
   "nav": {
     "label": "Main navigation",
@@ -28,5 +30,10 @@
     "system": "System",
     "light": "Light",
     "dark": "Dark"
+  },
+  "project": {
+    "suspended": "Access to this project is suspended. Ask the project administrator.",
+    "errorTitle": "The project could not be loaded",
+    "home": "Choose a section from the menu."
   }
 }

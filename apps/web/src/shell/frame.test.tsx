@@ -324,7 +324,7 @@ describe.each([
   });
 
   it('has_no_serious_axe_violations_with_the_menus_open', async () => {
-    await renderApp({ language });
+    await renderApp({ language, projects: [] });
     await screen.findByRole('heading', { level: 1 });
     await userEvent.click(
       screen.getByRole('button', { name: language === 'en' ? 'Switch project' : 'تبديل المشروع' }),

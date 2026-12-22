@@ -1,14 +1,21 @@
-import { livenessRoute, openApiRoute, readinessRoute } from '@pm/contracts';
+import {
+  chooseOrganisationRoute,
+  getProjectRoute,
+  listProjectsRoute,
+  livenessRoute,
+  openApiRoute,
+  readinessRoute,
+} from '@pm/contracts';
 import { describe, expect, it, vi } from 'vitest';
 import { createApiClient } from './client';
 import { API_CLIENT_ERROR, ApiError } from './errors';
 
 const silentLog = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 
-function clientWith(fetchFn: typeof fetch, token?: string) {
+function clientWith(fetchFn: typeof fetch, onUnauthorized?: () => void) {
   return createApiClient({
     baseUrl: '/api',
-    getAccessToken: () => Promise.resolve(token),
+    ...(onUnauthorized ? { onUnauthorized } : {}),
     fetchFn,
     newRequestId: () => 'req-1',
     log: silentLog,
@@ -22,6 +29,14 @@ const json = (status: number, body: unknown, headers: Record<string, string> = {
     headers: { 'content-type': 'application/json', ...headers },
   });
 
+const problem = (status: number, code: string) => ({
+  type: 'about:blank',
+  title: 'Refused',
+  status,
+  code,
+  requestId: 'req-9',
+});
+
 describe('createApiClient', () => {
   it('returns_the_parsed_body_for_a_declared_success_status', async () => {
     const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(json(200, { status: 'ok' }));
@@ -31,25 +46,61 @@ describe('createApiClient', () => {
     expect(result).toEqual({ status: 200, data: { status: 'ok' } });
   });
 
-  it('calls_the_contract_path_under_the_base_url_with_bearer_token_and_request_id', async () => {
+  it('calls_the_contract_path_under_the_base_url_with_the_cookie_and_no_token', async () => {
     const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(json(200, { status: 'ok' }));
 
-    await clientWith(fetchFn, 'test-token').call(livenessRoute);
+    await clientWith(fetchFn).call(livenessRoute);
 
     const [url, init] = fetchFn.mock.calls[0] ?? [];
     expect(url).toBe('/api/health');
     expect(init?.method).toBe('GET');
+    expect(init?.credentials).toBe('same-origin');
     const headers = new Headers(init?.headers);
-    expect(headers.get('authorization')).toBe('Bearer test-token');
+    expect(headers.has('authorization')).toBe(false);
+    expect(headers.has('x-pm-csrf')).toBe(false);
     expect(headers.get('x-request-id')).toBe('req-1');
   });
 
-  it('omits_the_authorization_header_when_signed_out', async () => {
-    const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(json(200, { status: 'ok' }));
+  it('sends_the_csrf_header_and_a_json_body_on_a_change', async () => {
+    const organisationId = '0190c7a1-0000-7000-8000-000000000001';
+    const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(json(200, { organisationId }));
 
-    await clientWith(fetchFn, undefined).call(livenessRoute);
+    await clientWith(fetchFn).call(chooseOrganisationRoute, { body: { organisationId } });
 
-    expect(new Headers(fetchFn.mock.calls[0]?.[1]?.headers).has('authorization')).toBe(false);
+    const [url, init] = fetchFn.mock.calls[0] ?? [];
+    expect(url).toBe('/api/auth/organisation');
+    expect(init?.method).toBe('POST');
+    expect(init?.body).toBe(JSON.stringify({ organisationId }));
+    const headers = new Headers(init?.headers);
+    expect(headers.get('x-pm-csrf')).toBe('1');
+    expect(headers.get('content-type')).toBe('application/json');
+  });
+
+  it('fills_path_parameters_encoded_and_refuses_to_call_without_them', async () => {
+    const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(json(404, problem(404, 'NOT_FOUND')));
+
+    await expect(
+      clientWith(fetchFn).call(getProjectRoute, { params: { projectId: 'a/b?' } }),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    expect(fetchFn.mock.calls[0]?.[0]).toBe('/api/auth/projects/a%2Fb%3F');
+
+    await expect(clientWith(fetchFn).call(getProjectRoute)).rejects.toMatchObject({
+      code: API_CLIENT_ERROR.contractViolation,
+    });
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports_every_401_to_the_one_place_that_handles_a_lost_session', async () => {
+    const onUnauthorized = vi.fn();
+    const fetchFn = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(json(401, problem(401, 'SESSION_EXPIRED')));
+
+    await expect(
+      clientWith(fetchFn, onUnauthorized).call(listProjectsRoute),
+    ).rejects.toBeInstanceOf(ApiError);
+
+    expect(onUnauthorized).toHaveBeenCalledTimes(1);
   });
 
   it('treats_a_declared_503_readiness_body_as_data_not_an_error', async () => {
@@ -131,28 +182,28 @@ describe('createApiClient', () => {
     expect((error as ApiError).cause).toBe(cause);
   });
 
-  it('logs_a_failed_call_with_operation_code_and_request_id_but_no_token', async () => {
+  it('logs_a_failed_call_with_operation_code_and_request_id_but_not_what_was_sent', async () => {
     const log = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
     const fetchFn = vi.fn<typeof fetch>().mockRejectedValue(new TypeError('Failed to fetch'));
     const client = createApiClient({
       baseUrl: '/api',
-      getAccessToken: () => Promise.resolve('secret-token'),
       fetchFn,
       newRequestId: () => 'req-7',
       log,
     });
 
-    await client.call(livenessRoute).catch(() => undefined);
+    const organisationId = '0190c7a1-0000-7000-8000-0000000000aa';
+    await client.call(chooseOrganisationRoute, { body: { organisationId } }).catch(() => undefined);
 
     expect(log.warn).toHaveBeenCalledWith(
       'API call failed.',
       expect.objectContaining({
-        operation: 'getHealth',
+        operation: 'chooseSessionOrganisation',
         requestId: 'req-7',
         code: API_CLIENT_ERROR.network,
       }),
     );
-    expect(JSON.stringify(log.warn.mock.calls)).not.toContain('secret-token');
+    expect(JSON.stringify(log.warn.mock.calls)).not.toContain(organisationId);
   });
 
   it('times_out_a_call_whose_timeout_signal_fires', async () => {
@@ -162,7 +213,6 @@ describe('createApiClient', () => {
         : new Promise(() => undefined);
     const client = createApiClient({
       baseUrl: '/api',
-      getAccessToken: () => Promise.resolve(undefined),
       fetchFn: abortAware,
       timeoutSignal: () => AbortSignal.abort(),
       newRequestId: () => 'req-2',

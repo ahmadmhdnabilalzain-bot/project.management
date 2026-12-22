@@ -1,3 +1,4 @@
+import { DOCUMENT_CONTROL_PERMISSIONS, QUALITY_PERMISSIONS } from '@pm/contracts';
 import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { disabledModulesRoute } from '@pm/contracts';
@@ -5,6 +6,7 @@ import { onlineManager } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ApiClient } from '../api/client';
 import { ApiError } from '../api/errors';
+import { TEST_PROJECT } from '../test/fake-api';
 import { renderApp } from '../test/render-app';
 
 const navigation = () => screen.getByRole('navigation', { name: 'Main navigation' });
@@ -24,9 +26,9 @@ describe('module switches in the shell', () => {
 
   it('hides a project module the same way', async () => {
     await renderApp({
-      path: '/projects/p1/quality',
+      path: `/projects/${TEST_PROJECT.projectId}/quality`,
       disabledModules: ['quality'],
-      can: () => true,
+      permissions: [QUALITY_PERMISSIONS.viewInspections, DOCUMENT_CONTROL_PERMISSIONS.viewRegister],
     });
 
     expect(
@@ -34,7 +36,7 @@ describe('module switches in the shell', () => {
     ).toBeInTheDocument();
     expect(within(navigation()).queryByRole('link', { name: 'Quality' })).not.toBeInTheDocument();
     expect(
-      within(navigation()).getByRole('link', { name: 'Document control' }),
+      await within(navigation()).findByRole('link', { name: 'Document control' }),
     ).toBeInTheDocument();
   });
 
