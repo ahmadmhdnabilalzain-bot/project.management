@@ -174,23 +174,64 @@ describe('one submittal', () => {
     });
   });
 
-  it('records_a_decision_and_does_not_offer_a_code_that_needs_a_comment', async () => {
+  async function decide(radio: string, reason?: string) {
+    await userEvent.click(await screen.findByRole('radio', { name: radio }));
+    if (reason !== undefined) await userEvent.type(screen.getByRole('textbox'), reason);
+    await userEvent.click(screen.getByRole('button', { name: 'Record decision' }));
+  }
+  const confirm = () =>
+    userEvent.click(
+      within(screen.getByRole('dialog', { name: 'Record decision' })).getByRole('button', {
+        name: 'Record decision',
+      }),
+    );
+
+  it('records_a_decision_without_a_comment_where_none_is_needed', async () => {
     const { sent } = await open(RECORD, { records: [DECIDABLE] });
-    const record = await screen.findByRole('button', { name: 'Record decision' });
-    expect(record).toBeDisabled();
-    expect(screen.getByRole('radio', { name: 'C · Revise and resubmit' })).toBeDisabled();
-    await userEvent.click(screen.getByRole('radio', { name: 'A · Approved' }));
-    await userEvent.click(record);
-    const dialog = screen.getByRole('dialog', { name: 'Record decision' });
-    expect(dialog).toHaveTextContent('A · Approved');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Record decision' }));
+    expect(await screen.findByRole('button', { name: 'Record decision' })).toBeDisabled();
+    await decide('A · Approved');
+    await confirm();
     await waitFor(() => {
       expect(sent(decideWorkflowStepRoute)).toHaveLength(1);
     });
-    expect(sent(decideWorkflowStepRoute)[0]).toMatchObject({
-      body: { outcome: 'approved' },
-      ifMatch: 3,
+    expect(sent(decideWorkflowStepRoute)[0]?.body).toEqual({ outcome: 'approved' });
+    expect(sent(decideWorkflowStepRoute)[0]?.ifMatch).toBe(3);
+  });
+
+  it('asks_for_the_reason_before_a_code_that_needs_one', async () => {
+    const { sent } = await open(RECORD, { records: [DECIDABLE] });
+    await decide('C · Revise and resubmit', '   ');
+    expect(screen.getByText('Write the reason for this decision.')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Record decision' })).not.toBeInTheDocument();
+    expect(sent(decideWorkflowStepRoute)).toHaveLength(0);
+  });
+
+  it('keeps_the_reason_when_the_request_fails_and_sends_it_again', async () => {
+    const server: FakeSubmittals = {
+      records: [DECIDABLE],
+      refuseChanges: refusal(503, 'SERVICE_UNAVAILABLE', 'decideWorkflowStep'),
+    };
+    const { sent } = await open(RECORD, server);
+    await decide('C · Revise and resubmit', 'Grout colour is missing.');
+    await confirm();
+    expect(await screen.findByText('That was not done')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByRole('textbox')).toHaveValue('Grout colour is missing.');
+
+    delete server.refuseChanges;
+    await userEvent.click(screen.getByRole('button', { name: 'Record decision' }));
+    await confirm();
+    await waitFor(() => {
+      expect(sent(decideWorkflowStepRoute)).toHaveLength(2);
     });
+    expect(sent(decideWorkflowStepRoute)[1]?.body).toEqual({
+      outcome: 'revise_and_resubmit',
+      comment: 'Grout colour is missing.',
+    });
+    // The same operation asked again keeps its key.
+    expect(sent(decideWorkflowStepRoute)[1]?.idempotencyKey).toBe(
+      sent(decideWorkflowStepRoute)[0]?.idempotencyKey,
+    );
   });
 
   it('shows_not_found_for_a_hidden_record', async () => {

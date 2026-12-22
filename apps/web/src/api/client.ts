@@ -43,6 +43,8 @@ export interface CallOptions {
   readonly signal?: AbortSignal;
   /** Values of the `{name}` segments of the route path. */
   readonly params?: Readonly<Record<string, string>>;
+  /** For an answer that takes longer than the client's usual limit, such as checking a large file. */
+  readonly timeoutMs?: number;
   /** Query string values. A value left `undefined` or empty is not sent. */
   readonly query?: Readonly<Record<string, string | undefined>>;
   /** Sent as JSON. */
@@ -110,8 +112,9 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     route: RouteContract,
     path: string,
     requestId: string,
-    { signal, body, ifMatch, idempotencyKey }: CallOptions,
+    { signal, body, ifMatch, idempotencyKey, timeoutMs: callTimeoutMs }: CallOptions,
   ): Promise<Response> {
+    const limitMs = callTimeoutMs ?? timeoutMs;
     const method = route.method.toUpperCase();
     const headers = new Headers({ Accept: 'application/json', 'X-Request-Id': requestId });
     if (method !== 'GET') headers.set(CSRF_HEADER, '1');
@@ -119,7 +122,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     // Both are quoted: an entity tag, and a structured field string.
     if (ifMatch !== undefined) headers.set('If-Match', `"${String(ifMatch)}"`);
     if (idempotencyKey !== undefined) headers.set('Idempotency-Key', `"${idempotencyKey}"`);
-    const timeout = timeoutSignal(timeoutMs);
+    const timeout = timeoutSignal(limitMs);
     try {
       return await fetchFn(`${options.baseUrl}${path}`, {
         method,
@@ -133,7 +136,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       throw new ApiError({
         code: timedOut ? API_CLIENT_ERROR.timeout : API_CLIENT_ERROR.network,
         message: timedOut
-          ? `${route.operationId} timed out after ${String(timeoutMs)} ms.`
+          ? `${route.operationId} timed out after ${String(limitMs)} ms.`
           : `${route.operationId} could not reach the API.`,
         operation: route.operationId,
         requestId,

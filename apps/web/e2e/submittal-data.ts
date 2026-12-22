@@ -1,4 +1,4 @@
-import type { SubmittalDetail } from '@pm/contracts';
+import type { AttachmentResponse, SubmittalDetail } from '@pm/contracts';
 
 /** Synthetic submittals for the fake API: one to decide, one still a draft. */
 const id = (tail: string) => `0190c7a1-0000-7000-8000-0000000${tail}`;
@@ -23,6 +23,29 @@ const step = (
   choices: [],
   ...changes,
 });
+
+const file = (
+  tail: string,
+  filename: string,
+  status: AttachmentResponse['status'],
+): AttachmentResponse => ({
+  id: id(tail),
+  projectId: id('000f1'),
+  recordType: 'submittal_revision',
+  recordId: id('0f201'),
+  filename,
+  contentType: 'application/pdf',
+  sizeBytes: 48_000,
+  status,
+  createdAt: '2026-12-01T06:00:00.000Z',
+});
+
+/** The draft's uploads: one ready and named, one still being checked, one refused. */
+export const FILES: readonly AttachmentResponse[] = [
+  file('0a001', 'MT-ST-L05-110 reinforcement layout.pdf', 'clean'),
+  file('0a002', 'compliance-statement.pdf', 'quarantined'),
+  file('0a003', 'supplier-leaflet.pdf', 'infected'),
+];
 
 export function submittals(language: 'en' | 'ar'): readonly SubmittalDetail[] {
   const company = language === 'ar' ? 'الخليج للتصميم' : 'Gulf Design';
@@ -105,8 +128,13 @@ export function submittals(language: 'en' | 'ar'): readonly SubmittalDetail[] {
     countryOfOrigin: null,
     drawingRef: 'MT-ST-L05-110',
     disciplineCode: 'ST',
+    revisionId: id('0f201'),
     reviewSteps: [],
     actions: ['edit', 'submit', 'withdraw'],
+    files: [
+      { attachmentId: id('0a001'), role: 'primary' },
+      { attachmentId: id('0a002'), role: 'compliance_statement' },
+    ],
     revisions: [
       {
         id: id('0f201'),

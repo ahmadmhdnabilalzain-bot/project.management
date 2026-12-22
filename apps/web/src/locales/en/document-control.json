@@ -193,7 +193,12 @@
       "title": "Your decision",
       "record": "Record decision",
       "confirm": "You are recording “{{decision}}”. This cannot be undone.",
-      "commentNotYet": "A code that needs a comment cannot be chosen yet: comments on decisions are not available."
+      "reason": "Reason",
+      "reasonOptional": "Comment (optional)",
+      "problem": {
+        "needed": "Write the reason for this decision.",
+        "invalid": "This text cannot be kept. Remove hidden or control characters."
+      }
     },
     "outcome": {
       "approved": "Approved",
@@ -214,6 +219,49 @@
     "formError": {
       "titleNeeded": "Give a title in English or Arabic.",
       "invalid": "This value is not accepted."
+    },
+    "files": {
+      "role": "What the file is",
+      "chooseRole": "Choose what this file is",
+      "roleNeeded": "Choose what the file is.",
+      "fileNeeded": "Choose a file.",
+      "upload": "Upload",
+      "progress": "Upload progress",
+      "sending": "Sending: {{percent}}%",
+      "confirming": "Sent. Confirming…",
+      "failed": "The file was not added",
+      "failedBody": "Your choice is kept. Try again.",
+      "none": "No files yet.",
+      "others": "Uploaded, not part of this submittal",
+      "othersHint": "Whoever can open this revision can open these too.",
+      "addAs": "Add as…",
+      "open": "Open",
+      "close": "Close",
+      "save": "Save",
+      "remove": "Remove",
+      "unavailable": "This file is not available.",
+      "notOpen": "Files are not open to your role.",
+      "loadFailed": "The files could not be loaded",
+      "viewerLabel": "File {{name}}",
+      "roles": {
+        "primary": "Drawing",
+        "datasheet": "Data sheet",
+        "compliance_statement": "Compliance statement",
+        "test_report": "Test report",
+        "sample_photo": "Sample photo",
+        "supporting": "Supporting document"
+      },
+      "status": {
+        "pending_upload": "Upload not finished",
+        "quarantined": "Being checked",
+        "clean": "Ready",
+        "infected": "Refused: it did not pass the safety check",
+        "scan_failed": "Could not be checked yet",
+        "rejected": "Refused",
+        "deleted": "Deleted"
+      },
+      "chooseFile": "Choose a file",
+      "noFileChosen": "No file chosen"
     }
   }
 }

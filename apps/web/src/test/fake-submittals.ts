@@ -1,10 +1,16 @@
 import {
+  completeAttachmentRoute,
+  createAttachmentRoute,
   createSubmittalRoute,
   decideWorkflowStepRoute,
   getSubmittalRoute,
+  listAttachmentsRoute,
   listSubmittalsRoute,
+  removeSubmittalFileRoute,
+  setSubmittalFileRoute,
   submitSubmittalRoute,
   updateSubmittalRoute,
+  type AttachmentResponse,
   type RouteContract,
   type SubmittalDetail,
   type SubmittalReviewStep,
@@ -77,7 +83,23 @@ export function submittal(changes: Partial<SubmittalDetail> = {}): SubmittalDeta
   };
 }
 
+export function attachment(changes: Partial<AttachmentResponse> = {}): AttachmentResponse {
+  return {
+    id: id('0a001'),
+    projectId: id('000f1'),
+    recordType: 'submittal_revision',
+    recordId: id('0f101'),
+    filename: 'tile-data-sheet.pdf',
+    contentType: 'application/pdf',
+    sizeBytes: 1200,
+    status: 'clean',
+    createdAt: '2026-12-11T06:00:00.000Z',
+    ...changes,
+  };
+}
+
 export interface FakeSubmittals {
+  files?: readonly AttachmentResponse[];
   records?: readonly SubmittalDetail[];
   /** Makes every change fail; reading still works. */
   refuseChanges?: Error;
@@ -102,6 +124,27 @@ export function fakeSubmittals(server: FakeSubmittals = {}) {
         const found = record();
         return found ? ok(found) : Promise.reject(refusal(404, 'NOT_FOUND', route.operationId));
       }
+      case listAttachmentsRoute.operationId:
+        return ok({ items: server.files ?? [], nextCursor: null });
+      case createAttachmentRoute.operationId:
+        return server.refuseChanges
+          ? Promise.reject(server.refuseChanges)
+          : Promise.resolve({
+              status: 201,
+              data: {
+                attachment: attachment({ id: id('0a009'), status: 'pending_upload' }),
+                upload: {
+                  url: 'https://storage.example.test/slot',
+                  method: 'PUT',
+                  headers: { 'content-type': 'application/pdf' },
+                  expiresAt: '2026-12-22T12:00:00.000Z',
+                },
+              },
+            });
+      case completeAttachmentRoute.operationId:
+        return ok(attachment({ id: id('0a009'), status: 'quarantined' }));
+      case setSubmittalFileRoute.operationId:
+      case removeSubmittalFileRoute.operationId:
       case createSubmittalRoute.operationId:
       case updateSubmittalRoute.operationId:
       case submitSubmittalRoute.operationId:

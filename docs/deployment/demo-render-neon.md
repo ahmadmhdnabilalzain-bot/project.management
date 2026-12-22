@@ -384,7 +384,8 @@ migrates the database and then fails.
    objects 2 days after upload (the rule in `infra/storage/lifecycle.json`). There too, add
    the **CORS policy** of `infra/storage/cors.template.json`, replacing `__WEB_ORIGIN__` with `WEB`
    by hand (whoever sets up the demo does this; no script applies the file): the app
-   reads drawings straight from the bucket. Then set `STORAGE_PUBLIC_ORIGIN` on `pm-demo-web`
+   reads drawings straight from the bucket and uploads files straight to it. A bucket set up
+   before the rule allowed uploads needs it applied again. Then set `STORAGE_PUBLIC_ORIGIN` on `pm-demo-web`
    to `https://<ACCOUNT_ID>.r2.cloudflarestorage.com`.
 4. Values for the API service:
 

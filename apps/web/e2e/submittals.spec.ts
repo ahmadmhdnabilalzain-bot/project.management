@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { submittals } from './submittal-data';
+import { FILES, submittals } from './submittal-data';
 import { fakeServer, outsideTheViewport, PROJECT, seriousViolations } from './support';
 
 // The submittal register and one submittal, over a fake API with synthetic records. With
@@ -12,6 +12,15 @@ async function serveSubmittals(page: Page, language: 'en' | 'ar') {
     permissions: ['submittal:view', 'submittal:create'],
     displayName: 'Mariam Haddad',
   });
+  await page.route(
+    (url) => url.pathname === `/api/v1/projects/${PROJECT.projectId}/attachments`,
+    (route) => {
+      const recordId = new URL(route.request().url()).searchParams.get('recordId');
+      return route.fulfill({
+        json: { items: FILES.filter((file) => file.recordId === recordId), nextCursor: null },
+      });
+    },
+  );
   await page.route(
     (url) => url.pathname.startsWith(`/api/v1/projects/${PROJECT.projectId}/submittals`),
     (route) => {
@@ -81,6 +90,15 @@ for (const language of ['en', 'ar'] as const) {
             await picture(page, `${screen.name}-${language}-${scheme}-${size.name}`);
           });
         }
+
+        test('choosing a code that needs a reason: accessible and fits', async ({ page }) => {
+          await serveSubmittals(page, language);
+          await page.goto(screens[1].path);
+          await page.getByRole('radio', { name: /^C · / }).check();
+          await expect(page.getByRole('textbox')).toBeVisible();
+          await expectSound(page);
+          await picture(page, `submittal-reason-${language}-${scheme}-${size.name}`);
+        });
 
         test('the draft form: accessible and fits', async ({ page }) => {
           await serveSubmittals(page, language);
