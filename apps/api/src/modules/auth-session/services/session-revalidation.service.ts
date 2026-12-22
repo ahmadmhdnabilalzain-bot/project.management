@@ -181,7 +181,10 @@ export class SessionRevalidationService {
       return rotated;
     }
     // The session ended during the call. The token just issued must not outlive it.
-    if (!(await this.deps.sessions.providerSessionStillUsed(spent))) {
+    const inUseElsewhere =
+      (await this.deps.sessions.providerSessionWasHandedOn(hash)) ||
+      (await this.deps.sessions.providerSessionStillUsed(spent));
+    if (!inUseElsewhere) {
       if ((await this.deps.oidc.endIdpSession(refreshToken)) === 'failed') {
         this.deps.log.error(
           { sid: sidHashPrefix(hash) },

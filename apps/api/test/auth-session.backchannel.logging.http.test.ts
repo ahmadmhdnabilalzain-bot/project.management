@@ -39,6 +39,17 @@ describe('what back-channel logout writes to the log (ADR-0011 D6, D11)', () => 
     expect(auditEvents()).toEqual(['auth.logout']);
   });
 
+  // ADR-0011 D11, amended: a valid token that ends nothing is logged, not audited.
+  it('logs a valid token that ends no session, without an audit event', async () => {
+    const s = await startAuthApp({ LOG_LEVEL: 'info' }, capture);
+
+    expect((await notify(s, s.idp.logoutToken({ sid: 'kc-unknown' }))).statusCode).toBe(200);
+
+    expect(auditEvents()).toEqual([]);
+    expect(lines.join()).toContain('Back-channel logout token named no live session');
+    expect(lines.join()).toContain('"by":"sid"');
+  });
+
   it('records why a token was refused', async () => {
     const s = await startAuthApp({ LOG_LEVEL: 'info' }, capture);
 
