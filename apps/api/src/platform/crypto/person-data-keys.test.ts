@@ -332,6 +332,17 @@ describe('PersonDataKeys', () => {
       expect(store.rows[0]?.destroyedAt).not.toBeNull();
     });
 
+    it('destroys a live earlier key when the person has no current one, and the fake agrees', async () => {
+      const { keys, store, tx } = setup();
+      const first = await keys.forSubject(tx, PERSON_A);
+      await store.retireCurrent(tx, PERSON_A, first.keyId);
+
+      expect(await keys.destroy(tx, PERSON_A)).toBe('destroyed');
+
+      expect(store.rows.every((row) => row.wrapped === null)).toBe(true);
+      expect(store.rows.filter((row) => row.isCurrent)).toHaveLength(1);
+    });
+
     it('destroys every version of the person, and only that person', async () => {
       const { keys, store, tx } = setup();
       const first = await keys.forSubject(tx, PERSON_A);

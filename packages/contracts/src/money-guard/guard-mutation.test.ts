@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { GUARD_TABLE, MAGNITUDES } from './guard-table.js';
+import { GUARD_TABLE } from './guard-table.js';
+import { MAGNITUDES } from './magnitudes.js';
 import { createMoneyScanner } from './scan.js';
 
 /**

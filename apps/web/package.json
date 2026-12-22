@@ -34,6 +34,7 @@
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
     "@playwright/test": "1.63.0",
+    "@pm/client-config": "workspace:*",
     "@pm/config": "workspace:*",
     "@tailwindcss/vite": "4.3.5",
     "@testing-library/dom": "10.4.2",

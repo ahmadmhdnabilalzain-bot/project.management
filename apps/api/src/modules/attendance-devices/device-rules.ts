@@ -1,3 +1,4 @@
+import type { AccessMode, PartyType } from '@pm/contracts';
 import { createHash } from 'node:crypto';
 import { canonicalizeJson } from '@pm/contracts';
 import type {
@@ -56,35 +57,59 @@ export function assertCanRevoke(device: DeviceLifecycleState): void {
   }
 }
 
-/** One organisation's active place on a project. */
+/** One organisation's place on a project, whatever its status. */
 export interface ProjectParty {
   readonly organisationId: string;
-  readonly partyType: string;
+  readonly partyType: PartyType;
+  readonly accessMode: AccessMode;
+  /** The participation is `active` and not deleted. */
+  readonly active: boolean;
+}
+
+/** True when the organisation has an active participation: enrol and approve need it. */
+export function isActiveOnProject(parties: readonly ProjectParty[], orgId: string): boolean {
+  return parties.some((party) => party.organisationId === orgId && party.active);
 }
 
 /**
- * The organisations whose devices `orgId` oversees as main contractor: the project's
- * subcontractors, and only when `orgId` is a contractor on that project. An organisation that is
- * also a contractor there is nobody's subcontractor for this purpose. Participants carry no parent
- * yet, so every contractor on the project (enabling and main) oversees every subcontractor.
+ * The organisations whose devices `orgId` sees and can stop beyond its own: those on record only on
+ * this project (a record-only participation in any status, and no active one with a login), and only
+ * when `orgId` is the project's active **main** contractor (RULINGS §12: not an enabling contractor;
+ * §14). A suspended or removed employer stays in the set, so its devices can still be suspended and
+ * revoked; enrolling and approving also need `isActiveOnProject`. Participants carry no parent yet,
+ * so every main contractor on the project oversees them; contract parties narrow it (P-CON-1). The
+ * database repeats this rule in the trigger `attendance_device_acting_organisation`.
  */
 export function overseenOrgIds(
   parties: readonly ProjectParty[],
   orgId: string,
 ): ReadonlySet<string> {
-  const contractors = new Set(
-    parties
-      .filter((party) => party.partyType === 'contractor')
-      .map((party) => party.organisationId),
+  const isMain = parties.some(
+    (party) =>
+      party.organisationId === orgId && party.partyType === 'main_contractor' && party.active,
   );
-  if (!contractors.has(orgId)) {
+  if (!isMain) {
     return new Set();
   }
+  const withLogin = new Set(
+    parties
+      .filter((party) => party.active && party.accessMode === 'user')
+      .map((party) => party.organisationId),
+  );
   return new Set(
     parties
-      .filter((party) => party.partyType === 'subcontractor')
-      .map((party) => party.organisationId)
-      .filter((organisationId) => !contractors.has(organisationId)),
+      .filter((party) => party.accessMode === 'record_only' && !withLogin.has(party.organisationId))
+      .map((party) => party.organisationId),
+  );
+}
+
+/** True when `orgId` is on record only here and the project has no main contractor to act for it. */
+export function hasNobodyToManage(parties: readonly ProjectParty[], orgId: string): boolean {
+  const own = parties.filter((party) => party.organisationId === orgId && party.active);
+  return (
+    own.length > 0 &&
+    own.every((party) => party.accessMode === 'record_only') &&
+    !parties.some((party) => party.partyType === 'main_contractor' && party.active)
   );
 }
 
