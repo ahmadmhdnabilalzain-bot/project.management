@@ -205,6 +205,8 @@ interface ContractDates {
 - `ContractDates.get` with no `contractId` reads the primary main contract. Without a contract date it returns nulls, and `appendAccepted` refuses with `422 CONTRACT_DATE_NOT_SET` (variations section 6.3a).
 - A test asserts that every `Contracts.*` statement touches only `contract` and `contract_party`, by capturing the SQL (`apps/api/test/support/sql-capture.ts`).
 
+A module that registers a record type with the workflow engine also implements `policyResource(tx, record)` of `WorkflowModulePort`, returning the record's owner organisation, discipline and location so that a decision on it can be authorised.
+
 ## 6. How a nominated subcontract stays hidden
 
 1. The nominated subcontract is a `subcontract` whose parent is the main contract. The client nominates the organisation (`nominated_by_participant_id`), the main contractor contracts it and is its `employer` (spec 01 section 5.5).

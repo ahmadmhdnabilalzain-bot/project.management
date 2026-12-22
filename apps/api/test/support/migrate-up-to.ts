@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { applyAllMigrations } from './apply-migrations.js';
 import type { PostgresFixture } from './infrastructure.js';
+import { closablePool } from './close-pool.js';
 
 const DRIZZLE_DIR = fileURLToPath(new URL('../../drizzle', import.meta.url));
 
@@ -35,6 +36,8 @@ export async function databaseUpTo(
     connectionString: urlOf(postgres.adminPool.options.connectionString ?? ''),
     max: 2,
   });
+  const closeOwner = closablePool(owner);
+  const closeAdmin = closablePool(admin);
   const drizzleDir = join(scratch, name);
   cpSync(DRIZZLE_DIR, drizzleDir, { recursive: true });
   rmSync(join(drizzleDir, 'drafts'), { recursive: true, force: true });
@@ -49,8 +52,8 @@ export async function databaseUpTo(
     admin,
     finish: () => applyAllMigrations(owner),
     close: async () => {
-      await owner.end();
-      await admin.end();
+      await closeOwner();
+      await closeAdmin();
     },
   };
 }
