@@ -96,7 +96,7 @@ describe('DEPLOYMENT_PROFILE in production', () => {
 });
 
 describe('SECURITY_LOG_CLIENT_IP', () => {
-  const base = { DATABASE_URL: 'postgres://pm_app:pw@localhost:5432/pm', NODE_ENV: 'test' };
+  const base = { DATABASE_URL: 'postgres://pm_app:pw-fixture@localhost:5432/pm', NODE_ENV: 'test' };
   const production = {
     ...base,
     NODE_ENV: 'production',
@@ -105,10 +105,10 @@ describe('SECURITY_LOG_CLIENT_IP', () => {
     S3_REGION: 'us-east-1',
     S3_BUCKET: 'pm',
     S3_ACCESS_KEY_ID: 'k',
-    S3_SECRET_ACCESS_KEY: 's',
+    S3_SECRET_ACCESS_KEY: 's-fixture',
     ...authTestEnvironment,
     S3_UPLOAD_ACCESS_KEY_ID: 'u',
-    S3_UPLOAD_SECRET_ACCESS_KEY: 'v',
+    S3_UPLOAD_SECRET_ACCESS_KEY: 'v-fixture',
   };
 
   it('defaults to true in production and false in local and demo', () => {

@@ -160,6 +160,9 @@ class Schema(unittest.TestCase):
         for path in (
             ("database", "app", "secretRef", "name"),
             ("database", "migrator", "secretRef", "name"),
+            ("database", "relay", "secretRef", "name"),
+            ("events", "signingKey", "secretRef", "name"),
+            ("events", "verifyPublicKeys"),
             ("objectStorage", "bucket"),
             ("objectStorage", "credentialsSecretRef", "name"),
             ("objectStorage", "uploadCredentialsSecretRef", "name"),
@@ -261,6 +264,66 @@ class AttendanceSealingKey(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0)
 
 
+class EventProcesses(unittest.TestCase):
+    """The relay and the worker: each gets its own login and keys, and nothing else."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.objs = objects(render().stdout)
+
+    def container(self, component: str) -> dict:
+        for label, spec in pod_specs(self.objs):
+            if label.startswith("Deployment/") and label.endswith(f"-{component}"):
+                return spec["containers"][0]
+        raise AssertionError(f"no {component} deployment")
+
+    def env_names(self, component: str) -> set[str]:
+        return {entry["name"] for entry in self.container(component)["env"]}
+
+    def test_each_runs_its_own_entrypoint_with_telemetry(self) -> None:
+        for component in ("relay", "worker"):
+            with self.subTest(component=component):
+                self.assertEqual(
+                    self.container(component)["command"],
+                    [
+                        "node",
+                        "--import",
+                        f"./dist/platform/telemetry/register-{component}.js",
+                        f"dist/{component}.js",
+                    ],
+                )
+
+    def test_the_relay_login_and_the_signing_key_go_to_the_relay_only(self) -> None:
+        for label, spec in pod_specs(self.objs):
+            text = yaml.safe_dump(spec)
+            with self.subTest(workload=label):
+                for name in ("pm-db-relay", "pm-event-signing"):
+                    self.assertEqual(name in text, label.endswith("-relay"), name)
+
+    def test_the_relay_has_no_application_login(self) -> None:
+        self.assertNotIn("DATABASE_URL", self.env_names("relay"))
+        self.assertNotIn("EVENTS_VERIFY_PUBLIC_KEYS", self.env_names("relay"))
+
+    def test_the_worker_gets_the_app_login_and_public_keys(self) -> None:
+        env = self.env_names("worker")
+        self.assertIn("DATABASE_URL", env)
+        self.assertIn("EVENTS_VERIFY_PUBLIC_KEYS", env)
+        self.assertNotIn("EVENTS_SIGNING_PRIVATE_KEY", env)
+
+    def test_neither_accepts_connections(self) -> None:
+        policies = policies_by_role(self.objs)
+        for component in ("relay", "worker"):
+            with self.subTest(policy=component):
+                self.assertNotIn("ingress", policies[component]["spec"])
+                (rule,) = external_rules(policies[component])
+                self.assertEqual(egress_ports(rule), {("TCP", 5432), ("TCP", 6379)})
+
+    def test_the_grace_period_outlasts_the_shutdown_timeout(self) -> None:
+        for label, spec in pod_specs(self.objs):
+            if label.endswith(("-relay", "-worker")):
+                self.assertGreater(spec["terminationGracePeriodSeconds"], 25, label)
+
+
 class Lint(unittest.TestCase):
     def test_helm_lint_with_ci_values(self) -> None:
         helm = require(HELM, "helm")
@@ -282,14 +345,17 @@ class Rendered(unittest.TestCase):
             "PodDisruptionBudget",
             "HorizontalPodAutoscaler",
         ):
-            self.assertEqual(len([k for k in kinds if k[0] == kind]), 2, kind)
+            # api, web, relay and worker have a Deployment and a budget; only api and web
+            # have a Service and an autoscaler.
+            expected = 4 if kind in ("Deployment", "PodDisruptionBudget") else 2
+            self.assertEqual(len([k for k in kinds if k[0] == kind]), expected, kind)
         self.assertEqual(len([k for k in kinds if k[0] == "Job"]), 1)
         self.assertIn("Ingress", {k[0] for k in kinds})
-        self.assertEqual(len([k for k in kinds if k[0] == "NetworkPolicy"]), 4)
+        self.assertEqual(len([k for k in kinds if k[0] == "NetworkPolicy"]), 6)
 
     def test_restricted_v2_pod_specs(self) -> None:
         specs = pod_specs(self.objs)
-        self.assertEqual(len(specs), 3)  # api, web, migration Job
+        self.assertEqual(len(specs), 5)  # api, web, relay, worker, migration Job
         for label, spec in specs:
             with self.subTest(workload=label):
                 pod_sc = spec.get("securityContext", {})
@@ -337,7 +403,12 @@ class Rendered(unittest.TestCase):
             self.assertIs(account.get("automountServiceAccountToken"), False)
 
     def test_probes_use_the_real_health_endpoints(self) -> None:
-        expected = {"api": ("/api/health", "/api/ready"), "web": ("/healthz", "/healthz")}
+        expected = {
+            "api": ("/api/health", "/api/ready"),
+            "web": ("/healthz", "/healthz"),
+            "relay": ("/healthz", "/readyz"),
+            "worker": ("/healthz", "/readyz"),
+        }
         for obj in self.objs:
             if obj["kind"] != "Deployment":
                 continue
@@ -540,7 +611,7 @@ class NetworkEgress(unittest.TestCase):
 
     def test_every_workload_may_resolve_dns_over_udp_and_tcp(self) -> None:
         policies = self.policies()
-        for role in ("web", "api", "migrate"):
+        for role in ("web", "api", "relay", "worker", "migrate"):
             with self.subTest(policy=role):
                 rules = policies[role]["spec"]["egress"]
                 self.assertTrue(
@@ -550,7 +621,7 @@ class NetworkEgress(unittest.TestCase):
 
     def test_dns_ports_follow_the_values(self) -> None:
         policies = self.policies({"networkPolicy": {"dnsPorts": [53]}})
-        for role in ("web", "api", "migrate"):
+        for role in ("web", "api", "relay", "worker", "migrate"):
             self.assertTrue(
                 any(is_dns_rule(r, [53]) for r in policies[role]["spec"]["egress"]),
                 role,

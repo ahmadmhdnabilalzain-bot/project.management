@@ -698,6 +698,13 @@ pre-deploy commands (not stated on the pricing page); that case totals about 111
 Bandwidth beyond the included amounts is 0.15 per GB on Render. For comparison, the
 production estimate in ADR-0009 is a separate, much larger figure.
 
+**Events are not delivered in the demo yet.** The Blueprint runs no relay or
+worker, so event rows wait in PostgreSQL; turning delivery on takes one more Render
+service running `node dist/worker.js --with-relay` (with `DATABASE_MIGRATION_URL`
+unset in its start command, as for the API), which needs the owner's approval
+first and was listed at **7** per month for 512 MB on <https://render.com/pricing>,
+read **2026-12-21**.
+
 To trim cost, `pm-demo-valkey` could use the `free` Key Value plan (25 MB, not
 persistent) while nothing uses queues yet; the Blueprint keeps `256mb` so BullMQ
 works on day one.

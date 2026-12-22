@@ -5,25 +5,14 @@
 import { Redis } from 'ioredis';
 import { type DestinationStream, type Logger, type LoggerOptions, pino } from 'pino';
 import type { ProcessConfig } from '../config/process-config.js';
-import { sanitizeSerializedError, scrubLogObject } from '../platform/logging/sensitive-data.js';
-
-/** `scheme://user:password@host`: the shared redactor does not cover credentials inside a URL. */
-const URL_CREDENTIALS = /([a-z][a-z0-9+.-]*:\/\/)[^\s/@"']*@/gi;
-
-function withoutUrlCredentials(value: unknown): unknown {
-  if (typeof value === 'string') {
-    return value.replace(URL_CREDENTIALS, '$1[redacted]@');
-  }
-  if (Array.isArray(value)) {
-    return value.map(withoutUrlCredentials);
-  }
-  if (typeof value === 'object' && value !== null) {
-    return Object.fromEntries(
-      Object.entries(value).map(([key, entry]) => [key, withoutUrlCredentials(entry)]),
-    );
-  }
-  return value;
-}
+import { LOG_REDACTED_PATHS } from '../platform/logging/logger-options.js';
+import {
+  sanitizeSerializedError,
+  scrubLogArguments,
+  scrubLogLine,
+  scrubLogObject,
+  scrubValue,
+} from '../platform/logging/sensitive-data.js';
 
 export function createProcessLogger(
   config: Pick<ProcessConfig, 'logLevel' | 'version'>,
@@ -33,18 +22,39 @@ export function createProcessLogger(
   const options: LoggerOptions = {
     level: config.logLevel,
     messageKey: 'message',
+    hooks: {
+      logMethod(args, method) {
+        method.apply(this, scrubLogArguments(args) as Parameters<typeof method>);
+      },
+      streamWrite: scrubLogLine,
+    },
     base: { service, version: config.version },
     timestamp: () => `,"timestamp":"${new Date().toISOString()}"`,
     formatters: {
       level: (label) => ({ level: label }),
       log: scrubLogObject,
     },
+    redact: { paths: [...LOG_REDACTED_PATHS], censor: '[redacted]' },
     serializers: {
-      err: (error: Error) =>
-        withoutUrlCredentials(sanitizeSerializedError(pino.stdSerializers.errWithCause(error))),
+      req: scrubValue,
+      res: scrubValue,
+      err: (error: Error) => sanitizeSerializedError(pino.stdSerializers.errWithCause(error)),
     },
   };
-  return destination === undefined ? pino(options) : pino(options, destination);
+  return scrubChildBindings(destination === undefined ? pino(options) : pino(options, destination));
+}
+
+/**
+ * pino writes `logger.child({...})` bindings without running `formatters.log`. Children inherit
+ * the method replaced here, so theirs are scrubbed too.
+ */
+function scrubChildBindings(logger: Logger): Logger {
+  type Child = (this: Logger, bindings: object, ...rest: unknown[]) => Logger;
+  const inherited = Reflect.get(logger, 'child') as unknown as Child;
+  const child = function (this: Logger, bindings: Record<string, unknown>, ...rest: unknown[]) {
+    return inherited.call(this, scrubLogObject(bindings), ...rest);
+  };
+  return Object.assign(logger, { child: child as unknown as Logger['child'] });
 }
 
 /** The part of `process` used here, so tests need not signal or end the test run. */
@@ -86,6 +96,15 @@ export async function releaseAll(steps: readonly ShutdownStep[], logger: Logger)
     }
   }
   return clean;
+}
+
+/** Stops in order: the loop first, so nothing it still uses is released under it. */
+export function releaseAfterLoop(
+  loop: Promise<unknown>,
+  steps: readonly ShutdownStep[],
+  logger: Logger,
+): Promise<boolean> {
+  return releaseAll([['loop', () => loop], ...steps], logger);
 }
 
 export interface RunningProcess {
