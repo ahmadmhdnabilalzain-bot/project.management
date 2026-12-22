@@ -44,8 +44,13 @@ const HYPHEN_VARIANTS: ReadonlySet<number> = new Set([0x2010, 0x2011, 0x2012]);
 /** Alef with hamza above or below, alef madda and alef wasla all become a bare alef. */
 const ALEF_VARIANTS: ReadonlySet<number> = new Set([0x0622, 0x0623, 0x0625, 0x0671]);
 
-const inRanges = (code: number): boolean =>
-  IGNORED_RANGES.some(([low, high]) => code >= low && code <= high);
+const inRanges = (
+  code: number,
+  ranges: readonly (readonly [number, number])[] = IGNORED_RANGES,
+): boolean => ranges.some(([low, high]) => code >= low && code <= high);
+
+const isAccent = (character: string): boolean =>
+  inRanges(character.codePointAt(0) ?? 0, ACCENT_RANGES);
 
 /**
  * Stands for invisible characters found between two letters, the one place where they matter:
@@ -71,9 +76,36 @@ const REPEATABLE: ReadonlySet<string> = new Set([
   '|',
 ]);
 
+/** Accents typed as separate marks (the combining blocks). Arabic marks are in `IGNORED_RANGES`. */
+const ACCENT_RANGES: readonly (readonly [number, number])[] = [
+  [0x0300, 0x036f],
+  [0x1ab0, 0x1aff],
+  [0x1dc0, 0x1dff],
+  [0x20d0, 0x20f0],
+  [0xfe20, 0xfe2f],
+];
+const LATIN = /\p{Script=Latin}/u;
+
+/** Curly and angle quotation marks read as the straight ones. */
+const DOUBLE_QUOTES: ReadonlySet<number> = new Set([
+  0x00ab, 0x00bb, 0x201c, 0x201d, 0x201e, 0x201f,
+]);
+const SINGLE_QUOTES: ReadonlySet<number> = new Set([
+  0x2018, 0x2019, 0x201a, 0x201b, 0x2039, 0x203a,
+]);
+
+/** An accented Latin letter as its base letter, so "AÉD" reads as "AED". */
+function withoutAccent(code: number, original: string): string {
+  return code > 0x7f && LATIN.test(original)
+    ? Array.from(original.normalize('NFD'))
+        .filter((part) => !isAccent(part))
+        .join('')
+    : original;
+}
+
 /** The replacement for one folded code point: '' drops it, otherwise the text to emit. */
 function mapFolded(code: number, original: string): string {
-  if (inRanges(code) || INVISIBLE.test(original)) {
+  if (inRanges(code) || INVISIBLE.test(original) || isAccent(original)) {
     return '';
   }
   if (code >= 0x0660 && code <= 0x0669) {
@@ -100,7 +132,13 @@ function mapFolded(code: number, original: string): string {
   if (ALEF_VARIANTS.has(code)) {
     return 'ا';
   }
-  return original;
+  if (DOUBLE_QUOTES.has(code)) {
+    return '"';
+  }
+  if (SINGLE_QUOTES.has(code)) {
+    return "'";
+  }
+  return withoutAccent(code, original);
 }
 
 /**
@@ -149,6 +187,7 @@ export function letterFormsIn(input: string): readonly LetterForm[] {
 function mapCodePoint(code: number, original: string, readForms: ReadonlySet<LetterForm>): string {
   const folded = fold(code, original);
   // Invisible fillers come first: some count as letters and must not become a space below.
+  // An accented letter is not folded by NFKC into another letter; `mapFolded` strips it.
   if (folded === original || INVISIBLE.test(original)) {
     return mapFolded(code, original);
   }
