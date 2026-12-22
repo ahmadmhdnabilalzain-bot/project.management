@@ -24,8 +24,8 @@ export interface StageAuthorityQuestion {
 
 /**
  * The client's side of a project. The developer class also holds the cost consultant, which may
- * not move a stage and so does not count. The type is checked here because the policy cannot:
- * `project_stage` has no party ceiling row, so no party-type narrowing reaches it.
+ * not move a stage and so does not count. The party ceiling says the same; the type is checked
+ * again because a built-in role of the host's own company stands outside the ceilings.
  */
 const DEVELOPER_SIDE: readonly string[] = ['developer', 'pmc'];
 const HOST_CONSULTANT_ROLE = 'lead_consultant_design_manager';
