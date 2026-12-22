@@ -187,4 +187,21 @@ describe('who may administer a project stage', () => {
   ])('a %s only sees it', (type) => {
     expect(allowed(type)).toEqual(['project_stage:view']);
   });
+
+  // The stage service relies on this: it asks nothing more about a company of the client's class.
+  it.each([false, true])('no built-in role lets a cost consultant move one (host: %s)', (host) => {
+    const moves: Permission[] = ['project_stage:admin', 'project_stage:reopen'];
+    const caller = principal([], 'developer', {
+      partyTypeId: 'cost_consultant',
+      hostTenant: host,
+    });
+    const through = moves.flatMap((permission) =>
+      holdersOf(permission).filter(
+        (id) => !exceedsPartyCeiling(caller, ROLE_GRANTS[id], permission),
+      ),
+    );
+
+    expect(moves.flatMap(holdersOf)).not.toEqual([]);
+    expect(through).toEqual([]);
+  });
 });
