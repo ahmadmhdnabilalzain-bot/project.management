@@ -134,6 +134,11 @@ export const submittalRevisions = pgTable(
     workflowInstanceId: uuid('workflow_instance_id'),
     workflowCycle: integer('workflow_cycle'),
     submittedAt: timestamp('submitted_at', { withTimezone: true }),
+    /** Everyone who created or edited this draft. Written by a trigger alone; none may review it. */
+    contributorIds: uuid('contributor_ids')
+      .array()
+      .notNull()
+      .default(sql`'{}'::uuid[]`),
   },
   (table) => [
     ...recordKeys(table, 'submittal_revisions'),

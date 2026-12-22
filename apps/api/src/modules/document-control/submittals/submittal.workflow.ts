@@ -20,7 +20,7 @@ import type { AssigneeContext, Candidate, StepDefinition } from '../../platform/
 import { isReviewStepKey, REVIEW_STEPS } from './domain/review-chain.js';
 import type { SubmittalState } from './domain/submittal-state.js';
 import { stateAfterEngine } from './domain/submittal-state.js';
-import { notFound } from './submittal.errors.js';
+import { notFound, ownWork } from './submittal.errors.js';
 import type { SubmittalReviewersRepository } from './submittal-reviewers.repository.js';
 import { SUBMITTAL_RECORD_TYPE, SUBMITTAL_REVISION_RECORD_TYPE } from './submittal.schema.js';
 
@@ -99,6 +99,26 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
         recordId,
       });
     }
+  }
+
+  /**
+   * The engine bars the preparer and the sender. Somebody else who edited the draft is barred here:
+   * the decision and this check share a transaction, so the refusal undoes it.
+   */
+  async onStepDecided(tx: TenantTransaction, context: StepHookContext): Promise<void> {
+    if (context.cause.kind !== 'person') return;
+    const [revision] = await tx
+      .select({ contributorIds: submittalRevisions.contributorIds })
+      .from(submittalRevisions)
+      .where(
+        and(
+          eq(submittalRevisions.workflowInstanceId, context.instanceId),
+          eq(submittalRevisions.workflowCycle, context.cycle),
+        ),
+      );
+    // Fails closed: a decision with no revision under it is not recorded.
+    if (revision === undefined) throw notFound();
+    if (revision.contributorIds.includes(context.cause.userId)) throw ownWork();
   }
 
   async onReturned(tx: TenantTransaction, event: ReturnedEvent): Promise<void> {

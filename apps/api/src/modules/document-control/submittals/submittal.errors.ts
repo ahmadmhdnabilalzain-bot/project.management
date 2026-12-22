@@ -62,6 +62,12 @@ export const notAllowed = () =>
     'You are not allowed to do this on this discipline or location.',
   );
 
+export const ownWork = () =>
+  new SubmittalError(
+    SUBMITTAL_ERROR_REASONS.notAllowed,
+    'You helped to prepare this, so someone else has to review it.',
+  );
+
 export const badReference = (what: string) =>
   new SubmittalError(
     SUBMITTAL_ERROR_REASONS.referenceInvalid,

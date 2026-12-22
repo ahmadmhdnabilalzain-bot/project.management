@@ -29,6 +29,7 @@ CREATE TABLE "submittal_revisions" (
 	"workflow_instance_id" uuid,
 	"workflow_cycle" integer,
 	"submitted_at" timestamp with time zone,
+	"contributor_ids" uuid[] DEFAULT '{}'::uuid[] NOT NULL,
 	CONSTRAINT "submittal_revisions_tenant_project_id_uq" UNIQUE("tenant_id","project_id","id"),
 	CONSTRAINT "submittal_revisions_number_uq" UNIQUE("tenant_id","submittal_id","revision_no"),
 	CONSTRAINT "submittal_revisions_workflow_uq" UNIQUE("tenant_id","workflow_instance_id","workflow_cycle"),
@@ -145,6 +146,24 @@ FOR EACH ROW EXECUTE FUNCTION "submittal_ref_is_write_once"();--> statement-brea
 -- It returns to draft only by recall, from submitted or in_review, which clears the submission
 -- (the engine pair and time) so the next submit gets a new cycle. That no decision exists yet is
 -- the engine's rule, checked by the service.
+-- Whoever prepared a record cannot approve it (RULINGS): the database keeps the list, so no write
+-- path can leave a name out or take one off.
+CREATE FUNCTION "submittal_revision_keeps_contributors"() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+	IF TG_OP = 'INSERT' THEN
+		NEW.contributor_ids := array_remove(ARRAY[NEW.created_by, NEW.updated_by], NULL);
+	ELSIF OLD.state = 'draft' AND NEW.updated_by IS NOT NULL
+		AND NOT (NEW.updated_by = ANY (OLD.contributor_ids)) THEN
+		NEW.contributor_ids := OLD.contributor_ids || NEW.updated_by;
+	ELSE
+		NEW.contributor_ids := OLD.contributor_ids;
+	END IF;
+	RETURN NEW;
+END;
+$$;--> statement-breakpoint
+CREATE TRIGGER "submittal_revisions_contributors" BEFORE INSERT OR UPDATE ON "submittal_revisions"
+	FOR EACH ROW EXECUTE FUNCTION "submittal_revision_keeps_contributors"();--> statement-breakpoint
 CREATE FUNCTION "submittal_revision_is_evidence"() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 DECLARE

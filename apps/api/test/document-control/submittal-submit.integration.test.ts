@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { SubmittalCommands } from '../../src/modules/document-control/submittals/submittal.commands.js';
 import { IdempotencyService } from '../../src/platform/idempotency/index.js';
@@ -6,9 +7,11 @@ import { IDS } from '../grants/grants-fixture.js';
 import {
   actors,
   draft,
+  engine,
   everything,
   type FileStatus,
   fixture,
+  seat,
   seen,
   send,
   service,
@@ -165,6 +168,55 @@ describe('sending a submittal for review', () => {
       [revisionId],
     );
     expect(makers.rows[0]?.ids.sort()).toEqual([users.engineer, users.developer].sort());
+  });
+
+  it('lets nobody who edited the draft decide on it, and lets another checker', async () => {
+    const { submittalId, revisionId } = await draft();
+    await fixture.asParty(IDS.contractor, (tx) =>
+      tx.execute(sql`
+        update submittal_revisions set title_en = 'Stone, revised', updated_by = ${users.checker}
+         where id = ${revisionId}`),
+    );
+    // A second person who may check: without one, the send itself is refused.
+    await expect(send(submittalId, 'engineer', 2)).rejects.toMatchObject({
+      code: 'SUBMITTAL_NO_REVIEWER',
+    });
+    await seat('manager');
+    // The edit moved the draft on to version 2.
+    await send(submittalId, 'engineer', 2);
+    const open = await fixture.postgres.adminPool.query<{
+      id: string;
+      instance_id: string;
+      row_version: number;
+    }>(
+      `select s.id, s.instance_id, s.row_version from workflow_step_all s
+         join submittal_revisions r on r.workflow_instance_id = s.instance_id
+        where r.id = $1 and s.status = 'open'`,
+      [revisionId],
+    );
+    const [step] = open.rows;
+    const approve = (who: 'checker' | 'manager') =>
+      fixture.database.withScope(
+        {
+          tenantId: IDS.tenantA,
+          projectId: IDS.projectA1,
+          partyOrgId: actors[who].organisationId,
+          participantId: actors[who].participantId,
+        },
+        (tx) =>
+          engine.decide(tx, {
+            actor: actors[who],
+            instanceId: step?.instance_id ?? '',
+            stepId: step?.id ?? '',
+            outcome: 'approved',
+            expectedStepRowVersion: Number(step?.row_version),
+          }),
+      );
+
+    await expect(approve('checker')).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(approve('manager')).resolves.toBeDefined();
+    // The consultant is shown it only now that their step is open.
+    await expect(seen(IDS.consultant, submittalId)).resolves.toBe(1);
   });
 
   it('answers a retried send with the first answer, and issues one number', async () => {

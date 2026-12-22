@@ -75,15 +75,19 @@ export class SubmittalSubmitService {
     await workflow.lockRecord(tx, { type: SUBMITTAL_RECORD_TYPE, id: target.id });
     const draft = await this.draft(tx, projectId, access, target);
     // Also locks the revision against a change of its files or a late upload.
-    await tx
-      .select({ id: submittalRevisions.id })
+    const [revision] = await tx
+      .select({
+        preparedBy: submittalRevisions.createdBy,
+        contributorIds: submittalRevisions.contributorIds,
+      })
       .from(submittalRevisions)
       .where(eq(submittalRevisions.id, draft.revisionId))
       .for('update');
+    if (revision === undefined) throw notFound();
     await this.assertComplete(tx, draft);
-    // Whoever prepared it or sends it never approves it, in this cycle or a later one.
-    const preparer = draft.preparedBy ?? draft.createdBy ?? actor.userId;
-    const makers = [actor.userId, preparer];
+    // Whoever prepared, edited or sends it never approves it, in this cycle or a later one.
+    const preparer = revision.preparedBy ?? actor.userId;
+    const makers = [actor.userId, preparer, ...revision.contributorIds];
     const facts = await this.chooseReviewers(tx, projectId, makers);
     await this.number(tx, projectId, draft);
     const snapshot = await engine.submit(tx, {
@@ -199,7 +203,7 @@ export class SubmittalSubmitService {
         const who = party?.name ?? `The project's ${step.party.replace('_', ' ')}`;
         throw new SubmittalError(
           SUBMITTAL_ERROR_REASONS.noReviewer,
-          `${who} has nobody who may do "${step.permission}" on this project except whoever prepared or sends this.`,
+          `${who} has nobody who may do "${step.permission}" on this project except whoever prepared, edited or sends this.`,
         );
       }
       facts[step.fact] = party.organisationId;

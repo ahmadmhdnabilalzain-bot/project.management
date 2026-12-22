@@ -29,6 +29,7 @@ const PEOPLE = {
   checker: { org: IDS.contractor, role: 'contractor_document_controller' },
   resident: { org: IDS.consultant, role: 'resident_engineer' },
   developer: { org: IDS.client, role: 'developer_representative' },
+  manager: { org: IDS.contractor, role: 'project_manager' },
 } as const;
 export type Person = keyof typeof PEOPLE;
 
@@ -56,10 +57,11 @@ export const everything: SubmittalAccess = {
 
 export let fixture: GrantsFixture;
 export let service: SubmittalSubmitService;
+export let engine: WorkflowEngineService;
 let templates: TemplateRepository;
 
 /** A user with one seat on the project and one role on it. */
-async function seat(name: Person): Promise<void> {
+export async function seat(name: Person): Promise<void> {
   const admin = fixture.postgres.adminPool;
   const { org, role } = PEOPLE[name];
   const [identity, userId] = [randomUUID(), users[name]];
@@ -92,7 +94,9 @@ async function seat(name: Person): Promise<void> {
 /** Database, people with seats, the published chain and the service under test. */
 export async function startSubmitFixture(): Promise<void> {
   fixture = await startGrantsFixture();
-  await Promise.all((Object.keys(PEOPLE) as Person[]).map(seat));
+  await Promise.all(
+    (Object.keys(PEOPLE) as Person[]).filter((name) => name !== 'manager').map(seat),
+  );
 
   templates = new TemplateRepository();
   await fixture.asParty(IDS.contractor, (tx) =>
@@ -107,7 +111,7 @@ export async function startSubmitFixture(): Promise<void> {
   const workflow = new SubmittalWorkflow(fixture.grants, reviewers);
   const registry = new WorkflowRegistry(['submittal'], () => true);
   registry.register({ recordType: 'submittal', module: workflow, resolver: workflow });
-  const engine = new WorkflowEngineService({
+  engine = new WorkflowEngineService({
     instances: new InstanceRepository(),
     templates,
     workItems: new WorkItemGateway(),
