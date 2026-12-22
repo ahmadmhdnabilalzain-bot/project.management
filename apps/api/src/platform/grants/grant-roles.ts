@@ -24,4 +24,18 @@ export const GRT_POLICY_NAMES = {
   restrictive: 'grt_record_grant',
   definer: 'grt_definer_scope',
 } as const;
+
+/** The restrictive write policies of every GRT table: a party that only reads cannot write. */
+export const GRT_WRITE_POLICY_NAMES = {
+  insert: 'grt_writer_insert',
+  update: 'grt_writer_update',
+  delete: 'grt_writer_delete',
+} as const;
+
+/**
+ * The jobs that write GRT rows for the system, not for a person, and so pass the write check
+ * whatever the status of the party whose scope they run in. Adding a name is a review decision.
+ */
+export const SYSTEM_WRITERS = ['workflow_timer'] as const;
+export type SystemWriter = (typeof SYSTEM_WRITERS)[number];
 export const GRT_TRIGGER_NAME = 'grt_originator_required';

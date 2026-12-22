@@ -53,6 +53,7 @@ export type TableClassRule =
   | 'class-restrictive-policy-missing'
   | 'class-restrictive-policy-trivial'
   | 'grt-table-not-declared'
+  | 'grt-write-policy-missing'
   | 'grt-declaration-unregistered'
   | 'table-unclassified'
   | 'pending-entry-stale';

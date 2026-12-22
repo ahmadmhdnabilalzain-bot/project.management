@@ -1,7 +1,7 @@
 import { getTableConfig, PgDialect, pgTable, uuid } from 'drizzle-orm/pg-core';
 import type { SQL } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { GRT_POLICY_NAMES } from './grant-roles.js';
+import { GRT_POLICY_NAMES, GRT_WRITE_POLICY_NAMES } from './grant-roles.js';
 import { grtDeclarationSql, grtPolicies, grtRestrictiveUsing } from './grt-table.js';
 
 const notes = pgTable('notes', {
@@ -22,13 +22,25 @@ describe('grtPolicies', () => {
   const policies = grtPolicies(notes, 'submittal');
   const named = (name: string) => policies.find((policy) => policy.name === name);
 
-  it('returns exactly the scope, class and definer policies', () => {
+  it('returns exactly the scope, class, definer and write policies', () => {
     expect(policies.map((policy) => policy.name)).toEqual([
       GRT_POLICY_NAMES.scope,
       GRT_POLICY_NAMES.restrictive,
       GRT_POLICY_NAMES.definer,
+      ...Object.values(GRT_WRITE_POLICY_NAMES),
     ]);
   });
+
+  it.each(Object.entries(GRT_WRITE_POLICY_NAMES))(
+    'restricts %s to pm_app by asking who may write',
+    (command, name) => {
+      const policy = named(name);
+      expect(policy).toMatchObject({ as: 'restrictive', for: command, to: 'pm_app' });
+      expect(render(command === 'delete' ? policy?.using : policy?.withCheck)).toContain(
+        'grt_caller_may_write()',
+      );
+    },
+  );
 
   it('makes the scope policy permissive TO pm_app, for all commands', () => {
     expect(named(GRT_POLICY_NAMES.scope)).toMatchObject({
@@ -66,7 +78,7 @@ describe('grtPolicies', () => {
       (t) => [...grtPolicies(t, 'submittal')],
     ).enableRLS();
 
-    expect(getTableConfig(table).policies).toHaveLength(3);
+    expect(getTableConfig(table).policies).toHaveLength(6);
     expect(getTableConfig(table).enableRLS).toBe(true);
   });
 });
