@@ -226,6 +226,9 @@ personas:
     role: 'project_manager'
     name: 'Faris Delacroix'
     email: 'faris.delacroix@ironbark.example.com'
+    # Runs the main contractor's own subcontract tender (tender.md section 4.2, 27-provisional-calendar.yaml).
+    extra_roles:
+      - 'tender_runner'
   - id: 'u-omar'
     company: 'gc-ironbark'
     role: 'planner'

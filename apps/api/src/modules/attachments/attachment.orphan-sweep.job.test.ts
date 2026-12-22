@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   InMemoryAttachmentRepository,
+  PROJECT_1,
   TENANT_A,
 } from '../../../test/support/attachments-fixtures.js';
 import type { JobSummary } from '../../platform/jobs/define-job.js';
@@ -12,7 +13,7 @@ const DAY_MS = 86_400_000;
 const OBJECTS = SWEEP_BATCH * 2 + 50;
 
 const key = (index: number): string =>
-  `t/${TENANT_A}/stored/22222222-0000-4000-8000-${String(index).padStart(12, '0')}`;
+  `t/${TENANT_A}/${PROJECT_1}/stored/22222222-0000-4000-8000-${String(index).padStart(12, '0')}`;
 
 /** A store of old files nothing refers to, and one saved value, as the scheduler keeps it. */
 function setUp(objects = OBJECTS) {
@@ -121,8 +122,7 @@ describe('a pass of the orphan sweep over several runs', () => {
 describe('the orphan sweep and a database that does not know the files', () => {
   it('leaves and counts the files of a tenant it does not know', async () => {
     const { run, storage } = setUp(0);
-    const foreign =
-      't/99999999-0000-4000-8000-000000000009/stored/22222222-0000-4000-8000-000000000001';
+    const foreign = `t/99999999-0000-4000-8000-000000000009/${PROJECT_1}/stored/22222222-0000-4000-8000-000000000001`;
     storage.simulateUpload(foreign, 1, 'application/pdf');
 
     await expect(run('delete')).resolves.toMatchObject({ unknownTenant: 1, deleted: 0 });

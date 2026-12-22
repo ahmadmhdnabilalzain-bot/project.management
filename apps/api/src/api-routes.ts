@@ -1,10 +1,14 @@
-import { ALL_ROUTES, type RouteContract } from '@pm/contracts';
+import {
+  ALL_ROUTES,
+  recordProgressEntryRoute,
+  type RouteContract,
+  verifyProgressEntryRoute,
+} from '@pm/contracts';
 import {
   completeAttachmentRoute,
   createAttachmentRoute,
   downloadAttachmentRoute,
   getAttachmentRoute,
-  markAttachmentCleanRoute,
 } from './modules/attachments/attachment.contract.js';
 import {
   approveDeviceRoute,
@@ -34,7 +38,6 @@ export const API_ROUTES: readonly RouteContract[] = [
   completeAttachmentRoute,
   getAttachmentRoute,
   downloadAttachmentRoute,
-  markAttachmentCleanRoute,
   enrolDeviceRoute,
   listDevicesRoute,
   getDeviceRoute,
@@ -47,4 +50,6 @@ export const API_ROUTES: readonly RouteContract[] = [
   unreadCountRoute,
   markReadRoute,
   markAllReadRoute,
+  recordProgressEntryRoute,
+  verifyProgressEntryRoute,
 ];

@@ -186,7 +186,7 @@
     "database": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["app", "migrator", "relay"],
+      "required": ["app", "migrator", "relay", "attachmentSweeper"],
       "properties": {
         "app": {
           "type": "object",
@@ -236,6 +236,7 @@
             }
           }
         },
+        "attachmentSweeper": {"type": "object", "additionalProperties": false, "required": ["secretRef"], "properties": {"secretRef": {"type": "object", "additionalProperties": false, "required": ["name", "key"], "properties": {"name": {"$ref": "#/$defs/k8sName"}, "key": {"$ref": "#/$defs/secretKey"}}}}},
         "port": { "$ref": "#/$defs/port" },
         "poolMax": { "type": "integer", "minimum": 1, "maximum": 100 }
       }
@@ -515,6 +516,7 @@
         "resources": { "$ref": "#/$defs/resources" }
       }
     },
+    "attachmentSweeper": {"type": "object", "additionalProperties": false, "required": ["resources"], "properties": {"schedule": {"type": "string", "minLength": 9}, "pendingMaxAgeSeconds": {"type": "integer", "minimum": 600, "maximum": 2592000}, "batchSize": {"type": "integer", "minimum": 1, "maximum": 1000}, "activeDeadlineSeconds": {"type": "integer", "minimum": 60}, "backoffLimit": {"type": "integer", "minimum": 0, "maximum": 6}, "ttlSecondsAfterFinished": {"type": "integer", "minimum": 0}, "successfulJobsHistoryLimit": {"type": "integer", "minimum": 0}, "failedJobsHistoryLimit": {"type": "integer", "minimum": 0}, "resources": {"$ref": "#/$defs/resources"}, "podAnnotations": {"type": "object", "additionalProperties": {"type": "string"}}, "nodeSelector": {"type": "object", "additionalProperties": {"type": "string"}}, "tolerations": {"type": "array", "items": {"type": "object"}}, "affinity": {"type": "object"}}},
     "migration": {
       "type": "object",
       "additionalProperties": false,

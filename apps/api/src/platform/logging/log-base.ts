@@ -5,7 +5,7 @@
  */
 import type { InstallationIdentity } from '../../config/installation-config.js';
 
-export type ServiceName = 'api' | 'relay' | 'worker' | 'republish';
+export type ServiceName = 'api' | 'relay' | 'worker' | 'republish' | 'attachment-sweeper';
 
 const RESERVED = ['service', 'client', 'version', 'commit'] as const;
 

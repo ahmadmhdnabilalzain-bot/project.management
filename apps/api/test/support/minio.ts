@@ -72,12 +72,11 @@ async function addUser(
 }
 
 /** Starts MinIO with one empty bucket, the shipped policies and the shipped lifecycle rule. */
-export async function startMinio(): Promise<MinioFixture> {
+export async function startMinio(bucket = 'pm-test-files'): Promise<MinioFixture> {
   const root = identity('root');
   const api = identity('api');
   const upload = identity('upload');
   const sweeper = identity('sweep');
-  const bucket = 'pm-test-files';
   const container = await new GenericContainer(MINIO_IMAGE)
     .withEnvironment({
       MINIO_ROOT_USER: root.accessKeyId,

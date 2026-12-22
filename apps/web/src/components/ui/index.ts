@@ -22,12 +22,15 @@ export { Heading, SECTION_HEADING_LEVEL, type HeadingLevel } from './heading';
 export { IconButton, type IconButtonProps } from './icon-button';
 export {
   AlertIcon,
+  CheckIcon,
   ChevronDownIcon,
   ChevronIcon,
+  ClipboardCheckIcon,
   CloseIcon,
   HomeIcon,
   InboxIcon,
   MenuIcon,
+  PersonIcon,
   PulseIcon,
   type IconComponent,
   type IconProps,

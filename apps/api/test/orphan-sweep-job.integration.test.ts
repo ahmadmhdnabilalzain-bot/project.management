@@ -14,18 +14,25 @@ import { attachmentOrphanSweepJob } from '../src/modules/attachments/attachment.
 import { DrizzleAttachmentRepository } from '../src/modules/attachments/attachment.repository.js';
 import { SystemAttachmentRuntime } from '../src/modules/attachments/attachment.runtime.js';
 import { type Database } from '../src/platform/database/database.js';
-import { tenants, users } from '../src/platform/database/schema/index.js';
+import { projects, tenants, users } from '../src/platform/database/schema/index.js';
 import type { JobSummary, SweepMode } from '../src/platform/jobs/define-job.js';
 import { S3ObjectStorage } from '../src/platform/storage/index.js';
-import { RECORD_ID, TENANT_A, TENANT_B, USER_1 } from './support/attachments-fixtures.js';
+import {
+  PROJECT_1,
+  PROJECT_2,
+  RECORD_ID,
+  TENANT_A,
+  TENANT_B,
+  USER_1,
+} from './support/attachments-fixtures.js';
 import { recordingLogger } from './events/support.js';
 import { type MigratedPostgres, startMigratedPostgres } from './support/migrated-postgres.js';
 import { type MinioFixture, startMinio } from './support/minio.js';
 
 const DAY_MS = 86_400_000;
-const PENDING = `pending/${TENANT_A}/11111111-0000-4000-8000-000000000001`;
-const KEPT = `t/${TENANT_A}/stored/11111111-0000-4000-8000-000000000002`;
-const ORPHAN = `t/${TENANT_B}/stored/11111111-0000-4000-8000-000000000003`;
+const PENDING = `pending/${TENANT_A}/${PROJECT_1}/11111111-0000-4000-8000-000000000001`;
+const KEPT = `t/${TENANT_A}/${PROJECT_1}/stored/11111111-0000-4000-8000-000000000002`;
+const ORPHAN = `t/${TENANT_B}/${PROJECT_2}/stored/11111111-0000-4000-8000-000000000003`;
 
 let postgres: MigratedPostgres;
 let database: Database;
@@ -43,6 +50,9 @@ beforeAll(async () => {
   await drizzle(postgres.adminPool)
     .insert(users)
     .values({ id: USER_1, tenantId: TENANT_A, displayName: 'Uploader A' });
+  await drizzle(postgres.adminPool)
+    .insert(projects)
+    .values({ id: PROJECT_1, tenantId: TENANT_A, name: 'A / Tower 1' });
   database = postgres.createAppDatabase(2);
   sweeper = minio.clientFor(minio.sweeper);
   const repository = new DrizzleAttachmentRepository(database);
@@ -54,6 +64,7 @@ beforeAll(async () => {
       {
         id: `11111111-0000-4000-8000-00000000000${String(index)}`,
         tenantId: TENANT_A,
+        projectId: PROJECT_1,
         recordType: 'rfi',
         recordId: RECORD_ID,
         uploadedBy: USER_1,

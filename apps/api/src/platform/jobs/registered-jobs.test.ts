@@ -15,6 +15,10 @@ const NOT_SCHEDULED: Readonly<Record<string, string>> = {
     'needs the list of tenants, which the application login cannot read yet',
   'modules/platform/workflow/timer-sweeper.ts':
     'needs the pm_timer login, which may not log in until the timer tick has its own workload',
+  'modules/attachments/sweeper/attachment-sweeper.ts':
+    'logs in as pm_attachment_sweeper, which reads every tenant, so it is its own CronJob',
+  'modules/attachments/cli/sweep-attachments.ts':
+    'the entry point of that CronJob, not work of the worker',
 };
 /** A file named for periodic work. */
 const PERIODIC_FILE = /(sweep|sweeper|purge)[^/]*\.ts$/;
