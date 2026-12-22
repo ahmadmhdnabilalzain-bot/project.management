@@ -57,6 +57,7 @@ What each module needs, and what is still missing on `main`. `Main` means merged
 | P-CAT | One PR that lands every permission string and role-template change the designs request (the CR-xx lists of designs 02, 03, 04, 06, blocker, dashboards, authority, staff documents, variations, tender, handover, material samples, forms, attendance), regenerated | designs | M | spec 01 §3.3 and §3.4, `packages/policy/generated`. Leader or one worker, not parallel |
 | P-WEB2 | Web auth swap to the BFF session, cookie client without a bearer token, project route group `/projects/$projectId/...`, picker | #122, P-HOT | M | `apps/web/src/features/auth`, `apps/web/src/api` |
 | P-ENG2 | Engine slice 2: decision routes under `/v1/projects/{id}`, delegation, clarification, project template publish, the `WorkItem` read for My Work, first consumer registration (the M02 submittal template) | #134 | L | `apps/api/src/modules/platform/workflow` |
+| P-NUM | A stored number pattern per project and record type, set through a permission and frozen by the first issued number (AC-45), in `NumberingService` | PL-3 | S | `apps/api/src/platform/numbering` |
 | P-NTF1 | ADR-0015 slices 1 to 3: registry, planner consumer, in-app list and unread count | PL-3 | L | `apps/api/src/modules/platform/notifications` |
 | P-NTF2 | ADR-0015 slices 5 and 6: My Work read side, `WorkItemSource` port | P-NTF1, P-ENG2 | M | same |
 | P-NTF3 | ADR-0015 slices 7 and 8: `EmailTransport`, SMTP adapter, sandbox-only mail for the demo (T-22 of demo design), EN and AR templates | P-NTF1 | M | same, `packages/` templates |
@@ -81,7 +82,7 @@ These are additions to section 2. The leader places them in the waves. Each ship
 | L62-PAY-b | Tracker screens per portal and the demo story of a late claim | L62-PAY-a, L61-PORTAL | M |
 | L61-VISIT | Authority visit window: the two columns, the booking rule, the three notices and the overdue report item (authority design, AC-AA-44 and 45). Ships inside M12 inspections | M12-3a, P-NTF1 | S |
 | L61-FINE | Light fines in R1, pulled forward from M12-4a: cause, authority, responsible party and amount, with the amount in `authority_penalty_amounts` (GRT), closed to the consultant | M12-3a | S |
-| L61-WIDGET | Widgets W14 (claim status), W47 (fines) and W19 (labour counts by trade and company). Labour counts use a counts-only permission (`man_hours:view_counts`) | M09-3a, L62-PAY-a, L61-FINE, M10-3a, L61-PEOPLE | M |
+| L61-WIDGET | Widgets W14 (claim status), W47 (fines) and W19 (labour counts by trade and company). Labour counts use a counts-only permission (`attendance_headcount:view`); a company-and-trade cell of fewer than five people is folded, not only a small total | M09-3a, L62-PAY-a, L61-FINE, M10-3a, L61-PEOPLE | M |
 | L61-PEOPLE | Short design of how the database keeps named people and their status from a consultant or client host. Needed before L61-WIDGET, M11-4a and M10-2a | - | S |
 | L61-DELIV | Delivery log and site stock lite (material delivered on site), from `docs/design/deliveries-and-site-stock.md`. The design exists and section 2 has no slice for it | P-HOT, M07-3a | M |
 | L61-SITE | The consultant records its own site inspections (for example a weekly slab inspection) with photos and findings. No design covers a consultant-initiated inspection yet: a design comes first, probably as a forms-builder template | M18-2 | M |
@@ -116,7 +117,7 @@ Design slice ids stay in brackets so a worker can open the design section. Order
 | Id | Design § | Delivers | Needs | Cov | Demo | Class | Size |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | M02-1 | §8 DC-0 | Module skeleton, problem codes, registry entries, `NumberingService` registrations, ref-write static check | main | U-45 | - | WSH | S |
-| M02-2a | DC-1 | `drawings`, `drawing_revisions`, containers, revision codes, publish transaction, watermark and print renditions through the document port, seed of 8 drawings | M02-1, #123, P-GRT, P-DOC1 | U-45 | DS-2 | GRT | L |
+| M02-2a | DC-1 | `drawings`, `drawing_revisions`, containers, revision codes, publish transaction, watermark and print renditions through the document port, seed of 8 drawings, and a database guard so that only `NumberingService` writes `ref` | M02-1, P-NUM, #123, P-GRT, P-DOC1 | U-45 | DS-2 | GRT | L |
 | M02-3a | DC-2 | `markup_layers`, annotations, `review_comments`, `submittal_stamp_events`, the stamp port (fake until M03-8), sealing triggers, flatten job | M02-2a | U-46, U-47 | DS-2 | GRT | M |
 | M02-4a | DC-3 | `submittals`, revisions, review steps, kinds MAS and shop drawing, default chain `02.submittal_review`, submit, recall, register query, seed of 12 submittals in every state | M02-1, P-ENG2, P-GRT | U-45 | DS-2 | GRT | L |
 | M02-5a | DC-4 | `review_actions`, close and verify, the resubmission gate `RESUBMISSION_ACTIONS_OPEN`, review code labels | M02-4a | U-46 | DS-2 | GRT | M |
@@ -360,12 +361,13 @@ A wave is a set of slices that can run in parallel without touching one file. A 
 - A one-page design for **P-CON** (the minimal R1 contract header). The owner of the design is the leader (risk 1).
 - Answer or rule on the blocking questions of section 6 (risks 1 to 5).
 
-### 3.2 Wave 1: dependencies on main, the open PRs and wave 0 (19 slices)
+### 3.2 Wave 1: dependencies on main, the open PRs and wave 0 (20 slices)
 
 | Slice | One line | Disjoint because |
 | --- | --- | --- |
 | P-WEB2 | Web auth swap, project route group | owns `web/features/auth`, `web/api` |
 | P-ENG2 | Engine routes, delegation, publish | owns `modules/platform/workflow` |
+| P-NUM | Stored number patterns | owns `platform/numbering` |
 | P-NTF1 | Notification planner and in-app list | owns `modules/platform/notifications` |
 | P-DOC1 | Renderer, template package, adapter | owns `packages/doc-templates`, `platform/documents/renderer`, `infra/` renderer |
 | P-GRT | Record grants and functions | owns `platform/grants` |
@@ -384,7 +386,7 @@ A wave is a set of slices that can run in parallel without touching one file. A 
 | M14-1a | Tender stage and TND class | owns `modules/tender` root |
 | M18-1 | `@pm/forms` DSL and expression engine | owns `packages/forms` |
 
-M10 attendance slice 2 waits for the roster (`project_person`), so it is wave 3. M03-2 waits for P-KEY and M06-2a for P-GRT, so both are wave 2. One slot stays free for the leader.
+M10 attendance slice 2 waits for the roster (`project_person`), so it is wave 3. M03-2 waits for P-KEY and M06-2a for P-GRT, so both are wave 2.
 
 ### 3.3 Wave 2: after wave 1 is merged (20)
 
@@ -506,7 +508,7 @@ The path is the minimum chain, ordered. Each step names the slices and the wave 
 | --- | --- | --- |
 | 1 | Foundations: hot-spot fixes, migration lane, catalogue, small platform slices, merged open PRs | P-HOT, P-MIG, P-CAT, P-MG, P-CAL, P-KEY, #122, #123, #134 (wave 0) |
 | 2 | Visitor can enter and see a dashboard (DS-1) | P-WEB2, M01-1a, P-GRT, M09-1, M09-2 (wave 1), M01-2a, M09-3a (2), M01-3b, M09-4a (3), M09-5b (4) |
-| 3 | The stamped review chain (DS-2), the long pole | M02-1, P-ENG2, P-DOC1, P-NTF1, M03-1 (1), M02-2a, M02-3a, M02-4a, M03-2, P-DOC2 (2), M02-5a, M02-6a, M02-8a, M03-3a (3), M02-11b, M02-12b, M03-4a, M03-5a, M03-6b (4) |
+| 3 | The stamped review chain (DS-2), the long pole | M02-1, P-NUM, P-ENG2, P-DOC1, P-NTF1, M03-1 (1), M02-2a, M02-3a, M02-4a, M03-2, P-DOC2 (2), M02-5a, M02-6a, M02-8a, M03-3a (3), M02-11b, M02-12b, M03-4a, M03-5a, M03-6b (4) |
 | 4 | Client oversight (DS-3): progress, countdown, blockers, owner approvals | M04-1, M05-1a, P-CON (1), M04-2a, M05-2a, M13-1a (2), M04-3a, M04-4a (3), M04-5a, M04-6b, M05-4b, M13-2a (4), M13-3a, M13-4a (5), M13-5a, M13-6b (6) |
 | 5 | Approved-sample gallery (DS-4), after M02-6a | M16-1a (4), M16-2a (5), M16-3a, M16-5b, M16-6 (6) |
 | 6 | Device attendance (DS-5) | M11-4a (2), M10-1 (open PR), M10-2a (3), M10-3a (4), M10-5a, M10-6b (5), M06-6a (5) and M06-8b (6) for the daily report |

@@ -291,7 +291,10 @@ R1 has a light tracker of the contractor's payment claims. It records steps and 
 - Stages follow workflow 5.3: Draft, Submitted, UnderReview (with the consultant), Certified (with the client), ClientQuery, ClientApproved, Returned and Paid. `Overdue` is derived from the due date.
 - Days late = today minus the due date, in the project time zone, while the claim is not `Paid`. The holder is the role and organisation that must act next.
 - The due date is entered by hand in R1. From R2 it is computed from the contract term (R-13).
-- Permissions: `ipc:view` (status), `ipc:submit` (contractor), `ipc:certify` (consultant step), `ipc:approve` (client step). None of them opens the amount row. The database enforces this with the table class, not the screen.
+- Permissions: `ipc:view` (status), `ipc:submit` (contractor), `ipc:certify` (consultant step), `ipc:approve` (client step). None of them opens the amount row, which needs `ipc:view_amount` (contractor QS and Commercial manager only). The database enforces this with the table class, not the screen.
+- The status route loads the granted `payment_claim` record, never the contractor's own claim row, and applies no discipline condition. A claim has no discipline and belongs to the contractor's organisation, so either condition would refuse the parties that must see it.
+- Row security limits every holder of `ipc:view`, a contractor's project manager included (no own-organisation condition on that grant), to claims granted to their organisation. Another contractor on the same project sees none.
+- A claim amount row and an invoice row never carry another party's organisation in `assignedOrgId`, because the own-organisation condition also passes for the assignee. A database constraint or trigger refuses it.
 - Notifications go to the client side, the consultant and the main contractor a set number of days before the due date (project setting, default 7) and on the first day late. A late or stuck claim names the step and the holder. No notification carries an amount.
 - No value derived from a claim amount appears in any total, percentage, chart, export, search result, assistant answer or audit view that another party can read.
 - The client side and the consultant see that a claim exists even before it has an amount.
@@ -385,8 +388,8 @@ stateDiagram-v2
 
 | Transition | Role allowed | SLA clock (contract parameter) | Notifications | Audit detail |
 | --- | --- | --- | --- | --- |
-| Draft → Submitted | Contractor QS (`ipc:submit`) | Submission by the contract's valuation date | Consultant QS | Period, step, and in the contractor's private record the calculation inputs, rule-pack and term versions and totals hash |
-| Submitted → UnderReview or Returned | Consultant QS | Acceptance check clock (if the contract has one) | Contractor QS | Reason when returned |
+| Draft → Submitted | Contractor QS (`ipc:submit`) | Submission by the contract's valuation date | Certifier (consultant) | Period, step, and in the contractor's private record the calculation inputs, rule-pack and term versions and totals hash |
+| Submitted → UnderReview or Returned | Certifier (consultant) | Acceptance check clock (if the contract has one) | Contractor QS | Reason when returned |
 | UnderReview → Certified | Consultant (`ipc:certify`) | Certification period from receipt (clause per contract) | Contractor QS, developer | Step, date, actor. No amount |
 | UnderReview → Returned | Consultant | As above | Contractor | Reason |
 | Certified → ClientApproved | Developer finance (`ipc:approve`) | Developer internal approval target | Contractor commercial manager | Approver and date |
@@ -1091,6 +1094,9 @@ The commercial core starts in R2. The variation, deviation and EOT records start
 - **AC-39 Due and late notices.** Given a claim with a due date and the default setting, when the date is 7 days away, and again on the first day late, then the client side, the consultant and the contractor are notified once each time, naming the step and holder, with no amount.
 - **AC-40 No derived value.** Given priced claims, when a consultant reads every dashboard, export, search result, notification and assistant answer, then no amount and no sum of amounts appears.
 - **AC-41 Own contract only.** Given a second contractor on the project, when it lists or opens another contractor's claim, then it gets nothing. A claim cannot be raised under a subcontract.
+- **AC-42 Status per role.** Given a submitted claim, when the resident engineer, the certifier, the consultant quantity surveyor, developer finance, the project director and the developer representative each open it with their role's grants, then each gets the status record and no amount.
+- **AC-43 No assignee leak.** Given an amount row or an invoice row, when a write sets `assignedOrgId` to another organisation, then the database refuses it.
+- **AC-44 Other contractor.** Given two contractors on a project, when the second one's project manager lists claims, then none of the first one's claims appears, at the route and in a direct query under that scope.
 
 ## 13. Open questions
 

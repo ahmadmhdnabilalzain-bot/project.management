@@ -130,8 +130,8 @@ Decided from the lifecycle research (`docs/product/research/uae-project-lifecycl
 | Group | Types |
 | --- | --- |
 | **Login in R1** | `developer`, `pmc`, `cost_consultant`, `lead_consultant`, `mep_consultant`, `supervision_consultant`, `design_subconsultant` (invited by its appointer), `enabling_contractor`, `main_contractor` (covers EPC and design-and-build) |
-| **Record-only in R1** (another party uploads their documents) | `nominated_subcontractor`, `domestic_subcontractor` and `supplier` (L-061, the main contractor), `testing_lab` and `tpi_agency` (login from R2), `authority`, `master_developer`, `insurer_broker`, `bonding_bank` |
-| **Later** | `manpower_agency` (record-only, R3), `commissioning_agent` (R3), `hotel_operator` (R3 or after) |
+| **Record-only in R1** (another party uploads their documents) | `nominated_subcontractor`, `domestic_subcontractor` and `supplier` and `manpower_agency` (L-061, the main contractor), `testing_lab` and `tpi_agency` (login from R2), `authority`, `master_developer`, `insurer_broker`, `bonding_bank` |
+| **Later** | `commissioning_agent` (R3), `hotel_operator` (R3 or after) |
 | **Record-only permanently** | `fm_operator` (L-042) |
 
 **Designer appointment.** A design consultant is appointed by the lead consultant (traditional contract, FIDIC Red) or by the main contractor (FIDIC Yellow, design-and-build, EPC). The appointer is an attribute of the appointment (`appointed_by_participant_id`), not fixed to `lead_consultant` (spec 01 R-69). The ceiling still holds: the designer stays in class `consultant`, and its commercial visibility comes only from `contract_party` on its own agreement, so a designer appointed by the contractor does not inherit contractor commercial visibility.
@@ -210,7 +210,8 @@ R = reads under its normal permissions. C = reads only the contracts it is a par
 
 | Record family | Client | PMC | PQS | Lead or supervision consultant | Main contractor |
 | --- | --- | --- | --- | --- | --- |
-| Main contract (value and rates) | C | C (delegated) | C | C if named `engineer` | C |
+| Main contract value and terms | C | C (delegated) | C | C if named `engineer` | C |
+| Main contract rates and priced BOQ lines. Consultant roles read items and quantities without rates (RULINGS §14) | C | N | N | N | C |
 | Payment claim status under the main contract: number, period, stage, due date, days late, holder (4.6) | Y | Y | Y | Y | Y |
 | Payment claim amount, claim lines and any attached document that shows them (L-062) | N | N | N | N | R (the contractor that raised it) |
 | Variations priced on the main contract (R2; the owner is asked about their prices then, L-062) | C | C | C | C if named `engineer` | C |
@@ -308,8 +309,8 @@ The leader dispatches follow-ups from this list. This PR edits only spec 01. Sec
 | 05 | `contract.parent_contract_id` | Add the column (required for `subcontract`, `supply` and a `consultancy` that appoints a sub-consultant, null for `main` and a direct `consultancy`). A developer-class participant is rejected as a party on any contract with a parent, and a consultant-class participant on any such contract except a `consultancy`, (L-055 m: they never see subcontract money) |
 | 05 | Section 3.1 (developer sees summary totals for subcontracts) | Conflicts with L-039: those totals are hidden from the developer, consultants, PMC and PQS. PR #88 is correcting spec 05. The follow-up must remove any developer or consultant view of subcontract, supply or manpower totals, including summary tiles |
 | 02 | `permit_fee.amount_minor` | The fitness rule bans money columns on WSH tables. Spec 02 holds the authority fee as `permit_fee.amount_minor`. Classify it: an authority fee is not a subcontract price, so either exempt it by name with the reason, or move it to a CON row if the contractor re-charges it. Decide in the spec 02 edit |
-| 03 | `evm_snapshot` (BAC, EV, AC) and `resource_assignment` | Money columns on tables that spec 03 treats as project-wide. Move the cost figures to CON, or derive them from main-contract BOQ rates only, and keep percent-complete and schedule values in WSH. `project.currency` stays, exempt by name (a setting, not an amount) |
-| 03 | `evm:view_cost` for the consultant (around line 176, R2) | Cost figures the consultant or client sees come only from main-contract BOQ rates, never from subcontract or contractor-internal costs (L-039, R-65) |
+| 03 | `evm_snapshot` (BAC, EV, AC) and `resource_assignment` | Money columns on tables that spec 03 treats as project-wide. Move the cost figures to CON, or derive them for the client only from main-contract BOQ rates, and keep percent-complete and schedule values in WSH. `project.currency` stays, exempt by name (a setting, not an amount) |
+| 03 | `evm:view_cost` for the consultant (around line 176, R2) | No cost figure a consultant sees comes from the contractor's rates, subcontract prices or internal costs (L-039, RULINGS §14). A developer-side PQS that needs its own estimate uses the developer's own cost plan |
 | 02 | NOC and design approvals | The master developer's NOC and design approvals are `noc` records issued by a `master_developer` participant, uploaded by the developer's team or the main contractor. Add `authority_kind` values `roads_transport`, `security_regulator` and `land_department` to the NOC and permit sections. The SIRA CCTV approval is a completion document |
 | 05 and 02 | Design appointment | A design consultant appointed by the main contractor (FIDIC Yellow, design-and-build, EPC) answers to the contractor. Its agreement is a contract with the contractor as the employer side. Spec 02 review chains then start at the contractor, and the lead consultant or Engineer reviews |
 | All | permission tables | New resources are not added by this model. The ceilings per class are in spec 01 section 3.4.1. Roles that list a new class must stay inside that class's ceiling |
