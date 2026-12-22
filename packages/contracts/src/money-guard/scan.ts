@@ -59,8 +59,13 @@ const anyCase = (word: string): string =>
     /[a-z]/i.test(letter) ? `[${letter.toLowerCase()}${letter.toUpperCase()}]` : letter,
   ).join('');
 
-/** Words that only soften the amount: "AED approx. 500". Matched whole, never letter by letter. */
-const APPROXIMATION = `(?:${hideable(anyCase('approx'))}(?:\\.(?![.\\s]))?|${hideable(anyCase('circa'))})`;
+/**
+ * Words that only soften the amount: "AED approx. 500". Matched whole, never letter by letter.
+ * `dot` says which full stop may close "approx": the separator has its own run of dots, so
+ * there the word may not take a stop that the run could take as well.
+ */
+const approximation = (dot: string): string =>
+  `(?:${hideable(anyCase('approx'))}${dot}|${hideable(anyCase('circa'))})`;
 
 /** "500 in AED". Only between a number and its token. */
 const IN_WORD = `(?<![A-Za-z])${hideable(anyCase('in'))}(?![A-Za-z])`;
@@ -74,7 +79,8 @@ function separatorSource(row: GuardRow): string {
   // before a digit is read by the tail. One loop whose choices never overlap, so every
   // character matches one way only and a near miss cannot backtrack.
   const dot = `\\.(?=[.\\s])`;
-  const loop = `(?:[${MARKS}${LONG_SIGNS}${CODE_PUNCTUATION}]|${APPROXIMATION}|${dot})*`;
+  const words = approximation(`(?:\\.(?![.\\s]))?`);
+  const loop = `(?:[${MARKS}${LONG_SIGNS}${CODE_PUNCTUATION}]|${words}|${dot})*`;
   return row.bareDashMatches === false ? `(?:(?:[${MARKS}${LONG_SIGNS}]|${dot})${loop})?` : loop;
 }
 
@@ -105,6 +111,8 @@ function tokenSource(row: GuardRow): string {
 /** A dash written tight between a number and its token: "500-AED", never "Level 2 - AED". */
 const DASH = '[\\-\\u2212\\u2013\\u2014\\u2015]';
 const TIGHT_DASH = `(?<!\\s)${DASH}(?!\\s)`;
+/** "3 hundred thousand": a number may carry several magnitude words. */
+const MAX_MAGNITUDES = 3;
 /** The bound on the number-first gap: enough for "** " and the like, and it keeps the scan linear. */
 const MAX_GAP = 16;
 
@@ -120,7 +128,7 @@ function gapSource(row: GuardRow): string {
   const slashes =
     row.bareDashMatches === false ? `/(?:=|${DASH})` : `[/_]|(?<=/)${DASH}|(?<!/)${TIGHT_DASH}`;
   const marks = '[ \\u0001|`=+)\\]{}~\\u00b1\\u2243\\u2245\\u2248\\u223c\\u2264\\u2265<>#*"\']';
-  return `(?:${marks}|${APPROXIMATION}|${IN_WORD}|${slashes}){0,${String(MAX_GAP)}}`;
+  return `(?:${marks}|${approximation('\\.?')}|${IN_WORD}|${slashes}){0,${String(MAX_GAP)}}`;
 }
 
 const flagsOf = (row: GuardRow): string => (row.caseInsensitive ? 'iu' : 'u');
@@ -143,7 +151,7 @@ function scaledShapes(
   const magnitude = `(?:${scaling.map(magnitudeSource).join('|')})`;
   return [
     `${token}${separator}${NUMBER}${gap}${magnitude}`,
-    `(?<![\\d.,])${NUMBER}${gap}${magnitude}${gap}${closed}`,
+    `(?<![\\d.,])${NUMBER}${gap}(?:${magnitude}${gap}){1,${String(MAX_MAGNITUDES)}}${closed}`,
   ];
 }
 
@@ -166,7 +174,7 @@ function compileRow(row: GuardRow, magnitudes: readonly MagnitudeRow[]): RegExp 
   const closed = `(?:[(\\[{]${inside}${token}${inside}[)\\]}]|${token})`;
   const gap = gapSource(row);
   const anyDigit = row.amount === undefined ? '|\\d' : '';
-  const numberThenToken = `(?:(?<![\\d.,])${number}${anyDigit})${gap}${magnitude === undefined ? '' : `(?:${magnitude}${gap})?`}${closed}`;
+  const numberThenToken = `(?:(?<![\\d.,])${number}${anyDigit})${gap}${magnitude === undefined ? '' : `(?:${magnitude}${gap}){0,${String(MAX_MAGNITUDES)}}`}${closed}`;
   const scaled =
     row.amount === undefined ? [] : scaledShapes(token, separator, closed, gap, magnitudes);
   return new RegExp(
