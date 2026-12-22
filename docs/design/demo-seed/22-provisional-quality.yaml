@@ -1,27 +1,137 @@
-# PROVISIONAL: the NCR model belongs to docs/design/04-quality.md (section 2.6, class WSH), so field names may change.
-# G-24: one NCR against the CCTV subcontractor's work, open, owned by the QA/QC engineer (u-dina). The close-rule data
-# (the back-charge decision or recorded estimate) waits for the G-24 design fix, so only the NCR is seeded. Until slice S5b the
-# cost state is "not_assessed" (design 04 section 2.6). The NCR carries no price, no rate and no cost text (R7, L-039): the cost
-# is on a separate contract-scoped row that this file does not hold. The CCTV subcontract is con-sentinel.
+# PROVISIONAL: the NCR model belongs to docs/design/04-quality.md (section 2.6 and the demo seed table of section 3.3, class WSH
+# with the cost on a separate contract-scoped row), so field names may change. G-24: an NCR on a subcontractor's work closes with
+# either a recorded no-back-charge decision or an estimated cost. Four NCRs show every cost state:
+#   ncr-301  the G-24 story. Raised by the inspector from the failed wir-203 against the waterproofing subcontractor, open and
+#            pending_decision. The QA/QC engineer (u-dina) records the decision live in the demo, and the resident engineer
+#            (u-ibrahim) closes it. Neither is the raiser (u-salma).
+#   ncr-302  closed, with an estimate (has_cost true, one cost row).
+#   ncr-303  closed, with a no-back-charge decision (has_cost false, one cost row with no amount).
+#   ncr-304  no contract (a supplier), so the cost state is none.
+# The NCR carries no price, no rate and no cost text (R7, L-039). The amount sits on the cost row, which only the parties of
+# its contract may read (the consultant and the developer personas read none). The design puts the cost rows in 05-money-and-permits.yaml,
+# and they are kept here, beside their NCRs, until the money file learns the new list. The cost amount is invented.
 provisional_quality:
   ncrs:
-    - id: 'ncr-001'
+    - id: 'ncr-301'
       ref: 'NCR-LH-0001'
-      source_kind: 'audit'
+      source_kind: 'wir'
+      source: 'inspections:wir-203'
       category: 'workmanship'
       severity: 'major'
-      description: 'CCTV conduit on the L7 corridor is not routed as on the approved shop drawing. Two runs cross the fire-rated partition without a sleeve.'
-      location: 'L7 corridor'
-      responsible_company: 'nsc-sentinel-vision'
-      contract: 'con-sentinel'
-      issuer_company: 'gc-ironbark'
-      raised_by: 'u-dina'
-      status: 'issued'
-      raised_day: -4
-      due_day: 3
+      description: 'The wet area membrane on L9 failed the inspection: laps are open at two corners and the upstand is below the specified height.'
+      location: 'L9 wet areas'
+      responsible_company: 'dom-tidemark-wp'
+      contract: 'con-tidemark'
+      issuer_company: 'sup-keystone'
+      raised_by: 'u-salma'
+      status: 'rectified'
+      reinspection: 'passed'
+      raised_day: -1
+      due_day: 5
       causes_delay: true
-      delay_days_estimate: 3
-      affected_work_package: 'wp-security-elv'
-      cost_state: 'not_assessed'
+      delay_days_estimate: 2
+      affected_work_package: 'wp-blockwork'
+      cost_state: 'pending_decision'
+      has_cost: false
+      no_contract_basis: null
+      no_contract_reason: null
+      cost_decided_by: null
+      closed_by: null
+      disposition: 'rework'
+      closed_day: null
+    - id: 'ncr-302'
+      ref: 'NCR-LH-0002'
+      source_kind: 'audit'
+      source: null
+      category: 'workmanship'
+      severity: 'minor'
+      description: 'Ceiling grid hangers on L4 are spaced wider than the approved shop drawing allows.'
+      location: 'L4 corridor'
+      responsible_company: 'dom-meadowlark-ceilings'
+      contract: 'con-meadowlark'
+      issuer_company: 'sup-keystone'
+      raised_by: 'u-salma'
+      status: 'closed'
+      reinspection: 'passed'
+      raised_day: -40
+      due_day: -30
+      causes_delay: false
+      delay_days_estimate: null
+      affected_work_package: null
+      cost_state: 'decided'
+      has_cost: true
+      no_contract_basis: null
+      no_contract_reason: null
+      cost_decided_by: 'u-dina'
+      closed_by: 'u-ibrahim'
+      disposition: 'rework'
+      closed_day: -22
+    - id: 'ncr-303'
+      ref: 'NCR-LH-0003'
+      source_kind: 'audit'
+      source: null
+      category: 'workmanship'
+      severity: 'minor'
+      description: 'Facade bracket anchors on L5 were installed with the wrong washer type and were replaced on site.'
+      location: 'L5 east facade'
+      responsible_company: 'dom-glasswing-facade'
+      contract: 'con-glasswing'
+      issuer_company: 'sup-keystone'
+      raised_by: 'u-salma'
+      status: 'closed'
+      reinspection: 'passed'
+      raised_day: -35
+      due_day: -25
+      causes_delay: false
+      delay_days_estimate: null
+      affected_work_package: null
+      cost_state: 'decided'
+      has_cost: false
+      no_contract_basis: null
+      no_contract_reason: null
+      cost_decided_by: 'u-dina'
+      closed_by: 'u-ibrahim'
+      disposition: 'rework'
+      closed_day: -18
+    - id: 'ncr-304'
+      ref: 'NCR-LH-0004'
+      source_kind: 'audit'
+      source: null
+      category: 'material'
+      severity: 'minor'
+      description: 'A delivery of acoustic tiles shows chipped edges on about one pallet in ten.'
+      location: 'Site store, L1'
+      responsible_company: 'sup-coral-boards'
+      contract: null
+      issuer_company: 'sup-keystone'
+      raised_by: 'u-salma'
+      status: 'issued'
+      reinspection: null
+      raised_day: -3
+      due_day: 4
+      causes_delay: false
+      delay_days_estimate: null
+      affected_work_package: null
+      cost_state: 'none'
+      has_cost: false
+      no_contract_basis: null
+      no_contract_reason: null
+      cost_decided_by: null
+      closed_by: null
       disposition: null
       closed_day: null
+  ncr_costs:
+    - id: 'ncrc-302'
+      ncr: 'ncr-302'
+      contract: 'con-meadowlark'
+      backcharge_decision: 'estimated'
+      no_backcharge_basis: null
+      estimated_cost_aed: 18500
+      visible_to: 'contract_parties_only'
+    - id: 'ncrc-303'
+      ncr: 'ncr-303'
+      contract: 'con-glasswing'
+      backcharge_decision: 'none_required'
+      no_backcharge_basis: 'rework_at_own_cost'
+      estimated_cost_aed: null
+      visible_to: 'contract_parties_only'

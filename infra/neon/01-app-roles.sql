@@ -71,7 +71,7 @@ SELECT format(
   'ALTER ROLE pm_relay WITH LOGIN PASSWORD %L',
   :'relay_password') \gexec
 
--- Record grants (ADR-0005 Amendment 2, migration 0013). pm_grant_definer owns the grant functions and
+-- Record grants (ADR-0005 Amendment 2, the P-GRT migration). pm_grant_definer owns the grant functions and
 -- their schema pm_grants, owns no table and can never log in. Same model as 02-grants.sql.
 SELECT 'CREATE ROLE pm_grant_definer NOLOGIN NOCREATEDB NOCREATEROLE' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'pm_grant_definer') \gexec
 

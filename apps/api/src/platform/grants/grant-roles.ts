@@ -16,7 +16,7 @@ export const GRT_RECORD_TYPE_PATTERN = /^[a-z][a-z0-9_]{0,62}$/;
 
 /**
  * Party types whose organisations have users, so a grant to them can be read (L-061, leader ruling
- * section 14). `pm_grants.is_login_party_type` (migration 0013) is the database twin: it decides.
+ * section 14). `pm_grants.is_login_party_type` (the P-GRT migration) is the database twin: it decides.
  */
 export const LOGIN_PARTY_TYPES = ['developer', 'consultant', 'contractor'] as const;
 /** Named on records only, never granted: the main contractor acts for them. */

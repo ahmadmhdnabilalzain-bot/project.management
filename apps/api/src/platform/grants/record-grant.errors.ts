@@ -3,7 +3,7 @@ import { DomainError } from '../errors/domain-error.js';
 
 /**
  * Why a grant or a revoke was refused. Each reason is raised by the database function under its own
- * SQLSTATE (class `GR`, see migration 0013), so the mapping never parses a message.
+ * SQLSTATE (class `GR`, see the P-GRT migration), so the mapping never parses a message.
  */
 export const RECORD_GRANT_REASONS = {
   /** The transaction was not opened with `withScope` for a project and a party. A caller bug. */

@@ -428,13 +428,26 @@ For the leader's spec-edit pass. Nothing in the specs was edited by this ADR.
 
 Added with engine slice 1 (PR #134). It adds to D1, D3 and D8 and changes no other decision.
 
-1. **Problem codes.** Four more `422` codes: `PREVIOUS_INSTANCE_REQUIRED` (the record has a closed instance and `start` does not name it), `PREVIOUS_INSTANCE_ALREADY_FOLLOWED` (the named instance already has a successor) `PREVIOUS_INSTANCE_CONTRACT_MISMATCH` (the predecessor belongs to another contract) and `INSTANCE_CLOSED` (a command that needs an instance that is not closed, such as `systemWithdraw`). `PREVIOUS_INSTANCE_NOT_CLOSED` is unchanged.
+1. **Problem codes.** Four more `422` codes: `PREVIOUS_INSTANCE_REQUIRED` (the record has a closed instance and `start` does not name it), `PREVIOUS_INSTANCE_ALREADY_FOLLOWED` (the named instance already has a successor), `PREVIOUS_INSTANCE_CONTRACT_MISMATCH` (the predecessor belongs to another contract) and `INSTANCE_CLOSED` (a command that needs an instance that is not closed, such as `systemWithdraw`). `PREVIOUS_INSTANCE_NOT_CLOSED` is unchanged.
 2. **System-withdrawal reasons.** The closed list of `reasonCode` values is `source_cleared`, `reassigned`, `cancelled` and `voided`.
 3. **One first instance.** A record has at most one instance without a predecessor, at most one instance that is not closed, and each instance has at most one successor. Unique indexes on each instance table enforce all three, so the rule holds within a record class.
 4. **`submitter` on `submit`.** The service's `submit` (the `start` operation of D1) takes an optional `submitter` for when the person acting is not the one the instance is for, for example a reassignment that keeps the raiser as submitter.
 5. **The reason is kept.** `close_reason_code` on the instance, set exactly when the system withdrew it, and `reason_code` on `workflow.closed.v1` (the `reasonCode` of D1 and D7).
 6. **Closed covers the children.** Triggers refuse a write to the steps, decisions and timers of a closed instance.
 7. **`systemWithdraw` is in slice 1.** The reassignment, void and source-cleared flows cannot run without it. The service takes no actor and cannot verify the calling module in process, so the owning module authorises the person and records them in its own audit event.
+
+## Amendment 2 (2026-12-21): hardening before first use
+
+Added after a review of engine slice 1. It adds to D2, D3, D4 and D8.
+
+1. **Maker-checker reads every submitter.** `instance.submitter` matches everyone who submitted any cycle of the instance, or of an instance it follows through `previousInstanceId`: the person acting and the person they acted for. A revision cannot launder a maker into a checker.
+2. **Extra constraints are carried forward.** A resubmission keeps the constraints of the earlier cycle and can only add to them. Each names `instance.submitter` or a step of an earlier stage. One that the current template version can no longer apply fails with `TEMPLATE_INVALID`.
+3. **Template version.** `submit` runs on the current published version. A revision keeps its predecessor's template key (`REFERENCE_INVALID` otherwise).
+4. **Organisation.** A decision needs the assigned user acting for the assigned organisation, and records that organisation. Recall and withdraw need the current submitter acting for the submitting organisation.
+5. **`stepUp`** is refused at publish until the sign-in evidence is enforced.
+6. **Failing timers.** A timer that fails, or whose scope cannot see its instance, is retried after 1 minute, doubling to 1 hour. After 8 tries it is parked as `failed`, logged, counted (`workflow_timers_parked_total`) and can be retried. It has not fired. Closing its step cancels it.
+
+**Decided: the submitter has left** (leader, 2026-12-22). Recall and withdraw are also allowed to a holder of the dedicated permission `workflow:withdraw_for_organisation`, held by the organisation's administrator role, for their own organisation's submissions only, and audited under that person. Not built yet: it is a named item of P-ENG2 and must be in place before a module goes live with the engine. Until then nobody can recall or withdraw such a submission. Resubmission is not affected: any member of the submitting organisation may resubmit.
 
 ## Sources
 

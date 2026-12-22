@@ -134,6 +134,25 @@ export function flattenSteps(definition: WorkflowDefinition): readonly FlatStep[
   );
 }
 
+const ACTOR_NOT_STEP = /^step:([a-z][A-Za-z0-9]*)\.actor$/;
+
+/**
+ * A maker-checker reference can take effect only if it names `instance.submitter` or a step of an
+ * EARLIER stage: the same step, a later one or a sibling in a parallel group has no decider yet when
+ * this step's assignees are chosen. Templates and a module's extra constraints share this rule.
+ */
+export function isUsableActorRef(
+  ref: string,
+  constrained: FlatStep,
+  flat: readonly FlatStep[],
+): boolean {
+  if (ref === 'instance.submitter') {
+    return true;
+  }
+  const key = ACTOR_NOT_STEP.exec(ref)?.[1];
+  return flat.some((other) => other.step.key === key && other.stageIndex < constrained.stageIndex);
+}
+
 /** The outcomes a step allows, with the permission each needs (the step's own when an outcome names none). */
 export function stepOutcomePermissions(step: StepDefinition): ReadonlyMap<string, string> {
   return new Map(

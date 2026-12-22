@@ -4,6 +4,7 @@ import { type AppConfig, ConfigModule } from './config/index.js';
 import { MODULES } from './modules/registry.js';
 import { AuthzModule } from './platform/authz/authz.module.js';
 import { AuditModule } from './platform/audit/audit.module.js';
+import { CryptoModule } from './platform/crypto/crypto.module.js';
 import { DatabaseModule } from './platform/database/database.module.js';
 import { GrantsModule } from './platform/grants/grants.module.js';
 import { ProblemDetailsFilter } from './platform/http/problem-details.filter.js';
@@ -25,6 +26,7 @@ export class AppModule {
         DatabaseModule,
         AuditModule,
         NumberingModule,
+        CryptoModule,
         GrantsModule,
         AuthzModule,
         ...MODULES,

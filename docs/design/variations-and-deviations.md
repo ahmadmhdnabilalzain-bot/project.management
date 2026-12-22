@@ -8,6 +8,10 @@
 - **Leader rulings applied (2026-12-07):** R1 camelCase JSON and snake_case columns. R2 `row_version`, `If-Match`, `rowVersion` and an ETag, no version in bodies. R3 409 only for `STALE_VERSION`, `STEP_NOT_OPEN` and `IDEMPOTENCY_IN_PROGRESS`, every other business rule is 422 with its own code. R4 a hidden or missing path id or scoping query id is 404 `NOT_FOUND`, a body id is 422 `REFERENCE_INVALID`, authorisation is 403 `FORBIDDEN`. R5 every project-owned route sits under `/v1/projects/{projectId}/`. R6 the platform idempotency store. R7 anything derived from a CON record is CON. R8 reuse the shared pieces. R9 one class per table, with a `security_invoker` `UNION ALL` view for readers that need two classes. The money rules of L-039 restated in section 1.3.
 - **Not covered:** valuation of approved variations into payment certificates (R2, spec 05 section 6.1), prolongation cost formulas and the claim evidence pack (R2), the dispute matter (R4), the user interface layouts, and the dashboard widgets themselves (the dashboards design owns them, section 12 says what they read).
 
+**Record-only subcontractors (L-061, RULINGS §14).** Subcontractors and suppliers have no user. Wherever this document has a subcontractor or supplier, or one of their roles or personas, sign in, act, read or be notified, the main contractor does it instead and names that organisation on the record. Nothing is sent to it. This paragraph prevails over the text below.
+
+**No money in R1 (ledger L-062).** Prices in variations carry no money in R1, and the owner is asked about them when that work is planned. Build no price entry and no price display in R1. The amounts in this design arrive with that work.
+
 ## 1. Scope and deferrals
 
 ### 1.1 What the owner asked for (L-045)
@@ -46,6 +50,8 @@ The first plan put variations in R2, next to payment certificates. A variation r
 | Deviation cost impact or saving | CON | Parties of the contract under which the contractor performs |
 | EOT claim: delay events, days claimed and decided, responsible party, status | WSH | Everyone on the project |
 | EOT cost claimed | CON (main contract) | As the main-contract variation amounts |
+
+**R1 stores no variation money (L-062).** The CON rows above fix where an amount will live when R2 adds it. In R1 there is no amount, quotation value or cost figure in any variation, deviation or EOT record, only `hasCost`. Who may read amounts in R2 is a question for the owner when that work is planned.
 
 Three consequences shape the design:
 
@@ -852,7 +858,7 @@ Each is added to `PROBLEM_CODES` in `packages/contracts` (Standards section 5). 
 | Widget | Source | Class | Release |
 | --- | --- | --- | --- |
 | W15a Variations (status, cause, time effect, `hasCost`, by responsible party) | `variations` through a status rollup (`rm_status_rollup`, source `variation`) | WSH | **R1** (the catalogue says R2, section 13) |
-| W15b Variation amounts | Per contract, computed at read time under the viewer's participant, over `variation_commercial` | CON | R1 for the main contract (the viewer must be a party) |
+| W15b Variation amounts | Per contract, computed at read time under the viewer's participant, over `variation_commercial` | CON | R2, no variation money in R1 (the viewer must be a party) |
 | W40 Specification deviations (open, by severity and source, decided by the consultant alone, decided by the owner, oldest age) | `deviations` rollup | WSH | **R1**, new |
 | W41 Waiting for the owner | `OwnerApprovals.summary` and the queue | Work items (PRV and CON halves) | **R1**, new |
 | W30 Delay events and EoT claims (time part) | `eot_claims`, `DelayClaimLinks` | WSH | R1. The cost part stays R2 and CON |

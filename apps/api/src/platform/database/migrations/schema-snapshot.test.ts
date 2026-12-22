@@ -3,8 +3,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { tablesTouchedByStatements } from './draft-tables.js';
+import { readDrafts } from './drafts.js';
 import { readJournal, snapshotFileName } from './migration-journal.js';
 import type { Snapshot } from './renumber.js';
+import { compareToLatestSnapshot } from './snapshot-diff.js';
 import { snapshotFromSchema } from './schema-snapshot.js';
 
 /**
@@ -58,11 +61,16 @@ describe('snapshotFromSchema (real drizzle-kit)', () => {
         { idx: nextIdx, name: 'carry_probe' },
         () => NEW_ID,
       );
-      const { id: _id, prevId: _prevId, ...body } = snapshot;
-      const { id: _pid, prevId: _pprev, ...previousBody } = previous;
+      // Tables a waiting draft migration creates or alters are left out (RULINGS section 11); every
+      // other table, and everything outside the tables, must still match the latest snapshot.
+      const exempt = new Set(
+        readDrafts(join(REAL_DRIZZLE_DIR, 'drafts')).flatMap((draft) => [
+          ...tablesTouchedByStatements(draft.statements),
+        ]),
+      );
       expect(snapshot.id).toBe(NEW_ID);
       expect(snapshot.prevId).toBe(previous.id);
-      expect(body).toEqual(previousBody);
+      expect(compareToLatestSnapshot(snapshot, previous, exempt)).toEqual([]);
       expect(Object.keys(snapshot).slice(0, 2)).toEqual(['id', 'prevId']);
     },
     TIMEOUT_MS,

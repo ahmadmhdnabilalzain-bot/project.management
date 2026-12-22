@@ -6,8 +6,12 @@ import { POSTGRES_INIT_FILES } from './postgres-init-scripts.js';
 import { createPoolShutdownGuard } from './pool-shutdown.js';
 import { applyAllMigrations } from './apply-migrations.js';
 
-/** Keep both images in sync with infra/docker/docker-compose.yml. */
-const VALKEY_IMAGE = 'valkey/valkey:9.2.1-alpine';
+/**
+ * Keep in step with infra/docker/docker-compose.yml: scripts/check_image_pins.py (make governance)
+ * fails when this differs from the dev stack's Valkey, tag or digest.
+ */
+const VALKEY_IMAGE =
+  'valkey/valkey:9.2.2-alpine@sha256:ae04a5023e8dcdcf6aee74542ca38e1e55769bad888e7b2fb99c232b6a63b21a';
 const VALKEY_PORT = 6379;
 /** The dev passwords 01-roles.sql sets; the integration tests run that same script. */
 export const DEV_PASSWORDS = {
