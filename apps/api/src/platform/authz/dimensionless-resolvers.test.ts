@@ -1,0 +1,35 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { relative, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+
+/**
+ * The resolvers that may set `dimensions: 'none'`, each with the reason. Declaring it skips the
+ * discipline and location limits of a role, so a new file here is a security decision. The record
+ * type must also be on `TYPES_WITHOUT_DIMENSIONS` in `@pm/policy`.
+ */
+const MAY_DECLARE: Readonly<Record<string, string>> = {};
+
+const SOURCE = fileURLToPath(new URL('../../', import.meta.url));
+
+/** Any assignment of the property, whatever the value is written as. */
+const DECLARES = /\bdimensions\s*(?::|=(?!=))/;
+
+const declaring = (): string[] =>
+  readdirSync(SOURCE, { recursive: true, encoding: 'utf8' })
+    .filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts'))
+    .filter((file) => DECLARES.test(readFileSync(`${SOURCE}${file}`, 'utf8')))
+    .map((file) => relative(SOURCE, `${SOURCE}${file}`).split(sep).join('/'))
+    .sort();
+
+describe("resolvers that declare dimensions 'none'", () => {
+  it('are exactly the listed ones', () => {
+    expect(declaring()).toEqual(Object.keys(MAY_DECLARE).sort());
+  });
+
+  it('would be found however the declaration is written', () => {
+    for (const line of ["dimensions: 'none',", 'dimensions: NONE', "r.dimensions = 'none'"]) {
+      expect(DECLARES.test(line)).toBe(true);
+    }
+  });
+});

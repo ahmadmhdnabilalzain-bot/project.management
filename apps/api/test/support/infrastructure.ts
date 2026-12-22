@@ -1,8 +1,8 @@
-import { fileURLToPath } from 'node:url';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import pg from 'pg';
 import { GenericContainer, type StartedTestContainer, Wait } from 'testcontainers';
 import { POSTGRES_IMAGE } from './postgres-image.js';
+import { perDatabaseStatements, POSTGRES_INIT_FILES } from './postgres-init-scripts.js';
 import { createPoolShutdownGuard } from './pool-shutdown.js';
 import { applyAllMigrations } from './apply-migrations.js';
 
@@ -13,10 +13,6 @@ import { applyAllMigrations } from './apply-migrations.js';
 const VALKEY_IMAGE =
   'valkey/valkey:9.2.2-alpine@sha256:ae04a5023e8dcdcf6aee74542ca38e1e55769bad888e7b2fb99c232b6a63b21a';
 const VALKEY_PORT = 6379;
-const ROLES_SCRIPT = fileURLToPath(
-  new URL('../../../../infra/docker/postgres/init/01-roles.sql', import.meta.url),
-);
-
 /** The dev passwords 01-roles.sql sets; the integration tests run that same script. */
 export const DEV_PASSWORDS = {
   pm_migrator: 'pm_migrator_dev',
@@ -33,16 +29,32 @@ export interface PostgresFixture {
   stop(): Promise<void>;
 }
 
+/**
+ * A real database gets the area schemas from the init scripts. A database a test creates later is
+ * copied from `template1`, so the same statements go there once. The connection is closed again:
+ * PostgreSQL refuses to copy a template that is in use.
+ */
+export async function prepareTemplateDatabase(superuserUri: string): Promise<void> {
+  const url = new URL(superuserUri);
+  url.pathname = '/template1';
+  const client = new pg.Client({ connectionString: url.toString() });
+  await client.connect();
+  try {
+    await client.query(perDatabaseStatements().join('\n'));
+  } finally {
+    await client.end();
+  }
+}
+
 /** Starts Postgres with the real role bootstrap script and applies every migration as `pm_migrator`. */
 export async function startPostgres(): Promise<PostgresFixture> {
   const container: StartedPostgreSqlContainer = await new PostgreSqlContainer(POSTGRES_IMAGE)
     .withDatabase('pm')
-    .withCopyFilesToContainer([
-      { source: ROLES_SCRIPT, target: '/docker-entrypoint-initdb.d/01-roles.sql' },
-    ])
+    .withCopyFilesToContainer([...POSTGRES_INIT_FILES])
     .start();
   const urlFor = (role: DevRole): string =>
     `postgres://${role}:${DEV_PASSWORDS[role]}@${container.getHost()}:${String(container.getPort())}/${container.getDatabase()}`;
+  await prepareTemplateDatabase(container.getConnectionUri());
   const shutdown = createPoolShutdownGuard();
   const ownerPool = shutdown.watch(
     new pg.Pool({ connectionString: urlFor('pm_migrator'), max: 2 }),
