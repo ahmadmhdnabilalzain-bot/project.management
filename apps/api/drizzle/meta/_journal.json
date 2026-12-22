@@ -330,13 +330,6 @@
       "when": 1796690000035,
       "tag": "0046_p_eng2",
       "breakpoints": true
-    },
-    {
-      "idx": 47,
-      "version": "7",
-      "when": 1796690000036,
-      "tag": "0047_p_corole",
-      "breakpoints": true
     }
   ]
 }
