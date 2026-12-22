@@ -12,6 +12,8 @@ const SOURCE = fileURLToPath(new URL('../../', import.meta.url));
 const WITH_SCOPE_CALLERS = [
   // The mechanism itself.
   'platform/database/database.ts',
+  // Forwards to the process's database; it builds no scope.
+  'platform/database/deferred-database.ts',
   'platform/database/scope-transaction.ts',
   'platform/database/tenant-transaction.ts',
   // Tenant and project of the route; writes add the acting organisation (see below).
@@ -25,16 +27,47 @@ const WITH_SCOPE_CALLERS = [
   // storage key). No party binding: the parent record's permissions decide who reaches a file.
   'modules/attachments/attachment.repository.ts',
   'modules/authority-approvals/refresh-requirements.job.ts',
+  // The register binds the tenant and project of the route and the organisation of the principal.
+  'modules/blockers/blocker.controller.ts',
+  // A notification reader's blockers, in the scope the seat factory built for that reader.
+  'modules/blockers/blocker.describe.ts',
+  // The path of the location a raise names, for the permission check: tenant and project only.
+  'modules/blockers/blockers.module.ts',
+  // Provisioning of the demo roster: binds the demo project and the holder it derived from the
+  // participant rows, never anything from a request.
+  'modules/roster/demo-seed.ts',
+  // The headcount: tenant and project of the route, no party, so no named row can be read.
+  'modules/roster/roster.headcount.ts',
+  // The holder's own roster: the principal's organisation on the route's project.
+  'modules/roster/roster.service.ts',
+  // The stage gate: tenant and project of a resource `decide` has already allowed, reads only, no
+  // party binding.
+  'platform/authz/project-stage-reader.ts',
+  // Tenant and project of an appointment already read under the tenant, no party binding: a
+  // change of status may meet a stage guard, which writes the project's stage history.
+  'modules/tenancy/services/participant.service.ts',
+  // The project-stage routes: tenant and project of the route the guard allowed, no party binding.
+  'platform/project-stages/project-stage.service.ts',
   // One person's feed: binds the principal's organisation and own user key (see below).
   'modules/platform/notifications/feed/notification-feed.ts',
   'modules/platform/workflow/timer-sweeper.ts',
   // Progress: tenant and project of the route, no party binding (its tables are project scoped).
   // Reads the caller's participation and the leaf's attributes for the route guard.
   'modules/progress/progress.scope-loader.ts',
+  // Site: tenant and project of the route. Weather and manual entries add the acting organisation
+  // of the authenticated principal (see below); ingest is a system context with no party binding.
+  // Meetings: tenant and project of the route with the principal's organisation; "my meetings"
+  // binds the same for each project where that organisation has a live seat.
+  'modules/site/meetings/meeting.service.ts',
+  'modules/site/meetings/my-meetings.service.ts',
+  'modules/site/site-settings.service.ts',
+  'modules/site/weather/weather-entry.service.ts',
+  'modules/site/weather/weather-ingest.service.ts',
+  'modules/site/weather/weather.service.ts',
   // An event consumer: tenant and project of the verified envelope. No user, so no party binding.
   'platform/events/consumers/run-consumer.ts',
-  // The key row commits with the business row of a project table, under the tenant and project of
-  // the already authorised route. No party binding.
+  // Runs the key row and the work in the scope of an already authorised request: the project of
+  // the route, or the full scope its caller hands it, after checking that the tenant matches.
   'platform/idempotency/idempotency.service.ts',
   // Tenant and project of the route, no party binding. Changing and previewing a pattern check
   // first that the caller's organisation is the project's main contractor.
@@ -46,6 +79,8 @@ const PARTY_BINDING_FILES = [
   'platform/database/scope-transaction.ts',
   // Binds the organisation of the principal the factory built, never one from the request.
   'modules/attendance-devices/attendance-device.service.ts',
+  // Binds the organisation of the principal the factory built, never one from the request.
+  'modules/blockers/blocker.controller.ts',
   // Binds the organisation and user of the authenticated principal, nothing from the request.
   'modules/platform/notifications/feed/notification-feed.ts',
   // The engine's own columns and the scope it is handed; it takes no scope from a caller's input.
@@ -54,6 +89,45 @@ const PARTY_BINDING_FILES = [
   'modules/platform/workflow/persistence/row-writers.ts',
   'modules/platform/workflow/persistence/instance-repository.ts',
   'modules/platform/workflow/timer-sweeper.ts',
+  // Attachments on grant-protected records: the company is always the authenticated principal's
+  // (`caller.principal.orgId`), passed down and carried on the row; never a request value.
+  'modules/attachments/attachable-record-registry.ts',
+  'modules/attachments/attachment.controller.ts',
+  'modules/attachments/attachment.repository.ts',
+  'modules/attachments/attachment.service.ts',
+  'modules/attachments/parent-record-access.policy.ts',
+  // Puts the principal's organisation into the idempotency scope, never one from the request.
+  'modules/site/meetings/meeting.commands.ts',
+  // Meetings are readable by record grant: these bind the principal's organisation, never one
+  // from the request.
+  'modules/site/meetings/meeting.service.ts',
+  'modules/site/meetings/my-meetings.service.ts',
+  // Reads the organisation and participant of the seat scope the session built, to name the
+  // actor. It binds that scope unchanged: nothing from headers or body.
+  'modules/platform/workflow/step-decision.commands.ts',
+  // Puts the organisation of the scope it is handed into the stored fingerprint, so that a key
+  // answers for one company. It binds the scope unchanged.
+  'platform/idempotency/idempotency.service.ts',
+  // Manual weather entries belong to one organisation: these bind the principal's, so the row
+  // policies decide which entries it reads and writes. Nothing comes from the request.
+  'modules/site/weather/weather-entry.service.ts',
+  'modules/site/weather/weather.service.ts',
+  // The demo roster: the holder of each demo company, derived from its participant rows.
+  'modules/roster/demo-seed.ts',
+  // Binds the organisation of the authenticated principal, never one from the request. The
+  // controller hands the same scope to the idempotency service.
+  'modules/roster/roster.service.ts',
+];
+
+/**
+ * `set_config` whose setting name is not a literal outside `app.`, or a `SET app.*` statement:
+ * only `platform/database` binds request settings (RULINGS §2).
+ */
+const RAW_APP_SETTING = /set_config\((?!\s*'(?!app\.))|\bset\s+(local\s+|session\s+)?app\./i;
+
+const APP_SETTING_EXCEPTIONS = [
+  // Names which system writer the grant triggers are dealing with, not a request scope.
+  'platform/grants/system-writer.ts',
 ];
 
 function filesMatching(pattern: RegExp): string[] {
@@ -67,6 +141,26 @@ function filesMatching(pattern: RegExp): string[] {
 describe('who may bind a request scope', () => {
   it('only reviewed files open a scoped transaction', () => {
     expect(filesMatching(/\bwithScope(<[^(]*)?\(/)).toEqual([...WITH_SCOPE_CALLERS].sort());
+  });
+
+  it('no file yet binds the writer of generated files: only the worker ever may', () => {
+    expect(filesMatching(/file_generator/)).toEqual([]);
+  });
+
+  it('only platform/database sets an app.* setting by hand', () => {
+    const outside = filesMatching(RAW_APP_SETTING).filter(
+      (file) => !file.startsWith('platform/database/'),
+    );
+    expect(outside).toEqual(APP_SETTING_EXCEPTIONS);
+  });
+
+  it.each([
+    ["select set_config('app.project_id', :id, true)", true],
+    ['select set_config(:name, :value, true)', true],
+    ["set local app.party_org_id = '1'", true],
+    ["select set_config('lock_timeout', :value, true)", false],
+  ])('recognises a raw app setting in %s', (source, expected) => {
+    expect(RAW_APP_SETTING.test(source)).toBe(expected);
   });
 
   it('only the factory and the engine name the party bindings', () => {

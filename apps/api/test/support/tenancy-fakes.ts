@@ -3,6 +3,7 @@ import type { PinoLogger } from 'nestjs-pino';
 import { type Mock, vi } from 'vitest';
 import type { ActorContext } from '../../src/modules/tenancy/domain/actor-context.js';
 import type { Database } from '../../src/platform/database/database.js';
+import type { RequestScope } from '../../src/platform/database/scope-transaction.js';
 import type { TenantTransaction } from '../../src/platform/database/tenant-transaction.js';
 import { createStub } from './create-stub.js';
 
@@ -23,6 +24,10 @@ export function createFakeDatabase() {
     client: createStub<Database['client']>({}),
     withTenant: (tenantId: string, fn: (tx: TenantTransaction) => Promise<unknown>) => {
       tenants.push(tenantId);
+      return fn(transaction);
+    },
+    withScope: (scope: RequestScope, fn: (tx: TenantTransaction) => Promise<unknown>) => {
+      tenants.push(scope.tenantId);
       return fn(transaction);
     },
   });
@@ -92,6 +97,7 @@ export const participantFixture = (overrides: Partial<Participant> = {}): Partic
   status: 'invited',
   invitedBy: ACTOR,
   contractReference: null,
+  shortCode: 'ICL',
   ...envelope,
   ...overrides,
 });

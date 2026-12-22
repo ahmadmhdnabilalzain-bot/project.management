@@ -3,6 +3,7 @@ import { Writable } from 'node:stream';
 import { pino } from 'pino';
 import { describe, expect, it, vi } from 'vitest';
 import {
+  ALL_MODULES_ON,
   callerA1,
   FixedRuntime,
   InMemoryAttachmentRepository,
@@ -50,6 +51,7 @@ describe('warnings about stored objects', () => {
         pino({ ...createLoggerOptions(config), level: 'trace' }, sink),
       ),
       pino({ ...createLoggerOptions(config), level: 'trace' }, sink),
+      ALL_MODULES_ON,
     );
     const { attachment } = await service.requestUpload(callerA1, {
       recordType: 'rfi',

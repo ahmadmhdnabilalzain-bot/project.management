@@ -8,6 +8,7 @@ import { z } from 'zod';
 export type JwtFailure =
   | 'malformed'
   | 'algorithm'
+  | 'type'
   | 'unknown-key'
   | 'signature'
   | 'issuer'
@@ -41,6 +42,7 @@ const claimsSchema = z.object({
   nonce: z.string().optional(),
   sid: z.string().optional(),
   acr: z.string().optional(),
+  amr: z.array(z.string().max(64)).max(16).optional(),
   auth_time: z.number().optional(),
   azp: z.string().optional(),
 });
@@ -78,16 +80,13 @@ function signatureIsValid(jwk: Jwk, signedPart: string, signature: string): bool
 }
 
 /**
- * Verifies a compact JWS signed with RS256 against keys the caller pinned
- * (ADR-0011 D1 step 4): the algorithm is an allow-list of one, the key comes from
- * `keys` and never from the token, and `iss`, `aud`, `exp`, `nbf` and the nonce
- * are checked with the configured leeway. Uses `node:crypto` only.
+ * The signature half of every token check: the algorithm is an allow-list of one, and the key comes
+ * from `keys`, never from the token. Returns the header and the still unchecked payload.
  */
-export function verifyRs256Jwt(
+export function verifyRs256Signature(
   token: string,
   keys: readonly Jwk[],
-  expected: JwtExpectations,
-): VerifiedClaims {
+): { readonly header: z.infer<typeof headerSchema>; readonly payload: unknown } {
   const parts = token.split('.');
   if (parts.length !== 3 || parts.some((part) => part === '')) {
     throw new JwtVerificationError('malformed');
@@ -110,7 +109,22 @@ export function verifyRs256Jwt(
     throw new JwtVerificationError('signature');
   }
 
-  const claims = claimsSchema.safeParse(decodeSegment(payloadPart));
+  return { header: header.data, payload: decodeSegment(payloadPart) };
+}
+
+/**
+ * Verifies a compact JWS signed with RS256 against keys the caller pinned
+ * (ADR-0011 D1 step 4): the algorithm is an allow-list of one, the key comes from
+ * `keys` and never from the token, and `iss`, `aud`, `exp`, `nbf` and the nonce
+ * are checked with the configured leeway. Uses `node:crypto` only.
+ */
+export function verifyRs256Jwt(
+  token: string,
+  keys: readonly Jwk[],
+  expected: JwtExpectations,
+): VerifiedClaims {
+  const { payload } = verifyRs256Signature(token, keys);
+  const claims = claimsSchema.safeParse(payload);
   if (!claims.success) {
     throw new JwtVerificationError('claims');
   }

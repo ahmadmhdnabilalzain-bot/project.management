@@ -1,0 +1,172 @@
+import { Module } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
+import { type AppConfig, APP_CONFIG } from '../../config/index.js';
+import { AuditWriter } from '../../platform/audit/audit-writer.js';
+import { Database } from '../../platform/database/database.js';
+import { Outbox } from '../../platform/events/outbox.js';
+import { SiteSettingsRepository } from './site-settings.repository.js';
+import { SiteSettingsService } from './site-settings.service.js';
+import { SiteController } from './site.controller.js';
+import { WeatherEntryRepository } from './weather/weather-entry.repository.js';
+import { CalendarService } from '../../platform/calendar/index.js';
+import { RecordGrantService } from '../../platform/grants/index.js';
+import { IdempotencyModule, IdempotencyService } from '../../platform/idempotency/index.js';
+import { MeetingCommands } from './meetings/meeting.commands.js';
+import { NumberingService, PartyShortCodes } from '../../platform/numbering/index.js';
+import { MeetingController } from './meetings/meeting.controller.js';
+import { MeetingGenerator } from './meetings/meeting-generator.js';
+import { MeetingSeriesService } from './meetings/meeting-series.service.js';
+import { MeetingRepository } from './meetings/meeting.repository.js';
+import { MeetingService } from './meetings/meeting.service.js';
+import { MyMeetingsController } from './meetings/my-meetings.controller.js';
+import { MyMeetingsRepository } from './meetings/my-meetings.repository.js';
+import { MyMeetingsService } from './meetings/my-meetings.service.js';
+import { WeatherEntryService } from './weather/weather-entry.service.js';
+import { WeatherIngestService } from './weather/weather-ingest.service.js';
+import { WeatherRepository } from './weather/weather.repository.js';
+import { WeatherService } from './weather/weather.service.js';
+
+/**
+ * Site: reporting settings, station readings and typed weather (design 03, slice M06-1a). The daily
+ * site report comes in later slices of the same directory. `WeatherService.days` is the
+ * `WeatherDays` port (P-11).
+ */
+@Module({
+  imports: [IdempotencyModule],
+  controllers: [SiteController, MeetingController, MyMeetingsController],
+  providers: [
+    { provide: SiteSettingsRepository, useFactory: () => new SiteSettingsRepository() },
+    { provide: WeatherRepository, useFactory: () => new WeatherRepository() },
+    { provide: WeatherEntryRepository, useFactory: () => new WeatherEntryRepository() },
+    { provide: MeetingRepository, useFactory: () => new MeetingRepository() },
+    { provide: MyMeetingsRepository, useFactory: () => new MyMeetingsRepository() },
+    {
+      provide: MyMeetingsService,
+      inject: [Database, MyMeetingsRepository],
+      useFactory: (database: Database, repository: MyMeetingsRepository): MyMeetingsService =>
+        new MyMeetingsService(database, repository),
+    },
+    {
+      provide: MeetingGenerator,
+      inject: [
+        MeetingRepository,
+        NumberingService,
+        RecordGrantService,
+        AuditWriter,
+        CalendarService,
+        PartyShortCodes,
+      ],
+      useFactory: (
+        repository: MeetingRepository,
+        numbering: NumberingService,
+        grants: RecordGrantService,
+        audit: AuditWriter,
+        calendar: CalendarService,
+        shortCodes: PartyShortCodes,
+      ): MeetingGenerator =>
+        new MeetingGenerator(repository, numbering, grants, audit, calendar, shortCodes),
+    },
+    {
+      provide: MeetingCommands,
+      inject: [IdempotencyService, MeetingService, PinoLogger],
+      useFactory: (
+        idempotency: IdempotencyService,
+        meetings: MeetingService,
+        logger: PinoLogger,
+      ): MeetingCommands => {
+        logger.setContext(MeetingCommands.name);
+        return new MeetingCommands(idempotency, meetings, logger);
+      },
+    },
+    {
+      provide: MeetingSeriesService,
+      inject: [MeetingRepository, MeetingGenerator, SiteSettingsRepository, AuditWriter],
+      useFactory: (
+        repository: MeetingRepository,
+        generator: MeetingGenerator,
+        settings: SiteSettingsRepository,
+        audit: AuditWriter,
+      ): MeetingSeriesService => {
+        return new MeetingSeriesService(repository, generator, settings, audit);
+      },
+    },
+    {
+      provide: MeetingService,
+      inject: [
+        Database,
+        MeetingRepository,
+        MeetingGenerator,
+        MeetingSeriesService,
+        SiteSettingsRepository,
+        AuditWriter,
+        CalendarService,
+      ],
+      useFactory: (
+        database: Database,
+        repository: MeetingRepository,
+        generator: MeetingGenerator,
+        series: MeetingSeriesService,
+        settings: SiteSettingsRepository,
+        audit: AuditWriter,
+        calendar: CalendarService,
+      ): MeetingService =>
+        new MeetingService(database, repository, generator, series, settings, audit, calendar),
+    },
+    {
+      provide: WeatherEntryService,
+      inject: [Database, WeatherEntryRepository, SiteSettingsRepository, AuditWriter, PinoLogger],
+      useFactory: (
+        database: Database,
+        entries: WeatherEntryRepository,
+        settings: SiteSettingsRepository,
+        audit: AuditWriter,
+        logger: PinoLogger,
+      ): WeatherEntryService => {
+        logger.setContext(WeatherEntryService.name);
+        return new WeatherEntryService(database, entries, settings, audit, logger);
+      },
+    },
+    {
+      provide: SiteSettingsService,
+      inject: [Database, SiteSettingsRepository, AuditWriter, PinoLogger],
+      useFactory: (
+        database: Database,
+        repository: SiteSettingsRepository,
+        audit: AuditWriter,
+        logger: PinoLogger,
+      ): SiteSettingsService => {
+        logger.setContext(SiteSettingsService.name);
+        return new SiteSettingsService(database, repository, audit, logger);
+      },
+    },
+    {
+      provide: WeatherService,
+      inject: [Database, WeatherRepository, SiteSettingsRepository, WeatherEntryRepository],
+      useFactory: (
+        database: Database,
+        readings: WeatherRepository,
+        settings: SiteSettingsRepository,
+        entries: WeatherEntryRepository,
+      ): WeatherService => new WeatherService(database, readings, settings, entries),
+    },
+    {
+      provide: WeatherIngestService,
+      inject: [Database, WeatherRepository, SiteSettingsRepository, APP_CONFIG],
+      useFactory: (
+        database: Database,
+        readings: WeatherRepository,
+        settings: SiteSettingsRepository,
+        config: AppConfig,
+      ): WeatherIngestService =>
+        new WeatherIngestService(
+          database,
+          readings,
+          settings,
+          new Outbox(),
+          config.deploymentProfile,
+        ),
+    },
+  ],
+  exports: [WeatherService, WeatherIngestService],
+})
+export class SiteModule {}

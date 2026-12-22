@@ -1,6 +1,7 @@
 import type { EventEnvelope } from '@pm/contracts';
 import type { Clock } from '../clock.js';
 import { signEnvelope } from '../envelope.js';
+import { envelopeFields } from './envelope-fields.js';
 import type { EventSigningKeys } from '../key-port.js';
 import {
   EVENT_METRICS,
@@ -284,27 +285,7 @@ export class EventRelay {
     try {
       return await Promise.all(
         consumers.map((consumer) =>
-          signEnvelope(
-            {
-              eventId: row.id,
-              eventType: row.eventType,
-              consumer,
-              tenantId: row.tenantId,
-              projectId: row.projectId,
-              aggregateType: row.aggregateType,
-              aggregateId: row.aggregateId,
-              aggregateVersion: row.aggregateVersion,
-              occurredAt: row.occurredAt.toISOString(),
-              correlationId: row.correlationId,
-              causationId: row.causationId,
-              traceparent: row.traceparent,
-              tracestate: row.tracestate,
-              actor: { type: row.actorType, id: row.actorId },
-              rulePackVersion: row.rulePackVersion,
-              payload: row.payload,
-            },
-            this.deps.signingKeys,
-          ),
+          signEnvelope(envelopeFields(row, consumer), this.deps.signingKeys),
         ),
       );
     } catch (error) {

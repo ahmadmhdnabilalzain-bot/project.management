@@ -15,6 +15,12 @@ export const AUTH_EVENTS = [
   // A suspended party took a copy of a record (design `auth-session-slice-2.md` section 2.1).
   'auth.suspended.read',
   'auth.organisation.chosen',
+  'auth.refresh.failure',
+  'auth.backchannel.accepted',
+  'auth.backchannel.rejected',
+  'auth.stepup.requested',
+  'auth.stepup.success',
+  'auth.stepup.failure',
 ] as const;
 export type AuthEventName = (typeof AUTH_EVENTS)[number];
 
@@ -24,11 +30,16 @@ export const UNAUTHENTICATED_EVENTS: ReadonlySet<AuthEventName> = new Set([
   'auth.login.failure',
   'auth.csrf.rejected',
   'auth.rate_limited',
+  'auth.backchannel.rejected',
 ]);
 
 interface AuthAuditEventFields {
   /** First 8 hex characters of the session hash (never the id), when one exists. */
   readonly sidHash?: string;
+  /** The whole session hash, for the chain: the form signature evidence carries. */
+  readonly sessionHash?: string;
+  /** Names this event: evidence points to it, and the chain entry can be looked up by it. */
+  readonly eventId?: string;
   readonly iss?: string;
   readonly sub?: string;
   readonly identityId?: string;
@@ -47,7 +58,9 @@ export type TenantChainEventName =
   | 'auth.logout'
   | 'auth.session.revoked'
   | 'auth.suspended.read'
-  | 'auth.organisation.chosen';
+  | 'auth.organisation.chosen'
+  | 'auth.stepup.success'
+  | 'auth.stepup.failure';
 
 /**
  * An event of the tenant chain must say which tenant and which user (the chain entry's actor),
@@ -88,6 +101,8 @@ export const TENANT_CHAIN_EVENTS: ReadonlySet<AuthEventName> = new Set<TenantCha
   'auth.logout',
   'auth.session.revoked',
   'auth.organisation.chosen',
+  'auth.stepup.success',
+  'auth.stepup.failure',
 ]);
 
 /** Appends an auth event to a tenant's audit chain (its own transaction, the tenant's context). */

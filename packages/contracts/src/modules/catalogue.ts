@@ -59,6 +59,14 @@ export const PRODUCT_MODULES = {
     resources: ['authority_inspection', 'noc'],
     recordTypes: ['authority_inspection', 'authority_requirement'],
   },
+  // The routes and permission resources of the register arrive with P-CON-2.
+  contracts: core('Parties, their roles and contract-restricted approvals hang on the register.'),
+  blockers: {
+    kind: 'switchable',
+    requires: [],
+    resources: ['blocker'],
+    recordTypes: ['blocker'],
+  },
   'document-control': {
     kind: 'switchable',
     requires: [],
@@ -84,6 +92,12 @@ export const PRODUCT_MODULES = {
       'submittal',
       'transmittal',
     ],
+  },
+  forms: {
+    kind: 'switchable',
+    requires: [],
+    resources: ['form_submission', 'form_template'],
+    recordTypes: ['form_submission'],
   },
   health: {
     ...core('Liveness and readiness probes, and what is installed.'),
@@ -113,10 +127,28 @@ export const PRODUCT_MODULES = {
         because:
           'inspections check the drawing revision and the approved submittal, and snags sit on drawing pins (design 04)',
       },
+      { module: 'forms', because: 'inspection checklists are forms (design forms-builder)' },
     ],
     resources: ['itp', 'mir', 'ncr', 'snag', 'wir'],
     recordTypes: ['capa', 'mir', 'ncr', 'snag', 'wir'],
   },
+  roster: {
+    ...core('Who works on a project: attendance and staff documents build on it.'),
+    resources: ['worker'],
+  },
+  site: {
+    kind: 'switchable',
+    requires: [],
+    resources: ['dsr', 'meeting'],
+    recordTypes: [
+      'meeting',
+      'meeting_series',
+      'agenda_item',
+      'site_project_settings',
+      'site_weather_entry',
+    ],
+  },
+  signatures: core('Platform: approvals and stamps are sealed with it.'),
   'staff-documents': {
     kind: 'switchable',
     requires: [],
@@ -133,7 +165,10 @@ export const PRODUCT_MODULES = {
     ],
     recordTypes: ['compliance_settings', 'document_requirement', 'document_type'],
   },
-  tenancy: core('Organisations, users and project membership: nothing works without them.'),
+  tenancy: {
+    ...core('Organisations, users and project membership: nothing works without them.'),
+    resources: ['project'],
+  },
   workflow: core('Platform: every approval runs on it.'),
 } as const satisfies Readonly<Record<string, ProductModule>>;
 

@@ -9,6 +9,7 @@ import { switchesWithOff } from '../../../test/support/module-switches.js';
 import { ProblemDetailsFilter } from '../http/problem-details.filter.js';
 import { MODULE_SWITCHES } from '../modules/module-switches.token.js';
 import { ACTIVE_MEMBERSHIP, type ActiveMembership } from './active-membership.js';
+import { AuthorisedInService } from './authorised-in-service.decorator.js';
 import { PolicyGuard } from './policy.guard.js';
 import { PRINCIPAL_SOURCE, type PrincipalSource } from './principal-source.js';
 import type { PrincipalRequest } from './request-principal.js';
@@ -44,6 +45,13 @@ class ThingsController {
   @RequireOwnData('notification:view')
   @RequireReference('document_type:view')
   both(): { ok: true } {
+    return { ok: true };
+  }
+
+  @Get('in-service')
+  @AuthorisedInService()
+  @RequireReference('document_type:view')
+  inService(): { ok: true } {
     return { ok: true };
   }
 }
@@ -106,5 +114,11 @@ describe('@RequireReference over HTTP', () => {
 
   it('refuses a route that declares two kinds of access', async () => {
     expect((await app.inject({ method: 'GET', url: '/v1/things/two' })).statusCode).toBe(403);
+  });
+
+  it('refuses a reference read that its service is also said to decide', async () => {
+    const response = await app.inject({ method: 'GET', url: '/v1/things/in-service' });
+
+    expect(response.statusCode).toBe(403);
   });
 });

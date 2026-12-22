@@ -72,16 +72,26 @@ describe('module switches', () => {
     expect(findSwitchProblems(['document-control', 'quality'])).toEqual([]);
   });
 
+  it('keeps forms on while quality is on, for its checklists', () => {
+    expect(findSwitchProblems(['forms'])).toEqual([
+      expect.stringContaining('"quality" requires "forms"'),
+    ]);
+    expect(findSwitchProblems(['forms', 'quality'])).toEqual([]);
+  });
+
   it('pins the core modules, so that one becomes switchable only on purpose', () => {
     const core = Object.entries(PRODUCT_MODULES).filter(([, module]) => module.kind === 'core');
     expect(core.map(([id]) => id).sort()).toEqual([
       'attachments',
       'auth-session',
+      'contracts',
       'health',
       'module-switches',
       'notifications',
       'openapi',
       'project-structure',
+      'roster',
+      'signatures',
       'tenancy',
       'workflow',
     ]);

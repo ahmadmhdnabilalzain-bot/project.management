@@ -7,6 +7,14 @@ import type { DefinerEntry } from './types.js';
  */
 export const DEFINER_REGISTRY: readonly DefinerEntry[] = [
   {
+    signature: 'pm_grants.attachment_status_of_key(text)',
+    owner: 'pm_grant_definer',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_attachment_sweeper', 'pm_migrator'],
+    reason:
+      "RULINGS section 6: the orphan sweep acts for no company and must not remove a file a grant-protected row still names. Returns one status, within the transaction's tenant and project only.",
+  },
+  {
     signature: 'public.register_identity_tenant(uuid)',
     owner: 'pm_migrator',
     callers: ['pm_app'],
@@ -53,6 +61,13 @@ export const DEFINER_REGISTRY: readonly DefinerEntry[] = [
       "ADR-0014 D7: closes the work items of a step, within the transaction's tenant and project only.",
   },
   {
+    signature: 'pm_grants.revoke_grants_of_removed_party()',
+    owner: 'pm_grant_definer',
+    callers: ['pm_migrator'],
+    reason:
+      'Trigger on participants: revokes the grants of an organisation whose last appointment on a project ended, whoever made the change.',
+  },
+  {
     signature: 'public.installation_refuse_second_tenant()',
     owner: 'pm_installation_definer',
     // pm_migrator is a member of the owner, so that later migrations can change the function.
@@ -91,6 +106,14 @@ export const DEFINER_REGISTRY: readonly DefinerEntry[] = [
       'ADR-0005 Amendment 2 section 4: removes a record grant after checking scope and caller authority, and keeps at least one originator.',
   },
   {
+    signature: 'pm_grants.grant_step_reviewer_access(uuid, text, uuid)',
+    owner: 'pm_grant_definer',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_app', 'pm_migrator'],
+    reason:
+      'P-GRT2: grants reviewer, never more, to the company of an open approval step, on the record under review or a part of it, at the request of a company that already holds it.',
+  },
+  {
     signature: 'public.workflow_step_assignees(uuid)',
     owner: 'pm_workflow_definer',
     // pm_migrator is a member of the owner, so that later migrations can change the function.
@@ -105,5 +128,45 @@ export const DEFINER_REGISTRY: readonly DefinerEntry[] = [
     callers: ['pm_app', 'pm_migrator'],
     reason:
       "ADR-0015 D8: the planner learns which of the named people muted a class, within the transaction's tenant; ids only, and nothing where a person is bound.",
+  },
+  {
+    signature: 'public.add_contract_party(uuid, uuid, text)',
+    owner: 'pm_contract_definer',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_app', 'pm_migrator'],
+    reason:
+      "ADR-0005 Amendment 4: the only writer of contract parties; the caller is the employer side or the creating transaction, within the transaction's tenant and project.",
+  },
+  {
+    signature: 'public.remove_contract_party(uuid, uuid, text)',
+    owner: 'pm_contract_definer',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_app', 'pm_migrator'],
+    reason:
+      'ADR-0005 Amendment 4: removes a non-contracting role; the same caller rule as add_contract_party.',
+  },
+  {
+    signature: 'public.set_contract_party_authority(uuid, uuid, text, uuid, bigint)',
+    owner: 'pm_contract_definer',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_app', 'pm_migrator'],
+    reason:
+      'ADR-0005 Amendment 4: the only writer of a PMC or PQS delegation; the employer side or the creating transaction.',
+  },
+  {
+    signature: 'public.contract_requires_parties()',
+    owner: 'pm_contract_definer',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_migrator'],
+    reason:
+      'ADR-0005 Amendment 4: the deferred trigger that refuses a contract without an employer and a contractor, whatever the writer may see.',
+  },
+  {
+    signature: 'public.roster_deployed_headcount()',
+    owner: 'pm_roster_definer',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_app', 'pm_migrator'],
+    reason:
+      "named-people-privacy.md sections 4 and 5: counts of the people deployed on the transaction's project across holders, under the small-count rule; company ids, trade codes and numbers only.",
   },
 ];

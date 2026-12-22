@@ -30,6 +30,13 @@ export const RECORD_GRANT_REASONS = {
   identityChange: 'IDENTITY_CHANGE',
   /** A module inserted a record under an id that still has grants. A module bug. */
   recordIdReused: 'RECORD_ID_REUSED',
+  /**
+   * Not an open step of an approval of this record or a part of it: the approval moved on, or a
+   * module passed the wrong step or record. One reason for all of them.
+   */
+  stepNotOpen: 'STEP_NOT_OPEN',
+  /** The step names no organisation, or more than one. A chain definition or module bug. */
+  stepOrganisationUnclear: 'STEP_ORGANISATION_UNCLEAR',
 } as const;
 
 export type RecordGrantReason = (typeof RECORD_GRANT_REASONS)[keyof typeof RECORD_GRANT_REASONS];
@@ -50,10 +57,13 @@ export const SQLSTATE_REASONS: Readonly<Record<string, RecordGrantReason>> = {
   GR012: RECORD_GRANT_REASONS.granteeRecordOnly,
   GR013: RECORD_GRANT_REASONS.isolationUnsupported,
   GR014: RECORD_GRANT_REASONS.callerNotLive,
+  GR016: RECORD_GRANT_REASONS.stepNotOpen,
+  GR017: RECORD_GRANT_REASONS.stepOrganisationUnclear,
 };
 
 const HTTP_FORBIDDEN = 403;
 const HTTP_NOT_FOUND = 404;
+const HTTP_CONFLICT = 409;
 const HTTP_UNPROCESSABLE = 422;
 const HTTP_INTERNAL = 500;
 
@@ -96,6 +106,11 @@ const REASON_PROBLEMS: Readonly<
     status: HTTP_INTERNAL,
   },
   [RECORD_GRANT_REASONS.callerNotLive]: { code: PROBLEM_CODES.forbidden, status: HTTP_FORBIDDEN },
+  [RECORD_GRANT_REASONS.stepNotOpen]: { code: PROBLEM_CODES.stepNotOpen, status: HTTP_CONFLICT },
+  [RECORD_GRANT_REASONS.stepOrganisationUnclear]: {
+    code: PROBLEM_CODES.internalError,
+    status: HTTP_INTERNAL,
+  },
   [RECORD_GRANT_REASONS.recordNotFound]: { code: PROBLEM_CODES.notFound, status: HTTP_NOT_FOUND },
   [RECORD_GRANT_REASONS.notController]: { code: PROBLEM_CODES.forbidden, status: HTTP_FORBIDDEN },
   [RECORD_GRANT_REASONS.granteeNotParticipant]: {
@@ -136,6 +151,8 @@ const REASON_MESSAGES: Readonly<Record<RecordGrantReason, string>> = {
   [RECORD_GRANT_REASONS.roleConflict]:
     'The organisation already holds another role on this record. Revoke it first.',
   [RECORD_GRANT_REASONS.lastOriginator]: 'A record must keep at least one originator.',
+  [RECORD_GRANT_REASONS.stepNotOpen]: 'The approval step is no longer open.',
+  [RECORD_GRANT_REASONS.stepOrganisationUnclear]: 'The record grant could not be processed.',
 };
 
 /** A grant or revoke the database refused, with a stable reason, problem code and status. */

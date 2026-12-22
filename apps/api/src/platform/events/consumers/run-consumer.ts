@@ -14,14 +14,16 @@ import {
   InMemoryEventMetrics,
 } from '../observability/ports.js';
 import { Outbox } from '../outbox.js';
-import type { ConsumerDefinition } from './define-consumer.js';
+import type { ConsumerDefinition, TransactionalConsumerDefinition } from './define-consumer.js';
+import { DeliveryDeferred, EffectDeliveryError } from './effect-failure.js';
 import {
   classifyFailure,
   driverFacts,
   errorClassName,
   sanitiseFailure,
 } from './error-sanitiser.js';
-import type { ConsumedEvent } from './handler.js';
+import type { ConsumedEvent, HandlerContext } from './handler.js';
+import { runOutsideEffect } from './run-outside-effect.js';
 
 /** What happened to a delivery that did not fail. A job that returns any of these is acknowledged. */
 export type DeliveryOutcome = 'applied' | 'duplicate' | 'tenant_gone';
@@ -55,7 +57,8 @@ const INBOX_TENANT_CONSTRAINT_PREFIX = 'inbox_event_tenant_id';
  * type is one this consumer subscribed to and the payload meets its contract, bind
  * the tenant from the VERIFIED envelope, insert the inbox row, and run the handler in
  * that same transaction. A duplicate delivery does nothing. A handler error rolls back
- * the inbox row with the handler's changes.
+ * the inbox row with the handler's changes. An outside-effect consumer is run by
+ * `runOutsideEffect` instead, and may throw `DeliveryDeferred`, which is no failure.
  *
  * Returns the outcome of an acknowledged delivery. Throws only a sanitised
  * `EventError` whose message is its reason code: the original error, with its
@@ -85,6 +88,13 @@ export async function runConsumerDelivery(
     });
     return outcome;
   } catch (error) {
+    if (error instanceof DeliveryDeferred) {
+      runtime.logger.info(
+        logFields(consumer, envelope, runtime.clock, startedAt, error.message, delivery),
+        'another delivery holds the job; this one comes back later',
+      );
+      throw error;
+    }
     if (isTenantGone(error)) {
       metrics.increment(EVENT_METRICS.consumerOutcomesTotal, {
         consumer: consumer.name,
@@ -112,7 +122,7 @@ export async function runConsumerDelivery(
     runtime.logger.error(
       {
         ...logFields(consumer, envelope, runtime.clock, startedAt, code, delivery),
-        cause: errorClassName(error),
+        ...causeFields(error),
         ...driverFacts(error),
       },
       'event handling failed',
@@ -147,33 +157,43 @@ async function deliver(
   const { envelope } = event;
   const outbox = runtime.outbox ?? new Outbox();
   const transaction = transactionFor(runtime, consumer, envelope);
+  const emitIn =
+    (tx: TenantTransaction): HandlerContext['emit'] =>
+    (contract, input) =>
+      outbox.emit(tx, contract, { ...input, causationId: envelope.eventId });
   return runWithRequestContext({ requestId: envelope.correlationId }, () =>
-    transaction(async (tx) => {
-      const inserted = await tx
-        .insert(inboxEvent)
-        .values({
-          consumer: consumer.name,
-          eventId: envelope.eventId,
-          tenantId: envelope.tenantId,
-          aggregateType: envelope.aggregateType,
-          aggregateId: envelope.aggregateId,
-          aggregateVersion: envelope.aggregateVersion,
-          outcome: 'applied',
-        })
-        .onConflictDoNothing()
-        .returning({ eventId: inboxEvent.eventId });
-      if (inserted.length === 0) {
-        return 'duplicate';
-      }
-      await consumer.handler({
-        tx,
-        event,
-        emit: (contract, input) =>
-          outbox.emit(tx, contract, { ...input, causationId: envelope.eventId }),
-      });
-      return 'applied';
-    }),
+    consumer.kind === 'outside-effect'
+      ? runOutsideEffect(consumer, { event, transaction, emitIn, logger: runtime.logger })
+      : transaction((tx) => applyOnce(consumer, event, tx, emitIn(tx))),
   );
+}
+
+/** The inbox row and the handler's changes commit or roll back together. */
+async function applyOnce(
+  consumer: TransactionalConsumerDefinition,
+  event: ConsumedEvent,
+  tx: TenantTransaction,
+  emit: HandlerContext['emit'],
+): Promise<DeliveryOutcome> {
+  const { envelope } = event;
+  const inserted = await tx
+    .insert(inboxEvent)
+    .values({
+      consumer: consumer.name,
+      eventId: envelope.eventId,
+      tenantId: envelope.tenantId,
+      aggregateType: envelope.aggregateType,
+      aggregateId: envelope.aggregateId,
+      aggregateVersion: envelope.aggregateVersion,
+      outcome: 'applied',
+    })
+    .onConflictDoNothing()
+    .returning({ eventId: inboxEvent.eventId });
+  if (inserted.length === 0) {
+    return 'duplicate';
+  }
+  await consumer.handler({ tx, event, emit });
+  return 'applied';
 }
 
 /**
@@ -202,6 +222,14 @@ function isTenantGone(error: unknown): boolean {
     pgCode === FOREIGN_KEY_VIOLATION &&
     constraint?.startsWith(INBOX_TENANT_CONSTRAINT_PREFIX) === true
   );
+}
+
+/** The class of what failed, and an effect's own code. */
+function causeFields(error: unknown): Record<string, unknown> {
+  if (error instanceof EffectDeliveryError) {
+    return { effectCode: error.effectCode, cause: errorClassName(error.cause ?? error) };
+  }
+  return { cause: errorClassName(error) };
 }
 
 /** Structured-log fields: ids and codes only, never payload content (ADR-0013 D9). */

@@ -14,6 +14,7 @@ import {
 } from './event-scope.js';
 import { recordConsumerName } from './consumer-names.js';
 import type { ConsumerHandler } from './handler.js';
+import type { OutsideEffectConsumerDefinition } from './outside-effect.js';
 import { MAX_DELIVERY_ATTEMPTS } from './retry-policy.js';
 
 /** `module.kebab-name`: unique, stable and lowercase (ADR-0013 D4). It names the queue and the inbox rows. */
@@ -27,7 +28,8 @@ const DEFAULT_MAX_ATTEMPTS = MAX_DELIVERY_ATTEMPTS;
 export type ConsumerRunAs =
   { readonly systemCapability: string } | { readonly originalActor: true };
 
-export interface ConsumerSpec {
+/** What every consumer declares, whatever it does with an event. */
+export interface SubscriberSpec {
   readonly name: string;
   /** The product module that owns the handler; a switched-off one refuses to start the processes. */
   readonly module: ProductModuleId;
@@ -52,19 +54,37 @@ export interface ConsumerSpec {
    */
   readonly projectBound?: readonly string[];
   readonly concurrency?: number;
+  /** Deliveries per event, 1 to {@link MAX_DELIVERY_ATTEMPTS}: the relay stamps the ceiling on every job. */
+  readonly maxAttempts?: number;
+}
+
+/** A consumer whose handler works inside the delivery's transaction. */
+export interface ConsumerSpec extends SubscriberSpec {
   /**
    * The handler calls code that opens its own transaction while the delivery holds one. The
    * worker then needs a pool those deliveries cannot fill (see `assertPoolFits`).
    */
   readonly needsSecondConnection?: boolean;
-  /** Deliveries per event, 1 to {@link MAX_DELIVERY_ATTEMPTS}: the relay stamps the ceiling on every job. */
-  readonly maxAttempts?: number;
+  /**
+   * What the handler uses and the process supplies only once it has started, such as a deferred
+   * database. A worker that would not bind it refuses to start (see `assertBindable`).
+   */
+  readonly lateBound?: { isBound(): boolean };
   readonly handler: ConsumerHandler;
 }
 
-export interface ConsumerDefinition extends Required<Omit<ConsumerSpec, 'handler'>> {
-  readonly handler: ConsumerHandler;
+/** A spec with its defaults applied. */
+export type SubscriberDefinition = Required<SubscriberSpec>;
+
+export interface TransactionalConsumerDefinition
+  extends
+    SubscriberDefinition,
+    Required<Pick<ConsumerSpec, 'needsSecondConnection' | 'handler'>>,
+    Pick<ConsumerSpec, 'lateBound'> {
+  readonly kind: 'transactional';
 }
+
+export type ConsumerDefinition = TransactionalConsumerDefinition | OutsideEffectConsumerDefinition;
 
 export interface DefineConsumerOptions {
   /** The contract registry subscriptions are checked against. Defaults to every registered contract. */
@@ -83,7 +103,19 @@ export interface DefineConsumerOptions {
 export function defineConsumer(
   spec: ConsumerSpec,
   options: DefineConsumerOptions = {},
-): ConsumerDefinition {
+): TransactionalConsumerDefinition {
+  return Object.freeze({
+    ...declareSubscriber(spec, options),
+    kind: 'transactional',
+    needsSecondConnection: spec.needsSecondConnection ?? false,
+  });
+}
+
+/** Checks what both consumer kinds declare and applies the defaults. */
+export function declareSubscriber<TSpec extends SubscriberSpec>(
+  spec: TSpec,
+  options: DefineConsumerOptions,
+): TSpec & SubscriberDefinition {
   const contracts = options.contracts ?? EVENT_CONTRACTS;
   if (!CONSUMER_NAME_PATTERN.test(spec.name)) {
     throw new Error(`Consumer name "${spec.name}" must look like "module.kebab-name".`);
@@ -132,15 +164,23 @@ export function defineConsumer(
   }
   // Only a fully valid declaration becomes a valid metric label (ADR-0018 O8).
   recordConsumerName(spec.name);
-  const needsSecondConnection = spec.needsSecondConnection ?? false;
-  return Object.freeze({
-    ...spec,
-    scope,
-    projectBound,
-    concurrency,
-    maxAttempts,
-    needsSecondConnection,
-  });
+  return { ...spec, scope, projectBound, concurrency, maxAttempts };
+}
+
+/** A consumer built on a stand-in that this process will not bind would fail on every event. */
+export function assertBindable(consumers: readonly ConsumerDefinition[], bound?: unknown): void {
+  const unbound = consumers.find(
+    (consumer) =>
+      consumer.kind === 'transactional' &&
+      consumer.lateBound !== undefined &&
+      !consumer.lateBound.isBound() &&
+      consumer.lateBound !== bound,
+  );
+  if (unbound !== undefined) {
+    throw new Error(
+      `Consumer "${unbound.name}" needs a database that this process does not bind for it.`,
+    );
+  }
 }
 
 /**

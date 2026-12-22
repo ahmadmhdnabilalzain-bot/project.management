@@ -1,16 +1,13 @@
 import type { SessionResponse } from '@pm/contracts';
+import { StepUpRequiredError } from '../../../platform/authz/step-up.js';
 import { activeOrganisation } from '../domain/organisation.js';
 import type { SessionRecord } from '../domain/session-record.js';
 import type { StoredProfile } from '../repositories/participation.repository.js';
-import {
-  NotSignedInError,
-  RecentSignInRequiredError,
-  SessionExpiredError,
-  SessionRevokedError,
-} from './auth-errors.js';
+import { NotSignedInError, SessionExpiredError, SessionRevokedError } from './auth-errors.js';
 import type { RemovedUserSessions } from './removed-user-sessions.js';
 import type { AuthAuditService } from './auth-audit.service.js';
 import type { CallerContext } from './auth-flow.service.js';
+import type { SessionRevalidationService } from './session-revalidation.service.js';
 import type { SessionService } from './session.service.js';
 
 export interface ActiveSession {
@@ -32,6 +29,7 @@ export class SessionAccessService {
     private readonly idleSeconds: number,
     private readonly profiles: ProfileReader,
     private readonly removed: RemovedUserSessions,
+    private readonly revalidation: SessionRevalidationService,
     private readonly now: () => number = () => Date.now(),
   ) {}
 
@@ -46,12 +44,14 @@ export class SessionAccessService {
         return { authenticated: false };
       case 'revoked':
         throw new SessionRevokedError(resolved.reason);
+      case 'refused':
+        throw new SessionExpiredError('provider');
       case 'expired':
         await this.recordExpiry(resolved.limit, resolved.record, caller);
         throw new SessionExpiredError(resolved.limit);
       case 'active': {
-        const { record } = resolved;
-        const profile = await this.profileOf(resolved, caller);
+        const record = await this.revalidation.revalidate(resolved, caller);
+        const profile = await this.profileOf({ hash: resolved.hash, record }, caller);
         return {
           authenticated: true,
           user: {
@@ -85,11 +85,16 @@ export class SessionAccessService {
         throw new NotSignedInError();
       case 'revoked':
         throw new SessionRevokedError(resolved.reason);
+      case 'refused':
+        throw new SessionExpiredError('provider');
       case 'expired':
         await this.recordExpiry(resolved.limit, resolved.record, caller);
         throw new SessionExpiredError(resolved.limit);
       case 'active':
-        return { hash: resolved.hash, record: resolved.record };
+        return {
+          hash: resolved.hash,
+          record: await this.revalidation.revalidate(resolved, caller),
+        };
     }
   }
 
@@ -113,7 +118,10 @@ export class SessionAccessService {
   /** Sensitive actions need a sign-in no older than the configured age (ADR-0011 D12). */
   requireRecentSignIn(session: ActiveSession): void {
     if (this.now() - session.record.authTime > this.stepUpMaxAgeSeconds * 1000) {
-      throw new RecentSignInRequiredError(this.stepUpMaxAgeSeconds);
+      throw new StepUpRequiredError({
+        minAcr: 'pm-password',
+        maxAgeSeconds: this.stepUpMaxAgeSeconds,
+      });
     }
   }
 

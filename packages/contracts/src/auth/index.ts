@@ -131,6 +131,21 @@ export const loginRoute = route({
   },
 });
 
+export const stepUpRoute = route({
+  operationId: 'startStepUp',
+  method: 'get',
+  path: '/auth/step-up',
+  summary: 'Authenticate again, to raise the session for a sensitive action',
+  tags: ['auth'],
+  responses: {
+    302: redirect('Redirect to the identity provider. The session is unchanged until it returns.'),
+    400: problem('The level asked is not one the service knows.'),
+    401: problem('There is no live session to raise.'),
+    429: problem('Too many step-up starts.'),
+    503: problem('The session store is unavailable, or too many logins are pending.'),
+  },
+});
+
 export const callbackRoute = route({
   operationId: 'finishLogin',
   method: 'get',
@@ -262,15 +277,32 @@ export const chooseOrganisationRoute = route({
   },
 });
 
+export const backchannelLogoutRoute = route({
+  operationId: 'backchannelLogout',
+  method: 'post',
+  path: '/auth/backchannel-logout',
+  summary:
+    'The identity provider ends a session (form field `logout_token`, internal network only)',
+  tags: ['auth'],
+  responses: {
+    200: { description: 'Acted on.', schema: z.object({}) },
+    400: problem('The logout token was refused.'),
+    429: problem('Too many requests.'),
+    503: problem('The session store is unavailable.'),
+  },
+});
+
 export const AUTH_ROUTES: readonly RouteContract[] = [
   listProjectsRoute,
   getProjectRoute,
   chooseOrganisationRoute,
   loginRoute,
+  stepUpRoute,
   callbackRoute,
   sessionRoute,
   logoutRoute,
   listSessionsRoute,
   revokeSessionRoute,
   revokeOtherSessionsRoute,
+  backchannelLogoutRoute,
 ];

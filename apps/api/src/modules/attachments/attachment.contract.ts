@@ -33,6 +33,17 @@ export const completeAttachmentRequestSchema = z.strictObject({
 export type CompleteAttachmentRequest = z.infer<typeof completeAttachmentRequestSchema>;
 
 export const attachmentIdParamSchema = z.uuid();
+
+const DEFAULT_PAGE = 50;
+const MAX_PAGE = 200;
+
+export const listAttachmentsQuerySchema = z.strictObject({
+  recordType: z.string().regex(RECORD_TYPE_PATTERN),
+  recordId: z.uuid(),
+  limit: z.coerce.number().int().min(1).max(MAX_PAGE).default(DEFAULT_PAGE),
+  cursor: z.string().max(200).optional(),
+});
+export type ListAttachmentsQuery = z.infer<typeof listAttachmentsQuerySchema>;
 export const projectIdParamSchema = z.uuid();
 
 export const attachmentSchema = z.object({
@@ -47,6 +58,12 @@ export const attachmentSchema = z.object({
   createdAt: z.iso.datetime(),
 });
 export type AttachmentResponse = z.infer<typeof attachmentSchema>;
+
+export const attachmentListSchema = z.object({
+  items: z.array(attachmentSchema),
+  nextCursor: z.string().nullable(),
+});
+export type AttachmentListResponse = z.infer<typeof attachmentListSchema>;
 
 const presignedRequestSchema = z.object({
   url: z.url(),
@@ -85,8 +102,21 @@ export const createAttachmentRoute = defineRoute({
     413: problem('The file is larger than allowed.'),
     415: problem('The file type is not accepted.'),
     422: problem(
-      'REFERENCE_INVALID: the record does not exist or cannot be attached to. VALIDATION_FAILED: the filename is unusable.',
+      'REFERENCE_INVALID: the record does not exist or cannot be attached to. VALIDATION_FAILED: the filename is unusable. ATTACHMENT_RECORD_CLOSED: the record takes no more files.',
     ),
+  },
+});
+
+export const listAttachmentsRoute = defineRoute({
+  operationId: 'listAttachments',
+  method: 'get',
+  path: '/v1/projects/{projectId}/attachments',
+  summary: 'The files of one record, newest first, without the rejected and deleted ones',
+  tags: ['attachments'],
+  query: listAttachmentsQuerySchema,
+  responses: {
+    200: { description: 'A page of files.', schema: attachmentListSchema },
+    404: problem('No such record, or the caller cannot read it.'),
   },
 });
 
@@ -101,7 +131,7 @@ export const completeAttachmentRoute = defineRoute({
     200: { description: 'Upload confirmed (or already confirmed).', schema: attachmentSchema },
     404: problem('No such attachment.'),
     422: problem(
-      'UPLOAD_INCOMPLETE: nothing was uploaded yet. UPLOAD_CONTENT_MISMATCH: the file did not match its declared size, type or SHA-256, or carried a content encoding, and was rejected. ATTACHMENT_STATE_CHANGED: a concurrent change won; retry.',
+      'UPLOAD_INCOMPLETE: nothing was uploaded yet. UPLOAD_CONTENT_MISMATCH: the file did not match its declared size, type or SHA-256, or carried a content encoding, and was rejected. ATTACHMENT_STATE_CHANGED: a concurrent change won; retry. ATTACHMENT_RECORD_CLOSED: the record takes no more files.',
     ),
     429: problem('RATE_LIMITED: this file is already being confirmed; see Retry-After.'),
     503: problem(

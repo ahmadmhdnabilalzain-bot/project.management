@@ -1,0 +1,40 @@
+import { PROBLEM_CODES } from '@pm/contracts';
+import { DomainError } from '../../platform/errors/domain-error.js';
+
+/**
+ * The register's expected failures. Each factory is the only way to build its answer, so a missing
+ * record and a hidden one cannot drift apart (design section 2.6).
+ */
+export const blockerNotFound = (): DomainError =>
+  new DomainError(PROBLEM_CODES.notFound, 404, 'The requested resource was not found.');
+
+export const blockerForbidden = (): DomainError =>
+  new DomainError(PROBLEM_CODES.forbidden, 403, 'You are not permitted to perform this action.');
+
+export const referenceInvalid = (field: string): DomainError =>
+  new DomainError(
+    PROBLEM_CODES.referenceInvalid,
+    422,
+    `The value of "${field}" does not name a record you can use.`,
+  );
+
+export const proxyRequired = (): DomainError =>
+  new DomainError(
+    PROBLEM_CODES.blockerProxyRequired,
+    422,
+    'The blocking party has no login, and the project has no main contractor to act for it.',
+  );
+
+export const stateConflict = (step: string): DomainError =>
+  new DomainError(
+    PROBLEM_CODES.conflict,
+    409,
+    `The blocker's state does not allow "${step}". Read it again.`,
+  );
+
+export const clientIdReused = (): DomainError =>
+  new DomainError(
+    PROBLEM_CODES.clientIdReused,
+    422,
+    'This clientId was already used for a different blocker.',
+  );

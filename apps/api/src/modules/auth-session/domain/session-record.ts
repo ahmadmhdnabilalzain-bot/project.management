@@ -3,6 +3,14 @@ import { z } from 'zod';
 /** Schema version of the stored record; bump with a migration plan, never silently. */
 export const SESSION_RECORD_VERSION = 1;
 
+/** A session is revalidated this long before its access token expires (ADR-0011 D5). */
+export const REFRESH_SKEW_MS = 30_000;
+
+/** When a session whose access token lives for `expiresInSeconds` from `nowMs` is next revalidated. */
+export function nextRevalidationAt(nowMs: number, expiresInSeconds: number): number {
+  return nowMs + Math.max(0, expiresInSeconds * 1000 - REFRESH_SKEW_MS);
+}
+
 const timeMs = z.number().int().nonnegative();
 
 /**
@@ -26,6 +34,12 @@ export const sessionRecordSchema = z.object({
   absoluteExpiresAt: timeMs,
   authTime: timeMs,
   acr: z.string(),
+  /** Absent on sessions written before step-up; those satisfy no step-up requirement. */
+  amr: z.array(z.string()).optional(),
+  /** Server-made id of the audit event that set `authTime`: evidence points to it. */
+  authEventId: z.string().optional(),
+  /** The tenant in whose audit chain that event was written; absent when it is in none. */
+  authEventTenantId: z.string().optional(),
   /** Revision for compare-and-set (token refresh, slice 2). */
   rev: z.number().int().nonnegative(),
   nextRevalidateAt: timeMs,
