@@ -610,6 +610,9 @@ def check_event_processes(
                 "S3_BUCKET": "smoke",
                 "S3_ACCESS_KEY_ID": "smoke-sweep",
                 "S3_SECRET_ACCESS_KEY": password["s3"],
+                # The document jobs have an identity of their own; none is asked for here.
+                "S3_DOCUMENT_ACCESS_KEY_ID": "smoke-documents",
+                "S3_DOCUMENT_SECRET_ACCESS_KEY": password["s3_documents"],
             },
         ),
     }
@@ -737,6 +740,7 @@ def smoke(stack: Stack, images: argparse.Namespace) -> list[str]:
         "demo_user",
         "s3",
         "s3_upload",
+        "s3_documents",
         "reporting",
         "oidc_client",
         "ip_pepper",

@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { AUTHORISED_IN_SERVICE_KEY } from './authorised-in-service.decorator.js';
-import { COMPANY_ROUTE_KEY } from './company-route.decorator.js';
+import { COMPANY_ROUTE_KEY, REFUSAL_VISIBILITY_KEY } from './company-route.decorator.js';
 import { IS_PUBLIC_KEY } from './public.decorator.js';
 import { OWN_DATA_KEY } from './require-own-data.decorator.js';
 import { REFERENCE_KEY } from './require-reference.decorator.js';
@@ -8,40 +8,41 @@ import { REQUIRE_PERMISSION_KEY, TAKES_A_COPY_KEY } from './require-permission.d
 import { STEP_UP_KEY } from './step-up.js';
 
 /**
- * A route its service authorises carries that marker and no other: any second one would either
- * be ignored or skip a check the guard runs for it (the suspended-read audit of a copy, step-up).
+ * Every authorisation marker of a route, in one list that a test compares with the keys declared
+ * in this folder. A route its service authorises, and a public one, carries that marker and no
+ * other: any second one would either be ignored or skip a check the guard runs for it (the
+ * suspended-read audit of a copy, step-up).
  */
-const OTHER_MARKERS = [
+export const ROUTE_MARKERS: readonly (readonly [key: string, name: string])[] = [
   [IS_PUBLIC_KEY, 'a public marker'],
+  [AUTHORISED_IN_SERVICE_KEY, 'an in-service marker'],
   [REQUIRE_PERMISSION_KEY, 'a permission'],
   [OWN_DATA_KEY, 'an own-data permission'],
   [REFERENCE_KEY, 'a reference permission'],
   [TAKES_A_COPY_KEY, 'a takes-a-copy marker'],
   [COMPANY_ROUTE_KEY, 'a company marker'],
+  [REFUSAL_VISIBILITY_KEY, 'a refusal visibility'],
   // Only the service knows who may act, so it asks `StepUpCheck` itself.
   [STEP_UP_KEY, 'a step-up'],
-] as const;
+];
 
 const carries = (key: string, handler: object, controller: object): boolean =>
   Reflect.getMetadata(key, handler) !== undefined ||
   Reflect.getMetadata(key, controller) !== undefined;
 
+const othersThan = (own: string, handler: object, controller: object): string =>
+  ROUTE_MARKERS.filter(([key]) => key !== own && carries(key, handler, controller))
+    .map(([, name]) => name)
+    .join(', ');
+
 /** Why the markers of a route contradict each other, or null. Reads the handler and its class. */
 export function conflictingRouteMarkers(handler: object, controller: object): string | null {
   if (Reflect.getMetadata(AUTHORISED_IN_SERVICE_KEY, handler) === true) {
-    const others = OTHER_MARKERS.filter(([key]) => carries(key, handler, controller)).map(
-      ([, name]) => name,
-    );
-    return others.length === 0
-      ? null
-      : `A route its service authorises also carries ${others.join(', ')}.`;
+    const others = othersThan(AUTHORISED_IN_SERVICE_KEY, handler, controller);
+    return others === '' ? null : `A route its service authorises also carries ${others}.`;
   }
-  // A public route is let through before any permission is looked at.
-  if (
-    carries(IS_PUBLIC_KEY, handler, controller) &&
-    carries(REQUIRE_PERMISSION_KEY, handler, controller)
-  ) {
-    return 'A public route also carries a permission.';
-  }
-  return null;
+  // A public route is let through before any other marker is looked at.
+  if (!carries(IS_PUBLIC_KEY, handler, controller)) return null;
+  const ignored = othersThan(IS_PUBLIC_KEY, handler, controller);
+  return ignored === '' ? null : `A public route also carries ${ignored}.`;
 }

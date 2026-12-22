@@ -65,6 +65,7 @@ Create these in the release namespace before installing. The chart only referenc
 | `objectStorage.credentialsSecretRef` | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | API and sweeper CronJob |
 | `objectStorage.uploadCredentialsSecretRef` | `S3_UPLOAD_ACCESS_KEY_ID`, `S3_UPLOAD_SECRET_ACCESS_KEY` | API, to sign uploads; sweeper CronJob |
 | `objectStorage.sweepCredentialsSecretRef` | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | worker, for the orphan sweep |
+| `objectStorage.documentCredentialsSecretRef` | `S3_DOCUMENT_ACCESS_KEY_ID`, `S3_DOCUMENT_SECRET_ACCESS_KEY` | worker, for the document jobs |
 | `oidc.clientSecretRef` | `OIDC_CLIENT_SECRET` | API |
 | `valkey.urlSecretRef` | `VALKEY_URL` | API, relay, worker |
 | `session.valkeyUrlSecretRef` | `SESSION_VALKEY_URL` (a separate Valkey; `session.valkeyMaxmemoryPolicy` must stay `noeviction`, the schema refuses any other value, and the API checks it at startup) | API |
@@ -79,13 +80,14 @@ Create these in the release namespace before installing. The chart only referenc
 
 ### Object storage identities
 
-Create three storage identities (two with `worker.orphanSweep: off`), each with its own access key, and attach to each the policy document from the repository with `__BUCKET__` replaced by your bucket name. The API refuses to start if the upload identity is missing or equals the first one.
+Create four storage identities (three with `worker.orphanSweep: off`, one fewer again with `worker.documentJobs: false`), each with its own access key, and attach to each the policy document from the repository with `__BUCKET__` replaced by your bucket name. The API refuses to start if the upload identity is missing or equals the first one.
 
 | Identity | Policy | What it may do |
 | --- | --- | --- |
 | `credentialsSecretRef` | [`infra/storage/api-policy.json`](../../storage/api-policy.json) | list the bucket; read and delete objects; write under `t/` |
 | `uploadCredentialsSecretRef` | [`infra/storage/upload-policy.json`](../../storage/upload-policy.json) | `PutObject` under `pending/`, nothing else |
 | `sweepCredentialsSecretRef` | [`infra/storage/sweep-policy.json`](../../storage/sweep-policy.json) | list the bucket; delete objects under `pending/` and `t/`; read and write nothing |
+| `documentCredentialsSecretRef` | [`infra/storage/document-policy.json`](../../storage/document-policy.json) | read objects under `t/`; write under `t/…/stored/` |
 
 **Reading files in the browser.** The app reads a drawing straight from storage over a signed link, in ranges. Set `objectStorage.publicOrigin` to the origin of those links, and give the bucket the CORS rule of [`infra/storage/cors.template.json`](../../storage/cors.template.json). No script applies it: the operator who installs the client's copy saves it as `cors.json`, replaces `__WEB_ORIGIN__` with the origin of that installation's web app (not of storage), and applies it (AWS: `aws s3api put-bucket-cors --bucket <bucket> --cors-configuration file://cors.json`). Without the first the browser blocks the request; without the second, or without `Content-Range` and `ETag` exposed, the sheet cannot be read.
 

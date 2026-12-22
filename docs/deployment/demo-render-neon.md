@@ -760,6 +760,10 @@ the bucket's lifecycle rule. To run the sweep instead, give it `S3_ENDPOINT`, `S
 `S3_BUCKET` and its own `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY` (never the API's upload
 pair); it starts as a dry run.
 
+While `document-control` is on, it also needs `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET` and the
+identity of the document jobs, `S3_DOCUMENT_ACCESS_KEY_ID` and `S3_DOCUMENT_SECRET_ACCESS_KEY`
+(a further R2 token, never the API's or the upload one), or it refuses to start.
+
 To trim cost, `pm-demo-valkey` could use the `free` Key Value plan (25 MB, not
 persistent) while nothing uses queues yet; the Blueprint keeps `256mb` so BullMQ
 works on day one.
