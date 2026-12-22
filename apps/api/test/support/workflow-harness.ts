@@ -209,16 +209,33 @@ export async function seedWorld(postgres: WorkflowPostgres): Promise<void> {
   );
 }
 
-/** Grants an organisation sight of a GRT record. */
-export function grant(
+/**
+ * Grants an organisation sight of a GRT record. The engine's tests need only the grant row, so it is
+ * inserted by the superuser; `pm_app` can write it only through the grant functions (test/grants).
+ */
+export async function grant(
   postgres: WorkflowPostgres,
   recordType: string,
   recordId: string,
   orgId: string,
   projectId: string = IDS.projectA1,
-): Promise<unknown> {
-  return postgres.adminPool.query(
-    `insert into record_party_grant (tenant_id, project_id, record_type, record_id, party_org_id) values ($1, $2, $3, $4, $5)`,
+): Promise<void> {
+  // The grant store references the organisation directory.
+  await postgres.adminPool.query(
+    `insert into organisations (id, tenant_id, legal_name_en, party_types)
+     values ($1, $2, 'Workflow test organisation', '{main_contractor}') on conflict (id) do nothing`,
+    [orgId, IDS.tenantA],
+  );
+  // A grant is read only by an organisation that takes part in the project, which grant_record_access
+  // also requires of every grantee.
+  await postgres.adminPool.query(
+    `insert into participants (tenant_id, project_id, organisation_id, party_type, status)
+     values ($1, $2, $3, 'main_contractor', 'active') on conflict do nothing`,
+    [IDS.tenantA, projectId, orgId],
+  );
+  await postgres.adminPool.query(
+    `insert into record_party_grant (tenant_id, project_id, record_type, record_id, org_id, grant_role, granted_by_org_id)
+     values ($1, $2, $3, $4, $5, 'reviewer', $5)`,
     [IDS.tenantA, projectId, recordType, recordId, orgId],
   );
 }
