@@ -1,7 +1,7 @@
 # The images we ship, defined once for CI (job `images`) and local use.
 # Run from the repository root, which is the build context of all four:
 #
-#   docker buildx bake -f scripts/ci/docker-bake.hcl --load
+#   APP_COMMIT=$(git rev-parse HEAD) docker buildx bake -f scripts/ci/docker-bake.hcl --load
 #
 # tests: scripts/tests/test_ci_scripts.py checks that every Dockerfile in apps/ and infra/
 # has a target here, so a new image cannot be left unbuilt and unscanned.
@@ -9,6 +9,16 @@
 # "" (local: the builder's own cache), "read" (pull requests) or "write" (pushes to main).
 # Only main writes, so that pull requests do not fill the repository's cache quota.
 variable "GHA_CACHE" {
+  default = ""
+}
+
+# The release and commit baked into the API image (L-059). A release build sets both. Any other
+# build keeps the placeholder version; CI passes the commit it built.
+variable "APP_VERSION" {
+  default = "0.0.0-dev"
+}
+
+variable "APP_COMMIT" {
   default = ""
 }
 
@@ -30,6 +40,10 @@ target "api" {
   context    = "."
   dockerfile = "apps/api/Dockerfile"
   tags       = ["pm-api:ci"]
+  args = {
+    APP_VERSION = APP_VERSION
+    APP_COMMIT  = APP_COMMIT
+  }
   cache-from = cache_from("api")
   cache-to   = cache_to("api")
 }

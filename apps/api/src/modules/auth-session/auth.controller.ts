@@ -15,8 +15,6 @@ import {
 } from '@pm/contracts';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import type { AuthConfig } from '../../config/index.js';
-import { AUTH_CONFIG } from './auth-session.tokens.js';
 import { Public } from '../../platform/authz/public.decorator.js';
 import { Route } from '../../platform/http/route.decorator.js';
 import {
@@ -28,17 +26,17 @@ import {
   sessionCookie,
   transactionCookie,
 } from './domain/cookies.js';
-import { checkCsrf } from './domain/csrf.js';
-import { ipHashOf, sessionHash, sidHashPrefix } from './domain/ids.js';
+import { sidHashPrefix } from './domain/ids.js';
 import { deviceLabelFrom, type SessionRecord } from './domain/session-record.js';
 import { AuthAuditService } from './services/auth-audit.service.js';
 import { CsrfRejectedError, SessionNotFoundError } from './services/auth-errors.js';
+import { AuthRequestChecks, clientIdOf, noStore } from './auth-request-checks.js';
 import {
   AuthFlowService,
   type CallerContext,
   LoginBusyError,
 } from './services/auth-flow.service.js';
-import { type LimitedEndpoint, RateLimitedError, RateLimiter } from './services/rate-limiter.js';
+import { RateLimitedError, RateLimiter } from './services/rate-limiter.js';
 import { SessionAccessService } from './services/session-access.service.js';
 import { SessionService } from './services/session.service.js';
 
@@ -61,11 +59,11 @@ const sessionRefPattern = /^[A-Za-z0-9_-]{16}$/;
 @Controller()
 export class AuthController {
   constructor(
-    @Inject(AUTH_CONFIG) private readonly config: AuthConfig,
     @Inject(AuthFlowService) private readonly flow: AuthFlowService,
     @Inject(SessionAccessService) private readonly access: SessionAccessService,
     @Inject(SessionService) private readonly sessions: SessionService,
     @Inject(RateLimiter) private readonly limiter: RateLimiter,
+    @Inject(AuthRequestChecks) private readonly checks: AuthRequestChecks,
     @Inject(AuthAuditService) private readonly audit: AuthAuditService,
   ) {}
 
@@ -75,11 +73,11 @@ export class AuthController {
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<void> {
-    const caller = this.callerOf(request);
+    const caller = this.checks.callerOf(request);
     // Before the limiter: another site's images or frames must not use up this address's limit.
     await this.requireNavigation(request, caller);
     const cookies = parseCookieHeader(request.headers.cookie);
-    await this.limit('login', caller, request, cookies.get(SESSION_COOKIE), reply);
+    await this.checks.limit('login', caller, request, cookies.get(SESSION_COOKIE), reply);
     const query = loginQuery.safeParse(request.query);
     const start = await this.guardBusy(
       () =>
@@ -105,7 +103,7 @@ export class AuthController {
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<void> {
-    const caller = this.callerOf(request);
+    const caller = this.checks.callerOf(request);
     const cookies = parseCookieHeader(request.headers.cookie);
     noStore(reply);
     const query = callbackQuery.safeParse(request.query);
@@ -117,7 +115,7 @@ export class AuthController {
       });
     } catch (error) {
       if (error instanceof RateLimitedError) {
-        await this.auditRateLimit(error, caller, request);
+        await this.checks.auditRateLimit(error, caller, request);
         this.failLogin(reply, 'RATE_LIMITED', null);
         return;
       }
@@ -154,9 +152,9 @@ export class AuthController {
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<SessionResponse> {
-    const caller = this.callerOf(request);
+    const caller = this.checks.callerOf(request);
     const sid = parseCookieHeader(request.headers.cookie).get(SESSION_COOKIE);
-    await this.limit('session', caller, request, sid, reply);
+    await this.checks.limit('session', caller, request, sid, reply);
     noStore(reply);
     return this.access.describe(sid, caller);
   }
@@ -168,10 +166,10 @@ export class AuthController {
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<LogoutResponse> {
-    const caller = this.callerOf(request);
+    const caller = this.checks.callerOf(request);
     const sid = parseCookieHeader(request.headers.cookie).get(SESSION_COOKIE);
-    await this.limit('logout', caller, request, sid, reply);
-    await this.requireCsrf(request, caller);
+    await this.checks.limit('logout', caller, request, sid, reply);
+    await this.checks.requireCsrf(request, caller);
     const idpLogout = await this.flow.logout(sid, caller);
     noStore(reply);
     void reply
@@ -186,9 +184,9 @@ export class AuthController {
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<SessionListResponse> {
-    const caller = this.callerOf(request);
+    const caller = this.checks.callerOf(request);
     const sid = parseCookieHeader(request.headers.cookie).get(SESSION_COOKIE);
-    await this.limit('sessions', caller, request, sid, reply);
+    await this.checks.limit('sessions', caller, request, sid, reply);
     const current = await this.access.requireActive(sid, caller);
     const entries = await this.sessions.listFor(current.record);
     await this.audit.record({
@@ -218,10 +216,10 @@ export class AuthController {
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<RevokeSessionsResponse> {
-    const caller = this.callerOf(request);
+    const caller = this.checks.callerOf(request);
     const sid = parseCookieHeader(request.headers.cookie).get(SESSION_COOKIE);
-    await this.limit('revokeOne', caller, request, sid, reply);
-    await this.requireCsrf(request, caller);
+    await this.checks.limit('revokeOne', caller, request, sid, reply);
+    await this.checks.requireCsrf(request, caller);
     const current = await this.access.requireActive(sid, caller);
     this.access.requireRecentSignIn(current);
     const { sessionRef } = request.params as { sessionRef?: string };
@@ -242,37 +240,16 @@ export class AuthController {
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<RevokeSessionsResponse> {
-    const caller = this.callerOf(request);
+    const caller = this.checks.callerOf(request);
     const sid = parseCookieHeader(request.headers.cookie).get(SESSION_COOKIE);
-    await this.limit('revokeAll', caller, request, sid, reply);
-    await this.requireCsrf(request, caller);
+    await this.checks.limit('revokeAll', caller, request, sid, reply);
+    await this.checks.requireCsrf(request, caller);
     const current = await this.access.requireActive(sid, caller);
     this.access.requireRecentSignIn(current);
     const revoked = await this.sessions.revokeOthers(current, 'device_list');
     await this.auditRevoked(current, caller, revoked);
     noStore(reply);
     return { revoked };
-  }
-
-  private callerOf(request: FastifyRequest): CallerContext {
-    return { ipHash: ipHashOf(request.ip, this.config.ipPepper), requestId: request.id };
-  }
-
-  private async requireCsrf(request: FastifyRequest, caller: CallerContext): Promise<void> {
-    const reason = checkCsrf({
-      method: request.method,
-      headers: request.headers,
-      publicOrigin: this.config.publicOrigin,
-    });
-    if (reason !== null) {
-      await this.audit.record({
-        name: 'auth.csrf.rejected',
-        ipHash: caller.ipHash,
-        requestId: caller.requestId,
-        detail: { reason },
-      });
-      throw new CsrfRejectedError(reason);
-    }
   }
 
   /**
@@ -296,25 +273,6 @@ export class AuthController {
     }
   }
 
-  /** Counts the request; on a 429 it audits, sets `Retry-After` and rethrows for the problem filter. */
-  private async limit(
-    endpoint: LimitedEndpoint,
-    caller: CallerContext,
-    request: FastifyRequest,
-    sessionId: string | undefined,
-    reply: FastifyReply,
-  ): Promise<void> {
-    try {
-      await this.limiter.check(endpoint, { ipHash: caller.ipHash, ...clientIdOf(sessionId) });
-    } catch (error) {
-      if (error instanceof RateLimitedError) {
-        await this.auditRateLimit(error, caller, request);
-        void reply.header('retry-after', String(error.retryAfterSeconds));
-      }
-      throw error;
-    }
-  }
-
   private async guardBusy<T>(operation: () => Promise<T>, reply: FastifyReply): Promise<T> {
     try {
       return await operation();
@@ -324,19 +282,6 @@ export class AuthController {
       }
       throw error;
     }
-  }
-
-  private auditRateLimit(
-    error: RateLimitedError,
-    caller: CallerContext,
-    request: FastifyRequest,
-  ): Promise<void> {
-    return this.audit.record({
-      name: 'auth.rate_limited',
-      ipHash: caller.ipHash,
-      requestId: request.id,
-      detail: { endpoint: error.endpoint, limit: error.scope },
-    });
   }
 
   private auditRevoked(
@@ -366,15 +311,6 @@ export class AuthController {
   }
 }
 
-function noStore(reply: FastifyReply): void {
-  void reply.header('cache-control', 'no-store');
-}
-
 function headerValue(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
-}
-
-/** Per-client limits count the hash of the session cookie (or sign-in state); without one only the address counts. */
-function clientIdOf(sessionId: string | undefined): { clientId?: string } {
-  return sessionId === undefined || sessionId === '' ? {} : { clientId: sessionHash(sessionId) };
 }

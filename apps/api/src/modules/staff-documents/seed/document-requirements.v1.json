@@ -1,0 +1,765 @@
+{
+  "catalogueVersion": 1,
+  "rows": [
+    {
+      "role": null,
+      "type": "P-PASSPORT",
+      "severity": "blocking",
+      "basis": "practice",
+      "emirateProfile": "any",
+      "appliesToRegime": "expatriate",
+      "sourceRef": null,
+      "note": "No official page stating this duty was read."
+    },
+    {
+      "role": null,
+      "type": "P-RESVISA",
+      "severity": "blocking",
+      "basis": "practice",
+      "emirateProfile": "any",
+      "appliesToRegime": "expatriate",
+      "sourceRef": null,
+      "note": "No official page stating this duty was read."
+    },
+    {
+      "role": null,
+      "type": "P-EID",
+      "severity": "blocking",
+      "basis": "law",
+      "emirateProfile": "any",
+      "appliesToRegime": "any",
+      "sourceRef": "https://u.ae/en/information-and-services/visa-and-emirates-id/emirates-id",
+      "note": null
+    },
+    {
+      "role": null,
+      "type": "P-WORKPERMIT",
+      "severity": "blocking",
+      "basis": "law",
+      "emirateProfile": "any",
+      "appliesToRegime": "expatriate",
+      "sourceRef": "https://u.ae/en/information-and-services/jobs/sector-of-employment/employment-in-the-private-sector/work-permits",
+      "note": null
+    },
+    {
+      "role": null,
+      "type": "P-HEALTHINS",
+      "severity": "blocking",
+      "basis": "law",
+      "emirateProfile": "any",
+      "appliesToRegime": "expatriate",
+      "sourceRef": "https://u.ae/en/information-and-services/health-and-fitness/Healthcare-access-and-insurance/getting-a-health-insurance",
+      "note": null
+    },
+    {
+      "role": null,
+      "type": "P-MEDFIT",
+      "severity": "blocking",
+      "basis": "law",
+      "emirateProfile": "any",
+      "appliesToRegime": "expatriate",
+      "sourceRef": "https://www.dubai.ae/living/healthcare/medical-fitness-for-residence-visa",
+      "note": null
+    },
+    {
+      "role": null,
+      "type": "P-ILOE",
+      "severity": "advisory",
+      "basis": "law",
+      "emirateProfile": "any",
+      "appliesToRegime": "any",
+      "sourceRef": "https://www.dubai.ae/living/jobs-employment/involuntary-loss-of-employment",
+      "note": "Some workers are exempt (investors, domestic workers, temporary contracts, juveniles)."
+    },
+    {
+      "role": null,
+      "type": "P-EMPCONTRACT",
+      "severity": "advisory",
+      "basis": "practice",
+      "emirateProfile": "any",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": "Counted in completeness only: an employment contract changes no status category."
+    },
+    {
+      "role": "project_manager",
+      "type": "C-SOE",
+      "severity": "advisory",
+      "basis": "unverified",
+      "emirateProfile": "any",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": null
+    },
+    {
+      "role": "project_manager",
+      "type": "C-DM-ENG",
+      "severity": "advisory",
+      "basis": "unverified",
+      "emirateProfile": "dubai",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": null
+    },
+    {
+      "role": "project_manager",
+      "type": "C-ADM-ENG",
+      "severity": "advisory",
+      "basis": "unverified",
+      "emirateProfile": "abu_dhabi",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": null
+    },
+    {
+      "role": "project_manager",
+      "type": "C-DM-PCC",
+      "severity": "advisory",
+      "basis": "unverified",
+      "emirateProfile": "dubai",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": null
+    },
+    {
+      "role": "project_manager",
+      "type": "P-DEGREE",
+      "severity": "advisory",
+      "basis": "practice",
+      "emirateProfile": "any",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": null
+    },
+    {
+      "role": "project_manager",
+      "type": "C-PMP",
+      "severity": "advisory",
+      "basis": "practice",
+      "emirateProfile": "any",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": null
+    },
+    {
+      "role": "project_engineer",
+      "type": "C-SOE",
+      "severity": "advisory",
+      "basis": "unverified",
+      "emirateProfile": "any",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": null
+    },
+    {
+      "role": "project_engineer",
+      "type": "C-DM-ENG",
+      "severity": "advisory",
+      "basis": "unverified",
+      "emirateProfile": "dubai",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": null
+    },
+    {
+      "role": "project_engineer",
+      "type": "C-ADM-ENG",
+      "severity": "advisory",
+      "basis": "unverified",
+      "emirateProfile": "abu_dhabi",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": null
+    },
+    {
+      "role": "project_engineer",
+      "type": "C-DM-PCC",
+      "severity": "advisory",
+      "basis": "unverified",
+      "emirateProfile": "dubai",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": null
+    },
+    {
+      "role": "project_engineer",
+      "type": "P-DEGREE",
+      "severity": "advisory",
+      "basis": "practice",
+      "emirateProfile": "any",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": null
+    },
+    {
+      "role": "site_engineer",
+      "type": "C-SOE",
+      "severity": "advisory",
+      "basis": "unverified",
+      "emirateProfile": "any",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": null
+    },
+    {
+      "role": "site_engineer",
+      "type": "C-DM-ENG",
+      "severity": "advisory",
+      "basis": "unverified",
+      "emirateProfile": "dubai",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": null
+    },
+    {
+      "role": "site_engineer",
+      "type": "C-ADM-ENG",
+      "severity": "advisory",
+      "basis": "unverified",
+      "emirateProfile": "abu_dhabi",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": null
+    },
+    {
+      "role": "site_engineer",
+      "type": "C-DM-PCC",
+      "severity": "advisory",
+      "basis": "unverified",
+      "emirateProfile": "dubai",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": null
+    },
+    {
+      "role": "site_engineer",
+      "type": "P-DEGREE",
+      "severity": "advisory",
+      "basis": "practice",
+      "emirateProfile": "any",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": null
+    },
+    {
+      "role": "mep_engineer",
+      "type": "C-SOE",
+      "severity": "advisory",
+      "basis": "unverified",
+      "emirateProfile": "any",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": null
+    },
+    {
+      "role": "mep_engineer",
+      "type": "C-DM-ENG",
+      "severity": "advisory",
+      "basis": "unverified",
+      "emirateProfile": "dubai",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": null
+    },
+    {
+      "role": "mep_engineer",
+      "type": "C-ADM-ENG",
+      "severity": "advisory",
+      "basis": "unverified",
+      "emirateProfile": "abu_dhabi",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": null
+    },
+    {
+      "role": "mep_engineer",
+      "type": "C-DM-PCC",
+      "severity": "advisory",
+      "basis": "unverified",
+      "emirateProfile": "dubai",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": null
+    },
+    {
+      "role": "mep_engineer",
+      "type": "C-ELEC",
+      "severity": "advisory",
+      "basis": "unverified",
+      "emirateProfile": "any",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": null
+    },
+    {
+      "role": "mep_engineer",
+      "type": "C-FIRE",
+      "severity": "advisory",
+      "basis": "unverified",
+      "emirateProfile": "any",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": null
+    },
+    {
+      "role": "mep_engineer",
+      "type": "P-DEGREE",
+      "severity": "advisory",
+      "basis": "practice",
+      "emirateProfile": "any",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": null
+    },
+    {
+      "role": "qa_qc_engineer",
+      "type": "C-SOE",
+      "severity": "advisory",
+      "basis": "unverified",
+      "emirateProfile": "any",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": null
+    },
+    {
+      "role": "qa_qc_engineer",
+      "type": "C-DM-ENG",
+      "severity": "advisory",
+      "basis": "unverified",
+      "emirateProfile": "dubai",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": null
+    },
+    {
+      "role": "qa_qc_engineer",
+      "type": "C-ADM-ENG",
+      "severity": "advisory",
+      "basis": "unverified",
+      "emirateProfile": "abu_dhabi",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": null
+    },
+    {
+      "role": "qa_qc_engineer",
+      "type": "P-DEGREE",
+      "severity": "advisory",
+      "basis": "practice",
+      "emirateProfile": "any",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": null
+    },
+    {
+      "role": "qa_qc_manager",
+      "type": "C-SOE",
+      "severity": "advisory",
+      "basis": "unverified",
+      "emirateProfile": "any",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": null
+    },
+    {
+      "role": "qa_qc_manager",
+      "type": "C-DM-ENG",
+      "severity": "advisory",
+      "basis": "unverified",
+      "emirateProfile": "dubai",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": null
+    },
+    {
+      "role": "qa_qc_manager",
+      "type": "C-ADM-ENG",
+      "severity": "advisory",
+      "basis": "unverified",
+      "emirateProfile": "abu_dhabi",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": null
+    },
+    {
+      "role": "qa_qc_manager",
+      "type": "P-DEGREE",
+      "severity": "advisory",
+      "basis": "practice",
+      "emirateProfile": "any",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": null
+    },
+    {
+      "role": "hse_manager",
+      "type": "C-OHS-DM",
+      "severity": "blocking",
+      "basis": "law",
+      "emirateProfile": "dubai",
+      "appliesToRegime": "any",
+      "sourceRef": "https://dmpmedia.dm.gov.ae/uploads/2025/12/DM-HSD-S3_Certification-Scheme-for-OHS-Practitioner_V1.pdf",
+      "note": null
+    },
+    {
+      "role": "hse_manager",
+      "type": "C-OSHAD",
+      "severity": "advisory",
+      "basis": "unverified",
+      "emirateProfile": "abu_dhabi",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": "The research does not state that registration is mandatory."
+    },
+    {
+      "role": "hse_manager",
+      "type": "C-NEBOSH",
+      "severity": "conditional",
+      "basis": "practice",
+      "emirateProfile": "any",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": null
+    },
+    {
+      "role": "hse_manager",
+      "type": "C-FIRSTAID",
+      "severity": "conditional",
+      "basis": "practice",
+      "emirateProfile": "any",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": null
+    },
+    {
+      "role": "hse_officer",
+      "type": "C-OHS-DM",
+      "severity": "blocking",
+      "basis": "law",
+      "emirateProfile": "dubai",
+      "appliesToRegime": "any",
+      "sourceRef": "https://dmpmedia.dm.gov.ae/uploads/2025/12/DM-HSD-S3_Certification-Scheme-for-OHS-Practitioner_V1.pdf",
+      "note": null
+    },
+    {
+      "role": "hse_officer",
+      "type": "C-OSHAD",
+      "severity": "advisory",
+      "basis": "unverified",
+      "emirateProfile": "abu_dhabi",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": "The research does not state that registration is mandatory."
+    },
+    {
+      "role": "hse_officer",
+      "type": "C-NEBOSH",
+      "severity": "conditional",
+      "basis": "practice",
+      "emirateProfile": "any",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": null
+    },
+    {
+      "role": "hse_officer",
+      "type": "C-FIRSTAID",
+      "severity": "conditional",
+      "basis": "practice",
+      "emirateProfile": "any",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": null
+    },
+    {
+      "role": "surveyor",
+      "type": "C-SURVEY",
+      "severity": "advisory",
+      "basis": "unverified",
+      "emirateProfile": "any",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": null
+    },
+    {
+      "role": "surveyor",
+      "type": "P-DEGREE",
+      "severity": "advisory",
+      "basis": "practice",
+      "emirateProfile": "any",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": null
+    },
+    {
+      "role": "planner",
+      "type": "P-DEGREE",
+      "severity": "advisory",
+      "basis": "practice",
+      "emirateProfile": "any",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": null
+    },
+    {
+      "role": "planner",
+      "type": "C-PMP",
+      "severity": "advisory",
+      "basis": "practice",
+      "emirateProfile": "any",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": null
+    },
+    {
+      "role": "quantity_surveyor",
+      "type": "P-DEGREE",
+      "severity": "advisory",
+      "basis": "practice",
+      "emirateProfile": "any",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": null
+    },
+    {
+      "role": "quantity_surveyor",
+      "type": "C-PMP",
+      "severity": "advisory",
+      "basis": "practice",
+      "emirateProfile": "any",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": null
+    },
+    {
+      "role": "foreman",
+      "type": "C-LIFTSUP",
+      "severity": "conditional",
+      "basis": "practice",
+      "emirateProfile": "dubai",
+      "appliesToRegime": "any",
+      "sourceRef": "https://dda.gov.ae/-/media/5C148AD33E5949DC98B5BC5829B073DD.pdf",
+      "note": "Applies where the foreman supervises lifts. Dubai Development Authority Circular 614, addressed to that authority’s sites; it does not state that it covers the rest of Dubai."
+    },
+    {
+      "role": "foreman",
+      "type": "C-LIFTSUP",
+      "severity": "conditional",
+      "basis": "practice",
+      "emirateProfile": "any",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": "Applies where the foreman supervises lifts. No source read makes this a legal duty outside the Dubai Development Authority circular."
+    },
+    {
+      "role": "foreman",
+      "type": "C-FIRSTAID",
+      "severity": "advisory",
+      "basis": "practice",
+      "emirateProfile": "any",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": null
+    },
+    {
+      "role": "foreman",
+      "type": "C-IOSH",
+      "severity": "advisory",
+      "basis": "practice",
+      "emirateProfile": "any",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": null
+    },
+    {
+      "role": "crane_operator",
+      "type": "C-CRANE",
+      "severity": "blocking",
+      "basis": "practice",
+      "emirateProfile": "dubai",
+      "appliesToRegime": "any",
+      "sourceRef": "https://dda.gov.ae/-/media/5C148AD33E5949DC98B5BC5829B073DD.pdf",
+      "note": "Dubai Development Authority Circular 614, addressed to that authority’s sites; it does not state that it covers the rest of Dubai."
+    },
+    {
+      "role": "crane_operator",
+      "type": "C-CRANE",
+      "severity": "conditional",
+      "basis": "practice",
+      "emirateProfile": "any",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": "No source read makes this a legal duty outside the Dubai Development Authority circular."
+    },
+    {
+      "role": "forklift_operator",
+      "type": "C-FORKLIFT",
+      "severity": "advisory",
+      "basis": "unverified",
+      "emirateProfile": "any",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": null
+    },
+    {
+      "role": "mewp_operator",
+      "type": "C-MEWP",
+      "severity": "advisory",
+      "basis": "unverified",
+      "emirateProfile": "any",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": null
+    },
+    {
+      "role": "crane_operator",
+      "type": "P-DRVLIC",
+      "severity": "advisory",
+      "basis": "unverified",
+      "emirateProfile": "any",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": "Road-going plant only."
+    },
+    {
+      "role": "forklift_operator",
+      "type": "P-DRVLIC",
+      "severity": "advisory",
+      "basis": "unverified",
+      "emirateProfile": "any",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": "Road-going plant only."
+    },
+    {
+      "role": "mewp_operator",
+      "type": "P-DRVLIC",
+      "severity": "advisory",
+      "basis": "unverified",
+      "emirateProfile": "any",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": "Road-going plant only."
+    },
+    {
+      "role": "rigger",
+      "type": "C-RIGGER",
+      "severity": "blocking",
+      "basis": "practice",
+      "emirateProfile": "dubai",
+      "appliesToRegime": "any",
+      "sourceRef": "https://dda.gov.ae/-/media/5C148AD33E5949DC98B5BC5829B073DD.pdf",
+      "note": "Dubai Development Authority Circular 614, addressed to that authority’s sites; it does not state that it covers the rest of Dubai."
+    },
+    {
+      "role": "rigger",
+      "type": "C-RIGGER",
+      "severity": "conditional",
+      "basis": "practice",
+      "emirateProfile": "any",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": "No source read makes this a legal duty outside the Dubai Development Authority circular."
+    },
+    {
+      "role": "rigger",
+      "type": "C-SIGNAL",
+      "severity": "blocking",
+      "basis": "practice",
+      "emirateProfile": "dubai",
+      "appliesToRegime": "any",
+      "sourceRef": "https://dda.gov.ae/-/media/5C148AD33E5949DC98B5BC5829B073DD.pdf",
+      "note": "Dubai Development Authority Circular 614, addressed to that authority’s sites; it does not state that it covers the rest of Dubai."
+    },
+    {
+      "role": "rigger",
+      "type": "C-SIGNAL",
+      "severity": "conditional",
+      "basis": "practice",
+      "emirateProfile": "any",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": "No source read makes this a legal duty outside the Dubai Development Authority circular."
+    },
+    {
+      "role": "scaffolder",
+      "type": "C-SCAFFOLD",
+      "severity": "advisory",
+      "basis": "unverified",
+      "emirateProfile": "any",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": null
+    },
+    {
+      "role": "scaffolder",
+      "type": "P-SAFETYTRAIN",
+      "severity": "advisory",
+      "basis": "practice",
+      "emirateProfile": "any",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": "Work at height."
+    },
+    {
+      "role": "electrician",
+      "type": "C-ELEC",
+      "severity": "advisory",
+      "basis": "unverified",
+      "emirateProfile": "any",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": null
+    },
+    {
+      "role": "electrician",
+      "type": "C-MEWP",
+      "severity": "advisory",
+      "basis": "unverified",
+      "emirateProfile": "any",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": "If working at height from a MEWP."
+    },
+    {
+      "role": "plumber",
+      "type": "P-SAFETYTRAIN",
+      "severity": "advisory",
+      "basis": "practice",
+      "emirateProfile": "any",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": "Work at height."
+    },
+    {
+      "role": "hvac_technician",
+      "type": "C-MEWP",
+      "severity": "advisory",
+      "basis": "unverified",
+      "emirateProfile": "any",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": "If working at height from a MEWP."
+    },
+    {
+      "role": "fire_technician",
+      "type": "C-FIRE",
+      "severity": "advisory",
+      "basis": "unverified",
+      "emirateProfile": "any",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": null
+    },
+    {
+      "role": "driver",
+      "type": "P-DRVLIC",
+      "severity": "advisory",
+      "basis": "unverified",
+      "emirateProfile": "any",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": "The licence category must match the vehicle."
+    }
+  ]
+}

@@ -122,7 +122,7 @@ export class InMemoryObjectStorage extends ObjectStorage {
       return Promise.reject(new ObjectStorageError('digest'));
     }
     if (found.body.length > input.maxBytes) {
-      return Promise.reject(new ObjectTooLargeError());
+      return Promise.reject(new ObjectTooLargeError(found.body.length, input.maxBytes));
     }
     return Promise.resolve({
       sizeBytes: found.body.length,
@@ -140,6 +140,17 @@ export class InMemoryObjectStorage extends ObjectStorage {
         .map(([key, { lastModified }]) => ({ key, lastModified })),
       truncated: matching.length > input.limit,
     });
+  }
+
+  readBytes(key: string, maxBytes: number): Promise<Uint8Array> {
+    const found = this.objects.get(key);
+    if (found === undefined) {
+      return Promise.reject(new ObjectStorageError('readBytes'));
+    }
+    if (found.body.length > maxBytes) {
+      return Promise.reject(new ObjectTooLargeError(found.body.length, maxBytes));
+    }
+    return Promise.resolve(Uint8Array.from(found.body));
   }
 
   delete(key: string): Promise<void> {

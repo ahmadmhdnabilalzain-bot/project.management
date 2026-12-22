@@ -3,6 +3,7 @@ import { RequestMethod, type Type } from '@nestjs/common';
 import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants.js';
 import { buildOpenApiDocument } from '@pm/contracts';
 import { describe, expect, it } from 'vitest';
+import { AccountController } from './modules/auth-session/account.controller.js';
 import { AuthController } from './modules/auth-session/auth.controller.js';
 import { DYNAMIC_MODULES, MODULES } from './modules/registry.js';
 import { API_ROUTES } from './api-routes.js';
@@ -19,6 +20,7 @@ function registeredRoutes(): string[] {
       (module) => (metadata('controllers', module) as Type<unknown>[] | undefined) ?? [],
     ),
     // A dynamic module carries its controllers in what `register` returns, so it is named here.
+    AccountController,
     AuthController,
   ];
   return controllers.flatMap((controller) => {
