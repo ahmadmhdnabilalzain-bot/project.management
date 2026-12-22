@@ -1,7 +1,10 @@
 import 'reflect-metadata';
 import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import type { Type } from '@nestjs/common';
+import { RequestMethod, type Type } from '@nestjs/common';
+import { COMPANY_ROUTES } from '../api-routes.js';
+import { COMPANY_ROUTE_KEY } from '../platform/authz/company-route.decorator.js';
+import { toFrameworkPath } from '../platform/http/route.decorator.js';
 import { isStageGated } from '@pm/policy';
 import { describe, expect, it } from 'vitest';
 import { AUTHORISED_IN_SERVICE_KEY } from '../platform/authz/authorised-in-service.decorator.js';
@@ -12,6 +15,7 @@ import {
   REQUIRE_PERMISSION_KEY,
   TAKES_A_COPY_KEY,
 } from '../platform/authz/require-permission.decorator.js';
+import { REFERENCE_KEY } from '../platform/authz/require-reference.decorator.js';
 import { allControllers as controllers } from '../../test/support/all-controllers.js';
 
 /**
@@ -100,11 +104,42 @@ function routesOf(controller: Type<unknown>): Route[] {
       hasPermission:
         Reflect.getMetadata(REQUIRE_PERMISSION_KEY, handler) !== undefined ||
         Reflect.getMetadata(REQUIRE_PERMISSION_KEY, controller) !== undefined ||
-        Reflect.getMetadata(OWN_DATA_KEY, handler) !== undefined,
+        Reflect.getMetadata(OWN_DATA_KEY, handler) !== undefined ||
+        Reflect.getMetadata(REFERENCE_KEY, handler) !== undefined,
     }));
 }
 
 const routes = controllers.flatMap(routesOf);
+
+describe('company routes', () => {
+  // A route without a project is closed unless it is declared here (RULINGS 15).
+  it('are exactly the ones listed, each also permission checked', () => {
+    const declared = controllers.flatMap((controller) => {
+      const prototype = controller.prototype as object;
+      return Object.getOwnPropertyNames(prototype)
+        .map((key) => Reflect.get(prototype, key) as object)
+        .filter(
+          (handler) =>
+            typeof handler === 'function' &&
+            Reflect.getMetadata(COMPANY_ROUTE_KEY, handler) === true,
+        )
+        .map((handler) => ({
+          path: String(Reflect.getMetadata('path', handler)),
+          method: Number(Reflect.getMetadata('method', handler)),
+          hasPermission: Reflect.getMetadata(REQUIRE_PERMISSION_KEY, handler) !== undefined,
+        }));
+    });
+
+    expect(declared.filter((route) => !route.hasPermission)).toEqual([]);
+    expect(
+      declared.map((route) => `${RequestMethod[route.method] ?? ''} ${route.path}`).sort(),
+    ).toEqual(
+      COMPANY_ROUTES.map(
+        (route) => `${route.method.toUpperCase()} ${toFrameworkPath(route.path)}`,
+      ).sort(),
+    );
+  });
+});
 
 describe('route authorisation', () => {
   it('walks every controller file of the modules', () => {
@@ -172,6 +207,13 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   'BlockerController.raise',
   'BlockerController.reopen',
   'BlockerController.resolve',
+  // Drawings are design work: registering and every move, from the design stage.
+  'DrawingController.create',
+  'DrawingController.createRevision',
+  'DrawingController.publish',
+  'DrawingController.share',
+  'DrawingController.withdraw',
+  'DrawingController.withdrawToWip',
   // Progress is a site record: from construction, or from early works.
   'ProgressController.record',
   'ProgressController.verify',

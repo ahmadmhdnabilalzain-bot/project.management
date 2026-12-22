@@ -50,6 +50,18 @@ export class TransactionRolledBackError extends Error {
 /** The message `pg` gives a query that outlives `query_timeout`; it carries no code. */
 const READ_TIMEOUT_MESSAGE = 'Query read timeout';
 
+/**
+ * True when the database gave up on a statement: cancelled by `statement_timeout` (SQLSTATE
+ * 57014), or unanswered within the driver's own read timeout.
+ */
+export function isStatementTimeout(error: unknown): boolean {
+  for (let cause = error; cause instanceof Error; cause = cause.cause) {
+    if (cause.message === READ_TIMEOUT_MESSAGE) return true;
+    if ((cause as { code?: unknown }).code === '57014') return true;
+  }
+  return false;
+}
+
 type RelationalSchema = RelationalSchemaConfig<TablesRelationalConfig>;
 type Query = (...args: unknown[]) => Promise<unknown>;
 

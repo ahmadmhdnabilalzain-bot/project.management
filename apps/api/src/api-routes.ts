@@ -39,6 +39,11 @@ import {
   setSubmittalFileRoute,
   removeSubmittalFileRoute,
   submitSubmittalRoute,
+  getDrawingRevisionFileRoute,
+  getDrawingRoute,
+  listDrawingsRoute,
+  getProgressOverviewRoute,
+  listProgressNodesRoute,
 } from '@pm/contracts';
 import {
   completeAttachmentRoute,
@@ -68,11 +73,31 @@ import {
   escalateBlockerRoute,
 } from './modules/blockers/blocker.contract.js';
 import {
+  createDrawingRoute,
+  createRevisionRoute,
+  publishRevisionRoute,
+  shareRevisionRoute,
+  withdrawRevisionRoute,
+  withdrawToWipRoute,
+} from './modules/document-control/register/drawing.contract.js';
+import {
   listNotificationsRoute,
   markAllReadRoute,
   markReadRoute,
   unreadCountRoute,
 } from './modules/platform/notifications/http/notification.contract.js';
+import {
+  createDocumentTypeRoute,
+  createRequirementRoute,
+  deleteRequirementRoute,
+  getSettingsRoute,
+  listDocumentTypesRoute,
+  listRequirementsRoute,
+  listStaffRolesRoute,
+  patchDocumentTypeRoute,
+  patchRequirementRoute,
+  putSettingsRoute,
+} from './modules/staff-documents/staff-documents.routes.js';
 
 import {
   addPersonRoute,
@@ -81,6 +106,13 @@ import {
   listPeopleRoute,
   listTradesRoute,
 } from './modules/roster/roster.contract.js';
+import {
+  changeResponsibilityRoute,
+  createResponsibilityRoute,
+  listResponsibilityRoute,
+  resolveResponsibilityRoute,
+  retireResponsibilityRoute,
+} from './modules/platform/responsibility/responsibility.contract.js';
 import { headcountRoute } from './modules/attendance-headcount/headcount.contract.js';
 import {
   getStageRoute,
@@ -89,11 +121,26 @@ import {
 } from './platform/project-stages/project-stage.contract.js';
 
 /**
+ * The routes that name no project and act for the chosen company (`@CompanyRoute`), one by one.
+ * `route-authorisation.test.ts` compares this list with the controllers, both ways.
+ */
+export const COMPANY_ROUTES: readonly RouteContract[] = [];
+
+/**
  * Every route the API serves, for the OpenAPI document. `api-routes.test.ts` compares this list
  * with the routes the controllers register, both ways, so a new route cannot go undescribed.
  */
 export const API_ROUTES: readonly RouteContract[] = [
   ...ALL_ROUTES,
+  createDrawingRoute,
+  listDrawingsRoute,
+  getDrawingRevisionFileRoute,
+  getDrawingRoute,
+  createRevisionRoute,
+  shareRevisionRoute,
+  withdrawToWipRoute,
+  publishRevisionRoute,
+  withdrawRevisionRoute,
   createAttachmentRoute,
   listAttachmentsRoute,
   completeAttachmentRoute,
@@ -137,14 +184,31 @@ export const API_ROUTES: readonly RouteContract[] = [
   unreadCountRoute,
   markReadRoute,
   markAllReadRoute,
+  listDocumentTypesRoute,
+  createDocumentTypeRoute,
+  patchDocumentTypeRoute,
+  listStaffRolesRoute,
+  listRequirementsRoute,
+  createRequirementRoute,
+  patchRequirementRoute,
+  deleteRequirementRoute,
+  getSettingsRoute,
+  putSettingsRoute,
   listPeopleRoute,
   addPersonRoute,
   changePersonRoute,
   endPersonRoute,
   listTradesRoute,
   headcountRoute,
+  listResponsibilityRoute,
+  resolveResponsibilityRoute,
+  createResponsibilityRoute,
+  changeResponsibilityRoute,
+  retireResponsibilityRoute,
   recordProgressEntryRoute,
   verifyProgressEntryRoute,
+  getProgressOverviewRoute,
+  listProgressNodesRoute,
   getStageRoute,
   openStageRoute,
   markEarlyWorksRoute,

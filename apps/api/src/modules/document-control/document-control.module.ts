@@ -1,42 +1,73 @@
-import { Inject, Module, type OnModuleInit } from '@nestjs/common';
+import { Inject, Module, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { AttachableRecordRegistry } from '../attachments/attachable-record-registry.js';
-import { AttachmentsModule } from '../attachments/attachments.module.js';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { Database } from '../../platform/database/database.js';
 import { type Clock, systemClock } from '../../platform/events/clock.js';
 import { RecordGrantService } from '../../platform/grants/record-grant.service.js';
-import { IdempotencyModule, IdempotencyService } from '../../platform/idempotency/index.js';
-import { SubmittalCommands } from './submittals/submittal.commands.js';
-import { SubmittalController } from './submittals/submittal.controller.js';
-import { submittalRevisionFiles } from './submittals/submittal-attachments.js';
-import { SubmittalRepository } from './submittals/submittal.repository.js';
-import { SubmittalFileRepository } from './submittals/submittal-file.repository.js';
-import { SubmittalFileService } from './submittals/submittal-file.service.js';
+import { IdempotencyModule } from '../../platform/idempotency/idempotency.module.js';
+import { IdempotencyService } from '../../platform/idempotency/index.js';
 import { NumberingService } from '../../platform/numbering/numbering.service.js';
+import { AttachableRecordRegistry } from '../attachments/attachable-record-registry.js';
+import { AttachmentsModule } from '../attachments/attachments.module.js';
+import { RecordFileLinks } from '../attachments/record-file-links.js';
 import {
   WorkflowEngineService,
   WorkflowModule,
   WorkflowRegistry,
 } from '../platform/workflow/index.js';
+import { drawingRevisionAttachments } from './register/drawing.attachments.js';
+import { DrawingController } from './register/drawing.controller.js';
+import { setDrawingResourceDatabase } from './register/drawing.resource.js';
+import {
+  closedDrawingApproval,
+  DRAWING_APPROVAL,
+  type DrawingApproval,
+} from './register/drawing-approval.js';
+import { DrawingService } from './register/drawing.service.js';
+import { submittalRevisionFiles } from './submittals/submittal-attachments.js';
+import { SubmittalDraftService } from './submittals/submittal-draft.service.js';
+import { SubmittalFileRepository } from './submittals/submittal-file.repository.js';
+import { SubmittalFileService } from './submittals/submittal-file.service.js';
 import { SubmittalReviewersRepository } from './submittals/submittal-reviewers.repository.js';
 import { SubmittalSubmitService } from './submittals/submittal-submit.service.js';
-import { SubmittalWorkflow } from './submittals/submittal.workflow.js';
+import { SubmittalCommands } from './submittals/submittal.commands.js';
+import { SubmittalController } from './submittals/submittal.controller.js';
+import { SubmittalRepository } from './submittals/submittal.repository.js';
 import { SUBMITTAL_RECORD_TYPE } from './submittals/submittal.schema.js';
-import { SubmittalDraftService } from './submittals/submittal-draft.service.js';
+import { SubmittalWorkflow } from './submittals/submittal.workflow.js';
 
 const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
 
 /**
  * Document control (spec 02, design `docs/design/02-document-control.md`). Each slice adds its
  * directory and wires it here; a table adds its class to `document-control.table-classes.ts`.
- * Registered in `modules/registry.ts`. So far: submittal drafts, their files
- * and the register.
+ * So far: the drawing register, and submittals up to being sent for review.
  */
 @Module({
-  imports: [IdempotencyModule, AttachmentsModule, WorkflowModule],
-  controllers: [SubmittalController],
+  imports: [AttachmentsModule, IdempotencyModule, WorkflowModule],
+  controllers: [DrawingController, SubmittalController],
   providers: [
+    // Replaced by the submittals module once it can show an approval.
+    { provide: DRAWING_APPROVAL, useValue: closedDrawingApproval },
+    {
+      provide: DrawingService,
+      inject: [Database, NumberingService, AuditWriter, RecordFileLinks, DRAWING_APPROVAL],
+      useFactory: (
+        database: Database,
+        numbering: NumberingService,
+        audit: AuditWriter,
+        links: RecordFileLinks,
+        approval: DrawingApproval,
+      ) =>
+        new DrawingService(
+          database,
+          numbering,
+          new RecordGrantService(audit),
+          audit,
+          links,
+          approval,
+        ),
+    },
     { provide: CLOCK, useValue: systemClock },
     { provide: SubmittalRepository, useFactory: () => new SubmittalRepository() },
     {
@@ -77,6 +108,7 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
         AuditWriter,
         CLOCK,
         PinoLogger,
+        NumberingService,
       ],
       useFactory: (
         repository: SubmittalRepository,
@@ -86,13 +118,14 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
         audit: AuditWriter,
         clock: Clock,
         logger: PinoLogger,
+        numbering: NumberingService,
       ) =>
         new SubmittalSubmitService({
           repository,
           reviewers,
           workflow,
           engine,
-          numbering: new NumberingService(logger),
+          numbering,
           audit,
           clock,
           logger,
@@ -109,20 +142,26 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
     },
   ],
 })
-export class DocumentControlModule implements OnModuleInit {
+export class DocumentControlModule implements OnModuleInit, OnModuleDestroy {
   constructor(
-    @Inject(AttachableRecordRegistry) private readonly files: AttachableRecordRegistry,
     @Inject(Database) private readonly database: Database,
+    @Inject(AttachableRecordRegistry) private readonly attachable: AttachableRecordRegistry,
     @Inject(WorkflowRegistry) private readonly workflows: WorkflowRegistry,
     @Inject(SubmittalWorkflow) private readonly submittalWorkflow: SubmittalWorkflow,
   ) {}
 
   onModuleInit(): void {
-    this.files.register(submittalRevisionFiles(this.database));
+    setDrawingResourceDatabase(this.database);
+    this.attachable.register(drawingRevisionAttachments(this.database));
+    this.attachable.register(submittalRevisionFiles(this.database));
     this.workflows.register({
       recordType: SUBMITTAL_RECORD_TYPE,
       module: this.submittalWorkflow,
       resolver: this.submittalWorkflow,
     });
+  }
+
+  onModuleDestroy(): void {
+    setDrawingResourceDatabase(undefined);
   }
 }

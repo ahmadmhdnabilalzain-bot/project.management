@@ -29,8 +29,8 @@ back to `planned`, a later `fromDate`, or today as a new last day (`roster.on-si
 route takes no day after today: a planned last day is set by `PATCH`.
 
 The headcount route belongs to the attendance module (`modules/attendance-headcount`), so it is
-off when attendance is off; its data comes from `roster_deployed_headcount()`, which applies the threshold of five in
-the database (named-people-privacy.md section 5). It counts `active` assignments that cover
+off when attendance is off; its data comes from `roster_deployed_headcount()`, which decides what may be published
+(named-people-privacy.md section 5). It counts `active` assignments that cover
 today, of `active` workers, for companies still on the project.
 
 `seedTrades` is the first fill of an installation (provisioning connection);

@@ -5,6 +5,8 @@ import type { AreaTableClasses } from '../../platform/database/table-class.js';
  * here (design 02 §2.12).
  */
 export const tableClasses: AreaTableClasses = {
+  drawings: 'WSH',
+  drawing_revisions: 'GRT',
   submittal_files: 'GRT',
   submittal_revisions: 'GRT',
   submittals: 'GRT',

@@ -263,6 +263,10 @@ export class FixedRuntime extends AttachmentRuntime {
 export const ALL_MODULES_ON = { isRecordTypeEnabled: (): boolean => true };
 
 export class StubPolicy extends AttachmentAccessPolicy {
+  allowsGeneralDownload(): boolean {
+    return true;
+  }
+
   isGrantProtected(): boolean {
     return false;
   }

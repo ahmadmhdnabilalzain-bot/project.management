@@ -16,6 +16,12 @@ const ALLOWED = new Set([
   // These copy the stored value out to the response and never write one.
   'submittals/submittal.mapper.ts',
   'submittals/submittal.repository.ts',
+  // Declares the column; it writes nothing.
+  'register/drawings.schema.ts',
+  // Stores the number NumberingService allocated, and copies it into the response.
+  'register/drawing.service.ts',
+  // Describes the response field.
+  'register/drawing.contract.ts',
 ]);
 
 function sourceFiles(directory: string): string[] {
