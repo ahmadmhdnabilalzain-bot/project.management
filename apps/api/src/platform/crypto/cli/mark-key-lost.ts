@@ -10,7 +10,7 @@ const USAGE = 'mark-key-lost <tenant-uuid> <key-uuid> "<reason>"';
 runKeyCli('keys-mark-lost', USAGE, process.argv[2], async (cli) => {
   const input = lostKeyInput.safeParse({ keyId: process.argv[3], reason: process.argv[4] });
   if (!input.success) throw new Error(`Usage: ${USAGE}`);
-  if (!(await markKeyLost(cli.holders, cli.keys, cli.audit, input.data))) {
+  if (!(await markKeyLost(cli.holders, cli.keys, cli.canary, cli.audit, input.data))) {
     throw new Error('No live, unmarked key has this id.');
   }
   cli.logger.info({ keyId: input.data.keyId }, 'Key marked lost');

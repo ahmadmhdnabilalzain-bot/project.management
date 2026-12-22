@@ -83,6 +83,22 @@ export class KeyProof {
     return found;
   }
 
+  /**
+   * Before a new key is wrapped. Never waits for a proof, so that a request holding a database
+   * connection cannot stall on one; it starts one, and the caller is told to try again.
+   */
+  assertProven(): void {
+    if (!this.required || this.proven) return;
+    this.check().catch((error: unknown) => {
+      const code = error instanceof KeyStoreCannotOpenDataError ? error.code : 'UNEXPECTED';
+      this.logger.error({ errorCode: code, message: 'The keys of the key store are not proven' });
+    });
+    throw new CryptoError(
+      CRYPTO_ERROR_REASONS.keyStoreNotProven,
+      'The key store is not yet proven to open the data, so no new key is made.',
+    );
+  }
+
   /** At start-up: a store that could not be asked is not a reason to stop. */
   async ensureAtStartup(): Promise<void> {
     if (this.required) await this.check();

@@ -21,6 +21,7 @@
     "keys:escrow-ceremony": "tsx src/platform/crypto/cli/escrow-ceremony.ts",
     "keys:escrow-recover": "tsx src/platform/crypto/cli/escrow-recover.ts",
     "keys:mark-lost": "tsx src/platform/crypto/cli/mark-key-lost.ts",
+    "keys:unmark-lost": "tsx src/platform/crypto/cli/unmark-key-lost.ts",
     "keys:rewrap": "tsx src/platform/crypto/cli/rewrap-keys.ts",
     "keys:rotate-seal": "tsx src/modules/signatures/cli/rotate-seal-key.ts",
     "keys:rotate-session": "tsx src/modules/auth-session/cli/rotate-session-key.ts",

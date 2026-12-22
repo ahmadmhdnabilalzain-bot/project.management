@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuditWriter } from '../src/platform/audit/audit-writer.js';
 import { ColumnEncryption } from '../src/platform/crypto/column-encryption.js';
-import { CRYPTO_ERROR_REASONS } from '../src/platform/crypto/crypto.errors.js';
+import { CRYPTO_ERROR_REASONS, CryptoError } from '../src/platform/crypto/crypto.errors.js';
 import { DevelopmentKeyPort } from '../src/platform/crypto/development-key-port.js';
 import {
   EscrowPrivateKey,
@@ -16,9 +16,10 @@ import {
   KeyCanary,
 } from '../src/platform/crypto/key-canary.js';
 import { type KeyHolders, keyHolders } from '../src/platform/crypto/key-holders.js';
-import { markKeyLost } from '../src/platform/crypto/mark-key-lost.js';
+import { markKeyLost, unmarkKeyLost } from '../src/platform/crypto/mark-key-lost.js';
 import { DrizzlePersonDataKeyStore } from '../src/platform/crypto/person-data-key-store.js';
-import { proveKeys } from '../src/platform/crypto/prove-keys.js';
+import { wrapContext } from '../src/platform/crypto/person-key-material.js';
+import { proveHeldKeys, proveKeys } from '../src/platform/crypto/prove-keys.js';
 import type { Database } from '../src/platform/database/database.js';
 import { HOLDER_A, HOLDER_B, insertHolder } from './support/key-holder-fixture.js';
 import { type MigratedPostgres, startMigratedPostgres } from './support/migrated-postgres.js';
@@ -38,6 +39,10 @@ let database: Database;
 let holders: KeyHolders;
 let escrow: EscrowSealer;
 let privateKey: EscrowPrivateKey;
+
+const STORE_ID = 'the-new-store';
+const INTO = { storeId: STORE_ID, confirmedStoreId: STORE_ID };
+const AGAIN = { storeId: STORE_ID, evenIfCanaryOpens: true };
 
 /** The services of a process whose key store holds `port`'s keys. */
 function on(port: DevelopmentKeyPort) {
@@ -103,6 +108,24 @@ describe('proving the key store', () => {
 });
 
 describe('recovery from escrow', () => {
+  it('moves nothing into a store the operator has not named', async () => {
+    const before = on(new DevelopmentKeyPort(ROOT_1));
+    await plant(before);
+    await firstKey(before, HOLDER_A, PERSON_1);
+    const rows = await stored();
+
+    const throwaway = on(new DevelopmentKeyPort(ROOT_2));
+    for (const target of [
+      { storeId: STORE_ID },
+      { storeId: STORE_ID, confirmedStoreId: 'another' },
+    ]) {
+      await expect(
+        recoverFromEscrow(holders, throwaway.keys, throwaway.canary, privateKey, target),
+      ).rejects.toMatchObject({ reason: CRYPTO_ERROR_REASONS.recoveryNotConfirmed });
+    }
+    await expect(stored()).resolves.toEqual(rows);
+  });
+
   it('brings back every holder’s keys', async () => {
     const before = on(new DevelopmentKeyPort(ROOT_1));
     await plant(before);
@@ -110,14 +133,14 @@ describe('recovery from escrow', () => {
     const second = await firstKey(before, HOLDER_B, PERSON_2);
 
     const after = on(new DevelopmentKeyPort(ROOT_2));
-    await expect(recoverFromEscrow(holders, after.keys, after.canary, privateKey)).resolves.toEqual(
-      {
-        recovered: 3,
-        alreadyOpen: 0,
-        lost: 0,
-        left: [],
-      },
-    );
+    await expect(
+      recoverFromEscrow(holders, after.keys, after.canary, privateKey, INTO),
+    ).resolves.toEqual({
+      recovered: 3,
+      alreadyOpen: 0,
+      lost: 0,
+      left: [],
+    });
     await expect(firstKey(after, HOLDER_A, PERSON_1)).resolves.toEqual(first);
     await expect(firstKey(after, HOLDER_B, PERSON_2)).resolves.toEqual(second);
   });
@@ -134,14 +157,14 @@ describe('recovery from escrow', () => {
     );
 
     const after = on(new DevelopmentKeyPort(ROOT_2));
-    await expect(recoverFromEscrow(holders, after.keys, after.canary, privateKey)).resolves.toEqual(
-      {
-        recovered: 2,
-        alreadyOpen: 0,
-        lost: 0,
-        left: [damaged.keyId],
-      },
-    );
+    await expect(
+      recoverFromEscrow(holders, after.keys, after.canary, privateKey, INTO),
+    ).resolves.toEqual({
+      recovered: 2,
+      alreadyOpen: 0,
+      lost: 0,
+      left: [damaged.keyId],
+    });
     await expect(firstKey(after, HOLDER_B, PERSON_2)).resolves.toBeDefined();
   });
 
@@ -150,7 +173,7 @@ describe('recovery from escrow', () => {
     const before = await stored();
 
     const after = on(new DevelopmentKeyPort(ROOT_2));
-    const recovery = recoverFromEscrow(holders, after.keys, after.canary, privateKey);
+    const recovery = recoverFromEscrow(holders, after.keys, after.canary, privateKey, INTO);
     await expect(recovery).rejects.toMatchObject({ reason: CRYPTO_ERROR_REASONS.canaryMissing });
     await expect(recovery).rejects.toThrow('keys:canary plant');
     await expect(stored()).resolves.toEqual(before);
@@ -173,13 +196,19 @@ async function partlyRecovered() {
     [damaged.keyId],
   );
   const after = on(new DevelopmentKeyPort(ROOT_2));
-  await recoverFromEscrow(holders, after.keys, after.canary, privateKey);
+  await recoverFromEscrow(holders, after.keys, after.canary, privateKey, INTO);
   return { after, damaged, copy: rows[0]?.copy };
 }
 
+const sealed = () => new CryptoError(CRYPTO_ERROR_REASONS.keyStoreSealed, 'sealed');
+const proveHeld = (services: ReturnType<typeof on>) => proveHeldKeys(holders, services.keys);
+
 const audit = new AuditWriter();
 const mark = (services: ReturnType<typeof on>, keyId: string) =>
-  markKeyLost(holders, services.keys, audit, { keyId, reason: 'escrow copy damaged' });
+  markKeyLost(holders, services.keys, services.canary, audit, {
+    keyId,
+    reason: 'escrow copy damaged',
+  });
 
 describe('a key that cannot be recovered', () => {
   it('stops the proof until it is marked lost, which is audited and is not an erasure', async () => {
@@ -225,7 +254,7 @@ describe('a key that cannot be recovered', () => {
     );
 
     await expect(
-      recoverFromEscrow(holders, after.keys, after.canary, privateKey, { evenIfCanaryOpens: true }),
+      recoverFromEscrow(holders, after.keys, after.canary, privateKey, AGAIN),
     ).resolves.toEqual({ recovered: 1, alreadyOpen: 2, lost: 0, left: [] });
     await expect(firstKey(after, HOLDER_A, PERSON_1)).resolves.toEqual(damaged);
   });
@@ -238,7 +267,72 @@ describe('a key that cannot be recovered', () => {
     await expect(mark(services, healthy.keyId)).rejects.toThrow('not lost');
   });
 
-  it('is not presumed for a whole wrapping key from one damaged row', async () => {
+  it('is not marked when the store is the wrong one', async () => {
+    const services = on(new DevelopmentKeyPort(ROOT_1));
+    await plant(services);
+    const healthy = await firstKey(services, HOLDER_A, PERSON_1);
+
+    await expect(mark(on(new DevelopmentKeyPort(ROOT_2)), healthy.keyId)).rejects.toThrow(
+      'wrong store',
+    );
+    await expect(firstKey(services, HOLDER_A, PERSON_1)).resolves.toEqual(healthy);
+  });
+
+  it('is not marked without a canary, or while the store is sealed', async () => {
+    const services = on(new DevelopmentKeyPort(ROOT_1));
+    const key = await firstKey(services, HOLDER_A, PERSON_1);
+    await expect(mark(services, key.keyId)).rejects.toMatchObject({
+      reason: CRYPTO_ERROR_REASONS.canaryMissing,
+    });
+
+    await plant(services);
+    // The canary opens and the store is sealed right after: the person's key says nothing.
+    const port = new DevelopmentKeyPort(ROOT_1);
+    const unwrap = port.unwrapDataKey.bind(port);
+    vi.spyOn(port, 'unwrapDataKey').mockImplementation((wrapped, context) =>
+      context.includes(`:subject:${PERSON_1}:`)
+        ? Promise.reject(sealed())
+        : unwrap(wrapped, context),
+    );
+    for (const attempt of [mark(on(port), key.keyId), proveHeld(on(port))]) {
+      const error: unknown = await attempt.then(
+        () => undefined,
+        (reason: unknown) => reason,
+      );
+      expect(error).toMatchObject({ message: 'sealed' });
+    }
+    await expect(proveKeys(holders, services.keys, services.canary)).resolves.toMatchObject({
+      lost: 0,
+    });
+  });
+
+  it('is unmarked once it opens again, with its audit event', async () => {
+    const { after, damaged, copy } = await partlyRecovered();
+    await mark(after, damaged.keyId);
+    const unmark = () => unmarkKeyLost(holders, after.keys, audit, damaged.keyId);
+    await expect(unmark()).rejects.toThrow('the mark stays');
+
+    // As a restored row would: bytes that open under the store in front of the database.
+    const wrapped = await new DevelopmentKeyPort(ROOT_2).wrapDataKey(
+      damaged.keyMaterial,
+      wrapContext(TENANT, PERSON_1, damaged.keyId),
+    );
+    expect(copy).toBeDefined();
+    await postgres.adminPool.query(
+      'update person_data_key set wrapped_key = $2, wrapping_key_id = $3 where key_id = $1',
+      [damaged.keyId, Buffer.from(wrapped.bytes), wrapped.wrappingKeyId],
+    );
+
+    await expect(unmark()).resolves.toBe(true);
+    await expect(firstKey(after, HOLDER_A, PERSON_1)).resolves.toEqual(damaged);
+    await expect(unmark()).resolves.toBe(false);
+    const { rowCount } = await postgres.adminPool.query(
+      `select 1 from audit_event where action = 'keys.person_data_key_lost_cleared'`,
+    );
+    expect(rowCount).toBe(1);
+  });
+
+  it('fails the proof for one damaged row, however many others open', async () => {
     const services = on(new DevelopmentKeyPort(ROOT_1));
     await plant(services);
     await firstKey(services, HOLDER_A, PERSON_1);
@@ -251,10 +345,9 @@ describe('a key that cannot be recovered', () => {
       [HOLDER_A],
     );
 
-    await expect(proveKeys(holders, services.keys, services.canary)).resolves.toEqual({
-      wrappingKeys: 1,
-      lost: 0,
-    });
+    await expect(proveKeys(holders, services.keys, services.canary)).rejects.toThrow(
+      '1 of 3 sample keys',
+    );
   });
 });
 
@@ -266,12 +359,10 @@ describe('a store that already works', () => {
     const before = await stored();
 
     await expect(
-      recoverFromEscrow(holders, services.keys, services.canary, privateKey),
+      recoverFromEscrow(holders, services.keys, services.canary, privateKey, INTO),
     ).rejects.toMatchObject({ reason: CRYPTO_ERROR_REASONS.recoveryNotNeeded });
     await expect(
-      recoverFromEscrow(holders, services.keys, services.canary, privateKey, {
-        evenIfCanaryOpens: true,
-      }),
+      recoverFromEscrow(holders, services.keys, services.canary, privateKey, AGAIN),
     ).resolves.toEqual({ recovered: 0, alreadyOpen: 2, lost: 0, left: [] });
     await expect(stored()).resolves.toEqual(before);
   });

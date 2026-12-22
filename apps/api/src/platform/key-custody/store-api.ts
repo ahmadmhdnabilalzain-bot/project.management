@@ -9,8 +9,8 @@ export type StoreState = 'unsealed' | 'sealed' | 'unreachable';
 /** The three things the guard asks of the store. */
 export interface GuardedStore {
   state(): Promise<StoreState>;
-  /** Writes a snapshot to `file`. */
-  snapshot(file: string): Promise<void>;
+  /** Writes a snapshot to `file`, calling `onProgress` as it arrives. */
+  snapshot(file: string, onProgress: () => void): Promise<void>;
 }
 
 /** No answer, or no byte, for this long ends a request. */
@@ -52,12 +52,21 @@ export class HttpGuardedStore implements GuardedStore {
     }
   }
 
-  async snapshot(file: string): Promise<void> {
+  async snapshot(file: string, onProgress: () => void): Promise<void> {
     const token = (await readFile(this.settings.tokenFile, 'utf8')).trim();
     // The token is periodic: each renewal restarts its period.
     (await this.expectOk('POST', '/v1/auth/token/renew-self', token)).resume();
     const response = await this.expectOk('GET', '/v1/sys/storage/raft/snapshot', token);
-    await pipeline(response, createWriteStream(file, { flags: 'wx', mode: 0o600 }));
+    await pipeline(
+      response,
+      async function* report(chunks: AsyncIterable<Buffer>) {
+        for await (const chunk of chunks) {
+          onProgress();
+          yield chunk;
+        }
+      },
+      createWriteStream(file, { flags: 'wx', mode: 0o600 }),
+    );
   }
 
   private async expectOk(method: string, path: string, token: string): Promise<IncomingMessage> {

@@ -36,7 +36,7 @@ async function recoverHeld(
   }
 }
 
-/** False for a store that cannot open the canary, or a database without one. */
+/** False for a store that cannot open the canary. A database without one is an error. */
 async function canaryOpens(
   tx: TenantTransaction,
   canary: Pick<KeyCanary, 'check'>,
@@ -45,36 +45,54 @@ async function canaryOpens(
     await canary.check(tx);
     return true;
   } catch (error) {
-    const closed =
-      error instanceof CryptoError &&
-      (error.reason === CRYPTO_ERROR_REASONS.canaryMissing || KEY_DOES_NOT_OPEN.has(error.reason));
-    if (!closed) throw error;
+    if (!(error instanceof CryptoError) || !KEY_DOES_NOT_OPEN.has(error.reason)) throw error;
     return false;
   }
 }
 
+export interface RecoveryTarget {
+  /** The configured store's own id (its cluster id). */
+  readonly storeId: string;
+  /** The id the operator read from the store they mean to recover into. */
+  readonly confirmedStoreId?: string | undefined;
+  readonly evenIfCanaryOpens?: boolean;
+}
+
+/** Refuses before anything moves: keys leave the store that wraps them now. */
+function refuseUnwanted(opens: boolean, target: RecoveryTarget): void {
+  if (opens) {
+    if (target.evenIfCanaryOpens === true) return;
+    throw new CryptoError(
+      CRYPTO_ERROR_REASONS.recoveryNotNeeded,
+      'This key store already opens the canary, so nothing is recovered. After a partial ' +
+        'recovery, run again with --even-if-canary-opens.',
+    );
+  }
+  if (target.confirmedStoreId === target.storeId) return;
+  throw new CryptoError(
+    CRYPTO_ERROR_REASONS.recoveryNotConfirmed,
+    'The keys of this database do not open under the configured store, and a recovery moves them ' +
+      'into it. Read the Cluster ID of the store you mean (bao status) and run again with ' +
+      '--into-store <that id>.',
+  );
+}
+
 /**
  * Puts one tenant's person keys under a new key store after the old one is lost (ADR-0019 D5.4).
- * It refuses a store that already opens the canary, unless told otherwise (a second run after a
- * partial recovery). The canary goes first and is checked in the transaction that recovers it, so
- * the wrong escrow key or a missing canary changes nothing. Each holder then commits on its own;
- * running it again is safe.
+ * The operator names the store, and a store that already opens the canary is refused unless told
+ * otherwise (a second run after a partial recovery). The canary goes first and is checked in the
+ * transaction that recovers it, so the wrong escrow key or a missing canary changes nothing. Each
+ * holder then commits on its own; running it again is safe.
  */
 export async function recoverFromEscrow(
   holders: KeyHolders,
   keys: Recovering,
   canary: Pick<KeyCanary, 'check'>,
   escrowKey: EscrowPrivateKey,
-  { evenIfCanaryOpens = false }: { readonly evenIfCanaryOpens?: boolean } = {},
+  target: RecoveryTarget,
 ): Promise<Recovered> {
   let total = await holders.run(CANARY_HOLDER, async (tx) => {
-    if (!evenIfCanaryOpens && (await canaryOpens(tx, canary))) {
-      throw new CryptoError(
-        CRYPTO_ERROR_REASONS.recoveryNotNeeded,
-        'This key store already opens the canary, so nothing is recovered. After a partial ' +
-          'recovery, run again with --even-if-canary-opens.',
-      );
-    }
+    refuseUnwanted(await canaryOpens(tx, canary), target);
     const result = await recoverHeld(tx, keys, escrowKey);
     await canary.check(tx);
     return result;

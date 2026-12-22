@@ -5,7 +5,7 @@ import { createServer, type Server } from 'node:https';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { HttpGuardedStore, type StoreTimeouts } from './store-api.js';
 
 /** A snapshot may take long, but it must keep coming. The store is a local stand-in. */
@@ -45,11 +45,11 @@ afterAll(async () => {
   await rm(directory, { recursive: true, force: true });
 });
 
-const snapshot = (timeouts: StoreTimeouts) => {
+const snapshot = (timeouts: StoreTimeouts, onProgress: () => void = () => undefined) => {
   const { port } = server.address() as AddressInfo;
   const url = `https://localhost:${String(port)}`;
   const file = path.join(directory, `${String(Math.random()).slice(2)}.snap`);
-  return new HttpGuardedStore({ url, ca, tokenFile }, timeouts).snapshot(file);
+  return new HttpGuardedStore({ url, ca, tokenFile }, timeouts).snapshot(file, onProgress);
 };
 
 /** Sends one byte every `everyMs`, `count` times, then ends. */
@@ -69,7 +69,10 @@ describe('the timeouts of a snapshot download', () => {
   it('lets a download that keeps coming outlast the idle timeout', async () => {
     download = trickle(100, 8);
 
-    await expect(snapshot({ idleMs: 500, totalMs: 10_000 })).resolves.toBeUndefined();
+    const progress = vi.fn();
+
+    await expect(snapshot({ idleMs: 500, totalMs: 10_000 }, progress)).resolves.toBeUndefined();
+    expect(progress.mock.calls.length).toBeGreaterThan(1);
   });
 
   it('ends a download that stops coming', async () => {
@@ -77,7 +80,11 @@ describe('the timeouts of a snapshot download', () => {
       response.write('x');
     };
 
+    const started = Date.now();
+
     await expect(snapshot({ idleMs: 200, totalMs: 10_000 })).rejects.toThrow();
+    // Well before the total limit, so it was the idle one that ended it.
+    expect(Date.now() - started).toBeLessThan(5_000);
   });
 
   it('ends a download that trickles on for longer than the total', async () => {

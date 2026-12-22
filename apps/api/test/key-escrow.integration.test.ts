@@ -61,9 +61,13 @@ const command = (name: string, args: string[]) =>
   run(process.execPath, ['--import', 'tsx', script(name), ...args], { env: environment() });
 
 /** The recovery takes the shares on standard input. */
-function recover(shares: string): Promise<{ code: number | null; stdout: string }> {
+function recover(
+  shares: string,
+  options: readonly string[],
+): Promise<{ code: number | null; stdout: string }> {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, ['--import', 'tsx', script('escrow-recover'), TENANT], {
+    const args = ['--import', 'tsx', script('escrow-recover'), TENANT, ...options];
+    const child = spawn(process.execPath, args, {
       env: environment(),
       stdio: ['pipe', 'pipe', 'inherit'],
     });
@@ -121,10 +125,12 @@ describe('escrow and canary', () => {
     await bao.provision('/openbao/pm/provision.sh setup');
     await expect(command('key-canary', ['check', TENANT])).rejects.toMatchObject({ code: 2 });
 
-    const tooFew = await recover(`${await share(1)}${await share(2)}`);
+    const status = (await bao.admin('GET', 'sys/seal-status')) as { cluster_id: string };
+    const into = ['--into-store', status.cluster_id];
+    const tooFew = await recover(`${await share(1)}${await share(2)}`, into);
     expect(tooFew.code).toBe(2);
 
-    const done = await recover(`${await share(5)}${await share(2)}${await share(3)}`);
+    const done = await recover(`${await share(5)}${await share(2)}${await share(3)}`, into);
     expect(done.code).toBe(0);
     await command('key-canary', ['check', TENANT]);
     await expect(personKey()).resolves.toEqual(before);
@@ -143,7 +149,7 @@ describe('escrow and canary', () => {
     ]);
 
     // What an operator may type afterwards, against a store that now works.
-    const again = await recover(`${await share(1)}${await share(2)}${await share(3)}`);
+    const again = await recover(`${await share(1)}${await share(2)}${await share(3)}`, into);
     expect(again.code).toBe(2);
     const { rows: keys } = await postgres.adminPool.query<{ key_id: string }>(
       'select key_id from person_data_key where subject_id = $1',

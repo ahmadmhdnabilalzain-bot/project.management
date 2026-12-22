@@ -32,6 +32,10 @@ export const CRYPTO_ERROR_REASONS = {
   dataKeyLost: 'DATA_KEY_LOST',
   /** A recovery from escrow was asked for, and the store in front of the database already works. */
   recoveryNotNeeded: 'RECOVERY_NOT_NEEDED',
+  /** A recovery would move keys into a store the operator did not name. */
+  recoveryNotConfirmed: 'RECOVERY_NOT_CONFIRMED',
+  /** The store has not yet been proven to open this installation's data: no new key is wrapped. */
+  keyStoreNotProven: 'KEY_STORE_NOT_PROVEN',
   /** A value names the data key of another person: refused, since that person's erasure would not cover it. */
   dataKeySubjectMismatch: 'DATA_KEY_SUBJECT_MISMATCH',
   invalidSubject: 'INVALID_SUBJECT',
@@ -79,6 +83,7 @@ const UNAVAILABLE: ReadonlySet<CryptoErrorReason> = new Set([
   CRYPTO_ERROR_REASONS.keyStoreSealed,
   CRYPTO_ERROR_REASONS.keyStoreDenied,
   CRYPTO_ERROR_REASONS.keyStoreBadResponse,
+  CRYPTO_ERROR_REASONS.keyStoreNotProven,
 ]);
 
 const REASON_PROBLEMS: Readonly<

@@ -1,4 +1,4 @@
-import { CryptoError } from './crypto.errors.js';
+import { CryptoError, type CryptoErrorReason } from './crypto.errors.js';
 import { CANARY_HOLDER, type KeyCanary } from './key-canary.js';
 import type { KeyHolders } from './key-holders.js';
 import type { PersonKeyUpkeep, WrappingKeyProof } from './person-key-upkeep.js';
@@ -27,7 +27,7 @@ export async function proveKeys(
 
 /** The proof over the keys that exist, which also stands when no canary is planted. */
 export async function proveHeldKeys(holders: KeyHolders, keys: Proving): Promise<KeysProven> {
-  const proof: WrappingKeyProof = { proven: new Set(), failed: new Map() };
+  const proof: WrappingKeyProof = new Map();
   let lost = 0;
   for (const holder of await holders.list()) {
     lost += await holders.run(holder, async (tx) => {
@@ -35,10 +35,26 @@ export async function proveHeldKeys(holders: KeyHolders, keys: Proving): Promise
       return keys.lostCount(tx);
     });
   }
-  const [failed] = proof.failed;
-  if (failed !== undefined) {
-    const [id, reason] = failed;
-    throw new CryptoError(reason, `The keys under ${id} do not open (${reason}).`);
+  refuseAnyFailure(proof);
+  return { wrappingKeys: proof.size, lost };
+}
+
+/**
+ * One key that opens does not excuse another that does not. The message names key ids, never
+ * people, so that an operator can restore or mark them.
+ */
+function refuseAnyFailure(proof: WrappingKeyProof): void {
+  let reason: CryptoErrorReason | undefined;
+  const lines: string[] = [];
+  for (const [id, { opened, failed }] of proof) {
+    const [first] = failed;
+    if (first === undefined) continue;
+    reason ??= first.reason;
+    const total = String(opened + failed.length);
+    const keyIds = failed.map((sample) => sample.keyId).join(', ');
+    lines.push(
+      `${String(failed.length)} of ${total} sample keys under ${id} do not open (${first.reason}): ${keyIds}`,
+    );
   }
-  return { wrappingKeys: proof.proven.size, lost };
+  if (reason !== undefined) throw new CryptoError(reason, `${lines.join('; ')}.`);
 }

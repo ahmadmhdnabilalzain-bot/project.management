@@ -29,6 +29,8 @@ export type { DestroyOutcome };
 export interface PersonDataKeyOptions {
   /** When set, every new key also gets an escrow copy (ADR-0019 D5.2). */
   readonly escrow?: EscrowSealer | null;
+  /** Called before a new key is wrapped, and throws to refuse it. */
+  readonly beforeNewKey?: () => void;
   /** Test seams. */
   readonly randomBytes?: (size: number) => Uint8Array;
   readonly newKeyId?: () => string;
@@ -66,6 +68,7 @@ export class PersonDataKeys {
   protected readonly escrow: EscrowSealer | null;
   private readonly randomBytes: (size: number) => Uint8Array;
   private readonly newKeyId: () => string;
+  private readonly beforeNewKey: () => void;
 
   constructor(
     protected readonly keyPort: KeyPort,
@@ -76,6 +79,7 @@ export class PersonDataKeys {
     this.escrow = options.escrow ?? null;
     this.randomBytes = options.randomBytes ?? nodeRandomBytes;
     this.newKeyId = options.newKeyId ?? randomUUID;
+    this.beforeNewKey = options.beforeNewKey ?? (() => undefined);
   }
 
   /** The person's current key, creating and wrapping the first one on first use. Refuses an erased person. */
@@ -183,6 +187,7 @@ export class PersonDataKeys {
 
   /** A new data key, wrapped and not yet stored. The plain key material does not outlive the call. */
   private async wrapNewKey(tenantId: string, subjectId: string): Promise<NewDataKey> {
+    this.beforeNewKey();
     const keyMaterial = new Uint8Array(this.randomBytes(AES_KEY_BYTES));
     const keyId = this.newKeyId();
     try {

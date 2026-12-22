@@ -48,11 +48,19 @@ import { PersonKeyUpkeep } from './person-key-upkeep.js';
     },
     {
       provide: PersonDataKeys,
-      inject: [APP_CONFIG, KEY_PORT, PinoLogger],
-      useFactory: (config: AppConfig, keyPort: KeyPort, logger: PinoLogger): PersonDataKeys => {
+      inject: [APP_CONFIG, KEY_PORT, KeyProof, PinoLogger],
+      useFactory: (
+        config: AppConfig,
+        keyPort: KeyPort,
+        proof: KeyProof,
+        logger: PinoLogger,
+      ): PersonDataKeys => {
         logger.setContext(PersonDataKeys.name);
         return new PersonDataKeys(keyPort, new DrizzlePersonDataKeyStore(), logger, {
           escrow: loadEscrowSealer(config.crypto.escrowKeyFile),
+          beforeNewKey: () => {
+            proof.assertProven();
+          },
         });
       },
     },
@@ -66,16 +74,17 @@ import { PersonKeyUpkeep } from './person-key-upkeep.js';
     },
     {
       provide: KeyProof,
-      inject: [APP_CONFIG, Database, KEY_PORT, ColumnEncryption, PinoLogger],
+      inject: [APP_CONFIG, Database, KEY_PORT, PinoLogger],
       useFactory: (
         config: AppConfig,
         database: Database,
         keyPort: KeyPort,
-        encryption: ColumnEncryption,
         logger: PinoLogger,
       ): KeyProof => {
         logger.setContext(KeyProof.name);
+        // Its own services: the shared ones ask this proof before they wrap a key.
         const keys = new PersonKeyUpkeep(keyPort, new DrizzlePersonDataKeyStore(), logger);
+        const encryption = new ColumnEncryption(keys, logger);
         return new KeyProof(
           isSingleTenantProfile(config.deploymentProfile) && config.crypto.provider === 'transit',
           () => proveInstallationKeys(database, keys, encryption),

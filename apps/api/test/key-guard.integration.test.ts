@@ -40,7 +40,9 @@ describe('the key guard against the store', () => {
       await expect(store.state()).resolves.toBe('unsealed');
 
       const directory = new SnapshotDirectory(certificates.directory);
-      const file = await directory.add(new Date(), (target) => store.snapshot(target));
+      const file = await directory.add(new Date(), (target) =>
+        store.snapshot(target, () => undefined),
+      );
       expect(gunzipSync(await readFile(file)).length).toBeGreaterThan(1000);
       await expect(directory.newest()).resolves.not.toBeNull();
     },
@@ -51,7 +53,7 @@ describe('the key guard against the store', () => {
     const tokenFile = await node.tokenFile(root, 'pm-sessions', 'sessions-token');
     const store = new HttpGuardedStore({ url: node.url, ca, tokenFile });
     await expect(
-      store.snapshot(path.join(certificates.directory, 'no.snap')),
+      store.snapshot(path.join(certificates.directory, 'no.snap'), () => undefined),
     ).rejects.toMatchObject({ code: 'KEY_STORE_HTTP_403' });
   });
 

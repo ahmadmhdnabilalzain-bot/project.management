@@ -78,8 +78,18 @@ export interface PersonDataKeyStore {
     after: string | null,
     limit: number,
   ): Promise<readonly string[]>;
-  /** Marks a live key as lost. False when it is destroyed, unknown or already marked. */
-  markLost(tx: TenantTransaction, keyId: string, reason: string): Promise<boolean>;
+  /**
+   * Marks a live key as lost. False when it is destroyed, unknown, already marked, or no longer
+   * holds `wrapped`: a recovery may have just written bytes that open.
+   */
+  markLost(
+    tx: TenantTransaction,
+    keyId: string,
+    reason: string,
+    wrapped: Uint8Array,
+  ): Promise<boolean>;
+  /** Removes the lost mark. False when the key is destroyed, unknown or not marked. */
+  clearLost(tx: TenantTransaction, keyId: string): Promise<boolean>;
   /** How many live keys are marked as lost. */
   countLost(tx: TenantTransaction): Promise<number>;
   /**
@@ -252,19 +262,40 @@ export class DrizzlePersonDataKeyStore implements PersonDataKeyStore {
     return rows.map((row) => row.subjectId);
   }
 
-  async markLost(tx: TenantTransaction, keyId: string, reason: string): Promise<boolean> {
+  async markLost(
+    tx: TenantTransaction,
+    keyId: string,
+    reason: string,
+    wrapped: Uint8Array,
+  ): Promise<boolean> {
     const marked = await tx
       .update(personDataKey)
       .set({ lostAt: sql`now()`, lostReason: reason })
       .where(
         and(
           eq(personDataKey.keyId, keyId),
+          eq(personDataKey.wrappedKey, wrapped),
           isNull(personDataKey.destroyedAt),
           isNull(personDataKey.lostAt),
         ),
       )
       .returning({ keyId: personDataKey.keyId });
     return marked.length > 0;
+  }
+
+  async clearLost(tx: TenantTransaction, keyId: string): Promise<boolean> {
+    const cleared = await tx
+      .update(personDataKey)
+      .set({ lostAt: null, lostReason: null })
+      .where(
+        and(
+          eq(personDataKey.keyId, keyId),
+          isNull(personDataKey.destroyedAt),
+          isNotNull(personDataKey.lostAt),
+        ),
+      )
+      .returning({ keyId: personDataKey.keyId });
+    return cleared.length > 0;
   }
 
   async countLost(tx: TenantTransaction): Promise<number> {

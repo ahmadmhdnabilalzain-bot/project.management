@@ -16,11 +16,13 @@ import { PersonDataKeys } from './person-data-keys.js';
 import { boundScope, parseSubjectId, wipe, wrapContext } from './person-key-material.js';
 
 /** What a check of the key store has found so far, across holders. */
-export interface WrappingKeyProof {
-  readonly proven: Set<string>;
-  /** Wrapping keys none of whose samples opened yet, with the first reason. */
-  readonly failed: Map<string, CryptoErrorReason>;
+export interface WrappingKeySamples {
+  opened: number;
+  readonly failed: { readonly keyId: string; readonly reason: CryptoErrorReason }[];
 }
+
+/** By wrapping key id. */
+export type WrappingKeyProof = Map<string, WrappingKeySamples>;
 
 export interface Recovered {
   /** Keys wrapped under the store from their escrow copies. */
@@ -153,8 +155,8 @@ export class PersonKeyUpkeep extends PersonDataKeys {
 
   /**
    * Marks one key, held by the bound organisation, as one nothing can open. Refuses a key that
-   * opens. Returns false when the holder has no such live, unmarked key. The caller writes the
-   * audit event in the same transaction.
+   * opens. Returns false when the holder has no such live, unmarked key. The caller first proves
+   * that this is the installation's store (`markKeyLost`) and writes the audit event.
    */
   async markLost(tx: TenantTransaction, keyId: string, reason: string): Promise<boolean> {
     const tenantId = await boundScope(tx);
@@ -166,27 +168,44 @@ export class PersonKeyUpkeep extends PersonDataKeys {
         `Data key ${keyId} opens under this key store, so it is not lost.`,
       );
     }
-    return this.store.markLost(tx, keyId, reason);
+    return this.store.markLost(tx, keyId, reason, stored.wrapped.bytes);
   }
 
   /**
-   * Tries the holder's sample keys of every wrapping key not yet proven. A sample that does not
-   * open counts against its wrapping key only until another one opens. A failure that says nothing
-   * about the key (a sealed store, a refused token) is thrown.
+   * Removes the lost mark of a key that opens again. Refuses one that does not. Returns false when
+   * the holder has no such marked key.
+   */
+  async unmarkLost(tx: TenantTransaction, keyId: string): Promise<boolean> {
+    const tenantId = await boundScope(tx);
+    const stored = await this.store.findByKeyId(tx, keyId);
+    if (!stored?.wrapped || stored.lostAt === null) return false;
+    if (!(await this.opens(stored, tenantId))) {
+      throw new CryptoError(
+        CRYPTO_ERROR_REASONS.storageInvariant,
+        `Data key ${keyId} does not open under this key store, so the mark stays.`,
+      );
+    }
+    return this.store.clearLost(tx, keyId);
+  }
+
+  /**
+   * Opens every one of the holder's sample keys and counts the result per wrapping key. A failure
+   * that says nothing about the key (a sealed store, a refused token) is thrown, not counted.
    */
   async proveWrappingKeys(tx: TenantTransaction, proof: WrappingKeyProof): Promise<void> {
     const tenantId = await boundScope(tx);
     for (const stored of await this.store.sampleByWrappingKey(tx)) {
       const id = stored.wrapped?.wrappingKeyId;
-      if (id === undefined || proof.proven.has(id)) continue;
+      if (id === undefined) continue;
+      const samples = proof.get(id) ?? { opened: 0, failed: [] };
       try {
         wipe(await this.unwrap(stored, tenantId));
-        proof.proven.add(id);
-        proof.failed.delete(id);
+        samples.opened += 1;
       } catch (error) {
         if (!(error instanceof CryptoError) || !KEY_DOES_NOT_OPEN.has(error.reason)) throw error;
-        if (!proof.failed.has(id)) proof.failed.set(id, error.reason);
+        samples.failed.push({ keyId: stored.keyId, reason: error.reason });
       }
+      proof.set(id, samples);
     }
   }
 

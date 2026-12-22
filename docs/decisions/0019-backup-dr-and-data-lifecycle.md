@@ -593,11 +593,17 @@ of the client's backup, and D5 still forbids the database backups' location.
 - A person key is private to the organisation that holds the person (RULINGS §14 and §16): row
   security on `owner_org_id`. Jobs for the whole installation visit one holder at a time.
 - Rotation, recovery and canary planting write audit events, with no key material.
-- A key nothing can open is marked **lost** by an operator, with a reason and an audit event. Its
-  bytes stay, the start-up proof skips it, and reading what it protects answers `DATA_KEY_LOST`, not
-  erased. So one damaged row does not keep an installation down.
-- Recovery leaves alone every key that already opens, and refuses a store that opens the canary
-  unless the operator says otherwise.
-- **A recovery brings back the keys of people erased after the backup.** The erasures are applied
-  again before the API starts (D7 step 5). No erasure ledger is built yet, so no command can check
-  that step.
+- A key nothing can open is marked **lost** by an operator, with a reason and an audit event, only
+  after the canary has opened under the same store: a wrong store opens nothing. Its bytes stay, the
+  start-up proof skips it, and reading what it protects answers `DATA_KEY_LOST`, not erased. So one
+  damaged row does not keep an installation down. The mark comes off when the key opens again.
+- The proof fails when any sample key does not open, however many others under the same master key
+  version do. Until it has succeeded once, the API makes no new person key.
+- Recovery leaves alone every key that already opens. It refuses a store that opens the canary
+  unless told otherwise, and moves keys that do not open only into a store the operator names by its
+  id.
+- **No command erases a person yet**, so there is nothing to apply again after a restore. The release
+  that adds erasure adds the erasure ledger and its restore step (D7 step 5): without them a recovery
+  would bring erased people's keys back.
+- **Open, for the people slice:** a person whose current key is lost needs a way to start a new key
+  version. Until then nothing new can be stored for them.

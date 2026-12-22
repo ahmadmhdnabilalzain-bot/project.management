@@ -54,10 +54,11 @@ export class KeyGuard {
     private readonly now: () => Date = () => new Date(),
   ) {}
 
-  async check(): Promise<void> {
+  /** `beat` is called while a long snapshot is arriving. */
+  async check(beat: () => void = () => undefined): Promise<void> {
     const state = await this.store.state();
     await this.report('sealed', state !== 'unsealed', { state });
-    await this.backUp(state);
+    await this.backUp(state, beat);
     const newest = await this.snapshots.newest();
     const age = newest === null ? null : this.now().getTime() - newest.getTime();
     await this.report('backupStale', age === null || age > this.settings.maxAgeHours * HOUR_MS, {
@@ -65,13 +66,15 @@ export class KeyGuard {
     });
   }
 
-  private async backUp(state: StoreState): Promise<void> {
+  private async backUp(state: StoreState, beat: () => void): Promise<void> {
     if (state !== 'unsealed') return;
     try {
       const newest = await this.snapshots.newest();
       const due = this.settings.intervalHours * HOUR_MS;
       if (newest !== null && this.now().getTime() - newest.getTime() < due) return;
-      const file = await this.snapshots.add(this.now(), (target) => this.store.snapshot(target));
+      const file = await this.snapshots.add(this.now(), (target) =>
+        this.store.snapshot(target, beat),
+      );
       const removed = await this.snapshots.prune(this.now(), this.settings.keepDays);
       this.logger.info({ file, removed }, 'Key store snapshot taken');
     } catch (error) {

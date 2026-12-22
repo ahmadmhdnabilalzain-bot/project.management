@@ -69,4 +69,25 @@ describe('KeyProof', () => {
 
     expect(run).not.toHaveBeenCalled();
   });
+
+  it('refuses a new key until it has proven the store, without waiting for the proof', async () => {
+    let finish: (state: KeyProofState) => void = () => undefined;
+    const run = vi.fn<() => Promise<KeyProofState>>().mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const proof = new KeyProof(true, run, logger());
+    const refused = () => {
+      proof.assertProven();
+    };
+
+    expect(refused).toThrow('not yet proven');
+    expect(refused).toThrow('not yet proven');
+    expect(run).toHaveBeenCalledTimes(1);
+
+    finish(proven);
+    await proof.ensure();
+    expect(refused).not.toThrow();
+  });
 });

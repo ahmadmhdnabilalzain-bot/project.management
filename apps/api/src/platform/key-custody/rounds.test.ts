@@ -46,3 +46,29 @@ it('removes the last run’s heartbeat first, so a process that keeps crashing i
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+it('beats while a long check is making progress, but not at every chunk', async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'pm-rounds-'));
+  const heartbeat = path.join(directory, HEARTBEAT_FILE);
+  const stop = new AbortController();
+  try {
+    await runRounds({
+      directory,
+      checkSeconds: 1,
+      stop: stop.signal,
+      beatMs: 50,
+      check: async (beat) => {
+        beat();
+        const first = await readFile(heartbeat, 'utf8');
+        beat();
+        await expect(readFile(heartbeat, 'utf8')).resolves.toBe(first);
+        await new Promise((resolve) => setTimeout(resolve, 80));
+        beat();
+        await expect(readFile(heartbeat, 'utf8')).resolves.not.toBe(first);
+        stop.abort();
+      },
+    });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});

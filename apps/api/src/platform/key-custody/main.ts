@@ -41,7 +41,7 @@ async function main(): Promise<void> {
   }
   logger.info({ checkSeconds: config.checkSeconds }, 'Key guard started');
   await runRounds({
-    check: () => guard.check(),
+    check: (beat) => guard.check(beat),
     directory: config.backup.directory,
     checkSeconds: config.checkSeconds,
     stop: stop.signal,

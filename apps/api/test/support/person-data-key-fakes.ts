@@ -107,7 +107,12 @@ export class InMemoryPersonDataKeyStore implements PersonDataKeyStore {
     return Promise.resolve([...new Set(subjects)].sort().slice(0, limit));
   }
 
-  markLost(_tx: TenantTransaction, keyId: string, _reason: string): Promise<boolean> {
+  markLost(
+    _tx: TenantTransaction,
+    keyId: string,
+    _reason: string,
+    _wrapped: Uint8Array,
+  ): Promise<boolean> {
     const index = this.rows.findIndex(
       (row) => row.keyId === keyId && row.destroyedAt === null && row.lostAt === null,
     );
@@ -116,6 +121,16 @@ export class InMemoryPersonDataKeyStore implements PersonDataKeyStore {
       return Promise.resolve(false);
     }
     this.rows[index] = { ...row, lostAt: new Date(0) };
+    return Promise.resolve(true);
+  }
+
+  clearLost(_tx: TenantTransaction, keyId: string): Promise<boolean> {
+    const index = this.rows.findIndex((row) => row.keyId === keyId && row.lostAt !== null);
+    const row = this.rows[index];
+    if (row === undefined) {
+      return Promise.resolve(false);
+    }
+    this.rows[index] = { ...row, lostAt: null };
     return Promise.resolve(true);
   }
 
