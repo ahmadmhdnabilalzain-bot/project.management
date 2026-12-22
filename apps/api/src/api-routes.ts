@@ -11,20 +11,22 @@ import {
   createMeetingSeriesRoute,
   getMeetingRoute,
   meetingInvitationRoute,
+  myMeetingsRoute,
   issueAgendaRoute,
   listMeetingsRoute,
   openMeetingRoute,
   recordAttendanceRoute,
   rescheduleMeetingRoute,
-  type RouteContract,
   updateSiteSettingsRoute,
+  recordProgressEntryRoute,
+  type RouteContract,
+  verifyProgressEntryRoute,
 } from '@pm/contracts';
 import {
   completeAttachmentRoute,
   createAttachmentRoute,
   downloadAttachmentRoute,
   getAttachmentRoute,
-  markAttachmentCleanRoute,
 } from './modules/attachments/attachment.contract.js';
 import {
   approveDeviceRoute,
@@ -54,7 +56,6 @@ export const API_ROUTES: readonly RouteContract[] = [
   completeAttachmentRoute,
   getAttachmentRoute,
   downloadAttachmentRoute,
-  markAttachmentCleanRoute,
   enrolDeviceRoute,
   listDevicesRoute,
   getDeviceRoute,
@@ -75,6 +76,7 @@ export const API_ROUTES: readonly RouteContract[] = [
   createMeetingSeriesRoute,
   getMeetingRoute,
   meetingInvitationRoute,
+  myMeetingsRoute,
   issueAgendaRoute,
   listMeetingsRoute,
   openMeetingRoute,
@@ -84,4 +86,6 @@ export const API_ROUTES: readonly RouteContract[] = [
   unreadCountRoute,
   markReadRoute,
   markAllReadRoute,
+  recordProgressEntryRoute,
+  verifyProgressEntryRoute,
 ];

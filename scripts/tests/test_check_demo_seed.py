@@ -397,7 +397,7 @@ class RuleTests(unittest.TestCase):
                 self.assertTrue(has(found, "PARTY", f"role '{extra}' is not allowed"))
 
     def test_party_keeps_the_tender_runner_role_to_consultants(self) -> None:
-        for persona in ("u-faris", "u-tariq"):  # main contractor, PMC (developer class)
+        for persona in ("u-sami", "u-tariq"):  # developer, PMC (developer class)
             with self.subTest(persona):
                 found = run(lambda d, p=persona: by_id(d, "personas", p).update(extra_roles=["tender_runner"]))
                 self.assertTrue(has(found, "PARTY", "role 'tender_runner' is not allowed"))
@@ -423,6 +423,19 @@ class RuleTests(unittest.TestCase):
     def test_party_rejects_a_role_not_allowed_for_the_type(self) -> None:
         found = run(lambda d: by_id(d, "personas", "u-yusuf").update(role="project_manager"))
         self.assertTrue(any(f.rule == "PARTY" and "project_manager" in f.message for f in found))
+
+    def test_party_rejects_a_role_without_the_discipline_or_location_it_needs(self) -> None:
+        for field in ("disciplines", "locations"):
+            found = run(lambda d: by_id(d, "personas", "u-ibrahim")["conditions"].pop(field))
+            self.assertTrue(any(f.rule == "PARTY" and field in f.message for f in found), field)
+
+    def test_party_rejects_a_condition_on_a_role_that_has_none(self) -> None:
+        found = run(lambda d: by_id(d, "personas", "u-faris").update(conditions={"locations": "all"}))
+        self.assertIn("PARTY", rules(found))
+
+    def test_party_counts_the_conditions_an_extra_role_needs(self) -> None:
+        found = run(lambda d: by_id(d, "personas", "u-faris").update(extra_roles=["foreman"]))
+        self.assertTrue(any(f.rule == "PARTY" and "locations" in f.message for f in found))
 
     def test_party_rejects_a_persona_on_a_record_only_company(self) -> None:
         found = run(lambda d: by_id(d, "personas", "u-yusuf").update(company="nsc-sentinel-vision"))
@@ -865,6 +878,99 @@ class TenderTests(unittest.TestCase):
     def test_an_addendum_is_issued_while_the_tender_is_open(self) -> None:
         found = run(lambda d: d[TENDER]["tender"]["addenda"][0].update(day=d[TENDER]["tender"]["bid_deadline_day"] + 3))
         self.assertTrue(has(found, "PROV-TENDER", "addenda"))
+
+
+class CalendarTests(unittest.TestCase):
+    def assert_calendar(self, mutate, fragment: str, rule: str = "PROV-CALENDAR") -> None:
+        found = run(mutate)
+        self.assertTrue(has(found, rule, fragment), [str(f) for f in found])
+
+    @staticmethod
+    def meeting(doc: dict) -> dict:
+        return prov_item(doc, "provisional_calendar", "meetings", "mtg-016")
+
+    @staticmethod
+    def tender(doc: dict) -> dict:
+        return prov_item(doc, "provisional_calendar", "open_tenders", "tnd-002")
+
+    def test_the_section_is_required(self) -> None:
+        self.assert_calendar(lambda d: d.pop("provisional_calendar"), "provisional_calendar", "SCHEMA")
+
+    def test_calendar_meetings_obey_the_meeting_rules(self) -> None:
+        self.assert_calendar(lambda d: self.meeting(d).update(chair="u-nobody"), "u-nobody", "REF")
+        self.assert_calendar(lambda d: self.meeting(d)["attendees"].append("u-nobody"), "u-nobody", "REF")
+        self.assert_calendar(lambda d: self.meeting(d).update(held_day=-1), "held_day", "STORY")
+        self.assert_calendar(lambda d: self.meeting(d).update(id="mtg-015"), "mtg-015", "UNIQUE")
+        self.assert_calendar(lambda d: self.meeting(d).update(chair="u-reema"), "chair attends")
+        self.assert_calendar(lambda d: self.meeting(d).update(scheduled_day=-3), "in the future")
+
+    def test_the_unshared_meeting_never_reaches_the_viewer(self) -> None:
+        for persona in ("u-ibrahim", "u-salma"):
+            with self.subTest(persona):
+                self.assert_calendar(lambda d, p=persona: self.meeting(d)["attendees"].append(p), "never reaches")
+        self.assert_calendar(lambda d: self.meeting(d).update(chair="u-dina", attendees=["u-dina"]), "u-tomas attends")
+
+    def test_the_viewer_keeps_an_upcoming_meeting(self) -> None:
+        self.assert_calendar(lambda d: by_id(d, "meetings", "mtg-015")["attendees"].remove("u-ibrahim"), "needs an upcoming meeting")
+
+    def test_the_inspections_of_the_month_view(self) -> None:
+        self.assert_calendar(lambda d: by_id(d, "inspections", "wir-204").update(scheduled_day=-2), "upcoming day")
+        self.assert_calendar(lambda d: by_id(d, "inspections", "mir-301").update(status="submitted", scheduled_day=None), "material inspection")
+        self.assert_calendar(lambda d: by_id(d, "inspections", "wir-206").update(status="scheduled", scheduled_day=9), "unscheduled")
+        visit = lambda d: prov_item(d, APPR, "authority_inspections", "ai-002")
+        self.assert_calendar(lambda d: visit(d).update(scheduled_day=20), "booked ahead")
+        self.assert_calendar(lambda d: visit(d)["attended_by"].remove("u-ibrahim"), "failed authority visit")
+
+    def test_the_open_tender_resolves_and_its_dates_are_in_order(self) -> None:
+        self.assert_calendar(lambda d: self.tender(d).update(runner="u-nobody"), "u-nobody", "REF")
+        self.assert_calendar(lambda d: self.tender(d).update(employer_company="dev-nobody"), "dev-nobody", "REF")
+        for change in ({"bid_deadline_day": 6}, {"clarification_deadline_day": -1}, {"issued_day": 2}):
+            with self.subTest(change):
+                self.assert_calendar(lambda d, c=change: self.tender(d).update(c), "both still ahead")
+
+    def test_the_kind_is_allowed_during_construction_and_hidden_from_the_owner_side(self) -> None:
+        self.assert_calendar(lambda d: self.tender(d).update(kind="main_contract"), "cannot be created during construction")
+        self.assert_calendar(lambda d: self.tender(d).update(kind="mep_contract"), "only a subcontract tender")
+        self.assert_calendar(lambda d: d["project"].update(start_day=30), "project in construction")
+
+    def test_the_parent_is_the_main_contract(self) -> None:
+        self.assert_calendar(lambda d: self.tender(d).update(parent_contract="con-nothing"), "con-nothing", "REF")
+        other = next(c["id"] for c in DOC["contracts"] if c["kind"] != "main_contract")
+        self.assert_calendar(lambda d: self.tender(d).update(parent_contract=other), "parent is a main contract")
+
+    def test_the_main_contractor_employs_and_runs(self) -> None:
+        for company in ("dev-cedar-plateau", "mep-palmcool"):  # the client; a main contractor outside the parent contract
+            with self.subTest(company):
+                self.assert_calendar(lambda d, c=company: self.tender(d).update(employer_company=c), "employer is the main contractor")
+        for company in ("dev-cedar-plateau", "pmc-northgate", "lead-alder-finch", "sup-keystone"):
+            with self.subTest(company):
+                self.assert_calendar(lambda d, c=company: self.tender(d).update(run_by_company=c), "can see it")
+        for persona in ("u-sami", "u-anouk", "u-dina"):
+            with self.subTest(persona):
+                self.assert_calendar(lambda d, p=persona: self.tender(d).update(runner=p), "holds tender_runner")
+
+    def test_no_other_record_names_the_tender(self) -> None:
+        self.assert_calendar(lambda d: by_id(d, "tasks", "tsk-001").update(title="Comment on tnd-002"), "may learn of")
+        self.assert_calendar(lambda d: by_id(d, "meetings", "mtg-015").update(title=self.tender(d)["title"]), "may learn of")
+
+    def test_invited_firms_are_new_and_distinct(self) -> None:
+        for name in ("Keystone Site Supervision", "Wrenmoor Builders LLC"):
+            with self.subTest(name):
+                self.assert_calendar(lambda d, n=name: self.tender(d)["invited_bidders"][0].update(name=n), "invited firm is new")
+        self.assert_calendar(lambda d: self.tender(d)["invited_bidders"][1].update(name="Juniper Shade Landscaping LLC"), "invited once")
+        self.assert_calendar(lambda d: self.tender(d)["invited_bidders"].append({"id": "inv-004", "name": "Fennel Court Gardens LLC"}),
+                             "two or three")
+
+    def test_the_other_persona_sees_the_visit_they_attended_and_nothing_booked_by_others(self) -> None:
+        visit = lambda d, i: prov_item(d, APPR, "authority_inspections", i)
+        self.assert_calendar(lambda d: visit(d, "ai-002")["attended_by"].remove("u-tomas"), "attended the failed visit")
+        self.assert_calendar(lambda d: visit(d, "ai-001")["attended_by"].append("u-tomas"), "that others booked")
+        self.assert_calendar(lambda d: by_id(d, "inspections", "wir-204").update(requested_by="u-tomas"), "that others booked")
+
+    def test_the_tender_carries_no_money(self) -> None:
+        self.assert_calendar(lambda d: self.tender(d).update(title="Landscape works, AED 900000"), "no money")
+        self.assert_calendar(lambda d: self.tender(d).update(scope_label="AED 900000"), "no money")
+        self.assert_calendar(lambda d: self.tender(d).update(estimate_aed=900000), "estimate_aed", "SCHEMA")
 
 
 class VariationTests(unittest.TestCase):

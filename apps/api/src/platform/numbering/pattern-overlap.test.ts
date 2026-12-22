@@ -19,6 +19,8 @@ describe('patternsOverlap: can two patterns print the same reference?', () => {
     ['{DISC}-{SEQ:4}', '{TYPE}-{SEQ:4}'],
     ['{ORG}-{SEQ:4}', '{YY}-{SEQ:4}'],
     ['X{YY}-{SEQ:2}', 'X26-{SEQ:2}'],
+    ['X{YYYY}-{SEQ:2}', 'X2026-{SEQ:2}'],
+    ['{LEVEL}-{SEQ:4}', '{YYYY}-{SEQ:4}'],
     ['X-0{SEQ:4}', 'X-{SEQ:4}'],
     // Sequence 10000 of the first is the six digits of the second.
     ['X-0{SEQ:4}', 'X-{SEQ:6}'],
@@ -32,6 +34,7 @@ describe('patternsOverlap: can two patterns print the same reference?', () => {
     ['X-{SEQ:4}', 'X/{SEQ:4}'],
     ['X-{SEQ:4}', 'X-{SEQ:4}-A'],
     ['X-0{SEQ:4}', 'X-1{SEQ:4}'],
+    ['X{YYYY}-{SEQ:2}', 'X26-{SEQ:2}'],
     ['{PROJ}-{SEQ:4}', 'ABC-{SEQ:4}'],
     ['{ORG}-{SEQ:4}', '{ORG}-{DISC}-{SEQ:4}'],
     // A free code is not matched against literal text: the register refuses a real duplicate.

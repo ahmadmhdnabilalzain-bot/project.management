@@ -179,6 +179,12 @@ CREATE POLICY "grt_record_grant" ON "agenda_items" AS RESTRICTIVE FOR ALL TO "pm
 --> statement-breakpoint
 CREATE POLICY "grt_definer_scope" ON "agenda_items" AS PERMISSIVE FOR SELECT TO "pm_grant_definer" USING ("agenda_items"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "agenda_items"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
 --> statement-breakpoint
+CREATE POLICY "grt_writer_insert" ON "agenda_items" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ((select public.grt_caller_may_write()));
+--> statement-breakpoint
+CREATE POLICY "grt_writer_update" ON "agenda_items" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING (true) WITH CHECK ((select public.grt_caller_may_write()));
+--> statement-breakpoint
+CREATE POLICY "grt_writer_delete" ON "agenda_items" AS RESTRICTIVE FOR DELETE TO "pm_app" USING ((select public.grt_caller_may_write()));
+--> statement-breakpoint
 CREATE POLICY "agenda_items_chair_inserter" ON "agenda_items" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ("agenda_items"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);
 --> statement-breakpoint
 CREATE POLICY "agenda_items_chair_updater" ON "agenda_items" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING ("agenda_items"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);
@@ -190,6 +196,12 @@ CREATE POLICY "grt_record_grant" ON "meeting_attendees" AS RESTRICTIVE FOR ALL T
 CREATE POLICY "meeting_attendees_chair_inserter" ON "meeting_attendees" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ("meeting_attendees"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);
 --> statement-breakpoint
 CREATE POLICY "meeting_attendees_chair_updater" ON "meeting_attendees" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING ("meeting_attendees"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);
+--> statement-breakpoint
+CREATE POLICY "grt_writer_insert" ON "meeting_attendees" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ((select public.grt_caller_may_write()));
+--> statement-breakpoint
+CREATE POLICY "grt_writer_update" ON "meeting_attendees" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING (true) WITH CHECK ((select public.grt_caller_may_write()));
+--> statement-breakpoint
+CREATE POLICY "grt_writer_delete" ON "meeting_attendees" AS RESTRICTIVE FOR DELETE TO "pm_app" USING ((select public.grt_caller_may_write()));
 --> statement-breakpoint
 CREATE POLICY "meeting_attendees_chair_remover" ON "meeting_attendees" AS RESTRICTIVE FOR DELETE TO "pm_app" USING ("meeting_attendees"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);
 --> statement-breakpoint
@@ -208,6 +220,12 @@ CREATE POLICY "grt_record_grant" ON "meeting_series" AS RESTRICTIVE FOR ALL TO "
 --> statement-breakpoint
 CREATE POLICY "grt_definer_scope" ON "meeting_series" AS PERMISSIVE FOR SELECT TO "pm_grant_definer" USING ("meeting_series"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "meeting_series"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
 --> statement-breakpoint
+CREATE POLICY "grt_writer_insert" ON "meeting_series" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ((select public.grt_caller_may_write()));
+--> statement-breakpoint
+CREATE POLICY "grt_writer_update" ON "meeting_series" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING (true) WITH CHECK ((select public.grt_caller_may_write()));
+--> statement-breakpoint
+CREATE POLICY "grt_writer_delete" ON "meeting_series" AS RESTRICTIVE FOR DELETE TO "pm_app" USING ((select public.grt_caller_may_write()));
+--> statement-breakpoint
 CREATE POLICY "meeting_series_chair_inserter" ON "meeting_series" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ("meeting_series"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);
 --> statement-breakpoint
 CREATE POLICY "meeting_series_chair_updater" ON "meeting_series" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING ("meeting_series"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);
@@ -219,6 +237,12 @@ CREATE POLICY "grt_record_grant" ON "meeting_series_invitees" AS RESTRICTIVE FOR
 CREATE POLICY "meeting_series_invitees_chair_inserter" ON "meeting_series_invitees" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ("meeting_series_invitees"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);
 --> statement-breakpoint
 CREATE POLICY "meeting_series_invitees_chair_updater" ON "meeting_series_invitees" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING ("meeting_series_invitees"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);
+--> statement-breakpoint
+CREATE POLICY "grt_writer_insert" ON "meeting_series_invitees" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ((select public.grt_caller_may_write()));
+--> statement-breakpoint
+CREATE POLICY "grt_writer_update" ON "meeting_series_invitees" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING (true) WITH CHECK ((select public.grt_caller_may_write()));
+--> statement-breakpoint
+CREATE POLICY "grt_writer_delete" ON "meeting_series_invitees" AS RESTRICTIVE FOR DELETE TO "pm_app" USING ((select public.grt_caller_may_write()));
 --> statement-breakpoint
 CREATE POLICY "meeting_series_invitees_chair_remover" ON "meeting_series_invitees" AS RESTRICTIVE FOR DELETE TO "pm_app" USING ("meeting_series_invitees"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);
 --> statement-breakpoint
@@ -236,6 +260,12 @@ CREATE POLICY "grt_record_grant" ON "meetings" AS RESTRICTIVE FOR ALL TO "pm_app
     )) WITH CHECK ("meetings"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "meetings"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
 --> statement-breakpoint
 CREATE POLICY "grt_definer_scope" ON "meetings" AS PERMISSIVE FOR SELECT TO "pm_grant_definer" USING ("meetings"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "meetings"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
+--> statement-breakpoint
+CREATE POLICY "grt_writer_insert" ON "meetings" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ((select public.grt_caller_may_write()));
+--> statement-breakpoint
+CREATE POLICY "grt_writer_update" ON "meetings" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING (true) WITH CHECK ((select public.grt_caller_may_write()));
+--> statement-breakpoint
+CREATE POLICY "grt_writer_delete" ON "meetings" AS RESTRICTIVE FOR DELETE TO "pm_app" USING ((select public.grt_caller_may_write()));
 --> statement-breakpoint
 CREATE POLICY "meetings_chair_inserter" ON "meetings" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ("meetings"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);
 --> statement-breakpoint

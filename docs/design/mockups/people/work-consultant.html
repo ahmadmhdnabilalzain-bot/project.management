@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>My work mock-up</title>
+    <link rel="stylesheet" href="../shared/mock.css" />
+    <link rel="stylesheet" href="../site/site.css" />
+    <link rel="stylesheet" href="../site/lists.css" />
+    <link rel="stylesheet" href="people.css" />
+    <style>
+      [dir='rtl'] svg.icon {
+        --flip: -1;
+      }
+    </style>
+  </head>
+  <body class="site people">
+    <header class="top">
+      <button type="button" class="menu" aria-label="Menu" data-ar-label="القائمة">
+        <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+          <path d="M3 5h14M3 10h14M3 15h14" />
+        </svg></button
+      ><strong>MubinFlow</strong
+      ><span class="project muted" data-ar="برج المارينا (تجريبي)">Marina Tower (demo)</span
+      ><button type="button" class="lang end"></button>
+    </header>
+    <div class="shell">
+      <nav class="nav" aria-label="Project" data-ar-label="المشروع">
+        <a
+          href="work-consultant.html"
+          title="My work"
+          data-ar-label="مهامي"
+          aria-label="My work"
+          aria-current="page"
+          ><svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+            <path
+              d="M4 5l1.5 1.5L8 4M11 5h6M4 10l1.5 1.5L8 9M11 10h6M4 15l1.5 1.5L8 14M11 15h6"
+            /></svg
+          ><span data-ar="مهامي">My work</span></a
+        ><a
+          href="people-host.html"
+          title="Staff compliance"
+          data-ar-label="امتثال العاملين"
+          aria-label="Staff compliance"
+          ><svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+            <path
+              d="M7 4a3 3 0 1 0 .01 0M2 17c0-3 2.500-5 5-5s5 2 5 5M13 5a2.500 2.500 0 1 1 0 5M14 12c2.500 0 4 2 4 5"
+            /></svg
+          ><span data-ar="امتثال العاملين">Staff compliance</span></a
+        ><a
+          href="attendance-host.html"
+          title="Attendance"
+          data-ar-label="الحضور"
+          aria-label="Attendance"
+          ><svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M5 3h10v14H5zM8 17v-3h4v3M8 7h.01M12 7h.01M8 10h.01M12 10h.01" /></svg
+          ><span data-ar="الحضور">Attendance</span></a
+        ><a
+          href="../site/reports.html"
+          title="Daily reports"
+          data-ar-label="التقارير اليومية"
+          aria-label="Daily reports"
+          ><svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M5 3h10v14H5zM8 7h4M8 10h4M8 13h3" /></svg
+          ><span data-ar="التقارير اليومية">Daily reports</span></a
+        ><a
+          href="../site/inspections.html"
+          title="Inspections"
+          data-ar-label="طلبات الفحص"
+          aria-label="Inspections"
+          ><svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M9 3a6 6 0 1 0 .01 0M13.500 13.500L17 17M6.500 9l2 2 3.500-4" /></svg
+          ><span data-ar="طلبات الفحص">Inspections</span></a
+        ><a
+          href="../site/ncrs.html"
+          title="NCRs"
+          data-ar-label="تقارير عدم المطابقة"
+          aria-label="NCRs"
+          ><svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M10 3l8 14H2zM10 8v4M10 14.500v.01" /></svg
+          ><span data-ar="تقارير عدم المطابقة">NCRs</span></a
+        >
+      </nav>
+      <main>
+        <div class="head">
+          <h1 data-ar="مهامي">My work</h1>
+          <span class="muted" data-ar="&#x2066;22&#x2069; ديسمبر &#x2066;2026&#x2069;"
+            >22 Dec 2026</span
+          >
+        </div>
+        <div class="filters work-tabs">
+          <div data-state="default empty">
+            <div class="views">
+              <button type="button" class="quiet" aria-pressed="true" data-go="default">
+                <span data-ar="لي">For me</span> <span class="n">4</span></button
+              ><button type="button" class="quiet" aria-pressed="false" data-go="waiting">
+                <span data-ar="بانتظار الآخرين">Waiting on others</span> <span class="n">2</span>
+              </button>
+            </div>
+          </div>
+          <div data-state="waiting">
+            <div class="views">
+              <button type="button" class="quiet" aria-pressed="false" data-go="default">
+                <span data-ar="لي">For me</span> <span class="n">4</span></button
+              ><button type="button" class="quiet" aria-pressed="true" data-go="waiting">
+                <span data-ar="بانتظار الآخرين">Waiting on others</span> <span class="n">2</span>
+              </button>
+            </div>
+          </div>
+          <button type="button" class="quiet" aria-pressed="false" data-ar="المفوَّضة إليّ">
+            Delegated to me
+          </button>
+        </div>
+        <div class="columns">
+          <div class="main-col">
+            <div data-state="default">
+              <section class="panel group-list" data-group="late">
+                <h2><span data-ar="متأخرة">Overdue</span><span class="muted">1</span></h2>
+                <ul class="rows">
+                  <li data-due="2026-12-21" data-late>
+                    <div class="what">
+                      <a href="#"
+                        ><span data-ar="راجعوا مادة العزل المائي"
+                          >Review the waterproofing material</span
+                        ></a
+                      ><span class="meta"
+                        ><span data-ar="طلب اعتماد">Submittal</span> · <bdi>SUB-MT-0031</bdi> ·
+                        <span data-ar="من النور للمقاولات">From Al Noor Contracting</span></span
+                      >
+                    </div>
+                    <div class="row-end">
+                      <span
+                        class="badge bad"
+                        data-ar="متأخر · &#x2066;21&#x2069; ديسمبر &#x2066;2026&#x2069;"
+                        >Overdue · 21 Dec 2026</span
+                      >
+                    </div>
+                  </li>
+                </ul>
+              </section>
+              <section class="panel group-list" data-group="later">
+                <h2><span data-ar="القادمة">Coming up</span><span class="muted">3</span></h2>
+                <ul class="rows">
+                  <li data-due="2026-12-24">
+                    <div class="what">
+                      <a href="../site/ncr.html"
+                        ><span data-ar="تحققوا من إصلاح أعمال البلوك"
+                          >Check the blockwork repair</span
+                        ></a
+                      ><span class="meta"
+                        ><span data-ar="عدم مطابقة">NCR</span> · <bdi>NCR-MT-0010</bdi> ·
+                        <span data-ar="أُبلغ بمعالجته">Reported as rectified</span></span
+                      >
+                    </div>
+                    <div class="row-end">
+                      <span
+                        class="date muted"
+                        data-ar="تستحق &#x2066;24&#x2069; ديسمبر &#x2066;2026&#x2069;"
+                        >Due 24 Dec 2026</span
+                      >
+                    </div>
+                  </li>
+                  <li data-due="2026-12-23">
+                    <div class="what">
+                      <a href="../site/report-client.html"
+                        ><span data-ar="وقّعوا بالمقابل على تقرير &#x2066;21&#x2069; ديسمبر"
+                          >Counter-sign the report of 21 December</span
+                        ></a
+                      ><span class="meta"
+                        ><span data-ar="التقرير اليومي">Daily report</span> ·
+                        <bdi>DSR-MT-20261221-ALNOOR</bdi> ·
+                        <span data-ar="&#x2066;95&#x2069; في الموقع">95 on site</span></span
+                      >
+                    </div>
+                    <div class="row-end">
+                      <span
+                        class="date muted"
+                        data-ar="تستحق &#x2066;23&#x2069; ديسمبر &#x2066;2026&#x2069;"
+                        >Due 23 Dec 2026</span
+                      >
+                    </div>
+                  </li>
+                  <li data-due="2026-12-23">
+                    <div class="what">
+                      <a href="../site/inspection.html"
+                        ><span data-ar="افحصوا تسليح بلاطة الطابق السادس"
+                          >Inspect the Level 6 slab reinforcement</span
+                        ></a
+                      ><span class="meta"
+                        ><span data-ar="طلب فحص">Inspection</span> · <bdi>WIR-MT-0048</bdi> ·
+                        <span data-ar="نقطة إيقاف، &#x2066;10:00&#x2069;"
+                          >Hold point, 10:00</span
+                        ></span
+                      >
+                    </div>
+                    <div class="row-end">
+                      <span
+                        class="date muted"
+                        data-ar="تستحق &#x2066;23&#x2069; ديسمبر &#x2066;2026&#x2069;"
+                        >Due 23 Dec 2026</span
+                      >
+                    </div>
+                  </li>
+                </ul>
+              </section>
+            </div>
+            <div data-state="waiting">
+              <section class="panel group-list">
+                <ul class="rows">
+                  <li data-late>
+                    <div class="what">
+                      <a href="#"
+                        ><span data-ar="السبب والإجراء لحامل الكابلات"
+                          >Cause and action for the cable tray</span
+                        ></a
+                      ><span class="meta"
+                        ><span data-ar="عدم مطابقة">NCR</span> · <bdi>NCR-MT-0011</bdi> ·
+                        <span data-ar="لدى النور منذ &#x2066;7&#x2069; أيام"
+                          >With Al Noor for 7 days</span
+                        ></span
+                      >
+                    </div>
+                    <div class="row-end">
+                      <span
+                        class="badge bad"
+                        data-ar="متأخر · &#x2066;18&#x2069; ديسمبر &#x2066;2026&#x2069;"
+                        >Overdue · 18 Dec 2026</span
+                      >
+                    </div>
+                  </li>
+                  <li>
+                    <div class="what">
+                      <a href="#"
+                        ><span data-ar="إصلاح العمود &#x2066;C4&#x2069;"
+                          >Repair of column C4</span
+                        ></a
+                      ><span class="meta"
+                        ><span data-ar="عدم مطابقة">NCR</span> · <bdi>NCR-MT-0012</bdi> ·
+                        <span data-ar="لدى النور منذ &#x2066;5&#x2069; أيام"
+                          >With Al Noor for 5 days</span
+                        ></span
+                      >
+                    </div>
+                    <div class="row-end">
+                      <span class="badge warn" data-ar="تستحق اليوم">Due today</span>
+                    </div>
+                  </li>
+                </ul>
+              </section>
+            </div>
+            <div class="panel empty" data-state="empty">
+              <h2 data-ar="لا شيء بانتظاركم">Nothing waits for you</h2>
+              <p data-ar="تظهر الأعمال الجديدة هنا فور وصول أي سجل إليكم.">
+                New work appears here the moment a record reaches you.
+              </p>
+              <button
+                type="button"
+                class="act"
+                data-go="waiting"
+                data-ar="عرض &#x2066;2&#x2069; بانتظار الآخرين"
+              >
+                See 2 waiting on others
+              </button>
+            </div>
+          </div>
+          <div class="side-col">
+            <section class="panel card">
+              <header>
+                <h2 data-ar="آخر المستجدات">Updates</h2>
+                <button type="button" class="act" data-ar="كل المستجدات">All updates</button>
+              </header>
+              <ul class="feed">
+                <li>
+                  <span class="unread" aria-hidden="true"></span
+                  ><span class="sr" data-ar="غير مقروء">Unread</span>
+                  <div>
+                    <span data-ar="أرسلت النور التقرير اليومي ليوم &#x2066;21&#x2069; ديسمبر"
+                      >Al Noor submitted the daily report of 21 December</span
+                    ><span class="meta" data-ar="أمس، &#x2066;17:40&#x2069;">Yesterday, 17:40</span>
+                  </div>
+                </li>
+                <li>
+                  <div>
+                    <span
+                      data-ar="طُلب فحص يوم &#x2066;23&#x2069; ديسمبر الساعة &#x2066;10:00&#x2069;"
+                      >An inspection was requested for 23 December, 10:00</span
+                    ><span class="meta" data-ar="أمس">Yesterday</span>
+                  </div>
+                </li>
+              </ul>
+            </section>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <script src="../shared/mock.js"></script>
+  </body>
+</html>

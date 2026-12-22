@@ -24,7 +24,7 @@ import {
   MEETING_STATUSES,
   SERIES_CODE_PATTERN,
 } from '@pm/contracts';
-import { grtPolicies } from '../../grants/grt-table.js';
+import { grtPolicies, grtWritePolicies } from '../../grants/grt-table.js';
 import { inList, tenantIdColumn } from './common.js';
 import { currentPartyOrgId, currentProjectId } from './current-scope.js';
 import { currentTenantId } from './current-tenant.js';
@@ -240,6 +240,7 @@ const satellitePolicies = (
       withCheck: granted,
     }),
     ...chairWrites(name, table.ownerOrgId),
+    ...grtWritePolicies(),
     pgPolicy(`${name}_chair_remover`, {
       as: 'restrictive',
       for: 'delete',

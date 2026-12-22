@@ -24,6 +24,16 @@ export interface SessionStore {
   putIfAbsent(key: string, value: string, expireAtMs: number): Promise<boolean>;
   /** `SET XX`: never resurrects a key that was deleted or expired meanwhile. */
   replaceIfExists(key: string, value: string, expireAtMs: number): Promise<boolean>;
+  /**
+   * Writes `value` only while the key still holds `previous`, in one atomic step. It is how a
+   * record is changed without losing what another request wrote in between.
+   */
+  replaceIfUnchanged(
+    key: string,
+    previous: string,
+    value: string,
+    expireAtMs: number,
+  ): Promise<boolean>;
   delete(keys: readonly string[]): Promise<number>;
   /** Adds a member and extends the set's expiry to at least `expireAtMs`. */
   setAdd(key: string, member: string, expireAtMs: number): Promise<void>;

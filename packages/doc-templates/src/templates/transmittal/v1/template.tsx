@@ -1,9 +1,10 @@
 import { pageFurnitureCss } from '../../../core/page-furniture.js';
 import { defineTemplate } from '../../../core/template.js';
 import { TRANSMITTAL_MESSAGES } from './messages.js';
+import { runningFooter, transmittalLayout } from './layout.js';
 import { transmittalSchema } from './schema.js';
 import { Facts, Items, Masthead, Parties, Purposes, Signatures } from './sections.js';
-import { transmittalCss } from './styles.js';
+import { BOTTOM_MARGIN_MM, transmittalCss } from './styles.js';
 
 const direction = { en: 'ltr', ar: 'rtl' } as const;
 
@@ -16,7 +17,7 @@ export const transmittalV1 = defineTemplate({
     id: 'transmittal',
     version: 1,
     locales: ['en', 'ar'],
-    page: { size: 'A4', orientation: 'portrait' },
+    page: { size: 'A4', orientation: 'portrait', bottomMarginMm: BOTTOM_MARGIN_MM },
     archivalProfile: 'pdfa-2u',
     audience: 'record',
     commercialScope: 'none',
@@ -25,6 +26,7 @@ export const transmittalV1 = defineTemplate({
   schema: transmittalSchema,
   title: ({ data, locale }) =>
     `${TRANSMITTAL_MESSAGES[locale].documentType} ${data.transmittalNumber}`,
+  layout: transmittalLayout,
   body: (context) => {
     const props = { context, t: TRANSMITTAL_MESSAGES[context.locale] };
     return (
@@ -35,13 +37,7 @@ export const transmittalV1 = defineTemplate({
           {/* Static CSS, one parsed colour, and footer text that `cssString` escapes. */}
           <style
             dangerouslySetInnerHTML={{
-              __html: `${transmittalCss(context.theme.accent)}\n${pageFurnitureCss({
-                locale: context.locale,
-                digits: context.digits,
-                reference: `${context.data.project.code} · ${context.data.transmittalNumber}`,
-                pageLabel: props.t.page,
-                ofLabel: props.t.pageOf,
-              })}`,
+              __html: `${transmittalCss(context.theme.accent)}\n${pageFurnitureCss(runningFooter(context))}`,
             }}
           />
         </head>

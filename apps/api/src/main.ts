@@ -1,8 +1,16 @@
 import 'reflect-metadata';
 import { Logger } from 'nestjs-pino';
 import { createApp } from './bootstrap/create-app.js';
-import { ConfigValidationError, loadConfigFromProcess } from './config/index.js';
+import { readInstallationFromProcess } from './config/client-folder-config.js';
+import { loadConfigFromProcess } from './config/index.js';
+import { reportStartupFailure } from './platform/logging/startup-failure.js';
 import { assertTelemetryRegistered, shutdownTelemetry } from './platform/telemetry/index.js';
+import { createProcessLogger, failOnUnhandledErrors } from './processes/process-runtime.js';
+
+// An error outside the startup chain, or after it, still leaves one stamped and redacted line.
+failOnUnhandledErrors(
+  createProcessLogger({ logLevel: 'info', ...readInstallationFromProcess() }, 'api'),
+);
 
 async function main(): Promise<void> {
   // Fail fast: an invalid environment stops the process before anything binds a port.
@@ -14,22 +22,17 @@ async function main(): Promise<void> {
   await app.listen({ host: config.server.host, port: config.server.port });
   // One line that says which environment this process believes it is in, so a demo
   // is never mistaken for production in the logs.
-  app.get(Logger).log(
-    {
-      deploymentProfile: config.deploymentProfile,
-      nodeEnv: config.nodeEnv,
-      objectStorageConfigured: config.objectStorage !== null,
-      telemetryMode: config.telemetry.mode,
-    },
-    'API started',
-  );
+  // nestjs-pino files a second argument under `context`, so the text travels as `message`.
+  app.get(Logger).log({
+    message: 'API started',
+    deploymentProfile: config.deploymentProfile,
+    nodeEnv: config.nodeEnv,
+    objectStorageConfigured: config.objectStorage !== null,
+    telemetryMode: config.telemetry.mode,
+  });
 }
 
 main().catch((error: unknown) => {
-  const message =
-    error instanceof ConfigValidationError
-      ? error.message
-      : `Startup failed: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`;
-  process.stderr.write(`${message}\n`);
+  reportStartupFailure('api', error);
   process.exit(1);
 });

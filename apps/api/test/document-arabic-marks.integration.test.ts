@@ -2,7 +2,7 @@
 import { transmittalV1 } from '@pm/doc-templates';
 import { SAMPLE_THEME_AR, SAMPLE_TRANSMITTAL_AR } from '@pm/doc-templates/fixtures';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { rendererFor, requestFor } from './support/document-samples.js';
+import { anyFont, rendererFor, requestFor } from './support/document-samples.js';
 import { inspectPdf } from './support/pdf-inspect.js';
 import { type RendererFixture, startRenderer } from './support/renderer.js';
 
@@ -17,6 +17,11 @@ afterAll(async () => {
   await (fixture as RendererFixture | undefined)?.stop();
 });
 
+// The footer must move too: a face that no body text uses is not loaded, and Chromium then
+// drops the footer in silence.
+const NOTO = "font-family:'PM Fallback Arabic','PM Latin'";
+const NOTO_EVERYWHERE = `*{${NOTO} !important}@page{@bottom-left{${NOTO}}@bottom-right{${NOTO}}}`;
+
 const familiesOf = (pages: Awaited<ReturnType<typeof inspectPdf>>): string[] =>
   pages.flatMap((page) => page.fonts.map((font) => font.name));
 
@@ -25,7 +30,7 @@ describe('arabic vowel marks', () => {
   // of the text and the file is not PDF/A. Such pairs are in everyday names and words.
   it.each([
     ['Alexandria', '', 'Alexandria'],
-    ['Noto', "*{font-family:'PM Fallback Arabic' !important}", 'NotoSansArabic'],
+    ['Noto', NOTO_EVERYWHERE, 'NotoSansArabic'],
   ])('keeps_the_marks_on_a_shadda_in_%s', async (_name, css, font) => {
     const subject = 'محمَّد مُخَطَّطَات بُّ بِّ بًّ بٌّ بٍّ';
     const bundle = transmittalV1.compose({
@@ -35,7 +40,9 @@ describe('arabic vowel marks', () => {
     });
     const indexHtml = bundle.indexHtml.replace('</style>', `${css}</style>`);
     // An archival render passes only when veraPDF calls the file PDF/A-2u.
-    const { pdf } = await rendererFor(fixture).render(requestFor({ ...bundle, indexHtml }));
+    const { pdf } = await rendererFor(fixture, css ? anyFont : undefined).render(
+      requestFor({ ...bundle, indexHtml }),
+    );
     const pages = await inspectPdf(pdf);
     const text = pages.flatMap((page) => page.items.map((item) => item.text)).join('');
     expect([...familiesOf(pages)].join()).toContain(font);
@@ -47,7 +54,7 @@ describe('arabic vowel marks', () => {
 
   it.each([
     ['Alexandria', '', 'Alexandria'],
-    ['Noto', "*{font-family:'PM Fallback Arabic' !important}", 'NotoSansArabic'],
+    ['Noto', NOTO_EVERYWHERE, 'NotoSansArabic'],
   ])('keeps_marks_on_lam_and_heh_in_both_weights_in_%s', async (_name, css, font) => {
     const words = 'اللَّهِ اللّٰه الإِلَّا';
     // The subject is set in bold, an item title in the regular weight.
@@ -61,7 +68,9 @@ describe('arabic vowel marks', () => {
       locale: 'ar',
     });
     const indexHtml = bundle.indexHtml.replace('</style>', `${css}</style>`);
-    const { pdf } = await rendererFor(fixture).render(requestFor({ ...bundle, indexHtml }));
+    const { pdf } = await rendererFor(fixture, css ? anyFont : undefined).render(
+      requestFor({ ...bundle, indexHtml }),
+    );
     const pages = await inspectPdf(pdf);
     const text = pages.flatMap((page) => page.items.map((item) => item.text)).join('');
     expect([...familiesOf(pages)].join()).toMatch(new RegExp(`${font}[^,]*Bold`));

@@ -169,6 +169,68 @@ class FakeStack:
         pass
 
 
+class SmokeRelayPublishTests(unittest.TestCase):
+    """The smoke run must fail when the shipped relay gets no event out of the outbox."""
+
+    def run_check(self, state: str) -> str:
+        statements: list[str] = []
+
+        def fake_psql(postgres, user, password, database, sql, env=None):
+            statements.append(sql)
+            return state if "SELECT CASE" in sql else ""
+
+        clock = iter(range(0, 10_000, 30))
+        with (
+            mock.patch.object(smoke_images, "psql", fake_psql),
+            mock.patch.object(smoke_images.time, "monotonic", lambda: next(clock)),
+            mock.patch.object(smoke_images.time, "sleep", lambda seconds: None),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            smoke_images.check_relay_publishes("postgres", "pw", lambda: None)
+        return "\n".join(statements)
+
+    def test_a_published_event_passes(self):
+        self.assertIn("INSERT INTO outbox_event", self.run_check("RELAY_PUBLISHED"))
+
+    def test_an_event_that_stays_or_is_quarantined_fails_the_run(self):
+        for state in ("RELAY_PENDING", "RELAY_QUARANTINED"):
+            with self.subTest(state), self.assertRaises(smoke_images.SmokeError):
+                self.run_check(state)
+
+
+class SmokeWorkerConsumeTests(unittest.TestCase):
+    """The smoke run must fail when a relayed event is not consumed by the worker."""
+
+    def run_check(self, rows: str) -> str:
+        statements: list[str] = []
+
+        def fake_psql(postgres, user, password, database, sql, env=None):
+            statements.append(sql)
+            return rows if "FROM inbox_event" in sql else ""
+
+        clock = iter(range(0, 10_000, 30))
+        with (
+            mock.patch.object(smoke_images, "psql", fake_psql),
+            mock.patch.object(smoke_images.time, "monotonic", lambda: next(clock)),
+            mock.patch.object(smoke_images.time, "sleep", lambda seconds: None),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            smoke_images.check_event_is_consumed("postgres", "pw", lambda: None)
+        return "\n".join(statements)
+
+    def test_a_consumed_event_passes(self):
+        self.assertIn("INSERT INTO outbox_event", self.run_check("WORKER_CONSUMED"))
+
+    def test_an_event_without_an_inbox_row_fails_the_run(self):
+        with self.assertRaises(smoke_images.SmokeError):
+            self.run_check("(0 rows)")
+
+    def test_the_mounted_consumer_is_the_one_the_query_looks_for(self):
+        source = smoke_images.SMOKE_CONSUMER.read_text(encoding="utf-8")
+        self.assertIn("name: 'smoke.consumer'", source)
+        self.assertIn("consumer = 'smoke.consumer'", smoke_images.CONSUMED_SQL)
+
+
 class SmokeVerdictTests(unittest.TestCase):
     def run_main(self, ok: bool) -> int:
         def fake_smoke(stack, images):
@@ -261,17 +323,17 @@ class SmokeVerdictTests(unittest.TestCase):
 
     def test_the_smoke_run_checks_both_database_logins(self):
         images = argparse.Namespace(api_image="a", web_image="w", edge_image="e", keycloak_image="k")
-        stubbed = ("check_image_users", "compose_images", "psql", "run_role_script", "wait_until", "check_app", "check_login_redirect", "check_auth")
+        stubbed = ("check_image_users", "compose_images", "psql", "run_role_script", "wait_until", "check_app", "check_login_redirect", "check_auth", "check_identity")
         with (
             mock.patch.multiple(smoke_images, **{name: mock.DEFAULT for name in stubbed}) as stubs,
-            mock.patch.object(smoke_images, "check_relay_login") as relay,
+            mock.patch.object(smoke_images, "check_event_processes") as processes,
             mock.patch.object(smoke_images, "check_login_is_refused") as refused,
             mock.patch.object(smoke_images, "docker", return_value="0\n"),
             contextlib.redirect_stdout(io.StringIO()),
         ):
             stubs["compose_images"].return_value = {"postgres": "p", "valkey": "v"}
             self.assertEqual(smoke_images.smoke(mock.Mock(), images), [])
-        relay.assert_called_once()
+        processes.assert_called_once()
         stubs["check_login_redirect"].assert_called_once()
         tried = [(call.args[3]["DATABASE_URL"].split(":")[1], call.args[4]) for call in refused.call_args_list]
         self.assertEqual(
@@ -281,6 +343,50 @@ class SmokeVerdictTests(unittest.TestCase):
                 ("//smoke_reporting", smoke_images.CATALOG_REFUSAL),
             ],
         )
+
+    def identity_failures(self, image_env: list[str], logs: str) -> list[str]:
+        failures: list[str] = []
+        with (
+            mock.patch.object(smoke_images, "docker", return_value=json.dumps(image_env)),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            smoke_images.check_identity("pm-api:ci", logs, "api", failures)
+        return failures
+
+    def test_the_smoke_run_requires_version_and_commit_on_every_api_log_line(self):
+        env = ["NODE_ENV=production", "APP_VERSION=1.2.3", "APP_COMMIT=abcdef1"]
+        line = {"service": "api", "client": "smoke", "version": "1.2.3", "commit": "abcdef1"}
+        good = f"not json\n{json.dumps(line)}\n"
+
+        self.assertEqual(self.identity_failures(env, good), [])
+        for missing in ("client", "version", "commit"):
+            with self.subTest(missing=missing):
+                partial = {k: v for k, v in line.items() if k != missing}
+                self.assertEqual(len(self.identity_failures(env, good + json.dumps(partial))), 1)
+        with self.subTest("no log line at all"):
+            self.assertEqual(len(self.identity_failures(env, "not json\n")), 1)
+
+    def test_the_smoke_run_checks_the_relay_and_the_worker_by_their_own_names(self):
+        env = ["APP_VERSION=1.2.3", "APP_COMMIT=abcdef1"]
+        line = {"service": "api", "client": "smoke", "version": "1.2.3", "commit": "abcdef1"}
+        for service in ("relay", "worker"):
+            with self.subTest(service=service):
+                failures: list[str] = []
+                with (
+                    mock.patch.object(smoke_images, "docker", return_value=json.dumps(env)),
+                    contextlib.redirect_stdout(io.StringIO()),
+                ):
+                    own = json.dumps({**line, "service": service})
+                    smoke_images.check_identity("pm-api:ci", own, service, failures)
+                    self.assertEqual(failures, [])
+                    smoke_images.check_identity("pm-api:ci", json.dumps(line), service, failures)
+                    self.assertEqual(len(failures), 1)
+
+    def test_the_smoke_run_fails_an_image_built_without_a_commit(self):
+        env = ["APP_VERSION=1.2.3", "APP_COMMIT="]
+        line = {"service": "api", "client": "smoke", "version": "1.2.3", "commit": ""}
+
+        self.assertEqual(len(self.identity_failures(env, json.dumps(line))), 1)
 
     def refusal_failures(self, exit_code: str, output: str) -> list[str]:
         stack = mock.Mock()
@@ -426,6 +532,16 @@ class ToolDownloadTests(unittest.TestCase):
 
 
 class RepositoryRuleTests(unittest.TestCase):
+    def test_both_image_builds_pass_the_commit_into_the_api_image(self):
+        bake = (ROOT / "scripts" / "ci" / "docker-bake.hcl").read_text(encoding="utf-8")
+        self.assertIn("APP_COMMIT  = APP_COMMIT", bake)
+        self.assertIn("APP_VERSION = APP_VERSION", bake)
+        for name in ("ci.yml", "images-weekly.yml"):
+            builds = [step for job in workflow(name)["jobs"].values() for step in job.get("steps", [])
+                      if step.get("uses", "").startswith("docker/bake-action@")]
+            self.assertEqual(len(builds), 1, name)
+            self.assertEqual(builds[0]["env"]["APP_COMMIT"], "${{ github.sha }}", name)
+
     def test_a_stage_that_upgrades_packages_is_never_taken_from_the_cache(self):
         bake = (ROOT / "scripts" / "ci" / "docker-bake.hcl").read_text(encoding="utf-8")
         targets = dict(re.findall(r'^target "([\w-]+)" \{\n(.*?)^\}', bake, re.M | re.S))

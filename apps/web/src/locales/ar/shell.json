@@ -6,7 +6,11 @@
   },
   "userMenu": {
     "label": "قائمة الحساب لـ {{name}}",
-    "signOut": "تسجيل الخروج"
+    "signOut": "تسجيل الخروج",
+    "company": "الشركة",
+    "companyFailed": "تعذّر تغيير الشركة. حاولوا مرة أخرى.",
+    "theme": "المظهر",
+    "language": "اللغة"
   },
   "nav": {
     "label": "التنقل الرئيسي",
@@ -16,7 +20,8 @@
     "home": "الرئيسية",
     "toggle": "قائمة التنقل القابلة للطي",
     "documentControl": "التحكم بالوثائق",
-    "quality": "الجودة"
+    "quality": "الجودة",
+    "open": "القائمة"
   },
   "projects": {
     "none": "لم يتم اختيار مشروع",
@@ -28,5 +33,42 @@
     "system": "النظام",
     "light": "فاتح",
     "dark": "داكن"
+  },
+  "project": {
+    "suspended": "الوصول إلى هذا المشروع موقوف. تواصلوا مع مدير المشروع.",
+    "errorTitle": "تعذّر تحميل المشروع",
+    "code": "رمز المشروع",
+    "company": "شركتك",
+    "role": "الدور في هذا المشروع",
+    "sections": "الأقسام",
+    "noSections": "لا يوجد قسم متاح لك في هذا المشروع بعد."
+  },
+  "section": {
+    "documentControl": "المخططات ومراجعاتها.",
+    "quality": "طلبات الفحص ونتائجها."
+  },
+  "partyType": {
+    "developer": "المطوّر",
+    "pmc": "استشاري إدارة المشروع",
+    "cost_consultant": "استشاري التكاليف",
+    "lead_consultant": "الاستشاري الرئيسي",
+    "mep_consultant": "استشاري الأعمال الكهروميكانيكية",
+    "design_subconsultant": "استشاري تصميم من الباطن",
+    "supervision_consultant": "استشاري الإشراف",
+    "main_contractor": "المقاول الرئيسي",
+    "enabling_contractor": "مقاول الأعمال التمهيدية",
+    "nominated_subcontractor": "مقاول باطن مسمّى",
+    "domestic_subcontractor": "مقاول باطن",
+    "supplier": "المورّد",
+    "manpower_agency": "وكالة توريد العمالة",
+    "testing_lab": "مختبر الفحص",
+    "tpi_agency": "جهة الفحص المستقلة",
+    "commissioning_agent": "وكيل التشغيل والاختبار",
+    "hotel_operator": "مشغّل الفندق",
+    "insurer_broker": "المؤمِّن أو وسيط التأمين",
+    "bonding_bank": "مصرف الضمانات",
+    "authority": "الجهة الحكومية",
+    "master_developer": "المطوّر الرئيسي",
+    "fm_operator": "مشغّل إدارة المرافق"
   }
 }

@@ -142,7 +142,10 @@ export class NumberingSchemeService {
       }
       throw error;
     }
-    this.logger.info({ projectId, series, version: stored.row.version }, 'Number pattern stored');
+    this.logger.info(
+      { projectId, series, patternVersion: stored.row.version },
+      'Number pattern stored',
+    );
     return toResponse(stored.row, stored.isScopeFrozen);
   }
 

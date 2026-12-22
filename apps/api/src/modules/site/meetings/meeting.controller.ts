@@ -37,7 +37,9 @@ import { callerOf, principalOf } from '../site-request.js';
 import { meetingResource } from '../site.resource.js';
 import { invitationIcs } from './invitation-ics.js';
 import type { MeetingRow } from './meeting.repository.js';
-import { type MeetingDetail, MeetingService } from './meeting.service.js';
+import type { MeetingDetail } from './meeting-reader.js';
+import { MeetingSeriesService } from './meeting-series.service.js';
+import { MeetingService } from './meeting.service.js';
 
 const idPipe = new ZodValidationPipe(z.uuid());
 
@@ -96,7 +98,10 @@ const command = (
 
 @Controller()
 export class MeetingController {
-  constructor(@Inject(MeetingService) private readonly meetings: MeetingService) {}
+  constructor(
+    @Inject(MeetingService) private readonly meetings: MeetingService,
+    @Inject(MeetingSeriesService) private readonly series: MeetingSeriesService,
+  ) {}
 
   @Route(createMeetingSeriesRoute)
   @RequirePermission('meeting:create', meetingResource)
@@ -107,7 +112,7 @@ export class MeetingController {
     @Body(new ZodValidationPipe(createMeetingSeriesRequestSchema))
     body: CreateMeetingSeriesRequest,
   ): Promise<MeetingDetailResponse> {
-    const detail = await this.meetings.createSeries(principalOf(request), projectId, body);
+    const detail = await this.series.createSeries(principalOf(request), projectId, body);
     return respond(reply, detail);
   }
 

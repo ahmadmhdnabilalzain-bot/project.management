@@ -5,7 +5,7 @@ import { loadRelayConfig } from './process-config.js';
 const api = (value: string) => () =>
   loadConfig({
     NODE_ENV: 'test',
-    DATABASE_URL: 'postgres://pm_app:pw@localhost:5432/pm',
+    DATABASE_URL: 'postgres://pm_app:pw-fixture@localhost:5432/pm',
     MODULES_DISABLED: value,
   });
 

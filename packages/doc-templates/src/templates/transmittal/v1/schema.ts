@@ -1,5 +1,10 @@
 import { z } from 'zod';
 import { calendarDate, line, paragraph, token } from '../../../core/fields.js';
+import {
+  DEFAULT_REVIEW_LETTERS,
+  projectReviewCodes,
+  REVIEW_CODES,
+} from '../../../core/review-codes.js';
 
 export const TRANSMITTAL_PURPOSES = [
   'for_approval',
@@ -8,6 +13,8 @@ export const TRANSMITTAL_PURPOSES = [
   'for_information',
   'as_requested',
 ] as const;
+
+export { DEFAULT_REVIEW_LETTERS, REVIEW_CODES };
 
 export const DELIVERY_METHODS = ['platform', 'email', 'courier', 'hand'] as const;
 
@@ -24,7 +31,7 @@ const item = z.strictObject({
   documentNumber: token(60),
   title: line(240),
   revision: token(12),
-  statusCode: token(12).optional(),
+  statusCode: token(3).optional(),
   copies: z.int().min(1).max(999),
 });
 
@@ -46,8 +53,24 @@ export const transmittalSchema = z
     method: z.enum(DELIVERY_METHODS),
     purposes: z.array(z.enum(TRANSMITTAL_PURPOSES)).min(1),
     items: z.array(item).min(1).max(MAX_ITEMS),
+    /** The project's own letters and labels, in the document's language. */
+    reviewCodes: projectReviewCodes.optional(),
     remarks: paragraph(2000).optional(),
     issuedBy: z.strictObject({ name: line(120), position: line(120) }),
+  })
+  // The sheet never prints a code that its legend does not explain.
+  .superRefine(({ items, reviewCodes: own }, context) => {
+    const letters = new Set(
+      own ? Object.values(own).map(({ letter }) => letter) : Object.values(DEFAULT_REVIEW_LETTERS),
+    );
+    items.forEach(({ statusCode }, i) => {
+      if (statusCode === undefined || letters.has(statusCode)) return;
+      context.addIssue({
+        code: 'custom',
+        path: ['items', i, 'statusCode'],
+        message: 'Not a review code of this project',
+      });
+    });
   })
   .refine(
     (data) => data.responseRequiredBy === undefined || data.responseRequiredBy >= data.issueDate,

@@ -1,17 +1,17 @@
 # pm-platform Helm chart
 
-Installs the project-management platform on Kubernetes or OpenShift: the API, the web edge and a database-migration hook. It is the client-production packaging from [ADR-0012](../../../docs/decisions/0012-deployment-targets-and-portability.md). AWS stays the reference target; this chart runs anywhere that offers the portable contract.
+Installs the project-management platform on Kubernetes or OpenShift: the API, the web edge, the event relay and worker, and a database-migration hook. It is the client-production packaging from [ADR-0012](../../../docs/decisions/0012-deployment-targets-and-portability.md). AWS stays the reference target; this chart runs anywhere that offers the portable contract.
 
 ## What the chart does not install
 
-Every backing service is **external** and provided by the client. There are no PostgreSQL, Keycloak, Valkey or object-store sub-charts, on purpose: each client has its own operations rules, and a database inside a release is a data-loss risk.
+Every backing service is **external** and provided by the client, except the key store, which the chart can also run (see [Key store](#key-store)). There are no PostgreSQL, Keycloak, Valkey or object-store sub-charts, on purpose: each client has its own operations rules, and a database inside a release is a data-loss risk.
 
 | Service | Requirement |
 | --- | --- |
-| PostgreSQL | Version 16 or newer, row-level security, database roles created before the install, including the `NOLOGIN` role `pm_identity`: see [Database roles](#database-roles) |
+| PostgreSQL | Version 16 or newer, row-level security, database roles created before the install, including `pm_attachment_sweeper` and the `NOLOGIN` role `pm_identity`: see [Database roles](#database-roles) |
 | Object storage | S3 API with object lock on the bucket |
 | Identity provider | OIDC. A confidential client for the API (the backend-for-frontend). The web image's public client is baked into the image |
-| Valkey | Redis-compatible, `noeviction`, with a password |
+| Valkey | Redis-compatible, `noeviction` with a non-zero `maxmemory` (the relay refuses to start without both), with a password |
 | SMTP | A relay that accepts authenticated submission |
 
 ## Database roles
@@ -22,9 +22,10 @@ Create these before the first install. The migrations grant to them but do not c
 | --- | --- | --- |
 | `pm_migrator` | migration Job | Owns the database and schema `public`; direct connection |
 | `pm_app` | API | `CONNECT` and schema `USAGE`; not an owner; no `SUPERUSER` or `BYPASSRLS` |
-| `pm_relay` | event relay (no workload in this chart yet) | As `pm_app`; table privileges come from the migrations |
+| `pm_relay` | event relay | As `pm_app`; table privileges come from the migrations |
 | `pm_timer` | workflow timer tick (no workload in this chart yet) | Read-only; may stay `NOLOGIN` until the tick runs; no `BYPASSRLS` |
 | `pm_workflow_definer` | owner of the two work-item functions | `NOLOGIN`; `pm_migrator` is a member, so it can hand over ownership |
+| `pm_installation_definer` | owner of the functions that count tenants | `NOLOGIN`; `pm_migrator` is a member, so it can hand over ownership |
 | `pm_grant_definer` | owner of the record-grant functions | `NOLOGIN`; `pm_migrator` is a member; owns the schema `pm_grants`, with `USAGE` on it for `pm_app` |
 | `pm_identity` | owner of the identity lookup function | `NOLOGIN`; `pm_migrator` is a member, so it can hand over ownership |
 | `pm_notification_definer` | owner of the function that tells the planner who muted a class | `NOLOGIN`; `pm_migrator` is a member, so it can hand over ownership |
@@ -33,14 +34,20 @@ Create these before the first install. The migrations grant to them but do not c
 
 An existing database gains a new role only when the script is run again. Run it before upgrading to a release that adds one, such as `pm_notification_definer`, or the migration Job fails.
 
+## One installation, one tenant
+
+A release serves one client. The database refuses a second tenant, and the API, relay and worker outside the `local` and `demo` profiles refuse to start, or stop, on a database that holds or would take two. A refused pod exits with 1 and restarts until the database is put right; the relay and worker log `STARTUP_FAILED` at start and `INSTALLATION_REFUSED` later, with the reason. See [the development guide](../../../docs/development.md#one-installation-one-tenant).
+
 ## Images
 
 Two images, built from the repository root:
 
 - **API** (`apps/api/Dockerfile`). It also runs the migration Job (`node migrate.mjs`).
-- **Web** (`apps/web/Dockerfile`): the static app behind Caddy, which proxies `/api/*` to the API so the browser sees one origin. The OIDC authority is a **build argument** (`VITE_OIDC_AUTHORITY`), so build this image per deployment and use `VITE_DEPLOYMENT_PROFILE=production`.
+- **Web** (`apps/web/Dockerfile`): the static app behind Caddy, which proxies `/api/*` to the API so the browser sees one origin. Sign-in is configured on the API, not here; build this image with `VITE_DEPLOYMENT_PROFILE=production`.
 
 Set `image.api.repository` and `image.web.repository`. In production set `image.*.digest` (`sha256:...`); a digest wins over a tag. An empty tag means the chart `appVersion`.
+
+The API image carries its release and commit (build arguments `APP_VERSION` and `APP_COMMIT`), and the chart does not set them. An image built without them refuses to start under this chart, which runs the production profile; the relay and the worker run the same image and get the same `CLIENT_NAME`. When the client folder of the images names a client, `config.clientName` must equal its `client.slug`. Signed-in tenant administrators read them at `GET /api/health/details`.
 
 ## Secrets the release needs
 
@@ -48,14 +55,19 @@ Create these in the release namespace before installing. The chart only referenc
 
 | Secret (name is yours) | Keys | Goes to |
 | --- | --- | --- |
-| `database.app.secretRef` | `DATABASE_URL` | API |
+| `database.app.secretRef` | `DATABASE_URL` | API, worker |
+| `database.relay.secretRef` | `EVENTS_RELAY_DATABASE_URL` | relay only |
+| `events.signingKey.secretRef` | `EVENTS_SIGNING_PRIVATE_KEY` | relay only |
 | `database.migrator.secretRef` | `DATABASE_MIGRATION_URL` | migration Job only |
-| `objectStorage.credentialsSecretRef` | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | API |
-| `objectStorage.uploadCredentialsSecretRef` | `S3_UPLOAD_ACCESS_KEY_ID`, `S3_UPLOAD_SECRET_ACCESS_KEY` | API, to sign uploads |
+| `database.attachmentSweeper.secretRef` | `ATTACHMENT_SWEEPER_DATABASE_URL` | sweeper CronJob only |
+| `objectStorage.credentialsSecretRef` | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | API and sweeper CronJob |
+| `objectStorage.uploadCredentialsSecretRef` | `S3_UPLOAD_ACCESS_KEY_ID`, `S3_UPLOAD_SECRET_ACCESS_KEY` | API, to sign uploads; sweeper CronJob |
 | `oidc.clientSecretRef` | `OIDC_CLIENT_SECRET` | API |
-| `valkey.urlSecretRef` | `VALKEY_URL` | API |
+| `valkey.urlSecretRef` | `VALKEY_URL` | API, relay, worker |
 | `session.valkeyUrlSecretRef` | `SESSION_VALKEY_URL` (a separate Valkey; `session.valkeyMaxmemoryPolicy` must stay `noeviction`, the schema refuses any other value, and the API checks it at startup) | API |
-| `session.keyEncryptionKeySecretRef` | `SESSION_LOCAL_KEK` (base64 of 32 random bytes) | API |
+| `keyStore.caSecretRef` | `ca.crt` | API, as a file |
+| `keyStore.sessionTokenSecretRef` | `token` (policy `pm-sessions`) | API, as a file |
+| `keyStore.dataTokenSecretRef` | `token` (policy `pm-person-data`) | API, as a file |
 | `session.ipPepperSecretRef` | `AUTH_IP_PEPPER` (16 or more characters) | API |
 | `smtp.authSecretRef` | `SMTP_USERNAME`, `SMTP_PASSWORD` | API |
 | `attendance.sealingKey.secretRef` (optional) | `ATTENDANCE_DEVICE_SECRET_SEALING_KEY` | API |
@@ -73,11 +85,26 @@ Also apply [`infra/storage/lifecycle.json`](../../storage/lifecycle.json), which
 
 The attendance sealing key is 32 random bytes in base64 (`openssl rand -base64 32`). Create the Secret with your own secret tooling and keep a copy of the key in your secret store. `attendance.sealingKey.id` (default `v1`) names it and is stored with every sealed device secret. The API holds one key at a time, so devices enrolled under a previous key must be enrolled again; give a replacement key a new id. Without the reference the API runs and device enrolment answers 503.
 
+The `attachmentSweeper` CronJob (ADR-0007) removes uploads that were started and never confirmed, every 30 minutes by default. Its login is a role with column-level grants on the `attachments` table and no access to anything else; the `attachments_slice2` migration grants to it and fails if the role does not exist. Production has no malware engine adapter yet, so a production API refuses to start until one is added; `ATTACHMENT_SCANNER` is deliberately not exposed here.
+
 Keep the migrator Secret separate from the runtime one so the API's service account, the namespace's other users and your secret-store policy can never see the schema owner's login. The API refuses to start if `DATABASE_MIGRATION_URL` reaches it, and the migration runner refuses any login other than `pm_migrator` or a pooled endpoint.
 
-## Production installs cannot start yet
+Each process removes its own passwords and keys from its logs by value (RULINGS §15). A value shorter than 6 characters cannot be removed that way, so in the production profile a password that short stops the start.
 
-The API refuses `SESSION_KEY_PROVIDER=local` in the production profile (ADR-0011 provider requirement 4), and the only key provider that exists is `local`. Until the managed key adapter (KMS or Vault Transit port) ships in the next slice of the auth-session module, a production install **cannot start**. This is the intended fail-closed behaviour, not a defect: the chart does not set a provider, so a production release stops at startup with an error that names ADR-0011.
+`events.verifyPublicKeys` is not a secret: the worker reads it as a plain value. To create and rotate the signing pair, follow [the background processes runbook](../../../docs/runbooks/background-processes.md).
+
+The image's Docker `HEALTHCHECK` probes the API. Kubernetes ignores it and the chart probes the relay and the worker on their own health ports; a plain Docker host would have to override it for those two.
+
+## Key store
+
+The master keys live in an OpenBao store, never in the release's variables. Choose one:
+
+- **Own component** (`keyStore.deploy.enabled: true`): one pod with its own volume. Set `keyStore.deploy.tlsSecretName`; on plain Kubernetes (not OpenShift) also `keyStore.deploy.podSecurityContext: {runAsUser: 100, runAsGroup: 1000, fsGroup: 1000}`.
+- **Existing store**: set `keyStore.url`.
+
+The three token and CA Secrets can only be made once the store is initialised, so install first, then follow [the key store runbook](../../key-store/README.md): the API pods wait for the Secrets, and report not ready while the store is sealed. `helm uninstall` keeps the store's volume claim; deleting that claim destroys the keys.
+
+> **Not yet for real data.** The escrowed key set of ADR-0019 D5.2, the canary and the rotation audit events are not built.
 
 ## Install
 
@@ -85,7 +112,7 @@ The API refuses `SESSION_KEY_PROVIDER=local` in the production profile (ADR-0011
 helm install pm ./infra/helm/pm-platform -n pm --create-namespace -f my-values.yaml
 ```
 
-`my-values.yaml` must set the images, the five external services, `session.publicOrigin` and the exposure (`ingress` or `route`). The chart validates it against `values.schema.json`: an unknown key, a missing endpoint, a non-`https` issuer or an ingress without a host stops the install with a message. `helm install` without values fails by design.
+`my-values.yaml` must set `config.clientName` (the short name of the client, on every log line), the images, the five external services, the key store, `session.publicOrigin` and the exposure (`ingress` or `route`). The chart validates it against `values.schema.json`: an unknown key, a missing endpoint, a non-`https` issuer or an ingress without a host stops the install with a message. `helm install` without values fails by design.
 
 What happens, in order:
 
@@ -95,7 +122,7 @@ What happens, in order:
 
 ## Security posture
 
-- **OpenShift `restricted-v2`.** Every pod sets `runAsNonRoot`, `allowPrivilegeEscalation: false`, `capabilities.drop: [ALL]`, `seccompProfile: RuntimeDefault` and `readOnlyRootFilesystem: true`. No `runAsUser`, `runAsGroup` or `fsGroup` is set: OpenShift assigns a UID from the namespace range with group 0. The images carry numeric users (1000 and 10001) so plain Kubernetes can also verify `runAsNonRoot`. Writable paths are an `emptyDir` on `/tmp` only.
+- **OpenShift `restricted-v2`.** Every pod sets `runAsNonRoot`, `allowPrivilegeEscalation: false`, `capabilities.drop: [ALL]`, `seccompProfile: RuntimeDefault` and `readOnlyRootFilesystem: true`. No `runAsUser`, `runAsGroup` or `fsGroup` is set: OpenShift assigns a UID from the namespace range with group 0. The images carry numeric users (1000 and 10001) so plain Kubernetes can also verify `runAsNonRoot`. Writable paths are an `emptyDir` on `/tmp` only; the key store, when the chart runs it, also writes its own volume. The only Secret volumes are the key store's: its certificate, and the API's three files.
 - **No token.** `automountServiceAccountToken: false` on every ServiceAccount and pod.
 - **Network.** Default-deny for the namespace plus explicit allows. Ingress controller to web, web to API, API to DNS and to the external services on the listed ports. Set `networkPolicy.egress.externalCidrs` to the client's real subnets (required). On first install the policies do not exist yet when the migration hook runs, so that one Job is unrestricted once.
 - **Forwarded headers.** `config.trustProxyHops` is 2 (ingress or router, then the Caddy edge). Do not publish the API Service by hand: a direct client could forge `X-Forwarded-For`.

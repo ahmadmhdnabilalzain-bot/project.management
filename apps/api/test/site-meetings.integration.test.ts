@@ -4,6 +4,7 @@ import {
   meetingDetailSchema,
   type MeetingDetailResponse,
   meetingListSchema,
+  myMeetingsSchema,
   problemDetailsSchema,
 } from '@pm/contracts';
 import type { PartyType, Principal, RoleId } from '@pm/policy';
@@ -127,6 +128,16 @@ beforeAll(async () => {
       [id, TENANT_A, name],
     );
   }
+  // The same invited person also works for the outsider company.
+  for (const [userId, orgId] of [
+    ...Object.entries(USERS).map(([orgId, userId]) => [userId, orgId]),
+    [USERS[INVITED], OUTSIDER],
+  ]) {
+    await postgres.adminPool.query(
+      `insert into memberships (tenant_id, user_id, organisation_id) values ($1, $2, $3)`,
+      [TENANT_A, userId, orgId],
+    );
+  }
   for (const [orgId, partyType, access] of [
     [ORG_A, 'main_contractor', 'user'],
     [INVITED, 'lead_consultant', 'user'],
@@ -144,7 +155,10 @@ beforeAll(async () => {
   const config = testConfig();
   const moduleRef = await Test.createTestingModule({ imports: [AppModule.register(config)] })
     .overrideProvider(Database)
-    .useValue({ withScope: database.withScope.bind(database) })
+    .useValue({
+      withScope: database.withScope.bind(database),
+      withTenant: database.withTenant.bind(database),
+    })
     .compile();
   app = moduleRef.createNestApplication<NestFastifyApplication>(createFastifyAdapter(config));
   await configureHttpApp(app, config);
@@ -242,17 +256,13 @@ describe('a chair runs a weekly meeting', () => {
 
   it('invites_a_person_only_as_a_member_of_that_organisation', async () => {
     const invitee = (userId: string | undefined) => [{ organisationId: INVITED, userId }];
-    for (const userId of [USERS[OUTSIDER], USERS[INVITED]]) {
+    for (const userId of [USERS[ORG_A], '99999999-9999-4999-8999-999999999999']) {
       const refused = await post(
         `${P}/meeting-series`,
         series('PPL', { invitees: invitee(userId) }),
       );
       expect([refused.statusCode, codeOf(refused)]).toEqual([400, 'VALIDATION_FAILED']);
     }
-    await postgres.adminPool.query(
-      `insert into memberships (tenant_id, user_id, organisation_id) values ($1, $2, $3)`,
-      [TENANT_A, USERS[INVITED], INVITED],
-    );
     const meeting = await createSeries('PPL', { invitees: invitee(USERS[INVITED]) });
     expect(meeting.attendees.map((a) => a.userId)).toEqual([USERS[INVITED]]);
   });
@@ -358,5 +368,88 @@ describe('who can know a meeting exists', () => {
       [RECORD_ONLY],
     );
     expect(grants.rowCount).toBe(0);
+  });
+});
+
+describe('my meetings', () => {
+  const window = () => `from=${tuesday(1)}&to=${tuesday(1)}`;
+  const mine = async () => {
+    const response = await get(`/api/v1/me/meetings?${window()}`);
+    expect(response.statusCode, response.body).toBe(200);
+    return myMeetingsSchema.parse(response.json()).items;
+  };
+  const named = () => mine().then((items) => items.map((item) => item.meetingId));
+  let meeting: MeetingDetailResponse;
+
+  beforeAll(async () => {
+    caller = principalOf(ORG_A);
+    meeting = await createSeries('MYM', {
+      invitees: [{ organisationId: INVITED, userId: USERS[INVITED] }],
+    });
+  });
+
+  it('lists_the_meetings_that_name_the_caller_with_only_what_an_invitation_says', async () => {
+    // A role without meeting:view, and no permission on the project: the attendee row is enough.
+    caller = principalOf(INVITED, 'qa_qc_engineer');
+    const items = await mine();
+    const item = items.find((one) => one.meetingId === meeting.id);
+    expect(item).toMatchObject({
+      projectId: PROJECT_A1,
+      titleEn: 'Weekly progress meeting',
+      venueText: 'Site office',
+      status: 'scheduled',
+    });
+    expect(Object.keys(item ?? {}).sort()).toEqual(
+      ['durationMin', 'meetingId', 'projectId', 'projectName', 'scheduledAt', 'status']
+        .concat(['titleAr', 'titleEn', 'venueText'])
+        .sort(),
+    );
+    expect((await get(`${P}/meetings/${meeting.id}`)).statusCode).not.toBe(200);
+  });
+
+  it('shows_nothing_to_a_colleague_who_is_not_named_or_to_the_same_person_elsewhere', async () => {
+    caller = principalOf(ORG_A);
+    expect(await named()).not.toContain(meeting.id);
+    caller = { ...principalOf(OUTSIDER), userId: USERS[INVITED] ?? '' };
+    expect(await named()).toEqual([]);
+  });
+
+  it.each([
+    ['removed', `update participants set status = 'removed' where organisation_id = $1`],
+    ['suspended', `update participants set status = 'suspended' where organisation_id = $1`],
+  ])('follows_the_seat_of_a_%s_company', async (status, change) => {
+    caller = principalOf(INVITED);
+    await postgres.adminPool.query(change, [INVITED]);
+    try {
+      // A suspended company still reads; a removed one sees nothing.
+      expect((await named()).includes(meeting.id)).toBe(status === 'suspended');
+    } finally {
+      await postgres.adminPool.query(
+        `update participants set status = 'active' where organisation_id = $1`,
+        [INVITED],
+      );
+    }
+  });
+
+  it('drops_a_meeting_once_the_person_is_taken_off_the_list', async () => {
+    caller = principalOf(INVITED);
+    expect(await named()).toContain(meeting.id);
+    await postgres.adminPool.query(`delete from meeting_attendees where record_id = $1`, [
+      meeting.id,
+    ]);
+    expect(await named()).not.toContain(meeting.id);
+  });
+
+  it('refuses_an_explicit_deny_a_former_member_and_an_unbounded_period', async () => {
+    const base = principalOf(INVITED);
+    caller = {
+      ...base,
+      assignments: base.assignments.map((one) => ({ ...one, deny: ['meeting:view' as const] })),
+    };
+    expect((await get(`/api/v1/me/meetings?${window()}`)).statusCode).toBe(403);
+    caller = principalOf(INVITED);
+    expect((await get('/api/v1/me/meetings?from=2026-01-01&to=2028-01-01')).statusCode).toBe(400);
+    caller = { ...base, userId: USERS[ORG_A] ?? '' };
+    expect((await get(`/api/v1/me/meetings?${window()}`)).statusCode).toBe(403);
   });
 });

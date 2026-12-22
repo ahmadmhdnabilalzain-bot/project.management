@@ -1,14 +1,15 @@
 import './styles/index.css';
-import { QueryClient } from '@tanstack/react-query';
 import { RouterProvider } from '@tanstack/react-router';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createApiClient } from './api/client';
+import { createQueryClient } from './api/query-client';
 import { AppServices } from './app/providers';
 import { createAppRouter } from './app/router';
 import { ConfigError, loadRuntimeConfig, type AppConfig } from './config/env';
-import { AuthBoundary } from './features/auth/auth-boundary';
-import { createUserManager, currentAccessToken } from './features/auth/oidc';
+import { AuthPlatformProvider, type AuthPlatform } from './features/auth/platform';
+import { reloadWhenRestored } from './features/auth/restored-page';
+import { createSessionLossHandler } from './features/auth/session';
 import { createI18n } from './i18n';
 import { browserPreferenceStorage } from './i18n/browser-storage';
 import { describeError, logger } from './observability/logger';
@@ -45,29 +46,35 @@ async function start(): Promise<void> {
     browserLanguages: navigator.languages,
     root: document.documentElement,
   });
-  const userManager = createUserManager({
-    config,
-    origin: window.location.origin,
-    requestStateStorage: window.sessionStorage,
-  });
+  const queryClient = createQueryClient();
   const apiClient = createApiClient({
     baseUrl: config.apiBasePath,
-    getAccessToken: () => currentAccessToken(userManager),
+    onUnauthorized: createSessionLossHandler(queryClient),
   });
+  const platform: AuthPlatform = {
+    apiBasePath: config.apiBasePath,
+    assign: (url) => {
+      window.location.assign(url);
+    },
+    storage: window.sessionStorage,
+  };
   const router = createAppRouter();
+  reloadWhenRestored(window, () => {
+    window.location.reload();
+  });
 
   createRoot(root).render(
     <StrictMode>
-      <AuthBoundary userManager={userManager} router={router}>
+      <AuthPlatformProvider platform={platform}>
         <AppServices
           i18n={i18n}
-          queryClient={new QueryClient()}
+          queryClient={queryClient}
           apiClient={apiClient}
           deploymentProfile={config.deploymentProfile}
         >
           <RouterProvider router={router} />
         </AppServices>
-      </AuthBoundary>
+      </AuthPlatformProvider>
     </StrictMode>,
   );
 }

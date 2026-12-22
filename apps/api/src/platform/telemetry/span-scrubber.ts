@@ -22,8 +22,8 @@ export function sanitizeEventName(name: string): string {
 
 /**
  * The instrumentation scope is a package name and version. Resource attributes need no scrubbing:
- * `buildResource` takes only config values (the role, `APP_VERSION`, a random instance id and the
- * deployment profile), never request data.
+ * `buildResource` takes only config values (the role, the client, version and commit, a random
+ * instance id and the deployment profile), never request data.
  */
 export function sanitizeScope(scope: InstrumentationScope): InstrumentationScope {
   const name =

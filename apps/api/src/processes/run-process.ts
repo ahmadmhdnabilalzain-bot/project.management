@@ -3,15 +3,17 @@ import type { ModuleSwitches } from '@pm/contracts';
 import type { ProcessConfig } from '../config/process-config.js';
 import type { ConsumerDefinition } from '../platform/events/consumers/define-consumer.js';
 import type { EventLogger } from '../platform/events/observability/ports.js';
+import { watchInstallation } from '../platform/installation/index.js';
+import { reportStartupFailure } from '../platform/logging/startup-failure.js';
 import { assertTelemetryRegistered, shutdownTelemetry } from '../platform/telemetry/index.js';
-import { ConfigValidationError } from '../config/index.js';
+import { readInstallationFromProcess } from '../config/client-folder-config.js';
 import {
   loadRelayConfigFromProcess,
   loadWorkerConfigFromProcess,
 } from '../config/process-config.js';
 import {
   createProcessLogger,
-  failOnUnhandledRejection,
+  failOnUnhandledErrors,
   type RunningProcess,
   stopOnSignals,
 } from './process-runtime.js';
@@ -26,29 +28,49 @@ export type BuildConsumers = (
 
 const WITH_RELAY_FLAG = '--with-relay';
 
-function run(service: 'relay' | 'worker', start: () => Promise<[ProcessConfig, RunningProcess]>) {
-  // Usable before the configuration is read, so that even a refused start logs one JSON line.
-  const boot = createProcessLogger({ logLevel: 'info', version: 'unknown' }, service);
-  failOnUnhandledRejection(boot);
+export interface RunOptions {
+  /** Tests only shorten it; the entry points leave the default. */
+  readonly installationCheckIntervalMs?: number;
+}
+
+function run(
+  service: 'relay' | 'worker',
+  start: () => Promise<[ProcessConfig, RunningProcess]>,
+  { installationCheckIntervalMs }: RunOptions,
+) {
+  // Usable before the configuration is read, for a crash outside the startup chain.
+  failOnUnhandledErrors(
+    createProcessLogger({ logLevel: 'info', ...readInstallationFromProcess() }, service),
+  );
   start()
     .then(([config, running]) => {
-      stopOnSignals(running, {
+      const logger = createProcessLogger(config, service);
+      const stopAsFailed = stopOnSignals(running, {
         timeoutMs: config.shutdownTimeoutMs,
-        logger: createProcessLogger(config, service),
+        logger,
       });
+      if (running.installationCheck !== null) {
+        watchInstallation({
+          check: running.installationCheck,
+          logger,
+          ...(installationCheckIntervalMs === undefined
+            ? {}
+            : { intervalMs: installationCheckIntervalMs }),
+          onRefused: () => {
+            stopAsFailed('INSTALLATION_REFUSED');
+          },
+        });
+      }
     })
     .catch((error: unknown) => {
-      if (error instanceof ConfigValidationError) {
-        boot.fatal({ code: 'CONFIG_INVALID' }, error.message);
-      } else {
-        boot.fatal({ code: 'STARTUP_FAILED', err: error }, 'startup failed');
-      }
+      reportStartupFailure(service, error);
       process.exit(1);
     });
 }
 
 const withTelemetryFlush = (running: RunningProcess): RunningProcess => ({
   healthPort: running.healthPort,
+  installationCheck: running.installationCheck,
   stop: async () => {
     const clean = await running.stop();
     await shutdownTelemetry();
@@ -56,18 +78,23 @@ const withTelemetryFlush = (running: RunningProcess): RunningProcess => ({
   },
 });
 
-export function runRelay(build: BuildConsumers): void {
-  run('relay', async () => {
+export function runRelay(build: BuildConsumers, options: RunOptions = {}): void {
+  const start = async (): Promise<[ProcessConfig, RunningProcess]> => {
     const config = loadRelayConfigFromProcess();
     assertTelemetryRegistered(config);
     const consumers = build(createProcessLogger(config, 'relay'), config.moduleSwitches);
     return [config, withTelemetryFlush(await startRelayProcess(config, consumers))];
-  });
+  };
+  run('relay', start, options);
 }
 
 /** `--with-relay` (demo only) runs the relay loop in the same process (ADR-0013 D11). */
-export function runWorker(build: BuildConsumers, args: readonly string[]): void {
-  run('worker', async () => {
+export function runWorker(
+  build: BuildConsumers,
+  args: readonly string[],
+  options: RunOptions = {},
+): void {
+  const start = async (): Promise<[ProcessConfig, RunningProcess]> => {
     const config = loadWorkerConfigFromProcess({ withRelay: args.includes(WITH_RELAY_FLAG) });
     assertTelemetryRegistered(config);
     const consumers = build(createProcessLogger(config, 'worker'), config.moduleSwitches);
@@ -81,6 +108,8 @@ export function runWorker(build: BuildConsumers, args: readonly string[]): void 
       config,
       withTelemetryFlush({
         healthPort: worker.healthPort,
+        // The relay shares the worker's database, so one check covers both.
+        installationCheck: worker.installationCheck,
         // Unready at once; the relay stops first, so nothing new reaches a closing worker.
         stop: async () => {
           worker.drain();
@@ -90,5 +119,6 @@ export function runWorker(build: BuildConsumers, args: readonly string[]): void 
         },
       }),
     ];
-  });
+  };
+  run('worker', start, options);
 }
