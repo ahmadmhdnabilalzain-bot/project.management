@@ -47,7 +47,8 @@ export const raiseBlockerRequestSchema = z
     /** Required: repeating a request returns the blocker it made (the register's replay safety). */
     clientId: z.uuid(),
     blockedOrgId: z.uuid(),
-    blockingOrgId: z.uuid(),
+    blockingOrgId: z.uuid().optional(),
+    tradeId: z.uuid().optional(),
     reasonCategory: z.enum(BLOCKER_REASON_CATEGORIES),
     titleEn: title.optional(),
     titleAr: title.optional(),
@@ -71,6 +72,16 @@ export const raiseBlockerRequestSchema = z
     error: 'a location or an activity is required',
     path: ['locationId'],
   })
+  .refine(
+    (body) =>
+      body.blockingOrgId !== undefined ||
+      body.tradeId !== undefined ||
+      body.wbsNodeId !== undefined,
+    {
+      error: 'name the company, or a trade or activity to find it by',
+      path: ['blockingOrgId'],
+    },
+  )
   .refine((body) => body.blockedOrgId !== body.blockingOrgId, {
     error: 'an organisation cannot block itself',
     path: ['blockingOrgId'],
@@ -155,6 +166,7 @@ export const raisedBlockerSchema = z.object({
   blockerId: z.uuid(),
   ref: z.string(),
   created: z.boolean(),
+  routing: z.object({ source: z.literal('matrix'), rowId: z.uuid() }).optional(),
 });
 
 const problem = (description: string) => ({
@@ -197,7 +209,7 @@ export const raiseBlockerRoute = defineRoute({
     200: { description: 'The blocker already raised.', schema: raisedBlockerSchema },
     201: { description: 'Raised.', schema: raisedBlockerSchema },
     422: problem(
-      'MONEY_IN_TEXT, REFERENCE_INVALID, BLOCKER_PROXY_REQUIRED, CLIENT_ID_REUSED, IDEMPOTENCY_KEY_REUSED or STAGE_GATE_CLOSED.',
+      'MONEY_IN_TEXT, REFERENCE_INVALID, BLOCKER_PROXY_REQUIRED, BLOCKER_HOLDER_UNRESOLVED, BLOCKER_HOLDER_AMBIGUOUS, CLIENT_ID_REUSED, IDEMPOTENCY_KEY_REUSED or STAGE_GATE_CLOSED.',
     ),
     ...common,
   },

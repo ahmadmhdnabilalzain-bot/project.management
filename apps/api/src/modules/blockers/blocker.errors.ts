@@ -38,3 +38,18 @@ export const clientIdReused = (): DomainError =>
     422,
     'This clientId was already used for a different blocker.',
   );
+
+export const holderUnresolved = (): DomainError =>
+  new DomainError(
+    PROBLEM_CODES.blockerHolderUnresolved,
+    422,
+    'No company is on record for this work. Name the company that holds the blocker.',
+  );
+
+/** Names no company: the matrix may list ones the raiser does not deal with. */
+export const holderAmbiguous = (): DomainError =>
+  new DomainError(
+    PROBLEM_CODES.blockerHolderAmbiguous,
+    422,
+    'Several companies are on record for this work. Name the company that holds the blocker.',
+  );

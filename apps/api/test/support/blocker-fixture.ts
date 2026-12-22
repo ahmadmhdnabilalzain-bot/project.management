@@ -5,6 +5,8 @@ import type { BlockerViewer, RaiseBlocker } from '../../src/modules/blockers/blo
 import { BlockerLifecycleService } from '../../src/modules/blockers/blocker.lifecycle.service.js';
 import { BlockerRepository } from '../../src/modules/blockers/blocker.repository.js';
 import { BlockerService } from '../../src/modules/blockers/blocker.service.js';
+import { ResponsibilityRepository } from '../../src/modules/platform/responsibility/responsibility.repository.js';
+import { ResponsibilityService } from '../../src/modules/platform/responsibility/responsibility.service.js';
 import { BlockerSources } from '../../src/modules/blockers/blockers.port.js';
 import { AuditWriter } from '../../src/platform/audit/audit-writer.js';
 import type { TenantTransaction } from '../../src/platform/database/tenant-transaction.js';
@@ -97,9 +99,17 @@ export async function provisionBlockerFixture(poolMax = 8): Promise<BlockerFixtu
     clock: { now: () => NOW },
     logger: { info: (fields: unknown) => logged.push(fields as Record<string, unknown>) },
   };
+  const holders = new ResponsibilityService({
+    repository: new ResponsibilityRepository(),
+    moneyGuard: shared.moneyGuard,
+    audit: shared.audit,
+    clock: shared.clock,
+    logger: shared.logger,
+  });
   const service = new BlockerService({
     ...shared,
     sources,
+    holders,
     numbering: new NumberingService({ debug: () => undefined }),
   });
   const lifecycle = new BlockerLifecycleService(shared);

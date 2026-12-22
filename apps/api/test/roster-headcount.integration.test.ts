@@ -196,6 +196,109 @@ describe('the deployed headcount', () => {
     expect(counts).toMatchObject({ others: null, total: { deployed: 5 }, incomplete: true });
   });
 
+  describe('a line that one organisation alone holds, or that two share', () => {
+    /** A record-only company with people of its own on each holder. */
+    async function shared(projectId: string, held: readonly (readonly [string, Deployed])[]) {
+      const employerOrgId = await recordOnly(projectId);
+      for (const [holder, cells] of held) {
+        await deploy(projectId, holder, cells, { employerOrgId });
+      }
+      return employerOrgId;
+    }
+
+    it.each([
+      [[2, 2], null, true],
+      [[3, 2], 5, false],
+    ])('shows the pool of one holder, companies of %j, only from five', async (sizes, n, out) => {
+      const { projectId, ids } = await site({ mason: 5 });
+      const [holder = ''] = ids;
+      for (const size of sizes) {
+        await shared(projectId, [[holder, { rigger: size }]]);
+      }
+
+      const counts = await headcount(projectId);
+
+      expect(counts.others).toEqual(n === null ? null : { deployed: n });
+      expect(counts.incomplete).toBe(out);
+    });
+
+    it('answers the same way for one holder and for two with enough besides the largest', async () => {
+      const one = await site({ mason: 5 });
+      for (const size of [4, 4, 2]) {
+        await shared(one.projectId, [[one.ids[0] ?? '', { rigger: size }]]);
+      }
+      const two = await site({ mason: 5 }, { plumber: 5 });
+      const [first = '', second = ''] = two.ids;
+      for (const [holder, size] of [
+        [first, 4],
+        [first, 1],
+        [second, 3],
+        [second, 2],
+      ] as const) {
+        await shared(two.projectId, [[holder, { rigger: size }]]);
+      }
+
+      for (const projectId of [one.projectId, two.projectId]) {
+        const { others, incomplete } = await headcount(projectId);
+        expect({ others, incomplete }).toEqual({ others: { deployed: 10 }, incomplete: false });
+      }
+    });
+
+    it('stops showing the pool when a second holder adds three: never how many joined', async () => {
+      const { projectId, ids } = await site({ mason: 5 }, { plumber: 5 });
+      const [first = '', second = ''] = ids;
+      for (let company = 0; company < 6; company += 1) {
+        await shared(projectId, [[first, { rigger: 4 }]]);
+      }
+      expect(await headcount(projectId)).toMatchObject({
+        others: { deployed: 24 },
+        total: { deployed: 34 },
+        incomplete: false,
+      });
+
+      await shared(projectId, [[second, { rigger: 3 }]]);
+
+      expect(await headcount(projectId)).toMatchObject({
+        others: null,
+        total: { deployed: 10 },
+        incomplete: true,
+      });
+    });
+
+    it.each([
+      [4, false],
+      [5, true],
+    ])('gives a company shared by two holders, %i of the second, a line: %s', async (n, line) => {
+      const { projectId, ids } = await site({ mason: 5 }, { plumber: 5 });
+      const [first = '', second = ''] = ids;
+      const company = await shared(projectId, [
+        [first, { rigger: 10 }],
+        [second, { rigger: n }],
+      ]);
+
+      const counts = await headcount(projectId);
+
+      expect(published(counts, company)?.deployed).toBe(line ? 10 + n : undefined);
+      expect(counts.total.deployed).toBe(line ? 20 + n : 10);
+      expect(counts.incomplete).toBe(!line);
+    });
+
+    it('holds every trade line to the same rule, and "other trades" too', async () => {
+      const { projectId, ids } = await site({ mason: 5 }, { plumber: 5 });
+      const [first = '', second = ''] = ids;
+      // Masons: 12, two of them the second holder's. Steel fixers (6) do not cover that; carpenters do.
+      const company = await shared(projectId, [
+        [first, { mason: 10, steel_fixer: 6, carpenter: 6, rigger: 30 }],
+        [second, { mason: 2, carpenter: 5 }],
+      ]);
+
+      expect(published(await headcount(projectId), company)).toEqual({
+        deployed: 59,
+        trades: { rigger: 30, other: 29 },
+      });
+    });
+  });
+
   it('leaves small companies out, and says so without their number', async () => {
     const { projectId, ids } = await site({ mason: 5 }, { plumber: 3 });
 

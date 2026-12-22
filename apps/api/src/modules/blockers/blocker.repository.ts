@@ -36,7 +36,8 @@ export interface SourceKey {
   readonly sourceRefId: string;
   readonly ownerOrgId: string;
   readonly blockedOrgId: string;
-  readonly blockingOrgId: string;
+  /** Absent when the matrix is to choose: the source then matches whoever holds it. */
+  readonly blockingOrgId?: string | undefined;
 }
 
 export interface BlockerFilter {

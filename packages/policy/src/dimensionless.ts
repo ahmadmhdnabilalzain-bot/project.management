@@ -31,6 +31,10 @@ export const TYPES_WITHOUT_DIMENSIONS = {
     permissions: ['dsr:view', 'project:view', 'project:edit'],
     reason: 'One set of reporting times applies to the whole project.',
   },
+  responsibility_row: {
+    permissions: ['responsibility:view', 'responsibility:edit'],
+    reason: 'The matrix is one table for the whole project, kept across every trade and area.',
+  },
   attendance_headcount: {
     permissions: ['attendance_headcount:view'],
     reason: 'A count of companies and trades across the whole project names no person or area.',

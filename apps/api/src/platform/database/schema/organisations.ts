@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   date,
   foreignKey,
@@ -32,6 +33,8 @@ export const organisations = pgTable(
     trn: text('trn'),
     partyTypes: text('party_types').array().notNull(),
     parentOrgId: uuid('parent_org_id'),
+    /** The host company of the tenant. Set once by the first-administrator command. */
+    tenantOwned: boolean('tenant_owned').notNull().default(false),
     ...actorColumns(),
     ...envelopeColumns(),
   },
@@ -42,6 +45,13 @@ export const organisations = pgTable(
     uniqueIndex('organisations_emirate_licence_unique')
       .on(table.tenantId, table.emirate, table.tradeLicenceNo)
       .where(sql`${table.tradeLicenceNo} is not null and ${table.deletedAt} is null`),
+    check(
+      'organisations_tenant_owned_live',
+      sql`not ${table.tenantOwned} or ${table.deletedAt} is null`,
+    ),
+    uniqueIndex('organisations_one_tenant_owned')
+      .on(table.tenantId)
+      .where(sql`${table.tenantOwned}`),
     index('organisations_tenant_id_idx').on(table.tenantId),
     index('organisations_parent_idx').on(table.tenantId, table.parentOrgId),
     foreignKey({
