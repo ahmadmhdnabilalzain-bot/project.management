@@ -51,6 +51,8 @@ describe('the real schema, before any GRT table exists', () => {
         where n.nspname = 'pm_grants' order by 1`,
     );
     expect(Object.fromEntries(rows.map((row) => [row.proname, row.app]))).toEqual({
+      // The sweeper role alone runs it.
+      attachment_status_of_key: false,
       grant_record_access: true,
       grant_step_reviewer_access: true,
       grt_forbid_identity_change: false,
@@ -317,9 +319,12 @@ describe('the grant functions in the definer registry', () => {
     // anyway, so that the audit event can name who was let in.
     // The removal of a party is a trigger: nobody can call it.
     const returns: Record<string, string> = {
-      'pm_grants.revoke_grants_of_removed_party()': 'trigger',
+      // One status of a file in the caller's own tenant and project; no row.
+      'pm_grants.attachment_status_of_key(text)': 'text',
       'pm_grants.grant_record_access(text, uuid, uuid, text)': 'boolean',
       'pm_grants.revoke_record_access(text, uuid, uuid)': 'boolean',
+      // A trigger: nobody can call it, so it returns no row to anyone.
+      'pm_grants.revoke_grants_of_removed_party()': 'trigger',
       'pm_grants.grant_step_reviewer_access(uuid, text, uuid)':
         'TABLE(o_org_id uuid, o_changed boolean)',
     };

@@ -1,6 +1,6 @@
 import { and, asc, eq, isNull, lt, lte, or } from 'drizzle-orm';
 import type { Database } from '../../../platform/database/database.js';
-import { attachments } from '../../../platform/database/schema/index.js';
+import { attachments, grtAttachments } from '../../../platform/database/schema/index.js';
 
 /** An upload that was never confirmed, as the sweeper sees it. Carries no filename or content. */
 export interface AbandonedUpload {
@@ -9,7 +9,11 @@ export interface AbandonedUpload {
   readonly projectId: string;
   readonly storageKey: string;
   readonly rowVersion: number;
+  /** Which of the two sibling tables holds the row. */
+  readonly table: 'attachments' | 'grt_attachments';
 }
+
+const TABLES = { attachments, grt_attachments: grtAttachments } as const;
 
 /**
  * The sweeper's view of the attachments table. It runs as its own database role
@@ -32,39 +36,53 @@ export class DrizzleAbandonedUploadStore extends AbandonedUploadStore {
     super();
   }
 
-  findAbandoned(createdBefore: Date, now: Date, limit: number): Promise<AbandonedUpload[]> {
-    return this.database.client
-      .select({
-        id: attachments.id,
-        tenantId: attachments.tenantId,
-        projectId: attachments.projectId,
-        storageKey: attachments.storageKey,
-        rowVersion: attachments.rowVersion,
-      })
-      .from(attachments)
-      .where(
-        and(
-          eq(attachments.status, 'pending_upload'),
-          lt(attachments.createdAt, createdBefore),
-          or(isNull(attachments.completionLeaseUntil), lte(attachments.completionLeaseUntil, now)),
-        ),
-      )
-      .orderBy(asc(attachments.createdAt))
-      .limit(limit);
+  /** Both tables, oldest first overall, at most `limit`. */
+  async findAbandoned(createdBefore: Date, now: Date, limit: number): Promise<AbandonedUpload[]> {
+    const found = await Promise.all(
+      (['attachments', 'grt_attachments'] as const).map(async (name) => {
+        const table = TABLES[name];
+        const rows = await this.database.client
+          .select({
+            id: table.id,
+            tenantId: table.tenantId,
+            projectId: table.projectId,
+            storageKey: table.storageKey,
+            rowVersion: table.rowVersion,
+            createdAt: table.createdAt,
+          })
+          .from(table)
+          .where(
+            and(
+              eq(table.status, 'pending_upload'),
+              lt(table.createdAt, createdBefore),
+              or(isNull(table.completionLeaseUntil), lte(table.completionLeaseUntil, now)),
+            ),
+          )
+          .orderBy(asc(table.createdAt))
+          .limit(limit);
+        return rows.map((row) => ({ ...row, table: name }));
+      }),
+    );
+    return found
+      .flat()
+      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+      .slice(0, limit)
+      .map(({ createdAt: _createdAt, ...upload }) => upload);
   }
 
   async markDeleted(upload: AbandonedUpload, now: Date): Promise<boolean> {
     // No RETURNING on purpose: PostgreSQL also checks the SELECT policy against the new row for a
     // RETURNING clause, and a `deleted` row is no longer visible to the sweeper (its policy only
     // shows pending uploads), so the statement would fail. The affected-row count is enough.
+    const table = TABLES[upload.table];
     const result = await this.database.client
-      .update(attachments)
+      .update(table)
       .set({ status: 'deleted', updatedAt: now, rowVersion: upload.rowVersion + 1 })
       .where(
         and(
-          eq(attachments.id, upload.id),
-          eq(attachments.status, 'pending_upload'),
-          eq(attachments.rowVersion, upload.rowVersion),
+          eq(table.id, upload.id),
+          eq(table.status, 'pending_upload'),
+          eq(table.rowVersion, upload.rowVersion),
         ),
       );
     return result.rowCount === 1;

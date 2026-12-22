@@ -14,7 +14,8 @@ describe('columns that hold object storage keys', () => {
           .map((column) => `${getTableName(table)}.${column.name}`),
       );
 
-    // Adding one? Teach `AttachmentRepository.findByStorageKey` (or the sweep) about it first.
-    expect(found).toEqual(['attachments.storage_key']);
+    // Adding one? Teach the sweep about it first: `findByStorageKey` for a readable table,
+    // `findProtectedStatusByStorageKey` for a grant-protected one.
+    expect(found).toEqual(['attachments.storage_key', 'grt_attachments.storage_key']);
   });
 });

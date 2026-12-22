@@ -1,3 +1,4 @@
+import { rowAddress, scopeOfRow } from './attachment.repository.js';
 import { Inject, Injectable } from '@nestjs/common';
 import { AttachmentConcurrentChangeError } from './attachment.errors.js';
 import type { AttachmentRecord } from './attachment.model.js';
@@ -30,8 +31,7 @@ export class AttachmentTransitions {
   ): Promise<AttachmentRecord> {
     assertTransition(attachment.status, to);
     const updated = await this.repository.transition({
-      tenantId: attachment.tenantId,
-      projectId: attachment.projectId,
+      ...rowAddress(attachment),
       id: attachment.id,
       from: attachment.status,
       expectedRowVersion: attachment.rowVersion,
@@ -42,10 +42,7 @@ export class AttachmentTransitions {
     if (updated !== undefined) {
       return updated;
     }
-    const current = await this.repository.findById(
-      { tenantId: attachment.tenantId, projectId: attachment.projectId },
-      attachment.id,
-    );
+    const current = await this.repository.findById(scopeOfRow(attachment), attachment.id);
     if (current?.status === to) {
       return current;
     }

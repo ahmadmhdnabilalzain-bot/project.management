@@ -1,4 +1,15 @@
-import { Body, Controller, Headers, HttpCode, Inject, Param, Req, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Headers,
+  HttpCode,
+  Inject,
+  Param,
+  Query,
+  Req,
+  Res,
+} from '@nestjs/common';
+import { decodeInstantCursor, encodeInstantCursor } from '../../platform/http/instant-cursor.js';
 import { PROBLEM_CODES } from '@pm/contracts';
 import type { ResourceContext } from '@pm/policy';
 import { RequirePermission } from '../../platform/authz/require-permission.decorator.js';
@@ -29,6 +40,10 @@ import {
   type DownloadLinkResponse,
   downloadAttachmentRoute,
   getAttachmentRoute,
+  type AttachmentListResponse,
+  type ListAttachmentsQuery,
+  listAttachmentsQuerySchema,
+  listAttachmentsRoute,
   projectIdParamSchema,
   type UploadSlotResponse,
 } from './attachment.contract.js';
@@ -136,6 +151,8 @@ export class AttachmentController {
         tenantId: caller.tenantId,
         userId: caller.userId,
         projectId,
+        // Binds the company for the protected insert, and ties the key to it.
+        scope: { tenantId: caller.tenantId, projectId, partyOrgId: caller.principal.orgId },
         key,
         fingerprint: fingerprintRequest({
           method: 'POST',
@@ -154,6 +171,25 @@ export class AttachmentController {
       void reply.header('idempotent-replayed', 'true');
     }
     return result.response.body as UploadSlotResponse;
+  }
+
+  @Route(listAttachmentsRoute)
+  @mayViewFiles
+  async list(
+    @Req() request: PrincipalRequest,
+    @Param('projectId', projectPipe) projectId: string,
+    @Query(new ZodValidationPipe(listAttachmentsQuerySchema)) query: ListAttachmentsQuery,
+  ): Promise<AttachmentListResponse> {
+    const { recordType, recordId, limit, cursor } = query;
+    const page = await this.service.listForRecord(
+      toCaller(request, projectId),
+      { recordType, recordId },
+      { limit, after: cursor === undefined ? undefined : decodeInstantCursor(cursor) },
+    );
+    return {
+      items: page.items.map(toAttachmentResponse),
+      nextCursor: page.next === null ? null : encodeInstantCursor(page.next),
+    };
   }
 
   @Route(completeAttachmentRoute)
