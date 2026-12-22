@@ -65,8 +65,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   facility_asset
   feasibility_model
   forecast
-  form_submission
-  form_template
   fx
   green
   grn

@@ -85,6 +85,12 @@ export const PRODUCT_MODULES = {
       'transmittal',
     ],
   },
+  forms: {
+    kind: 'switchable',
+    requires: [],
+    resources: ['form_submission', 'form_template'],
+    recordTypes: ['form_submission'],
+  },
   health: core('Liveness and readiness probes.'),
   'module-switches': core('Tells the web which modules are off.'),
   notifications: core('Platform: every module notifies through it.'),
@@ -101,6 +107,7 @@ export const PRODUCT_MODULES = {
         because:
           'inspections check the drawing revision and the approved submittal, and snags sit on drawing pins (design 04)',
       },
+      { module: 'forms', because: 'inspection checklists are forms (design forms-builder)' },
     ],
     resources: ['itp', 'mir', 'ncr', 'snag', 'wir'],
     recordTypes: ['capa', 'mir', 'ncr', 'snag', 'wir'],
