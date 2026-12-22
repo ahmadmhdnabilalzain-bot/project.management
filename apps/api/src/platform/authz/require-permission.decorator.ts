@@ -26,3 +26,13 @@ export function RequirePermission(
   const requirement: PermissionRequirement = { permission, resolve };
   return SetMetadata(REQUIRE_PERMISSION_KEY, requirement);
 }
+
+export const TAKES_A_COPY_KEY = 'authz:takes-a-copy';
+
+/**
+ * Marks a route that hands out a file or a link under a permission whose name does not say so. A
+ * suspended party's copy is then audited, as for `:download` and `:export`.
+ */
+export function TakesACopy(): MethodDecorator {
+  return SetMetadata(TAKES_A_COPY_KEY, true);
+}

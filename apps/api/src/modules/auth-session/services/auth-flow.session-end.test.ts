@@ -61,6 +61,20 @@ describe('the session a sign-in replaces', () => {
   });
 });
 
+describe('a provider session that two of our sessions share', () => {
+  it('is left alone when a new sign-in replaces one of them', async () => {
+    const h = buildFlowHarness();
+    const other = await signIn(h, { sid: 'kc-shared' });
+    const current = await signIn(h, { sid: 'kc-shared' });
+
+    await signIn(h, { current, sid: 'kc-new' });
+
+    expect(await kind(h, current)).toBe('none');
+    expect(await kind(h, other)).toBe('active');
+    expect(h.idp.endedRefreshTokens).toHaveLength(0);
+  });
+});
+
 describe('a session ended by someone else than its own browser', () => {
   async function two() {
     const h = buildFlowHarness();

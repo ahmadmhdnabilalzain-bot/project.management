@@ -280,3 +280,45 @@ describe('a session on a project route', () => {
     expect((await new Browser(app).request('GET', devicesOf(PROJECT))).statusCode).toBe(401);
   });
 });
+
+/** Each case leaves one row behind that only one filter of the seat read keeps out. */
+describe('rows the seat read leaves out', () => {
+  it.each([
+    ['a deleted participation', `update participants set deleted_at = now() where id = $1`],
+    [
+      'a deleted membership',
+      `update memberships set deleted_at = now()
+       where organisation_id = (select organisation_id from participants where id = $1)`,
+    ],
+  ])('answers 404 after %s', async (_label, statement) => {
+    const person = await seat();
+    const browser = await signedIn(person);
+    expect((await browser.request('GET', devicesOf(PROJECT))).statusCode).toBe(200);
+
+    await run(statement, [person.participantId]);
+
+    expect((await browser.request('GET', devicesOf(PROJECT))).statusCode).toBe(404);
+  });
+
+  it('gives nothing for a role that names a location of another project', async () => {
+    const person = await seat();
+    const browser = await signedIn(person);
+    const location = randomUUID();
+    await run(
+      `insert into location_nodes (id, tenant_id, project_id, node_type, code, name_en, path, depth, created_by, updated_by)
+       values ($1, $2, $3, 'building', 'X1', 'Elsewhere', '/X1', 0, $4, $4)`,
+      [location, TENANT, OTHER_PROJECT, person.userId],
+    );
+    await run(
+      `update project_member_roles set abac_conditions = $1
+       where project_member_id = (select id from project_members where participant_id = $2)`,
+      [JSON.stringify({ locations: [location] }), person.participantId],
+    );
+    const captured = capturePrincipals();
+
+    await browser.request('GET', devicesOf(PROJECT));
+
+    expect(captured.latest().assignments).toEqual([]);
+    captured.restore();
+  });
+});

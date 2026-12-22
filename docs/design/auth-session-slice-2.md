@@ -16,16 +16,16 @@ may carry only the encrypted token.
 
 ## 2. Slices, in order
 
-| PR | Delivers | Needs |
-| --- | --- | --- |
-| 2a-1 Principal | Section 2.1: the session cookie becomes the request principal and scope | #198, #161 |
-| 2b Picker | A project picker; `displayName`, `locale`, permissions. No tenant list or switch (one tenant per installation, RULINGS §13). A person in two organisations chooses one explicitly, kept in the session | 2a-1 |
-| 2c-1 Invitation | Section 4, with a sign-in against a real Keycloak in CI. The invitation and role screens ask for discipline and area, with "whole project" as a visible choice and no default | 2a-1, #162 |
-| 2c-2 First administrator | The one-time, audited operator command | 2c-1 |
-| 2e-1 Token life | Refresh and back-channel logout | 2a-1 |
-| 2a-2 Bearer and revalidation | The mobile bearer path (both credentials refused); periodic revalidation | 2a-1 |
-| 2e-2 Step-up | `idp-events` and step-up | 2e-1 |
-| 2f Operations | Managed key adapter (production cannot start without it), rotation, memory alert, streams | 2e-1 |
+| PR                           | Delivers                                                                                                                                                                                               | Needs      |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- |
+| 2a-1 Principal               | Section 2.1: the session cookie becomes the request principal and scope                                                                                                                                | #198, #161 |
+| 2b Picker                    | A project picker; `displayName`, `locale`, permissions. No tenant list or switch (one tenant per installation, RULINGS §13). A person in two organisations chooses one explicitly, kept in the session | 2a-1       |
+| 2c-1 Invitation              | Section 4, with a sign-in against a real Keycloak in CI. The invitation and role screens ask for discipline and area, with "whole project" as a visible choice and no default                          | 2a-1, #162 |
+| 2c-2 First administrator     | The one-time, audited operator command                                                                                                                                                                 | 2c-1       |
+| 2e-1 Token life              | Refresh and back-channel logout                                                                                                                                                                        | 2a-1       |
+| 2a-2 Bearer and revalidation | The mobile bearer path (both credentials refused); periodic revalidation                                                                                                                               | 2a-1       |
+| 2e-2 Step-up                 | `idp-events` and step-up                                                                                                                                                                               | 2e-1       |
+| 2f Operations                | Managed key adapter (production cannot start without it), rotation, memory alert, streams                                                                                                              | 2e-1       |
 
 The one-tenant guard (section 5) is built by its own slice, outside this plan.
 
@@ -37,17 +37,17 @@ The demo sandboxes are the only place with several tenants: the persona entry cr
 
 **The project comes from the route path** (`/projects/{projectId}/...`). No header or body names it.
 
-Per request, in this order: an `Authorization` header is refused until 2a-2; unsafe methods pass CSRF; the session must be active (one store read and touch); then one transaction bound to the session's tenant runs **one indexed statement** that reads the user, the seat on the project, its participation, the membership of the participation's organisation and the role keys. Nothing is cached, so removal and suspension apply on the next request.
+Per request, in this order: an `Authorization` header is refused until 2a-2; unsafe methods pass CSRF; the session must be active (one store read and touch); then one transaction bound to the session's tenant runs up to **four indexed reads**: the user; the seat with its participation and the membership of the participation's organisation; the role keys; and the paths of the locations the roles name, if any. Nothing is cached, so removal and suspension apply on the next request.
 
-| Caller | Answer |
-| --- | --- |
-| No live user row (removed from the installation) | Session revoked (`user_disabled`), 401 |
-| Seat removed on one project | 404 there; other projects unaffected |
-| Session store or database unreachable | 503; the session is kept |
-| Unknown, malformed or other tenant's project; no seat; no live membership; participation `invited`, `removed`, deleted or record only | 404, identical in every case |
-| Participation `suspended`, read | As the roles allow |
-| Participation `suspended`, write | 403 `FORBIDDEN` |
-| Route that names no project | 403 |
+| Caller                                                                                                                                | Answer                                 |
+| ------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| No live user row (removed from the installation)                                                                                      | Session revoked (`user_disabled`), 401 |
+| Seat removed on one project                                                                                                           | 404 there; other projects unaffected   |
+| Session store or database unreachable                                                                                                 | 503; the session is kept               |
+| Unknown, malformed or other tenant's project; no seat; no live membership; participation `invited`, `removed`, deleted or record only | 404, identical in every case           |
+| Participation `suspended`, read                                                                                                       | As the roles allow                     |
+| Participation `suspended`, write                                                                                                      | 403 `FORBIDDEN`                        |
+| Route that names no project                                                                                                           | 403                                    |
 
 A user has at most one seat on a project (a unique index), so a project route never needs a choice and rights are never merged.
 

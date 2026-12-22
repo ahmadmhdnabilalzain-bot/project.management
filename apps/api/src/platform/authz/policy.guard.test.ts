@@ -14,7 +14,7 @@ import { AuthzModule } from './authz.module.js';
 import { PolicyGuard } from './policy.guard.js';
 import { PRINCIPAL_SOURCE, type PrincipalSource } from './principal-source.js';
 import { Public } from './public.decorator.js';
-import { RequirePermission } from './require-permission.decorator.js';
+import { RequirePermission, TakesACopy } from './require-permission.decorator.js';
 import { getRequestActor, type PrincipalRequest } from './request-principal.js';
 
 const TENANT = 't1';
@@ -280,6 +280,14 @@ describe('a suspended party taking a copy of something', () => {
       return { ok: true };
     }
 
+    // A copy that leaves under a read permission says so on the route.
+    @Get(':id/file')
+    @TakesACopy()
+    @RequirePermission('document:view', resolveRfi)
+    file(): { ok: true } {
+      return { ok: true };
+    }
+
     // Of a module that can be switched off, which `document` cannot.
     @Get(':id/rfi')
     @RequirePermission('rfi:view', resolveRfi)
@@ -307,6 +315,7 @@ describe('a suspended party taking a copy of something', () => {
       tenantId: TENANT,
       orgId: ORG,
       partyType: 'contractor',
+      partyTypeId: 'main_contractor',
       suspended,
       assignments: [{ roleId: 'project_manager', scope: { level: 'project', projectId: PROJECT } }],
     };
@@ -337,6 +346,13 @@ describe('a suspended party taking a copy of something', () => {
 
     expect(response.statusCode, response.body).toBe(HTTP.ok);
     expect(recordSuspendedRead).toHaveBeenCalledWith(expect.anything(), 'document:download');
+  });
+
+  it('is recorded for a route marked as taking a copy under a read permission', async () => {
+    const response = await get('/documents/rfi-1/file', true);
+
+    expect(response.statusCode, response.body).toBe(HTTP.ok);
+    expect(recordSuspendedRead).toHaveBeenCalledWith(expect.anything(), 'document:view');
   });
 
   it.each([

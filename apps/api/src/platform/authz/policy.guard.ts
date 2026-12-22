@@ -18,6 +18,7 @@ import { getRequestPrincipal, type PrincipalRequest, toActor } from './request-p
 import {
   type PermissionRequirement,
   REQUIRE_PERMISSION_KEY,
+  TAKES_A_COPY_KEY,
 } from './require-permission.decorator.js';
 
 export const AUTHZ_OPTIONS = Symbol('AUTHZ_OPTIONS');
@@ -140,7 +141,11 @@ export class PolicyGuard implements CanActivate {
     );
     if (decision.effect === 'allow') {
       // Written before the copy leaves: if it cannot be written, nothing is handed out.
-      if (principal.suspended === true && takesACopy(requirement.permission)) {
+      const marked = this.reflector.get<boolean | undefined>(
+        TAKES_A_COPY_KEY,
+        context.getHandler(),
+      );
+      if (principal.suspended === true && (marked === true || takesACopy(requirement.permission))) {
         await this.source?.recordSuspendedRead(request, requirement.permission);
       }
       request.actor = toActor(principal);

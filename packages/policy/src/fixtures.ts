@@ -28,14 +28,36 @@ export function assignment(roleId: RoleId, extra: Partial<RoleAssignment> = {}):
 export function principal(
   assignments: readonly RoleAssignment[],
   partyType: PartyType = 'contractor',
-  extra: Partial<Principal> = {},
+  extra: Loose<Principal> = {},
 ): Principal {
-  return { userId: 'user-1', tenantId: TENANT, orgId: ORG, partyType, assignments, ...extra };
+  return withoutUndefined<Principal>({
+    userId: 'user-1',
+    tenantId: TENANT,
+    orgId: ORG,
+    partyType,
+    partyTypeId: TYPE_OF_CLASS[partyType],
+    assignments,
+    ...extra,
+  });
 }
+
+/** The type spec 01 3.7 does not narrow, per class. A class without one gets no type. */
+const TYPE_OF_CLASS: Readonly<Partial<Record<PartyType, string>>> = {
+  developer: 'developer',
+  consultant: 'lead_consultant',
+  contractor: 'main_contractor',
+  subcontractor: 'nominated_subcontractor',
+  supplier: 'supplier',
+  verifier: 'commissioning_agent',
+};
 
 type Loose<T> = { [K in keyof T]?: T[K] | undefined };
 
-/** Builds a resource; a key given as `undefined` is removed, to model a missing attribute. */
+/** A key given as `undefined` is removed, to model a missing attribute. */
+const withoutUndefined = <T>(value: Loose<T>): T =>
+  Object.fromEntries(Object.entries(value).filter(([, entry]) => entry !== undefined)) as T;
+
+/** Builds a resource; see `withoutUndefined`. */
 export function resource(extra: Loose<ResourceContext> = {}): ResourceContext {
   const merged: Loose<ResourceContext> = {
     tenantId: TENANT,
@@ -45,9 +67,7 @@ export function resource(extra: Loose<ResourceContext> = {}): ResourceContext {
     locationPath: LOCATION,
     ...extra,
   };
-  return Object.fromEntries(
-    Object.entries(merged).filter(([, value]) => value !== undefined),
-  ) as unknown as ResourceContext;
+  return withoutUndefined<ResourceContext>(merged);
 }
 
 /** Runs `decide` for one principal, permission and resource. */
