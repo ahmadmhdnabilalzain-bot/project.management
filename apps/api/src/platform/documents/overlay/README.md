@@ -44,6 +44,9 @@ M02-3a, printed by the renderer of ADR-0017) over it. Nothing calls it yet; the 
 
 - One reading of the source. qpdf follows the cross-reference, as viewers do, and everything after
   works on its rewrite. What the reviewer sees is what gets stamped.
+- A file that refers to an object it does not hold (a page's drawing, an image, a mark) is
+  refused. The rewrite would drop the reference in silence, so qpdf lists the upload's objects
+  first. An annotation in a state its appearances do not have is refused too, except `Off`.
 - qpdf does not repair: a file it could only read in part is refused. The one warning that loses
   nothing (a page listed twice) passes.
 - The overlay is drawn on the displayed page: after rotation, inside the crop box.
@@ -66,14 +69,15 @@ M02-3a, printed by the renderer of ADR-0017) over it. Nothing calls it yet; the 
 
 ## Processes
 
-The API process starts both, one after the other, so neither needs the right to start the other.
+The calling process starts them one after the other (qpdf twice for an upload: the rewrite,
+then the list of objects), so none needs the right to start another.
 
 | Process | Environment | Reach                                                        | Limits                                                              |
 | ------- | ----------- | ------------------------------------------------------------ | ------------------------------------------------------------------- |
 | qpdf    | empty       | What the API's user can reach: it is not sandboxed further.  | Deadline; address space, output of 256 MiB, CPU seconds (`prlimit`) |
 | Node    | empty       | Node's permission model: its own code to read, nothing else. | Deadline (parent and own thread); resident memory                   |
 
-Defaults: 30 s and 768 MiB for each. qpdf works in a new folder under the temporary directory,
+Defaults: 30 s and 768 MiB for each run. qpdf works in a new folder under the temporary directory,
 removed afterwards; it needs that directory writable (the chart mounts `/tmp`). Folders that a killed
 process left are removed, after an hour, before the next process handles its first file. A result
 larger than 256 MiB is refused.

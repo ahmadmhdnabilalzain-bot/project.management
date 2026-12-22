@@ -69,7 +69,9 @@ function normalAppearance(annotation: PDFDict, subtype: string): PDFRef | undefi
   if (target instanceof PDFDict) {
     const state = annotation.lookupMaybe(name('AS'), PDFName);
     const chosen = state === undefined ? undefined : target.get(state);
-    return chosen instanceof PDFRef ? chosen : undefined;
+    if (chosen instanceof PDFRef) return chosen;
+    // A box that is not ticked often has no drawing for it.
+    if (state === name('Off')) return undefined;
   }
   // No appearance at all. An empty form field shows nothing; anything else would be lost.
   if (subtype === 'Widget' && !hasValue(annotation)) return undefined;
