@@ -322,6 +322,25 @@ describe('the stamp picture', () => {
   });
 });
 
+describe('a stamp picture over the limits', () => {
+  /** What is said about the picture: a second sentence would mean it was unpacked. */
+  function messagesFor(image: Uint8Array): string[] {
+    try {
+      reviewSheetV1.compose(withData({ stamp: { ...SAMPLE_REVIEW_SHEET_EN.stamp, image } }));
+    } catch (error) {
+      return (error as TemplateInputError).issues.map((issue) => issue.message);
+    }
+    return [];
+  }
+
+  it.each([
+    ['whose header claims a huge size', bytes(header(60_000, 60_000), pixels(4, 4), END)],
+    ['that is too large a file', bytes(header(4, 4), new Uint8Array(600 * 1024))],
+  ])('is_not_unpacked_when_it_is_one_%s', (_name, image) => {
+    expect(messagesFor(image)).toEqual([expect.stringMatching(/512 KiB|2000 x 2000/)]);
+  });
+});
+
 describe('the limits of the input', () => {
   const comment = { text: 'Noted.', requiresAction: false };
 

@@ -47,12 +47,19 @@ export function inspectImage(bytes: Uint8Array): ImageInfo | undefined {
   return readPng(bytes, view) ?? readJpeg(bytes, view);
 }
 
-const fits = (side: number): boolean => side > 0 && side <= MAX_IMAGE_SIDE_PX;
+export const fits = (side: number): boolean => side > 0 && side <= MAX_IMAGE_SIDE_PX;
 
 export const rasterImage = z
   .instanceof(Uint8Array, { error: 'An image is given as PNG or JPEG bytes' })
-  .refine((bytes) => bytes.length <= MAX_IMAGE_BYTES, 'Image is larger than 512 KiB')
-  .refine((bytes) => {
-    const info = inspectImage(bytes);
-    return info !== undefined && fits(info.width) && fits(info.height);
-  }, 'Image must be a PNG or JPEG of at most 2000 x 2000 pixels');
+  // Each check stops the rest: a later one may trust what an earlier one established.
+  .refine((bytes) => bytes.length <= MAX_IMAGE_BYTES, {
+    abort: true,
+    error: 'Image is larger than 512 KiB',
+  })
+  .refine(
+    (bytes) => {
+      const info = inspectImage(bytes);
+      return info !== undefined && fits(info.width) && fits(info.height);
+    },
+    { abort: true, error: 'Image must be a PNG or JPEG of at most 2000 x 2000 pixels' },
+  );
