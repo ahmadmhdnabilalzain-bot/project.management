@@ -493,7 +493,7 @@ jobs:
           url: ${{ format('https://github.com/aquasecurity/trivy/releases/download/v{0}/trivy_{0}_Linux-64bit.tar.gz', env.TRIVY_VERSION) }}
           sha256: ${{ env.TRIVY_SHA256 }}
       - name: Install Trivy
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.fetch-trivy.outcome == 'success' }}
         env:
           ARCHIVE: ${{ steps.fetch-trivy.outputs.path }}
         run: |
@@ -501,7 +501,7 @@ jobs:
           mkdir "${RUNNER_TEMP}/trivy"
           tar -xzf "${ARCHIVE}" -C "${RUNNER_TEMP}/trivy" trivy
       - name: Scan (fail on fixable HIGH and CRITICAL)
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.fetch-trivy.outcome == 'success' }}
         run: TRIVY_BIN="${RUNNER_TEMP}/trivy/trivy" scripts/ci/scan_images.sh pm-api:ci pm-web:ci pm-auth-edge:ci pm-keycloak:ci
 
   sbom:

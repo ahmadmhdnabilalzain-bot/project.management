@@ -148,6 +148,7 @@ class ClassifyTests(unittest.TestCase):
 
 class CompositeActionTests(unittest.TestCase):
     def test_a_change_to_a_composite_action_runs_the_jobs_that_use_it(self):
+        self.assertTrue(ci_changes.classify(["scripts/ci/fetch_tool.py"])["helm"])
         flags = ci_changes.classify([".github/actions/fetch-tool/action.yml"])
         self.assertTrue(flags["code"] and flags["helm"])
 

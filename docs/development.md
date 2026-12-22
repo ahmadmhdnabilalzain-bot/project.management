@@ -174,8 +174,10 @@ every workflow fetches them through `.github/actions/fetch-tool`
 (`scripts/ci/fetch_tool.py`):
 
 - the SHA-256 pinned in the workflow is checked on every run, cache hit or not;
-- 403, 429, 408, server and network errors are retried (five attempts, waits of 5 to
-  60 seconds); any other status fails at once, and so does the job;
+- 403, 429, 408, server and network errors and a body shorter than its `Content-Length`
+  are retried (five attempts, waits of 5 to 60 seconds); any other status fails at once,
+  and so does a complete download with the wrong checksum, which is never retried;
+- a cached file with the wrong checksum is reported as a warning and downloaded again;
 - the verified file is cached under tool name, version and checksum. A pull request can
   only write caches that it alone can read, so it cannot change what `main` restores;
 - `compose-images` (images-dev-stack.yml) fetches Trivy before the matrix scans start, so they find it cached.

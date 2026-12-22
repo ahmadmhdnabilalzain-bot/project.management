@@ -295,7 +295,11 @@ class ImageJobTests(unittest.TestCase):
         for number, step in enumerate(steps):
             with self.subTest(step=step.get("name", step.get("uses"))):
                 self.assertNotIn("continue-on-error", step)
-                self.assertEqual(step.get("if"), self.AFTER_BUILD if number > build else None)
+                expected = self.AFTER_BUILD if number > build else None
+                if step.get("name", "").startswith(("Install Trivy", "Scan (")):
+                    # Not run without the tool: the failed fetch is the error to read.
+                    expected = self.AFTER_BUILD.replace(" }}", " && steps.fetch-trivy.outcome == 'success' }}")
+                self.assertEqual(step.get("if"), expected)
         commands = "\n".join(step.get("run", "") for step in steps[build + 1 :])
         for command in ("smoke_images.py", "scan_images.sh", "check_trivyignore.py", "caddy validate"):
             self.assertIn(command, commands)
@@ -321,10 +325,15 @@ class DevStackScanTests(unittest.TestCase):
     def test_it_runs_when_the_images_or_the_scan_change_and_once_a_day(self):
         triggers = workflow("images-dev-stack.yml")[True]
         self.assertRegex(triggers["schedule"][0]["cron"], r"^\d+ \d+ \* \* \*$")
+        inputs = [
+            "infra/docker/docker-compose.yml",
+            ".github/workflows/images-dev-stack.yml",
+            ".github/actions/fetch-tool/**",
+            "scripts/ci/fetch_tool.py",
+        ]
         for event in ("pull_request", "push"):
             paths = triggers[event]["paths"]
-            self.assertIn("infra/docker/docker-compose.yml", paths)
-            self.assertIn(".github/workflows/images-dev-stack.yml", paths)
+            self.assertEqual(paths, inputs, event)
             for path in paths:
                 with self.subTest(path=path):
                     self.assertTrue(list(ROOT.glob(path)), "the filter names a file that does not exist")
@@ -351,7 +360,7 @@ class ToolDownloadTests(unittest.TestCase):
     def test_no_workflow_downloads_a_release_by_itself(self):
         for file, job, step in all_steps():
             with self.subTest(workflow=file, job=job, step=step.get("name")):
-                self.assertNotRegex(step.get("run", ""), r"\b(curl|wget)\b.*https://|releases/download")
+                self.assertNotRegex(step.get("run", ""), r"\b(curl|wget)\b.*https://|releases/download|\bgh\s+release\s+download")
 
     def test_every_fetch_is_pinned_and_has_a_checkout_before_it(self):
         fetches = 0
@@ -368,6 +377,7 @@ class ToolDownloadTests(unittest.TestCase):
                 self.assertEqual(sorted(values), ["name", "sha256", "url", "version"])
                 self.assertRegex(values["sha256"], r"^\$\{\{ env\.\w+_SHA256 \}\}$")
                 self.assertRegex(values["version"], r"^\$\{\{ env\.\w+_VERSION \}\}$")
+                self.assertRegex(values["url"], r"^\$\{\{ format\('https://")
         self.assertGreaterEqual(fetches, 8)
 
     def test_the_matrix_scans_find_trivy_already_cached(self):
@@ -381,10 +391,12 @@ class ToolDownloadTests(unittest.TestCase):
         (verify,) = [s for s in steps if "fetch_tool.py" in s.get("run", "")]
         self.assertNotIn("if", verify)
         self.assertNotIn("continue-on-error", verify)
+        (restore,) = [s for s in steps if s.get("uses", "").startswith("actions/cache/restore@")]
         (save,) = [s for s in steps if s.get("uses", "").startswith("actions/cache/save@")]
         self.assertGreater(steps.index(save), steps.index(verify))
-        self.assertIn("inputs.sha256", save["with"]["key"])
-        self.assertIn("inputs.version", save["with"]["key"])
+        key = "tool-${{ inputs.name }}-${{ inputs.version }}-${{ inputs.sha256 }}"
+        for step in (restore, save):
+            self.assertEqual(step["with"]["key"], key)
 
 
 class RepositoryRuleTests(unittest.TestCase):
