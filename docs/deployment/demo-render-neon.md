@@ -736,6 +736,11 @@ unset in its start command, as for the API), which needs the owner's approval
 first and was listed at **7** per month for 512 MB on <https://render.com/pricing>,
 read **2026-12-21**.
 
+That worker also needs `ATTACHMENT_ORPHAN_SWEEP=off`, or it refuses to start: the demo relies on
+the bucket's lifecycle rule. To run the sweep instead, give it `S3_ENDPOINT`, `S3_REGION`,
+`S3_BUCKET` and its own `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY` (never the API's upload
+pair); it starts as a dry run.
+
 To trim cost, `pm-demo-valkey` could use the `free` Key Value plan (25 MB, not
 persistent) while nothing uses queues yet; the Blueprint keeps `256mb` so BullMQ
 works on day one.

@@ -62,7 +62,7 @@ export interface RelayStore {
   releaseQuarantine(eventId: string): Promise<boolean>;
 }
 
-interface ClaimRecord {
+export interface ClaimRecord {
   id: string;
   seq: string;
   tenant_id: string;
@@ -83,6 +83,11 @@ interface ClaimRecord {
   lease_ms: string;
 }
 
+/** The columns of a {@link ClaimedRow}, as `toClaimedRow` reads them. */
+export const ROW_COLUMNS = `id, seq::text as seq, tenant_id, project_id, event_type, aggregate_type, aggregate_id,
+            aggregate_version::text as aggregate_version, payload, actor_type, actor_id, occurred_at,
+            correlation_id, causation_id, traceparent, tracestate, rule_pack_version`;
+
 const CLAIM_SQL = `
   update outbox_event
      set claimed_by = $1,
@@ -95,9 +100,7 @@ const CLAIM_SQL = `
       order by seq
       limit $3
       for update skip locked)
-  returning id, seq::text as seq, tenant_id, project_id, event_type, aggregate_type, aggregate_id,
-            aggregate_version::text as aggregate_version, payload, actor_type, actor_id, occurred_at,
-            correlation_id, causation_id, traceparent, tracestate, rule_pack_version,
+  returning ${ROW_COLUMNS},
             (extract(epoch from (claim_expires_at - now())) * 1000)::text as lease_ms`;
 
 const QUARANTINE_SQL = `
@@ -179,7 +182,7 @@ export class PgRelayStore implements RelayStore {
   }
 }
 
-function toClaimedRow(record: ClaimRecord): ClaimedRow {
+export function toClaimedRow(record: Omit<ClaimRecord, 'lease_ms'>): ClaimedRow {
   return {
     id: record.id,
     seq: Number(record.seq),
