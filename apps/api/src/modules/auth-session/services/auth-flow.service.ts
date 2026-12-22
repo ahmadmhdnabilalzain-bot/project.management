@@ -1,3 +1,4 @@
+import type { AuthAuditEvent } from '../ports/auth-audit.port.js';
 import { endProviderSession } from './provider-logout.js';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { PROBLEM_CODES, type LoginFailedCode } from '@pm/contracts';
@@ -35,6 +36,7 @@ import { encryptRefreshToken } from './refresh-token-crypto.js';
 import { RateLimitedError } from './rate-limiter.js';
 import type { ActiveSession } from './session-access.service.js';
 import type { SessionService } from './session.service.js';
+import { raiseSession } from './session-raise.js';
 import { keptAcrossStepUp, unmetStepUp } from './step-up-rules.js';
 
 /**
@@ -282,13 +284,21 @@ export class AuthFlowService {
     // Set once the provider has opened a session: every refusal after that must end it, or the
     // next attempt silently reuses the refused account.
     let issuedRefreshToken: string | undefined;
-    // The provider session of a signed-in user whom a refused step-up leaves signed in.
-    let spared: string | null = null;
-    let issuedSid: string | null = null;
+    // Who the provider's new session is for, once its ID token is verified.
+    let issuedFor: { iss: string; sub: string; kcSid: string | null } | null = null;
+    const { stepUp } = tx.data;
+    /** Never ends a provider session that a session of ours lives on. */
+    const inUse = async (): Promise<boolean> => {
+      // Unverified during a step-up: it may be the signed-in person's own, so it is left alone.
+      if (issuedFor === null) return stepUp !== undefined;
+      const { iss, sub, kcSid } = issuedFor;
+      if (kcSid === null) return false;
+      return this.deps.sessions.providerSessionInUse({ iss, sub, kcSid }).catch(() => true);
+    };
     const refuse = async (refusal: LoginFailedCode, why?: string): Promise<CallbackResult> => {
       if (
         issuedRefreshToken !== undefined &&
-        (spared === null || spared !== issuedSid) &&
+        !(await inUse()) &&
         (await this.deps.oidc.endIdpSession(issuedRefreshToken)) === 'failed'
       ) {
         this.deps.log.error(
@@ -298,7 +308,6 @@ export class AuthFlowService {
       }
       return fail(refusal, cookieName, why);
     };
-    const { stepUp } = tx.data;
     const refuseStepUp = async (
       session: SessionRecord | null,
       why: string,
@@ -321,7 +330,6 @@ export class AuthFlowService {
       let raised: SessionRecord | null = null;
       if (stepUp !== undefined && tx.data.replaces !== undefined) {
         raised = await this.deps.sessions.find(tx.data.replaces);
-        spared = raised?.kcSid ?? null;
       }
       const tokens = await this.deps.oidc.exchangeCode({
         code,
@@ -330,7 +338,7 @@ export class AuthFlowService {
       });
       issuedRefreshToken = tokens.refreshToken;
       const claims = await this.deps.oidc.verifyIdToken(tokens.idToken, { nonce: tx.data.nonce });
-      issuedSid = claims.sid;
+      issuedFor = { iss: claims.iss, sub: claims.sub, kcSid: claims.sid };
 
       const identity = await this.deps.identities.findIdentityId(claims.iss, claims.sub);
       const tenants = identity === null ? [] : await this.deps.identities.tenantsFor(identity);
@@ -362,21 +370,6 @@ export class AuthFlowService {
       const seat = raised === null ? { activeTenantId, userId } : keptAcrossStepUp(raised);
       const eventId = randomUUID();
 
-      // Replace first: the browser's old session goes before the new one is written (D1 step 7).
-      // It is remembered from `/login`, because a `SameSite=Strict` cookie does not come back with
-      // the redirect from another site.
-      const replaced = new Set(
-        [
-          tx.data.replaces,
-          input.oldSessionId === undefined ? undefined : sessionHash(input.oldSessionId),
-        ].filter((hash) => hash !== undefined),
-      );
-      // From here the old session goes, and nothing of it is left to spare.
-      spared = null;
-      for (const oldHash of replaced) {
-        await this.replaceSession(oldHash, claims.sid);
-      }
-
       const sessionId = newSessionId();
       const hash = sessionHash(sessionId);
       const dataKey = await this.deps.dataKeys.activeKey();
@@ -404,11 +397,19 @@ export class AuthFlowService {
         ipHash: caller.ipHash,
         refreshTokenEnc: encryptRefreshToken(tokens.refreshToken, dataKey.key, dataKey.kid, hash),
       };
-      const evicted = await this.deps.sessions.create(record, hash);
-
-      await this.deps.audit.record({
+      // What the browser held before. It is remembered from `/login`, because a `SameSite=Strict`
+      // cookie does not come back with the redirect from another site.
+      const replaced = new Set(
+        [
+          tx.data.replaces,
+          input.oldSessionId === undefined ? undefined : sessionHash(input.oldSessionId),
+        ].filter((old) => old !== undefined),
+      );
+      const success: AuthAuditEvent = {
         name: stepUp === undefined ? 'auth.login.success' : 'auth.stepup.success',
         sidHash: sidHashPrefix(hash),
+        sessionHash: hash,
+        eventId,
         iss: claims.iss,
         sub: claims.sub,
         identityId: identity,
@@ -417,7 +418,39 @@ export class AuthFlowService {
         ipHash: caller.ipHash,
         requestId: caller.requestId,
         detail: { acr: claims.acr, eventId },
-      });
+      };
+
+      let evicted: readonly string[];
+      if (raised !== null && tx.data.replaces !== undefined) {
+        const outcome = await raiseSession(this.deps, {
+          replaces: { hash: tx.data.replaces, record: raised },
+          hash,
+          record,
+          success,
+        });
+        if (!outcome.ok) return await refuseStepUp(raised, outcome.why);
+        evicted = outcome.evicted;
+        replaced.delete(tx.data.replaces);
+        if (
+          raised.kcSid !== claims.sid &&
+          !(await this.deps.sessions.providerSessionStillUsed(raised))
+        ) {
+          await endProviderSession(this.deps, tx.data.replaces, raised);
+        }
+        for (const oldHash of replaced) await this.replaceSession(oldHash, claims.sid);
+      } else {
+        // Replace first: the browser's old session goes before the new one is written (D1 step 7).
+        for (const oldHash of replaced) await this.replaceSession(oldHash, claims.sid);
+        evicted = await this.deps.sessions.create(record, hash);
+        const chained = await this.deps.audit.recordEvidence(success);
+        const tenantId = seat.activeTenantId;
+        if (chained && tenantId !== null) {
+          await this.deps.sessions.amend(hash, (current) => ({
+            ...current,
+            authEventTenantId: tenantId,
+          }));
+        }
+      }
       for (const evictedHash of evicted) {
         await this.deps.audit.record({
           name: 'auth.session.revoked',
@@ -459,10 +492,17 @@ export class AuthFlowService {
    * that call must find nothing left to revoke. A missing session is a success.
    */
   async logout(sessionId: string | undefined, caller: CallerContext): Promise<IdpLogoutResult> {
-    const found = sessionId === undefined ? null : await this.deps.sessions.peek(sessionId);
+    let found = sessionId === undefined ? null : await this.deps.sessions.peek(sessionId);
+    if (found !== null) await this.deps.sessions.destroy(found.hash, found.record);
+    // A step-up may be putting a new session in this one's place: signing out ends that too.
+    if (sessionId !== undefined) {
+      for (const next of await this.deps.sessions.successorsOf(sessionHash(sessionId))) {
+        await this.deps.sessions.destroy(next.hash, next.record);
+        found ??= next;
+      }
+    }
     let outcome: IdpLogoutResult = 'already_ended';
     if (found !== null) {
-      await this.deps.sessions.destroy(found.hash, found.record);
       outcome = await this.endIdp(found.hash, found.record, caller);
     }
     await this.deps.audit.record({

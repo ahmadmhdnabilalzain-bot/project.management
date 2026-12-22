@@ -1,6 +1,6 @@
 import { PROBLEM_CODES } from '@pm/contracts';
-import { SetMetadata } from '@nestjs/common';
 import { DomainError } from '../errors/domain-error.js';
+import { markUnlessContradicted, STEP_UP_KEY } from './public-or-step-up.js';
 import type { PrincipalRequest } from './request-principal.js';
 
 /** The authentication levels of the realm, weakest first (ADR-0011 D5). */
@@ -40,7 +40,7 @@ export interface StepUpCheck {
 }
 
 export const STEP_UP_CHECK = Symbol('STEP_UP_CHECK');
-export const STEP_UP_KEY = 'authz:stepUp';
+export { STEP_UP_KEY };
 
 /**
  * A route that needs this level whatever the record says. The guard runs it after the permission
@@ -48,7 +48,7 @@ export const STEP_UP_KEY = 'authz:stepUp';
  * record is asked of `StepUpCheck` in the request that writes.
  */
 export const RequireStepUp = (level: AuthenticationLevel): MethodDecorator =>
-  SetMetadata(STEP_UP_KEY, level);
+  markUnlessContradicted(STEP_UP_KEY, level);
 
 export class StepUpRequiredError extends DomainError {
   constructor(level: AuthenticationLevel) {

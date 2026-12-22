@@ -36,6 +36,10 @@ export const UNAUTHENTICATED_EVENTS: ReadonlySet<AuthEventName> = new Set([
 interface AuthAuditEventFields {
   /** First 8 hex characters of the session hash (never the id), when one exists. */
   readonly sidHash?: string;
+  /** The whole session hash, for the chain: the form signature evidence carries. */
+  readonly sessionHash?: string;
+  /** Names this event: evidence points to it, and the chain entry can be looked up by it. */
+  readonly eventId?: string;
   readonly iss?: string;
   readonly sub?: string;
   readonly identityId?: string;

@@ -204,4 +204,6 @@ export interface StepUpCheck {
 
 - A route may also carry `@RequireStepUp(level)`. The guard runs it after the permission decision, so a caller who may not act learns nothing about step-up.
 - The service call is for a level that depends on the record, such as a signature template. Call it inside the request that writes, and store what it returns with the evidence.
+- `eventId` is the record id of an `auth_event` entry in the audit chain of the tenant acted for. A session whose event is in no chain, or in another tenant's, answers `STEP_UP_REQUIRED`.
+- `sidHash` is the whole session hash, the same form that audit entry hashes.
 - A bearer caller and a request without a session are refused. The server never replays the refused request.

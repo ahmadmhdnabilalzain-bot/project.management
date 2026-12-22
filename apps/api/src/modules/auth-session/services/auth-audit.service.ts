@@ -31,6 +31,12 @@ export class AuthAuditService {
       undefined,
   ) {}
 
+  /** Records an event that evidence will point to. `true` only when it is in the tenant chain. */
+  async recordEvidence(event: AuthAuditEvent): Promise<boolean> {
+    this.sink.record(event);
+    return this.appendToTenantChain(event);
+  }
+
   async record(event: AuthAuditEvent): Promise<void> {
     if (!UNAUTHENTICATED_EVENTS.has(event.name)) {
       this.sink.record(event);
@@ -67,19 +73,21 @@ export class AuthAuditService {
   }
 
   /** Once a tenant is known the event also goes to its audit chain. A failure is reported, never silent. */
-  private async appendToTenantChain(event: AuthAuditEvent): Promise<void> {
+  private async appendToTenantChain(event: AuthAuditEvent): Promise<boolean> {
     if (
       this.chain === undefined ||
       event.tenantId === undefined ||
       event.tenantId === null ||
       !TENANT_CHAIN_EVENTS.has(event.name)
     ) {
-      return;
+      return false;
     }
     try {
       await this.chain.record(event.tenantId, event);
+      return true;
     } catch (error) {
       this.onChainFailure(error, event);
+      return false;
     }
   }
 }

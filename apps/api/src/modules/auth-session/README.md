@@ -70,6 +70,14 @@ person, at least at the level asked, authenticated after the step-up started, an
 session still lives. Otherwise it redirects with `STEP_UP_NOT_SATISFIED` and changes nothing.
 The new session keeps the old one's start and end.
 
+- `services/session-raise.ts` swaps the two sessions: write the successor, append the audit row,
+  take the old session over atomically. An ending of a session also ends its successors
+  (`SessionService.successorsOf`), so a new way to end a session goes through `endHere`,
+  `endRefused` or does the same.
+- `StepUpCheck` accepts only a sign-in whose audit row is in the chain of the tenant acted for.
+  The row is found by `record_type = 'auth_event'` and the event id.
+- `@Public` and `@RequireStepUp` on one handler stop the application at start-up.
+
 - The realm must map its levels (`acr.loa.map`); without it `acr` is `1` and meets nothing.
 - `pm-mfa` cannot be met until the realm has a second-factor flow: a later slice.
 - Trace a refusal by request id: audit `auth.stepup.*`, log `Login callback failed` with `why`.

@@ -2,70 +2,14 @@ import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { sessionHash } from '../domain/ids.js';
 import { buildFlowHarness, type FlowHarness } from '../testing/flow-harness.js';
-
-const caller = { ipHash: 'ip-hash', requestId: 'req-step-up' };
-const tenant = randomUUID();
-
-interface Answer {
-  readonly sub?: string;
-  readonly sid?: string;
-  readonly acr?: string;
-  /** Seconds before the provider answers that the user last authenticated. */
-  readonly authenticatedSecondsAgo?: number;
-}
-
-async function finish(
-  h: FlowHarness,
-  start: Awaited<ReturnType<FlowHarness['flow']['start']>>,
-  answer: Answer,
-) {
-  const url = new URL(start.redirectUrl);
-  const code = h.idp.issueCode({
-    sub: answer.sub ?? 'sub-1',
-    nonce: url.searchParams.get('nonce') ?? '',
-    challenge: url.searchParams.get('code_challenge') ?? '',
-    acr: answer.acr ?? 'pm-password',
-    authTime: Math.floor(h.clock.nowMs / 1000) - (answer.authenticatedSecondsAgo ?? 0),
-    ...(answer.sid === undefined ? {} : { sid: answer.sid }),
-  });
-  return h.flow.callback(
-    {
-      query: { code, state: url.searchParams.get('state') ?? '' },
-      cookies: new Map([[start.txCookie.name, start.txCookie.value]]),
-      oldSessionId: undefined,
-      userAgentLabel: 'Chrome on Windows',
-    },
-    caller,
-  );
-}
-
-async function signedIn(h: FlowHarness) {
-  h.identities.link('sub-1', [tenant]);
-  h.identities.link('sub-2', [tenant]);
-  const start = await h.flow.start({ returnTo: undefined, transactionCookieCount: 0 }, caller);
-  const result = await finish(h, start, { sid: 'kc-1', acr: 'pm-password' });
-  if (!result.ok) throw new Error(result.code);
-  const found = await h.sessions.peek(result.sessionId);
-  if (found === null) throw new Error('no session');
-  // Long enough ago that a signature would ask again.
-  h.clock.nowMs += 600_000;
-  return { sessionId: result.sessionId, ...found };
-}
-
-const startStepUp = (
-  h: FlowHarness,
-  session: Awaited<ReturnType<typeof signedIn>>,
-  acr: 'pm-password' | 'pm-mfa' = 'pm-password',
-) =>
-  h.flow.start(
-    {
-      returnTo: '/sign/1',
-      transactionCookieCount: 0,
-      currentSessionId: session.sessionId,
-      stepUp: { acr, session },
-    },
-    caller,
-  );
+import {
+  type Answer,
+  caller,
+  finish,
+  signedIn,
+  startStepUp,
+  tenant,
+} from '../testing/step-up-flow.js';
 
 const kind = async (h: FlowHarness, id: string) => (await h.sessions.resolve(id)).kind;
 const names = (h: FlowHarness) => h.events.map((event) => event.name);

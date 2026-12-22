@@ -37,6 +37,9 @@ export class StepUpService implements StepUpCheck {
     const ageMs = (this.deps.now ?? Date.now)() - record.authTime;
     if (
       record.authEventId === undefined ||
+      // The event must be in the chain of the tenant acted for.
+      record.activeTenantId === null ||
+      record.authEventTenantId !== record.activeTenantId ||
       !acrSatisfies(record.acr, level.minAcr) ||
       ageMs > level.maxAgeSeconds * 1000
     ) {

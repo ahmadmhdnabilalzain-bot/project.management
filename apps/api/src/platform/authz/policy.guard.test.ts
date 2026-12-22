@@ -12,6 +12,7 @@ import type { ActorContext } from '../../modules/tenancy/domain/actor-context.js
 import { switchesWithOff } from '../../../test/support/module-switches.js';
 import { MODULE_SWITCHES } from '../modules/module-switches.token.js';
 import { AuthorisedInService } from './authorised-in-service.decorator.js';
+import { ACTIVE_MEMBERSHIP } from './active-membership.js';
 import { RequireOwnData } from './require-own-data.decorator.js';
 import { AuthzModule } from './authz.module.js';
 import { PolicyGuard } from './policy.guard.js';
@@ -110,7 +111,18 @@ class RfiController {
   }
 }
 
-@Module({ controllers: [RfiController], providers: [PolicyGuard] })
+@Controller('mine')
+@UseGuards(PolicyGuard)
+class OwnDataController {
+  @Get('sign')
+  @RequireOwnData('notification:view')
+  @RequireStepUp({ minAcr: 'pm-password', maxAgeSeconds: 300 })
+  sign(): { ok: true } {
+    return { ok: true };
+  }
+}
+
+@Module({ controllers: [RfiController, OwnDataController], providers: [PolicyGuard] })
 class TestModule {}
 
 const auditor: Principal = {
@@ -141,6 +153,7 @@ async function start(
       if (token === MODULE_SWITCHES) return switches;
       if (token === PROJECT_STAGE_READER) return stages;
       if (token === STEP_UP_CHECK) return stepUp;
+      if (token === ACTIVE_MEMBERSHIP) return { isActive: () => Promise.resolve(true) };
       return token === getLoggerToken(PolicyGuard.name) ? logs : undefined;
     })
     .compile();
@@ -525,6 +538,16 @@ describe('a suspended party taking a copy of something', () => {
 
 describe('a route that needs a step-up', () => {
   const level = { minAcr: 'pm-password', maxAgeSeconds: 300 } as const;
+
+  it('asks the check on a route of the caller’s own data too', async () => {
+    const require = vi.fn().mockRejectedValue(new StepUpRequiredError(level));
+    const server = await start(auditor, [], undefined, { require });
+
+    const response = await server.inject({ method: 'GET', url: '/mine/sign' });
+
+    expect(response.statusCode).toBe(HTTP.unauthorized);
+    expect(require).toHaveBeenCalledWith(expect.anything(), level);
+  });
 
   it('asks the check for that level, after the permission decision', async () => {
     const require = vi.fn().mockResolvedValue({});
