@@ -1,7 +1,7 @@
 /** The body of every background entrypoint: check, start, then wait for SIGTERM. */
 import type { ModuleSwitches } from '@pm/contracts';
-import { deferredDatabase, type ScopedDatabase } from '../platform/database/deferred-database.js';
-import type { ProcessConfig } from '../config/process-config.js';
+import { type DeferredDatabase, deferredDatabase } from '../platform/database/deferred-database.js';
+import type { ProcessConfig, WorkerConfig } from '../config/process-config.js';
 import type { ConsumerDefinition } from '../platform/events/consumers/define-consumer.js';
 import type { EventLogger } from '../platform/events/observability/ports.js';
 import { watchInstallation } from '../platform/installation/index.js';
@@ -26,7 +26,7 @@ export type BuildConsumers = (
   logger: EventLogger,
   switches: ModuleSwitches,
   /** Bound by the worker once its pool exists. The relay builds definitions and runs none. */
-  database: ScopedDatabase,
+  database: DeferredDatabase,
 ) => readonly ConsumerDefinition[];
 
 const WITH_RELAY_FLAG = '--with-relay';
@@ -92,6 +92,38 @@ export function runRelay(build: BuildConsumers, options: RunOptions = {}): void 
   run('relay', start, options);
 }
 
+/** Builds the consumers, then starts the worker (and the demo's relay) with them. */
+export async function startWorker(
+  config: WorkerConfig,
+  build: BuildConsumers,
+): Promise<RunningProcess> {
+  const database = deferredDatabase();
+  const logger = createProcessLogger(config, 'worker');
+  const consumers = build(logger, config.moduleSwitches, database);
+  if (config.relay === null) {
+    const only = await startWorkerProcess(config, consumers, { database });
+    return only;
+  }
+  // The relay first, so the worker's health routes can report it from their first answer.
+  const relay = await startRelayProcess(config.relay, consumers, { serveHealth: false });
+  const worker = await startWorkerProcess(config, consumers, {
+    companion: relay.probes,
+    database,
+  });
+  return {
+    healthPort: worker.healthPort,
+    // The relay shares the worker's database, so one check covers both.
+    installationCheck: worker.installationCheck,
+    // Unready at once; the relay stops first, so nothing new reaches a closing worker.
+    stop: async () => {
+      worker.drain();
+      const relayClean = await relay.stop();
+      const workerClean = await worker.stop();
+      return relayClean && workerClean;
+    },
+  };
+}
+
 /** `--with-relay` (demo only) runs the relay loop in the same process (ADR-0013 D11). */
 export function runWorker(
   build: BuildConsumers,
@@ -101,34 +133,7 @@ export function runWorker(
   const start = async (): Promise<[ProcessConfig, RunningProcess]> => {
     const config = loadWorkerConfigFromProcess({ withRelay: args.includes(WITH_RELAY_FLAG) });
     assertTelemetryRegistered(config);
-    const database = deferredDatabase();
-    const logger = createProcessLogger(config, 'worker');
-    const consumers = build(logger, config.moduleSwitches, database);
-    if (config.relay === null) {
-      const only = await startWorkerProcess(config, consumers, { database });
-      return [config, withTelemetryFlush(only)];
-    }
-    // The relay first, so the worker's health routes can report it from their first answer.
-    const relay = await startRelayProcess(config.relay, consumers, { serveHealth: false });
-    const worker = await startWorkerProcess(config, consumers, {
-      companion: relay.probes,
-      database,
-    });
-    return [
-      config,
-      withTelemetryFlush({
-        healthPort: worker.healthPort,
-        // The relay shares the worker's database, so one check covers both.
-        installationCheck: worker.installationCheck,
-        // Unready at once; the relay stops first, so nothing new reaches a closing worker.
-        stop: async () => {
-          worker.drain();
-          const relayClean = await relay.stop();
-          const workerClean = await worker.stop();
-          return relayClean && workerClean;
-        },
-      }),
-    ];
+    return [config, withTelemetryFlush(await startWorker(config, build))];
   };
   run('worker', start, options);
 }

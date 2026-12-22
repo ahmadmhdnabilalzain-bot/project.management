@@ -102,15 +102,6 @@ export class BlockerProjectReads {
     return rows.map((row) => row.userId);
   }
 
-  /** The projects the user has a seat on, whichever organisation it is for. */
-  async projectsOf(tx: TenantTransaction, userId: string): Promise<readonly string[]> {
-    const rows = await tx
-      .selectDistinct({ projectId: projectMembers.projectId })
-      .from(projectMembers)
-      .where(and(eq(projectMembers.userId, userId), isNull(projectMembers.deletedAt)));
-    return rows.map((row) => row.projectId);
-  }
-
   async projectName(tx: TenantTransaction, projectId: string): Promise<string> {
     const rows = await tx
       .select({ name: projects.name })
@@ -130,6 +121,18 @@ export class BlockerProjectReads {
           isNull(locationNodes.deletedAt),
         ),
       );
+    return rows[0]?.path ?? null;
+  }
+
+  /**
+   * The path of an existing blocker's place, kept after the location is removed, as
+   * `placesWithin` reads it: whoever sees the blocker there can also move it.
+   */
+  async placePath(tx: TenantTransaction, projectId: string, id: string): Promise<string | null> {
+    const rows = await tx
+      .select({ path: locationNodes.path })
+      .from(locationNodes)
+      .where(and(eq(locationNodes.projectId, projectId), eq(locationNodes.id, id)));
     return rows[0]?.path ?? null;
   }
 

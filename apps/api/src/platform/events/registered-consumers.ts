@@ -1,6 +1,6 @@
 import type { ModuleSwitches } from '@pm/contracts';
 import { notificationConsumers } from '../../modules/notification-sources.js';
-import type { ScopedDatabase } from '../database/deferred-database.js';
+import type { DeferredDatabase } from '../database/deferred-database.js';
 import type { ConsumerDefinition } from './consumers/define-consumer.js';
 import type { EventLogger } from './observability/ports.js';
 
@@ -12,7 +12,7 @@ import type { EventLogger } from './observability/ports.js';
 export function registeredConsumers(
   logger: EventLogger,
   switches: ModuleSwitches,
-  database: ScopedDatabase,
+  database: DeferredDatabase,
 ): readonly ConsumerDefinition[] {
   return [...notificationConsumers(logger, switches, database)];
 }

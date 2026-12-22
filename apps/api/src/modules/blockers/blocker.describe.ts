@@ -1,10 +1,11 @@
-import { ParticipationRepository, type SeatPrincipal } from '../auth-session/index.js';
+import type { SeatPrincipal } from '../auth-session/index.js';
 import type { ScopedDatabase } from '../../platform/database/deferred-database.js';
+import type { EventLogger } from '../../platform/events/observability/ports.js';
 import type { DescribeRecords, RecordPresentation } from '../platform/notifications/ports.js';
 import { BlockerAccess } from './blocker.access.js';
 import type { Blocker } from './blocker.model.js';
 import { BlockerRepository } from './blocker.repository.js';
-import { seatOf } from './blocker.seats.js';
+import { seatReader } from './blocker.seats.js';
 
 const TYPE_LABELS = { en: 'Blocker', ar: 'عائق' } as const;
 
@@ -28,13 +29,16 @@ function presentation(
 
 /**
  * The register's content port for notifications: a blocker is shown to a reader only if their own
- * seat would show it to them now. A record ref names no project, so each project the reader is
- * seated on is asked, in the reader's own scope.
+ * seat would show it to them now. Each ref names the project of its notification, so one call
+ * reads the seat and the scope of those projects only, once each. A ref without one shows nothing.
  */
-export function describeBlockers(database: ScopedDatabase): DescribeRecords {
+export function describeBlockers(
+  database: ScopedDatabase,
+  logger: Pick<EventLogger, 'warn'>,
+): DescribeRecords {
   const repository = new BlockerRepository();
-  const participations = new ParticipationRepository();
   const access = new BlockerAccess(repository);
+  const seatOf = seatReader(logger);
 
   const within = async (
     seat: SeatPrincipal,
@@ -53,17 +57,21 @@ export function describeBlockers(database: ScopedDatabase): DescribeRecords {
     });
 
   return async ({ tenantId, userId, organisationId, locale }, refs) => {
-    const ids = refs.map((ref) => ref.id);
+    const asked = new Map<string, string[]>();
+    for (const { id, projectId } of refs) {
+      if (projectId) asked.set(projectId, [...(asked.get(projectId) ?? []), id]);
+    }
+    const shown = new Map<string, RecordPresentation>();
+    if (asked.size === 0) return shown;
     const seats = await database.withTenant(tenantId, async (tx) => {
-      const held: SeatPrincipal[] = [];
-      for (const projectId of await repository.projectsOf(tx, userId)) {
-        const seat = await seatOf(participations, tx, { tenantId, userId, projectId });
-        if (seat?.principal.orgId === organisationId) held.push(seat);
+      const held: { seat: SeatPrincipal; ids: readonly string[] }[] = [];
+      for (const [projectId, ids] of asked) {
+        const seat = await seatOf(tx, { tenantId, userId, projectId });
+        if (seat?.principal.orgId === organisationId) held.push({ seat, ids });
       }
       return held;
     });
-    const shown = new Map<string, RecordPresentation>();
-    for (const seat of seats) {
+    for (const { seat, ids } of seats) {
       for (const [id, answer] of await within(seat, ids, locale)) shown.set(id, answer);
     }
     return shown;

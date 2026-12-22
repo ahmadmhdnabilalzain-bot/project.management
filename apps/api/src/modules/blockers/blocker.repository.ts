@@ -1,4 +1,5 @@
 import { and, desc, eq, inArray, type SQL, sql } from 'drizzle-orm';
+import { StaleVersionError } from '../../platform/concurrency/index.js';
 import { blockers, blockerUpdates, locationNodes } from '../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { Blocker, BlockerSourceKind, BlockerStatus } from './blocker.model.js';
@@ -266,17 +267,41 @@ export class BlockerRepository extends BlockerProjectReads {
     return rows[0] === undefined ? null : toBlocker(rows[0]);
   }
 
-  /** Applies a life cycle change to a row the caller holds locked. */
+  /**
+   * Applies a life cycle change to the version the caller read. The caller holds the row locked;
+   * the version in the condition still stops a second write should that lock ever go.
+   */
   async change(
     tx: TenantTransaction,
     projectId: string,
-    id: string,
+    held: Pick<Blocker, 'id' | 'rowVersion'>,
     values: BlockerChange,
   ): Promise<void> {
-    await tx
+    const changed = await tx
       .update(blockers)
       .set({ ...values, rowVersion: sql`${blockers.rowVersion} + 1` })
+      .where(
+        and(
+          eq(blockers.projectId, projectId),
+          eq(blockers.id, held.id),
+          eq(blockers.rowVersion, held.rowVersion),
+        ),
+      )
+      .returning({ id: blockers.id });
+    if (changed.length === 0) {
+      const { rowVersion } = await this.findStored(tx, projectId, held.id);
+      throw new StaleVersionError(held.rowVersion, rowVersion);
+    }
+  }
+
+  /** Who raised it. Not part of the model, so it reaches no response. */
+  async raisedBy(tx: TenantTransaction, projectId: string, id: string): Promise<string | null> {
+    const rows = await tx
+      .select({ createdBy: blockers.createdBy })
+      .from(blockers)
       .where(and(eq(blockers.projectId, projectId), eq(blockers.id, id)));
+    if (rows[0] === undefined) throw new Error('A blocker disappeared inside its transaction.');
+    return rows[0].createdBy;
   }
 
   async recordUpdate(

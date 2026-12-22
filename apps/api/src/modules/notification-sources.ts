@@ -1,6 +1,7 @@
 import { Global, Module } from '@nestjs/common';
 import type { ModuleSwitches } from '@pm/contracts';
-import type { ScopedDatabase } from '../platform/database/deferred-database.js';
+import { PinoLogger } from 'nestjs-pino';
+import type { DeferredDatabase, ScopedDatabase } from '../platform/database/deferred-database.js';
 import { Database } from '../platform/database/database.js';
 import type { ConsumerDefinition } from '../platform/events/consumers/define-consumer.js';
 import type { EventLogger } from '../platform/events/observability/ports.js';
@@ -24,20 +25,31 @@ import { workflowStepAssigned } from './platform/notifications/types/workflow-st
 export function notificationSources(
   switches: ModuleSwitches,
   database: ScopedDatabase,
+  logger: Pick<EventLogger, 'warn'>,
 ): NotificationSources {
   return {
     switches,
-    types: createNotificationTypeRegistry([workflowStepAssigned, blockerRaisedNotification]),
-    describers: createRecordDescribers(['blocker'], [['blocker', describeBlockers(database)]]),
+    types: createNotificationTypeRegistry([
+      workflowStepAssigned,
+      blockerRaisedNotification(logger),
+    ]),
+    describers: createRecordDescribers(
+      ['blocker'],
+      [['blocker', describeBlockers(database, logger)]],
+    ),
   };
 }
 
 export function notificationConsumers(
   logger: EventLogger,
   switches: ModuleSwitches,
-  database: ScopedDatabase,
+  database: DeferredDatabase,
 ): readonly ConsumerDefinition[] {
-  return [notificationPlanner({ ...notificationSources(switches, database), logger })];
+  const planner = notificationPlanner({
+    ...notificationSources(switches, database, logger),
+    logger,
+  });
+  return [{ ...planner, lateBound: database } as ConsumerDefinition];
 }
 
 /** Gives the API's feed the same sources the worker's planner has. */
@@ -46,8 +58,15 @@ export function notificationConsumers(
   providers: [
     {
       provide: NOTIFICATION_SOURCES,
-      inject: [MODULE_SWITCHES, Database],
-      useFactory: notificationSources,
+      inject: [MODULE_SWITCHES, Database, PinoLogger],
+      useFactory: (
+        switches: ModuleSwitches,
+        database: Database,
+        logger: PinoLogger,
+      ): NotificationSources => {
+        logger.setContext(NotificationSourcesModule.name);
+        return notificationSources(switches, database, logger);
+      },
     },
   ],
   exports: [NOTIFICATION_SOURCES],

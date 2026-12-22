@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { blockerRaisedNotification } from '../src/modules/blockers/blocker.notifications.js';
 import { describeBlockers } from '../src/modules/blockers/blocker.describe.js';
@@ -16,6 +15,7 @@ import {
 } from './support/blocker-fixture.js';
 import { PROJECT_A1, TENANT_A } from './support/project-structure-fixture.js';
 import { switchesWithOff } from './support/module-switches.js';
+import { seatPerson } from './support/blocker-people.js';
 
 /** A raised blocker is told to the people of the blocking side who may clear it. */
 let f: BlockerFixture;
@@ -30,32 +30,7 @@ afterAll(async () => {
   await f.db.postgres.stop();
 });
 
-/** A user with an account at the company, seated on the project with one role. */
-async function person(company: Company, roleKey: string, conditions: object = {}) {
-  const userId = randomUUID();
-  const sql = (text: string, values: unknown[]) => f.db.adminExec(text, values);
-  await sql(`insert into users (id, tenant_id, display_name) values ($1, $2, 'P')`, [
-    userId,
-    TENANT_A,
-  ]);
-  await sql(`insert into memberships (tenant_id, user_id, organisation_id) values ($1, $2, $3)`, [
-    TENANT_A,
-    userId,
-    company.orgId,
-  ]);
-  const { rows } = await f.db.postgres.adminPool.query<{ id: string }>(
-    `insert into project_members (tenant_id, project_id, user_id, participant_id)
-     select $1, $2, $3, id from participants where project_id = $2 and organisation_id = $4
-     returning id`,
-    [TENANT_A, PROJECT_A1, userId, company.orgId],
-  );
-  await sql(
-    `insert into project_member_roles (tenant_id, project_member_id, role_key, abac_conditions)
-     values ($1, $2, $3, $4)`,
-    [TENANT_A, rows[0]?.id, roleKey, JSON.stringify(conditions)],
-  );
-  return userId;
-}
+const person = (company: Company, roleKey: string) => seatPerson(f, company, [{ roleKey }]);
 
 async function raise(blocking: Company): Promise<string> {
   const { blockerId } = await f.as(main, (tx, viewer) =>
@@ -81,8 +56,11 @@ async function deliver(blockerId: string): Promise<void> {
   if (event === undefined) throw new Error('no event');
   const logger = recordingLogger();
   const consumer = notificationPlanner({
-    types: createNotificationTypeRegistry([blockerRaisedNotification]),
-    describers: createRecordDescribers(['blocker'], [['blocker', describeBlockers(f.db.database)]]),
+    types: createNotificationTypeRegistry([blockerRaisedNotification(logger)]),
+    describers: createRecordDescribers(
+      ['blocker'],
+      [['blocker', describeBlockers(f.db.database, logger)]],
+    ),
     switches: switchesWithOff(),
     logger,
     metrics: new InMemoryEventMetrics(),
@@ -158,11 +136,11 @@ describe('what a reader is shown', () => {
     const lead = await person(blocking, 'project_manager');
     const other = await person(bystander, 'project_manager');
     const blockerId = await raise(blocking);
-    const describe = describeBlockers(f.db.database);
+    const describe = describeBlockers(f.db.database, recordingLogger());
     const ask = async (userId: string, organisationId: string) =>
       (
         await describe({ tenantId: TENANT_A, userId, organisationId, locale: 'en' }, [
-          { type: 'blocker', id: blockerId },
+          { type: 'blocker', id: blockerId, projectId: PROJECT_A1 },
         ])
       ).get(blockerId);
 

@@ -9,6 +9,7 @@ import {
 } from '../platform/events/consumers/consumer-workers.js';
 import {
   type ConsumerDefinition,
+  assertBindable,
   assertNoWorkForDisabledModules,
   createConsumerRegistry,
 } from '../platform/events/consumers/define-consumer.js';
@@ -46,6 +47,7 @@ export async function startWorkerProcess(
 ): Promise<RunningWorker> {
   assertNoWorkForDisabledModules(consumers, config.moduleSwitches);
   assertPoolFits(consumers, config.database.poolMax);
+  assertBindable(consumers, deferred);
   const logger = createProcessLogger(config, 'worker');
   const keys = new StaticVerifyKeys(config.verifyKeys);
   const pool = createPool(config.database, (error) => {

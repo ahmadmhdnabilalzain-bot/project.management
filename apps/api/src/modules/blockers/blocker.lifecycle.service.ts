@@ -80,7 +80,7 @@ export class BlockerLifecycleService {
     const locationPath =
       blocker.locationId === null
         ? null
-        : await repository.locationPath(tx, viewer.projectId, blocker.locationId);
+        : await repository.placePath(tx, viewer.projectId, blocker.locationId);
     const allowed =
       standing.active &&
       onSide(blocker, side, viewer.principal.orgId) &&
@@ -110,7 +110,7 @@ export class BlockerLifecycleService {
     const rule = STEP_RULES[step];
     const at = clock.now();
     const { userId, tenantId } = principal;
-    await repository.change(tx, projectId, blocker.id, {
+    await repository.change(tx, projectId, blocker, {
       ...changesOf(step, blocker, { userId, at, expectedClearDate }),
       status: rule.to,
       updatedBy: userId,
