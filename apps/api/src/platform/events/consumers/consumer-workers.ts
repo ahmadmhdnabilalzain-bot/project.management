@@ -1,4 +1,4 @@
-import { DelayedError, Worker, type Job } from 'bullmq';
+import { DelayedError, Worker, type Job, type WorkerOptions } from 'bullmq';
 import type { Redis } from 'ioredis';
 import { EVENT_ERROR_CODES } from '../errors.js';
 import type { EventLogger } from '../observability/ports.js';
@@ -34,6 +34,8 @@ export interface QueueWorker {
 
 export interface QueueWorkerOptions {
   readonly concurrency: number;
+  /** Stalls after which BullMQ fails a job without running it. Its default (1) when absent. */
+  readonly maxStalledCount?: number;
   readonly backoffStrategy: (attemptsMade: number, type?: string, error?: Error) => number;
 }
 
@@ -45,7 +47,11 @@ export type QueueWorkerFactory = (
 ) => QueueWorker;
 
 /** The production factory: a BullMQ worker over one shared connection (`maxRetriesPerRequest: null`). */
-export function bullmqWorkerFactory(connection: Redis): QueueWorkerFactory {
+export function bullmqWorkerFactory(
+  connection: Redis,
+  /** How fast a dead worker's job is found. BullMQ's defaults unless a test sets them. */
+  timing: Pick<WorkerOptions, 'lockDuration' | 'stalledInterval'> = {},
+): QueueWorkerFactory {
   return (queueName, processor, options) =>
     new Worker(
       queueName,
@@ -62,8 +68,12 @@ export function bullmqWorkerFactory(connection: Redis): QueueWorkerFactory {
         }
       },
       {
+        ...timing,
         connection,
         concurrency: options.concurrency,
+        ...(options.maxStalledCount === undefined
+          ? {}
+          : { maxStalledCount: options.maxStalledCount }),
         settings: { backoffStrategy: options.backoffStrategy },
       },
     );
@@ -77,6 +87,20 @@ export interface ConsumerWorkersDependencies {
   readonly logger: EventLogger;
   readonly random?: () => number;
   readonly retryTiming?: RetryTiming;
+}
+
+/** Stalls that expire no lease: a worker that died before its claim or after its record. */
+const STALL_MARGIN = 5;
+
+/**
+ * An outside-effect job ends through its lease limit, which the processor applies. BullMQ counts
+ * every stall of a job for its whole life and then fails it without calling the processor, so
+ * its limit must lie above that one, or the job row stays `running` for good.
+ */
+function stallLimit(consumer: ConsumerDefinition): Pick<QueueWorkerOptions, 'maxStalledCount'> {
+  return consumer.kind === 'outside-effect'
+    ? { maxStalledCount: consumer.maxExpiredLeases + STALL_MARGIN }
+    : {};
 }
 
 /**
@@ -179,6 +203,7 @@ export class ConsumerWorkers {
       },
       {
         concurrency: consumer.concurrency,
+        ...stallLimit(consumer),
         backoffStrategy: createBackoffStrategy(
           consumer.maxAttempts,
           random,

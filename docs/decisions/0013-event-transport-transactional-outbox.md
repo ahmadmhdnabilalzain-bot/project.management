@@ -673,9 +673,15 @@ consumer kind, `defineOutsideEffectConsumer`. D4 is unchanged for every other co
   lease of a dead worker is still live. Acknowledging then would leave the job running for good. The
   delay spends no attempt.
 - **A job that is not visible is dead-lettered** (`JOB_NOT_FOUND`). The producer committed it with
-  the event, so the cause is a wrong scope or a wrong id.
+  the event, so the cause is a wrong scope or a wrong id. So is a job that can be read but not
+  claimed (`JOB_NOT_CLAIMABLE`). A deleted tenant is acknowledged (`TENANT_GONE`).
+- **Only a permanent failure or an exhausted lease (`LEASE_EXPIRED`) ends a job as failed.** An
+  outage that outlasts the attempts leaves the job queued with its failure code. The event goes to
+  the failed set with the alert of D9, and replaying it resumes the job.
 - **A failed job is final.** Replaying its event (D5) only acknowledges it. The feature creates a
   new job.
+- **BullMQ's stall limit lies above the lease limit** for these consumers. BullMQ fails a job that
+  stalled too often without calling the processor, which would leave the row running.
 
 These consumers appear neither in the inbox nor in its counts. Their outcome metrics, retries and
 dead letters are those of D5 and D9.

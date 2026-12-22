@@ -18,12 +18,19 @@ import {
   runtime,
   startEffectHarness,
 } from './outside-effect-fixtures.js';
-import { signedEnvelopeFor, waitFor } from './support.js';
+import { signedEnvelopeFor, TENANT_A, waitFor } from './support.js';
 
 const TENANT_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+const GONE_TENANT = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 
 beforeAll(startEffectHarness);
 afterAll(() => harness.stop());
+
+const setRow = (id: string, assignments: string) =>
+  harness.fixture.postgres.adminPool.query(
+    `update test_effect_job set ${assignments} where id = $1`,
+    [id],
+  );
 
 describe('an outside-effect delivery', () => {
   it('claims, runs the effect with a stable id, and records the result once', async () => {
@@ -141,9 +148,66 @@ describe('an outside-effect delivery', () => {
     expect(await taker).toBe('applied');
   });
 
+  it.each([
+    ['its row may be read but not updated', "result = 'frozen'"],
+    ['it is running with no lease end', "status = 'running', lease_token = gen_random_uuid()"],
+  ])('dead-letters a job nothing can claim: %s', async (_cause, assignments) => {
+    const { consumer, calls } = effectConsumer(() => Promise.resolve('done'));
+    const job = await newJob(consumer.name);
+    await setRow(job.id, assignments);
+
+    expect(await deliver(consumer, job.envelope)).toBe('HANDLER_NON_RETRYABLE');
+
+    expect(calls).toHaveLength(0);
+    expect(harness.logger.lines.some((line) => line.includes('JOB_NOT_CLAIMABLE'))).toBe(true);
+  });
+
+  it('claims a job that was released between its two looks at the row', async () => {
+    const { consumer } = effectConsumer(() => Promise.resolve('done'));
+    const job = await newJob(consumer.name);
+    await setRow(
+      job.id,
+      "status = 'running', lease_token = gen_random_uuid(), lease_until = now() + interval '1 hour'",
+    );
+    let statements = 0;
+
+    const claim = await harness.fixture.database.withTenant(TENANT_A, (tx) => {
+      const releasedAfterTheFirst = {
+        execute: async (query: Parameters<typeof tx.execute>[0]) => {
+          const result = await tx.execute(query);
+          statements += 1;
+          if (statements === 1) {
+            await setRow(job.id, "status = 'queued', lease_token = null, lease_until = null");
+          }
+          return result;
+        },
+      } as unknown as typeof tx;
+      return consumer.jobs.claim(releasedAfterTheFirst, {
+        jobId: job.id,
+        token: crypto.randomUUID(),
+        leaseMs: 60_000,
+      });
+    });
+
+    expect(claim).toEqual({ status: 'claimed', expiredLeases: 0 });
+  });
+
+  it('acknowledges an event of a tenant that is gone', async () => {
+    const { consumer, calls } = effectConsumer(() => Promise.resolve('done'));
+    const orphan = await signedEnvelopeFor(consumer.name, harness.keys, { tenantId: GONE_TENANT });
+
+    expect(await deliver(consumer, orphan)).toBe('tenant_gone');
+
+    expect(calls).toHaveLength(0);
+  });
+
   it('dead-letters an event whose job it cannot see, such as one of another tenant', async () => {
     const { consumer, calls } = effectConsumer(() => Promise.resolve('done'));
     const job = await newJob(consumer.name);
+    await harness.fixture.postgres.adminPool.query(
+      "insert into tenants (id, name) values ($1, 'Tenant B') on conflict do nothing",
+      [TENANT_B],
+    );
     const foreign = await signedEnvelopeFor(consumer.name, harness.keys, {
       aggregateId: job.id,
       tenantId: TENANT_B,

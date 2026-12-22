@@ -51,16 +51,16 @@ describe('a failing effect', () => {
     expect(calls).toHaveLength(1);
   });
 
-  it('ends the job as failed when the last attempt fails transiently', async () => {
+  it('leaves the job queued when the last attempt fails transiently', async () => {
     const { consumer } = effectConsumer(() => Promise.reject(new Error(CANARY)));
     const job = await newJob(consumer.name);
 
-    await deliver(consumer, job.envelope, { attempt: 2 });
-    expect((await jobRow(job.id)).status).toBe('queued');
     expect(await deliver(consumer, job.envelope, { attempt: 3 })).toBe('HANDLER_RETRYABLE');
+
     expect(await jobRow(job.id)).toMatchObject({
-      status: 'failed',
+      status: 'queued',
       failure_code: 'HANDLER_RETRYABLE',
+      lease_token: null,
     });
   });
 
@@ -159,5 +159,37 @@ describe('through BullMQ', () => {
     const entry = await harness.failedEntry(consumer, job.envelope.eventId);
     expect(entry.reasonCode).toBe('HANDLER_NON_RETRYABLE');
     expect((await jobRow(job.id)).status).toBe('failed');
+  });
+
+  it('dead-letters an outage that outlasts the attempts, and a requeue resumes the job', async () => {
+    let down = true;
+    const { consumer } = effectConsumer(
+      () =>
+        down
+          ? Promise.reject(new EffectFailure('RENDERER_DOWN', { retryable: true }))
+          : Promise.resolve('done'),
+      { maxAttempts: 2 },
+    );
+    const job = await newJob(consumer.name);
+    await harness.startWorkers(consumer);
+
+    await publish(consumer.name, job.envelope);
+    await harness.failedEntry(consumer, job.envelope.eventId);
+    expect(await jobRow(job.id)).toMatchObject({
+      status: 'queued',
+      failure_code: 'RENDERER_DOWN',
+    });
+    expect(
+      harness.logger.lines.some(
+        (line) => line.includes('event dead-lettered') && line.includes(consumer.name),
+      ),
+    ).toBe(true);
+
+    down = false;
+    await harness.dlqFor(consumer).requeue(consumer.name, { eventId: job.envelope.eventId });
+
+    await waitFor('the job to succeed', async () =>
+      (await jobRow(job.id)).status === 'succeeded' ? true : undefined,
+    );
   });
 });

@@ -49,6 +49,8 @@ export async function startEffectHarness(): Promise<void> {
     alter table test_effect_job force row level security;
     create policy tenant_isolation on test_effect_job for all to pm_app
       using (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);
+    create policy frozen_rows on test_effect_job as restrictive for update to pm_app
+      using (result is distinct from 'frozen');
     grant select, update on test_effect_job to pm_app;
   `);
 }

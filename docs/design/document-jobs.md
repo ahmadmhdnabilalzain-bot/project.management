@@ -94,8 +94,10 @@ PDF/A.
 
 ### 2.5 Failure, limits and the signature
 
-- `DocumentRenderError.retryable` decides retry or `failed`. The job keeps the code. A content
-  error keeps its field and code point, never the text (ADR-0017 D8 amendment).
+- `DocumentRenderError.retryable` decides retry or `failed`. A retryable failure never ends the job,
+  also on the last attempt: it stays `queued` and replaying the dead letter resumes it (ADR-0013
+  Amendment 2). The job keeps the code. A content error keeps its field and code point, never the
+  text (ADR-0017 D8 amendment).
 - A sweeper for stuck jobs joins the scheduler of the background services.
 - The per-tenant quotas of D6 are left out: an installation has one tenant, and these jobs follow
   one per review. The page limit stays.

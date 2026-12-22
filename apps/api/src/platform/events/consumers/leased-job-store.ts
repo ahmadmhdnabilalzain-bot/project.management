@@ -16,7 +16,9 @@ export type JobClaim =
   /** Succeeded or failed. */
   | { readonly status: 'finished' }
   /** No such row under this transaction's scope. */
-  | { readonly status: 'missing' };
+  | { readonly status: 'missing' }
+  /** Readable and free, but the claim does not match it: waiting would not help. */
+  | { readonly status: 'unclaimable' };
 
 export type JobEnd =
   | { readonly status: 'succeeded' }
@@ -60,31 +62,43 @@ export function createTableJobStore(table: LeasedJobTable): LeasedJobStore {
   return {
     async claim(tx, { jobId, token, leaseMs }) {
       // One statement: of two claims, the second waits for the row and then no longer matches.
-      const claimed = await tx.execute<{ expired: number }>(sql`
-        update ${table}
-        set ${status} = 'running',
-            ${leaseToken} = ${token},
-            ${leaseUntil} = now() + make_interval(secs => ${leaseMs}::double precision / 1000),
-            ${expiredLeases} = ${expiredLeases} + case when ${status} = 'running' then 1 else 0 end
-        where ${table.id} = ${jobId}
-          and (${status} = 'queued' or (${status} = 'running' and ${leaseUntil} <= now()))
-        returning ${expiredLeases} as expired`);
-      const [taken] = claimed.rows;
-      if (taken !== undefined) {
-        return { status: 'claimed', expiredLeases: taken.expired };
+      const take = async (): Promise<JobClaim | undefined> => {
+        const claimed = await tx.execute<{ expired: number }>(sql`
+          update ${table}
+          set ${status} = 'running',
+              ${leaseToken} = ${token},
+              ${leaseUntil} = now() + make_interval(secs => ${leaseMs}::double precision / 1000),
+              ${expiredLeases} = ${expiredLeases} + case when ${status} = 'running' then 1 else 0 end
+          where ${table.id} = ${jobId}
+            and (${status} = 'queued' or (${status} = 'running' and ${leaseUntil} <= now()))
+          returning ${expiredLeases} as expired`);
+        const [taken] = claimed.rows;
+        return taken && { status: 'claimed', expiredLeases: taken.expired };
+      };
+      /** What the row says about a claim that matched nothing; `undefined` when it looks free. */
+      const refusal = async (): Promise<JobClaim | undefined> => {
+        const current = await tx.execute<{ status: JobStatus; remaining: number | null }>(sql`
+          select ${status} as status,
+                 ceil(extract(epoch from ${leaseUntil} - now()) * 1000)::int as remaining
+          from ${table} where ${table.id} = ${jobId}`);
+        const [row] = current.rows;
+        if (row === undefined) {
+          return { status: 'missing' };
+        }
+        if (row.status === 'succeeded' || row.status === 'failed') {
+          return { status: 'finished' };
+        }
+        const remaining = row.remaining ?? 0;
+        return row.status === 'running' && remaining > 0
+          ? { status: 'held', retryInMs: remaining }
+          : undefined;
+      };
+      const first = (await take()) ?? (await refusal());
+      if (first !== undefined) {
+        return first;
       }
-      const current = await tx.execute<{ status: JobStatus; remaining: number | null }>(sql`
-        select ${status} as status,
-               (extract(epoch from ${leaseUntil} - now()) * 1000)::int as remaining
-        from ${table} where ${table.id} = ${jobId}`);
-      const [row] = current.rows;
-      if (row === undefined) {
-        return { status: 'missing' };
-      }
-      if (row.status === 'succeeded' || row.status === 'failed') {
-        return { status: 'finished' };
-      }
-      return { status: 'held', retryInMs: Math.max(0, row.remaining ?? 0) };
+      // The holder may have released the job between the two statements: try once more.
+      return (await take()) ?? (await refusal()) ?? { status: 'unclaimable' };
     },
 
     async finish(tx, { jobId, token }, end) {

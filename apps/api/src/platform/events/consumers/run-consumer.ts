@@ -81,7 +81,7 @@ export async function runConsumerDelivery(
       clock: runtime.clock,
     });
     const event = checkContract(runtime, consumer, envelope);
-    const outcome = await deliver(runtime, consumer, event, delivery);
+    const outcome = await deliver(runtime, consumer, event);
     metrics.increment(EVENT_METRICS.consumerOutcomesTotal, {
       consumer: consumer.name,
       outcome,
@@ -153,7 +153,6 @@ async function deliver(
   runtime: ConsumerRuntime,
   consumer: ConsumerDefinition,
   event: ConsumedEvent,
-  { attempt }: DeliveryContext,
 ): Promise<DeliveryOutcome> {
   const { envelope } = event;
   const outbox = runtime.outbox ?? new Outbox();
@@ -164,13 +163,7 @@ async function deliver(
       outbox.emit(tx, contract, { ...input, causationId: envelope.eventId });
   return runWithRequestContext({ requestId: envelope.correlationId }, () =>
     consumer.kind === 'outside-effect'
-      ? runOutsideEffect(consumer, {
-          event,
-          transaction,
-          emitIn,
-          attempt,
-          logger: runtime.logger,
-        })
+      ? runOutsideEffect(consumer, { event, transaction, emitIn, logger: runtime.logger })
       : transaction((tx) => applyOnce(consumer, event, tx, emitIn(tx))),
   );
 }

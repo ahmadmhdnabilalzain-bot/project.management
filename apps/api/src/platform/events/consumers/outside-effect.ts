@@ -26,7 +26,11 @@ export interface EffectContext<TInput> {
    * or its lease was taken over, is run again.
    */
   readonly effectId: string;
-  /** Aborted at the timeout. Pass it to every network call. */
+  /**
+   * Aborted at the timeout. The effect MUST honour it, by passing it to every network call. The
+   * delivery fails at the timeout either way, so an effect that ignores the signal keeps running
+   * beside its own retry, and more effects run at once than `concurrency` allows.
+   */
   readonly signal: AbortSignal;
 }
 
