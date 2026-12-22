@@ -1,3 +1,4 @@
+import { MoneyGuard } from '../../../platform/money-guard/money-guard.service.js';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { Outbox } from '../../../platform/events/outbox.js';
@@ -175,6 +176,7 @@ export function build(
   } as unknown as TenantTransaction;
 
   const engine = new WorkflowEngineService({
+    moneyGuard: new MoneyGuard({ warn: () => undefined }),
     logger: { error: () => undefined },
     instances,
     templates,

@@ -80,9 +80,10 @@ function endOfData(bytes: Uint8Array, from: number, entries: Entries): number {
   const filter = entry(entries, '/F', '/Filter');
   if (filter === undefined) {
     const length = plainLength(entries);
-    if (length === undefined) return firstEnd(bytes, from);
-    if (given !== undefined && whole(given) !== length) throw unsafe();
-    return from + length;
+    if (length !== undefined && given !== undefined && whole(given) !== length) throw unsafe();
+    // Bytes that are not packed may hold anything, `EI` included: their end is never searched.
+    if (length === undefined && given === undefined) throw unsafe();
+    return from + (length ?? whole(given));
   }
   if (given !== undefined) return from + whole(given);
   switch (/\/\w+/.exec(filter)?.[0]) {

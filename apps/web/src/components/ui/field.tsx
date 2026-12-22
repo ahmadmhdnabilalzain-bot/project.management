@@ -9,6 +9,8 @@ export interface FieldProps {
   readonly required?: boolean | undefined;
   readonly id?: string | undefined;
   readonly className?: string | undefined;
+  /** For a toolbar: the label names the control for assistive technology and is not drawn. */
+  readonly isLabelHidden?: boolean | undefined;
 }
 
 export interface ControlProps {
@@ -37,6 +39,7 @@ export function Field({
   required,
   id,
   className,
+  isLabelHidden = false,
   children,
 }: FieldProps & { readonly children: (control: ControlProps) => ReactNode }) {
   const generated = useId();
@@ -49,7 +52,10 @@ export function Field({
 
   return (
     <div className={cx('flex flex-col gap-1', className)}>
-      <label htmlFor={controlId} className="text-sm font-medium text-text">
+      <label
+        htmlFor={controlId}
+        className={isLabelHidden ? 'sr-only' : 'text-sm font-medium text-text'}
+      >
         {label}
         {required && (
           <span aria-hidden="true" className="ms-1 text-critical">
@@ -68,7 +74,8 @@ export function Field({
         'aria-invalid': error ? true : undefined,
         required: required ? true : undefined,
       })}
-      <p id={errorId} aria-live="polite" className={error ? 'text-sm text-critical' : undefined}>
+      {/* Out of the flow while empty, so that controls in a row share one bottom edge. */}
+      <p id={errorId} aria-live="polite" className={error ? 'text-sm text-critical' : 'sr-only'}>
         {error}
       </p>
     </div>

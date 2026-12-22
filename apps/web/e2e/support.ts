@@ -31,6 +31,8 @@ export interface ServerOptions {
   readonly disabled?: readonly string[];
   readonly permissions?: readonly string[];
   readonly projects?: readonly (typeof PROJECT)[];
+  /** The signed-in person's name, for pictures. */
+  readonly displayName?: string;
 }
 
 export interface FakeServerState {
@@ -79,7 +81,7 @@ export async function fakeServer(page: Page, options: ServerOptions = {}) {
                 identityId: '0190c7a1-0000-7000-8000-000000000001',
                 activeTenantId: '0190c7a1-0000-7000-8000-000000000002',
                 userId: '0190c7a1-0000-7000-8000-000000000003',
-                displayName: DEV_DISPLAY_NAME,
+                displayName: options.displayName ?? DEV_DISPLAY_NAME,
                 locale: 'en',
                 organisations: companies,
                 organisationId: state.organisationId,
@@ -146,6 +148,26 @@ export async function seriousViolations(page: Page): Promise<string[]> {
   return results.violations
     .filter((v) => v.impact === 'serious' || v.impact === 'critical')
     .map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`);
+}
+
+/**
+ * Controls cut off at a side. Scroll width alone misses this in right-to-left and for open panels.
+ * The navigation row and wide tables scroll on purpose, so they are left out.
+ */
+export async function outsideTheViewport(page: Page): Promise<string[]> {
+  return page.evaluate(() =>
+    [...document.querySelectorAll('button, a, h1, p')]
+      .filter(
+        (element) =>
+          !element.closest('nav, [role="region"]') && element.getClientRects().length > 0,
+      )
+      .filter((element) => {
+        const box = element.getBoundingClientRect();
+        // 1px wide: visually hidden text such as the skip link.
+        return box.width > 1 && (box.left < -0.5 || box.right > window.innerWidth + 0.5);
+      })
+      .map((element) => element.textContent.trim()),
+  );
 }
 
 /**

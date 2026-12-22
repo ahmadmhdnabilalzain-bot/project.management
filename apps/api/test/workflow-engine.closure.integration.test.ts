@@ -399,7 +399,7 @@ describe('a new version that renames the preparing step between two cycles', () 
         instanceId: drafted.state.id,
         stepId: stepByKey(drafted.state, 'review').id,
         outcome: 'rejected',
-        hasText: true,
+        comment: 'Returned for the drawing.',
       }),
     );
     await publishTemplate(

@@ -1,5 +1,6 @@
 /** The contract register: the only public surface of the module (design section 5). */
 export { assertAppointmentCanEnd, type EndingAppointment } from './contract-appointment.js';
+export { ContractDates, type AcceptedExtension } from './contract-dates.service.js';
 export { ContractError, toContractError } from './contract-errors.js';
 export {
   getContractValue,

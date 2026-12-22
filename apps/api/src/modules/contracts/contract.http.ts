@@ -1,10 +1,11 @@
 /** What both contract controllers share: who is asking, and the scope their statements run in. */
 import { PROBLEM_CODES } from '@pm/contracts';
-import type { FastifyRequest } from 'fastify';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 import { getRequestPrincipal, getRequestScope } from '../../platform/authz/index.js';
 import type { RequestScope } from '../../platform/database/scope-transaction.js';
 import { DomainError } from '../../platform/errors/domain-error.js';
 import type { ContractCaller } from './contract-caller.js';
+import type { ContractCommandResult } from './contract.commands.js';
 import { contractNotFound } from './contract-errors.js';
 
 export interface ContractRequest {
@@ -24,4 +25,12 @@ export function contractRequest(request: FastifyRequest, projectId: string): Con
     throw contractNotFound();
   }
   return { caller: { principal, projectId, participantId: scope.participantId }, scope };
+}
+
+/** Writes the stored or the replayed answer of a command. */
+export function send(reply: FastifyReply, { response, replayed }: ContractCommandResult): unknown {
+  reply.status(response.status);
+  reply.headers(response.headers);
+  if (replayed) reply.header('idempotent-replayed', 'true');
+  return response.body;
 }

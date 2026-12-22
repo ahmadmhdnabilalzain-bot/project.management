@@ -21,6 +21,7 @@ export function TextField({
   id,
   className,
   controlClassName,
+  isLabelHidden,
   ...input
 }: TextFieldProps) {
   return (
@@ -31,6 +32,7 @@ export function TextField({
       required={required}
       id={id}
       className={className}
+      isLabelHidden={isLabelHidden}
     >
       {(control) => (
         <input

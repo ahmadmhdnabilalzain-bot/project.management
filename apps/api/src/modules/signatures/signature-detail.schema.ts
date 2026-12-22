@@ -1,3 +1,4 @@
+import type { ChannelFields } from '@pm/signature-core';
 import { sql } from 'drizzle-orm';
 import {
   type AnyPgColumn,
@@ -74,7 +75,7 @@ export const prvSignatureDetail = pgTable(
     ownerOrgId: uuid('owner_org_id').notNull(),
     /** The canonical bytes that were shown, to recompute `snapshotSha256`. */
     snapshot: bytea('snapshot').notNull(),
-    channel: text('channel').notNull(),
+    channel: text('channel').$type<ChannelFields['channel']>().notNull(),
     appVersion: text('app_version').notNull(),
     clientPlatformClass: text('client_platform_class').notNull(),
     browserFamily: text('ua_browser_family').notNull(),

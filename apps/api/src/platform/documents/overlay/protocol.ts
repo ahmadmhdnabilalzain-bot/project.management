@@ -6,7 +6,12 @@ import type { Size } from './placement.js';
 
 export type OverlayWork =
   /** The file that qpdf wrote; the process may read it and nothing else. */
-  | { readonly kind: 'flatten'; readonly rewritten: string }
+  | {
+      readonly kind: 'flatten';
+      readonly rewritten: string;
+      readonly upload: string;
+      readonly xref: string;
+    }
   | { readonly kind: 'frames'; readonly source: Uint8Array }
   | { readonly kind: 'compose'; readonly job: ComposeJob };
 

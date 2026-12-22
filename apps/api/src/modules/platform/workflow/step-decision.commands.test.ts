@@ -126,7 +126,7 @@ describe('the step decision command', () => {
     });
   });
 
-  it.each(['comment', 'formData'])('refuses a body that carries %s', async (field) => {
+  it.each(['formData', 'note'])('refuses a body that carries %s', async (field) => {
     await expect(send({ outcome: 'approved', [field]: 'x' })).rejects.toMatchObject({
       code: PROBLEM_CODES.validationFailed,
     });

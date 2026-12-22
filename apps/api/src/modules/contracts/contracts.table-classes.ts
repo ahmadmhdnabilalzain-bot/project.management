@@ -4,6 +4,7 @@ import type { AreaTableClasses } from '../../platform/database/table-class.js';
 export const tableClasses: AreaTableClasses = {
   contract: 'WSH',
   contract_party: 'WSH',
+  contract_date_entries: 'WSH',
   contract_party_authority: 'CON',
   contract_commercial: 'CON',
 };

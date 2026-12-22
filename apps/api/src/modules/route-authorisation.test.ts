@@ -75,6 +75,12 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
     'ContractCommands.addParty: contract:edit, then ContractRegisterService.writable.',
   'ContractController.removeParty':
     'ContractRegisterService.writable: contract:edit as the active employer, 404 for no contract.',
+  'ContractDateController.ofProject':
+    'contractRequest: any participant of the project reads the completion date, no amount.',
+  'ContractDateController.ofContract':
+    'contractRequest: any participant of the project reads the completion date, no amount.',
+  'ContractDateController.append':
+    'ContractCommands.appendDate: contract:edit, then ContractRegisterService.writable.',
   'ContractMoneyController.value':
     'ContractMoneyService.assertShown: a contracting role and contract:view_value.',
   'ContractMoneyController.setValue':
