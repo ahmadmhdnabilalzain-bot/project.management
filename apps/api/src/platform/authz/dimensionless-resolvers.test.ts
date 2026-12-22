@@ -11,6 +11,8 @@ import { describe, expect, it } from 'vitest';
 const MAY_DECLARE: Readonly<Record<string, string>> = {
   'modules/attendance-headcount/headcount.resource.ts':
     'The headcount is a count of the whole project: it has no discipline and no location.',
+  'modules/site/site.resource.ts':
+    'site settings and weather, read or typed, belong to the whole project',
 };
 
 const SOURCE = fileURLToPath(new URL('../../', import.meta.url));

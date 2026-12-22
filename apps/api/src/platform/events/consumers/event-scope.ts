@@ -34,6 +34,7 @@ export type ConsumerScope = 'project' | 'contract_party';
 export const EVENT_SCOPE_CLASSES: Readonly<Record<string, EventScopeClass>> = {
   'progress.entry_recorded.v1': 'WSH',
   'progress.node_certified.v1': 'WSH',
+  'weather.observed.v1': 'WSH',
   'workflow.closed.v1': 'WSH',
   // Workflow events are emitted for WSH and GRT instances only. The engine emits nothing for a CON
   // instance in slice 1 (R9), so no workflow event type is CON until slice 2 adds `.con` types.

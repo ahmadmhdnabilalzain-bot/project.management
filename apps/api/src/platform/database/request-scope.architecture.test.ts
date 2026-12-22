@@ -42,6 +42,12 @@ const WITH_SCOPE_CALLERS = [
   // Progress: tenant and project of the route, no party binding (its tables are project scoped).
   // Reads the caller's participation and the leaf's attributes for the route guard.
   'modules/progress/progress.scope-loader.ts',
+  // Site: tenant and project of the route. Weather and manual entries add the acting organisation
+  // of the authenticated principal (see below); ingest is a system context with no party binding.
+  'modules/site/site-settings.service.ts',
+  'modules/site/weather/weather-entry.service.ts',
+  'modules/site/weather/weather-ingest.service.ts',
+  'modules/site/weather/weather.service.ts',
   // An event consumer: tenant and project of the verified envelope. No user, so no party binding.
   'platform/events/consumers/run-consumer.ts',
   // The key row commits with the business row of a project table, under the tenant and project of
@@ -69,6 +75,10 @@ const PARTY_BINDING_FILES = [
   'modules/platform/workflow/persistence/row-writers.ts',
   'modules/platform/workflow/persistence/instance-repository.ts',
   'modules/platform/workflow/timer-sweeper.ts',
+  // Manual weather entries belong to one organisation: these bind the principal's, so the row
+  // policies decide which entries it reads and writes. Nothing comes from the request.
+  'modules/site/weather/weather-entry.service.ts',
+  'modules/site/weather/weather.service.ts',
   // The demo roster: the holder of each demo company, derived from its participant rows.
   'modules/roster/demo-seed.ts',
   // Both bind the organisation of the authenticated principal, never one from the request: the
