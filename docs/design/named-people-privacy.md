@@ -15,7 +15,7 @@ with.
 | `attendance_ingest`                            | yes    | WSH                   | worker reference, time, direction | No process reads the person columns |
 | `person_data_key`                              | yes    | TEN                   | opaque subject id, wrapped key    | No name or status. See §6           |
 | `person_record`, `person_document`             | no     | PRV                   | identity and documents            | Holder only                         |
-| `project_person`                               | no     | PRV (design says WSH) | roster                            | Holder only                         |
+| `project_person`                               | no     | PRV                   | roster                            | Holder only                         |
 | `attendance_event`, `_day`, `_review`          | no     | GRT                   | presence                          | Grant guard, §3                     |
 | `person_site_status`, `person_induction_state` | no     | GRT                   | status                            | Grant guard, §3                     |
 
@@ -31,8 +31,8 @@ given and whether or not they are the host.
 column. For a record-only subcontractor the holder is the main contractor, so it reads and
 writes those people as its own (§14), and nobody else does.
 
-`project_person` therefore becomes PRV, not WSH. This changes
-`staff-and-company-documents.md` §2; the roster slice applies it.
+`project_person` is therefore PRV, not WSH (accepted by the leader, 2026-12-22);
+`staff-and-company-documents.md` says the same.
 
 ## 3. The granted tables
 
