@@ -28,6 +28,8 @@ const PUBLIC_ROUTES: Readonly<Record<string, string>> = {
   'BackchannelLogoutController.backchannelLogout':
     'The identity provider calls it: the signed logout token is the authority.',
   'AuthController.login': 'Starts sign-in, so there is no principal yet; rate limited.',
+  'AuthController.stepUp':
+    "Raises the caller's own session; requires an active one itself; rate limited.",
   'AuthController.callback':
     'The identity provider returns here; checked against the single-use login transaction.',
   'AuthController.getSession': "Reports the caller's own session; checks the cookie itself.",
@@ -141,8 +143,13 @@ describe('route authorisation', () => {
  * appears here, after checking that its family in `stage-gate.ts` is right, or needs no gate.
  */
 const STAGE_GATED_ROUTES: readonly string[] = [
-  // Blockers are site records.
+  // Blockers are site records: raising one and every step of its life cycle.
+  'BlockerController.acknowledge',
+  'BlockerController.confirm',
+  'BlockerController.escalate',
   'BlockerController.raise',
+  'BlockerController.reopen',
+  'BlockerController.resolve',
   // Progress is a site record: from construction, or from early works.
   'ProgressController.record',
   'ProgressController.verify',

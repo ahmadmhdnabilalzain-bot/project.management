@@ -6,6 +6,7 @@ const root = (path: string) => readFileSync(new URL(`../../../${path}`, import.m
 interface Realm {
   readonly revokeRefreshToken?: boolean;
   readonly refreshTokenMaxReuse?: number;
+  readonly attributes?: Record<string, string>;
   readonly clients: { clientId: string; attributes?: Record<string, string> }[];
 }
 
@@ -19,6 +20,14 @@ describe.each([
   it('rotates refresh tokens and detects a spent one (D-02)', () => {
     expect(realm.revokeRefreshToken).toBe(true);
     expect(realm.refreshTokenMaxReuse).toBe(0);
+  });
+
+  // Without the map the provider reports `acr` as "1", and no step-up could ever be met.
+  it('names the authentication levels that step-up compares (ADR-0011 D5)', () => {
+    expect(JSON.parse(realm.attributes?.['acr.loa.map'] ?? '{}')).toEqual({
+      'pm-password': 1,
+      'pm-mfa': 2,
+    });
   });
 
   it('posts back-channel logout for the session to the API (ADR-0011 D6)', () => {

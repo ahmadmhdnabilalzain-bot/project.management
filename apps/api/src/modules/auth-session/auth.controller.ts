@@ -7,6 +7,7 @@ import {
   revokeOtherSessionsRoute,
   revokeSessionRoute,
   sessionRoute,
+  stepUpRoute,
   type LoginFailedCode,
   type LogoutResponse,
   type RevokeSessionsResponse,
@@ -16,6 +17,8 @@ import {
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { Public } from '../../platform/authz/public.decorator.js';
+import { RequestValidationError } from '../../platform/errors/request-validation.error.js';
+import { ACR_LEVELS } from '../../platform/authz/step-up.js';
 import { Route } from '../../platform/http/route.decorator.js';
 import {
   clearedSessionCookie,
@@ -41,6 +44,10 @@ import { SessionAccessService } from './services/session-access.service.js';
 import { SessionService } from './services/session.service.js';
 
 const loginQuery = z.object({ return_to: z.string().max(4096).optional() });
+const stepUpQuery = z.object({
+  acr: z.enum(ACR_LEVELS),
+  return_to: z.string().max(4096).optional(),
+});
 const callbackQuery = z.object({
   code: z.string().max(4096).optional(),
   state: z.string().max(512).optional(),
@@ -86,6 +93,40 @@ export class AuthController {
             returnTo: query.success ? query.data.return_to : undefined,
             transactionCookieCount: countTransactionCookies(cookies),
             currentSessionId: cookies.get(SESSION_COOKIE),
+          },
+          caller,
+        ),
+      reply,
+    );
+    noStore(reply);
+    void reply
+      .header('set-cookie', transactionCookie(start.txCookie.name, start.txCookie.value))
+      .redirect(start.redirectUrl, 302);
+  }
+
+  @Public()
+  @Route(stepUpRoute)
+  async stepUp(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<void> {
+    const caller = this.checks.callerOf(request);
+    await this.requireNavigation(request, caller);
+    const cookies = parseCookieHeader(request.headers.cookie);
+    const sid = cookies.get(SESSION_COOKIE);
+    await this.checks.limit('stepUp', caller, request, sid, reply);
+    const query = stepUpQuery.safeParse(request.query);
+    if (!query.success) {
+      throw new RequestValidationError([{ path: 'acr', message: 'Unknown authentication level.' }]);
+    }
+    const session = await this.access.requireActive(sid, caller);
+    const start = await this.guardBusy(
+      () =>
+        this.flow.start(
+          {
+            returnTo: query.data.return_to,
+            transactionCookieCount: countTransactionCookies(cookies),
+            stepUp: { acr: query.data.acr, session },
           },
           caller,
         ),

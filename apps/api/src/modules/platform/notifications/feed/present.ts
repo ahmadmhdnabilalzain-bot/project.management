@@ -2,7 +2,12 @@ import type { ModuleSwitches } from '@pm/contracts';
 import type { EventLogger } from '../../../../platform/events/observability/ports.js';
 import type { NotificationType, NotificationTypeRegistry } from '../domain/notification-type.js';
 import type { StoredNotification } from '../persistence/feed.repository.js';
-import type { NotificationViewer, RecordDescribers, RecordPresentation } from '../ports.js';
+import type {
+  NotificationRecordRef,
+  NotificationViewer,
+  RecordDescribers,
+  RecordPresentation,
+} from '../ports.js';
 
 /** One entry of the feed, with the record as it is now. */
 export interface FeedItem {
@@ -33,17 +38,14 @@ async function describeRecords(
   { describers, logger }: PresentDependencies,
   viewer: NotificationViewer,
   recordType: string,
-  ids: readonly string[],
+  refs: readonly NotificationRecordRef[],
 ): Promise<ReadonlyMap<string, RecordPresentation | null>> {
   const describe = describers.get(recordType);
   if (describe === undefined) {
     return new Map();
   }
   try {
-    return await describe(
-      viewer,
-      ids.map((id) => ({ type: recordType, id })),
-    );
+    return await describe(viewer, refs);
   } catch (error) {
     // Fail closed. The error's message could quote the record, so only its name is logged.
     logger.warn(
@@ -68,14 +70,21 @@ async function visibleRecords(
   const found = new Map<string, RecordPresentation>();
   for (const recordType of new Set(rows.map((row) => row.recordType))) {
     const ofType = rows.filter((row) => row.recordType === recordType);
-    const ids = [...new Set(ofType.map((row) => row.recordId))];
+    const refs = [
+      ...new Map(
+        ofType.map((row) => [
+          row.recordId,
+          { type: recordType, id: row.recordId, projectId: row.projectId },
+        ]),
+      ).values(),
+    ];
     if (!deps.switches.isRecordTypeEnabled(recordType)) {
       continue;
     }
-    for (let from = 0; from < ids.length; from += DESCRIBE_BATCH) {
-      const batch = ids.slice(from, from + DESCRIBE_BATCH);
+    for (let from = 0; from < refs.length; from += DESCRIBE_BATCH) {
+      const batch = refs.slice(from, from + DESCRIBE_BATCH);
       const answers = await describeRecords(deps, viewer, recordType, batch);
-      for (const id of batch) {
+      for (const { id } of batch) {
         const answer = answers.get(id);
         if (answer) found.set(`${recordType}:${id}`, answer);
       }

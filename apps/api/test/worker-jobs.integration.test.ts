@@ -57,7 +57,7 @@ describe('a stopping worker process', () => {
       },
       { withRelay: false },
     );
-    const worker = await startWorkerProcess(config, [], undefined, [job]);
+    const worker = await startWorkerProcess(config, [], { jobDefinitions: [job] });
     await waitFor('the run', () => (runs > 0 ? true : undefined));
 
     await expect(worker.stop()).resolves.toBe(true);
