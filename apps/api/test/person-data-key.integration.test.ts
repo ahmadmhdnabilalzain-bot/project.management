@@ -269,6 +269,39 @@ describe('person data keys on Postgres', () => {
       expect(await rowCount('destroyed_at is null')).toBe(0);
     });
 
+    it('destroys a live earlier key when the person has no current one', async () => {
+      // The state a swallowed failure could leave: retired, with no successor. Erasure must not rely
+      // on there being a current row.
+      const store = new DrizzlePersonDataKeyStore();
+      const first = await database.withTenant(TENANT_A, (tx) => keys.forSubject(tx, PERSON_1));
+      await database.withTenant(TENANT_A, (tx) => store.retireCurrent(tx, PERSON_1, first.keyId));
+
+      const result = await database.withTenant(TENANT_A, (tx) => store.destroy(tx, PERSON_1));
+
+      expect(result).toEqual({ outcome: 'destroyed', keyIds: [first.keyId] });
+      expect(await rowCount('wrapped_key is not null')).toBe(0);
+      expect(await rowCount('is_current and destroyed_at is not null')).toBe(1);
+      const read = database.withTenant(TENANT_A, (tx) => keys.byKeyId(tx, first.keyId, PERSON_1));
+      expect(await failureMessage(read)).toContain('destroyed');
+    });
+
+    it('keeps the current key when a rotation fails to wrap and the caller commits anyway', async () => {
+      const first = await database.withTenant(TENANT_A, (tx) => keys.forSubject(tx, PERSON_1));
+      const port = new DevelopmentKeyPort(new Uint8Array(32).fill(5));
+      vi.spyOn(port, 'wrapDataKey').mockRejectedValue(new Error('key service is down'));
+      const failing = new PersonDataKeys(port, new DrizzlePersonDataKeyStore(), quiet);
+
+      await database.withTenant(TENANT_A, async (tx) => {
+        await expect(failing.rotate(tx, PERSON_1)).rejects.toThrow('key service is down');
+      });
+
+      expect(await rowCount(`is_current and key_id = '${first.keyId}'`)).toBe(1);
+      expect(await database.withTenant(TENANT_A, (tx) => keys.destroy(tx, PERSON_1))).toBe(
+        'destroyed',
+      );
+      expect(await rowCount('wrapped_key is not null')).toBe(0);
+    });
+
     it('leaves another person untouched', async () => {
       const stored = await database.withTenant(TENANT_A, (tx) =>
         encryption.encryptText(tx, { subjectId: PERSON_2, text: SECRET, binding: BINDING }),
