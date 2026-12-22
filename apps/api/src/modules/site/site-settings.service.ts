@@ -22,8 +22,6 @@ export interface SiteCaller {
   readonly userId: string;
   /** The organisation the caller acts for. */
   readonly orgId: string;
-  /** Holds the host's administrator role. */
-  readonly administrator?: boolean;
 }
 
 /** The rules that span two settings, checked on the result of a change. */
@@ -67,7 +65,7 @@ export class SiteSettingsService {
         await this.assertProject(tx, projectId);
         const { mainContractor, clientSide } = await assertMayWrite(tx, projectId, caller.orgId);
         // The reporter list decides who may record the site's facts: not every party's to set.
-        const maySetReporters = mainContractor || clientSide || caller.administrator === true;
+        const maySetReporters = mainContractor || clientSide;
         if (patch.requiredReporterOrgIds !== undefined && !maySetReporters) {
           throw new ReporterListForbiddenError();
         }

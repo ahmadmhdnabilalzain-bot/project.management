@@ -18,7 +18,7 @@ export const headcountSchema = z.strictObject({
       trades: z.array(z.strictObject({ tradeCode: z.string().nullable(), deployed: count })),
     }),
   ),
-  /** The companies under the threshold together, when they reach it. */
+  /** The companies without a line of their own, together, when that may be published. */
   others: z.strictObject({ deployed: count }).nullable(),
   total: z.strictObject({ deployed: z.number().int().nonnegative() }),
   /** People are left out of the total; their number is never given. */

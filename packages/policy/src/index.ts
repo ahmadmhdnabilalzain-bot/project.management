@@ -1,5 +1,15 @@
 export { decide } from './decide.js';
 export { heldPermissions } from './held-permissions.js';
+export {
+  COMPANY_ROLE_IDS,
+  isCompanyRole,
+  companyRolesFor,
+  decideCompany,
+  heldCompanyPermissions,
+  HOST_ONLY_COMPANY_ROLES,
+  type CompanyRoleId,
+  type CompanySeat,
+} from './company-roles.js';
 export { TYPES_WITHOUT_DIMENSIONS, type DimensionlessType } from './dimensionless.js';
 export {
   decideOwnData,
@@ -7,6 +17,12 @@ export {
   type OwnDataInput,
   type OwnDataPermission,
 } from './decide-own-data.js';
+export {
+  decideReference,
+  REFERENCE_PERMISSIONS,
+  type ReferenceInput,
+  type ReferencePermission,
+} from './decide-reference.js';
 export {
   BASELINE_PERMISSIONS,
   PARTY_CEILING_RESOURCES,
