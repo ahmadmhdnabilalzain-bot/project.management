@@ -4,6 +4,12 @@ import {
   attendanceEnvShape,
   toAttendanceConfig,
 } from './attendance-config.js';
+import { blankToUndefined } from './env-values.js';
+import {
+  type InstallationIdentity,
+  installationEnvShape,
+  toInstallation,
+} from './installation-config.js';
 import { checkCryptoEnv, cryptoEnvShape, toCryptoConfig } from './crypto-config.js';
 import { checkTelemetryEnv, telemetryEnvShape, toTelemetryConfig } from './telemetry-config.js';
 
@@ -57,8 +63,7 @@ export const DEPLOYMENT_PROFILES = ['local', 'demo', 'production'] as const;
 export type DeploymentProfile = (typeof DEPLOYMENT_PROFILES)[number];
 
 /** An optional variable: unset and blank both mean "not configured", anything else is validated. */
-export const blankToUndefined = (value: unknown) =>
-  typeof value === 'string' && value.trim() === '' ? undefined : value;
+export { blankToUndefined };
 const optionalText = z.preprocess(blankToUndefined, z.string().min(1).optional());
 
 const baseEnvSchema = z.object({
@@ -73,7 +78,7 @@ const baseEnvSchema = z.object({
   SECURITY_LOG_CLIENT_IP: z.preprocess(blankToUndefined, z.enum(['true', 'false']).optional()),
   ...telemetryEnvShape,
   ...cryptoEnvShape,
-  APP_VERSION: z.string().min(1).default('0.0.0-dev'),
+  ...installationEnvShape,
   /**
    * Defaults to `local` under NODE_ENV=test and to `production` otherwise (see `effectiveProfile`):
    * a deployment that forgets to set it gets the strict rules, never the dev shortcuts.
@@ -309,9 +314,8 @@ export interface AttachmentConfig {
 }
 
 /** Typed, immutable configuration handed to the rest of the application. */
-export interface AppConfig {
+export interface AppConfig extends InstallationIdentity {
   readonly serviceName: 'api';
-  readonly version: string;
   readonly nodeEnv: Env['NODE_ENV'];
   readonly isProduction: boolean;
   /** `local`, `demo` (synthetic data only) or `production`. */
@@ -396,7 +400,7 @@ export function toAppConfig(env: Env): AppConfig {
   const isProduction = env.NODE_ENV === 'production';
   return {
     serviceName: 'api',
-    version: env.APP_VERSION,
+    ...toInstallation(env),
     nodeEnv: env.NODE_ENV,
     isProduction,
     deploymentProfile: effectiveProfile(env),

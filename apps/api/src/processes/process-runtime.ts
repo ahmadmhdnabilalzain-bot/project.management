@@ -5,6 +5,7 @@
 import { Redis } from 'ioredis';
 import { type DestinationStream, type Logger, type LoggerOptions, pino } from 'pino';
 import type { ProcessConfig } from '../config/process-config.js';
+import { logBase } from '../platform/logging/log-base.js';
 import { sanitizeSerializedError, scrubLogObject } from '../platform/logging/sensitive-data.js';
 
 /** `scheme://user:password@host`: the shared redactor does not cover credentials inside a URL. */
@@ -26,14 +27,14 @@ function withoutUrlCredentials(value: unknown): unknown {
 }
 
 export function createProcessLogger(
-  config: Pick<ProcessConfig, 'logLevel' | 'version'>,
+  config: Pick<ProcessConfig, 'logLevel' | 'client' | 'version' | 'commit'>,
   service: 'relay' | 'worker',
   destination?: DestinationStream,
 ): Logger {
   const options: LoggerOptions = {
     level: config.logLevel,
     messageKey: 'message',
-    base: { service, version: config.version },
+    base: logBase(service, config),
     timestamp: () => `,"timestamp":"${new Date().toISOString()}"`,
     formatters: {
       level: (label) => ({ level: label }),

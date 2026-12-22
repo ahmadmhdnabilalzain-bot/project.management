@@ -16,6 +16,11 @@ import {
   integerVariable,
   LOG_LEVELS,
 } from './app-config.js';
+import {
+  type InstallationIdentity,
+  installationEnvShape,
+  toInstallation,
+} from './installation-config.js';
 import { ConfigValidationError } from './load-config.js';
 import { checkTelemetryEnv, telemetryEnvShape, toTelemetryConfig } from './telemetry-config.js';
 
@@ -28,7 +33,7 @@ const commonShape = {
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   DEPLOYMENT_PROFILE: z.enum(DEPLOYMENT_PROFILES).optional(),
   LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
-  APP_VERSION: z.string().min(1).default('0.0.0-dev'),
+  ...installationEnvShape,
   HOST: z.string().min(1).default('0.0.0.0'),
   VALKEY_URL: z.url({ protocol: /^rediss?$/ }),
   DATABASE_CONNECT_TIMEOUT_MS: integerVariable(100, 60_000).default(5_000),
@@ -124,8 +129,7 @@ const workerSchema = z.object(workerShape).superRefine((env, context) => {
   checkLogin(env, 'DATABASE_URL', env.DATABASE_URL, context);
 });
 
-export interface ProcessConfig {
-  readonly version: string;
+export interface ProcessConfig extends InstallationIdentity {
   readonly nodeEnv: CommonEnv['NODE_ENV'];
   readonly isProduction: boolean;
   readonly deploymentProfile: DeploymentProfile;
@@ -184,7 +188,7 @@ function parse<Output>(schema: z.ZodType<Output>, environment: Environment): Out
 function toProcess(env: CommonEnv, url: string, healthPort: number): ProcessConfig {
   const profile = effectiveProfile(env);
   return {
-    version: env.APP_VERSION,
+    ...toInstallation(env),
     nodeEnv: env.NODE_ENV,
     isProduction: env.NODE_ENV === 'production',
     deploymentProfile: profile,

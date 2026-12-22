@@ -4,6 +4,7 @@ import type { Options } from 'pino-http';
 import type { AppConfig } from '../../config/index.js';
 import { getRequestContext } from '../context/request-context.js';
 import { resolveRequestId } from '../http/request-id.js';
+import { logBase } from './log-base.js';
 import {
   SENSITIVE_FIELD_SERIALIZERS,
   sanitizeSerializedError,
@@ -30,14 +31,14 @@ const PROBE_PATHS = new Set(['/api/health', '/api/ready']);
 
 /**
  * Structured JSON logging (Standards §5): one object per line with an ISO-8601
- * UTC `timestamp`, a `level` label, `service`, `version`, `message`, and the
- * `requestId` / `tenantId` of the current request.
+ * UTC `timestamp`, a `level` label, `service`, `client`, `version`, `commit`, `message`, and
+ * the `requestId` / `tenantId` of the current request.
  */
 export function createLoggerOptions(config: AppConfig): Options {
   return {
     level: config.logLevel,
     messageKey: 'message',
-    base: { service: config.serviceName, version: config.version },
+    base: logBase(config.serviceName, config),
     timestamp: () => `,"timestamp":"${new Date().toISOString()}"`,
     formatters: {
       level: (label: string) => ({ level: label }),

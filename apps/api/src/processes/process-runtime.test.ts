@@ -45,10 +45,12 @@ describe('stopping on a signal', () => {
 });
 
 describe('an unhandled rejection', () => {
+  const installation = { version: 'v1.4.2', client: 'acme-build', commit: 'abcdef1' };
+
   it('is logged as one redacted JSON line and ends the process with 1', () => {
     const lines: string[] = [];
     const write = vi.spyOn(process.stdout, 'write');
-    const logger = createProcessLogger({ logLevel: 'info', version: 'test' }, 'relay', {
+    const logger = createProcessLogger({ logLevel: 'info', ...installation }, 'relay', {
       write: (line: string) => {
         lines.push(line);
       },
@@ -62,6 +64,8 @@ describe('an unhandled rejection', () => {
     expect(lines).toHaveLength(1);
     expect(JSON.parse(lines[0] ?? '{}')).toMatchObject({
       level: 'fatal',
+      service: 'relay',
+      ...installation,
       code: 'UNHANDLED_REJECTION',
     });
     expect(lines[0]).not.toContain('hunter2');

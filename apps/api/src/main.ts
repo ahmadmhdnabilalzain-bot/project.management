@@ -1,7 +1,8 @@
 import 'reflect-metadata';
 import { Logger } from 'nestjs-pino';
 import { createApp } from './bootstrap/create-app.js';
-import { ConfigValidationError, loadConfigFromProcess } from './config/index.js';
+import { loadConfigFromProcess } from './config/index.js';
+import { reportStartupFailure } from './platform/logging/startup-failure.js';
 import { assertTelemetryRegistered, shutdownTelemetry } from './platform/telemetry/index.js';
 
 async function main(): Promise<void> {
@@ -26,10 +27,6 @@ async function main(): Promise<void> {
 }
 
 main().catch((error: unknown) => {
-  const message =
-    error instanceof ConfigValidationError
-      ? error.message
-      : `Startup failed: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`;
-  process.stderr.write(`${message}\n`);
+  reportStartupFailure('api', error);
   process.exit(1);
 });

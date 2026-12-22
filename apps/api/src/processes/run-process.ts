@@ -1,8 +1,9 @@
 /** The body of every background entrypoint: check, start, then wait for SIGTERM. */
 import type { ProcessConfig } from '../config/process-config.js';
 import type { ConsumerDefinition } from '../platform/events/consumers/define-consumer.js';
+import { reportStartupFailure } from '../platform/logging/startup-failure.js';
 import { assertTelemetryRegistered, shutdownTelemetry } from '../platform/telemetry/index.js';
-import { ConfigValidationError } from '../config/index.js';
+import { readInstallationFromProcess } from '../config/installation-config.js';
 import {
   loadRelayConfigFromProcess,
   loadWorkerConfigFromProcess,
@@ -19,9 +20,10 @@ import { startWorkerProcess } from './worker-process.js';
 const WITH_RELAY_FLAG = '--with-relay';
 
 function run(service: 'relay' | 'worker', start: () => Promise<[ProcessConfig, RunningProcess]>) {
-  // Usable before the configuration is read, so that even a refused start logs one JSON line.
-  const boot = createProcessLogger({ logLevel: 'info', version: 'unknown' }, service);
-  failOnUnhandledRejection(boot);
+  // Usable before the configuration is read, for a crash outside the startup chain.
+  failOnUnhandledRejection(
+    createProcessLogger({ logLevel: 'info', ...readInstallationFromProcess() }, service),
+  );
   start()
     .then(([config, running]) => {
       stopOnSignals(running, {
@@ -30,11 +32,7 @@ function run(service: 'relay' | 'worker', start: () => Promise<[ProcessConfig, R
       });
     })
     .catch((error: unknown) => {
-      if (error instanceof ConfigValidationError) {
-        boot.fatal({ code: 'CONFIG_INVALID' }, error.message);
-      } else {
-        boot.fatal({ code: 'STARTUP_FAILED', err: error }, 'startup failed');
-      }
+      reportStartupFailure(service, error);
       process.exit(1);
     });
 }
