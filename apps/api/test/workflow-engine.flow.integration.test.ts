@@ -43,6 +43,40 @@ const submit = (recordId: string = randomUUID()) =>
 const adminRows = async <T extends object>(query: string, params: unknown[] = []): Promise<T[]> =>
   (await postgres.adminPool.query<T>(query, params)).rows;
 
+describe('the step hooks', () => {
+  it('leave no trace of the decision when the next step cannot be opened', async () => {
+    const { state } = await submit();
+    const first = stepAt(state, 0);
+    harness.module.failOnStepOpened = new Error('the record cannot be shared');
+    try {
+      await expect(
+        inScope(harness, actor.reviewer, (tx) =>
+          harness.engine.decide(tx, {
+            actor: actor.reviewer,
+            instanceId: state.id,
+            stepId: first.id,
+            outcome: 'approved',
+          }),
+        ),
+      ).rejects.toThrow('cannot be shared');
+    } finally {
+      harness.module.failOnStepOpened = null;
+    }
+
+    const steps = await adminRows<{ status: string }>(
+      `select status from workflow_step where instance_id = $1 order by stage_index`,
+      [state.id],
+    );
+    expect(steps.map((row) => row.status)).toEqual(['open', 'pending']);
+    const [counts] = await adminRows<{ decisions: string; items: string }>(
+      `select (select count(*) from workflow_decision where instance_id = $1) as decisions,
+              (select count(*) from work_item where instance_id = $1 and status = 'open') as items`,
+      [state.id],
+    );
+    expect(counts).toEqual({ decisions: '0', items: '1' });
+  });
+});
+
 describe('submit, decide and close', () => {
   it('opens the first step, hands a private work item to its candidate and emits step_opened', async () => {
     harness.candidates.set('review', [actor.reviewer]);

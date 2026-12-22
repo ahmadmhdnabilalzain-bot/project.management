@@ -224,3 +224,38 @@ describe('maker-checker naming the actor of an earlier step', () => {
     expect(await refused('third')).toBeNull();
   });
 });
+
+describe('maker-checker across a new instance of the record', () => {
+  const prepared = definition(
+    serial(step('prepare'), step('review', { constraints: { actorNot: ['step:prepare.actor'] } })),
+  );
+  const people: TestDepsOptions = {
+    candidates: { prepare: ['preparer'], review: ['earlier', 'reviewer'] },
+  };
+
+  async function reviewOpen(): Promise<WorkflowState> {
+    const started = await start(prepared, {
+      ...people,
+      input: { priorActors: [{ stepKey: 'prepare', actorId: 'earlier' }] },
+    });
+    return (await decide(started.state, prepared, 'prepare', { actorId: 'preparer' }, people))
+      .state;
+  }
+
+  it('keeps a person who prepared an earlier instance from checking this one', async () => {
+    const state = await reviewOpen();
+
+    await expect(decide(state, prepared, 'review', { actorId: 'earlier' }, people)).rejects.toThrow(
+      'A maker-checker rule forbids you from acting on this step.',
+    );
+    await expect(
+      decide(state, prepared, 'review', { actorId: 'reviewer' }, people),
+    ).resolves.toBeDefined();
+  });
+
+  it('remembers earlier actors in the instance that follows', async () => {
+    const state = await reviewOpen();
+
+    expect(state.priorActors).toEqual([{ stepKey: 'prepare', actorId: 'earlier' }]);
+  });
+});

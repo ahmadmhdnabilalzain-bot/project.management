@@ -71,6 +71,12 @@ export interface ExtraConstraint {
   readonly actorNot: readonly string[];
 }
 
+/** A person and the step they decided. */
+export interface ActorOfStep {
+  readonly stepKey: string;
+  readonly actorId: string;
+}
+
 export interface WorkflowState {
   readonly id: string;
   readonly tenantId: string;
@@ -94,6 +100,8 @@ export interface WorkflowState {
   readonly submitterOrganisationId: string;
   /** Everyone who submitted any cycle of this instance or of the revisions before it. */
   readonly submitterIds: readonly string[];
+  /** Who decided which step in the instances before this one (maker-checker). Fixed at the start. */
+  readonly priorActors: readonly ActorOfStep[];
   readonly factsPublic: Readonly<Record<string, Scalar>>;
   readonly plan: Readonly<Record<string, PlanEntry>>;
   readonly extraConstraints: readonly ExtraConstraint[];
@@ -129,6 +137,7 @@ export interface Transition {
 }
 
 export interface AssigneeContext {
+  readonly recordType: string;
   readonly instanceId: string;
   readonly projectId: string;
   readonly cycle: number;

@@ -292,4 +292,84 @@ describe('deciding a step', () => {
     });
     harness.module.confidentialFor = null;
   });
+
+  it('logs a refusal that no policy decision produced', async () => {
+    const open = await openStep();
+    await approve(open.id, { rowVersion: open.rowVersion });
+    logged.length = 0;
+
+    await expect(approve(open.id, { rowVersion: open.rowVersion })).rejects.toMatchObject({
+      status: 409,
+    });
+    const unknown = randomUUID();
+    await expect(approve(unknown)).rejects.toMatchObject({ status: 404 });
+
+    const refusals = logged
+      .map(([fields]) => fields as Record<string, unknown>)
+      .filter((fields) => fields['effect'] === 'deny');
+    expect(refusals).toEqual([
+      expect.objectContaining({ resourceId: open.id, reason: 'STALE_VERSION' }),
+      expect.objectContaining({ resourceId: unknown, reason: 'RESOURCE_NOT_FOUND' }),
+    ]);
+  });
+
+  it('tells a caller who may see the record that its module is off, even without the right', async () => {
+    const open = await openStep();
+    switchedOff.add('submittal');
+    try {
+      // A holder of the role who is not an assignee would otherwise get a plain 403.
+      await expect(
+        approve(open.id, {
+          rowVersion: open.rowVersion,
+          actor: actor.author,
+          principal: { ...principalWith('resident_engineer'), userId: actor.author.userId },
+        }),
+      ).rejects.toMatchObject({ code: 'MODULE_DISABLED' });
+    } finally {
+      switchedOff.clear();
+    }
+  });
+
+  it('judges a repeat by the template version of the step, not by a newer one', async () => {
+    const key = 'wf.versions';
+    const publish = (permission: 'wir:inspect' | 'payment:approve') =>
+      publishTemplate(
+        harness,
+        key,
+        definition(serial(step('review', { permission, outcomes: ['approved', 'rejected'] }))),
+      );
+    await publish('wir:inspect');
+    const open = await openStep(key);
+    const instanceId = await inScope(harness, actor.reviewer, (tx) =>
+      new InstanceRepository().findInstanceIdByStep(tx, IDS.projectA1, open.id),
+    );
+    if (instanceId === null) {
+      throw new Error('no instance');
+    }
+    await inScope(harness, actor.reviewer, (tx) =>
+      harness.engine.decide(tx, {
+        actor: actor.reviewer,
+        instanceId,
+        stepId: open.id,
+        outcome: 'rejected',
+      }),
+    );
+    await publish('payment:approve');
+    await inScope(harness, actor.author, (tx) =>
+      harness.engine.resubmit(tx, { actor: actor.author, instanceId, factsPublic: {} }),
+    );
+
+    await expect(
+      inScope(harness, actor.reviewer, (tx) =>
+        service.assertMayDecide(tx, {
+          principal: principalWith('resident_engineer'),
+          actor: actor.reviewer,
+          projectId: IDS.projectA1,
+          stepId: open.id,
+          outcome: 'rejected',
+          expectedStepRowVersion: 1,
+        }),
+      ),
+    ).resolves.toBe(instanceId);
+  });
 });

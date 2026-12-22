@@ -5,7 +5,9 @@ import type {
   AssigneeContext,
   Scalar,
   Candidate,
+  DecisionState,
   SignatureCheck,
+  StepState,
   StepDefinition,
   WorkflowState,
 } from './domain/index.js';
@@ -38,6 +40,36 @@ export interface ClosedEvent {
   readonly decisiveOutcome: WorkflowState['decisiveOutcome'];
   readonly cycle: number;
   readonly closedBy: 'user' | 'system';
+}
+
+/** A parallel group, as its module sees it (ADR-0014 ER-7). */
+export interface GroupProgress {
+  readonly key: string;
+  /** Every member step of this cycle, in the template's order. */
+  readonly steps: readonly StepState[];
+  /** The worst decision so far by the group's ranking, or null before the first decision. */
+  readonly result: string | null;
+}
+
+/** What a step hook may read (ADR-0014 D1, ER-6). Read only: a hook never calls the engine. */
+export interface StepHookContext {
+  readonly record: RecordRef;
+  readonly instanceId: string;
+  readonly cycle: number;
+  readonly step: StepState;
+  /** The decisions of this cycle, oldest first. */
+  readonly decisions: readonly DecisionState[];
+  /** Null for a step that is not in a parallel group. */
+  readonly group: GroupProgress | null;
+}
+
+/** A cycle ended in a return: the record waits for its author. */
+export interface ReturnedEvent {
+  readonly record: RecordRef;
+  readonly instanceId: string;
+  readonly cycle: number;
+  readonly outcome: 'revise_and_resubmit' | 'rejected';
+  readonly decisions: readonly DecisionState[];
 }
 
 /** A second workflow a record asks for when its first one closes (ER-10, for example handover after the last sign-off). */
@@ -76,6 +108,20 @@ export interface WorkflowModulePort {
   assertCanRead(tx: TenantTransaction, record: RecordRef, actor: ActorContext): Promise<void>;
   /** The record's attributes the policy reads to authorise a decision. */
   policyResource(tx: TenantTransaction, record: RecordRef): Promise<RecordPolicyAttributes>;
+  /*
+   * The hooks below are optional: a module implements the ones it needs. They run like `onClosed`,
+   * in the same transaction while the instance row is locked, so a throw rolls everything back.
+   * A handler must be idempotent, short and bounded (no outbound calls, no file work) and must not
+   * call the engine's write API. Every `onStepOpened` is followed by exactly one `onStepDecided` or
+   * `onStepCancelled` for the same step (property P-15).
+   */
+  onStepOpened?(tx: TenantTransaction, context: StepHookContext): Promise<void>;
+  onStepDecided?(tx: TenantTransaction, context: StepHookContext): Promise<void>;
+  /** A recall, a withdrawal or a group already decided: revoke what `onStepOpened` granted. */
+  onStepCancelled?(tx: TenantTransaction, context: StepHookContext): Promise<void>;
+  /** Nobody may take the step, so it did not open and no grant exists for it. */
+  onUnassignable?(tx: TenantTransaction, context: StepHookContext): Promise<void>;
+  onReturned?(tx: TenantTransaction, event: ReturnedEvent): Promise<void>;
   /**
    * Runs in the SAME transaction when the instance closes, so the record's own status and the
    * workflow close together or not at all. A throw rolls back the whole decision.

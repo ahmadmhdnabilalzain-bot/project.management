@@ -487,6 +487,20 @@ Decided by the leader. It narrows the request body of D1 until two later slices.
 - **The route.** `POST /v1/projects/{projectId}/workflow/steps/{stepId}/decisions` with `If-Match` (the step's version) and `Idempotency-Key`. Its permission depends on the step and the outcome, so no single route permission is right: the guard requires a signed-in caller and `StepDecisionService` calls `decide()` on the record, answering 404 for what the caller may not see. Every route of this kind is listed, with where it decides, in `route-authorisation.test.ts`.
 - **Denial audit, deferred.** The first route logs every refusal but does not yet write `workflow.denied` (D6): the separate transaction, the rate limit and its metric are one unit of work. It arrives with the comment-storage slice, before any record module is connected to the engine.
 
+## Amendment 6 (2026-12-22): the record hooks and their registration
+
+Decided by the leader and the P-ENG2 worker. It settles what D1 leaves open.
+
+- **Order within one transition.** Steps that ended (`onStepDecided`, `onStepCancelled`), then `onReturned` or `onClosed`, then steps that began (`onStepOpened`, `onUnassignable`), so a grant is revoked before the next one is given.
+- **Skipped steps.** A step the template skips never opened and has no grant, so it calls no hook. `onStepCancelled` covers the steps that were open or unassignable. This narrows D1's "a skipped step".
+- **Registration.** One registration per record type holds the module port and its assignee resolver. The types that run on the engine are declared in `WORKFLOW_ENGINE_RECORD_TYPES`. A declared type without a registration, a second registration or an undeclared one stops the start.
+
+## Amendment 7 (2026-12-22): across cycles and instances
+
+- **Maker-checker holds across a restart.** An instance that follows another records who decided which step before it (`prior_actors`, fixed at the start). A `step:<key>.actor` rule reads them with its own decisions, so withdrawing a record and starting again frees nobody. A step left with no eligible person is `unassignable`.
+- **A repeat is judged as the step was.** Each step row keeps the template version of its cycle. A replay of a stored answer asks for the permission of that version, so a later, stricter template cannot refuse it.
+- **Route markers.** A route its service authorises carries no other marker (public, permission, own data, takes a copy). The API does not start otherwise, and the guard refuses such a route.
+
 ## Sources
 
 All pages were read on 2026-12-07.

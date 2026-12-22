@@ -112,16 +112,16 @@ export class StepDecisionService {
       await module.assertCanRead(tx, record, request.actor);
     } catch (error) {
       this.logRefusal(request, 'RECORD_NOT_READABLE');
-      throw error;
+      // A module words its own 404: this one must read like that of a step that does not exist.
+      throw error instanceof DomainError && error.status === 404 ? notFound() : error;
     }
-    const step =
-      state.steps.find((candidate) => candidate.id === request.stepId) ??
-      (await this.dependencies.instances.findStep(tx, ref, request.stepId));
-    if (step === null) {
+    const found = await this.findStep(tx, ref, state, request.stepId);
+    if (found === null) {
       this.logRefusal(request, 'RESOURCE_NOT_FOUND');
       throw notFound();
     }
-    const definition = await this.definitionOf(tx, state, step.key);
+    const { step, templateVersion } = found;
+    const definition = await this.definitionOf(tx, state.templateKey, templateVersion, step.key);
     // The engine refuses an outcome the step does not allow; the step's own permission guards that answer.
     const permission = (stepOutcomePermissions(definition).get(request.outcome) ??
       definition.permission) as Permission;
@@ -184,22 +184,33 @@ export class StepDecisionService {
     );
   }
 
-  /** The step in the instance's template version, or in an earlier one that still had it. */
+  /** A step of the current cycle, or of an earlier one, with the template version it ran on. */
+  private async findStep(
+    tx: TenantTransaction,
+    ref: InstanceRef,
+    state: WorkflowState,
+    stepId: string,
+  ): Promise<{ readonly step: StepState; readonly templateVersion: number } | null> {
+    const current = state.steps.find((candidate) => candidate.id === stepId);
+    return current === undefined
+      ? this.dependencies.instances.findStep(tx, ref, stepId)
+      : { step: current, templateVersion: state.templateVersion };
+  }
+
   private async definitionOf(
     tx: TenantTransaction,
-    state: WorkflowState,
+    templateKey: string,
+    version: number,
     stepKey: string,
   ): Promise<StepDefinition> {
-    for (let version = state.templateVersion; version >= 1; version -= 1) {
-      const template = await this.dependencies.templates.load(tx, state.templateKey, version);
-      const definition = template.definition.stages
-        .flatMap((stage) => ('step' in stage ? [stage.step] : stage.group.steps))
-        .find((candidate) => candidate.key === stepKey);
-      if (definition !== undefined) {
-        return definition;
-      }
+    const template = await this.dependencies.templates.load(tx, templateKey, version);
+    const definition = template.definition.stages
+      .flatMap((stage) => ('step' in stage ? [stage.step] : stage.group.steps))
+      .find((candidate) => candidate.key === stepKey);
+    if (definition === undefined) {
+      throw new Error(`Step ${stepKey} is not in template ${templateKey} v${String(version)}.`);
     }
-    throw new Error(`Step ${stepKey} is not in template ${state.templateKey}.`);
+    return definition;
   }
 }
 

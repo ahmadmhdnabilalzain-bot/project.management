@@ -1,4 +1,4 @@
-import type { StepState } from '../domain/state.js';
+import type { ActorOfStep, StepState } from '../domain/state.js';
 import { sql } from 'drizzle-orm';
 import { isUniqueViolation } from '../../../../platform/database/pg-errors.js';
 import type { TenantTransaction } from '../../../../platform/database/tenant-transaction.js';
@@ -139,18 +139,43 @@ export class InstanceRepository {
     return result.rows[0]?.instance_id ?? null;
   }
 
-  /** A step of any cycle of the instance, or null. A loaded state holds the current cycle only. */
+  /** Who decided which step in this instance and the ones before it, for the instance that follows. */
+  async actorsOf(tx: TenantTransaction, ref: InstanceRef): Promise<readonly ActorOfStep[]> {
+    const family = TABLE_FAMILIES[ref.key.recordClass];
+    const result = await tx.execute<Row>(sql`
+      select prior ->> 'stepKey' as step_key, prior ->> 'actorId' as actor_id
+        from ${sql.identifier(family.instance)} as instance,
+             jsonb_array_elements(instance.prior_actors) as prior
+       where instance.id = ${ref.id}
+      union
+      select step_key, actor_id::text
+        from ${sql.identifier(family.decision)}
+       where instance_id = ${ref.id} and actor_id is not null
+      order by step_key, actor_id
+    `);
+    return result.rows.map((row) => ({
+      stepKey: row['step_key'] as string,
+      actorId: row['actor_id'] as string,
+    }));
+  }
+
+  /**
+   * A step of any cycle of the instance, with the template version its cycle ran on, or null. A
+   * loaded state holds the current cycle only.
+   */
   async findStep(
     tx: TenantTransaction,
     ref: InstanceRef,
     stepId: string,
-  ): Promise<StepState | null> {
+  ): Promise<{ readonly step: StepState; readonly templateVersion: number } | null> {
     const family = TABLE_FAMILIES[ref.key.recordClass];
     const result = await tx.execute<Row>(sql`
       select * from ${sql.identifier(family.step)} where id = ${stepId} and instance_id = ${ref.id}
     `);
     const row = result.rows[0];
-    return row === undefined ? null : toStep(row);
+    return row === undefined
+      ? null
+      : { step: toStep(row), templateVersion: Number(row['template_version']) };
   }
 
   /** A consistent read without locks, for queries that do not change the instance. */
@@ -267,6 +292,7 @@ export class InstanceRepository {
       submitter_id: state.submitterId,
       submitter_organisation_id: state.submitterOrganisationId,
       submitter_ids: jsonb(state.submitterIds),
+      prior_actors: jsonb(state.priorActors),
       facts_public: jsonb(state.factsPublic),
       plan: jsonb(state.plan),
       extra_constraints: jsonb(state.extraConstraints),

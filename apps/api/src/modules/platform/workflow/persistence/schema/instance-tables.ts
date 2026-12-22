@@ -63,6 +63,10 @@ const instanceColumns = () => ({
   submitterOrganisationId: uuid('submitter_organisation_id').notNull(),
   /** Everyone who submitted any cycle of this instance or of the revisions before it (maker-checker). */
   submitterIds: jsonb('submitter_ids').notNull(),
+  /** Who decided which step in the instances this one follows (maker-checker). Never updated. */
+  priorActors: jsonb('prior_actors')
+    .notNull()
+    .default(sql`'[]'::jsonb`),
   factsPublic: jsonb('facts_public')
     .notNull()
     .default(sql`'{}'::jsonb`),
@@ -108,6 +112,7 @@ const instanceChecks = (prefix: string, table: InstanceColumns) => [
     sql`(${table.closeReasonCode} is not null) = (${table.closeOutcome} is not distinct from 'withdrawn' and ${table.closedBy} is not distinct from 'system')`,
   ),
   check(`${prefix}_cycle_positive`, sql`${table.cycle} >= 1`),
+  check(`${prefix}_prior_actors_array`, sql`jsonb_typeof(${table.priorActors}) = 'array'`),
   check(
     `${prefix}_submitters_include_current`,
     sql`jsonb_typeof(${table.submitterIds}) = 'array' and ${table.submitterIds} ? ${table.submitterId}::text`,
@@ -219,6 +224,8 @@ const stepColumns = () => ({
   stepKey: text('step_key').notNull(),
   stageIndex: integer('stage_index').notNull(),
   cycle: integer('cycle').notNull(),
+  /** The template version the step's cycle runs on: a resubmission may move to a newer one. */
+  templateVersion: integer('template_version').notNull(),
   status: text('status').notNull().default('pending'),
   /** Users who may act, with the organisation each acts for. Resolved when the step opens (D2). */
   candidates: jsonb('candidates')

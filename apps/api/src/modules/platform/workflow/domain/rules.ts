@@ -97,15 +97,15 @@ const ACTOR_OF_STEP = /^step:([a-z][A-Za-z0-9]*)\.actor$/;
 
 /**
  * The users a reference such as `instance.submitter` or `step:prepare.actor` names right now; empty
- * when nobody is named yet. Both read every cycle of the instance, so returning a record and
- * sending it again never frees a maker to check it.
+ * when nobody is named yet. Both read every cycle and every earlier instance of the record, so
+ * returning, withdrawing or restarting never frees a maker to check it.
  */
 export function resolveActorRef(state: WorkflowState, ref: string): readonly string[] {
   if (ref === 'instance.submitter') {
     return state.submitterIds;
   }
   const key = ACTOR_OF_STEP.exec(ref)?.[1];
-  return state.decisions.flatMap((decision) =>
+  return [...state.priorActors, ...state.decisions].flatMap((decision) =>
     decision.stepKey === key && decision.actorId !== null ? [decision.actorId] : [],
   );
 }

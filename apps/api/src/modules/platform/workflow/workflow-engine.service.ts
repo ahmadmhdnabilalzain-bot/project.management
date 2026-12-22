@@ -109,6 +109,7 @@ export class WorkflowEngineService {
         submitterOrganisationId: (command.submitter ?? command.actor).organisationId,
         actingId: command.actor.userId,
         priorSubmitterIds: previous?.submitterIds,
+        priorActors: previous === null ? [] : await this.options.instances.actorsOf(tx, previous),
         factsPublic: command.factsPublic,
         commercial: command.commercial,
         extraConstraints: command.extraConstraints,
@@ -121,6 +122,7 @@ export class WorkflowEngineService {
     await this.options.instances.create(tx, key, transition.state, timerScope(command.actor));
     await this.finisher.finish(tx, {
       module,
+      definition: template.definition,
       key,
       before: null,
       transition,
@@ -226,6 +228,7 @@ export class WorkflowEngineService {
     await this.options.instances.save(tx, loaded.key, loaded.state, transition.state, null, now);
     await this.finisher.finish(tx, {
       module,
+      definition: template.definition,
       key: loaded.key,
       before: loaded.state,
       transition,
@@ -306,6 +309,7 @@ export class WorkflowEngineService {
     );
     await this.finisher.finish(tx, {
       module,
+      definition: template.definition,
       key: loaded.key,
       before: loaded.state,
       transition,
@@ -373,6 +377,7 @@ export class WorkflowEngineService {
     );
     await this.finisher.finish(tx, {
       module,
+      definition: template.definition,
       key: loaded.key,
       before: loaded.state,
       transition,

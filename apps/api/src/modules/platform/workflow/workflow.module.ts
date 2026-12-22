@@ -1,5 +1,5 @@
-import { Module, type OnModuleInit } from '@nestjs/common';
-import type { ModuleSwitches } from '@pm/contracts';
+import { type ModuleSwitches, WORKFLOW_ENGINE_RECORD_TYPES } from '@pm/contracts';
+import { Inject, Module, type OnApplicationBootstrap } from '@nestjs/common';
 import { MODULE_SWITCHES } from '../../../platform/modules/module-switches.token.js';
 import { getLoggerToken, InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { AuditWriter } from '../../../platform/audit/audit-writer.js';
@@ -7,12 +7,7 @@ import { CalendarService } from '../../../platform/calendar/calendar.service.js'
 import { Outbox } from '../../../platform/events/outbox.js';
 import { IdempotencyModule } from '../../../platform/idempotency/idempotency.module.js';
 import { IdempotencyService } from '../../../platform/idempotency/idempotency.service.js';
-import {
-  MISSING_WORKFLOW_PORTS,
-  missingAssigneeResolver,
-  missingModuleRegistry,
-  missingSignatureVerifier,
-} from './missing-ports.js';
+import { missingSignatureVerifier } from './missing-ports.js';
 import { InstanceRepository } from './persistence/instance-repository.js';
 import { TemplateRepository } from './persistence/template-repository.js';
 import type { AssigneeResolver, ModuleRegistry, SignatureVerifier } from './ports.js';
@@ -22,6 +17,7 @@ import { StepDecisionService } from './step-decision.service.js';
 import { tenantCalendarSource } from './tenant-business-calendar.js';
 import { WorkflowDecisionController } from './workflow-decision.controller.js';
 import { WorkflowEngineService } from './workflow-engine.service.js';
+import { WorkflowRegistry } from './workflow-registry.js';
 import {
   WORKFLOW_ASSIGNEE_RESOLVER,
   WORKFLOW_MODULE_REGISTRY,
@@ -31,13 +27,21 @@ import {
 /** One logger context for the module and its command; the decorator below registers its token. */
 const LOG_CONTEXT = 'Workflow';
 
-/** The HTTP face of the approval and workflow engine (ADR-0014). */
+/**
+ * The approval and workflow engine (ADR-0014) and its HTTP face. A record module imports this
+ * module, injects `WorkflowRegistry` and registers its record type in `onModuleInit`.
+ */
 @Module({
   imports: [IdempotencyModule],
   controllers: [WorkflowDecisionController],
   providers: [
-    { provide: WORKFLOW_MODULE_REGISTRY, useValue: missingModuleRegistry },
-    { provide: WORKFLOW_ASSIGNEE_RESOLVER, useValue: missingAssigneeResolver },
+    // A factory, so that each application has its own registry: it is sealed at its start.
+    {
+      provide: WorkflowRegistry,
+      useFactory: () => new WorkflowRegistry(WORKFLOW_ENGINE_RECORD_TYPES),
+    },
+    { provide: WORKFLOW_MODULE_REGISTRY, useExisting: WorkflowRegistry },
+    { provide: WORKFLOW_ASSIGNEE_RESOLVER, useExisting: WorkflowRegistry },
     { provide: WORKFLOW_SIGNATURE_VERIFIER, useValue: missingSignatureVerifier },
     {
       provide: StepDecisionCommands,
@@ -86,14 +90,28 @@ const LOG_CONTEXT = 'Workflow';
       },
     },
   ],
+  exports: [WorkflowRegistry],
 })
-export class WorkflowModule implements OnModuleInit {
-  constructor(@InjectPinoLogger(LOG_CONTEXT) private readonly logger: Pick<PinoLogger, 'warn'>) {}
+export class WorkflowModule implements OnApplicationBootstrap {
+  constructor(
+    @Inject(WorkflowRegistry) private readonly registry: WorkflowRegistry,
+    @Inject(WORKFLOW_SIGNATURE_VERIFIER) private readonly signatures: SignatureVerifier,
+    @InjectPinoLogger(LOG_CONTEXT) private readonly logger: Pick<PinoLogger, 'info' | 'warn'>,
+  ) {}
 
-  onModuleInit(): void {
-    this.logger.warn(
-      { missingPorts: MISSING_WORKFLOW_PORTS },
-      'The workflow engine is not fully connected: decisions answer 503 until these are wired.',
+  /** Runs after every `onModuleInit`, so a missing registration stops the start. */
+  onApplicationBootstrap(): void {
+    this.registry.assertComplete();
+    const missing = [
+      ...(this.registry.isEmpty ? ['record module'] : []),
+      ...(this.signatures === missingSignatureVerifier ? ['signature verifier'] : []),
+    ];
+    if (missing.length > 0) {
+      this.logger.warn({ missing }, 'The workflow engine is not fully connected.');
+    }
+    this.logger.info(
+      { recordTypes: WORKFLOW_ENGINE_RECORD_TYPES },
+      'The workflow engine is ready.',
     );
   }
 }

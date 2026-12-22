@@ -26,6 +26,7 @@ import { PRINCIPAL_SOURCE, type PrincipalSource } from './principal-source.js';
 import { ModuleDisabledError } from '../modules/module-disabled.error.js';
 import { MODULE_SWITCHES } from '../modules/module-switches.token.js';
 import { ACTIVE_MEMBERSHIP, type ActiveMembership } from './active-membership.js';
+import { conflictingRouteMarkers } from './route-markers.js';
 import { IS_PUBLIC_KEY } from './public.decorator.js';
 import {
   getRequestPrincipal,
@@ -86,6 +87,9 @@ export class PolicyGuard implements CanActivate {
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const targets = [context.getHandler(), context.getClass()];
+    if (conflictingRouteMarkers(context.getHandler(), context.getClass()) !== null) {
+      throw this.misconfigured(context);
+    }
     // Order: public, then authentication, then the configuration check, then the decision.
     // Handler only: a class-level flag must never open every route of a controller.
     if (this.reflector.get<boolean | undefined>(IS_PUBLIC_KEY, context.getHandler()) === true) {
@@ -125,14 +129,6 @@ export class PolicyGuard implements CanActivate {
       this.reflector.get<boolean | undefined>(AUTHORISED_IN_SERVICE_KEY, context.getHandler()) ===
       true
     ) {
-      // A second way named on the handler or the class would be silently ignored, so it is refused.
-      if (
-        requirement !== undefined ||
-        this.reflector.getAllAndOverride<OwnDataPermission | undefined>(OWN_DATA_KEY, targets) !==
-          undefined
-      ) {
-        throw this.misconfigured(context);
-      }
       request.actor = toActor(principal);
       return true;
     }

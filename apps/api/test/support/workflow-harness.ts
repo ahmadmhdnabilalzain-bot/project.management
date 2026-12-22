@@ -19,6 +19,7 @@ import {
   type WorkflowState,
   WorkflowEngineService,
   type WorkflowModulePort,
+  type StepHookContext,
   WorkItemGateway,
   WorkflowRuleError,
   WORKFLOW_RULES,
@@ -119,6 +120,9 @@ export class FakeRecordModule implements WorkflowModulePort {
   failOnClose: Error | null = null;
   /** These users can no longer read any record. */
   unreadableFor: readonly string[] = [];
+  /** Every step and return hook the engine called, as `<hook>:<step key or outcome>`. */
+  readonly hooks: string[] = [];
+  failOnStepOpened: Error | null = null;
   /** When set, records are confidential and only these users are on the access list. */
   confidentialFor: readonly string[] | null = null;
   /** False lets two commands on one record run side by side, to prove the database backstop. */
@@ -155,6 +159,19 @@ export class FakeRecordModule implements WorkflowModulePort {
         ? { ...attributes, confidential: false }
         : { ...attributes, confidential: true, accessList: this.confidentialFor },
     );
+  }
+
+  onStepOpened(_tx: TenantTransaction, { step }: StepHookContext): Promise<void> {
+    if (this.failOnStepOpened !== null) {
+      return Promise.reject(this.failOnStepOpened);
+    }
+    this.hooks.push(`opened:${step.key}`);
+    return Promise.resolve();
+  }
+
+  onStepDecided(_tx: TenantTransaction, { step }: StepHookContext): Promise<void> {
+    this.hooks.push(`decided:${step.key}`);
+    return Promise.resolve();
   }
 
   onClosed(_tx: TenantTransaction, event: ClosedEvent): Promise<undefined> {
