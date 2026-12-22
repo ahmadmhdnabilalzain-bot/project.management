@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Controller, Get, Module, Post } from '@nestjs/common';
+import { Controller, Get, Module, Post, Req } from '@nestjs/common';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   CompanyRoute,
@@ -30,6 +30,11 @@ const ownCompany = (request: PrincipalRequest) => ({
   ownerOrgId: request.principal?.orgId ?? '',
 });
 
+const ownProject = (request: PrincipalRequest) => ({
+  tenantId: request.principal?.tenantId ?? '',
+  projectId: PROJECT,
+});
+
 @Controller('v1')
 class CompanyProbeController {
   @CompanyRoute()
@@ -43,6 +48,27 @@ class CompanyProbeController {
   @RequirePermission('organisation:edit', ownCompany)
   @Post('organisations/:organisationId/probe')
   edit() {
+    return {};
+  }
+
+  @CompanyRoute()
+  @RequirePermission('organisation:view', ownCompany)
+  @Get('principal-probe')
+  companyPrincipal(@Req() request: PrincipalRequest) {
+    return { hostTenant: request.principal?.hostTenant === true };
+  }
+
+  @RequirePermission('project_stage:view', ownProject)
+  @Get('projects/:projectId/principal-probe')
+  projectPrincipal(@Req() request: PrincipalRequest) {
+    return { hostTenant: request.principal?.hostTenant === true };
+  }
+
+  // A right the catalogue gives to the host's own people alone.
+  @CompanyRoute()
+  @RequirePermission('organisation:admin', ownCompany)
+  @Post('host-probe')
+  hostOnly() {
     return {};
   }
 
@@ -155,5 +181,68 @@ describe('a session on a company route', () => {
 
     expect((await browser.csrf('POST', probe(person.organisationId))).statusCode).toBe(403);
     expect((await browser.request('GET', probe(person.organisationId))).statusCode).toBe(200);
+  });
+});
+
+/**
+ * Marks the company as the host, or nobody. The product never changes the mark once set, so the
+ * test lifts the guard of the database to show what the next request reads.
+ */
+async function markHost(organisationId: string | null): Promise<void> {
+  const trigger = 'trigger organisations_tenant_owned_stays';
+  await run(`alter table organisations disable ${trigger}`, []);
+  await run(`update organisations set tenant_owned = false where tenant_owned`, []);
+  if (organisationId !== null) {
+    await run(`update organisations set tenant_owned = true where id = $1`, [organisationId]);
+  }
+  await run(`alter table organisations enable ${trigger}`, []);
+}
+
+describe('the host company of the installation', () => {
+  const hostFlag = async (browser: Browser, path: string) =>
+    (await browser.request('GET', path)).json<{ hostTenant: boolean }>().hostTenant;
+  const flags = async (browser: Browser) => [
+    await hostFlag(browser, '/api/v1/principal-probe'),
+    await hostFlag(browser, `/api/v1/projects/${PROJECT}/principal-probe`),
+  ];
+  const adminRight = async (browser: Browser) =>
+    (await browser.csrf('POST', '/api/v1/host-probe')).statusCode;
+
+  it('gives its administrator the right, until the next request after it stops being host', async () => {
+    const person = await people.seat(PROJECT);
+    await markHost(person.organisationId);
+    await run(
+      `insert into organisation_member_roles (tenant_id, membership_id, role_key)
+       select tenant_id, id, role from memberships, unnest($2::text[]) role where user_id = $1`,
+      [person.userId, ['tenant_admin', 'organisation_admin']],
+    );
+    const browser = await signedIn(person);
+
+    expect(await adminRight(browser)).toBe(201);
+    expect(await flags(browser)).toEqual([true, true]);
+    expect((await sessionOf(browser)).companyPermissions).toContain('organisation:admin');
+
+    await markHost(null);
+
+    expect(await adminRight(browser)).not.toBe(201);
+    expect(await flags(browser)).toEqual([false, false]);
+    expect((await sessionOf(browser)).companyPermissions).not.toContain('organisation:admin');
+  });
+
+  // The database refuses such a row; this shows that the code would not honour one either.
+  it('gives a guest company nothing for the same role', async () => {
+    const person = await people.seat(PROJECT);
+    const trigger = 'trigger organisation_member_roles_host_only';
+    await run(`alter table organisation_member_roles disable ${trigger}`, []);
+    await run(
+      `insert into organisation_member_roles (tenant_id, membership_id, role_key)
+       select tenant_id, id, role from memberships, unnest($2::text[]) role where user_id = $1`,
+      [person.userId, ['tenant_admin', 'organisation_admin']],
+    );
+    await run(`alter table organisation_member_roles enable ${trigger}`, []);
+    const browser = await signedIn(person);
+
+    expect(await adminRight(browser)).not.toBe(201);
+    expect(await flags(browser)).toEqual([false, false]);
   });
 });

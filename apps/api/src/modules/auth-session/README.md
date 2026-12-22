@@ -123,6 +123,14 @@ must be listed in `COMPANY_ROUTES` (`api-routes.ts`); a fitness test holds the l
 - No company chosen: 409 `COMPANY_NOT_CHOSEN`, so the web can ask.
 - `GET /auth/session` returns `companyPermissions` for showing screens. It authorises nothing.
 
+### The host company
+
+`principal.hostTenant` means that the company the request acts for owns this installation. The one
+source is `organisations.tenant_owned` (at most one per tenant, one tenant per installation), read
+with the membership or the seat on every request and never taken from the token or the client.
+Anything but `true` is a guest. It is not `participants.is_host`, which marks per project that a
+consultant hosts it. It is a flag, not a role: a company role still adds nothing on a project route.
+
 ## Routes over the caller's own data
 
 A route marked `@RequireOwnData` names no project. Its principal carries the chosen company and no

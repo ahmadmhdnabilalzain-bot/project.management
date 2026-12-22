@@ -175,7 +175,7 @@ export class SessionPrincipalSource implements PrincipalSource {
     if (grant === null) {
       throw notFound();
     }
-    request.principal = { ...own, orgId };
+    request.principal = { ...own, orgId, ...(grant.tenantOwned ? { hostTenant: true } : {}) };
     request.company = companySeatFor({ tenantId, userId, organisationId: orgId }, grant);
   }
 

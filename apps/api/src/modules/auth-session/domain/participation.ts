@@ -10,6 +10,8 @@ export interface Participation {
   readonly projectId: string;
   readonly participantId: string;
   readonly organisationId: string;
+  /** The company is the one that owns this installation; anything but `true` is a guest. */
+  readonly tenantOwned?: boolean;
   /** The party type id of the participation, from the party catalogue. */
   readonly partyType: string;
   readonly accessMode: string;
@@ -81,6 +83,7 @@ export function principalFor(seat: Participation): SeatPrincipal | null {
       partyType: partyClassOf(partyTypeId),
       partyTypeId,
       assignments,
+      ...(seat.tenantOwned === true ? { hostTenant: true } : {}),
       ...(seat.participantStatus === 'suspended' ? { suspended: true } : {}),
     },
     scope: {

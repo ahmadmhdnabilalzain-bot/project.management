@@ -28,6 +28,7 @@ function seatQuery(tx: TenantTransaction, userId: string, only?: SQL) {
         projectCode: projects.code,
         participantId: participants.id,
         organisationId: participants.organisationId,
+        tenantOwned: organisations.tenantOwned,
         partyType: participants.partyType,
         accessMode: participants.accessMode,
         participantStatus: participants.status,
