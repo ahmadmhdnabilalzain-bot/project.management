@@ -80,6 +80,8 @@ const WITH_SCOPE_CALLERS = [
   'modules/document-control/register/drawing.resource.ts',
   // Drawing files: the scope the attachment policy passes, with the principal's organisation.
   'modules/document-control/register/drawing.attachments.ts',
+  // The demo drawings: the holder of each sheet, derived from the participant rows.
+  'modules/document-control/register/demo-seed.ts',
 ];
 
 const PARTY_BINDING_FILES = [
@@ -134,6 +136,8 @@ const PARTY_BINDING_FILES = [
   'modules/roster/roster.service.ts',
   // The drawing resolvers bind the principal's organisation to read the drawing they decide on.
   'modules/document-control/register/drawing.resource.ts',
+  // The demo drawings: the holder of each sheet, derived from the participant rows.
+  'modules/document-control/register/demo-seed.ts',
 ];
 
 /**
