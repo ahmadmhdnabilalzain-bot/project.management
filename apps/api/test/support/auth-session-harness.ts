@@ -187,3 +187,12 @@ export class Browser {
     );
   }
 }
+
+/** What Keycloak sends for a back-channel logout: a form, no cookie, no origin, no CSRF header. */
+export const postLogoutToken = (s: StartedAuthApp, logoutToken: string) =>
+  s.app.inject({
+    method: 'POST',
+    url: '/api/auth/backchannel-logout',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    payload: new URLSearchParams({ logout_token: logoutToken }).toString(),
+  });

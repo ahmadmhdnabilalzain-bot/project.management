@@ -87,6 +87,7 @@ const TITLES: Readonly<Record<ProblemCode, string>> = {
   [PROBLEM_CODES.stepUpRequired]: 'Step-up Required',
   [PROBLEM_CODES.csrfRejected]: 'CSRF Rejected',
   [PROBLEM_CODES.sessionStoreUnavailable]: 'Session Store Unavailable',
+  [PROBLEM_CODES.identityProviderUnavailable]: 'Identity Provider Unavailable',
   [PROBLEM_CODES.sessionKeyUnavailable]: 'Session Key Unavailable',
   [PROBLEM_CODES.loginBusy]: 'Login Busy',
 };

@@ -18,7 +18,7 @@ import {
   loginTransactionSchema,
 } from '../domain/login-transaction.js';
 import { safeReturnTo } from '../domain/return-to.js';
-import { type SessionRecord } from '../domain/session-record.js';
+import { nextRevalidationAt, type SessionRecord } from '../domain/session-record.js';
 import {
   IdTokenInvalidError,
   type IdpLogoutResult,
@@ -316,7 +316,7 @@ export class AuthFlowService {
         authTime: claims.authTimeSeconds * 1000,
         acr: claims.acr,
         rev: 0,
-        nextRevalidateAt: nowMs + 300_000,
+        nextRevalidateAt: nextRevalidationAt(nowMs, tokens.expiresInSeconds),
         deviceLabel: input.userAgentLabel,
         ipHash: caller.ipHash,
         refreshTokenEnc: encryptRefreshToken(tokens.refreshToken, dataKey.key, dataKey.kid, hash),
@@ -371,15 +371,16 @@ export class AuthFlowService {
   }
 
   /**
-   * Ends the identity-provider session server to server, then always destroys the local
-   * one (ADR-0011 D6). A missing session is a success, so a second logout is harmless.
+   * Always destroys the local session, then ends the identity-provider session server to server
+   * (ADR-0011 D6). In that order: the provider posts its back-channel logout before it answers, and
+   * that call must find nothing left to revoke. A missing session is a success.
    */
   async logout(sessionId: string | undefined, caller: CallerContext): Promise<IdpLogoutResult> {
     const found = sessionId === undefined ? null : await this.deps.sessions.peek(sessionId);
     let outcome: IdpLogoutResult = 'already_ended';
     if (found !== null) {
-      outcome = await this.endIdp(found.hash, found.record, caller);
       await this.deps.sessions.destroy(found.hash, found.record);
+      outcome = await this.endIdp(found.hash, found.record, caller);
     }
     await this.deps.audit.record({
       name: 'auth.logout',
