@@ -64,7 +64,7 @@ lint-workflows: ## Lint workflows with actionlint and zizmor (skipped if not ins
 	fi
 	@if command -v zizmor >/dev/null 2>&1; then \
 		echo "zizmor (CI pins $(ZIZMOR_VERSION); local: $$(zizmor --version))"; \
-		zizmor --strict-collection .github/workflows/ || exit 1; \
+		zizmor --strict-collection .github/workflows/ .github/actions/ || exit 1; \
 	else \
 		echo "SKIP zizmor: not installed (need $(ZIZMOR_VERSION); e.g. 'pipx install zizmor==$(ZIZMOR_VERSION)')"; \
 	fi
