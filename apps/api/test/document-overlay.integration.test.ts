@@ -4,17 +4,18 @@
  */
 import { degrees, PDFDocument } from '@cantoo/pdf-lib';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createOverlayCompositor } from '../src/platform/documents/overlay/sandbox.js';
+import {
+  createOverlayCompositor,
+  type OverlayCompositor,
+} from '../src/platform/documents/overlay/sandbox.js';
+import { buildCompositor } from './support/overlay-build.js';
 import { A1_LANDSCAPE, DRAWING_BODY, markupBody } from './support/overlay-drawing.js';
 import { seenText, type SeenText } from './support/overlay-fixtures.js';
 import { printPages } from './support/overlay-print.js';
 import { inspectPdf } from './support/pdf-inspect.js';
 import { type RendererFixture, startRenderer } from './support/renderer.js';
 
-const compositor = createOverlayCompositor({
-  entry: new URL('../src/platform/documents/overlay/compose-child.ts', import.meta.url),
-  execArgv: ['--import', 'tsx'],
-});
+let compositor: OverlayCompositor;
 
 /** The drawing as four pages: as printed, turned, turned and cropped, cropped. */
 async function drawingSet(printed: Uint8Array): Promise<Uint8Array> {
@@ -40,6 +41,7 @@ const anchorOn = (seen: readonly SeenText[], page: number): SeenText => {
 let renderer: RendererFixture;
 
 beforeAll(async () => {
+  compositor = createOverlayCompositor({ entry: await buildCompositor('integration') });
   renderer = await startRenderer();
 }, 600_000);
 

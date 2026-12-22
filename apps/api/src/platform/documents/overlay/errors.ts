@@ -2,6 +2,8 @@
 export const OVERLAY_ERROR_CODES = [
   'SOURCE_UNREADABLE',
   'SOURCE_ENCRYPTED',
+  /** A part of the file cannot be kept as it looks. */
+  'SOURCE_UNFLATTENABLE',
   'PAGE_MISMATCH',
   'TIME_LIMIT',
   'MEMORY_LIMIT',

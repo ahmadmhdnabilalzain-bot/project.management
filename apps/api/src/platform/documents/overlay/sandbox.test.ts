@@ -1,18 +1,20 @@
 import { deflateSync } from 'node:zlib';
 import { PDFName } from '@cantoo/pdf-lib';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { buildCompositor } from '../../../../test/support/overlay-build.js';
 import { overlayPdf, seenText, sourcePdf } from '../../../../test/support/overlay-fixtures.js';
-import { createOverlayCompositor } from './sandbox.js';
+import { createOverlayCompositor, type OverlayCompositor } from './sandbox.js';
 
 const MiB = 1024 * 1024;
-const fromSource = {
-  entry: new URL('./compose-child.ts', import.meta.url),
-  execArgv: ['--import', 'tsx'],
-};
-const compositor = createOverlayCompositor({
-  ...fromSource,
-  limits: { timeoutMs: 20_000, maxMemoryBytes: 400 * MiB },
+let compositor: OverlayCompositor;
+
+beforeAll(async () => {
+  compositor = createOverlayCompositor({
+    entry: await buildCompositor('sandbox-test'),
+    limits: { timeoutMs: 20_000, maxMemoryBytes: 400 * MiB },
+  });
 });
+
 const fixture = (name: string, timeoutMs = 20_000) =>
   createOverlayCompositor({
     entry: new URL(`../../../../test/support/overlay-children/${name}.mjs`, import.meta.url),
@@ -38,6 +40,16 @@ describe('the overlay compositor process', () => {
     const overlay = await overlayPdf(frames, [{ text: 'ANCHOR', across: 0.5, down: 0.5 }]);
     const out = await compositor.compose({ source, overlay, pageNumbers: [1] });
     expect((await seenText(out)).map((item) => item.text)).toContain('ANCHOR');
+  });
+
+  it('gives the process no file, network, program or environment variable', async () => {
+    await expect(fixture('probes').pageFrames(new Uint8Array())).resolves.toEqual([
+      'read: ERR_ACCESS_DENIED',
+      'write: ERR_ACCESS_DENIED',
+      'run: ERR_ACCESS_DENIED',
+      'connect: ERR_ACCESS_DENIED',
+      'environment: 0',
+    ]);
   });
 
   it('keeps the refusal code of a file it cannot read', async () => {

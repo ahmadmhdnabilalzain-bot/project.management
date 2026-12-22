@@ -1,11 +1,13 @@
 /**
  * Runs the compositor in a process of its own for every file. An uploaded PDF is untrusted: the
- * process gets no environment (so no password or key), a deadline and a memory limit.
+ * process gets no environment (so no password or key), no file, network or program, a deadline
+ * and a memory limit.
  */
 import { fork } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import type { ComposeJob } from './compose.js';
 import { OverlayError } from './errors.js';
+import { permissionFlags } from './permissions.js';
 import type { Size } from './placement.js';
 import type { OverlayRequest, OverlayResponse } from './protocol.js';
 
@@ -29,7 +31,6 @@ export interface CompositorOptions {
   readonly limits?: OverlayLimits;
   /** The built entry by default. Tests run it from source. */
   readonly entry?: URL;
-  readonly execArgv?: readonly string[];
 }
 
 type Work =
@@ -43,15 +44,16 @@ const outOfMemory = (code: number | null, signal: NodeJS.Signals | null): boolea
 export function createOverlayCompositor({
   limits = DEFAULT_OVERLAY_LIMITS,
   entry = new URL('./compose-child.js', import.meta.url),
-  execArgv = [],
 }: CompositorOptions = {}): OverlayCompositor {
+  const execArgv = permissionFlags(entry);
+
   function run(work: Work, caller?: AbortSignal): Promise<Size[] | Uint8Array> {
     caller?.throwIfAborted();
     const deadline = AbortSignal.timeout(limits.timeoutMs);
     const stop = caller === undefined ? deadline : AbortSignal.any([caller, deadline]);
     const child = fork(fileURLToPath(entry), {
       env: {},
-      execArgv: [...execArgv],
+      execArgv,
       serialization: 'advanced',
       stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
     });

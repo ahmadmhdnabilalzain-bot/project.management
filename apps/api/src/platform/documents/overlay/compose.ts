@@ -3,17 +3,19 @@
  * `runCompose` (sandbox.ts), which bounds its time and memory.
  */
 import {
-  PDFArray,
   PDFDocument,
   type PDFEmbeddedPage,
   PDFName,
   type PDFPage,
-  PDFRef,
+  type PDFRef,
 } from '@cantoo/pdf-lib';
+import { assertDrawableForm, printedAnnotations, type Stamped } from './annotations.js';
 import { OverlayError } from './errors.js';
+import { sanitize } from './sanitize.js';
 import {
   type Box,
   displayedSize,
+  type Matrix,
   placementMatrix,
   type Rotation,
   rotationOf,
@@ -61,6 +63,7 @@ function reading<Result>(read: () => Result): Result {
   try {
     return read();
   } catch (cause) {
+    if (cause instanceof OverlayError) throw cause;
     throw new OverlayError('SOURCE_UNREADABLE', { cause });
   }
 }
@@ -95,17 +98,6 @@ function assertPages(pageNumbers: readonly number[], sourcePages: number, overla
 }
 
 /**
- * The content streams the file itself gives a page. Read before the library normalises the page:
- * it then adds `q` and `Q` streams that every page shares, which must never be removed.
- */
-function fileContentRefs(page: PDFPage): PDFRef[] {
-  const entry = page.node.get(PDFName.of('Contents'));
-  const target = page.node.context.lookup(entry);
-  const entries = target instanceof PDFArray ? target.asArray() : [entry];
-  return entries.filter((item): item is PDFRef => item instanceof PDFRef);
-}
-
-/**
  * The page's own drawing becomes a form, which has a graphics state of its own. Wrapping it in
  * `q … Q` is not enough: a drawing that closes a state it never opened would move the overlay.
  */
@@ -121,22 +113,53 @@ async function isolateDrawing(document: PDFDocument, page: PDFPage): Promise<PDF
   return form.ref;
 }
 
-/** Replaces the page's content: its own drawing, then the overlay, each in a state of its own. */
+/** Replaces the page's content: its drawing, its printed annotations, then the overlay. */
 function redraw(
   document: PDFDocument,
   page: PDFPage,
   drawing: PDFRef | undefined,
-  overlay: PDFEmbeddedPage,
+  annotations: readonly Stamped[],
+  overlay: PDFEmbeddedPage | undefined,
 ): void {
-  const { box, rotation } = frameOf(page);
-  const matrix = placementMatrix(box, rotation, overlay).join(' ');
-  const source = drawing === undefined ? '' : 'q /PmSource Do Q\n';
-  const content = document.context.stream(`${source}q ${matrix} cm /PmMarkup Do Q\n`);
-  const forms = { PmMarkup: overlay.ref, ...(drawing && { PmSource: drawing }) };
+  const forms: Record<string, PDFRef> = {};
+  const operators: string[] = [];
+  const draw = (key: string, form: PDFRef, matrix?: Matrix): void => {
+    forms[key] = form;
+    const place = matrix === undefined ? '' : `${matrix.join(' ')} cm `;
+    operators.push(`q ${place}/${key} Do Q\n`);
+  };
+  if (drawing !== undefined) draw('PmSource', drawing);
+  annotations.forEach(({ form, matrix }, i) => {
+    draw(`PmNote${String(i)}`, form, matrix);
+  });
+  if (overlay !== undefined) {
+    const { box, rotation } = frameOf(page);
+    draw('PmMarkup', overlay.ref, placementMatrix(box, rotation, overlay));
+  }
+  const content = document.context.stream(operators.join(''));
   page.node.set(PDFName.of('Contents'), document.context.register(content));
   page.node.set(PDFName.of('Resources'), document.context.obj({ XObject: forms }));
 }
 
+async function flattenPages(
+  document: PDFDocument,
+  overlays: ReadonlyMap<PDFPage, PDFEmbeddedPage>,
+): Promise<void> {
+  // A page tree may name one page twice; it is drawn once.
+  const pages = new Set(document.getPages());
+  for (const page of pages) {
+    // Read before the drawing is embedded: that step rewrites the page's entries.
+    const annotations = printedAnnotations(page, frameOf(page).rotation);
+    const overlay = overlays.get(page);
+    if (overlay === undefined && annotations.length === 0) continue;
+    redraw(document, page, await isolateDrawing(document, page), annotations, overlay);
+  }
+}
+
+/**
+ * The source with its printed annotations and the overlay as part of each page, and nothing
+ * interactive left.
+ */
 export async function composeOverlay({
   source,
   overlay,
@@ -145,24 +168,21 @@ export async function composeOverlay({
   const [document, marks] = await Promise.all([load(source), load(overlay)]);
   const pages = reading(() => document.getPages());
   assertPages(pageNumbers, pages.length, marks.getPageCount());
-  const overlays = await document.embedPages(marks.getPages());
+  reading(() => {
+    assertDrawableForm(document);
+  });
+  const forms = await document.embedPages(marks.getPages());
+  const overlays = new Map(
+    pageNumbers.map((number, index) => [at(pages, number - 1), at(forms, index)]),
+  );
 
-  const marked = new Set(pageNumbers.map((number) => at(pages, number - 1)));
-  const stillUsed = new Set(pages.filter((page) => !marked.has(page)).flatMap(fileContentRefs));
-  const replaced = new Set<PDFRef>();
   try {
-    for (const [index, number] of pageNumbers.entries()) {
-      const page = at(pages, number - 1);
-      const own = fileContentRefs(page);
-      redraw(document, page, await isolateDrawing(document, page), at(overlays, index));
-      own.forEach((ref) => replaced.add(ref));
-    }
+    await flattenPages(document, overlays);
+    // Written now, so that the clean-up sees what they point at.
+    await Promise.all(forms.map((form) => form.embed()));
+    sanitize(document);
   } catch (cause) {
     throw cause instanceof OverlayError ? cause : new OverlayError('SOURCE_UNREADABLE', { cause });
   }
-  // The old streams would otherwise stay in the file and double it.
-  replaced.forEach((ref) => {
-    if (!stillUsed.has(ref)) document.context.delete(ref);
-  });
   return document.save({ updateFieldAppearances: false });
 }

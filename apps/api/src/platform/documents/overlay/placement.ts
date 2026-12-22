@@ -60,3 +60,66 @@ export function placementMatrix(box: Box, rotation: Rotation, overlay: Size): Ma
       return [0, -sx, sy, 0, x, y + height];
   }
 }
+
+/** `[left, bottom, right, top]`, in either corner order. */
+export type Corners = readonly [number, number, number, number];
+
+/** `outer` applied after `inner`. */
+function after(outer: Matrix, inner: Matrix): Matrix {
+  const [a, b, c, d, e, f] = outer;
+  const [g, h, i, j, k, l] = inner;
+  return [
+    a * g + c * h,
+    b * g + d * h,
+    a * i + c * j,
+    b * i + d * j,
+    a * k + c * l + e,
+    b * k + d * l + f,
+  ];
+}
+
+const TURNS: Readonly<Record<Rotation, Matrix>> = {
+  0: [1, 0, 0, 1, 0, 0],
+  90: [0, 1, -1, 0, 0, 0],
+  180: [-1, 0, 0, -1, 0, 0],
+  270: [0, -1, 1, 0, 0, 0],
+};
+
+/**
+ * The matrix that draws an annotation's appearance in its rectangle (ISO 32000, 12.5.5): the
+ * box, after the appearance's own matrix, is stretched onto the rectangle. `undefined` when
+ * either has no area, so nothing would show.
+ */
+export function appearanceMatrix(box: Corners, own: Matrix, rect: Corners): Matrix | undefined {
+  const [left, bottom, right, top] = box;
+  const [a, b, c, d, e, f] = own;
+  const corners = [
+    [left, bottom],
+    [right, bottom],
+    [left, top],
+    [right, top],
+  ] as const;
+  const xs = corners.map(([x, y]) => a * x + c * y + e);
+  const ys = corners.map(([x, y]) => b * x + d * y + f);
+  const width = Math.max(...xs) - Math.min(...xs);
+  const height = Math.max(...ys) - Math.min(...ys);
+  const [x1, y1, x2, y2] = rect;
+  if (width === 0 || height === 0 || x1 === x2 || y1 === y2) return undefined;
+  const sx = Math.abs(x2 - x1) / width;
+  const sy = Math.abs(y2 - y1) / height;
+  return [
+    sx,
+    0,
+    0,
+    sy,
+    Math.min(x1, x2) - sx * Math.min(...xs),
+    Math.min(y1, y2) - sy * Math.min(...ys),
+  ];
+}
+
+/** An annotation that does not turn with its page stays upright, hung from its top left corner. */
+export function keepUpright(matrix: Matrix, rect: Corners, rotation: Rotation): Matrix {
+  const x = Math.min(rect[0], rect[2]);
+  const y = Math.max(rect[1], rect[3]);
+  return after([1, 0, 0, 1, x, y], after(TURNS[rotation], after([1, 0, 0, 1, -x, -y], matrix)));
+}
