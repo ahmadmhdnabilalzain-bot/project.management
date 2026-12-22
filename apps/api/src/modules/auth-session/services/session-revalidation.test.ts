@@ -201,6 +201,38 @@ describe('session revalidation (ADR-0011 D5)', () => {
     expect(h.idp.endedRefreshTokens).not.toContain(issued);
   });
 
+  it('leaves the provider session to the sign-in that replaced this one during the call', async () => {
+    const { h, session, pending, release, issued } = await inFlight();
+    const start = await h.flow.start({ returnTo: undefined, transactionCookieCount: 0 }, caller);
+    const url = new URL(start.redirectUrl);
+    const code = h.idp.issueCode({
+      sub: session.record.sub,
+      sid: session.record.kcSid ?? '',
+      nonce: url.searchParams.get('nonce') ?? '',
+      challenge: url.searchParams.get('code_challenge') ?? '',
+    });
+    // The callback ends the old session before it creates the new one: answer in between.
+    const create = h.sessions.create.bind(h.sessions);
+    vi.spyOn(h.sessions, 'create').mockImplementationOnce(async (...args) => {
+      release();
+      await pending.catch(() => undefined);
+      return create(...args);
+    });
+
+    await h.flow.callback(
+      {
+        query: { code, state: url.searchParams.get('state') ?? '' },
+        cookies: new Map([[start.txCookie.name, start.txCookie.value]]),
+        oldSessionId: session.sessionId,
+        userAgentLabel: 'Chrome on Linux',
+      },
+      caller,
+    );
+
+    await expect(pending).rejects.toThrow();
+    expect(h.idp.endedRefreshTokens).not.toContain(issued);
+  });
+
   it('writes nothing over a session another rotation has moved on', async () => {
     const { h, session, pending, release } = await inFlight();
     const newer = await h.sessions.amend(session.hash, (r) => ({ ...r, rev: r.rev + 1 }));
@@ -363,7 +395,7 @@ describe('session revalidation (ADR-0011 D5)', () => {
         oidc: h.oidc,
         audit: h.audit,
         issuer: ISSUER,
-        log: { warn: () => undefined },
+        log: { info: () => undefined, warn: () => undefined },
         now: h.now,
       }).handle(h.idp.logoutToken({ sid }), caller);
 

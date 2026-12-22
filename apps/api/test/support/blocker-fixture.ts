@@ -74,6 +74,16 @@ export async function provisionBlockerFixture(poolMax = 8): Promise<BlockerFixtu
   const db = await provisionProjectStructureFixture(poolMax);
   await db.adminExec(`update projects set code = 'MT1' where id = $1`, [PROJECT_A1]);
   await db.adminExec(`update projects set code = 'MT2' where id = $1`, [PROJECT_A2]);
+  // Blockers are site records, so both projects join at construction.
+  await db.adminExec(
+    `insert into project_stage_transitions
+       (tenant_id, project_id, from_stage, to_stage, reason_code, reason, evidence_kind,
+        evidence_id)
+     select tenant_id, id, 'appointment', 'construction', 'opening', 'Work under way', 'contract',
+       gen_random_uuid()
+       from projects where id in ($1, $2)`,
+    [PROJECT_A1, PROJECT_A2],
+  );
   const tower = await createNode(db.locations, ctxA, PROJECT_A1, null, 'plot', 'TA');
   const towerA = tower.id;
   const towerB = (await createNode(db.locations, ctxA, PROJECT_A1, null, 'plot', 'TB')).id;

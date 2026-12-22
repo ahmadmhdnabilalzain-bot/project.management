@@ -14,6 +14,7 @@ import { ProblemDetailsFilter } from './platform/http/problem-details.filter.js'
 import { LoggingModule } from './platform/logging/logging.module.js';
 import { MoneyGuardModule } from './platform/money-guard/money-guard.module.js';
 import { NumberingModule } from './platform/numbering/numbering.module.js';
+import { ProjectStagesModule } from './platform/project-stages/project-stages.module.js';
 
 /**
  * Root module. Platform modules are listed here. A feature module is added to
@@ -30,6 +31,7 @@ export class AppModule {
         DatabaseModule,
         AuditModule,
         NumberingModule,
+        ProjectStagesModule,
         MoneyGuardModule,
         CalendarModule,
         CryptoModule,
