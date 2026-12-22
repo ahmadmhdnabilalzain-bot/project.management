@@ -1,6 +1,6 @@
 /** Public surface of `@pm/doc-templates`. Consumers import from here only. */
 export { type InputIssue, TemplateInputError } from './core/errors.js';
-export { BUNDLED_FONTS, FONT_DIRECTORY } from './core/fonts.js';
+export { BUNDLED_FONTS, FONT_DIRECTORY, FONT_FAMILIES } from './core/fonts.js';
 export { createFormatters, type Formatters } from './core/formats.js';
 export { findGlyphGaps, readCoverage } from './core/glyphs.js';
 export { MAX_IMAGE_BYTES, MAX_IMAGE_SIDE_PX } from './core/image.js';

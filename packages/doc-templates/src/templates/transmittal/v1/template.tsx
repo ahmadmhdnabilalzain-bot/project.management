@@ -1,8 +1,9 @@
+import { pageFurnitureCss } from '../../../core/page-furniture.js';
 import { defineTemplate } from '../../../core/template.js';
 import { TRANSMITTAL_MESSAGES } from './messages.js';
 import { transmittalSchema } from './schema.js';
-import { Facts, Items, Masthead, Parties, Purposes, Signatures, Token } from './sections.js';
-import { FOOTER_CSS, transmittalCss } from './styles.js';
+import { Facts, Items, Masthead, Parties, Purposes, Signatures } from './sections.js';
+import { transmittalCss } from './styles.js';
 
 const direction = { en: 'ltr', ar: 'rtl' } as const;
 
@@ -31,10 +32,16 @@ export const transmittalV1 = defineTemplate({
         <head>
           <meta charSet="utf-8" />
           <title>{`${props.t.documentType} ${context.data.transmittalNumber}`}</title>
-          {/* Static CSS plus one parsed colour: no input text can reach it. */}
+          {/* Static CSS, one parsed colour, and footer text that `cssString` escapes. */}
           <style
             dangerouslySetInnerHTML={{
-              __html: transmittalCss(context.locale, context.theme.accent),
+              __html: `${transmittalCss(context.theme.accent)}\n${pageFurnitureCss({
+                locale: context.locale,
+                digits: context.digits,
+                reference: `${context.data.project.code} · ${context.data.transmittalNumber}`,
+                pageLabel: props.t.page,
+                ofLabel: props.t.pageOf,
+              })}`,
             }}
           />
         </head>
@@ -53,27 +60,6 @@ export const transmittalV1 = defineTemplate({
             )}
             <Signatures {...props} />
           </main>
-        </body>
-      </html>
-    );
-  },
-  footer: ({ data, locale }) => {
-    const t = TRANSMITTAL_MESSAGES[locale];
-    return (
-      <html lang={locale} dir={direction[locale]}>
-        <head>
-          <meta charSet="utf-8" />
-          <style dangerouslySetInnerHTML={{ __html: FOOTER_CSS }} />
-        </head>
-        <body>
-          <div className="furniture">
-            <span>
-              <Token>{data.project.code}</Token> · <Token>{data.transmittalNumber}</Token>
-            </span>
-            <span>
-              {t.page} <span className="pageNumber" /> {t.pageOf} <span className="totalPages" />
-            </span>
-          </div>
         </body>
       </html>
     );

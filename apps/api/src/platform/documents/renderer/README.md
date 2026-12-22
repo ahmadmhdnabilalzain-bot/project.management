@@ -17,7 +17,8 @@ The caller decides what data the bundle holds. Load it under the requester's own
 
 1. Refuse an oversized bundle or a correlation id that is not a plain token.
 2. Wait for one of 3 slots (20 may wait).
-3. One request: print, set the metadata, remediate to PDF/A-2u.
+3. One request: wait for the network to be idle (fonts load late, and text printed before its
+   font arrives is silently missing), print, set the metadata, remediate to PDF/A-2u.
 4. Refuse unless remediation left nothing behind and a validation request calls it compliant.
 5. Count pages, hash the bytes, log identifiers and sizes (never content).
 

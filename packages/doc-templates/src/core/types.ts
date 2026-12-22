@@ -36,7 +36,6 @@ export interface RenderBundle {
   readonly title: string;
   readonly archivalProfile: TemplateManifest['archivalProfile'];
   readonly indexHtml: string;
-  readonly footerHtml: string;
   readonly assets: readonly BundleAsset[];
   readonly fonts: readonly FontFile[];
   /** Every free-text value by field path, for the glyph-coverage check. Never log the values. */

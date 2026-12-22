@@ -55,9 +55,6 @@ describe('transmittal v1 output', () => {
   ])('matches_the_golden_page_in_%s', async (locale, request) => {
     const bundle = transmittalV1.compose(request);
     await expect(bundle.indexHtml).toMatchFileSnapshot(`golden/transmittal-v1.${locale}.html.snap`);
-    await expect(bundle.footerHtml).toMatchFileSnapshot(
-      `golden/transmittal-v1.${locale}.footer.html.snap`,
-    );
   });
 
   it.each([
@@ -66,7 +63,6 @@ describe('transmittal v1 output', () => {
   ])('passes_the_template_lint_in_%s', (_locale, request) => {
     const bundle = transmittalV1.compose(request);
     expect(lintPage(bundle.indexHtml)).toEqual([]);
-    expect(lintPage(bundle.footerHtml)).toEqual([]);
   });
 
   it('marks_the_arabic_page_right_to_left', () => {

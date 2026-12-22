@@ -1,22 +1,17 @@
-import { FONT_FACE_CSS } from '../../../core/fonts.js';
-import type { DocumentLocale } from '../../../core/types.js';
-
-const STACKS: Record<DocumentLocale, string> = {
-  en: "'PM Latin','PM Arabic'",
-  ar: "'PM Arabic','PM Latin'",
-};
+import { FONT_FACE_CSS, FONT_STACK } from '../../../core/fonts.js';
 
 /**
  * A4 on a single 4 mm rhythm. Logical properties only, so the same sheet mirrors for Arabic.
  * The accent is a parsed `#rrggbb` value: nothing else from the input reaches the stylesheet.
  */
-export function transmittalCss(locale: DocumentLocale, accent: string): string {
+export function transmittalCss(accent: string): string {
   return `${FONT_FACE_CSS}
 @page{size:A4 portrait;margin:14mm 14mm 18mm}
 :root{--accent:${accent};--ink:#16212b;--muted:#5b6875;--rule:#c9d1d9;--tint:#f4f6f8}
 *{box-sizing:border-box;margin:0;padding:0}
 html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-body{font-family:${STACKS[locale]};font-size:9pt;line-height:1.45;color:var(--ink)}
+body{font-family:${FONT_STACK};font-size:9pt;line-height:1.45;color:var(--ink)}
+body:lang(ar){line-height:1.65}
 bdi,td,dd,p,li,span{overflow-wrap:anywhere}
 .masthead{display:grid;grid-template-columns:1fr auto;gap:8mm;align-items:end;padding-block-end:4mm;border-block-end:2pt solid var(--accent)}
 .brand{display:flex;gap:4mm;align-items:center;min-width:0}
@@ -63,10 +58,3 @@ tbody tr:nth-child(even){background:var(--tint)}
 .signature dd{border-block-end:0.6pt dotted var(--muted);min-height:5mm}
 .signature dd.sign{min-height:12mm}`;
 }
-
-/** Chromium prints footers outside the page, so they use the renderer's installed copies. */
-export const FOOTER_CSS = `*{margin:0;padding:0;box-sizing:border-box}
-html{-webkit-print-color-adjust:exact}
-body{width:100%;font-family:'Noto Sans Arabic','Noto Sans';font-size:7.5px;color:#5b6875}
-.furniture{display:flex;justify-content:space-between;width:210mm;padding:0 14mm}
-span{font-family:'Noto Sans Arabic','Noto Sans'}`;

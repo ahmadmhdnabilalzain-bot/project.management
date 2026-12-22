@@ -17,6 +17,7 @@ export interface RenderContext<Data> {
   readonly theme: ResolvedTheme;
   readonly locale: DocumentLocale;
   readonly format: Formatters;
+  readonly digits: DocumentDigits;
   /** File name of the logo among the bundle's assets, when the theme has one. */
   readonly logoName: string | undefined;
 }
@@ -26,7 +27,6 @@ interface TemplateDefinition<Schema extends z.ZodType> {
   readonly schema: Schema;
   title(context: RenderContext<z.output<Schema>>): string;
   body(context: RenderContext<z.output<Schema>>): ReactElement;
-  footer(context: RenderContext<z.output<Schema>>): ReactElement;
 }
 
 export interface ComposeRequest {
@@ -79,6 +79,7 @@ export function defineTemplate<Schema extends z.ZodType>(
         theme: parsedTheme.data,
         locale,
         format: createFormatters(locale, digits),
+        digits,
         logoName,
       };
       const textFields: Record<string, string> = {};
@@ -90,7 +91,6 @@ export function defineTemplate<Schema extends z.ZodType>(
         title: definition.title(context),
         archivalProfile: manifest.archivalProfile,
         indexHtml: toDocument(definition.body(context)),
-        footerHtml: toDocument(definition.footer(context)),
         assets: logo && logoName ? [{ name: logoName, bytes: logo }] : [],
         fonts: BUNDLED_FONTS,
         textFields,

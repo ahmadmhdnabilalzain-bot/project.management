@@ -7,8 +7,10 @@ import {
   createFormatters,
   findGlyphGaps,
   FONT_DIRECTORY,
+  FONT_FAMILIES,
   readCoverage,
 } from '../src/index.js';
+import { cssString, pageFurnitureCss } from '../src/core/page-furniture.js';
 
 const directory = fileURLToPath(FONT_DIRECTORY);
 const coverage = BUNDLED_FONTS.map((font) =>
@@ -21,14 +23,15 @@ describe('bundled fonts', () => {
     expect(createHash('sha256').update(bytes).digest('hex')).toBe(sha256);
   });
 
-  it('ships_no_font_that_is_not_pinned_and_keeps_the_licence_beside_them', () => {
-    const files = readdirSync(directory);
-    expect(files.filter((name) => name.endsWith('.ttf')).sort()).toEqual(
-      BUNDLED_FONTS.map((font) => font.name).sort(),
+  it('ships_no_font_that_is_not_pinned', () => {
+    const shipped = readdirSync(directory).filter((name) => name.endsWith('.ttf'));
+    expect(shipped.sort()).toEqual(BUNDLED_FONTS.map((font) => font.name).sort());
+  });
+
+  it.each(FONT_FAMILIES)('ships_the_licence_of_$family_beside_it', ({ licence }) => {
+    expect(readFileSync(`${directory}${licence}`, 'utf8')).toContain(
+      'SIL OPEN FONT LICENSE Version 1.1',
     );
-    expect(files).toContain('OFL.txt');
-    expect(readFileSync(`${directory}OFL.txt`, 'utf8')).toContain('SIL Open Font License');
-    expect(readFileSync(`${directory}NOTO-COPYRIGHT.txt`, 'utf8')).toContain('License: OFL-1.1');
   });
 });
 
@@ -98,5 +101,34 @@ describe('formatters', () => {
     expect(money(900_719_925_474_099_312n, 'AED')).toContain('9,007,199,254,740,993.12');
     expect(money(1234n, 'KWD')).toContain('1.234');
     expect(money(1234n, 'JPY')).toContain('1,234');
+  });
+});
+
+describe('css strings in the page footer', () => {
+  it('cannot_be_ended_by_their_content', () => {
+    const hostile = `"};</style><img src=x>\\\n`;
+    const written = cssString(hostile);
+    expect(written.slice(1, -1)).not.toMatch(/["<>{}\n]/);
+    const decoded = written
+      .slice(1, -1)
+      .replace(/\\([0-9a-f]+) /g, (_, hex: string) =>
+        String.fromCodePoint(Number.parseInt(hex, 16)),
+      );
+    expect(decoded).toBe(hostile);
+  });
+
+  it.each([
+    ['en', 'latn', '@bottom-left', 'counter(page)'],
+    ['ar', 'arab', '@bottom-right', 'counter(page, arabic-indic)'],
+  ] as const)('places_the_footer_for_%s_with_%s_digits', (locale, digits, edge, counter) => {
+    const css = pageFurnitureCss({
+      locale,
+      digits,
+      reference: 'A-1',
+      pageLabel: 'P',
+      ofLabel: 'of',
+    });
+    expect(css).toContain(`${edge}{content:"A\\2d 1"`);
+    expect(css).toContain(counter);
   });
 });

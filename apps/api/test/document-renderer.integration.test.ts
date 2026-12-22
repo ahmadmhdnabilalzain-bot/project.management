@@ -3,7 +3,8 @@
  * The conformance verdict comes from a separate veraPDF container, not from the renderer.
  */
 import { createHash } from 'node:crypto';
-import { BUNDLED_FONTS, MAX_ITEMS, transmittalV1 } from '@pm/doc-templates';
+import { readFileSync } from 'node:fs';
+import { FONT_DIRECTORY, MAX_ITEMS, readCoverage, transmittalV1 } from '@pm/doc-templates';
 import { SAMPLE_THEME_EN, SAMPLE_TRANSMITTAL_EN } from '@pm/doc-templates/fixtures';
 import { GenericContainer, type StartedTestContainer } from 'testcontainers';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -15,6 +16,26 @@ import { type RendererFixture, startRenderer } from './support/renderer.js';
 /** veraPDF 1.30.4, used as a test tool only and never shipped (GPLv3+ or MPLv2+). */
 const VERAPDF_IMAGE =
   'verapdf/cli@sha256:63368707c56282f201d51c04b6697e0f25ba80fae48a855955cecb31512f2d88';
+
+const familiesOf = (pages: readonly PdfPage[]): Set<string> =>
+  new Set(pages.flatMap((page) => page.fonts.map((font) => font.name.replace(/^[A-Z]{6}\+/, ''))));
+
+/** A character of the Arabic Supplement block that only the fallback face can draw. */
+function onlyInNoto(): string {
+  const covered = (name: string, point: number): boolean =>
+    readCoverage(readFileSync(new URL(name, FONT_DIRECTORY))).some(
+      ([from, to]) => point >= from && point <= to,
+    );
+  for (let point = 0x0750; point <= 0x077f; point += 1) {
+    if (
+      covered('NotoSansArabic-Regular.ttf', point) &&
+      !covered('Alexandria_400Regular.ttf', point)
+    ) {
+      return String.fromCodePoint(point);
+    }
+  }
+  throw new Error('no character is unique to the fallback font');
+}
 
 let fixture: RendererFixture;
 let validator: StartedTestContainer;
@@ -80,14 +101,16 @@ describe('archival output', () => {
 });
 
 describe('arabic and fonts', () => {
-  it('embeds_only_the_bundled_fonts_footer_included', async () => {
+  it('embeds_only_the_two_typefaces_footer_included', async () => {
     for (const document of [english, arabic]) {
-      const fonts = (await inspectPdf(document.pdf)).flatMap((page) => page.fonts);
-      expect(fonts.filter((font) => !font.isEmbedded)).toEqual([]);
-      const families = new Set(fonts.map((font) => font.name.replace(/^[A-Z]{6}\+/, '')));
-      for (const family of families) expect(family).toMatch(/^NotoSans(Arabic)?-(Regular|Bold)$/);
-      expect(families).toContain('NotoSansArabic-Regular');
+      const pages = await inspectPdf(document.pdf);
+      expect(pages.flatMap((page) => page.fonts).filter((font) => !font.isEmbedded)).toEqual([]);
+      // No fallback face and no font of the image: the samples need neither.
+      for (const family of familiesOf(pages)) {
+        expect(family).toMatch(/^(IBMPlexSans|Alexandria)(-(Regular|Bold))?$/);
+      }
     }
+    expect([...familiesOf([arabicPage])].join()).toContain('Alexandria');
   });
 
   it('draws_joined_letter_forms_and_the_lam_alef_ligature', () => {
@@ -131,14 +154,31 @@ describe('arabic and fonts', () => {
     expect(at(arabicPage)).toBeGreaterThan(arabicPage.width / 2);
   });
 
-  it('keeps_the_footers_installed_fonts_identical_to_the_bundled_ones', async () => {
-    for (const font of BUNDLED_FONTS) {
-      const result = await fixture.container.exec([
-        'sha256sum',
-        `/usr/share/fonts/truetype/noto/${font.name}`,
-      ]);
-      expect(result.output).toContain(font.sha256);
+  // A face needed by one run of text loads late. Printing before it arrives drops the text
+  // silently, and only some of the time, so one successful render proves nothing.
+  it('never_drops_text_that_needs_the_bundled_fallback_face', async () => {
+    const character = onlyInNoto();
+    const bundle = transmittalV1.compose({
+      data: { ...SAMPLE_TRANSMITTAL_EN, subject: `Fallback ${character}` },
+      theme: SAMPLE_THEME_EN,
+      locale: 'en',
+    });
+    const renderer = rendererFor(fixture);
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      const pages = await inspectPdf((await renderer.render(requestFor(bundle))).pdf);
+      const text = pages.flatMap((page) => page.items.map((item) => item.text)).join('');
+      expect(text, `attempt ${attempt}`).toContain(character);
+      // The subject is set in bold.
+      expect(familiesOf(pages)).toContain('NotoSansArabic-Bold');
     }
+  });
+
+  it('draws_the_footer_with_the_page_count_and_the_document_reference', async () => {
+    const text = (await inspectPdf(english.pdf))
+      .flatMap((p) => p.items.map((i) => i.text))
+      .join('');
+    expect(text).toContain('HGR-C14 · MEC-TR-000148');
+    expect(text).toContain('Page 1 of 1');
   });
 });
 

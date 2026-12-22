@@ -60,7 +60,6 @@ const pdfDate = (date: Date): string => `D:${date.toISOString().replace(/[-:T]|\
 function bundleBytes(bundle: RenderBundle): number {
   return (
     Buffer.byteLength(bundle.indexHtml) +
-    Buffer.byteLength(bundle.footerHtml) +
     bundle.assets.reduce((total, asset) => total + asset.bytes.byteLength, 0)
   );
 }
@@ -72,10 +71,12 @@ function conversionForm({ bundle, createdAt }: RenderRequest, fonts: LoadedFonts
     form.append('files', new Blob([part]), name);
   };
   add('index.html', bundle.indexHtml);
-  add('footer.html', bundle.footerHtml);
   for (const file of [...fonts.files, ...bundle.assets]) add(file.name, file.bytes);
   form.set('preferCssPageSize', 'true');
   form.set('printBackground', 'true');
+  // Fonts load only when the layout first needs them. Printing before the network is idle
+  // leaves that text out of the page without any error.
+  form.set('skipNetworkIdleEvent', 'false');
   const date = pdfDate(createdAt);
   const stages: object[] = [
     {

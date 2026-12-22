@@ -115,10 +115,11 @@ describe('a successful render', () => {
     expect(conversion?.headers.authorization).toBe(
       `Basic ${Buffer.from('renderer:test-only').toString('base64')}`,
     );
-    for (const name of ['index.html', 'footer.html', 'NotoSansArabic-Regular.ttf']) {
+    for (const name of ['index.html', 'Alexandria_400Regular.ttf', 'NotoSansArabic-Regular.ttf']) {
       expect(conversion?.body).toContain(`filename="${name}"`);
     }
     expect(conversion?.body).toContain('"creationDate":"D:20260317080000Z"');
+    expect(conversion?.body).toMatch(/name="skipNetworkIdleEvent"\r\n\r\nfalse/);
     expect(conversion?.body).toMatch(/"op":"remediate","profile":"PDF\/A-2u","language":"en"\}\]/);
     expect(validation?.url).toBe('/forms/pdf/validate');
   });

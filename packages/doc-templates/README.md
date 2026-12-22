@@ -12,8 +12,8 @@ with its fonts out. Pure functions, no network, no database.
   checked and attached as files, never URLs. `test/lint.ts` checks every rendered page.
 - English and Arabic come from the same component: `dir` follows the locale and CSS uses
   logical properties. Identifiers are isolated so that they read left to right.
-- The footer is printed in its own context, which cannot load the bundled fonts: it names the
-  same families as installed in the renderer image. A test keeps the two identical.
+- The footer is CSS page margin boxes (`pageFurnitureCss`), so it uses the bundled fonts. Text
+  in it goes through `cssString`.
 
 ## Add a template
 
@@ -27,4 +27,4 @@ A change that alters how an issued document looks is a new version (`v2`), not a
 
 ## Fonts
 
-Noto Sans and Noto Sans Arabic, SIL OFL 1.1: see `fonts/README.md`.
+IBM Plex Sans and Alexandria, with Noto as the fallback, all SIL OFL 1.1: see `fonts/README.md`.
