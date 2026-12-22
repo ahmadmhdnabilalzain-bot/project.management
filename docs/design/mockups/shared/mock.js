@@ -1,13 +1,14 @@
 // Static mock-up only. `?lang=ar` switches text and direction, `?theme=dark` the theme,
-// `?state=stamp|stamped` the reviewer's screen. Every string has both languages in the markup.
+// `?state=` shows a named state of a screen. Every string has both languages in the markup.
 const params = new URLSearchParams(location.search);
 const lang = params.get('lang') === 'ar' ? 'ar' : 'en';
-const state = params.get('state') ?? 'review';
+const state = params.get('state') ?? 'default';
 const all = (selector) => [...document.querySelectorAll(selector)];
 document.documentElement.lang = lang;
 document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
 document.documentElement.dataset.theme = params.get('theme') === 'dark' ? 'dark' : 'light';
 if (lang === 'ar') {
+  for (const el of all('[data-ar-value]')) el.value = el.dataset.arValue;
   for (const el of all('[data-ar]')) el.textContent = el.dataset.ar;
   for (const el of all('[data-ar-label]')) {
     el.setAttribute('aria-label', el.dataset.arLabel);
@@ -64,9 +65,30 @@ if (matchMedia('(max-width: 767px)').matches) {
 }
 
 // An open dialog takes the focus and the page behind it leaves the tab order.
-if (state === 'stamp') {
+const dialog = document.querySelector('.scrim:not([hidden]) .dialog');
+if (dialog) {
   for (const el of all('.top, .shell')) el.inert = true;
-  document.querySelector('.dialog .primary').focus();
+  (dialog.querySelector('.primary') ?? dialog.querySelector('button')).focus();
+}
+
+// A control that opens or closes a state of the same screen, keeping language and theme.
+for (const el of all('[data-go]')) {
+  el.addEventListener('click', () => {
+    params.set('state', el.dataset.go);
+    location.search = params.toString();
+  });
+}
+
+// A field the server refused is announced as invalid, not only coloured.
+for (const el of all('[data-invalid-in]'))
+  if (el.dataset.invalidIn === state) el.setAttribute('aria-invalid', 'true');
+
+// The comment button disappears once its field is open, so the field takes the focus.
+for (const details of all('.item-comment')) {
+  // On the click, not on load: a field that starts open must not scroll the page to itself.
+  details.querySelector('summary').addEventListener('click', () => {
+    requestAnimationFrame(() => details.querySelector('textarea').focus());
+  });
 }
 
 // After the decision nothing is editable, so no comment is shown as being worked on.

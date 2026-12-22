@@ -8,7 +8,8 @@ import { Database } from '../../platform/database/database.js';
 import { AuthController } from './auth.controller.js';
 import { AUTH_CONFIG } from './auth-session.tokens.js';
 import { KeycloakOidcClient } from './adapters/keycloak-oidc-client.js';
-import { LocalKeyProvider } from './adapters/local-key-provider.js';
+import { KEY_STORE, type KeyStore } from '../../platform/crypto/key-store/key-store.js';
+import { createSessionKeyProvider } from './adapters/session-key-provider.factory.js';
 import { SecurityLogAuditSink } from './adapters/security-log-audit-sink.js';
 import { DatabaseTenantAuditChain } from './adapters/tenant-audit-chain.js';
 import { ValkeySessionStore } from './adapters/valkey-session-store.js';
@@ -76,15 +77,9 @@ export class AuthSessionModule implements OnApplicationShutdown {
         },
         {
           provide: SESSION_KEY_PROVIDER,
-          useFactory: (): SessionKeyProvider => {
-            if (auth.keyProvider !== 'local' || auth.localKeyEncryptionKey === null) {
-              // ADR-0011 provider requirement 4. Fail closed until the adapter exists (slice 2).
-              throw new Error(
-                'SESSION_KEY_PROVIDER=managed has no adapter yet: the managed key adapter (KMS or Vault Transit port) is a slice 2 prerequisite for any production deployment (ADR-0011).',
-              );
-            }
-            return new LocalKeyProvider(auth.localKeyEncryptionKey);
-          },
+          inject: [KEY_STORE],
+          useFactory: (keyStore: KeyStore): SessionKeyProvider =>
+            createSessionKeyProvider(auth, keyStore),
         },
         {
           provide: OIDC_CLIENT,

@@ -1580,6 +1580,67 @@ class QualityTests(unittest.TestCase):
         self.assertTrue(has(found, "REF", "closed_by"))
 
 
+class DocumentExchangeTests(unittest.TestCase):
+    def broken(self, collection: str, index: int, message: str, **change: object) -> None:
+        with self.subTest(message):
+            found = run(lambda d: d["provisional_document_exchange"][collection][index].update(change))
+            self.assertTrue(has(found, "PROV-EXCHANGE", message), message)
+
+    def missing(self, collection: str, index: int, message: str) -> None:
+        found = run(lambda d: d["provisional_document_exchange"][collection].pop(index))
+        self.assertTrue(has(found, "PROV-EXCHANGE", message), message)
+
+    def test_a_stamp_belongs_to_its_company_and_signatories(self) -> None:
+        self.broken("stamps", 0, "holds stamp:apply", signatories=["u-anouk"])
+        self.broken("stamps", 0, "company with users", company="nsc-sentinel-vision")
+        self.broken("stamps", 2, "one active stamp", purpose="submission")
+        self.broken("stamp_applications", 0, "a signatory applies", applied_by="u-anouk")
+        self.broken("stamp_applications", 0, "needs submittal:submit", applied_by="u-anouk")
+        self.broken("stamp_applications", 1, "the review stamp of the contractor company", stamp="stp-002")
+
+    def test_a_stamp_agrees_with_its_submittal(self) -> None:
+        self.broken("stamp_applications", 2, "carries the review code", outcome_letter="A")
+        self.broken("stamp_applications", 1, "forward outcome", outcome_letter="C")
+        self.broken("stamp_applications", 0, "day of submission", day=-12)
+        self.broken("stamp_applications", 0, "submittal's revision", revision=0)
+        self.broken("stamp_applications", 2, "after the submission", day=-14)
+        self.broken("stamp_applications", 2, "not in the future", day=1)
+
+    def test_a_subcontracted_submittal_needs_both_contractor_stamps(self) -> None:
+        self.missing("stamp_applications", 1, "needs a forwarding stamp")
+        self.broken("stamp_applications", 1, "the review comes after the forward", day=-11)
+
+    def test_a_transmittal_number_is_well_formed_unique_and_dated_in_order(self) -> None:
+        self.broken("transmittals", 0, "unique TMT", ref="TM-1")
+        self.broken("transmittals", 1, "unique TMT", ref="TMT-FC-0001")
+        self.broken("transmittals", 0, "numbers follow the issue date", ref="TMT-FC-0009")
+
+    def test_a_transmittal_goes_between_companies_with_users(self) -> None:
+        self.broken("transmittals", 1, "no transmittal to its own sender", to_companies=["mep-palmcool"])
+        self.broken("transmittals", 3, "not a company with users", to_companies=["nsc-sentinel-vision"])
+
+    def test_an_automatic_transmittal_has_one_trigger_and_recipient(self) -> None:
+        self.broken("transmittals", 1, "automatic transmittal for one trigger", issued_by="u-priya")
+        self.broken("transmittals", 1, "automatic transmittal for one trigger", to_companies=["lead-alder-finch", "gc-ironbark"])
+        self.broken("transmittals", 3, "with no trigger", trigger="submit")
+        self.broken("transmittals", 3, "transmittal:send", issued_by="u-anouk")
+
+    def test_a_transmittal_agrees_with_what_it_carries(self) -> None:
+        self.broken("transmittals", 0, "another revision", items=[{"record": "documents:doc-arc-rcp-210", "revision": "C"}])
+        self.broken("transmittals", 0, "published drawing", items=[{"record": "documents:doc-elv-cctv-301", "revision": "B"}])
+        self.broken("transmittals", 0, "its owner issues it", from_company="mep-palmcool")
+        self.broken("transmittals", 0, "was not yet issued", issued_day=-30)
+        self.broken("transmittals", 0, "is for_construction", purpose="for_record")
+        self.broken("transmittals", 1, "another revision", items=[{"record": "submittals:sub-007", "revision": "0"}])
+        self.broken("transmittals", 1, "between the submitting company and the reviewer", to_companies=["gc-ironbark"])
+        self.broken("transmittals", 1, "a forward is for_approval", purpose="for_record")
+        self.broken("transmittals", 2, "a return is for_information", purpose="for_record")
+        self.broken("transmittals", 2, "day of the review stamp", issued_day=-8)
+
+    def test_every_stamped_hand_off_has_its_transmittal(self) -> None:
+        self.missing("transmittals", 1, "every stamped hand-off")
+        self.missing("transmittals", 2, "every stamped hand-off")
+
 class ResponsibilityTests(unittest.TestCase):
     def test_rows_must_match_parties_seats_and_packages(self) -> None:
         for change, message in (({"work_package": "wp-nowhere"}, "unknown wp-nowhere"), ({"seat": "pos-gc-pm"}, "is not a seat of")):

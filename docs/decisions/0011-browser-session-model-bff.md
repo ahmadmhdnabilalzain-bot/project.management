@@ -58,6 +58,8 @@ The auth-session module talks to infrastructure only through three ports (Std §
 6. **Time synchronisation (NTP)** on API and Keycloak hosts (D13).
 7. A **key provider** and a **secret source** from the table above.
 
+The `managed` provider is OpenBao transit (ADR-0012 Amendment 1, 2026-12-22); `rotate()` is done by rotating the key in the store and retiring the active data key (`keys:rotate-session`).
+
 **Valkey topology ruling.** Client production uses a **separate Valkey instance for sessions**, with its own memory budget, so queues and sessions cannot starve each other. The demo may share one instance with BullMQ, protected by the caps and rate limits of D11. **On Render the demo must set the Key Value instance's maxmemory policy to `noeviction`**: Render's documentation lists it as a selectable policy ("Don't evict data. Instead, return an error on write operations whenever the instance is out of memory") and recommends it for job queues. Losing demo sessions on a restart is acceptable. Render's documentation says paid Key Value instances have disk-backed persistence (an AOF journal plus snapshot mode exists) and free instances do not, so AOF on the demo is true only on a paid plan; whether the demo uses one is **UNVERIFIED**.
 
 ### D1. The flow and endpoints
