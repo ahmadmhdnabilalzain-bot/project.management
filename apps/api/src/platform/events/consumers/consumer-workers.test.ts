@@ -90,6 +90,7 @@ function harness(
   const consumers = [
     defineConsumer({
       name: 'alpha.first',
+      module: 'workflow',
       subscribes: ['workflow.closed.v1'],
       ordering: 'none',
       runAs: { systemCapability: 'test.first' },
@@ -99,6 +100,7 @@ function harness(
     }),
     defineConsumer({
       name: 'beta.second',
+      module: 'workflow',
       subscribes: ['workflow.closed.v1'],
       ordering: 'none',
       runAs: { originalActor: true },
@@ -108,6 +110,7 @@ function harness(
       ? [
           defineConsumer({
             name: 'gamma.third',
+            module: 'workflow',
             subscribes: ['workflow.closed.v1'],
             ordering: 'none',
             runAs: { originalActor: true },

@@ -8,6 +8,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createStub } from '../../../test/support/create-stub.js';
 import { ProblemDetailsFilter } from '../http/problem-details.filter.js';
 import type { ActorContext } from '../../modules/tenancy/domain/actor-context.js';
+import { switchesWithOff } from '../../../test/support/module-switches.js';
+import { MODULE_SWITCHES } from '../modules/module-switches.token.js';
 import { AuthzModule } from './authz.module.js';
 import { PolicyGuard } from './policy.guard.js';
 import { PRINCIPAL_SOURCE, type PrincipalSource } from './principal-source.js';
@@ -82,9 +84,13 @@ afterEach(async () => {
   Object.values(logs).forEach((fn) => fn.mockClear());
 });
 
-async function start(principal: Principal | undefined) {
+async function start(principal: Principal | undefined, disabled: readonly string[] = []) {
+  const switches = switchesWithOff(...disabled);
   const moduleRef = await Test.createTestingModule({ imports: [TestModule] })
-    .useMocker((token) => (token === getLoggerToken(PolicyGuard.name) ? logs : undefined))
+    .useMocker((token) => {
+      if (token === MODULE_SWITCHES) return switches;
+      return token === getLoggerToken(PolicyGuard.name) ? logs : undefined;
+    })
     .compile();
   const started = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
   started.useGlobalFilters(new ProblemDetailsFilter(logger));
@@ -139,6 +145,13 @@ describe('PolicyGuard over HTTP', () => {
     expect(hidden.json<{ detail: string }>().detail).toBe(
       missing.json<{ detail: string }>().detail,
     );
+  });
+
+  it('answers 404 MODULE_DISABLED for a permission of a module that is off', async () => {
+    const server = await start(auditor, ['quality', 'document-control']);
+    const response = await server.inject({ method: 'GET', url: '/rfis/rfi-1' });
+    expect(response.statusCode).toBe(HTTP.notFound);
+    expect(response.json()).toMatchObject({ code: 'MODULE_DISABLED' });
   });
 
   it('answers 401 UNAUTHORIZED when nothing attached a principal', async () => {
@@ -199,7 +212,10 @@ class GlobalModule {}
 
 async function startGlobal(principal: Principal | undefined) {
   const moduleRef = await Test.createTestingModule({ imports: [GlobalModule] })
-    .useMocker((token) => (token === getLoggerToken(PolicyGuard.name) ? logs : undefined))
+    .useMocker((token) => {
+      if (token === MODULE_SWITCHES) return switchesWithOff();
+      return token === getLoggerToken(PolicyGuard.name) ? logs : undefined;
+    })
     .compile();
   const started = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
   started.useGlobalFilters(new ProblemDetailsFilter(logger));
@@ -263,17 +279,29 @@ describe('a suspended party taking a copy of something', () => {
     view(): { ok: true } {
       return { ok: true };
     }
+
+    // Of a module that can be switched off, which `document` cannot.
+    @Get(':id/rfi')
+    @RequirePermission('rfi:view', resolveRfi)
+    rfi(): { ok: true } {
+      return { ok: true };
+    }
   }
 
-  async function get(url: string, suspended: boolean) {
+  async function get(url: string, suspended: boolean, disabled: readonly string[] = []) {
+    const switches = switchesWithOff(...disabled);
     const moduleRef = await Test.createTestingModule({
       controllers: [DocumentController],
       providers: [PolicyGuard, { provide: PRINCIPAL_SOURCE, useValue: source }],
     })
-      .useMocker((token) => (token === getLoggerToken(PolicyGuard.name) ? logs : undefined))
+      .useMocker((token) => {
+        if (token === MODULE_SWITCHES) return switches;
+        return token === getLoggerToken(PolicyGuard.name) ? logs : undefined;
+      })
       .compile();
     const started = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
     started.useGlobalGuards(started.get(PolicyGuard));
+    started.useGlobalFilters(new ProblemDetailsFilter(logger));
     const manager: Principal = {
       userId: 'user-1',
       tenantId: TENANT,
@@ -296,6 +324,13 @@ describe('a suspended party taking a copy of something', () => {
   }
 
   afterEach(() => recordSuspendedRead.mockClear());
+
+  it('refuses a module that is off before the suspended-party path, and records nothing', async () => {
+    const response = await get('/documents/rfi-1/rfi', true, ['document-control', 'quality']);
+
+    expect(response.json()).toMatchObject({ code: 'MODULE_DISABLED' });
+    expect(recordSuspendedRead).not.toHaveBeenCalled();
+  });
 
   it('is allowed and recorded', async () => {
     const response = await get('/documents/rfi-1/download', true);

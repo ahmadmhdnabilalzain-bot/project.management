@@ -8,6 +8,7 @@ import {
 } from '../platform/events/consumers/consumer-workers.js';
 import {
   type ConsumerDefinition,
+  assertNoWorkForDisabledModules,
   createConsumerRegistry,
 } from '../platform/events/consumers/define-consumer.js';
 import { assertPoolFits } from '../platform/events/consumers/pool-fit.js';
@@ -34,6 +35,7 @@ export async function startWorkerProcess(
   /** The relay of `--with-relay`, whose health this process's routes report too. */
   companion: HealthProbes = { isAlive: () => true, checks: {} },
 ): Promise<RunningWorker> {
+  assertNoWorkForDisabledModules(consumers, config.moduleSwitches);
   assertPoolFits(consumers, config.database.poolMax);
   const logger = createProcessLogger(config, 'worker');
   const keys = new StaticVerifyKeys(config.verifyKeys);
@@ -91,7 +93,11 @@ export async function startWorkerProcess(
     },
   });
   logger.info(
-    { deploymentProfile: config.deploymentProfile, consumers: consumers.length },
+    {
+      deploymentProfile: config.deploymentProfile,
+      consumers: consumers.length,
+      modulesDisabled: config.moduleSwitches.disabled,
+    },
     'worker started',
   );
 

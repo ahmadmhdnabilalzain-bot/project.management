@@ -18,6 +18,8 @@ const WITH_SCOPE_CALLERS = [
   'modules/attendance-devices/attendance-device.service.ts',
   // System contexts: device ingest, a job, the timer sweeper. No user, so no party binding.
   'modules/attendance-devices/attendance-ingest.service.ts',
+  // Device ingest while attendance is off: reads the one device its key names, writes nothing.
+  'modules/attendance-devices/disabled-ingest.service.ts',
   'modules/attendance-devices/ingest-audit.ts',
   'modules/authority-approvals/refresh-requirements.job.ts',
   'modules/platform/workflow/timer-sweeper.ts',

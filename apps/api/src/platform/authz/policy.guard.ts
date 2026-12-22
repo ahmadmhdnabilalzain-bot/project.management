@@ -6,11 +6,13 @@ import {
   Optional,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { PROBLEM_CODES } from '@pm/contracts';
+import { type ModuleSwitches, PROBLEM_CODES } from '@pm/contracts';
 import { decide, type DecideOptions } from '@pm/policy';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { DomainError } from '../errors/domain-error.js';
 import { PRINCIPAL_SOURCE, type PrincipalSource } from './principal-source.js';
+import { ModuleDisabledError } from '../modules/module-disabled.error.js';
+import { MODULE_SWITCHES } from '../modules/module-switches.token.js';
 import { IS_PUBLIC_KEY } from './public.decorator.js';
 import { getRequestPrincipal, type PrincipalRequest, toActor } from './request-principal.js';
 import {
@@ -51,6 +53,7 @@ export class PolicyGuard implements CanActivate {
   constructor(
     @Inject(Reflector) private readonly reflector: Reflector,
     @InjectPinoLogger(PolicyGuard.name) private readonly logger: PinoLogger,
+    @Inject(MODULE_SWITCHES) private readonly switches: ModuleSwitches,
     @Optional() @Inject(AUTHZ_OPTIONS) private readonly options: DecideOptions = {},
     @Optional() @Inject(PRINCIPAL_SOURCE) private readonly source?: PrincipalSource,
   ) {}
@@ -90,6 +93,19 @@ export class PolicyGuard implements CanActivate {
         'Route has no @RequirePermission and is not @Public',
       );
       throw forbidden();
+    }
+    // A core route can still ask for a permission of a module that is off.
+    if (!this.switches.isResourceEnabled(requirement.permission.split(':')[0] ?? '')) {
+      this.logger.info(
+        {
+          principalId: principal.userId,
+          permission: requirement.permission,
+          effect: 'deny',
+          reason: 'MODULE_DISABLED',
+        },
+        'Authorization decision',
+      );
+      throw new ModuleDisabledError();
     }
     const resource = await requirement.resolve(request);
     if (resource === undefined) {

@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { ISSUER } from '../src/modules/auth-session/testing/flow-harness.js';
+import { AUTH_LIMITS } from '../src/modules/auth-session/services/rate-limiter.js';
 import { Browser, closeAuthApps, startAuthApp } from './support/auth-session-harness.js';
+import { holdClockDuringEachTest } from './support/hold-clock.js';
 
 afterEach(closeAuthApps);
-import { AUTH_LIMITS } from '../src/modules/auth-session/services/rate-limiter.js';
 
 describe('auth-session HTTP API', () => {
   it('signs in end to end and serves the session without ever returning a token', async () => {
@@ -296,6 +297,8 @@ describe('auth-session HTTP API', () => {
   });
 
   describe('failure modes', () => {
+    holdClockDuringEachTest();
+
     it.each([
       ['revoke one', '/api/auth/sessions/AAAAAAAAAAAAAAAA', AUTH_LIMITS.revokeOne.perIp],
       ['revoke all others', '/api/auth/sessions', AUTH_LIMITS.revokeAll.perIp],

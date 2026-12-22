@@ -311,7 +311,7 @@ class RuleTests(unittest.TestCase):
 
     # HOST (L-043) ---------------------------------------------------------
     def test_host_must_be_a_developer_or_consultant(self) -> None:
-        for host, persona in (("gc-ironbark", "u-faris"), ("nsc-sentinel-vision", "u-lucia"), ("dom-meadowlark-ceilings", "u-karim")):
+        for host, persona in (("gc-ironbark", "u-faris"), ("nsc-sentinel-vision", "u-tomas"), ("dom-meadowlark-ceilings", "u-dina")):
             with self.subTest(host):
                 found = run(lambda d, h=host, p=persona: d["project"].update(host_company=h, host_persona=p))
                 self.assertTrue(any(f.rule == "PARTY" and "host" in f.path for f in found))
@@ -355,25 +355,88 @@ class RuleTests(unittest.TestCase):
         found = run(mutate)
         self.assertTrue(any(f.rule == "PARTY" and "supervision_consultant" in f.message for f in found))
 
+    def test_money_rejects_a_claim_amount_in_story_text(self) -> None:
+        for text in ("The claim of AED 6,600,000 is late.", "claim 6600000 submitted"):
+            with self.subTest(text):
+                found = run(lambda d, t=text: d["blockers"][0].update(title=t))
+                self.assertTrue(has(found, "MONEY", "payment claim amount"))
+        self.assertEqual([], run(lambda d: d["blockers"][0].update(title="Area 16,600,000 is not an amount")))
+
+    def test_script_rejects_a_step_the_persona_may_not_take(self) -> None:
+        found = run(lambda d: d["demo_stories"][1]["steps"][0].update(persona="u-moussa"))
+        self.assertTrue(has(found, "SCRIPT", "u-moussa does not hold submittal:create"))
+
+    def test_script_rejects_an_unknown_persona_permission_and_role(self) -> None:
+        for change, message in (({"persona": "u-nobody"}, "unknown persona"), ({"permission": "cake:bake"}, "not in the permission catalogue")):
+            with self.subTest(message):
+                self.assertTrue(has(run(lambda d, c=change: d["demo_stories"][0]["steps"][0].update(c)), "SCRIPT", message))
+        found = run(lambda d: by_id(d, "personas", "u-nadia").update(extra_roles=["chief_of_cake"]))
+        self.assertTrue(has(found, "SCRIPT", "not a role in spec 01"))
+
+    def test_script_needs_the_extra_role_that_gives_the_tender_story_its_permission(self) -> None:
+        found = run(lambda d: by_id(d, "personas", "u-nadia").pop("extra_roles"))
+        self.assertTrue(has(found, "SCRIPT", "u-nadia does not hold tender_award:approve"))
+
+    def test_script_needs_every_story_once(self) -> None:
+        found = run(lambda d: d["demo_stories"].pop())
+        self.assertTrue(has(found, "SCRIPT", "exactly once"))
+
+    def test_party_rejects_a_login_for_a_subcontractor(self) -> None:
+        found = run(lambda d: by_id(d, "companies", "dom-meadowlark-ceilings").update(access_mode="user"))
+        self.assertTrue(any(f.rule == "PARTY" and "'record'" in f.message for f in found))
+
+    def test_org_chart_keeps_subcontractor_positions_but_no_other_record_company(self) -> None:
+        self.assertEqual([], run(lambda d: None))
+        found = run(lambda d: d["provisional_organisation"]["positions"][0].update(company="auth-civil-defence", persona=None))
+        self.assertTrue(has(found, "PROV-ORG", "no organisation chart"))
+
+    def test_party_applies_the_role_rules_to_extra_roles(self) -> None:
+        for extra in ("tenant_admin", "timekeeper_hr"):
+            with self.subTest(extra):
+                found = run(lambda d, r=extra: by_id(d, "personas", "u-nadia").update(extra_roles=[r]))
+                self.assertTrue(has(found, "PARTY", f"role '{extra}' is not allowed"))
+
+    def test_script_checks_the_permission_of_every_scripted_observer(self) -> None:
+        found = run(lambda d: d["provisional_attendance"]["scenario"]["steps"][5].update(observer="u-tomas"))
+        self.assertTrue(has(found, "SCRIPT", "u-tomas does not hold attendance_event:view"))
+
+    def test_money_rejects_a_claim_amount_written_with_a_scale(self) -> None:
+        amount = next(p["amount_aed"] for p in DOC["payments"] if p["amount_aed"] == 6600000)
+        self.assertEqual(6600000, amount)
+        for text in ("AED 6.6 million", "6.6 million dirhams", "AED 6.6m", "Dh 6600k", "6600 thousand", "6.60 mn"):
+            with self.subTest(text):
+                found = run(lambda d, s=text: d["rfis"][0].update(subject=f"Claim of {s}"))
+                self.assertTrue(has(found, "MONEY", "payment claim amount"))
+
+    def test_money_does_not_read_lengths_or_other_sums_as_claims(self) -> None:
+        for text in ("Run 6.6 m of cable tray", "Ceiling height 2.4 m", "AED 7.9 million", "6600 kg of steel"):
+            with self.subTest(text):
+                found = run(lambda d, s=text: d["rfis"][0].update(subject=s))
+                self.assertFalse(has(found, "MONEY", "payment claim amount"))
+
     def test_party_rejects_a_role_not_allowed_for_the_type(self) -> None:
-        found = run(lambda d: by_id(d, "personas", "u-lucia").update(role="project_manager"))
+        found = run(lambda d: by_id(d, "personas", "u-yusuf").update(role="project_manager"))
         self.assertTrue(any(f.rule == "PARTY" and "project_manager" in f.message for f in found))
 
     def test_party_rejects_a_role_without_the_discipline_or_location_it_needs(self) -> None:
         for field in ("disciplines", "locations"):
-            found = run(lambda d: by_id(d, "personas", "u-petra")["conditions"].pop(field))
+            found = run(lambda d: by_id(d, "personas", "u-ibrahim")["conditions"].pop(field))
             self.assertTrue(any(f.rule == "PARTY" and field in f.message for f in found), field)
 
     def test_party_rejects_a_condition_on_a_role_that_has_none(self) -> None:
         found = run(lambda d: by_id(d, "personas", "u-faris").update(conditions={"locations": "all"}))
         self.assertIn("PARTY", rules(found))
 
+    def test_party_counts_the_conditions_an_extra_role_needs(self) -> None:
+        found = run(lambda d: by_id(d, "personas", "u-faris").update(extra_roles=["foreman"]))
+        self.assertTrue(any(f.rule == "PARTY" and "locations" in f.message for f in found))
+
     def test_party_rejects_a_persona_on_a_record_only_company(self) -> None:
-        found = run(lambda d: by_id(d, "personas", "u-lucia").update(company="auth-building-control", role="inspector"))
+        found = run(lambda d: by_id(d, "personas", "u-yusuf").update(company="nsc-sentinel-vision"))
         self.assertIn("PARTY", rules(found))
 
     def test_party_rejects_a_user_company_with_one_persona(self) -> None:
-        found = run(lambda d: by_id(d, "personas", "u-karim").update(company="mep-palmcool"))
+        found = run(lambda d: by_id(d, "personas", "u-tomas").update(company="gc-ironbark"))
         self.assertTrue(any(f.rule == "PARTY" and "personas" in f.message for f in found))
 
     def test_party_rejects_a_user_company_with_too_many_personas(self) -> None:
@@ -384,7 +447,7 @@ class RuleTests(unittest.TestCase):
         self.assertTrue(any(f.rule == "PARTY" and "needs 2 to 4" in f.message for f in run(mutate)))
 
     def test_party_rejects_an_access_mode_that_contradicts_the_catalogue(self) -> None:
-        found = run(lambda d: by_id(d, "companies", "bank-desert-pearl").update(access_mode="user"))
+        found = run(lambda d: by_id(d, "companies", "auth-civil-defence").update(access_mode="user"))
         self.assertIn("PARTY", rules(found))
 
     def test_party_rejects_a_later_release_type_with_personas(self) -> None:
@@ -398,7 +461,7 @@ class RuleTests(unittest.TestCase):
 
     def test_catalogue_table_is_internally_consistent(self) -> None:
         self.assertEqual(
-            {"developer", "pmc", "cost_consultant", "escrow_bank", "lead_consultant", "mep_consultant", "design_subconsultant",
+            {"developer", "pmc", "cost_consultant", "lead_consultant", "mep_consultant", "design_subconsultant",
              "supervision_consultant", "main_contractor", "nominated_subcontractor", "domestic_subcontractor",
              "testing_lab", "authority"},
             cds.R1_TYPES,
@@ -1158,7 +1221,7 @@ class DecisionTests(unittest.TestCase):
         self.assertTrue(has(found, "REF", "blocking_ref"))
 
     def test_the_brief_goes_to_the_owner_side_only(self) -> None:
-        found = run(lambda d: d[DEC]["owner_brief"]["recipients"].append("u-lucia"))
+        found = run(lambda d: d[DEC]["owner_brief"]["recipients"].append("u-tomas"))
         self.assertTrue(has(found, "PROV-DECISIONS", "owner side only"))
 
     def test_the_brief_counts_are_recomputed_from_the_dataset(self) -> None:
@@ -1282,12 +1345,15 @@ class ChatTests(unittest.TestCase):
         self.assertTrue(has(found, "PROV-CHAT", "main contractor allows"))
         def add_sub(d: dict) -> None:
             channel = prov_item(d, CHAT, "channels", "chn-001")
-            channel["members"].append("u-lucia")
+            # No subcontractor has a login (L-061): the rule still guards a dataset that adds one.
+            d["personas"].append({"id": "u-sub", "company": "nsc-sentinel-vision", "role": "site_engineer",
+                                  "name": "Extra Person", "email": "extra@sentinelvision.example.com"})
+            channel["members"].append("u-sub")
             channel["membership_rule"]["party_types"].append("nominated_subcontractor")
         self.assertTrue(has(run(add_sub), "PROV-CHAT", "subcontractor shares no channel"))
 
     def test_an_author_can_see_the_record(self) -> None:
-        found = run(lambda d: prov_item(d, CHAT, "threads", "thr-001")["messages"][0].update(author="u-dario"))
+        found = run(lambda d: prov_item(d, CHAT, "threads", "thr-001")["messages"][0].update(author="u-dina"))
         self.assertTrue(has(found, "PROV-CHAT", "can see the record"))
 
     def test_an_author_is_a_member_of_the_channel(self) -> None:
@@ -1543,11 +1609,11 @@ class AttendanceTests(unittest.TestCase):
         found = run(lambda d: d[ATT]["devices"][2].update(simulated=True))
         self.assertTrue(has(found, "PROV-ATTENDANCE", "simulated"))
 
-    def test_the_headcount_step_is_watched_by_the_client_and_the_foreman_sees_own_workers(self) -> None:
+    def test_the_headcount_and_filter_steps_are_watched_by_the_right_side(self) -> None:
         found = run(lambda d: d[ATT]["scenario"]["steps"][4].update(observer="u-faris"))
         self.assertTrue(has(found, "PROV-ATTENDANCE", "developer persona"))
-        found = run(lambda d: d[ATT]["scenario"]["steps"][5].update(observer="u-zaid"))
-        self.assertTrue(has(found, "PROV-ATTENDANCE", "has workers to see"))
+        found = run(lambda d: d[ATT]["scenario"]["steps"][5].update(observer="u-nadia"))
+        self.assertTrue(has(found, "PROV-ATTENDANCE", "contractor persona"))
 
     def test_no_biometric_field_exists(self) -> None:
         doc = copy.deepcopy(DOC)
