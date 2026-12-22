@@ -112,6 +112,63 @@ function childPredicateProblems(
     : [...problems, `${clause} does not tie the grant to ${child.parent_column}`];
 }
 
+/** The triggers that keep a record's or a part's identity and parent; `$1` filters the schemas. */
+export const GRT_GUARD_TRIGGERS_SQL = `select n.nspname || '.' || c.relname as qualified_name,
+        t.tgname as name, t.tgenabled::text as enabled,
+        pn.nspname || '.' || p.proname as function_name
+   from pg_trigger t
+   join pg_class c on c.oid = t.tgrelid
+   join pg_namespace n on n.oid = c.relnamespace
+   join pg_proc p on p.oid = t.tgfoid
+   join pg_namespace pn on pn.oid = p.pronamespace
+  where t.tgname in ('grt_identity_immutable', 'grt_child_of', 'grt_record_parent')
+    and not t.tgisinternal
+    and ($1::text[] is null or n.nspname = any ($1::text[]))`;
+
+export interface GrtGuardTriggerRow {
+  qualified_name: string;
+  name: string;
+  enabled: string;
+  function_name: string;
+}
+
+const GUARD_FUNCTIONS: Readonly<Record<string, string>> = {
+  grt_identity_immutable: 'pm_grants.grt_forbid_identity_change',
+  grt_child_of: 'pm_grants.grt_forbid_parent_change',
+  grt_record_parent: 'pm_grants.grt_forbid_parent_change',
+};
+
+/** `O` fires in normal sessions, `A` always; `D` and `R` do not guard the application. */
+const FIRING = new Set(['O', 'A']);
+
+/**
+ * Every declared record and part has its identity trigger, and each guard trigger that exists is
+ * enabled and calls its own function. (A missing declaration trigger shows as an unguarded table,
+ * a missing `grt_record_parent` as a definer column grant nobody declared.)
+ */
+export function guardTriggerViolations(
+  declaredTables: Iterable<string>,
+  triggers: readonly GrtGuardTriggerRow[],
+): TableClassViolation[] {
+  const invalid = (table: string, detail: string): TableClassViolation => ({
+    rule: 'grt-guard-trigger-invalid',
+    table,
+    detail,
+  });
+  const missing = [...declaredTables]
+    .filter(
+      (table) =>
+        !triggers.some(
+          (row) => row.qualified_name === table && row.name === 'grt_identity_immutable',
+        ),
+    )
+    .map((table) => invalid(table, 'has no grt_identity_immutable trigger'));
+  const wrong = triggers
+    .filter((row) => !FIRING.has(row.enabled) || row.function_name !== GUARD_FUNCTIONS[row.name])
+    .map((row) => invalid(row.qualified_name, `${row.name} is disabled or calls another function`));
+  return [...missing, ...wrong];
+}
+
 /**
  * GRT satellite tables: their rows are not records of their own. Each row names the record it
  * belongs to (`record_type`, `record_id`) and is visible to whoever holds a grant on that record,

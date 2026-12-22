@@ -30,10 +30,11 @@ export const RECORD_GRANT_REASONS = {
   identityChange: 'IDENTITY_CHANGE',
   /** A module inserted a record under an id that still has grants. A module bug. */
   recordIdReused: 'RECORD_ID_REUSED',
-  /** The step is not open: the approval moved on, or the id is not a step of this project. */
+  /**
+   * Not an open step of an approval of this record or a part of it: the approval moved on, or a
+   * module passed the wrong step or record. One reason for all of them.
+   */
   stepNotOpen: 'STEP_NOT_OPEN',
-  /** The record is neither the record under review nor a part of it. A module bug. */
-  recordNotUnderReview: 'RECORD_NOT_UNDER_REVIEW',
   /** The step names no organisation, or more than one. A chain definition or module bug. */
   stepOrganisationUnclear: 'STEP_ORGANISATION_UNCLEAR',
 } as const;
@@ -57,8 +58,7 @@ export const SQLSTATE_REASONS: Readonly<Record<string, RecordGrantReason>> = {
   GR013: RECORD_GRANT_REASONS.isolationUnsupported,
   GR014: RECORD_GRANT_REASONS.callerNotLive,
   GR016: RECORD_GRANT_REASONS.stepNotOpen,
-  GR017: RECORD_GRANT_REASONS.recordNotUnderReview,
-  GR018: RECORD_GRANT_REASONS.stepOrganisationUnclear,
+  GR017: RECORD_GRANT_REASONS.stepOrganisationUnclear,
 };
 
 const HTTP_FORBIDDEN = 403;
@@ -107,10 +107,6 @@ const REASON_PROBLEMS: Readonly<
   },
   [RECORD_GRANT_REASONS.callerNotLive]: { code: PROBLEM_CODES.forbidden, status: HTTP_FORBIDDEN },
   [RECORD_GRANT_REASONS.stepNotOpen]: { code: PROBLEM_CODES.stepNotOpen, status: HTTP_CONFLICT },
-  [RECORD_GRANT_REASONS.recordNotUnderReview]: {
-    code: PROBLEM_CODES.internalError,
-    status: HTTP_INTERNAL,
-  },
   [RECORD_GRANT_REASONS.stepOrganisationUnclear]: {
     code: PROBLEM_CODES.internalError,
     status: HTTP_INTERNAL,
@@ -156,7 +152,6 @@ const REASON_MESSAGES: Readonly<Record<RecordGrantReason, string>> = {
     'The organisation already holds another role on this record. Revoke it first.',
   [RECORD_GRANT_REASONS.lastOriginator]: 'A record must keep at least one originator.',
   [RECORD_GRANT_REASONS.stepNotOpen]: 'The approval step is no longer open.',
-  [RECORD_GRANT_REASONS.recordNotUnderReview]: 'The record grant could not be processed.',
   [RECORD_GRANT_REASONS.stepOrganisationUnclear]: 'The record grant could not be processed.',
 };
 

@@ -183,6 +183,8 @@ export const grtWorkflowInstance = pgTable('grt_workflow_instance', instanceColu
   ...instanceChecks('grt_workflow_instance', table),
   tenantProjectScope(table),
   grtClassPolicy(table),
+  // pm_grants.grant_step_reviewer_access reads the approval and who decided.
+  grtDefinerPolicy(table),
   ...grtWritePolicies(),
 ]).enableRLS();
 
@@ -392,6 +394,8 @@ export const grtWorkflowDecision = pgTable(
     ...decisionChecks('grt_workflow_decision', table),
     tenantProjectScope(table),
     grtClassPolicy(table),
+    // pm_grants.grant_step_reviewer_access reads the approval and who decided.
+    grtDefinerPolicy(table),
     ...grtWritePolicies(),
   ],
 ).enableRLS();

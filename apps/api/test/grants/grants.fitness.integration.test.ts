@@ -192,7 +192,9 @@ const table = `create table ${T} (id uuid primary key, tenant_id uuid not null, 
   alter table ${T} force row level security;
   create policy tenant_project_scope on ${T} as permissive for all to pm_app
     using (${SCOPE}) with check (${SCOPE});
-  ${Object.values(writePolicy).join('\n  ')}`;
+  ${Object.values(writePolicy).join('\n  ')}
+  create trigger grt_identity_immutable before update on ${T} for each row
+    execute function pm_grants.grt_forbid_identity_change();`;
 const restrictive = (using: string, withCheck: string = SCOPE) =>
   `create policy grt_record_grant on ${T} as restrictive for all to pm_app
      using (${using}) with check (${withCheck});`;

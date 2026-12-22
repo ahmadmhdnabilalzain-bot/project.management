@@ -8,21 +8,28 @@
 --    public.grt_declare_record_parent: a record type that is a part of another record type (a
 --    revision of a submittal), so that function 1 can prove the relation.
 --
--- SQLSTATEs added to the GR class: GR016 the step is not an open step, GR017 the record is neither
--- the record of the step's instance nor a part of it, GR018 the step does not name exactly one
--- organisation.
+-- SQLSTATEs added to the GR class: GR016 the step is not an open step of an approval of this record
+-- or of a part of it (one answer, so it tells nothing about other records' steps), GR017 the step
+-- does not name exactly one organisation.
 -- Both definer paths read by tenant and project only, through grt_definer_scope.
 -- Data: no row is changed.
 -- Rollback/restore: before any table is declared with either function, DROP FUNCTION
 -- public.grt_declare_child_table, public.grt_declare_record_parent,
--- pm_grants.grant_step_reviewer_access and pm_grants.grt_forbid_parent_change; DROP POLICY
--- grt_definer_scope ON grt_workflow_step; REVOKE SELECT ON grt_workflow_step FROM pm_grant_definer.
--- After that, restore the pre-migration backup.
+-- public.grt_check_part_of, pm_grants.grant_step_reviewer_access and
+-- pm_grants.grt_forbid_parent_change; DROP POLICY grt_definer_scope ON grt_workflow_step,
+-- grt_workflow_instance and grt_workflow_decision; REVOKE SELECT ON those three tables FROM
+-- pm_grant_definer. After that, restore the pre-migration backup.
 
--- Names the changed table for the schema-versus-snapshot check.
+-- Each changed table is named for the schema-versus-snapshot check.
+ALTER TABLE "grt_workflow_instance" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+CREATE POLICY "grt_definer_scope" ON "grt_workflow_instance" AS PERMISSIVE FOR SELECT TO "pm_grant_definer" USING ("grt_workflow_instance"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "grt_workflow_instance"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
+GRANT SELECT ("tenant_id", "project_id", "id", "status", "cycle") ON "grt_workflow_instance" TO "pm_grant_definer";--> statement-breakpoint
 ALTER TABLE "grt_workflow_step" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE POLICY "grt_definer_scope" ON "grt_workflow_step" AS PERMISSIVE FOR SELECT TO "pm_grant_definer" USING ("grt_workflow_step"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "grt_workflow_step"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
-GRANT SELECT ("tenant_id", "project_id", "id", "instance_id", "cycle", "status", "candidates", "record_type", "record_id") ON "grt_workflow_step" TO "pm_grant_definer";--> statement-breakpoint
+GRANT SELECT ("tenant_id", "project_id", "id", "instance_id", "stage_index", "cycle", "status", "candidates", "record_type", "record_id") ON "grt_workflow_step" TO "pm_grant_definer";--> statement-breakpoint
+ALTER TABLE "grt_workflow_decision" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+CREATE POLICY "grt_definer_scope" ON "grt_workflow_decision" AS PERMISSIVE FOR SELECT TO "pm_grant_definer" USING ("grt_workflow_decision"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "grt_workflow_decision"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
+GRANT SELECT ("tenant_id", "project_id", "step_id", "actor_organisation_id") ON "grt_workflow_decision" TO "pm_grant_definer";--> statement-breakpoint
 SET LOCAL ROLE pm_grant_definer;--> statement-breakpoint
 -- TG_ARGV[0] is the record type of the parent, TG_ARGV[1] the column that names it. The first is
 -- not read here: it is what the grant function and the fitness rules read from the declaration.
@@ -35,6 +42,10 @@ BEGIN
 	RETURN NEW;
 END;
 $$;--> statement-breakpoint
+-- Where its authority comes from: the workflow rows. At database level any holder of a record may
+-- insert such rows, so this guards against an application fault, not against direct SQL; in the
+-- application the engine is their only writer. Parts follow the grants of their record, so what a
+-- role may do with a part is the module's rule.
 CREATE FUNCTION "pm_grants"."grant_step_reviewer_access"(p_step_id uuid, p_record_type text, p_record_id uuid)
 RETURNS TABLE (o_org_id uuid, o_changed boolean)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
@@ -63,7 +74,9 @@ BEGIN
 		OR p_record_type !~ '^[a-z][a-z0-9_]{0,62}$' THEN
 		RAISE EXCEPTION 'grant_step_reviewer_access: invalid argument' USING ERRCODE = 'GR002';
 	END IF;
-	-- The lock of the project's grants, shared with the removal of a party (which takes it alone).
+	-- The lock of the project's grants (as grant_record_access in P-GRTX). The removal of a party's
+	-- last appointment takes it alone, so the participant checks below see a removal that came first,
+	-- and a removal that comes later revokes this grant.
 	PERFORM pg_advisory_xact_lock_shared(hashtextextended('pm.grants.project:' || v_tenant::text || ':' || v_project::text, 0));
 	IF NOT v_system AND NOT EXISTS (
 		SELECT 1 FROM public.participants p
@@ -88,14 +101,16 @@ BEGIN
 	IF NOT v_found OR NOT v_holds THEN
 		RAISE EXCEPTION 'grant_step_reviewer_access: record not found' USING ERRCODE = 'GR004';
 	END IF;
-	SELECT s.instance_id, s.cycle, s.status, s.candidates, s.record_type, s.record_id INTO v_step
+	-- The open step of an approval that is open, in that approval's current cycle.
+	SELECT s.instance_id, s.cycle, s.stage_index, s.candidates, s.record_type, s.record_id INTO v_step
 	FROM public.grt_workflow_step s
-	WHERE s.tenant_id = v_tenant AND s.project_id = v_project AND s.id = p_step_id;
-	IF v_step.status IS DISTINCT FROM 'open' THEN
-		RAISE EXCEPTION 'grant_step_reviewer_access: not an open step' USING ERRCODE = 'GR016';
-	END IF;
+	JOIN public.grt_workflow_instance i
+		ON i.tenant_id = s.tenant_id AND i.project_id = s.project_id AND i.id = s.instance_id
+	WHERE s.tenant_id = v_tenant AND s.project_id = v_project AND s.id = p_step_id
+		AND s.status = 'open' AND i.status = 'open' AND i.cycle = s.cycle;
+	v_found := FOUND;
 	-- The record of the instance itself, or a record type declared as a part of it.
-	IF NOT (p_record_type = v_step.record_type AND p_record_id = v_step.record_id) THEN
+	IF v_found AND NOT (p_record_type = v_step.record_type AND p_record_id = v_step.record_id) THEN
 		SELECT split_part(encode(t.tgargs, 'escape'), E'\\000', 2) INTO v_column
 		FROM pg_catalog.pg_trigger t
 		WHERE t.tgrelid = v_table AND t.tgname = 'grt_record_parent' AND NOT t.tgisinternal
@@ -105,23 +120,26 @@ BEGIN
 			EXECUTE format('SELECT EXISTS (SELECT 1 FROM %s r WHERE r.tenant_id = $1 AND r.project_id = $2 AND r.id = $3 AND r.%I = $4)', v_table, v_column)
 				INTO v_found USING v_tenant, v_project, p_record_id, v_step.record_id;
 		END IF;
-		IF NOT v_found THEN
-			RAISE EXCEPTION 'grant_step_reviewer_access: the record is not part of the record under review' USING ERRCODE = 'GR017';
-		END IF;
 	END IF;
-	-- The originator, or a company whose step of this cycle is already decided.
+	IF NOT v_found THEN
+		RAISE EXCEPTION 'grant_step_reviewer_access: not an open step of this record' USING ERRCODE = 'GR016';
+	END IF;
+	-- The originator, or a company that really decided an earlier stage of this cycle. Being one of a
+	-- step's candidates is not deciding, and a sibling step is not an earlier one.
 	IF NOT v_originator AND NOT EXISTS (
-		SELECT 1 FROM public.grt_workflow_step d
-		WHERE d.tenant_id = v_tenant AND d.project_id = v_project AND d.instance_id = v_step.instance_id
-			AND d.cycle = v_step.cycle AND d.status = 'decided'
-			AND d.candidates @> jsonb_build_array(jsonb_build_object('organisationId', v_caller))
+		SELECT 1 FROM public.grt_workflow_decision dc
+		JOIN public.grt_workflow_step d
+			ON d.tenant_id = dc.tenant_id AND d.project_id = dc.project_id AND d.id = dc.step_id
+		WHERE dc.tenant_id = v_tenant AND dc.project_id = v_project
+			AND dc.actor_organisation_id = v_caller AND d.instance_id = v_step.instance_id
+			AND d.cycle = v_step.cycle AND d.stage_index < v_step.stage_index
 	) THEN
 		RAISE EXCEPTION 'grant_step_reviewer_access: the calling organisation may not pass the record on' USING ERRCODE = 'GR005';
 	END IF;
 	SELECT array_agg(DISTINCT (c ->> 'organisationId')::uuid) INTO v_orgs
 	FROM jsonb_array_elements(v_step.candidates) AS c;
 	IF coalesce(cardinality(v_orgs), 0) <> 1 OR v_orgs[1] IS NULL THEN
-		RAISE EXCEPTION 'grant_step_reviewer_access: the step does not name exactly one organisation' USING ERRCODE = 'GR018';
+		RAISE EXCEPTION 'grant_step_reviewer_access: the step does not name exactly one organisation' USING ERRCODE = 'GR017';
 	END IF;
 	IF NOT EXISTS (
 		SELECT 1 FROM public.participants p
@@ -158,7 +176,8 @@ BEGIN
 	IF NOT EXISTS (SELECT 1 FROM pg_class c WHERE c.oid = p_table AND c.relkind = 'r' AND c.relrowsecurity AND c.relforcerowsecurity) THEN
 		RAISE EXCEPTION '% must be an ordinary table with row-level security enabled and forced', p_table USING ERRCODE = 'GR002';
 	END IF;
-	IF p_parent_column IN ('id', 'tenant_id', 'project_id') OR (SELECT count(*) FROM pg_attribute a
+	-- A parent column named like a key would count once, so the four columns below must be distinct.
+	IF (SELECT count(*) FROM pg_attribute a
 		WHERE a.attrelid = p_table AND a.attnum > 0 AND NOT a.attisdropped AND a.attnotnull
 			AND a.atttypid = 'uuid'::regtype AND a.attname IN ('id', 'tenant_id', 'project_id', p_parent_column)) <> 4 THEN
 		RAISE EXCEPTION '% needs NOT NULL uuid columns id, tenant_id, project_id and %', p_table, p_parent_column USING ERRCODE = 'GR002';
