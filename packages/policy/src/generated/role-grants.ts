@@ -431,6 +431,7 @@ export const ROLE_GRANTS: Grants = {
       'po:approve': ['A2'],
       'po:view': ['A2'],
       'pro_case:create': ['A2'],
+      'progress:edit': ['A2_OUTSIDE_MAIN'],
       'progress:view': ['A2_OUTSIDE_MAIN'],
       'taxinvoice:create': ['A2'],
       'taxinvoice:view': ['A2'],
@@ -1033,6 +1034,7 @@ export const ROLE_GRANTS: Grants = {
     ] as readonly Permission[],
     conditions: {
       'evm:view_cost': ['A2'],
+      'progress:edit': ['A2_OUTSIDE_MAIN'],
       'progress:view': ['A2_OUTSIDE_MAIN'],
     },
   },

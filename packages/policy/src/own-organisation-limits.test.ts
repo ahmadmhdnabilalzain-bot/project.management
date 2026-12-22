@@ -401,13 +401,17 @@ describe('party ceilings keep claim amounts and invoices narrow', () => {
   });
 });
 
-// The whole-project progress view is the main contractor's; another contractor on the project
-// reads its own packages only.
-describe.each(['project_manager', 'planner'] as const)('%s and progress:view', (roleId) => {
+// Progress of the whole project is the main contractor's, to read and to record; another
+// contractor on the project reads and records its own packages only.
+describe.each(
+  (['project_manager', 'planner'] as const).flatMap((roleId) =>
+    (['progress:view', 'progress:edit'] as const).map((permission) => ({ roleId, permission })),
+  ),
+)('$roleId and $permission', ({ roleId, permission }) => {
   const view = (partyTypeId: string | undefined, ownerOrgId: string | undefined) => {
     return decide({
       principal: principal([assignment(roleId)], 'contractor', { partyTypeId }),
-      permission: 'progress:view',
+      permission,
       resource: resource({ ownerOrgId }),
     });
   };
