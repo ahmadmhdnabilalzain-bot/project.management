@@ -686,6 +686,30 @@ consumer kind, `defineOutsideEffectConsumer`. D4 is unchanged for every other co
 These consumers appear neither in the inbox nor in its counts. Their outcome metrics, retries and
 dead letters are those of D5 and D9.
 
+### Amendment 3: the republish command (2026-12-22)
+
+This is the catch-up command that Amendment 1 calls not built yet.
+
+For a consumer of Amendment 2 the job row, not the inbox, makes a repeat harmless: a finished job
+is acknowledged, a queued one runs, and an event with no job row is dead-lettered
+(`JOB_NOT_FOUND`). The command does not read job tables, so the operator bounds `--since`.
+
+The command of D5 is `node dist/processes/republish.js` in the API image, not a subcommand of an
+`events-cli`. It differs from the D5 table in four ways, each to bound a run:
+
+- `--consumer` is required, so one run never reaches more than one consumer; there is no `--type`
+  (the consumer's subscriptions are the types).
+- It counts only, unless `--execute` is given with a `--reason` from a closed list. The reason is
+  part of the audit action, because the audit log holds no free text.
+- It writes each tenant's audit event before it sends that tenant's events, so a run that cannot be
+  recorded sends nothing. A recorded run may still stop part way; running it again is safe.
+- It holds the relay's login and signing key and the `pm_app` login (for the audit log). It runs
+  once and ends: no long-running process holds both logins.
+
+It reads the outbox and marks nothing, skips quarantined rows and events too old for a consumer to
+accept (D3), and stops at the relay's high-water mark. Usage is in
+`docs/runbooks/background-processes.md`.
+
 ## Sources
 
 Accessed on 2026-12-07.

@@ -98,6 +98,16 @@ export async function seedProgressScenario(admin: pg.Pool): Promise<void> {
     `insert into projects (id, tenant_id, name) values ($1, $3, 'P'), ($2, $3, 'Q')`,
     [PROJECT, OTHER_PROJECT, TENANT],
   );
+  // Progress is recorded on site only, so both projects join at construction.
+  await admin.query(
+    `insert into project_stage_transitions
+       (tenant_id, project_id, from_stage, to_stage, reason_code, reason, evidence_kind,
+        evidence_id)
+     select $3, id, 'appointment', 'construction', 'opening', 'Work under way', 'contract',
+       gen_random_uuid()
+       from projects where id in ($1, $2)`,
+    [PROJECT, OTHER_PROJECT, TENANT],
+  );
   for (const [key, partyType, accessMode] of PARTIES) {
     await admin.query(
       `insert into organisations (id, tenant_id, legal_name_en, party_types)

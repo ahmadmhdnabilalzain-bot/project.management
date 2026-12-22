@@ -163,12 +163,14 @@ describe('module boundaries', () => {
     }
   });
 
-  it('has no queue scheduler or cron job that could run for a module that is off', () => {
-    // A module's own timers stop with it. The first platform schedule must name its product
-    // module and skip it while off; extend this test with that declaration then.
-    const scheduled = sourcesUnder(SRC).filter((file) =>
-      /upsertJobScheduler|\brepeat:\s*\{|@Cron\(|@Interval\(/.test(readFileSync(file, 'utf8')),
-    );
-    expect(scheduled).toEqual([]);
+  it('has one scheduler, which skips the job of a module that is off', () => {
+    // Every recurring job goes through it (RULINGS §15) and names its product module; `planJobs`
+    // leaves out a module that is off. Another schedule would go on running for one.
+    const scheduled = sourcesUnder(SRC)
+      .filter((file) =>
+        /upsertJobScheduler|\brepeat:\s*\{|@Cron\(|@Interval\(/.test(readFileSync(file, 'utf8')),
+      )
+      .map((file) => relative(SRC, file).split(sep).join('/'));
+    expect(scheduled).toEqual(['platform/jobs/job-scheduler.ts']);
   });
 });

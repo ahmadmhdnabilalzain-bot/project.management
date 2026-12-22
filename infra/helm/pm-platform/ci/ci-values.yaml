@@ -43,6 +43,8 @@ objectStorage:
     name: pm-s3
   uploadCredentialsSecretRef:
     name: pm-s3-upload
+  sweepCredentialsSecretRef:
+    name: pm-s3-sweep
 
 oidc:
   issuerUrl: https://id.example.test/realms/pm

@@ -2,7 +2,7 @@ import { Controller, Get, Module, Req, UseGuards } from '@nestjs/common';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { FastifyAdapter } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
-import type { Principal, ResourceContext } from '@pm/policy';
+import type { Principal, ProjectStage, ResourceContext } from '@pm/policy';
 import { getLoggerToken, type PinoLogger } from 'nestjs-pino';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createStub } from '../../../test/support/create-stub.js';
@@ -13,6 +13,7 @@ import { switchesWithOff } from '../../../test/support/module-switches.js';
 import { MODULE_SWITCHES } from '../modules/module-switches.token.js';
 import { AuthzModule } from './authz.module.js';
 import { PolicyGuard } from './policy.guard.js';
+import { PROJECT_STAGE_READER, type ProjectStageReader } from './project-stage-reader.js';
 import { PRINCIPAL_SOURCE, type PrincipalSource } from './principal-source.js';
 import { Public } from './public.decorator.js';
 import { RequirePermission, TakesACopy } from './require-permission.decorator.js';
@@ -85,11 +86,16 @@ afterEach(async () => {
   Object.values(logs).forEach((fn) => fn.mockClear());
 });
 
-async function start(principal: Principal | undefined, disabled: readonly string[] = []) {
+async function start(
+  principal: Principal | undefined,
+  disabled: readonly string[] = [],
+  stages?: ProjectStageReader,
+) {
   const switches = switchesWithOff(...disabled);
   const moduleRef = await Test.createTestingModule({ imports: [TestModule] })
     .useMocker((token) => {
       if (token === MODULE_SWITCHES) return switches;
+      if (token === PROJECT_STAGE_READER) return stages;
       return token === getLoggerToken(PolicyGuard.name) ? logs : undefined;
     })
     .compile();
@@ -260,6 +266,77 @@ describe('PolicyGuard as the global guard (AuthzModule)', () => {
     const server = await startGlobal(undefined);
     const response = await server.inject({ method: 'GET', url: '/open/rfi' });
     expect(response.statusCode).toBe(HTTP.unauthorized);
+  });
+});
+
+describe('PolicyGuard: the stage gate', () => {
+  const manager: Principal = {
+    ...auditor,
+    assignments: [{ roleId: 'project_manager', scope: { level: 'project', projectId: PROJECT } }],
+    partyType: 'contractor',
+    partyTypeId: 'main_contractor',
+    hostTenant: false,
+  };
+
+  async function request(
+    principal: Principal,
+    stage: ProjectStage | undefined,
+    path: string,
+    earlyWorks = false,
+  ) {
+    const started = await start(principal, [], {
+      stateOf: () => Promise.resolve(stage === undefined ? undefined : { stage, earlyWorks }),
+    });
+    return started.inject({ url: `/rfis/rfi-1${path}` });
+  }
+
+  it('refuses a write the stage does not allow, naming the resource and the stage', async () => {
+    const response = await request(manager, 'design', '/create');
+
+    expect(response.statusCode).toBe(422);
+    expect(response.json()).toMatchObject({
+      code: 'STAGE_GATE_CLOSED',
+      params: { resource: 'rfi', stage: 'design' },
+    });
+  });
+
+  it('lets the write through once the stage allows it', async () => {
+    await expect(request(manager, 'construction', '/create')).resolves.toMatchObject({
+      statusCode: HTTP.ok,
+    });
+  });
+
+  it('lets site work through in design once early works are marked', async () => {
+    await expect(request(manager, 'design', '/create', true)).resolves.toMatchObject({
+      statusCode: HTTP.ok,
+    });
+  });
+
+  it('never gates a read', async () => {
+    await expect(request(manager, 'appointment', '')).resolves.toMatchObject({
+      statusCode: HTTP.ok,
+    });
+  });
+
+  it('answers 403, not the stage, to someone without the permission', async () => {
+    const response = await request(auditor, 'design', '/create');
+
+    expect(response.statusCode).toBe(HTTP.forbidden);
+    expect(response.body).not.toContain('design');
+  });
+
+  it('refuses when the project cannot be found', async () => {
+    await expect(request(manager, undefined, '/create')).resolves.toMatchObject({
+      statusCode: HTTP.notFound,
+    });
+  });
+
+  it('fails closed when no stage reader is wired', async () => {
+    const started = await start(manager);
+
+    const response = await started.inject({ url: '/rfis/rfi-1/create' });
+
+    expect(response.statusCode).toBe(HTTP.forbidden);
   });
 });
 

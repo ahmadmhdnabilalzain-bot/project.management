@@ -499,11 +499,13 @@ class EventProcesses(unittest.TestCase):
 
     def test_neither_accepts_connections(self) -> None:
         policies = policies_by_role(self.objs)
-        for component in ("relay", "worker"):
+        outside = {("TCP", 5432), ("TCP", 6379)}
+        # The worker's orphan sweep reaches the object store as well.
+        for component, ports in (("relay", outside), ("worker", outside | {("TCP", 443)})):
             with self.subTest(policy=component):
                 self.assertNotIn("ingress", policies[component]["spec"])
                 (rule,) = external_rules(policies[component])
-                self.assertEqual(egress_ports(rule), {("TCP", 5432), ("TCP", 6379)})
+                self.assertEqual(egress_ports(rule), ports)
 
     def test_the_old_relay_stops_before_the_new_one_starts(self) -> None:
         strategies = {
@@ -518,6 +520,108 @@ class EventProcesses(unittest.TestCase):
         for label, spec in pod_specs(self.objs):
             if label.endswith(("-relay", "-worker")):
                 self.assertGreater(spec["terminationGracePeriodSeconds"], 25, label)
+
+
+class WorkerStorage(unittest.TestCase):
+    """The worker's recurring jobs: its own storage identity, and the sweep's switch."""
+
+    def worker(self, *args: str) -> tuple[dict[str, dict], list[dict]]:
+        documents = objects(render(extra_args=list(args)).stdout)
+        deployment = next(
+            d for d in documents if d["kind"] == "Deployment" and d["metadata"]["name"].endswith("-worker")
+        )
+        container = deployment["spec"]["template"]["spec"]["containers"][0]
+        return {e["name"]: e for e in container["env"]}, documents
+
+    def egress_ports(self, documents: list[dict]) -> set[int]:
+        policy = next(
+            d
+            for d in documents
+            if d["kind"] == "NetworkPolicy" and d["metadata"]["name"].endswith("-worker")
+        )
+        return {p["port"] for rule in policy["spec"]["egress"] for p in rule["ports"]}
+
+    def test_only_counts_by_default_with_the_sweep_identity(self) -> None:
+        env, documents = self.worker()
+        self.assertEqual(env["ATTACHMENT_ORPHAN_SWEEP"]["value"], "dry-run")
+        for name in ("S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"):
+            self.assertEqual(env[name]["valueFrom"]["secretKeyRef"]["name"], "pm-s3-sweep")
+        self.assertNotIn("S3_UPLOAD_ACCESS_KEY_ID", env)
+        self.assertIn(443, self.egress_ports(documents))
+
+    def test_no_other_workload_gets_the_sweep_identity(self) -> None:
+        holders = [
+            d["metadata"]["name"]
+            for d in objects(render().stdout)
+            if d["kind"] in ("Deployment", "Job") and "pm-s3-sweep" in str(d)
+        ]
+        self.assertEqual(len(holders), 1, holders)
+
+    def test_off_gives_the_worker_no_storage_at_all(self) -> None:
+        env, documents = self.worker("--set", "worker.orphanSweep=off")
+        self.assertEqual([name for name in env if name.startswith("S3_")], [])
+        self.assertNotIn(443, self.egress_ports(documents))
+
+    def test_off_needs_no_third_identity(self) -> None:
+        unset = ("--set", "objectStorage.sweepCredentialsSecretRef.name=")
+        env, _ = self.worker("--set", "worker.orphanSweep=off", *unset)
+        self.assertEqual(env["ATTACHMENT_ORPHAN_SWEEP"]["value"], "off")
+        gone = ("--set", "objectStorage.sweepCredentialsSecretRef=null")
+        self.worker("--set", "worker.orphanSweep=off", *gone)
+
+    def test_an_unknown_mode_and_a_missing_identity_are_rejected(self) -> None:
+        for override in (
+            "worker.orphanSweep=yes",
+            "objectStorage.sweepCredentialsSecretRef.name=",
+            "objectStorage.sweepCredentialsSecretRef=null",
+        ):
+            with self.subTest(override):
+                self.assertNotEqual(render(extra_args=["--set", override], check=False).returncode, 0)
+
+
+class RepublishJob(unittest.TestCase):
+    """The republish command: never part of a release, and bounded when an operator asks."""
+
+    SHOW = ("--show-only", "templates/republish-job.yaml")
+    ASK = ("--set", "republish.consumer=notifications.plan", "--set", "republish.since=2027-01-01T00:00:00Z")
+
+    def job(self, *args: str) -> dict:
+        rendered = objects(render(extra_args=[*self.ASK, *args, *self.SHOW]).stdout)
+        return next(d for d in rendered if d["kind"] == "Job")
+
+    def test_is_not_part_of_a_release(self) -> None:
+        self.assertEqual([d for d in objects(render().stdout) if d["metadata"].get("generateName")], [])
+
+    def test_is_a_dry_run_unless_execute_is_set(self) -> None:
+        container = self.job()["spec"]["template"]["spec"]["containers"][0]
+        self.assertEqual(container["command"], ["node", "dist/processes/republish.js"])
+        self.assertEqual(
+            container["args"],
+            ["--consumer=notifications.plan", "--since=2027-01-01T00:00:00Z"],
+        )
+
+    def test_executes_only_with_a_reason(self) -> None:
+        execute = ("--set", "republish.execute=true")
+        self.assertNotEqual(render(extra_args=[*self.ASK, *execute], check=False).returncode, 0)
+        job = self.job(*execute, "--set", "republish.reason=consumer-added")
+        args = job["spec"]["template"]["spec"]["containers"][0]["args"]
+        self.assertEqual(args[-2:], ["--execute", "--reason=consumer-added"])
+
+    def test_may_reach_the_database_and_valkey_only(self) -> None:
+        policy = next(
+            d
+            for d in objects(render().stdout)
+            if d["kind"] == "NetworkPolicy" and d["metadata"]["name"].endswith("-republish")
+        )
+        ports = {p["port"] for rule in policy["spec"]["egress"] for p in rule["ports"]}
+        self.assertEqual(ports - {53, 5353}, {5432, 6379})
+
+    def test_runs_restricted_and_once(self) -> None:
+        job = self.job()
+        self.assertEqual(job["spec"]["backoffLimit"], 0)
+        pod = job["spec"]["template"]["spec"]
+        self.assertFalse(pod["automountServiceAccountToken"])
+        self.assertTrue(pod["containers"][0]["securityContext"]["readOnlyRootFilesystem"])
 
 
 class AttachmentSweeperJob(unittest.TestCase):
@@ -561,7 +665,8 @@ class Rendered(unittest.TestCase):
         self.assertEqual(len([k for k in kinds if k[0] == "Job"]), 1)
         self.assertIn("Ingress", {k[0] for k in kinds})
         self.assertEqual(len([k for k in kinds if k[0] == "CronJob"]), 1)
-        self.assertEqual(len([k for k in kinds if k[0] == "NetworkPolicy"]), 8)
+        # default deny, web, api, relay, worker, key guard, sweeper, the republish and migration Jobs
+        self.assertEqual(len([k for k in kinds if k[0] == "NetworkPolicy"]), 9)
 
     def test_restricted_v2_pod_specs(self) -> None:
         specs = pod_specs(self.objs)
