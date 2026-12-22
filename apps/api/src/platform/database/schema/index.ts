@@ -1,4 +1,9 @@
-export { ATTACHMENT_STATUSES, type AttachmentStatus, attachments } from './attachments.js';
+export {
+  ATTACHMENT_STATUSES,
+  ATTACHMENT_SWEEPER_ROLE,
+  type AttachmentStatus,
+  attachments,
+} from './attachments.js';
 export { auditEvents } from './audit-events.js';
 export {
   ATTENDANCE_DIRECTIONS,
@@ -51,6 +56,7 @@ export { DEFAULT_WEEKEND_DAYS, tenantCalendar, tenantCalendarHoliday } from './t
 export { identityTenant } from './identity-tenant.js';
 export { sessionKey } from './session-key.js';
 export { tenants } from './tenants.js';
+export { installation } from './installation.js';
 export { memberships } from './memberships.js';
 export { organisations } from './organisations.js';
 export { participants } from './participants.js';
@@ -69,3 +75,8 @@ export {
   notifications,
   notificationUserSettings,
 } from '../../../modules/platform/notifications/persistence/notification.schema.js';
+export {
+  documentRequirements,
+  documentTypes,
+  staffRoles,
+} from '../../../modules/staff-documents/staff-documents.schema.js';

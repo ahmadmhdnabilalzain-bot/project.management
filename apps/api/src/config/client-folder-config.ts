@@ -11,6 +11,7 @@ import {
   parseModuleList,
 } from '@pm/contracts';
 import { ConfigValidationError } from './config-error.js';
+import { type InstallationIdentity, toInstallation } from './installation-config.js';
 import { environmentModuleSource, MODULES_DISABLED_VARIABLE } from './module-switch-config.js';
 
 export type Environment = Readonly<Record<string, string | undefined>>;
@@ -79,3 +80,43 @@ export function processModuleSwitches(
   const { disabledModules } = readingClientFolder(environment, loadClientSettings);
   return moduleSwitchesFor(environmentValue, disabledModules);
 }
+
+/**
+ * The stamp of an accepted configuration. One client's image deployed under another's name would
+ * stamp every line with the wrong repository, so that is refused outside `local`.
+ */
+export function installationFor(
+  env: Parameters<typeof toInstallation>[0],
+  profile: 'local' | 'demo' | 'production',
+  folderSlug: string | undefined,
+): InstallationIdentity {
+  const named = env.CLIENT_NAME;
+  if (profile !== 'local' && named !== undefined && folderSlug !== undefined) {
+    if (named !== folderSlug) {
+      throw new ConfigValidationError([
+        {
+          variable: 'CLIENT_NAME',
+          problem: 'does not match client.slug in the client folder built into this copy',
+        },
+      ]);
+    }
+  }
+  return toInstallation(env, folderSlug);
+}
+
+/**
+ * For the lines logged before, or instead of, an accepted configuration. It never throws: the
+ * loader that follows refuses the same mistake and names it.
+ */
+export function readInstallation(environment: Environment): InstallationIdentity {
+  let slug: string | undefined;
+  try {
+    slug = readingClientFolder(environment, loadClientSettings).client?.slug;
+  } catch {
+    slug = undefined;
+  }
+  return toInstallation(environment, slug);
+}
+
+export const readInstallationFromProcess = (): InstallationIdentity =>
+  readInstallation(process.env);

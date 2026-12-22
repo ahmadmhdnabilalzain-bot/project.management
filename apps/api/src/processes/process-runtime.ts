@@ -3,44 +3,18 @@
  * the process, and a bounded shutdown on SIGTERM.
  */
 import { Redis } from 'ioredis';
-import { type DestinationStream, type Logger, type LoggerOptions, pino } from 'pino';
+import { type DestinationStream, type Logger, pino } from 'pino';
 import type { ProcessConfig } from '../config/process-config.js';
-import { LOG_REDACTED_PATHS } from '../platform/logging/logger-options.js';
-import {
-  sanitizeSerializedError,
-  scrubLogArguments,
-  scrubLogLine,
-  scrubLogObject,
-  scrubValue,
-} from '../platform/logging/sensitive-data.js';
+import type { ServiceName } from '../platform/logging/log-base.js';
+import { processLoggerOptions } from '../platform/logging/process-logger-options.js';
+import { scrubLogObject } from '../platform/logging/sensitive-data.js';
 
 export function createProcessLogger(
-  config: Pick<ProcessConfig, 'logLevel' | 'version'>,
-  service: 'relay' | 'worker',
+  config: Pick<ProcessConfig, 'logLevel' | 'client' | 'version' | 'commit'>,
+  service: ServiceName,
   destination?: DestinationStream,
 ): Logger {
-  const options: LoggerOptions = {
-    level: config.logLevel,
-    messageKey: 'message',
-    hooks: {
-      logMethod(args, method) {
-        method.apply(this, scrubLogArguments(args) as Parameters<typeof method>);
-      },
-      streamWrite: scrubLogLine,
-    },
-    base: { service, version: config.version },
-    timestamp: () => `,"timestamp":"${new Date().toISOString()}"`,
-    formatters: {
-      level: (label) => ({ level: label }),
-      log: scrubLogObject,
-    },
-    redact: { paths: [...LOG_REDACTED_PATHS], censor: '[redacted]' },
-    serializers: {
-      req: scrubValue,
-      res: scrubValue,
-      err: (error: Error) => sanitizeSerializedError(pino.stdSerializers.errWithCause(error)),
-    },
-  };
+  const options = processLoggerOptions(service, config, config.logLevel);
   return scrubChildBindings(destination === undefined ? pino(options) : pino(options, destination));
 }
 
@@ -113,9 +87,14 @@ export function releaseAfterLoop(
 
 export interface RunningProcess {
   readonly healthPort: number;
+  /** The single-tenant check to repeat while serving; null where the profile allows more (L-059). */
+  readonly installationCheck: (() => Promise<void>) | null;
   /** Graceful stop. Resolves false when something could not be released cleanly. */
   stop(): Promise<boolean>;
 }
+
+/** Stops the process for a reason no signal carries, and exits 1. */
+export type StopAsFailed = (reason: string) => void;
 
 /**
  * Stops the process on SIGTERM or SIGINT, within `timeoutMs`. Work cut off by the deadline is
@@ -128,22 +107,28 @@ export function stopOnSignals(
     logger,
     host = process,
   }: { readonly timeoutMs: number; readonly logger: Logger; readonly host?: ProcessHost },
-): void {
+): StopAsFailed {
   let stopping = false;
-  const stop = (signal: NodeJS.Signals): void => {
+  const stop = (details: object, isFailure: boolean): void => {
     if (stopping) {
       return;
     }
     stopping = true;
-    logger.info({ signal }, 'stopping');
+    logger.info(details, 'stopping');
     setTimeout(() => {
       logger.error({ code: 'SHUTDOWN_TIMEOUT', timeoutMs }, 'shutdown timed out');
       host.exit(1);
     }, timeoutMs).unref();
     void running.stop().then((clean) => {
-      host.exit(clean ? 0 : 1);
+      host.exit(clean && !isFailure ? 0 : 1);
     });
   };
-  host.on('SIGTERM', stop);
-  host.on('SIGINT', stop);
+  const onSignal = (signal: NodeJS.Signals): void => {
+    stop({ signal }, false);
+  };
+  host.on('SIGTERM', onSignal);
+  host.on('SIGINT', onSignal);
+  return (reason) => {
+    stop({ reason }, true);
+  };
 }

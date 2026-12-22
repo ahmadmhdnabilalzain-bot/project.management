@@ -103,6 +103,27 @@ Tables are classified by the area that owns them, in `<area>.table-classes.ts`, 
 - **Registering a table.** Add it to your area's `<area>.table-classes.ts` in the same PR as its migration (see [How a module plugs in](#how-a-module-plugs-in)). The fitness rules in `test/support/table-class-fitness.ts` then check it against the live catalogue: no OR in any policy; restrictive policies `TO pm_app`; the table exists with the columns its class needs (PRV `owner_org_id`, CON `contract_id NOT NULL`); exactly the canonical `tenant_project_scope` policy, and no second PERMISSIVE policy unless it is on the reviewed policy allowlist (a job role with its own mutation tests). Every public table must be registered, global (the reviewed RLS allowlist) or on `UNCLASSIFIED_PENDING` in `test/support/reviewed-table-classes.ts` (`table-unclassified`); that list only shrinks, and `pending-entry-stale` fires for a line whose table is now classified or gone. GRT, PRV and CON tables must also carry the RESTRICTIVE policy named in `CLASS_RESTRICTIVE_POLICY` (`grt_record_grant`, `prv_owner_org`, `con_contract_party`; `class-restrictive-policy-missing`). `test/table-class-fitness.integration.test.ts` proves each rule fires on a bad table and mutates the real `record_number_counter` policy to show the live check notices.
 - **Troubleshooting.** A WSH table that returns no rows is almost always a transaction opened with `withTenant` (or a `withScope` without `projectId`). A failing fitness rule names the table, the rule and the policy.
 
+### One installation, one tenant
+
+Every client has its own installation (ledger L-059), so a database holds one row in `tenants`.
+
+- **The database enforces it.** A trigger on `tenants` refuses a second row (constraint `installation_single_tenant`). The one-row table `installation` says whether this database takes more. It is `false` unless somebody with the schema owner's rights sets it, and no runtime login can read or change it.
+- **Processes check it.** Outside the `local` and `demo` profiles, the API, the relay and the worker ask at startup and every 5 minutes. On a bad answer they refuse to start, or stop with exit code 1. They learn only `none`, `one` or `many`.
+- **More than one tenant, for local work or a demo only:** run `update installation set multiple_tenants_allowed = true` as `pm_migrator`. A demo deployment gets this from `migrate.mjs`, and the integration tests from `applyAllMigrations`.
+- **An existing local database** needs the new role before the migration runs: run `create role pm_installation_definer nologin; grant pm_installation_definer to pm_migrator;` as the Postgres superuser, or recreate the database volume.
+
+| Log code                            | Meaning                                                   | What to do                                                                                                                          |
+| ----------------------------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `INSTALLATION_HAS_MANY_TENANTS`     | The database holds two or more tenants                    | Check that `DATABASE_URL` points at this client's database. If it does, restore the last backup with one tenant, or contact support |
+| `INSTALLATION_ACCEPTS_MANY_TENANTS` | The database is set to take a second tenant               | As the schema owner: `update installation set multiple_tenants_allowed = false`                                                     |
+| `INSTALLATION_UNVERIFIED`           | The check could not run; the message carries the SQLSTATE | Check that the database is reachable and fully migrated                                                                             |
+
+While a process serves, `INSTALLATION_UNVERIFIED` is logged, the readiness body shows `installation: down` (the status stays `ready`), and the check runs again; only the first two stop it.
+
+The migration that adds the guard refuses a database that already holds two tenants, and changes nothing. This includes a local or demo database: back up what you need, then either recreate the database (`docker compose ... down -v` locally, a new Neon database for the demo) and migrate it again, or delete the extra tenant and its records as a superuser first. A demo database is opted in only after its migrations have run.
+
+`pm_migrator` is an inheriting member of `pm_installation_definer`, so the count policy lets it read every tenant row too. It owns the table, so this gives it nothing it could not already take.
+
 ### Declaring a GRT table
 
 A GRT table holds records that only the organisations granted on them may see (ADR-0005 Amendment 2 section 4): a submittal, a meeting, a document revision. Who is granted is stored in `record_party_grant` (class WSH, readable by every party of the project, writable only by two `SECURITY DEFINER` functions). A module declares a GRT table in three steps and writes no policy SQL by hand.
@@ -118,7 +139,7 @@ A GRT table holds records that only the organisations granted on them may see (A
    ```
 
 2. **Migration.** Generate it with `pnpm --filter @pm/api db:generate`, then add `grtDeclarationSql('submittals', 'submittal')` at the end (it prints `FORCE ROW LEVEL SECURITY` and `SELECT public.grt_declare_table('submittals'::regclass, 'submittal');`) and `GRANT` the table rights to `pm_app` as usual. `grt_declare_table` verifies the table is empty (declare it in the migration that creates it), has the columns, the forced RLS and the three policies, and fails the migration if not. It gives `pm_grant_definer` a column-level `SELECT (id, tenant_id, project_id)` and installs the deferred trigger `grt_originator_required`, which registers the record type and fails a commit when a record has no `originator` grant.
-3. **Registry.** Add the table to `TABLE_CLASSES` as `'GRT'`. The fitness rules then check the declaration, the three policies, and that `grt_record_grant` is not a trivial predicate (`class-restrictive-policy-trivial`).
+3. **Registry.** Add the table to `TABLE_CLASSES` as `'GRT'`. The fitness rules then check the declaration, the policies (scope, class, definer and the three write checks), and that `grt_record_grant` is not a trivial predicate (`class-restrictive-policy-trivial`).
 
 **Creating a record.** Inside `withScope` for the project and the acting organisation, generate the id in application code, `INSERT` the row **without `RETURNING`**, then call `RecordGrantService.grant(tx, actor, { recordType, recordId, orgId, grantRole: 'originator' })` for the creating organisation. The restrictive policy hides a row from its own inserter until the grant exists, and `RETURNING` reads it back through that policy, so it fails with a row-level-security error. Grant the other parties (`addressee`, `reviewer`, `copy`) in the same transaction. A seed loader does the same.
 
@@ -126,9 +147,9 @@ A GRT table holds records that only the organisations granted on them may see (A
 
 **When a party leaves**, its records must first be handed over: see [party hand-over](design/party-hand-over.md).
 
-A grant gives read access only: what the party may do with the record is the policy service's decision.
+A grant gives sight of a record, not the right to act on it: what the party may do with it is the policy service's decision.
 
-**Removing an organisation (not built yet).** ADR-0005 requires that removing an organisation from a project revokes its grants in the same transaction. No participant-removal operation exists yet; its slice adds one definer function that, inside that transaction, deletes the organisation's grants on the project. Where it is a record's only originator, the function first makes a named successor (a participant with a login, normally the main contractor or the host) the originator, and refuses without one (`GR008`). The remover does not hold the originator grant, so `revoke_record_access` cannot do this.
+**Who writes.** The database backs that decision with three restrictive policies on every GRT table (`grt_writer_insert`, `_update`, `_delete`; `grtPolicies` includes them). Only a party that takes part as `active`, with a login, may write; a suspended party reads and does not write. A refused insert or update fails with `42501`; a refused delete matches no row. A job that writes for the system calls `markSystemWriter` inside its transaction, as the workflow timer tick does, so that a deemed outcome still falls due. Only the files listed in `system-writer.architecture.test.ts` may do so.
 
 **GRT satellite tables.** The GRT workflow tables hold rows about another record, so they follow that record's grants and are not declared with `grt_declare_table`. They are listed in `GRT_SATELLITE_TABLES` (`apps/api/test/support/grt-class-fitness.ts`), and the fitness rule checks that each policy ties the caller's grant to the row's `tenant_id`, `record_type` and `record_id`.
 
@@ -187,13 +208,13 @@ eight required jobs and are **not required checks yet**; the leader adds them
 once they are stable. Tool versions and checksums are pinned in
 `.github/workflows/ci.yml` and `.github/workflows/codeql.yml`.
 
-| Job | Runs on | Blocks | Run locally |
-| --- | --- | --- | --- |
-| `dependency-audit` (ci.yml) | PR, push to `main` | HIGH or CRITICAL advisories in `pnpm-lock.yaml`. Lower severities are printed, not blocking. | `pnpm audit --audit-level=high` |
-| `dependency-review` (ci.yml) | PR only | New dependencies with a HIGH+ advisory, or an AGPL, GPL or SSPL licence (the code is proprietary, L-021). | Not possible: needs GitHub's dependency graph. Check licences with `pnpm licenses list`. |
-| `codeql` (codeql.yml) | PR, push to `main`, weekly | Alerts from the `security-extended` JavaScript/TypeScript queries. Results also appear under Security, Code scanning. | Not practical: use the CodeQL CLI only to reproduce one alert. |
-| `images` (ci.yml) | PR (code changes), push to `main` | Fixable HIGH or CRITICAL findings in the four images we ship. | See [The images we ship](#the-images-we-ship). |
-| `sbom` (ci.yml) | push to `main` | Nothing. Uploads a CycloneDX SBOM (`sbom-cyclonedx`) as a workflow artifact kept 30 days. | `trivy fs --format cyclonedx --output sbom.cdx.json .` |
+| Job                                           | Runs on                                              | Blocks                                                                                                                                                                                                                                                                                                                           | Run locally                                                                                                                                                           |
+| --------------------------------------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dependency-audit` (ci.yml)                   | PR, push to `main`                                   | HIGH or CRITICAL advisories in `pnpm-lock.yaml`. Lower severities are printed, not blocking.                                                                                                                                                                                                                                     | `pnpm audit --audit-level=high`                                                                                                                                       |
+| `dependency-review` (ci.yml)                  | PR only                                              | New dependencies with a HIGH+ advisory, or an AGPL, GPL or SSPL licence (the code is proprietary, L-021).                                                                                                                                                                                                                        | Not possible: needs GitHub's dependency graph. Check licences with `pnpm licenses list`.                                                                              |
+| `codeql` (codeql.yml)                         | PR, push to `main`, weekly                           | Alerts from the `security-extended` JavaScript/TypeScript queries. Results also appear under Security, Code scanning.                                                                                                                                                                                                            | Not practical: use the CodeQL CLI only to reproduce one alert.                                                                                                        |
+| `images` (ci.yml)                             | PR (code changes), push to `main`                    | Fixable HIGH or CRITICAL findings in the four images we ship.                                                                                                                                                                                                                                                                    | See [The images we ship](#the-images-we-ship).                                                                                                                        |
+| `sbom` (ci.yml)                               | push to `main`                                       | Nothing. Uploads a CycloneDX SBOM (`sbom-cyclonedx`) as a workflow artifact kept 30 days.                                                                                                                                                                                                                                        | `trivy fs --format cyclonedx --output sbom.cdx.json .`                                                                                                                |
 | `image-scan-dev-stack` (images-dev-stack.yml) | when the compose file or the scan changes, and daily | **Nothing (informational, never a required check).** Scans the third-party dev-stack images in `infra/docker/docker-compose.yml` for fixable HIGH or CRITICAL findings, uploads SARIF to code scanning (one category per image) and writes a per-image count table to the job summary. A pull or scan error still fails the job. | `docker compose -f infra/docker/docker-compose.yml config --images` lists the images; scan each with `trivy image --severity HIGH,CRITICAL --ignore-unfixed <image>`. |
 
 When a job fails:
@@ -246,11 +267,11 @@ Most pull requests change only documents, and CI capacity is limited, so a
 `changes` job (`scripts/ci_changes.py`, in `ci.yml`) diffs
 the PR against its base and gates the heavy jobs. No third-party action is used.
 
-| Flag | True when | Jobs it gates |
-| --- | --- | --- |
+| Flag   | True when                                                                                                                                                                                                                                                                                                                                                             | Jobs it gates                                                                                |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | `code` | any changed file is not a document: a document is any `*.md`, or an inert asset (`.txt`, `.svg`, `.png`, `.jpg`, `.gif`, `.webp`, `.pdf`, `.csv`) under `docs/`. YAML, JSON and any unknown type under `docs/` count as code, because prettier checks them, and so does every document that code or a test reads (`TEST_READ_DOCS`; a test fails when one is missing) | `lint`, `typecheck`, `test`, `build`, `images` (CodeQL filters documents in its own trigger) |
-| `deps` | a `package.json`, `pnpm-lock.yaml` or `pnpm-workspace.yaml` changed anywhere | `dependency-audit` (also runs when `code` is true) |
-| `helm` | anything under `infra/helm/`, `scripts/tests/check_helm*`, `.github/workflows/`, `.github/actions/`, or the `Makefile` changed | `helm-check` |
+| `deps` | a `package.json`, `pnpm-lock.yaml` or `pnpm-workspace.yaml` changed anywhere                                                                                                                                                                                                                                                                                          | `dependency-audit` (also runs when `code` is true)                                           |
+| `helm` | anything under `infra/helm/`, `scripts/tests/check_helm*`, `.github/workflows/`, `.github/actions/`, or the `Makefile` changed                                                                                                                                                                                                                                        | `helm-check`                                                                                 |
 
 `markdown-lint`, `governance`, `secret-scan`, `workflow-lint` and
 `dependency-review` always run. Pushes to `main` and scheduled runs set every
@@ -524,7 +545,7 @@ message listing **every** problem. Nothing else in the code reads `process.env`.
 | `CLIENT_MASTER_DIR`                                                  | no                  | `apps/web/src`                                                           | The product's labels and `tokens.css`, which the client folder is checked against at startup (`/app/master` in the image).                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `KEY_STORE_URL`                                                      | with a store        | none                                                                     | Origin of the key store (OpenBao), `https` outside `local`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `KEY_STORE_CA_FILE`                                                  | no                  | system                                                                   | PEM of the authority that signed its certificate.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `KEY_STORE_MOUNT`                                                    | no                  | `transit`                                                                | Mount of the transit engine.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `KEY_STORE_MOUNT`                                                    | no                  | `transit`                                                                | Master keys' mount; signing keys are in `<mount>-signing` (`infra/key-store/README.md`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `KEY_STORE_TIMEOUT_MS`                                               | no                  | `3000`                                                                   | Time limit of one call, at most 10000.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `SESSION_KEY_STORE_TOKEN_FILE`                                       | if `managed`        | none                                                                     | File with the token of the `pm-sessions` policy.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `DATA_KEY_STORE_TOKEN_FILE`                                          | if `transit`        | none                                                                     | File with the token of the `pm-person-data` policy.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
@@ -534,7 +555,9 @@ message listing **every** problem. Nothing else in the code reads `process.env`.
 | `OTEL_EXPORTER_OTLP_HEADERS`                                         | no                  | none                                                                     | `name=value,name2=value2`. A secret: never logged and never echoed in a startup error.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `TELEMETRY_TRACE_SAMPLE_RATIO`                                       | no                  | `1` (`local`, `demo`), `0.1` (`production`)                              | Head sampling ratio for root spans, 0 to 1.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `TELEMETRY_METRIC_INTERVAL_MS`                                       | no                  | `30000`                                                                  | 5000 to 300000.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `APP_VERSION`                                                        | no                  | `0.0.0-dev`                                                              | Version stamped on every log line and the OpenAPI document. Set to the release or commit in deployments.                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `CLIENT_NAME`                                                        | production profile  | `unset`                                                                  | Which client copy this installation is (L-059): the repository-name form (`a-z`, `0-9`, `-`). On every log line of the API, relay and worker. Must equal `client.slug` of the client folder when it names one; unset outside production, that slug is used.                                                                                                                                                                                                                                                                                                              |
+| `APP_VERSION`                                                        | production profile  | `0.0.0-dev`                                                              | Release tag, on every log line (`version`). If one of these three is missing or malformed, production does not start; `local` logs a placeholder. Baked into the image by the build.                                                                                                                                                                                                                                                                                                                                                                                     |
+| `APP_COMMIT`                                                         | production profile  | `unset`                                                                  | Commit the image was built from (7 to 40 hex characters), on every log line (`commit`). Baked in by the build.                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `DATABASE_POOL_MAX`                                                  | no                  | `10`                                                                     | Maximum pooled connections, 1 to 100.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `DATABASE_CONNECT_TIMEOUT_MS`                                        | no                  | `5000`                                                                   | Time allowed to obtain a connection, 100 to 60000.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `DATABASE_STATEMENT_TIMEOUT_MS`                                      | no                  | `10000`                                                                  | Server-side limit for one statement, 100 to 300000.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
@@ -578,42 +601,97 @@ drizzle-kit (`pnpm --filter @pm/api db:migrate`) and must point at the
 
 ## Attachments
 
-Every record can carry files (L-016). Slice 1 of the pipeline (ADR-0007) is the storage
-port, the `attachments` table and the presigned upload and download flows. Virus scanning and
-processing arrive in slice 2, after the event outbox.
+Every record can carry files (L-016). The pipeline (ADR-0007) is the storage port, the
+`attachments` table, the presigned upload and download flows, the malware-scan verdict, and the
+abandoned-upload sweeper. Text extraction, previews and OCR are later slices.
 
-Code: `apps/api/src/platform/storage` (the `ObjectStorage` port, the S3-compatible adapter and
-an in-memory fake) and `apps/api/src/modules/attachments` (service, controller, state machine).
+Code: `apps/api/src/platform/storage` (the `ObjectStorage` port, the S3-compatible adapter and an
+in-memory fake) and `apps/api/src/modules/attachments` (service, controller, state machine,
+`scan/` for the scanner port and adapters, `sweeper/` for the cleanup job).
 
-**Flow.** All routes are under `/v1/attachments`.
+**Class and scope.** `attachments` is a **WSH** table (ADR-0005 Amendment 2): rows are visible
+within one project of one tenant through the `tenant_project_scope` policy (`tenant_id` and
+`project_id` from the transaction, one permissive policy `TO pm_app`, no OR). The repository opens
+every transaction with `Database.withScope({ tenantId, projectId }, ...)` (see "Request scope and table classes"); the table is registered `WSH` in `TABLE_CLASSES`. Files on GRT, CON and PRV
+records will live in sibling tables (one class per table); until those tables exist a record type
+of another class cannot be registered.
 
-1. `POST /` with `recordType`, `recordId`, `filename`, `contentType`, `sizeBytes` returns an upload slot: a presigned `PUT` URL and the headers to send with it. The size and type are part of the signature.
+**Record-type allow-list.** A module attaches files to its records by registering the type at
+startup: inject `AttachableRecordRegistry` (exported by `AttachmentsModule`) and call
+`register({ recordType, recordClass: 'WSH', parentWritePermission, resolve })`. `resolve(scope,
+recordId)` returns the record's attributes (tenant, project, owner organisation, discipline,
+location; never field values) or `undefined` when it does not exist or is hidden. An unregistered
+type cannot carry attachments. `parentWritePermission` (for example `rfi:edit`) is the write action
+the caller also needs, because `attachment:add` applies only to records the role can write (spec
+01 section 3.3.1). A file or its metadata is served only through a parent record the caller can
+read: the policy service decides `attachment:view` on the attributes `resolve` returned.
+
+**Flow.** All routes are under `/v1/projects/{projectId}/attachments` behind the global policy
+guard (no session: `401`). The route gate checks the caller's grant and project scope; the
+record-level conditions (organisation, discipline, location) are decided on the parent record.
+
+1. `POST /` with `recordType`, `recordId`, `filename`, `contentType`, `sizeBytes` returns an upload slot: a presigned `PUT` URL and the headers to send with it. The size and type are part of the signature. An optional `Idempotency-Key` header makes the create replay-safe (see "Idempotency and concurrency" below).
 2. The client `PUT`s the bytes straight to storage.
-3. `POST /{id}/complete` with `{"sha256": "<64 lowercase hex of the file>"}`. The server `HEAD`s the object and checks its size and type against the declaration and that it has no `Content-Encoding`. One completion of an attachment runs at a time, across replicas: a lease in `completion_lease_until`, which runs out by itself if the process dies. A second call gets `429`, and a large file (over 8 MiB) beyond the per-process cap gets `503`, both with `Retry-After`. It copies the ETag-pinned object to a new random `stored/` key, with the verified content type as its only metadata, hashes that copy, records `quarantined` and then deletes the pending object. A mismatch sets `rejected` and then deletes the pending object. The call is safe to retry.
-4. `GET /{id}/download` returns a presigned `GET` (at most 5 minutes, `Content-Disposition: attachment`, neutral content type) **only when the status is `clean`**. Anything else, and anything the caller may not see, is `404`.
+3. `POST /{id}/complete` with `{"sha256": "<64 lowercase hex of the file>"}`. The server `HEAD`s the object and checks its size and type against the declaration and that it has no `Content-Encoding`. One completion of an attachment runs at a time, across replicas: a lease in `completion_lease_until`, which runs out by itself if the process dies. A second call gets `429`, and a large file (over 8 MiB) beyond the per-process cap gets `503`, both with `Retry-After`. It copies the ETag-pinned object to a new random `stored/` key, with the verified content type as its only metadata, hashes that copy, records `quarantined`, deletes the pending object and runs the scan, which records `clean`, `infected` or `scan_failed`. A mismatch sets `rejected` and then deletes the pending object. The call is safe to retry; calling it again on a `quarantined` or `scan_failed` file scans it again.
+4. `GET /{id}/download` returns a presigned `GET` (at most 5 minutes, `Content-Disposition: attachment`, neutral content type) **only when the status is `clean`**. Anything else (pending, quarantined, infected, failed), and anything the caller may not see, is `404`.
 5. `GET /{id}` returns the metadata and status, so a client can poll.
 
-Status: `pending_upload` to `quarantined` to `clean` or `rejected` to `deleted`. The legal
-transitions live in `attachment-status.ts`; the database also CHECKs the value set.
+Status: `pending_upload` to `quarantined` to `clean`, `infected` or `scan_failed`, then `deleted`
+(a pending upload can also be `rejected`). The legal transitions live in `attachment-status.ts`;
+the database also CHECKs the value set. Only `clean` is ever served.
 
-**Keys** are `pending/<tenant_id>/<uuid>` and `t/<tenant_id>/stored/<uuid>`: they name the
-tenant and are random, with no filename and no content hash, so a key is never an existence oracle (threat model
+**Scanning.** The scanner is a port (`VirusScanner`). It answers clean or infected, or throws
+`ScanFailedError` when it cannot decide (error, too large): the file then stays `scan_failed`,
+unserved, and is retried up to `ATTACHMENT_SCAN_MAX_ATTEMPTS`. When the scanner or the storage is
+unavailable the file waits as `quarantined` and no attempt is counted. An infected row is marked
+first, then its object is deleted; if that fails, the orphan sweep removes it. The scan runs inline when the upload is confirmed, because
+the event-consumer runtime that would run it as a job is not on main yet. **No real engine adapter
+exists.** `ATTACHMENT_SCANNER` selects what is bound:
+
+- `local-signature` recognises only the EICAR test string and calls everything else clean. It is **not an antivirus**, and it takes files up to 104857600 bytes. It is the default only in the `local` profile; the `demo` profile must opt in explicitly, and `production` refuses it at startup. A startup warning is logged whenever it is active.
+- `none` binds a scanner that fails every scan, so no upload is ever served. It is the default in `demo` and `production`.
+
+**Sweeper.** A presigned slot that is never confirmed leaves a `pending_upload` row and possibly an
+object. `pnpm --filter @pm/api sweep:attachments` (built: `node dist/modules/attachments/cli/sweep-attachments.js`)
+closes rows older than `ATTACHMENT_PENDING_MAX_AGE_SECONDS` (marks them `deleted`) and exits
+non-zero if any row failed. It never touches storage: the orphan sweep removes the objects. The Helm
+chart runs it as a CronJob; the demo does not run it until the worker's scheduler does. It needs
+only its own login and connects as its own role, **`pm_attachment_sweeper`**
+(`ATTACHMENT_SWEEPER_DATABASE_URL`), never as the API: the role is not BYPASSRLS, reads pending
+uploads of every tenant through role-targeted policies (and `deleted` rows, because PostgreSQL
+checks an UPDATE's new row against the SELECT policy), may only set `status`, `updated_at` and
+`row_version`, and holds no privilege on any other table. A real environment provisions the role
+through infrastructure like `pm_relay`; the migration grants privileges to it and fails if it does
+not exist.
+
+**Keys** are `pending/<tenant_id>/<project_id>/<uuid>` and `t/<tenant_id>/<project_id>/stored/<uuid>`: they
+name the tenant and project and are random, with no filename and no content hash, so a key is never an existence oracle (threat model
 D-16). There is no deduplication in this slice.
 
-**Not wired yet (deny by default).** Until `@pm/policy` and the session module land, the module
-binds `DenyAllAttachmentAccessPolicy` and `UnauthenticatedCallerResolver`, so every route answers
-`401`. Replace those two providers in `attachments.module.ts` (or override them in a test).
-`POST /{id}/mark-clean` is a dev-only stand-in for the scanner and answers `403` unless
-`DEPLOYMENT_PROFILE=local`.
+**Idempotency and concurrency.** `POST /` takes an optional `Idempotency-Key` (RFC 9651 quoted string,
+8 to 64 characters) and uses the platform store (`IdempotencyService`, #107): the key row and the new
+attachment commit in one `withScope` transaction (tenant and project), a retry with the same key and
+body gets the first answer back with `Idempotent-Replayed: true`, the same key with another body is
+`422 IDEMPOTENCY_KEY_REUSED`, and a failed create rolls the key back. Without a key the request simply
+runs (the key is optional here because an unconfirmed slot is harmless and swept). The stored answer
+holds the presigned `PUT` URL, which expires after at most 5 minutes; a client whose replayed URL has
+expired requests a new slot with a new key. No attachment route is a `PATCH`, `PUT` or `DELETE` yet, so
+`If-Match` has no route to guard: state changes are guarded by the row version (a lost race is
+`422 ATTACHMENT_STATE_CHANGED`) and `complete` is idempotent by state.
 
 **Configuration.** The `S3_*` and `DEPLOYMENT_PROFILE` variables are in the table above. The attachment-specific ones:
 
-| Variable                                | Required | Default                                            | Description                                                       |
-| --------------------------------------- | -------- | -------------------------------------------------- | ----------------------------------------------------------------- |
-| `ATTACHMENT_MAX_SIZE_BYTES`             | no       | `104857600`                                        | Largest accepted file, 1 to 5368709120.                           |
-| `ATTACHMENT_ALLOWED_CONTENT_TYPES`      | no       | PDF, JPEG, PNG, WebP, HEIC, text, CSV, Word, Excel | Comma-separated allow-list. SVG and HTML are deliberately absent. |
-| `ATTACHMENT_URL_TTL_SECONDS`            | no       | `300`                                              | Lifetime of presigned URLs, 10 to 300 (threat model T-18).        |
-| `ATTACHMENT_MAX_CONCURRENT_COMPLETIONS` | no       | `4`                                                | Files over 8 MiB hashed at once in one process, 1 to 64.          |
+| Variable                                | Required     | Default                                            | Description                                                                                                                      |
+| --------------------------------------- | ------------ | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `ATTACHMENT_MAX_SIZE_BYTES`             | no           | `104857600`                                        | Largest file, 1 to 5368709120 bytes.                                                                                             |
+| `ATTACHMENT_ALLOWED_CONTENT_TYPES`      | no           | PDF, JPEG, PNG, WebP, HEIC, text, CSV, Word, Excel | Comma-separated allow-list. SVG and HTML are deliberately absent.                                                                |
+| `ATTACHMENT_URL_TTL_SECONDS`            | no           | `300`                                              | Lifetime of presigned URLs, 10 to 300 (threat model T-18).                                                                       |
+| `ATTACHMENT_MAX_CONCURRENT_COMPLETIONS` | no           | `4`                                                | Files over 8 MiB hashed at once in one process, 1 to 64.                                                                         |
+| `ATTACHMENT_SCANNER`                    | no           | `local-signature` in `local`, else `none`          | `local-signature` or `none`. Production refuses `local-signature`.                                                               |
+| `ATTACHMENT_SCAN_MAX_ATTEMPTS`          | no           | `3`                                                | Scan runs per file before it stays `scan_failed`, 1 to 10.                                                                       |
+| `ATTACHMENT_PENDING_MAX_AGE_SECONDS`    | no           | `86400`                                            | Age after which an unconfirmed upload is swept, 600 to 2592000.                                                                  |
+| `ATTACHMENT_SWEEPER_DATABASE_URL`       | sweeper only | none                                               | Postgres URL for the role `pm_attachment_sweeper`. Never `pm_app` or `pm_migrator`; refused in production with the dev password. |
+| `ATTACHMENT_SWEEPER_BATCH_SIZE`         | no           | `100`                                              | Uploads handled per run, 1 to 1000.                                                                                              |
 
 **Orphan sweep.** `sweepOrphanedUploads` (`attachment.orphan-sweep.ts`) removes pending objects
 whose upload was never confirmed and objects no row refers to, once older than 24 hours (never
@@ -643,18 +721,23 @@ export DEPLOYMENT_PROFILE=local S3_ENDPOINT=http://localhost:9000 \
   S3_UPLOAD_ACCESS_KEY_ID=pm_upload_dev S3_UPLOAD_SECRET_ACCESS_KEY=minio_upload_dev_password
 ```
 
-**Implementation notes, slice 1** (decisions and deferrals, so slice 2 starts from facts):
+**Implementation notes** (decisions and deferrals):
 
-- **Key layout.** ADR-0007 describes content-addressed storage. Slice 1 uses `pending/<tenant>/<uuid>` and `t/<tenant>/stored/<uuid>` instead (pending keys start with a fixed prefix because bucket policies and lifecycle rules match literal prefixes): a random key carries no content hash, so it is no existence oracle and allows no dedup, inside or across tenants (D-16). `complete` checks the client's SHA-256 against the stored copy and does not persist it; a persisted hash would live in the database, never in the key.
+- **Key layout.** ADR-0007 describes content-addressed storage. Slice 1 uses `pending/<tenant>/<project>/<uuid>` and `t/<tenant>/<project>/stored/<uuid>` instead (pending keys start with a fixed prefix because bucket policies and lifecycle rules match literal prefixes): a random key carries no content hash, so it is no existence oracle and allows no dedup, inside or across tenants (D-16). `complete` checks the client's SHA-256 against the stored copy and does not persist it; a persisted hash would live in the database, never in the key.
 - **Error mapping.** An attachment id in the URL that is missing or hidden is `404 NOT_FOUND` (D-04). A `recordId` in the request body that the caller cannot attach to is `422 REFERENCE_INVALID`. Each `complete` rule has its own stable 422 code: `UPLOAD_INCOMPLETE`, `UPLOAD_CONTENT_MISMATCH`, `ATTACHMENT_STATE_CHANGED`.
-- **Deferred to slice 2:** the per-tenant data key through the key-management port (D-07); persisting the SHA-256; the `locked/<version_id>` stage for S3 object lock; EXIF stripping (T-19); scheduling the orphan sweep; project scope (a nullable `project_id` with a composite `(tenant_id, project_id)` foreign key, before the policy service lands).
-- **Also deferred.** (R5) Routes move under `/v1/projects/{projectId}` once `project_id` lands in slice 2, before the policy wiring. (R7, L-039) An attachment inherits its parent record's class: one on a CON record lives in a CON sibling table (ruling R9: one class per table, no nullable `contract_id` with a conditional policy) and the policy port checks it. (R2) There is no `rowVersion` or ETag in responses yet; mutating routes take `If-Match` when slice 2 adds client-visible state changes.
-- **Migration follow-ups.** `0001` is renumbered when the API core slice lands. Any foreign key on `uploaded_by` to a tenant-scoped `users` table must be composite `(tenant_id, id)`.
+- **Not built yet.** (1) The sibling tables for GRT, CON and PRV records and the `security_invoker` UNION ALL views (slice 2b): the scope platform now binds `app.party_org_id` and `app.participant_id`, but the grant tables, `contract_party` and the PRV staff tables do not exist in code yet (ADR-0005 Amendments 2 and 4). A filename on a CON record is CON. (2) The per-tenant data key through the key-management port (D-07). (3) The SHA-256 recompute and the `locked/<version_id>` stage for S3 object lock. (4) EXIF stripping (T-19). (5) A real malware engine adapter and running the scan as an outbox-driven job. (6) Previews, text extraction and OCR. (7) An audit event on each infected detection (today it is a warning log with the signature). (8) Persisting the SHA-256. (9) Scheduling the orphan sweep.
+- **Deployment.** `render.yaml` sets `ATTACHMENT_SCANNER=local-signature` for the demo (its profile is `demo`) and runs no row sweeper yet; `infra/neon/01-app-roles.sql` creates the `pm_attachment_sweeper` role (it must exist before the migration that grants to it). The Helm chart has the `attachmentSweeper` CronJob, its Secret and its NetworkPolicy. Production needs a real scanner adapter before attachments can be served.
 
-**Tests.** Unit tests (service rules, state machine, filename handling, HTTP surface, presigned
-URL shape) run without Docker. `attachments.integration.test.ts` (row-level security, constraints,
-optimistic transitions) and `s3-object-storage.integration.test.ts` (the adapter against MinIO,
-including signature checks) use Testcontainers like the rest of `test:integration`.
+**Tests.** Unit tests (service rules, scan service, scanners, state machine, registry, the parent-record
+policy against the real policy service, the sweeper, filename handling, the HTTP surface, presigned URL
+shape) run without Docker. The integration tests use Testcontainers like the rest of
+`test:integration`: `attachments.rls.integration.test.ts` (project and tenant isolation,
+constraints, composite foreign keys, the row-level security fitness function),
+`attachments.policy-mutation.integration.test.ts` (weakens each policy and proves the probes
+notice, then restores it), `attachments.sweeper.integration.test.ts` (the sweeper role's exact
+privileges and store), `attachments.pipeline.integration.test.ts` (the whole pipeline on PostgreSQL
+and MinIO, including an infected file and cross-tenant, cross-project and cross-organisation
+reads), and `s3-object-storage.integration.test.ts` (the adapter, including signature checks).
 
 **Troubleshooting.**
 
@@ -664,6 +747,8 @@ including signature checks) use Testcontainers like the rest of `test:integratio
 - The client's `PUT` gets `403 SignatureDoesNotMatch`: it must send exactly the returned `content-type` and `content-length`, and not after the URL expired.
 - `complete` answers `422 UPLOAD_CONTENT_MISMATCH` and the attachment is `rejected`: the upload's size, type or SHA-256 differs from what was declared, or it was stored with a content encoding. The log line `Attachment upload rejected` has `reason` `declaration_mismatch` (size, type, encoding) or `content_mismatch` (bytes). Request a new slot. `422 UPLOAD_INCOMPLETE` means nothing reached storage yet (upload, then retry); `422 ATTACHMENT_STATE_CHANGED` means a concurrent request won (re-read and retry).
 - Warnings `Could not delete an unreferenced object` and `Outcome of a status change is unknown; keeping the stored copy` leave an object to clean up. They name it by `objectRef`, the first 12 hex digits of the SHA-256 of its key (`printf %s "$key" | sha256sum | cut -c1-12`), never by the key.
+- An upload stays `scan_failed` or `quarantined`: look for the "Attachment scan reached no verdict" warning (it names the engine and a reason such as `too_large` or `no_scanner_configured`). With `ATTACHMENT_SCANNER=none` nothing is ever served by design.
+- Download answers `404` for a file you uploaded: it is not `clean` yet (poll `GET /{id}`), or you may not see its parent record.
 - Logs never contain presigned URLs: the logger strips `X-Amz-*` values (`platform/logging/sensitive-data.ts`). Do not log a URL anyway.
 
 ## Device attendance (slice 1)

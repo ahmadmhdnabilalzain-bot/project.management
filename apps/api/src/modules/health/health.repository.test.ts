@@ -93,4 +93,19 @@ describe('HealthRepository.checkKeyStore', () => {
     const sealed = () => Promise.reject(new Error('sealed'));
     await expect(repositoryWith(sealed).checkKeyStore()).resolves.toBe('down');
   });
+
+  it('is down when the person data token cannot use the signing mount', async () => {
+    const client = createStub<TransitClient>({
+      checkMasterKey: () => Promise.resolve(1),
+      checkSigningMount: () => Promise.reject(new Error('denied')),
+    });
+    const repository = new HealthRepository(
+      createStub<Database>({}),
+      config,
+      createStub<PinoLogger>({ error: vi.fn() }),
+      { sessions: null, personData: client },
+    );
+
+    await expect(repository.checkKeyStore()).resolves.toBe('down');
+  });
 });

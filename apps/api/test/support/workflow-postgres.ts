@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import pg from 'pg';
-import { applyAllMigrations } from './apply-migrations.js';
 import { createPool } from '../../src/platform/database/create-pool.js';
 import { Database } from '../../src/platform/database/database.js';
+import { applyAllMigrations } from './apply-migrations.js';
 import { closablePool } from './close-pool.js';
 import { startMigratedPostgres, type MigratedPostgres } from './migrated-postgres.js';
 import { REQUIRED_ROLES } from './database-roles.js';

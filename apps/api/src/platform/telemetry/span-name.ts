@@ -14,6 +14,8 @@ const METHOD = /^[A-Z]{3,10}$/;
 const LITERAL_SEGMENT = /^[a-z][a-z0-9_-]*$/;
 const PARAM_SEGMENT = /^(?::[A-Za-z][A-Za-z0-9_]*|\{[A-Za-z][A-Za-z0-9_]*\})$/;
 const HEX_ID_LIKE = /^[0-9a-fA-F-]{8,}$/;
+/** Four digits in a row are an id or a number that names something, such as `user_12345678`. */
+const DIGIT_RUN = /\d{4}/;
 
 function isAllowedSegment(segment: string): boolean {
   if (segment === '*' || PARAM_SEGMENT.test(segment)) {
@@ -22,7 +24,7 @@ function isAllowedSegment(segment: string): boolean {
   if (segment.length > MAX_SEGMENT_LENGTH) {
     return false;
   }
-  if (/^\d+$/.test(segment) || HEX_ID_LIKE.test(segment)) {
+  if (/^\d+$/.test(segment) || HEX_ID_LIKE.test(segment) || DIGIT_RUN.test(segment)) {
     return false;
   }
   if (/[@?=.]/.test(segment)) {

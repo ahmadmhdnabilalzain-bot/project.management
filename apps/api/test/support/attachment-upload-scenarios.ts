@@ -6,12 +6,17 @@ import {
 } from '../../src/modules/attachments/attachment.errors.js';
 import type { AttachmentCaller } from '../../src/modules/attachments/attachment.model.js';
 import { SystemAttachmentRuntime } from '../../src/modules/attachments/attachment.runtime.js';
+import { AttachmentScanService } from '../../src/modules/attachments/attachment-scan.service.js';
+import { AttachmentTransitions } from '../../src/modules/attachments/attachment-transitions.js';
 import { AttachmentService } from '../../src/modules/attachments/attachment.service.js';
 import type { ObjectStorage, PresignedRequest } from '../../src/platform/storage/index.js';
 import {
   callerA1,
+  callerFor,
   InMemoryAttachmentRepository,
+  principalFor,
   RECORD_ID,
+  ScriptedScanner,
   StubPolicy,
   TENANT_B,
   testConfig,
@@ -45,6 +50,15 @@ function context(backend: UploadBackend) {
     new StubPolicy(),
     new SystemAttachmentRuntime(),
     testConfig({ DEPLOYMENT_PROFILE: 'local' }),
+    new AttachmentScanService(
+      backend.storage,
+      new ScriptedScanner(),
+      new AttachmentTransitions(repository, new SystemAttachmentRuntime()),
+      new SystemAttachmentRuntime(),
+      testConfig({ DEPLOYMENT_PROFILE: 'local' }),
+      repository,
+      logger,
+    ),
     logger,
   );
   const slot = async (caller: AttachmentCaller = callerA1) => {
@@ -72,7 +86,7 @@ function expireLease(run: ReturnType<typeof context>, id: string): void {
 
 /** Each scenario uses its own tenant prefix listing, so backends may be shared between tests. */
 export function uploadScenarios(backend: () => UploadBackend): void {
-  const other: AttachmentCaller = { tenantId: TENANT_B, userId: USER_2 };
+  const other = callerFor(principalFor('site_engineer', { tenantId: TENANT_B, userId: USER_2 }));
 
   async function removeAll(): Promise<void> {
     for (const key of await backend().keys('t/')) {
@@ -158,7 +172,7 @@ export function uploadScenarios(backend: () => UploadBackend): void {
 
       expect(first).toEqual({ status: 'fulfilled', value: retried });
       expect(second).toMatchObject({ status: 'rejected', reason: { status: 429 } });
-      expect(retried.status).toBe('quarantined');
+      expect(retried.status).toBe('clean');
       expect(await run.tenantKeys()).toEqual([retried.storageKey]);
     });
 
@@ -190,7 +204,7 @@ export function uploadScenarios(backend: () => UploadBackend): void {
       expect(await backend().keys('pending/')).toContain(pendingKey);
       const retried = await run.service.completeUpload(callerA1, attachment.id, sha256(body));
 
-      expect(retried.status).toBe('quarantined');
+      expect(retried.status).toBe('clean');
       expect(await run.tenantKeys()).toEqual([retried.storageKey]);
     });
 

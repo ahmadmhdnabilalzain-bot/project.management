@@ -1,5 +1,4 @@
 import type { Database } from '../../src/platform/database/database.js';
-import type { RequestScope } from '../../src/platform/database/scope-transaction.js';
 import type { TenantTransaction } from '../../src/platform/database/tenant-transaction.js';
 import type {
   IdempotencyScope,
@@ -90,14 +89,11 @@ export class FakeIdempotencyStore implements IdempotencyStore {
   }
 }
 
-/** A `withTenant` that rolls the fake store back when the work throws, like a real transaction. */
+/** A `withTenant` and `withScope` that roll the fake store back when the work throws, like a real transaction. */
 export function fakeDatabaseOver(
   store: FakeIdempotencyStore,
-): Pick<Database, 'withTenant' | 'withScope'> & { readonly scopes: RequestScope[] } {
-  const withTenant = async <T>(
-    _tenantId: string,
-    fn: (tx: TenantTransaction) => Promise<T>,
-  ): Promise<T> => {
+): Pick<Database, 'withTenant' | 'withScope'> {
+  const run = async <T>(fn: (tx: TenantTransaction) => Promise<T>): Promise<T> => {
     const snapshot = new Map([...store.rows].map(([id, row]) => [id, { ...row }] as const));
     try {
       return await fn(createStub<TenantTransaction>({}));
@@ -106,13 +102,10 @@ export function fakeDatabaseOver(
       throw error;
     }
   };
-  const scopes: RequestScope[] = [];
   return {
-    scopes,
-    withTenant,
-    withScope: <T>(scope: RequestScope, fn: (tx: TenantTransaction) => Promise<T>): Promise<T> => {
-      scopes.push(scope);
-      return withTenant(scope.tenantId, fn);
-    },
+    withTenant: <T>(_tenantId: string, fn: (tx: TenantTransaction) => Promise<T>): Promise<T> =>
+      run(fn),
+    withScope: <T>(_scope: unknown, fn: (tx: TenantTransaction) => Promise<T>): Promise<T> =>
+      run(fn),
   };
 }

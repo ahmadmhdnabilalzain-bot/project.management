@@ -1,5 +1,6 @@
+import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, isNull, lte, or } from 'drizzle-orm';
+import { and, eq, isNull, lte, or, sql, inArray } from 'drizzle-orm';
 import { Database } from '../../platform/database/database.js';
 import { attachments } from '../../platform/database/schema/index.js';
 import type { AttachmentRecord } from './attachment.model.js';
@@ -7,27 +8,18 @@ import type { AttachmentStatus } from './attachment-status.js';
 
 export type NewAttachment = Omit<
   AttachmentRecord,
-  'updatedAt' | 'rowVersion' | 'completionLeaseUntil'
+  'updatedAt' | 'rowVersion' | 'scanAttempts' | 'scannedAt' | 'completionLeaseUntil'
 >;
 
-/** Applies only to a `pending_upload` row at this version whose lease, if any, has run out. */
-export interface CompletionClaim {
+/** The tenant and project a query runs under: both bound in the transaction for row-level security. */
+export interface AttachmentScope {
   readonly tenantId: string;
-  readonly id: string;
-  readonly expectedRowVersion: number;
-  readonly now: Date;
-  readonly leaseUntil: Date;
-}
-
-/** Clears the lease only if it is still the one that was claimed. */
-export interface CompletionRelease {
-  readonly tenantId: string;
-  readonly id: string;
-  readonly leaseUntil: Date;
+  readonly projectId: string;
 }
 
 export interface AttachmentTransition {
   readonly tenantId: string;
+  readonly projectId: string;
   readonly id: string;
   /** The update applies only if the row still has this status and version (optimistic concurrency). */
   readonly from: AttachmentStatus;
@@ -35,26 +27,50 @@ export interface AttachmentTransition {
   readonly to: AttachmentStatus;
   readonly storageKey?: string;
   readonly now: Date;
+  /** Adds one to `scan_attempts`: a scan that reached no verdict. */
+  readonly countScanAttempt?: boolean;
+  /** Sets `scanned_at`: a scan that reached a verdict. */
+  readonly scannedAt?: Date;
+}
+
+/** Takes the completion lease of a pending row, if nobody holds it. */
+export interface CompletionClaim extends AttachmentScope {
+  readonly id: string;
+  readonly expectedRowVersion: number;
+  readonly now: Date;
+  readonly leaseUntil: Date;
+}
+
+export interface CompletionRelease extends AttachmentScope {
+  readonly id: string;
+  /** Releases only this lease, never one somebody else took since. */
+  readonly leaseUntil: Date;
 }
 
 /**
- * Persistence for attachment metadata. Every method opens its own short tenant transaction, so
- * no network call to object storage ever happens while a database transaction is open (Standards §8).
+ * Persistence for attachment metadata. Every method opens its own short transaction bound to the
+ * tenant AND the project, so no network call to object storage ever happens while a database
+ * transaction is open (Standards §8) and the `tenant_project_scope` policy applies to each query.
  */
 export abstract class AttachmentRepository {
-  abstract insert(attachment: NewAttachment, now: Date): Promise<AttachmentRecord>;
-  /** `undefined` when the id does not exist in this tenant (row-level security hides other tenants). */
-  abstract findById(tenantId: string, id: string): Promise<AttachmentRecord | undefined>;
-  /** The row of this tenant that refers to the object, if any does. */
+  /** `tx` joins the caller's transaction (the idempotency claim); it must be scoped to the attachment's project. */
+  abstract insert(
+    attachment: NewAttachment,
+    now: Date,
+    tx?: TenantTransaction,
+  ): Promise<AttachmentRecord>;
+  /** `undefined` when the id does not exist in this tenant and project (row-level security hides the rest). */
+  abstract findById(scope: AttachmentScope, id: string): Promise<AttachmentRecord | undefined>;
+  /** The row of this tenant and project that names the key, for the orphan sweep. */
   abstract findByStorageKey(
-    tenantId: string,
+    scope: AttachmentScope,
     storageKey: string,
   ): Promise<AttachmentRecord | undefined>;
-  /** `undefined` when the row changed since it was read. */
-  abstract transition(change: AttachmentTransition): Promise<AttachmentRecord | undefined>;
-  /** `undefined` when someone else holds the row or it changed since it was read. */
+  /** `undefined` when the row changed, left `pending_upload`, or its lease is held. */
   abstract claimCompletion(claim: CompletionClaim): Promise<AttachmentRecord | undefined>;
   abstract releaseCompletion(release: CompletionRelease): Promise<void>;
+  /** `undefined` when the row changed since it was read. */
+  abstract transition(change: AttachmentTransition): Promise<AttachmentRecord | undefined>;
 }
 
 @Injectable()
@@ -63,95 +79,117 @@ export class DrizzleAttachmentRepository extends AttachmentRepository {
     super();
   }
 
-  async insert(attachment: NewAttachment, now: Date): Promise<AttachmentRecord> {
-    const [row] = await this.database.withTenant(attachment.tenantId, (tx) =>
-      tx
+  async insert(
+    attachment: NewAttachment,
+    now: Date,
+    tx?: TenantTransaction,
+  ): Promise<AttachmentRecord> {
+    const write = (transaction: TenantTransaction) =>
+      transaction
         .insert(attachments)
         .values({ ...attachment, createdAt: now, updatedAt: now })
-        .returning(),
-    );
+        .returning();
+    const [row] =
+      tx === undefined
+        ? await this.database.withScope(
+            { tenantId: attachment.tenantId, projectId: attachment.projectId },
+            write,
+          )
+        : await write(tx);
     if (row === undefined) {
       throw new Error('Inserting an attachment returned no row.');
     }
     return row;
   }
 
-  async findById(tenantId: string, id: string): Promise<AttachmentRecord | undefined> {
-    const [row] = await this.database.withTenant(tenantId, (tx) =>
-      tx.select().from(attachments).where(eq(attachments.id, id)).limit(1),
+  async findById(scope: AttachmentScope, id: string): Promise<AttachmentRecord | undefined> {
+    const [row] = await this.database.withScope(
+      { tenantId: scope.tenantId, projectId: scope.projectId },
+      (tx) => tx.select().from(attachments).where(eq(attachments.id, id)).limit(1),
     );
     return row;
   }
 
   async findByStorageKey(
-    tenantId: string,
+    scope: AttachmentScope,
     storageKey: string,
   ): Promise<AttachmentRecord | undefined> {
-    const [row] = await this.database.withTenant(tenantId, (tx) =>
-      tx.select().from(attachments).where(eq(attachments.storageKey, storageKey)).limit(1),
-    );
-    return row;
-  }
-
-  async transition(change: AttachmentTransition): Promise<AttachmentRecord | undefined> {
-    const [row] = await this.database.withTenant(change.tenantId, (tx) =>
-      tx
-        .update(attachments)
-        .set({
-          status: change.to,
-          ...(change.storageKey === undefined ? {} : { storageKey: change.storageKey }),
-          completionLeaseUntil: null,
-          updatedAt: change.now,
-          rowVersion: change.expectedRowVersion + 1,
-        })
-        .where(
-          and(
-            eq(attachments.id, change.id),
-            eq(attachments.status, change.from),
-            eq(attachments.rowVersion, change.expectedRowVersion),
-          ),
-        )
-        .returning(),
+    const [row] = await this.database.withScope(
+      { tenantId: scope.tenantId, projectId: scope.projectId },
+      (tx) => tx.select().from(attachments).where(eq(attachments.storageKey, storageKey)).limit(1),
     );
     return row;
   }
 
   async claimCompletion(claim: CompletionClaim): Promise<AttachmentRecord | undefined> {
-    const [row] = await this.database.withTenant(claim.tenantId, (tx) =>
-      tx
-        .update(attachments)
-        .set({
-          completionLeaseUntil: claim.leaseUntil,
-          updatedAt: claim.now,
-          rowVersion: claim.expectedRowVersion + 1,
-        })
-        .where(
-          and(
-            eq(attachments.id, claim.id),
-            eq(attachments.status, 'pending_upload'),
-            eq(attachments.rowVersion, claim.expectedRowVersion),
-            or(
-              isNull(attachments.completionLeaseUntil),
-              lte(attachments.completionLeaseUntil, claim.now),
+    const [row] = await this.database.withScope(
+      { tenantId: claim.tenantId, projectId: claim.projectId },
+      (tx) =>
+        tx
+          .update(attachments)
+          .set({
+            completionLeaseUntil: claim.leaseUntil,
+            updatedAt: claim.now,
+            rowVersion: claim.expectedRowVersion + 1,
+          })
+          .where(
+            and(
+              eq(attachments.id, claim.id),
+              inArray(attachments.status, ['pending_upload', 'quarantined']),
+              eq(attachments.rowVersion, claim.expectedRowVersion),
+              or(
+                isNull(attachments.completionLeaseUntil),
+                lte(attachments.completionLeaseUntil, claim.now),
+              ),
             ),
-          ),
-        )
-        .returning(),
+          )
+          .returning(),
     );
     return row;
   }
 
   async releaseCompletion(release: CompletionRelease): Promise<void> {
-    await this.database.withTenant(release.tenantId, (tx) =>
-      tx
-        .update(attachments)
-        .set({ completionLeaseUntil: null })
-        .where(
-          and(
-            eq(attachments.id, release.id),
-            eq(attachments.completionLeaseUntil, release.leaseUntil),
+    await this.database.withScope(
+      { tenantId: release.tenantId, projectId: release.projectId },
+      (tx) =>
+        tx
+          .update(attachments)
+          .set({ completionLeaseUntil: null })
+          .where(
+            and(
+              eq(attachments.id, release.id),
+              eq(attachments.completionLeaseUntil, release.leaseUntil),
+            ),
           ),
-        ),
     );
+  }
+
+  async transition(change: AttachmentTransition): Promise<AttachmentRecord | undefined> {
+    const [row] = await this.database.withScope(
+      { tenantId: change.tenantId, projectId: change.projectId },
+      (tx) =>
+        tx
+          .update(attachments)
+          .set({
+            status: change.to,
+            completionLeaseUntil: null,
+            ...(change.storageKey === undefined ? {} : { storageKey: change.storageKey }),
+            ...(change.scannedAt === undefined ? {} : { scannedAt: change.scannedAt }),
+            ...(change.countScanAttempt === true
+              ? { scanAttempts: sql`${attachments.scanAttempts} + 1` }
+              : {}),
+            updatedAt: change.now,
+            rowVersion: change.expectedRowVersion + 1,
+          })
+          .where(
+            and(
+              eq(attachments.id, change.id),
+              eq(attachments.status, change.from),
+              eq(attachments.rowVersion, change.expectedRowVersion),
+            ),
+          )
+          .returning(),
+    );
+    return row;
   }
 }

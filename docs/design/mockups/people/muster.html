@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Muster list mock-up</title>
+    <link rel="stylesheet" href="../shared/mock.css" />
+    <link rel="stylesheet" href="../site/site.css" />
+    <link rel="stylesheet" href="../site/lists.css" />
+    <link rel="stylesheet" href="people.css" />
+    <style>
+      [dir='rtl'] svg.icon {
+        --flip: -1;
+      }
+    </style>
+  </head>
+  <body class="site people">
+    <header class="top">
+      <button type="button" class="menu" aria-label="Menu" data-ar-label="القائمة">
+        <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+          <path d="M3 5h14M3 10h14M3 15h14" />
+        </svg></button
+      ><strong>MubinFlow</strong
+      ><span class="project muted" data-ar="برج المارينا (تجريبي)">Marina Tower (demo)</span
+      ><button type="button" class="lang end"></button>
+    </header>
+    <div class="shell">
+      <nav class="nav" aria-label="Project" data-ar-label="المشروع">
+        <a href="work.html" title="My work" data-ar-label="مهامي" aria-label="My work"
+          ><svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+            <path
+              d="M4 5l1.5 1.5L8 4M11 5h6M4 10l1.5 1.5L8 9M11 10h6M4 15l1.5 1.5L8 14M11 15h6"
+            /></svg
+          ><span data-ar="مهامي">My work</span></a
+        ><a
+          href="people.html"
+          title="Staff documents"
+          data-ar-label="وثائق العاملين"
+          aria-label="Staff documents"
+          ><svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+            <path
+              d="M7 4a3 3 0 1 0 .01 0M2 17c0-3 2.500-5 5-5s5 2 5 5M13 5a2.500 2.500 0 1 1 0 5M14 12c2.500 0 4 2 4 5"
+            /></svg
+          ><span data-ar="وثائق العاملين">Staff documents</span></a
+        ><a
+          href="attendance.html"
+          title="Attendance"
+          data-ar-label="الحضور"
+          aria-label="Attendance"
+          aria-current="page"
+          ><svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M5 3h10v14H5zM8 17v-3h4v3M8 7h.01M12 7h.01M8 10h.01M12 10h.01" /></svg
+          ><span data-ar="الحضور">Attendance</span></a
+        ><a
+          href="../site/reports.html"
+          title="Daily reports"
+          data-ar-label="التقارير اليومية"
+          aria-label="Daily reports"
+          ><svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M5 3h10v14H5zM8 7h4M8 10h4M8 13h3" /></svg
+          ><span data-ar="التقارير اليومية">Daily reports</span></a
+        ><a
+          href="../site/inspections.html"
+          title="Inspections"
+          data-ar-label="طلبات الفحص"
+          aria-label="Inspections"
+          ><svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M9 3a6 6 0 1 0 .01 0M13.500 13.500L17 17M6.500 9l2 2 3.500-4" /></svg
+          ><span data-ar="طلبات الفحص">Inspections</span></a
+        ><a
+          href="../site/ncrs.html"
+          title="NCRs"
+          data-ar-label="تقارير عدم المطابقة"
+          aria-label="NCRs"
+          ><svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M10 3l8 14H2zM10 8v4M10 14.500v.01" /></svg
+          ><span data-ar="تقارير عدم المطابقة">NCRs</span></a
+        >
+      </nav>
+      <main>
+        <div class="head">
+          <h1 data-ar="قائمة التجمّع">Muster list</h1>
+          <span
+            class="muted"
+            data-ar="&#x2066;22&#x2069; ديسمبر &#x2066;2026&#x2069;، &#x2066;14:20&#x2069;"
+            >22 Dec 2026, 14:20</span
+          >
+        </div>
+        <div class="columns">
+          <div class="main-col">
+            <div class="panel card answer" data-answer>
+              <p>
+                <strong class="bad-text"
+                  ><span data-ar="&#x2066;4&#x2069; يجب العثور عليهم">4 to find</span></strong
+                >
+                · <span data-ar="&#x2066;92&#x2069; تم التحقق منهم">92 accounted for</span> ·
+                <span data-ar="المجموع &#x2066;96&#x2069;">96 in all</span>
+              </p>
+              <p
+                class="muted"
+                data-ar="علامات «تم العثور عليه» تبقى في هذا الهاتف فقط، ولا يراها غيركم ممن يبحثون."
+              >
+                “Found” marks stay on this phone only. Others searching do not see them.
+              </p>
+            </div>
+            <section class="panel group-list unconfirmed" data-muster="unconfirmed">
+              <h2>
+                <span data-ar="ربما في الموقع، غير مؤكد">Possibly on site, not confirmed</span
+                ><span class="muted" data-muster-count="unconfirmed">3</span>
+              </h2>
+              <p class="muted" data-ar="ابحثوا عن هؤلاء. عمليات مسحهم غير مؤكدة.">
+                Look for these people. Their scans are not confirmed.
+              </p>
+              <ul class="rows">
+                <li>
+                  <div class="what">
+                    <bdi data-ar="أرجون ناير">Arjun Nair</bdi
+                    ><span class="meta"
+                      ><span data-ar="نجار">Carpenter</span> ·
+                      <span data-ar="الخليج للقوالب">Gulf Formwork</span> ·
+                      <span data-ar="مسح بقائمة قديمة">Scanned with an old list</span></span
+                    >
+                  </div>
+                  <div class="row-end">
+                    <button
+                      type="button"
+                      class=""
+                      aria-pressed="false"
+                      aria-label="Mark Arjun Nair as found"
+                      data-ar-label="تسجيل العثور على أرجون ناير"
+                      data-ar="تم العثور عليه"
+                    >
+                      Found
+                    </button>
+                  </div>
+                </li>
+                <li>
+                  <div class="what">
+                    <bdi data-ar="كريم عزيز">Karim Aziz</bdi
+                    ><span class="meta"
+                      ><span data-ar="حداد تسليح">Steel fixer</span> ·
+                      <span data-ar="الخليج للقوالب">Gulf Formwork</span> ·
+                      <span data-ar="مسح بقائمة قديمة">Scanned with an old list</span></span
+                    >
+                  </div>
+                  <div class="row-end">
+                    <button
+                      type="button"
+                      class=""
+                      aria-pressed="false"
+                      aria-label="Mark Karim Aziz as found"
+                      data-ar-label="تسجيل العثور على كريم عزيز"
+                      data-ar="تم العثور عليه"
+                    >
+                      Found
+                    </button>
+                  </div>
+                </li>
+                <li>
+                  <div class="what">
+                    <bdi data-ar="ديف باتيل">Dev Patel</bdi
+                    ><span class="meta"
+                      ><span data-ar="كهربائي">Electrician</span> ·
+                      <span data-ar="الصحراء للأعمال الكهروميكانيكية">Desert MEP</span> ·
+                      <span data-ar="ساعة الجهاز غير صحيحة">Device clock was wrong</span></span
+                    >
+                  </div>
+                  <div class="row-end">
+                    <button
+                      type="button"
+                      class=""
+                      aria-pressed="false"
+                      aria-label="Mark Dev Patel as found"
+                      data-ar-label="تسجيل العثور على ديف باتيل"
+                      data-ar="تم العثور عليه"
+                    >
+                      Found
+                    </button>
+                  </div>
+                </li>
+              </ul>
+            </section>
+            <section class="panel group-list low" data-muster="low">
+              <h2>
+                <span data-ar="حاضرون بالبطاقة فقط">Present by card only</span
+                ><span class="muted" data-muster-count="low">1</span>
+              </h2>
+              <p class="muted" data-ar="تأكدوا من أن الشخص موجود فعلًا.">
+                Check that the person is really here.
+              </p>
+              <ul class="rows">
+                <li>
+                  <div class="what">
+                    <bdi data-ar="بلال حمدان">Bilal Hamdan</bdi
+                    ><span class="meta"
+                      ><span data-ar="نجار">Carpenter</span> ·
+                      <span data-ar="الخليج للقوالب">Gulf Formwork</span> ·
+                      <span data-ar="بطاقة فقط">Card only</span></span
+                    >
+                  </div>
+                  <div class="row-end">
+                    <button
+                      type="button"
+                      class=""
+                      aria-pressed="false"
+                      aria-label="Mark Bilal Hamdan as found"
+                      data-ar-label="تسجيل العثور على بلال حمدان"
+                      data-ar="تم العثور عليه"
+                    >
+                      Found
+                    </button>
+                  </div>
+                </li>
+              </ul>
+            </section>
+            <section class="panel group-list accounted" data-muster="accounted">
+              <h2>
+                <span data-ar="المتحقق منهم حسب الشركة">Accounted for by company</span
+                ><span class="muted" data-muster-count="accounted">92</span>
+              </h2>
+              <ul class="rows">
+                <li>
+                  <div class="what">
+                    <span data-ar="النور للمقاولات">Al Noor Contracting</span
+                    ><span class="meta"
+                      ><span data-ar="&#x2066;30&#x2069; تم التحقق منهم"
+                        >30 accounted for</span
+                      ></span
+                    >
+                  </div>
+                  <div class="row-end">
+                    <button type="button" class="" data-ar="اتصال بالمشرف">Call supervisor</button>
+                  </div>
+                </li>
+                <li>
+                  <div class="what">
+                    <span data-ar="الخليج للقوالب">Gulf Formwork</span
+                    ><span class="meta"
+                      ><span data-ar="&#x2066;48&#x2069; تم التحقق منهم"
+                        >48 accounted for</span
+                      ></span
+                    >
+                  </div>
+                  <div class="row-end">
+                    <button type="button" class="" data-ar="اتصال بالمشرف">Call supervisor</button>
+                  </div>
+                </li>
+                <li>
+                  <div class="what">
+                    <span data-ar="الصحراء للأعمال الكهروميكانيكية">Desert MEP</span
+                    ><span class="meta"
+                      ><span data-ar="&#x2066;14&#x2069; تم التحقق منهم"
+                        >14 accounted for</span
+                      ></span
+                    >
+                  </div>
+                  <div class="row-end">
+                    <button type="button" class="" data-ar="اتصال بالمشرف">Call supervisor</button>
+                  </div>
+                </li>
+              </ul>
+            </section>
+          </div>
+          <div class="side-col">
+            <div class="panel card">
+              <p class="muted" data-ar="اطبعوا القائمة أو شاركوها قبل انقطاع الشبكة.">
+                Print or share the list before the signal is lost.
+              </p>
+              <button type="button" class="wide" data-ar="تصدير &#x2066;PDF&#x2069;">
+                Export PDF
+              </button>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <script src="../shared/mock.js"></script>
+  </body>
+</html>

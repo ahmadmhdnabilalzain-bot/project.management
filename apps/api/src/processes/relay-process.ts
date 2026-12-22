@@ -1,3 +1,4 @@
+import { observePool } from '../platform/telemetry/metrics/db-pool-metrics.js';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { RelayConfig } from '../config/process-config.js';
 import { createPool } from '../platform/database/create-pool.js';
@@ -15,6 +16,11 @@ import { PgRelayStore } from '../platform/events/relay/relay-store.js';
 import { EventRelay } from '../platform/events/relay/relay.js';
 import { assertValkeyPolicy } from '../platform/events/relay/valkey.js';
 import { StaticSigningKeys } from '../platform/events/static-key-port.js';
+import {
+  assertSingleTenantInstallation,
+  InstallationMonitor,
+  isSingleTenantProfile,
+} from '../platform/installation/index.js';
 import { type HealthProbes, startHealthServer } from './health-server.js';
 import {
   connectValkey,
@@ -52,6 +58,7 @@ export async function startRelayProcess(
   const pool = createPool(config.database, (error) => {
     logger.error({ err: error }, 'database connection error');
   });
+  observePool(pool, 'relay');
   // Commands fail fast instead of queueing forever through an outage: the loop backs off.
   const valkey = connectValkey(config.valkeyUrl, { maxRetriesPerRequest: 1 }, logger);
   const transport = new BullmqEventTransport(valkey, logger);
@@ -77,8 +84,17 @@ export async function startRelayProcess(
     ['database', () => pool.end()],
   ] as const;
 
+  const installation = isSingleTenantProfile(config.deploymentProfile)
+    ? new InstallationMonitor(() => assertSingleTenantInstallation(pool))
+    : null;
+  const installationCheck = installation?.check ?? null;
+  const installationDetails = installation && {
+    installation: () => (installation.status() === 'down' ? 'down' : 'up'),
+  };
+
   try {
     await assertRestrictedRuntimeRole(pool, 'relay');
+    await installationCheck?.();
     await relay.start();
   } catch (error) {
     await releaseAll(releaseResources, logger);
@@ -107,6 +123,7 @@ export async function startRelayProcess(
       },
       ...relayHealth.probes.checks,
     },
+    ...(installationDetails && { details: installationDetails }),
   };
   const health = serveHealth
     ? await startHealthServer({
@@ -126,6 +143,7 @@ export async function startRelayProcess(
 
   return {
     healthPort: health?.port ?? 0,
+    installationCheck,
     // Beside a worker, `database` and `valkey` are the worker's. The relay has its own login.
     probes: {
       isAlive: probes.isAlive,

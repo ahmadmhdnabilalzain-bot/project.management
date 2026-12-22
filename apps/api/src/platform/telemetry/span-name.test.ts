@@ -8,6 +8,7 @@ describe('span names (ADR-0018 T13)', () => {
     'GET /v1/projects/{projectId}/files/*',
     'PATCH /v1/projects/{projectId}/wbs/{nodeId}/tasks/{taskId}',
     'GET /healthz',
+    'GET /v1/oauth2/v123',
     'GET unmatched',
   ])('passes %s unchanged', (name) => {
     expect(sanitizeSpanName(name)).toBe(name);
@@ -20,6 +21,8 @@ describe('span names (ADR-0018 T13)', () => {
     ],
     ['GET /v1/projects/42/files/report.pdf', 'GET unmatched'],
     ['GET /v1/projects/42', 'GET unmatched'],
+    ['GET /v1/users/user_12345678', 'GET unmatched'],
+    ['GET /v1/ncr/ncr-2026/close', 'GET unmatched'],
     ['GET /v1/users/a@b.test', 'GET unmatched'],
     ['GET /v1/search?q=secretterm', 'GET unmatched'],
     ['GET /v1/items/id=5', 'GET unmatched'],

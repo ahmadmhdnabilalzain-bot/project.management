@@ -23,7 +23,10 @@ afterEach(() => vi.useRealTimers());
 describe('stopping on a signal', () => {
   const stopping = (stop: () => Promise<boolean>) => {
     const host = fakeHost();
-    stopOnSignals({ healthPort: 0, stop }, { timeoutMs: 1_000, logger: silent, host });
+    stopOnSignals(
+      { healthPort: 0, installationCheck: null, stop },
+      { timeoutMs: 1_000, logger: silent, host },
+    );
     host.emit('SIGTERM', 'SIGTERM');
     return host;
   };
@@ -49,10 +52,30 @@ describe('stopping on a signal', () => {
   });
 });
 
+describe('stopping for a reason no signal carries', () => {
+  it('exits 1 even when the stop was clean, and stops only once', async () => {
+    const host = fakeHost();
+    const stop = vi.fn(() => Promise.resolve(true));
+    const stopAsFailed = stopOnSignals(
+      { healthPort: 0, installationCheck: null, stop },
+      { timeoutMs: 1_000, logger: silent, host },
+    );
+
+    stopAsFailed('INSTALLATION_REFUSED');
+    host.emit('SIGTERM', 'SIGTERM');
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect(host.exit).toHaveBeenCalledExactlyOnceWith(1);
+  });
+});
+
+const installation = { version: 'v1.4.2', client: 'acme-build', commit: 'abcdef1' };
+
 describe('the process logger', () => {
   it('scrubs a message string and a message taken from an error', () => {
     const lines: string[] = [];
-    const logger = createProcessLogger({ logLevel: 'info', version: 'test' }, 'worker', {
+    const logger = createProcessLogger({ logLevel: 'info', ...installation }, 'worker', {
       write: (line: string) => {
         lines.push(line);
       },
@@ -73,7 +96,7 @@ describe('an error nobody handled', () => {
   ])('%s is logged as one redacted JSON line and ends the process with 1', (event, code) => {
     const lines: string[] = [];
     const write = vi.spyOn(process.stdout, 'write');
-    const logger = createProcessLogger({ logLevel: 'info', version: 'test' }, 'relay', {
+    const logger = createProcessLogger({ logLevel: 'info', ...installation }, 'relay', {
       write: (line: string) => {
         lines.push(line);
       },
@@ -87,6 +110,8 @@ describe('an error nobody handled', () => {
     expect(lines).toHaveLength(1);
     expect(JSON.parse(lines[0] ?? '{}')).toMatchObject({
       level: 'fatal',
+      service: 'relay',
+      ...installation,
       code,
     });
     expect(lines[0]).not.toContain('hunter2');
@@ -98,7 +123,7 @@ describe('an error nobody handled', () => {
 describe('the process logger and values that are not plain strings', () => {
   const capture = () => {
     const lines: string[] = [];
-    const logger = createProcessLogger({ logLevel: 'info', version: 'test' }, 'relay', {
+    const logger = createProcessLogger({ logLevel: 'info', ...installation }, 'relay', {
       write: (line: string) => {
         lines.push(line);
       },

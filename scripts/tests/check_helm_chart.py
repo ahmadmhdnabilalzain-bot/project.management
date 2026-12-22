@@ -32,6 +32,8 @@ CHART = REPO / "infra" / "helm" / "pm-platform"
 CI_VALUES = CHART / "ci" / "ci-values.yaml"
 KUBERNETES_VERSION = "1.31.0"
 
+KEY_STORE_VOLUMES = ("key-store-ca", "key-store-session", "key-store-data")
+OWN_KEY_STORE = {"keyStore": {"deploy": {"enabled": True, "tlsSecretName": "ks-tls"}}}
 IN_CI = os.environ.get("CI", "").lower() == "true"
 
 
@@ -103,6 +105,138 @@ def pod_specs(objs: list[dict]) -> list[tuple[str, dict]]:
         elif obj["kind"] == "Pod":
             found.append((f"Pod/{obj['metadata']['name']}", obj["spec"]))
     return found
+
+
+class KeyStore(unittest.TestCase):
+    """The key store as an own component (keyStore.deploy.enabled)."""
+
+    def setUp(self) -> None:
+        self.objs = objects(render(OWN_KEY_STORE).stdout)
+
+    def named(self, kind: str, suffix: str) -> dict:
+        (found,) = [
+            o
+            for o in self.objs
+            if o["kind"] == kind and o["metadata"]["name"].endswith(suffix)
+        ]
+        return found
+
+    def test_it_is_off_by_default(self) -> None:
+        kinds = {o["kind"] for o in objects(render().stdout)}
+        self.assertNotIn("StatefulSet", kinds)
+
+    def test_pod_is_restricted_and_persistent(self) -> None:
+        sts = self.named("StatefulSet", "-key-store")
+        spec = sts["spec"]["template"]["spec"]
+        self.assertIs(spec["securityContext"]["runAsNonRoot"], True)
+        self.assertIs(spec["automountServiceAccountToken"], False)
+        (container,) = spec["containers"]
+        self.assertIn("@sha256:", container["image"])
+        sc = container["securityContext"]
+        self.assertIs(sc["readOnlyRootFilesystem"], True)
+        self.assertEqual(sc["capabilities"], {"drop": ["ALL"]})
+        self.assertEqual(
+            [c["metadata"]["name"] for c in sts["spec"]["volumeClaimTemplates"]],
+            ["data"],
+        )
+        # An upgrade must not restart, and so seal, the store on its own.
+        self.assertEqual(sts["spec"]["updateStrategy"], {"type": "OnDelete"})
+
+    def test_only_the_api_reaches_it_and_it_reaches_nothing(self) -> None:
+        policy = self.named("NetworkPolicy", "-key-store")["spec"]
+        (rule,) = policy["ingress"]
+        (peer,) = rule["from"]
+        self.assertEqual(
+            peer["podSelector"]["matchLabels"]["app.kubernetes.io/component"], "api"
+        )
+        self.assertNotIn("egress", policy)
+        self.assertEqual(policy["policyTypes"], ["Ingress", "Egress"])
+        self.assertEqual(rule["ports"], [{"port": 8200, "protocol": "TCP"}])
+        self.assertEqual(
+            policy["podSelector"]["matchLabels"]["app.kubernetes.io/component"],
+            "key-store",
+        )
+
+    def test_the_api_may_call_it(self) -> None:
+        egress = self.named("NetworkPolicy", "-api")["spec"]["egress"]
+        (rule,) = [
+            r
+            for r in egress
+            if any(
+                peer.get("podSelector", {})
+                .get("matchLabels", {})
+                .get("app.kubernetes.io/component")
+                == "key-store"
+                for peer in r.get("to", [])
+            )
+        ]
+        self.assertEqual(rule["ports"], [{"port": 8200, "protocol": "TCP"}])
+
+    def test_the_administrator_token_stays_in_memory(self) -> None:
+        spec = self.named("StatefulSet", "-key-store")["spec"]["template"]["spec"]
+        (container,) = spec["containers"]
+        env = {e["name"]: e.get("value") for e in container["env"]}
+        (mount,) = [
+            m for m in container["volumeMounts"] if m["mountPath"] == env["HOME"]
+        ]
+        (volume,) = [v for v in spec["volumes"] if v["name"] == mount["name"]]
+        self.assertEqual(volume["emptyDir"]["medium"], "Memory")
+
+    def test_no_probe_restarts_a_sealed_store(self) -> None:
+        (container,) = self.named("StatefulSet", "-key-store")["spec"]["template"][
+            "spec"
+        ]["containers"]
+        # Sealed means unready, never dead: liveness only asks whether the port answers.
+        self.assertEqual(container["livenessProbe"]["tcpSocket"], {"port": "https"})
+        self.assertNotIn("exec", container["livenessProbe"])
+        self.assertNotIn("startupProbe", container)
+        # An open port is not a usable store: readiness asks the store itself.
+        self.assertEqual(
+            container["readinessProbe"]["exec"], {"command": ["bao", "status"]}
+        )
+        self.assertNotIn("tcpSocket", container["readinessProbe"])
+
+    def test_it_is_reachable_inside_the_cluster_only(self) -> None:
+        service = self.named("Service", "-key-store")["spec"]
+        self.assertEqual(service["type"], "ClusterIP")
+        self.assertIs(service["publishNotReadyAddresses"], True)
+
+    def test_a_chart_without_the_files_does_not_install(self) -> None:
+        helm = require(HELM, "helm")
+        with tempfile.TemporaryDirectory() as tmp:
+            chart = Path(tmp) / "chart"
+            shutil.copytree(CHART, chart, ignore=shutil.ignore_patterns("files"))
+            overrides = Path(tmp) / "own.yaml"
+            overrides.write_text(yaml.safe_dump(OWN_KEY_STORE), encoding="utf-8")
+            args = [helm, "template", "rel", str(chart)]
+            args += ["-f", str(CI_VALUES), "-f", str(overrides)]
+            result = run(args, check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("is missing or empty", result.stderr)
+
+    def test_it_ships_the_files_of_the_runbook(self) -> None:
+        data = self.named("ConfigMap", "-key-store")["data"]
+        source = REPO / "infra" / "key-store"
+        for name in ("openbao.hcl", "provision.sh"):
+            self.assertEqual(data[name].strip(), (source / name).read_text().strip())
+        for policy in (source / "policies").glob("*.hcl"):
+            self.assertEqual(data[policy.name].strip(), policy.read_text().strip())
+
+    def test_the_api_uses_the_own_store(self) -> None:
+        (api,) = [
+            spec
+            for label, spec in pod_specs(self.objs)
+            if label.startswith("Deployment/") and label.endswith("-api")
+        ]
+        env = {e["name"]: e.get("value") for e in api["containers"][0]["env"]}
+        self.assertEqual(env["KEY_STORE_URL"], "https://rel-pm-platform-key-store:8200")
+        self.assertEqual(env["CRYPTO_KEY_PROVIDER"], "transit")
+        self.assertEqual(env["SESSION_KEY_PROVIDER"], "managed")
+
+    def test_an_external_store_needs_an_address(self) -> None:
+        result = render({"keyStore": {"url": ""}}, check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("keyStore.url", result.stderr)
 
 
 class ValuesFile(unittest.TestCase):
@@ -191,6 +325,13 @@ class Schema(unittest.TestCase):
             {"oidc": {"issuerUrl": "http://id.example.test/realms/pm"}}, check=False
         )
         self.assertNotEqual(result.returncode, 0)
+
+    def test_a_client_name_is_required_and_is_a_slug(self) -> None:
+        for bad in ("", "Acme Building"):
+            with self.subTest(client=bad):
+                result = render({"config": {"clientName": bad}}, check=False)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("clientName", result.stderr)
 
     def test_ingress_needs_a_host(self) -> None:
         result = render({"ingress": {"enabled": True, "host": ""}}, check=False)
@@ -293,6 +434,14 @@ class EventProcesses(unittest.TestCase):
                     ],
                 )
 
+    def test_each_is_told_the_client_and_neither_the_release(self) -> None:
+        for component in ("relay", "worker"):
+            with self.subTest(component=component):
+                env = {e["name"]: e for e in self.container(component)["env"]}
+                self.assertEqual(env["CLIENT_NAME"]["value"], "ci-client")
+                self.assertNotIn("APP_VERSION", env)
+                self.assertNotIn("APP_COMMIT", env)
+
     def test_the_relay_login_and_the_signing_key_go_to_the_relay_only(self) -> None:
         for label, spec in pod_specs(self.objs):
             text = yaml.safe_dump(spec)
@@ -333,6 +482,18 @@ class EventProcesses(unittest.TestCase):
                 self.assertGreater(spec["terminationGracePeriodSeconds"], 25, label)
 
 
+class AttachmentSweeperJob(unittest.TestCase):
+    def test_it_is_told_the_client_and_neither_the_release(self) -> None:
+        for label, spec in pod_specs(objects(render().stdout)):
+            if label.startswith("CronJob/") and label.endswith("-attachment-sweeper"):
+                env = {e["name"]: e for e in spec["containers"][0]["env"]}
+                self.assertEqual(env["CLIENT_NAME"]["value"], "ci-client")
+                self.assertNotIn("APP_VERSION", env)
+                self.assertNotIn("APP_COMMIT", env)
+                return
+        raise AssertionError("no attachment sweeper CronJob")
+
+
 class Lint(unittest.TestCase):
     def test_helm_lint_with_ci_values(self) -> None:
         helm = require(HELM, "helm")
@@ -360,11 +521,13 @@ class Rendered(unittest.TestCase):
             self.assertEqual(len([k for k in kinds if k[0] == kind]), expected, kind)
         self.assertEqual(len([k for k in kinds if k[0] == "Job"]), 1)
         self.assertIn("Ingress", {k[0] for k in kinds})
-        self.assertEqual(len([k for k in kinds if k[0] == "NetworkPolicy"]), 6)
+        self.assertEqual(len([k for k in kinds if k[0] == "CronJob"]), 1)
+        self.assertEqual(len([k for k in kinds if k[0] == "NetworkPolicy"]), 7)
 
     def test_restricted_v2_pod_specs(self) -> None:
         specs = pod_specs(self.objs)
-        self.assertEqual(len(specs), 5)  # api, web, relay, worker, migration Job
+        # api, web, relay, worker, migration Job, attachment sweeper CronJob
+        self.assertEqual(len(specs), 6)
         for label, spec in specs:
             with self.subTest(workload=label):
                 pod_sc = spec.get("securityContext", {})
@@ -385,8 +548,14 @@ class Rendered(unittest.TestCase):
                 for forbidden in ("hostNetwork", "hostPID", "hostIPC"):
                     self.assertNotIn(forbidden, spec)
                 self.assertIs(spec.get("automountServiceAccountToken"), False)
+                # Scratch space, and for the API alone the key store's three Secret files.
+                allowed = {"tmp": "emptyDir"}
+                if label.startswith("Deployment/") and label.endswith("-api"):
+                    allowed |= dict.fromkeys(KEY_STORE_VOLUMES, "secret")
                 for volume in spec.get("volumes", []):
-                    self.assertEqual(set(volume) - {"name"}, {"emptyDir"}, volume)
+                    self.assertEqual(
+                        set(volume) - {"name"}, {allowed[volume["name"]]}, volume
+                    )
                 self.assertTrue(spec["containers"])
                 for container in spec["containers"] + spec.get("initContainers", []):
                     sc = container["securityContext"]
@@ -403,7 +572,10 @@ class Rendered(unittest.TestCase):
                     self.assertTrue(container["resources"]["requests"])
                     self.assertTrue(container["resources"]["limits"])
                     for mount in container.get("volumeMounts", []):
-                        self.assertEqual(mount["mountPath"], "/tmp")
+                        if mount["name"] in KEY_STORE_VOLUMES:
+                            self.assertIs(mount["readOnly"], True)
+                        else:
+                            self.assertEqual(mount["mountPath"], "/tmp")
 
     def test_service_accounts_do_not_mount_tokens(self) -> None:
         accounts = [o for o in self.objs if o["kind"] == "ServiceAccount"]
@@ -457,6 +629,40 @@ class Rendered(unittest.TestCase):
             if obj["kind"] not in ("Deployment", "Job"):
                 self.assertNotIn(migrator, yaml.safe_dump(obj))
 
+    def test_the_sweeper_holds_its_own_login_and_no_other_secret(self) -> None:
+        (spec,) = [s for label, s in pod_specs(self.objs) if label.startswith("CronJob/")]
+        (container,) = spec["containers"]
+        secrets = [e["name"] for e in container["env"] if "valueFrom" in e]
+        self.assertEqual(secrets, ["ATTACHMENT_SWEEPER_DATABASE_URL"])
+
+    def test_only_the_sweeper_cronjob_gets_the_sweeper_secret(self) -> None:
+        sweeper = self.values["database"]["attachmentSweeper"]["secretRef"]["name"]
+        for label, spec in pod_specs(self.objs):
+            text = yaml.safe_dump(spec)
+            references = sweeper in text or "ATTACHMENT_SWEEPER_DATABASE_URL" in text
+            if label.startswith("CronJob/"):
+                self.assertTrue(references, f"{label} must receive the sweeper URL")
+                self.assertNotIn("DATABASE_MIGRATION_URL", text)
+            else:
+                self.assertFalse(
+                    references, f"{label} must not reference the sweeper secret"
+                )
+        for obj in self.objs:
+            if obj["kind"] not in ("CronJob",):
+                self.assertNotIn(sweeper, yaml.safe_dump(obj))
+
+    def test_sweeper_cronjob_runs_the_built_sweeper_on_a_schedule(self) -> None:
+        (cron,) = [o for o in self.objs if o["kind"] == "CronJob"]
+        self.assertEqual(cron["spec"]["concurrencyPolicy"], "Forbid")
+        self.assertEqual(cron["spec"]["schedule"], "*/30 * * * *")
+        (container,) = cron["spec"]["jobTemplate"]["spec"]["template"]["spec"][
+            "containers"
+        ]
+        self.assertEqual(
+            container["command"],
+            ["node", "dist/modules/attachments/cli/sweep-attachments.js"],
+        )
+
     def test_migration_job_is_a_pre_install_and_pre_upgrade_hook(self) -> None:
         (job,) = [o for o in self.objs if o["kind"] == "Job"]
         annotations = job["metadata"]["annotations"]
@@ -482,6 +688,10 @@ class Rendered(unittest.TestCase):
         }
         self.assertEqual(env["DEPLOYMENT_PROFILE"]["value"], "production")
         self.assertEqual(env["NODE_ENV"]["value"], "production")
+        # The client comes from the values; version and commit come from the image alone.
+        self.assertEqual(env["CLIENT_NAME"]["value"], "ci-client")
+        self.assertNotIn("APP_VERSION", env)
+        self.assertNotIn("APP_COMMIT", env)
         # Production has no telemetry default (ADR-0018 O3): the chart sets it explicitly.
         self.assertEqual(env["TELEMETRY_MODE"]["value"], "off")
         self.assertEqual(env["S3_ACCEPT_UNRESTRICTED_UPLOAD_IDENTITY"]["value"], "false")
@@ -620,7 +830,7 @@ class NetworkEgress(unittest.TestCase):
 
     def test_every_workload_may_resolve_dns_over_udp_and_tcp(self) -> None:
         policies = self.policies()
-        for role in ("web", "api", "relay", "worker", "migrate"):
+        for role in ("web", "api", "relay", "worker", "migrate", "sweeper"):
             with self.subTest(policy=role):
                 rules = policies[role]["spec"]["egress"]
                 self.assertTrue(
@@ -630,7 +840,7 @@ class NetworkEgress(unittest.TestCase):
 
     def test_dns_ports_follow_the_values(self) -> None:
         policies = self.policies({"networkPolicy": {"dnsPorts": [53]}})
-        for role in ("web", "api", "relay", "worker", "migrate"):
+        for role in ("web", "api", "relay", "worker", "migrate", "sweeper"):
             self.assertTrue(
                 any(is_dns_rule(r, [53]) for r in policies[role]["spec"]["egress"]),
                 role,
@@ -654,7 +864,13 @@ class NetworkEgress(unittest.TestCase):
         # PostgreSQL, Valkey, HTTPS (S3 and OIDC), SMTP submission.
         self.assertEqual(
             egress_ports(rule),
-            {("TCP", 5432), ("TCP", 6379), ("TCP", 443), ("TCP", 587)},
+            {
+                ("TCP", 5432),
+                ("TCP", 6379),
+                ("TCP", 443),
+                ("TCP", 587),
+                ("TCP", 8200),
+            },
         )
         self.assertEqual(rule["to"], [{"ipBlock": {"cidr": "10.0.0.0/8"}}])
 
@@ -675,10 +891,25 @@ class NetworkEgress(unittest.TestCase):
         (rule,) = external_rules(policies["api"])
         self.assertEqual(
             egress_ports(rule),
-            {("TCP", 6432), ("TCP", 6380), ("TCP", 9000), ("TCP", 8443), ("TCP", 587)},
+            {
+                ("TCP", 6432),
+                ("TCP", 6380),
+                ("TCP", 9000),
+                ("TCP", 8443),
+                ("TCP", 587),
+                ("TCP", 8200),
+            },
         )
         (job_rule,) = external_rules(policies["migrate"])
         self.assertEqual(egress_ports(job_rule), {("TCP", 6432)})
+
+    def test_sweeper_egress_is_the_database_only(self) -> None:
+        policies = policies_by_role(objects(render().stdout))
+        (rule,) = external_rules(policies["sweeper"])
+        ports = sorted(p["port"] for p in rule["ports"])
+        # CI values: database.port 5432. The row sweeper never touches the object store.
+        self.assertEqual(ports, [5432])
+        self.assertNotIn("ingress", policies["sweeper"]["spec"])
 
     def test_plain_http_s3_endpoint_uses_port_80(self) -> None:
         (rule,) = external_rules(
