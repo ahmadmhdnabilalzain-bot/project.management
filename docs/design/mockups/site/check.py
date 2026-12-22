@@ -87,7 +87,9 @@ expect(words(page('ncr.html')).count('isposition') >= 2, 'ncr: disposition not o
 
 # The offline queue counts exactly what the screen marks as not sent.
 counts = [int(queued.split()[0]) for queued, _ in data.OFFLINE_QUEUE]
-marked = [entry_page.count('waiting to upload</small>'), entry_page.count('Waiting to upload · device time')]
+# Whitespace is collapsed first: the formatter wraps tags and text as it likes.
+flat = ' '.join(entry_page.split())
+marked = [len(re.findall(r'> ?waiting to upload ?</small', flat)), flat.count('Waiting to upload · device time')]
 expect(counts == marked == [1, len(data.PENDING_PHOTOS)], f'offline: queue says {counts}, screen marks {marked}')
 
 # Every photo of the entry view keeps a caption in every state.
