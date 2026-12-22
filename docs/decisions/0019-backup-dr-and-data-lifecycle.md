@@ -199,6 +199,8 @@ Both the primary and the recovery copy must be in the UAE, together with their b
 
 The runbook is a script, not prose, so it is the same in the drill and in an incident. Two people approve starting it. It records every step as a structured log line with a restore id (Standards section 5).
 
+- **Amendment, 2026-12-22 (L59-RELEASE).** In an installation that we run for a client, the second approver of a restore (D6.1, D7, D7b) is the **client's named contact**, who confirms the target time in writing. The founder may approve alone **only when that contact cannot be reached**: the restore record (step 2) then holds the founder's identity and the reason, and the contact is told afterwards, within 24 hours. The two-person rules for purge and export do not change.
+
 1. Freeze writes (the application is taken out of service) and record the incident reference.
 2. Write a signed **restore record** to the locked bucket **before** anything is restored. It holds the restore id, the chosen target time, the backup label, the reason, and the identities of both approvers. This record is what lets the audit verifier explain a gap afterwards.
 3. Follow D5.4 (keys first), then restore PostgreSQL to a new instance at the target.

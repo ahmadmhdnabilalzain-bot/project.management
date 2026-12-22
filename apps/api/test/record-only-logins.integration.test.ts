@@ -1,3 +1,4 @@
+import { isRecordOnlyOrganisation, PARTY_TYPES, type PartyType } from '@pm/contracts';
 import type { PoolClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../src/platform/database/database.js';
@@ -79,6 +80,24 @@ async function raceBehind<T>(
 }
 
 describe('a record-only organisation has no logins', () => {
+  it('the database decides record-only as the catalogue does, for every type and pair', async () => {
+    const lists: PartyType[][] = PARTY_TYPES.flatMap((first) =>
+      PARTY_TYPES.map((second) => [first, second]),
+    );
+    const { rows } = await fixture.adminPool.query<{ record_only: boolean }>(
+      `select organisation_is_record_only(array(select jsonb_array_elements_text(entry.types))) as record_only
+         from jsonb_array_elements($1::jsonb) with ordinality as entry(types, position)
+        order by entry.position`,
+      [JSON.stringify(lists)],
+    );
+    const disagreements = lists.filter(
+      (types, index) => rows[index]?.record_only !== isRecordOnlyOrganisation(types),
+    );
+
+    expect(rows).toHaveLength(lists.length);
+    expect(disagreements).toEqual([]);
+  });
+
   it('refuses to turn an organisation with a user into a subcontractor', async () => {
     const { organisation, user } = await organisationWithUser();
     await link(fixture.database, user.id, organisation.id);
