@@ -4,6 +4,7 @@ import type {
   PersonDataKeyStore,
   StoredDataKey,
 } from '../../src/platform/crypto/person-data-key-store.js';
+import type { EscrowCopy } from '../../src/platform/crypto/escrow.js';
 import type { TenantTransaction } from '../../src/platform/database/tenant-transaction.js';
 import { createStub } from './create-stub.js';
 
@@ -43,7 +44,9 @@ export class InMemoryPersonDataKeyStore implements PersonDataKeyStore {
       keyId: key.keyId,
       isCurrent: true,
       wrapped: { wrappingKeyId: key.wrappingKeyId, bytes: key.wrappedBytes },
+      escrow: key.escrow,
       destroyedAt: null,
+      lostAt: null,
     });
     return Promise.resolve(true);
   }
@@ -78,8 +81,72 @@ export class InMemoryPersonDataKeyStore implements PersonDataKeyStore {
     if (row === undefined) {
       return Promise.resolve(false);
     }
-    this.rows[index] = { ...row, wrapped };
+    this.rows[index] = { ...row, wrapped, lostAt: null };
     return Promise.resolve(true);
+  }
+
+  updateEscrow(_tx: TenantTransaction, keyId: string, escrow: EscrowCopy): Promise<boolean> {
+    const index = this.rows.findIndex((row) => row.keyId === keyId && row.destroyedAt === null);
+    const row = this.rows[index];
+    if (row === undefined) {
+      return Promise.resolve(false);
+    }
+    this.rows[index] = { ...row, escrow };
+    return Promise.resolve(true);
+  }
+
+  listSubjects(
+    _tx: TenantTransaction,
+    after: string | null,
+    limit: number,
+  ): Promise<readonly string[]> {
+    const subjects = this.rows
+      .filter((row) => row.destroyedAt === null)
+      .map((row) => row.subjectId)
+      .filter((subject) => after === null || subject > after);
+    return Promise.resolve([...new Set(subjects)].sort().slice(0, limit));
+  }
+
+  markLost(
+    _tx: TenantTransaction,
+    keyId: string,
+    _reason: string,
+    wrapped: Uint8Array,
+  ): Promise<boolean> {
+    const index = this.rows.findIndex(
+      (row) =>
+        row.keyId === keyId &&
+        row.destroyedAt === null &&
+        row.lostAt === null &&
+        row.wrapped !== null &&
+        Buffer.from(row.wrapped.bytes).equals(wrapped),
+    );
+    const row = this.rows[index];
+    if (row === undefined) {
+      return Promise.resolve(false);
+    }
+    this.rows[index] = { ...row, lostAt: new Date(0) };
+    return Promise.resolve(true);
+  }
+
+  clearLost(_tx: TenantTransaction, keyId: string): Promise<boolean> {
+    const index = this.rows.findIndex((row) => row.keyId === keyId && row.lostAt !== null);
+    const row = this.rows[index];
+    if (row === undefined) {
+      return Promise.resolve(false);
+    }
+    this.rows[index] = { ...row, lostAt: null };
+    return Promise.resolve(true);
+  }
+
+  countLost(_tx: TenantTransaction): Promise<number> {
+    return Promise.resolve(
+      this.rows.filter((row) => row.destroyedAt === null && row.lostAt !== null).length,
+    );
+  }
+
+  sampleByWrappingKey(_tx: TenantTransaction): Promise<readonly StoredDataKey[]> {
+    return Promise.resolve(this.rows.filter((row) => row.wrapped !== null && row.lostAt === null));
   }
 
   listSubjectsWrappedBy(
@@ -88,7 +155,7 @@ export class InMemoryPersonDataKeyStore implements PersonDataKeyStore {
     limit: number,
   ): Promise<readonly string[]> {
     const subjects = this.rows
-      .filter((row) => row.wrapped?.wrappingKeyId === wrappingKeyId)
+      .filter((row) => row.wrapped?.wrappingKeyId === wrappingKeyId && row.lostAt === null)
       .map((row) => row.subjectId);
     return Promise.resolve([...new Set(subjects)].sort().slice(0, limit));
   }
@@ -103,7 +170,9 @@ export class InMemoryPersonDataKeyStore implements PersonDataKeyStore {
         keyId: tombstone,
         isCurrent: true,
         wrapped: null,
+        escrow: null,
         destroyedAt: new Date(0),
+        lostAt: null,
       });
     }
     const keyIds: string[] = [];
@@ -112,7 +181,7 @@ export class InMemoryPersonDataKeyStore implements PersonDataKeyStore {
         return row;
       }
       keyIds.push(row.keyId);
-      return { ...row, wrapped: null, destroyedAt: new Date(0) };
+      return { ...row, wrapped: null, escrow: null, destroyedAt: new Date(0), lostAt: null };
     });
     if (keyIds.length > 0) {
       return Promise.resolve({ outcome: 'destroyed', keyIds });
@@ -125,9 +194,18 @@ export class InMemoryPersonDataKeyStore implements PersonDataKeyStore {
   }
 }
 
-/** A transaction stub whose only job is to answer which tenant is bound. `null` models a caller that forgot `withTenant`. */
-export function transactionForTenant(tenantId: string | null): TenantTransaction {
+/** The organisation the stubbed transaction is scoped to, unless a test says otherwise. */
+export const HOLDER = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+
+/**
+ * A transaction stub whose only job is to answer which tenant and holder are bound. `null` models
+ * a caller that did not bind it. The fake store does not model row security between holders.
+ */
+export function transactionForTenant(
+  tenantId: string | null,
+  holderId: string | null = HOLDER,
+): TenantTransaction {
   return createStub<TenantTransaction>({
-    execute: () => Promise.resolve({ rows: [{ tenant_id: tenantId }] }),
+    execute: () => Promise.resolve({ rows: [{ tenant_id: tenantId, holder_id: holderId }] }),
   });
 }

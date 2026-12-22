@@ -16,6 +16,7 @@ import { Database } from '../../src/platform/database/database.js';
 import { InstallationMonitor } from '../../src/platform/installation/index.js';
 import { VirusScanner } from '../../src/modules/attachments/scan/virus-scanner.js';
 import { ScriptedScanner } from './attachments-fixtures.js';
+import { throwawayEscrowKeyFile } from './escrow-key.js';
 import { TEST_INSTALLATION } from './installation-identity.js';
 
 const baseEnvironment = {
@@ -41,6 +42,8 @@ const authEnvironment = {
   AUTH_IP_PEPPER: 'app-test-pepper-of-sixteen-chars',
 };
 
+const escrowKeyFile = throwawayEscrowKeyFile();
+
 export async function startApp(options: {
   databaseUp: boolean;
   nodeEnv?: 'production' | 'test';
@@ -62,6 +65,7 @@ export async function startApp(options: {
           KEY_STORE_URL: 'https://unused:8200',
           SESSION_KEY_STORE_TOKEN_FILE: '/unused',
           CRYPTO_KEY_PROVIDER: 'transit',
+          CRYPTO_ESCROW_KEY_FILE: escrowKeyFile,
           DATA_KEY_STORE_TOKEN_FILE: '/unused-data',
         }
       : {}),

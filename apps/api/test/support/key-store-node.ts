@@ -135,10 +135,10 @@ export class KeyStoreNode {
     for (const share of shares.slice(0, 3)) {
       encoded = (await generate(`-nonce=${nonce}`, share)).encoded_token ?? '';
     }
+    // As the runbook does: the encoded token on standard input, never beside the OTP in one command.
     // Decoding asks the server for the code's length, so it needs the login too.
-    const decoded = await this.run([
-      'bao', 'operator', 'generate-root', `-decode=${encoded}`, `-otp=${otp ?? ''}`,
-    ]); // prettier-ignore
+    const decode = 'printf %s "$1" | bao operator generate-root -decode=- -otp="$2"';
+    const decoded = await this.run(['sh', '-c', decode, 'sh', encoded, otp ?? '']);
     return decoded.trim();
   }
 
