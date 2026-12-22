@@ -8,6 +8,8 @@ const storageEnvironment = {
   S3_BUCKET: 'pm-files',
   S3_ACCESS_KEY_ID: 'test-key-id',
   S3_SECRET_ACCESS_KEY: 'test-secret-value',
+  S3_UPLOAD_ACCESS_KEY_ID: 'upload-key-id',
+  S3_UPLOAD_SECRET_ACCESS_KEY: 'upload-secret-value',
 } as const;
 
 function captureError(environment: Record<string, string | undefined>): ConfigValidationError {
@@ -103,6 +105,8 @@ describe('SECURITY_LOG_CLIENT_IP', () => {
     S3_BUCKET: 'pm',
     S3_ACCESS_KEY_ID: 'k',
     S3_SECRET_ACCESS_KEY: 's',
+    S3_UPLOAD_ACCESS_KEY_ID: 'u',
+    S3_UPLOAD_SECRET_ACCESS_KEY: 'v',
   };
 
   it('defaults to true in production and false in local and demo', () => {

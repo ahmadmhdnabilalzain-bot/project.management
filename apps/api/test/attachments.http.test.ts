@@ -1,7 +1,12 @@
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
 import { problemDetailsSchema } from '@pm/contracts';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  AttachmentCompletionBusyError,
+  AttachmentCompletionCapacityError,
+} from '../src/modules/attachments/attachment.errors.js';
+import { AttachmentService } from '../src/modules/attachments/attachment.service.js';
 import { AppModule } from '../src/app.module.js';
 import { PolicyGuard } from '../src/platform/authz/policy.guard.js';
 import { configureHttpApp, createFastifyAdapter } from '../src/bootstrap/configure-http-app.js';
@@ -10,6 +15,7 @@ import {
   AttachmentCallerResolver,
   AttachmentRuntime,
 } from '../src/modules/attachments/attachment.ports.js';
+import type { DomainError } from '../src/platform/errors/domain-error.js';
 import { AttachmentRepository } from '../src/modules/attachments/attachment.repository.js';
 import { Database } from '../src/platform/database/database.js';
 import { InMemoryObjectStorage, ObjectStorage } from '../src/platform/storage/index.js';
@@ -131,7 +137,7 @@ describe('attachments HTTP API: upload, confirm, scan, download', () => {
     expect(beforeUpload.json<{ code: string }>().code).toBe('UPLOAD_INCOMPLETE');
 
     storage.simulateUpload(
-      `t/${callerA1.tenantId}/pending/${attachment.id}`,
+      `pending/${callerA1.tenantId}/${attachment.id}`,
       2048,
       'application/pdf',
     );
@@ -180,7 +186,7 @@ describe('attachments HTTP API: upload, confirm, scan, download', () => {
     });
     const { attachment } = created.json<{ attachment: { id: string } }>();
     storage.simulateUpload(
-      `t/${callerA1.tenantId}/pending/${attachment.id}`,
+      `pending/${callerA1.tenantId}/${attachment.id}`,
       4096,
       'application/pdf',
     );
@@ -198,6 +204,24 @@ describe('attachments HTTP API: upload, confirm, scan, download', () => {
       url: `/api/v1/attachments/${attachment.id}`,
     });
     expect(after.json<{ status: string }>().status).toBe('rejected');
+  });
+
+  it.each<[number, string, DomainError]>([
+    [429, 'RATE_LIMITED', new AttachmentCompletionBusyError(10)],
+    [503, 'SERVICE_UNAVAILABLE', new AttachmentCompletionCapacityError(10)],
+  ])('answers %i %s with Retry-After when a completion is refused', async (status, code, error) => {
+    const { app: running } = await start({ wired: true });
+    vi.spyOn(running.get(AttachmentService), 'completeUpload').mockRejectedValueOnce(error);
+
+    const response = await running.inject({
+      method: 'POST',
+      url: `/api/v1/attachments/${MISSING_ID}/complete`,
+      payload: { sha256: UPLOADED_SHA256 },
+    });
+
+    expect(response.statusCode).toBe(status);
+    expect(response.json<{ code: string }>().code).toBe(code);
+    expect(response.headers['retry-after']).toBe('10');
   });
 
   it('refuses mark-clean outside the local profile with 403', async () => {

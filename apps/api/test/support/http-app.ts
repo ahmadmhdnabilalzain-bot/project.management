@@ -18,6 +18,8 @@ const baseEnvironment = {
   S3_BUCKET: 'pm-files',
   S3_ACCESS_KEY_ID: 'test-key-id',
   S3_SECRET_ACCESS_KEY: 'test-secret-value',
+  S3_UPLOAD_ACCESS_KEY_ID: 'upload-key-id',
+  S3_UPLOAD_SECRET_ACCESS_KEY: 'upload-secret-value',
 };
 
 export async function startApp(options: {

@@ -13,6 +13,12 @@ import {
 } from './installation-config.js';
 import { checkCryptoEnv, cryptoEnvShape, toCryptoConfig } from './crypto-config.js';
 import { checkTelemetryEnv, telemetryEnvShape, toTelemetryConfig } from './telemetry-config.js';
+import {
+  checkUploadIdentity,
+  checkUploadProvider,
+  type StorageIdentity,
+  uploadIdentity,
+} from './upload-identity.js';
 
 export const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
 
@@ -104,13 +110,18 @@ const baseEnvSchema = z.object({
   S3_BUCKET: optionalText,
   S3_ACCESS_KEY_ID: optionalText,
   S3_SECRET_ACCESS_KEY: optionalText,
+  S3_UPLOAD_ACCESS_KEY_ID: optionalText,
+  S3_UPLOAD_SECRET_ACCESS_KEY: optionalText,
   S3_FORCE_PATH_STYLE: z.enum(['true', 'false']).default('false'),
+  S3_ACCEPT_UNRESTRICTED_UPLOAD_IDENTITY: z.enum(['true', 'false']).default('false'),
   ATTACHMENT_MAX_SIZE_BYTES: integerVariable(1, 5_368_709_120).default(104_857_600),
   ATTACHMENT_ALLOWED_CONTENT_TYPES: commaSeparatedList.default(() => [
     ...DEFAULT_ATTACHMENT_CONTENT_TYPES.split(','),
   ]),
   /** Lifetime of presigned upload and download URLs. Threat model T-18: 5 minutes at most. */
   ATTACHMENT_URL_TTL_SECONDS: integerVariable(10, 300).default(300),
+  /** Large files hashed at once in one process; each holds memory and a storage connection. */
+  ATTACHMENT_MAX_CONCURRENT_COMPLETIONS: integerVariable(1, 64).default(4),
   ...attendanceEnvShape,
   // Event transport (ADR-0013). Only the relay and worker processes need these; the API does not.
   VALKEY_URL: z.url({ protocol: /^rediss?$/ }).optional(),
@@ -143,7 +154,7 @@ export const DEV_DEFAULT_PASSWORDS = new Set([
   'pm_relay_dev',
   'postgres_dev',
 ]);
-const DEV_DEFAULT_STORAGE_SECRETS = new Set(['minio_dev_password']);
+const DEV_DEFAULT_STORAGE_SECRETS = new Set(['minio_dev_password', 'minio_api_dev_password']);
 const MIGRATION_OWNER_ROLE = 'pm_migrator';
 const EVENT_RELAY_ROLE = 'pm_relay';
 
@@ -172,6 +183,8 @@ export const envSchema = baseEnvSchema.superRefine((env, context) => {
     }
   }
   checkTelemetryEnv(env, effectiveProfile(env), context);
+  checkUploadIdentity(env, storageRequired, context);
+  checkUploadProvider(env, effectiveProfile(env) === 'production', context);
   checkCryptoEnv(env, effectiveProfile(env), context);
   checkRelayLease(env, context);
   checkInstallationEnv(env, effectiveProfile(env), context);
@@ -313,6 +326,7 @@ export interface AttachmentConfig {
   /** Lower-case media types, without parameters. Anything else is refused. */
   readonly allowedContentTypes: readonly string[];
   readonly urlTtlSeconds: number;
+  readonly maxConcurrentCompletions: number;
 }
 
 /** Typed, immutable configuration handed to the rest of the application. */
@@ -376,6 +390,8 @@ export interface ObjectStorageConfig {
   readonly accessKeyId: string;
   readonly secretAccessKey: string;
   readonly forcePathStyle: boolean;
+  /** Signs client uploads only. Equals the API identity in the `local` profile when unset. */
+  readonly upload: StorageIdentity;
 }
 
 function toObjectStorage(env: Env): ObjectStorageConfig | null {
@@ -388,13 +404,14 @@ function toObjectStorage(env: Env): ObjectStorageConfig | null {
   ) {
     return null;
   }
+  const api = { accessKeyId: S3_ACCESS_KEY_ID, secretAccessKey: S3_SECRET_ACCESS_KEY };
   return {
     endpoint: env.S3_ENDPOINT,
     region: S3_REGION,
     bucket: S3_BUCKET,
-    accessKeyId: S3_ACCESS_KEY_ID,
-    secretAccessKey: S3_SECRET_ACCESS_KEY,
+    ...api,
     forcePathStyle: env.S3_FORCE_PATH_STYLE === 'true',
+    upload: uploadIdentity(env, api),
   };
 }
 
@@ -428,6 +445,7 @@ export function toAppConfig(env: Env): AppConfig {
       maxSizeBytes: env.ATTACHMENT_MAX_SIZE_BYTES,
       allowedContentTypes: env.ATTACHMENT_ALLOWED_CONTENT_TYPES,
       urlTtlSeconds: env.ATTACHMENT_URL_TTL_SECONDS,
+      maxConcurrentCompletions: env.ATTACHMENT_MAX_CONCURRENT_COMPLETIONS,
     },
     attendance: toAttendanceConfig(env),
     events: {

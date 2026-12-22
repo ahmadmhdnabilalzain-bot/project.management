@@ -116,6 +116,12 @@ services:
         sync: false
       - key: S3_SECRET_ACCESS_KEY
         sync: false
+      # A second token that signs uploads only; it must differ from the one above. On R2 a token
+      # can be limited to the bucket but not to writing under `pending/` (docs/deployment/).
+      - key: S3_UPLOAD_ACCESS_KEY_ID
+        sync: false
+      - key: S3_UPLOAD_SECRET_ACCESS_KEY
+        sync: false
       # Seals attendance device secrets at rest. 32 random bytes in base64, generated on your
       # own machine (`openssl rand -base64 32`), never committed. Blank: the API starts, but
       # device enrolment answers 503. Keep a copy: see the runbook, "Attendance sealing key".
