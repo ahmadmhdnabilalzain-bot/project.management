@@ -14,7 +14,8 @@
       "types": "./dist/expr/index.d.ts",
       "default": "./dist/expr/index.js"
     },
-    "./vectors/expressions.json": "./vectors/expressions.json"
+    "./vectors/expressions.json": "./vectors/expressions.json",
+    "./vectors/forms.json": "./vectors/forms.json"
   },
   "files": [
     "dist",
