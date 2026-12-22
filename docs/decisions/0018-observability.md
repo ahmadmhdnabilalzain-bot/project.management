@@ -404,6 +404,22 @@ Adds one counter to the declared list, `workflow_timers_parked_total`, with no a
 timers the workflow tick has parked (ADR-0014 Amendment 2): an SLA action that has not happened, so
 any increase should page.
 
+### Amendment 3: slice 4 (2026-12-22)
+
+- **Database pools.** Three metrics are added to the declared list, read from each pool at every
+  export under a fixed role (`app`, `relay`, `worker`). The pg instrumentation's own counters are
+  discarded: they move only on pool events, so an exhausted pool with hung queries never shows.
+- **Node runtime.** `nodejs.eventloop.*` is narrowed to the four names in the table, and
+  `v8js.memory.heap.used` is added. Each process has 4 series for the event loop and about 13 for
+  the heap. The relay and worker do not start telemetry yet, so only the API exports them.
+- **Route class.** The HTTP instrumentation takes no attribute of ours, so `pm.route.class` is
+  worked out in the metric view from the method and route. No route serves files, so `file` is
+  not produced yet.
+- **Log correlation.** `trace_id`, `span_id` and `trace_flags` come from our own logger mixin. The
+  pino instrumentation named in O1, O2 and O9 is not used.
+- **Resource.** `pm.client` and `vcs.ref.head.revision` join the resource attributes of O3, with
+  the values the log lines carry.
+
 ## Threat model for this decision
 
 STRIDE-style rows for what this ADR adds. They extend T-29 and T-27 and are numbered OB-n here until the threat model adopts them (follow-up).
