@@ -103,6 +103,25 @@ describe('upgrading a database with removed parties', () => {
     await expect(holders(database)).resolves.toEqual(kept);
   });
 
+  // An invitation is live but keeps nothing, so the earlier deletion still counts.
+  it('revokes from a party that was soft-deleted and is only invited again', async () => {
+    const database = await older(
+      'grtx_reinvited',
+      [
+        [LIVE, 'originator'],
+        [GONE, 'reviewer'],
+      ],
+      'deleted_at = now()',
+    );
+    await database.admin.query(
+      `insert into participants (tenant_id, project_id, organisation_id, party_type, status)
+       values ($1, $2, $3, 'supervision_consultant', 'invited')`,
+      [TENANT, PROJECT, GONE],
+    );
+    await database.finish();
+    await expect(holders(database)).resolves.toEqual([LIVE]);
+  });
+
   it('aborts, changing nothing, when a removed party is the only originator', async () => {
     const database = await older('grtx_aborts', [[GONE, 'originator']]);
     await expect(database.finish()).rejects.toHaveProperty(
