@@ -458,7 +458,7 @@ message listing **every** problem. Nothing else in the code reads `process.env`.
 | `VALKEY_URL` | no | none | Valkey (Redis protocol) URL for the event relay and workers: `redis://` or `rediss://`. |
 | `EVENTS_RELAY_DATABASE_URL` | no | none | Postgres URL for the relay role `pm_relay`. Never `pm_app`: the relay reads and updates outbox rows of every tenant through its own role-targeted policies. |
 | `EVENTS_RELAY_BATCH_SIZE` | no | `200` | Outbox rows claimed per cycle, 1 to 1000. |
-| `EVENTS_RELAY_LEASE_SECONDS` | no | `30` | Lease on a claimed batch, 10 to 300. Must exceed `EVENTS_RELAY_PUBLISH_TIMEOUT_MS` by at least 5 seconds. |
+| `EVENTS_RELAY_LEASE_SECONDS` | no | `30` | Lease on a claimed batch, 10 to 300. Must exceed `EVENTS_RELAY_PUBLISH_TIMEOUT_MS` by at least 6 seconds. |
 | `EVENTS_RELAY_POLL_INTERVAL_MS` | no | `500` | Wait between cycles when the outbox is empty, 50 to 10000. |
 | `EVENTS_RELAY_PUBLISH_TIMEOUT_MS` | no | `5000` | Upper bound for one publish to Valkey, 500 to 60000. |
 | `EVENTS_RELAY_MAX_CLAIMS` | no | `10` | Claims after which a row that never publishes is quarantined, 2 to 100. |
