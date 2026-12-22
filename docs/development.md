@@ -6,12 +6,12 @@ is [ENGINEERING_STANDARDS.md](ENGINEERING_STANDARDS.md).
 
 ## Layout
 
-| Path | What it is |
-| --- | --- |
-| `apps/api` | NestJS (Fastify) modular-monolith API. See its [README](../apps/api/README.md). |
+| Path                 | What it is                                                                                           |
+| -------------------- | ---------------------------------------------------------------------------------------------------- |
+| `apps/api`           | NestJS (Fastify) modular-monolith API. See its [README](../apps/api/README.md).                      |
 | `packages/contracts` | Zod schemas and route contracts shared by every client; the OpenAPI document is generated from them. |
-| `packages/config` | Shared TypeScript, ESLint and Prettier presets. |
-| `infra/docker` | `docker-compose.yml` for the local stack and the Postgres role bootstrap script. |
+| `packages/config`    | Shared TypeScript, ESLint and Prettier presets.                                                      |
+| `infra/docker`       | `docker-compose.yml` for the local stack and the Postgres role bootstrap script.                     |
 
 ## Prerequisites
 
@@ -57,14 +57,14 @@ Swagger UI is at <http://localhost:3000/api/docs> in the `local` profile only.
 to `127.0.0.1` only, and all credentials in that file are throwaway local
 defaults.
 
-| Service | Host port | Purpose |
-| --- | --- | --- |
-| postgres | 5432 | Primary database (roles `pm_migrator` and `pm_app`, database `pm`) |
-| valkey | 6379 | Queues and timers (BullMQ) |
-| minio | 9000 (S3), 9001 (console) | S3-compatible object storage |
-| keycloak | 8080 | Identity provider, dev mode (admin user `admin`) |
-| mailpit | 1025 (SMTP), 8025 (UI) | Catches outgoing mail |
-| gotenberg | 3001 | HTML/Office to PDF conversion |
+| Service   | Host port                 | Purpose                                                            |
+| --------- | ------------------------- | ------------------------------------------------------------------ |
+| postgres  | 5432                      | Primary database (roles `pm_migrator` and `pm_app`, database `pm`) |
+| valkey    | 6379                      | Queues and timers (BullMQ)                                         |
+| minio     | 9000 (S3), 9001 (console) | S3-compatible object storage                                       |
+| keycloak  | 8080                      | Identity provider, dev mode (admin user `admin`)                   |
+| mailpit   | 1025 (SMTP), 8025 (UI)    | Catches outgoing mail                                              |
+| gotenberg | 3001                      | HTML/Office to PDF conversion                                      |
 
 `make dev-down` stops the stack and keeps the data volumes. To wipe all local
 data, run `docker compose -f infra/docker/docker-compose.yml down -v`.
@@ -101,29 +101,29 @@ Every project has two trees (spec 01 §4.3): the work breakdown (`wbs_nodes`, no
 
 R1 is built by many workers at once, so every module adds its own files and edits at most one sorted line in each shared registry. A parallel PR that adds another module then conflicts on a line that is easy to resolve, and a test catches a mistake. Do not set `merge=union` on any registry file: a union merge can silently produce a duplicate or broken line.
 
-| Part | Your files (new) | The one shared line you add (sorted) | Guard test |
-| --- | --- | --- | --- |
-| API module | `apps/api/src/modules/<module>/<module>.module.ts`, its controllers, services and repositories | An import line and an array entry in `apps/api/src/modules/registry.ts`. Only the `MODULES` array is kept sorted (by class name), not the import lines. A dynamic module built from config (wired conditionally in `app.module.ts`) is listed instead in `DYNAMIC_MODULES` with a reason | `registry.test.ts`: array sorted, no duplicate, and every `*.module.ts` in the tree, nested directories included, is in `MODULES` or `DYNAMIC_MODULES`. The failure names the file's path |
-| Table classes | `apps/api/src/modules/<module>/<module>.table-classes.ts` exporting `tableClasses` (`Record<table, class>`, one class per table) | An import line and an entry in `TABLE_CLASS_AREAS` in `apps/api/src/platform/database/table-classes.ts` (alphabetical by area) | `table-classes.test.ts`: sorted, every file composed, and composition throws at load when two areas claim one table |
-| Contracts | `packages/contracts/src/<module>/` with an `index.ts`: routes, schemas, problem codes (`<NAME>_PROBLEM_CODES`) and events | One `export * from './<module>/index.js';` line in `packages/contracts/src/index.ts` (alphabetical) | `barrel.test.ts`: sorted, no duplicate, no folder left out, no problem code defined twice |
-| Web route | `apps/web/src/features/<module>/route-entry.ts` exporting `routeEntry` (`scope: 'project'` mounts under `/projects/$projectId/`, `scope: 'app'` at the root) and a lazy route file `route.lazy.tsx` | None: `features/*/route-entry.ts` is discovered by glob | `route-entries.test.ts`: a route entry has only `import type` statements (a bare `import './page'` fails too), so the page stays in its lazy chunk |
-| Web navigation | `apps/web/src/features/<module>/nav-entry.ts` exporting `navEntry` with `scope: 'app'` or `scope: 'project'` (a project entry writes `to: '/projects/$projectId/<path>'`, and the side navigation fills in the current project and hides the entry outside a project) | None: discovered by glob | `frame.test.tsx` (duplicate id throws), `side-nav-project-scope.test.tsx` (a project link is `/projects/<id>/...`, never a literal `$projectId`), `navigation-links.test.ts` (every nav `to` and every `to="/..."` literal in the source is a route of the router) |
-| Web strings | `apps/web/src/locales/en/<module>.json` and `apps/web/src/locales/ar/<module>.json`, and a `locale-types.ts` that merges the namespace type into `LazyNamespaces` | None: discovered by glob. Only the shell owns `common.json` | `locale-parity.test.ts` covers every discovered namespace. `locale-files.test.ts` fails when a file other than the shell reads `common.json` |
+| Part           | Your files (new)                                                                                                                                                                                                                                                      | The one shared line you add (sorted)                                                                                                                                                                                                                                                     | Guard test                                                                                                                                                                                                                                                         |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| API module     | `apps/api/src/modules/<module>/<module>.module.ts`, its controllers, services and repositories                                                                                                                                                                        | An import line and an array entry in `apps/api/src/modules/registry.ts`. Only the `MODULES` array is kept sorted (by class name), not the import lines. A dynamic module built from config (wired conditionally in `app.module.ts`) is listed instead in `DYNAMIC_MODULES` with a reason | `registry.test.ts`: array sorted, no duplicate, and every `*.module.ts` in the tree, nested directories included, is in `MODULES` or `DYNAMIC_MODULES`. The failure names the file's path                                                                          |
+| Table classes  | `apps/api/src/modules/<module>/<module>.table-classes.ts` exporting `tableClasses` (`Record<table, class>`, one class per table)                                                                                                                                      | An import line and an entry in `TABLE_CLASS_AREAS` in `apps/api/src/platform/database/table-classes.ts` (alphabetical by area)                                                                                                                                                           | `table-classes.test.ts`: sorted, every file composed, and composition throws at load when two areas claim one table                                                                                                                                                |
+| Contracts      | `packages/contracts/src/<module>/` with an `index.ts`: routes, schemas, problem codes (`<NAME>_PROBLEM_CODES`) and events                                                                                                                                             | One `export * from './<module>/index.js';` line in `packages/contracts/src/index.ts` (alphabetical)                                                                                                                                                                                      | `barrel.test.ts`: sorted, no duplicate, no folder left out, no problem code defined twice                                                                                                                                                                          |
+| Web route      | `apps/web/src/features/<module>/route-entry.ts` exporting `routeEntry` (`scope: 'project'` mounts under `/projects/$projectId/`, `scope: 'app'` at the root) and a lazy route file `route.lazy.tsx`                                                                   | None: `features/*/route-entry.ts` is discovered by glob                                                                                                                                                                                                                                  | `route-entries.test.ts`: a route entry has only `import type` statements (a bare `import './page'` fails too), so the page stays in its lazy chunk                                                                                                                 |
+| Web navigation | `apps/web/src/features/<module>/nav-entry.ts` exporting `navEntry` with `scope: 'app'` or `scope: 'project'` (a project entry writes `to: '/projects/$projectId/<path>'`, and the side navigation fills in the current project and hides the entry outside a project) | None: discovered by glob                                                                                                                                                                                                                                                                 | `frame.test.tsx` (duplicate id throws), `side-nav-project-scope.test.tsx` (a project link is `/projects/<id>/...`, never a literal `$projectId`), `navigation-links.test.ts` (every nav `to` and every `to="/..."` literal in the source is a route of the router) |
+| Web strings    | `apps/web/src/locales/en/<module>.json` and `apps/web/src/locales/ar/<module>.json`, and a `locale-types.ts` that merges the namespace type into `LazyNamespaces`                                                                                                     | None: discovered by glob. Only the shell owns `common.json`                                                                                                                                                                                                                              | `locale-parity.test.ts` covers every discovered namespace. `locale-files.test.ts` fails when a file other than the shell reads `common.json`                                                                                                                       |
 
 Tests sit beside the code (`*.test.ts` next to the file). Integration tests that need the database go in `apps/api/test/<module>/`. A new table also needs its migration and its fitness entry (see [Request scope and table classes](#request-scope-and-table-classes)).
 
 ## Run, test and check
 
-| Task | Command |
-| --- | --- |
-| Lint (ESLint + Prettier check) | `make lint` or `pnpm lint` |
-| Type-check | `make typecheck` or `pnpm typecheck` |
-| All tests (unit + integration) | `make test` or `pnpm test` |
-| Unit tests only (no Docker) | `pnpm --filter @pm/api test:unit` |
-| Integration tests only | `pnpm --filter @pm/api test:integration` |
-| Build | `make build` or `pnpm build` |
-| Format files | `pnpm format` |
-| Everything CI runs | `make check` |
+| Task                           | Command                                  |
+| ------------------------------ | ---------------------------------------- |
+| Lint (ESLint + Prettier check) | `make lint` or `pnpm lint`               |
+| Type-check                     | `make typecheck` or `pnpm typecheck`     |
+| All tests (unit + integration) | `make test` or `pnpm test`               |
+| Unit tests only (no Docker)    | `pnpm --filter @pm/api test:unit`        |
+| Integration tests only         | `pnpm --filter @pm/api test:integration` |
+| Build                          | `make build` or `pnpm build`             |
+| Format files                   | `pnpm format`                            |
+| Everything CI runs             | `make check`                             |
 
 **`pnpm test` (and `make test`, `make check`) needs Docker.** The integration
 tests use Testcontainers to start a throwaway Postgres, and they deliberately do
@@ -213,7 +213,7 @@ shared by `main` would not be enough, because GitHub replaces a pending run in i
 
 The gate **fails closed**. GitHub counts a job skipped by `if` as a pass for a
 required check, so a wrong skip would let an unchecked change merge. Each gated
-job therefore runs unless `changes` succeeded *and* said the group is not
+job therefore runs unless `changes` succeeded _and_ said the group is not
 needed: `!cancelled() && (needs.changes.result != 'success' || <flag> != 'false')`. Comparing with `!= 'false'` means an empty or unknown output also runs the job.
 An empty diff counts as code, `git diff` runs with `--no-renames` (a file moved
 into `docs/` still shows its deleted code path), and any error in the script
@@ -285,7 +285,7 @@ a migration check and the same change in every place above.
 - An exception is allowed only as an entry in `.trivyignore.yaml` with a `statement` (the reason) and an `expired_at` date at most 30 days out. A bare `.trivyignore` list is not allowed. A vulnerability entry also lists the files it covers in `paths`, literally (no globs), and each id appears once. `scripts/ci/check_trivyignore.py` enforces all of this in the `images` job, and fails on an expired entry until it is removed.
 - Stages that run `apk upgrade` are never taken from the build cache (`no-cache-filter` in `scripts/ci/docker-bake.hcl`), so a newly published Alpine fix arrives with the next build.
 - The `images-weekly` workflow (Mondays, or run it by hand from the Actions tab) builds and scans `main` with the same steps, so that a new CVE shows without a code change.
-- `sbom` shows as *skipped* on pull requests because it runs only on pushes to `main`: one SBOM per merged commit. Its artifact appears on the `main` run.
+- `sbom` shows as _skipped_ on pull requests because it runs only on pushes to `main`: one SBOM per merged commit. Its artifact appears on the `main` run.
 
 ### The images we ship
 
@@ -358,6 +358,12 @@ and the leader numbers it at merge.
 4. Run the tests. The test harness (`applyAllMigrations` in `apps/api/test/support/`) applies every
    numbered migration and then every draft in slice-id order (digits compare as numbers, so
    `M02-4a` runs before `M02-10`). Your branch is green on its own, with no number.
+
+While a draft waits, the check that the TS schema equals the latest snapshot
+(`schema-snapshot.test.ts`) leaves out the tables the draft creates or alters (`CREATE TABLE` and
+`ALTER TABLE`, RULINGS §11). Every other table must still match, and a draft that names a table the
+TS schema does not define fails the test, naming it. So a slice that changes a table must say so
+with an `ALTER TABLE` or `CREATE TABLE` in its draft.
 
 A branch adds a draft **or** a numbered migration, never both. `drafts/` holds only its
 `README.md` on `main`. `make governance` and CI enforce both, and a draft file whose name is not a
@@ -435,7 +441,7 @@ Code: `apps/api/src/modules/tenancy/`; contracts: `packages/contracts/src/tenanc
 - An **organisation** has a legal name (English required, Arabic optional), party types (at least one of developer, consultant, contractor, subcontractor, supplier) and an optional parent in the same tenant.
 - A **user** is a person who logs in (`identity_id` is the login subject, null until first sign-in). Labourers are not users (R-20).
 - A **membership** links a user to an organisation. A **participant** puts an organisation on a project with a party type and a status: invited, active, suspended or removed (accept, suspend, remove). One row per project, organisation and party type (R-22).
-- A **project member** seats a user on a project through an *active* participant of an organisation the user belongs to. Its **role assignments** hold a `role_key` and ABAC conditions (JSON). The role catalogue and policy evaluation are later slices.
+- A **project member** seats a user on a project through an _active_ participant of an organisation the user belongs to. Its **role assignments** hold a `role_key` and ABAC conditions (JSON). The role catalogue and policy evaluation are later slices.
 - Every reference between tenancy tables is a composite `(tenant_id, id)` foreign key, so the database refuses a row that points at another tenant, even for a privileged role. A project member's project must equal its participant's project.
 - Services take an explicit `ActorContext { tenantId, actorUserId }` and read and write only through `Database.withTenant`. There are no HTTP routes until authentication (ADR-0011) exists. A row of another tenant behaves like a missing row (`NOT_FOUND`).
 - **Errors.** A missing or hidden id in the URL path is 404 `NOT_FOUND`. A missing or hidden id in the request body is 422 with problem code `REFERENCE_INVALID`. Schema, shape and size failures stay 400 `VALIDATION_FAILED`.
@@ -451,40 +457,43 @@ The API reads these once at startup in `apps/api/src/config`. They are validated
 with a Zod schema: if any is missing or invalid, the process exits with one
 message listing **every** problem. Nothing else in the code reads `process.env`.
 
-| Variable | Required | Default | Description |
-| --- | --- | --- | --- |
-| `DATABASE_URL` | yes | none | Postgres connection URL for the runtime role `pm_app` (`postgres://` or `postgresql://`). |
-| `NODE_ENV` | no | `development` | `development`, `test` or `production`. Production disables Swagger UI, as does any `DEPLOYMENT_PROFILE` other than `local`. |
-| `HOST` | no | `0.0.0.0` | Interface to bind. |
-| `PORT` | no | `3000` | TCP port, 1 to 65535. |
-| `LOG_LEVEL` | no | `info` | `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent`. |
-| `SECURITY_LOG_CLIENT_IP` | no | `true` in `production`, `false` in `local` and `demo` | `true` or `false` (blank means unset). Security-event log lines (failed sign-in, rate-limit rejection, policy denial, signature or QR verification failure), written by `securityEvent`, carry the client IP only when this is true. The client IP is personal data (ADR-0018 O6, T11): it is never on ordinary request lines, spans, metrics or the audit log. Any other value stops startup naming the variable. |
-| `TELEMETRY_MODE` | in production | `off` in `local` and `demo` (in `demo`, `otlp` when the endpoint is set) | `off`, `otlp` or `console` (`console` is refused in production). There is no default in the production profile: startup fails naming the key unless it is set, so `off` is a deliberate choice. The Helm chart sets `off` until the collector assets ship. ADR-0018 O3. |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | when mode is `otlp` | none | `http` or `https` URL. In production it must be `https`, except for a `localhost` sidecar. |
-| `OTEL_EXPORTER_OTLP_PROTOCOL` | no | `http/protobuf` | `http/protobuf` or `http/json`. gRPC is not supported. |
-| `OTEL_EXPORTER_OTLP_HEADERS` | no | none | `name=value,name2=value2`. A secret: never logged and never echoed in a startup error. |
-| `TELEMETRY_TRACE_SAMPLE_RATIO` | no | `1` (`local`, `demo`), `0.1` (`production`) | Head sampling ratio for root spans, 0 to 1. |
-| `TELEMETRY_METRIC_INTERVAL_MS` | no | `30000` | 5000 to 300000. |
-| `APP_VERSION` | no | `0.0.0-dev` | Version stamped on every log line and the OpenAPI document. Set to the release or commit in deployments. |
-| `DATABASE_POOL_MAX` | no | `10` | Maximum pooled connections, 1 to 100. |
-| `DATABASE_CONNECT_TIMEOUT_MS` | no | `5000` | Time allowed to obtain a connection, 100 to 60000. |
-| `DATABASE_STATEMENT_TIMEOUT_MS` | no | `10000` | Server-side limit for one statement, 100 to 300000. |
-| `TRUST_PROXY_HOPS` | no | `0` | Reverse proxies whose `X-Forwarded-For` entries are trusted: `0` to `5`. Use `1` behind the ALB and as the start on the Render demo (`2` only if the first-deploy check shows Render's edge address). Anything else is rejected at startup. With `0` the header is ignored for the client address. With `1` or more the network must let only the load balancer reach the API, or a direct client could forge the header. |
-| `READINESS_TIMEOUT_MS` | no | `2000` | Upper bound for the `/api/ready` database check, 100 to 30000. A hung database returns 503 within this time. |
-| `DEPLOYMENT_PROFILE` | no | `local` if `NODE_ENV=test`, else `production` (fail closed) | `local`, `demo` or `production`. Logged at startup; `demo` marks a synthetic-data-only deployment. `local` enables dev-only shortcuts (no malware scan), logs a startup warning and is refused with `NODE_ENV=production`, so **set `DEPLOYMENT_PROFILE=local` explicitly for local development**. **With `NODE_ENV=production` the variable must be set explicitly to `demo` or `production`**: unset, `local`, blank or any other value stops startup with an error naming it (the API image bakes in `NODE_ENV=production`, so there is no default to fall back on). |
-| `S3_ENDPOINT` | no | none | `http(s)` endpoint of an S3-compatible store (Cloudflare R2, MinIO). Omit for AWS S3. |
-| `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | together | none | Generic S3 settings, read by the attachments storage adapter. If any `S3_*` variable is set, all four are required; blank means unset. They are also required in every profile except `local` and under `NODE_ENV=production` (startup fails, naming each missing variable). In `local` with none set, attachment uploads and downloads answer `503`. The local MinIO password is refused in production. `S3_REGION=auto` suits R2; AWS and MinIO need the real region (MinIO: `us-east-1`). |
-| `S3_FORCE_PATH_STYLE` | no | `false` | `true` or `false`; `true` for MinIO-style path addressing. |
-| `VALKEY_URL` | no | none | Valkey (Redis protocol) URL for the event relay and workers: `redis://` or `rediss://`. |
-| `EVENTS_RELAY_DATABASE_URL` | no | none | Postgres URL for the relay role `pm_relay`. Never `pm_app`: the relay reads and updates outbox rows of every tenant through its own role-targeted policies. |
-| `EVENTS_RELAY_BATCH_SIZE` | no | `200` | Outbox rows claimed per cycle, 1 to 1000. |
-| `EVENTS_RELAY_LEASE_SECONDS` | no | `30` | Lease on a claimed batch, 10 to 300. Must exceed `EVENTS_RELAY_PUBLISH_TIMEOUT_MS` by at least 5 seconds. |
-| `EVENTS_RELAY_POLL_INTERVAL_MS` | no | `500` | Wait between cycles when the outbox is empty, 50 to 10000. |
-| `EVENTS_RELAY_PUBLISH_TIMEOUT_MS` | no | `5000` | Upper bound for one publish to Valkey, 500 to 60000. |
-| `EVENTS_RELAY_MAX_CLAIMS` | no | `10` | Claims after which a row that never publishes is quarantined, 2 to 100. |
-| `EVENTS_RELAY_MAX_REFUNDED_FAILURES` | no | `20` | Consecutive refunded transport failures on one row after which a failure counts as a claim again, 1 to 1000. A safety net for a misclassified error; see "Publish failures". |
-| `EVENTS_QUEUE_WAITING_LIMIT` | no | `5000` | Waiting jobs in any one consumer queue above which the relay pauses, 100 to 1000000. |
-| `EVENTS_VALKEY_POLICY_CHECK_INTERVAL_MS` | no | `300000` | How often the running relay re-checks the Valkey memory policy, 1000 to 3600000. |
+| Variable                                                             | Required            | Default                                                                  | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| -------------------------------------------------------------------- | ------------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                                                       | yes                 | none                                                                     | Postgres connection URL for the runtime role `pm_app` (`postgres://` or `postgresql://`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `NODE_ENV`                                                           | no                  | `development`                                                            | `development`, `test` or `production`. Production disables Swagger UI, as does any `DEPLOYMENT_PROFILE` other than `local`.                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `HOST`                                                               | no                  | `0.0.0.0`                                                                | Interface to bind.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `PORT`                                                               | no                  | `3000`                                                                   | TCP port, 1 to 65535.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `LOG_LEVEL`                                                          | no                  | `info`                                                                   | `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `SECURITY_LOG_CLIENT_IP`                                             | no                  | `true` in `production`, `false` in `local` and `demo`                    | `true` or `false` (blank means unset). Security-event log lines (failed sign-in, rate-limit rejection, policy denial, signature or QR verification failure), written by `securityEvent`, carry the client IP only when this is true. The client IP is personal data (ADR-0018 O6, T11): it is never on ordinary request lines, spans, metrics or the audit log. Any other value stops startup naming the variable.                                                                                                                                                      |
+| `TELEMETRY_MODE`                                                     | in production       | `off` in `local` and `demo` (in `demo`, `otlp` when the endpoint is set) | `off`, `otlp` or `console` (`console` is refused in production). There is no default in the production profile: startup fails naming the key unless it is set, so `off` is a deliberate choice. The Helm chart sets `off` until the collector assets ship. ADR-0018 O3.                                                                                                                                                                                                                                                                                                 |
+| `OTEL_EXPORTER_OTLP_ENDPOINT`                                        | when mode is `otlp` | none                                                                     | `http` or `https` URL. In production it must be `https`, except for a `localhost` sidecar.                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `OTEL_EXPORTER_OTLP_PROTOCOL`                                        | no                  | `http/protobuf`                                                          | `http/protobuf` or `http/json`. gRPC is not supported.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `OTEL_EXPORTER_OTLP_HEADERS`                                         | no                  | none                                                                     | `name=value,name2=value2`. A secret: never logged and never echoed in a startup error.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `TELEMETRY_TRACE_SAMPLE_RATIO`                                       | no                  | `1` (`local`, `demo`), `0.1` (`production`)                              | Head sampling ratio for root spans, 0 to 1.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `TELEMETRY_METRIC_INTERVAL_MS`                                       | no                  | `30000`                                                                  | 5000 to 300000.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `APP_VERSION`                                                        | no                  | `0.0.0-dev`                                                              | Version stamped on every log line and the OpenAPI document. Set to the release or commit in deployments.                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `DATABASE_POOL_MAX`                                                  | no                  | `10`                                                                     | Maximum pooled connections, 1 to 100.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `DATABASE_CONNECT_TIMEOUT_MS`                                        | no                  | `5000`                                                                   | Time allowed to obtain a connection, 100 to 60000.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `DATABASE_STATEMENT_TIMEOUT_MS`                                      | no                  | `10000`                                                                  | Server-side limit for one statement, 100 to 300000.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `TRUST_PROXY_HOPS`                                                   | no                  | `0`                                                                      | Reverse proxies whose `X-Forwarded-For` entries are trusted: `0` to `5`. Use `1` behind the ALB and as the start on the Render demo (`2` only if the first-deploy check shows Render's edge address). Anything else is rejected at startup. With `0` the header is ignored for the client address. With `1` or more the network must let only the load balancer reach the API, or a direct client could forge the header.                                                                                                                                               |
+| `READINESS_TIMEOUT_MS`                                               | no                  | `2000`                                                                   | Upper bound for the `/api/ready` database check, 100 to 30000. A hung database returns 503 within this time.                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `DEPLOYMENT_PROFILE`                                                 | no                  | `local` if `NODE_ENV=test`, else `production` (fail closed)              | `local`, `demo` or `production`. Logged at startup; `demo` marks a synthetic-data-only deployment. `local` enables dev-only shortcuts (no malware scan), logs a startup warning and is refused with `NODE_ENV=production`, so **set `DEPLOYMENT_PROFILE=local` explicitly for local development**. **With `NODE_ENV=production` the variable must be set explicitly to `demo` or `production`**: unset, `local`, blank or any other value stops startup with an error naming it (the API image bakes in `NODE_ENV=production`, so there is no default to fall back on). |
+| `S3_ENDPOINT`                                                        | no                  | none                                                                     | `http(s)` endpoint of an S3-compatible store (Cloudflare R2, MinIO). Omit for AWS S3.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | together            | none                                                                     | Generic S3 settings, read by the attachments storage adapter. If any `S3_*` variable is set, all four are required; blank means unset. They are also required in every profile except `local` and under `NODE_ENV=production` (startup fails, naming each missing variable). In `local` with none set, attachment uploads and downloads answer `503`. The local MinIO password is refused in production. `S3_REGION=auto` suits R2; AWS and MinIO need the real region (MinIO: `us-east-1`).                                                                            |
+| `CRYPTO_DEV_RETIRED_ROOT_KEYS`                                       | no                  | none                                                                     | Comma-separated base64 earlier root keys (same encoding, newest first), for rotating `CRYPTO_DEV_ROOT_KEY`. Data keys wrapped under a listed root still unwrap, and new ones use the current root. Run `PersonDataKeys.rewrap` for every person that `subjectsWrappedBy(<old key id>)` lists in each tenant, and drop the entry only when the list is empty (ADR-0019 D5.3). Refused without the `development` provider.                                                                                                                                                |
+| `S3_FORCE_PATH_STYLE`                                                | no                  | `false`                                                                  | `true` or `false`; `true` for MinIO-style path addressing.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `CRYPTO_KEY_PROVIDER`                                                | no                  | none                                                                     | Key-management adapter (ADR-0012). The only value today is `development`, which derives every key from `CRYPTO_DEV_ROOT_KEY` and is **refused in the production profile** (startup stops, naming the variable). Unset means no provider: encryption and signing answer `503` `SERVICE_UNAVAILABLE` (reason `PROVIDER_NOT_CONFIGURED` in the logs), never a default key. A managed adapter (AWS KMS first) adds its own value later.                                                                                                                                     |
+| `CRYPTO_DEV_ROOT_KEY`                                                | with `development`  | none                                                                     | Standard base64 of exactly 32 random bytes (`openssl rand -base64 32`). Required with the `development` provider, refused without it. Never committed, never logged, never echoed in a validation message. Losing or changing it makes everything sealed under it unreadable, so keep it stable for the life of a demo or local database.                                                                                                                                                                                                                               |
+| `VALKEY_URL`                                                         | no                  | none                                                                     | Valkey (Redis protocol) URL for the event relay and workers: `redis://` or `rediss://`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `EVENTS_RELAY_DATABASE_URL`                                          | no                  | none                                                                     | Postgres URL for the relay role `pm_relay`. Never `pm_app`: the relay reads and updates outbox rows of every tenant through its own role-targeted policies.                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `EVENTS_RELAY_BATCH_SIZE`                                            | no                  | `200`                                                                    | Outbox rows claimed per cycle, 1 to 1000.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `EVENTS_RELAY_LEASE_SECONDS`                                         | no                  | `30`                                                                     | Lease on a claimed batch, 10 to 300. Must exceed `EVENTS_RELAY_PUBLISH_TIMEOUT_MS` by at least 5 seconds.                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `EVENTS_RELAY_POLL_INTERVAL_MS`                                      | no                  | `500`                                                                    | Wait between cycles when the outbox is empty, 50 to 10000.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `EVENTS_RELAY_PUBLISH_TIMEOUT_MS`                                    | no                  | `5000`                                                                   | Upper bound for one publish to Valkey, 500 to 60000.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `EVENTS_RELAY_MAX_CLAIMS`                                            | no                  | `10`                                                                     | Claims after which a row that never publishes is quarantined, 2 to 100.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `EVENTS_RELAY_MAX_REFUNDED_FAILURES`                                 | no                  | `20`                                                                     | Consecutive refunded transport failures on one row after which a failure counts as a claim again, 1 to 1000. A safety net for a misclassified error; see "Publish failures".                                                                                                                                                                                                                                                                                                                                                                                            |
+| `EVENTS_QUEUE_WAITING_LIMIT`                                         | no                  | `5000`                                                                   | Waiting jobs in any one consumer queue above which the relay pauses, 100 to 1000000.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `EVENTS_VALKEY_POLICY_CHECK_INTERVAL_MS`                             | no                  | `300000`                                                                 | How often the running relay re-checks the Valkey memory policy, 1000 to 3600000.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
 Outside the `local` profile (whatever `NODE_ENV` is) the API refuses to start if
 `DATABASE_URL` uses the `pm_migrator` or `pm_relay` user or one of the
@@ -533,11 +542,11 @@ binds `DenyAllAttachmentAccessPolicy` and `UnauthenticatedCallerResolver`, so ev
 
 **Configuration.** The `S3_*` and `DEPLOYMENT_PROFILE` variables are in the table above. The attachment-specific ones:
 
-| Variable | Required | Default | Description |
-| --- | --- | --- | --- |
-| `ATTACHMENT_MAX_SIZE_BYTES` | no | `104857600` | Largest accepted file, 1 to 5368709120. |
-| `ATTACHMENT_ALLOWED_CONTENT_TYPES` | no | PDF, JPEG, PNG, WebP, HEIC, text, CSV, Word, Excel | Comma-separated allow-list. SVG and HTML are deliberately absent. |
-| `ATTACHMENT_URL_TTL_SECONDS` | no | `300` | Lifetime of presigned URLs, 10 to 300 (threat model T-18). |
+| Variable                           | Required | Default                                            | Description                                                       |
+| ---------------------------------- | -------- | -------------------------------------------------- | ----------------------------------------------------------------- |
+| `ATTACHMENT_MAX_SIZE_BYTES`        | no       | `104857600`                                        | Largest accepted file, 1 to 5368709120.                           |
+| `ATTACHMENT_ALLOWED_CONTENT_TYPES` | no       | PDF, JPEG, PNG, WebP, HEIC, text, CSV, Word, Excel | Comma-separated allow-list. SVG and HTML are deliberately absent. |
+| `ATTACHMENT_URL_TTL_SECONDS`       | no       | `300`                                              | Lifetime of presigned URLs, 10 to 300 (threat model T-18).        |
 
 **Try it against the dev MinIO** (`make dev-up`; create the bucket once with the MinIO console on
 port 9001, or `mc mb`):
@@ -600,13 +609,13 @@ The body is `{ "batchId", "sentAtDeviceTime", "events": [ { "deviceSeq", "worker
 - **Scope.** The tenant and project in the key id only choose which scope `Database.withScope` opens (the three tables are class WSH, with the one `tenant_project_scope` policy on tenant and project); the device and credential lookups then run under row-level security as normal, so a wrong claim finds nothing, and the signature is what authenticates.
 - **Audit.** Enrolment, approval, suspension, revocation and every rejected ingest from a known device (`attendance_ingest.rejected`, with a reason code and no payload) and sequence reuse (`attendance_ingest.sequence_reused`), at most 10 a minute per device; the rest are only logged. Accepted events are not audited, for volume. Rate-limit state is per API process.
 
-| Variable | Required | Default | Description |
-| --- | --- | --- | --- |
-| `ATTENDANCE_DEVICE_SECRET_SEALING_KEY` | for enrolment | unset | 32 random bytes, base64. Unset: enrolment answers `503`. |
-| `ATTENDANCE_DEVICE_SECRET_SEALING_KEY_ID` | no | `v1` | Name stored with each sealed secret. |
-| `ATTENDANCE_INGEST_SKEW_LIMIT_SECONDS` | no | `300` | Device clock difference that sets `CLOCK_SKEW`, 30 to 86400. |
-| `ATTENDANCE_INGEST_RATE_PER_MINUTE` | no | `60` | Ingest requests per device per minute, 1 to 6000. |
-| `ATTENDANCE_INGEST_MAX_EVENTS_PER_BATCH` | no | `100` | Events in one request, 1 to 500. |
+| Variable                                  | Required      | Default | Description                                                  |
+| ----------------------------------------- | ------------- | ------- | ------------------------------------------------------------ |
+| `ATTENDANCE_DEVICE_SECRET_SEALING_KEY`    | for enrolment | unset   | 32 random bytes, base64. Unset: enrolment answers `503`.     |
+| `ATTENDANCE_DEVICE_SECRET_SEALING_KEY_ID` | no            | `v1`    | Name stored with each sealed secret.                         |
+| `ATTENDANCE_INGEST_SKEW_LIMIT_SECONDS`    | no            | `300`   | Device clock difference that sets `CLOCK_SKEW`, 30 to 86400. |
+| `ATTENDANCE_INGEST_RATE_PER_MINUTE`       | no            | `60`    | Ingest requests per device per minute, 1 to 6000.            |
+| `ATTENDANCE_INGEST_MAX_EVENTS_PER_BATCH`  | no            | `100`   | Events in one request, 1 to 500.                             |
 
 **Storage.** `attendance_devices` and `attendance_device_credentials` (class WSH), and the `attendance_ingest` inbox. `pm_app` can insert into the inbox and select only its key columns and the keyed payload hash, never the event content; the platform reads events back only through the slice 2 projection. The two ingest routes take their JSON body as raw bytes (`registerRawJsonRoutes`); every other route is unchanged.
 
@@ -712,13 +721,13 @@ const result = await idempotency.execute(
 
 ### Troubleshooting
 
-| Symptom | Likely cause |
-| --- | --- |
-| Every retry is `409 IDEMPOTENCY_IN_PROGRESS` | The first request is stuck holding its transaction. Look for a long-running statement or an open transaction in `pg_stat_activity` for the same tenant. |
-| `500` with `IdempotentResponseNotStorableError` in the log | `work` returned a non-2xx value or a body over 64 KiB. Throw errors, and return a reference plus a few fields. |
-| A retry runs the work again | The first attempt failed (nothing is stored on failure), the key expired, or the client sent a new key. |
-| `check_violation` on `idempotency_key_response_recorded` | Something claimed a key without recording a response. Use `IdempotencyService.execute`, never the store directly. |
-| `STALE_VERSION` on a request that looks current | The client sent the `ETag` of another response. Send the one from the last read of that record. |
+| Symptom                                                    | Likely cause                                                                                                                                            |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Every retry is `409 IDEMPOTENCY_IN_PROGRESS`               | The first request is stuck holding its transaction. Look for a long-running statement or an open transaction in `pg_stat_activity` for the same tenant. |
+| `500` with `IdempotentResponseNotStorableError` in the log | `work` returned a non-2xx value or a body over 64 KiB. Throw errors, and return a reference plus a few fields.                                          |
+| A retry runs the work again                                | The first attempt failed (nothing is stored on failure), the key expired, or the client sent a new key.                                                 |
+| `check_violation` on `idempotency_key_response_recorded`   | Something claimed a key without recording a response. Use `IdempotencyService.execute`, never the store directly.                                       |
+| `STALE_VERSION` on a request that looks current            | The client sent the `ETag` of another response. Send the one from the last read of that record.                                                         |
 
 ## Events (outbox)
 
@@ -759,9 +768,9 @@ await database.withTenant(tenantId, async (tx) => {
 
 ```ts
 export const submittalOutcome = defineConsumer({
-  name: 'document-control.submittal-outcome',   // module.kebab-name, unique
-  subscribes: ['workflow.closed.v1'],           // exact types, no wildcards
-  ordering: 'none',                             // the handler must accept any arrival order
+  name: 'document-control.submittal-outcome', // module.kebab-name, unique
+  subscribes: ['workflow.closed.v1'], // exact types, no wildcards
+  ordering: 'none', // the handler must accept any arrival order
   runAs: { systemCapability: 'submittal.apply_workflow_outcome' },
   handler: async ({ tx, event, emit }) => {
     // Re-load what you need through the owning module, under RLS.
@@ -805,11 +814,11 @@ If the handler throws, the transaction rolls back, including the inbox row.
 
 Retries and failures (`consumers/retry-policy.ts`, ADR-0013 D5):
 
-| Failure | What happens |
-| --- | --- |
-| Retryable (`HANDLER_RETRYABLE`, `DB_UNAVAILABLE`, `VALKEY_UNAVAILABLE`) | Retried after 5 s, 10 s, 20 s ... (each wait random between 50 % and 100 % of that), up to the consumer's `maxAttempts` |
-| Non-retryable (`HANDLER_NON_RETRYABLE`, `EVENT_CONTRACT_INVALID`, `INVALID_ENVELOPE_SIGNATURE`, `ENVELOPE_CONSUMER_MISMATCH`, `ENVELOPE_TOO_OLD`, `UNKNOWN_EVENT_VERSION`) | No retry: the job goes straight to the failed set |
-| Attempts used up | The job goes to the failed set with the last reason code |
+| Failure                                                                                                                                                                    | What happens                                                                                                            |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Retryable (`HANDLER_RETRYABLE`, `DB_UNAVAILABLE`, `VALKEY_UNAVAILABLE`)                                                                                                    | Retried after 5 s, 10 s, 20 s ... (each wait random between 50 % and 100 % of that), up to the consumer's `maxAttempts` |
+| Non-retryable (`HANDLER_NON_RETRYABLE`, `EVENT_CONTRACT_INVALID`, `INVALID_ENVELOPE_SIGNATURE`, `ENVELOPE_CONSUMER_MISMATCH`, `ENVELOPE_TOO_OLD`, `UNKNOWN_EVENT_VERSION`) | No retry: the job goes straight to the failed set                                                                       |
+| Attempts used up                                                                                                                                                           | The job goes to the failed set with the last reason code                                                                |
 
 To fail an event for good from a handler, throw `new EventError(EVENT_ERROR_CODES.handlerNonRetryable)`.
 The failed set of `events.<consumer>` is the dead-letter queue. The worker writes one
@@ -828,7 +837,7 @@ ids and reason codes only, never a payload.
 ```ts
 const dlq = new DeadLetterQueue(registry, bullmqFailedJobSource(connection), logger);
 await dlq.list('document-control.submittal-outcome', { limit: 50 }); // oldest failure first
-await dlq.requeue('document-control.submittal-outcome', { eventId });  // after the fix
+await dlq.requeue('document-control.submittal-outcome', { eventId }); // after the fix
 await dlq.requeue('document-control.submittal-outcome', { all: true }, { limit: 100 });
 await dlq.discard('document-control.submittal-outcome', eventId, 'duplicate of a manual fix');
 ```
@@ -880,17 +889,17 @@ D5 is a follow-up (the events CLI is not built yet).
 
 ### Events troubleshooting
 
-| Symptom | Likely cause and fix |
-| --- | --- |
-| Relay exits with `VALKEY_POLICY_INVALID` | Valkey is not `noeviction`, or `maxmemory` is 0. Fix the server; do not weaken the check. |
-| `OUTBOX_OUTSIDE_TENANT_TRANSACTION` | `emit` was called outside `withTenant`, or the request context tenant differs from the transaction's. |
-| Events pile up, `events_relay_paused` is 1 | A consumer queue is over the waiting limit or Valkey memory is high. Find the slow consumer first. |
-| `events_outbox_quarantined_total` above 0 | A row failed to sign or publish `EVENTS_RELAY_MAX_CLAIMS` times. Fix the cause, then release the row (`PgRelayStore.releaseQuarantine`). |
-| `defineConsumer` throws "no declared scope class" or "ADR-0005 R9" | The event type is missing from `EVENT_SCOPE_CLASSES`, or a non-`contract_party` consumer subscribed to a CON event. |
-| A worker will not start with `VALKEY_POLICY_INVALID` | Same as for the relay: Valkey must be `noeviction` with a `maxmemory` limit. |
-| `JOB_STALLED` in a dead-letter line | A worker died or blocked the event loop past the lock time. Look at the worker's CPU and memory, and at handlers that run long without yielding. |
-| An event sits in the failed set | `dlq.list` shows its reason code. Fix the code or data, then `dlq.requeue`. `INVALID_ENVELOPE_SIGNATURE` is a security signal: a requeue skips or refuses it unless `force: true`. |
-| A job failed with `INVALID_ENVELOPE_SIGNATURE` | The envelope was altered, or the key that signed it is retired. Never retried. Treat as a security signal. |
+| Symptom                                                            | Likely cause and fix                                                                                                                                                               |
+| ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Relay exits with `VALKEY_POLICY_INVALID`                           | Valkey is not `noeviction`, or `maxmemory` is 0. Fix the server; do not weaken the check.                                                                                          |
+| `OUTBOX_OUTSIDE_TENANT_TRANSACTION`                                | `emit` was called outside `withTenant`, or the request context tenant differs from the transaction's.                                                                              |
+| Events pile up, `events_relay_paused` is 1                         | A consumer queue is over the waiting limit or Valkey memory is high. Find the slow consumer first.                                                                                 |
+| `events_outbox_quarantined_total` above 0                          | A row failed to sign or publish `EVENTS_RELAY_MAX_CLAIMS` times. Fix the cause, then release the row (`PgRelayStore.releaseQuarantine`).                                           |
+| `defineConsumer` throws "no declared scope class" or "ADR-0005 R9" | The event type is missing from `EVENT_SCOPE_CLASSES`, or a non-`contract_party` consumer subscribed to a CON event.                                                                |
+| A worker will not start with `VALKEY_POLICY_INVALID`               | Same as for the relay: Valkey must be `noeviction` with a `maxmemory` limit.                                                                                                       |
+| `JOB_STALLED` in a dead-letter line                                | A worker died or blocked the event loop past the lock time. Look at the worker's CPU and memory, and at handlers that run long without yielding.                                   |
+| An event sits in the failed set                                    | `dlq.list` shows its reason code. Fix the code or data, then `dlq.requeue`. `INVALID_ENVELOPE_SIGNATURE` is a security signal: a requeue skips or refuses it unless `force: true`. |
+| A job failed with `INVALID_ENVELOPE_SIGNATURE`                     | The envelope was altered, or the key that signed it is retired. Never retried. Treat as a security signal.                                                                         |
 
 ### Test the events code
 
@@ -913,8 +922,8 @@ An anonymous visit redirects to Keycloak. Sign in with the **dev-only** realm
 user below, which exists only in the local `pm-dev` realm
 (`infra/docker/keycloak/import/pm-dev-realm.json`, imported on first Keycloak start):
 
-| Realm | Client | Username | Password |
-| --- | --- | --- | --- |
+| Realm    | Client                  | Username   | Password            |
+| -------- | ----------------------- | ---------- | ------------------- |
 | `pm-dev` | `pm-web` (public, PKCE) | `dev.user` | `dev-only-password` |
 
 The standalone `pnpm --filter @pm/web ...` commands (lint, typecheck, test, e2e) read `@pm/contracts` from its `dist`, so run `pnpm --filter @pm/contracts build` first. The root commands (`pnpm lint`, `pnpm test`, ...) build it for you.
@@ -922,12 +931,12 @@ The standalone `pnpm --filter @pm/web ...` commands (lint, typecheck, test, e2e)
 To re-import the realm after editing the JSON, wipe the Keycloak volume:
 `docker compose -f infra/docker/docker-compose.yml down -v`, then start it again.
 
-| Task | Command |
-| --- | --- |
-| Unit and accessibility tests | `pnpm --filter @pm/web test` |
-| End-to-end smoke (needs Keycloak and a Chromium; run once: `pnpm --filter @pm/web exec playwright install chromium`) | `pnpm --filter @pm/web e2e` |
-| Production build, then the 200 KB gzip initial-JS budget check | `pnpm --filter @pm/web build` |
-| Lint, including the physical-direction check | `pnpm --filter @pm/web lint` |
+| Task                                                                                                                 | Command                       |
+| -------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| Unit and accessibility tests                                                                                         | `pnpm --filter @pm/web test`  |
+| End-to-end smoke (needs Keycloak and a Chromium; run once: `pnpm --filter @pm/web exec playwright install chromium`) | `pnpm --filter @pm/web e2e`   |
+| Production build, then the 200 KB gzip initial-JS budget check                                                       | `pnpm --filter @pm/web build` |
+| Lint, including the physical-direction check                                                                         | `pnpm --filter @pm/web lint`  |
 
 The e2e suite signs in through Keycloak, checks the shell, switches to Arabic
 (`dir=rtl`), runs axe (including colour contrast) in both directions, and signs
@@ -964,12 +973,12 @@ missing or invalid value stops the app with a message naming the key. Every
 `VITE_*` value is **public** (Vite inlines it into the bundle): never put a
 secret here.
 
-| Variable | Required | Description |
-| --- | --- | --- |
-| `VITE_OIDC_AUTHORITY` | production | Keycloak realm URL. Development default: `http://127.0.0.1:8080/realms/pm-dev`. |
-| `VITE_OIDC_CLIENT_ID` | production | Public OIDC client id. Development default: `pm-web`. |
-| `VITE_API_BASE_PATH` | production | Path the browser calls the API on. Development default: `/api`. |
-| `VITE_DEPLOYMENT_PROFILE` | no | Build-time `local` (default), `demo` or `production`. `demo` shows the permanent "Demo: synthetic data only" banner (English and Arabic). Any other value stops the app with a message naming the key. |
+| Variable                  | Required   | Description                                                                                                                                                                                            |
+| ------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `VITE_OIDC_AUTHORITY`     | production | Keycloak realm URL. Development default: `http://127.0.0.1:8080/realms/pm-dev`.                                                                                                                        |
+| `VITE_OIDC_CLIENT_ID`     | production | Public OIDC client id. Development default: `pm-web`.                                                                                                                                                  |
+| `VITE_API_BASE_PATH`      | production | Path the browser calls the API on. Development default: `/api`.                                                                                                                                        |
+| `VITE_DEPLOYMENT_PROFILE` | no         | Build-time `local` (default), `demo` or `production`. `demo` shows the permanent "Demo: synthetic data only" banner (English and Arabic). Any other value stops the app with a message naming the key. |
 
 In development, Vite proxies `/api/*` to the API on `127.0.0.1:3000` and forwards
 the path unchanged, so no CORS is needed. See `apps/web/.env.example`.
@@ -996,25 +1005,25 @@ The look follows MubinFlow. Full reference: `docs/design/brand-and-theme.md`.
 
 ### Web app troubleshooting
 
-| Symptom | Likely cause and fix |
-| --- | --- |
-| The web app shows "Application cannot start" | A `VITE_*` value is missing or invalid in a production build. The message names each key; see **Web app** above. |
-| Sign-in fails with "Invalid parameter: redirect_uri" | The page is not on `http://127.0.0.1:5173` or `http://localhost:5173`, the only redirect URIs the dev realm allows. Vite uses a strict port for this reason. |
-| Keycloak shows no `pm-dev` realm | The realm is imported only when Keycloak starts with an empty data volume. Run `docker compose -f infra/docker/docker-compose.yml down -v`, then start Keycloak again. |
+| Symptom                                              | Likely cause and fix                                                                                                                                                   |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The web app shows "Application cannot start"         | A `VITE_*` value is missing or invalid in a production build. The message names each key; see **Web app** above.                                                       |
+| Sign-in fails with "Invalid parameter: redirect_uri" | The page is not on `http://127.0.0.1:5173` or `http://localhost:5173`, the only redirect URIs the dev realm allows. Vite uses a strict port for this reason.           |
+| Keycloak shows no `pm-dev` realm                     | The realm is imported only when Keycloak starts with an empty data volume. Run `docker compose -f infra/docker/docker-compose.yml down -v`, then start Keycloak again. |
 
 ## Troubleshooting
 
-| Symptom | Likely cause and fix |
-| --- | --- |
-| The API exits at start with `Invalid configuration: ...` | An environment variable is missing or invalid. The message names each one; see the table above. |
-| `role "pm_app" does not exist` while migrating | The database was created without the bootstrap script. Run `docker compose -f infra/docker/docker-compose.yml down -v`, then `make dev-up`, or run `01-roles.sql` as the superuser. |
-| `/api/ready` returns 503 | The API cannot reach Postgres. Run `docker compose -f infra/docker/docker-compose.yml ps`, check `DATABASE_URL`, and look for `Readiness check failed` in the logs: it carries the cause. |
-| Integration tests fail to start (`Could not find a working container runtime`) | Docker is not running or not reachable. Start Docker, or set `DOCKER_HOST`. Unit tests do not need Docker. |
-| Image pull fails with `429 Too Many Requests` | Docker Hub anonymous pull rate limit. Run `docker login`, or retry later. |
-| `Unsupported engine` or version warnings from pnpm | Wrong Node.js. Run `nvm use` (reads `.nvmrc`) and `corepack enable`. |
-| `ERR_PNPM_IGNORED_BUILDS` after adding a dependency | pnpm 12 stops on dependency install scripts that have not been reviewed. Decide in `allowBuilds` in `pnpm-workspace.yaml`. |
-| ESLint reports a type error about a workspace package | Packages are consumed from `dist`. Run `pnpm build` (Turborepo does this for you when you use `pnpm lint`, `pnpm typecheck` or `pnpm test`). |
-| A `pm_*` volume holds stale data after schema changes in dev | `docker compose -f infra/docker/docker-compose.yml down -v`, then `make dev-up` and migrate again. |
+| Symptom                                                                        | Likely cause and fix                                                                                                                                                                      |
+| ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The API exits at start with `Invalid configuration: ...`                       | An environment variable is missing or invalid. The message names each one; see the table above.                                                                                           |
+| `role "pm_app" does not exist` while migrating                                 | The database was created without the bootstrap script. Run `docker compose -f infra/docker/docker-compose.yml down -v`, then `make dev-up`, or run `01-roles.sql` as the superuser.       |
+| `/api/ready` returns 503                                                       | The API cannot reach Postgres. Run `docker compose -f infra/docker/docker-compose.yml ps`, check `DATABASE_URL`, and look for `Readiness check failed` in the logs: it carries the cause. |
+| Integration tests fail to start (`Could not find a working container runtime`) | Docker is not running or not reachable. Start Docker, or set `DOCKER_HOST`. Unit tests do not need Docker.                                                                                |
+| Image pull fails with `429 Too Many Requests`                                  | Docker Hub anonymous pull rate limit. Run `docker login`, or retry later.                                                                                                                 |
+| `Unsupported engine` or version warnings from pnpm                             | Wrong Node.js. Run `nvm use` (reads `.nvmrc`) and `corepack enable`.                                                                                                                      |
+| `ERR_PNPM_IGNORED_BUILDS` after adding a dependency                            | pnpm 12 stops on dependency install scripts that have not been reviewed. Decide in `allowBuilds` in `pnpm-workspace.yaml`.                                                                |
+| ESLint reports a type error about a workspace package                          | Packages are consumed from `dist`. Run `pnpm build` (Turborepo does this for you when you use `pnpm lint`, `pnpm typecheck` or `pnpm test`).                                              |
+| A `pm_*` volume holds stale data after schema changes in dev                   | `docker compose -f infra/docker/docker-compose.yml down -v`, then `make dev-up` and migrate again.                                                                                        |
 
 ## Deployment
 
