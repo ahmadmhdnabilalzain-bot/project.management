@@ -47,7 +47,12 @@ tbody tr{break-inside:avoid}
 tbody tr:nth-child(even){background:var(--tint)}
 .c-index{width:8mm}.c-number{width:42mm}.c-revision{width:13mm}.c-status{width:17mm}.c-copies{width:15mm}
 .center{text-align:center}
-.total{margin-block-start:2mm;text-align:end;color:var(--muted)}
+.after-table{display:flex;gap:6mm;justify-content:space-between;align-items:baseline;margin-block-start:2mm;break-inside:avoid}
+.legend{display:flex;flex-wrap:wrap;gap:0 4mm;color:var(--muted);font-size:7.5pt}
+.legend dt{font-weight:700}
+.legend div{display:flex;gap:1mm}
+.legend bdi{color:var(--ink);font-weight:700}
+.total{margin-inline-start:auto;color:var(--muted)}
 .total strong{color:var(--ink);margin-inline-start:2mm}
 .remarks{margin-block-start:5mm;break-inside:avoid-page}
 .remarks p{white-space:pre-line;border:0.6pt solid var(--rule);padding:3mm 4mm}

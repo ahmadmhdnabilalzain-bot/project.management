@@ -1,8 +1,9 @@
 import type { DocumentLocale } from '../../../core/types.js';
-import type { DELIVERY_METHODS, TRANSMITTAL_PURPOSES } from './schema.js';
+import type { DELIVERY_METHODS, REVIEW_CODES, TRANSMITTAL_PURPOSES } from './schema.js';
 
 type Purpose = (typeof TRANSMITTAL_PURPOSES)[number];
 type Method = (typeof DELIVERY_METHODS)[number];
+type ReviewCode = (typeof REVIEW_CODES)[number];
 
 export interface TransmittalMessages {
   readonly documentType: string;
@@ -37,6 +38,8 @@ export interface TransmittalMessages {
   readonly notStated: string;
   readonly purposes: Record<Purpose, string>;
   readonly methods: Record<Method, string>;
+  readonly legend: string;
+  readonly reviewCodes: Record<ReviewCode, string>;
 }
 
 const en: TransmittalMessages = {
@@ -78,6 +81,13 @@ const en: TransmittalMessages = {
     as_requested: 'As requested',
   },
   methods: { platform: 'Project platform', email: 'Email', courier: 'Courier', hand: 'By hand' },
+  legend: 'Status codes',
+  reviewCodes: {
+    A: 'Approved',
+    B: 'Approved with comments',
+    C: 'Revise and resubmit',
+    D: 'Rejected',
+  },
 };
 
 const ar: TransmittalMessages = {
@@ -123,6 +133,13 @@ const ar: TransmittalMessages = {
     email: 'البريد الإلكتروني',
     courier: 'شركة التوصيل',
     hand: 'تسليم باليد',
+  },
+  legend: 'رموز الحالة',
+  reviewCodes: {
+    A: 'معتمد',
+    B: 'معتمد مع ملاحظات',
+    C: 'يعدل ويعاد تقديمه',
+    D: 'مرفوض',
   },
 };
 

@@ -105,6 +105,32 @@ describe('transmittal v1 output', () => {
     expect(indexHtml).toContain('grid-template-columns:minmax(0,1fr) fit-content(55%)');
   });
 
+  it.each([
+    [english, ['Approved', 'Approved with comments', 'Revise and resubmit', 'Rejected']],
+    [arabic, ['معتمد', 'معتمد مع ملاحظات', 'يعدل ويعاد تقديمه', 'مرفوض']],
+  ])('explains_every_status_code_in_a_legend', (input, meanings) => {
+    const { indexHtml } = transmittalV1.compose(input);
+    const legend = /<dl class="legend">.*?<\/dl>/s.exec(indexHtml)?.[0] ?? '';
+    expect([...legend.matchAll(/<dd>(.*?)<\/dd>/g)].map((match) => match[1])).toEqual(meanings);
+    expect([...legend.matchAll(/<bdi dir="ltr">(.*?)<\/bdi>/g)].map((match) => match[1])).toEqual([
+      'A',
+      'B',
+      'C',
+      'D',
+    ]);
+  });
+
+  it('prints_no_legend_when_no_row_carries_a_code', () => {
+    const items = [{ documentNumber: 'DOC-1', title: 'A letter', revision: 'A', copies: 1 }];
+    const { indexHtml } = transmittalV1.compose(withData({ items }));
+    expect(indexHtml).not.toContain('class="legend"');
+  });
+
+  it('refuses_a_status_code_it_cannot_explain', () => {
+    const items = [{ ...SAMPLE_TRANSMITTAL_EN.items[0], statusCode: 'S4' }];
+    expect(issuesOf(withData({ items }))).toEqual(['data.items.0.statusCode']);
+  });
+
   it('prints_the_footer_at_seven_points_or_more', () => {
     const { indexHtml } = transmittalV1.compose(english);
     const sizes = [...indexHtml.matchAll(/@bottom-[a-z]+\{[^}]*font-size:([0-9.]+)(pt|px)/g)];

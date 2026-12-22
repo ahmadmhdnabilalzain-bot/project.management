@@ -9,6 +9,9 @@ export const TRANSMITTAL_PURPOSES = [
   'as_requested',
 ] as const;
 
+/** The review codes of module 02 §5.3. The sheet prints their meanings, so no other is taken. */
+export const REVIEW_CODES = ['A', 'B', 'C', 'D'] as const;
+
 export const DELIVERY_METHODS = ['platform', 'email', 'courier', 'hand'] as const;
 
 /** Bounds the page count: 500 rows are about 30 pages. */
@@ -24,7 +27,7 @@ const item = z.strictObject({
   documentNumber: token(60),
   title: line(240),
   revision: token(12),
-  statusCode: token(12).optional(),
+  statusCode: z.enum(REVIEW_CODES).optional(),
   copies: z.int().min(1).max(999),
 });
 

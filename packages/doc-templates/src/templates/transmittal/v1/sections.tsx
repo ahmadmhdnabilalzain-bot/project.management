@@ -2,7 +2,7 @@
 import type { ReactElement } from 'react';
 import type { RenderContext } from '../../../core/template.js';
 import type { TransmittalMessages } from './messages.js';
-import { TRANSMITTAL_PURPOSES, type TransmittalModel } from './schema.js';
+import { REVIEW_CODES, TRANSMITTAL_PURPOSES, type TransmittalModel } from './schema.js';
 
 export interface SectionProps {
   readonly context: RenderContext<TransmittalModel>;
@@ -183,11 +183,27 @@ export const Items = ({ context: { data, format }, t }: SectionProps): ReactElem
         ))}
       </tbody>
     </table>
-    <p className="total">
-      {t.totalDocuments}
-      <strong>{format.integer(data.items.length)}</strong>
-    </p>
+    <div className="after-table">
+      {data.items.some((item) => item.statusCode !== undefined) ? <Legend t={t} /> : null}
+      <p className="total">
+        {t.totalDocuments}
+        <strong>{format.integer(data.items.length)}</strong>
+      </p>
+    </div>
   </>
+);
+
+/** Printed when a row carries a code, so that a reader never has to know the scheme. */
+const Legend = ({ t }: { t: TransmittalMessages }): ReactElement => (
+  <dl className="legend">
+    <dt>{t.legend}</dt>
+    {REVIEW_CODES.map((code) => (
+      <div key={code}>
+        <Token>{code}</Token>
+        <dd>{t.reviewCodes[code]}</dd>
+      </div>
+    ))}
+  </dl>
 );
 
 const SignatureBlock = ({
