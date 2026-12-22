@@ -9,6 +9,8 @@ const storage = {
   S3_SECRET_ACCESS_KEY: 'test-secret-value',
   // The browser-session settings are mandatory outside `local` too (ADR-0011).
   ...authTestEnvironment,
+  S3_UPLOAD_ACCESS_KEY_ID: 'upload-key-id',
+  S3_UPLOAD_SECRET_ACCESS_KEY: 'upload-secret-value',
 } as const;
 
 const base = { DATABASE_URL: 'postgres://pm_app:pw@localhost:5432/pm' } as const;

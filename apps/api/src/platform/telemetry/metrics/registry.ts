@@ -159,6 +159,12 @@ export const METRIC_REGISTRY = {
     description: 'Rate-limit rejections by route class',
     attributes: ['pm.route.class'],
   },
+  'pm.attachments.orphan_sweep.objects': {
+    kind: 'counter',
+    unit: '{object}',
+    description: 'Orphaned upload objects, by what the sweep did with them',
+    attributes: ['pm.sweep.outcome'],
+  },
   'pm.auth.failures': {
     kind: 'counter',
     unit: '{attempt}',

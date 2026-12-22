@@ -99,6 +99,8 @@ const boot = (databaseUrl: string, profile: 'local' | 'demo') =>
       ...authTestEnvironment,
       SESSION_KEY_PROVIDER: 'local',
       SESSION_VALKEY_URL: sessionValkey.url,
+      S3_UPLOAD_ACCESS_KEY_ID: 'upload-key-id',
+      S3_UPLOAD_SECRET_ACCESS_KEY: 'upload-secret-value',
     }),
   );
 

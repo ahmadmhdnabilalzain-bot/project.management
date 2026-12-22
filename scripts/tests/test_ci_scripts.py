@@ -431,16 +431,17 @@ class RepositoryRuleTests(unittest.TestCase):
         for name, body in targets.items():
             dockerfile = re.search(r'dockerfile\s*=\s*"([^"]+)"', body).group(1)
             stage = None
-            for line in (ROOT / dockerfile).read_text(encoding="utf-8").splitlines():
+            source = (ROOT / dockerfile).read_text(encoding="utf-8").replace("\\\n", " ")
+            for line in source.splitlines():
                 if line.startswith("FROM "):
                     words = line.split()
                     stage = words[-1] if words[-2].upper() == "AS" else None
-                elif re.match(r"RUN .*\b(apk upgrade|apt-get (dist-)?upgrade)\b", line):
+                elif re.match(r"RUN .*\b(apk upgrade|apt-get (dist-)?upgrade|dnf\b.* upgrade)\b", line):
                     upgraded.append(name)
                     with self.subTest(target=name):
                         self.assertIsNotNone(stage, f"{dockerfile}: name the stage that upgrades packages")
                         self.assertIn(f'no-cache-filter = ["{stage}"]', body)
-        self.assertEqual(sorted(upgraded), ["auth-edge", "web"])
+        self.assertEqual(sorted(upgraded), ["auth-edge", "keycloak", "web"])
 
     def test_every_dockerfile_is_built_and_scanned(self):
         bake = (ROOT / "scripts" / "ci" / "docker-bake.hcl").read_text(encoding="utf-8")

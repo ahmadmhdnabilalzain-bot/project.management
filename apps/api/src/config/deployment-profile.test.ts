@@ -10,6 +10,8 @@ const storageEnvironment = {
   S3_SECRET_ACCESS_KEY: 'test-secret-value',
   // The browser-session settings are mandatory outside `local` too (ADR-0011).
   ...authTestEnvironment,
+  S3_UPLOAD_ACCESS_KEY_ID: 'upload-key-id',
+  S3_UPLOAD_SECRET_ACCESS_KEY: 'upload-secret-value',
 } as const;
 
 function captureError(environment: Record<string, string | undefined>): ConfigValidationError {
@@ -105,6 +107,8 @@ describe('SECURITY_LOG_CLIENT_IP', () => {
     S3_ACCESS_KEY_ID: 'k',
     S3_SECRET_ACCESS_KEY: 's',
     ...authTestEnvironment,
+    S3_UPLOAD_ACCESS_KEY_ID: 'u',
+    S3_UPLOAD_SECRET_ACCESS_KEY: 'v',
   };
 
   it('defaults to true in production and false in local and demo', () => {

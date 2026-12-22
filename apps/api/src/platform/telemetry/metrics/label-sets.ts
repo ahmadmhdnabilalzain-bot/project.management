@@ -34,6 +34,8 @@ export const CONSUMER_FAILURE_REASONS = [
 /** `pm.reason` accepts exactly the failure reasons plus the two relay pause reasons (T14). */
 export const PM_REASONS = [...CONSUMER_FAILURE_REASONS, ...RELAY_PAUSE_REASONS] as const;
 export const CONSUMER_OUTCOMES = ['applied', 'duplicate', 'skipped_stale', 'tenant_gone'] as const;
+/** What the orphan sweep did, or in a dry run would do, with an object it did not keep. */
+export const SWEEP_OUTCOMES = ['deleted', 'would_delete', 'failed'] as const;
 export const QUEUE_STATES = ['wait', 'active', 'delayed', 'failed'] as const;
 export const HTTP_METHODS = [
   'GET',
@@ -82,6 +84,7 @@ export const CLOSED_VALUES = {
   'pm.reason': PM_REASONS,
   'pm.outcome': CONSUMER_OUTCOMES,
   'pm.state': QUEUE_STATES,
+  'pm.sweep.outcome': SWEEP_OUTCOMES,
   'db.system.name': ['postgresql'],
   'db.operation.name': DB_OPERATIONS,
 } as const satisfies Record<string, readonly string[]>;

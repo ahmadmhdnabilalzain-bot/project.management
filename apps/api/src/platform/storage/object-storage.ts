@@ -62,7 +62,23 @@ export interface ObjectDigest {
   readonly sha256: string;
 }
 
+export interface ListInput {
+  readonly prefix: string;
+  /** Returns only keys that sort after this one. */
+  readonly startAfter?: string | undefined;
+  readonly limit: number;
+}
+
+export interface ObjectListing {
+  /** In key order. */
+  readonly objects: readonly { readonly key: string; readonly lastModified: Date }[];
+  /** True when more keys under the prefix follow these. */
+  readonly truncated: boolean;
+}
+
 export abstract class ObjectStorage {
+  /** For housekeeping only: at most `limit` (never more than 1,000) keys under `prefix`. */
+  abstract list(input: ListInput): Promise<ObjectListing>;
   abstract presignPut(input: PresignPutInput): Promise<PresignedRequest>;
   abstract presignGet(input: PresignGetInput): Promise<PresignedRequest>;
   /** `undefined` when the object does not exist. Any other failure throws {@link ObjectStorageError}. */

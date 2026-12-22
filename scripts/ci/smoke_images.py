@@ -458,6 +458,7 @@ def smoke(stack: Stack, images: argparse.Namespace) -> list[str]:
         "keycloak_admin",
         "demo_user",
         "s3",
+        "s3_upload",
         "reporting",
         "oidc_client",
         "ip_pepper",
@@ -578,6 +579,8 @@ def smoke(stack: Stack, images: argparse.Namespace) -> list[str]:
         "SESSION_KEY_PROVIDER": "local",
         "SESSION_LOCAL_KEK": base64.b64encode(secrets.token_bytes(32)).decode("ascii"),
         "AUTH_IP_PEPPER": password["ip_pepper"],
+        "S3_UPLOAD_ACCESS_KEY_ID": "smoke-upload",
+        "S3_UPLOAD_SECRET_ACCESS_KEY": password["s3_upload"],
     }
     # Two layers: the configuration guard knows the owner by name; the start-up guard asks the
     # catalog, so it also catches a harmless-looking login that inherits the owner.

@@ -21,6 +21,8 @@ const productionBase = {
   S3_SECRET_ACCESS_KEY: 'test-secret-value',
   // The browser-session settings are mandatory outside `local` too (ADR-0011).
   ...authTestEnvironment,
+  S3_UPLOAD_ACCESS_KEY_ID: 'upload-key-id',
+  S3_UPLOAD_SECRET_ACCESS_KEY: 'upload-secret-value',
 } as const;
 
 function issuesOf(environment: Record<string, string | undefined>) {
@@ -55,6 +57,8 @@ describe('key provider configuration', () => {
         S3_BUCKET: 'b',
         S3_ACCESS_KEY_ID: 'i',
         S3_SECRET_ACCESS_KEY: 's',
+        S3_UPLOAD_ACCESS_KEY_ID: 'upload-key-id',
+        S3_UPLOAD_SECRET_ACCESS_KEY: 'upload-secret-value',
         CRYPTO_KEY_PROVIDER: 'development',
         CRYPTO_DEV_ROOT_KEY: ROOT_KEY,
       });
@@ -85,6 +89,8 @@ describe('key provider configuration', () => {
       S3_BUCKET: 'b',
       S3_ACCESS_KEY_ID: 'i',
       S3_SECRET_ACCESS_KEY: 's',
+      S3_UPLOAD_ACCESS_KEY_ID: 'upload-key-id',
+      S3_UPLOAD_SECRET_ACCESS_KEY: 'upload-secret-value',
       TELEMETRY_MODE: 'off',
       CRYPTO_KEY_PROVIDER: 'development',
       CRYPTO_DEV_ROOT_KEY: ROOT_KEY,
