@@ -71,6 +71,7 @@ import json
 import re
 import sys
 import unicodedata
+from collections.abc import Callable
 from dataclasses import dataclass
 from fractions import Fraction
 from pathlib import Path
@@ -2670,8 +2671,22 @@ def _permissions_of(persona: dict) -> set[str]:
     return set(baseline).union(*(grants.get(role, frozenset()) for role in roles))
 
 
+# Stamp application kind -> (purpose of the stamp definition, submittal field naming who applies it, permission it needs).
+STAMP_KINDS = {
+    "submission": ("submission", "contractor_company", "submittal:submit"),
+    "forwarding": ("review", "contractor_company", "submittal:check"),
+    "review": ("review", "reviewer_company", "submittal:review"),
+}
+# Automatic trigger of a submittal hand-off -> (purpose, stamp kind of the same moment, sender field, recipient field).
+HANDOFFS = {
+    "submit": ("for_approval", "submission", "contractor_company", "reviewer_company"),
+    "forward": ("for_approval", "forwarding", "contractor_company", "reviewer_company"),
+    "return": ("for_information", "review", "reviewer_company", "contractor_company"),
+}
+
+
 def check_document_exchange(doc: dict) -> list[Finding]:
-    """U-43 and U-47: stamps and transmittals that fit their submittals, companies and signatories."""
+    """U-43 and U-47: stamps and transmittals that fit their submittals, companies, signatories and dates."""
     base = "$.provisional_document_exchange"
     section = _prov(doc, "provisional_document_exchange")
     if not section:
@@ -2682,9 +2697,15 @@ def check_document_exchange(doc: dict) -> list[Finding]:
         if not condition:
             out.append(Finding("PROV-EXCHANGE", f"{base}.{path}", message))
 
+    applied = _check_stamps(doc, section, need)
+    _check_transmittals(doc, section, applied, need)
+    return out
+
+
+def _check_stamps(doc: dict, section: dict, need: Callable[[bool, str, str], None]) -> dict[tuple[str, str], int]:
+    """Check stamps and their applications; return the day of each (submittal, kind) applied."""
     companies, personas = _companies(doc), _personas(doc)
     submittals = {s["id"]: s for s in _items(doc, "submittals")}
-    documents = {d["id"]: d for d in _items(doc, "documents")}
     stamps = {s["id"]: s for s in section["stamps"]}
     active: set[tuple[str, str]] = set()
     for i, stamp in enumerate(section["stamps"]):
@@ -2706,23 +2727,45 @@ def check_document_exchange(doc: dict) -> list[Finding]:
         if stamp is None or submittal is None:
             need(False, path, "names an unknown stamp or submittal")
             continue
-        review = stamp["purpose"] == "review"
+        kind, letter, day = application["kind"], application["outcome_letter"], application["day"]
+        purpose, company_field, permission = STAMP_KINDS[kind]
+        signer = personas.get(application["applied_by"])
         need(stamp["status"] == "active" and application["applied_by"] in stamp["signatories"], path, "a signatory applies an active stamp")
+        need(bool(signer) and permission in _permissions_of(signer), f"{path}.applied_by", f"needs {permission} for a {kind} stamp")
+        need(stamp["purpose"] == purpose and stamp["company"] == submittal[company_field], f"{path}.stamp",
+             f"a {kind} stamp is the {purpose} stamp of the {company_field.replace('_', ' ')}")
         need(application["revision"] == submittal["revision"], f"{path}.revision", "is the submittal's revision")
-        need(stamp["company"] == submittal["reviewer_company" if review else "contractor_company"], f"{path}.stamp",
-             "the contractor stamps the submission and the reviewer stamps the review")
-        need(application["outcome_letter"] == (submittal["review_code"] if review else None), f"{path}.outcome_letter",
-             "a review stamp carries the review code, a submission stamp none")
-        if not review:
-            need(application["day"] == submittal["submitted_day"], f"{path}.day", "is the day of submission")
-        applied[(application["submittal"], stamp["purpose"])] = application["day"]
+        if kind == "submission":
+            need(letter is None and day == submittal["submitted_day"], path, "carries no code and is applied on the day of submission")
+        elif kind == "forwarding":
+            need(letter in ("A", "B"), f"{path}.outcome_letter", "only a forward outcome (A or B) is stamped")
+        else:
+            need(letter == submittal["review_code"], f"{path}.outcome_letter", "a review stamp carries the review code")
+        need(submittal["submitted_day"] <= day <= 0, f"{path}.day", "is after the submission and not in the future")
+        applied[(application["submittal"], kind)] = day
 
+    for target, kind in list(applied):
+        if submittals[target]["subcontractor_company"] and kind in ("submission", "review"):
+            forwarded = applied.get((target, "forwarding"))
+            need(forwarded is not None, "stamp_applications", f"{target} has a subcontractor and needs a forwarding stamp")
+            need(kind != "review" or forwarded is None or forwarded <= applied[(target, kind)], "stamp_applications",
+                 "the review comes after the forward")
+    return applied
+
+
+def _check_transmittals(doc: dict, section: dict, applied: dict[tuple[str, str], int], need: Callable[[bool, str, str], None]) -> None:
+    companies, personas = _companies(doc), _personas(doc)
+    submittals = {s["id"]: s for s in _items(doc, "submittals")}
+    documents = {d["id"]: d for d in _items(doc, "documents")}
     refs: set[str] = set()
     sent: set[tuple[str, str]] = set()
     for i, transmittal in enumerate(section["transmittals"]):
         path = f"transmittals[{i}]"
-        ref, origin, trigger = transmittal["ref"], transmittal["origin"], transmittal["trigger"]
+        ref, origin, trigger, day = (transmittal[k] for k in ("ref", "origin", "trigger", "issued_day"))
         need(bool(re.fullmatch(r"TMT-[A-Z]{2}-\d{4}", ref)) and ref not in refs, f"{path}.ref", "is a unique TMT-XX-0000 number")
+        need(all((other["issued_day"] - day) * (other["ref"] > ref) >= 0 for other in section["transmittals"]), f"{path}.ref",
+             "numbers follow the issue date")
+        need(day <= 0, f"{path}.issued_day", "is not in the future")
         refs.add(ref)
         source, targets = transmittal["from_company"], transmittal["to_companies"]
         for company in (source, *targets):
@@ -2733,30 +2776,38 @@ def check_document_exchange(doc: dict) -> list[Finding]:
                  "the system issues an automatic transmittal for one trigger to one recipient")
         else:
             sender = personas.get(transmittal["issued_by"] or "")
-            need(trigger is None and bool(sender) and sender["company"] == source and "transmittal:create" in _permissions_of(sender), path,
-                 "a person of the sender who holds transmittal:create issues it, with no trigger")
+            need(trigger is None and bool(sender) and sender["company"] == source
+                 and {"transmittal:create", "transmittal:send"} <= _permissions_of(sender), path,
+                 "a person of the sender who holds transmittal:create and transmittal:send issues it, with no trigger")
+        if trigger == "issue_for_construction":
+            need(transmittal["purpose"] == "for_construction", f"{path}.purpose", "is for_construction")
         for item in transmittal["items"]:
             collection, _, target = item["record"].partition(":")
             if collection == "documents" and target in documents:
-                need(item["revision"] == documents[target]["revision"], f"{path}.items", f"{target} is at another revision")
-                need(trigger != "issue_for_construction" or (documents[target]["kind"], documents[target]["status"]) == ("drawing", "published"),
-                     f"{path}.items", "only a published drawing is issued for construction")
+                document = documents[target]
+                need(item["revision"] == document["revision"], f"{path}.items", f"{target} is at another revision")
+                need(day >= document["issued_day"], f"{path}.issued_day", f"{target} was not yet issued")
+                if trigger == "issue_for_construction":
+                    need((document["kind"], document["status"]) == ("drawing", "published"), f"{path}.items",
+                         "only a published drawing is issued for construction")
+                    need(document["owner_company"] == source, f"{path}.from_company", "its owner issues it for construction")
                 continue
             submittal = submittals.get(target) if collection == "submittals" else None
             if submittal is None:
                 need(False, f"{path}.items", f"unknown item {item['record']}")
                 continue
             need(item["revision"] == str(submittal["revision"]), f"{path}.items", f"{target} is at another revision")
-            if trigger in ("submit", "return"):
-                ends = (submittal["contractor_company"], submittal["reviewer_company"])
-                purpose = "submission" if trigger == "submit" else "review"
-                need((source, targets[0]) == (ends if trigger == "submit" else ends[::-1]), path,
+            if trigger in HANDOFFS:
+                purpose, kind, from_field, to_field = HANDOFFS[trigger]
+                need(transmittal["purpose"] == purpose, f"{path}.purpose", f"a {trigger} is {purpose}")
+                need((source, targets) == (submittal[from_field], [submittal[to_field]]), path,
                      "goes between the submitting company and the reviewer")
-                need(applied.get((target, purpose)) == transmittal["issued_day"], f"{path}.issued_day", f"is the day of the {purpose} stamp")
-                sent.add((target, purpose))
-    need(set(applied) <= sent, "transmittals", "every stamped hand-off has its automatic transmittal")
-    return out
-
+                need(applied.get((target, kind)) == day, f"{path}.issued_day", f"is the day of the {kind} stamp")
+                sent.add((target, kind))
+    for target, kind in applied:
+        # With a subcontractor the submit opens the contractor's own step, so the forward is the first hand-off.
+        if kind != "submission" or not submittals[target]["subcontractor_company"]:
+            need((target, kind) in sent, "transmittals", f"every stamped hand-off has its transmittal ({target}, {kind})")
 
 PROVISIONAL_RULES = (check_prov_names, check_prov_org, check_prov_docs, check_prov_approvals, check_prov_tender,
                      check_prov_variations, check_prov_assistant, *WAVE1_RULES,

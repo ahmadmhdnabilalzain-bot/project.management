@@ -3796,9 +3796,6 @@
               "purpose": {
                 "enum": ["submission", "review"]
               },
-              "name": {
-                "$ref": "#/$defs/text"
-              },
               "status": {
                 "enum": ["draft", "active", "revoked"]
               },
@@ -3808,9 +3805,15 @@
                   "$ref": "#/$defs/id"
                 },
                 "minItems": 1
+              },
+              "name_en": {
+                "$ref": "#/$defs/text"
+              },
+              "name_ar": {
+                "$ref": "#/$defs/text"
               }
             },
-            "required": ["id", "company", "purpose", "name", "status", "signatories"],
+            "required": ["id", "company", "purpose", "status", "signatories", "name_en", "name_ar"],
             "additionalProperties": false
           },
           "minItems": 1
@@ -3841,6 +3844,9 @@
               },
               "outcome_letter": {
                 "enum": ["A", "B", "C", "D", null]
+              },
+              "kind": {
+                "enum": ["submission", "forwarding", "review"]
               }
             },
             "required": [
@@ -3850,7 +3856,8 @@
               "revision",
               "applied_by",
               "day",
-              "outcome_letter"
+              "outcome_letter",
+              "kind"
             ],
             "additionalProperties": false
           },
