@@ -16,6 +16,7 @@ export {
   canonicalStatementBytes,
   hashStatement,
   parseStatement,
+  recordSubjectIssues,
   safeParseStatement,
   statementSchema,
   type Attachment,

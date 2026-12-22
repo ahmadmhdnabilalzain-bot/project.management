@@ -76,6 +76,7 @@ export {
   grtSignatureSupersession,
   grtSignedSubject,
 } from '../../../modules/signatures/signature-evidence.schema.js';
+export { prvSignatureDetail } from '../../../modules/signatures/signature-detail.schema.js';
 export { recordPartyGrant } from '../../grants/record-party-grant.schema.js';
 export { blockers, blockerUpdates } from './blockers.js';
 export * from '../../../modules/platform/workflow/persistence/schema/index.js';

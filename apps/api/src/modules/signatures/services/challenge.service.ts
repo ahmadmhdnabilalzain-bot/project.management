@@ -4,6 +4,7 @@ import type { PinoLogger } from 'nestjs-pino';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { type Signer, subjectDigest } from '../domain/commit-checks.js';
+import { assertCanBeSigned } from '../domain/signable-record-limits.js';
 import type { SignableRecord } from '../ports.js';
 import { insertChallenge } from '../signature-challenge.repository.js';
 import { SignatureRefusedError } from '../signature.errors.js';
@@ -52,6 +53,7 @@ export class ChallengeService {
     request: ChallengeRequest,
   ): Promise<IssuedChallenge> {
     const record = await this.signable(tx, scope, request);
+    assertCanBeSigned(record);
     const intent = latestIntentText(request.intentCode);
 
     const challengeId = randomUUID();

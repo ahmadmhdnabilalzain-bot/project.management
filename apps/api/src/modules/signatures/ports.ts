@@ -60,7 +60,7 @@ export interface Authentication {
   readonly acr: string;
   readonly amr: readonly string[];
   /** The audit event of the step-up, when there was one. */
-  readonly stepupRef: string | null;
+  readonly eventId: string | null;
 }
 
 export interface StepUpPort {

@@ -83,24 +83,8 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'grt_signature_challenge.sid_hash': { notFreeText: 'A hash the server computes.' },
   'grt_signature_challenge.subject_sha256': { notFreeText: 'A hash the server computes.' },
   'grt_signature_event.acr': { notFreeText: 'A closed list (CHECK constraint).' },
-  'grt_signature_event.app_version': {
-    notFreeText: 'Derived by the server from the request, never typed by a person.',
-  },
-  'grt_signature_event.channel': { notFreeText: 'A closed list (CHECK constraint).' },
-  'grt_signature_event.columns_hmac': { notFreeText: 'A hash the server computes.' },
   'grt_signature_event.evidence_sha256': { notFreeText: 'A hash the server computes.' },
-  'grt_signature_event.idp_issuer': {
-    notFreeText: 'Set by the server from the session, its seat or its key.',
-  },
-  'grt_signature_event.idp_sub': {
-    notFreeText: 'Set by the server from the session, its seat or its key.',
-  },
-  'grt_signature_event.install_id_hmac': { notFreeText: 'A hash the server computes.' },
   'grt_signature_event.intent_code': { notFreeText: 'An intent code from the registry in code.' },
-  'grt_signature_event.ip_trunc': {
-    notFreeText: 'Derived by the server from the request, never typed by a person.',
-  },
-  'grt_signature_event.issuer_class': { notFreeText: 'A closed list (CHECK constraint).' },
   'grt_signature_event.kind': { notFreeText: 'A closed list (CHECK constraint).' },
   'grt_signature_event.level': { notFreeText: 'A closed list (CHECK constraint).' },
   'grt_signature_event.mark_kind': { notFreeText: 'A closed list (CHECK constraint).' },
@@ -113,14 +97,7 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'grt_signature_event.seal_kid': {
     notFreeText: 'Set by the server from the session, its seat or its key.',
   },
-  'grt_signature_event.sid_hash': { notFreeText: 'A hash the server computes.' },
   'grt_signature_event.statement_sha256': { notFreeText: 'A hash the server computes.' },
-  'grt_signature_event.stepup_ref': {
-    notFreeText: 'Set by the server from the session, its seat or its key.',
-  },
-  'grt_signature_event.ua_class': {
-    notFreeText: 'Derived by the server from the request, never typed by a person.',
-  },
   'grt_signature_supersession.record_type': {
     notFreeText: 'A record type a module registered in code.',
   },

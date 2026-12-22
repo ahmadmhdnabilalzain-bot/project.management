@@ -1,7 +1,33 @@
 import { randomUUID } from 'node:crypto';
+import { hashChannelFields, parseEnvelope, verifySignature } from '@pm/signature-core';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { listSignatures } from '../src/modules/signatures/signature-read.repository.js';
+import {
+  channelFieldsOf,
+  storedColumnBytes,
+} from '../src/modules/signatures/domain/evidence-bytes.js';
+import {
+  grtSignatureEvent,
+  grtSignedSubject,
+} from '../src/modules/signatures/signature-evidence.schema.js';
+import { prvSignatureDetail } from '../src/modules/signatures/signature-detail.schema.js';
+import {
+  listSignatures,
+  loadSignatureDetail,
+  loadSignatureEvidence,
+} from '../src/modules/signatures/signature-read.repository.js';
+import { DevelopmentKeyPort } from '../src/platform/crypto/development-key-port.js';
+import { DrizzlePersonDataKeyStore } from '../src/platform/crypto/person-data-key-store.js';
+import { PersonDataKeys } from '../src/platform/crypto/person-data-keys.js';
+import { createCapturingLogger } from './support/capturing-logger.js';
+import {
+  buildEvidence,
+  createSealKey,
+  type Evidence,
+  type EvidenceOptions,
+  HMAC_KEY,
+  storeEvidence,
+} from './support/signature-evidence.js';
 import {
   actor,
   type ActorContext,
@@ -14,19 +40,13 @@ import {
 } from './support/workflow-harness.js';
 import { startWorkflowPostgres, type WorkflowPostgres } from './support/workflow-postgres.js';
 
-/** The GRT evidence tables of a signature: who sees a row, and that no row ever changes. */
+/** What the database itself refuses about signature evidence, and what it lets be proven. */
 let postgres: WorkflowPostgres;
 let harness: Harness;
 
-const RECORD_TYPE = 'submittal';
+const key = createSealKey('kid-1');
 const hex = 'a'.repeat(64);
-const TABLES = [
-  'grt_signature_challenge',
-  'grt_signed_subject',
-  'grt_signature_event',
-  'grt_signature_supersession',
-] as const;
-const EVIDENCE = TABLES.slice(1);
+const RECORD_TYPE = 'submittal';
 
 beforeAll(async () => {
   postgres = await startWorkflowPostgres();
@@ -34,8 +54,8 @@ beforeAll(async () => {
   harness = createHarness(postgres);
   await postgres.adminPool.query(
     `insert into signature_key (tenant_id, purpose, epoch, kid, alg, public_key, provider_ref)
-     values ($1, 'signature.seal', 1, 'kid-1', 'EdDSA', repeat('a', 43), 'development')`,
-    [IDS.tenantA],
+     values ($1, 'signature.seal', 1, $2, 'EdDSA', $3, 'development')`,
+    [IDS.tenantA, key.kid, key.publicKeyX],
   );
 });
 
@@ -43,65 +63,68 @@ afterAll(async () => {
   await postgres.stop();
 });
 
-/** A record the contractor and the consultant hold, and not the client. */
+/** A record the consultant and the contractor both hold. */
 async function newRecord(): Promise<string> {
-  const id = randomUUID();
-  await grant(postgres, RECORD_TYPE, id, IDS.orgContractor);
-  await grant(postgres, RECORD_TYPE, id, IDS.orgConsultant);
-  return id;
+  const recordId = randomUUID();
+  await grant(postgres, RECORD_TYPE, recordId, IDS.orgConsultant);
+  await grant(postgres, RECORD_TYPE, recordId, IDS.orgContractor);
+  return recordId;
 }
 
-interface Signed {
-  readonly recordId: string;
-  readonly subjectId: string;
-  readonly eventId: string;
+async function sign(
+  options: Omit<EvidenceOptions, 'key'>,
+  who: ActorContext = actor.reviewer,
+): Promise<Evidence> {
+  const evidence = await buildEvidence({ key, ...options });
+  await inScope(harness, who, (tx) => storeEvidence(tx, evidence));
+  return evidence;
 }
 
-async function insertSignature(
-  recordId: string,
-  options: {
-    prev?: string | null;
-    evidence?: string;
-    subjectId?: string;
-    signerOrg?: string;
-    kid?: string;
-  } = {},
-): Promise<Signed> {
-  const subjectId = options.subjectId ?? randomUUID();
-  const eventId = randomUUID();
-  await inScope(harness, actor.reviewer, async (tx) => {
-    if (options.subjectId === undefined) {
-      await tx.execute(sql`insert into grt_signed_subject
-        (id, tenant_id, project_id, record_type, record_id, record_version,
-         snapshot_schema_version, snapshot, snapshot_sha256, attachment_manifest)
-        values (${subjectId}, ${IDS.tenantA}, ${IDS.projectA1}, ${RECORD_TYPE}, ${recordId},
-          1, 1, '\x01'::bytea, ${hex}, '[]')`);
-    }
-    await tx.execute(sql`insert into grt_signature_event
-      (id, tenant_id, project_id, kind, level, subject_id, record_type, record_id,
-       signer_user_id, signer_org_id, role_key, idp_issuer, idp_sub, intent_code, intent_version,
-       statement_json, statement_sha256, signed_at, auth_time, acr, issuer_class, channel,
-       ua_class, sid_hash, signer_snapshot_enc, mark_kind, prev_evidence_sha256, evidence_sha256,
-       seal_kid, seal_signature, challenge_id, columns_hmac)
-      values (${eventId}, ${IDS.tenantA}, ${IDS.projectA1}, 'signature', 'basic', ${subjectId},
-        ${RECORD_TYPE}, ${recordId}, ${IDS.userReviewer}, ${options.signerOrg ?? IDS.orgConsultant}, 'resident_engineer',
-        'https://id.example', 'sub-1', 'approve_record', 1, '\x01'::bytea, ${hex}, now(), now(),
-        'pm-password', 'platform', 'web_bff', 'other', ${hex}, '\x01'::bytea, 'none',
-        ${options.prev ?? null}, ${options.evidence ?? hex}, ${options.kid ?? 'kid-1'}, '\x01'::bytea,
-        ${randomUUID()}, '{}')`);
+const signedOnce = async () => sign({ recordId: await newRecord() });
+
+/** The database error behind a failed statement, or an empty string when it succeeded. */
+async function refusal(run: Promise<unknown>): Promise<string> {
+  try {
+    await run;
+    return '';
+  } catch (error) {
+    const cause = (error as { cause?: unknown }).cause ?? error;
+    return (cause as Error).message;
+  }
+}
+
+const count = (who: ActorContext, table: string, recordId: string) =>
+  inScope(harness, who, async (tx) => {
+    const result = await tx.execute<{ n: number }>(
+      sql`select count(*)::int as n from ${sql.identifier(table)} where record_id = ${recordId}`,
+    );
+    return result.rows[0]?.n;
   });
-  return { recordId, subjectId, eventId };
-}
 
-async function insertChallenge(recordId: string, orgId: string = IDS.orgConsultant) {
+const supersede = (who: ActorContext, recordId: string, eventId: string, byEventId: string) =>
+  inScope(harness, who, (tx) =>
+    tx.execute(sql`insert into grt_signature_supersession
+      (id, tenant_id, project_id, signature_event_id, record_type, record_id,
+       superseded_by_event_id, at)
+      values (${randomUUID()}, ${IDS.tenantA}, ${IDS.projectA1}, ${eventId}, ${RECORD_TYPE},
+        ${recordId}, ${byEventId}, '2001-01-01T00:00:00Z')`),
+  );
+
+async function askChallenge(
+  recordId: string,
+  change: { orgId?: string; sid?: string; expiresIn?: string; createdAt?: string } = {},
+) {
   const id = randomUUID();
   await inScope(harness, actor.reviewer, (tx) =>
     tx.execute(sql`insert into grt_signature_challenge
       (id, tenant_id, project_id, record_type, record_id, user_id, org_id, sid_hash,
-       expected_version, subject_sha256, context, intent_code, intent_version, expires_at)
+       expected_version, subject_sha256, context, intent_code, intent_version, expires_at,
+       created_at)
       values (${id}, ${IDS.tenantA}, ${IDS.projectA1}, ${RECORD_TYPE}, ${recordId},
-        ${IDS.userReviewer}, ${orgId}, ${hex}, 1, ${hex}, '{}', 'approve_record', 1,
-        now() + interval '5 minutes')`),
+        ${IDS.userReviewer}, ${change.orgId ?? IDS.orgConsultant}, ${change.sid ?? hex}, 1,
+        ${hex}, '{}', 'approve_record', 1,
+        clock_timestamp() + ${change.expiresIn ?? '5 minutes'}::interval,
+        ${change.createdAt ?? '2001-01-01T00:00:00Z'})`),
   );
   return id;
 }
@@ -116,131 +139,231 @@ const consume = (who: ActorContext, id: string) =>
     return result.rowCount;
   });
 
-const count = (who: ActorContext, table: string, recordId: string) =>
-  inScope(harness, who, async (tx) => {
-    const result = await tx.execute(
-      sql`select count(*)::int as n from ${sql.identifier(table)} where record_id = ${recordId}`,
+const EVIDENCE_TABLES = [
+  'grt_signed_subject',
+  'grt_signature_event',
+  'grt_signature_supersession',
+  'prv_signature_detail',
+] as const;
+
+describe('a stored signature', () => {
+  it('can be verified from the database alone, chain and private columns included', async () => {
+    const recordId = await newRecord();
+    const first = await sign({ recordId });
+    const second = await sign({ recordId, previous: first.evidenceSha256 });
+
+    const read = await inScope(harness, actor.reviewer, async (tx) => ({
+      first: await loadSignatureEvidence(tx, first.eventId),
+      second: await loadSignatureEvidence(tx, second.eventId),
+      detail: await loadSignatureDetail(tx, second.eventId),
+    }));
+    if (!read.first || !read.second || !read.detail) throw new Error('evidence not found');
+
+    const json = (bytes: Buffer) => JSON.parse(bytes.toString('utf8')) as unknown;
+    const input = {
+      statement: json(read.second.statement),
+      statementSha256: read.second.statementSha256,
+      envelope: json(read.second.envelope),
+      evidenceSha256: read.second.evidenceSha256,
+      sealSignature: read.second.sealSignature,
+      requirement: { levelMin: 'basic', acrMin: 'pm-password' },
+      lifecycle: { revokedAt: null, supersededBySignatureId: null },
+      columns: {
+        status: 'ok',
+        value: { hmacKey: HMAC_KEY, storedBytes: storedColumnBytes(read.detail) },
+      },
+      key: {
+        status: 'ok',
+        value: {
+          kid: key.kid,
+          publicKey: key.jwk,
+          status: 'active',
+          retiredAt: null,
+          compromisedAt: null,
+        },
+      },
+      chain: { status: 'ok', value: [{ envelope: json(read.first.envelope) }] },
+      subjectSnapshot: { status: 'ok', value: read.detail.snapshot },
+      attachments: { status: 'ok', value: { blobSha256: {}, currentDocumentVersionIds: [] } },
+      anchor: { status: 'ok', value: 'match' },
+      rendition: { status: 'ok', value: null },
+      verifiedAt: new Date().toISOString(),
+    } as const;
+
+    expect(verifySignature(input)).toMatchObject({ verdict: 'valid', findings: [] });
+    expect(parseEnvelope(input.envelope).channelSha256).toBe(
+      hashChannelFields(channelFieldsOf(read.detail)),
     );
-    return (result.rows[0] as { n: number }).n;
+
+    const altered = Buffer.from(read.detail.snapshot);
+    altered[0] = (altered[0] ?? 0) ^ 1;
+    expect(
+      verifySignature({ ...input, subjectSnapshot: { status: 'ok', value: altered } }).verdict,
+    ).toBe('invalid');
+    const changed = Buffer.from(read.second.statement);
+    changed[changed.indexOf('SUB-0012')] = 'X'.charCodeAt(0);
+    expect(verifySignature({ ...input, statement: json(changed) }).verdict).toBe('invalid');
   });
 
-/** The database error behind a failed statement. */
-async function refusal(work: Promise<unknown>): Promise<string> {
-  try {
-    await work;
-  } catch (error) {
-    let cause = error as Error;
-    while (cause.cause instanceof Error) cause = cause.cause;
-    return cause.message;
-  }
-  throw new Error('expected the database to refuse');
-}
+  it('keeps its column checks after the data key that made them is rotated', async () => {
+    const keys = new PersonDataKeys(
+      new DevelopmentKeyPort(new Uint8Array(32).fill(5)),
+      new DrizzlePersonDataKeyStore(),
+      createCapturingLogger().logger,
+    );
+    const made = await harness.database.withTenant(IDS.tenantA, (tx) =>
+      keys.forSubject(tx, IDS.userReviewer),
+    );
+    const signature = await sign({ recordId: await newRecord(), hmac: made });
+    await harness.database.withTenant(IDS.tenantA, (tx) => keys.rotate(tx, IDS.userReviewer));
 
-describe('who sees signature evidence', () => {
-  it('shows it to the companies that hold the record and to nobody else', async () => {
-    const { recordId } = await insertSignature(await newRecord());
-    const client = { ...actor.author, organisationId: IDS.orgClient };
-    expect(await count(actor.author, 'grt_signature_event', recordId)).toBe(1);
-    expect(await count(client, 'grt_signature_event', recordId)).toBe(0);
-    expect(await count(client, 'grt_signed_subject', recordId)).toBe(0);
+    const detail = await inScope(harness, actor.reviewer, (tx) =>
+      loadSignatureDetail(tx, signature.eventId),
+    );
+    const again = await harness.database.withTenant(IDS.tenantA, (tx) =>
+      keys.byKeyId(tx, detail?.columnsHmacKeyId ?? '', IDS.userReviewer),
+    );
+    expect(Buffer.from(again.keyMaterial)).toEqual(Buffer.from(made.keyMaterial));
   });
 
-  it('takes no evidence for a record the writer does not hold', async () => {
-    const recordId = randomUUID();
-    await grant(postgres, RECORD_TYPE, recordId, IDS.orgContractor);
-    expect(await refusal(insertSignature(recordId))).toMatch(/row-level security/);
+  it.each([
+    ['another statement than its hash', { statement: Buffer.from('{}') }, 'statement_digest'],
+    ['another envelope than its hash', { envelope: Buffer.from('{}') }, 'evidence_digest|envelope'],
+    ['another key than its envelope names', { sealKid: 'other' }, 'envelope_columns'],
+    [
+      'another predecessor than its envelope names',
+      { previousEvidenceSha256: hex },
+      'envelope_columns|previous',
+    ],
+    ['a level of authentication outside the list', { acr: 'pm-none' }, 'event_acr'],
+    ['a mark without its image hash', { markKind: 'drawn' }, 'mark_digest'],
+    ['an image hash without a mark', { markSha256: hex }, 'mark_digest'],
+    ['a seal of the wrong length', { sealSignature: Buffer.alloc(8) }, 'event_seal'],
+  ] as const)('is refused with %s', async (_name, tamper, constraint) => {
+    const run = sign({ recordId: await newRecord(), tamper });
+    expect(await refusal(run)).toMatch(new RegExp(constraint));
   });
-});
 
-describe('signature evidence never changes', () => {
-  let signed: Signed;
-  beforeAll(async () => {
-    signed = await insertSignature(await newRecord());
-    const next = await insertSignature(signed.recordId, {
-      prev: hex,
-      evidence: 'b'.repeat(64),
-      subjectId: signed.subjectId,
+  it('is not stored without its private detail', async () => {
+    const recordId = await newRecord();
+    const evidence = await buildEvidence({ key, recordId });
+    const run = inScope(harness, actor.reviewer, async (tx) => {
+      await tx.insert(grtSignedSubject).values(evidence.subject);
+      await tx.insert(grtSignatureEvent).values(evidence.event);
     });
-    await inScope(harness, actor.reviewer, (tx) =>
-      tx.execute(sql`insert into grt_signature_supersession
-        (id, tenant_id, project_id, signature_event_id, record_type, record_id,
-         superseded_by_event_id)
-        values (${randomUUID()}, ${IDS.tenantA}, ${IDS.projectA1}, ${signed.eventId},
-          ${RECORD_TYPE}, ${signed.recordId}, ${next.eventId})`),
-    );
-  });
-
-  it.each(EVIDENCE)(
-    'refuses an update, a delete and a truncate of %s, even by its owner',
-    async (table) => {
-      for (const statement of [
-        `update ${table} set record_type = record_type`,
-        `delete from ${table}`,
-        `truncate ${table} cascade`,
-      ]) {
-        expect(await refusal(postgres.adminPool.query(statement)), statement).toMatch(
-          /append-only/,
-        );
-      }
-    },
-  );
-
-  it.each(EVIDENCE)('gives the runtime role no right to change %s', async (table) => {
-    const { rows } = await postgres.adminPool.query<{ may: boolean }>(
-      `select has_table_privilege('pm_app', $1, 'UPDATE, DELETE, TRUNCATE') as may`,
-      [table],
-    );
-    expect(rows[0]?.may).toBe(false);
-  });
-
-  it('lets the runtime role only consume a challenge', async () => {
-    const { rows } = await postgres.adminPool.query<{ column_name: string }>(
-      `select column_name from information_schema.column_privileges
-        where grantee = 'pm_app' and table_name = 'grt_signature_challenge'
-          and privilege_type = 'UPDATE' order by column_name`,
-    );
-    expect(rows.map((row) => row.column_name)).toEqual(['consumed_at', 'consumed_by_event_id']);
+    expect(await refusal(run)).toMatch(/signature_detail_required/);
   });
 });
 
-describe('one chain per record', () => {
-  it('has one first signature, and one signature after each', async () => {
-    const first = await insertSignature(await newRecord());
-    const again = insertSignature(first.recordId, { evidence: 'b'.repeat(64) });
-    expect(await refusal(again)).toMatch(/grt_signature_event_chain_uq/);
-    await insertSignature(first.recordId, { prev: hex, evidence: 'b'.repeat(64) });
-    const fork = insertSignature(first.recordId, { prev: hex, evidence: 'c'.repeat(64) });
-    expect(await refusal(fork)).toMatch(/grt_signature_event_chain_uq/);
+describe('who sees and writes it', () => {
+  it('is seen by the holders of the record and no one else', async () => {
+    const { event } = await signedOnce();
+    const recordId = event.recordId;
+    for (const table of ['grt_signature_event', 'grt_signed_subject']) {
+      expect(await count(actor.reviewer, table, recordId)).toBe(1);
+      expect(await count(actor.author, table, recordId)).toBe(1);
+      expect(await count(actor.client, table, recordId)).toBe(0);
+    }
   });
 
-  it('keeps a signature and its snapshot on the same record', async () => {
-    const { subjectId } = await insertSignature(await newRecord());
-    const other = insertSignature(await newRecord(), { subjectId });
-    expect(await refusal(other)).toMatch(/grt_signature_event_subject_fk/);
+  it('keeps the device, the session, the name and the content to the signer', async () => {
+    const { eventId, event } = await signedOnce();
+    expect(await count(actor.reviewer, 'prv_signature_detail', event.recordId)).toBe(1);
+    expect(await count(actor.author, 'prv_signature_detail', event.recordId)).toBe(0);
+    const theirs = await inScope(harness, actor.author, (tx) => loadSignatureDetail(tx, eventId));
+    expect(theirs).toBeUndefined();
+    const shared = await postgres.adminPool.query<{ column_name: string }>(
+      `select column_name from information_schema.columns
+        where table_name in ('grt_signature_event', 'grt_signed_subject')`,
+    );
+    const names = shared.rows.map((row) => row.column_name);
+    for (const name of [
+      'sid_hash',
+      'ip_trunc',
+      'ip_enc',
+      'geo_enc',
+      'ua_class',
+      'app_version',
+      'channel',
+      'install_id_hmac',
+      'device_time',
+      'signer_snapshot_enc',
+      'snapshot',
+      'idp_sub',
+    ]) {
+      expect(names, name).not.toContain(name);
+    }
   });
-});
 
-describe('the company that writes', () => {
+  it('gives no one a way to add a private detail to another company signature', async () => {
+    const recordId = await newRecord();
+    const mine = await signedOnce();
+    const other = await buildEvidence({ key, recordId });
+    const run = inScope(harness, actor.author, (tx) =>
+      tx.insert(prvSignatureDetail).values({
+        ...other.detail,
+        recordId: mine.event.recordId,
+        signatureEventId: mine.eventId,
+        ownerOrgId: IDS.orgContractor,
+      }),
+    );
+    expect(await refusal(run)).toMatch(/row-level security/);
+  });
+
+  it('cannot be written by a company that holds no grant', async () => {
+    const run = sign({ recordId: await newRecord() }, actor.client);
+    expect(await refusal(run)).toMatch(/row-level security/);
+  });
+
   it('signs and asks only in its own name', async () => {
     const recordId = await newRecord();
-    const event = insertSignature(recordId, { signerOrg: IDS.orgContractor });
+    const event = sign({ recordId, signerOrganisationId: IDS.orgContractor });
     expect(await refusal(event)).toMatch(/row-level security/);
-    const challenge = insertChallenge(recordId, IDS.orgContractor);
+    const challenge = askChallenge(recordId, { orgId: IDS.orgContractor });
     expect(await refusal(challenge)).toMatch(/row-level security/);
+  });
+});
+
+describe('append-only', () => {
+  it.each(EVIDENCE_TABLES)('refuses a change, a delete and a truncate of %s', async (table) => {
+    const recordId = await newRecord();
+    const first = await sign({ recordId });
+    const second = await sign({ recordId, previous: first.evidenceSha256 });
+    await supersede(actor.reviewer, recordId, first.eventId, second.eventId);
+    for (const statement of [
+      `update ${table} set tenant_id = tenant_id`,
+      `delete from ${table}`,
+      `truncate ${table} cascade`,
+    ]) {
+      expect(await refusal(postgres.adminPool.query(statement))).toMatch(/append-only/);
+      const asRuntime = inScope(harness, actor.reviewer, (tx) => tx.execute(sql.raw(statement)));
+      expect(await refusal(asRuntime)).toMatch(/permission denied/);
+    }
+  });
+
+  it('holds in a replication session too: every trigger is enabled always', async () => {
+    const { rows } = await postgres.adminPool.query<{ name: string; enabled: string }>(
+      `select t.tgname as name, t.tgenabled as enabled from pg_trigger t
+         join pg_class c on c.oid = t.tgrelid
+        where not t.tgisinternal and c.relname like any (array['grt\\_sign%', 'prv\\_signature%'])
+          and t.tgname not like 'grt\\_originator%'`,
+    );
+    expect(rows.length).toBeGreaterThanOrEqual(12);
+    expect(rows.filter((row) => row.enabled !== 'A')).toEqual([]);
   });
 });
 
 describe('a challenge', () => {
   it('is private to the company that asked for it', async () => {
     const recordId = await newRecord();
-    const id = await insertChallenge(recordId);
+    const id = await askChallenge(recordId);
     expect(await count(actor.reviewer, 'grt_signature_challenge', recordId)).toBe(1);
     expect(await count(actor.author, 'grt_signature_challenge', recordId)).toBe(0);
     expect(await consume(actor.author, id)).toBe(0);
   });
 
   it('is consumed once and stays consumed', async () => {
-    const id = await insertChallenge(await newRecord());
+    const id = await askChallenge(await newRecord());
     expect(await consume(actor.reviewer, id)).toBe(1);
     expect(await refusal(consume(actor.reviewer, id))).toMatch(/already consumed/);
     const owner = postgres.adminPool.query(
@@ -249,124 +372,189 @@ describe('a challenge', () => {
     );
     expect(await refusal(owner)).toMatch(/already consumed/);
   });
+
+  it('cannot be consumed once it has expired', async () => {
+    const id = await askChallenge(await newRecord(), { expiresIn: '20 milliseconds' });
+    await new Promise((done) => setTimeout(done, 40));
+    expect(await refusal(consume(actor.reviewer, id))).toMatch(/expired/);
+  });
+
+  it('takes its creation time from the database and lasts ten minutes at most', async () => {
+    const long = askChallenge(await newRecord(), { expiresIn: '11 minutes' });
+    expect(await refusal(long)).toMatch(/challenge_lifetime/);
+    const forged = askChallenge(await newRecord(), {
+      expiresIn: '1 day',
+      createdAt: new Date(Date.now() + 86_400_000).toISOString(),
+    });
+    expect(await refusal(forged)).toMatch(/challenge_lifetime/);
+  });
+
+  it('holds only a hash of the session', async () => {
+    const run = askChallenge(await newRecord(), { sid: 'the-session-id' });
+    expect(await refusal(run)).toMatch(/challenge_sid/);
+  });
+
+  it('has a consuming event whenever it is consumed', async () => {
+    const id = await askChallenge(await newRecord());
+    const half = inScope(harness, actor.reviewer, (tx) =>
+      tx.execute(sql`update grt_signature_challenge set consumed_at = now() where id = ${id}`),
+    );
+    expect(await refusal(half)).toMatch(/challenge_consumed/);
+  });
+
+  it('makes one event only, also from two connections at once', async () => {
+    const challengeId = randomUUID();
+    const records = [await newRecord(), await newRecord()];
+    const results = await Promise.all(
+      records.map((recordId) => refusal(sign({ recordId, challengeId }))),
+    );
+    expect(results.filter((message) => message === '')).toHaveLength(1);
+    expect(results.join('')).toMatch(/grt_signature_event_challenge_uq/);
+  });
 });
 
-describe('links between evidence', () => {
-  it('cannot point at a signature that does not exist, or at itself', async () => {
+describe('the chain', () => {
+  it('starts once', async () => {
     const recordId = await newRecord();
-    const nothing = insertSignature(recordId, { prev: 'd'.repeat(64) });
-    expect(await refusal(nothing)).toMatch(/grt_signature_event_previous_fk/);
-    const itself = insertSignature(recordId, { prev: hex });
-    expect(await refusal(itself)).toMatch(/grt_signature_event_not_own_previous/);
+    await sign({ recordId });
+    const again = sign({ recordId, snapshot: 'other' });
+    expect(await refusal(again)).toMatch(/grt_signature_event_chain_uq/);
   });
 
-  it('cannot say that a signature replaced itself', async () => {
-    const { recordId, eventId } = await insertSignature(await newRecord());
-    const self = inScope(harness, actor.reviewer, (tx) =>
-      tx.execute(sql`insert into grt_signature_supersession
-        (id, tenant_id, project_id, signature_event_id, record_type, record_id,
-         superseded_by_event_id)
-        values (${randomUUID()}, ${IDS.tenantA}, ${IDS.projectA1}, ${eventId}, ${RECORD_TYPE},
-          ${recordId}, ${eventId})`),
+  it('cannot point at a signature that does not exist yet, also within one insert', async () => {
+    const recordId = await newRecord();
+    const nothing = sign({ recordId, previous: hex });
+    expect(await refusal(nothing)).toMatch(/signature_previous_missing/);
+
+    // Its predecessor comes later in the same statement: a foreign key alone would accept that.
+    const before = await buildEvidence({ key, recordId });
+    const after = await buildEvidence({ key, recordId, previous: before.evidenceSha256 });
+    const backwards = inScope(harness, actor.reviewer, (tx) =>
+      tx.insert(grtSignatureEvent).values([after.event, before.event]),
     );
-    expect(await refusal(self)).toMatch(/grt_signature_supersession_not_itself/);
+    expect(await refusal(backwards)).toMatch(/signature_previous_missing/);
   });
 
-  it('cannot move evidence to another project than its subject', async () => {
-    const { recordId, eventId } = await insertSignature(await newRecord());
-    // Row security keeps the runtime role in its own project; the key holds for every role.
-    const moved = postgres.adminPool.query(
+  it('keeps a signature with its subject', async () => {
+    const recordId = await newRecord();
+    const run = sign({ recordId, tamper: { subjectId: randomUUID() } });
+    expect(await refusal(run)).toMatch(/grt_signature_event_subject_fk/);
+  });
+
+  it('cannot name a seal key that does not exist', async () => {
+    const evidence = await buildEvidence({
+      key: createSealKey('no-such-key'),
+      recordId: await newRecord(),
+    });
+    const run = inScope(harness, actor.reviewer, (tx) => storeEvidence(tx, evidence));
+    expect(await refusal(run)).toMatch(/grt_signature_event_seal_key_fk/);
+  });
+});
+
+describe('superseding a signature', () => {
+  /** Two signatures of the consultant and one of the contractor, on one record. */
+  async function chain() {
+    const recordId = await newRecord();
+    const at = (seconds: number) => new Date(Date.now() - 60_000 + seconds * 1000);
+    const first = await sign({ recordId, signedAt: at(1) });
+    const second = await sign({ recordId, signedAt: at(2), previous: first.evidenceSha256 });
+    const theirs = await sign(
+      {
+        recordId,
+        signedAt: at(3),
+        previous: second.evidenceSha256,
+        signerOrganisationId: IDS.orgContractor,
+        signerUserId: IDS.userAuthor,
+      },
+      actor.author,
+    );
+    return { recordId, first: first.eventId, second: second.eventId, theirs: theirs.eventId };
+  }
+
+  it('is recorded with the database time', async () => {
+    const { recordId, first, second } = await chain();
+    await supersede(actor.reviewer, recordId, first, second);
+    const { rows } = await postgres.adminPool.query<{ at: Date }>(
+      'select at from grt_signature_supersession where signature_event_id = $1',
+      [first],
+    );
+    expect(Date.now() - (rows[0]?.at.getTime() ?? 0)).toBeLessThan(60_000);
+  });
+
+  it('is refused unless both signatures are the acting company own', async () => {
+    const { recordId, first, second, theirs } = await chain();
+    for (const [who, replaced, replacement] of [
+      [actor.author, first, second],
+      [actor.reviewer, first, theirs],
+      [actor.author, first, theirs],
+    ] as const) {
+      const run = supersede(who, recordId, replaced, replacement);
+      expect(await refusal(run)).toMatch(/row-level security/);
+    }
+    expect(await count(actor.reviewer, 'grt_signature_supersession', recordId)).toBe(0);
+  });
+
+  it('happens once, and only by a later signature that still stands', async () => {
+    const recordId = await newRecord();
+    const at = (seconds: number) => new Date(Date.now() - 60_000 + seconds * 1000);
+    const first = await sign({ recordId, signedAt: at(1) });
+    const second = await sign({ recordId, signedAt: at(2), previous: first.evidenceSha256 });
+    const third = await sign({ recordId, signedAt: at(3), previous: second.evidenceSha256 });
+
+    const earlier = supersede(actor.reviewer, recordId, second.eventId, first.eventId);
+    expect(await refusal(earlier)).toMatch(/signature_replacement_not_later/);
+    await supersede(actor.reviewer, recordId, second.eventId, third.eventId);
+    const twice = supersede(actor.reviewer, recordId, second.eventId, third.eventId);
+    expect(await refusal(twice)).toMatch(/grt_signature_supersession_once_uq/);
+    const gone = supersede(actor.reviewer, recordId, first.eventId, second.eventId);
+    expect(await refusal(gone)).toMatch(/signature_replacement_superseded/);
+  });
+
+  it('cannot say that a signature replaced itself, or name one that does not exist', async () => {
+    const { recordId, first } = await chain();
+    const self = supersede(actor.reviewer, recordId, first, first);
+    expect(await refusal(self)).toMatch(/not_later|not_itself/);
+    const missing = postgres.adminPool.query(
       `insert into grt_signature_supersession
          (id, tenant_id, project_id, signature_event_id, record_type, record_id,
           superseded_by_event_id)
        values ($1, $2, $3, $4, $5, $6, $1)`,
-      [randomUUID(), IDS.tenantA, IDS.projectA2, eventId, RECORD_TYPE, recordId],
+      [randomUUID(), IDS.tenantA, IDS.projectA1, first, RECORD_TYPE, recordId],
     );
-    expect(await refusal(moved)).toMatch(/grt_signature_supersession_event_fk/);
-  });
-
-  it('cannot name a seal key that does not exist', async () => {
-    const unknown = insertSignature(await newRecord(), { kid: 'no-such-key' });
-    expect(await refusal(unknown)).toMatch(/grt_signature_event_seal_key_fk/);
+    expect(await refusal(missing)).toMatch(/grt_signature_supersession_replacement_fk/);
   });
 });
 
 describe('what a reader of a signature gets', () => {
-  it('says who signed, for which company, when and what, and nothing about the device', async () => {
-    const { recordId, eventId } = await insertSignature(await newRecord());
+  it('says who signed, for which company, when and what', async () => {
+    const signature = await signedOnce();
 
     const signatures = await inScope(harness, actor.author, (tx) =>
-      listSignatures(tx, { recordType: RECORD_TYPE, recordId }),
+      listSignatures(tx, { recordType: RECORD_TYPE, recordId: signature.event.recordId }),
     );
 
     expect(signatures).toEqual([
       {
-        signatureId: eventId,
+        signatureId: signature.eventId,
         kind: 'signature',
         level: 'basic',
         recordType: RECORD_TYPE,
-        recordId,
+        recordId: signature.event.recordId,
         signerUserId: IDS.userReviewer,
         signerOrganisationId: IDS.orgConsultant,
         roleKey: 'resident_engineer',
         actingForUserId: null,
         intentCode: 'approve_record',
-        intentVersion: 1,
-        signedAt: expect.any(Date) as Date,
-        statementSha256: hex,
-        evidenceSha256: hex,
+        intentVersion: signature.event.intentVersion,
+        signedAt: signature.event.signedAt,
+        statementSha256: signature.event.statementSha256,
+        evidenceSha256: signature.evidenceSha256,
         supersededById: null,
       },
     ]);
     const sent = JSON.stringify(signatures);
-    for (const name of [
-      'ip_trunc',
-      'ipTrunc',
-      'ipEnc',
-      'geo',
-      'sidHash',
-      'uaClass',
-      'userAgent',
-      'installId',
-      'deviceTime',
-      'idpSub',
-      'sub-1',
-      'statement"',
-    ]) {
-      expect(sent, name).not.toContain(name);
+    for (const name of ['ip', 'sid', 'geo', 'userAgent', 'installId', 'deviceTime', 'idpSub']) {
+      expect(sent, name).not.toContain(`"${name}`);
     }
-  });
-});
-
-describe('superseding a signature', () => {
-  const supersede = (who: ActorContext, recordId: string, eventId: string, byEventId: string) =>
-    inScope(harness, who, (tx) =>
-      tx.execute(sql`insert into grt_signature_supersession
-        (id, tenant_id, project_id, signature_event_id, record_type, record_id,
-         superseded_by_event_id)
-        values (${randomUUID()}, ${IDS.tenantA}, ${IDS.projectA1}, ${eventId}, ${RECORD_TYPE},
-          ${recordId}, ${byEventId})`),
-    );
-
-  async function twoSignatures() {
-    const { recordId, eventId: first } = await insertSignature(await newRecord());
-    const { eventId: second } = await insertSignature(recordId, {
-      prev: hex,
-      evidence: 'b'.repeat(64),
-    });
-    return { recordId, first, second };
-  }
-
-  it('is done by the company that signed both', async () => {
-    const { recordId, first, second } = await twoSignatures();
-    await supersede(actor.reviewer, recordId, first, second);
-    expect(await count(actor.reviewer, 'grt_signature_supersession', recordId)).toBe(1);
-  });
-
-  it('is refused to another company that holds the record', async () => {
-    const { recordId, first, second } = await twoSignatures();
-    const other = supersede(actor.author, recordId, first, second);
-    expect(await refusal(other)).toMatch(/row-level security/);
-    expect(await count(actor.reviewer, 'grt_signature_supersession', recordId)).toBe(0);
   });
 });

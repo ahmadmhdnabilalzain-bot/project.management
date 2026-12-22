@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { SignableRecord } from '../ports.js';
+import { type SignableRecord, UNWIRED_STEP_UP } from '../ports.js';
 import { type Challenge, checkCommit, type CommitFacts, subjectDigest } from './commit-checks.js';
 
 const drawing = {
@@ -34,7 +34,7 @@ const facts: CommitFacts = {
   challenge,
   signer: person,
   record,
-  authentication: { authTime: ago(60), acr: 'pm-password', amr: ['pwd'], stepupRef: null },
+  authentication: { authTime: ago(60), acr: 'pm-password', amr: ['pwd'], eventId: null },
   minimumAcr: 'pm-password',
   now,
 };
@@ -61,6 +61,14 @@ describe('committing a signature', () => {
     ['no file', { attachments: [] }],
     ['another step', { context: { ...record.context, outcome: 'approved' } }],
     ['another record', { recordId: '44444444-4444-4444-8444-444444444444' }],
+    ['another kind of record', { recordType: 'drawing' }],
+    ['a file in another role', { attachments: [{ ...drawing, role: 'calculation' }] }],
+    [
+      'the same bytes as another file version',
+      {
+        attachments: [{ ...drawing, documentVersionId: '77777777-7777-4777-8777-777777777777' }],
+      },
+    ],
     ['an act no longer open', { intents: [] }],
   ])('refuses a record that changed since the challenge: %s', (_name, change) => {
     expect(changed(change)).toBe('STALE_VERSION');
@@ -80,8 +88,15 @@ describe('committing a signature', () => {
     );
   });
 
+  it('accepts no one while the sign-in module has not provided step-up', async () => {
+    for (const session of ['s-1', '', 'a session that just signed in']) {
+      const authentication = await UNWIRED_STEP_UP.authenticationOf(session);
+      expect(check({ authentication })).toBe('STEP_UP_REQUIRED');
+    }
+  });
+
   it('asks for a new authentication after five minutes, or for a stronger one', () => {
-    const authentication = { authTime: ago(300), acr: 'pm-password', amr: [], stepupRef: null };
+    const authentication = { authTime: ago(300), acr: 'pm-password', amr: [], eventId: null };
     expect(check({ authentication })).toBeNull();
     expect(check({ authentication: { ...authentication, authTime: ago(301) } })).toBe(
       'STEP_UP_REQUIRED',
@@ -100,7 +115,7 @@ describe('committing a signature', () => {
           authTime: ago(-secondsAhead),
           acr: 'pm-password',
           amr: [],
-          stepupRef: null,
+          eventId: null,
         },
       });
     expect(signedInAt(60)).toBeNull();

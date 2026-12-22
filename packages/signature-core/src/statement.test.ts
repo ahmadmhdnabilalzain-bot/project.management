@@ -8,6 +8,7 @@ import {
   canonicalStatementBytes,
   hashStatement,
   parseStatement,
+  recordSubjectIssues,
   safeParseStatement,
   type StampStatementInput,
 } from './statement.js';
@@ -195,5 +196,20 @@ describe('parseStatement', () => {
     expect(hashStatement(statement)).toBe(
       hashStatement(parseStatement(JSON.parse(JSON.stringify(statement)))),
     );
+  });
+});
+
+describe('asking early whether a record can go into a statement', () => {
+  const { subject, context } = sampleStatementInput();
+
+  it('finds nothing wrong with a record that a statement accepts, files in any order', () => {
+    expect(recordSubjectIssues(subject, context)).toEqual([]);
+  });
+
+  it('names what a statement would refuse, a file listed twice included', () => {
+    const twice = { ...subject, attachments: [...subject.attachments, ...subject.attachments] };
+    expect(recordSubjectIssues(twice, context).join()).toMatch(/unique/);
+    expect(recordSubjectIssues({ ...subject, ref: '' }, context).join()).toMatch(/ref/);
+    expect(recordSubjectIssues(subject, { ...context, cycle: 0 }).join()).toMatch(/cycle/);
   });
 });

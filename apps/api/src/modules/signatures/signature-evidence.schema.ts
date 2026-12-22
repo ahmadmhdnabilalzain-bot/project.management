@@ -24,16 +24,17 @@ import { grtSatellitePolicies } from '../../platform/grants/grt-table.js';
 import { signatureKey } from './signature-key.schema.js';
 
 /**
- * The evidence of a signature on a GRT record (signatures design 10): the challenge, what was
- * signed, the sealed event, and which event replaced which. Every row names its record, and is
- * visible to the companies that hold that record. All but the challenge are append-only, by
- * grants and by triggers in the migration.
+ * The evidence of a signature on a GRT record (signatures design 10). The challenge, what was
+ * signed, the sealed event and which event replaced which name their record and are visible to the
+ * companies that hold it; they carry hashes, never the device or the content. The session, device
+ * and network facts, the sealed signer snapshot and the signed bytes are in a PRV table only the
+ * signer's company reads. All but the challenge are append-only, by grants and triggers.
  */
 
-const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => 'bytea' });
+export const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => 'bytea' });
 
 /** The keys every table here has: its own, its scope and the record it belongs to. */
-const scopeColumns = () => ({
+export const scopeColumns = () => ({
   id: uuid('id').notNull(),
   tenantId: uuid('tenant_id')
     .notNull()
@@ -43,8 +44,8 @@ const scopeColumns = () => ({
   recordId: uuid('record_id').notNull(),
 });
 
-const instant = (name: string) => timestamp(name, { withTimezone: true, precision: 3 });
-const isSha256 = (column: AnyPgColumn) => sql`${column} ~ '^[0-9a-f]{64}$'`;
+export const instant = (name: string) => timestamp(name, { withTimezone: true, precision: 3 });
+export const isSha256 = (column: AnyPgColumn) => sql`${column} ~ '^[0-9a-f]{64}$'`;
 
 interface ScopeTable {
   readonly id: AnyPgColumn;
@@ -53,6 +54,10 @@ interface ScopeTable {
   readonly recordType: AnyPgColumn;
   readonly recordId: AnyPgColumn;
 }
+
+/** The stored bytes hash to the stored digest, so neither can change alone. */
+const bytesMatch = (bytes: AnyPgColumn, digest: AnyPgColumn) =>
+  sql`encode(sha256(${bytes}), 'hex') = ${digest}`;
 
 /** On top of the grant: a company writes a row only in its own name. */
 const ownNameOnInsert = (column: AnyPgColumn) =>
@@ -76,7 +81,7 @@ const privateTo = (column: AnyPgColumn) =>
 
 /**
  * On top of the grant: a company marks only its own signature as replaced, and only by another of
- * its own (design 6: the same step or role). Holding the record is not enough.
+ * its own. That the two are for the same step or role (design 6) is the commit service's check.
  */
 const ownSignaturesOnly = (
   tenant: AnyPgColumn,
@@ -118,9 +123,16 @@ export const grtSignatureChallenge = pgTable(
     expiresAt: instant('expires_at').notNull(),
     consumedAt: instant('consumed_at'),
     consumedByEventId: uuid('consumed_by_event_id'),
+    /** Set by the database (a trigger), so that no caller can stretch the lifetime. */
+    createdAt: instant('created_at').notNull().defaultNow(),
   },
   (table) => [
     check('grt_signature_challenge_digest', isSha256(table.subjectSha256)),
+    check('grt_signature_challenge_sid', isSha256(table.sidHash)),
+    check(
+      'grt_signature_challenge_lifetime',
+      sql`${table.expiresAt} > ${table.createdAt} and ${table.expiresAt} <= ${table.createdAt} + interval '10 minutes'`,
+    ),
     check(
       'grt_signature_challenge_consumed',
       sql`(${table.consumedAt} is null) = (${table.consumedByEventId} is null)`,
@@ -139,8 +151,6 @@ export const grtSignedSubject = pgTable(
     ...scopeColumns(),
     recordVersion: bigint('record_version', { mode: 'number' }).notNull(),
     snapshotSchemaVersion: integer('snapshot_schema_version').notNull(),
-    /** The canonical bytes that were shown, kept so a later check can recompute the hash. */
-    snapshot: bytea('snapshot').notNull(),
     snapshotSha256: text('snapshot_sha256').notNull(),
     attachmentManifest: jsonb('attachment_manifest').notNull(),
   },
@@ -168,28 +178,17 @@ export const grtSignatureEvent = pgTable(
     signerOrganisationId: uuid('signer_org_id').notNull(),
     roleKey: text('role_key').notNull(),
     actingForUserId: uuid('acting_for_user_id'),
-    idpIssuer: text('idp_issuer').notNull(),
-    idpSub: text('idp_sub').notNull(),
     intentCode: text('intent_code').notNull(),
     intentVersion: integer('intent_version').notNull(),
+    /** The canonical bytes that were sealed, kept so that a stored signature can be verified. */
     statement: bytea('statement_json').notNull(),
     statementSha256: text('statement_sha256').notNull(),
+    envelope: bytea('envelope_json').notNull(),
     signedAt: instant('signed_at').notNull(),
     authTime: instant('auth_time').notNull(),
     acr: text('acr').notNull(),
-    issuerClass: text('issuer_class').notNull(),
-    stepupRef: text('stepup_ref'),
-    channel: text('channel').notNull(),
-    appVersion: text('app_version'),
-    userAgentClass: text('ua_class').notNull(),
-    ipTruncated: text('ip_trunc'),
-    /** Sealed under the signer's own data key, so that erasure destroys the key, not the row. */
-    ipEncrypted: bytea('ip_enc'),
-    installIdHmac: text('install_id_hmac'),
-    sidHash: text('sid_hash').notNull(),
-    deviceTime: instant('device_time'),
-    geoEncrypted: bytea('geo_enc'),
-    signerSnapshotEncrypted: bytea('signer_snapshot_enc').notNull(),
+    /** The audit event of the step-up (`StepUpCheck.require`), when there was one. */
+    stepUpEventId: uuid('step_up_event_id'),
     markKind: text('mark_kind').notNull(),
     markSha256: text('mark_sha256'),
     previousEvidenceSha256: text('prev_evidence_sha256'),
@@ -197,7 +196,6 @@ export const grtSignatureEvent = pgTable(
     sealKid: text('seal_kid').notNull(),
     sealSignature: bytea('seal_signature').notNull(),
     challengeId: uuid('challenge_id').notNull(),
-    columnsHmac: jsonb('columns_hmac').notNull(),
   },
   (table) => [
     unique('grt_signature_event_record_uq').on(
@@ -251,11 +249,22 @@ export const grtSignatureEvent = pgTable(
     ),
     check('grt_signature_event_level', sql`${table.level} = 'basic'`),
     check('grt_signature_event_acr', sql`${table.acr} in ('pm-password', 'pm-mfa')`),
-    check('grt_signature_event_issuer', sql`${table.issuerClass} = 'platform'`),
-    check('grt_signature_event_channel', sql`${table.channel} in ('web_bff', 'mobile_bearer')`),
     check('grt_signature_event_mark', sql`${table.markKind} in ('drawn', 'typed', 'none')`),
-    check('grt_signature_event_statement_digest', isSha256(table.statementSha256)),
-    check('grt_signature_event_evidence_digest', isSha256(table.evidenceSha256)),
+    check(
+      'grt_signature_event_mark_digest',
+      sql`(${table.markKind} = 'none') = (${table.markSha256} is null) and ${table.markSha256} ~ '^[0-9a-f]{64}$'`,
+    ),
+    check(
+      'grt_signature_event_statement_digest',
+      bytesMatch(table.statement, table.statementSha256),
+    ),
+    check('grt_signature_event_evidence_digest', bytesMatch(table.envelope, table.evidenceSha256)),
+    // The columns the chain and the seal key hang on say what the sealed envelope says.
+    check(
+      'grt_signature_event_envelope_columns',
+      sql`(convert_from(${table.envelope}, 'UTF8')::jsonb ->> 'prevEvidenceSha256') is not distinct from ${table.previousEvidenceSha256} and (convert_from(${table.envelope}, 'UTF8')::jsonb -> 'seal' ->> 'kid') is not distinct from ${table.sealKid}`,
+    ),
+    check('grt_signature_event_seal', sql`octet_length(${table.sealSignature}) = 64`),
     ...scopeConstraints('grt_signature_event', table),
   ],
 ).enableRLS();

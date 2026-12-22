@@ -5,6 +5,7 @@ export const tableClasses: AreaTableClasses = {
   signature_key: 'TEN',
   grt_signature_challenge: 'GRT',
   grt_signed_subject: 'GRT',
+  prv_signature_detail: 'PRV',
   grt_signature_event: 'GRT',
   grt_signature_supersession: 'GRT',
 };

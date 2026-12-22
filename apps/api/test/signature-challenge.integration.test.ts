@@ -147,6 +147,33 @@ describe('asking for a signature challenge', () => {
     expect(rows).toEqual([]);
   });
 
+  const file = {
+    documentVersionId: '33333333-3333-4333-8333-333333333333',
+    sha256: 'a'.repeat(64),
+    role: 'submittal_file',
+  };
+
+  it.each([
+    ['an empty snapshot', { snapshot: new Uint8Array() }, 'snapshot'],
+    ['a snapshot over a megabyte', { snapshot: new Uint8Array(1_048_577) }, 'snapshot'],
+    ['more files than a statement lists', { attachments: Array(1001).fill(file) }, 'attachments'],
+    ['a file without a real hash', { attachments: [{ ...file, sha256: 'x' }] }, 'sha256'],
+    ['a reference too long to print', { ref: 'R'.repeat(129) }, 'ref'],
+    [
+      'a workflow position that is no key',
+      { context: { workflowInstanceId: 'w', stepId: null, cycle: 0, outcome: 'Not A Key' } },
+      'workflowInstanceId',
+    ],
+  ])('stops before the signer signs in again on %s', async (_name, change, field) => {
+    const { recordId } = await newRecord(change);
+    await expect(ask(recordId)).rejects.toThrow(new RegExp(`cannot be signed: .*${field}`));
+    const { rows } = await postgres.adminPool.query(
+      'select 1 from grt_signature_challenge where record_id = $1',
+      [recordId],
+    );
+    expect(rows).toEqual([]);
+  });
+
   it('cannot be made for a record the company holds no grant on', async () => {
     const record = await newRecord();
     const hidden = { ...record, recordId: randomUUID() };
