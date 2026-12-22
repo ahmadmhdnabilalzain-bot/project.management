@@ -54,12 +54,16 @@ page('people.html', 'Staff documents', 'people', head('Staff documents', 'وثا
 # ---------- one person ----------
 def document_rows():
     out = []
-    for en, ar, state, expiry, _, health in data.DOCUMENTS:
+    for en, ar, _, severity in data.required(data.PEOPLE['p01'][3]):
+        state, expiry = data.ON_FILE[en]
+        health = en in data.HEALTH
         meta = t(f'Expires {fmt(expiry)}', f'تنتهي {fmt_ar(expiry)}') if expiry and state != 'expired' else (
             t(f'Expired {fmt(expiry)}', f'انتهت {fmt_ar(expiry)}') if expiry else (
                 t('Nothing on file', 'لا يوجد ملف') if state == 'missing' else t('No expiry date', 'بلا تاريخ انتهاء')))
         if health:
             meta += ' · ' + t('Health data', 'بيانات صحية')
+        if severity == 'A' and state == 'missing':
+            meta += ' · ' + t('Does not block', 'لا تمنع الدخول')
         if state in ('expired', 'missing'):
             act = button('Upload renewal' if state == 'expired' else 'Upload', 'رفع التجديد' if state == 'expired' else 'رفع', 'act', 'data-href="upload.html"')
         else:
@@ -67,15 +71,20 @@ def document_rows():
         out.append(('data-late' if state == 'expired' else '', t(en, ar, 'strong'), meta, flag(data.DOC_STATE[state]) + act))
     return out
 
-blocked = (f'<div class="panel card stop">{t("Not to be let on site", "لا يُسمح بدخوله الموقع", "strong")}'
-           + t(f'The work permit expired on {fmt(TODAY - timedelta(days=3))}. A right-to-work gap blocks until the renewal is submitted.',
-               f'انتهى تصريح العمل في {fmt_ar(TODAY - timedelta(days=3))}. نقص حق العمل يمنع الدخول حتى إرسال التجديد.', 'p') + '</div>')
-checks = [('Right to work', 'حق العمل', False), ('Insurance', 'التأمين', False), ('Site induction', 'التعريف بالموقع', True), ('Role competency', 'كفاءة الوظيفة', True)]
+names_en = ' and '.join(en.lower() for en, _ in data.unmet(data.PEOPLE['p01'][3]))
+names_ar = ' و'.join(ar for _, ar in data.unmet(data.PEOPLE['p01'][3]))
+blocked = (f'<div class="panel card stop denied">{t("Not allowed on site", "غير مسموح بدخوله الموقع", "strong")}'
+           + t(f'To enter, a new {names_en} must be submitted. It expired on {fmt(TODAY - timedelta(days=3))}.',
+               f'للدخول يجب إرسال تجديد {names_ar}. انتهى في {fmt_ar(TODAY - timedelta(days=3))}.', 'p') + '</div>')
+job = data.PEOPLE['p01'][3]
+checks = [(en, ar, not data.unmet(job, key)) for key, en, ar in (
+    ('right_to_work', 'Right to work', 'حق العمل'), ('insurance', 'Insurance', 'التأمين'))]
+checks += [('Site induction', 'التعريف بالموقع', True), ('Role competency', 'كفاءة الوظيفة', not data.unmet(job, 'competency'))]
 status_card = card('What the status is made of', 'مكوّنات الحالة', '<ul class="checklist plain">' + ''.join(
     f'<li class="split">{t(en, ar)}{badge("Met", "مستوفى", "ok") if ok else badge("Not met", "غير مستوفى", "bad")}</li>' for en, ar, ok in checks) + '</ul>')
 pro_card = card('Renewal', 'التجديد', note('Send the named documents to your PRO. They see only those, until the case is closed.', 'أرسلوا الوثائق المحددة إلى المندوب. لا يرى غيرها، وحتى إغلاق المعاملة فقط.')
                 + button('Share with PRO', 'إرسال إلى المندوب', 'wide'))
-docs = f'<section class="panel group-list"><h2>{t("Required documents", "الوثائق المطلوبة")}<span class="muted">{len(data.DOCUMENTS)}</span></h2>{rows(document_rows())}</section>'
+docs = f'<section class="panel group-list"><h2>{t("Required documents", "الوثائق المطلوبة")}<span class="muted">{len(data.required(data.PEOPLE['p01'][3]))}</span></h2>{rows(document_rows())}</section>'
 reasons = [('Check a document', 'التحقق من وثيقة'), ('File a renewal', 'تقديم تجديد'), ('Gate dispute', 'خلاف على البوابة'), ('Audit', 'تدقيق'), ('Other, with a note', 'سبب آخر مع ملاحظة')]
 numbers_card = card('Document numbers', 'أرقام الوثائق', note('Numbers stay hidden. Showing one needs a reason and is recorded.', 'تبقى الأرقام مخفية. إظهار أي منها يتطلب سببًا ويُسجَّل.')
                     + button('Show a number', 'إظهار رقم', 'wide', 'data-go="reveal"'))
@@ -145,18 +154,20 @@ page('renewals.html', 'Renewals', 'people', head('Staff documents', 'وثائق 
 
 # ---------- the required-documents matrix ----------
 def cell(code):
-    return flag(data.SEVERITY[code]) if code.strip() else f'<span class="muted" aria-hidden="true">—</span>{t("Not asked", "غير مطلوبة", "span", "class=\"sr\"")}'
+    return flag(data.SEVERITY[code]) if code != '-' else f'<span class="muted" aria-hidden="true">—</span>{t("Not asked", "غير مطلوبة", "span", "class=\"sr\"")}'
 
 def matrix(file, *, host):
     heading = ''.join(t(*data.ROLES[key], 'th', 'scope="col"') for key in data.MATRIX_ROLES)
     body = ''.join(f'<tr><th scope="row">{t(en, ar)}<span class="meta">{t(*data.BASIS[basis])}</span></th>' + ''.join(f'<td>{cell(c)}</td>' for c in codes) + '</tr>'
-                   for en, ar, basis, codes in data.MATRIX)
+                   for en, ar, basis, _, codes in data.MATRIX)
     lists = ''
     for i, key in enumerate(data.MATRIX_ROLES):
-        items = [('', t(en, ar, 'strong'), t(*data.BASIS[basis]), flag(data.SEVERITY[codes[i]])) for en, ar, basis, codes in data.MATRIX if codes[i].strip()]
+        items = [('', t(en, ar, 'strong'), t(*data.BASIS[basis]), flag(data.SEVERITY[codes[i]])) for en, ar, basis, _, codes in data.MATRIX if codes[i] != '-']
         lists += f'<details class="panel role" {"open" if i == 0 else ""}><summary>{t(*data.ROLES[key])}<span class="muted">{len(items)}</span></summary>{rows(items)}</details>'
     intro = note('Only the tenant administrator changes this list. A requirement set by law cannot be removed or relaxed.',
                  'لا يغيّر هذه القائمة إلا مدير النظام. ولا يمكن حذف متطلب يفرضه القانون أو تخفيفه.', 'intro')
+    intro += note('For an expatriate on a Dubai project. Site induction is recorded separately, not as a document.',
+                  'لعامل وافد في مشروع بدبي. يُسجَّل التعريف بالموقع منفصلًا وليس كوثيقة.', 'intro')
     pairs = (('B', 'missing or expired keeps the person off site', 'النقص أو الانتهاء يمنع دخول الموقع'),
              ('C', 'allowed with a condition', 'يُسمح بشرط'),
              ('A', 'counted, never blocks', 'تُحتسب ولا تمنع'))

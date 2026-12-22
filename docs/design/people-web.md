@@ -23,17 +23,17 @@ The client side and the consultant have the same screen with their own items. It
 Three tabs: **People**, **Renewals**, **Required documents**.
 
 - **People.** Quick views *All*, *Blocked*, *Conditional* and *Cleared* carry their counts. Rows that need action come first, with the reason and the date. The main contractor also keeps the people of its subcontractors, and the screen says so.
-- **One person.** A blocked person has one plain sentence at the top: what is wrong and what lifts it. Then every required document with its state and one action (*Open*, *Upload* or *Upload renewal*). Health documents are marked, and open only with the health permission. Beside them: what the status is made of (the four categories), *Share with PRO*, and *Show a number*, which needs a reason from the closed list and shows it for 60 seconds.
+- **One person.** A blocked person has one plain sentence at the top, in the red of the status: everything that has to be fixed before entry, and nothing else. Then every document the matrix asks of the role, with its state and one action (*Open*, *Upload* or *Upload renewal*). Health documents are marked, and open only with the health permission. Beside them: what the status is made of (the four categories), *Share with PRO*, and *Show a number*, which needs a reason from the closed list and shows it for 60 seconds.
 - **Upload.** The scan and the fields. *Submit* counts at once (L-057). The automatic check writes a note: what the scan reads, what was entered, and how to correct it with a renewal. It never blocks, never changes a status and never disables a button. A check that could not run says so.
 - **Renewals.** Five bands (expired, 7, 30, 60 and 90 days) above a month-by-month view. Each due item has its own *Upload renewal*. People's and companies' documents share the calendar.
-- **Required documents.** Documents against roles: *Blocks*, *Condition* or *Advice*, each with its basis (law, practice, not verified). Only the tenant administrator edits it, and a legal requirement cannot be relaxed.
+- **Required documents.** Documents against roles: *Blocks*, *Condition* or *Advice*, each with its basis (law, practice, not verified). Only the tenant administrator edits it, and a legal requirement cannot be relaxed. Site induction is a state of its own, not a document.
 
 ### 2.3 Attendance
 
 - **Who is on site now.** *On site*, *Present today*, *Possibly on site, not confirmed* and *Card or code only*, then the named list with how each was verified, and counts by company and trade. A device that is offline is announced above the numbers, because they may be short.
 - **Review.** Grouped by reason, each with a sentence on what it means. *Confirm all* exists only for old-list scans (design 06 section 6). A rejection needs a reason. A reviewer's own entry shows *Your entry* and no buttons.
 - **Add an entry.** Person, direction, date, time, gate and a required reason. The screen says before saving that it counts only after a second person confirms it.
-- **Muster list.** Made for a phone in an emergency: first the people to look for (unconfirmed), then card-only, then each company with its count and *Call supervisor*. *Export PDF* before the signal is lost. *Found* is a mark on the screen.
+- **Muster list.** Made for a phone in an emergency. The first line answers how many to find, how many are accounted for and how many in all. Then the people to look for (unconfirmed), then card-only, then each company with its count and *Call supervisor*. *Export PDF* before the signal is lost. *Found* is a mark on one phone and is not recorded (R1); the screen says so, because several people search at once.\n- **A blocked person who got in.** The gate can accept someone it should not: an old list, a manual entry, or a status that changed after they entered. If a blocked person has a counted entry and no exit, a red line stands above the list with the name, what blocks them and since when. Only the main contractor, which holds the named status, sees it. A client or consultant sees their counts and nothing about it.
 
 ## 3. What the client side and the consultant see
 
@@ -81,15 +81,17 @@ Attendance writes need a connection. The gate device's offline queue is design 0
 
 Layout mirrors; codes, times and numbers keep their own direction, and names are isolated so mixed text does not reorder. The matrix is a real table with row and column headings, and a repeated button names its person for a screen reader. Text meets 4.5:1 contrast, targets are 44 px on a phone, and focus is visible. Terms proposed, for a native reader: مهامي (My Work), وثائق العاملين (staff documents), امتثال العاملين (staff compliance), قائمة التجمّع (muster list), ربما في الموقع، غير مؤكد (possibly on site, not confirmed).
 
-## 6. Open points
+## 6. Decisions
 
-| # | Question | Recommendation, used in the mock-ups |
+Ruled by the leader on review.
+
+| # | Question | Ruling |
 | --- | --- | --- |
-| P-1 | RULINGS section 14 gives the client and consultant counts by trade and company, and AD-4 sets the threshold of 5 for companies only. A trade of one or two people points at them | A trade cell under 5 is not shown. It goes into *Trades not shown one by one*, which takes the next smallest trades until it holds 5, so no cell can be worked out by subtraction |
+| P-1 | The threshold of 5 is set for companies, not for trades | A trade cell under 5 is not shown. It goes into *Trades not shown one by one*, which takes the next smallest trades until it holds 5, so no cell can be worked out by subtraction |
 | P-2 | A manual entry needs a reason, and `attendance_events` in design 06 has no column for it | Add a required `manual_reason` to the event, declared as free text, never logged |
-| P-3 | *Waiting on others* needs a list of steps the reader raised and someone else holds. ADR-0014 keeps the data; no route is named | A second view of `GET /v1/me/work-items`, read from the workflow steps under the reader's grants |
+| P-3 | *Waiting on others* needs a list of steps the reader raised and someone else holds | A second view of `GET /v1/me/work-items`, read from the workflow steps under the reader's grants |
 | P-4 | *Call supervisor* needs a number | The company's position holder from the organisation chart, under its contact visibility |
-| P-5 | Is *Found* on the muster list recorded? | Not in R1: it is a mark on one screen. A recorded roll call is a feature of its own, to be asked for |
+| P-5 | Is *Found* on the muster list recorded? | Not in R1, and the muster screen says the marks stay on that phone |
 
 ## 7. Not designed here
 

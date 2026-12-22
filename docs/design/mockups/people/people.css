@@ -350,3 +350,42 @@
   align-items: center;
   gap: 6px;
 }
+
+/* Entry refused is the red of the status, not the warning brown. */
+.people .panel.stop.denied {
+  border-color: var(--bad);
+}
+.answer {
+  margin-bottom: 12px;
+}
+.answer p {
+  margin: 0;
+}
+.answer p:first-child {
+  font-size: 18px;
+  margin-bottom: 6px;
+}
+.answer + .group-list {
+  margin-top: 0;
+}
+
+/* (6) The two tabs and the filter stay on one line, and scroll if they cannot. */
+@media (max-width: 767px) {
+  .people main .work-tabs {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 4px;
+    overflow-x: auto;
+  }
+  .people main .work-tabs > * {
+    flex: none;
+  }
+  .people main .work-tabs .views {
+    flex: none;
+    flex-wrap: nowrap;
+  }
+  .people main .work-tabs button {
+    padding-inline: 8px;
+    white-space: nowrap;
+  }
+}

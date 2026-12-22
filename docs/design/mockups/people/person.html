@@ -84,13 +84,12 @@
         </p>
         <div class="columns">
           <div class="main-col">
-            <div class="panel card stop">
-              <strong data-ar="لا يُسمح بدخوله الموقع">Not to be let on site</strong>
+            <div class="panel card stop denied">
+              <strong data-ar="غير مسموح بدخوله الموقع">Not allowed on site</strong>
               <p
-                data-ar="انتهى تصريح العمل في &#x2066;19&#x2069; ديسمبر &#x2066;2026&#x2069;. نقص حق العمل يمنع الدخول حتى إرسال التجديد."
+                data-ar="للدخول يجب إرسال تجديد تصريح العمل. انتهى في &#x2066;19&#x2069; ديسمبر &#x2066;2026&#x2069;."
               >
-                The work permit expired on 19 Dec 2026. A right-to-work gap blocks until the renewal
-                is submitted.
+                To enter, a new work permit must be submitted. It expired on 19 Dec 2026.
               </p>
             </div>
             <section class="panel group-list">
@@ -194,6 +193,21 @@
                 </li>
                 <li>
                   <div class="what">
+                    <strong data-ar="التأمين ضد التعطل">Unemployment insurance</strong
+                    ><span class="meta"
+                      ><span data-ar="لا يوجد ملف">Nothing on file</span> ·
+                      <span data-ar="لا تمنع الدخول">Does not block</span></span
+                    >
+                  </div>
+                  <div class="row-end">
+                    <span class="badge bad" data-ar="غير موجودة">Missing</span
+                    ><button type="button" class="act" data-href="upload.html" data-ar="رفع">
+                      Upload
+                    </button>
+                  </div>
+                </li>
+                <li>
+                  <div class="what">
                     <strong data-ar="عقد العمل">Employment contract</strong
                     ><span class="meta"
                       ><span data-ar="بلا تاريخ انتهاء">No expiry date</span></span
@@ -202,18 +216,6 @@
                   <div class="row-end">
                     <span class="badge ok" data-ar="سارية">Valid</span
                     ><button type="button" class="act" data-ar="فتح">Open</button>
-                  </div>
-                </li>
-                <li>
-                  <div class="what">
-                    <strong data-ar="التأمين ضد التعطل">Unemployment insurance</strong
-                    ><span class="meta"><span data-ar="لا يوجد ملف">Nothing on file</span></span>
-                  </div>
-                  <div class="row-end">
-                    <span class="badge bad" data-ar="غير موجودة">Missing</span
-                    ><button type="button" class="act" data-href="upload.html" data-ar="رفع">
-                      Upload
-                    </button>
                   </div>
                 </li>
               </ul>
@@ -250,7 +252,7 @@
                 </li>
                 <li class="split">
                   <span data-ar="التأمين">Insurance</span
-                  ><span class="badge bad" data-ar="غير مستوفى">Not met</span>
+                  ><span class="badge ok" data-ar="مستوفى">Met</span>
                 </li>
                 <li class="split">
                   <span data-ar="التعريف بالموقع">Site induction</span

@@ -56,7 +56,7 @@ def screen(file, mine, theirs, updates, *, host):
         out = ''.join(f'<button type="button" class="quiet" aria-pressed="{str(i == pressed).lower()}" data-go="{"default" if i == 0 else "waiting"}">{t(en, ar)} <span class="n">{n}</span></button>'
                       for i, (_, en, ar, n) in enumerate(tabs))
         return f'<div class="views">{out}</div>'
-    switch = ('<div class="filters">' + f'<div data-state="default empty">{views(0)}</div><div data-state="waiting">{views(1)}</div>'
+    switch = ('<div class="filters work-tabs">' + f'<div data-state="default empty">{views(0)}</div><div data-state="waiting">{views(1)}</div>'
               + button('Delegated to me', 'المفوَّضة إليّ', 'quiet', 'aria-pressed="false"') + '</div>')
     feed = card('Updates', 'آخر المستجدات', f'<ul class="feed">{updates}</ul>', button('All updates', 'كل المستجدات', 'act'))
     main = (f'<div data-state="default">{groups(mine)}</div>'
@@ -86,7 +86,7 @@ screen('work.html', mine(
     waiting(('NCR', 'عدم مطابقة'), 'NCR-MT-0010', ('Re-inspection of the blockwork', 'إعادة فحص أعمال البلوك'), ATLAS, days(-2), days(2)),
 ], ''.join([
     update('Atlas approved inspection WIR-MT-0047', 'اعتمدت أطلس طلب الفحص WIR-MT-0047', '40 minutes ago', 'قبل 40 دقيقة', True),
-    update('Safety training of one person expires in 6 days', 'ينتهي تدريب السلامة لأحد العاملين خلال 6 أيام', 'Today, 07:00', 'اليوم، 07:00', True),
+    update('A lifting supervisor certificate expires in 6 days', 'تنتهي شهادة مشرف رفع خلال 6 أيام', 'Today, 07:00', 'اليوم، 07:00', True),
     update('A value you entered on a daily report was replaced', 'استُبدلت قيمة أدخلتموها في تقرير يومي', 'Yesterday', 'أمس'),
 ]), host=False)
 

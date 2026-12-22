@@ -11,7 +11,7 @@ _spec.loader.exec_module(site)
 TODAY, COMPANIES, MAIN, SUB_CIVIL, SUB_MEP = site.TODAY, site.COMPANIES, site.MAIN, site.SUB_CIVIL, site.SUB_MEP
 
 ROLES = {
-    'supervision': ('Site supervisor', 'مشرف موقع'), 'labour': ('General labourer', 'عامل عمومي'),
+    'foreman': ('Foreman', 'رئيس عمال'), 'labour': ('General labourer', 'عامل عمومي'),
     'carpenter': ('Carpenter', 'نجار'), 'fixer': ('Steel fixer', 'حداد تسليح'),
     'electrician': ('Electrician', 'كهربائي'), 'crane': ('Crane operator', 'مشغّل رافعة'),
 }
@@ -22,9 +22,9 @@ ROLES = {
 PEOPLE = {
     'p01': ('Sami Darwish', 'سامي درويش', SUB_CIVIL, 'fixer', 'blocked', 'Work permit expired', 'انتهى تصريح العمل', TODAY - timedelta(days=3)),
     'p02': ('Ravi Menon', 'رافي مينون', MAIN, 'crane', 'blocked', 'Crane operator certificate missing', 'شهادة مشغّل الرافعة غير موجودة', None),
-    'p03': ('Imran Qureshi', 'عمران قريشي', SUB_MEP, 'electrician', 'conditional', 'Safety training expires', 'ينتهي تدريب السلامة', TODAY + timedelta(days=6)),
+    'p03': ('Imran Qureshi', 'عمران قريشي', SUB_MEP, 'foreman', 'conditional', 'Lifting supervisor certificate expires', 'تنتهي شهادة مشرف الرفع', TODAY + timedelta(days=6)),
     'p04': ('Joel Santos', 'جويل سانتوس', MAIN, 'labour', 'cleared', 'Medical fitness expires', 'تنتهي اللياقة الطبية', TODAY + timedelta(days=24)),
-    'p05': ('Omar Khalil', 'عمر خليل', MAIN, 'supervision', 'cleared', 'Health insurance expires', 'ينتهي التأمين الصحي', TODAY + timedelta(days=52)),
+    'p05': ('Omar Khalil', 'عمر خليل', MAIN, 'foreman', 'cleared', 'Health insurance expires', 'ينتهي التأمين الصحي', TODAY + timedelta(days=52)),
     'p06': ('Arjun Nair', 'أرجون ناير', SUB_CIVIL, 'carpenter', 'cleared', '', '', None),
     'p07': ('Bilal Hamdan', 'بلال حمدان', SUB_CIVIL, 'carpenter', 'cleared', '', '', None),
     'p08': ('Nikhil Das', 'نيخيل داس', SUB_MEP, 'electrician', 'cleared', '', '', None),
@@ -33,31 +33,70 @@ PEOPLE = {
 }
 STATUS = {'blocked': ('Blocked', 'ممنوع', 'bad'), 'conditional': ('Conditional', 'مشروط', 'warn'), 'cleared': ('Cleared', 'مسموح', 'ok')}
 
-# Everyone on the project by company and status. A client or consultant sees only counts like these.
-STATUS_COUNTS = {MAIN: {'cleared': 27, 'conditional': 2, 'blocked': 1},
-                 SUB_CIVIL: {'cleared': 46, 'conditional': 2, 'blocked': 1},
-                 SUB_MEP: {'cleared': 17, 'conditional': 1, 'blocked': 0}}
+# Everyone on the project by company and status, present today or not: 104 people, 97 of them present,
+# and the 2 blocked are not among them. A client or consultant sees only counts like these.
+STATUS_COUNTS = {MAIN: {'cleared': 30, 'conditional': 2, 'blocked': 1},
+                 SUB_CIVIL: {'cleared': 49, 'conditional': 2, 'blocked': 1},
+                 SUB_MEP: {'cleared': 18, 'conditional': 1, 'blocked': 0}}
 # A cell smaller than this is pooled or withheld, so a count never points at one person.
 THRESHOLD = 5
 
-# One person's required documents (p01): type en, ar, state, expiry, masked number, health.
-DOCUMENTS = [
-    ('Passport', 'جواز السفر', 'valid', date(2029, 4, 11), '••••7042', False),
-    ('Residence visa', 'تأشيرة الإقامة', 'valid', date(2027, 8, 2), '••••3318', False),
-    ('Emirates ID', 'الهوية الإماراتية', 'valid', date(2027, 8, 2), '••••5560', False),
-    ('Work permit', 'تصريح العمل', 'expired', TODAY - timedelta(days=3), '••••9125', False),
-    ('Medical fitness', 'اللياقة الطبية', 'valid', date(2027, 7, 14), '', True),
-    ('Health insurance', 'التأمين الصحي', 'expiring', TODAY + timedelta(days=41), '••••0087', True),
-    ('Employment contract', 'عقد العمل', 'valid', None, '', False),
-    ('Unemployment insurance', 'التأمين ضد التعطل', 'missing', None, '', False),
+# Required documents by role, from the built catalogue of staff-and-company-documents.md (Dubai,
+# expatriate). Columns follow MATRIX_ROLES. B blocks, C conditional, A advisory, '-' not asked.
+MATRIX_ROLES = ['labour', 'carpenter', 'fixer', 'electrician', 'crane', 'foreman']
+# name en, name ar, basis, status category, severity per role
+MATRIX = [
+    ('Passport', 'جواز السفر', 'practice', 'right_to_work', 'BBBBBB'),
+    ('Residence visa', 'تأشيرة الإقامة', 'practice', 'right_to_work', 'BBBBBB'),
+    ('Emirates ID', 'الهوية الإماراتية', 'law', 'right_to_work', 'BBBBBB'),
+    ('Work permit', 'تصريح العمل', 'law', 'right_to_work', 'BBBBBB'),
+    ('Medical fitness', 'اللياقة الطبية', 'law', 'right_to_work', 'BBBBBB'),
+    ('Health insurance', 'التأمين الصحي', 'law', 'insurance', 'BBBBBB'),
+    ('Unemployment insurance', 'التأمين ضد التعطل', 'law', 'insurance', 'AAAAAA'),
+    ('Employment contract', 'عقد العمل', 'practice', 'none', 'AAAAAA'),
+    ('Crane operator certificate', 'شهادة مشغّل الرافعة', 'practice', 'competency', '----B-'),
+    ('Driving licence', 'رخصة القيادة', 'unverified', 'none', '----A-'),
+    ('Lifting supervisor certificate', 'شهادة مشرف الرفع', 'practice', 'competency', '-----C'),
+    ('First aid certificate', 'شهادة الإسعافات الأولية', 'practice', 'competency', '-----A'),
+    ('Site safety certificate (IOSH)', 'شهادة السلامة (IOSH)', 'practice', 'competency', '-----A'),
+    ('Electrician competency card', 'بطاقة كفاءة الكهربائي', 'unverified', 'competency', '---A--'),
+    ('MEWP operator certificate', 'شهادة مشغّل رافعة الأفراد', 'unverified', 'competency', '---A--'),
 ]
+HEALTH = {'Medical fitness', 'Health insurance'}
+
+
+def required(job):
+    """The requirement rows of one role: (name en, name ar, category, severity)."""
+    column = MATRIX_ROLES.index(job)
+    return [(en, ar, category, codes[column]) for en, ar, _, category, codes in MATRIX if codes[column] != '-']
+
+
+# What one person (p01) has on file: state and expiry per required document.
+ON_FILE = {
+    'Passport': ('valid', date(2029, 4, 11)),
+    'Residence visa': ('valid', date(2027, 8, 2)),
+    'Emirates ID': ('valid', date(2027, 8, 2)),
+    'Work permit': ('expired', TODAY - timedelta(days=3)),
+    'Medical fitness': ('valid', date(2027, 7, 14)),
+    'Health insurance': ('expiring', TODAY + timedelta(days=41)),
+    'Unemployment insurance': ('missing', None),
+    'Employment contract': ('valid', None),
+}
+
+
+def unmet(job, category=None):
+    """The blocking documents p01 lacks: exactly what has to be fixed before entry."""
+    return [(en, ar) for en, ar, kind, severity in required(job)
+            if severity == 'B' and ON_FILE[en][0] in ('expired', 'missing') and category in (None, kind)]
+
+
 DOC_STATE = {'valid': ('Valid', 'سارية', 'ok'), 'expiring': ('Expiring', 'تقترب من الانتهاء', 'warn'),
              'expired': ('Expired', 'منتهية', 'bad'), 'missing': ('Missing', 'غير موجودة', 'bad')}
 
 # The renewals watch of the employing organisation: (days from today, type en, ar, person key or None)
 RENEWALS = [
     (-3, 'Work permit', 'تصريح العمل', 'p01'), (-1, 'Scaffold inspection certificate', 'شهادة فحص السقالات', None),
-    (6, 'Safety training', 'تدريب السلامة', 'p03'), (24, 'Medical fitness', 'اللياقة الطبية', 'p04'),
+    (6, 'Lifting supervisor certificate', 'شهادة مشرف الرفع', 'p03'), (24, 'Medical fitness', 'اللياقة الطبية', 'p04'),
     (27, 'Contractor all-risks insurance', 'تأمين أخطار المقاولين', None), (41, 'Health insurance', 'التأمين الصحي', 'p01'),
     (52, 'Health insurance', 'التأمين الصحي', 'p05'), (83, 'Trade licence', 'الرخصة التجارية', None),
 ]
@@ -73,19 +112,6 @@ COMPANY_FLAGS = [
     (SUB_MEP, 'Civil defence approval', 'موافقة الدفاع المدني', False, TODAY - timedelta(days=9)),
 ]
 
-# Required documents by role. B blocks, C conditional, A advisory, '' not asked.
-MATRIX_ROLES = ['labour', 'carpenter', 'fixer', 'electrician', 'crane', 'supervision']
-MATRIX = [
-    ('Passport', 'جواز السفر', 'law', 'BBBBBB'),
-    ('Residence visa', 'تأشيرة الإقامة', 'law', 'BBBBBB'),
-    ('Work permit', 'تصريح العمل', 'law', 'BBBBBB'),
-    ('Medical fitness', 'اللياقة الطبية', 'law', 'BBBBBB'),
-    ('Health insurance', 'التأمين الصحي', 'law', 'BBBBBB'),
-    ('Safety training', 'تدريب السلامة', 'practice', 'CCCCCC'),
-    ('Crane operator certificate', 'شهادة مشغّل الرافعة', 'practice', '    B '),
-    ('First aid certificate', 'شهادة الإسعافات الأولية', 'practice', '     C'),
-    ('Electrician card', 'بطاقة الكهربائي', 'unverified', '   A  '),
-]
 SEVERITY = {'B': ('Blocks', 'يمنع', 'bad'), 'C': ('Condition', 'شرط', 'warn'), 'A': ('Advice', 'توصية', '')}
 BASIS = {'law': ('Law', 'قانون'), 'practice': ('Practice', 'عرف مهني'), 'unverified': ('Not verified', 'غير متحقق منه')}
 

@@ -50,7 +50,25 @@ for name in HOST_PAGES:
 # One headcount across the product: the daily report, attendance and staff documents.
 on_site = sum(data.on_site(company) for company in data.COMPANIES)
 expect(on_site == data.ON_SITE_TOTAL, f'on site: companies sum to {on_site}')
-expect(sum(sum(c.values()) for c in data.STATUS_COUNTS.values()) == data.PRESENT_TODAY, 'status counts do not sum to present today')
+# More people are on the project than are present, and nobody blocked is among those present.
+expect(sum(sum(c.values()) for c in data.STATUS_COUNTS.values()) > data.PRESENT_TODAY, 'the project has no one absent')
+for company, counts in data.STATUS_COUNTS.items():
+    present = sum(n for c, *_, n in data.site.MANPOWER if c == company)
+    expect(present <= counts['cleared'] + counts['conditional'], f'{company}: {present} present, so a blocked person is among them')
+seen = [row[0] for row in data.PRESENCE] + [row[0] for *_, rows in data.REVIEW for row in rows] + data.MUSTER_LOW + [row[0] for row in data.MUSTER_UNCONFIRMED]
+for key in seen:
+    expect(data.PEOPLE[key][4] != 'blocked', f'{data.PEOPLE[key][0]} is blocked and on a gate screen')
+
+# One person and the matrix ask for the same documents, and the refusal names exactly what blocks.
+job = data.PEOPLE['p01'][3]
+asked = [row[0] for row in data.required(job)]
+expect(sorted(asked) == sorted(data.ON_FILE), f'person file and matrix differ: {set(asked) ^ set(data.ON_FILE)}')
+listed = re.findall(r'<strong[^>]*>([^<]+)</strong\s*>', re.search(r'<section class="panel group-list">(.*?)</section\s*>', page('person.html'), re.S)[1])
+expect([html.unescape(x).strip() for x in listed] == asked, f'person page lists {listed}')
+refusal = words(re.search(r'class="panel card stop denied">(.*?)</div\s*>', page('person.html'), re.S)[1]).lower()
+for en, _, _, _ in data.required(job):
+    blocks = (en, ) if any(en == name for name, _ in data.unmet(job)) else ()
+    expect((en.lower() in refusal) == bool(blocks), f'refusal sentence: {en} {"missing from" if blocks else "should not be in"} it')
 
 # Exact status counts on the host page match the data.
 host = page('people-host.html')
@@ -75,15 +93,21 @@ shown = dict((k, int(v)) for k, v in re.findall(r'data-muster-count="(\w+)">(\d+
 expected = {'unconfirmed': len(data.MUSTER_UNCONFIRMED), 'low': len(data.MUSTER_LOW), 'accounted': data.ON_SITE_TOTAL - len(data.MUSTER_LOW)}
 expect(shown == expected, f'muster: {shown}, expected {expected}')
 
+answer = words(re.search(r'data-answer>(.*?)</p\s*>', muster, re.S)[1])
+to_find = expected['unconfirmed'] + expected['low']
+for part in (f'{to_find} to find', f'{expected["accounted"]} accounted for', f'{to_find + expected["accounted"]} in all'):
+    expect(part in answer, f'muster answer line lacks "{part}"')
+expect('stay on this phone only' in words(muster), 'muster: does not say the marks stay on this phone')
+
 # Bulk confirmation exists only for old-list scans (design 06 section 6).
 review = page('review.html')
-for code, block in re.findall(r'data-reason="(\w+)">(.*?)</section>', review, re.S):
+for code, block in re.findall(r'data-reason="(\w+)">(.*?)</section\s*>', review, re.S):
     expect(('Confirm all' in block) == (code == 'LIST_STALE'), f'review: bulk confirm under {code}')
 
 # The pages on disk are what gen.py writes (Prettier only reflows them).
 before = {p.name: words(p.read_text(encoding='utf-8')) for p in HERE.glob('*.html')}
 originals = {p: p.read_bytes() for p in HERE.glob('*.html')}
-subprocess.run([sys.executable, '-B', str(HERE / 'gen.py')], check=True)
+subprocess.run([sys.executable, '-B', str(HERE / 'gen.py')], cwd=HERE, check=True)
 for p, content in originals.items():
     fresh = words(p.read_text(encoding='utf-8'))
     expect(re.sub(r'\s', '', fresh) == re.sub(r'\s', '', before[p.name]), f'{p.name}: differs from what gen.py writes')

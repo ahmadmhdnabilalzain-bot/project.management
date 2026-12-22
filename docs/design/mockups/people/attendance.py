@@ -121,7 +121,12 @@ for key in data.COMPANIES:
     in_low = sum(1 for k in data.MUSTER_LOW if data.PEOPLE[k][2] == key)
     n = data.on_site(key) - in_low
     call_rows.append(('', company(key), t(f'{n} accounted for', f'{n} تم التحقق منهم'), button('Call supervisor', 'اتصال بالمشرف', '')))
-body = (section('unconfirmed', 'Possibly on site, not confirmed', 'ربما في الموقع، غير مؤكد', unconfirmed,
+to_find = unconfirmed + low
+in_all = accounted + to_find
+answer = (f'<div class="panel card answer" data-answer><p><strong class="bad-text">{t(f"{to_find} to find", f"{to_find} يجب العثور عليهم")}</strong> · '
+          f'{t(f"{accounted} accounted for", f"{accounted} تم التحقق منهم")} · {t(f"{in_all} in all", f"المجموع {in_all}")}</p>'
+          + note('“Found” marks stay on this phone only. Others searching do not see them.', 'علامات «تم العثور عليه» تبقى في هذا الهاتف فقط، ولا يراها غيركم ممن يبحثون.') + '</div>')
+body = (answer + section('unconfirmed', 'Possibly on site, not confirmed', 'ربما في الموقع، غير مؤكد', unconfirmed,
                 t('Look for these people. Their scans are not confirmed.', 'ابحثوا عن هؤلاء. عمليات مسحهم غير مؤكدة.', 'p', 'class="muted"') + rows(reason_rows(data.MUSTER_UNCONFIRMED)))
         + section('low', 'Present by card only, not counted', 'حاضرون بالبطاقة فقط، غير محتسبين', low, rows(reason_rows([(k, 'Card only', 'بطاقة فقط') for k in data.MUSTER_LOW])))
         + section('accounted', 'Accounted for by company', 'المتحقق منهم حسب الشركة', accounted, rows(call_rows)))
