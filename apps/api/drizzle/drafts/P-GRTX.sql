@@ -19,6 +19,8 @@
 
 GRANT SELECT ("tenant_id", "project_id", "id", "organisation_id", "access_mode", "status", "deleted_at") ON "participants" TO "pm_workflow_definer";--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION "public"."grt_caller_may_write"() TO "pm_workflow_definer";--> statement-breakpoint
+-- The removal trigger matches the changed row by id, to see whether it still takes part.
+GRANT SELECT ("id") ON "participants" TO "pm_grant_definer";--> statement-breakpoint
 
 CREATE OR REPLACE FUNCTION "workflow_work_item_open"(
   p_instance_class text,
@@ -152,6 +154,21 @@ BEGIN
 		-- with the tenant alone, so both are taken from the row for the length of this function.
 		PERFORM set_config('app.tenant_id', v_project.tenant_id::text, true),
 			set_config('app.project_id', v_project.project_id::text, true);
+		-- A stricter level keeps its old snapshot after the locks and would miss what another
+		-- transaction committed meanwhile. Refused only when a participation is taken away.
+		IF current_setting('transaction_isolation') <> 'read committed' AND EXISTS (
+			SELECT 1 FROM old_rows o
+			WHERE o.tenant_id = v_project.tenant_id AND o.project_id = v_project.project_id
+				AND o.status <> 'removed' AND o.deleted_at IS NULL
+				AND NOT EXISTS (
+					SELECT 1 FROM public.participants p
+					WHERE p.tenant_id = o.tenant_id AND p.project_id = o.project_id
+						AND p.organisation_id = o.organisation_id AND p.id = o.id
+						AND p.status <> 'removed' AND p.deleted_at IS NULL
+				)
+		) THEN
+			RAISE EXCEPTION 'removing a participant needs a read committed transaction' USING ERRCODE = 'GR013';
+		END IF;
 		-- Two removals of one organisation, or a removal and a grant to it, take turns. Taken before
 		-- looking, so the second one sees what the first one committed.
 		FOR v_party IN

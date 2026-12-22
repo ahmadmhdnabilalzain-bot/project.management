@@ -209,6 +209,29 @@ const removeAppointment = (client: pg.PoolClient, partyType: string): Promise<un
   );
 
 describe('removal and a concurrent change', () => {
+  // The record-only party holds no grant: the refusal does not depend on what there is to revoke.
+  it.each(['repeatable read', 'serializable'])(
+    'is refused under %s isolation, which would miss a grant committed meanwhile',
+    async (level) => {
+      const note = await sharedNote();
+      const client = await fixture.postgres.adminPool.connect();
+      const run = (set: string): Promise<unknown> =>
+        client.query(
+          `update participants set ${set} where project_id = $1 and organisation_id = $2`,
+          [IDS.projectA1, IDS.consultant],
+        );
+      try {
+        await client.query(`begin isolation level ${level}`);
+        await run("status = 'suspended'");
+        await expect(run("status = 'removed'")).rejects.toMatchObject({ code: 'GR013' });
+      } finally {
+        await client.query('rollback');
+        client.release();
+      }
+      await expect(fixture.visibleNotes(IDS.consultant)).resolves.toContain(note);
+    },
+  );
+
   it('makes a grant to the leaving organisation wait, and then refuses it', async () => {
     const note = newId();
     await fixture.createNote(IDS.contractor, note);
