@@ -63,6 +63,11 @@ describe('render instance configuration', () => {
     expect(service.image).toMatch(/^gotenberg\/gotenberg:[\d.]+@sha256:[0-9a-f]{64}$/);
   });
 
+  it('gives_every_user_a_writable_home', async () => {
+    const { environment, tmpfs } = await readRendererService();
+    expect(tmpfs.map((entry) => entry.split(':')[0])).toContain(environment['HOME']);
+  });
+
   it('matches_the_concurrency_the_adapter_assumes', async () => {
     const { environment } = await readRendererService();
     expect(Number(environment['CHROMIUM_MAX_CONCURRENCY'])).toBe(DEFAULT_RENDER_LIMITS.concurrency);

@@ -40,6 +40,9 @@ services:
       CHROMIUM_MAX_MEMORY: 800MB
       CHROMIUM_RESTART_AFTER: "100"
       CHROMIUM_AUTO_START: "true"
+      # An arbitrary UID has no account, so it gets HOME=/, which is read-only here. The
+      # image's own user gets the writable directory below; every user gets the same.
+      HOME: /home/gotenberg
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:3000/health"]
       interval: 10s
