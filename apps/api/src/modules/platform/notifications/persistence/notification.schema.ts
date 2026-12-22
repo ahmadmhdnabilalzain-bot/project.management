@@ -134,7 +134,10 @@ export const notifications = pgTable(
   ],
 ).enableRLS();
 
-/** A person's choice for one class and channel. The class locks are code (ADR-0015 D4). */
+/** A person's choice for one class and channel. The class locks are code (ADR-0015 D4).
+ *
+ * The planner reads them with only the tenant bound; only the person may write them.
+ */
 export const notificationPreferences = pgTable(
   'notification_preference',
   {
@@ -158,6 +161,19 @@ export const notificationPreferences = pgTable(
       foreignColumns: [users.tenantId, users.id],
     }).onDelete('cascade'),
     tenantPolicy(table),
+    pgPolicy('recipient_only_insert', {
+      as: 'restrictive',
+      for: 'insert',
+      to: pmApp,
+      withCheck: isRecipient(table.userId),
+    }),
+    pgPolicy('recipient_only_update', {
+      as: 'restrictive',
+      for: 'update',
+      to: pmApp,
+      using: isRecipient(table.userId),
+      withCheck: isRecipient(table.userId),
+    }),
   ],
 ).enableRLS();
 
@@ -187,5 +203,18 @@ export const notificationUserSettings = pgTable(
       foreignColumns: [users.tenantId, users.id],
     }).onDelete('cascade'),
     tenantPolicy(table),
+    pgPolicy('recipient_only_insert', {
+      as: 'restrictive',
+      for: 'insert',
+      to: pmApp,
+      withCheck: isRecipient(table.userId),
+    }),
+    pgPolicy('recipient_only_update', {
+      as: 'restrictive',
+      for: 'update',
+      to: pmApp,
+      using: isRecipient(table.userId),
+      withCheck: isRecipient(table.userId),
+    }),
   ],
 ).enableRLS();

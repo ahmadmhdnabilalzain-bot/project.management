@@ -37,9 +37,11 @@ export async function mutedInApp(
 }
 
 /**
- * Inserts the row unless this person already has one for this event; true when it was new. It
- * names no conflict target and returns no row, because either would make PostgreSQL apply the
- * recipient's SELECT policies, which the planner does not satisfy.
+ * Inserts the row unless this person already has one for this event; true when it was new.
+ *
+ * Only a plain insert or a bare `ON CONFLICT DO NOTHING` works here. `RETURNING` or a conflict
+ * target makes PostgreSQL apply the SELECT policies to the new row, and the planner, which binds
+ * no recipient, then gets 42501.
  */
 export async function insertNotification(
   tx: TenantTransaction,

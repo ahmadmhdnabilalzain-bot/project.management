@@ -83,6 +83,8 @@ One `documents` sub-feature, **document generation**, produces every PDF, XLSX a
 | Formal Arabic (legal letters, certificates), optional | Amiri | OFL 1.1 (`google/fonts` `ofl/amiri/OFL.txt`) | Traditional Naskh style |
 | Alternatives, not bundled | Noto Naskh Arabic (OFL 1.1), IBM Plex Sans Arabic (OFL 1.1, Reserved Font Name "Plex"), Cairo (OFL 1.1) | the same repository and `IBM/plex` | Only if a client brand requires. Never modify a Reserved-Font-Name font. Do not subset or convert it ourselves |
 
+**Amendment (2026-12-22, L-063).** Documents use the same typefaces as the app, so that print and screen match. The default pair is IBM Plex Sans for Latin and Alexandria for Arabic, both OFL 1.1. Noto Sans and Noto Sans Arabic stay bundled as the fallback for missing glyphs, and Amiri stays the optional formal face. This replaces the default pair in the table above. The font files stay unmodified: "Plex" is a Reserved Font Name.
+
 Fonts are pinned by SHA-256 in the repo, their licence files live next to them in `third_party/fonts/`, and a CI check fails if a font file lacks its licence file. Chromium subsets the fonts it embeds in the PDF.
 
 - **Missing glyphs are detected, not discovered by a customer.** Before rendering, a check compares every code point in the data against the bundled fonts' coverage. A gap logs `DOCGEN_GLYPH_MISSING` at `warn` with the job and field name, never the text, and the template's font stack falls back to the second bundled font.
@@ -219,7 +221,7 @@ The audience test in S2 renders every `record` template with the baseline view a
 ### D8. Observability and operations
 
 - **Logs** (structured, no payloads): job id, tenant id, project id, template id and version, format, attempt, per-stage durations, bytes, page count, SHA-256, renderer image digest and the Gotenberg trace id. We send `Gotenberg-Trace` with the job's correlation id and also propagate `traceparent`, both documented request headers, so a failed render is one search in the logs. Never log HTML, data, file names that contain user text, or fonts' text.
-- **Metrics (RED)**: jobs by template and outcome, duration histogram by stage, queue depth, retry counts, renderer 429, 503 and timeouts, quota rejections. **No tenant label on metrics** (cardinality). Tenant breakdowns come from logs and traces. Gotenberg 9's docs list no Prometheus route in the pages reviewed, so we do not depend on one. We measure from the worker, and the render instance's health route (`/health`) feeds readiness (**UNVERIFIED** for 9.12.0, S1 checks).
+- **Metrics (RED)**: jobs by template and outcome, duration histogram by stage, queue depth, retry counts, renderer 429, 503 and timeouts, quota rejections. **No tenant label on metrics** (cardinality). Tenant breakdowns come from logs and traces. Gotenberg 9's docs list no Prometheus route in the pages reviewed, so we do not depend on one. We measure from the worker, and the render instance's health route (`/health`) feeds readiness (**UNVERIFIED** for 9.14.0, S1 checks).
 - **Tracing**: one OpenTelemetry span per stage.
 - **Alerts**: renderer unhealthy, queue age over target, failure rate by template, `DOCGEN_STALLED`, `DOCGEN_PDFA_NONCOMPLIANT` (any occurrence pages an engineer).
 - **Error catalogue.** Stable codes, returned as RFC 9457 problem types. `DOCGEN_*` codes are added to `@pm/contracts`, one stable top-level `422` code per business rule. Access failures use the platform's generic codes.
@@ -333,7 +335,7 @@ All facts below were read from the sources listed on 2026-12-07 unless marked.
 - Gotenberg is MIT licensed (repository `LICENSE`). Version 9 uses one PDF engine ("litho") and a `stages` list, and PDF/A is applied by a final `remediate` stage (Gotenberg 9 docs, "Upgrade from 8.x" and "Make a PDF conform").
 - The flags and environment variables in D1: from the 9.x Configuration, Secure, Restrict outbound requests, Limit resources and Run in production pages. The chromium shared browser context default is off. The default Chromium deny list is `^file:(?!//\/tmp/).*`.
 - Gotenberg 9 has `validate`, `sign`, `timestamp`, `render` (page images) and text extraction routes, and the request headers `Gotenberg-Trace`, `traceparent` and `Gotenberg-Output-Filename` (9.x docs pages).
-- Fonts are OFL 1.1: Noto Sans, Noto Sans Arabic, Noto Naskh Arabic, Amiri, Cairo (`google/fonts` OFL files) and IBM Plex (`IBM/plex` licence, Reserved Font Name "Plex"). The OFL permits embedding in documents, and bundling with software but not selling the font alone (OFL FAQ).
+- Fonts are OFL 1.1: Noto Sans, Noto Sans Arabic, Noto Naskh Arabic, Amiri, Cairo, Alexandria (`google/fonts` OFL files) and IBM Plex (`IBM/plex` licence, Reserved Font Name "Plex"). The OFL permits embedding in documents, and bundling with software but not selling the font alone (OFL FAQ).
 - Libraries: ExcelJS 4.4.0 MIT, last published 2023-10-19, has a streaming `WorkbookWriter` in its README. `write-excel-file` 4.1.8 MIT. SheetJS `xlsx` 0.18.5 on npm is Apache-2.0, published 2022-03-24, and its docs direct users to a CDN tarball for 0.20.3. `csv-stringify` 6.9.0 MIT. `pixelmatch` 8.0.0 ISC. veraPDF is dual licensed GPLv3+ and MPLv2+ (npm registry and repository `README`).
 - CSV injection guidance and the characters to neutralise, including the Excel re-save caveat (OWASP "CSV Injection"). CSV quoting (RFC 4180).
 - Node v22.23.5 ICU: `ar-AE` defaults to Latin digits, `ar-SA` and `ar-EG` to Arabic-Indic (run locally).
@@ -344,7 +346,7 @@ All facts below were read from the sources listed on 2026-12-07 unless marked.
 - That Chromium's engine shapes and orders Arabic correctly in our templates. No source was cited, and the S2 golden tests are the evidence.
 - Header and footer rendering with scripts disabled, and fonts in headers (S1).
 - Byte-identical re-rendering (S3).
-- The pinned Gotenberg minor (9.12.0 in the dev stack) behaves as the 9.x docs describe, including `/health`, read-only root file system and OpenShift's arbitrary UID (S1).
+- The pinned Gotenberg minor (9.14.0 in the dev stack) behaves as the 9.x docs describe, including `/health`, read-only root file system and OpenShift's arbitrary UID (S1).
 - Egress control on Render's private services (S1, ADR-0012).
 - ExcelJS right-to-left worksheet view and its memory use under the row cap (S5).
 - Third-party claims in the alternatives table marked UNVERIFIED (JavaScript PDF libraries, WeasyPrint, Typst).
