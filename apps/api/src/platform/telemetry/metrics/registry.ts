@@ -22,9 +22,14 @@ export interface MetricDefinition {
   readonly seriesLimit?: number;
   /** Explicit histogram buckets. Omitted means the SDK default. */
   readonly boundaries?: readonly number[];
+  /** Only this meter may record it; the same name from a library is discarded. */
+  readonly meter?: string;
 }
 
 const NO_ATTRIBUTES = [] as const;
+
+/** The meter of `db-pool-metrics.ts`. */
+export const DB_POOL_METER = 'pm.db.pool';
 
 export const HTTP_DURATION_BUCKETS = [
   0.005, 0.01, 0.025, 0.05, 0.1, 0.2, 0.3, 0.4, 0.6, 0.8, 1, 1.5, 2.5, 5, 10,
@@ -49,6 +54,27 @@ export const METRIC_REGISTRY = {
     unit: 's',
     description: 'Duration of database operations',
     attributes: ['db.system.name', 'db.operation.name', 'db.collection.name'],
+  },
+  'db.client.connection.count': {
+    kind: 'gauge',
+    unit: '{connection}',
+    description: 'Open database connections, idle or in use',
+    attributes: ['db.client.connection.state', 'pm.db.pool.role'],
+    meter: DB_POOL_METER,
+  },
+  'db.client.connection.max': {
+    kind: 'gauge',
+    unit: '{connection}',
+    description: 'Most connections the pool may open',
+    attributes: ['pm.db.pool.role'],
+    meter: DB_POOL_METER,
+  },
+  'db.client.connection.pending_requests': {
+    kind: 'gauge',
+    unit: '{request}',
+    description: 'Requests waiting for a free connection',
+    attributes: ['pm.db.pool.role'],
+    meter: DB_POOL_METER,
   },
   events_consumer_duration_seconds: {
     kind: 'histogram',

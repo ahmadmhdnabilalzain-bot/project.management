@@ -263,6 +263,7 @@ describe('metric views and scrubbing exporter (ADR-0018 O6 layer 3, O8)', () => 
   });
 
   it('builds one view per registered metric', () => {
-    expect(buildMetricViews()).toHaveLength(Object.keys(METRIC_REGISTRY).length);
+    // One per registered metric, and one that discards the pg instrumentation's pool counters.
+    expect(buildMetricViews()).toHaveLength(Object.keys(METRIC_REGISTRY).length + 1);
   });
 });

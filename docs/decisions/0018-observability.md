@@ -272,6 +272,8 @@ An instrument is created only through the typed factory with the attributes belo
 | --- | --- | --- |
 | `http.server.request.duration` | `http.request.method`, `http.route`, `http.response.status_code`, `pm.route.class` | 5,000 (limit set explicitly, O5) |
 | `db.client.operation.duration` | `db.system.name`, `db.operation.name`, `db.collection.name` | about 500 |
+| `db.client.connection.count` | `db.client.connection.state` (`idle`, `used`), `pm.db.pool.role` (`app`, `relay`, `worker`) | 6 |
+| `db.client.connection.max`, `db.client.connection.pending_requests` | `pm.db.pool.role` | 3 each |
 | `events_consumer_duration_seconds`, `events_queue_oldest_waiting_age_seconds` | `pm.consumer` | number of consumers |
 | `events_publish_latency_seconds`, `events_outbox_unpublished_total`, `events_outbox_quarantined_total`, `events_relay_oldest_unpublished_age_seconds`, `events_relay_last_success_timestamp_seconds` | none | 1 each |
 | `events_relay_paused` | `pm.reason` (`memory`, `queue_depth`) | 2 |
