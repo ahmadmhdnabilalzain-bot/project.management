@@ -450,3 +450,26 @@ These were sent in worker messages before the L-056 handover. They are recorded 
 ### Jobs with effects outside the database
 
 - A failure that a retry may cure leaves the job `queued`, also on the last attempt, so that a requeue resumes it. Only a permanent failure or an expired claim ends it.
+
+## 20. Rulings of 2026-12-22, sixth round
+
+### Record grants
+
+- The first point of §19 is withdrawn and the lock of §18 stands: one advisory lock per tenant and project, shared when a grant is given or taken back, exclusive when a party is removed.
+
+### Numbers that name a company
+
+- A project participant has a short code: 2 to 6 capitals or digits, unique in the project, one per organisation. It can change until the organisation's first number is issued in the project, and never after. Record numbers take it from there. A generated hash never stands in a number people read.
+
+### What stays on a screen
+
+- A drawing sheet that is open when its revision is superseded reloads as the marked copy. Its status is part of what the page keys and caches by, and the page asks again while it stays open.
+- A screen merges after the API it reads from, so main never shows a page that cannot load.
+
+### Counts of people
+
+- Comparing two readings of a headcount can give the number of people of a small company. That is accepted, without damping: it gives a number, never a person.
+
+### Recurring jobs
+
+- A recurring job that deletes starts by counting only, and an operator switches deletion on. A lookup that fails stops the run, and never counts as "not found".
