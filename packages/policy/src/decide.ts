@@ -25,6 +25,7 @@ import {
   split,
   stageOf,
   visibilityPermission,
+  isAllowedWhileSuspended,
 } from './decision-rules.js';
 import type { RoleDefinition } from './types.js';
 
@@ -243,10 +244,6 @@ function maskFields(
       .sort()
   );
 }
-
-/** Fails closed: an action added later is a write until it is named here. */
-const isAllowedWhileSuspended = (action: string): boolean =>
-  isReadLike(action) || action === 'download' || action === 'export';
 
 /**
  * Decides whether the principal may perform the permission on the resource.

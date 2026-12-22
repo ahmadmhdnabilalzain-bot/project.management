@@ -140,5 +140,9 @@ export function locationOk(prefixes: readonly string[], path: string | undefined
 }
 
 /** Read-like actions never need record ownership: view, read, query and view_* . */
+/** Fails closed: an action added later is a write until it is named here. */
+export const isAllowedWhileSuspended = (action: string): boolean =>
+  isReadLike(action) || action === 'download' || action === 'export';
+
 export const isReadLike = (action: string): boolean =>
   READ_ACTIONS.has(action) || action.startsWith('view_');
