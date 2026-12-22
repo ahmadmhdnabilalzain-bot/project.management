@@ -197,6 +197,7 @@ describe('an outside-effect delivery', () => {
     const orphan = await signedEnvelopeFor(consumer.name, harness.keys, { tenantId: GONE_TENANT });
 
     expect(await deliver(consumer, orphan)).toBe('tenant_gone');
+    expect(harness.logger.lines.some((line) => line.includes('TENANT_GONE'))).toBe(true);
 
     expect(calls).toHaveLength(0);
   });

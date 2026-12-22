@@ -79,7 +79,14 @@ async function claim(
       return 'duplicate';
     case 'tenant_gone':
       logger.warn(
-        { service: 'worker', consumer: consumer.name, eventId: event.envelope.eventId },
+        {
+          service: 'worker',
+          consumer: consumer.name,
+          code: EVENT_ERROR_CODES.tenantGone,
+          eventId: event.envelope.eventId,
+          tenantId: event.envelope.tenantId,
+          correlationId: event.envelope.correlationId,
+        },
         'tenant no longer exists; the event is acknowledged and dropped',
       );
       return 'tenant_gone';
