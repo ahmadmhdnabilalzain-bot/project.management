@@ -679,6 +679,12 @@ def check_unique(doc: dict) -> list[Finding]:
         if key in names:
             out.append(Finding("UNIQUE", f"$.companies[{i}].name", f"company name duplicates {names[key]!r} (compared after folding)"))
         names[key] = company["id"]
+    codes: dict[str, str] = {}
+    for i, company in enumerate(_items(doc, "companies")):
+        code = company.get("short_code")
+        if code in codes:
+            out.append(Finding("UNIQUE", f"$.companies[{i}].short_code", f"short code already belongs to {codes[code]!r}"))
+        codes[code] = company["id"]
     emails: dict[str, str] = {}
     for i, persona in enumerate(_items(doc, "personas")):
         email = persona["email"].lower()

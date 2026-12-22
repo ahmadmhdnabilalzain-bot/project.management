@@ -10,7 +10,6 @@ import { describe, expect, it } from 'vitest';
 const SOURCE = fileURLToPath(new URL('../../', import.meta.url));
 
 const WITH_SCOPE_CALLERS = [
-  // Binds the tenant and project read from a storage key, as the sweeper role; no company.
   // The mechanism itself.
   'platform/database/database.ts',
   // Forwards to the process's database; it builds no scope.
@@ -57,6 +56,10 @@ const WITH_SCOPE_CALLERS = [
   'modules/progress/progress.scope-loader.ts',
   // Site: tenant and project of the route. Weather and manual entries add the acting organisation
   // of the authenticated principal (see below); ingest is a system context with no party binding.
+  // Meetings: tenant and project of the route with the principal's organisation; "my meetings"
+  // binds the same for each project where that organisation has a live seat.
+  'modules/site/meetings/meeting.service.ts',
+  'modules/site/meetings/my-meetings.service.ts',
   'modules/site/site-settings.service.ts',
   'modules/site/weather/weather-entry.service.ts',
   'modules/site/weather/weather-ingest.service.ts',
@@ -93,6 +96,12 @@ const PARTY_BINDING_FILES = [
   'modules/attachments/attachment.repository.ts',
   'modules/attachments/attachment.service.ts',
   'modules/attachments/parent-record-access.policy.ts',
+  // Puts the principal's organisation into the idempotency scope, never one from the request.
+  'modules/site/meetings/meeting.commands.ts',
+  // Meetings are readable by record grant: these bind the principal's organisation, never one
+  // from the request.
+  'modules/site/meetings/meeting.service.ts',
+  'modules/site/meetings/my-meetings.service.ts',
   // Reads the organisation and participant of the seat scope the session built, to name the
   // actor. It binds that scope unchanged: nothing from headers or body.
   'modules/platform/workflow/step-decision.commands.ts',
