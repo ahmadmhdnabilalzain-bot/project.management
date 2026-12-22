@@ -1561,6 +1561,53 @@ class QualityTests(unittest.TestCase):
         self.assertTrue(has(found, "REF", "closed_by"))
 
 
+class ResponsibilityTests(unittest.TestCase):
+    def test_rows_must_match_parties_seats_and_packages(self) -> None:
+        for change, message in (({"work_package": "wp-nowhere"}, "unknown wp-nowhere"), ({"seat": "pos-gc-pm"}, "is not a seat of")):
+            with self.subTest(message):
+                found = run(lambda d, c=change: d["provisional_responsibility"]["rows"][0].update(c))
+                self.assertTrue(has(found, "PROV-RESPONSIBILITY", message))
+
+    def test_one_active_row_per_scope(self) -> None:
+        found = run(lambda d: d["provisional_responsibility"]["rows"][-1].update(status="active", seat="pos-meadowlark-ceilings-pm"))
+        self.assertTrue(has(found, "PROV-RESPONSIBILITY", "one active row"))
+
+    def test_a_seeded_blocker_agrees_with_the_matrix(self) -> None:
+        found = run(lambda d: by_id(d, "blockers", "blk-001").update(blocking_company="mep-palmcool"))
+        self.assertTrue(has(found, "PROV-RESPONSIBILITY", "the matrix gives wp-ceilings"))
+
+
+class EmergencyTests(unittest.TestCase):
+    def entry(self, d: dict, kind: str) -> dict:
+        return next(e for e in d["provisional_emergency"]["entries"] if e["entry_kind"] == kind)
+
+    def test_no_number_in_the_seed_can_ring(self) -> None:
+        for number in ("+971 50 123 4567", "+971501234567", "00971 4 123 4567", "+971 00 123"):
+            with self.subTest(number):
+                found = run(lambda d, n=number: self.entry(d, "position").update(phone=n))
+                self.assertTrue(has(found, "PROV-EMERGENCY", "+971 00 000 NNNN"))
+        found = run(lambda d: d["rfis"][0].update(subject="Call +971 50 123 4567"))
+        self.assertTrue(has(found, "PROV-EMERGENCY", "could ring"))
+
+    def test_an_entry_carries_exactly_the_fields_of_its_kind(self) -> None:
+        found = run(lambda d: self.entry(d, "external").update(phone="+971 00 000 0999"))
+        self.assertTrue(has(found, "PROV-EMERGENCY", "has exactly"))
+
+    def test_the_lists_and_the_public_numbers_are_complete(self) -> None:
+        def drop_list(d: dict) -> None:
+            section = d["provisional_emergency"]
+            section["entries"] = [e for e in section["entries"] if e["emergency_kind"] != "security"]
+        self.assertTrue(has(run(drop_list), "PROV-EMERGENCY", "each of the lists"))
+        found = run(lambda d: d["provisional_emergency"]["public_numbers"][0].update(phone="112"))
+        self.assertTrue(has(found, "PROV-EMERGENCY", "police 999"))
+        found = run(lambda d: self.entry(d, "position").update(position="pos-mep-pm"))
+        self.assertTrue(has(found, "PROV-EMERGENCY", "main contractor"))
+
+    def test_a_named_contact_is_a_person_of_their_own(self) -> None:
+        found = run(lambda d: self.entry(d, "named_contact").update(contact_name="Faris Delacroix"))
+        self.assertTrue(has(found, "UNIQUE", "already used"))
+
+
 class AttendanceTests(unittest.TestCase):
     def test_three_devices_and_eight_steps(self) -> None:
         self.assertEqual(3, len(DOC[ATT]["devices"]))
