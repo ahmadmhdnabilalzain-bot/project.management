@@ -2,7 +2,10 @@ import { randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { ConfigValidationError, loadConfig } from './index.js';
 
-const base = { DATABASE_URL: 'postgres://pm_app:pw@localhost:5432/pm', NODE_ENV: 'test' } as const;
+const base = {
+  DATABASE_URL: 'postgres://pm_app:pw-fixture@localhost:5432/pm',
+  NODE_ENV: 'test',
+} as const;
 // Random per run, so no key-looking literal is committed.
 const kek = randomBytes(32).toString('base64');
 const auth = {

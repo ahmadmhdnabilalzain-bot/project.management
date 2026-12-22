@@ -1,6 +1,7 @@
 import { stdSerializers } from 'pino';
 import { describe, expect, it } from 'vitest';
 import { createCapturingLogger } from '../../../test/support/capturing-logger.js';
+import { createProcessLogger } from '../../processes/process-runtime.js';
 import { sanitizeSerializedError, scrubString } from './sensitive-data.js';
 import { scrubAttributes } from './telemetry-attributes.js';
 
@@ -156,5 +157,71 @@ describe('credentials inside a URL', () => {
     }
 
     expect(performance.now() - started).toBeLessThan(500);
+  });
+});
+
+describe('a password that looks like the end of a quoted value', () => {
+  it.each([
+    ['a double quote and a comma', `pa",${SECRET}`],
+    ['a double quote and a brace', `pa"}${SECRET}`],
+    ['a single quote and a comma', `pa',${SECRET}`],
+    ['a single quote and a bracket', `pa']${SECRET}`],
+    ['a backtick and a comma', `pa\`,${SECRET}`],
+    ['an escaped quote and a comma', `pa\\",${SECRET}`],
+    ['digits, a quote and a comma', `123",${SECRET}`],
+    ['a space and a double quote', `pa ss"${SECRET}`],
+    ['a space and a single quote', `pa ss'${SECRET}`],
+  ])('is removed: %s', (_name, password) => {
+    expect(scrubString(`connect redis://u:${password}@valkey:6379 failed`)).toBe(
+      'connect redis://[redacted]@valkey:6379 failed',
+    );
+  });
+
+  it.each([
+    '{"url":"redis://valkey","owner":"a@x.test"}',
+    '{\\"url\\":\\"redis://valkey\\",\\"owner\\":\\"a@x.test\\"}',
+    "{ url: 'redis://valkey:6379', owner: 'a@x.test' }",
+    '[`redis://valkey`, `a@x.test`]',
+    '["redis://[::1]:6379","a@x.test"]',
+  ])('leaves the quoted URL without credentials and the text after it: %s', (text) => {
+    expect(scrubString(text)).toBe(text);
+  });
+});
+
+describe('the request and response of a log line', () => {
+  const url = `redis://:${SECRET}@valkey`;
+
+  it('are scrubbed when they are plain objects', () => {
+    const { logger, lastLine } = createCapturingLogger();
+
+    logger.warn({ req: { id: url, method: 'GET', url: `/proxy/${url}` } }, 'request');
+    expect(JSON.stringify(lastLine())).not.toContain(SECRET);
+
+    logger.warn({ res: { statusCode: 302, headers: { 'x-upstream': url } } }, 'response');
+    expect(JSON.stringify(lastLine())).not.toContain(SECRET);
+    expect(lastLine()['res']).toMatchObject({ statusCode: 302 });
+  });
+
+  it('are scrubbed on a child logger', () => {
+    const { logger, lastLine } = createCapturingLogger();
+
+    logger.child({ req: { url: `/proxy/${url}` } }).warn('request');
+
+    expect(JSON.stringify(lastLine())).not.toContain(SECRET);
+  });
+
+  it('are scrubbed by the logger of the relay and the worker', () => {
+    const lines: string[] = [];
+    const logger = createProcessLogger({ logLevel: 'info', version: '1' }, 'relay', {
+      write: (line) => {
+        lines.push(line);
+      },
+    });
+
+    logger.warn({ req: { url, password: SECRET }, res: { target: url, iban: SECRET } }, 'x');
+    logger.child({ req: { url } }).warn('y');
+
+    expect(lines.join('')).not.toContain(SECRET);
+    expect(lines).toHaveLength(2);
   });
 });

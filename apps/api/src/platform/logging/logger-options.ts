@@ -8,7 +8,9 @@ import {
   SENSITIVE_FIELD_SERIALIZERS,
   sanitizeSerializedError,
   scrubLogArguments,
+  scrubLogLine,
   scrubLogObject,
+  scrubValue,
 } from './sensitive-data.js';
 
 /** Paths never written to logs, whatever a caller passes (Standards §5: redact at the logger). */
@@ -85,6 +87,7 @@ export function createLoggerOptions(config: AppConfig): Options {
       logMethod(args, method) {
         method.apply(this, scrubLogArguments(args) as Parameters<typeof method>);
       },
+      streamWrite: scrubLogLine,
     },
     redact: { paths: [...LOG_REDACTED_PATHS], censor: '[redacted]' },
     genReqId: (request: IncomingMessage) => resolveRequestId(request),
@@ -108,12 +111,13 @@ export function createLoggerOptions(config: AppConfig): Options {
       ...SENSITIVE_FIELD_SERIALIZERS,
       // Database errors echo values in `detail`, `where` and bound parameters (T-29).
       err: (error: Error) => sanitizeSerializedError(pino.stdSerializers.errWithCause(error)),
-      req: (request: { id?: string; method?: string; url?: string }) => ({
-        id: request.id,
-        method: request.method,
-        url: request.url?.split('?')[0],
-      }),
-      res: serializeResponse,
+      req: (request: { id?: string; method?: string; url?: string }) =>
+        scrubValue({
+          id: request.id,
+          method: request.method,
+          url: request.url?.split('?')[0],
+        }),
+      res: (response: ServerResponse | LoggedResponse) => scrubValue(serializeResponse(response)),
     },
     autoLogging: { ignore: (request: IncomingMessage) => PROBE_PATHS.has(request.url ?? '') },
     customLogLevel: (

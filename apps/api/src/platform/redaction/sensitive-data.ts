@@ -6,6 +6,7 @@
 
 import { EventEmitter } from 'node:events';
 import { stdSerializers } from 'pino';
+import { removeRegisteredValues } from './registered-values.js';
 
 export const REDACTED = '[redacted]';
 
@@ -188,25 +189,29 @@ const PRESIGNED_PARAMETER = new RegExp(
  * The user and password of `scheme://user:password@host`: connection URLs (PostgreSQL, Valkey,
  * AMQP, S3, HTTP) reach logs through client libraries' error messages. Two forms: one without
  * white space (quotes, `<`, backslashes and the like are accepted inside a password by URL
- * parsers), and `user:password` with raw spaces, which they accept too. Neither is taken where
- * the authority closes like a JSON or list value (`"redis://valkey",`), and the spaced form is
+ * parsers), and `user:password` with raw spaces, which they accept too. Neither is taken where a
+ * host and port close like a JSON or list value (`"redis://valkey:6379",`), and the spaced form is
  * not taken after a port (`valkey:6379 refused ... a@b`), so the text that follows a URL
  * without credentials survives. A password of digits followed by a space is the price.
  * The lookbehind starts a match only after `://` and no part can pass a `/`, so it stays
  * linear on long input. A password holding a raw `/`, `?` or `#` makes the URL invalid and is
  * not recognised.
  */
-const CLOSED_VALUE = String.raw`(?![^\s/?#@"']*["']\s*[,}\]])`;
+const HOST_PORT = String.raw`(?:\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9._-]+)(?::\d{1,5})?`;
+/** The quote may itself be escaped, inside a JSON string. */
+const QUOTE = String.raw`\\*["'\x60]`;
+const AFTER_VALUE = String.raw`\s*(?:,\s*(?:\\*["'\x60]|[{\[])|[}\]](?:[\s,}\]"'\x60]|$))`;
+const CLOSED_VALUE = `(?!${HOST_PORT}${QUOTE}${AFTER_VALUE})`;
 const PACKED_USERINFO = String.raw`[^\s/?#]*@`;
 const PORT_THEN_TEXT = String.raw`\d{1,5}(?:[\s"',)\]}]|$)`;
-const SPACED_USERINFO = String.raw`[^\s/?#:@"']*:(?!${PORT_THEN_TEXT})[^/?#\r\n"]*@`;
+const SPACED_USERINFO = String.raw`[^\s/?#:@"']*:(?!${PORT_THEN_TEXT})[^/?#\r\n]*@`;
 const URL_USERINFO = new RegExp(
   `(?<=://)${CLOSED_VALUE}(?:${PACKED_USERINFO}|${SPACED_USERINFO})`,
   'g',
 );
 
 export function scrubString(value: string): string {
-  return value
+  return removeRegisteredValues(value, REDACTED)
     .replaceAll(PRESIGNED_PARAMETER, `$1${REDACTED}`)
     .replaceAll(URL_USERINFO, `${REDACTED}@`);
 }
@@ -271,7 +276,18 @@ function scrubContents(value: object, depth: number, seen: WeakSet<object>): unk
   return scrubRecord(value as Record<string, unknown>, depth, seen);
 }
 
-/** The request and response of a log line: their pino serializers read the live objects. */
+/**
+ * The last pass, over the finished line: child bindings and anything else that reached it around
+ * the hooks above. For pino's `streamWrite` hook.
+ */
+export function scrubLogLine(line: string): string {
+  return removeRegisteredValues(line, REDACTED);
+}
+
+/**
+ * The request and response of a log line. A live one (an event emitter) is left for its pino
+ * serializer, which picks fields from it and scrubs them; anything else is scrubbed like any field.
+ */
 const SERIALIZED_KEYS: ReadonlySet<string> = new Set(['req', 'res']);
 
 function scrubRecord(
@@ -282,7 +298,7 @@ function scrubRecord(
   const result: Record<string, unknown> = {};
   for (const [key, item] of Object.entries(record)) {
     // The key text can carry a presigned parameter itself (a URL used as a key).
-    if (depth === 0 && SERIALIZED_KEYS.has(key)) {
+    if (depth === 0 && SERIALIZED_KEYS.has(key) && item instanceof EventEmitter) {
       result[key] = item;
       continue;
     }

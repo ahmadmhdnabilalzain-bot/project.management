@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ConfigValidationError, loadConfig } from './load-config.js';
 
 const base = {
-  DATABASE_URL: 'postgres://pm_app:pw@localhost:5432/pm',
+  DATABASE_URL: 'postgres://pm_app:pw-fixture@localhost:5432/pm',
   DEPLOYMENT_PROFILE: 'local', // not production: no object storage needed here
 } as const;
 

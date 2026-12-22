@@ -16,7 +16,7 @@ import { SESSION_STORE } from '../src/modules/auth-session/ports/session-store.p
 import { Database } from '../src/platform/database/database.js';
 
 const baseEnvironment = {
-  DATABASE_URL: 'postgres://pm_app:pw@localhost:5432/pm',
+  DATABASE_URL: 'postgres://pm_app:pw-fixture@localhost:5432/pm',
   LOG_LEVEL: 'silent',
   // Dummy values: storage is mandatory when NODE_ENV=production.
   S3_REGION: 'auto',

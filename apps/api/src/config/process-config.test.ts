@@ -84,6 +84,23 @@ describe('relay configuration', () => {
   });
 });
 
+describe('a password too short to redact', () => {
+  it.each([
+    ['the relay login', 'EVENTS_RELAY_DATABASE_URL', 'postgres://pm_relay:q79z@db/pm'],
+    ['Valkey', 'VALKEY_URL', 'redis://:q79z@valkey:6379'],
+  ])('is refused for %s in production', (_name, variable, value) => {
+    expect(problems(() => loadRelayConfig({ ...RELAY_ENV, [variable]: value }))).toEqual([
+      variable,
+    ]);
+  });
+
+  it('is refused for the worker login in production', () => {
+    const env = { ...WORKER_ENV, DATABASE_URL: 'postgres://pm_app:q79z@db/pm' };
+
+    expect(problems(() => loadWorkerConfig(env, { withRelay: false }))).toEqual(['DATABASE_URL']);
+  });
+});
+
 describe('worker configuration', () => {
   it('reads the runtime login and the verify keys', () => {
     const config = loadWorkerConfig(WORKER_ENV, { withRelay: false });

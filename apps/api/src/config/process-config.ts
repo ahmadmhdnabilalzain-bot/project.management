@@ -6,11 +6,13 @@
  */
 import type { ModuleSwitches } from '@pm/contracts';
 import { z } from 'zod';
+import { registerSensitiveEnvironment } from '../platform/redaction/registered-values.js';
 import {
   blankToUndefined,
   checkProductionConnection,
   checkProductionProfile,
   checkRelayLease,
+  checkUrlPassword,
   DEPLOYMENT_PROFILES,
   type DeploymentProfile,
   effectiveProfile,
@@ -106,6 +108,9 @@ function checkCommon(env: CommonEnv, context: z.core.$RefinementCtx): void {
   refuseLogin(env, 'DATABASE_MIGRATION_URL', env.DATABASE_MIGRATION_URL, context);
   checkTelemetryEnv(env, effectiveProfile(env), context);
   checkProductionProfile(env, context);
+  if (effectiveProfile(env) === 'production') {
+    checkUrlPassword('VALKEY_URL', env.VALKEY_URL, context);
+  }
 }
 
 const isStrict = (env: CommonEnv): boolean =>
@@ -120,6 +125,9 @@ function checkLogin(
   // Also runs when a field failed its own check, so the URL may be unreadable.
   if (isStrict(env) && URL.canParse(url)) {
     checkProductionConnection(variable, new URL(url), context);
+  }
+  if (effectiveProfile(env) === 'production') {
+    checkUrlPassword(variable, url, context);
   }
 }
 
@@ -298,7 +306,14 @@ export function loadWorkerConfig(
   };
 }
 
-export const loadRelayConfigFromProcess = (): RelayConfig => loadRelayConfig(process.env);
-export const loadWorkerConfigFromProcess = (options: {
+export function loadRelayConfigFromProcess(): RelayConfig {
+  registerSensitiveEnvironment(process.env);
+  return loadRelayConfig(process.env);
+}
+
+export function loadWorkerConfigFromProcess(options: {
   readonly withRelay: boolean;
-}): WorkerConfig => loadWorkerConfig(process.env, options);
+}): WorkerConfig {
+  registerSensitiveEnvironment(process.env);
+  return loadWorkerConfig(process.env, options);
+}

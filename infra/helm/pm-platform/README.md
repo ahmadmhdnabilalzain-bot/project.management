@@ -76,6 +76,8 @@ The attendance sealing key is 32 random bytes in base64 (`openssl rand -base64 3
 
 Keep the migrator Secret separate from the runtime one so the API's service account, the namespace's other users and your secret-store policy can never see the schema owner's login. The API refuses to start if `DATABASE_MIGRATION_URL` reaches it, and the migration runner refuses any login other than `pm_migrator` or a pooled endpoint.
 
+Each process removes its own passwords and keys from its logs by value (RULINGS §15). A value shorter than 6 characters cannot be removed that way, so in the production profile a password that short stops the start.
+
 `events.verifyPublicKeys` is not a secret: the worker reads it as a plain value. To create and rotate the signing pair, follow [the background processes runbook](../../../docs/runbooks/background-processes.md).
 
 The image's Docker `HEALTHCHECK` probes the API. Kubernetes ignores it and the chart probes the relay and the worker on their own health ports; a plain Docker host would have to override it for those two.

@@ -5,10 +5,13 @@
 import { Redis } from 'ioredis';
 import { type DestinationStream, type Logger, type LoggerOptions, pino } from 'pino';
 import type { ProcessConfig } from '../config/process-config.js';
+import { LOG_REDACTED_PATHS } from '../platform/logging/logger-options.js';
 import {
   sanitizeSerializedError,
   scrubLogArguments,
+  scrubLogLine,
   scrubLogObject,
+  scrubValue,
 } from '../platform/logging/sensitive-data.js';
 
 export function createProcessLogger(
@@ -23,6 +26,7 @@ export function createProcessLogger(
       logMethod(args, method) {
         method.apply(this, scrubLogArguments(args) as Parameters<typeof method>);
       },
+      streamWrite: scrubLogLine,
     },
     base: { service, version: config.version },
     timestamp: () => `,"timestamp":"${new Date().toISOString()}"`,
@@ -30,7 +34,10 @@ export function createProcessLogger(
       level: (label) => ({ level: label }),
       log: scrubLogObject,
     },
+    redact: { paths: [...LOG_REDACTED_PATHS], censor: '[redacted]' },
     serializers: {
+      req: scrubValue,
+      res: scrubValue,
       err: (error: Error) => sanitizeSerializedError(pino.stdSerializers.errWithCause(error)),
     },
   };

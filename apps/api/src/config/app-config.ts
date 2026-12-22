@@ -6,6 +6,12 @@ import {
   attendanceEnvShape,
   toAttendanceConfig,
 } from './attendance-config.js';
+import {
+  DEV_DEFAULT_OIDC_SECRETS,
+  DEV_DEFAULT_PASSWORDS,
+  DEV_DEFAULT_STORAGE_SECRETS,
+} from '../platform/redaction/development-defaults.js';
+import { MIN_REDACTABLE_LENGTH } from '../platform/redaction/registered-values.js';
 import { checkCryptoEnv, cryptoEnvShape, toCryptoConfig } from './crypto-config.js';
 import { checkTelemetryEnv, telemetryEnvShape, toTelemetryConfig } from './telemetry-config.js';
 import { moduleSwitchEnvShape } from './module-switch-config.js';
@@ -190,16 +196,6 @@ const S3_REQUIRED_KEYS = [
   'S3_SECRET_ACCESS_KEY',
 ] as const;
 
-/** Credentials shipped in infra/docker for local development; they must never reach production. */
-export const DEV_DEFAULT_PASSWORDS = new Set([
-  'pm_app_dev',
-  'pm_migrator_dev',
-  'pm_relay_dev',
-  'postgres_dev',
-]);
-const DEV_DEFAULT_STORAGE_SECRETS = new Set(['minio_dev_password', 'minio_api_dev_password']);
-/** The dev-only client secret shipped in `.env.example`; production must never use it. */
-const DEV_DEFAULT_OIDC_SECRETS = new Set(['pm-web-dev-client-secret']);
 const MIGRATION_OWNER_ROLE = 'pm_migrator';
 const EVENT_RELAY_ROLE = 'pm_relay';
 
@@ -254,6 +250,14 @@ export const envSchema = baseEnvSchema.superRefine((env, context) => {
       message:
         'must be unset when the API runs outside the local profile (it is for the pre-deploy migration only)',
     });
+  }
+  if (effectiveProfile(env) === 'production') {
+    checkRedactable('S3_SECRET_ACCESS_KEY', env.S3_SECRET_ACCESS_KEY, context);
+    checkRedactable('S3_UPLOAD_SECRET_ACCESS_KEY', env.S3_UPLOAD_SECRET_ACCESS_KEY, context);
+    checkRedactable('OIDC_CLIENT_SECRET', env.OIDC_CLIENT_SECRET, context);
+    for (const variable of ['DATABASE_URL', 'VALKEY_URL', 'SESSION_VALKEY_URL'] as const) {
+      checkUrlPassword(variable, env[variable], context);
+    }
   }
   // This rule also runs when a field failed its own check. An unreadable URL is already
   // reported under its variable name, and parsing it here would throw instead.
@@ -452,6 +456,35 @@ export function checkRelayLease(
 
 const isRelayLogin = (url: string): boolean =>
   URL.canParse(url) && decodeURIComponent(new URL(url).username) === EVENT_RELAY_ROLE;
+
+/**
+ * The log removes a process's own passwords by value, and a shorter one cannot be removed that way
+ * (RULINGS §15), so production refuses it. No password at all is left to the server to decide.
+ */
+function checkRedactable(
+  variable: string,
+  value: string | undefined,
+  context: z.core.$RefinementCtx,
+): void {
+  if (value !== undefined && value !== '' && value.length < MIN_REDACTABLE_LENGTH) {
+    context.addIssue({
+      code: 'custom',
+      path: [variable],
+      message: `must have a password of at least ${String(MIN_REDACTABLE_LENGTH)} characters in the production profile`,
+    });
+  }
+}
+
+/** As {@link checkRedactable}, for the password inside a connection URL. */
+export function checkUrlPassword(
+  variable: string,
+  url: string | undefined,
+  context: z.core.$RefinementCtx,
+): void {
+  if (url !== undefined && URL.canParse(url)) {
+    checkRedactable(variable, decodeURIComponent(new URL(url).password), context);
+  }
+}
 
 export function checkProductionConnection(
   variable: string,
