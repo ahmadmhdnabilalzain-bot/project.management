@@ -108,6 +108,8 @@ const boot = (databaseUrl: string, profile: 'local' | 'demo') =>
       S3_SECRET_ACCESS_KEY: 'test-secret-value',
       ...authTestEnvironment,
       SESSION_KEY_PROVIDER: 'local',
+      // No key store here, and neither profile booted below requires one.
+      CRYPTO_KEY_PROVIDER: '',
       SESSION_VALKEY_URL: sessionValkey.url,
       S3_UPLOAD_ACCESS_KEY_ID: 'upload-key-id',
       S3_UPLOAD_SECRET_ACCESS_KEY: 'upload-secret-value',

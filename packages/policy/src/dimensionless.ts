@@ -1,0 +1,52 @@
+import type { Permission } from './generated/catalogue.js';
+
+/**
+ * Record types that have no discipline and no location by nature (RULINGS section 15), one by one
+ * with a reason. For these, and only for the permissions listed, the discipline (A3) and location
+ * (A4) conditions do not apply. Every other condition and limit does: scope, party role and
+ * ceiling, organisation, confidentiality, separation of duties and explicit denies.
+ *
+ * A resolver that declares one must also give `ownerOrgId` (for a record of the whole project, the
+ * caller's organisation): without it every own-organisation role (site engineer, foreman, quantity
+ * surveyor) is refused with `ORG_MISMATCH`.
+ *
+ * Adding a type is a security decision: `dimensionless.test.ts` pins this list. A record type that
+ * has the dimension but no value is not listed here, and stays refused.
+ */
+export const TYPES_WITHOUT_DIMENSIONS = {
+  weather_observation: {
+    permissions: ['dsr:view'],
+    reason: "A station's reading is for the whole site: it belongs to no trade and no area.",
+  },
+  site_settings: {
+    permissions: ['dsr:view'],
+    reason: 'One set of reporting times applies to the whole project.',
+  },
+} as const satisfies Readonly<
+  Record<string, { readonly permissions: readonly Permission[]; readonly reason: string }>
+>;
+
+export type DimensionlessType = keyof typeof TYPES_WITHOUT_DIMENSIONS;
+
+/**
+ * True when the resource declares `dimensions: 'none'`, its type is on the list, the permission is
+ * one of that type's, and the record carries neither a discipline nor a location. Anything else, an
+ * unknown type included, is judged by the conditions as usual.
+ */
+export function hasNoDimensions(
+  resource: {
+    readonly dimensions?: 'none';
+    readonly resourceType?: string;
+    readonly discipline?: string;
+    readonly locationPath?: string;
+  },
+  permission: string,
+): boolean {
+  const { dimensions, resourceType, discipline, locationPath } = resource;
+  if (dimensions !== 'none' || discipline !== undefined || locationPath !== undefined) return false;
+  if (resourceType === undefined || !Object.hasOwn(TYPES_WITHOUT_DIMENSIONS, resourceType)) {
+    return false;
+  }
+  const declared = TYPES_WITHOUT_DIMENSIONS[resourceType as DimensionlessType];
+  return (declared.permissions as readonly string[]).includes(permission);
+}

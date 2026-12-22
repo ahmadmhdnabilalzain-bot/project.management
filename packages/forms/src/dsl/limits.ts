@@ -19,6 +19,12 @@ export const formLimitsSchema = z.strictObject({
   maxRepeatRows: positiveInt.default(200),
   /** Fields a form may expose to the workflow engine (design §6.2). */
   maxFacts: positiveInt.default(20),
+  /** Size of one answers document in bytes of UTF-8 JSON. */
+  maxAnswersBytes: positiveInt.default(512 * 1024),
+  /** Rows of all repeating sections of one submission together. */
+  maxSubmissionRows: positiveInt.default(1_000),
+  /** Attachments and check photos of one submission together. */
+  maxSubmissionAttachments: positiveInt.default(200),
   /** Default and ceiling of a text field's `maxLength`. */
   maxTextLength: positiveInt.default(10_000),
 });
@@ -27,7 +33,7 @@ export type FormLimits = z.infer<typeof formLimitsSchema>;
 
 /** Validates overrides and fills defaults. Throws a ZodError naming the bad key. */
 export function parseFormLimits(overrides: Partial<FormLimits> = {}): FormLimits {
-  return Object.freeze(formLimitsSchema.parse(overrides));
+  return Object.freeze(formLimitsSchema.parse(overrides, { jitless: true }));
 }
 
 export const DEFAULT_FORM_LIMITS: FormLimits = parseFormLimits();

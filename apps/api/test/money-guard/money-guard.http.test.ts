@@ -89,7 +89,8 @@ describe('MONEY_IN_TEXT over HTTP', () => {
       status: 422,
       params: { field: 'title' },
     });
-    expect(response.body).not.toContain('450');
+    // The request id is random and may hold "450": only what the guard wrote is compared.
+    expect(JSON.stringify({ ...body, requestId: undefined })).not.toContain('450');
     expect(ProbeController.writes).toBe(0);
   });
 

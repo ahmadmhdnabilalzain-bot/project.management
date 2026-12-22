@@ -39,9 +39,10 @@ const NO_AMOUNT_BEFORE = `(?<!${amount(MAGNITUDE, 0, '')})`;
 
 /**
  * Not before "in AED room": a number of three digits or more, a grouped or decimal one, or one
- * with a magnitude word, on the same line. "Unit 12 in AED room" and "50 m in Dh zone" stay.
+ * with a magnitude word or an attached "m" ("5m"), on the same line. "Unit 12 in AED room" and
+ * "50 m in Dh zone" stay.
  */
-const NO_PRICE_BEFORE = `(?<!(?:(?:\\d{3}|\\d[.,]\\d{1,3})${filler('\\n')}|${amount(MONEY_MAGNITUDE, 1, '\\n')}))`;
+const NO_PRICE_BEFORE = `(?<!(?:(?:\\d{3}|\\d[.,]\\d{1,3}|\\d[mM](?![A-Za-z]))${filler('\\n')}|${amount(MONEY_MAGNITUDE, 1, '\\n')}))`;
 
 /** What may join a number to more digits: "01 500", "01'500", "01-500". */
 const DIGIT_JOINER = "[ '\\u2019\\-\\u2013\\u2014_/]";
