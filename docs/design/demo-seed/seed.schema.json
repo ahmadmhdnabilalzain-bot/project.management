@@ -4179,6 +4179,19 @@
               "id": {
                 "$ref": "#/$defs/id"
               },
+              "kind": {
+                "enum": [
+                  "main_contract",
+                  "mep_contract",
+                  "subcontract"
+                ]
+              },
+              "parent_contract": {
+                "$ref": "#/$defs/id"
+              },
+              "scope_label": {
+                "$ref": "#/$defs/text"
+              },
               "title": {
                 "$ref": "#/$defs/text"
               },
@@ -4228,6 +4241,9 @@
             },
             "required": [
               "id",
+              "kind",
+              "parent_contract",
+              "scope_label",
               "title",
               "status",
               "employer_company",

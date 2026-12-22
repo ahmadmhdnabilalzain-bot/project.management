@@ -152,8 +152,9 @@ ROLE_TYPES: dict[str, tuple[str, ...]] = {
 EXTRA_ROLE_TYPES: dict[str, tuple[str, ...]] = {
     **ROLE_TYPES,
     "tender_employer_representative": ("developer", "pmc"),
-    # The policy catalogue grants this to the consultant class only; a PMC is in the developer class.
-    "tender_runner": tuple(kind for kind, meta in PARTY_CATALOGUE.items() if meta[0] == "consultant"),
+    # Consultants run the owner's tenders. A main contractor runs its own subcontract tenders (tender.md section 4.2);
+    # spec 01 and the policy catalogue still grant the role to the consultant class only. A PMC is in the developer class.
+    "tender_runner": (*(kind for kind, meta in PARTY_CATALOGUE.items() if meta[0] == "consultant"), "main_contractor"),
 }
 
 PERSONAS_PER_USER_COMPANY = (2, 4)
@@ -1379,6 +1380,7 @@ def check_prov_refs(doc: dict) -> list[Finding]:
         need(f"{base}.employer_company", t["employer_company"], ids.companies, "companies")
         need(f"{base}.run_by_company", t["run_by_company"], ids.companies, "companies")
         need(f"{base}.runner", t["runner"], ids.personas, "personas")
+        need(f"{base}.parent_contract", t["parent_contract"], ids.contracts, "contracts")
     return out
 
 
@@ -3021,7 +3023,7 @@ def _check_stock(doc: dict, lines: dict, submittals: dict, inspections: dict, ne
 # other persona has a meeting that the viewer must never see.
 CALENDAR_VIEWER = "u-ibrahim"
 CALENDAR_OTHER = "u-tomas"
-RUNNER_TYPES = {"pmc", *CONSULTANT_TYPES}  # tender.md section 4.2: a consultant or the PMC runs an owner's tender
+CONSTRUCTION_TENDER_KINDS = {"mep_contract", "subcontract"}  # tender.md section 2.3: what may be tendered during construction
 
 
 def _with_calendar_meetings(doc: dict) -> dict:
@@ -3043,6 +3045,7 @@ def check_calendar(doc: dict) -> list[Finding]:
             out.append(Finding("PROV-CALENDAR", path, message))
 
     companies, personas = _companies(doc), _personas(doc)
+    contracts = {c["id"]: c for c in _items(doc, "contracts")}
     viewer_company = personas.get(CALENDAR_VIEWER, {}).get("company")
 
     for i, meeting in enumerate(_items(doc, "meetings")):
@@ -3075,27 +3078,45 @@ def check_calendar(doc: dict) -> list[Finding]:
     need(any(v["outcome"] == "fail" and -7 <= v["scheduled_day"] < 0 and CALENDAR_VIEWER in v["attended_by"] for v in visits),
          "$.provisional_approvals.authority_inspections", f"{CALENDAR_VIEWER} needs a failed authority visit in the past week")
 
-    completed = _prov(doc, "provisional_tender").get("tender", {})
-    outside = {b["name"] for b in completed.get("bidders", []) if b["company"] is None}
+    need(any(v["outcome"] == "fail" and CALENDAR_OTHER in v["attended_by"] for v in visits),
+         "$.provisional_approvals.authority_inspections", f"{CALENDAR_OTHER} attended the failed visit, so it shows in that calendar")
+    need(not any(v["outcome"] != "fail" and CALENDAR_OTHER in v["attended_by"] for v in visits)
+         and not any(CALENDAR_OTHER in (w["requested_by"], w["inspector"]) for w in inspections),
+         "$.inspections", f"{CALENDAR_OTHER} has no visit or inspection that others booked")
+
+    project = doc["project"]
+    need(project["start_day"] <= 0 < project["handover_day"], "$.project", "the open tender assumes a project in construction")
+    taken = {b["name"] for b in _prov(doc, "provisional_tender").get("tender", {}).get("bidders", [])}
+    taken |= {c["name"] for c in companies.values()}
+    taken_keys = {"".join(_tokens(fold(name))) for name in taken}
+    rest = {key: value for key, value in doc.items() if key != "provisional_calendar"}
     for i, tender in enumerate(section["open_tenders"]):
         path = f"{base}.open_tenders[{i}]"
-        employer = companies.get(tender["employer_company"], {})
+        need(tender["kind"] in CONSTRUCTION_TENDER_KINDS, f"{path}.kind", "this kind of tender cannot be created during construction")
+        need(tender["kind"] == "subcontract", f"{path}.kind", "only a subcontract tender is hidden from the client and the consultants")
+        parent = contracts.get(tender["parent_contract"], {})
+        need(parent.get("kind") == "main_contract", f"{path}.parent_contract", "the parent is a main contract")
+        contractor = tender["employer_company"]
+        need(contractor in parent.get("parties", []) and companies.get(contractor, {}).get("party_type") == "main_contractor",
+             f"{path}.employer_company", "the employer is the main contractor of the parent contract")
+        need(tender["run_by_company"] == contractor, f"{path}.run_by_company",
+             "the main contractor runs it, so no client, PMC or consultant company can see it")
         runner = personas.get(tender["runner"], {})
-        need(employer.get("party_type") == "developer", f"{path}.employer_company", "the developer is the employer")
-        need(companies.get(tender["run_by_company"], {}).get("party_type") in RUNNER_TYPES, f"{path}.run_by_company",
-             "a consultant or the PMC runs an owner's tender")
         need(runner.get("company") == tender["run_by_company"] and "tender_runner" in runner.get("extra_roles", []),
              f"{path}.runner", "the runner belongs to the running company and holds tender_runner")
-        need(tender["run_by_company"] != viewer_company, f"{path}.run_by_company", f"{CALENDAR_VIEWER} must not see this tender")
+        for where, text in _walk_strings(rest):
+            if tender["id"] in text or tender["title"] in text:
+                out.append(Finding("PROV-CALENDAR", where, f"names {tender['id']}, which only the main contractor may learn of"))
         need(tender["issued_day"] <= 0 < tender["clarification_deadline_day"] < tender["bid_deadline_day"], path,
              "issued already, then the clarification deadline and the bid deadline, both still ahead")
-        need(tender["title"] != completed.get("title"), f"{path}.title", "a second tender has its own title")
-        need(not _money(tender["title"]), f"{path}.title", "no money in text (L-039)")
+        for field in ("title", "scope_label"):
+            need(not _money(tender[field]), f"{path}.{field}", "no money in text (L-039)")
         names = [b["name"] for b in tender["invited_bidders"]]
         need(len(set(names)) == len(names), f"{path}.invited_bidders", "each organisation is invited once")
+        need(len(names) <= 3, f"{path}.invited_bidders", "two or three firms are invited")
         for j, name in enumerate(names):
-            need(name in outside, f"{path}.invited_bidders[{j}].name",
-                 "an invited bidder is an organisation of the completed tender that never joined the project")
+            need("".join(_tokens(fold(name))) not in taken_keys, f"{path}.invited_bidders[{j}].name",
+                 "an invited firm is new: not a company of the project (no login, L-061) or a main works bidder")
     return out
 
 
