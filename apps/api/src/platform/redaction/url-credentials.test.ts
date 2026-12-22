@@ -26,6 +26,11 @@ describe('credentials inside a URL', () => {
     ['redis://default@valkey:6379', 'redis://[redacted]@valkey:6379'],
     [`redis://u:p%40ss%3A${SECRET}@valkey`, 'redis://[redacted]@valkey'],
     [`redis://u:p@${SECRET}@valkey`, 'redis://[redacted]@valkey'],
+    // Characters the URL parser accepts unencoded in a password.
+    ...['"', "'", '<', '>', '`', '\\'].map((mark): [string, string] => [
+      `redis://u:p${mark}${SECRET}@valkey`,
+      'redis://[redacted]@valkey',
+    ]),
   ])('are removed from %s', (text, expected) => {
     expect(scrubString(`connect ${text} failed`)).toBe(`connect ${expected} failed`);
   });
@@ -80,6 +85,24 @@ describe('credentials inside a URL', () => {
 
     logger.error(first);
 
+    expect(JSON.stringify(lastLine())).not.toContain(SECRET);
+  });
+
+  // Every shape pino 'copies err.message' for, not only a lone argument.
+  const failure = () => new Error(`refused redis://:${SECRET}@valkey`);
+  it.each([
+    ['an explicit undefined message', () => [{ err: failure() }, undefined]],
+    ['an error and an explicit undefined', () => [failure(), undefined]],
+    ['an msg key, which is not the message key', () => [{ err: failure(), msg: 'x' }]],
+    ['a Nest-style context object', () => [{ context: 'Relay', err: failure() }]],
+    ['an error-like object', () => [{ err: { message: failure().message } }]],
+  ])('are removed with %s', (_name, args) => {
+    const { logger, lastLine } = createCapturingLogger();
+    const error: (...values: unknown[]) => void = logger.error.bind(logger);
+
+    error(...args());
+
+    expect(lastLine()['message']).toBe('refused redis://[redacted]@valkey');
     expect(JSON.stringify(lastLine())).not.toContain(SECRET);
   });
 

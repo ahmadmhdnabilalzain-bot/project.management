@@ -158,11 +158,14 @@ const PRESIGNED_PARAMETER = new RegExp(
 
 /**
  * The user and password of `scheme://user:password@host`: connection URLs (PostgreSQL, Valkey,
- * AMQP, S3, HTTP) reach logs through client libraries' error messages. The lookbehind starts a
- * match only after `://`, and the userinfo cannot pass a `/`, so matching stays linear on long
- * input. A password holding a raw `/`, `?` or `#` makes the URL invalid and is not recognised.
+ * AMQP, S3, HTTP) reach logs through client libraries' error messages. Only `/`, `?`, `#` and
+ * white space end the match, because URL parsers accept quotes, `<`, backslashes and the like
+ * inside a password; two quoted URLs with no white space between may lose more than needed.
+ * The lookbehind starts a match only after `://` and the match cannot pass a `/`, so it stays
+ * linear on long input. A password holding a raw `/`, `?` or `#` makes the URL invalid and is
+ * not recognised.
  */
-const URL_USERINFO = /(?<=:\/\/)[^\s/?#"'<>`\\]*@/g;
+const URL_USERINFO = /(?<=:\/\/)[^\s/?#]*@/g;
 
 export function scrubString(value: string): string {
   return value
@@ -236,17 +239,22 @@ export function scrubLogObject(object: Record<string, unknown>): Record<string, 
   return scrubRecord(object, 0, new WeakSet<object>([object]));
 }
 
-/** The error pino would take the message from, when the caller passed no message of their own. */
-function errorWithoutMessage(args: readonly unknown[]): Error | undefined {
-  const [first] = args;
-  if (args.length !== 1 || typeof first !== 'object' || first === null) {
+/**
+ * The error pino would copy the message from, by pino's own rule: no message argument, no
+ * `message` field, and an error either as the first argument or under its `err` key.
+ */
+function errorPinoWouldQuote(args: readonly unknown[]): object | undefined {
+  const [first, message] = args;
+  if (message !== undefined || typeof first !== 'object' || first === null) {
     return undefined;
   }
   if (first instanceof Error) {
     return first;
   }
-  const { err, msg } = first as { readonly err?: unknown; readonly msg?: unknown };
-  return msg === undefined && err instanceof Error ? err : undefined;
+  const fields = first as { readonly err?: unknown; readonly message?: unknown };
+  return fields.message === undefined && typeof fields.err === 'object' && fields.err !== null
+    ? fields.err
+    : undefined;
 }
 
 /**
@@ -261,10 +269,11 @@ export function scrubLogArguments(args: readonly unknown[]): unknown[] {
     }
     return index > 0 && typeof arg === 'object' && arg !== null ? scrubValue(arg) : arg;
   });
-  const error = errorWithoutMessage(args);
+  const error = errorPinoWouldQuote(args);
   if (error !== undefined) {
-    const serialized = sanitizeSerializedError(stdSerializers.errWithCause(error));
-    scrubbed.push((serialized as { readonly message?: string }).message ?? '');
+    // An error-like object passes through `errWithCause` unchanged.
+    const serialized = sanitizeSerializedError(stdSerializers.errWithCause(error as Error));
+    scrubbed[1] = (serialized as { readonly message?: string }).message ?? '';
   }
   return scrubbed;
 }
