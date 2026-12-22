@@ -98,20 +98,41 @@ CAPA_DUE = date(2026, 12, 27)
 
 # Registers. Today's report and PREVIOUS are the daily reports; one day was entered late.
 LATE_ENTRY = date(2026, 12, 16)
+# Every state of each record, once: the badges and the filters are both built from these tables, and
+# check.py compares them with the designs. key is the design's state name; value is (en, ar, tone).
+REPORT_STATUS = {
+    'draft': ('Draft', 'مسودة', ''), 'submitted': ('Submitted', 'مُرسَل', 'info'), 'returned': ('Returned', 'مُعاد', 'warn'),
+    'countersigned': ('Countersigned', 'موقَّع بالمقابل', 'ok'), 'locked': ('Locked', 'مقفل', ''),
+}
+INSPECTION_STATUS = {
+    'Draft': ('Draft', 'مسودة', ''), 'Submitted': ('Submitted', 'مُرسَل', 'info'), 'Returned': ('Returned', 'مُعاد', 'warn'),
+    'Scheduled': ('Scheduled', 'مجدول', 'info'), 'Approved': ('Approved', 'معتمد', 'ok'),
+    'ApprovedWithComments': ('Approved with comments', 'معتمد مع ملاحظات', 'warn'), 'Rejected': ('Rejected', 'مرفوض', 'bad'),
+    'NCRRaised': ('NCR raised', 'صدر تقرير عدم مطابقة', 'bad'), 'Closed': ('Closed', 'مغلق', ''), 'Cancelled': ('Cancelled', 'ملغى', ''),
+}
+# NCR status is shown neutral: on that register colour means late.
+NCR_STATUS = {
+    'Draft': ('Draft', 'مسودة', ''), 'Issued': ('Issued', 'صادر', ''), 'Acknowledged': ('Acknowledged', 'تم الإقرار', ''),
+    'RCAProposed': ('RCA proposed', 'اقتُرح تحليل السبب', ''), 'Accepted': ('Accepted', 'مقبول', ''),
+    'Rectified': ('Rectified', 'تمت المعالجة', ''), 'ReInspection': ('Re-inspection', 'إعادة الفحص', ''),
+    'Closed': ('Closed', 'مغلق', ''), 'EffectivenessChecked': ('Effectiveness checked', 'تم التحقق من الفاعلية', ''),
+    'Void': ('Void', 'ملغى', ''),
+}
+
 # ref, title en, ar, place en, ar, slot, status key, hold point
 INSPECTIONS = [
-    (WIR, 'Level 6 slab reinforcement', 'تسليح بلاطة الطابق السادس', 'Level 6', 'الطابق السادس', WIR_SLOT, 'scheduled', True),
-    ('WIR-MT-0047', 'Blockwork, toilet core', 'أعمال البلوك، دورات المياه', 'Level 5', 'الطابق الخامس', datetime(2026, 12, 21, 9, 0), 'approved', False),
-    ('WIR-MT-0046', 'Waterproofing, wet areas', 'العزل المائي للمناطق الرطبة', 'Level 4', 'الطابق الرابع', datetime(2026, 12, 18, 11, 0), 'rejected', True),
-    ('WIR-MT-0045', 'Chilled water pipe supports', 'دعامات أنابيب المياه المبرَّدة', 'Basement 1', 'القبو الأول', datetime(2026, 12, 17, 14, 0), 'comments', False),
-    ('WIR-MT-0044', 'Column reinforcement', 'تسليح الأعمدة', 'Level 5', 'الطابق الخامس', datetime(2026, 12, 16, 8, 0), 'closed', True),
+    (WIR, 'Level 6 slab reinforcement', 'تسليح بلاطة الطابق السادس', 'Level 6', 'الطابق السادس', WIR_SLOT, 'Scheduled', True),
+    ('WIR-MT-0047', 'Blockwork, toilet core', 'أعمال البلوك، دورات المياه', 'Level 5', 'الطابق الخامس', datetime(2026, 12, 21, 9, 0), 'Approved', False),
+    ('WIR-MT-0046', 'Waterproofing, wet areas', 'العزل المائي للمناطق الرطبة', 'Level 4', 'الطابق الرابع', datetime(2026, 12, 18, 11, 0), 'Rejected', True),
+    ('WIR-MT-0045', 'Chilled water pipe supports', 'دعامات أنابيب المياه المبرَّدة', 'Basement 1', 'القبو الأول', datetime(2026, 12, 17, 14, 0), 'ApprovedWithComments', False),
+    ('WIR-MT-0044', 'Column reinforcement', 'تسليح الأعمدة', 'Level 5', 'الطابق الخامس', datetime(2026, 12, 16, 8, 0), 'Closed', True),
 ]
 # ref, title en, ar, severity, responsible company, status key, due (None once nothing is due)
 NCRS = [
-    (NCR, 'Column C4 honeycombing', 'تعشيش في العمود C4', 'major', MAIN, 'acknowledged', date(2026, 12, 22)),
-    ('NCR-MT-0011', 'Cable tray fixed without approved supports', 'حامل كابلات مثبت دون دعامات معتمدة', 'minor', SUB_MEP, 'issued', date(2026, 12, 18)),
-    ('NCR-MT-0010', 'Blockwork out of plumb', 'جدار بلوك غير رأسي', 'minor', MAIN, 'rectified', date(2026, 12, 24)),
-    ('NCR-MT-0009', 'Formwork props not braced', 'دعامات القوالب دون تربيط', 'major', SUB_CIVIL, 'closed', None),
+    (NCR, 'Column C4 honeycombing', 'تعشيش في العمود C4', 'major', MAIN, 'Acknowledged', date(2026, 12, 22)),
+    ('NCR-MT-0011', 'Cable tray fixed without approved supports', 'حامل كابلات مثبت دون دعامات معتمدة', 'minor', SUB_MEP, 'Issued', date(2026, 12, 18)),
+    ('NCR-MT-0010', 'Blockwork out of plumb', 'جدار بلوك غير رأسي', 'minor', MAIN, 'Rectified', date(2026, 12, 24)),
+    ('NCR-MT-0009', 'Formwork props not braced', 'دعامات القوالب دون تربيط', 'major', SUB_CIVIL, 'Closed', None),
 ]
 
 # Offline conflict: the value typed on this phone without a signal, and the value now on the server.
@@ -119,6 +140,8 @@ MINE_AT, THEIRS_AT = '11:50', '12:05'
 OTHER_AUTHOR = ('Al Noor, second site engineer', 'النور، مهندس الموقع الثاني')
 THEIRS_COUNT = 26  # General labour
 THEIRS_LINE = (3.8, 10)  # quantity and progress of the first work line
+ME = ('Al Noor, site engineer', 'النور، مهندس الموقع')  # who resolves the conflict
+RESOLVED_AT = '12:10'
 
 def people(company):
     return sum(n for c, *_, n in MANPOWER if c == company)

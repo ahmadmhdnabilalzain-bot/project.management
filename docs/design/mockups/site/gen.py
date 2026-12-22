@@ -135,7 +135,7 @@ report_title = ('Daily report', 'التقرير اليومي')
 visitor_total = sum(v[-1] for v in data.VISITORS)
 
 def previous_reports():
-    states = {'locked': ('Locked', 'مقفل', ''), 'countersigned': ('Countersigned', 'موقَّع', 'ok'), 'submitted': ('Submitted', 'مُرسَل', 'info')}
+    states = data.REPORT_STATUS
     rows = ''.join(f'<li>{when(day)}<span class="muted">{t(f"{n} on site", f"{n} في الموقع")} {badge(*states[state])}</span></li>' for day, n, state in data.PREVIOUS)
     return f'<ul class="plain">{rows}</ul>' + t('Sunday 20 Dec: site closed.', 'الأحد 20 ديسمبر: الموقع مغلق.', 'p', 'class="muted"')
 
@@ -328,7 +328,7 @@ def result_view(state, filled):
     )
 
     return f'''<div data-state="{state}">
-{head('Level 6 slab reinforcement', 'تسليح بلاطة الطابق السادس', data.WIR, badge('Scheduled', 'محجوز', 'info'))}
+{head('Level 6 slab reinforcement', 'تسليح بلاطة الطابق السادس', data.WIR, badge(*data.INSPECTION_STATUS['Scheduled']))}
 {result_steps}
 <div class="columns"><div class="main-col">
 {hold}

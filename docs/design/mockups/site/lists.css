@@ -2,6 +2,12 @@
 .filters input[type='search'] {
   min-height: 36px;
 }
+/* A date field and a select are one height, so their labels and baselines line up. */
+.filter-fields .field input,
+.filter-fields .field select {
+  height: 36px;
+  padding-block: 4px;
+}
 .more-filters summary {
   display: none;
 }
@@ -27,7 +33,42 @@
   margin-inline-start: 6px;
 }
 .narrowed {
-  margin: 0 0 8px;
+  margin: 0 0 4px;
+  text-align: end;
+}
+.severity {
+  white-space: nowrap;
+}
+.severity[data-severity]:not([data-severity='minor']) {
+  font-weight: 500;
+}
+.mark {
+  font-size: 9px;
+}
+.answers {
+  display: block;
+  font-size: 12px;
+}
+.on-phone {
+  display: none !important;
+}
+.not-used {
+  margin: 0;
+}
+.context {
+  width: 100%;
+}
+.context th {
+  text-align: start;
+  white-space: normal;
+}
+.card .context tr[data-deciding] > * {
+  background: var(--soft);
+  color: var(--text);
+  padding-inline: 8px;
+}
+.outcomes .act {
+  margin-inline-start: -8px;
 }
 .empty {
   text-align: center;
@@ -96,8 +137,8 @@
   display: grid;
   gap: 12px;
 }
-.when-mine,
-.when-theirs {
+.actionbar .when-mine,
+.actionbar .when-theirs {
   display: none !important;
 }
 .conflict:has([data-choice]:checked) .actionbar .when-none {
@@ -107,8 +148,49 @@
 .conflict:has([data-choice='theirs']:checked) .when-theirs {
   display: block !important;
 }
+/* The button's own spans still follow the device. */
+@media (min-width: 768px) {
+  .on-desk {
+    display: inline;
+  }
+  p.on-desk {
+    display: block;
+  }
+}
 
 @media (max-width: 767px) {
+  .on-desk {
+    display: none !important;
+  }
+  .on-phone {
+    display: inline !important;
+  }
+  p.on-phone {
+    display: block !important;
+  }
+  /* The top bar gives its 44 px buttons air above and below. */
+  .site .top {
+    height: 56px;
+  }
+  .filters input[type='search'] {
+    min-height: 44px;
+  }
+  /* The whole card opens the record, not only its reference. */
+  .cards li {
+    position: relative;
+  }
+  .cards li a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  .narrowed {
+    text-align: start;
+  }
+  /* The bar grows by the warning once a version is picked. */
+  .site main:has(.conflict:not([hidden]) [data-choice]:checked) {
+    padding-bottom: 200px;
+  }
   .more-filters summary {
     display: flex;
     align-items: center;
@@ -129,9 +211,9 @@
   .filter-fields .field {
     min-width: 0;
   }
-  .filter-fields input,
-  .filter-fields select {
-    min-height: 44px;
+  .filter-fields .field input,
+  .filter-fields .field select {
+    height: 44px;
     min-width: 0;
     flex: none;
   }

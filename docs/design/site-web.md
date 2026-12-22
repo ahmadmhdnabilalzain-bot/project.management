@@ -42,7 +42,7 @@ The step line shows Issued, Acknowledged, Cause and action, Accepted, Fixed and 
 
 ### 2.4 Registers
 
-One layout for daily reports, inspections and NCRs: title and the create button (only for someone who may create), quick views, search, the filters, then a table on a desktop and one card per record on a phone. On a phone the filters sit behind a *Filters* button that shows how many fields are set. Rows are fetched by cursor, so the foot says how many are shown and offers *Load more*; it never claims a total. Filtering happens on the server.
+One layout for daily reports, inspections and NCRs: title and the create button (only for someone who may create), quick views, search, the filters, then a table on a desktop and one card per record on a phone, where the whole card opens the record. On a phone the filters sit behind a *Filters* button that shows how many fields are set. Rows are fetched by cursor: the foot says how many are shown, never a total, and *Load more* appears only when the answer carried a next cursor. Filtering happens on the server.
 
 | Register | Columns | Quick views | Filters |
 | --- | --- | --- | --- |
@@ -50,11 +50,31 @@ One layout for daily reports, inspections and NCRs: title and the create button 
 | Inspections | Reference, title, location, slot, status, hold point | All, rejected | Status, location, slot dates |
 | NCRs | Reference, title, severity, responsible, status, due | All, overdue | Status, severity, responsible company, due date |
 
-An overdue NCR has a red edge **and** the word *Overdue*. Two empty states differ: no record yet says what the register is for and offers the first one; filters that match nothing say the records are still there and offer *Clear filters*.
+A status filter offers every state of the design (design 03 section 2.4; design 04 sections 3.1 and 3.3). Badges and filters are built from one table per record type, and the check compares it with the design.
+
+On the NCR register colour means late. Status is a neutral pill, severity is plain words with a marker for *Major* and *Critical*, and only *Overdue* (with a red edge) and *Due today* are coloured. A subcontractor has no login (L-061), so its row also names the main contractor who answers for it.
+
+Two empty states differ: no record yet says what the register is for and offers the first one; filters that match nothing say the records are still there and offer *Clear filters*.
+
+| Reader | Daily reports | Inspections | NCRs |
+| --- | --- | --- | --- |
+| Contractor | All its reports, drafts included; *Open today's report* | All its requests; *New inspection request* | The NCRs addressed to it or to its subcontractors; no create button |
+| Consultant | Submitted and later; no drafts, no create button | Submitted and later; no create button | All it issued, its own drafts included; creating one is designed with the NCR screens |
+| Client | Submitted and later (S-1); no drafts, no create button | Submitted and later; no create button | Issued and later; no drafts, no create button |
+
+The server applies these rules; the screen never filters on its own. The mock-ups show the contractor's registers.
 
 ### 2.5 Offline conflict
 
-Shown when an upload answers `409 STALE_VERSION` (design 03 section 3.2.5). The screen reads the line again and shows both versions side by side: the one on this phone with the time it was saved, and the one on the server with who changed it and when (`updated_by`, `updated_at`). Neither is chosen in advance, and the button names what it will keep. The queue is replayed in order, so it waits; the screen says so and counts the differences. A line is kept or replaced as a whole. After the last one, a summary lists what was kept and what is not in the report. *Decide later* leaves the queue and the phone's version as they are; the report cannot be submitted until the choice is made.
+Shown when a queued write of a line answers `409 STALE_VERSION` (design 03 section 3.2.5). A daily report is contract evidence, so nothing is dropped without a record.
+
+- Both versions stand side by side: the one on this phone (or computer) with the time it was saved, and the one on the server with who changed it and when. Neither is chosen in advance.
+- Before anything is pressed, the choice says beside the button what will **not** be used, and that it can be brought back until the report is submitted.
+- The button names what it keeps and sits directly under the two versions. A desktop shows the neighbouring lines of the same table beside it, read only; a phone shows them below.
+- The queue is replayed in order, so it waits; the screen counts the differences. A line is kept or replaced as a whole.
+- The server records **both** values whichever is kept, with who entered each and when, and who chose (design 03, amendment 1). The report's history reads "24 replaced by 26, chosen by ...". Client and consultant see that entry exactly when they see the line. The author of a replaced value is notified in the app.
+- A line deleted on the server is its own case: add it again, or leave it deleted.
+- After the last difference, a summary shows the history entries, each with *Use ... instead* while the report is not submitted. *Decide later* leaves the queue and this device's version as they are; the report cannot be submitted until the choice is made.
 
 ## 3. Data, routes and states
 
@@ -67,7 +87,7 @@ Shown when an upload answers `409 STALE_VERSION` (design 03 section 3.2.5). The 
 | Inspection request | Request, current attempt, checklist, slot, ITP point, drawing revision, photos | `GET P/inspection-requests/{id}` | `PUT .../attempts/{n}/checklist`, `POST .../slots`, `POST .../submit` |
 | Inspection result | The same, with the contractor's answers | As above | Checklist route, the workflow step decision, `.../comment-actions` |
 | Registers | One page of records | `GET P/daily-reports`, `GET P/inspection-requests`, `GET P/ncrs` | None |
-| Offline conflict | The phone's queued line and the server's line | The line's section, re-read | The line route with the new `If-Match`, or nothing when the server's version is kept |
+| Offline conflict | The queued line and the server's line | The line's section, re-read | `POST P/dsr-sections/{sectionId}/conflict-resolutions`, also when the server's version is kept |
 | NCR, both parties | NCR, photos, response and CAPA | `GET P/ncrs/{id}` | `POST P/ncrs/{id}/acknowledge`, `/response`; the consultant decides on the workflow step |
 
 | Screen | Loading | Empty | Error | Offline | No permission |
@@ -78,7 +98,7 @@ Shown when an upload answers `409 STALE_VERSION` (design 03 section 3.2.5). The 
 | Inspection result | Skeleton | Nothing answered | As above; separation of duties is explained | As above | No result bar without `wir:inspect` |
 | NCR | Skeleton | No response yet: the form, for the responsible party | As above | As above | Not found. No form or decision without `ncr:respond` or `ncr:accept_capa` |
 | Registers | Row skeletons | Two kinds (section 2.4) | Message with *Try again*; filters stay | Needs a connection | Not found. No create button without the create permission |
-| Offline conflict | The phone's version at once, a skeleton for the server's | Not reached: no conflict, no screen | Stays on the screen with both versions; nothing is dropped | Choosing the server's version works; keeping the phone's waits for a signal | The server refuses the write; both versions stay on the phone |
+| Offline conflict | The device's version at once, a skeleton for the server's | Not reached: no conflict, no screen | Stays on the screen with both versions; nothing is dropped | Either choice waits for a signal, because both values are recorded on the server | The server refuses the command; both versions stay on the device |
 
 ## 4. Arabic and accessibility
 
@@ -92,7 +112,7 @@ Layout mirrors; codes, dates and numbers keep their own direction. Radios are re
 | S-2 | Does the client see subcontractor company names beside the counts? | Yes: RULINGS section 14 says counts by trade and company |
 | S-3 | Is *Copy from yesterday* wanted? It saves time and can carry a wrong number forward | Keep it, and mark copied numbers until someone edits or confirms them (M06-8b) |
 | S-4 | The site works Saturdays, but the tenant calendar's default weekend is Saturday and Sunday | Reports exist for every day worked; deadlines in working days follow the tenant calendar, which each client sets |
-| S-5 | Should the version not kept in a conflict be recorded on the server? | Yes, in the line's change history, so a wrong choice can be traced. The mock-up promises nothing about it |
+| S-5 | Is the version not kept in a conflict recorded? | **Decided by the leader:** yes, both, design 03 amendment 1 |
 | S-6 | Should a conflict merge field by field? | No. One line, one choice: mixing a quantity from one person with a progress from another can produce a value nobody entered |
 | S-7 | The list routes of design 04 allow "allow-listed filters and sorts" without naming them | The filters in section 2.4 |
 | S-8 | How do the registers search by reference or title? | A `q` parameter on each list route, or the platform search of design 04 section 7; to be settled by the owning slice |

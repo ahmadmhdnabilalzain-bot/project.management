@@ -100,14 +100,15 @@
                 ><span data-ar="الحالة">Status</span
                 ><select>
                   <option data-ar="كل الحالات">All statuses</option>
-                  <option data-ar="محجوز">Scheduled</option>
-                  <option data-ar="معتمد">Approved</option>
-                  <option data-ar="مرفوض">Rejected</option>
-                  <option data-ar="معتمد مع ملاحظات">Approved with comments</option>
-                  <option data-ar="مغلق">Closed</option>
                   <option data-ar="مسودة">Draft</option>
                   <option data-ar="مُرسَل">Submitted</option>
                   <option data-ar="مُعاد">Returned</option>
+                  <option data-ar="مجدول">Scheduled</option>
+                  <option data-ar="معتمد">Approved</option>
+                  <option data-ar="معتمد مع ملاحظات">Approved with comments</option>
+                  <option data-ar="مرفوض">Rejected</option>
+                  <option data-ar="صدر تقرير عدم مطابقة">NCR raised</option>
+                  <option data-ar="مغلق">Closed</option>
                   <option data-ar="ملغى">Cancelled</option>
                 </select></label
               ><label class="field"
@@ -139,7 +140,7 @@
           </details>
         </div>
         <p class="narrowed" data-state="filtered">
-          <button type="button" class="quiet" data-ar="مسح عوامل التصفية">Clear filters</button>
+          <button type="button" class="act" data-ar="مسح عوامل التصفية">Clear filters</button>
         </p>
         <div class="panel list" data-state="default">
           <table>
@@ -166,7 +167,7 @@
                     >23 Dec 2026, 10:00</span
                   >
                 </td>
-                <td><span class="badge info" data-ar="محجوز">Scheduled</span></td>
+                <td><span class="badge info" data-ar="مجدول">Scheduled</span></td>
                 <td><span class="badge bad" data-ar="نقطة إيقاف">Hold point</span></td>
               </tr>
               <tr>
@@ -239,7 +240,7 @@
             <li>
               <div class="row">
                 <a href="inspection.html"><bdi>WIR-MT-0048</bdi></a
-                ><span class="badge info" data-ar="محجوز">Scheduled</span>
+                ><span class="badge info" data-ar="مجدول">Scheduled</span>
               </div>
               <div><span data-ar="تسليح بلاطة الطابق السادس">Level 6 slab reinforcement</span></div>
               <div class="muted">
@@ -314,7 +315,7 @@
           </ul>
           <div class="foot">
             <span class="muted" data-ar="المعروض: &#x2066;5&#x2069;">5 shown</span
-            ><button type="button" class="" data-ar="تحميل المزيد">Load more</button>
+            ><button type="button" class="" data-ar="عرض المزيد">Load more</button>
           </div>
         </div>
         <div class="panel list" data-state="filtered">
@@ -365,14 +366,13 @@
             </li>
           </ul>
           <div class="foot">
-            <span class="muted" data-ar="المعروض: &#x2066;1&#x2069;">1 shown</span
-            ><button type="button" class="" data-ar="تحميل المزيد">Load more</button>
+            <span class="muted" data-ar="المعروض: &#x2066;1&#x2069;">1 shown</span>
           </div>
         </div>
         <div class="panel empty" data-state="nomatch">
           <h2 data-ar="لا توجد نتائج مطابقة لعوامل التصفية">Nothing matches these filters</h2>
           <p data-ar="سجلاتكم ما زالت موجودة.">Your records are still there.</p>
-          <button type="button" class="primary" data-ar="مسح عوامل التصفية">Clear filters</button>
+          <button type="button" class="act" data-ar="مسح عوامل التصفية">Clear filters</button>
         </div>
         <div class="panel empty" data-state="empty">
           <h2 data-ar="لا توجد طلبات فحص بعد">No inspection requests yet</h2>
