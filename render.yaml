@@ -188,6 +188,12 @@ services:
     dockerContext: .
     autoDeployTrigger: 'off'
     envVars:
+      # Where the realm posts back-channel logout: the API, over the private network.
+      - key: DEMO_API_HOSTPORT
+        fromService:
+          type: pserv
+          name: pm-demo-api
+          property: hostport
       - key: KC_HTTP_PORT
         value: '10000'
       # https://<pm-demo-auth host>, exactly as the browser reaches it. A full URL fixes

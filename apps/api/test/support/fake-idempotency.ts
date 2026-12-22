@@ -92,7 +92,8 @@ export class FakeIdempotencyStore implements IdempotencyStore {
 /** A `withTenant` and `withScope` that roll the fake store back when the work throws, like a real transaction. */
 export function fakeDatabaseOver(
   store: FakeIdempotencyStore,
-): Pick<Database, 'withTenant' | 'withScope'> {
+): Pick<Database, 'withTenant' | 'withScope'> & { readonly scopes: unknown[] } {
+  const scopes: unknown[] = [];
   const run = async <T>(fn: (tx: TenantTransaction) => Promise<T>): Promise<T> => {
     const snapshot = new Map([...store.rows].map(([id, row]) => [id, { ...row }] as const));
     try {
@@ -105,7 +106,10 @@ export function fakeDatabaseOver(
   return {
     withTenant: <T>(_tenantId: string, fn: (tx: TenantTransaction) => Promise<T>): Promise<T> =>
       run(fn),
-    withScope: <T>(_scope: unknown, fn: (tx: TenantTransaction) => Promise<T>): Promise<T> =>
-      run(fn),
+    scopes,
+    withScope: <T>(scope: unknown, fn: (tx: TenantTransaction) => Promise<T>): Promise<T> => {
+      scopes.push(scope);
+      return run(fn);
+    },
   };
 }

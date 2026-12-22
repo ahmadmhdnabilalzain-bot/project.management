@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { ISSUER } from '../src/modules/auth-session/testing/flow-harness.js';
 import { AUTH_LIMITS } from '../src/modules/auth-session/services/rate-limiter.js';
@@ -383,5 +383,44 @@ describe('auth-session HTTP API', () => {
       expect(response.json()).toMatchObject({ code: 'LOGIN_BUSY' });
       expect(response.headers['retry-after']).toBeDefined();
     });
+  });
+});
+
+describe('auth-session revalidation over HTTP (ADR-0011 D5)', () => {
+  holdClockDuringEachTest();
+  const signedIn = async () => {
+    const s = await startAuthApp();
+    s.identities.link('sub-refresh', [randomUUID()]);
+    const browser = new Browser(s);
+    await browser.signIn('sub-refresh');
+    return { s, browser };
+  };
+  const minutesLater = (minutes: number) => {
+    vi.setSystemTime(Date.now() + minutes * 60_000);
+  };
+
+  it('ends the session once the provider no longer honours it', async () => {
+    const { s, browser } = await signedIn();
+    s.idp.revokeAllRefreshTokens();
+    minutesLater(5);
+
+    const gone = await browser.request('GET', '/api/auth/session');
+
+    expect(gone.statusCode).toBe(401);
+    expect(gone.json<{ code: string }>().code).toBe('SESSION_EXPIRED');
+    const again = await browser.request('GET', '/api/auth/sessions');
+    expect(again.json<{ code: string }>().code).toBe('SESSION_EXPIRED');
+  });
+
+  it('answers 503 on every session route while the provider is down and the token has expired', async () => {
+    const { s, browser } = await signedIn();
+    s.idp.failRefreshWith = 'down';
+    minutesLater(6);
+
+    for (const url of ['/api/auth/session', '/api/auth/sessions']) {
+      const response = await browser.request('GET', url);
+      expect(response.statusCode).toBe(503);
+      expect(response.json<{ code: string }>().code).toBe('IDENTITY_PROVIDER_UNAVAILABLE');
+    }
   });
 });

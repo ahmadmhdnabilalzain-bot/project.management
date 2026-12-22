@@ -7,6 +7,7 @@ import { AttendanceDevicesOffModule } from './attendance-devices/attendance-devi
 import { AuthorityApprovalsModule } from './authority-approvals/authority-approvals.module.js';
 import { BlockersModule } from './blockers/blockers.module.js';
 import { DocumentControlModule } from './document-control/document-control.module.js';
+import { FormsModule } from './forms/forms.module.js';
 import { HealthModule } from './health/health.module.js';
 import { ModuleSwitchesModule } from './module-switches/module-switches.module.js';
 import { OpenApiModule } from './openapi/openapi.module.js';
@@ -14,6 +15,7 @@ import { NotificationsModule } from './platform/notifications/notifications.modu
 import { ProgressModule } from './progress/progress.module.js';
 import { ProjectStructureModule } from './project-structure/project-structure.module.js';
 import { QualityModule } from './quality/quality.module.js';
+import { WorkflowModule } from './platform/workflow/workflow.module.js';
 import { SiteModule } from './site/site.module.js';
 import { StaffDocumentsModule } from './staff-documents/staff-documents.module.js';
 import { TenancyModule } from './tenancy/tenancy.module.js';
@@ -45,6 +47,7 @@ export const REGISTRY: readonly RegisteredModule[] = [
   { id: 'authority-approvals', module: AuthorityApprovalsModule },
   { id: 'blockers', module: BlockersModule },
   { id: 'document-control', module: DocumentControlModule },
+  { id: 'forms', module: FormsModule },
   { id: 'health', module: HealthModule },
   { id: 'module-switches', module: ModuleSwitchesModule },
   { id: 'notifications', module: NotificationsModule },
@@ -55,6 +58,7 @@ export const REGISTRY: readonly RegisteredModule[] = [
   { id: 'site', module: SiteModule },
   { id: 'staff-documents', module: StaffDocumentsModule },
   { id: 'tenancy', module: TenancyModule },
+  { id: 'workflow', module: WorkflowModule },
 ];
 
 export const MODULES: readonly Type<unknown>[] = REGISTRY.map((entry) => entry.module);

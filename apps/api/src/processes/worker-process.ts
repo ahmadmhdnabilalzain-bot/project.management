@@ -17,6 +17,11 @@ import { createOtelEventMetrics } from '../platform/events/observability/otel-me
 import { BullmqEventTransport } from '../platform/events/relay/publisher.js';
 import { assertValkeyPolicy } from '../platform/events/relay/valkey.js';
 import { StaticVerifyKeys } from '../platform/events/static-key-port.js';
+import type { JobDefinition } from '../platform/jobs/define-job.js';
+import { JobScheduler } from '../platform/jobs/job-scheduler.js';
+import { planJobs } from '../platform/jobs/plan-jobs.js';
+import { REGISTERED_JOBS } from '../platform/jobs/registered-jobs.js';
+import { S3ObjectStorage } from '../platform/storage/index.js';
 import { isSingleTenantProfile } from '../platform/installation/index.js';
 import { type HealthProbes, startHealthServer } from './health-server.js';
 import {
@@ -25,6 +30,16 @@ import {
   releaseAll,
   type RunningProcess,
 } from './process-runtime.js';
+
+/** Waits for both, also when one fails: neither may be left running behind a released resource. */
+async function both(first: Promise<unknown>, second: Promise<unknown>): Promise<void> {
+  const failed = (await Promise.allSettled([first, second])).find(
+    (result) => result.status === 'rejected',
+  );
+  if (failed !== undefined) {
+    throw failed.reason;
+  }
+}
 
 export interface RunningWorker extends RunningProcess {
   /** Turns readiness off ahead of the stop, when something else has to stop first. */
@@ -36,6 +51,7 @@ export async function startWorkerProcess(
   consumers: readonly ConsumerDefinition[],
   /** The relay of `--with-relay`, whose health this process's routes report too. */
   companion: HealthProbes = { isAlive: () => true, checks: {} },
+  jobDefinitions: readonly JobDefinition[] = REGISTERED_JOBS,
 ): Promise<RunningWorker> {
   assertNoWorkForDisabledModules(consumers, config.moduleSwitches);
   assertPoolFits(consumers, config.database.poolMax);
@@ -56,9 +72,21 @@ export async function startWorkerProcess(
     inspector,
     logger,
   });
+  const jobs = planJobs(jobDefinitions, config.moduleSwitches, {
+    database,
+    storage: config.storage === null ? null : new S3ObjectStorage(config.storage),
+    orphanSweep: config.orphanSweep,
+    logger,
+  });
+  const scheduler = new JobScheduler({
+    jobs,
+    workerConnection: queues,
+    commandConnection: probe,
+    logger,
+  });
   const releaseResources = [
-    // Active jobs finish first, then what they use is released.
-    ['consumers', () => workers.close()],
+    // Active jobs finish first, then what they use is released. Both stop taking work at once.
+    ['consumers and recurring jobs', () => both(workers.close(), scheduler.close())],
     [
       'valkey',
       () => {
@@ -86,6 +114,7 @@ export async function startWorkerProcess(
     await database.assertRestrictedRuntimeRole();
     await installationCheck?.();
     await workers.start();
+    scheduler.start();
   } catch (error) {
     await releaseAll(releaseResources, logger);
     throw error;
@@ -109,6 +138,7 @@ export async function startWorkerProcess(
     {
       deploymentProfile: config.deploymentProfile,
       consumers: consumers.length,
+      jobs: jobs.map((job) => job.name),
       modulesDisabled: config.moduleSwitches.disabled,
     },
     'worker started',
