@@ -29,8 +29,17 @@ import {
   type PresignPutInput,
 } from './object-storage.js';
 
-/** Upper bound for one provider round trip; presigning is local and needs none. */
+/** Time to connect. A slower round trip is also logged by the SDK, which does not abort it. */
 const REQUEST_TIMEOUT_MS = 10_000;
+/**
+ * A connection with no traffic for this long is destroyed, so a silent provider cannot hold a
+ * caller (and its hashing slot) for ever. It limits silence, not the length of a large copy or read.
+ */
+const SOCKET_IDLE_TIMEOUT_MS = 60_000;
+
+export interface S3Timeouts {
+  readonly socketIdleTimeoutMs?: number;
+}
 
 function isStatus(error: unknown, ...statuses: number[]): boolean {
   return (
@@ -38,7 +47,11 @@ function isStatus(error: unknown, ...statuses: number[]): boolean {
   );
 }
 
-function s3Client(config: ObjectStorageConfig, identity: StorageIdentity): S3Client {
+function s3Client(
+  config: ObjectStorageConfig,
+  identity: StorageIdentity,
+  socketTimeout: number,
+): S3Client {
   return new S3Client({
     region: config.region,
     ...(config.endpoint === undefined ? {} : { endpoint: config.endpoint }),
@@ -48,7 +61,11 @@ function s3Client(config: ObjectStorageConfig, identity: StorageIdentity): S3Cli
     // S3-compatible providers; compute them only where the operation requires one.
     requestChecksumCalculation: 'WHEN_REQUIRED',
     responseChecksumValidation: 'WHEN_REQUIRED',
-    requestHandler: { requestTimeout: REQUEST_TIMEOUT_MS, connectionTimeout: REQUEST_TIMEOUT_MS },
+    requestHandler: {
+      requestTimeout: REQUEST_TIMEOUT_MS,
+      connectionTimeout: REQUEST_TIMEOUT_MS,
+      socketTimeout,
+    },
     maxAttempts: 3,
   });
 }
@@ -64,12 +81,16 @@ export class S3ObjectStorage extends ObjectStorage {
   private readonly uploadSigner: S3Client;
   private readonly bucket: string;
 
-  constructor(config: ObjectStorageConfig, now: () => Date = () => new Date()) {
+  constructor(
+    config: ObjectStorageConfig,
+    now: () => Date = () => new Date(),
+    { socketIdleTimeoutMs = SOCKET_IDLE_TIMEOUT_MS }: S3Timeouts = {},
+  ) {
     super();
     this.now = now;
     this.bucket = config.bucket;
-    this.client = s3Client(config, config);
-    this.uploadSigner = s3Client(config, config.upload);
+    this.client = s3Client(config, config, socketIdleTimeoutMs);
+    this.uploadSigner = s3Client(config, config.upload, socketIdleTimeoutMs);
   }
 
   private readonly now: () => Date;

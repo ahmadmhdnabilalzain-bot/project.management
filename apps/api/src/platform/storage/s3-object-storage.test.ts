@@ -1,4 +1,5 @@
 import { createServer, type Server, type ServerResponse } from 'node:http';
+import { createServer as createTcpServer, type Socket } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ObjectStorageError } from './object-storage.js';
 import { S3ObjectStorage } from './s3-object-storage.js';
@@ -136,4 +137,68 @@ describe('S3ObjectStorage digest against a misbehaving provider', () => {
 
     expect(performance.now() - started).toBeLessThan(5_000);
   });
+});
+
+describe('S3ObjectStorage against a provider that accepts and never answers', () => {
+  const stops: (() => Promise<void>)[] = [];
+  afterEach(async () => {
+    await Promise.all(stops.splice(0).map((stop) => stop()));
+  });
+
+  async function silentStorage(): Promise<S3ObjectStorage> {
+    const sockets: Socket[] = [];
+    const server = createTcpServer((socket) => sockets.push(socket));
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    stops.push(
+      () =>
+        new Promise<void>((resolve) => {
+          sockets.forEach((socket) => socket.destroy());
+          server.close(() => {
+            resolve();
+          });
+        }),
+    );
+    const address = server.address();
+    if (address === null || typeof address === 'string') {
+      throw new Error('the test server has no port');
+    }
+    return new S3ObjectStorage(
+      {
+        endpoint: `http://127.0.0.1:${String(address.port)}`,
+        region: 'auto',
+        bucket: 'pm-files',
+        forcePathStyle: true,
+        accessKeyId: 'test-key-id',
+        secretAccessKey: 'test-secret-value',
+        upload: { accessKeyId: 'upload-key-id', secretAccessKey: 'upload-secret-value' },
+      },
+      () => NOW,
+      { socketIdleTimeoutMs: 200 },
+    );
+  }
+
+  it.each([
+    ['head', (target: S3ObjectStorage) => target.head('pending/tenant/abc')],
+    [
+      'copy',
+      (target: S3ObjectStorage) =>
+        target.copy({
+          sourceKey: 'pending/tenant/abc',
+          destinationKey: 't/tenant/stored/abc',
+          expectedSourceEtag: '"etag"',
+          contentType: 'application/pdf',
+        }),
+    ],
+  ])(
+    'gives up on %s instead of holding the caller for ever',
+    async (operation, call) => {
+      const target = await silentStorage();
+
+      await expect(call(target)).rejects.toMatchObject({
+        name: ObjectStorageError.name,
+        operation,
+      });
+    },
+    5_000,
+  );
 });
