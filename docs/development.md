@@ -283,7 +283,7 @@ a migration check and the same change in every place above.
 - `image-scan-dev-stack` covers third-party, dev-only images that we never ship. Their findings clear only when upstream rebuilds and change daily, so the job reports and never blocks. It must not be added to the required checks.
 - The `images` job scans the images **we build and ship**. It blocks on HIGH or CRITICAL findings that have a fix available (`ignore-unfixed`).
 - An exception is allowed only as an entry in `.trivyignore.yaml` with a `statement` (the reason) and an `expired_at` date at most 30 days out. A bare `.trivyignore` list is not allowed. A vulnerability entry also lists the files it covers in `paths`, literally (no globs), and each id appears once. `scripts/ci/check_trivyignore.py` enforces all of this in the `images` job, and fails on an expired entry until it is removed.
-- Stages that run `apk upgrade` are never taken from the build cache (`no-cache-filter` in `scripts/ci/docker-bake.hcl`), so a newly published Alpine fix arrives with the next build.
+- Stages that run `apk upgrade`, and the `os-fixes` stage of the Keycloak image (`dnf upgrade`), are never taken from the build cache (`no-cache-filter` in `scripts/ci/docker-bake.hcl`), so a newly published fix arrives with the next build.
 - The `images-weekly` workflow (Mondays, or run it by hand from the Actions tab) builds and scans `main` with the same steps, so that a new CVE shows without a code change.
 - `sbom` shows as _skipped_ on pull requests because it runs only on pushes to `main`: one SBOM per merged commit. Its artifact appears on the `main` run.
 
