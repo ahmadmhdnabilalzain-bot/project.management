@@ -117,7 +117,10 @@ describe('a step-up that fails over HTTP', () => {
     const start = await browser.request('GET', '/api/auth/step-up?acr=pm-password&return_to=/sign');
     const state = new URL(String(start.headers.location)).searchParams.get('state') ?? '';
 
-    const back = await browser.request('GET', `/api/auth/callback?error=access_denied&state=${state}`);
+    const back = await browser.request(
+      'GET',
+      `/api/auth/callback?error=access_denied&state=${state}`,
+    );
 
     expect(back.statusCode).toBe(302);
     expect(back.headers.location).toBe('/sign?step_up=failed');
