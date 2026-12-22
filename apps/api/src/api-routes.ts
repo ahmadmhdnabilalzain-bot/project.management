@@ -39,6 +39,12 @@ import {
   unreadCountRoute,
 } from './modules/platform/notifications/http/notification.contract.js';
 
+import {
+  getStageRoute,
+  markEarlyWorksRoute,
+  openStageRoute,
+} from './platform/project-stages/project-stage.contract.js';
+
 /**
  * Every route the API serves, for the OpenAPI document. `api-routes.test.ts` compares this list
  * with the routes the controllers register, both ways, so a new route cannot go undescribed.
@@ -72,4 +78,7 @@ export const API_ROUTES: readonly RouteContract[] = [
   markAllReadRoute,
   recordProgressEntryRoute,
   verifyProgressEntryRoute,
+  getStageRoute,
+  openStageRoute,
+  markEarlyWorksRoute,
 ];

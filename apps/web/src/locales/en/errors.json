@@ -48,6 +48,7 @@
     "STEP_NOT_OPEN": "This step is not open.",
     "OUTCOME_NOT_ALLOWED": "That decision is not allowed at this step.",
     "SIGNATURE_REQUIRED": "A signature is required.",
+    "DECISION_COMMENT_UNAVAILABLE": "This decision needs a reason, which cannot be recorded yet. Choose another outcome.",
     "RECALL_NOT_ALLOWED": "This can no longer be recalled.",
     "TEMPLATE_INVALID": "The workflow template is not valid.",
     "NO_APPLICABLE_STEP": "No step of the workflow applies here.",

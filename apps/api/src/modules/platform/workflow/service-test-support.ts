@@ -73,6 +73,7 @@ export function build(
     lockRecord: () => (log('record.lock'), Promise.resolve()),
     classify: () => Promise.resolve({ recordClass: 'wsh', contractId: null }),
     assertCanRead: () => (log('record.read-check'), Promise.resolve()),
+    policyResource: () => Promise.resolve({ confidential: false }),
     onClosed: () => {
       log('module.onClosed');
       return Promise.resolve(
@@ -182,7 +183,7 @@ export function build(
     resolver: {
       resolve: () => Promise.resolve([{ userId: IDS.reviewer, organisationId: IDS.org }]),
     },
-    calendar: everyDayCalendar,
+    calendars: { forTransaction: () => Promise.resolve(everyDayCalendar) },
     outbox,
     audit,
     clock: { now: () => T0 },
