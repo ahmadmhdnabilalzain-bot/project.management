@@ -5,7 +5,7 @@ import type { Type } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
 import { IS_PUBLIC_KEY } from '../platform/authz/public.decorator.js';
 import { REQUIRE_PERMISSION_KEY } from '../platform/authz/require-permission.decorator.js';
-import { MODULES } from './registry.js';
+import { MODULES, REGISTRY } from './registry.js';
 
 /**
  * Every route a registry controller serves is either permission checked or public for a
@@ -13,6 +13,11 @@ import { MODULES } from './registry.js';
  * route nobody can use.
  */
 const PUBLIC_ROUTES: Readonly<Record<string, string>> = {
+  'DisabledIngestController.ingest':
+    'Attendance is off: no user session, only a valid device signature gets 503 instead of 404.',
+  'DisabledIngestController.quarantine': 'Attendance is off: as for ingest.',
+  'ModuleSwitchesController.getDisabledModules':
+    'Ids of switched-off modules only, which the refusing routes reveal anyway.',
   'AttendanceIngestController.ingest':
     'Device request: no user session, the service verifies the signature.',
   'AttendanceIngestController.quarantine':
@@ -28,7 +33,9 @@ interface Route {
   readonly hasPermission: boolean;
 }
 
-const controllers = MODULES.flatMap(
+// The stand-ins of switched-off modules serve real routes too.
+const offModules = REGISTRY.flatMap(({ whenOff }) => (whenOff ? [whenOff] : []));
+const controllers = [...MODULES, ...offModules].flatMap(
   (module) => (Reflect.getMetadata('controllers', module) as Type<unknown>[] | undefined) ?? [],
 );
 

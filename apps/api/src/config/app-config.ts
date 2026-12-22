@@ -1,3 +1,4 @@
+import type { ModuleSwitches } from '@pm/contracts';
 import { z } from 'zod';
 import {
   type AttendanceConfig,
@@ -6,6 +7,7 @@ import {
 } from './attendance-config.js';
 import { checkCryptoEnv, cryptoEnvShape, toCryptoConfig } from './crypto-config.js';
 import { checkTelemetryEnv, telemetryEnvShape, toTelemetryConfig } from './telemetry-config.js';
+import { moduleSwitchEnvShape, toModuleSwitches } from './module-switch-config.js';
 
 export const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
 
@@ -106,6 +108,7 @@ const baseEnvSchema = z.object({
   /** Lifetime of presigned upload and download URLs. Threat model T-18: 5 minutes at most. */
   ATTACHMENT_URL_TTL_SECONDS: integerVariable(10, 300).default(300),
   ...attendanceEnvShape,
+  ...moduleSwitchEnvShape,
   // Event transport (ADR-0013). Only the relay and worker processes need these; the API does not.
   VALKEY_URL: z.url({ protocol: /^rediss?$/ }).optional(),
   /** Connection of the relay's own database role (`pm_relay`), separate from the API's (T-35). */
@@ -345,6 +348,8 @@ export interface AppConfig {
   readonly attachments: AttachmentConfig;
   /** Device attendance ingest (ADR-0010, L-053). */
   readonly attendance: AttendanceConfig;
+  /** Which modules this installation has off (L-059, L-060). */
+  readonly moduleSwitches: ModuleSwitches;
   /** Event transport settings (ADR-0013). The URLs are unset for a process that does not run the relay or workers. */
   readonly events: {
     readonly valkeyUrl: string | undefined;
@@ -424,6 +429,7 @@ export function toAppConfig(env: Env): AppConfig {
       urlTtlSeconds: env.ATTACHMENT_URL_TTL_SECONDS,
     },
     attendance: toAttendanceConfig(env),
+    moduleSwitches: toModuleSwitches(env),
     events: {
       valkeyUrl: env.VALKEY_URL,
       relayDatabaseUrl: env.EVENTS_RELAY_DATABASE_URL,

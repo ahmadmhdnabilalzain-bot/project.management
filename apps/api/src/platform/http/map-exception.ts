@@ -35,6 +35,7 @@ const TITLES: Readonly<Record<ProblemCode, string>> = {
   [PROBLEM_CODES.unauthorized]: 'Unauthorized',
   [PROBLEM_CODES.forbidden]: 'Forbidden',
   [PROBLEM_CODES.notFound]: 'Not Found',
+  [PROBLEM_CODES.moduleDisabled]: 'Module Disabled',
   [PROBLEM_CODES.uploadIncomplete]: 'Upload incomplete',
   [PROBLEM_CODES.uploadContentMismatch]: 'Upload content mismatch',
   [PROBLEM_CODES.attachmentStateChanged]: 'Attachment state changed',

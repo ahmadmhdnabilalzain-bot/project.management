@@ -1,5 +1,6 @@
 import type { ZodType } from 'zod';
 import { healthResponseSchema, readinessResponseSchema } from './health.js';
+import { disabledModulesResponseSchema } from './modules/switches-response.js';
 import { openApiDocumentSchema } from './openapi-document.js';
 import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from './problem.js';
 
@@ -72,5 +73,21 @@ export const openApiRoute = defineRoute({
   },
 });
 
+export const disabledModulesRoute = defineRoute({
+  operationId: 'getDisabledModules',
+  method: 'get',
+  path: '/modules',
+  summary: 'The switched-off modules of this installation',
+  tags: ['operations'],
+  responses: {
+    200: { description: 'Ids of the modules that are off.', schema: disabledModulesResponseSchema },
+  },
+});
+
 /** Every route the API exposes. Add new contracts here so they appear in the OpenAPI document. */
-export const ALL_ROUTES: readonly RouteContract[] = [livenessRoute, readinessRoute, openApiRoute];
+export const ALL_ROUTES: readonly RouteContract[] = [
+  livenessRoute,
+  readinessRoute,
+  openApiRoute,
+  disabledModulesRoute,
+];

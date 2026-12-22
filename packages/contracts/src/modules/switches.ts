@@ -1,0 +1,103 @@
+import { PRODUCT_MODULES, type ProductModule, type ProductModuleId } from './catalogue.js';
+
+/** Where the list of switched-off modules comes from: the environment today, `client/` later. */
+export interface ModuleSwitchSource {
+  /** Named in error messages so an operator knows what to fix, e.g. `MODULES_DISABLED`. */
+  readonly name: string;
+  disabledModules(): readonly string[];
+}
+
+/** The one question every part of the product asks about a module. */
+export interface ModuleSwitches {
+  /** The switched-off module ids, sorted. */
+  readonly disabled: readonly ProductModuleId[];
+  isEnabled(id: ProductModuleId): boolean;
+  /** False only when every module that owns the permission resource is off. */
+  isResourceEnabled(resource: string): boolean;
+  /** False only when every module that owns the record type is off. */
+  isRecordTypeEnabled(recordType: string): boolean;
+}
+
+/** The setting cannot be honoured. Start-up stops; `problems` lists every reason at once. */
+export class ModuleSwitchError extends Error {
+  readonly code = 'MODULE_SWITCH_INVALID';
+
+  constructor(readonly problems: readonly string[]) {
+    super(`Invalid module switches: ${problems.join('; ')}`);
+    this.name = 'ModuleSwitchError';
+  }
+}
+
+type Catalogue = Readonly<Record<string, ProductModule>>;
+
+/** Splits a comma-separated list; blanks are dropped and repeats folded. */
+export function parseModuleList(value: string): string[] {
+  const ids = value
+    .split(',')
+    .map((id) => id.trim())
+    .filter((id) => id !== '');
+  return [...new Set(ids)];
+}
+
+/** Every reason the list cannot be applied; empty when it can. */
+export function findSwitchProblems(
+  disabled: readonly string[],
+  catalogue: Catalogue = PRODUCT_MODULES,
+): string[] {
+  const off = new Set(disabled);
+  const problems: string[] = [];
+  for (const id of off) {
+    const module = Object.hasOwn(catalogue, id) ? catalogue[id] : undefined;
+    if (module === undefined) {
+      const known = Object.keys(catalogue).filter((key) => catalogue[key]?.kind === 'switchable');
+      problems.push(`"${id}" is not a module; the modules that can be off are ${known.join(', ')}`);
+    } else if (module.kind === 'core') {
+      problems.push(`"${id}" is a core module and cannot be off: ${module.reason}`);
+    }
+  }
+  for (const [id, module] of Object.entries(catalogue)) {
+    if (module.kind !== 'switchable' || off.has(id)) continue;
+    for (const { module: needed, because } of module.requires) {
+      if (off.has(needed)) {
+        problems.push(
+          `"${id}" requires "${needed}" (${because}); switch "${id}" off too, or keep "${needed}" on`,
+        );
+      }
+    }
+  }
+  return problems;
+}
+
+/** A shared resource or record type stays on while any owner is on; an unowned one is always on. */
+function offWithAllOwners(
+  catalogue: Catalogue,
+  off: ReadonlySet<string>,
+  owned: (module: ProductModule) => readonly string[],
+): ReadonlySet<string> {
+  const entries = Object.entries(catalogue);
+  const namesOf = (isOff: boolean): string[] =>
+    entries.filter(([id]) => off.has(id) === isOff).flatMap(([, module]) => [...owned(module)]);
+  const stillOn = new Set(namesOf(false));
+  return new Set(namesOf(true).filter((name) => !stillOn.has(name)));
+}
+
+/** Builds the switches from a source, refusing a list that cannot be applied. */
+export function createModuleSwitches(
+  source: ModuleSwitchSource,
+  catalogue: Catalogue = PRODUCT_MODULES,
+): ModuleSwitches {
+  const listed = source.disabledModules();
+  const problems = findSwitchProblems(listed, catalogue);
+  if (problems.length > 0) {
+    throw new ModuleSwitchError(problems.map((problem) => `${source.name}: ${problem}`));
+  }
+  const off = new Set(listed);
+  const resources = offWithAllOwners(catalogue, off, (module) => module.resources);
+  const recordTypes = offWithAllOwners(catalogue, off, (module) => module.recordTypes);
+  return Object.freeze({
+    disabled: Object.freeze([...off].sort() as ProductModuleId[]),
+    isEnabled: (id: ProductModuleId) => !off.has(id),
+    isResourceEnabled: (resource: string) => !resources.has(resource),
+    isRecordTypeEnabled: (recordType: string) => !recordTypes.has(recordType),
+  });
+}

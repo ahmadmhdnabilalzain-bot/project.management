@@ -32,6 +32,8 @@ export const PROBLEM_CODES = {
    */
   forbidden: 'FORBIDDEN',
   notFound: 'NOT_FOUND',
+  /** 404 (503 for signed device ingest): this installation has the module switched off. */
+  moduleDisabled: 'MODULE_DISABLED',
   /** 422: `complete` was called before the client's upload reached storage. */
   uploadIncomplete: 'UPLOAD_INCOMPLETE',
   /** 422: the uploaded object's size or type differs from its declaration; the attachment is rejected. */
