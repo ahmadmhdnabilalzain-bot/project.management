@@ -1,6 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DrizzleAbandonedUploadStore } from '../src/modules/attachments/sweeper/abandoned-upload.store.js';
-import { PROJECT_1, PROJECT_2, TENANT_A, TENANT_B } from './support/attachments-fixtures.js';
+import {
+  PROJECT_1,
+  PROJECT_2,
+  TENANT_A,
+  TENANT_B,
+  USER_1,
+} from './support/attachments-fixtures.js';
 import { type AttachmentsDb, PROJECT_3, startAttachmentsDb } from './support/attachments-db.js';
 import { failureMessage } from './support/tenant-isolation-harness.js';
 import { attachments } from '../src/platform/database/schema/index.js';
@@ -30,7 +36,7 @@ describe('the sweeper role (pm_attachment_sweeper)', () => {
     ]);
   });
 
-  it('holds privileges on the attachments table only, and only the eight columns it needs', async () => {
+  it('holds privileges on the two attachment tables only, and only the eight columns it needs', async () => {
     const tables = await db.postgres.adminPool.query<{ table_name: string }>(
       `select distinct table_name from information_schema.column_privileges
         where grantee = 'pm_attachment_sweeper' and table_schema = 'public' order by 1`,
@@ -44,7 +50,7 @@ describe('the sweeper role (pm_attachment_sweeper)', () => {
         where grantee = 'pm_attachment_sweeper' and table_name = 'attachments' and privilege_type = 'UPDATE' order by 1`,
     );
 
-    expect(tables.rows).toEqual([{ table_name: 'attachments' }]);
+    expect(tables.rows).toEqual([{ table_name: 'attachments' }, { table_name: 'grt_attachments' }]);
     expect(select.rows.map((row) => row.column_name)).toEqual([
       'completion_lease_until',
       'created_at',
@@ -210,6 +216,7 @@ describe('the abandoned-upload store, as the sweeper role', () => {
         projectId: PROJECT_1,
         storageKey: row.storageKey,
         rowVersion: 1,
+        table: 'attachments',
       },
       NOW,
     );
@@ -225,5 +232,28 @@ describe('the abandoned-upload store, as the sweeper role', () => {
     await db.insert({ createdAt: OLD });
 
     expect(await db.app.client.select().from(attachments)).toEqual([]);
+  });
+});
+
+describe('grant-protected uploads, as the sweeper role', () => {
+  it('finds an abandoned one and closes it, never touching the other table', async () => {
+    const id = '99999999-9999-4999-8999-999999999999';
+    await db.postgres.adminPool.query(
+      `insert into grt_attachments (id, tenant_id, project_id, record_type, record_id, uploaded_by,
+         uploaded_org_id, original_filename, declared_content_type, size_bytes, storage_key, created_at)
+       values ($1, $2, $3, 'sample_note', $1, $4, $1, 'plan.pdf', 'application/pdf', 10, 'k/protected-grt', $5)`,
+      [id, TENANT_A, PROJECT_1, USER_1, OLD],
+    );
+
+    const found = (await store.findAbandoned(CUTOFF, NOW, 100)).find((upload) => upload.id === id);
+
+    expect(found).toMatchObject({ table: 'grt_attachments', storageKey: 'k/protected-grt' });
+    if (found === undefined) throw new Error('not found');
+    expect(await store.markDeleted(found, NOW)).toBe(true);
+    const { rows } = await db.postgres.adminPool.query(
+      `select status from grt_attachments where id = $1`,
+      [id],
+    );
+    expect(rows).toEqual([{ status: 'deleted' }]);
   });
 });

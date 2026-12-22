@@ -19,7 +19,7 @@ import { createBarrier } from './support/races.js';
 const POOL = 4;
 const RACERS = 2;
 const BARRIER_MS = 500;
-const quietLogger = { info: vi.fn(), warn: vi.fn() };
+const quietLogger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn() };
 const KEY = '"integration-key-1"';
 
 /** Holds each rename after it has read the node, until both racers have read it. */

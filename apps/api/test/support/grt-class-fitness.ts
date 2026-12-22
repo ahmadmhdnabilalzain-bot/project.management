@@ -205,6 +205,9 @@ export const GRT_SATELLITE_TABLES: ReadonlySet<string> = new Set([
   'public.grt_signed_subject',
   'public.grt_signature_event',
   'public.grt_signature_supersession',
+  // Files of a grant-protected record (RULINGS section 6). Its definer policy serves one
+  // function that returns a status for a storage key, for the orphan sweep.
+  'public.grt_attachments',
   'public.agenda_items',
   'public.meeting_attendees',
   'public.meeting_series_invitees',
