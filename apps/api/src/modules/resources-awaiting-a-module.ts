@@ -56,7 +56,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   dlp
   document_requirement
   document_type
-  dsr
   emergency_plan
   envlog
   eot_claim
@@ -129,7 +128,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   pro_case
   progress
   progress_report
-  project
   project_stage
   ptw
   qr_code

@@ -1,4 +1,10 @@
-import { ALL_ROUTES, type RouteContract } from '@pm/contracts';
+import {
+  ALL_ROUTES,
+  getSiteSettingsRoute,
+  listWeatherRoute,
+  type RouteContract,
+  updateSiteSettingsRoute,
+} from '@pm/contracts';
 import {
   completeAttachmentRoute,
   createAttachmentRoute,
@@ -36,4 +42,7 @@ export const API_ROUTES: readonly RouteContract[] = [
   revokeDeviceRoute,
   ingestRoute,
   quarantineIngestRoute,
+  getSiteSettingsRoute,
+  updateSiteSettingsRoute,
+  listWeatherRoute,
 ];
