@@ -35,7 +35,7 @@ checklists. Authority approvals only links softly to other modules, so it requir
 | Its routes | 404 `MODULE_DISABLED` for every caller, built from its controllers' metadata |
 | Core routes on its records | The policy guard answers `MODULE_DISABLED` for its resources |
 | Signed device ingest | 503 `MODULE_DISABLED` with `Retry-After: 3600` once the signature verifies, so the device keeps its events; everyone else gets the 404. Nothing is written. An address over its limit still gets 429, and an unreadable device secret 503 |
-| Web | No navigation entry; its page shows "not found" |
+| Web | No navigation entry; a deep link says "Not part of this installation" |
 | Events and schedules | See below |
 | Data, grants, database roles | Unchanged |
 | Retention, PDPL erasure, tenant export | **Ignore the switch.** They cover off modules too |
@@ -43,6 +43,11 @@ checklists. Authority approvals only links softly to other modules, so it requir
 
 `GET /api/modules` is public and returns only the ids that are off. The web app waits for it and
 shows an error with a retry if it fails. It never assumes that everything is on.
+
+**Still to do: require a signed-in user** for `GET /api/modules` and for the answers of
+switched-off routes, so that an outsider cannot learn what a client bought. It needs two things
+first: the API turning a session into a principal (sign-in slice 2a-1), and the web using that
+session instead of its own bearer token. Before both, the requirement would refuse every visitor.
 
 ## Events, schedules and timers
 
@@ -74,6 +79,10 @@ each consumer its `module`. Tests fail for a missing entry, an undeclared import
 a permission resource the module does not list, or a page under the wrong module.
 
 ## Troubleshooting
+
+A mistake in the client folder stops different processes. The relay and the worker read only
+`settings.json` and `modules.json`, so a bad theme, label or logo stops the API (and the web build)
+while they keep running. A bad module list stops all three.
 
 `MODULE_DISABLED` means the installation has the module off. Check `GET /api/modules`, the
 "module switches applied" log line of the API, and `modulesDisabled` in the relay and worker start

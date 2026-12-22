@@ -25,46 +25,69 @@ interface ExpressionSite {
   readonly scope: ExprScope;
   /** `boolean` for conditions and rules, the declared result type for a computed field. */
   readonly expected: ExprType;
-  /** Set for a computed field: the node of the dependency graph. */
-  readonly computedKey?: string;
+  /**
+   * The section or field whose visibility or value this expression decides: a node of the
+   * dependency graph. `requiredWhen` and rules decide neither, so they have none.
+   */
+  readonly node?: string;
+  readonly isComputed?: boolean;
 }
+
+export interface ExpressionAnalysis {
+  readonly issues: readonly LintIssue[];
+  /** Every expression that parsed, keyed by `expressionKey(path)`. */
+  readonly expressions: ReadonlyMap<string, ParsedExpr>;
+  /** Section and field keys, each after everything it depends on. Empty when there is a cycle. */
+  readonly order: readonly string[];
+}
+
+export const expressionKey = (path: Path): string => path.join('.');
 
 /**
  * Design §2.6 item 4: every expression parses, type-checks within the budgets, names fields
- * and functions that exist, has the right result type, and computed fields have no cycle.
+ * and functions that exist and has the right result type, and nothing depends on itself,
+ * whether through computed values or through visibility.
  */
-export const expressionRule: LintRule = ({ definition, options }) => {
-  const limits = options.exprLimits ?? DEFAULT_EXPR_LIMITS;
+export function analyseExpressions(
+  definition: FormDefinition,
+  limits: ExprLimits,
+): ExpressionAnalysis {
   const issues: LintIssue[] = [];
-  const graph = new Map<string, readonly string[]>();
-  const computedPaths = new Map<string, Path>();
+  const expressions = new Map<string, ParsedExpr>();
+  const graph = dependencyNodes(definition);
+  const nodePaths = new Map<string, Path>();
 
   for (const site of expressionSites(definition)) {
     const parsed = parseSite(site, limits, issues);
     if (parsed === undefined) continue;
-    if (site.computedKey !== undefined) {
-      graph.set(
-        site.computedKey,
-        collectRefs(parsed).map((ref) => ref.field),
-      );
-      computedPaths.set(site.computedKey, site.path);
-    }
+    expressions.set(expressionKey(site.path), parsed);
+    if (site.node === undefined) continue;
+    graph.get(site.node)?.push(...collectRefs(parsed).map((ref) => ref.field));
+    if (site.isComputed === true || !nodePaths.has(site.node)) nodePaths.set(site.node, site.path);
   }
 
   const order = orderByDependencies(graph);
-  if (!order.ok) {
-    const first = order.cycle[0] ?? '';
-    issues.push(
-      issue(
-        LINT_CODES.computedCycle,
-        computedPaths.get(first) ?? [],
-        `Computed fields depend on each other: ${order.cycle.join(' -> ')}`,
-        { cycle: order.cycle.join(' -> ') },
-      ),
-    );
+  if (order.ok) return { issues, expressions, order: order.order };
+  const cycle = order.cycle.join(' -> ');
+  const path = order.cycle.map((node) => nodePaths.get(node)).find((found) => found !== undefined);
+  issues.push(
+    issue(LINT_CODES.computedCycle, path ?? [], `Fields depend on each other: ${cycle}`, { cycle }),
+  );
+  return { issues, expressions, order: [] };
+}
+
+/** One node per section and field. A field also depends on its section's visibility. */
+function dependencyNodes(definition: FormDefinition): Map<string, string[]> {
+  const graph = new Map<string, string[]>();
+  for (const section of definition.sections) {
+    graph.set(section.key, []);
+    for (const field of section.fields) graph.set(field.key, [section.key]);
   }
-  return issues;
-};
+  return graph;
+}
+
+export const expressionRule: LintRule = ({ definition, options }) =>
+  analyseExpressions(definition, options.exprLimits ?? DEFAULT_EXPR_LIMITS).issues;
 
 function parseSite(
   site: ExpressionSite,
@@ -85,7 +108,7 @@ function parseSite(
           },
         ),
       );
-    } else if (site.computedKey !== undefined && !resultFits(parsed, type, site.expected)) {
+    } else if (site.isComputed === true && !resultFits(parsed, type, site.expected)) {
       issues.push(
         issue(
           LINT_CODES.computedTypeMismatch,
@@ -121,6 +144,7 @@ function expressionSites(definition: FormDefinition): ExpressionSite[] {
         path: [...sectionPath, 'visibleWhen'],
         scope: outer,
         expected: 'boolean',
+        node: section.key,
       });
     }
     section.rules?.forEach((rule, ruleIndex) => {
@@ -150,6 +174,7 @@ function fieldSites(
       path: [...path, 'visibleWhen'],
       scope,
       expected: 'boolean',
+      node: field.key,
     });
   }
   if ('requiredWhen' in field && field.requiredWhen !== undefined) {
@@ -166,7 +191,8 @@ function fieldSites(
       path: [...path, 'expr'],
       scope,
       expected: field.result,
-      computedKey: field.key,
+      node: field.key,
+      isComputed: true,
     });
   }
   return sites;
