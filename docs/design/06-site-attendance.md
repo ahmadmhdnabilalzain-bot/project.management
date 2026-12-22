@@ -197,7 +197,12 @@ CREATE POLICY apply_scope ON attendance_events
 
 #### `attendance_headcount`
 
-`id`, `tenant_id`, `project_id`, `day date`, `employer_org_id uuid NULL`, `is_pool boolean`, `on_site_count int`, `present_today_count int`, `total_deployed int`, `computed_at`. It names nobody. **Rule:** a row exists for an employer only if that employer has at least `headcount_threshold` workers deployed on the project. All smaller employers fold into one pooled row (`employer_org_id` null, `is_pool` true, labelled "other employers"), shown only if the pool holds at least the threshold. **The refresh never writes a pooled row whose `total_deployed` is below the threshold, and it deletes one that has fallen below it.** Counts use only effective-verified events. The apply function recomputes the rows of the affected employer and of the pool in the same transaction as each batch. No other code writes it. The device owner and the employer do not read it for their own workers: they read the named views of section 9.
+**What may be published is set by [named-people-privacy.md](named-people-privacy.md) section 5**,
+which is stricter than the summary below: small trades are pooled inside a company, and the pooled
+row also depends on which organisation holds the records. The refresh applies those rules, as
+`roster_deployed_headcount()` already does for deployed counts.
+
+`id`, `tenant_id`, `project_id`, `day date`, `employer_org_id uuid NULL`, `trade_code text NULL`, `is_pool boolean`, `on_site_count int`, `present_today_count int`, `total_deployed int`, `computed_at`. It names nobody. **Rule:** a row exists for an employer only if that employer has at least `headcount_threshold` workers deployed on the project. All smaller employers fold into one pooled row (`employer_org_id` null, `is_pool` true, labelled "other employers"), shown only if the pool holds at least the threshold. **The refresh never writes a pooled row whose `total_deployed` is below the threshold, and it deletes one that has fallen below it.** Counts use only effective-verified events. The apply function recomputes the rows of the affected employer and of the pool in the same transaction as each batch. No other code writes it. The device owner and the employer do not read it for their own workers: they read the named views of section 9.
 
 ### 2.7 The minimal worker deployment record
 

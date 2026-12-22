@@ -5,6 +5,7 @@ import { parse } from 'yaml';
 import {
   DEMO_WORKERS,
   SEED_TRADES,
+  readDeployedHeadcount,
   seedDemoRoster,
   seedTrades,
 } from '../src/modules/roster/index.js';
@@ -128,5 +129,17 @@ describe('the demo roster', () => {
       { owner: 'gc-ironbark', people: 34 },
       { owner: 'mep-palmcool', people: 6 },
     ]);
+  });
+
+  // Design 06 section 13.2, step 5, expects an "other employers" row of 24. All eight small
+  // companies are record-only, so one holder put them all in the pool, and the approved rule
+  // (named-people-privacy.md section 5) leaves the pool out. Change this with that rule.
+  it('gives a party without names Ironbark and Palmcool, and leaves the eight others out', async () => {
+    const counts = await readDeployedHeadcount(database, TENANT, PROJECT);
+
+    expect(counts.companies.map((company) => company.deployed).sort((a, b) => a - b)).toEqual([
+      6, 10,
+    ]);
+    expect(counts).toMatchObject({ others: null, total: { deployed: 16 }, incomplete: true });
   });
 });
