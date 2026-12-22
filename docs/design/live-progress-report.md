@@ -108,7 +108,7 @@ Rules shared by every method:
 - An entry holds the **cumulative** value as of its date, not a daily delta. A DSR work line carries the day's quantity, and the system turns it into the next cumulative entry (`previous cumulative + day quantity`) on behalf of the author. The source line is stored in `source_dsr_line_id`.
 - The stored `claimed_ppm` is always computed by the server. The client never sends a ppm.
 - Claimed progress cannot fall below the last **certified** value without a reason. Error `PROGRESS_CLAIM_BELOW_CERTIFIED` (R-12).
-- A leaf value above 0 sets `actual_start` and first calls `ProgressGate.check(wbsNodeId, intent)` (P-01). A blocked check returns `PROGRESS_HOLD_POINT_BLOCKED`, which names the hold point and the releasing party (R-29).
+- A leaf value above 0 sets `actual_start` and first calls `ProgressGate.check(wbsNodeId, intent)` (P-01). A blocked check returns `PROGRESS_HOLD_POINT_BLOCKED`, which names the hold point and the releasing party (R-29). Until hold points exist the gate is open (`openProgressGate`, slice M04-2a). The quality slice that adds hold point releases closes it.
 - A node cannot become a parent while it has entries. Error `PROGRESS_NODE_HAS_ENTRIES`. A planner who needs to split a leaf creates the children first on a copy and moves the history by an audited administrative command (out of R1).
 - **Effective value at date `t`**: the entry with the greatest `(as_of_date ≤ t, entry_seq)`. A leaf with no entry is 0 (R-13: "carries its last value forward", and before the first entry there is nothing to carry).
 
