@@ -12,6 +12,7 @@ import type { ActorContext } from '../../modules/tenancy/domain/actor-context.js
 import { switchesWithOff } from '../../../test/support/module-switches.js';
 import { MODULE_SWITCHES } from '../modules/module-switches.token.js';
 import { AuthorisedInService } from './authorised-in-service.decorator.js';
+import { RequireOwnData } from './require-own-data.decorator.js';
 import { AuthzModule } from './authz.module.js';
 import { PolicyGuard } from './policy.guard.js';
 import { PRINCIPAL_SOURCE, type PrincipalSource } from './principal-source.js';
@@ -70,6 +71,20 @@ class RfiController {
   @Post(':id/in-service')
   @AuthorisedInService()
   decideInService(): { ok: true } {
+    return { ok: true };
+  }
+
+  @Get(':id/in-service-and-permission')
+  @AuthorisedInService()
+  @RequirePermission('rfi:view', resolveRfi)
+  inServiceAndPermission(): { ok: true } {
+    return { ok: true };
+  }
+
+  @Get(':id/in-service-and-own-data')
+  @AuthorisedInService()
+  @RequireOwnData('notification:view')
+  inServiceAndOwnData(): { ok: true } {
     return { ok: true };
   }
 
@@ -141,6 +156,15 @@ describe('PolicyGuard over HTTP', () => {
     const response = await server.inject({ method: 'GET', url: '/rfis/rfi-1/in-service' });
     expect(response.statusCode).toBe(HTTP.unauthorized);
   });
+
+  it.each(['in-service-and-permission', 'in-service-and-own-data'])(
+    'refuses a route that names two ways to authorise (%s)',
+    async (route) => {
+      const server = await start(auditor);
+      const response = await server.inject({ method: 'GET', url: `/rfis/rfi-1/${route}` });
+      expect(response.statusCode).toBe(HTTP.forbidden);
+    },
+  );
 
   it('allows a granted permission (200)', async () => {
     const server = await start(auditor);

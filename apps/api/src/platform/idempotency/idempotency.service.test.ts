@@ -90,6 +90,16 @@ describe('IdempotencyService.execute', () => {
     expect(withTenant).toHaveBeenCalledOnce();
   });
 
+  it('never answers for another company with a key its first company used', async () => {
+    const work = vi.fn(() => Promise.resolve(CREATED));
+    await service.execute({ ...REQUEST, scope: { ...scope, partyOrgId: 'org-a' } }, work);
+
+    await expect(
+      service.execute({ ...REQUEST, scope: { ...scope, partyOrgId: 'org-b' } }, work),
+    ).rejects.toMatchObject({ code: 'IDEMPOTENCY_KEY_REUSED' });
+    expect(work).toHaveBeenCalledOnce();
+  });
+
   it('runs the work once for a first use and stores the 2xx response with allow-listed headers only', async () => {
     const work = vi.fn(() => Promise.resolve(CREATED));
 

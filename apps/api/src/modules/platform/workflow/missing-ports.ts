@@ -1,6 +1,6 @@
 import { PROBLEM_CODES } from '@pm/contracts';
 import { DomainError } from '../../../platform/errors/domain-error.js';
-import type { AssigneeResolver, ModuleRegistry } from './ports.js';
+import type { AssigneeResolver, ModuleRegistry, SignatureVerifier } from './ports.js';
 
 /** A part of the engine that is not connected yet. It names itself, so the log says what to wire. */
 export class WorkflowPortMissingError extends DomainError {
@@ -27,4 +27,12 @@ export const missingAssigneeResolver: AssigneeResolver = {
   resolve: () => Promise.reject(new WorkflowPortMissingError('assignee resolver')),
 };
 
-export const MISSING_WORKFLOW_PORTS = ['record module registry', 'assignee resolver'] as const;
+export const missingSignatureVerifier: SignatureVerifier = {
+  verify: () => Promise.reject(new WorkflowPortMissingError('signature verifier')),
+};
+
+export const MISSING_WORKFLOW_PORTS = [
+  'record module registry',
+  'assignee resolver',
+  'signature verifier',
+] as const;

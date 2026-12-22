@@ -56,6 +56,8 @@ export interface DecideCommand {
   /** The step `row_version` the caller last saw (If-Match). */
   readonly expectedStepRowVersion?: number | undefined;
   readonly hasText?: boolean | undefined;
+  /** See `DecideInput.assertRecordable`. */
+  readonly assertRecordable?: (() => void) | undefined;
 }
 
 export interface InstanceCommand {

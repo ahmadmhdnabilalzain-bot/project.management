@@ -18,6 +18,7 @@
     "test:integration": "vitest run integration",
     "audit:verify": "tsx src/platform/audit/cli/verify-chain.ts",
     "keys:rewrap": "tsx src/platform/crypto/cli/rewrap-keys.ts",
+    "keys:rotate-seal": "tsx src/modules/signatures/cli/rotate-seal-key.ts",
     "keys:rotate-session": "tsx src/modules/auth-session/cli/rotate-session-key.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate"
@@ -53,6 +54,7 @@
     "@pm/policy": "workspace:*",
     "@pm/progress": "workspace:*",
     "@pm/rules": "workspace:*",
+    "@pm/signature-core": "workspace:*",
     "bullmq": "6.7.10",
     "drizzle-orm": "0.45.4",
     "fastify": "5.12.8",

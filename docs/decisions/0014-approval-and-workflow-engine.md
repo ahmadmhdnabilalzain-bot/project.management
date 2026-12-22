@@ -485,6 +485,7 @@ Decided by the leader. It narrows the request body of D1 until two later slices.
 - **Comment storage** is the next slice after the route and before My Work: the text is saved in the same transaction as the decision, append-only, as visible as the step (the text tables of D3), length-limited, declared in `TEXT_COLUMN_DECLARATIONS` so the money guard covers it, and redacted from logs and events.
 - **`formData`** waits for the forms slice (M18-2).
 - **The route.** `POST /v1/projects/{projectId}/workflow/steps/{stepId}/decisions` with `If-Match` (the step's version) and `Idempotency-Key`. Its permission depends on the step and the outcome, so no single route permission is right: the guard requires a signed-in caller and `StepDecisionService` calls `decide()` on the record, answering 404 for what the caller may not see. Every route of this kind is listed, with where it decides, in `route-authorisation.test.ts`.
+- **Denial audit, deferred.** The first route logs every refusal but does not yet write `workflow.denied` (D6): the separate transaction, the rate limit and its metric are one unit of work. It arrives with the comment-storage slice, before any record module is connected to the engine.
 
 ## Sources
 

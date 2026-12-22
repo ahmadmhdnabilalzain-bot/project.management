@@ -134,12 +134,15 @@ code is in the alert. A parked timer of a step that closes is cancelled.
 
 The caller, their organisation and their participant come from the seat the session builds for the route's project, and the transaction runs in that seat's scope.
 
-Two parts are not connected yet. Each refuses with `503 SERVICE_UNAVAILABLE`, the log names it, and the module lists both at start-up. To connect one, override its provider (`workflow.tokens.ts`):
+Three parts are not connected yet. Each refuses with `503 SERVICE_UNAVAILABLE`, the log names it, and the module lists both at start-up. To connect one, override its provider (`workflow.tokens.ts`):
 
-| Token                        | What it supplies                           | Who connects it                       |
-| ---------------------------- | ------------------------------------------ | ------------------------------------- |
-| `WORKFLOW_MODULE_REGISTRY`   | The record module behind each record type  | The first module that submits records |
-| `WORKFLOW_ASSIGNEE_RESOLVER` | Who may act on a step when it opens        | The delegation slice                  |
+| Token                         | What it supplies                            | Who connects it                       |
+| ----------------------------- | ------------------------------------------- | ------------------------------------- |
+| `WORKFLOW_MODULE_REGISTRY`    | The record module behind each record type   | The first module that submits records |
+| `WORKFLOW_ASSIGNEE_RESOLVER`  | Who may act on a step when it opens         | The delegation slice                  |
+| `WORKFLOW_SIGNATURE_VERIFIER` | Whether a signature event may sign the step | The signature slice (M03-3a)          |
+
+Every decision of the service is logged as `Authorization decision`, allow (debug) and deny (info), with the reason and identifiers only. A record of a switched-off module answers `404 MODULE_DISABLED` to a caller who may see it, and `404 NOT_FOUND` to anyone else.
 
 ## Troubleshooting
 

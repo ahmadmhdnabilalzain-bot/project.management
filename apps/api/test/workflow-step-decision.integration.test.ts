@@ -4,6 +4,7 @@ import type { Principal, RoleId } from '@pm/policy';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { definition, serial, step } from '../src/modules/platform/workflow/domain/fixtures.js';
 import { InstanceRepository } from '../src/modules/platform/workflow/persistence/instance-repository.js';
+import type { ActorContext } from '../src/modules/platform/workflow/ports.js';
 import { StepDecisionService } from '../src/modules/platform/workflow/step-decision.service.js';
 import {
   actor,
@@ -20,6 +21,8 @@ import { startWorkflowPostgres, type WorkflowPostgres } from './support/workflow
 let postgres: WorkflowPostgres;
 let harness: Harness;
 let service: StepDecisionService;
+const switchedOff = new Set<string>();
+const logged: unknown[][] = [];
 
 beforeAll(async () => {
   postgres = await startWorkflowPostgres();
@@ -30,7 +33,26 @@ beforeAll(async () => {
     instances: new InstanceRepository(),
     templates: harness.templates,
     modules: { forRecordType: () => harness.module },
+    switches: { isRecordTypeEnabled: (type) => !switchedOff.has(type) },
+    logger: {
+      debug: (...args: unknown[]) => logged.push(args),
+      info: (...args: unknown[]) => logged.push(args),
+    },
   });
+  await publishTemplate(
+    harness,
+    'wf.outcome_permission',
+    definition(
+      serial(
+        step('review', { outcomes: [{ outcome: 'approved', permission: 'payment:approve' }] }),
+      ),
+    ),
+  );
+  await publishTemplate(
+    harness,
+    'wf.maker',
+    definition(serial(step('review', { permission: 'wir:inspect', outcomes: ['approved'] }))),
+  );
   await publishTemplate(
     harness,
     'wf.decision_route',
@@ -67,12 +89,12 @@ const principalWith = (roleId: RoleId | null): Principal => ({
         ],
 });
 
-async function openStep() {
+async function openStep(templateKey = 'wf.decision_route') {
   const snapshot = await inScope(harness, actor.author, (tx) =>
     harness.engine.submit(tx, {
       actor: actor.author,
       record: { type: 'submittal', id: randomUUID() },
-      templateKey: 'wf.decision_route',
+      templateKey,
       factsPublic: {},
     }),
   );
@@ -86,12 +108,13 @@ const approve = (
     projectId?: string;
     rowVersion?: number;
     outcome?: WorkflowDecisionOutcome;
+    actor?: ActorContext;
   } = {},
 ) =>
-  inScope(harness, actor.reviewer, (tx) =>
+  inScope(harness, overrides.actor ?? actor.reviewer, (tx) =>
     service.decide(tx, {
       principal: overrides.principal ?? principalWith('resident_engineer'),
-      actor: actor.reviewer,
+      actor: overrides.actor ?? actor.reviewer,
       projectId: overrides.projectId ?? IDS.projectA1,
       stepId,
       outcome: overrides.outcome ?? 'approved',
@@ -147,6 +170,114 @@ describe('deciding a step', () => {
       });
     },
   );
+
+  it('answers 409 for a decided step before it asks for the missing reason', async () => {
+    const open = await openStep();
+    const decided = await approve(open.id, { rowVersion: open.rowVersion });
+
+    await expect(
+      approve(open.id, { rowVersion: decided.rowVersion, outcome: 'rejected' }),
+    ).rejects.toMatchObject({ rule: 'STEP_NOT_OPEN' });
+  });
+
+  it('asks for the permission of the chosen outcome, not only of the step', async () => {
+    const open = await openStep('wf.outcome_permission');
+
+    await expect(approve(open.id, { rowVersion: open.rowVersion })).rejects.toMatchObject({
+      status: 404,
+    });
+  });
+
+  it('refuses a holder of the role who is not an assignee of the step', async () => {
+    const open = await openStep();
+
+    await expect(
+      approve(open.id, {
+        principal: { ...principalWith('resident_engineer'), userId: actor.reviewer2.userId },
+        actor: actor.reviewer2,
+        rowVersion: open.rowVersion,
+      }),
+    ).rejects.toMatchObject({ status: 403 });
+  });
+
+  it('refuses an assignee acting for another company than the one assigned', async () => {
+    const open = await openStep();
+    const otherCompany = { ...actor.reviewer, organisationId: IDS.orgContractor };
+
+    // The second call is the check a replay makes, where the engine is not asked.
+    await expect(
+      approve(open.id, { actor: otherCompany, rowVersion: open.rowVersion }),
+    ).rejects.toMatchObject({ status: 403 });
+    await expect(
+      inScope(harness, otherCompany, (tx) =>
+        service.assertMayDecide(tx, {
+          principal: principalWith('resident_engineer'),
+          actor: otherCompany,
+          projectId: IDS.projectA1,
+          stepId: open.id,
+          outcome: 'approved',
+          expectedStepRowVersion: 0,
+        }),
+      ),
+    ).rejects.toMatchObject({ status: 403 });
+  });
+
+  it('refuses the maker of the record on a permission that separates duties', async () => {
+    harness.candidates.set('review', [actor.author]);
+    try {
+      const open = await openStep('wf.maker');
+
+      await expect(
+        approve(open.id, {
+          principal: { ...principalWith('resident_engineer'), userId: actor.author.userId },
+          actor: actor.author,
+          rowVersion: open.rowVersion,
+        }),
+      ).rejects.toMatchObject({ status: 403 });
+    } finally {
+      harness.candidates.delete('review');
+    }
+  });
+
+  // The door `workflow-decision` of record-doors.ts: the service asks `isRecordTypeEnabled`.
+  it('refuses a record of a switched-off module, and says nothing to who may not see it', async () => {
+    const open = await openStep();
+    switchedOff.add('submittal');
+    try {
+      await expect(approve(open.id, { rowVersion: open.rowVersion })).rejects.toMatchObject({
+        status: 404,
+        code: 'MODULE_DISABLED',
+      });
+      await expect(
+        approve(open.id, { principal: principalWith(null), rowVersion: open.rowVersion }),
+      ).rejects.toMatchObject({ status: 404, code: 'NOT_FOUND' });
+    } finally {
+      switchedOff.clear();
+    }
+  });
+
+  it('logs every decision, allow and deny, with its reason and no record data', async () => {
+    const open = await openStep();
+    logged.length = 0;
+
+    await expect(
+      approve(open.id, { principal: principalWith(null), rowVersion: open.rowVersion }),
+    ).rejects.toMatchObject({ status: 404 });
+    await approve(open.id, { rowVersion: open.rowVersion });
+
+    expect(logged.map(([fields]) => fields)).toEqual([
+      expect.objectContaining({
+        principalId: actor.reviewer.userId,
+        permission: 'submittal:review',
+        resourceType: 'submittal',
+        resourceId: open.id,
+        effect: 'deny',
+        visibility: 'hidden',
+        reason: expect.any(String) as string,
+      }),
+      expect.objectContaining({ effect: 'allow', resourceId: open.id }),
+    ]);
+  });
 
   it('answers 404 to a candidate who is not on the access list of a confidential record', async () => {
     const open = await openStep();

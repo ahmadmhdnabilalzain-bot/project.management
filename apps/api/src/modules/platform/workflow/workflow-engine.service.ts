@@ -143,6 +143,7 @@ export class WorkflowEngineService {
           signatureEventId: command.signatureEventId,
           expectedStepRowVersion: command.expectedStepRowVersion,
           hasText: command.hasText,
+          assertRecordable: command.assertRecordable,
         },
         deps,
       ),

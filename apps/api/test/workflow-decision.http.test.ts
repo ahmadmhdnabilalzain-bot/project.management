@@ -57,6 +57,11 @@ beforeAll(async () => {
   );
   harness = createHarness(postgres);
   await publishTemplate(harness, 'wf.http', definition(serial(step('review'))));
+  await publishTemplate(
+    harness,
+    'wf.http.two',
+    definition(serial(step('review'), step('approve'))),
+  );
 
   const config = loadConfig({
     DATABASE_URL: 'postgres://pm_app:pw@localhost:5432/pm',
@@ -73,7 +78,13 @@ beforeAll(async () => {
     .overrideProvider(WORKFLOW_MODULE_REGISTRY)
     .useValue({ forRecordType: () => harness.module })
     .overrideProvider(WORKFLOW_ASSIGNEE_RESOLVER)
-    .useValue({ resolve: () => Promise.resolve([]) })
+    .useValue({
+      resolve: () =>
+        Promise.resolve([
+          { userId: actor.reviewer.userId, organisationId: actor.reviewer.organisationId },
+          { userId: actor.reviewer2.userId, organisationId: actor.reviewer2.organisationId },
+        ]),
+    })
     .compile();
   app = moduleRef.createNestApplication<NestFastifyApplication>(createFastifyAdapter(config));
   await configureHttpApp(app, config);
@@ -103,17 +114,19 @@ afterAll(async () => {
   await postgres.stop();
 });
 
-async function openStep() {
+async function openInstance(templateKey: string) {
   const snapshot = await inScope(harness, actor.author, (tx) =>
     harness.engine.submit(tx, {
       actor: actor.author,
       record: { type: 'submittal', id: randomUUID() },
-      templateKey: 'wf.http',
+      templateKey,
       factsPublic: {},
     }),
   );
-  return stepByKey(snapshot.state, 'review');
+  return { instanceId: snapshot.state.id, step: stepByKey(snapshot.state, 'review') };
 }
+
+const openStep = async () => (await openInstance('wf.http')).step;
 
 const post = (stepId: string, rowVersion: number, payload: object, key: string = randomUUID()) =>
   app.inject({
@@ -150,6 +163,62 @@ describe('POST a step decision', () => {
     const replay = await post(open.id, open.rowVersion, { outcome: 'approved' }, key);
 
     expect(replay.statusCode).toBe(404);
+  });
+
+  it('does not replay a stored answer to a caller who can no longer read the record', async () => {
+    principal = reviewer;
+    const open = await openStep();
+    const key = randomUUID();
+    await post(open.id, open.rowVersion, { outcome: 'approved' }, key);
+    harness.module.unreadableFor = [reviewer.userId];
+    try {
+      const replay = await post(open.id, open.rowVersion, { outcome: 'approved' }, key);
+
+      expect(replay.statusCode).toBe(404);
+    } finally {
+      harness.module.unreadableFor = [];
+    }
+  });
+
+  it('replays the stored answer after the record came back in a new cycle', async () => {
+    principal = reviewer;
+    const { instanceId, step: open } = await openInstance('wf.http.two');
+    const key = randomUUID();
+    const first = await post(open.id, open.rowVersion, { outcome: 'approved' }, key);
+    const second = stepByKey(
+      (await inScope(harness, actor.reviewer, (tx) => harness.engine.get(tx, instanceId))).state,
+      'approve',
+    );
+    await inScope(harness, actor.reviewer, (tx) =>
+      harness.engine.decide(tx, {
+        actor: actor.reviewer,
+        instanceId,
+        stepId: second.id,
+        outcome: 'rejected',
+      }),
+    );
+    await inScope(harness, actor.author, (tx) =>
+      harness.engine.resubmit(tx, { actor: actor.author, instanceId, factsPublic: {} }),
+    );
+
+    const again = await post(open.id, open.rowVersion, { outcome: 'approved' }, key);
+    const fresh = await post(open.id, open.rowVersion, { outcome: 'approved' });
+
+    expect(again.statusCode).toBe(200);
+    expect(again.json()).toEqual(first.json());
+    expect(fresh.statusCode).toBe(404);
+  });
+
+  it('answers 503 to a signature id while no signature verifier is connected', async () => {
+    principal = reviewer;
+    const open = await openStep();
+
+    const response = await post(open.id, open.rowVersion, {
+      outcome: 'approved',
+      signatureEventId: randomUUID(),
+    });
+
+    expect(response.statusCode).toBe(503);
   });
 
   it('answers 409 for a version that is no longer current', async () => {

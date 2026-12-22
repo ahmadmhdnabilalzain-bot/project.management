@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { Database } from '../database/database.js';
@@ -74,6 +75,16 @@ function requestScopeOf({
 }
 
 /**
+ * A key belongs to the company that used it first: for a request made for a company, the stored
+ * fingerprint covers that company too, so another one is told the key is reused.
+ */
+function storedFingerprint({ fingerprint, scope }: IdempotentRequest): string {
+  return scope?.partyOrgId === undefined
+    ? fingerprint
+    : createHash('sha256').update(`${fingerprint}:${scope.partyOrgId}`).digest('hex');
+}
+
+/**
  * Runs a state-changing request at most once per key (docs/api/conventions.md
  * section 4, leader ruling R6).
  *
@@ -125,7 +136,7 @@ export class IdempotencyService {
     try {
       return await transaction(async (tx) => {
         await authorise?.(tx);
-        const replay = await this.claim(tx, scope, request.fingerprint);
+        const replay = await this.claim(tx, scope, storedFingerprint(request));
         progress.phase = 'work';
         if (replay !== null) {
           this.logger.info(this.logFields(request), 'Idempotent request replayed');

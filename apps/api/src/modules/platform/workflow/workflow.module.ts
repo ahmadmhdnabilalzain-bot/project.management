@@ -1,4 +1,6 @@
 import { Module, type OnModuleInit } from '@nestjs/common';
+import type { ModuleSwitches } from '@pm/contracts';
+import { MODULE_SWITCHES } from '../../../platform/modules/module-switches.token.js';
 import { getLoggerToken, InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import { CalendarService } from '../../../platform/calendar/calendar.service.js';
@@ -9,17 +11,22 @@ import {
   MISSING_WORKFLOW_PORTS,
   missingAssigneeResolver,
   missingModuleRegistry,
+  missingSignatureVerifier,
 } from './missing-ports.js';
 import { InstanceRepository } from './persistence/instance-repository.js';
 import { TemplateRepository } from './persistence/template-repository.js';
-import type { AssigneeResolver, ModuleRegistry } from './ports.js';
+import type { AssigneeResolver, ModuleRegistry, SignatureVerifier } from './ports.js';
 import { WorkItemGateway } from './persistence/work-item-gateway.js';
 import { StepDecisionCommands } from './step-decision.commands.js';
 import { StepDecisionService } from './step-decision.service.js';
 import { tenantCalendarSource } from './tenant-business-calendar.js';
 import { WorkflowDecisionController } from './workflow-decision.controller.js';
 import { WorkflowEngineService } from './workflow-engine.service.js';
-import { WORKFLOW_ASSIGNEE_RESOLVER, WORKFLOW_MODULE_REGISTRY } from './workflow.tokens.js';
+import {
+  WORKFLOW_ASSIGNEE_RESOLVER,
+  WORKFLOW_MODULE_REGISTRY,
+  WORKFLOW_SIGNATURE_VERIFIER,
+} from './workflow.tokens.js';
 
 /** One logger context for the module and its command; the decorator below registers its token. */
 const LOG_CONTEXT = 'Workflow';
@@ -31,6 +38,7 @@ const LOG_CONTEXT = 'Workflow';
   providers: [
     { provide: WORKFLOW_MODULE_REGISTRY, useValue: missingModuleRegistry },
     { provide: WORKFLOW_ASSIGNEE_RESOLVER, useValue: missingAssigneeResolver },
+    { provide: WORKFLOW_SIGNATURE_VERIFIER, useValue: missingSignatureVerifier },
     {
       provide: StepDecisionCommands,
       inject: [
@@ -40,6 +48,8 @@ const LOG_CONTEXT = 'Workflow';
         getLoggerToken(LOG_CONTEXT),
         WORKFLOW_MODULE_REGISTRY,
         WORKFLOW_ASSIGNEE_RESOLVER,
+        WORKFLOW_SIGNATURE_VERIFIER,
+        MODULE_SWITCHES,
       ],
       useFactory: (
         calendars: CalendarService,
@@ -48,6 +58,8 @@ const LOG_CONTEXT = 'Workflow';
         logger: PinoLogger,
         modules: ModuleRegistry,
         resolver: AssigneeResolver,
+        signatures: SignatureVerifier,
+        switches: ModuleSwitches,
       ): StepDecisionCommands => {
         const instances = new InstanceRepository();
         const templates = new TemplateRepository();
@@ -60,12 +72,15 @@ const LOG_CONTEXT = 'Workflow';
           calendars: tenantCalendarSource(calendars),
           outbox: new Outbox(),
           audit,
+          signatures,
         });
         const decisions = new StepDecisionService({
           engine,
           instances,
           templates,
           modules,
+          switches,
+          logger,
         });
         return new StepDecisionCommands(decisions, idempotency, logger);
       },

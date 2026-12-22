@@ -20,6 +20,8 @@ import {
   WorkflowEngineService,
   type WorkflowModulePort,
   WorkItemGateway,
+  WorkflowRuleError,
+  WORKFLOW_RULES,
 } from '../../src/modules/platform/workflow/index.js';
 import { everyDayCalendar } from '../../src/modules/platform/workflow/domain/testing.js';
 import type { WorkflowPostgres } from './workflow-postgres.js';
@@ -115,6 +117,8 @@ export class FakeRecordModule implements WorkflowModulePort {
   readonly closed: ClosedEvent[] = [];
   readonly classes = new Map<string, RecordClassification>();
   failOnClose: Error | null = null;
+  /** These users can no longer read any record. */
+  unreadableFor: readonly string[] = [];
   /** When set, records are confidential and only these users are on the access list. */
   confidentialFor: readonly string[] | null = null;
   /** False lets two commands on one record run side by side, to prove the database backstop. */
@@ -138,8 +142,10 @@ export class FakeRecordModule implements WorkflowModulePort {
     return Promise.resolve(this.classes.get(record.id) ?? { recordClass: 'wsh', contractId: null });
   }
 
-  assertCanRead(): Promise<void> {
-    return Promise.resolve();
+  assertCanRead(_tx: TenantTransaction, _record: RecordRef, who: ActorContext): Promise<void> {
+    return this.unreadableFor.includes(who.userId)
+      ? Promise.reject(new WorkflowRuleError(WORKFLOW_RULES.notFound, 'The record was not found.'))
+      : Promise.resolve();
   }
 
   policyResource(): Promise<RecordPolicyAttributes> {

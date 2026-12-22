@@ -116,6 +116,14 @@ export class PolicyGuard implements CanActivate {
       this.reflector.get<boolean | undefined>(AUTHORISED_IN_SERVICE_KEY, context.getHandler()) ===
       true
     ) {
+      // A second way named on the handler or the class would be silently ignored, so it is refused.
+      if (
+        requirement !== undefined ||
+        this.reflector.getAllAndOverride<OwnDataPermission | undefined>(OWN_DATA_KEY, targets) !==
+          undefined
+      ) {
+        throw this.misconfigured(context);
+      }
       request.actor = toActor(principal);
       return true;
     }
@@ -123,11 +131,7 @@ export class PolicyGuard implements CanActivate {
       return this.allowOwnData(request, principal, ownData);
     }
     if (requirement === undefined || ownData !== undefined) {
-      this.logger.error(
-        { route: context.getHandler().name },
-        'Route needs exactly one of @Public, @RequirePermission and @RequireOwnData',
-      );
-      throw forbidden();
+      throw this.misconfigured(context);
     }
     this.assertModuleOn(principal, requirement.permission);
     const resource = await requirement.resolve(request);
@@ -174,6 +178,14 @@ export class PolicyGuard implements CanActivate {
       return true;
     }
     throw decision.visibility === 'hidden' ? notFound() : forbidden();
+  }
+
+  private misconfigured(context: ExecutionContext): DomainError {
+    this.logger.error(
+      { route: context.getHandler().name },
+      'Route needs exactly one of @Public, @RequirePermission, @RequireOwnData and @AuthorisedInService',
+    );
+    return forbidden();
   }
 
   /** No resource: the route serves the principal's own data, and membership is what grants it. */

@@ -1,11 +1,14 @@
-import { PROBLEM_CODES } from '@pm/contracts';
+import { type ModuleSwitches, PROBLEM_CODES } from '@pm/contracts';
 import { decide, type Permission, type Principal } from '@pm/policy';
+import type { PinoLogger } from 'nestjs-pino';
+import { ModuleDisabledError } from '../../../platform/modules/module-disabled.error.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { DomainError } from '../../../platform/errors/domain-error.js';
 import type { WorkflowDecisionOutcome } from '@pm/contracts';
-import { stepOutcomePermissions } from './domain/definition.js';
+import { stepOutcomePermissions, type StepDefinition } from './domain/definition.js';
+import { WorkflowRuleError } from './domain/errors.js';
 import type { StepState, WorkflowState } from './domain/state.js';
-import type { InstanceRepository } from './persistence/instance-repository.js';
+import type { InstanceRef, InstanceRepository } from './persistence/instance-repository.js';
 import type { TemplateRepository } from './persistence/template-repository.js';
 import type { ActorContext, ModuleRegistry } from './ports.js';
 import type { WorkflowEngineService } from './workflow-engine.service.js';
@@ -37,6 +40,8 @@ export interface StepDecisionDependencies {
   readonly instances: InstanceRepository;
   readonly templates: TemplateRepository;
   readonly modules: ModuleRegistry;
+  readonly switches: Pick<ModuleSwitches, 'isRecordTypeEnabled'>;
+  readonly logger: Pick<PinoLogger, 'debug' | 'info'>;
 }
 
 const notFound = (): DomainError =>
@@ -54,67 +59,75 @@ export class StepDecisionService {
   constructor(private readonly dependencies: StepDecisionDependencies) {}
 
   /**
-   * Whether this caller may see the step and record this outcome on it, now. Also asked before a
-   * stored answer is replayed, so a key outlives no role. Returns the instance that holds the step.
+   * Whether this caller may see the step and record this outcome on it. Also asked before a stored
+   * answer is replayed, so a key outlives no role; a replayed step may belong to an earlier cycle.
+   * Returns the instance that holds the step.
    */
   async assertMayDecide(tx: TenantTransaction, request: StepDecisionRequest): Promise<string> {
     const { engine, instances } = this.dependencies;
     const instanceId = await instances.findInstanceIdByStep(tx, request.projectId, request.stepId);
-    if (instanceId === null) {
+    const ref = instanceId === null ? null : await instances.findById(tx, instanceId);
+    if (ref === null) {
+      this.logRefusal(request, 'RESOURCE_NOT_FOUND');
       throw notFound();
     }
-    const { state } = await engine.get(tx, instanceId);
-    await this.authorise(tx, request, state);
-    return instanceId;
+    const { state } = await engine.get(tx, ref.id);
+    await this.authorise(tx, request, ref, state);
+    return ref.id;
   }
 
   async decide(tx: TenantTransaction, request: StepDecisionRequest): Promise<StepState> {
-    const { engine } = this.dependencies;
     const instanceId = await this.assertMayDecide(tx, request);
-    // After authorisation, so that the answer tells an outsider nothing about the step.
-    if (OUTCOMES_NEEDING_TEXT.has(request.outcome)) {
-      throw new DomainError(
-        PROBLEM_CODES.decisionCommentUnavailable,
-        422,
-        'This outcome needs a written reason, and decision comments are not available yet.',
-      );
+    try {
+      const decided = await this.dependencies.engine.decide(tx, {
+        actor: request.actor,
+        instanceId,
+        stepId: request.stepId,
+        outcome: request.outcome,
+        expectedStepRowVersion: request.expectedStepRowVersion,
+        signatureEventId: request.signatureEventId,
+        // The engine asks after its own checks, so a decided step is reported as such first.
+        assertRecordable: () => {
+          assertReasonNotNeeded(request.outcome);
+        },
+      });
+      return currentStep(decided.state, request.stepId);
+    } catch (error) {
+      if (error instanceof WorkflowRuleError) {
+        this.logRefusal(request, error.rule);
+      }
+      throw error;
     }
-    const decided = await engine.decide(tx, {
-      actor: request.actor,
-      instanceId,
-      stepId: request.stepId,
-      outcome: request.outcome,
-      expectedStepRowVersion: request.expectedStepRowVersion,
-      signatureEventId: request.signatureEventId,
-    });
-    return stepOf(decided.state, request.stepId);
   }
 
   private async authorise(
     tx: TenantTransaction,
     request: StepDecisionRequest,
+    ref: InstanceRef,
     state: WorkflowState,
   ): Promise<void> {
     const module = this.dependencies.modules.forRecordType(state.recordType);
     const record = { type: state.recordType, id: state.recordId };
-    await module.assertCanRead(tx, record, request.actor);
-    const step = stepOf(state, request.stepId);
-    const template = await this.dependencies.templates.load(
-      tx,
-      state.templateKey,
-      state.templateVersion,
-    );
-    const definition = template.definition.stages
-      .flatMap((stage) => ('step' in stage ? [stage.step] : stage.group.steps))
-      .find((candidate) => candidate.key === step.key);
-    if (definition === undefined) {
-      throw new Error(`Step ${step.key} is not in template ${state.templateKey}.`);
+    try {
+      await module.assertCanRead(tx, record, request.actor);
+    } catch (error) {
+      this.logRefusal(request, 'RECORD_NOT_READABLE');
+      throw error;
     }
+    const step =
+      state.steps.find((candidate) => candidate.id === request.stepId) ??
+      (await this.dependencies.instances.findStep(tx, ref, request.stepId));
+    if (step === null) {
+      this.logRefusal(request, 'RESOURCE_NOT_FOUND');
+      throw notFound();
+    }
+    const definition = await this.definitionOf(tx, state, step.key);
+    // The engine refuses an outcome the step does not allow; the step's own permission guards that answer.
+    const permission = (stepOutcomePermissions(definition).get(request.outcome) ??
+      definition.permission) as Permission;
     const decision = decide({
       principal: request.principal,
-      // The engine refuses an outcome the step does not allow; the step's own permission guards that answer.
-      permission: (stepOutcomePermissions(definition).get(request.outcome) ??
-        definition.permission) as Permission,
+      permission,
       resource: {
         ...(await module.policyResource(tx, record)),
         tenantId: state.tenantId,
@@ -123,20 +136,85 @@ export class StepDecisionService {
         makerUserIds: state.submitterIds,
         workflow: {
           openStep: {
-            assigneeUserIds: step.candidates.map((candidate) => candidate.userId),
+            // A person is assigned for one company, and may hold seats in others.
+            assigneeUserIds: step.candidates
+              .filter((candidate) => candidate.organisationId === request.actor.organisationId)
+              .map((candidate) => candidate.userId),
             assigneeRoleIds: [],
           },
         },
       },
     });
-    if (decision.effect !== 'allow') {
-      throw decision.visibility === 'hidden' ? notFound() : forbidden();
+    const fields = {
+      principalId: request.principal.userId,
+      permission,
+      resourceType: permission.split(':')[0],
+      resourceId: step.id,
+      effect: decision.effect,
+      visibility: decision.visibility,
+      reason: decision.reason,
+    };
+    const { logger, switches } = this.dependencies;
+    const hidden = decision.effect !== 'allow' && decision.visibility === 'hidden';
+    // Only a caller who may know of the record learns that its module is off.
+    if (!hidden && !switches.isRecordTypeEnabled(state.recordType)) {
+      logger.info(
+        { ...fields, effect: 'deny', reason: 'MODULE_DISABLED' },
+        'Authorization decision',
+      );
+      throw new ModuleDisabledError();
     }
+    logger[decision.effect === 'allow' ? 'debug' : 'info'](fields, 'Authorization decision');
+    if (decision.effect !== 'allow') {
+      throw hidden ? notFound() : forbidden();
+    }
+  }
+
+  /** A refusal that no policy decision produced, in the same shape as one that did. */
+  private logRefusal(request: StepDecisionRequest, reason: string): void {
+    this.dependencies.logger.info(
+      {
+        principalId: request.principal.userId,
+        resourceType: 'workflow_step',
+        resourceId: request.stepId,
+        effect: 'deny',
+        reason,
+      },
+      'Authorization decision',
+    );
+  }
+
+  /** The step in the instance's template version, or in an earlier one that still had it. */
+  private async definitionOf(
+    tx: TenantTransaction,
+    state: WorkflowState,
+    stepKey: string,
+  ): Promise<StepDefinition> {
+    for (let version = state.templateVersion; version >= 1; version -= 1) {
+      const template = await this.dependencies.templates.load(tx, state.templateKey, version);
+      const definition = template.definition.stages
+        .flatMap((stage) => ('step' in stage ? [stage.step] : stage.group.steps))
+        .find((candidate) => candidate.key === stepKey);
+      if (definition !== undefined) {
+        return definition;
+      }
+    }
+    throw new Error(`Step ${stepKey} is not in template ${state.templateKey}.`);
   }
 }
 
-/** A step of an earlier cycle is history: only the current cycle's steps can be decided. */
-function stepOf(state: WorkflowState, stepId: string): StepState {
+function assertReasonNotNeeded(outcome: WorkflowDecisionOutcome): void {
+  if (OUTCOMES_NEEDING_TEXT.has(outcome)) {
+    throw new DomainError(
+      PROBLEM_CODES.decisionCommentUnavailable,
+      422,
+      'This outcome needs a written reason, and decision comments are not available yet.',
+    );
+  }
+}
+
+/** The step the engine has just decided, which is one of the current cycle. */
+function currentStep(state: WorkflowState, stepId: string): StepState {
   const step = state.steps.find((candidate) => candidate.id === stepId);
   if (step === undefined) {
     throw notFound();
