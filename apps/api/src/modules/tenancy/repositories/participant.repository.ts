@@ -16,7 +16,7 @@ export type ParticipantFields = Pick<
   | 'specialism'
   | 'authorityKind'
   | 'contractReference'
->;
+> & { readonly shortCode?: Participant['shortCode'] | undefined };
 
 export function toParticipant(row: ParticipantRow): Participant {
   return {
@@ -33,6 +33,7 @@ export function toParticipant(row: ParticipantRow): Participant {
     status: row.status as ParticipantStatus,
     invitedBy: row.invitedBy,
     contractReference: row.contractReference,
+    shortCode: row.shortCode,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
     version: row.version,

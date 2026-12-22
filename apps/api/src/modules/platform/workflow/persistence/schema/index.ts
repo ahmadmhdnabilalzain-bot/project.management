@@ -17,4 +17,3 @@ export {
   workflowTimerAttempt,
 } from './timer-tables.js';
 export { conWorkItem, workItem } from './work-item-tables.js';
-export { contractParty } from './party-scope-tables.js';
