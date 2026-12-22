@@ -9,6 +9,7 @@ import { evaluateClaim, reportedBp } from '@pm/progress';
 import type { PinoLogger } from 'nestjs-pino';
 import type { AuditWriter } from '../../platform/audit/audit-writer.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
+import { assertRowVersionMatches } from '../../platform/concurrency/index.js';
 import { RequestValidationError } from '../../platform/errors/request-validation.error.js';
 import type { Clock } from '../../platform/events/clock.js';
 import type { Outbox } from '../../platform/events/outbox.js';
@@ -16,9 +17,11 @@ import { recordDecisionFacts, recordEntryFacts } from './progress-facts.js';
 import { ProgressCommandError, translateProgressError } from './progress.errors.js';
 import {
   certifiedPosition,
+  EARLIEST_AS_OF_DATE,
   leafProgress,
   siteDate,
   supersedes,
+  withClaim,
   type Measure,
 } from './progress-rules.js';
 import type { ProgressGate } from './progress-gate.js';
@@ -63,8 +66,10 @@ export class ProgressService {
     await this.assertMayWrite(tx, caller, projectId);
     const node = await this.lockedLeaf(tx, projectId, input.wbsNodeId);
     const config = this.configOf(node);
-    if (input.asOfDate > siteDate(this.deps.clock.now())) {
-      throw new RequestValidationError([{ path: 'asOfDate', message: 'Not in the future.' }]);
+    if (input.asOfDate < EARLIEST_AS_OF_DATE || input.asOfDate > siteDate(this.deps.clock.now())) {
+      throw new RequestValidationError([
+        { path: 'asOfDate', message: `From ${EARLIEST_AS_OF_DATE} to today.` },
+      ]);
     }
     const current = await this.deps.repository.current(tx, node.id);
     const progress = await this.measured(tx, node.id, config, input);
@@ -97,6 +102,7 @@ export class ProgressService {
       claimedBp: reportedBp(entry.claimedPpm),
       isCorrection,
       warnings: progress.warnings.map((warning) => warning.code),
+      rowVersion: next.rowVersion,
     };
   }
 
@@ -106,6 +112,7 @@ export class ProgressService {
     projectId: string,
     entryId: string,
     input: VerifyProgressEntry,
+    expectedRowVersion: () => number,
   ): Promise<ProgressVerification> {
     await this.assertMayWrite(tx, caller, projectId);
     const entry = await this.deps.repository.findEntry(tx, projectId, entryId);
@@ -113,15 +120,12 @@ export class ProgressService {
       throw new ProgressCommandError('referenceInvalid', 'The progress entry was not found.');
     }
     const node = await this.lockedLeaf(tx, projectId, entry.wbsNodeId);
-    if (entry.claimedBy === caller.userId) {
-      throw new ProgressCommandError(
-        'ownEntry',
-        'You entered this claim, so someone else decides.',
-      );
-    }
-    const decision = await this.decisionValue(tx, node, entry, input);
     const current = await this.deps.repository.current(tx, node.id);
     if (current === null) throw new Error(`Leaf ${node.id} has an entry but no current row.`);
+    // Read under the leaf's lock: the second of two decisions sees the first one's version.
+    assertRowVersionMatches(expectedRowVersion(), current.rowVersion);
+    await this.assertMayDecide(tx, caller, entry, input);
+    const decision = await this.decisionValue(tx, node, entry, input);
     const id = randomUUID();
     await this.deps.repository.insertVerification(tx, {
       id,
@@ -168,7 +172,35 @@ export class ProgressService {
       status: input.status,
       verifiedBp: decision.ppm === null ? null : reportedBp(decision.ppm),
       certifiedBp: next.certifiedPpm === null ? null : reportedBp(next.certifiedPpm),
+      rowVersion: next.rowVersion,
     };
+  }
+
+  /**
+   * Neither the claimant nor anyone of the claimant's organisation decides (an organisation can be
+   * contractor and consultant on one project), and a replaced claim can only be rejected.
+   */
+  private async assertMayDecide(
+    tx: TenantTransaction,
+    caller: ProgressCaller,
+    entry: EntryRow,
+    input: VerifyProgressEntry,
+  ): Promise<void> {
+    if (entry.claimedBy === caller.userId || entry.claimedByOrgId === caller.orgId) {
+      throw new ProgressCommandError(
+        'ownEntry',
+        'Your organisation entered this claim, so another one decides.',
+      );
+    }
+    if (
+      input.status !== 'rejected' &&
+      (await this.deps.repository.correctedSince(tx, entry.wbsNodeId, entry.entrySeq))
+    ) {
+      throw new ProgressCommandError(
+        'claimReplaced',
+        'A later correction replaced this claim. Decide on the correction.',
+      );
+    }
   }
 
   /** RULINGS §15: a suspended party reads and does not write; anyone else is not there at all. */
@@ -266,35 +298,3 @@ export class ProgressService {
 }
 
 const byValue = (left: number, right: number): number => left - right;
-
-/** The derived row after a claim: the newest `as_of_date` wins, the later entry on a tie. */
-function withClaim(
-  tenantId: string,
-  projectId: string,
-  current: LeafCurrentRow | null,
-  entry: EntryRow,
-): LeafCurrentRow {
-  if (current === null) {
-    return {
-      tenantId,
-      projectId,
-      wbsNodeId: entry.wbsNodeId,
-      claimedEntryId: entry.id,
-      claimedPpm: entry.claimedPpm,
-      claimedAsOf: entry.asOfDate,
-      certifiedVerificationId: null,
-      certifiedPpm: null,
-      certifiedAsOf: null,
-      certifiedEntrySeq: null,
-      rowVersion: 1,
-    };
-  }
-  const newest = entry.asOfDate >= current.claimedAsOf;
-  return {
-    ...current,
-    ...(newest
-      ? { claimedEntryId: entry.id, claimedPpm: entry.claimedPpm, claimedAsOf: entry.asOfDate }
-      : {}),
-    rowVersion: current.rowVersion + 1,
-  };
-}

@@ -1,4 +1,4 @@
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, gt, isNotNull, isNull, sql } from 'drizzle-orm';
 import {
   locationNodes,
   participants,
@@ -174,6 +174,26 @@ export class ProgressRepository {
     return row ?? null;
   }
 
+  /** Did the claimant correct this leaf after entry `entrySeq`? That claim is then replaced. */
+  async correctedSince(
+    tx: TenantTransaction,
+    wbsNodeId: string,
+    entrySeq: number,
+  ): Promise<boolean> {
+    const [row] = await tx
+      .select({ id: progressEntry.id })
+      .from(progressEntry)
+      .where(
+        and(
+          eq(progressEntry.wbsNodeId, wbsNodeId),
+          gt(progressEntry.entrySeq, entrySeq),
+          isNotNull(progressEntry.correctionReason),
+        ),
+      )
+      .limit(1);
+    return row !== undefined;
+  }
+
   async current(tx: TenantTransaction, wbsNodeId: string): Promise<LeafCurrentRow | null> {
     const [row] = await tx
       .select()
@@ -206,12 +226,14 @@ export class ProgressRepository {
 
   /** Inserts or replaces the derived row of a leaf; the caller holds the leaf's lock. */
   async saveCurrent(tx: TenantTransaction, row: LeafCurrentRow): Promise<void> {
+    // The key columns are not writable by the runtime role (migration M04-2a).
+    const { tenantId: _tenant, projectId: _project, wbsNodeId: _node, ...values } = row;
     await tx
       .insert(progressLeafCurrent)
       .values(row)
       .onConflictDoUpdate({
         target: [progressLeafCurrent.tenantId, progressLeafCurrent.wbsNodeId],
-        set: row,
+        set: values,
       });
   }
 }

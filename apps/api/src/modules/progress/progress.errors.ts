@@ -17,6 +17,7 @@ export const PROGRESS_REFUSALS = {
     status: UNPROCESSABLE,
   },
   holdPointBlocked: { code: PROBLEM_CODES.progressHoldPointBlocked, status: UNPROCESSABLE },
+  claimReplaced: { code: PROBLEM_CODES.progressClaimSuperseded, status: UNPROCESSABLE },
   ownEntry: { code: PROBLEM_CODES.segregationOfDuties, status: UNPROCESSABLE },
   readOnlyParty: { code: PROBLEM_CODES.forbidden, status: FORBIDDEN },
 } as const satisfies Record<string, { readonly code: ProblemCode; readonly status: number }>;

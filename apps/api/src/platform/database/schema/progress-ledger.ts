@@ -70,6 +70,7 @@ export const progressEntry = pgTable(
       table.entrySeq.desc(),
     ),
     index('progress_entry_seq_idx').on(table.tenantId, table.projectId, table.entrySeq),
+    check('progress_entry_as_of', sql`${table.asOfDate} >= '2000-01-01'`),
     check(
       'progress_entry_ppm',
       sql`${table.claimedPpm} between 0 and ${sql.raw(String(PPM_FULL))}`,
@@ -105,10 +106,17 @@ export const progressVerification = pgTable(
     comment: text('comment'),
     verifiedBy: uuid('verified_by').notNull(),
     verifiedByOrgId: uuid('verified_by_org_id').notNull(),
-    verifiedAt: timestamp('verified_at', { withTimezone: true }).notNull().defaultNow(),
+    verifiedAt: timestamp('verified_at', { withTimezone: true })
+      .notNull()
+      .default(sql`clock_timestamp()`),
   },
   (table) => [
-    unique('progress_verification_scope_uq').on(table.tenantId, table.projectId, table.id),
+    unique('progress_verification_scope_uq').on(
+      table.tenantId,
+      table.projectId,
+      table.wbsNodeId,
+      table.id,
+    ),
     foreignKey({
       name: 'progress_verification_entry_fk',
       columns: [table.tenantId, table.projectId, table.wbsNodeId, table.entryId],
@@ -178,10 +186,11 @@ export const progressLeafCurrent = pgTable(
     }).onDelete('restrict'),
     foreignKey({
       name: 'progress_leaf_current_verification_fk',
-      columns: [table.tenantId, table.projectId, table.certifiedVerificationId],
+      columns: [table.tenantId, table.projectId, table.wbsNodeId, table.certifiedVerificationId],
       foreignColumns: [
         progressVerification.tenantId,
         progressVerification.projectId,
+        progressVerification.wbsNodeId,
         progressVerification.id,
       ],
     }).onDelete('restrict'),

@@ -109,6 +109,8 @@ export const PROBLEM_CODES = {
   progressStepOrderInvalid: 'PROGRESS_STEP_ORDER_INVALID',
   /** 422: a claim below the last certified value needs a correction reason. */
   progressClaimBelowCertified: 'PROGRESS_CLAIM_BELOW_CERTIFIED',
+  /** 422: a later correction replaced this claim, so it can no longer be certified. */
+  progressClaimSuperseded: 'PROGRESS_CLAIM_SUPERSEDED',
   /** 422: an adjusted or rejected verification needs a comment. */
   progressVerificationCommentRequired: 'PROGRESS_VERIFICATION_COMMENT_REQUIRED',
   /** 422: a hold point is not released. `params` names it and the releasing party. */

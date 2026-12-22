@@ -50,6 +50,8 @@ export const progressEntrySchema = z.object({
   isCorrection: z.boolean(),
   /** For example `PROGRESS_QUANTITY_CAPPED`: the value was stored, capped at 100%. */
   warnings: z.array(z.string()),
+  /** The leaf's version, also the `ETag`: send it in `If-Match` to decide on the claim. */
+  rowVersion: z.number().int().min(1),
 });
 export type ProgressEntry = z.infer<typeof progressEntrySchema>;
 
@@ -61,5 +63,7 @@ export const progressVerificationSchema = z.object({
   verifiedBp: z.number().int().min(0).max(BP_FULL).nullable(),
   /** The leaf's certified value after this decision; null while nothing was ever certified. */
   certifiedBp: z.number().int().min(0).max(BP_FULL).nullable(),
+  /** The leaf's version after this decision, also the `ETag`. */
+  rowVersion: z.number().int().min(1),
 });
 export type ProgressVerification = z.infer<typeof progressVerificationSchema>;

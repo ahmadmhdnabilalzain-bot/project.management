@@ -33,10 +33,14 @@ export const verifyProgressEntryRoute = defineRoute({
   operationId: 'verifyProgressEntry',
   method: 'post',
   path: '/v1/projects/{projectId}/progress/entries/{entryId}/verifications',
-  summary: 'Accept, adjust or reject a progress claim',
+  summary: 'Accept, adjust or reject a progress claim (`If-Match`: the leaf version)',
   tags: ['progress'],
   responses: {
     201: { description: 'The decision as stored.', schema: progressVerificationSchema },
     ...commandProblems,
+    409: problem(
+      '`STALE_VERSION`: the leaf changed, or the same `Idempotency-Key` is in progress.',
+    ),
+    428: problem('`If-Match` is missing.'),
   },
 });

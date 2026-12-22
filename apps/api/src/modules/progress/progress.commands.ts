@@ -4,6 +4,7 @@ import {
   verifyProgressEntryRoute,
   type VerifyProgressEntry,
 } from '@pm/contracts';
+import { formatRowVersionEtag, parseIfMatch } from '../../platform/concurrency/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import {
   fingerprintRequest,
@@ -51,14 +52,18 @@ export class ProgressCommands {
     return this.run(
       request,
       { template: verifyProgressEntryRoute.path, params: { entryId }, body },
-      (tx) => this.service.verify(tx, request.caller, request.projectId, entryId, body),
+      (tx) =>
+        // Read inside the work: a replay returns the stored answer and re-checks no version.
+        this.service.verify(tx, request.caller, request.projectId, entryId, body, () =>
+          parseIfMatch(request.headers['if-match']),
+        ),
     );
   }
 
   private run(
     request: CommandRequest,
     route: { template: string; params: Record<string, string>; body: unknown },
-    work: (tx: TenantTransaction) => Promise<unknown>,
+    work: (tx: TenantTransaction) => Promise<{ readonly rowVersion: number }>,
   ): Promise<CommandResult> {
     const key = parseIdempotencyKey(request.headers[IDEMPOTENCY_KEY_HEADER], 'required');
     if (key === undefined) throw new Error('A required idempotency key is never undefined.');
@@ -75,11 +80,17 @@ export class ProgressCommands {
           body: route.body,
         }),
       },
-      async (tx) => ({
-        status: HTTP_CREATED,
-        headers: { 'content-type': 'application/json' },
-        body: await work(tx),
-      }),
+      async (tx) => {
+        const body = await work(tx);
+        return {
+          status: HTTP_CREATED,
+          headers: {
+            'content-type': 'application/json',
+            etag: formatRowVersionEtag(body.rowVersion),
+          },
+          body,
+        };
+      },
     );
   }
 }

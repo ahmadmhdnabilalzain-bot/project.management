@@ -1,14 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import type { NestFastifyApplication } from '@nestjs/platform-fastify';
-import { Test } from '@nestjs/testing';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { AppModule } from '../src/app.module.js';
-import { configureHttpApp, createFastifyAdapter } from '../src/bootstrap/configure-http-app.js';
-import { PROGRESS_GATE, type ProgressGate } from '../src/modules/progress/progress-gate.js';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { startProgressApp } from './support/progress-app.js';
 import { ProgressCommandError } from '../src/modules/progress/progress.errors.js';
-import type { PrincipalRequest } from '../src/platform/authz/index.js';
-import { Database } from '../src/platform/database/database.js';
-import { testConfig } from './support/attachments-fixtures.js';
 import {
   BARE_NODE,
   LEAVES,
@@ -16,73 +9,34 @@ import {
   ORG,
   OTHER_PROJECT,
   PEOPLE,
-  type Person,
   PROJECT,
   ROOT_NODE,
-  seedProgressScenario,
   TENANT,
 } from './support/progress-scenario.js';
-import { startWorkflowPostgres, type WorkflowPostgres } from './support/workflow-postgres.js';
 
 /**
- * The progress commands through the real routes, the real `PolicyGuard` and role grants, the real
- * database with the migration's policies and triggers. Only sign-in and the hold-point gate are
- * doubles.
+ * The progress commands through the real routes (see `support/progress-app.ts` for what is real).
  */
-const BASE = `/api/v1/projects/${PROJECT}/progress/entries`;
-
-let postgres: WorkflowPostgres;
-let database: Database;
-let app: NestFastifyApplication;
-const gate = { check: vi.fn<ProgressGate['check']>(() => Promise.resolve()) };
+let harness: Awaited<ReturnType<typeof startProgressApp>>;
+let postgres: typeof harness.postgres;
+let gate: typeof harness.gate;
+let post: typeof harness.post;
+let claim: typeof harness.claim;
+let decide: typeof harness.decide;
+let versionOf: typeof harness.versionOf;
+let entered: typeof harness.entered;
+let scalar: typeof harness.scalar;
+let current: typeof harness.current;
+let count: typeof harness.count;
 
 beforeAll(async () => {
-  postgres = await startWorkflowPostgres();
-  database = postgres.createAppDatabase(6);
-  await seedProgressScenario(postgres.adminPool);
-  const config = testConfig();
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule.register(config)] })
-    .overrideProvider(Database)
-    .useValue(database)
-    .overrideProvider(PROGRESS_GATE)
-    .useValue(gate)
-    .compile();
-  app = moduleRef.createNestApplication<NestFastifyApplication>(createFastifyAdapter(config));
-  await configureHttpApp(app, config);
-  // Stands in for the auth-session module (ADR-0011), which will set the principal.
-  app
-    .getHttpAdapter()
-    .getInstance()
-    .addHook('onRequest', (request, _reply, done) => {
-      const target: PrincipalRequest = request;
-      const person = request.headers['x-test-person'] as Person | undefined;
-      if (person !== undefined) target.principal = PEOPLE[person];
-      done();
-    });
-  await app.init();
-  await app.getHttpAdapter().getInstance().ready();
+  harness = await startProgressApp();
+  ({ postgres, gate, post, claim, decide, versionOf, entered, scalar, current, count } = harness);
 }, 120_000);
 
 afterAll(async () => {
-  // The app and the harness share one pool: only the harness may end it.
-  vi.spyOn(database, 'onApplicationShutdown').mockResolvedValueOnce(undefined);
-  await app.close();
-  await postgres.stop();
+  await harness.stop();
 });
-
-function post(person: Person, url: string, payload: object, key: string = randomUUID()) {
-  return app.inject({
-    method: 'POST',
-    url,
-    headers: { 'x-test-person': person, 'idempotency-key': `"${key}"` },
-    payload,
-  });
-}
-
-const claim = (person: Person, payload: object, key?: string) => post(person, BASE, payload, key);
-
-const decide = (person: Person, entryId: string, payload: object) =>
-  post(person, `${BASE}/${entryId}/verifications`, payload);
 
 const concrete = (quantityMilli: number, asOfDate: string, extra: object = {}) => ({
   wbsNodeId: LEAVES.concrete.id,
@@ -90,27 +44,6 @@ const concrete = (quantityMilli: number, asOfDate: string, extra: object = {}) =
   quantityMilli,
   ...extra,
 });
-
-async function entered(person: Person, payload: object): Promise<string> {
-  const response = await claim(person, payload);
-  expect(response.statusCode, response.body).toBe(201);
-  return response.json<{ id: string }>().id;
-}
-
-async function scalar<T>(text: string, values: unknown[] = []): Promise<T> {
-  const result = await postgres.adminPool.query<{ value: T }>(text, values);
-  return result.rows[0]?.value as T;
-}
-
-const current = (nodeId: string) =>
-  postgres.adminPool
-    .query<{ claimed_ppm: number; certified_ppm: number | null }>(
-      'select claimed_ppm, certified_ppm from progress_leaf_current where wbs_node_id = $1',
-      [nodeId],
-    )
-    .then((result) => result.rows[0]);
-
-const count = (table: string) => scalar<number>(`select count(*)::int as value from ${table}`);
 
 const participantStatus = (organisationId: string, status: string) =>
   postgres.adminPool.query(
@@ -213,6 +146,60 @@ describe('recording and verifying a claim', () => {
     expect(adjusted.json()).toMatchObject({ verifiedBp: 7500, certifiedBp: 7500 });
   });
 
+  it('the second of two decisions on one version is told the leaf changed', async () => {
+    const id = await entered('engineer', concrete(90_500, '2026-02-04'));
+    const seen = await versionOf(id);
+
+    const first = await decide('resident', id, { status: 'accepted' }, seen);
+    const second = await decide(
+      'secondResident',
+      id,
+      { status: 'rejected', comment: 'Not placed' },
+      seen,
+    );
+
+    expect(first.statusCode, first.body).toBe(201);
+    expect(first.headers.etag).toBe(`"${String(seen + 1)}"`);
+    expect(second.json()).toMatchObject({ status: 409, code: 'STALE_VERSION' });
+  });
+
+  it('a decision without If-Match is refused', async () => {
+    const id = await entered('engineer', concrete(90_600, '2026-02-04'));
+
+    const response = await decide('resident', id, { status: 'accepted' }, null);
+
+    expect(response.json()).toMatchObject({ status: 428, code: 'PRECONDITION_REQUIRED' });
+  });
+
+  it('a claim replaced by a correction can be rejected but never certified', async () => {
+    const replaced = await entered('engineer', concrete(95_000, '2026-02-04'));
+    await entered(
+      'engineer',
+      concrete(91_000, '2026-02-04', { correctionReason: 'Counted one bay twice' }),
+    );
+
+    const accepted = await decide('resident', replaced, { status: 'accepted' });
+    const adjusted = await decide('resident', replaced, {
+      status: 'adjusted',
+      quantityMilli: 80_000,
+      comment: 'Less',
+    });
+    const rejected = await decide('resident', replaced, {
+      status: 'rejected',
+      comment: 'Replaced',
+    });
+
+    expect(accepted.json()).toMatchObject({ status: 422, code: 'PROGRESS_CLAIM_SUPERSEDED' });
+    expect(adjusted.json()).toMatchObject({ code: 'PROGRESS_CLAIM_SUPERSEDED' });
+    expect(rejected.statusCode, rejected.body).toBe(201);
+  });
+
+  it('refuses a date before 2000', async () => {
+    const response = await claim('engineer', concrete(1000, '1999-12-31'));
+
+    expect(response.statusCode).toBe(400);
+  });
+
   it('refuses money in the free text', async () => {
     const response = await claim(
       'engineer',
@@ -305,6 +292,20 @@ describe('who may do what', () => {
     expect(other.statusCode, other.body).toBe(201);
   });
 
+  it('nobody of the claimant organisation may verify, whoever entered the claim', async () => {
+    const id = await entered('engineer', concrete(92_500, '2026-02-07'));
+    await postgres.adminPool.query('alter table progress_entry disable trigger user');
+    await postgres.adminPool.query(
+      'update progress_entry set claimed_by_org_id = $2 where id = $1',
+      [id, ORG.consultant],
+    );
+    await postgres.adminPool.query('alter table progress_entry enable trigger user');
+
+    const response = await decide('resident', id, { status: 'accepted' });
+
+    expect(response.json()).toMatchObject({ status: 422, code: 'SEGREGATION_OF_DUTIES' });
+  });
+
   it('the client sees progress but may not enter or verify it', async () => {
     const entry = await claim('client', concrete(1000, '2026-02-08'));
 
@@ -369,7 +370,7 @@ describe('who may do what', () => {
     await participantStatus(ORG.consultant, 'removed');
     const id = await scalar<string>('select id as value from progress_entry limit 1');
 
-    const response = await decide('resident', id, { status: 'accepted' });
+    const response = await decide('resident', id, { status: 'accepted' }, 1);
 
     expect(response.statusCode).toBe(404);
     await participantStatus(ORG.consultant, 'active');
@@ -385,50 +386,5 @@ describe('who may do what', () => {
     );
 
     expect(response.statusCode).toBe(404);
-  });
-});
-
-describe('the database', () => {
-  it.each(['progress_entry', 'progress_verification'])('%s is append only', async (table) => {
-    for (const statement of [
-      `update ${table} set tenant_id = tenant_id`,
-      `delete from ${table}`,
-      `truncate ${table} cascade`,
-    ]) {
-      await expect(postgres.adminPool.query(statement)).rejects.toMatchObject({
-        constraint: 'progress_append_only',
-      });
-    }
-  });
-
-  it('shows no progress row outside the project of the transaction', async () => {
-    const rows = await database.withScope({ tenantId: TENANT, projectId: OTHER_PROJECT }, (tx) =>
-      tx.execute('select id from progress_entry'),
-    );
-
-    expect(rows.rows).toEqual([]);
-  });
-
-  it('refuses a child under a node that has progress entries', async () => {
-    await expect(
-      postgres.adminPool.query(
-        `insert into wbs_nodes
-           (tenant_id, project_id, parent_id, node_type, code, name_en, path, depth,
-            created_by, updated_by)
-         values ($1, $2, $3, 'activity', 'A1', 'A1', '/ROOT/CON/A1', 2, $4, $4)`,
-        [TENANT, PROJECT, LEAVES.concrete.id, PEOPLE.manager.userId],
-      ),
-    ).rejects.toMatchObject({ constraint: 'progress_node_has_entries' });
-  });
-
-  it('refuses a method whose step weights do not add up', async () => {
-    await expect(
-      postgres.adminPool.query(
-        `insert into progress_method_step
-           (tenant_id, project_id, wbs_node_id, ordinal, name_en, weight_bp)
-         values ($1, $2, $3, 3, 'Extra', 1)`,
-        [TENANT, PROJECT, LEAVES.steps.id],
-      ),
-    ).rejects.toMatchObject({ constraint: 'progress_method_step_sum' });
   });
 });

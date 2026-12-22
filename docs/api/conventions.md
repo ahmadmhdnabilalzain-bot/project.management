@@ -319,6 +319,7 @@ Field errors: `path` is the dot-separated path in the request (`items.3.quantity
 | `PROGRESS_NODE_NOT_CONFIGURED` | 422 | The leaf has no progress method yet | Main (`docs/design/live-progress-report.md`) |
 | `PROGRESS_STEP_ORDER_INVALID` | 422 | A step of a sequential leaf was ticked before an earlier one | Main (`docs/design/live-progress-report.md`) |
 | `PROGRESS_CLAIM_BELOW_CERTIFIED` | 422 | A claim below the last certified value needs `correctionReason` | Main (`docs/design/live-progress-report.md`) |
+| `PROGRESS_CLAIM_SUPERSEDED` | 422 | A later correction replaced the claim, so it can only be rejected | Main (`docs/design/live-progress-report.md`) |
 | `PROGRESS_VERIFICATION_COMMENT_REQUIRED` | 422 | An adjusted or rejected verification needs a comment | Main (`docs/design/live-progress-report.md`) |
 | `PROGRESS_HOLD_POINT_BLOCKED` | 422 | A hold point is not released. `params.holdPoint` and `params.releasingParty` name it | Main (`docs/design/live-progress-report.md`) |
 | `MONEY_IN_TEXT` | 422 | A free-text field of a record visible outside its contract carries an amount or a price (section 7.8). `params.field` names the field | The platform money guard, defined in this document |

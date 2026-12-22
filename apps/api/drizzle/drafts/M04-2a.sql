@@ -24,6 +24,7 @@ CREATE TABLE "progress_entry" (
 	"is_correction" boolean DEFAULT false NOT NULL,
 	"correction_reason" text,
 	CONSTRAINT "progress_entry_scope_uq" UNIQUE("tenant_id","project_id","wbs_node_id","id"),
+	CONSTRAINT "progress_entry_as_of" CHECK ("progress_entry"."as_of_date" >= '2000-01-01'),
 	CONSTRAINT "progress_entry_ppm" CHECK ("progress_entry"."claimed_ppm" between 0 and 1000000),
 	CONSTRAINT "progress_entry_quantity" CHECK ("progress_entry"."quantity_milli" >= 0),
 	CONSTRAINT "progress_entry_manual" CHECK ("progress_entry"."manual_bp" between 0 and 10000),
@@ -95,8 +96,8 @@ CREATE TABLE "progress_verification" (
 	"comment" text,
 	"verified_by" uuid NOT NULL,
 	"verified_by_org_id" uuid NOT NULL,
-	"verified_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "progress_verification_scope_uq" UNIQUE("tenant_id","project_id","id"),
+	"verified_at" timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+	CONSTRAINT "progress_verification_scope_uq" UNIQUE("tenant_id","project_id","wbs_node_id","id"),
 	CONSTRAINT "progress_verification_status" CHECK ("progress_verification"."status" in ('accepted', 'adjusted', 'rejected')),
 	CONSTRAINT "progress_verification_value" CHECK (("progress_verification"."status" = 'rejected') = ("progress_verification"."verified_ppm" is null)),
 	CONSTRAINT "progress_verification_ppm" CHECK ("progress_verification"."verified_ppm" between 0 and 1000000),
@@ -185,7 +186,7 @@ ALTER TABLE "progress_entry" ADD CONSTRAINT "progress_entry_node_fk" FOREIGN KEY
 --> statement-breakpoint
 ALTER TABLE "progress_leaf_current" ADD CONSTRAINT "progress_leaf_current_entry_fk" FOREIGN KEY ("tenant_id","project_id","wbs_node_id","claimed_entry_id") REFERENCES "public"."progress_entry"("tenant_id","project_id","wbs_node_id","id") ON DELETE restrict ON UPDATE no action;
 --> statement-breakpoint
-ALTER TABLE "progress_leaf_current" ADD CONSTRAINT "progress_leaf_current_verification_fk" FOREIGN KEY ("tenant_id","project_id","certified_verification_id") REFERENCES "public"."progress_verification"("tenant_id","project_id","id") ON DELETE restrict ON UPDATE no action;
+ALTER TABLE "progress_leaf_current" ADD CONSTRAINT "progress_leaf_current_verification_fk" FOREIGN KEY ("tenant_id","project_id","wbs_node_id","certified_verification_id") REFERENCES "public"."progress_verification"("tenant_id","project_id","wbs_node_id","id") ON DELETE restrict ON UPDATE no action;
 --> statement-breakpoint
 ALTER TABLE "progress_method_step" ADD CONSTRAINT "progress_method_step_config_fk" FOREIGN KEY ("tenant_id","wbs_node_id") REFERENCES "public"."wbs_progress_config"("tenant_id","wbs_node_id") ON DELETE restrict ON UPDATE no action;
 --> statement-breakpoint
@@ -235,7 +236,13 @@ GRANT UPDATE ("actual_start", "row_version") ON "wbs_progress_config" TO "pm_app
 --> statement-breakpoint
 GRANT SELECT, INSERT ON "progress_entry", "progress_verification", "progress_node_used" TO "pm_app";
 --> statement-breakpoint
-GRANT SELECT, INSERT, UPDATE ON "progress_leaf_current" TO "pm_app";
+GRANT SELECT, INSERT ON "progress_leaf_current" TO "pm_app";
+--> statement-breakpoint
+-- Only the value columns: a row never moves to another node, project or tenant. What the values
+-- may be is held by the trigger progress_leaf_current_guard below.
+GRANT UPDATE ("claimed_entry_id", "claimed_ppm", "claimed_as_of", "certified_verification_id",
+	"certified_ppm", "certified_as_of", "certified_entry_seq", "row_version")
+	ON "progress_leaf_current" TO "pm_app";
 --> statement-breakpoint
 -- Append-only: not even the table owner changes or removes a claim or a decision.
 CREATE FUNCTION "progress_refuse_change"() RETURNS trigger
@@ -301,22 +308,92 @@ CREATE TRIGGER "wbs_nodes_progress_child_insert" BEFORE INSERT ON "wbs_nodes" FO
 --> statement-breakpoint
 CREATE TRIGGER "wbs_nodes_progress_child_move" BEFORE UPDATE OF "parent_id" ON "wbs_nodes" FOR EACH ROW WHEN (NEW.parent_id IS DISTINCT FROM OLD.parent_id) EXECUTE FUNCTION "progress_refuse_child_of_used_node"();
 --> statement-breakpoint
--- Who enters may not verify: the maker is read from the entry, not from the caller.
+-- Who claims may not verify, neither the same user nor another user of the same organisation (an
+-- organisation can hold two parts on one project). A claim that a later correction replaced is
+-- never certified. The claim is read from the entry, not from the caller.
 CREATE FUNCTION "progress_verification_not_maker"() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+	claim record;
 BEGIN
-	IF EXISTS (
-		SELECT 1 FROM public.progress_entry e
-		WHERE e.tenant_id = NEW.tenant_id AND e.id = NEW.entry_id AND e.claimed_by = NEW.verified_by
-	) THEN
-		RAISE EXCEPTION 'the author of entry % may not verify it', NEW.entry_id
+	SELECT e.claimed_by, e.claimed_by_org_id, e.wbs_node_id, e.entry_seq INTO claim
+		FROM public.progress_entry e
+		WHERE e.tenant_id = NEW.tenant_id AND e.id = NEW.entry_id;
+	IF claim.claimed_by = NEW.verified_by OR claim.claimed_by_org_id = NEW.verified_by_org_id THEN
+		RAISE EXCEPTION 'the author organisation of entry % may not verify it', NEW.entry_id
 			USING ERRCODE = 'check_violation', CONSTRAINT = 'progress_verification_not_maker';
+	END IF;
+	IF NEW.status <> 'rejected' AND EXISTS (
+		SELECT 1 FROM public.progress_entry c
+		WHERE c.tenant_id = NEW.tenant_id AND c.wbs_node_id = claim.wbs_node_id
+			AND c.entry_seq > claim.entry_seq AND c.correction_reason IS NOT NULL
+	) THEN
+		RAISE EXCEPTION 'entry % was replaced by a correction', NEW.entry_id
+			USING ERRCODE = 'check_violation', CONSTRAINT = 'progress_verification_superseded';
 	END IF;
 	RETURN NEW;
 END;
 $$;
 --> statement-breakpoint
 CREATE TRIGGER "progress_verification_maker_checker" BEFORE INSERT ON "progress_verification" FOR EACH ROW EXECUTE FUNCTION "progress_verification_not_maker"();
+--> statement-breakpoint
+-- The derived row only repeats the ledger and only moves forward: its claim is an entry of the
+-- node, its certified value is the newest accepting decision on an entry of the node.
+CREATE FUNCTION "progress_leaf_current_guard"() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+	claim record;
+	decision record;
+BEGIN
+	SELECT e.claimed_ppm, e.as_of_date, e.entry_seq INTO claim FROM public.progress_entry e
+		WHERE e.tenant_id = NEW.tenant_id AND e.id = NEW.claimed_entry_id
+			AND e.wbs_node_id = NEW.wbs_node_id;
+	IF claim.claimed_ppm IS DISTINCT FROM NEW.claimed_ppm
+		OR claim.as_of_date IS DISTINCT FROM NEW.claimed_as_of THEN
+		RAISE EXCEPTION 'claimed values of node % do not repeat the entry', NEW.wbs_node_id
+			USING ERRCODE = 'check_violation', CONSTRAINT = 'progress_leaf_current_ledger';
+	END IF;
+	IF TG_OP = 'UPDATE' THEN
+		IF (NEW.claimed_as_of, claim.entry_seq) < (OLD.claimed_as_of, (
+				SELECT o.entry_seq FROM public.progress_entry o
+				WHERE o.tenant_id = OLD.tenant_id AND o.id = OLD.claimed_entry_id))
+			OR (OLD.certified_verification_id IS NOT NULL AND (
+				NEW.certified_verification_id IS NULL
+				OR (NEW.certified_as_of, NEW.certified_entry_seq)
+					< (OLD.certified_as_of, OLD.certified_entry_seq))) THEN
+			RAISE EXCEPTION 'values of node % may not move back', NEW.wbs_node_id
+				USING ERRCODE = 'check_violation', CONSTRAINT = 'progress_leaf_current_ledger';
+		END IF;
+		IF (NEW.certified_verification_id, NEW.certified_ppm, NEW.certified_as_of,
+				NEW.certified_entry_seq) IS NOT DISTINCT FROM (OLD.certified_verification_id,
+				OLD.certified_ppm, OLD.certified_as_of, OLD.certified_entry_seq) THEN
+			RETURN NEW;
+		END IF;
+	END IF;
+	IF NEW.certified_verification_id IS NULL THEN
+		RETURN NEW;
+	END IF;
+	SELECT v.verified_ppm, v.verified_at, v.entry_id, e.as_of_date, e.entry_seq INTO decision
+		FROM public.progress_verification v
+		JOIN public.progress_entry e ON e.tenant_id = v.tenant_id AND e.id = v.entry_id
+		WHERE v.tenant_id = NEW.tenant_id AND v.id = NEW.certified_verification_id
+			AND v.wbs_node_id = NEW.wbs_node_id;
+	IF decision.verified_ppm IS DISTINCT FROM NEW.certified_ppm
+		OR decision.as_of_date IS DISTINCT FROM NEW.certified_as_of
+		OR decision.entry_seq IS DISTINCT FROM NEW.certified_entry_seq
+		OR EXISTS (
+			SELECT 1 FROM public.progress_verification later
+			WHERE later.tenant_id = NEW.tenant_id AND later.entry_id = decision.entry_id
+				AND later.verified_ppm IS NOT NULL AND later.verified_at > decision.verified_at
+		) THEN
+		RAISE EXCEPTION 'certified values of node % do not repeat a decision', NEW.wbs_node_id
+			USING ERRCODE = 'check_violation', CONSTRAINT = 'progress_leaf_current_ledger';
+	END IF;
+	RETURN NEW;
+END;
+$$;
+--> statement-breakpoint
+CREATE TRIGGER "progress_leaf_current_guard" BEFORE INSERT OR UPDATE ON "progress_leaf_current" FOR EACH ROW EXECUTE FUNCTION "progress_leaf_current_guard"();
 --> statement-breakpoint
 -- The steps of one node weigh 10,000 in total, checked when the transaction commits.
 CREATE FUNCTION "progress_steps_sum"() RETURNS trigger
@@ -369,21 +446,20 @@ CREATE TRIGGER "progress_weight_set_edit" BEFORE UPDATE OR DELETE ON "progress_w
 CREATE FUNCTION "progress_weight_frozen"() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
-	set_id uuid;
-	tenant uuid;
+	set_ids uuid[] := '{}';
 BEGIN
-	IF TG_OP = 'INSERT' THEN
-		set_id := NEW.weight_set_id;
-		tenant := NEW.tenant_id;
-	ELSE
-		set_id := OLD.weight_set_id;
-		tenant := OLD.tenant_id;
+	-- An update is checked against both sets, so a row cannot move out of or into a frozen one.
+	IF TG_OP <> 'INSERT' THEN
+		set_ids := set_ids || OLD.weight_set_id;
+	END IF;
+	IF TG_OP <> 'DELETE' THEN
+		set_ids := set_ids || NEW.weight_set_id;
 	END IF;
 	IF EXISTS (
 		SELECT 1 FROM public.progress_weight_set w
-		WHERE w.tenant_id = tenant AND w.id = set_id AND w.status <> 'draft'
+		WHERE w.id = ANY (set_ids) AND w.status <> 'draft'
 	) THEN
-		RAISE EXCEPTION 'weights of set % are frozen: the set is not a draft', set_id
+		RAISE EXCEPTION 'weights of set % are frozen: the set is not a draft', set_ids
 			USING ERRCODE = 'check_violation', CONSTRAINT = 'progress_weight_set_frozen';
 	END IF;
 	IF TG_OP = 'DELETE' THEN

@@ -72,6 +72,7 @@ const TITLES: Readonly<Record<ProblemCode, string>> = {
   [PROBLEM_CODES.progressNodeNotConfigured]: 'Progress Node Not Configured',
   [PROBLEM_CODES.progressStepOrderInvalid]: 'Progress Step Order Invalid',
   [PROBLEM_CODES.progressClaimBelowCertified]: 'Claim Below Certified',
+  [PROBLEM_CODES.progressClaimSuperseded]: 'Claim Superseded',
   [PROBLEM_CODES.progressVerificationCommentRequired]: 'Verification Comment Required',
   [PROBLEM_CODES.progressHoldPointBlocked]: 'Hold Point Blocked',
   [PROBLEM_CODES.methodNotAllowed]: 'Method Not Allowed',

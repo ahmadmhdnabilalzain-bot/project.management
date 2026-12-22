@@ -1,7 +1,7 @@
 import type { RecordProgressEntry } from '@pm/contracts';
 import { computeLeafProgress, type LeafInput, type LeafProgress } from '@pm/progress';
 import { RequestValidationError } from '../../platform/errors/request-validation.error.js';
-import type { LeafCurrentRow, LeafConfig } from './progress.repository.js';
+import type { EntryRow, LeafCurrentRow, LeafConfig } from './progress.repository.js';
 
 export type Measure = Pick<RecordProgressEntry, 'quantityMilli' | 'stepsDone' | 'manualBp'>;
 
@@ -85,6 +85,9 @@ export function certifiedPosition(
   return asOf === null || seq === null ? null : { asOf, seq };
 }
 
+/** No claim is older than this. The project's start date replaces the bound once projects have one. */
+export const EARLIEST_AS_OF_DATE = '2000-01-01';
+
 /** Today's calendar date on a UAE site. */
 export function siteDate(now: Date): string {
   return new Intl.DateTimeFormat('en-CA', {
@@ -93,4 +96,36 @@ export function siteDate(now: Date): string {
     month: '2-digit',
     day: '2-digit',
   }).format(now);
+}
+
+/** The derived row after a claim: the newest `as_of_date` wins, the later entry on a tie. */
+export function withClaim(
+  tenantId: string,
+  projectId: string,
+  current: LeafCurrentRow | null,
+  entry: EntryRow,
+): LeafCurrentRow {
+  if (current === null) {
+    return {
+      tenantId,
+      projectId,
+      wbsNodeId: entry.wbsNodeId,
+      claimedEntryId: entry.id,
+      claimedPpm: entry.claimedPpm,
+      claimedAsOf: entry.asOfDate,
+      certifiedVerificationId: null,
+      certifiedPpm: null,
+      certifiedAsOf: null,
+      certifiedEntrySeq: null,
+      rowVersion: 1,
+    };
+  }
+  const newest = entry.asOfDate >= current.claimedAsOf;
+  return {
+    ...current,
+    ...(newest
+      ? { claimedEntryId: entry.id, claimedPpm: entry.claimedPpm, claimedAsOf: entry.asOfDate }
+      : {}),
+    rowVersion: current.rowVersion + 1,
+  };
 }
