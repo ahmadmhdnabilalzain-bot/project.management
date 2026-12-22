@@ -122,6 +122,6 @@ GRANT SELECT, INSERT ON "baseline_programme", "planned_curve_override" TO "pm_ap
 --> statement-breakpoint
 GRANT UPDATE ("locked_at", "locked_by") ON "baseline_programme" TO "pm_app";
 --> statement-breakpoint
-GRANT INSERT ON "wbs_progress_config", "progress_method_step", "progress_weight_set", "progress_weight" TO "pm_app";
+GRANT INSERT ON "wbs_progress_config", "progress_weight_set", "progress_weight" TO "pm_app";
 --> statement-breakpoint
 GRANT UPDATE ("status", "activated_by", "activated_at") ON "progress_weight_set" TO "pm_app";
