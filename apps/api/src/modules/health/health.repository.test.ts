@@ -2,6 +2,7 @@ import type { PinoLogger } from 'nestjs-pino';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadConfig } from '../../config/index.js';
 import { createStub } from '../../../test/support/create-stub.js';
+import type { TransitClient } from '../../platform/crypto/key-store/transit-client.js';
 import type { Database } from '../../platform/database/database.js';
 import { HealthRepository, ReadinessTimeoutError } from './health.repository.js';
 
@@ -17,6 +18,7 @@ function createRepository(ping: () => Promise<void>) {
     createStub<Database>({ ping }),
     config,
     createStub<PinoLogger>(logger),
+    { sessions: null, personData: null },
   );
   return { repository, logger };
 }
@@ -68,5 +70,27 @@ describe('HealthRepository.checkDatabase', () => {
     await repository.checkDatabase();
 
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe('HealthRepository.checkKeyStore', () => {
+  const repositoryWith = (checkMasterKey: (() => Promise<number>) | null) => {
+    const client = checkMasterKey === null ? null : createStub<TransitClient>({ checkMasterKey });
+    return new HealthRepository(
+      createStub<Database>({}),
+      config,
+      createStub<PinoLogger>({ error: vi.fn() }),
+      { sessions: client, personData: null },
+    );
+  };
+
+  it('is absent where nothing uses the key store', async () => {
+    await expect(repositoryWith(null).checkKeyStore()).resolves.toBeUndefined();
+  });
+
+  it('is up or down with the master key, and says nothing more', async () => {
+    await expect(repositoryWith(() => Promise.resolve(1)).checkKeyStore()).resolves.toBe('up');
+    const sealed = () => Promise.reject(new Error('sealed'));
+    await expect(repositoryWith(sealed).checkKeyStore()).resolves.toBe('down');
   });
 });

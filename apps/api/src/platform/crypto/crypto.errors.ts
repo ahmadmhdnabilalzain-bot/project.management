@@ -32,6 +32,16 @@ export const CRYPTO_ERROR_REASONS = {
   /** The transaction was not opened with `withTenant` or `withScope`: a caller bug. */
   tenantNotBound: 'TENANT_NOT_BOUND',
   storageInvariant: 'STORAGE_INVARIANT',
+  /** The key store did not answer, or answered with a server error. */
+  keyStoreUnreachable: 'KEY_STORE_UNREACHABLE',
+  /** The key store did not answer within the time limit. */
+  keyStoreTimeout: 'KEY_STORE_TIMEOUT',
+  /** The key store is sealed: an operator must unseal it. */
+  keyStoreSealed: 'KEY_STORE_SEALED',
+  /** The token file is missing, or the store refused the token (expired, or not allowed). */
+  keyStoreDenied: 'KEY_STORE_DENIED',
+  /** The key store answered with something that is not its API. */
+  keyStoreBadResponse: 'KEY_STORE_BAD_RESPONSE',
 } as const;
 
 export type CryptoErrorReason = (typeof CRYPTO_ERROR_REASONS)[keyof typeof CRYPTO_ERROR_REASONS];
@@ -45,12 +55,22 @@ const HTTP_UNAVAILABLE = 503;
  * Callers that want a business answer (for example "this person was erased") catch the reason
  * and answer in their own module.
  */
+/** Conditions that pass when the key store or its setup is put right: the client may try again. */
+const UNAVAILABLE: ReadonlySet<CryptoErrorReason> = new Set([
+  CRYPTO_ERROR_REASONS.providerNotConfigured,
+  CRYPTO_ERROR_REASONS.keyStoreUnreachable,
+  CRYPTO_ERROR_REASONS.keyStoreTimeout,
+  CRYPTO_ERROR_REASONS.keyStoreSealed,
+  CRYPTO_ERROR_REASONS.keyStoreDenied,
+  CRYPTO_ERROR_REASONS.keyStoreBadResponse,
+]);
+
 const REASON_PROBLEMS: Readonly<
   Record<CryptoErrorReason, { readonly code: ProblemCode; readonly status: number }>
 > = Object.fromEntries(
   Object.values(CRYPTO_ERROR_REASONS).map((reason) => [
     reason,
-    reason === CRYPTO_ERROR_REASONS.providerNotConfigured
+    UNAVAILABLE.has(reason)
       ? { code: PROBLEM_CODES.serviceUnavailable, status: HTTP_UNAVAILABLE }
       : { code: PROBLEM_CODES.internalError, status: HTTP_INTERNAL },
   ]),
