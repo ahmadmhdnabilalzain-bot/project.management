@@ -292,6 +292,8 @@ export class BlockerService extends Blockers {
     const stored = await repository.findStored(tx, projectId, blockerId);
     await emitRaised(outbox, tx, viewer, stored);
     this.deps.logger.info({ projectId, blockerId, ref }, 'Blocker raised');
-    return { blockerId, ref, created: true, routing: holder.routing };
+    // Said only when the server chose the company, so a raise that names one answers as before.
+    const routing = holder.routing.source === 'matrix' ? { routing: holder.routing } : {};
+    return { blockerId, ref, created: true, ...routing };
   }
 }

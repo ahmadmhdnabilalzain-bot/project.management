@@ -240,7 +240,7 @@ describe('routing a raise', () => {
     const tradeId = await trade('manual');
     await holderRow(tradeId, ceilings);
     const raised = await raiseBy(main, { tradeId, blockingOrgId: joinery.orgId });
-    expect(raised.routing).toEqual({ source: 'manual' });
+    expect(raised.routing).toBeUndefined();
     expect((await holderOfBlocker(raised.blockerId)).blocking_org_id).toBe(joinery.orgId);
   });
 

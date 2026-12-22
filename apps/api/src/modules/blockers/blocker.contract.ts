@@ -166,12 +166,7 @@ export const raisedBlockerSchema = z.object({
   blockerId: z.uuid(),
   ref: z.string(),
   created: z.boolean(),
-  routing: z
-    .discriminatedUnion('source', [
-      z.object({ source: z.literal('matrix'), rowId: z.uuid() }),
-      z.object({ source: z.literal('manual') }),
-    ])
-    .optional(),
+  routing: z.object({ source: z.literal('matrix'), rowId: z.uuid() }).optional(),
 });
 
 const problem = (description: string) => ({

@@ -118,7 +118,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   report
   report_profile
   report_schedule
-  responsibility
   revenue
   review_action
   rfq

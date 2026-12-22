@@ -55,12 +55,16 @@ export interface RaisedBlocker {
   readonly blockerId: string;
   readonly ref: string;
   readonly created: boolean;
-  /** How the holder of a new blocker was chosen. Absent on a repeat. */
-  readonly routing?: BlockerRouting | undefined;
+  /** Present when the matrix chose the holder of a new blocker. Absent on a repeat. */
+  readonly routing?: MatrixRouting | undefined;
 }
 
-export type BlockerRouting =
-  { readonly source: 'matrix'; readonly rowId: string } | { readonly source: 'manual' };
+export interface MatrixRouting {
+  readonly source: 'matrix';
+  readonly rowId: string;
+}
+
+export type BlockerRouting = MatrixRouting | { readonly source: 'manual' };
 
 export interface Blocker {
   readonly id: string;
