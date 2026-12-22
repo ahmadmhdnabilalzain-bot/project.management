@@ -1,0 +1,281 @@
+import { randomUUID } from 'node:crypto';
+import type { PinoLogger } from 'nestjs-pino';
+import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
+import { StaleVersionError } from '../../../platform/concurrency/index.js';
+import type { Database } from '../../../platform/database/database.js';
+import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import type { Clock } from '../../../platform/events/clock.js';
+import type { RecordGrantService } from '../../../platform/grants/record-grant.service.js';
+import { checkCommand } from './domain/submittal-state.js';
+import { SUBMITTAL_RECORD_TYPE, SUBMITTAL_REVISION_RECORD_TYPE } from './submittal.schema.js';
+import type {
+  CreateSubmittalRequest,
+  ListSubmittalsQuery,
+  UpdateSubmittalRequest,
+} from './submittal.contract.js';
+import { decodeSubmittalCursor, encodeSubmittalCursor } from './submittal.cursor.js';
+import { SUBMITTAL_ERROR_REASONS, SubmittalError } from './submittal.errors.js';
+import { toSubmittalResponse } from './submittal.mapper.js';
+import type { Submittal, SubmittalAccess, SubmittalCaller } from './submittal.model.js';
+import type { RecordFields, RevisionFields, SubmittalRepository } from './submittal.repository.js';
+
+/** The most database pages one register request reads while it skips rows the caller may not see. */
+const MAX_PAGES_PER_REQUEST = 5;
+
+export interface SubmittalPage {
+  readonly items: readonly Submittal[];
+  readonly nextCursor: string | null;
+}
+
+type Editable = Omit<CreateSubmittalRequest, 'kind'> | UpdateSubmittalRequest;
+
+const pick = <T extends object>(source: T, keys: readonly (keyof T)[]) =>
+  Object.fromEntries(
+    keys.filter((key) => source[key] !== undefined).map((key) => [key, source[key]]),
+  );
+
+function split(input: Editable): { record: RecordFields; revision: RevisionFields } {
+  const { subcontractorOrganisationId, ...rest } = input;
+  return {
+    record: {
+      ...pick(rest, ['disciplineCode', 'wbsNodeId', 'locationNodeId']),
+      ...(subcontractorOrganisationId === undefined
+        ? {}
+        : { subcontractorOrgId: subcontractorOrganisationId }),
+    },
+    revision: pick(rest, ['titleEn', 'titleAr', 'specSection', 'countryOfOrigin', 'drawingRef']),
+  };
+}
+
+const notFound = () =>
+  new SubmittalError(SUBMITTAL_ERROR_REASONS.notFound, 'The submittal does not exist.');
+
+const notAllowed = () =>
+  new SubmittalError(
+    SUBMITTAL_ERROR_REASONS.notAllowed,
+    'You are not allowed to do this on this discipline or location.',
+  );
+
+const badReference = (what: string) =>
+  new SubmittalError(
+    SUBMITTAL_ERROR_REASONS.referenceInvalid,
+    `The ${what} does not exist in this project.`,
+  );
+
+/** Drafts and the register. Submit, recall and review live in their own services. */
+export class SubmittalDraftService {
+  constructor(
+    private readonly database: Pick<Database, 'withScope'>,
+    private readonly repository: SubmittalRepository,
+    private readonly grants: Pick<RecordGrantService, 'grant'>,
+    private readonly audit: Pick<AuditWriter, 'record'>,
+    private readonly clock: Clock,
+    private readonly logger: Pick<PinoLogger, 'info'>,
+  ) {}
+
+  /** Creates the draft inside the caller's scoped transaction (the idempotency one). */
+  async createIn(
+    tx: TenantTransaction,
+    caller: SubmittalCaller,
+    projectId: string,
+    access: SubmittalAccess,
+    input: CreateSubmittalRequest,
+  ): Promise<Submittal> {
+    const { kind, ...fields } = input;
+    const { record, revision } = split(fields);
+    const locationPath = await this.checkReferences(tx, projectId, record);
+    const allowed = access.mayCreate({
+      ownerOrgId: caller.orgId,
+      disciplineCode: record.disciplineCode ?? null,
+      locationPath,
+    });
+    if (!allowed) throw notAllowed();
+    const id = randomUUID();
+    const revisionId = randomUUID();
+    await this.repository.insert(tx, {
+      id,
+      revisionId,
+      tenantId: caller.tenantId,
+      projectId,
+      ownerOrgId: caller.orgId,
+      userId: caller.userId,
+      kind,
+      record,
+      revision,
+      createdAt: this.clock.now(),
+    });
+    for (const [recordType, recordId] of [
+      [SUBMITTAL_RECORD_TYPE, id],
+      [SUBMITTAL_REVISION_RECORD_TYPE, revisionId],
+    ] as const) {
+      await this.grants.grant(
+        tx,
+        { userId: caller.userId },
+        { recordType, recordId, orgId: caller.orgId, grantRole: 'originator' },
+      );
+    }
+    const created = await this.repository.find(tx, projectId, id);
+    if (created === null) throw new Error('The submittal just created cannot be read back.');
+    await this.recordChange(tx, caller, 'submittal.create', null, created);
+    this.logger.info({ projectId, submittalId: id, kind }, 'Submittal draft created');
+    return created;
+  }
+
+  async get(
+    caller: SubmittalCaller,
+    projectId: string,
+    access: SubmittalAccess,
+    id: string,
+  ): Promise<Submittal> {
+    return this.inScope(caller, projectId, (tx) => this.visible(tx, projectId, access, id));
+  }
+
+  /**
+   * One page of the register. Rows the policy hides (another discipline or zone) are skipped and
+   * the next database page is read, so a page is short only when the register ends or after
+   * `MAX_PAGES_PER_REQUEST`; the cursor always moves past every row read.
+   */
+  async list(
+    caller: SubmittalCaller,
+    projectId: string,
+    access: SubmittalAccess,
+    query: ListSubmittalsQuery,
+  ): Promise<SubmittalPage> {
+    const { limit, kind, state, cursor } = query;
+    let after = cursor === undefined ? undefined : decodeSubmittalCursor(cursor);
+    return this.inScope(caller, projectId, async (tx) => {
+      const items: Submittal[] = [];
+      for (let read = 0; read < MAX_PAGES_PER_REQUEST; read += 1) {
+        const rows = await this.repository.page(tx, projectId, {
+          limit: limit + 1,
+          ...(kind === undefined ? {} : { kind }),
+          ...(state === undefined ? {} : { state }),
+          ...(after === undefined ? {} : { after }),
+        });
+        for (const [index, row] of rows.entries()) {
+          if (access.mayView(row)) items.push(row);
+          after = row;
+          const more = index < rows.length - 1;
+          if (items.length === limit) {
+            return { items, nextCursor: more ? encodeSubmittalCursor(row) : null };
+          }
+        }
+        if (rows.length <= limit) return { items, nextCursor: null };
+      }
+      return { items, nextCursor: after === undefined ? null : encodeSubmittalCursor(after) };
+    });
+  }
+
+  async update(
+    caller: SubmittalCaller,
+    projectId: string,
+    access: SubmittalAccess,
+    id: string,
+    expectedRowVersion: number,
+    input: UpdateSubmittalRequest,
+  ): Promise<Submittal> {
+    return this.inScope(caller, projectId, async (tx) => {
+      const before = await this.visible(tx, projectId, access, id);
+      if (!access.mayEdit(before)) throw notAllowed();
+      if (before.rowVersion !== expectedRowVersion) {
+        throw new StaleVersionError(expectedRowVersion, before.rowVersion);
+      }
+      const verdict = checkCommand('edit', {
+        state: before.state,
+        previousRevision: 'none',
+        hasDecision: false,
+      });
+      if (!verdict.ok) {
+        throw new SubmittalError(
+          SUBMITTAL_ERROR_REASONS.stateInvalid,
+          'Only a draft can be changed. Start a new revision instead.',
+        );
+      }
+      const { record, revision } = split(input);
+      const locationPath = await this.checkReferences(tx, projectId, record);
+      // The edit may move the record to another discipline or zone: the caller needs rights there.
+      const target = {
+        ...before,
+        ...('disciplineCode' in record ? { disciplineCode: record.disciplineCode ?? null } : {}),
+        ...('locationNodeId' in record ? { locationPath } : {}),
+      };
+      if (!access.mayEdit(target)) throw notAllowed();
+      const saved = await this.repository.update(tx, {
+        id,
+        revisionId: before.revisionId,
+        expectedRowVersion,
+        userId: caller.userId,
+        at: this.clock.now(),
+        record,
+        revision,
+      });
+      // Lost the race since the read above. The version in the error is for the log only.
+      if (!saved) throw new StaleVersionError(expectedRowVersion, expectedRowVersion + 1);
+      const after = await this.visible(tx, projectId, access, id);
+      await this.recordChange(tx, caller, 'submittal.update', before, after);
+      return after;
+    });
+  }
+
+  private inScope<T>(
+    caller: SubmittalCaller,
+    projectId: string,
+    work: (tx: TenantTransaction) => Promise<T>,
+  ): Promise<T> {
+    return this.database.withScope(
+      { tenantId: caller.tenantId, projectId, partyOrgId: caller.orgId },
+      work,
+    );
+  }
+
+  private async visible(
+    tx: TenantTransaction,
+    projectId: string,
+    access: SubmittalAccess,
+    id: string,
+  ): Promise<Submittal> {
+    const submittal = await this.repository.find(tx, projectId, id);
+    if (submittal === null || !access.mayView(submittal)) throw notFound();
+    return submittal;
+  }
+
+  /** Every id in the body names something of this project. Returns the location's path. */
+  private async checkReferences(
+    tx: TenantTransaction,
+    projectId: string,
+    record: RecordFields,
+  ): Promise<string | null> {
+    const { wbsNodeId, locationNodeId, subcontractorOrgId } = record;
+    if (wbsNodeId && !(await this.repository.wbsNodeExists(tx, projectId, wbsNodeId))) {
+      throw badReference('work package');
+    }
+    if (subcontractorOrgId) {
+      if (!(await this.repository.isActiveParty(tx, projectId, subcontractorOrgId))) {
+        throw badReference('subcontractor');
+      }
+    }
+    if (!locationNodeId) return null;
+    const path = await this.repository.locationPath(tx, projectId, locationNodeId);
+    if (path === null) throw badReference('location');
+    return path;
+  }
+
+  private async recordChange(
+    tx: TenantTransaction,
+    caller: SubmittalCaller,
+    action: 'submittal.create' | 'submittal.update',
+    before: Submittal | null,
+    after: Submittal,
+  ): Promise<void> {
+    await this.audit.record(tx, {
+      actorType: 'user',
+      actorId: caller.userId,
+      action,
+      recordType: SUBMITTAL_RECORD_TYPE,
+      recordId: after.id,
+      // As the API shows it: plain values only, which the chain can hash canonically.
+      ...(before === null ? {} : { before: toSubmittalResponse(before) }),
+      after: toSubmittalResponse(after),
+    });
+  }
+}

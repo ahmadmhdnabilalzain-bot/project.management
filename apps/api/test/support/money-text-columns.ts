@@ -17,11 +17,11 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'submittal_revisions.country_of_origin': {
     notFreeText: 'Two capital letters (CHECK constraint).',
   },
-  'submittal_revisions.drawing_ref': { guardedBy: 'SubmittalDraftService (MoneyGuard)' },
-  'submittal_revisions.spec_section': { guardedBy: 'SubmittalDraftService (MoneyGuard)' },
+  'submittal_revisions.drawing_ref': { guardedBy: 'createSubmittalRequestSchema.drawingRef' },
+  'submittal_revisions.spec_section': { guardedBy: 'createSubmittalRequestSchema.specSection' },
   'submittal_revisions.status': { notFreeText: 'A closed list (CHECK constraint).' },
-  'submittal_revisions.title_ar': { guardedBy: 'SubmittalDraftService (MoneyGuard)' },
-  'submittal_revisions.title_en': { guardedBy: 'SubmittalDraftService (MoneyGuard)' },
+  'submittal_revisions.title_ar': { guardedBy: 'createSubmittalRequestSchema.titleAr' },
+  'submittal_revisions.title_en': { guardedBy: 'createSubmittalRequestSchema.titleEn' },
   'submittals.discipline_code': {
     notFreeText: 'A short code of capitals and digits (CHECK constraint).',
   },

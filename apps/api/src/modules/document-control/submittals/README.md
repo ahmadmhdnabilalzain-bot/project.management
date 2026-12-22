@@ -28,6 +28,9 @@ No money column and no price field. The `boq` kind and `pricing` arrive with the
 
 Review decisions use the engine's decision route (P-ENG2 2a); this slice adds no route for them.
 
+Built so far: create, edit, read and the register, without revisions beyond the first. The
+rest of the table above is not served yet.
+
 ## States
 
 `draft` → `submitted` → `in_review` → `approved` | `approved_with_comments` | `returned` (C) |

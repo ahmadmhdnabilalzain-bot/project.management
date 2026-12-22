@@ -11,6 +11,10 @@ const ALLOWED = new Set([
   'document-control.numbering.ts',
   // Declares the column; it holds no logic that could write one.
   'submittals/submittal.schema.ts',
+  // These copy the stored value out to the response and never write one.
+  'submittals/submittal.contract.ts',
+  'submittals/submittal.mapper.ts',
+  'submittals/submittal.repository.ts',
 ]);
 
 function sourceFiles(directory: string): string[] {

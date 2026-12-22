@@ -1,0 +1,50 @@
+import type { SubmittalKind } from './domain/submittal-requirements.js';
+import type { SubmittalState } from './domain/submittal-state.js';
+
+export interface SubmittalCaller {
+  readonly tenantId: string;
+  readonly userId: string;
+  /** The organisation the caller acts for on the project. */
+  readonly orgId: string;
+}
+
+/** A submittal with the latest revision the caller may read. */
+export interface Submittal {
+  readonly id: string;
+  readonly projectId: string;
+  readonly ref: string | null;
+  readonly kind: SubmittalKind;
+  readonly state: SubmittalState;
+  readonly revisionId: string;
+  readonly revisionNo: number;
+  readonly titleEn: string | null;
+  readonly titleAr: string | null;
+  readonly specSection: string | null;
+  readonly countryOfOrigin: string | null;
+  readonly drawingRef: string | null;
+  readonly disciplineCode: string | null;
+  readonly wbsNodeId: string | null;
+  readonly locationNodeId: string | null;
+  /** The path of the location node, which the policy's location condition reads. */
+  readonly locationPath: string | null;
+  readonly subcontractorOrgId: string | null;
+  readonly ownerOrgId: string;
+  readonly handlerUserId: string;
+  readonly createdBy: string | null;
+  readonly rowVersion: number;
+  readonly createdAt: Date;
+  readonly updatedAt: Date;
+}
+
+/** What the policy service decides a record on. */
+export type SubmittalAttributes = Pick<
+  Submittal,
+  'ownerOrgId' | 'disciplineCode' | 'locationPath'
+> & { readonly id?: string; readonly createdBy?: string | null };
+
+/** The caller's own rights, asked for each record. Built from the principal by `submittal.access`. */
+export interface SubmittalAccess {
+  mayView(record: SubmittalAttributes): boolean;
+  mayCreate(record: SubmittalAttributes): boolean;
+  mayEdit(record: SubmittalAttributes): boolean;
+}
