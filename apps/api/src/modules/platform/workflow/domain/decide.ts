@@ -18,6 +18,11 @@ export interface DecideInput {
   readonly expectedStepRowVersion?: number | undefined;
   /** True when a comment or form data was stored with the decision. */
   readonly hasText?: boolean | undefined;
+  /**
+   * A rule of the caller's that stands in the way of this decision. It runs where business rules
+   * do: after the assignee, the version and the state of the step, and throws to refuse.
+   */
+  readonly assertRecordable?: (() => void) | undefined;
 }
 
 /**
@@ -79,6 +84,7 @@ export async function decideStep(
       },
     );
   }
+  input.assertRecordable?.();
   if (entry.step.signatureRequired && !input.signatureEventId) {
     throw new WorkflowRuleError(WORKFLOW_RULES.signatureRequired, 'This step needs a signature.');
   }

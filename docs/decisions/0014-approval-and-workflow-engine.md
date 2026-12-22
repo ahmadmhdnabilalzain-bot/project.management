@@ -476,6 +476,17 @@ Decided by the leader. Before this, a timer whose scope lost its record grant or
 - **A withheld outcome** cancels the timer, leaves the step open with its holders and marks it overdue (`deemed_withheld_at` on the step). It is audited (`workflow.deemed_withheld`), alerted, and announced by `workflow.step_deemed_withheld.v1`, so both sides can be shown "the automatic decision was withheld because the system was late". A person decides. **Open point:** a CON instance emits no events yet, so until CON event types exist it has the step mark, the audit entry and the operator alert only.
 - **Not built yet:** telling the submitting organisation (one event with ids only, after the notification planner), and `TimerSweeper.retry` for parked timers on the operator command line of ADR-0013 D5.
 
+## Amendment 5 (2026-12-22): decision text comes after the decision route
+
+Decided by the leader. It narrows the request body of D1 until two later slices.
+
+- **The first decision route takes neither `comment` nor `formData`.** Both are refused as unknown fields (`400 VALIDATION_FAILED`, the API's answer for an unknown key, conventions section 2), never dropped.
+- **An outcome that needs a reason is refused** (`approved_with_comments`, `revise_and_resubmit`, `rejected`: `422 DECISION_COMMENT_UNAVAILABLE`), so nobody can reject without a reason on record.
+- **Comment storage** is the next slice after the route and before My Work: the text is saved in the same transaction as the decision, append-only, as visible as the step (the text tables of D3), length-limited, declared in `TEXT_COLUMN_DECLARATIONS` so the money guard covers it, and redacted from logs and events.
+- **`formData`** waits for the forms slice (M18-2).
+- **The route.** `POST /v1/projects/{projectId}/workflow/steps/{stepId}/decisions` with `If-Match` (the step's version) and `Idempotency-Key`. Its permission depends on the step and the outcome, so no single route permission is right: the guard requires a signed-in caller and `StepDecisionService` calls `decide()` on the record, answering 404 for what the caller may not see. Every route of this kind is listed, with where it decides, in `route-authorisation.test.ts`.
+- **Denial audit, deferred.** The first route logs every refusal but does not yet write `workflow.denied` (D6): the separate transaction, the rate limit and its metric are one unit of work. It arrives with the comment-storage slice, before any record module is connected to the engine.
+
 ## Sources
 
 All pages were read on 2026-12-07.
