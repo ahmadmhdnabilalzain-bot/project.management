@@ -51,6 +51,7 @@ const keyResponse = z.object({
     keys: z.record(z.string(), z.unknown()),
   }),
 });
+const sealStatus = z.object({ cluster_id: z.string().min(1) });
 const errorResponse = z.object({ errors: z.array(z.string()) });
 
 interface Reply {
@@ -133,6 +134,12 @@ export class TransitClient {
       );
     }
     return latest;
+  }
+
+  /** The store's own id, as `bao status` shows it. Empty while sealed, which is refused. */
+  async clusterId(): Promise<string> {
+    const reply = await this.send('read cluster id', 'GET', '/v1/sys/seal-status');
+    return this.parse('read cluster id', sealStatus, reply).cluster_id;
   }
 
   /**

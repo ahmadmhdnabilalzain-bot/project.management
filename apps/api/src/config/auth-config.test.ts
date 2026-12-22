@@ -154,6 +154,7 @@ describe('browser session configuration (ADR-0011)', () => {
           ...keyStore,
           CRYPTO_KEY_PROVIDER: 'transit',
           DATA_KEY_STORE_TOKEN_FILE: '/run/secrets/data-key-token',
+          CRYPTO_ESCROW_KEY_FILE: '/run/secrets/escrow.key',
           OIDC_CLIENT_SECRET: 'a-real-production-client-secret',
         }),
       ).not.toThrow();

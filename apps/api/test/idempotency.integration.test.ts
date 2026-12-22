@@ -36,7 +36,7 @@ const CREATED: StoredResponse = {
 
 let postgres: MigratedPostgres;
 let database: Database;
-const quietLogger = { info: vi.fn(), warn: vi.fn() };
+const quietLogger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn() };
 const store = new PostgresIdempotencyStore();
 
 const serviceWith = (lockTimeoutMs: number): IdempotencyService =>

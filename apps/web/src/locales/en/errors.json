@@ -39,6 +39,7 @@
     "UPLOAD_INCOMPLETE": "The file has not finished uploading.",
     "UPLOAD_CONTENT_MISMATCH": "The file does not match what was declared, so it was rejected.",
     "ATTACHMENT_STATE_CHANGED": "The file changed meanwhile. Reload and try again.",
+    "ATTACHMENT_RECORD_CLOSED": "This record no longer takes files. Reload to see its current state.",
     "GRANT_ROLE_CONFLICT": "This company already has another role on the record.",
     "LAST_ORIGINATOR": "A record must keep at least one originator.",
     "MONEY_IN_TEXT": "Remove amounts of money from the text.",
