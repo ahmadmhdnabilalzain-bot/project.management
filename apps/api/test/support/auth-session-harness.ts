@@ -1,3 +1,4 @@
+import { SESSION_COOKIE } from '../../src/modules/auth-session/domain/cookies.js';
 import { randomBytes } from 'node:crypto';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
@@ -20,6 +21,7 @@ import { Database } from '../../src/platform/database/database.js';
 import { createLoggerOptions } from '../../src/platform/logging/logger-options.js';
 import { testConfig } from './attachments-fixtures.js';
 
+export { ISSUER };
 export const ORIGIN = 'https://app.example.test';
 const AUTH_ENV = {
   PUBLIC_ORIGIN: ORIGIN,
@@ -43,8 +45,15 @@ export interface LogCapture {
   write(line: string): void;
 }
 
-/** The real application over in-memory session, key and identity stores and a fake provider. */
-export async function startAuthApp(env: Record<string, string> = {}, logs?: LogCapture) {
+/**
+ * The real application over in-memory session, key and identity stores and a fake provider. Given
+ * a `database`, the identity and key tables are the real ones.
+ */
+export async function startAuthApp(
+  env: Record<string, string> = {},
+  logs?: LogCapture,
+  database?: Database,
+) {
   const config = testConfig({ ...AUTH_ENV, ...env });
   const store = new InMemorySessionStore();
   const idp = new FakeIdp({ issuer: ISSUER, clientId: CLIENT_ID, now: () => Date.now() });
@@ -56,9 +65,7 @@ export async function startAuthApp(env: Record<string, string> = {}, logs?: LogC
       .overrideProvider(PARAMS_PROVIDER_TOKEN)
       .useValue({ pinoHttp: [createLoggerOptions(config), logs] });
   }
-  const moduleRef = await builder
-    .overrideProvider(Database)
-    .useValue({ withTenant: (_t: string, fn: (tx: unknown) => Promise<unknown>) => fn({}) })
+  builder
     .overrideProvider(SESSION_STORE)
     .useValue(store)
     .overrideProvider(OIDC_CLIENT)
@@ -67,20 +74,30 @@ export async function startAuthApp(env: Record<string, string> = {}, logs?: LogC
         { issuer: ISSUER, clientId: CLIENT_ID, clientSecret: 'x', clockLeewaySeconds: 30 },
         { fetch: idp.fetch },
       ),
-    )
-    .overrideProvider(IdentityRepository)
-    .useValue(identities)
-    .overrideProvider(SessionKeyRepository)
-    .useValue({
-      findActive: () => Promise.resolve(keyRows[0]),
-      findByKid: (kid: string) => Promise.resolve(keyRows.find((r) => r.kid === kid)),
-      insertActive: (kid: string, wrappedDek: Buffer, provider: string) => {
-        const row = { kid, wrappedDek, provider };
-        keyRows.push(row);
-        return Promise.resolve(row);
-      },
-    })
-    .compile();
+    );
+  if (database === undefined) {
+    builder
+      .overrideProvider(Database)
+      .useValue({ withTenant: (_t: string, fn: (tx: unknown) => Promise<unknown>) => fn({}) })
+      .overrideProvider(IdentityRepository)
+      .useValue(identities)
+      .overrideProvider(SessionKeyRepository)
+      .useValue({
+        findActive: () => Promise.resolve(keyRows[0]),
+        findByKid: (kid: string) => Promise.resolve(keyRows.find((r) => r.kid === kid)),
+        insertActive: (kid: string, wrappedDek: Buffer, provider: string) => {
+          const row = { kid, wrappedDek, provider };
+          keyRows.push(row);
+          return Promise.resolve(row);
+        },
+      });
+  } else {
+    // The caller owns the pool, so closing the app must not end it.
+    builder
+      .overrideProvider(Database)
+      .useValue(Object.assign(Object.create(database), { onApplicationShutdown: () => undefined }));
+  }
+  const moduleRef = await builder.compile();
   const app = moduleRef.createNestApplication<NestFastifyApplication>(createFastifyAdapter(config));
   started.push(app);
   await configureHttpApp(app, config);
@@ -113,7 +130,7 @@ export class Browser {
   }
 
   async request(
-    method: 'GET' | 'POST' | 'DELETE',
+    method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
     url: string,
     headers: Record<string, string> = {},
     remoteAddress?: string,
@@ -137,6 +154,8 @@ export class Browser {
     subject: string,
     returnTo = '/',
     authTime?: number | 'omit',
+    /** Like a redirect from another site: the `SameSite=Strict` session cookie stays behind. */
+    options: { crossSiteReturn?: boolean } = {},
   ): Promise<Awaited<ReturnType<Browser['request']>>> {
     const login = await this.request(
       'GET',
@@ -149,6 +168,9 @@ export class Browser {
       challenge: target.searchParams.get('code_challenge') ?? '',
       ...(authTime === undefined ? {} : { authTime }),
     });
+    if (options.crossSiteReturn === true) {
+      this.jar.delete(SESSION_COOKIE);
+    }
     return this.request(
       'GET',
       `/api/auth/callback?code=${code}&state=${target.searchParams.get('state') ?? ''}`,

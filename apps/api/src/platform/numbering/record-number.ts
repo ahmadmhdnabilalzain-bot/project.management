@@ -14,7 +14,7 @@ export const PROJECT_CODE_PATTERN = /^[A-Z0-9]{2,16}$/;
 /** The sequence is zero-padded to at least this many digits. A longer one is never truncated. */
 export const SEQUENCE_MIN_DIGITS = 4;
 
-/** A code a pattern may print: the originator, discipline, record or drawing type, or zone. */
+/** A code a pattern may print: the originator, discipline, record or drawing type, zone or level. */
 export const tokenCodeSchema = z.string().regex(/^[A-Z0-9]{1,16}$/);
 
 export const tokenValuesSchema = z.strictObject({
@@ -22,6 +22,7 @@ export const tokenValuesSchema = z.strictObject({
   disciplineCode: tokenCodeSchema.optional(),
   typeCode: tokenCodeSchema.optional(),
   zoneCode: tokenCodeSchema.optional(),
+  levelCode: tokenCodeSchema.optional(),
 });
 
 export const allocateNumberInputSchema = z.strictObject({

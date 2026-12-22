@@ -14,7 +14,8 @@ const values = {
   disciplineCode: 'STR',
   typeCode: 'DWG',
   zoneCode: 'TWB',
-  year: '26',
+  levelCode: 'B1',
+  year: '2026',
 };
 
 const format = (pattern: string, sequence = 42) =>
@@ -33,6 +34,9 @@ describe('parseNumberPattern', () => {
     ['LTR/{PROJ}/{ORG}/{YY}.{SEQ:6}', 'LTR/AZR/MEC/26.000042'],
     ['{ZONE}_NCR_{SEQ:1}', 'TWB_NCR_42'],
     ['SI{SEQ:3}', 'SI042'],
+    ['{YYYY}/{YY}-{SEQ:3}', '2026/26-042'],
+    // The ISO 19650 field order: project, originator, zone, level, type, discipline, number.
+    ['{PROJ}-{ORG}-{ZONE}-{LEVEL}-{TYPE}-{DISC}-{SEQ:4}', 'AZR-MEC-TWB-B1-DWG-STR-0042'],
   ])('formats %s as %s', (pattern, expected) => {
     expect(format(pattern)).toBe(expected);
   });
@@ -50,6 +54,7 @@ describe('parseNumberPattern', () => {
     ['RFI-{SEQ:0}', PATTERN_PROBLEMS.token],
     ['RFI-{SEQ:9}', PATTERN_PROBLEMS.token],
     ['RFI-{REV}-{SEQ:4}', PATTERN_PROBLEMS.token],
+    ['RFI-{YYY}-{SEQ:4}', PATTERN_PROBLEMS.token],
     ['RFI-{proj}-{SEQ:4}', PATTERN_PROBLEMS.token],
     ['RFI-{PROJ-{SEQ:4}', PATTERN_PROBLEMS.token],
     ['RFI-}-{SEQ:4}', PATTERN_PROBLEMS.character],

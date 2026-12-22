@@ -87,6 +87,7 @@ export class AuthController {
           {
             returnTo: query.success ? query.data.return_to : undefined,
             transactionCookieCount: countTransactionCookies(cookies),
+            currentSessionId: cookies.get(SESSION_COOKIE),
           },
           caller,
         ),
