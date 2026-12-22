@@ -55,6 +55,12 @@ ALTER TABLE "attendance_event" ENABLE ROW LEVEL SECURITY;--> statement-breakpoin
 ALTER TABLE "attendance_event" ADD CONSTRAINT "attendance_event_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "attendance_event" ADD CONSTRAINT "attendance_event_device_fk" FOREIGN KEY ("tenant_id","project_id","device_id") REFERENCES "public"."attendance_devices"("tenant_id","project_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "attendance_event_time_idx" ON "attendance_event" USING btree ("tenant_id","project_id","device_time");--> statement-breakpoint
+-- The tables that gain a read policy for the definer, named so that the schema check leaves them
+-- to this draft (RULINGS section 11). Each already forces row security: nothing changes here.
+ALTER TABLE "attendance_devices" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "attendance_ingest" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "worker" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "project_person" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE POLICY "attendance_definer_read" ON "attendance_devices" AS PERMISSIVE FOR SELECT TO "pm_grant_definer" USING ("attendance_devices"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "attendance_devices"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "attendance_definer_read" ON "attendance_ingest" AS PERMISSIVE FOR SELECT TO "pm_grant_definer" USING ("attendance_ingest"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "attendance_ingest"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "attendance_definer_read" ON "project_person" AS PERMISSIVE FOR SELECT TO "pm_grant_definer" USING ("project_person"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "project_person"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
