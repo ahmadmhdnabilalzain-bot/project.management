@@ -5,9 +5,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startPostgres, type PostgresFixture } from '../support/infrastructure.js';
 import { databaseUpTo, type PartlyMigrated } from '../support/migrate-up-to.js';
 
-// P-GRTX also revokes what parties removed before it still hold.
+// The removed-parties migration also revokes what parties removed before it still hold.
 
-const LAST_NUMBERED = 25;
+const LAST_NUMBERED = 34;
 const ID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const TENANT = ID(1);
 const PROJECT = ID(2);

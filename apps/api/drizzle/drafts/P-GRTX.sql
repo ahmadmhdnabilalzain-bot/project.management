@@ -4,18 +4,21 @@
 --    an active calling organisation (or a marked system job), and for a contract item an active
 --    appointment on that contract (a system job: active or suspended). The refusal of a party to the
 --    contract is SQLSTATE WF001. Row security does not apply to them.
--- 2. When an organisation's last appointment on a project ends, its record grants are revoked in the
---    same transaction, so a party added again starts with none (docs/design/party-hand-over.md). It is
---    refused while the organisation is the only originator of a record: a record with no grant at all
---    would be taken as new by grant_record_access, and anyone could claim it.
+-- 2. When an appointment ends and the organisation has no other one that is active or suspended with a
+--    login, its record grants on the project are revoked in the same transaction, so a party added again
+--    starts with none (docs/design/party-hand-over.md). It is refused while the organisation is the only
+--    such originator of a record: a record with no grant at all would be taken as new by
+--    grant_record_access, and anyone could claim it.
 --
--- A lock per organisation and project, taken by the trigger and by grant_record_access, keeps a grant
--- or a second removal from slipping past the check. The same revocation runs once here for parties
--- removed earlier; it aborts if that would leave a record without an originator.
+-- ONE advisory lock per tenant and project keeps a grant and a removal apart: grant_record_access and
+-- revoke_record_access hold it shared, the removal trigger holds it exclusive (RULINGS §20). There is no
+-- lock per organisation. The same revocation runs once here for parties removed earlier; it aborts if
+-- that would leave a record without an originator.
 --
 -- Rollback: recreate both work-item functions as 0011 has them; DROP TRIGGER
 -- participants_revoke_grants_on_update and _on_delete ON participants; DROP FUNCTION
--- pm_grants.revoke_grants_of_removed_party(); recreate grant_record_access as P-GRT has it.
+-- pm_grants.revoke_grants_of_removed_party(); recreate grant_record_access and revoke_record_access as
+-- P-GRT has them; DROP POLICY workflow_definer_scope ON participants.
 
 GRANT SELECT ("tenant_id", "project_id", "id", "organisation_id", "access_mode", "status", "deleted_at") ON "participants" TO "pm_workflow_definer";--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION "public"."grt_caller_may_write"() TO "pm_workflow_definer";--> statement-breakpoint
@@ -240,7 +243,9 @@ BEGIN
 		OR p_grant_role NOT IN ('originator', 'addressee', 'reviewer', 'copy') THEN
 		RAISE EXCEPTION 'grant_record_access: invalid argument' USING ERRCODE = 'GR002';
 	END IF;
-	-- Grants share the project; only a removal takes it alone, and then this waits for it.
+	-- Grants share the project; only a removal takes it alone, and then this waits for it. This lock, not
+	-- the record lock below, is what keeps a grant made during a removal from surviving it: the record
+	-- lock covers one record, and the removal takes none. Taken before the participation check.
 	PERFORM pg_advisory_xact_lock_shared(hashtextextended('pm.grants.project:' || v_tenant::text || ':' || v_project::text, 0));
 	-- Checked before the record is looked up, so the refusal says nothing about the record.
 	IF NOT EXISTS (
