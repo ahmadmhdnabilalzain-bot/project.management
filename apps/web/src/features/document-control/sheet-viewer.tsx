@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Button,
@@ -10,9 +10,10 @@ import {
   Skeleton,
 } from '../../components/ui';
 import { describeError, logger } from '../../observability/logger';
-import { openSheet, type Sheet } from './sheet-renderer';
+import { openSheet, type DrawnPage, type Sheet } from './sheet-renderer';
 import { SheetRefusedError } from './sheet-source';
 import { Statement } from './sheet-statement';
+import { useSheetDetail } from './use-sheet-detail';
 
 /** Multiples of "fit the width". */
 const ZOOMS = [1, 1.5, 2, 3, 4] as const;
@@ -47,6 +48,12 @@ export function SheetViewer({ url, label, renewUrl, refusal }: SheetViewerProps)
   const [width, setWidth] = useState(0);
   const frame = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const detail = useRef<HTMLCanvasElement>(null);
+  const [drawn, setDrawn] = useState<DrawnPage>();
+  const drawingFailed = useCallback((error: unknown) => {
+    logger.warn('The sheet could not be drawn.', safeFields(error));
+    setFailure('broken');
+  }, []);
 
   useEffect(() => {
     let opened: Sheet | undefined;
@@ -87,16 +94,22 @@ export function SheetViewer({ url, label, renewUrl, refusal }: SheetViewerProps)
     if (!sheet || !canvas.current) return undefined;
     let isStale = false;
     const rendering = sheet.render(page, canvas.current, (width || FALLBACK_WIDTH) * scale);
-    rendering.done.catch((error: unknown) => {
-      if (isStale) return;
-      logger.warn('The sheet could not be drawn.', safeFields(error));
-      setFailure('broken');
-    });
+    setDrawn(undefined);
+    rendering.done.then(
+      (result) => {
+        if (!isStale) setDrawn(result);
+      },
+      (error: unknown) => {
+        if (!isStale) drawingFailed(error);
+      },
+    );
     return () => {
       isStale = true;
       rendering.cancel();
     };
-  }, [sheet, page, scale, width]);
+  }, [sheet, page, scale, width, drawingFailed]);
+
+  useSheetDetail(sheet, page, drawn, frame, detail, drawingFailed);
 
   if (failure === 'refused') return <Statement>{refusal}</Statement>;
   if (failure) {
@@ -209,7 +222,17 @@ export function SheetViewer({ url, label, renewUrl, refusal }: SheetViewerProps)
         onKeyDown={onKeyDown}
         className="max-h-[70vh] overflow-auto bg-surface-2"
       >
-        <canvas ref={canvas} role="img" aria-label={label} className="mx-auto block bg-surface" />
+        <div className="relative mx-auto w-max">
+          <canvas ref={canvas} role="img" aria-label={label} className="block bg-surface" />
+          {/* The part on screen, drawn again at full sharpness. Decoration to a screen reader. */}
+          <canvas
+            ref={detail}
+            aria-hidden="true"
+            data-testid="sheet-detail"
+            className="pointer-events-none absolute"
+            hidden
+          />
+        </div>
       </div>
     </div>
   );

@@ -8,7 +8,13 @@ import {
   type Server,
   type Storage,
 } from './edge-server';
-import { jbig2Sheet, jpxSheet, longSheet, unembeddedFontSheet } from './sheet-fixtures';
+import {
+  hairlineSheet,
+  jbig2Sheet,
+  jpxSheet,
+  longSheet,
+  unembeddedFontSheet,
+} from './sheet-fixtures';
 import { fakeServer, PROJECT } from './support';
 
 // The sheet viewer as an installation runs it: the built app under the edge's own content
@@ -135,6 +141,91 @@ test('renews an expired link and carries on at the same page and zoom', async ({
   await expect.poll(() => storage.served.includes('2')).toBe(true);
   await expectInk(page, CIRCLE_DARK, CORNERS);
   expect(await width()).toBeGreaterThanOrEqual(zoomed - 1);
+});
+
+/** The share of pixels along the middle row that are clearly black or clearly white. */
+const crispness = (canvas: HTMLCanvasElement) => {
+  const context = canvas.getContext('2d');
+  if (!context) return 0;
+  const { data } = context.getImageData(0, Math.floor(canvas.height / 2), canvas.width, 1);
+  let crisp = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    const grey = data[i] ?? 128;
+    if (grey < 64 || grey > 192) crisp += 1;
+  }
+  return crisp / canvas.width;
+};
+
+/** Where the first band of ink starts and ends, in CSS pixels from the top of the page. */
+const inkedRows = (canvas: HTMLCanvasElement) => {
+  const context = canvas.getContext('2d');
+  if (!context) return [];
+  const { data, width, height } = context.getImageData(0, 0, canvas.width, canvas.height);
+  const rows: number[] = [];
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < 64; x += 1) {
+      const at = (y * width + x) * 4;
+      if ((data[at + 3] ?? 0) > 0 && (data[at] ?? 255) < 160) {
+        rows.push(y);
+        break;
+      }
+    }
+  }
+  const scale = canvas.clientWidth / canvas.width;
+  const top = canvas.offsetTop;
+  const first = rows[0] ?? -1;
+  // The band ends where the rows stop following each other.
+  const last = rows.find((row, i) => (rows[i + 1] ?? -1) !== row + 1) ?? -1;
+  return [top + first * scale, top + last * scale].map(Math.round);
+};
+
+test.describe('a large sheet zoomed in', () => {
+  test.use({ deviceScaleFactor: 3, viewport: { width: 1280, height: 800 } });
+
+  test('draws the part on screen at the screen resolution and follows scrolling', async ({
+    page,
+  }) => {
+    file = hairlineSheet();
+    await openDrawing(page, edge.origin);
+    const whole = page.getByRole('img', { name: /^Sheet of/ });
+    const detail = page.getByTestId('sheet-detail');
+    const frame = page.getByRole('region', { name: /^Sheet of/ });
+    for (let step = 0; step < 4; step += 1) {
+      await page.getByRole('button', { name: 'Zoom in' }).click();
+    }
+
+    await expect(detail).toBeVisible();
+    // Sharp: one canvas pixel per screen pixel, where the whole page is capped and grey.
+    await expect
+      .poll(() => detail.evaluate((c: HTMLCanvasElement) => c.width / c.clientWidth))
+      .toBeGreaterThan(2.5);
+    expect(await whole.evaluate((c: HTMLCanvasElement) => c.width)).toBeLessThanOrEqual(4096);
+    const sharp = await detail.evaluate(crispness);
+    expect(sharp).toBeGreaterThan((await whole.evaluate(crispness)) + 0.2);
+    expect(await detail.evaluate((c: HTMLCanvasElement) => c.width * c.height)).toBeLessThanOrEqual(
+      8_000_000,
+    );
+
+    // It lies exactly over the page: the band starts and ends on the same rows in both.
+    const [first = 0, last = 0] = await detail.evaluate(inkedRows);
+    const [under = 0, underLast = 0] = await whole.evaluate(inkedRows);
+    expect(first).toBeGreaterThan(0);
+    expect(Math.abs(first - under)).toBeLessThanOrEqual(2);
+    expect(Math.abs(last - underLast)).toBeLessThanOrEqual(2);
+
+    await frame.evaluate((e) => {
+      e.scrollTo(500, 300);
+    });
+    await expect
+      .poll(() => detail.evaluate((c: HTMLCanvasElement) => [c.offsetLeft, c.offsetTop]))
+      .toEqual([500, 300]);
+
+    // Back at fit width the whole page is sharp by itself.
+    for (let step = 0; step < 4; step += 1) {
+      await page.getByRole('button', { name: 'Zoom out' }).click();
+    }
+    await expect(detail).toBeHidden();
+  });
 });
 
 test('cannot read a file from an origin the policy does not name', async ({ page }) => {

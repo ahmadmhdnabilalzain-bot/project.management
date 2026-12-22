@@ -79,6 +79,18 @@ function document(pages: readonly Page[]): Buffer {
   ]);
 }
 
+/** One page of any size, drawn by its content alone. */
+const single = ([width, height]: readonly [number, number], content: string) =>
+  assemble([
+    object('<< /Type /Catalog /Pages 2 0 R >>'),
+    object('<< /Type /Pages /Kids [3 0 R] /Count 1 >>'),
+    object(
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${String(width)} ${String(height)}] ` +
+        '/Contents 4 0 R /Resources << >> >>',
+    ),
+    stream('', Buffer.from(content)),
+  ]);
+
 const picture = (filter: string, bits: number, data: string): Page => ({
   content: Buffer.from(`q ${String(SIDE)} 0 0 ${String(SIDE)} 0 0 cm /Im0 Do Q`),
   resources: (image) => `<< /XObject << /Im0 ${String(image)} 0 R >> >>`,
@@ -110,3 +122,15 @@ export const longSheet = () =>
       Buffer.from(`% padding\n${'% 0123456789 0123456789 0123456789\n'.repeat(8000)}${CIRCLE}`),
     ),
   ]);
+
+/**
+ * Hairlines half a point wide, half a point apart: finer than a capped canvas of A1 can show.
+ * Two thin bands, one across the middle of the page and one across the middle of its top-left
+ * corner, so that a software canvas draws them quickly.
+ */
+export const hairlineSheet = () => {
+  const lines = [832, 1403]
+    .flatMap((y) => Array.from({ length: 2384 }, (_, x) => `${String(x)} ${String(y)} 0.5 40 re`))
+    .join('\n');
+  return single([2384, 1684], `0 g\n${lines}\nf`);
+};

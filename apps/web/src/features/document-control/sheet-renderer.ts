@@ -1,11 +1,17 @@
-import { getDocument, GlobalWorkerOptions, PDFDataRangeTransport, version } from 'pdfjs-dist';
+import {
+  getDocument,
+  GlobalWorkerOptions,
+  PDFDataRangeTransport,
+  version,
+  type PageViewport,
+  type PDFPageProxy,
+} from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+import { pageScale, regionRatio, type Region, type Size } from './sheet-geometry';
 import { createSheetSource, type SheetSource } from './sheet-source';
 
 GlobalWorkerOptions.workerSrc = workerUrl;
 
-/** A canvas larger than this on either side costs more memory than a phone or laptop should give. */
-const MAX_CANVAS_SIDE = 4096;
 /** The first read, and the size of the later ones. */
 export const SHEET_CHUNK = 65_536;
 
@@ -13,15 +19,28 @@ export const SHEET_CHUNK = 65_536;
 const assets = (folder: string): string =>
   new URL(`/assets/pdfjs-${version}/${folder}/`, window.location.origin).href;
 
-export interface SheetRender {
-  readonly done: Promise<void>;
+/** What a page was drawn as: its size on screen, and whether it is as sharp as the screen. */
+export interface DrawnPage extends Size {
+  readonly isSharp: boolean;
+}
+
+export interface SheetRender<Result> {
+  /** Undefined when cancelled before anything was drawn. */
+  readonly done: Promise<Result | undefined>;
   cancel(): void;
 }
 
 export interface Sheet {
   readonly pageCount: number;
-  /** Draws a page `cssWidth` wide, sharp on the screen it is on. */
-  render(page: number, canvas: HTMLCanvasElement, cssWidth: number): SheetRender;
+  /** Draws a whole page `cssWidth` wide, as sharp as the memory budget allows. */
+  render(page: number, canvas: HTMLCanvasElement, cssWidth: number): SheetRender<DrawnPage>;
+  /** Draws one rectangle of that page at the screen's resolution. */
+  renderRegion(
+    page: number,
+    canvas: HTMLCanvasElement,
+    cssWidth: number,
+    region: Region,
+  ): SheetRender<Region>;
   destroy(): void;
 }
 
@@ -71,6 +90,9 @@ async function loadingTask(source: SheetSource, fail: (error: unknown) => void) 
 }
 
 /** The one place that knows the PDF library, so that tests can stand in for it. */
+const drawingKey = (page: number, size: Size) =>
+  `${String(page)}:${String(size.width)}x${String(size.height)}`;
+
 export async function openSheet(url: string, hooks: SheetHooks): Promise<Sheet> {
   let failOpening: (error: unknown) => void = () => undefined;
   const failedWhileOpening = new Promise<never>((_, reject) => {
@@ -89,35 +111,73 @@ export async function openSheet(url: string, hooks: SheetHooks): Promise<Sheet> 
     },
   );
   isOpen = true;
+  // What each canvas last finished drawing. Past the cap, zooming changes only its size on screen.
+  const finished = new WeakMap<HTMLCanvasElement, string>();
+
+  /** Runs one drawing of one page, so that either kind can be cancelled the same way. */
+  function draw<Result>(
+    number: number,
+    plan: (page: PDFPageProxy) => {
+      canvas: HTMLCanvasElement;
+      /** Absent when the canvas already holds this drawing. */
+      viewport?: PageViewport;
+      result: Result;
+    },
+  ): SheetRender<Result> {
+    let isCancelled = false;
+    let stop = () => {
+      isCancelled = true;
+    };
+    const done = document.getPage(number).then(async (page) => {
+      if (isCancelled) return undefined;
+      const { canvas, viewport, result } = plan(page);
+      if (!viewport) return result;
+      finished.delete(canvas);
+      const rendering = page.render({ canvas, viewport });
+      stop = () => {
+        rendering.cancel();
+      };
+      await rendering.promise;
+      finished.set(canvas, drawingKey(number, canvas));
+      return result;
+    });
+    return {
+      done,
+      cancel: () => {
+        stop();
+      },
+    };
+  }
+
   return {
     pageCount: document.numPages,
-    render(number, canvas, cssWidth) {
-      let isCancelled = false;
-      let stop = () => {
-        isCancelled = true;
-      };
-      const done = document.getPage(number).then(async (page) => {
-        if (isCancelled) return;
+    render: (number, canvas, cssWidth) =>
+      draw(number, (page) => {
         const natural = page.getViewport({ scale: 1 });
-        const wanted = (cssWidth / natural.width) * window.devicePixelRatio;
-        const scale = Math.min(wanted, MAX_CANVAS_SIDE / Math.max(natural.width, natural.height));
+        const { scale, isSharp } = pageScale(natural, cssWidth, window.devicePixelRatio);
         const viewport = page.getViewport({ scale });
-        canvas.width = Math.floor(viewport.width);
-        canvas.height = Math.floor(viewport.height);
-        canvas.style.width = `${String(Math.floor(cssWidth))}px`;
-        const rendering = page.render({ canvas, viewport });
-        stop = () => {
-          rendering.cancel();
-        };
-        await rendering.promise;
-      });
-      return {
-        done,
-        cancel: () => {
-          stop();
-        },
-      };
-    },
+        const width = Math.floor(cssWidth);
+        const height = Math.floor((cssWidth * natural.height) / natural.width);
+        const size = { width: Math.floor(viewport.width), height: Math.floor(viewport.height) };
+        canvas.style.width = `${String(width)}px`;
+        const result = { width, height, isSharp };
+        if (finished.get(canvas) === drawingKey(number, size)) return { canvas, result };
+        canvas.width = size.width;
+        canvas.height = size.height;
+        return { canvas, viewport, result };
+      }),
+    renderRegion: (number, canvas, cssWidth, region) =>
+      draw(number, (page) => {
+        const ratio = regionRatio(region, window.devicePixelRatio);
+        const viewport = page.getViewport({
+          scale: (cssWidth / page.getViewport({ scale: 1 }).width) * ratio,
+          offsetX: -region.x * ratio,
+          offsetY: -region.y * ratio,
+        });
+        canvas.width = Math.floor(region.width * ratio);
+        canvas.height = Math.floor(region.height * ratio);
+        return { canvas, viewport, result: region };
+      }),
     destroy: () => void task.destroy(),
   };
 }
