@@ -4,6 +4,12 @@ import { entryFor, newRun } from './stage.js';
 import { type EngineDeps, type Transition, type WorkflowState, draft } from './state.js';
 import { cancelTimers } from './timers.js';
 
+/**
+ * A deemed outcome that comes due more than this long ago is not granted: a tick that was down or
+ * parked for that long did not warn anyone beforehand either (ADR-0014 Amendment 4).
+ */
+export const DEEMED_MAX_LATENESS_MS = 24 * 3600_000;
+
 /** Whether the system may record `deemed_accepted` on this step: the template or the contract must provide it (ADR-0014 D5). */
 function deemedAllowed(
   definition: WorkflowDefinition,
@@ -26,12 +32,15 @@ function deemedAllowed(
  * Fires one due timer (ADR-0014 D4, D5). Firing is idempotent: a timer that is no longer pending,
  * or whose step is no longer open, changes nothing. Escalation never approves and never changes
  * the assignee; only a `deemed` timer decides, as the system, and only where deemed approval is provided.
+ * A deemed timer grants nothing when it is more than `DEEMED_MAX_LATENESS_MS` late, or was held back
+ * because the parties lost sight of the step: the step stays open and overdue for a person to decide.
  */
 export async function fireTimer(
   current: WorkflowState,
   definition: WorkflowDefinition,
   timerId: string,
   deps: EngineDeps,
+  held: { readonly accessLost: boolean } = { accessLost: false },
 ): Promise<Transition> {
   const timer = current.timers.find((candidate) => candidate.id === timerId);
   if (timer?.status !== 'pending') {
@@ -57,7 +66,18 @@ export async function fireTimer(
     step.breachLevel = timer.level + 1;
     step.rowVersion += 1;
     run.effects.push({ type: 'sla_breached', stepId: step.id, level: timer.level });
-  } else if (deemedAllowed(definition, state, step.key)) {
+  } else if (!deemedAllowed(definition, state, step.key)) {
+    return { state, effects: run.effects };
+  } else if (
+    held.accessLost ||
+    deps.now.getTime() - timer.fireAt.getTime() > DEEMED_MAX_LATENESS_MS
+  ) {
+    target.status = 'cancelled';
+    step.deemedWithheldAt = deps.now;
+    step.breachLevel = Math.max(step.breachLevel, 1);
+    step.rowVersion += 1;
+    run.effects.push({ type: 'deemed_withheld', stepId: step.id });
+  } else {
     const stepEntry = entryFor(run, step.key);
     step.status = 'decided';
     step.outcome = 'deemed_accepted';

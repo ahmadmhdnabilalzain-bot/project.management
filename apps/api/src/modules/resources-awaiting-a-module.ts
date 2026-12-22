@@ -20,7 +20,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   baseline
   bid_decision
   bim_link
-  blocker
   bond
   booking
   boq

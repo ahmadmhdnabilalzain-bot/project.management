@@ -26,6 +26,11 @@ import {
   revokeDeviceRoute,
   suspendDeviceRoute,
 } from './modules/attendance-devices/attendance-device.contract.js';
+import {
+  getBlockerRoute,
+  listBlockersRoute,
+  raiseBlockerRoute,
+} from './modules/blockers/blocker.contract.js';
 
 import {
   listNotificationsRoute,
@@ -58,6 +63,9 @@ export const API_ROUTES: readonly RouteContract[] = [
   listWeatherRoute,
   listWeatherEntriesRoute,
   putWeatherEntryRoute,
+  listBlockersRoute,
+  getBlockerRoute,
+  raiseBlockerRoute,
   listNotificationsRoute,
   unreadCountRoute,
   markReadRoute,

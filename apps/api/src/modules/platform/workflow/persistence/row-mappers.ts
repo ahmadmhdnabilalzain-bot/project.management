@@ -27,6 +27,7 @@ export function toStep(row: Row): StepState {
     decidedAt: asDate(row['decided_at']),
     remindersFired: asNumber(row['reminders_fired']),
     breachLevel: asNumber(row['breach_level']),
+    deemedWithheldAt: asDate(row['deemed_withheld_at']),
     rowVersion: asNumber(row['row_version']),
   };
 }

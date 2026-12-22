@@ -41,6 +41,7 @@ export const EVENT_SCOPE_CLASSES: Readonly<Record<string, EventScopeClass>> = {
   'workflow.returned.v1': 'WSH',
   'workflow.step_opened.v1': 'WSH',
   'workflow.step_decided.v1': 'WSH',
+  'workflow.step_deemed_withheld.v1': 'WSH',
   'workflow.sla_breached.v1': 'WSH',
   'workflow.step_reminder_due.v1': 'WSH',
 };

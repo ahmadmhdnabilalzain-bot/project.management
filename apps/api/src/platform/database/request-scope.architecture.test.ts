@@ -25,6 +25,10 @@ const WITH_SCOPE_CALLERS = [
   // storage key). No party binding: the parent record's permissions decide who reaches a file.
   'modules/attachments/attachment.repository.ts',
   'modules/authority-approvals/refresh-requirements.job.ts',
+  // The register binds the tenant and project of the route and the organisation of the principal.
+  'modules/blockers/blocker.controller.ts',
+  // The path of the location a raise names, for the permission check: tenant and project only.
+  'modules/blockers/blockers.module.ts',
   // One person's feed: binds the principal's organisation and own user key (see below).
   'modules/platform/notifications/feed/notification-feed.ts',
   'modules/platform/workflow/timer-sweeper.ts',
@@ -52,6 +56,8 @@ const PARTY_BINDING_FILES = [
   'platform/database/scope-transaction.ts',
   // Binds the organisation of the principal the factory built, never one from the request.
   'modules/attendance-devices/attendance-device.service.ts',
+  // Binds the organisation of the principal the factory built, never one from the request.
+  'modules/blockers/blocker.controller.ts',
   // Binds the organisation and user of the authenticated principal, nothing from the request.
   'modules/platform/notifications/feed/notification-feed.ts',
   // The engine's own columns and the scope it is handed; it takes no scope from a caller's input.
