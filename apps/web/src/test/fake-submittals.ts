@@ -1,0 +1,116 @@
+import {
+  createSubmittalRoute,
+  decideWorkflowStepRoute,
+  getSubmittalRoute,
+  listSubmittalsRoute,
+  submitSubmittalRoute,
+  updateSubmittalRoute,
+  type RouteContract,
+  type SubmittalDetail,
+  type SubmittalReviewStep,
+} from '@pm/contracts';
+import { vi } from 'vitest';
+import type { ApiClient, CallOptions } from '../api/client';
+import { refusal } from './fake-api';
+
+/** Synthetic submittals only. */
+const id = (tail: string) => `0190c7a1-0000-7000-8000-0000000${tail}`;
+
+export function reviewStep(changes: Partial<SubmittalReviewStep> = {}): SubmittalReviewStep {
+  return {
+    stepId: id('0e001'),
+    stepKey: 'consultant',
+    stageIndex: 1,
+    status: 'open',
+    organisationId: id('0000b'),
+    organisationName: 'Gulf Design',
+    outcome: null,
+    outcomeCode: null,
+    dueAt: '2026-12-30T06:00:00.000Z',
+    decidedAt: null,
+    rowVersion: 3,
+    choices: [],
+    ...changes,
+  };
+}
+
+export function submittal(changes: Partial<SubmittalDetail> = {}): SubmittalDetail {
+  return {
+    id: id('0f001'),
+    ref: 'MT-MAS-AR-014',
+    kind: 'mas',
+    state: 'in_review',
+    workMayProceed: false,
+    outcome: null,
+    outcomeCode: null,
+    revisionId: id('0f101'),
+    revisionNo: 0,
+    titleEn: 'Porcelain floor tile',
+    titleAr: 'بلاط أرضيات بورسلين',
+    specSection: '09 30 13',
+    countryOfOrigin: 'ES',
+    drawingRef: null,
+    disciplineCode: 'AR',
+    wbsNodeId: null,
+    locationNodeId: null,
+    subcontractorOrganisationId: null,
+    ownerOrganisationId: id('0000a'),
+    ownerOrganisationName: 'Gulf Build',
+    handlerUserId: null,
+    reviewSteps: [reviewStep()],
+    actions: [],
+    rowVersion: 4,
+    createdAt: '2026-12-10T06:00:00.000Z',
+    updatedAt: '2026-12-12T06:00:00.000Z',
+    revisions: [
+      {
+        id: id('0f101'),
+        revisionNo: 0,
+        state: 'in_review',
+        outcome: null,
+        outcomeCode: null,
+        submittedAt: '2026-12-12T06:00:00.000Z',
+      },
+    ],
+    ...changes,
+  };
+}
+
+export interface FakeSubmittals {
+  records?: readonly SubmittalDetail[];
+  /** Makes every change fail; reading still works. */
+  refuseChanges?: Error;
+}
+
+/** The submittal routes at the client's edge, following the contracts of `@pm/contracts`. */
+export function fakeSubmittals(server: FakeSubmittals = {}) {
+  const call = vi.fn((route: RouteContract, options: CallOptions = {}): Promise<unknown> => {
+    const ok = (data: unknown) => Promise.resolve({ status: 200, data });
+    const records = server.records ?? [submittal()];
+    const record = () => records.find((entry) => entry.id === options.params?.['submittalId']);
+    switch (route.operationId) {
+      case listSubmittalsRoute.operationId:
+        return ok({
+          data:
+            options.query?.['filter[waitingOn]'] === 'me'
+              ? records.filter((entry) => entry.reviewSteps.some((step) => step.choices.length > 0))
+              : records,
+          page: { limit: 50, nextCursor: null },
+        });
+      case getSubmittalRoute.operationId: {
+        const found = record();
+        return found ? ok(found) : Promise.reject(refusal(404, 'NOT_FOUND', route.operationId));
+      }
+      case createSubmittalRoute.operationId:
+      case updateSubmittalRoute.operationId:
+      case submitSubmittalRoute.operationId:
+      case decideWorkflowStepRoute.operationId:
+        return server.refuseChanges
+          ? Promise.reject(server.refuseChanges)
+          : ok(record() ?? records[0]);
+      default:
+        return Promise.reject(new Error(`Not faked: ${route.operationId}`));
+    }
+  });
+  return { client: { call } as unknown as ApiClient, call };
+}

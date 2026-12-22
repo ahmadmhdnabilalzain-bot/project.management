@@ -9,8 +9,7 @@ import {
 } from '@pm/contracts';
 import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query';
 import { useApiClient } from '../../api/api-client-context';
-import { API_CLIENT_ERROR, ApiError } from '../../api/errors';
-import { isTransient } from '../../api/query-client';
+import { unexpectedAnswer, unlessRefused } from '../../api/answers';
 import { projectQueryKeys, type ProjectScope } from '../../api/query-keys';
 import { MIN_SEARCH_LENGTH, type RegisterFilters } from './register-filters';
 
@@ -25,21 +24,8 @@ const DOWNLOAD = { disposition: 'attachment' } as const satisfies DrawingFileQue
 const drawingsKey = (scope: ProjectScope, projectId: string) =>
   [...projectQueryKeys.detail(scope, projectId), 'drawings'] as const;
 
-function unexpected(operation: string, status: number): ApiError {
-  return new ApiError({
-    code: API_CLIENT_ERROR.unexpectedStatus,
-    message: 'The call did not return the expected answer.',
-    operation,
-    status,
-  });
-}
-
-/** An earlier answer survives only a failure that can pass by itself, never a refusal. */
 /** A sheet may stay open for hours on a tablet: whether it is still current is asked again. */
 export const DETAIL_REFRESH_MS = 3 * 60_000;
-
-const unlessRefused = <T>(data: T | undefined, error: unknown): T | undefined =>
-  error && !isTransient(error) ? undefined : data;
 
 /** The address keeps short names; the API takes them as `filter[...]` (conventions section 3). */
 const apiFilters = ({ q, disciplineCode, drawingType, container }: RegisterFilters) => ({
@@ -65,7 +51,7 @@ export function useDrawingRegister(
         params: { projectId },
         query: { ...apiFilters(filters), cursor: pageParam },
       });
-      if (!('page' in data)) throw unexpected(listDrawingsRoute.operationId, status);
+      if (!('page' in data)) throw unexpectedAnswer(listDrawingsRoute.operationId, status);
       return data;
     },
     getNextPageParam: (last) => last.page.nextCursor ?? undefined,
@@ -84,7 +70,7 @@ export function useDrawing(scope: ProjectScope, projectId: string, drawingId: st
         signal,
         params: { projectId, drawingId },
       });
-      if (!('revisions' in data)) throw unexpected(getDrawingRoute.operationId, status);
+      if (!('revisions' in data)) throw unexpectedAnswer(getDrawingRoute.operationId, status);
       return data;
     },
   });
@@ -100,7 +86,7 @@ export function useDrawingFile(projectId: string, drawingId: string) {
         params: { projectId, drawingId, revisionId },
         query: DOWNLOAD,
       });
-      if (!('url' in data)) throw unexpected(getDrawingRevisionFileRoute.operationId, status);
+      if (!('url' in data)) throw unexpectedAnswer(getDrawingRevisionFileRoute.operationId, status);
       return data;
     },
   });
@@ -134,7 +120,7 @@ export function useSheetLink(
         params: { projectId, drawingId, revisionId: revision.id },
         query: VIEW,
       });
-      if (!('url' in data)) throw unexpected(getDrawingRevisionFileRoute.operationId, status);
+      if (!('url' in data)) throw unexpectedAnswer(getDrawingRevisionFileRoute.operationId, status);
       return data;
     },
   });

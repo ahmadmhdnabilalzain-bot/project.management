@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 
 export type StepState = 'done' | 'current' | 'waiting';
 
-/** One step of a review, as the strip shows it. Mapping from the API comes with the API. */
+/** One step of a review, as the strip shows it (`review-steps.ts` makes them from the API's). */
 export interface ReviewStep {
   readonly id: string;
   /** "Draft", "Contractor check", "Consultant": the chain is configured per project. */
@@ -13,7 +13,9 @@ export interface ReviewStep {
   readonly code?: string;
   /** Already formatted for the reader. */
   readonly date?: string;
-  readonly days?: { readonly used: number; readonly allowed: number };
+  /** When the step has to be decided, already formatted. */
+  readonly due?: string;
+  readonly isOverdue?: boolean;
 }
 
 const TONE: Record<StepState, string> = {
@@ -39,10 +41,10 @@ function Step({ step }: { readonly step: ReviewStep }) {
         </p>
       )}
       {step.date && <p>{step.date}</p>}
-      {step.days && (
-        <p className={step.days.used > step.days.allowed ? 'text-critical' : undefined}>
-          {t('steps.days', step.days)}
-          {step.days.used > step.days.allowed && ` · ${t('steps.overdue')}`}
+      {step.due && (
+        <p className={step.isOverdue ? 'text-critical' : undefined}>
+          {t('steps.due', { date: step.due })}
+          {step.isOverdue && ` · ${t('steps.overdue')}`}
         </p>
       )}
     </li>

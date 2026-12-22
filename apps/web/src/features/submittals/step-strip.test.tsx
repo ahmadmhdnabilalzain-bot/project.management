@@ -13,7 +13,8 @@ const STEPS: readonly ReviewStep[] = [
     name: 'Consultant',
     organisation: 'Gulf Design (demo)',
     state: 'current',
-    days: { used: 16, allowed: 14 },
+    due: '20 Dec 2026',
+    isOverdue: true,
   },
   { id: 'closed', name: 'Closed', state: 'waiting' },
 ];
@@ -57,9 +58,9 @@ describe('the step strip', () => {
     expect(items[2]).toHaveTextContent('You are here');
   });
 
-  it('says_in_words_that_a_step_is_over_its_days', () => {
+  it('says_in_words_that_a_step_is_overdue', () => {
     show();
-    expect(list()).toHaveTextContent('16 of 14 days · Overdue');
+    expect(list()).toHaveTextContent('Due 20 Dec 2026 · Overdue');
   });
 
   it('names_the_current_step_on_the_line_a_phone_shows', () => {

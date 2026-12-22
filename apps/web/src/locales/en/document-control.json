@@ -122,7 +122,98 @@
     "current": "You are here",
     "waiting": "Waiting",
     "code": "Code",
-    "days": "{{used}} of {{allowed}} days",
-    "overdue": "Overdue"
+    "due": "Due {{date}}",
+    "overdue": "Overdue",
+    "closed": "Closed",
+    "unassigned": "No company yet"
+  },
+  "submittals": {
+    "title": "Submittals",
+    "views": "Show",
+    "waiting": "Waiting for us",
+    "all": "All",
+    "new": "New submittal",
+    "tableCaption": "Submittal register",
+    "emptyTitle": "No submittals yet",
+    "emptyBody": "Materials and shop drawings appear here once your company holds them.",
+    "nothingWaitingTitle": "Nothing is waiting for your company",
+    "showAll": "Show all submittals",
+    "errorTitle": "The submittals could not be loaded",
+    "searchLabel": "Search reference or title",
+    "count_one": "{{count}} submittal",
+    "count_other": "{{count}} submittals",
+    "showing": "Showing {{count}}",
+    "loadMore": "Load more",
+    "noRef": "Not numbered yet",
+    "column": {
+      "ref": "Reference",
+      "title": "Title",
+      "kind": "Kind",
+      "state": "Status",
+      "heldBy": "Held by",
+      "updated": "Updated"
+    },
+    "kind": {
+      "mas": "Material",
+      "shop_drawing": "Shop drawing"
+    },
+    "state": {
+      "draft": "Draft",
+      "submitted": "Submitted",
+      "in_review": "In review",
+      "returned": "Returned",
+      "rejected": "Rejected",
+      "approved": "Approved",
+      "approved_with_comments": "Approved with comments",
+      "withdrawn": "Withdrawn"
+    },
+    "commandFailed": "That was not done",
+    "cancel": "Cancel",
+    "save": "Save",
+    "details": "Details",
+    "revisions": "Revisions",
+    "revisionNo": "Revision {{number}}",
+    "sentOn": "Sent {{date}}",
+    "noDiscipline": "Not set",
+    "countryHint": "Two letters, such as AE",
+    "action": {
+      "submit": "Submit",
+      "edit": "Edit",
+      "recall": "Recall",
+      "withdraw": "Withdraw",
+      "startRevision": "Start new revision"
+    },
+    "confirm": {
+      "submit": "It is sent to the first reviewer. You cannot change it while it is in review.",
+      "recall": "It comes back to you to change. This works only while nobody has decided on it.",
+      "withdraw": "It is closed without a result. This cannot be undone.",
+      "startRevision": "A new draft revision is made from this one."
+    },
+    "decision": {
+      "title": "Your decision",
+      "record": "Record decision",
+      "confirm": "You are recording “{{decision}}”. This cannot be undone.",
+      "commentNotYet": "A code that needs a comment cannot be chosen yet: comments on decisions are not available."
+    },
+    "outcome": {
+      "approved": "Approved",
+      "approved_with_comments": "Approved with comments",
+      "revise_and_resubmit": "Revise and resubmit",
+      "rejected": "Rejected"
+    },
+    "field": {
+      "kind": "Kind",
+      "titleEn": "Title in English",
+      "titleAr": "Title in Arabic",
+      "disciplineCode": "Discipline",
+      "specSection": "Specification section",
+      "countryOfOrigin": "Country of origin",
+      "drawingRef": "Drawing reference",
+      "files": "Files"
+    },
+    "formError": {
+      "titleNeeded": "Give a title in English or Arabic.",
+      "invalid": "This value is not accepted."
+    }
   }
 }

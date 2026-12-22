@@ -47,6 +47,10 @@ export interface CallOptions {
   readonly query?: Readonly<Record<string, string | undefined>>;
   /** Sent as JSON. */
   readonly body?: unknown;
+  /** The row version that was read, sent as `If-Match` (conventions section 5). */
+  readonly ifMatch?: number;
+  /** One per operation the person asks for, and the same one on its retries (section 4). */
+  readonly idempotencyKey?: string;
 }
 
 /** The static header the API requires on every change made with the session cookie (ADR-0011 D4). */
@@ -106,12 +110,15 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     route: RouteContract,
     path: string,
     requestId: string,
-    { signal, body }: CallOptions,
+    { signal, body, ifMatch, idempotencyKey }: CallOptions,
   ): Promise<Response> {
     const method = route.method.toUpperCase();
     const headers = new Headers({ Accept: 'application/json', 'X-Request-Id': requestId });
     if (method !== 'GET') headers.set(CSRF_HEADER, '1');
     if (body !== undefined) headers.set('Content-Type', 'application/json');
+    // Both are quoted: an entity tag, and a structured field string.
+    if (ifMatch !== undefined) headers.set('If-Match', `"${String(ifMatch)}"`);
+    if (idempotencyKey !== undefined) headers.set('Idempotency-Key', `"${idempotencyKey}"`);
     const timeout = timeoutSignal(timeoutMs);
     try {
       return await fetchFn(`${options.baseUrl}${path}`, {

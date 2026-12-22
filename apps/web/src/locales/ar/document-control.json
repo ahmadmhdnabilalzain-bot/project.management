@@ -122,11 +122,106 @@
   "steps": {
     "label": "خطوات المراجعة",
     "summary": "خطوات المراجعة: الآن عند {{name}}",
-    "done": "تمّت",
-    "current": "أنت هنا",
-    "waiting": "في الانتظار",
+    "done": "منجزة",
+    "current": "أنتم هنا",
+    "waiting": "بالانتظار",
     "code": "الرمز",
-    "days": "المدة {{used}} من {{allowed}} (بالأيام)",
-    "overdue": "متأخرة"
+    "due": "الاستحقاق {{date}}",
+    "overdue": "متأخرة",
+    "closed": "مغلق",
+    "unassigned": "لا توجد شركة بعد"
+  },
+  "submittals": {
+    "title": "التقديمات",
+    "views": "عرض",
+    "waiting": "بانتظارنا",
+    "all": "الكل",
+    "new": "تقديم جديد",
+    "tableCaption": "سجل التقديمات",
+    "emptyTitle": "لا توجد تقديمات بعد",
+    "emptyBody": "تظهر المواد والمخططات التنفيذية هنا عندما تكون لدى شركتكم.",
+    "nothingWaitingTitle": "لا شيء بانتظار شركتكم",
+    "showAll": "عرض كل التقديمات",
+    "errorTitle": "تعذّر تحميل التقديمات",
+    "searchLabel": "ابحث بالمرجع أو العنوان",
+    "count_zero": "لا تقديمات",
+    "count_one": "تقديم واحد",
+    "count_two": "تقديمان",
+    "count_few": "{{count}} تقديمات",
+    "count_many": "{{count}} تقديمًا",
+    "count_other": "{{count}} تقديم",
+    "showing": "المعروض {{count}}",
+    "loadMore": "تحميل المزيد",
+    "noRef": "لم يُرقّم بعد",
+    "column": {
+      "ref": "المرجع",
+      "title": "العنوان",
+      "kind": "النوع",
+      "state": "الحالة",
+      "heldBy": "لدى",
+      "updated": "آخر تحديث"
+    },
+    "kind": {
+      "mas": "مادة",
+      "shop_drawing": "مخطط تنفيذي"
+    },
+    "state": {
+      "draft": "مسودة",
+      "submitted": "مقدَّم",
+      "in_review": "قيد المراجعة",
+      "returned": "معاد",
+      "rejected": "مرفوض",
+      "approved": "معتمد",
+      "approved_with_comments": "معتمد مع ملاحظات",
+      "withdrawn": "مسحوب"
+    },
+    "commandFailed": "لم يتم ذلك",
+    "cancel": "إلغاء",
+    "save": "حفظ",
+    "details": "التفاصيل",
+    "revisions": "الإصدارات",
+    "revisionNo": "الإصدار {{number}}",
+    "sentOn": "أُرسل في {{date}}",
+    "noDiscipline": "غير محدد",
+    "countryHint": "حرفان لاتينيان، مثل AE",
+    "action": {
+      "submit": "تقديم",
+      "edit": "تعديل",
+      "recall": "استرجاع",
+      "withdraw": "سحب",
+      "startRevision": "بدء إصدار جديد"
+    },
+    "confirm": {
+      "submit": "يُرسل إلى المراجع الأول. لا يمكنكم تعديله أثناء المراجعة.",
+      "recall": "يعود إليكم لتعديله. ولا يتم ذلك إلا قبل أن يصدر أي قرار.",
+      "withdraw": "يُغلق دون نتيجة. لا يمكن التراجع عن ذلك.",
+      "startRevision": "يُنشأ إصدار مسودة جديد من هذا الإصدار."
+    },
+    "decision": {
+      "title": "قراركم",
+      "record": "تسجيل القرار",
+      "confirm": "أنتم تسجلون «{{decision}}». لا يمكن التراجع عن ذلك.",
+      "commentNotYet": "لا يمكن بعدُ اختيار رمز يتطلب ملاحظة: الملاحظات على القرارات غير متاحة."
+    },
+    "outcome": {
+      "approved": "معتمد",
+      "approved_with_comments": "معتمد مع ملاحظات",
+      "revise_and_resubmit": "يُعدّل ويُعاد تقديمه",
+      "rejected": "مرفوض"
+    },
+    "field": {
+      "kind": "النوع",
+      "titleEn": "العنوان بالإنجليزية",
+      "titleAr": "العنوان بالعربية",
+      "disciplineCode": "التخصص",
+      "specSection": "قسم المواصفات",
+      "countryOfOrigin": "بلد المنشأ",
+      "drawingRef": "مرجع المخطط",
+      "files": "الملفات"
+    },
+    "formError": {
+      "titleNeeded": "أدخلوا عنوانًا بالإنجليزية أو العربية.",
+      "invalid": "هذه القيمة غير مقبولة."
+    }
   }
 }
