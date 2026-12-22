@@ -212,6 +212,18 @@ claude" (L-067)
 
 This page and the detailed handover are the answer.
 
+**20:00 to 20:50, the leader** (the owner sleeps and has not written)
+
+- The page and the detailed handover went on main at 20:12.
+- The five approved pieces go in together, not one after the other: company roles, who answers for
+  which trade, live progress, staff documents and headcounts.
+- Owned up to a mistake: a question of the submittals worker had waited since 19:03 and blocked the
+  submit step. Answered at 20:30.
+- Told the owner that the staff document functions refuse everyone who signs in for real. No data is
+  exposed and no screen uses them yet. The correction is with the worker.
+- The test run on GitHub had outgrown its 20 minutes. It now runs in four parallel parts; no test was
+  removed.
+
 ## Arabic wording that needs a native reader
 
 - "Superseded": the drafts say ملغاة and "ملغى بإصدار أحدث"; the proposal is مُستبدلة.
