@@ -8,7 +8,7 @@ import { OverlayError } from './errors.js';
 import { type UploadObjects, uploadObjects } from './upload-objects.js';
 
 /** Where a value stands, which says what of it is drawn. */
-type Kind = 'page' | 'annotation' | 'appearance' | 'other';
+type Kind = 'page' | 'annotation' | 'appearance' | 'resources' | 'other';
 type Found = readonly [unknown, Kind];
 
 const names = (...keys: string[]) => new Set(keys.map((key) => PDFName.of(key)));
@@ -24,6 +24,7 @@ const OTHER_LOOKS = names('D', 'R');
 const PROC_SET = PDFName.of('ProcSet');
 const ANNOTS = PDFName.of('Annots');
 const APPEARANCE = PDFName.of('AP');
+const RESOURCES = PDFName.of('Resources');
 const KIDS = PDFName.of('Kids');
 
 const holds = (value: unknown): boolean =>
@@ -34,6 +35,7 @@ const holds = (value: unknown): boolean =>
 
 function childKind(key: PDFName, parent: Kind): Kind {
   if (key === ANNOTS) return 'annotation';
+  if (key === RESOURCES) return 'resources';
   if (parent === 'page' && key === KIDS) return 'page';
   if (parent === 'annotation' && key === APPEARANCE) return 'appearance';
   return 'other';
@@ -41,7 +43,9 @@ function childKind(key: PDFName, parent: Kind): Kind {
 
 /** Whether an entry of a dictionary leads to something that is drawn. */
 function drawn(key: PDFName, kind: Kind, stream: boolean): boolean {
-  if (key === PROC_SET || (stream && ABOUT_A_STREAM.has(key))) return false;
+  if (stream && ABOUT_A_STREAM.has(key)) return false;
+  // Only there: a form or a font may well be named `ProcSet`.
+  if (kind === 'resources') return key !== PROC_SET;
   if (kind === 'appearance') return !OTHER_LOOKS.has(key);
   // Only there: a resource may well be named `A` or `P`.
   return kind === 'other' || !NAVIGATION.has(key);
@@ -74,6 +78,7 @@ async function absentUnder(objects: UploadObjects): Promise<boolean> {
     page: new Set(),
     annotation: new Set(),
     appearance: new Set(),
+    resources: new Set(),
     other: new Set(),
   };
   const open: Found[] = [[catalog.get(PDFName.of('Pages')), 'page']];

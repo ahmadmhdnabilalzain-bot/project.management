@@ -76,6 +76,10 @@ describe('a part that the file names and does not hold', () => {
     ],
     ['one content stream of two', page('/Resources<<>>/Contents[4 0 R 99 0 R]')],
     ['an image or form', page('/Resources<</XObject<</F 99 0 R>>>>/Contents 4 0 R')],
+    [
+      'a form that is named ProcSet',
+      page('/Resources<</XObject<</ProcSet 99 0 R>>>>/Contents 4 0 R'),
+    ],
     ['an appearance', annotated('/Subtype/Square/AP<</N 99 0 R>>')],
     ['the appearance of a state', annotated('/Subtype/Square/AP<</N<</On 99 0 R>>>>/AS/On')],
     ['the appearance of an empty field', annotated('/Subtype/Widget/FT/Tx/AP<</N 99 0 R>>')],
@@ -151,6 +155,16 @@ describe('an object that is defined twice', () => {
 
   it('is found in a file with bytes before its header', async () => {
     const source = Buffer.concat([Buffer.from('junk\n'), rawPdf(onePage(SQUARE))]);
+
+    await expect(harness.compositor.canonicalize(source)).resolves.toMatchObject({
+      hiddenLayers: 0,
+    });
+  });
+});
+
+describe('a header that is not one', () => {
+  it('before the real one, moves no offset', async () => {
+    const source = Buffer.concat([Buffer.from('%PDF-x\n'), rawPdf(onePage(SQUARE))]);
 
     await expect(harness.compositor.canonicalize(source)).resolves.toMatchObject({
       hiddenLayers: 0,

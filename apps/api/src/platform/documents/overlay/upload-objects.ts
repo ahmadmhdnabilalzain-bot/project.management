@@ -25,13 +25,16 @@ const DIRECT = /^(\d+)\/(\d+): uncompressed; offset = (\d+)$/gm;
 const PACKED = /^(\d+)\/(\d+): compressed; stream = (\d+), index = \d+$/gm;
 /** How far into a file its header may start. */
 const HEADER_WINDOW = 1024;
+/** What qpdf takes for a header: offsets count from the first that names a version. */
+const HEADER = /%PDF-\d+\.\d+/;
 /** More than `number generation obj` can need. */
 const DEFINITION_WINDOW = 64;
 
 /** `listing` is the output of `qpdf --show-xref --show-object=trailer`. */
 export function uploadObjects(upload: Buffer, listing: string): UploadObjects {
   const context = PDFContext.create();
-  const header = Math.max(upload.subarray(0, HEADER_WINDOW).indexOf('%PDF-'), 0);
+  const header = upload.subarray(0, HEADER_WINDOW).toString('latin1').search(HEADER);
+  if (header < 0) throw new Error('the file has no header');
   const offsets = new Map(
     Array.from(listing.matchAll(DIRECT), ([, n, g, at]) => [
       PDFRef.of(Number(n), Number(g)),
