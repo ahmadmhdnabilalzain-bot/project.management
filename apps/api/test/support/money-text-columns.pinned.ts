@@ -77,8 +77,6 @@ export const PINNED_PENDING: readonly string[] = [
   'workflow_step.outcome',
   'workflow_step.status',
   'workflow_step.step_key',
-  'workflow_timer.instance_class',
   'workflow_timer.kind',
-  'workflow_timer.last_error_code',
   'workflow_timer.status',
 ];

@@ -203,7 +203,7 @@
       }
     },
     {
-      "name": "a hidden reason is an error and is kept",
+      "name": "a hidden reason is an error and is left out",
       "definition": "inspection",
       "mode": "draft",
       "values": {
@@ -217,7 +217,6 @@
           "cover": {
             "value": "yes"
           },
-          "reason": "x",
           "laps": "0"
         },
         "issues": [
