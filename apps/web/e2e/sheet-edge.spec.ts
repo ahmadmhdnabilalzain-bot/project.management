@@ -18,6 +18,7 @@ import {
   jbig2Sheet,
   jpxSheet,
   longSheet,
+  oversizedBesideBadMaskSheet,
   oversizedScanSheet,
   oversizedSoftMaskSheet,
   stencilSheet,
@@ -158,19 +159,30 @@ const note = (page: Page) =>
 // Damaged files of the kinds that the library leaves a part out of, drawn by the real library.
 // The rest of each page is still drawn, so nothing but the note tells the reader of the gap.
 const BOX = [[0.25, 0.75]];
-for (const [name, make, dark] of [
-  ['a picture over the size limit', oversizedScanSheet, BOX],
-  ['a picture whose soft mask is over the size limit', oversizedSoftMaskSheet, BOX],
-  ['a damaged mask', damagedStencilSheet, BOX],
-  ['a damaged JPEG 2000 picture', damagedJpxSheet, BOX],
-  ['a damaged picture inside the page content', damagedInlineSheet, BOX],
-  ['a picture that is not there', defectiveSheet, CIRCLE_DARK],
+const OVER_LIMIT = 'Image exceeded maximum allowed size';
+for (const [name, make, dark, reason] of [
+  ['a picture over the size limit', oversizedScanSheet, BOX, OVER_LIMIT],
+  ['a picture whose soft mask is over the size limit', oversizedSoftMaskSheet, BOX, OVER_LIMIT],
+  [
+    'a picture over the size limit whose mask states no width',
+    oversizedBesideBadMaskSheet,
+    BOX,
+    OVER_LIMIT,
+  ],
+  ['a damaged mask', damagedStencilSheet, BOX, ''],
+  ['a damaged JPEG 2000 picture', damagedJpxSheet, BOX, ''],
+  ['a damaged picture inside the page content', damagedInlineSheet, BOX, ''],
+  ['a picture that is not there', defectiveSheet, CIRCLE_DARK, ''],
 ] as const) {
   test(`says that a sheet may not be complete for ${name}`, async ({ page }) => {
     file = make();
+    const logged: string[] = [];
+    page.on('console', (message) => logged.push(message.text()));
     await openDrawing(page, edge.origin);
     await expect(note(page)).toBeVisible();
     await expectInk(page, dark, []);
+    // For the size cases, that it is the limit that left the picture out and nothing else.
+    await expect.poll(() => logged.join('\n')).toContain(reason);
   });
 }
 

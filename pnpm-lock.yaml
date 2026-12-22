@@ -186,7 +186,7 @@ overrides:
   '@esbuild-kit/core-utils>esbuild': 0.25.12
 
 patchedDependencies:
-  pdfjs-dist@6.5.438: e1aa2e189b43a7f49ac392cc2afeca2722ff4b08419ded660cf7e4088d44ad79
+  pdfjs-dist@6.5.438: 0bad0ed81538f7c4bf8bf3101789a8b35f1676b36bf259b8bed1709386b182bf
 
 importers:
 
@@ -332,7 +332,7 @@ importers:
         version: 7.8.2
       unpdf:
         specifier: 3.1.0
-        version: 3.1.0(pdfjs-dist@6.5.438(patch_hash=e1aa2e189b43a7f49ac392cc2afeca2722ff4b08419ded660cf7e4088d44ad79))
+        version: 3.1.0(pdfjs-dist@6.5.438(patch_hash=0bad0ed81538f7c4bf8bf3101789a8b35f1676b36bf259b8bed1709386b182bf))
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -369,7 +369,7 @@ importers:
         version: 4.11.0
       pdfjs-dist:
         specifier: 6.5.438
-        version: 6.5.438(patch_hash=e1aa2e189b43a7f49ac392cc2afeca2722ff4b08419ded660cf7e4088d44ad79)
+        version: 6.5.438(patch_hash=0bad0ed81538f7c4bf8bf3101789a8b35f1676b36bf259b8bed1709386b182bf)
       pixelmatch:
         specifier: 8.0.0
         version: 8.0.0
@@ -417,7 +417,7 @@ importers:
         version: 27.2.11(typescript@6.0.3)
       pdfjs-dist:
         specifier: 6.5.438
-        version: 6.5.438(patch_hash=e1aa2e189b43a7f49ac392cc2afeca2722ff4b08419ded660cf7e4088d44ad79)
+        version: 6.5.438(patch_hash=0bad0ed81538f7c4bf8bf3101789a8b35f1676b36bf259b8bed1709386b182bf)
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -6541,7 +6541,7 @@ snapshots:
 
   path-to-regexp@9.0.1: {}
 
-  pdfjs-dist@6.5.438(patch_hash=e1aa2e189b43a7f49ac392cc2afeca2722ff4b08419ded660cf7e4088d44ad79): {}
+  pdfjs-dist@6.5.438(patch_hash=0bad0ed81538f7c4bf8bf3101789a8b35f1676b36bf259b8bed1709386b182bf): {}
 
   pg-cloudflare@1.4.1:
     optional: true
@@ -7079,9 +7079,9 @@ snapshots:
 
   undici@8.14.1: {}
 
-  unpdf@3.1.0(pdfjs-dist@6.5.438(patch_hash=e1aa2e189b43a7f49ac392cc2afeca2722ff4b08419ded660cf7e4088d44ad79)):
+  unpdf@3.1.0(pdfjs-dist@6.5.438(patch_hash=0bad0ed81538f7c4bf8bf3101789a8b35f1676b36bf259b8bed1709386b182bf)):
     optionalDependencies:
-      pdfjs-dist: 6.5.438(patch_hash=e1aa2e189b43a7f49ac392cc2afeca2722ff4b08419ded660cf7e4088d44ad79)
+      pdfjs-dist: 6.5.438(patch_hash=0bad0ed81538f7c4bf8bf3101789a8b35f1676b36bf259b8bed1709386b182bf)
 
   update-browserslist-db@1.4.0(browserslist@4.29.6):
     dependencies:

@@ -198,8 +198,8 @@ export const damagedInlineSheet = () =>
 /** A page on which nothing is missing. */
 export const cleanSheet = () => single([SIDE, SIDE], '0 g 20 20 60 60 re f');
 
-/** A large picture behind a small one: the small one's soft mask is over the limit. */
-export const oversizedSoftMaskSheet = () =>
+/** A picture with a soft mask, beside a box. `picture` and `mask` are the sizes each declares. */
+const softMasked = (picture: string, mask: string) =>
   assemble([
     object('<< /Type /Catalog /Pages 2 0 R >>'),
     object('<< /Type /Pages /Kids [3 0 R] /Count 1 >>'),
@@ -212,13 +212,21 @@ export const oversizedSoftMaskSheet = () =>
       Buffer.from(`q ${String(SIDE)} 0 0 ${String(SIDE)} 0 0 cm /Im0 Do Q 0 g 20 20 60 60 re f`),
     ),
     stream(
-      '/Type /XObject /Subtype /Image /Width 64 /Height 64 /ColorSpace /DeviceGray ' +
+      `/Type /XObject /Subtype /Image ${picture} /ColorSpace /DeviceGray ` +
         '/BitsPerComponent 1 /Filter /JBIG2Decode /SMask 6 0 R',
       Buffer.from(JBIG2, 'base64'),
     ),
     stream(
-      '/Type /XObject /Subtype /Image /Width 11000 /Height 14043 /ColorSpace /DeviceGray ' +
+      `/Type /XObject /Subtype /Image ${mask} /ColorSpace /DeviceGray ` +
         '/BitsPerComponent 1 /Filter /JBIG2Decode',
       Buffer.from(JBIG2, 'base64'),
     ),
   ]);
+
+const SMALL = '/Width 64 /Height 64';
+const HUGE = '/Width 11000 /Height 14043';
+
+/** A small picture whose soft mask is over the limit. */
+export const oversizedSoftMaskSheet = () => softMasked(SMALL, HUGE);
+/** A picture over the limit whose mask declares a width that is not a number. */
+export const oversizedBesideBadMaskSheet = () => softMasked(HUGE, '/Width /None /Height 64');
