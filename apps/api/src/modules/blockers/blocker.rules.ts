@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { BLOCKER_CAUSE_BY_PARTY_TYPE, PARTY_TYPES } from '@pm/contracts';
 import { isUniqueViolation } from '../../platform/database/pg-errors.js';
 import { referenceInvalid } from './blocker.errors.js';
@@ -34,6 +35,34 @@ export function causeOf(blocking: ProjectMember) {
   return { causeClass, causeAuthorityKind };
 }
 
+/**
+ * SHA-256 of everything a raise can send, in a fixed order, with absent fields as `null`. Stored
+ * at create, so later edits of the blocker do not turn a genuine replay into a refusal.
+ */
+export function raiseFingerprint(input: RaiseBlocker): string {
+  const { source } = input;
+  const content = [
+    input.blockedOrgId,
+    input.blockingOrgId,
+    input.reasonCategory,
+    input.titleEn,
+    input.titleAr,
+    input.description,
+    input.lang,
+    input.locationId,
+    input.wbsNodeId,
+    input.neededBy,
+    input.impactLevel,
+    input.crewIdleCount,
+    input.estimatedDelayDays,
+    input.hasCost ?? false,
+    source.kind,
+    source.refType,
+    source.refId,
+  ].map((value) => value ?? null);
+  return createHash('sha256').update(JSON.stringify(content)).digest('hex');
+}
+
 /** The columns that come straight from the request. */
 export function newRow(input: RaiseBlocker) {
   const { source } = input;
@@ -56,6 +85,7 @@ export function newRow(input: RaiseBlocker) {
     sourceRefType: source.refType ?? null,
     sourceRefId: source.refId ?? null,
     clientId: input.clientId ?? null,
+    clientFingerprint: input.clientId === undefined ? null : raiseFingerprint(input),
   };
 }
 

@@ -218,13 +218,26 @@ export class BlockerRepository {
     return this.findOne(tx, projectId, visibility, eq(blockers.id, id));
   }
 
-  async findByClientId(
+  /**
+   * The caller's own earlier raise with this `clientId`. Not narrowed by `blocker:view`: a role
+   * that may create and not view still has to get its own record back. It returns no content.
+   */
+  async findOwnRaise(
     tx: TenantTransaction,
-    projectId: string,
-    visibility: BlockerVisibility,
-    clientId: string,
-  ): Promise<Blocker | null> {
-    return this.findOne(tx, projectId, visibility, eq(blockers.clientId, clientId));
+    own: { projectId: string; orgId: string; userId: string; clientId: string },
+  ): Promise<{ id: string; ref: string; fingerprint: string | null } | null> {
+    const rows = await tx
+      .select({ id: blockers.id, ref: blockers.ref, fingerprint: blockers.clientFingerprint })
+      .from(blockers)
+      .where(
+        and(
+          eq(blockers.projectId, own.projectId),
+          eq(blockers.clientId, own.clientId),
+          eq(blockers.ownerOrgId, own.orgId),
+          eq(blockers.createdBy, own.userId),
+        ),
+      );
+    return rows[0] ?? null;
   }
 
   async findOpenBySource(

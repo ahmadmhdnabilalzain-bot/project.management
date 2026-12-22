@@ -55,6 +55,30 @@ export function may(
   return decide({ principal: viewer.principal, permission, resource }).effect === 'allow';
 }
 
+/**
+ * Reads and replays have no single location, and a location-limited role (A4) is refused a resource without
+ * one. So the guard asks "may the caller do this anywhere in the project": the project as a whole
+ * first, then each of the caller's own locations. The service then filters row by row.
+ */
+export function anywhere(
+  principal: Principal,
+  projectId: string,
+  permission: Permission,
+): ResourceContext {
+  const paths = [undefined, ...principal.assignments.flatMap((a) => a.locationPrefixes ?? [])];
+  const candidates = paths.map((path) => blockerResource(principal, projectId, path));
+  const allowed = candidates.find(
+    (resource) => decide({ principal, permission, resource }).effect === 'allow',
+  );
+  return allowed ?? blockerResource(principal, projectId);
+}
+
+/** Whether the viewer holds the permission somewhere in the project. */
+export function mayAnywhere(viewer: BlockerViewer, permission: Permission): boolean {
+  const resource = anywhere(viewer.principal, viewer.projectId, permission);
+  return decide({ principal: viewer.principal, permission, resource }).effect === 'allow';
+}
+
 /** The mandatory argument of every read: nothing outside it reaches a row, a page or a count. */
 export interface BlockerVisibility {
   readonly orgId: string;

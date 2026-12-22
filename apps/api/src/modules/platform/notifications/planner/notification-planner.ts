@@ -1,3 +1,4 @@
+import type { ModuleSwitches } from '@pm/contracts';
 import {
   type ConsumerDefinition,
   defineConsumer,
@@ -27,15 +28,16 @@ const CONCURRENCY = 2;
 export interface PlannerDependencies {
   readonly types: NotificationTypeRegistry;
   readonly describers: RecordDescribers;
+  readonly switches: Pick<ModuleSwitches, 'isRecordTypeEnabled'>;
   readonly logger: EventLogger;
   readonly metrics?: EventMetrics;
 }
 
-type Suppression = 'inactive_recipient' | 'muted' | 'no_describer' | 'authz_denied';
+type Suppression = 'inactive_recipient' | 'muted' | 'module_off' | 'no_describer' | 'authz_denied';
 
 /** Why this person gets nothing, or `undefined` when they do. Throws when it cannot be known. */
 async function suppression(
-  { describers }: PlannerDependencies,
+  { describers, switches }: PlannerDependencies,
   candidate: Candidate,
   tenantId: string,
   locale: NotificationLocale | undefined,
@@ -44,6 +46,9 @@ async function suppression(
     return 'inactive_recipient';
   }
   const { record } = candidate.content;
+  if (!switches.isRecordTypeEnabled(record.type)) {
+    return 'module_off';
+  }
   const describe = describers.get(record.type);
   if (describe === undefined) {
     return 'no_describer';

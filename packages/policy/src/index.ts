@@ -1,6 +1,12 @@
 export { decide } from './decide.js';
 export { TYPES_WITHOUT_DIMENSIONS, type DimensionlessType } from './dimensionless.js';
 export {
+  decideOwnData,
+  OWN_DATA_PERMISSIONS,
+  type OwnDataInput,
+  type OwnDataPermission,
+} from './decide-own-data.js';
+export {
   BASELINE_PERMISSIONS,
   PARTY_CEILING_RESOURCES,
   PARTY_CLASS_IDS,
@@ -25,7 +31,11 @@ export {
   type Sensitivity,
   type WorkflowContext,
 } from './model.js';
-export { PARTY_TYPE_NARROWING, type PartyTypeNarrowing } from './party-narrowing.js';
+export {
+  PARTY_TYPE_CLASSES,
+  PARTY_TYPE_NARROWING,
+  type PartyTypeNarrowing,
+} from './party-narrowing.js';
 export { requiresParentWriteAction } from './parent-rule.js';
 export { validateAssignment } from './validate.js';
 export type { AbacCode, PermissionCondition, RoleDefinition, RoleParty } from './types.js';

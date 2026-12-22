@@ -10,6 +10,12 @@ Status: proposed design, no tooling yet. Sources: L-059, L-060, RULINGS §13, AD
 - **Notes** list changes, migrations, settings and hand steps. Tags never move.
 - **Security fixes** are described neutrally in the public master. Details are published only after every copy is patched.
 
+**Release gates.** A release is not cut while one of these is open. Remove a gate only in the PR that closes it.
+
+| Gate | Why |
+| --- | --- |
+| The command that republishes events (ADR-0013 D5) is shipped | The notification planner is the first consumer: without the command, a lost queue loses notifications for good (RULINGS §15) |
+
 ## 2. A client copy
 
 **Made** by one command from a release tag: a new **private** repository named after the client, the master's history pushed into it (not a GitHub fork), the master added as `upstream`, and `client/manifest.yaml` written (client, base release, hosting, contacts). Then: a branch ruleset with the eight required checks that **allows merge commits**, and a deploy environment.

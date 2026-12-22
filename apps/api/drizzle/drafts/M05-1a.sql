@@ -68,6 +68,7 @@ CREATE TABLE "blockers" (
 	"source_ref_type" text,
 	"source_ref_id" uuid,
 	"client_id" uuid,
+	"client_fingerprint" text,
 	"workflow_instance_id" uuid,
 	"created_by" uuid,
 	"updated_by" uuid,
@@ -92,6 +93,7 @@ CREATE TABLE "blockers" (
 	CONSTRAINT "blockers_resolution_basis_valid" CHECK ("blockers"."resolution_basis" is null or "blockers"."resolution_basis" in ('blocking_org', 'source_cleared')),
 	CONSTRAINT "blockers_source_kind_valid" CHECK ("blockers"."source_kind" in ('daily_log', 'meeting', 'inspection', 'document_hold', 'dashboard', 'manual')),
 	CONSTRAINT "blockers_source_type_valid" CHECK ("blockers"."source_ref_type" is null or "blockers"."source_ref_type" in ('dsr_section', 'inspection_request', 'permit', 'hold_point', 'snag', 'submittal', 'rfi', 'drawing_revision', 'minutes_item', 'meeting_action')),
+	CONSTRAINT "blockers_client_fingerprint_valid" CHECK (("blockers"."client_id" is null) = ("blockers"."client_fingerprint" is null) and ("blockers"."client_fingerprint" is null or "blockers"."client_fingerprint" ~ '^[0-9a-f]{64}$')),
 	CONSTRAINT "blockers_source_complete" CHECK (("blockers"."source_ref_type" is null) = ("blockers"."source_ref_id" is null))
 );
 --> statement-breakpoint

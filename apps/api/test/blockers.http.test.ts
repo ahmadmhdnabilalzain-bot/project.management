@@ -102,6 +102,7 @@ describe('blocker routes', () => {
 
     expect(created.statusCode).toBe(201);
     expect(replay.statusCode).toBe(200);
+    expect(replay.headers['idempotent-replayed']).toBe('true');
     const { blockerId } = created.json<{ blockerId: string }>();
     const one = await read(`${URL_BASE}/${blockerId}`);
     expect(one.statusCode).toBe(200);
@@ -139,6 +140,18 @@ describe('blocker routes', () => {
       'updatedAt',
       'wbsNodeId',
     ]);
+  });
+
+  it('lets a foreman retry a raise and get the same record', async () => {
+    asRole(main, role('foreman', { locationPrefixes: [f.towerAPath] }));
+    const payload = body();
+
+    const created = await post(payload);
+    const replay = await post(payload);
+
+    expect(created.statusCode).toBe(201);
+    expect(replay.statusCode).toBe(200);
+    expect(replay.json()).toEqual({ ...created.json<object>(), created: false });
   });
 
   it('pages newest first without repeating a row', async () => {

@@ -4,9 +4,20 @@ const path = require('node:path');
 
 const PAGES = {
   report: ['default', 'offline', 'copied', 'weather', 'partly', 'gate'],
-  'report-client': ['default', 'countersign', 'countersign-sign', 'countersign-return', 'photo'],
+  'report-client': [
+    'default',
+    'countersign',
+    'countersign-sign',
+    'countersign-return',
+    'photo',
+    'flag',
+  ],
   inspection: ['default', 'filled', 'result', 'answered'],
   ncr: ['default', 'review', 'review-back'],
+  reports: ['default', 'filtered', 'empty', 'nomatch'],
+  inspections: ['default', 'filtered', 'empty', 'nomatch'],
+  ncrs: ['default', 'filtered', 'empty', 'nomatch'],
+  conflict: ['default', 'chosen', 'second', 'deleted', 'done'],
 };
 const SIZES = [
   [1440, 900],
@@ -35,6 +46,23 @@ function findOverflow() {
       if (el.checkVisibility() && Math.abs(box.left - (width - box.right)) > 1)
         found.push(`${name(el)} is off-centre: ${box.left} and ${width - box.right}`);
     }
+  }
+  // On a phone a register card opens its record from anywhere on it, not only from the reference.
+  if (width < 768) {
+    for (const item of document.querySelectorAll('.cards li')) {
+      if (!item.checkVisibility()) continue;
+      item.scrollIntoView({ block: 'center' });
+      const box = item.getBoundingClientRect();
+      const link = item.querySelector('a');
+      for (const [x, y] of [
+        [box.left + 8, box.bottom - 6],
+        [box.right - 8, box.bottom - 6],
+        [box.left + box.width / 2, box.top + box.height / 2],
+      ])
+        if (document.elementFromPoint(x, y)?.closest('a') !== link)
+          found.push(`${name(item)} "${link.textContent}" is not tappable all over`);
+    }
+    window.scrollTo(0, 0);
   }
   // A decision bar fixed to the bottom must leave room to scroll the last card above it.
   const main = document.querySelector('main');

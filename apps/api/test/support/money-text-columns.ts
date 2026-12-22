@@ -26,6 +26,7 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   },
   'blockers.cause_authority_kind': { notFreeText: 'CHECK list' },
   'blockers.cause_class': { notFreeText: 'CHECK list' },
+  'blockers.client_fingerprint': { notFreeText: 'SHA-256 in hex (CHECK constraint)' },
   'blockers.description': { guardedBy: 'BlockerService.raise: MoneyGuard.checkAll' },
   'blockers.impact_level': { notFreeText: 'CHECK list' },
   'blockers.lang': { notFreeText: 'CHECK list' },
@@ -49,6 +50,12 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'record_numbering_scheme.reason': { guardedBy: 'setSchemeRequestSchema.reason' },
   'record_numbering_scheme.sequence_scope': { notFreeText: 'A closed list (CHECK constraint).' },
   'record_numbering_scheme.series': { notFreeText: 'A closed series code, A-Z and digits.' },
+  'grt_workflow_timer.kind': { notFreeText: 'One of a closed list, written by the engine.' },
+  'grt_workflow_timer.record_type': { notFreeText: 'A record type a module registered in code.' },
+  'grt_workflow_timer.status': { notFreeText: 'One of a closed list, written by the engine.' },
+  'workflow_timer_attempt.last_error_code': {
+    notFreeText: 'One of a closed list, written by the engine.',
+  },
 };
 
 /**
@@ -129,9 +136,7 @@ export const UNDECLARED_PENDING: readonly string[] = [
   'workflow_step.outcome',
   'workflow_step.status',
   'workflow_step.step_key',
-  'workflow_timer.instance_class',
   'workflow_timer.kind',
-  'workflow_timer.last_error_code',
   'workflow_timer.status',
 ];
 

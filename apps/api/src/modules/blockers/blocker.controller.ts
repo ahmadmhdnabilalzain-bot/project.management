@@ -109,6 +109,7 @@ export class BlockerController {
       this.service.raise(tx, viewer, body),
     );
     reply.status(raised.created ? 201 : 200);
+    if (!raised.created) reply.header('idempotent-replayed', 'true');
     return raised;
   }
 

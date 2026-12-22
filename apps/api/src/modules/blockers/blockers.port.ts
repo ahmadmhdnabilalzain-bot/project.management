@@ -1,4 +1,4 @@
-import type { BlockerSourceType } from '@pm/contracts';
+import { BLOCKER_SOURCE_TYPES, type BlockerSourceType } from '@pm/contracts';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { BlockerViewer, RaiseBlocker, RaisedBlocker } from './blocker.model.js';
 
@@ -33,12 +33,19 @@ export type SourceCheck = (
 /**
  * Each module that owns a source record type registers its check at start-up. A type with no
  * check is refused, like an attachment route with no parent resolver (fail closed). GRT source
- * types stay unregistered until `grt_blockers` exists, so their titles cannot reach the WSH table.
+ * types cannot be registered until `grt_blockers` exists, so their titles cannot reach the WSH
+ * table.
  */
 export class BlockerSources {
   private readonly checks = new Map<BlockerSourceType, SourceCheck>();
 
   register(type: BlockerSourceType, check: SourceCheck): void {
+    if (BLOCKER_SOURCE_TYPES[type] === 'GRT') {
+      // A GRT subject's blocker belongs in `grt_blockers`; the WSH table would show its title.
+      throw new Error(
+        `Blocker source "${type}" is GRT: it cannot be registered before grt_blockers.`,
+      );
+    }
     if (this.checks.has(type)) {
       throw new Error(`A blocker source check for "${type}" is already registered.`);
     }

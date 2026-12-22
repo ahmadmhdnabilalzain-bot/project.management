@@ -172,22 +172,9 @@ describe('raising', () => {
     expect(rows[0]).toEqual({ history: 1, audits: 1 });
   });
 
-  it('returns the same blocker for a repeated clientId, and refuses a reused one', async () => {
-    const clientId = randomUUID();
-    const input = f.raiseInput(main, subB, { clientId });
-
-    const first = await raise(main, input);
-    const again = await raise(main, input);
-
-    expect(again).toEqual({ ...first, created: false });
-    await expect(raise(main, { ...input, neededBy: '2027-02-01' })).rejects.toMatchObject({
-      code: 'CLIENT_ID_REUSED',
-    });
-  });
-
   it('keeps one open blocker per source when twenty raises arrive together', async () => {
-    f.sources.register('rfi', () => Promise.resolve(true));
-    const source = { kind: 'meeting', refType: 'rfi', refId: randomUUID() } as const;
+    f.sources.register('snag', () => Promise.resolve(true));
+    const source = { kind: 'meeting', refType: 'snag', refId: randomUUID() } as const;
 
     const results = await Promise.all(
       Array.from({ length: 20 }, () => raise(main, f.raiseInput(main, subB, { source }))),
@@ -198,8 +185,8 @@ describe('raising', () => {
   });
 
   it('answers a hidden collision exactly like a source that cannot be seen', async () => {
-    f.sources.register('submittal', () => Promise.resolve(true));
-    const source = { kind: 'manual', refType: 'submittal', refId: randomUUID() } as const;
+    f.sources.register('permit', () => Promise.resolve(true));
+    const source = { kind: 'manual', refType: 'permit', refId: randomUUID() } as const;
     const towerUser = [role('project_manager', { locationPrefixes: [f.towerAPath] })];
     // The same key already holds a blocker in a tower this user cannot see.
     await raise(main, f.raiseInput(main, subB, { source, locationId: f.towerB }));
@@ -214,7 +201,7 @@ describe('raising', () => {
       ),
     );
     const unknown = await failureOf(
-      raise(main, f.raiseInput(main, subB, { source: { ...source, refType: 'snag' } })),
+      raise(main, f.raiseInput(main, subB, { source: { ...source, refType: 'hold_point' } })),
     );
 
     expect(hidden).toMatchObject({ status: 422, code: 'REFERENCE_INVALID' });

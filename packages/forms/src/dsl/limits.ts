@@ -25,6 +25,8 @@ export const formLimitsSchema = z.strictObject({
   maxSubmissionRows: positiveInt.default(1_000),
   /** Attachments and check photos of one submission together. */
   maxSubmissionAttachments: positiveInt.default(200),
+  /** Problems listed for one answers document. One more entry says that there are more. */
+  maxIssues: positiveInt.default(200),
   /** Default and ceiling of a text field's `maxLength`. */
   maxTextLength: positiveInt.default(10_000),
 });

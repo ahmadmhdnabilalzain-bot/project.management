@@ -96,6 +96,8 @@ export const blockers = pgTable(
     sourceRefType: text('source_ref_type'),
     sourceRefId: uuid('source_ref_id'),
     clientId: uuid('client_id'),
+    /** SHA-256 of the raise request, so a replay with other content is refused (conventions 4.5). */
+    clientFingerprint: text('client_fingerprint'),
     workflowInstanceId: uuid('workflow_instance_id'),
     ...actorColumns(),
     createdAt: instant('created_at').notNull().defaultNow(),
@@ -214,6 +216,10 @@ export const blockers = pgTable(
     check(
       'blockers_source_type_valid',
       sql`${table.sourceRefType} is null or ${inList(table.sourceRefType, BLOCKER_SOURCE_TYPE_VALUES)}`,
+    ),
+    check(
+      'blockers_client_fingerprint_valid',
+      sql`(${table.clientId} is null) = (${table.clientFingerprint} is null) and (${table.clientFingerprint} is null or ${table.clientFingerprint} ~ '^[0-9a-f]{64}$')`,
     ),
     check(
       'blockers_source_complete',

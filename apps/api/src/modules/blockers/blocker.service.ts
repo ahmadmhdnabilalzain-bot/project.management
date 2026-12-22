@@ -19,8 +19,21 @@ import type {
   ProjectMember,
   SourceKey,
 } from './blocker.repository.js';
-import { blockingAppointment, causeOf, dubaiDate, insertGuarded, newRow } from './blocker.rules.js';
-import { type BlockerVisibility, may, type Standing, standingOf } from './blocker.visibility.js';
+import {
+  blockingAppointment,
+  causeOf,
+  dubaiDate,
+  insertGuarded,
+  newRow,
+  raiseFingerprint,
+} from './blocker.rules.js';
+import {
+  type BlockerVisibility,
+  may,
+  mayAnywhere,
+  type Standing,
+  standingOf,
+} from './blocker.visibility.js';
 import { Blockers, type BlockerSources } from './blockers.port.js';
 
 const BLOCKER_SERIES = 'BLK';
@@ -64,18 +77,22 @@ export class BlockerService extends Blockers {
     viewer: BlockerViewer,
     input: RaiseBlocker,
   ): Promise<RaisedBlocker> {
-    const { standing, visibility } = await this.authorise(tx, viewer);
+    const standing = await this.requireStanding(tx, viewer);
+    // A suspended organisation writes nothing, and a replay is a retry of a write.
+    if (!standing.active) throw blockerForbidden();
+    if (!mayAnywhere(viewer, 'blocker:create')) throw blockerForbidden();
+    // Before the reference checks: a location removed since must not lose a saved blocker.
+    const replay = await this.replayed(tx, viewer, input);
+    if (replay !== null) return replay;
     await this.checkPermissionToRaise(tx, viewer, standing, input);
     this.deps.moneyGuard.checkAll({
       titleEn: input.titleEn,
       titleAr: input.titleAr,
       description: input.description,
     });
-    const replay = await this.replayed(tx, viewer, visibility, input);
-    if (replay !== null) return replay;
     this.checkNeededBy(input.neededBy);
     await this.checkSource(tx, viewer, input);
-    const converged = await this.converged(tx, viewer, visibility, input);
+    const converged = await this.converged(tx, viewer, standing, input);
     if (converged !== null) return converged;
     const parties = await this.parties(tx, viewer, input);
     return this.create(tx, viewer, input, parties);
@@ -155,10 +172,16 @@ export class BlockerService extends Blockers {
     };
   }
 
-  /** The standing and the visibility of a caller with a part in the project, else `404`. */
-  private async authorise(tx: TenantTransaction, viewer: BlockerViewer): Promise<Authorised> {
+  /** The standing of a caller with a part in the project, else `404`. */
+  private async requireStanding(tx: TenantTransaction, viewer: BlockerViewer): Promise<Standing> {
     const standing = await this.standing(tx, viewer);
     if (standing === null) throw blockerNotFound();
+    return standing;
+  }
+
+  /** The standing and the visibility of a caller with a part in the project, else `404`. */
+  private async authorise(tx: TenantTransaction, viewer: BlockerViewer): Promise<Authorised> {
+    const standing = await this.requireStanding(tx, viewer);
     return { standing, visibility: await this.visibilityFor(tx, viewer, standing) };
   }
 
@@ -168,7 +191,6 @@ export class BlockerService extends Blockers {
     standing: Standing,
     input: RaiseBlocker,
   ): Promise<void> {
-    if (!standing.active) throw blockerForbidden();
     const { repository } = this.deps;
     let path: string | null = null;
     if (input.locationId !== undefined) {
@@ -205,27 +227,23 @@ export class BlockerService extends Blockers {
     }
   }
 
-  /** A repeat of the same `clientId` returns the record it made, if the caller may see it. */
+  /**
+   * A repeat of the caller's own `clientId` returns the record it made, as id and ref only. The
+   * same id with other content is `422 CLIENT_ID_REUSED` (conventions section 4.5).
+   */
   private async replayed(
     tx: TenantTransaction,
-    viewer: BlockerViewer,
-    visibility: BlockerVisibility,
+    { principal, projectId }: BlockerViewer,
     input: RaiseBlocker,
   ): Promise<RaisedBlocker | null> {
     const { clientId } = input;
     if (clientId === undefined) return null;
     const { repository } = this.deps;
-    await repository.lock(tx, `blocker.client:${viewer.principal.tenantId}:${clientId}`);
-    const found = await repository.findByClientId(tx, viewer.projectId, visibility, clientId);
+    await repository.lock(tx, `blocker.client:${principal.tenantId}:${clientId}`);
+    const own = { projectId, orgId: principal.orgId, userId: principal.userId, clientId };
+    const found = await repository.findOwnRaise(tx, own);
     if (found === null) return null;
-    const same =
-      found.blockedOrgId === input.blockedOrgId &&
-      found.blockingOrgId === input.blockingOrgId &&
-      found.reasonCategory === input.reasonCategory &&
-      found.neededBy === input.neededBy &&
-      found.titleEn === (input.titleEn ?? null) &&
-      found.titleAr === (input.titleAr ?? null);
-    if (!same) throw clientIdReused();
+    if (found.fingerprint !== raiseFingerprint(input)) throw clientIdReused();
     return { blockerId: found.id, ref: found.ref, created: false };
   }
 
@@ -236,7 +254,7 @@ export class BlockerService extends Blockers {
   private async converged(
     tx: TenantTransaction,
     viewer: BlockerViewer,
-    visibility: BlockerVisibility,
+    standing: Standing,
     input: RaiseBlocker,
   ): Promise<RaisedBlocker | null> {
     const { refType, refId, kind } = input.source;
@@ -251,6 +269,8 @@ export class BlockerService extends Blockers {
     };
     const { repository } = this.deps;
     await repository.lock(tx, `blocker.source:${viewer.projectId}:${Object.values(key).join(':')}`);
+    // Read after the lock: the raise this one waited for may be the first at its location.
+    const visibility = await this.visibilityFor(tx, viewer, standing);
     const found = await repository.findOpenBySource(tx, viewer.projectId, visibility, key);
     if (found !== null) return { blockerId: found.id, ref: found.ref, created: false };
     if (!(await repository.sourceTaken(tx, viewer.projectId, key))) return null;

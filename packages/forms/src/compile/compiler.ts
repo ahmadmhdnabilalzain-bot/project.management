@@ -5,12 +5,19 @@ export interface FormCompilerOptions extends CompileOptions {
   readonly maxCached?: number;
 }
 
+/** A stored version of a definition with its lifecycle state (design §2.3). */
+export interface FormVersion {
+  readonly versionId: string;
+  readonly state: 'draft' | 'published' | 'retired' | 'revoked';
+  readonly definition: unknown;
+}
+
 export interface FormCompiler {
   /**
-   * The compiled form of a published version, built the first time only. Published versions
-   * are immutable (design §2.3), so the version id is the whole cache key.
+   * The compiled form of a version. A version that has left draft is immutable, so its id is
+   * the whole cache key and it is built once. A draft changes under its id: never cached.
    */
-  compile(versionId: string, definition: unknown): CompiledForm;
+  compile(version: FormVersion): CompiledForm;
 }
 
 const DEFAULT_MAX_CACHED = 200;
@@ -20,7 +27,8 @@ export function createFormCompiler(options: FormCompilerOptions = {}): FormCompi
   // A Map iterates in insertion order, so the first key is the least recently used.
   const cache = new Map<string, CompiledForm>();
   return {
-    compile(versionId, definition) {
+    compile({ versionId, state, definition }) {
+      if (state === 'draft') return compileForm(definition, options);
       const compiled = cache.get(versionId) ?? compileForm(definition, options);
       cache.delete(versionId);
       cache.set(versionId, compiled);

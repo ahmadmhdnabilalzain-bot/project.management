@@ -1,7 +1,7 @@
 import type { CompiledForm } from '../compile/compile.js';
 import type { FormField, FormSection } from '../dsl/definition.js';
 import { ANSWER_CODES } from './codes.js';
-import { answerProblem, type ValidateContext } from './field-checks.js';
+import { answerProblem, type ValidateContext, type ValidateMode } from './field-checks.js';
 import { answerIssue, type AnswerIssue } from './issue.js';
 import { resolveState, type ResolvedState } from './resolve.js';
 import { checkRules } from './rules.js';
@@ -9,7 +9,10 @@ import { pathKey } from './structure.js';
 
 export interface ValidationResult {
   readonly ok: boolean;
-  /** Canonical answers with the computed values. What was refused is left out and reported. */
+  /**
+   * Canonical answers with the computed values. Refused and hidden answers are left out,
+   * and so are signatures in `lock` mode.
+   */
   readonly values: Readonly<Record<string, unknown>>;
   readonly issues: readonly AnswerIssue[];
 }
@@ -27,7 +30,9 @@ export function validateAnswers(
     checkRules(compiled, state, context.mode);
   }
   const { issues } = state.answers;
-  return { ok: issues.length === 0, values: storedValues(compiled, state), issues };
+  const values = storedValues(compiled, state, context.mode);
+  const found = issues.report();
+  return { ok: found.length === 0, values, issues: found };
 }
 
 interface Place {
@@ -52,7 +57,7 @@ function checkSection(state: ResolvedState, section: FormSection, context: Valid
   }
   const { min } = section.repeat;
   const refused = state.answers.issues.some((found) => pathKey(found.path) === pathKey(path));
-  if (context.mode === 'submit' && !refused && rows.length < min) {
+  if (context.mode !== 'draft' && !refused && rows.length < min) {
     state.answers.issues.push(answerIssue(ANSWER_CODES.rowsTooFew, path, { limit: min }));
   }
   for (const row of rows) {
@@ -73,6 +78,7 @@ function checkField(
   place: Place,
   context: ValidateContext,
 ): void {
+  if (isLeftOut(field, context.mode)) return;
   const answer = place.answers.get(field.key);
   const { issues, rejected } = state.answers;
   if (!state.visible.has(place.id)) {
@@ -80,7 +86,7 @@ function checkField(
     return;
   }
   if (answer === undefined) {
-    const missing = context.mode === 'submit' && state.required.has(place.id);
+    const missing = context.mode !== 'draft' && state.required.has(place.id);
     if (missing && !rejected.has(pathKey(place.path))) {
       issues.push(answerIssue(ANSWER_CODES.required, place.path));
     }
@@ -90,9 +96,17 @@ function checkField(
   if (code !== undefined) issues.push(answerIssue(code, place.path));
 }
 
-/** Fields in definition order, computed values from the server. */
-function storedValues(compiled: CompiledForm, state: ResolvedState): Record<string, unknown> {
+const isLeftOut = (field: FormField, mode: ValidateMode): boolean =>
+  mode === 'lock' && field.type === 'signature';
+
+/** Fields in definition order, computed values from the server, nothing hidden. */
+function storedValues(
+  compiled: CompiledForm,
+  state: ResolvedState,
+  mode: ValidateMode,
+): Record<string, unknown> {
   const read = (field: FormField, id: string, answers: ReadonlyMap<string, unknown>) => {
+    if (!state.visible.has(id) || isLeftOut(field, mode)) return [];
     const value = field.type === 'computed' ? state.computed.get(id) : answers.get(field.key);
     return value === undefined ? [] : [[field.key, value] as const];
   };
@@ -104,6 +118,7 @@ function storedValues(compiled: CompiledForm, state: ResolvedState): Record<stri
       }
       continue;
     }
+    if (!state.visibleSections.has(section.key)) continue;
     const rows = (state.answers.rows.get(section.key) ?? []).map((row) =>
       Object.fromEntries([
         ['rowId', row.rowId],

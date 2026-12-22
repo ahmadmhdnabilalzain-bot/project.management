@@ -1567,6 +1567,137 @@ class QualityTests(unittest.TestCase):
         self.assertTrue(has(found, "REF", "closed_by"))
 
 
+class DocumentExchangeTests(unittest.TestCase):
+    def broken(self, collection: str, index: int, message: str, **change: object) -> None:
+        with self.subTest(message):
+            found = run(lambda d: d["provisional_document_exchange"][collection][index].update(change))
+            self.assertTrue(has(found, "PROV-EXCHANGE", message), message)
+
+    def missing(self, collection: str, index: int, message: str) -> None:
+        found = run(lambda d: d["provisional_document_exchange"][collection].pop(index))
+        self.assertTrue(has(found, "PROV-EXCHANGE", message), message)
+
+    def test_a_stamp_belongs_to_its_company_and_signatories(self) -> None:
+        self.broken("stamps", 0, "holds stamp:apply", signatories=["u-anouk"])
+        self.broken("stamps", 0, "company with users", company="nsc-sentinel-vision")
+        self.broken("stamps", 2, "one active stamp", purpose="submission")
+        self.broken("stamp_applications", 0, "a signatory applies", applied_by="u-anouk")
+        self.broken("stamp_applications", 0, "needs submittal:submit", applied_by="u-anouk")
+        self.broken("stamp_applications", 1, "the review stamp of the contractor company", stamp="stp-002")
+
+    def test_a_stamp_agrees_with_its_submittal(self) -> None:
+        self.broken("stamp_applications", 2, "carries the review code", outcome_letter="A")
+        self.broken("stamp_applications", 1, "forward outcome", outcome_letter="C")
+        self.broken("stamp_applications", 0, "day of submission", day=-12)
+        self.broken("stamp_applications", 0, "submittal's revision", revision=0)
+        self.broken("stamp_applications", 2, "after the submission", day=-14)
+        self.broken("stamp_applications", 2, "not in the future", day=1)
+
+    def test_a_subcontracted_submittal_needs_both_contractor_stamps(self) -> None:
+        self.missing("stamp_applications", 1, "needs a forwarding stamp")
+        self.broken("stamp_applications", 1, "the review comes after the forward", day=-11)
+
+    def test_a_transmittal_number_is_well_formed_unique_and_dated_in_order(self) -> None:
+        self.broken("transmittals", 0, "unique TMT", ref="TM-1")
+        self.broken("transmittals", 1, "unique TMT", ref="TMT-FC-0001")
+        self.broken("transmittals", 0, "numbers follow the issue date", ref="TMT-FC-0009")
+
+    def test_a_transmittal_goes_between_companies_with_users(self) -> None:
+        self.broken("transmittals", 1, "no transmittal to its own sender", to_companies=["mep-palmcool"])
+        self.broken("transmittals", 3, "not a company with users", to_companies=["nsc-sentinel-vision"])
+
+    def test_an_automatic_transmittal_has_one_trigger_and_recipient(self) -> None:
+        self.broken("transmittals", 1, "automatic transmittal for one trigger", issued_by="u-priya")
+        self.broken("transmittals", 1, "automatic transmittal for one trigger", to_companies=["lead-alder-finch", "gc-ironbark"])
+        self.broken("transmittals", 3, "with no trigger", trigger="submit")
+        self.broken("transmittals", 3, "transmittal:send", issued_by="u-anouk")
+
+    def test_a_transmittal_agrees_with_what_it_carries(self) -> None:
+        self.broken("transmittals", 0, "another revision", items=[{"record": "documents:doc-arc-rcp-210", "revision": "C"}])
+        self.broken("transmittals", 0, "published drawing", items=[{"record": "documents:doc-elv-cctv-301", "revision": "B"}])
+        self.broken("transmittals", 0, "its owner issues it", from_company="mep-palmcool")
+        self.broken("transmittals", 0, "was not yet issued", issued_day=-30)
+        self.broken("transmittals", 0, "is for_construction", purpose="for_record")
+        self.broken("transmittals", 1, "another revision", items=[{"record": "submittals:sub-007", "revision": "0"}])
+        self.broken("transmittals", 1, "between the submitting company and the reviewer", to_companies=["gc-ironbark"])
+        self.broken("transmittals", 1, "a forward is for_approval", purpose="for_record")
+        self.broken("transmittals", 2, "a return is for_information", purpose="for_record")
+        self.broken("transmittals", 2, "day of the review stamp", issued_day=-8)
+
+    def test_every_stamped_hand_off_has_its_transmittal(self) -> None:
+        self.missing("transmittals", 1, "every stamped hand-off")
+        self.missing("transmittals", 2, "every stamped hand-off")
+
+class PreSubmissionTests(unittest.TestCase):
+    def broken(self, collection: str, message: str, **change: object) -> None:
+        with self.subTest(message):
+            found = run(lambda d: d["provisional_pre_submission"][collection][0].update(change))
+            self.assertTrue(has(found, "PROV-PRESUBMIT", message))
+
+    def test_a_specification_submittal_names_an_indexed_section(self) -> None:
+        self.broken("specification_submittals", "SPEC_SECTION_UNKNOWN", section_no="99 99 99")
+        self.broken("spec_sections", "unique", section_no="09 51 00")
+
+    def test_numbers_parties_and_preparer(self) -> None:
+        self.broken("specification_submittals", "submittal numbers are unique", number="SUB-FC-MAS-016")
+        self.broken("specification_submittals", "a consultant reviews", reviewer_company="gc-ironbark")
+        self.broken("precheck_drafts", "holds submittal:create", prepared_by="u-anouk")
+
+    def test_the_draft_really_is_blocked(self) -> None:
+        def all_warn(doc: dict) -> None:
+            for row in doc["provisional_pre_submission"]["precheck_settings"]:
+                row["severity"] = "warn"
+
+        self.assertTrue(has(run(all_warn), "PROV-PRESUBMIT", "at least one blocking check"))
+        wrong = [{"check_key": "title_block_present", "result": "fail", "detail_code": "REVISION_UNEXPECTED", "run_kind": "dry_run", "run_day": -1}]
+        self.broken("precheck_drafts", "belongs to another check", results=wrong)
+
+
+class DeliveryTests(unittest.TestCase):
+    def found(self, mutate, message: str) -> None:
+        with self.subTest(message):
+            self.assertTrue(has(run(mutate), "DELIVERY", message), message)
+
+    def line(self, delivery: str, message: str, **change: object) -> None:
+        self.found(lambda d: by_id(d, "deliveries", delivery)["lines"][0].update(change), message)
+
+    def row(self, collection: str, identifier: str, message: str, **change: object) -> None:
+        self.found(lambda d: by_id(d, collection, identifier).update(change), message)
+
+    def test_a_delivery_agrees_with_its_lines(self) -> None:
+        self.row("deliveries", "dl-004", "has its note number", delivery_note_no=None)
+        self.row("deliveries", "dl-004", "sum of its lines", quantity=400)
+        self.line("dl-002", "not yet received", received_qty=1)
+        self.line("dl-001", "unknown submittal", submittal="sub-999")
+        self.line("dl-001", "has no inspection yet", mir="mir-301")
+
+    def test_a_line_state_follows_its_inspection(self) -> None:
+        self.line("dl-006", "nothing is inspected into stock", submittal=None)
+        self.line("dl-005", "material inspection that says so", mir="mir-303")
+        self.line("dl-006", "material inspection that says so", mir="wir-201")
+        self.line("dl-006", "only an approved material", submittal="sub-015")
+        self.row("inspections", "mir-303", "after receipt", scheduled_day=-9)
+
+    def test_a_balance_holds_only_what_the_lines_say(self) -> None:
+        self.row("site_stock", "bal-002", "lines in that state", awaiting_inspection=0)
+        self.row("site_stock", "bal-002", "approved material", submittal="sub-015")
+        self.row("site_stock", "bal-003", "one balance per holder", submittal="sub-012")
+        self.found(lambda d: d["site_stock"].pop(1), "has a balance")
+        self.row("site_stock", "bal-001", "sum of its ledger", on_hand=9100)
+
+    def test_the_ledger_follows_the_rules(self) -> None:
+        self.row("site_stock_ledger", "stl-001", "stock waits", day=-8)
+        self.row("site_stock_ledger", "stl-001", "accepted quantity", qty_delta=11000)
+        self.row("site_stock_ledger", "stl-002", "below zero", qty_delta=-13000)
+        self.row("site_stock_ledger", "stl-002", "not in the future", day=1)
+        self.row("site_stock_ledger", "stl-002", "unknown balance", balance="bal-999")
+        self.row("site_stock_ledger", "stl-002", "holds site_stock:issue", actor="u-dina")
+        self.row("site_stock_ledger", "stl-002", "for a package", package_ref=None)
+        self.row("site_stock_ledger", "stl-004", "a kind and a reason", reason="short")
+        self.found(lambda d: d["site_stock_ledger"].append(dict(d["site_stock_ledger"][0], id="stl-009")), "received once")
+        self.found(lambda d: d["site_stock_ledger"].pop(0), "has its receipt")
+
+
 class ResponsibilityTests(unittest.TestCase):
     def test_rows_must_match_parties_seats_and_packages(self) -> None:
         for change, message in (({"work_package": "wp-nowhere"}, "unknown wp-nowhere"), ({"seat": "pos-gc-pm"}, "is not a seat of")):

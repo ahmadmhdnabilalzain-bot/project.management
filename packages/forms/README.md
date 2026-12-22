@@ -57,10 +57,11 @@ evaluate(
 import { contentHash, createFormCompiler, describeFormError, validateAnswers } from '@pm/forms';
 
 const compiler = createFormCompiler(); // one per process
-const compiled = compiler.compile(versionId, definitionJson); // parsed once, then cached
+// Cached by version id unless the state is 'draft'.
+const compiled = compiler.compile({ versionId, state: 'published', definition });
 
 const result = validateAnswers(compiled, body.values, {
-  mode: 'submit', // or 'draft': required fields, minimum rows and counts are not enforced
+  mode: 'submit', // 'draft' enforces no minimum; 'lock' is submit without the signature fields
   notFuture: { today, latestInstant }, // the caller's clock; `null` skips the check (client only)
 });
 result.values; // canonical answers with the server's computed values
@@ -70,7 +71,7 @@ describeFormError(result.issues[0].code, 'ar', result.issues[0].params);
 contentHash(compiled, { canonicalise: canonicalizeJson, sha256Hex }); // 'sha256:…'
 ```
 
-- **Refused means absent.** An answer that fails its leaf schema is reported and left out of
+- **Refused or hidden means absent.** Such an answer is reported and left out of
   `result.values`. Use `values` only when `ok` is true.
 - **`compileForm` is not the publish gate.** It checks the schema, unique keys and expressions.
   Publishing runs `lintDefinition`, which knows the catalogues.
@@ -78,6 +79,9 @@ contentHash(compiled, { canonicalise: canonicalizeJson, sha256Hex }); // 'sha256
   server must still check that the caller may see each one.
 - **Rules** are reported by `validateAnswers`. `resolveForm` returns visibility, required flags,
   computed values and structure issues.
+- **Signatures.** No expression may read a signature field, so `lock` and `submit` cannot
+  disagree. In `lock` mode signature fields are neither asked for nor returned.
+- **Bounds.** At most `maxIssues` (200) problems are listed, then `ISSUES_TRUNCATED`.
 - **Budget.** When one pass runs out of steps, the result carries the `EXPR_BUDGET` issue and no
   judgement about fields it did not evaluate.
 - **The hash** ignores member order, written-out defaults, the order of sets, the spelling of
@@ -98,6 +102,7 @@ contentHash(compiled, { canonicalise: canonicalizeJson, sha256Hex }); // 'sha256
 | `BIDI_CONTROL`                                      | A bidirectional override or isolate character.            |
 | `ROWS_TOO_MANY`, `ROWS_TOO_FEW`, `ROW_ID_DUPLICATE` | Repeating-section rows.                                   |
 | `RULE_FAILED`                                       | A section rule; `message` is the author's bilingual text. |
+| `ISSUES_TRUNCATED`                                  | Only the first `limit` problems are listed.               |
 | `ANSWERS_TOO_LARGE`                                 | The document is over `maxAnswersBytes`.                   |
 
 ## Definition DSL
@@ -128,7 +133,7 @@ builder's bilingual text.
 | Schema and limits | `FORM_SCHEMA_INVALID`, `FORM_SCHEMA_VERSION_UNSUPPORTED`, `FORM_LIMIT_EXCEEDED`, `FORM_UNKNOWN_PROPERTY`                                                                                                                                                         |
 | Text              | `FORM_TEXT_BLANK`, `FORM_BIDI_CONTROL`, `FORM_TEXT_NOT_NFC`, `FORM_TEXT_CONTROL_CHARACTER`, `FORM_TEXT_MALFORMED`                                                                                                                                                |
 | Keys and lineage  | `FORM_KEY_DUPLICATE`, `FORM_KEY_RESERVED`, `FORM_OPTION_KEY_DUPLICATE`, `FORM_LINEAGE_TYPE_CHANGED`, `FORM_LINEAGE_OPTION_REMOVED`, `FORM_LINEAGE_KEY_MISMATCH`                                                                                                  |
-| Expressions       | `FORM_EXPRESSION_INVALID` (with `params.exprCode`), `FORM_EXPRESSION_NOT_BOOLEAN`, `FORM_COMPUTED_TYPE_MISMATCH`, `FORM_COMPUTED_CYCLE`                                                                                                                          |
+| Expressions       | `FORM_EXPRESSION_INVALID` (with `params.exprCode`), `FORM_EXPRESSION_NOT_BOOLEAN`, `FORM_COMPUTED_TYPE_MISMATCH`, `FORM_COMPUTED_CYCLE`, `FORM_EXPRESSION_READS_SIGNATURE`                                                                                       |
 | Wiring            | `FORM_BIND_HOST_UNKNOWN`, `FORM_AUDIENCE_PARTY_UNKNOWN`, `FORM_FACT_UNKNOWN`, `FORM_FACT_TYPE`, `FORM_FACT_MISMATCH`, `FORM_FACT_DUPLICATE`, `FORM_SIGNER_PERMISSION_UNKNOWN`, `FORM_WORKFLOW_TEMPLATE_UNKNOWN`                                                  |
 | Fields            | `FORM_SIGNATURE_TYPED_REQUIRED`, `FORM_SENSITIVITY_NOT_ALLOWED`, `FORM_COMPUTED_DISABLED`, `FORM_PRIMARY_LOCATION_MULTIPLE`, `FORM_GEOTAG_REQUIRES_IMAGE`, `FORM_REQUIRED_CONFLICT`, `FORM_UNIT_UNKNOWN`, `FORM_BOUNDS_INVALID`, `FORM_REPEAT_ROW_LABEL_UNKNOWN` |
 | Commercial scope  | `FORM_MONEY_UNIT`, `FORM_MONEY_NAMED_FIELD`                                                                                                                                                                                                                      |
