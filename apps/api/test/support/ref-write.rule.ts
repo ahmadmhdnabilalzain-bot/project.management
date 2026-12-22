@@ -13,22 +13,33 @@ export interface RefWrite {
   readonly text: string;
 }
 
+/** The expression inside any parentheses, casts and `!`, which change no value. */
+function unwrap(node: ts.Expression): ts.Expression {
+  return ts.isParenthesizedExpression(node) ||
+    ts.isNonNullExpression(node) ||
+    ts.isAsExpression(node) ||
+    ts.isSatisfiesExpression(node)
+    ? unwrap(node.expression)
+    : node;
+}
+
+/** True when a key written as an expression spells `ref`, as in `['ref']` or `[('ref')]`. */
+function spellsRef(key: ts.Expression): boolean {
+  const value = unwrap(key);
+  return ts.isStringLiteralLike(value) && value.text === PROPERTY;
+}
+
 /** The property name, when the source spells it out: `ref`, `'ref'` or `['ref']`. */
 function nameOf(name: ts.PropertyName): string | undefined {
   if (ts.isIdentifier(name) || ts.isStringLiteralLike(name)) return name.text;
-  if (ts.isComputedPropertyName(name) && ts.isStringLiteralLike(name.expression)) {
-    return name.expression.text;
-  }
+  if (ts.isComputedPropertyName(name) && spellsRef(name.expression)) return PROPERTY;
   return undefined;
 }
 
 /** True when assigning to `target` writes a `ref`, directly or through a destructuring pattern. */
 function targetsRef(target: ts.Node): boolean {
   if (ts.isPropertyAccessExpression(target)) return target.name.text === PROPERTY;
-  if (ts.isElementAccessExpression(target)) {
-    const key = target.argumentExpression;
-    return ts.isStringLiteralLike(key) && key.text === PROPERTY;
-  }
+  if (ts.isElementAccessExpression(target)) return spellsRef(target.argumentExpression);
   if (
     ts.isParenthesizedExpression(target) ||
     ts.isNonNullExpression(target) ||
@@ -54,6 +65,10 @@ const isStep = (kind: ts.SyntaxKind): boolean =>
 /** True when `node` itself puts a value into a property called `ref`. */
 function writesRef(node: ts.Node): boolean {
   if (ts.isShorthandPropertyAssignment(node)) return node.name.text === PROPERTY;
+  // `constructor(public ref: string)` declares the property and writes the argument to it.
+  if (ts.isParameter(node) && ts.isParameterPropertyDeclaration(node, node.parent)) {
+    return ts.isIdentifier(node.name) && node.name.text === PROPERTY;
+  }
   if (ts.isPropertyAssignment(node)) return nameOf(node.name) === PROPERTY;
   if (ts.isPropertyDeclaration(node)) {
     return node.initializer !== undefined && nameOf(node.name) === PROPERTY;
