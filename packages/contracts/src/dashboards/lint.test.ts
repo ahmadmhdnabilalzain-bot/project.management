@@ -235,6 +235,10 @@ describe('lintWidgetCatalogue', () => {
       'allRecords',
       'all',
       'denominator',
+      'grandtotal',
+      'overalltotal',
+      'projecttotal',
+      'totalrfis',
     ])('rejects_the_unscoped_total_field_%s', (name) => {
       const resultSchema = z.strictObject({ [name]: s1(z.number().int()) });
       expect(codes([base({ resultSchema })])).toEqual(['RESULT_UNSCOPED_TOTAL']);
