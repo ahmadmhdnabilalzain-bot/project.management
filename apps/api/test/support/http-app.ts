@@ -14,6 +14,8 @@ import { SESSION_STORE } from '../../src/modules/auth-session/ports/session-stor
 import type { PrincipalRequest } from '../../src/platform/authz/request-principal.js';
 import { Database } from '../../src/platform/database/database.js';
 import { InstallationMonitor } from '../../src/platform/installation/index.js';
+import { VirusScanner } from '../../src/modules/attachments/scan/virus-scanner.js';
+import { ScriptedScanner } from './attachments-fixtures.js';
 import { throwawayEscrowKeyFile } from './escrow-key.js';
 import { TEST_INSTALLATION } from './installation-identity.js';
 
@@ -82,7 +84,10 @@ export async function startApp(options: {
   };
   let builder = Test.createTestingModule({ imports: [AppModule.register(config)] })
     .overrideProvider(Database)
-    .useValue(databaseStub);
+    .useValue(databaseStub)
+    // No real scanner runs here, so a production profile refuses to start without a double.
+    .overrideProvider(VirusScanner)
+    .useValue(new ScriptedScanner());
   if (options.auth === true || options.nodeEnv === 'production') {
     builder = builder
       .overrideProvider(SESSION_STORE)

@@ -1,7 +1,7 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/bootstrap/create-app.js';
 import { loadConfig } from '../src/config/index.js';
 import { generateEscrowKeys } from '../src/platform/crypto/escrow.js';
@@ -19,6 +19,11 @@ import { type OpenBaoFixture, startOpenBao } from './support/openbao.js';
  * The API starts in the production profile, with every production check in force, using the key
  * store for session keys and person data keys (what a client installation needs).
  */
+
+vi.mock(
+  '../src/modules/attachments/scan/create-virus-scanner.js',
+  () => import('./support/scanner-factory-stub.js'),
+);
 
 /** Test-only, replacing the development password that production refuses. */
 const DB_PASSWORD = 'throwaway-test-only';
