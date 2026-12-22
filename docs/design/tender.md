@@ -73,6 +73,16 @@ Guards:
 
 **Opening move.** A project that joins when work is already under way goes from `appointment` straight to its stage, once, as its first transition, with a reason and an audit event, by whoever may advance stages. Nothing returns to `appointment`, so the database allows it only as the first move.
 
+**Opening after G1.** A project that joins under way must not get stuck because its consultant accepted first. The opening move is also allowed from `design` when the only history row is the G1 move itself (`guard_met`, `appointment` to `design`, evidence of kind `participant`). It goes forward only, once, with a reason. The database guard holds the same rule.
+
+**Consultant host (L-043).** The developer side opens and marks early works. Where the host is the lead consultant and no developer on the project has a login, the host's lead consultant does both. All of these must hold, read in the same transaction as the write:
+
+1. The project's host participant (`participant.is_host`, at most one per project, set when the project is created and never changed) has the type `lead_consultant` and is `active`.
+2. The caller acts for that participant's organisation, as `lead_consultant`, with the role `lead_consultant_design_manager`.
+3. No participant of class `developer` on the project has `access_mode = 'user'` and a status other than `removed`.
+
+No other consultant may, and a project without a host mark gives no consultant anything. `reopen` is unchanged.
+
 A project can go **back** one step only through `POST .../stage/reopen` with a reason, a permission and an audit entry:
 
 - `tender` to `design`, only when **no `main_contract` or `mep_contract` tender is `awarded`** and no tender is `issued` (the owner cancels the open tenders and the consultant revises the design).
