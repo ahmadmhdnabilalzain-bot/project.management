@@ -677,7 +677,8 @@ production estimate in ADR-0009 is a separate, much larger figure.
 
 **Events are not delivered in the demo yet.** The Blueprint runs no relay or
 worker, so event rows wait in PostgreSQL; turning delivery on takes one more Render
-service running `node dist/worker.js --with-relay`, which needs the owner's approval
+service running `node dist/worker.js --with-relay` (with `DATABASE_MIGRATION_URL`
+unset in its start command, as for the API), which needs the owner's approval
 first and was listed at **7** per month for 512 MB on <https://render.com/pricing>,
 read **2026-12-21**.
 
