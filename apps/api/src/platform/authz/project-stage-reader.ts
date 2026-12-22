@@ -1,5 +1,6 @@
 import type { ProjectStage } from '@pm/policy';
 import { and, eq, sql } from 'drizzle-orm';
+import type { TenantTransaction } from '../database/tenant-transaction.js';
 import type { Database } from '../database/database.js';
 import { projectEarlyWorks } from '../database/schema/project-early-works.js';
 import { projects } from '../database/schema/projects.js';
@@ -24,21 +25,27 @@ export interface ProjectStageReader {
   stateOf(scope: StageScope): Promise<ProjectStageState | undefined>;
 }
 
+/** `tx` is scoped to the project. */
+export async function readProjectStage(
+  tx: TenantTransaction,
+  scope: StageScope,
+): Promise<ProjectStageState | undefined> {
+  const [project] = await tx
+    .select({
+      stage: projects.stage,
+      earlyWorks: sql<boolean>`exists (select 1 from ${projectEarlyWorks}
+        where ${projectEarlyWorks.tenantId} = ${projects.tenantId}
+          and ${projectEarlyWorks.projectId} = ${projects.id})`,
+    })
+    .from(projects)
+    .where(and(eq(projects.tenantId, scope.tenantId), eq(projects.id, scope.projectId)));
+  return project;
+}
+
 export class DatabaseProjectStageReader implements ProjectStageReader {
   constructor(private readonly database: Pick<Database, 'withScope'>) {}
 
   async stateOf(scope: StageScope): Promise<ProjectStageState | undefined> {
-    const [project] = await this.database.withScope(scope, (tx) =>
-      tx
-        .select({
-          stage: projects.stage,
-          earlyWorks: sql<boolean>`exists (select 1 from ${projectEarlyWorks}
-            where ${projectEarlyWorks.tenantId} = ${projects.tenantId}
-              and ${projectEarlyWorks.projectId} = ${projects.id})`,
-        })
-        .from(projects)
-        .where(and(eq(projects.tenantId, scope.tenantId), eq(projects.id, scope.projectId))),
-    );
-    return project;
+    return this.database.withScope(scope, (tx) => readProjectStage(tx, scope));
   }
 }
