@@ -36,6 +36,8 @@ export interface InstanceRef {
 export interface InstanceLink extends InstanceRef {
   readonly status: WorkflowState['status'];
   readonly previousInstanceId: string | null;
+  readonly templateKey: string;
+  readonly submitterIds: readonly string[];
 }
 
 export interface LoadedInstance {
@@ -109,7 +111,8 @@ export class InstanceRepository {
     recordId: string,
   ): Promise<readonly InstanceLink[]> {
     const result = await tx.execute<Row>(sql`
-      select instance_class, id, contract_id, record_type, record_id, status, previous_instance_id
+      select instance_class, id, contract_id, record_type, record_id, status, previous_instance_id,
+             template_key, submitter_ids
         from workflow_instance_all
        where record_type = ${recordType} and record_id = ${recordId}
     `);
@@ -236,6 +239,7 @@ export class InstanceRepository {
       close_reason_code: state.closeReasonCode,
       submitter_id: state.submitterId,
       submitter_organisation_id: state.submitterOrganisationId,
+      submitter_ids: jsonb(state.submitterIds),
       facts_public: jsonb(state.factsPublic),
       plan: jsonb(state.plan),
       extra_constraints: jsonb(state.extraConstraints),
@@ -334,6 +338,7 @@ export class InstanceRepository {
           close_reason_code: after.closeReasonCode,
           submitter_id: after.submitterId,
           submitter_organisation_id: after.submitterOrganisationId,
+          submitter_ids: jsonb(after.submitterIds),
           facts_public: jsonb(after.factsPublic),
           plan: jsonb(after.plan),
           extra_constraints: jsonb(after.extraConstraints),

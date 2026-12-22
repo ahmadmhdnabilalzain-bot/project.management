@@ -89,12 +89,9 @@ export class WorkflowEngineService {
         'A commercial block is accepted only for a record of class CON (R7): amounts never sit on a WSH or GRT instance.',
       );
     }
-    await assertFollows(tx, this.options.instances, command, key);
-    const template = await this.options.templates.load(
-      tx,
-      command.templateKey,
-      command.templateVersion,
-    );
+    const previous = await assertFollows(tx, this.options.instances, command, key);
+    // Always the current published version: a caller cannot pick an older, weaker one.
+    const template = await this.options.templates.load(tx, command.templateKey);
     const now = this.clock.now();
     const deps = engineDeps(tx, now, this.options, this.newId);
     const tenantId = await boundSetting(tx, 'app.tenant_id');
@@ -110,6 +107,8 @@ export class WorkflowEngineService {
         templateVersion: template.version,
         submitterId: (command.submitter ?? command.actor).userId,
         submitterOrganisationId: (command.submitter ?? command.actor).organisationId,
+        actingId: command.actor.userId,
+        priorSubmitterIds: previous?.submitterIds,
         factsPublic: command.factsPublic,
         commercial: command.commercial,
         extraConstraints: command.extraConstraints,
@@ -139,6 +138,7 @@ export class WorkflowEngineService {
         {
           stepId: command.stepId,
           actorId: command.actor.userId,
+          actorOrganisationId: command.actor.organisationId,
           outcome: command.outcome,
           signatureEventId: command.signatureEventId,
           expectedStepRowVersion: command.expectedStepRowVersion,
@@ -151,17 +151,13 @@ export class WorkflowEngineService {
 
   async recall(tx: TenantTransaction, command: InstanceCommand): Promise<WorkflowSnapshot> {
     return this.mutate(tx, command, 'workflow.recall', (loaded, template, deps) =>
-      Promise.resolve(
-        recallWorkflow(loaded.state, template.definition, command.actor.userId, deps),
-      ),
+      Promise.resolve(recallWorkflow(loaded.state, template.definition, command.actor, deps)),
     );
   }
 
   async withdraw(tx: TenantTransaction, command: InstanceCommand): Promise<WorkflowSnapshot> {
     return this.mutate(tx, command, 'workflow.withdraw', (loaded, template, deps) =>
-      Promise.resolve(
-        withdrawReturned(loaded.state, template.definition, command.actor.userId, deps),
-      ),
+      Promise.resolve(withdrawReturned(loaded.state, template.definition, command.actor, deps)),
     );
   }
 
