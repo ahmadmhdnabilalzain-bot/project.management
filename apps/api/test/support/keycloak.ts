@@ -1,11 +1,20 @@
 import { randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { GenericContainer, type StartedTestContainer, Wait } from 'testcontainers';
 
-/** Keep in step with infra/docker/docker-compose.yml. */
-const KEYCLOAK_IMAGE =
-  'quay.io/keycloak/keycloak:26.8.4@sha256:787cf57bff6f1b363a17e15bb87e08b9807159c67c22dc643cf794b740157504';
+const COMPOSE_FILE = new URL('../../../../infra/docker/docker-compose.yml', import.meta.url);
+
+/** The tests start what the dev stack pins, so there is one definition to upgrade. */
+function devStackKeycloak(): string {
+  const reference = /^\s*image:\s*(\S*keycloak\S+)$/m.exec(readFileSync(COMPOSE_FILE, 'utf8'))?.[1];
+  if (reference === undefined) {
+    throw new Error('The compose file pins no Keycloak image');
+  }
+  return reference;
+}
+
 const PORT = 8080;
 export const REDIRECT_URI = 'https://app.example.test/api/auth/callback';
 export const CLIENT_ID = 'pm-web';
@@ -106,7 +115,7 @@ export async function startKeycloak(): Promise<KeycloakFixture> {
   const password = randomBytes(18).toString('base64url');
   const adminPassword = randomBytes(18).toString('base64url');
   const receiver = await logoutReceiver();
-  const container: StartedTestContainer = await new GenericContainer(KEYCLOAK_IMAGE)
+  const container: StartedTestContainer = await new GenericContainer(devStackKeycloak())
     .withCommand(['start-dev', '--import-realm'])
     .withEnvironment({
       KC_BOOTSTRAP_ADMIN_USERNAME: 'admin',
