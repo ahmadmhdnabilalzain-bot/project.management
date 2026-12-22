@@ -8,6 +8,8 @@
 - **Ledger:** L-016 (one tool for the whole site), L-039 (money stays with the contract parties), L-041 (the role dashboard shows deliveries and site inventory), L-042 (scope ends at handover), L-050 (approved samples), L-052 (R1 sign-off).
 - **Not covered:** purchase orders, shipments, goods received notes with 3-way match, valuation, landed cost, stock transfers between projects, wastage and the material issue note as a priced document. They stay in R3 (spec 06). Section 9.2 gives the migration path.
 
+**Record-only subcontractors (L-061, RULINGS §14).** Subcontractors and suppliers have no user. Wherever this document has a subcontractor or supplier, or one of their roles or personas, sign in, act, read or be notified, the main contractor does it instead and names that organisation on the record. Nothing is sent to it. This paragraph prevails over the text below.
+
 ## 1. Scope and decisions
 
 ### 1.1 What this design settles

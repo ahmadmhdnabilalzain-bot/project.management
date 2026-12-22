@@ -457,3 +457,23 @@ Facts this ADR relies on, and how far they were verified in this session:
 | Licences of Matrix Synapse, Rocket.Chat, Mattermost, Zulip, `expo-sqlite` | Not checked | **UNVERIFIED**. Nothing in the decision depends on them: the chosen option adds no dependency |
 | Render and OpenShift WebSocket and SSE support | Not checked against provider documentation | **UNVERIFIED**. The decision avoids needing WebSocket support |
 | Retention default of 10 years after closure; PDPL and electronic-evidence rules | Spec 01 section 7 note and section 13 | Product default, **not** a statement of law, UNVERIFIED |
+
+## Amendment 1 — 2026-12-21: who may start a conversation (L-055 j, L-061)
+
+- **Status:** Proposed, with the rest of this record.
+- **Why:** the owner has answered open question j (CH-Q1). The decision text above is kept as written. Where it differs from this amendment, this amendment applies.
+- **Rule** (RULINGS §8): the policy service function `canStartConversation(initiator, recipients, project)` decides every new direct message and every change of group membership.
+
+| Case | Result |
+| --- | --- |
+| The conversation includes a user of the client side, and the initiator is a member of a consultant party (lead, supervision, PMC, cost consultant or an invited design sub-consultant) | Allowed |
+| The initiator is on the client side | Allowed, to any recipient |
+| Anyone else starts a conversation that includes a user of the client side, or adds one to a group | Refused |
+| A reply in a conversation the sender is already in | Allowed |
+| Every other pair | Allowed |
+
+- "Client side" means an owner, investor or developer party, and the host when the host is the client side.
+- The user interface never offers a recipient that the check refuses. A refused request returns `403 CHAT_PARTY_NOT_REACHABLE`.
+- This replaces, for starting a conversation, the reach profile and link table of D4 (rules 1, 5 and 6). The other D4 conditions (membership, record-only parties, blocks, restrictions, permissions, fail closed) stay.
+- **Subcontractors and suppliers have no user** (L-061). They are never a sender or a recipient, so the contract reach flags of D4 rule 6 and the subcontract channels have no subcontractor member. The main contractor speaks for them.
+- **Test:** every pair of party classes, in both directions, for a new direct message and for adding a member to a group.
