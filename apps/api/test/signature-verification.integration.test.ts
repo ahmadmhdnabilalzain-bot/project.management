@@ -71,7 +71,7 @@ async function chained(userId: string = IDS.userReviewer) {
   const recordId = randomUUID();
   await grant(postgres, 'submittal', recordId, IDS.orgConsultant);
   await grant(postgres, 'submittal', recordId, IDS.orgContractor);
-  const hmac = await harness.database.withTenant(IDS.tenantA, (tx) => keys.forSubject(tx, userId));
+  const hmac = await inScope(harness, actor.reviewer, (tx) => keys.forSubject(tx, userId));
   const sign = async (options: Partial<EvidenceOptions>) => {
     const evidence = await buildEvidence({
       key,
@@ -217,13 +217,13 @@ describe('verifying a stored signature', () => {
 
   it('keeps the column checks after the data key is rotated', async () => {
     const own = await chained(IDS.userAuthor);
-    await harness.database.withTenant(IDS.tenantA, (tx) => keys.rotate(tx, IDS.userAuthor));
+    await inScope(harness, actor.reviewer, (tx) => keys.rotate(tx, IDS.userAuthor));
     await expect(verify(own.id)).resolves.toMatchObject({ verdict: 'valid', findings: [] });
   });
 
   it('stays valid after the signer is erased, and says that the details are gone', async () => {
     const own = await chained(IDS.userClient);
-    await harness.database.withTenant(IDS.tenantA, (tx) => keys.destroy(tx, IDS.userClient));
+    await inScope(harness, actor.reviewer, (tx) => keys.destroy(tx, IDS.userClient));
     await expect(verify(own.id)).resolves.toMatchObject({
       verdict: 'valid',
       findings: [{ code: 'PRIVATE_DETAILS_ERASED', severity: 'informational' }],
