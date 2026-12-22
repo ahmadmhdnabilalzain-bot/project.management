@@ -4,7 +4,7 @@ Installs the project-management platform on Kubernetes or OpenShift: the API, th
 
 ## What the chart does not install
 
-Every backing service is **external** and provided by the client. There are no PostgreSQL, Keycloak, Valkey or object-store sub-charts, on purpose: each client has its own operations rules, and a database inside a release is a data-loss risk.
+Every backing service is **external** and provided by the client, except the key store, which the chart can also run (see [Key store](#key-store)). There are no PostgreSQL, Keycloak, Valkey or object-store sub-charts, on purpose: each client has its own operations rules, and a database inside a release is a data-loss risk.
 
 | Service | Requirement |
 | --- | --- |
@@ -62,7 +62,9 @@ Create these in the release namespace before installing. The chart only referenc
 | `oidc.clientSecretRef` | `OIDC_CLIENT_SECRET` | API |
 | `valkey.urlSecretRef` | `VALKEY_URL` | API, relay, worker |
 | `session.valkeyUrlSecretRef` | `SESSION_VALKEY_URL` (a separate Valkey; `session.valkeyMaxmemoryPolicy` must stay `noeviction`, the schema refuses any other value, and the API checks it at startup) | API |
-| `session.keyEncryptionKeySecretRef` | `SESSION_LOCAL_KEK` (base64 of 32 random bytes) | API |
+| `keyStore.caSecretRef` | `ca.crt` | API, as a file |
+| `keyStore.sessionTokenSecretRef` | `token` (policy `pm-sessions`) | API, as a file |
+| `keyStore.dataTokenSecretRef` | `token` (policy `pm-person-data`) | API, as a file |
 | `session.ipPepperSecretRef` | `AUTH_IP_PEPPER` (16 or more characters) | API |
 | `smtp.authSecretRef` | `SMTP_USERNAME`, `SMTP_PASSWORD` | API |
 | `attendance.sealingKey.secretRef` (optional) | `ATTENDANCE_DEVICE_SECRET_SEALING_KEY` | API |
@@ -88,9 +90,16 @@ Each process removes its own passwords and keys from its logs by value (RULINGS 
 
 The image's Docker `HEALTHCHECK` probes the API. Kubernetes ignores it and the chart probes the relay and the worker on their own health ports; a plain Docker host would have to override it for those two.
 
-## Production installs cannot start yet
+## Key store
 
-The API refuses `SESSION_KEY_PROVIDER=local` in the production profile (ADR-0011 provider requirement 4), and the only key provider that exists is `local`. Until the managed key adapter (KMS or Vault Transit port) ships in the next slice of the auth-session module, a production install **cannot start**. This is the intended fail-closed behaviour, not a defect: the chart does not set a provider, so a production release stops at startup with an error that names ADR-0011.
+The master keys live in an OpenBao store, never in the release's variables. Choose one:
+
+- **Own component** (`keyStore.deploy.enabled: true`): one pod with its own volume. Set `keyStore.deploy.tlsSecretName`; on plain Kubernetes (not OpenShift) also `keyStore.deploy.podSecurityContext: {runAsUser: 100, runAsGroup: 1000, fsGroup: 1000}`.
+- **Existing store**: set `keyStore.url`.
+
+The three token and CA Secrets can only be made once the store is initialised, so install first, then follow [the key store runbook](../../key-store/README.md): the API pods wait for the Secrets, and report not ready while the store is sealed. `helm uninstall` keeps the store's volume claim; deleting that claim destroys the keys.
+
+> **Not yet for real data.** The escrowed key set of ADR-0019 D5.2, the canary and the rotation audit events are not built.
 
 ## Install
 
@@ -98,7 +107,7 @@ The API refuses `SESSION_KEY_PROVIDER=local` in the production profile (ADR-0011
 helm install pm ./infra/helm/pm-platform -n pm --create-namespace -f my-values.yaml
 ```
 
-`my-values.yaml` must set the images, the five external services, `session.publicOrigin` and the exposure (`ingress` or `route`). The chart validates it against `values.schema.json`: an unknown key, a missing endpoint, a non-`https` issuer or an ingress without a host stops the install with a message. `helm install` without values fails by design.
+`my-values.yaml` must set the images, the five external services, the key store, `session.publicOrigin` and the exposure (`ingress` or `route`). The chart validates it against `values.schema.json`: an unknown key, a missing endpoint, a non-`https` issuer or an ingress without a host stops the install with a message. `helm install` without values fails by design.
 
 What happens, in order:
 
@@ -108,7 +117,7 @@ What happens, in order:
 
 ## Security posture
 
-- **OpenShift `restricted-v2`.** Every pod sets `runAsNonRoot`, `allowPrivilegeEscalation: false`, `capabilities.drop: [ALL]`, `seccompProfile: RuntimeDefault` and `readOnlyRootFilesystem: true`. No `runAsUser`, `runAsGroup` or `fsGroup` is set: OpenShift assigns a UID from the namespace range with group 0. The images carry numeric users (1000 and 10001) so plain Kubernetes can also verify `runAsNonRoot`. Writable paths are an `emptyDir` on `/tmp` only.
+- **OpenShift `restricted-v2`.** Every pod sets `runAsNonRoot`, `allowPrivilegeEscalation: false`, `capabilities.drop: [ALL]`, `seccompProfile: RuntimeDefault` and `readOnlyRootFilesystem: true`. No `runAsUser`, `runAsGroup` or `fsGroup` is set: OpenShift assigns a UID from the namespace range with group 0. The images carry numeric users (1000 and 10001) so plain Kubernetes can also verify `runAsNonRoot`. Writable paths are an `emptyDir` on `/tmp` only; the key store, when the chart runs it, also writes its own volume. The only Secret volumes are the key store's: its certificate, and the API's three files.
 - **No token.** `automountServiceAccountToken: false` on every ServiceAccount and pod.
 - **Network.** Default-deny for the namespace plus explicit allows. Ingress controller to web, web to API, API to DNS and to the external services on the listed ports. Set `networkPolicy.egress.externalCidrs` to the client's real subnets (required). On first install the policies do not exist yet when the migration hook runs, so that one Job is unrestricted once.
 - **Forwarded headers.** `config.trustProxyHops` is 2 (ingress or router, then the Caddy edge). Do not publish the API Service by hand: a direct client could forge `X-Forwarded-For`.

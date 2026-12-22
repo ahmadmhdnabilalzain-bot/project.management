@@ -26,6 +26,8 @@ export interface PostgresFixture {
   urlFor(role: DevRole): string;
   /** Container superuser: provisioning and fixtures. Superusers bypass RLS even when it is forced. */
   readonly adminPool: pg.Pool;
+  /** Runs a client program (pg_dump, pg_restore) inside the database's container. */
+  run(command: string[]): Promise<void>;
   stop(): Promise<void>;
 }
 
@@ -70,6 +72,14 @@ export async function startPostgres(): Promise<PostgresFixture> {
   return {
     urlFor,
     adminPool,
+    run: async (command) => {
+      const { exitCode, output } = await container.exec(command, {
+        env: { PGUSER: container.getUsername() },
+      });
+      if (exitCode !== 0) {
+        throw new Error(`${String(command[0])} failed: ${output}`);
+      }
+    },
     stop: async () => {
       shutdown.beginShutdown();
       await adminPool.end();
