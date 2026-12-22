@@ -289,7 +289,7 @@ describe('who can write the grant store', () => {
     ).rejects.toMatchObject(sqlState('42501'));
   });
 
-  it('lets every party of the project read the grant rows (class WSH), and nobody of another project', async () => {
+  it('lets every party taking part read the grant rows (class WSH), and nobody of another project', async () => {
     const record = newId();
     await fixture.createNote(IDS.contractor, record);
     await grantAs(IDS.contractor, record, IDS.consultant, 'reviewer');

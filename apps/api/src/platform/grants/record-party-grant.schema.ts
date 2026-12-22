@@ -10,7 +10,7 @@ import {
   timestamp,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { currentProjectId } from '../database/schema/current-scope.js';
+import { currentPartyOrgId, currentProjectId } from '../database/schema/current-scope.js';
 import { currentTenantId } from '../database/schema/current-tenant.js';
 import { organisations } from '../database/schema/organisations.js';
 import { projects } from '../database/schema/projects.js';
@@ -20,8 +20,8 @@ import { APP_ROLE, GRANT_DEFINER_ROLE, GRANT_ROLES } from './grant-roles.js';
 /**
  * Which organisation may see which record of a GRT table (ADR-0005 Amendment 2, section 4).
  *
- * The table is class WSH: every party of the project can read the rows, because a grant is access
- * metadata and holds no record content. `pm_app` holds SELECT only. Rows are written only by the
+ * The table is class WSH: every party that takes part in the project (active or suspended, with a
+ * login) can read the rows, because a grant is access metadata and holds no record content. `pm_app` holds SELECT only. Rows are written only by the
  * SECURITY DEFINER functions `pm_grants.grant_record_access` and `pm_grants.revoke_record_access`,
  * which run as the NOLOGIN role `pm_grant_definer`. That role does not own this table, so the
  * three definer policies below (one per command, tenant and project only) bind it.
@@ -87,6 +87,13 @@ export const recordPartyGrant = pgTable(
         to: APP_ROLE,
         using: scope,
         withCheck: scope,
+      }),
+      // Only a party that takes part reads grants, and so reads any GRT record (see the P-GRT draft).
+      pgPolicy('grant_live_reader', {
+        as: 'restrictive',
+        for: 'select',
+        to: APP_ROLE,
+        using: sql`exists (select 1 from participants p where p.tenant_id = ${currentTenantId} and p.project_id = ${currentProjectId} and p.organisation_id = ${currentPartyOrgId} and p.status in ('active', 'suspended') and p.access_mode = 'user' and p.deleted_at is null)`,
       }),
       pgPolicy('grant_definer_select', {
         for: 'select',

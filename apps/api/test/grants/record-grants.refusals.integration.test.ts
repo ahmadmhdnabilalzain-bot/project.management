@@ -141,6 +141,7 @@ describe('a caller that no longer takes part (GR014)', () => {
   }
 
   it.each([
+    ['invited', `status = 'invited'`],
     ['suspended', `status = 'suspended'`],
     ['removed', `status = 'removed'`],
     ['soft-deleted', `deleted_at = now()`],

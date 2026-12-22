@@ -226,6 +226,13 @@ export async function grant(
      values ($1, $2, 'Workflow test organisation', '{main_contractor}') on conflict (id) do nothing`,
     [orgId, IDS.tenantA],
   );
+  // A grant is read only by an organisation that takes part in the project, which grant_record_access
+  // also requires of every grantee.
+  await postgres.adminPool.query(
+    `insert into participants (tenant_id, project_id, organisation_id, party_type, status)
+     values ($1, $2, $3, 'main_contractor', 'active') on conflict do nothing`,
+    [IDS.tenantA, projectId, orgId],
+  );
   await postgres.adminPool.query(
     `insert into record_party_grant (tenant_id, project_id, record_type, record_id, org_id, grant_role, granted_by_org_id)
      values ($1, $2, $3, $4, $5, 'reviewer', $5)`,

@@ -188,6 +188,38 @@ describe('GRT: visible to organisations holding a grant on the record', () => {
     }
   });
 
+  it('hides the instance, its steps, decisions and grants from an organisation removed from the project', async () => {
+    const tables = [
+      'grt_workflow_instance',
+      'grt_workflow_step',
+      'grt_workflow_decision',
+      'record_party_grant',
+    ];
+    const seen = () =>
+      Promise.all(
+        tables.map(async (table) => {
+          const result = await harness.database.withScope(scopeFor(actor.reviewer), (tx) =>
+            tx.execute(sql`select 1 from ${sql.identifier(table)}`),
+          );
+          return result.rows.length;
+        }),
+      );
+    const setStatus = (status: string) =>
+      postgres.adminPool.query(`update participants set status = $1 where organisation_id = $2`, [
+        status,
+        IDS.orgConsultant,
+      ]);
+    for (const count of await seen()) {
+      expect(count).toBeGreaterThan(0);
+    }
+    await setStatus('removed');
+    try {
+      expect(await seen()).toEqual([0, 0, 0, 0]);
+    } finally {
+      await setStatus('active');
+    }
+  });
+
   it.each(['grt_workflow_instance', 'grt_workflow_step', 'grt_workflow_decision'])(
     'mutation: replacing the grt_record_grant predicate with true on %s makes the client see the row',
     async (table) => {

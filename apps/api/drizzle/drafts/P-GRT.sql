@@ -24,13 +24,13 @@
 -- role, GR008 the last originator cannot be removed, GR009 a record committed without an originator
 -- grant, GR010 a GRT record's identity changed, GR011 a record id reused while grants remain,
 -- GR012 grantee is record-only (L-061: no login, so a grant would be read by nobody), GR013 the
--- transaction is not READ COMMITTED, GR014 the calling organisation has no live login participation.
+-- transaction is not READ COMMITTED, GR014 the calling organisation has no active participation with a login.
 -- READ COMMITTED is required: under a stricter level the snapshot taken before the advisory lock hides
 -- a concurrent revoke, so two originators could revoke each other and leave the record without one.
 -- Data: the provisional table has no writer outside tests (pm_app holds SELECT only), so it is empty.
 -- If a row exists, ADD COLUMN ... NOT NULL fails and the whole migration rolls back.
 -- Rollback/restore: before any grant exists, drop the functions in pm_grants and
--- public.grt_declare_table, drop the participants policy grant_definer_select, and restore the
+-- public.grt_declare_table, drop the policies grant_live_reader and (on participants) grant_definer_select, and restore the
 -- columns of 0011. After any GRT record exists, restore the pre-migration backup instead, because
 -- dropping the store would leave every GRT record with no readable party.
 
@@ -58,6 +58,12 @@ ALTER TABLE "grt_workflow_step" ENABLE ROW LEVEL SECURITY;--> statement-breakpoi
 ALTER POLICY "grt_record_grant" ON "grt_workflow_decision" TO pm_app USING (exists (select 1 from record_party_grant g where g.tenant_id = "grt_workflow_decision"."tenant_id" and g.record_type = "grt_workflow_decision"."record_type" and g.record_id = "grt_workflow_decision"."record_id" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid)) WITH CHECK (exists (select 1 from record_party_grant g where g.tenant_id = "grt_workflow_decision"."tenant_id" and g.record_type = "grt_workflow_decision"."record_type" and g.record_id = "grt_workflow_decision"."record_id" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid));--> statement-breakpoint
 ALTER POLICY "grt_record_grant" ON "grt_workflow_instance" TO pm_app USING (exists (select 1 from record_party_grant g where g.tenant_id = "grt_workflow_instance"."tenant_id" and g.record_type = "grt_workflow_instance"."record_type" and g.record_id = "grt_workflow_instance"."record_id" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid)) WITH CHECK (exists (select 1 from record_party_grant g where g.tenant_id = "grt_workflow_instance"."tenant_id" and g.record_type = "grt_workflow_instance"."record_type" and g.record_id = "grt_workflow_instance"."record_id" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid));--> statement-breakpoint
 ALTER POLICY "grt_record_grant" ON "grt_workflow_step" TO pm_app USING (exists (select 1 from record_party_grant g where g.tenant_id = "grt_workflow_step"."tenant_id" and g.record_type = "grt_workflow_step"."record_type" and g.record_id = "grt_workflow_step"."record_id" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid)) WITH CHECK (exists (select 1 from record_party_grant g where g.tenant_id = "grt_workflow_step"."tenant_id" and g.record_type = "grt_workflow_step"."record_type" and g.record_id = "grt_workflow_step"."record_id" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid));--> statement-breakpoint
+-- Who may READ a grant, and through it every GRT record (all GRT policies sub-select this store): an
+-- organisation that takes part in the project as active or suspended, with a login. Suspended means
+-- no new actions, so it keeps reading; invited has nobody seated yet and removed reads nothing.
+-- RESTRICTIVE, so it narrows tenant_project_scope. The sub-select does not depend on the row, so it
+-- runs once per statement. It fails closed: with no party or project bound it matches nothing.
+CREATE POLICY "grant_live_reader" ON "record_party_grant" AS RESTRICTIVE FOR SELECT TO "pm_app" USING (exists (select 1 from participants p where p.tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid and p.project_id = nullif(current_setting('app.project_id', true), '')::uuid and p.organisation_id = nullif(current_setting('app.party_org_id', true), '')::uuid and p.status in ('active', 'suspended') and p.access_mode = 'user' and p.deleted_at is null));--> statement-breakpoint
 GRANT SELECT, INSERT, DELETE ON "record_party_grant" TO "pm_grant_definer";--> statement-breakpoint
 -- The caller and grantee checks read six participants columns through this tenant+project policy.
 -- Its project condition and the functions' own project filter cover each other (either alone is
@@ -154,9 +160,9 @@ BEGIN
 	IF NOT EXISTS (
 		SELECT 1 FROM public.participants p
 		WHERE p.tenant_id = v_tenant AND p.project_id = v_project AND p.organisation_id = v_caller
-			AND p.status IN ('invited', 'active') AND p.access_mode = 'user' AND p.deleted_at IS NULL
+			AND p.status = 'active' AND p.access_mode = 'user' AND p.deleted_at IS NULL
 	) THEN
-		RAISE EXCEPTION 'grant_record_access: the calling organisation has no live participation with a login' USING ERRCODE = 'GR014';
+		RAISE EXCEPTION 'grant_record_access: the calling organisation has no active participation with a login' USING ERRCODE = 'GR014';
 	END IF;
 	v_table := pm_grants.grt_record_table(p_record_type);
 	IF v_table IS NULL THEN
@@ -241,9 +247,9 @@ BEGIN
 	IF NOT EXISTS (
 		SELECT 1 FROM public.participants p
 		WHERE p.tenant_id = v_tenant AND p.project_id = v_project AND p.organisation_id = v_caller
-			AND p.status IN ('invited', 'active') AND p.access_mode = 'user' AND p.deleted_at IS NULL
+			AND p.status = 'active' AND p.access_mode = 'user' AND p.deleted_at IS NULL
 	) THEN
-		RAISE EXCEPTION 'revoke_record_access: the calling organisation has no live participation with a login' USING ERRCODE = 'GR014';
+		RAISE EXCEPTION 'revoke_record_access: the calling organisation has no active participation with a login' USING ERRCODE = 'GR014';
 	END IF;
 	IF pm_grants.grt_record_table(p_record_type) IS NULL THEN
 		RAISE EXCEPTION 'revoke_record_access: record type % is not a declared GRT table', p_record_type USING ERRCODE = 'GR003';

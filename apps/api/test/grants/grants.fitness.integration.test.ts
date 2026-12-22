@@ -61,6 +61,32 @@ describe('the real schema, before any GRT table exists', () => {
   });
 });
 
+describe('the reader rule of the grant store', () => {
+  // Every GRT policy reads the store, so dropping or widening this one policy opens all of them.
+  it('is a restrictive policy for pm_app that asks for a live participation', async () => {
+    const { rows } = await postgres.adminPool.query<{
+      permissive: string;
+      cmd: string;
+      qual: string;
+    }>(
+      `select permissive, cmd, qual from pg_policies
+        where tablename = 'record_party_grant' and policyname = 'grant_live_reader' and roles = '{pm_app}'`,
+    );
+
+    expect(rows).toMatchObject([{ permissive: 'RESTRICTIVE', cmd: 'SELECT' }]);
+    for (const part of [
+      'participants',
+      "'active'",
+      "'suspended'",
+      "access_mode = 'user'",
+      'deleted_at IS NULL',
+    ]) {
+      expect(rows[0]?.qual).toContain(part);
+    }
+    expect(rows[0]?.qual).not.toMatch(/'invited'|'removed'/);
+  });
+});
+
 describe('the sample GRT table, declared through the helper', () => {
   const tableClasses = (): Record<string, TableClass> => ({
     ...REVIEWED_TABLE_CLASSES,
