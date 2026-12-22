@@ -162,6 +162,7 @@ class Schema(unittest.TestCase):
             ("database", "migrator", "secretRef", "name"),
             ("objectStorage", "bucket"),
             ("objectStorage", "credentialsSecretRef", "name"),
+            ("objectStorage", "uploadCredentialsSecretRef", "name"),
             ("oidc", "issuerUrl"),
             ("oidc", "clientId"),
             ("oidc", "clientSecretRef", "name"),
@@ -403,6 +404,7 @@ class Rendered(unittest.TestCase):
         self.assertEqual(env["NODE_ENV"]["value"], "production")
         # Production has no telemetry default (ADR-0018 O3): the chart sets it explicitly.
         self.assertEqual(env["TELEMETRY_MODE"]["value"], "off")
+        self.assertEqual(env["S3_ACCEPT_UNRESTRICTED_UPLOAD_IDENTITY"]["value"], "false")
         self.assertEqual(
             env["DATABASE_URL"]["valueFrom"]["secretKeyRef"]["name"], "pm-db-app"
         )
@@ -411,6 +413,8 @@ class Rendered(unittest.TestCase):
         for name in (
             "S3_ACCESS_KEY_ID",
             "S3_SECRET_ACCESS_KEY",
+            "S3_UPLOAD_ACCESS_KEY_ID",
+            "S3_UPLOAD_SECRET_ACCESS_KEY",
             "OIDC_CLIENT_SECRET",
             "VALKEY_URL",
             "SMTP_USERNAME",
