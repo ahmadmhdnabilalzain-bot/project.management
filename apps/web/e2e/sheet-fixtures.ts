@@ -158,3 +158,67 @@ export const oversizedScanSheet = () => {
 
 /** A page with a defect of the kind old exports hold: it draws a picture that is not there. */
 export const defectiveSheet = () => document([glyph(Buffer.from(`/Missing Do\n${CIRCLE}`))]);
+
+/** A box beside whatever else is on the page, so that a page with a gap still looks drawn. */
+const withBox = (page: Page): Page => ({
+  ...page,
+  content: Buffer.concat([page.content, Buffer.from('\n0 g 20 20 60 60 re f')]),
+});
+
+/** A stream whose first bytes are not those of its format, so that its decoder refuses it. */
+const damaged = (data: string) => Buffer.from(data, 'base64').fill(0x5a, 0, 11).toString('base64');
+
+/** A 64 by 64 stencil, as scans of line drawings are stored: it paints in the current colour. */
+const stencil = (data: string): Page => ({
+  content: Buffer.from(`q 0 g ${String(SIDE)} 0 0 ${String(SIDE)} 0 0 cm /Im0 Do Q`),
+  resources: (image) => `<< /XObject << /Im0 ${String(image)} 0 R >> >>`,
+  resource: stream(
+    '/Type /XObject /Subtype /Image /Width 64 /Height 64 /ImageMask true ' +
+      '/BitsPerComponent 1 /Filter /JBIG2Decode',
+    Buffer.from(data, 'base64'),
+  ),
+});
+
+export const stencilSheet = () => document([withBox(stencil(JBIG2))]);
+export const damagedStencilSheet = () => document([withBox(stencil(damaged(JBIG2)))]);
+export const damagedJpxSheet = () => document([withBox(picture('JPXDecode', 8, damaged(JPX)))]);
+
+/** A picture written into the page's own content, with data that does not inflate. */
+export const damagedInlineSheet = () =>
+  document([
+    withBox({
+      content: Buffer.from(
+        'q 100 0 0 100 50 50 cm BI /W 8 /H 8 /CS /G /BPC 8 /F /Fl ID notdeflated EI Q',
+      ),
+      resources: () => '<< >>',
+      resource: object('<< >>'),
+    }),
+  ]);
+
+/** A page on which nothing is missing. */
+export const cleanSheet = () => single([SIDE, SIDE], '0 g 20 20 60 60 re f');
+
+/** A large picture behind a small one: the small one's soft mask is over the limit. */
+export const oversizedSoftMaskSheet = () =>
+  assemble([
+    object('<< /Type /Catalog /Pages 2 0 R >>'),
+    object('<< /Type /Pages /Kids [3 0 R] /Count 1 >>'),
+    object(
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${String(SIDE)} ${String(SIDE)}] ` +
+        '/Contents 4 0 R /Resources << /XObject << /Im0 5 0 R >> >> >>',
+    ),
+    stream(
+      '',
+      Buffer.from(`q ${String(SIDE)} 0 0 ${String(SIDE)} 0 0 cm /Im0 Do Q 0 g 20 20 60 60 re f`),
+    ),
+    stream(
+      '/Type /XObject /Subtype /Image /Width 64 /Height 64 /ColorSpace /DeviceGray ' +
+        '/BitsPerComponent 1 /Filter /JBIG2Decode /SMask 6 0 R',
+      Buffer.from(JBIG2, 'base64'),
+    ),
+    stream(
+      '/Type /XObject /Subtype /Image /Width 11000 /Height 14043 /ColorSpace /DeviceGray ' +
+        '/BitsPerComponent 1 /Filter /JBIG2Decode',
+      Buffer.from(JBIG2, 'base64'),
+    ),
+  ]);

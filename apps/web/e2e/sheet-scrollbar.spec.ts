@@ -77,20 +77,34 @@ const redraws = (sheet: Locator) =>
       }),
   );
 
+/** Longer than the viewer waits before it takes the frame's true width, once. */
+const SETTLED_MS = 1_500;
+
+/**
+ * Whether the sheet is still being redrawn. A first burst may be that one late redraw, which an
+ * earlier size set going, so a size is judged again after it.
+ */
+async function isRestless(page: Page, sheet: Locator): Promise<boolean> {
+  if ((await redraws(sheet)) === 0) return false;
+  await page.waitForTimeout(SETTLED_MS);
+  return (await redraws(sheet)) > 0;
+}
+
+// A shard for each shape and width, so that they run side by side.
 for (const [shape, size] of Object.entries(PLAIN_PAGES)) {
-  test(`a ${shape} sheet settles at every window size, where scrollbars take room`, async ({
-    page,
-  }) => {
-    test.setTimeout(90_000);
-    await page.setViewportSize({ width: WIDTHS[0], height: HEIGHTS[0] ?? 640 });
-    const sheet = await openSheetOf(page, plainSheet(size));
-    const restless: string[] = [];
-    for (const width of WIDTHS) {
+  for (const width of WIDTHS) {
+    test(`a ${shape} sheet settles at every height, ${String(width)} wide, where scrollbars take room`, async ({
+      page,
+    }) => {
+      test.setTimeout(90_000);
+      await page.setViewportSize({ width, height: HEIGHTS[0] ?? 640 });
+      const sheet = await openSheetOf(page, plainSheet(size));
+      const restless: string[] = [];
       for (const height of HEIGHTS) {
         await page.setViewportSize({ width, height });
-        if ((await redraws(sheet)) > 0) restless.push(`${String(width)}x${String(height)}`);
+        if (await isRestless(page, sheet)) restless.push(`${String(width)}x${String(height)}`);
       }
-    }
-    expect(restless, 'window sizes at which the sheet keeps redrawing').toEqual([]);
-  });
+      expect(restless, 'window sizes at which the sheet keeps redrawing').toEqual([]);
+    });
+  }
 }

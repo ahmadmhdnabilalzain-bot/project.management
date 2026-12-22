@@ -9,12 +9,18 @@ import {
   type Storage,
 } from './edge-server';
 import {
+  cleanSheet,
+  damagedInlineSheet,
+  damagedJpxSheet,
+  damagedStencilSheet,
   defectiveSheet,
   hairlineSheet,
   jbig2Sheet,
-  oversizedScanSheet,
   jpxSheet,
   longSheet,
+  oversizedScanSheet,
+  oversizedSoftMaskSheet,
+  stencilSheet,
   unembeddedFontSheet,
 } from './sheet-fixtures';
 import { fakeServer, PROJECT } from './support';
@@ -81,10 +87,16 @@ const greyAt = (page: Page, x: number, y: number) =>
 
 async function expectInk(page: Page, dark: readonly number[][], light: readonly number[][]) {
   for (const [x = 0, y = 0] of dark) {
+    // Nothing drawn yet reads as -1, so both ends are waited for.
     await expect
-      .poll(() => greyAt(page, x, y), `dark at ${String(x)},${String(y)}`)
-      .toBeLessThan(60);
-    expect(await greyAt(page, x, y)).toBeGreaterThanOrEqual(0);
+      .poll(
+        async () => {
+          const grey = await greyAt(page, x, y);
+          return grey >= 0 && grey < 60;
+        },
+        `dark at ${String(x)},${String(y)}`,
+      )
+      .toBe(true);
   }
   for (const [x = 0, y = 0] of light) {
     expect(await greyAt(page, x, y), `light at ${String(x)},${String(y)}`).toBeGreaterThan(200);
@@ -114,6 +126,13 @@ const CORNERS = [
 for (const kind of [
   { name: 'a JPEG 2000 scan', make: jpxSheet, dark: QUARTERS_DARK, light: QUARTERS_LIGHT },
   { name: 'a JBIG2 scan', make: jbig2Sheet, dark: QUARTERS_DARK, light: QUARTERS_LIGHT },
+  { name: 'a mask', make: stencilSheet, dark: QUARTERS_DARK, light: [[0.75, 0.25]] },
+  {
+    name: 'a plain page',
+    make: cleanSheet,
+    dark: [[0.25, 0.75]],
+    light: QUARTERS_LIGHT.slice(0, 1),
+  },
   {
     name: 'a font it does not embed',
     make: unembeddedFontSheet,
@@ -125,27 +144,65 @@ for (const kind of [
     file = kind.make();
     await openDrawing(page, edge.origin);
     await expectInk(page, kind.dark, kind.light);
+    // A warning would follow the picture by a moment. The edge's policy blocks WebAssembly, so
+    // this also shows that the warning for that is passed over.
+    await page.waitForTimeout(500);
+    await expect(note(page)).toHaveCount(0);
   });
 }
 
-test('draws a sheet with a small defect all the same', async ({ page }) => {
-  file = defectiveSheet();
+/** The note that something in the file may not be on the screen. */
+const note = (page: Page) =>
+  page.getByRole('alert').filter({ hasText: 'This is about the whole file' });
+
+// Damaged files of the kinds that the library leaves a part out of, drawn by the real library.
+// The rest of each page is still drawn, so nothing but the note tells the reader of the gap.
+const BOX = [[0.25, 0.75]];
+for (const [name, make, dark] of [
+  ['a picture over the size limit', oversizedScanSheet, BOX],
+  ['a picture whose soft mask is over the size limit', oversizedSoftMaskSheet, BOX],
+  ['a damaged mask', damagedStencilSheet, BOX],
+  ['a damaged JPEG 2000 picture', damagedJpxSheet, BOX],
+  ['a damaged picture inside the page content', damagedInlineSheet, BOX],
+  ['a picture that is not there', defectiveSheet, CIRCLE_DARK],
+] as const) {
+  test(`says that a sheet may not be complete for ${name}`, async ({ page }) => {
+    file = make();
+    await openDrawing(page, edge.origin);
+    await expect(note(page)).toBeVisible();
+    await expectInk(page, dark, []);
+  });
+}
+
+test('offers to try again when a decoder does not load, and draws the sheet then', async ({
+  page,
+}) => {
+  file = stencilSheet();
+  const decoders = /\/assets\/pdfjs-[^/]+\/wasm\//;
+  await page.route(decoders, (route) => route.abort());
   await openDrawing(page, edge.origin);
-  await expectInk(page, CIRCLE_DARK, CORNERS);
+  await expect(note(page)).toBeVisible();
+
+  await page.unroute(decoders);
+  await page.getByRole('button', { name: 'Try again' }).click();
+
+  await expectInk(page, QUARTERS_DARK, [[0.75, 0.25]]);
+  await expect(note(page)).toHaveCount(0);
+  // The worker of the first attempt has ended.
+  expect(page.workers()).toHaveLength(1);
 });
 
-test('says that a sheet is not complete when a picture on it is too large', async ({ page }) => {
-  // The box beside the scan is drawn, so nothing but the note tells the reader of the gap.
-  file = oversizedScanSheet();
+test('shows an error with a retry when the worker file cannot be fetched', async ({ page }) => {
+  file = cleanSheet();
+  const worker = /\/assets\/sheet\.worker-[^/]+\.js$/;
+  await page.route(worker, (route) => route.fulfill({ status: 404, body: 'Not Found' }));
   await openDrawing(page, edge.origin);
-  await expect(page.getByRole('alert').filter({ hasText: 'is not complete' })).toBeVisible();
-});
+  await expect(page.getByText('The sheet could not be shown')).toBeVisible();
 
-test('says nothing of the kind about a sheet drawn in full', async ({ page }) => {
-  file = jbig2Sheet();
-  await openDrawing(page, edge.origin);
-  await expectInk(page, QUARTERS_DARK, QUARTERS_LIGHT);
-  await expect(page.getByText('is not complete')).toHaveCount(0);
+  await page.unroute(worker);
+  await page.getByRole('button', { name: 'Try again' }).click();
+
+  await expectInk(page, [[0.25, 0.75]], [[0.75, 0.25]]);
 });
 
 test('renews an expired link and carries on at the same page and zoom', async ({ page }) => {

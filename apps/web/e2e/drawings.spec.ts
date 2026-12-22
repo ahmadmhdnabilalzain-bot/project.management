@@ -116,17 +116,29 @@ async function unclippedCards(page: Page): Promise<string[]> {
   );
 }
 
-/** The zoom controls sit at the far end of the viewer's toolbar, whichever way the page reads. */
-async function zoomGap(page: Page): Promise<number> {
+/** The last controls sit at the far end of the viewer's toolbar, whichever way the page reads. */
+async function endGap(page: Page): Promise<number> {
   return page.getByTestId('sheet-toolbar').evaluate((toolbar) => {
     const bar = toolbar.getBoundingClientRect();
-    const zoom = toolbar.querySelector('[data-testid="sheet-zoom"]')?.getBoundingClientRect();
-    if (!zoom) return Number.NaN;
+    const last = toolbar.lastElementChild?.getBoundingClientRect();
+    if (!last) return Number.NaN;
     return getComputedStyle(toolbar).direction === 'rtl'
-      ? zoom.left - bar.left
-      : bar.right - zoom.right;
+      ? last.left - bar.left
+      : bar.right - last.right;
   });
 }
+
+/** How many rows the toolbar's buttons stand on. */
+const toolbarRows = (page: Page) =>
+  page.getByTestId('sheet-toolbar').evaluate(
+    (toolbar) =>
+      new Set(
+        [...toolbar.querySelectorAll('button')].map((button) => {
+          const box = button.getBoundingClientRect();
+          return Math.round(box.top + box.height / 2);
+        }),
+      ).size,
+  );
 
 /** Every icon of the toolbar at its full size: a padded button can squeeze one. */
 const toolbarIconSizes = (page: Page) =>
@@ -194,11 +206,19 @@ for (const language of ['en', 'ar'] as const) {
               if (size.name === 'phone') await show.click();
               await sheetDrawn(page);
               // The toolbar's own padding, and nothing more.
-              expect(await zoomGap(page)).toBeLessThanOrEqual(9);
-              expect(await toolbarIconSizes(page)).toEqual(Array(4).fill('20x20'));
+              expect(await endGap(page)).toBeLessThanOrEqual(9);
+              expect(await toolbarRows(page)).toBe(1);
+              // A phone has one more: the menu that holds "fit width".
+              const icons = size.name === 'phone' ? 5 : 4;
+              expect(await toolbarIconSizes(page)).toEqual(Array(icons).fill('20x20'));
               expect(await seriousViolations(page)).toEqual([]);
             }
             if (shots) {
+              // A still picture shows no pointer over a control and no focus on one.
+              await page.mouse.move(0, 0);
+              await page.evaluate(() => {
+                (document.activeElement as HTMLElement | null)?.blur();
+              });
               // A full-page capture resizes the window for a moment; the sheet must survive it.
               await page.screenshot({
                 path: `${shots}/${screen.name}-${language}-${scheme}-${size.name}.png`,
@@ -221,4 +241,28 @@ test('from the register to a drawing and back to the current revision', async ({
   await expect(page.getByRole('alert')).toContainText('Superseded by C02');
   await page.getByRole('link', { name: 'Open C02' }).click();
   await expect(page.getByText('C02 · Current').first()).toBeVisible();
+});
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+
+  test('fits the sheet to the width from the menu of the toolbar', async ({ page }) => {
+    await serveDrawings(page);
+    await page.goto(register);
+    await page.getByRole('link', { name: 'MT-AR-L05-202' }).click();
+    await page.getByRole('button', { name: 'Show the sheet' }).click();
+    await sheetDrawn(page);
+    const sheet = page.getByRole('img', { name: /^Sheet of/ });
+    const width = () => sheet.evaluate((canvas) => canvas.clientWidth);
+    const fitted = await width();
+    await page.getByRole('button', { name: 'Zoom in' }).click();
+    await expect.poll(width).toBeGreaterThan(fitted);
+
+    const menu = page.getByRole('button', { name: 'More' });
+    await menu.click();
+    await page.getByRole('button', { name: 'Fit width' }).click();
+
+    await expect.poll(width).toBe(fitted);
+    await expect(menu).toHaveAttribute('aria-expanded', 'false');
+  });
 });

@@ -106,6 +106,10 @@
     "labelSuperseded": "Sheet of {{ref}}, revision {{code}}, superseded",
     "controls": "Sheet controls",
     "announce": "Page {{page}} of {{pages}}, zoom {{zoom}}%",
-    "partial": "Part of this drawing is too large or damaged to show here, so what you see is not complete. Download the file to see all of it."
+    "partial": "Part of this file could not be shown, so what you see may not be complete. This is about the whole file, not only this page. Download the file to see all of it.",
+    "partialRetry": "Part of this file is not shown, because something the viewer needs did not load. This is about the whole file, not only this page.",
+    "tryAgain": "Try again",
+    "more": "More",
+    "pageShort": "{{page}} / {{pages}}"
   }
 }

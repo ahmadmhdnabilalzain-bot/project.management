@@ -7,9 +7,10 @@ import {
   type PDFPageProxy,
 } from 'pdfjs-dist';
 import SheetWorker from './sheet.worker?worker';
-import { isLeftOutReport } from './sheet-dropped';
+import type { SheetProblem } from './sheet-dropped';
 import { pageScale, regionRatio, type Region, type Size } from './sheet-geometry';
 import { createSheetSource, type SheetPart, type SheetSource } from './sheet-source';
+import { watchWarnings } from './sheet-warnings';
 
 /** The first read, and the size of the later ones. */
 export const SHEET_CHUNK = 65_536;
@@ -51,8 +52,8 @@ export interface Sheet {
 }
 
 export interface SheetHooks {
-  /** A picture of this file was left out: too large, or not decodable. */
-  readonly onPictureLeftOut: () => void;
+  /** The library warned: something in this file may not be on the screen. */
+  readonly onProblem: (problem: SheetProblem) => void;
   /** Aborted when nobody waits for the sheet any more. */
   readonly signal: AbortSignal;
   /** A new signed link for the same file. */
@@ -125,19 +126,29 @@ export async function openSheet(url: string, hooks: SheetHooks): Promise<Sheet> 
   });
   // A worker of this sheet's own, so that what it reports is about this file.
   const port = new SheetWorker();
-  port.addEventListener('message', (event) => {
-    if (isLeftOutReport(event.data)) hooks.onPictureLeftOut();
+  const stopWatching = watchWarnings(port, hooks.onProblem);
+  // Its file may be gone, as after a release: nothing would ever answer.
+  let isDead = false;
+  port.addEventListener('error', () => {
+    if (isOpen) return;
+    isDead = true;
+    failOpening(new Error('The sheet worker could not be started.'));
   });
   const worker = PDFWorker.create({ port });
   const task = loadingTask(source, first, worker, (error) => {
     if (isOpen) hooks.onFailure(error);
     else failOpening(error);
   });
+  const end = () => {
+    worker.destroy();
+    port.terminate();
+  };
   const close = () => {
-    void task.destroy().finally(() => {
-      worker.destroy();
-      port.terminate();
-    });
+    stopWatching();
+    const destroyed = task.destroy();
+    // A worker that never started answers nothing, so there is nothing to wait for.
+    if (isDead) end();
+    else void destroyed.finally(end);
   };
   const document = await Promise.race([task.promise, failedWhileOpening]).catch(
     (error: unknown) => {

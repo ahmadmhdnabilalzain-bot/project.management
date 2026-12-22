@@ -1,13 +1,16 @@
 /**
- * The PDF library's worker, plus one thing: it reports each picture the library leaves out.
- * The library's warnings go to this worker's console and nowhere else.
+ * The PDF library's worker, plus one thing: it passes each of the library's warnings to the page.
+ * They go to this worker's console and nowhere else. Nothing but the library runs here, so every
+ * warning is one of its own, its decoders included.
+ *
+ * The readable build, which the bundler minifies: the one that carries our patch (`patches/`).
  */
-import 'pdfjs-dist/build/pdf.worker.min.mjs';
-import { isPictureLeftOut, PICTURE_LEFT_OUT } from './sheet-dropped';
+import 'pdfjs-dist/build/pdf.worker.mjs';
+import { LIBRARY_WARNING } from './sheet-dropped';
 
 /* eslint-disable no-console -- the console is the only place the library reports this */
 const warn = console.warn.bind(console);
 console.warn = (...args: unknown[]) => {
-  if (isPictureLeftOut(args[0])) postMessage({ type: PICTURE_LEFT_OUT });
+  postMessage({ type: LIBRARY_WARNING, warning: String(args[0]) });
   warn(...args);
 };

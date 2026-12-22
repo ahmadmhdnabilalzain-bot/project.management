@@ -14,8 +14,8 @@ const isCi = Boolean(process.env['CI']);
  */
 export default defineConfig({
   testDir: './e2e',
-  fullyParallel: false,
-  workers: 1,
+  // One test at a time, except the sweep of window sizes, which runs in shards after the rest.
+  workers: 4,
   retries: 0,
   reporter: isCi ? [['list'], ['html', { open: 'never' }]] : [['list']],
   use: {
@@ -25,6 +25,10 @@ export default defineConfig({
     screenshot: isCi ? 'only-on-failure' : 'off',
     ...devices['Desktop Chrome'],
   },
+  projects: [
+    { name: 'app', testIgnore: /sheet-scrollbar/, fullyParallel: false, workers: 1 },
+    { name: 'sizes', testMatch: /sheet-scrollbar/, fullyParallel: true, dependencies: ['app'] },
+  ],
   webServer: {
     command: 'pnpm dev',
     url: 'http://127.0.0.1:5173',

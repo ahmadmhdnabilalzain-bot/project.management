@@ -193,7 +193,7 @@ describe('an open sheet', () => {
       expect(openSheet).toHaveBeenCalledTimes(2);
     });
     expect(screen.getByText('Page 2 of 2')).toBeInTheDocument();
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByText(/about the whole file/)).not.toBeInTheDocument();
   });
 
   it('opens_a_changed_file_again_by_itself_once', async () => {
@@ -205,7 +205,7 @@ describe('an open sheet', () => {
     await waitFor(() => {
       expect(openSheet).toHaveBeenCalledTimes(2);
     });
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByText(/about the whole file/)).not.toBeInTheDocument();
 
     act(() => {
       hooks.onFailure(new SheetChangedError('The file changed.'));
@@ -214,23 +214,41 @@ describe('an open sheet', () => {
     expect(openSheet).toHaveBeenCalledTimes(2);
   });
 
-  it('says_on_the_sheet_that_a_picture_was_left_out_until_another_file_is_opened', async () => {
+  it('says_on_the_sheet_that_something_was_left_out_until_another_file_is_opened', async () => {
     await open(undefined, `${base}?rev=${revision().id}`);
     await ready();
-    expect(screen.queryByText(/is not complete/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/may not be complete/)).not.toBeInTheDocument();
 
     act(() => {
-      hooks.onPictureLeftOut();
+      hooks.onProblem('omitted');
     });
-    expect(screen.getByText(/is not complete/)).toHaveAttribute('role', 'alert');
+    expect(screen.getByRole('alert')).toHaveTextContent(/about the whole file/);
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
     await toNextPage();
-    expect(screen.getByText(/is not complete/)).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('link', { name: /^C01/ }));
     await waitFor(() => {
       expect(openSheet).toHaveBeenCalledTimes(2);
     });
-    expect(screen.queryByText(/is not complete/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/about the whole file/)).not.toBeInTheDocument();
+  });
+
+  it('opens_the_file_again_without_the_note_when_a_decoder_did_not_load', async () => {
+    await open(undefined, `${base}?rev=${revision().id}`);
+    await ready();
+    act(() => {
+      hooks.onProblem('decoder-not-loaded');
+      // What follows from it must not take the offer away.
+      hooks.onProblem('omitted');
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+    await waitFor(() => {
+      expect(openSheet).toHaveBeenCalledTimes(2);
+    });
+    expect(screen.queryByText(/about the whole file/)).not.toBeInTheDocument();
   });
 
   it('opens_on_the_published_revision_when_a_newer_one_exists', async () => {

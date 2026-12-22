@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOUNCE_MS, followWidth, type FrameWidth } from './sheet-width';
+import { BOUNCE_MS, followWidth, settleWidth, type FrameWidth } from './sheet-width';
 
 const start: FrameWidth = { width: 0, before: 0, at: 0 };
 
@@ -31,5 +31,26 @@ describe('the width a sheet is drawn at', () => {
 
   it('keeps_the_same_state_for_the_same_width', () => {
     expect(followWidth(narrow, 785, 30)).toBe(narrow);
+  });
+});
+
+describe('the width once the frame is still', () => {
+  const narrow = followWidth(followWidth(start, 800, 10), 785, 20);
+  // The frame went back to 800 and that was not followed.
+  const settled = settleWidth(narrow, 800, 20 + BOUNCE_MS);
+
+  it('is_the_width_the_frame_really_has', () => {
+    expect(settled.width).toBe(800);
+  });
+
+  it('is_tried_once_so_that_a_scrollbar_cannot_loop', () => {
+    const again = followWidth(settled, 785, 2_000);
+    expect(again.width).toBe(785);
+    expect(followWidth(again, 800, 2_010)).toBe(again);
+    expect(settleWidth(again, 800, 2_010 + BOUNCE_MS)).toBe(again);
+  });
+
+  it('keeps_the_state_where_nothing_differs', () => {
+    expect(settleWidth(narrow, 785, 5_000)).toBe(narrow);
   });
 });

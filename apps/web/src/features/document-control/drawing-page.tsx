@@ -148,7 +148,8 @@ function StateBadge({
   const code = revision?.code ?? currentCode;
   if (code === undefined) return <Badge>{t('register.notPublished')}</Badge>;
   return (
-    <Badge tone={revision ? revisionTone(revision) : 'neutral'}>
+    // With no revision to show, the code is the current one's.
+    <Badge tone={revision ? revisionTone(revision) : 'success'}>
       {/* One text node with one separator: the badge spaces its children apart. */}
       <span>
         <bdi>{code}</bdi> · {t(`state.${revision ? revisionState(revision) : 'current'}`)}

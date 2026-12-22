@@ -1,22 +1,42 @@
 import { describe, expect, it } from 'vitest';
-import { isLeftOutReport, isPictureLeftOut, PICTURE_LEFT_OUT } from './sheet-dropped';
+import { LIBRARY_WARNING, problemOf, reportedWarning, warningKind } from './sheet-dropped';
 
-describe('a picture left out', () => {
+// What the real library says for real files is tested in the browser (e2e/sheet-edge).
+describe('problemOf', () => {
+  it('takes a warning it does not know for something left out', () => {
+    expect(problemOf('Warning: words of a later release')).toBe('omitted');
+    expect(problemOf('OpenJPEG: a decoder speaking for itself')).toBe('omitted');
+  });
+
+  it('tells a decoder that did not load apart, so that it can be tried again', () => {
+    expect(problemOf('Warning: #getJsInstance: TypeError: Failed to fetch')).toBe(
+      'decoder-not-loaded',
+    );
+  });
+
+  it('passes over what takes nothing off a page', () => {
+    expect(problemOf('Warning: #getWasmInstance: CompileError: blocked')).toBeUndefined();
+    expect(problemOf('Warning: TT: undefined function: 32')).toBeUndefined();
+    expect(problemOf('Warning: Unable to read page labels.')).toBeUndefined();
+  });
+});
+
+describe('warningKind', () => {
   it.each([
-    'Warning: Image exceeded maximum allowed size and was removed.',
-    'Warning: Unable to decode image "img_p0_1": "JpxError".',
-  ])('is_told_from_the_warning_%s', (warning) => {
-    expect(isPictureLeftOut(warning)).toBe(true);
+    ['Warning: Unable to decode image "img_p0_1": "JpxError: x".', 'Unable to decode image'],
+    ['Warning: Unknown command "Secret Tower".', 'Unknown command'],
+    ["Warning: Couldn't find Aring in CFF strings", "Couldn't find"],
+    ['Warning: Skipping page 7 of the plan', 'Skipping'],
+    ['Warning: Node not found for path: a.b', 'Node not found for path'],
+  ])('keeps nothing of the file: %s', (warning, kind) => {
+    expect(warningKind(warning)).toBe(kind);
   });
+});
 
-  it('is_not_read_into_other_warnings_or_messages', () => {
-    expect(isPictureLeftOut('Warning: TT: undefined function: 21')).toBe(false);
-    expect(isPictureLeftOut(undefined)).toBe(false);
-    expect(isLeftOutReport({ type: 'something-else' })).toBe(false);
-    expect(isLeftOutReport(null)).toBe(false);
-  });
-
-  it('is_known_from_our_workers_report', () => {
-    expect(isLeftOutReport({ type: PICTURE_LEFT_OUT })).toBe(true);
+describe('reportedWarning', () => {
+  it('reads our message and no other', () => {
+    expect(reportedWarning({ type: LIBRARY_WARNING, warning: 'w' })).toBe('w');
+    expect(reportedWarning({ targetName: 'main', data: 'w' })).toBeUndefined();
+    expect(reportedWarning(null)).toBeUndefined();
   });
 });

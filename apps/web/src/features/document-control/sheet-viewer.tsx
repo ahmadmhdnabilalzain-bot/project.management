@@ -1,20 +1,12 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Button,
-  ChevronIcon,
-  ErrorState,
-  IconButton,
-  MinusIcon,
-  PlusIcon,
-  Skeleton,
-  Toolbar,
-} from '../../components/ui';
+import { Button, ErrorState, Skeleton } from '../../components/ui';
 import type { DrawnPage } from './sheet-renderer';
 import { Statement } from './sheet-statement';
+import { SheetToolbar } from './sheet-toolbar';
 import { useSheet } from './use-sheet';
 import { useSheetDetail } from './use-sheet-detail';
-import { followWidth, type FrameWidth } from './sheet-width';
+import { BOUNCE_MS, followWidth, settleWidth, type FrameWidth } from './sheet-width';
 
 /** Multiples of "fit the width". */
 const ZOOMS = [1, 1.5, 2, 3, 4] as const;
@@ -33,7 +25,7 @@ interface SheetViewerProps {
 /** One sheet, read only: fit, zoom and pages. Scrolls in both directions when zoomed. */
 export function SheetViewer({ url, label, renewUrl, refusal }: SheetViewerProps) {
   const { t } = useTranslation('document-control');
-  const { sheet, failure, isPartial, report, reopen } = useSheet(url, renewUrl);
+  const { sheet, failure, problem, report, reopen } = useSheet(url, renewUrl);
   const [asked, setPage] = useState(1);
   const [zoom, setZoom] = useState(0);
   // Nothing is announced until the reader changes the page or the zoom.
@@ -51,12 +43,19 @@ export function SheetViewer({ url, label, renewUrl, refusal }: SheetViewerProps)
     if (!element || typeof ResizeObserver !== 'function') return undefined;
     // The frame's own scrollbar has its place reserved, so these changes come from outside it.
     let followed: FrameWidth = { width: 0, before: 0, at: 0 };
+    let settling: ReturnType<typeof setTimeout> | undefined;
     const observer = new ResizeObserver(() => {
       followed = followWidth(followed, element.clientWidth, performance.now());
       setWidth(followed.width);
+      clearTimeout(settling);
+      settling = setTimeout(() => {
+        followed = settleWidth(followed, element.clientWidth, performance.now());
+        setWidth(followed.width);
+      }, BOUNCE_MS);
     });
     observer.observe(element);
     return () => {
+      clearTimeout(settling);
       observer.disconnect();
     };
   }, [failure]);
@@ -132,63 +131,15 @@ export function SheetViewer({ url, label, renewUrl, refusal }: SheetViewerProps)
           onRetry={reopen}
         />
       )}
-      <Toolbar
-        label={t('viewer.controls')}
-        className="flex flex-wrap items-center gap-2 border-b border-divider p-2"
-        data-testid="sheet-toolbar"
-      >
-        {pages > 1 && (
-          <>
-            <IconButton
-              label={t('viewer.previous')}
-              icon={<ChevronIcon className="size-5 shrink-0 -scale-x-100 rtl:scale-x-100" />}
-              aria-disabled={page === 1}
-              onClick={() => {
-                turn(-1);
-              }}
-            />
-            <span className="text-sm">{t('viewer.page', { page, pages })}</span>
-            <IconButton
-              label={t('viewer.next')}
-              icon={<ChevronIcon className="size-5 shrink-0 rtl:-scale-x-100" />}
-              aria-disabled={page === pages}
-              onClick={() => {
-                turn(1);
-              }}
-            />
-          </>
-        )}
-        {/* Placed by the page's direction; plus and minus themselves do not mirror. */}
-        <span className="ms-auto">
-          <span className="flex items-center gap-1" dir="ltr" data-testid="sheet-zoom">
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-label={t('viewer.zoomOut')}
-              aria-disabled={zoom === 0}
-              onClick={() => {
-                zoomBy(-1);
-              }}
-            >
-              <MinusIcon />
-            </Button>
-            <Button variant="ghost" size="sm" onClick={fit}>
-              {t('viewer.fit')}
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-label={t('viewer.zoomIn')}
-              aria-disabled={zoom === ZOOMS.length - 1}
-              onClick={() => {
-                zoomBy(1);
-              }}
-            >
-              <PlusIcon />
-            </Button>
-          </span>
-        </span>
-      </Toolbar>
+      <SheetToolbar
+        page={page}
+        pages={pages}
+        isSmallest={zoom === 0}
+        isLargest={zoom === ZOOMS.length - 1}
+        onTurn={turn}
+        onZoom={zoomBy}
+        onFit={fit}
+      />
       <p role="status" className="sr-only">
         {hasMoved &&
           t('viewer.announce', { page, pages, zoom: Math.round((ZOOMS[zoom] ?? 1) * 100) })}
@@ -199,13 +150,20 @@ export function SheetViewer({ url, label, renewUrl, refusal }: SheetViewerProps)
           <span className="sr-only">{t('viewer.loading')}</span>
         </div>
       )}
-      {isPartial && (
-        <p
+      {problem && (
+        <div
           role="alert"
-          className="border-b border-critical-line bg-critical-tint p-3 font-medium text-critical"
+          className="flex flex-wrap items-center gap-2 border-b border-critical-line bg-critical-tint p-3 font-medium text-critical"
         >
-          {t('viewer.partial')}
-        </p>
+          <p className="min-w-0 flex-1 basis-60">
+            {t(problem === 'decoder-not-loaded' ? 'viewer.partialRetry' : 'viewer.partial')}
+          </p>
+          {problem === 'decoder-not-loaded' && (
+            <Button variant="secondary" size="sm" onClick={reopen}>
+              {t('viewer.tryAgain')}
+            </Button>
+          )}
+        </div>
       )}
       {/* The sheet never mirrors. A scrollable region must be reachable by keyboard. */}
       <div
@@ -217,7 +175,7 @@ export function SheetViewer({ url, label, renewUrl, refusal }: SheetViewerProps)
         onKeyDown={onKeyDown}
         // A sheet with something left out must not look like a complete one.
         className={`max-h-[70vh] overflow-auto bg-surface-2 [scrollbar-gutter:stable_both-edges] ${
-          isPartial ? 'border-4 border-dashed border-critical-line' : ''
+          problem ? 'border-4 border-dashed border-critical-line' : ''
         }`}
       >
         <div className="relative mx-auto w-max">

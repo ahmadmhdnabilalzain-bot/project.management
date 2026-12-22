@@ -1,0 +1,18 @@
+diff --git a/build/pdf.worker.mjs b/build/pdf.worker.mjs
+index e33f30991d4e81617c2fec43e4eec96de095a39d..2327d03252b745a730df06d903c8ae1f07a14383 100644
+--- a/build/pdf.worker.mjs
++++ b/build/pdf.worker.mjs
+@@ -34598,7 +34598,12 @@ class PartialEvaluator {
+       warn("Image dimensions are missing, or not numbers.");
+       return;
+     }
+-    if (maxImageSize !== -1 && w * h > maxImageSize) {
++    // A soft mask or a mask has its own size, decoded into memory like the picture's.
++    const maskPixels = ["SMask", "Mask"].map(key => {
++      const maskDict = dict.get(key)?.dict;
++      return maskDict ? (maskDict.get("W", "Width") || 0) * (maskDict.get("H", "Height") || 0) : 0;
++    });
++    if (maxImageSize !== -1 && Math.max(w * h, ...maskPixels) > maxImageSize) {
+       const msg = "Image exceeded maximum allowed size and was removed.";
+       if (!ignoreErrors) {
+         throw new Error(msg);

@@ -130,6 +130,14 @@ export function ChevronDownIcon({ className = small }: IconProps) {
   );
 }
 
+export function MoreIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M5 12h.01M12 12h.01M19 12h.01" strokeWidth="3" />
+    </Svg>
+  );
+}
+
 export function MenuIcon({ className = small }: IconProps) {
   return (
     <Svg className={className}>

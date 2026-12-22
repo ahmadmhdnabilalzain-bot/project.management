@@ -131,8 +131,7 @@ for (const c of cases) {
           scrollWidth: document.documentElement.scrollWidth,
           clientWidth: document.documentElement.clientWidth,
         }));
-        // Less when the page's reserved scrollbar place is empty.
-        expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth);
+        expect(overflow.scrollWidth).toBe(overflow.clientWidth);
         const panelId = await trigger.getAttribute('aria-controls');
         const panel = await page.locator(`[id="${panelId ?? ''}"]`).boundingBox();
         expect(panel).not.toBeNull();
