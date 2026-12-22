@@ -142,7 +142,8 @@ ROLE_TYPES: dict[str, tuple[str, ...]] = {
 EXTRA_ROLE_TYPES: dict[str, tuple[str, ...]] = {
     **ROLE_TYPES,
     "tender_employer_representative": ("developer", "pmc"),
-    "tender_runner": ("lead_consultant", "pmc", "main_contractor"),
+    # The policy catalogue grants this to the consultant class only; a PMC is in the developer class.
+    "tender_runner": tuple(kind for kind, meta in PARTY_CATALOGUE.items() if meta[0] == "consultant"),
 }
 
 PERSONAS_PER_USER_COMPANY = (2, 4)
@@ -1001,9 +1002,10 @@ def check_money(doc: dict) -> list[Finding]:
 
 
 # "6.6 million", "AED 640k" or "Dh 4.3m". A bare m or k needs a currency before it, so that metres do not match.
+_NUMBER = r"(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?"  # 6600, 6,600 or 6.6
 SCALED_AMOUNT = re.compile(
-    r"(?:(?:AED|Dhs?)\.?\s*(?P<short>\d+(?:\.\d+)?)\s?(?P<letter>[mk])(?![\w.]?\w)"
-    r"|(?<![\d.,])(?P<number>\d+(?:\.\d+)?)\s*(?P<word>million|mn|thousand)\b)",
+    rf"(?:(?:AED|Dhs?)\.?\s*(?P<short>{_NUMBER})\s?(?P<letter>[mk])(?![\w.]?\w)"
+    rf"|(?<![\d.,])(?P<number>{_NUMBER})\s*(?P<word>million|mn|thousand)\b)",
     re.IGNORECASE,
 )
 SCALES = {"m": 1_000_000, "mn": 1_000_000, "million": 1_000_000, "k": 1_000, "thousand": 1_000}
@@ -1013,7 +1015,7 @@ def _scaled_amounts(text: str) -> list[tuple[float, float]]:
     """(value, half of the last written digit) for every amount written with a scale."""
     out = []
     for match in SCALED_AMOUNT.finditer(text):
-        number = match["short"] or match["number"]
+        number = (match["short"] or match["number"]).replace(",", "")
         scale = SCALES[(match["letter"] or match["word"]).lower()]
         decimals = len(number.partition(".")[2])
         out.append((float(number) * scale, 0.5 * scale / 10 ** decimals))
