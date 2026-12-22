@@ -2,6 +2,7 @@ import type { PinoLogger } from 'nestjs-pino';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadConfig } from '../../config/index.js';
 import { createStub } from '../../../test/support/create-stub.js';
+import type { KeyProof } from '../../platform/crypto/key-proof.js';
 import type { TransitClient } from '../../platform/crypto/key-store/transit-client.js';
 import type { Database } from '../../platform/database/database.js';
 import { HealthRepository, ReadinessTimeoutError } from './health.repository.js';
@@ -19,6 +20,7 @@ function createRepository(ping: () => Promise<void>) {
     config,
     createStub<PinoLogger>(logger),
     { sessions: null, personData: null },
+    createStub<KeyProof>({}),
   );
   return { repository, logger };
 }
@@ -74,13 +76,18 @@ describe('HealthRepository.checkDatabase', () => {
 });
 
 describe('HealthRepository.checkKeyStore', () => {
-  const repositoryWith = (checkMasterKey: (() => Promise<number>) | null) => {
+  const proven = createStub<KeyProof>({ ensure: () => Promise.resolve() });
+  const repositoryWith = (
+    checkMasterKey: (() => Promise<number>) | null,
+    keyProof: KeyProof = proven,
+  ) => {
     const client = checkMasterKey === null ? null : createStub<TransitClient>({ checkMasterKey });
     return new HealthRepository(
       createStub<Database>({}),
       config,
       createStub<PinoLogger>({ error: vi.fn() }),
       { sessions: client, personData: null },
+      keyProof,
     );
   };
 
@@ -94,6 +101,13 @@ describe('HealthRepository.checkKeyStore', () => {
     await expect(repositoryWith(sealed).checkKeyStore()).resolves.toBe('down');
   });
 
+  it('is down while the keys are not proven to open the data', async () => {
+    const unproven = createStub<KeyProof>({ ensure: () => Promise.reject(new Error('denied')) });
+    const repository = repositoryWith(() => Promise.resolve(1), unproven);
+
+    await expect(repository.checkKeyStore()).resolves.toBe('down');
+  });
+
   it('is down when the person data token cannot use the signing mount', async () => {
     const client = createStub<TransitClient>({
       checkMasterKey: () => Promise.resolve(1),
@@ -104,6 +118,7 @@ describe('HealthRepository.checkKeyStore', () => {
       config,
       createStub<PinoLogger>({ error: vi.fn() }),
       { sessions: null, personData: client },
+      proven,
     );
 
     await expect(repository.checkKeyStore()).resolves.toBe('down');

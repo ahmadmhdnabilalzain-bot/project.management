@@ -71,9 +71,16 @@ keyStore:
     name: pm-key-store-session
   dataTokenSecretRef:
     name: pm-key-store-data
+  escrowKeySecretRef:
+    name: pm-escrow-key
+  guard:
+    recipients: [share-holders@example.test]
+    backupTokenSecretRef:
+      name: pm-key-store-backup
 
 smtp:
   host: smtp.example.test
+  from: system@example.test
   authSecretRef:
     name: pm-smtp
 

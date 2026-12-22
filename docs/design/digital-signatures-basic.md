@@ -241,7 +241,7 @@ The server builds the text. The client displays it and cannot edit it. The UI sh
 | Challenge lifetime     | 5 minutes, single use                                                                                                                                   | Limits the window between display and commit                                                                                                                                             |
 | Mobile                 | The bearer token's `auth_time` and `acr` are checked the same way. Step-up opens the system browser against the platform realm and returns by deep link | ADR-0011 D8 principal split                                                                                                                                                              |
 
-**There is no offline signing in R1.** Recorded in the evidence: `auth_time`, `acr`, the issuer class, the step-up transaction audit reference (`auth.stepup.success`, ADR-0011 audit table) and the session id hash (`sidHash`).
+**There is no offline signing in R1.** Recorded in the evidence: `auth_time`, `acr`, the issuer class, the step-up transaction audit reference (`auth.stepup.reauthenticated`, ADR-0011 audit table) and the session id hash (`sidHash`).
 
 ### 4.5 The drawn or typed image is a visual mark only
 
