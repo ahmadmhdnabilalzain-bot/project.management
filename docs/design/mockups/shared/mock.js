@@ -91,5 +91,16 @@ for (const details of all('.item-comment')) {
   });
 }
 
+// Filters are open beside a desktop register and behind a button on a phone.
+if (matchMedia('(max-width: 767px)').matches)
+  for (const details of all('.more-filters')) details.open = false;
+
+// A filter field filled for the screenshot of a filtered state.
+for (const el of all('[data-set-in]'))
+  if (el.dataset.setIn === state) el.value = lang === 'ar' ? el.dataset.arSet : el.dataset.value;
+
+// The explanation of a photo flag, shown open for its screenshot.
+if (state === 'flag') for (const details of all('.why')) details.open = true;
+
 // After the decision nothing is editable, so no comment is shown as being worked on.
 if (state === 'stamped') for (const el of all('.comment')) el.classList.remove('active');
