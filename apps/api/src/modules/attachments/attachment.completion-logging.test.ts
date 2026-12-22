@@ -7,12 +7,15 @@ import {
   FixedRuntime,
   InMemoryAttachmentRepository,
   RECORD_ID,
+  ScriptedScanner,
   StubPolicy,
   testConfig,
   UPLOADED_SHA256,
 } from '../../../test/support/attachments-fixtures.js';
 import { InMemoryObjectStorage, ObjectStorageError } from '../../platform/storage/index.js';
 import { createLoggerOptions } from '../../platform/logging/logger-options.js';
+import { AttachmentScanService } from './attachment-scan.service.js';
+import { AttachmentTransitions } from './attachment-transitions.js';
 import { AttachmentService } from './attachment.service.js';
 
 const objectRef = (key: string): string =>
@@ -37,6 +40,14 @@ describe('warnings about stored objects', () => {
       new StubPolicy(),
       new FixedRuntime(),
       config,
+      new AttachmentScanService(
+        storage,
+        new ScriptedScanner(),
+        new AttachmentTransitions(repository, new FixedRuntime()),
+        new FixedRuntime(),
+        config,
+        pino({ ...createLoggerOptions(config), level: 'trace' }, sink),
+      ),
       pino({ ...createLoggerOptions(config), level: 'trace' }, sink),
     );
     const { attachment } = await service.requestUpload(callerA1, {

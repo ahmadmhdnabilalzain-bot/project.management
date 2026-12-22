@@ -8,7 +8,7 @@ Every backing service is **external** and provided by the client. There are no P
 
 | Service | Requirement |
 | --- | --- |
-| PostgreSQL | Version 16 or newer, row-level security, database roles created before the install: see [Database roles](#database-roles) |
+| PostgreSQL | Version 16 or newer, row-level security, database roles created before the install, `pm_attachment_sweeper` among them: see [Database roles](#database-roles) |
 | Object storage | S3 API with object lock on the bucket |
 | Identity provider | OIDC. A confidential client for the API (the backend-for-frontend). The web image's public client is baked into the image |
 | Valkey | Redis-compatible, `noeviction`, with a password |
@@ -45,8 +45,9 @@ Create these in the release namespace before installing. The chart only referenc
 | --- | --- | --- |
 | `database.app.secretRef` | `DATABASE_URL` | API |
 | `database.migrator.secretRef` | `DATABASE_MIGRATION_URL` | migration Job only |
-| `objectStorage.credentialsSecretRef` | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | API |
-| `objectStorage.uploadCredentialsSecretRef` | `S3_UPLOAD_ACCESS_KEY_ID`, `S3_UPLOAD_SECRET_ACCESS_KEY` | API, to sign uploads |
+| `database.attachmentSweeper.secretRef` | `ATTACHMENT_SWEEPER_DATABASE_URL` | sweeper CronJob only |
+| `objectStorage.credentialsSecretRef` | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | API and sweeper CronJob |
+| `objectStorage.uploadCredentialsSecretRef` | `S3_UPLOAD_ACCESS_KEY_ID`, `S3_UPLOAD_SECRET_ACCESS_KEY` | API, to sign uploads; sweeper CronJob |
 | `oidc.clientSecretRef` | `OIDC_CLIENT_SECRET` | API |
 | `valkey.urlSecretRef` | `VALKEY_URL` | API |
 | `smtp.authSecretRef` | `SMTP_USERNAME`, `SMTP_PASSWORD` | API |
@@ -64,6 +65,8 @@ Create two storage identities, each with its own access key, and attach to each 
 Also apply [`infra/storage/lifecycle.json`](../../storage/lifecycle.json), which expires anything left under `pending/` after two days (AWS: `aws s3api put-bucket-lifecycle-configuration --bucket <bucket> --lifecycle-configuration file://infra/storage/lifecycle.json`). It expires noncurrent versions too, because a bucket with object lock is versioned; do not set a default retention period that covers `pending/`. These documents are AWS IAM syntax and are tested against MinIO. A provider that cannot express them cannot enforce the separation: the identities must still be distinct. The API refuses to start in the production profile on a provider it knows to be unable to (Cloudflare R2) unless `objectStorage.acceptUnrestrictedUploadIdentity` is `true`; it cannot detect a missing or wrong policy elsewhere, so check yours.
 
 The attendance sealing key is 32 random bytes in base64 (`openssl rand -base64 32`). Create the Secret with your own secret tooling and keep a copy of the key in your secret store. `attendance.sealingKey.id` (default `v1`) names it and is stored with every sealed device secret. The API holds one key at a time, so devices enrolled under a previous key must be enrolled again; give a replacement key a new id. Without the reference the API runs and device enrolment answers 503.
+
+The `attachmentSweeper` CronJob (ADR-0007) removes uploads that were started and never confirmed, every 30 minutes by default. Its login is a role with column-level grants on the `attachments` table and no access to anything else; the `attachments_slice2` migration grants to it and fails if the role does not exist. Production has no malware engine adapter yet, so uploads stay unserved (`scan_failed`) until one is added; `ATTACHMENT_SCANNER` is deliberately not exposed here.
 
 Keep the migrator Secret separate from the runtime one so the API's service account, the namespace's other users and your secret-store policy can never see the schema owner's login. The API refuses to start if `DATABASE_MIGRATION_URL` reaches it, and the migration runner refuses any login other than `pm_migrator` or a pooled endpoint.
 
@@ -99,6 +102,7 @@ What happens, in order:
   ```
 
   For another controller use the label of its namespace (`kubectl get ns --show-labels`), and add `podSelector` next to `namespaceSelector` to narrow it to the controller's pods.
+
 - **Egress to the external services.** The ports follow your values: `database.port`, `valkey.port`, the port of `objectStorage.endpoint` and `oidc.issuerUrl` (443 or 80 unless the URL names one) and `smtp.port`. List the client's subnets in `networkPolicy.egress.externalCidrs`. The chart refuses to render with it empty; `networkPolicy.egress.allowAnyExternalEgress: true` is the explicit opt-in to any address (listed ports only).
 
 ## OpenShift notes

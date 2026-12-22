@@ -10,6 +10,7 @@
     "start:relay": "node --import ./dist/platform/telemetry/register-relay.js dist/relay.js",
     "start:worker": "node --import ./dist/platform/telemetry/register-worker.js dist/worker.js",
     "dev": "tsx watch src/main.ts",
+    "sweep:attachments": "tsx src/modules/attachments/sweeper/main.ts",
     "lint": "eslint .",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",

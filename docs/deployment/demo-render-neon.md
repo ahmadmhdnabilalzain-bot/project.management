@@ -39,13 +39,14 @@ browser --https--> pm-demo-auth       Caddy: allows only /realms/* (not /realms/
                        v
                    Neon: database keycloak
 
-pm-demo-api --S3 API--> Cloudflare R2 bucket (config only; attachments are not built yet)
+pm-demo-api --S3 API--> Cloudflare R2 bucket (attachments: presigned upload and download)
 ```
 
 | Resource | Render type | Plan | Source |
 | --- | --- | --- | --- |
 | `pm-demo-web` | web service (Docker) | `0.5c-512mb` | `apps/web/Dockerfile`, `infra/edge/Caddyfile` |
 | `pm-demo-api` | private service (Docker) | `0.5c-512mb` | `apps/api/Dockerfile`, `infra/render/migrate.mjs` |
+| `pm-demo-attachment-sweeper` | cron job (Docker) | `starter` | `apps/api/Dockerfile`, `apps/api/src/modules/attachments/sweeper/main.ts` |
 | `pm-demo-auth` | web service (Docker) | `0.5c-512mb` | `infra/render/auth-edge/Dockerfile`, `infra/edge/Caddyfile.auth` |
 | `pm-demo-keycloak` | private service (Docker) | `1c-2g` | `infra/render/keycloak/Dockerfile`, `infra/docker/keycloak/demo/pm-demo-realm.json` |
 | `pm-demo-valkey` | Key Value | `256mb` | `render.yaml` |
@@ -233,6 +234,7 @@ output or in a shell history of the command line. The owner role's password in
 export PM_MIGRATOR_PASSWORD="$(openssl rand -hex 24)"
 export PM_APP_PASSWORD="$(openssl rand -hex 24)"
 export PM_RELAY_PASSWORD="$(openssl rand -hex 24)"
+export PM_ATTACHMENT_SWEEPER_PASSWORD="$(openssl rand -hex 24)"
 export KEYCLOAK_DB_PASSWORD="$(openssl rand -hex 24)"
 
 # Direct (non-pooled) host and the PROJECT OWNER role, from the Neon Console "Connect" dialog.
@@ -244,23 +246,26 @@ export PGSSLMODE=require
 PGDATABASE=app psql -v ON_ERROR_STOP=1 -f infra/neon/01-app-roles.sql
 PGDATABASE=keycloak psql -v ON_ERROR_STOP=1 -f infra/neon/02-keycloak-role.sql
 
-unset PGPASSWORD PM_MIGRATOR_PASSWORD PM_APP_PASSWORD PM_RELAY_PASSWORD KEYCLOAK_DB_PASSWORD
+unset PGPASSWORD PM_MIGRATOR_PASSWORD PM_APP_PASSWORD PM_RELAY_PASSWORD PM_ATTACHMENT_SWEEPER_PASSWORD KEYCLOAK_DB_PASSWORD
 ```
 
-Copy the four generated passwords into your password manager before the last line.
+Copy the five generated passwords into your password manager before the last line.
 Each script ends with an `OK:` line. A missing or empty password stops it with a non-zero
 exit code.
 
 **Re-running a script sets the passwords it is given.** On an existing project, do not
 generate new ones with the commands above: export the stored `PM_MIGRATOR_PASSWORD`,
-`PM_APP_PASSWORD` and `PM_RELAY_PASSWORD` (and `KEYCLOAK_DB_PASSWORD`) from your password
+`PM_APP_PASSWORD`, `PM_RELAY_PASSWORD` and `PM_ATTACHMENT_SWEEPER_PASSWORD` (and
+`KEYCLOAK_DB_PASSWORD`) from your password
 manager, or, to rotate
 on purpose, update `DATABASE_URL`, `DATABASE_MIGRATION_URL` and `KC_DB_PASSWORD` in Render
 at the same time and redeploy. A project set up before `pm_relay` was part of the script
 needs `01-app-roles.sql` run again before the next deploy: reuse the two stored passwords
 and generate only `PM_RELAY_PASSWORD`. A project set up before the workflow engine also
 needs it run again before migration `0011_workflow_engine`, which grants to `pm_timer` and
-`pm_workflow_definer`; that run needs all three stored passwords. Run
+`pm_workflow_definer`; that run needs all three stored passwords. A project set up before the
+attachment sweeper needs it run again before the `attachments_slice2` migration: reuse the
+stored passwords and generate only `PM_ATTACHMENT_SWEEPER_PASSWORD`. Run
 `02-keycloak-role.sql` again too, with the stored password: earlier versions left the
 `keycloak` database open to every role for `CONNECT`. What
 `01-app-roles.sql` sets up:
@@ -278,7 +283,8 @@ needs it run again before migration `0011_workflow_engine`, which grants to `pm_
   set on the **role**; for `pm_app` they cover statements outside `withTenant`. Inside
   `withTenant` the API also sets `statement_timeout` for each transaction (see
   [Pooled connections](#pooled-connections)).
-- A closing check fails the script if one of the five roles is a superuser, has
+- `pm_relay` is the event-outbox relay's login (ADR-0013) and `pm_attachment_sweeper` the abandoned-upload cron job's (ADR-0007). Both are `NOBYPASSRLS` with no table privileges of their own: migration 0004 grants the relay its outbox access and the `attachments_slice2` migration grants the sweeper column-level access to `attachments` only. They must exist **before** the first deploy, or the pre-deploy migration fails.
+- A closing check fails the script if one of the six roles is a superuser, has
   `BYPASSRLS`, `CREATEROLE` or `CREATEDB`, belongs to any other role (except `pm_migrator`, a member of `pm_workflow_definer`), cannot connect or
   use the schema, or if `pm_migrator` does not own the database.
 - A failed migration logs the SQLSTATE and the server's message (`code`, `cause`); a
@@ -307,6 +313,7 @@ that work grants them, which is out of scope here.
 | --- | --- |
 | `DATABASE_URL` | `postgresql://pm_app:<PM_APP_PASSWORD>@ep-<name>-<id>-pooler.eu-central-1.aws.neon.tech/app?sslmode=require` |
 | `DATABASE_MIGRATION_URL` | `postgresql://pm_migrator:<PM_MIGRATOR_PASSWORD>@ep-<name>-<id>.eu-central-1.aws.neon.tech/app?sslmode=require` |
+| `ATTACHMENT_SWEEPER_DATABASE_URL` | `postgresql://pm_attachment_sweeper:<PM_ATTACHMENT_SWEEPER_PASSWORD>@ep-<name>-<id>-pooler.eu-central-1.aws.neon.tech/app?sslmode=require` |
 | `KC_DB_URL` | `jdbc:postgresql://ep-<name>-<id>.eu-central-1.aws.neon.tech/keycloak?sslmode=require` |
 | `KC_DB_PASSWORD` | `<KEYCLOAK_DB_PASSWORD>` |
 
@@ -414,6 +421,9 @@ Nothing below is stored in the repository.
 | `pm-demo-api` | `DATABASE_MIGRATION_URL` | Step 1, direct, role `pm_migrator` |
 | `pm-demo-api` | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_UPLOAD_ACCESS_KEY_ID`, `S3_UPLOAD_SECRET_ACCESS_KEY` | Step 2, all mandatory |
 | `pm-demo-api` | `ATTENDANCE_DEVICE_SECRET_SEALING_KEY` | [Attendance sealing key](#attendance-sealing-key) |
+| `pm-demo-attachment-sweeper` | `DATABASE_URL` | Step 1, pooled, role `pm_app` (the loader requires it; the job does not use it) |
+| `pm-demo-attachment-sweeper` | `ATTACHMENT_SWEEPER_DATABASE_URL` | Step 1, pooled, role `pm_attachment_sweeper` |
+| `pm-demo-attachment-sweeper` | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_UPLOAD_ACCESS_KEY_ID`, `S3_UPLOAD_SECRET_ACCESS_KEY` | Step 2, same values as the API |
 | `pm-demo-keycloak` | `KC_HOSTNAME` | `AUTH`, the full URL the browser uses |
 | `pm-demo-keycloak` | `KC_DB_URL` | Step 1, JDBC, direct |
 | `pm-demo-keycloak` | `KC_DB_PASSWORD` | Step 1 |
@@ -668,6 +678,7 @@ Prices as published on the vendors' pricing pages, in US dollars, accessed
 | --- | --- | --- |
 | `pm-demo-web` | Render `0.5c-512mb` | 7 |
 | `pm-demo-api` | Render `0.5c-512mb` (private services have no free plan) | 7 |
+| `pm-demo-attachment-sweeper` | Render cron job `starter` (billed per run minute; check Render's pricing page, the job runs a few seconds every 30 minutes) | under 1 (unverified) |
 | `pm-demo-auth` | Render `0.5c-512mb` | 7 |
 | `pm-demo-keycloak` | Render `1c-2g` (Keycloak needs about 1.25 GB) | 25 |
 | `pm-demo-valkey` | Render Key Value `256mb` | 10 |

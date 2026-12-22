@@ -37,7 +37,7 @@ describe('completeUpload when a step fails', () => {
 
       expect(status()).toBe('pending_upload');
       expect(context.memory.keys()).toEqual([attachment.storageKey]);
-      expect((await complete()).status).toBe('quarantined');
+      expect((await complete()).status).toBe('clean');
     },
   );
 
@@ -55,7 +55,7 @@ describe('completeUpload when a step fails', () => {
     const { context, attachment, complete } = await ready();
     vi.spyOn(context.memory, 'delete').mockRejectedValueOnce(new ObjectStorageError('delete'));
 
-    expect((await complete()).status).toBe('quarantined');
+    expect((await complete()).status).toBe('clean');
 
     expect(context.logger.warn).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -77,7 +77,7 @@ describe('completeUpload when a step fails', () => {
     await expect(complete()).rejects.toThrow('acknowledgement lost');
 
     const done = await complete();
-    expect(done.status).toBe('quarantined');
+    expect(done.status).toBe('clean');
     expect(context.memory.keys()).toContain(done.storageKey);
   });
 

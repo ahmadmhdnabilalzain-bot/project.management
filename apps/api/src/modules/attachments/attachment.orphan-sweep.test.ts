@@ -3,6 +3,7 @@ import { setup, uploaded } from '../../../test/support/attachment-service-contex
 import {
   callerA1,
   FixedRuntime,
+  PROJECT_1,
   TENANT_A,
   UPLOADED_SHA256,
 } from '../../../test/support/attachments-fixtures.js';
@@ -26,9 +27,10 @@ const BATCH = 4;
 const START = new FixedRuntime().now().getTime();
 const LARGEST_CONFIGURABLE_BYTES = 5_368_709_120;
 const UUID = '12345678-1234-4123-8123-123456789012';
-const ORPHAN_PENDING = `pending/${TENANT_A}/${UUID}`;
-const ORPHAN_STORED = `t/${TENANT_A}/stored/${UUID}`;
-const ORPHAN_LEGACY = `t/${TENANT_A}/pending/${UUID}`;
+const ORPHAN_PENDING = `pending/${TENANT_A}/${PROJECT_1}/${UUID}`;
+const ORPHAN_STORED = `t/${TENANT_A}/${PROJECT_1}/stored/${UUID}`;
+/** A layout from before keys named the project: its row cannot be looked up, so it stays. */
+const UNSCOPED = `t/${TENANT_A}/pending/${UUID}`;
 
 class ClockAt extends FixedRuntime {
   constructor(private readonly hours: number) {
@@ -72,7 +74,7 @@ function world() {
 describe('sweeping orphaned uploads', () => {
   it('removes old objects that no row refers to, under every layout', async () => {
     const { put, sweep, memory } = world();
-    const keys = [ORPHAN_PENDING, ORPHAN_STORED, ORPHAN_LEGACY];
+    const keys = [ORPHAN_PENDING, ORPHAN_STORED];
     keys.forEach(put);
 
     const report = await sweep();
@@ -80,6 +82,16 @@ describe('sweeping orphaned uploads', () => {
     expect(memory.keys()).toEqual([]);
     expect(report).toMatchObject({ examined: keys.length, deleted: keys.length, kept: 0 });
     expect(report.nextCursor).toBeUndefined();
+  });
+
+  it('leaves a key that names no project: no row can be looked up for it', async () => {
+    const { put, sweep, memory } = world();
+    put(UNSCOPED);
+
+    const report = await sweep();
+
+    expect(memory.keys()).toEqual([UNSCOPED]);
+    expect(report).toMatchObject({ deleted: 0, unrecognised: 1 });
   });
 
   it('keeps an object younger than the minimum age', async () => {
@@ -169,7 +181,7 @@ describe('sweeping orphaned uploads', () => {
     const done = await service.completeUpload(callerA1, attachment.id, UPLOADED_SHA256);
 
     expect(during).toEqual({ keys: BOTH_COPIES, status: 'pending_upload' });
-    expect(done.status).toBe('quarantined');
+    expect(done.status).toBe('clean');
   });
 
   it('leaves keys it does not recognise', async () => {
@@ -202,8 +214,8 @@ describe('sweeping orphaned uploads', () => {
   it('examines at most the batch limit and resumes where it stopped', async () => {
     const { put, sweep, memory } = world();
     const keys = ['1', '2', '3'].flatMap((n) => [
-      `pending/${TENANT_A}/${UUID.slice(0, -1)}${n}`,
-      `t/${TENANT_A}/stored/${UUID.slice(0, -1)}${n}`,
+      `pending/${TENANT_A}/${PROJECT_1}/${UUID.slice(0, -1)}${n}`,
+      `t/${TENANT_A}/${PROJECT_1}/stored/${UUID.slice(0, -1)}${n}`,
     ]);
     keys.forEach(put);
 
@@ -219,7 +231,7 @@ describe('sweeping orphaned uploads', () => {
     const { put, sweep, memory } = world();
     const ids = ['1', '2', '3', '4', '5'].map((n) => `${UUID.slice(0, -1)}${n}`);
     const keys = ids.map((id, n) =>
-      n < 3 ? `pending/${TENANT_A}/${id}` : `t/${TENANT_A}/stored/${id}`,
+      n < 3 ? `pending/${TENANT_A}/${PROJECT_1}/${id}` : `t/${TENANT_A}/${PROJECT_1}/stored/${id}`,
     );
     keys.forEach(put);
     const limit = 2;

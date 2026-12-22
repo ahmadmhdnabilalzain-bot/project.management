@@ -81,18 +81,19 @@ export async function underCompletionLease(
   attachment: AttachmentRecord,
   work: (leased: LeasedAttachment) => Promise<AttachmentRecord>,
 ): Promise<AttachmentRecord> {
-  const { id, tenantId } = attachment;
+  const { id, tenantId, projectId } = attachment;
   const now = runtime.now();
   const leaseUntil = new Date(now.getTime() + completionLeaseMs(attachment.sizeBytes));
   const claimed = await repository.claimCompletion({
     id,
     tenantId,
+    projectId,
     expectedRowVersion: attachment.rowVersion,
     now,
     leaseUntil,
   });
   if (claimed === undefined) {
-    const current = await repository.findById(tenantId, id);
+    const current = await repository.findById({ tenantId, projectId }, id);
     if (current !== undefined && current.status !== 'pending_upload') {
       return current;
     }
@@ -102,7 +103,7 @@ export async function underCompletionLease(
     return await work({ attachment: claimed, leaseUntil });
   } finally {
     try {
-      await repository.releaseCompletion({ id, tenantId, leaseUntil });
+      await repository.releaseCompletion({ id, tenantId, projectId, leaseUntil });
     } catch (error) {
       // Never replaces the outcome of `work`.
       logger.warn(

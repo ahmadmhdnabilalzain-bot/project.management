@@ -117,6 +117,22 @@ const baseEnvSchema = z.object({
   /** Large files hashed at once in one process; each holds memory and a storage connection. */
   ATTACHMENT_MAX_CONCURRENT_COMPLETIONS: integerVariable(1, 64).default(4),
   ...attendanceEnvShape,
+  /** An upload that was never confirmed after this long is abandoned and swept (ADR-0007 slice 2). */
+  ATTACHMENT_PENDING_MAX_AGE_SECONDS: integerVariable(600, 2_592_000).default(86_400),
+  /** Connection of the sweeper's own database role (`pm_attachment_sweeper`), separate from the API's. */
+  ATTACHMENT_SWEEPER_DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }).optional(),
+  ATTACHMENT_SWEEPER_BATCH_SIZE: integerVariable(1, 1_000).default(100),
+  /** Scan runs per attachment before it stays `scan_failed` for a person to look at. */
+  ATTACHMENT_SCAN_MAX_ATTEMPTS: integerVariable(1, 10).default(3),
+  /**
+   * Which malware scanner the API binds. `local-signature` recognises only the EICAR test string and
+   * calls everything else clean: it is not an antivirus, so it is never the default outside the
+   * `local` profile and production refuses it. `none` binds a scanner that fails every scan, so no
+   * upload is ever served. Unset means `local-signature` in the `local` profile, `none` elsewhere.
+   */
+  ATTACHMENT_SCANNER: z.enum(['local-signature', 'none']).optional(),
+  /** Largest object the built-in local scanner reads into memory. */
+  ATTACHMENT_SCAN_MAX_BYTES: integerVariable(1, 104_857_600).default(20_971_520),
   // Event transport (ADR-0013). Only the relay and worker processes need these; the API does not.
   VALKEY_URL: z.url({ protocol: /^rediss?$/ }).optional(),
   /** Connection of the relay's own database role (`pm_relay`), separate from the API's (T-35). */
@@ -146,6 +162,7 @@ export const DEV_DEFAULT_PASSWORDS = new Set([
   'pm_app_dev',
   'pm_migrator_dev',
   'pm_relay_dev',
+  'pm_attachment_sweeper_dev',
   'postgres_dev',
 ]);
 const DEV_DEFAULT_STORAGE_SECRETS = new Set(['minio_dev_password', 'minio_api_dev_password']);
@@ -195,6 +212,15 @@ export const envSchema = baseEnvSchema.superRefine((env, context) => {
       message: 'must not use a local-development default secret outside the local profile',
     });
   }
+  // By profile, not NODE_ENV: the demo runs a production build and may opt in (synthetic data).
+  if (effectiveProfile(env) === 'production' && env.ATTACHMENT_SCANNER === 'local-signature') {
+    context.addIssue({
+      code: 'custom',
+      path: ['ATTACHMENT_SCANNER'],
+      message:
+        'must not be "local-signature" in production: it only recognises a test string and is not an antivirus',
+    });
+  }
   if (env.DATABASE_MIGRATION_URL !== undefined) {
     context.addIssue({
       code: 'custom',
@@ -206,6 +232,7 @@ export const envSchema = baseEnvSchema.superRefine((env, context) => {
   const connections: [string, string | undefined][] = [
     ['DATABASE_URL', env.DATABASE_URL],
     ['EVENTS_RELAY_DATABASE_URL', env.EVENTS_RELAY_DATABASE_URL],
+    ['ATTACHMENT_SWEEPER_DATABASE_URL', env.ATTACHMENT_SWEEPER_DATABASE_URL],
   ];
   for (const [variable, value] of connections) {
     // This rule also runs when a field failed its own check. An unreadable URL is already
@@ -314,12 +341,31 @@ export function effectiveProfile(
   return env.DEPLOYMENT_PROFILE ?? (env.NODE_ENV === 'test' ? 'local' : 'production');
 }
 
+/** The scanner in force: explicit, else the signature scanner for `local` only. Fail closed elsewhere. */
+function effectiveScanner(
+  env: Pick<Env, 'NODE_ENV' | 'DEPLOYMENT_PROFILE' | 'ATTACHMENT_SCANNER'>,
+): 'local-signature' | 'none' {
+  return env.ATTACHMENT_SCANNER ?? (effectiveProfile(env) === 'local' ? 'local-signature' : 'none');
+}
+
 export interface AttachmentConfig {
   readonly maxSizeBytes: number;
   /** Lower-case media types, without parameters. Anything else is refused. */
   readonly allowedContentTypes: readonly string[];
   readonly urlTtlSeconds: number;
   readonly maxConcurrentCompletions: number;
+  /** Seconds after which an unconfirmed upload counts as abandoned. */
+  readonly pendingMaxAgeSeconds: number;
+  readonly sweeper: {
+    /** Unset for a process that does not run the sweeper. */
+    readonly databaseUrl: string | undefined;
+    readonly batchSize: number;
+  };
+  readonly scan: {
+    readonly engine: 'local-signature' | 'none';
+    readonly maxAttempts: number;
+    readonly maxBytes: number;
+  };
 }
 
 /** Typed, immutable configuration handed to the rest of the application. */
@@ -409,6 +455,25 @@ function toObjectStorage(env: Env): ObjectStorageConfig | null {
   };
 }
 
+function toAttachments(env: Env): AttachmentConfig {
+  return {
+    maxSizeBytes: env.ATTACHMENT_MAX_SIZE_BYTES,
+    allowedContentTypes: env.ATTACHMENT_ALLOWED_CONTENT_TYPES,
+    urlTtlSeconds: env.ATTACHMENT_URL_TTL_SECONDS,
+    maxConcurrentCompletions: env.ATTACHMENT_MAX_CONCURRENT_COMPLETIONS,
+    pendingMaxAgeSeconds: env.ATTACHMENT_PENDING_MAX_AGE_SECONDS,
+    sweeper: {
+      databaseUrl: env.ATTACHMENT_SWEEPER_DATABASE_URL,
+      batchSize: env.ATTACHMENT_SWEEPER_BATCH_SIZE,
+    },
+    scan: {
+      engine: effectiveScanner(env),
+      maxAttempts: env.ATTACHMENT_SCAN_MAX_ATTEMPTS,
+      maxBytes: env.ATTACHMENT_SCAN_MAX_BYTES,
+    },
+  };
+}
+
 export function toAppConfig(env: Env): AppConfig {
   const isProduction = env.NODE_ENV === 'production';
   return {
@@ -435,12 +500,7 @@ export function toAppConfig(env: Env): AppConfig {
       statementTimeoutMs: env.DATABASE_STATEMENT_TIMEOUT_MS,
     },
     objectStorage: toObjectStorage(env),
-    attachments: {
-      maxSizeBytes: env.ATTACHMENT_MAX_SIZE_BYTES,
-      allowedContentTypes: env.ATTACHMENT_ALLOWED_CONTENT_TYPES,
-      urlTtlSeconds: env.ATTACHMENT_URL_TTL_SECONDS,
-      maxConcurrentCompletions: env.ATTACHMENT_MAX_CONCURRENT_COMPLETIONS,
-    },
+    attachments: toAttachments(env),
     attendance: toAttendanceConfig(env),
     events: {
       valkeyUrl: env.VALKEY_URL,

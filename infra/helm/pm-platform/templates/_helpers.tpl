@@ -128,6 +128,20 @@ Call with a dict: root, component, constraints. */}}
 {{- end -}}
 
 {{/* External CIDR peers for egress rules; fails unless explicit. */}}
+{{/* Egress ports of the attachment sweeper: PostgreSQL and the object store only. */}}
+{{- define "pm.sweeperEgressPorts" -}}
+{{- $ports := list (toString .Values.database.port) -}}
+{{- if .Values.objectStorage.endpoint -}}
+{{- $ports = append $ports (include "pm.urlPort" .Values.objectStorage.endpoint) -}}
+{{- else -}}
+{{- $ports = append $ports "443" -}}
+{{- end -}}
+{{- range ($ports | uniq | sortAlpha) }}
+- port: {{ . }}
+  protocol: TCP
+{{- end }}
+{{- end }}
+
 {{- define "pm.externalCidrs" -}}
 {{- if .Values.networkPolicy.egress.allowAnyExternalEgress -}}
 - ipBlock:

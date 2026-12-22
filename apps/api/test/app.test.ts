@@ -1,3 +1,5 @@
+import { VirusScanner } from '../src/modules/attachments/scan/virus-scanner.js';
+import { ScriptedScanner } from './support/attachments-fixtures.js';
 import { Test } from '@nestjs/testing';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { ALL_ROUTES, problemDetailsSchema, readinessResponseSchema } from '@pm/contracts';
@@ -45,6 +47,9 @@ async function startApp(options: {
   const moduleRef = await Test.createTestingModule({ imports: [AppModule.register(config)] })
     .overrideProvider(Database)
     .useValue(databaseStub)
+    // No real scanner exists, so a production profile refuses to start without a double.
+    .overrideProvider(VirusScanner)
+    .useValue(new ScriptedScanner())
     .compile();
   const app = moduleRef.createNestApplication<NestFastifyApplication>(createFastifyAdapter(config));
   await configureHttpApp(app, config);

@@ -23,6 +23,12 @@ CREATE ROLE pm_app LOGIN PASSWORD 'pm_app_dev'
 CREATE ROLE pm_relay LOGIN PASSWORD 'pm_relay_dev'
   NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
 
+-- The abandoned-upload sweeper (ADR-0007 slice 2): reads pending attachment uploads of every
+-- tenant and may only mark them deleted. NOT BYPASSRLS: it reaches other tenants' rows only
+-- through role-targeted policies on the attachments table, and holds no privilege on any other table.
+CREATE ROLE pm_attachment_sweeper LOGIN PASSWORD 'pm_attachment_sweeper_dev'
+  NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+
 -- The workflow timer tick (ADR-0014 D4): finds due timers across tenants through its own
 -- read-only policy on workflow_timer and holds no privilege on any other table.
 CREATE ROLE pm_timer LOGIN PASSWORD 'pm_timer_dev'
@@ -37,9 +43,9 @@ CREATE ROLE pm_workflow_definer NOLOGIN
 GRANT pm_workflow_definer TO pm_migrator;
 
 SELECT format('ALTER DATABASE %I OWNER TO pm_migrator', current_database()) \gexec
-SELECT format('GRANT CONNECT ON DATABASE %I TO pm_app, pm_relay, pm_timer', current_database()) \gexec
+SELECT format('GRANT CONNECT ON DATABASE %I TO pm_app, pm_relay, pm_timer, pm_attachment_sweeper', current_database()) \gexec
 
 ALTER SCHEMA public OWNER TO pm_migrator;
 -- Defence in depth: only the schema owner may create objects, whatever the server default.
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
-GRANT USAGE ON SCHEMA public TO pm_app, pm_relay, pm_timer;
+GRANT USAGE ON SCHEMA public TO pm_app, pm_relay, pm_timer, pm_attachment_sweeper;
