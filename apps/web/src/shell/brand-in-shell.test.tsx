@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { fakeAuth, renderApp } from '../test/render-app';
+import { renderApp } from '../test/render-app';
 
 /** The product name and wordmark where people meet them: the top bar and the browser tab. */
 describe('brand in the shell', () => {
@@ -44,7 +44,7 @@ describe('brand in the shell', () => {
   });
 
   it('shows the wordmark with the descriptor on the sign-in hand-off screen', async () => {
-    await renderApp({ auth: fakeAuth({ isAuthenticated: false }) });
+    await renderApp({ user: null });
     expect(await screen.findAllByAltText('MubinFlow')).toHaveLength(2);
     expect(screen.getByText('Project Management')).toBeInTheDocument();
   });

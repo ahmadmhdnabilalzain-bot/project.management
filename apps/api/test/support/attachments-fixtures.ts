@@ -1,10 +1,16 @@
 import { createHash } from 'node:crypto';
+import { type Principal, ROLE_GRANTS, type RoleAssignment, type RoleId } from '@pm/policy';
 import { authTestEnvironment } from '../../src/config/auth-test-environment.js';
 import { vi } from 'vitest';
 import { type AppConfig, loadConfig } from '../../src/config/index.js';
+import {
+  AttachableRecordRegistry,
+  type RecordScope,
+} from '../../src/modules/attachments/attachable-record-registry.js';
 import type {
   AttachmentCaller,
   AttachmentRecord,
+  RecordReference,
 } from '../../src/modules/attachments/attachment.model.js';
 import {
   AttachmentAccessPolicy,
@@ -12,31 +18,83 @@ import {
 } from '../../src/modules/attachments/attachment.ports.js';
 import {
   AttachmentRepository,
+  type AttachmentScope,
   type AttachmentTransition,
   type CompletionClaim,
   type CompletionRelease,
   type NewAttachment,
 } from '../../src/modules/attachments/attachment.repository.js';
+import {
+  ScanFailedError,
+  type ScanInput,
+  type ScanVerdict,
+  VirusScanner,
+} from '../../src/modules/attachments/scan/virus-scanner.js';
+import { TEST_INSTALLATION } from './installation-identity.js';
 
 export const TENANT_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 export const TENANT_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+export const PROJECT_1 = 'c1c1c1c1-c1c1-4c1c-8c1c-c1c1c1c1c1c1';
+export const PROJECT_2 = 'c2c2c2c2-c2c2-4c2c-8c2c-c2c2c2c2c2c2';
 export const USER_1 = '11111111-1111-4111-8111-111111111111';
 export const USER_2 = '22222222-2222-4222-8222-222222222222';
+export const ORG_1 = '0a0a0a0a-0a0a-40a0-80a0-0a0a0a0a0a0a';
+export const ORG_2 = '0b0b0b0b-0b0b-40b0-80b0-0b0b0b0b0b0b';
 export const RECORD_ID = '99999999-9999-4999-8999-999999999999';
+export const RECORD_TYPE = 'rfi';
 
-/** The SHA-256 of `sizeBytes` zero bytes: what `simulateUpload(key, sizeBytes, ...)` stores. */
+/** The hash of an upload simulated by size alone: that many zero bytes. */
 export const zeroesSha256 = (sizeBytes: number): string =>
   createHash('sha256').update(new Uint8Array(sizeBytes)).digest('hex');
 /** The hash of the 2048-byte upload most tests declare. */
 export const UPLOADED_SHA256 = zeroesSha256(2048);
 
-export const callerA1: AttachmentCaller = { tenantId: TENANT_A, userId: USER_1 };
+/**
+ * A principal holding `roleId` on `projectId`. Roles that carry the discipline or location
+ * conditions (A3, A4) get matching lists so the conditions are satisfied by the default record.
+ */
+export function principalFor(
+  roleId: RoleId,
+  options: {
+    tenantId?: string;
+    projectId?: string;
+    userId?: string;
+    orgId?: string;
+    /** Roles whose party is the host tenant (the read-only auditor) need this flag. */
+    hostTenant?: boolean;
+  } = {},
+): Principal {
+  const abac: readonly string[] = ROLE_GRANTS[roleId].abac;
+  const assignment: RoleAssignment = {
+    roleId,
+    scope: { level: 'project', projectId: options.projectId ?? PROJECT_1 },
+    ...(abac.includes('A3') ? { disciplines: ['GEN'] } : {}),
+    ...(abac.includes('A4') ? { locationPrefixes: ['/site/b1'] } : {}),
+  };
+  return {
+    userId: options.userId ?? USER_1,
+    tenantId: options.tenantId ?? TENANT_A,
+    orgId: options.orgId ?? ORG_1,
+    partyType: 'contractor',
+    partyTypeId: 'main_contractor',
+    ...(options.hostTenant === true ? { hostTenant: true } : {}),
+    assignments: [assignment],
+  };
+}
+
+export function callerFor(principal: Principal, projectId: string = PROJECT_1): AttachmentCaller {
+  return { tenantId: principal.tenantId, projectId, userId: principal.userId, principal };
+}
+
+/** A site engineer of organisation 1 on project 1: may edit RFIs and attach files to them. */
+export const callerA1: AttachmentCaller = callerFor(principalFor('site_engineer'));
 
 export function testConfig(overrides: Record<string, string> = {}): AppConfig {
   return loadConfig({
-    DATABASE_URL: 'postgres://pm_app:pw@localhost:5432/pm',
+    DATABASE_URL: 'postgres://pm_app:pw-fixture@localhost:5432/pm',
     LOG_LEVEL: 'silent',
     NODE_ENV: 'test',
+    ...TEST_INSTALLATION,
     // Dummy values: any non-local profile requires storage. Services under test get an injected fake.
     S3_REGION: 'auto',
     S3_BUCKET: 'pm-files',
@@ -54,55 +112,47 @@ export function testConfig(overrides: Record<string, string> = {}): AppConfig {
   });
 }
 
-/** Repository double that mimics row-level security: a tenant never sees another tenant's rows. */
+const key = (scope: AttachmentScope): string => `${scope.tenantId}|${scope.projectId}`;
+
+/** Repository double that mimics row-level security: a caller sees only its tenant AND project. */
 export class InMemoryAttachmentRepository extends AttachmentRepository {
   readonly rows = new Map<string, AttachmentRecord>();
 
-  insert(attachment: NewAttachment, now: Date): Promise<AttachmentRecord> {
-    const record: AttachmentRecord = { ...attachment, updatedAt: now, rowVersion: 1 };
+  insert(attachment: NewAttachment, now: Date, _tx?: unknown): Promise<AttachmentRecord> {
+    const record: AttachmentRecord = {
+      ...attachment,
+      updatedAt: now,
+      rowVersion: 1,
+      scanAttempts: 0,
+      scannedAt: null,
+      completionLeaseUntil: null,
+    };
     this.rows.set(record.id, record);
     return Promise.resolve(record);
   }
 
-  findById(tenantId: string, id: string): Promise<AttachmentRecord | undefined> {
+  findById(scope: AttachmentScope, id: string): Promise<AttachmentRecord | undefined> {
     const row = this.rows.get(id);
-    return Promise.resolve(row?.tenantId === tenantId ? row : undefined);
+    return Promise.resolve(row !== undefined && key(row) === key(scope) ? row : undefined);
   }
 
-  findByStorageKey(tenantId: string, storageKey: string): Promise<AttachmentRecord | undefined> {
+  findByStorageKey(
+    scope: AttachmentScope,
+    storageKey: string,
+  ): Promise<AttachmentRecord | undefined> {
     return Promise.resolve(
       [...this.rows.values()].find(
-        (row) => row.tenantId === tenantId && row.storageKey === storageKey,
+        (row) => row.storageKey === storageKey && key(row) === key(scope),
       ),
     );
-  }
-
-  transition(change: AttachmentTransition): Promise<AttachmentRecord | undefined> {
-    const row = this.rows.get(change.id);
-    if (
-      row?.tenantId !== change.tenantId ||
-      row.status !== change.from ||
-      row.rowVersion !== change.expectedRowVersion
-    ) {
-      return Promise.resolve(undefined);
-    }
-    const updated: AttachmentRecord = {
-      ...row,
-      status: change.to,
-      storageKey: change.storageKey ?? row.storageKey,
-      completionLeaseUntil: null,
-      updatedAt: change.now,
-      rowVersion: row.rowVersion + 1,
-    };
-    this.rows.set(row.id, updated);
-    return Promise.resolve(updated);
   }
 
   claimCompletion(claim: CompletionClaim): Promise<AttachmentRecord | undefined> {
     const row = this.rows.get(claim.id);
     if (
-      row?.tenantId !== claim.tenantId ||
-      row.status !== 'pending_upload' ||
+      row === undefined ||
+      key(row) !== key(claim) ||
+      (row.status !== 'pending_upload' && row.status !== 'quarantined') ||
       row.rowVersion !== claim.expectedRowVersion ||
       (row.completionLeaseUntil != null && row.completionLeaseUntil > claim.now)
     ) {
@@ -121,12 +171,37 @@ export class InMemoryAttachmentRepository extends AttachmentRepository {
   releaseCompletion(release: CompletionRelease): Promise<void> {
     const row = this.rows.get(release.id);
     if (
-      row?.tenantId === release.tenantId &&
+      row !== undefined &&
+      key(row) === key(release) &&
       row.completionLeaseUntil?.getTime() === release.leaseUntil.getTime()
     ) {
       this.rows.set(row.id, { ...row, completionLeaseUntil: null });
     }
     return Promise.resolve();
+  }
+
+  transition(change: AttachmentTransition): Promise<AttachmentRecord | undefined> {
+    const row = this.rows.get(change.id);
+    if (
+      row === undefined ||
+      key(row) !== key(change) ||
+      row.status !== change.from ||
+      row.rowVersion !== change.expectedRowVersion
+    ) {
+      return Promise.resolve(undefined);
+    }
+    const updated: AttachmentRecord = {
+      ...row,
+      status: change.to,
+      completionLeaseUntil: null,
+      storageKey: change.storageKey ?? row.storageKey,
+      scannedAt: change.scannedAt ?? row.scannedAt,
+      scanAttempts: row.scanAttempts + (change.countScanAttempt === true ? 1 : 0),
+      updatedAt: change.now,
+      rowVersion: row.rowVersion + 1,
+    };
+    this.rows.set(row.id, updated);
+    return Promise.resolve(updated);
   }
 }
 
@@ -148,5 +223,56 @@ export class StubPolicy extends AttachmentAccessPolicy {
   canAttachResult = true;
   canViewResult = true;
   readonly canView = vi.fn((): Promise<boolean> => Promise.resolve(this.canViewResult));
-  readonly canAttach = vi.fn((): Promise<boolean> => Promise.resolve(this.canAttachResult));
+  readonly canAttach = vi.fn(
+    (_caller: AttachmentCaller, _record: RecordReference): Promise<boolean> =>
+      Promise.resolve(this.canAttachResult),
+  );
+}
+
+/** A scanner whose verdict the test scripts: clean, infected, or failing. */
+export class ScriptedScanner extends VirusScanner {
+  readonly engine = 'scripted';
+  next: 'clean' | 'infected' | 'fail' | 'outage' = 'clean';
+  readonly calls: ScanInput[] = [];
+
+  scan(input: ScanInput): Promise<ScanVerdict> {
+    this.calls.push(input);
+    if (this.next === 'outage') {
+      return Promise.reject(new ScanFailedError('no_scanner_configured'));
+    }
+    if (this.next === 'fail') {
+      return Promise.reject(new ScanFailedError('scripted_failure'));
+    }
+    return Promise.resolve(
+      this.next === 'clean'
+        ? { outcome: 'clean' }
+        : { outcome: 'infected', signature: 'Scripted-Test-Signature' },
+    );
+  }
+}
+
+/**
+ * A registry with the `rfi` record type. The record `RECORD_ID` exists in project 1 of tenant A,
+ * owned by organisation 1, in discipline GEN and location /site/b1; anything else does not exist.
+ */
+export function rfiRegistry(): AttachableRecordRegistry {
+  const registry = new AttachableRecordRegistry();
+  registry.register({
+    recordType: RECORD_TYPE,
+    recordClass: 'WSH',
+    parentViewPermission: 'rfi:view',
+    parentWritePermission: 'rfi:edit',
+    resolve: (scope: RecordScope, recordId: string) =>
+      recordId === RECORD_ID && scope.tenantId === TENANT_A && scope.projectId === PROJECT_1
+        ? {
+            tenantId: TENANT_A,
+            projectId: PROJECT_1,
+            id: RECORD_ID,
+            ownerOrgId: ORG_1,
+            discipline: 'GEN',
+            locationPath: '/site/b1',
+          }
+        : undefined,
+  });
+  return registry;
 }

@@ -37,6 +37,8 @@ services:
   # Port 6379. Queues, schedules and SLA timers (BullMQ).
   valkey:
     image: valkey/valkey:9.2.2-alpine@sha256:ae04a5023e8dcdcf6aee74542ca38e1e55769bad888e7b2fb99c232b6a63b21a
+    # The relay refuses to start without a memory limit and `noeviction` (ADR-0013 D12).
+    command: ["valkey-server", "--maxmemory", "256mb", "--maxmemory-policy", "noeviction"]
     ports:
       - "127.0.0.1:6379:6379"
     volumes:
@@ -88,8 +90,9 @@ services:
       - ../storage:/storage:ro
 
   # Port 8080. Dev mode with its embedded database: fine for local work, never for production.
-  # --import-realm loads keycloak/import/*.json on first start: realm `pm-dev`, the public
-  # PKCE client `pm-web` (redirects to the Vite dev port only) and one DEV-ONLY test user.
+  # --import-realm loads keycloak/import/*.json on first start: realm `pm-dev`, the confidential
+  # client `pm-web` (the API is the client; callbacks on the Vite dev port only) and one DEV-ONLY
+  # test user.
   # An existing realm is never overwritten; wipe the keycloak_data volume to re-import.
   keycloak:
     image: quay.io/keycloak/keycloak:26.8.4@sha256:787cf57bff6f1b363a17e15bb87e08b9807159c67c22dc643cf794b740157504

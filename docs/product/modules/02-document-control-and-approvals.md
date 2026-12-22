@@ -174,11 +174,16 @@ Numbering is configured per project and per record type by the project administr
 | `{DISC}` | Discipline code | `ARC`, `STR`, `MEP` |
 | `{TYPE}` | Record or drawing type code | `DWG`, `RFI`, `MAS` |
 | `{ZONE}` | Zone or building code | `TWB` |
+| `{LEVEL}` | Level or floor code | `L03` |
 | `{SEQ:n}` | Sequence, zero-padded to n digits | `{SEQ:4}` gives `0042` |
 | `{YY}` | Two-digit year | `26` |
+| `{YYYY}` | Four-digit year | `2026` |
 | `{REV}` | Revision code (drawings only) | `C01` |
 
 Rules for numbering:
+
+- A project that follows the ISO 19650 field order writes `{PROJ}-{ORG}-{ZONE}-{LEVEL}-{TYPE}-{DISC}-{SEQ:4}`. Zone and level are printed for drawings and submittals only. For a record that spans several, or has none, the module supplies the project's own placeholder code (ISO 19650 uses `ZZ` and `XX`).
+- The year is the year in Asia/Dubai when the number is issued. A new year does not restart the sequence.
 
 - The sequence scope is configurable: per project and type, or per project, type and discipline, or per originator organisation.
 - A number is assigned when the record is issued, not when a draft is created. Drafts show a temporary id.

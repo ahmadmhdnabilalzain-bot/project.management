@@ -25,5 +25,13 @@ controls it.
 4. `to_org` is the host or the main contractor, `active` and with a login. A person chooses it. It is
    never picked automatically.
 5. It locks the same rows as `revoke_record_access`, and ships with a race test against it.
+6. Removing a participant revokes every grant its organisation still holds on the project, in the same
+   transaction. A party that is added again starts with none and gets back only what is granted anew.
 
 The original author stays readable in the record itself and in the audit log.
+
+## Before the payment claim module
+
+A party that reads a grant row can see which other organisations hold the same record. Before the
+first record whose holders are themselves confidential, limit the grant rows a caller can read to
+those of records the caller holds.

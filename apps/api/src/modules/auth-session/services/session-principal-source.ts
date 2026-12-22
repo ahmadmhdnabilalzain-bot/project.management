@@ -1,0 +1,203 @@
+import { PROBLEM_CODES } from '@pm/contracts';
+import type { PartyType } from '@pm/policy';
+import { z } from 'zod';
+import type { PrincipalRequest, PrincipalSource } from '../../../platform/authz/index.js';
+import type { Database } from '../../../platform/database/database.js';
+import { DomainError } from '../../../platform/errors/domain-error.js';
+import { parseCookieHeader, SESSION_COOKIE } from '../domain/cookies.js';
+import { checkCsrf } from '../domain/csrf.js';
+import { ipHashOf } from '../domain/ids.js';
+import { activeOrganisation } from '../domain/organisation.js';
+import { principalFor, type SeatPrincipal } from '../domain/participation.js';
+import type { IdentityRepository } from '../repositories/identity.repository.js';
+import type { ParticipationRepository } from '../repositories/participation.repository.js';
+import type { TenantAuditChain } from '../ports/auth-audit.port.js';
+import type { AuthAuditService } from './auth-audit.service.js';
+import { CsrfRejectedError, NotSignedInError } from './auth-errors.js';
+import type { CallerContext } from './auth-flow.service.js';
+import type { RemovedUserSessions } from './removed-user-sessions.js';
+import { readInTenant } from './tenant-read.js';
+import type { ActiveSession, SessionAccessService } from './session-access.service.js';
+
+const projectIdSchema = z.uuid();
+
+const forbidden = (detail: string): DomainError =>
+  new DomainError(PROBLEM_CODES.forbidden, 403, detail);
+/** One answer for every reason a project is not the caller's to see (D-04). */
+const notFound = (): DomainError =>
+  new DomainError(PROBLEM_CODES.notFound, 404, 'The requested resource was not found.');
+
+/** The type demands a party class; with no assignment it is never consulted for a right. */
+const NO_PARTY: PartyType = 'other';
+
+function tenantOf(session: ActiveSession): string {
+  const { activeTenantId } = session.record;
+  if (activeTenantId === null) {
+    throw forbidden('No company account is selected for this session.');
+  }
+  return activeTenantId;
+}
+
+/**
+ * The session cookie as the principal of a business route (ADR-0011 D8, design
+ * `auth-session-slice-2.md` section 2.1). Nothing about rights is cached in the session: the
+ * user, seat and roles are read on every request, so a change applies at once.
+ */
+export class SessionPrincipalSource implements PrincipalSource {
+  /** Role keys already reported by this process: one line each, not one per request. */
+  private readonly reportedRoles = new Set<string>();
+
+  constructor(
+    private readonly deps: {
+      readonly access: SessionAccessService;
+      readonly removed: RemovedUserSessions;
+      readonly identities: IdentityRepository;
+      readonly participations: ParticipationRepository;
+      readonly database: Database;
+      readonly audit: AuthAuditService;
+      /** Written directly, so that a failure reaches the caller instead of only the log. */
+      readonly chain: TenantAuditChain;
+      readonly publicOrigin: string;
+      readonly ipPepper: string;
+      readonly log: { warn(fields: Record<string, unknown>, message: string): void };
+    },
+  ) {}
+
+  async authenticate(
+    request: PrincipalRequest,
+    { ownData }: { readonly ownData: boolean },
+  ): Promise<void> {
+    // The bearer path is not built. It must never fall through to the cookie (D8).
+    if (request.headers.authorization !== undefined) {
+      throw new NotSignedInError();
+    }
+    const sessionId = parseCookieHeader(request.headers.cookie).get(SESSION_COOKIE);
+    if (sessionId === undefined || sessionId === '') {
+      return;
+    }
+    const caller = { ipHash: ipHashOf(request.ip, this.deps.ipPepper), requestId: request.id };
+    await this.requireCsrf(request, caller);
+    const session = await this.deps.access.requireActive(sessionId, caller);
+    if (ownData) {
+      request.principal = await this.ownPrincipal(session, caller);
+      return;
+    }
+    const seat = await this.seatOf(session, request, caller);
+    this.reportIgnoredRoles(seat.ignoredRoles);
+    request.principal = seat.principal;
+    request.scope = seat.scope;
+  }
+
+  async recordSuspendedRead(request: PrincipalRequest, permission: string): Promise<void> {
+    const { principal } = request;
+    if (principal === undefined) return;
+    await this.deps.chain.record(principal.tenantId, {
+      name: 'auth.suspended.read',
+      tenantId: principal.tenantId,
+      userId: principal.userId,
+      ipHash: ipHashOf(request.ip, this.deps.ipPepper),
+      requestId: request.id,
+      detail: { permission, path: request.url.split('?')[0] ?? '' },
+    });
+  }
+
+  private reportIgnoredRoles(roleKeys: readonly string[]): void {
+    const unreported = roleKeys.filter((key) => !this.reportedRoles.has(key));
+    if (unreported.length === 0) return;
+    for (const key of unreported) this.reportedRoles.add(key);
+    this.deps.log.warn(
+      { roleKeys: unreported },
+      'Roles ignored: unknown key or conditions that cannot be applied',
+    );
+  }
+
+  private async seatOf(
+    session: ActiveSession,
+    request: PrincipalRequest,
+    caller: CallerContext,
+  ): Promise<SeatPrincipal> {
+    const { identityId } = session.record;
+    const tenantId = tenantOf(session);
+    const { projectId } = request.params as { projectId?: string };
+    const project = projectIdSchema.safeParse(projectId);
+
+    const found = await readInTenant(this.deps.database, tenantId, async (tx) => {
+      const userId = await this.deps.identities.findUserIdInTenant(tx, identityId);
+      const seat =
+        userId === null || !project.success
+          ? null
+          : await this.deps.participations.loadParticipation(tx, tenantId, userId, project.data);
+      return { userId, seat };
+    });
+
+    if (found.userId === null) {
+      return this.deps.removed.end(session, tenantId, caller);
+    }
+    if (projectId === undefined) {
+      throw forbidden('You are not permitted to perform this action.');
+    }
+    const principal = found.seat === null ? null : principalFor(found.seat);
+    if (principal === null) {
+      throw notFound();
+    }
+    return principal;
+  }
+
+  /**
+   * For a route over the caller's own data: no project, so no seat and no role. It can permit
+   * nothing but what membership itself grants, which the guard checks on every request.
+   */
+  private async ownPrincipal(session: ActiveSession, caller: CallerContext) {
+    const { identityId } = session.record;
+    const tenantId = tenantOf(session);
+    const found = await readInTenant(this.deps.database, tenantId, async (tx) => {
+      const userId = await this.deps.identities.findUserIdInTenant(tx, identityId);
+      if (userId === null) return null;
+      const profile = await this.deps.participations.findProfile(tx, userId);
+      if (profile === null) return null;
+      const orgId = activeOrganisation(session.record, profile);
+      const seats =
+        orgId === null ? [] : await this.deps.participations.listSeats(tx, userId, orgId);
+      return { userId, orgId, seats };
+    });
+    if (found === null) {
+      return this.deps.removed.end(session, tenantId, caller);
+    }
+    const { userId, orgId } = found;
+    if (orgId === null) {
+      throw forbidden('Choose a company first.');
+    }
+    // A seat that gives no access says nothing about suspension.
+    const giving = found.seats.filter(
+      (seat) =>
+        principalFor({ tenantId, userId, ...seat, roles: [], locationPaths: new Map() }) !== null,
+    );
+    return {
+      userId,
+      tenantId,
+      orgId,
+      // Suspended everywhere: it may read its own data and change none of it (RULINGS §15).
+      suspended:
+        giving.length > 0 && giving.every((seat) => seat.participantStatus === 'suspended'),
+      partyType: NO_PARTY,
+      assignments: [],
+    };
+  }
+
+  private async requireCsrf(request: PrincipalRequest, caller: CallerContext): Promise<void> {
+    const reason = checkCsrf({
+      method: request.method,
+      headers: request.headers,
+      publicOrigin: this.deps.publicOrigin,
+    });
+    if (reason !== null) {
+      await this.deps.audit.record({
+        name: 'auth.csrf.rejected',
+        ipHash: caller.ipHash,
+        requestId: caller.requestId,
+        detail: { reason },
+      });
+      throw new CsrfRejectedError(reason);
+    }
+  }
+}

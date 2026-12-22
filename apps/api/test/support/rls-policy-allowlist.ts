@@ -6,6 +6,12 @@ import type { RlsPolicyAllowlist } from './rls-fitness.js';
  * Adding an entry is a security decision.
  */
 export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
+  'public.tenants.installation_count': {
+    roles: ['pm_installation_definer'],
+    command: 'SELECT',
+    reason:
+      'L-059: the NOLOGIN owner of the installation functions counts every tenant, which no tenant predicate can do. Its functions return no id and no name. Mutation-tested in installation.integration.test.ts.',
+  },
   'public.record_party_grant.grant_definer_select': {
     roles: ['pm_grant_definer'],
     command: 'SELECT',
@@ -35,6 +41,18 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     command: 'SELECT',
     reason:
       'ADR-0013 D2: the relay role pm_relay reads every tenant outbox row to publish it; it holds no privilege on any other table.',
+  },
+  'public.attachments.sweeper_select': {
+    roles: ['pm_attachment_sweeper'],
+    command: 'SELECT',
+    reason:
+      'ADR-0007 slice 2: the abandoned-upload sweeper reads pending uploads of every tenant to clean them up; its SELECT grant covers seven bookkeeping columns, never a filename or content type, and it holds no privilege on any other table.',
+  },
+  'public.attachments.sweeper_update': {
+    roles: ['pm_attachment_sweeper'],
+    command: 'UPDATE',
+    reason:
+      'ADR-0007 slice 2: the sweeper may only move a pending upload to deleted (WITH CHECK status = deleted); its UPDATE grant covers status, updated_at and row_version only.',
   },
   'public.outbox_event.relay_update': {
     roles: ['pm_relay'],

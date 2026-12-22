@@ -1,0 +1,49 @@
+# The key store as an own component of a client installation (ADR-0012 Amendment 1). Start it,
+# then follow README.md: initialise, unseal, provision. An installation that already runs OpenBao
+# skips this file and points KEY_STORE_URL at it.
+#
+# No port is published: the API and its commands join the `key-store` network and call
+# https://key-store:8200.
+
+name: pm-key-store
+
+services:
+  key-store:
+    image: openbao/openbao:2.7.4@sha256:6e7c059d654591ae0bc342e9d86d7f8e8c63ecc3353d1b7ea9087da302969908
+    command: ["server"]
+    # Never root: the entrypoint neither changes owners nor switches users.
+    user: openbao
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: [/tmp]
+    restart: unless-stopped
+    environment:
+      # In memory: `bao login` keeps the administrator token here.
+      HOME: /tmp
+      SKIP_CHOWN: "1"
+      BAO_ADDR: https://127.0.0.1:8200
+      BAO_CACERT: /openbao/tls/ca.crt
+      KEY_STORE_MOUNT: ${KEY_STORE_MOUNT:-transit}
+    volumes:
+      - key_store_data:/openbao/file
+      - ./openbao.hcl:/openbao/config/openbao.hcl:ro
+      - ./provision.sh:/openbao/pm/provision.sh:ro
+      - ./policies:/openbao/pm/policies:ro
+      # ca.crt, tls.crt (names key-store and 127.0.0.1) and tls.key, readable by uid 100.
+      - ${KEY_STORE_TLS_DIR:?set KEY_STORE_TLS_DIR to the directory of the certificates}:/openbao/tls:ro
+    healthcheck:
+      # Exit 2 means sealed: the container is unhealthy until someone unseals it.
+      test: ["CMD", "bao", "status"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    networks: [key-store]
+
+networks:
+  key-store:
+    name: pm-key-store
+    internal: true
+
+volumes:
+  key_store_data:

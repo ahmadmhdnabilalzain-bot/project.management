@@ -28,6 +28,7 @@ The synthetic "Larkspur Heights Tower" project that every demo sandbox is cloned
 | `24-provisional-document-exchange.yaml` | **Provisional.** Company and review stamps and the transmittals of the CCTV submittal and drawings (U-43, U-47) |
 | `25-provisional-pre-submission.yaml` | **Provisional.** The specification section index, one specification submittal, the check settings and a draft the checks block (U-48a, U-49a) |
 | `26-provisional-site-weather.yaml` | **Provisional.** Site reporting times and a week of invented weather, with two hot days and a sandstorm (slice M06-1a) |
+| `27-provisional-calendar.yaml` | **Provisional.** The coordination meeting and the main contractor's open subcontract tender behind the combined calendar (U-44). Slot 26 is left for the site weather records |
 | `seed.schema.json` | JSON Schema for the merged dataset. Its `party_type` enum must follow `docs/product/PARTIES.md` |
 | `deny-list.txt` | Real UAE firms and authorities that must never appear |
 
@@ -35,7 +36,7 @@ The synthetic "Larkspur Heights Tower" project that every demo sandbox is cloned
 
 - Everything is fictional. Emails are on `example.com` only. Phone numbers exist only in the emergency file: the three UAE public numbers, and fictional `+971 00 000 NNNN` numbers that cannot ring anyone (checker rule `PROV-EMERGENCY`).
 - Dates are whole-day offsets from the clone day (`*_day`), so the story stays current.
-- Files `06` to `13` and `15` to `22`, `24` and `25` are **provisional**: their models are not designed yet, so field names may change. Every top-level key there starts with `provisional_`. When a design lands, rename the fields in the files, the schema and the checker together.
+- Files `06` to `13`, `15` to `22`, `24`, `25` and `27` are **provisional**: their models are not designed yet, so field names may change. Every top-level key there starts with `provisional_`. When a design lands, rename the fields in the files, the schema and the checker together.
 - Document, approval and officer numbers start with `999-`. Never use a realistic identifier: the checker refuses the Emirates ID layout and long digit runs.
 - Quote every free-text string. The files use a small YAML subset that `scripts/check_demo_seed.py` reads without PyYAML.
 - After any change run `python3 scripts/check_demo_seed.py` and `python3 -m unittest discover -s scripts/tests -p 'test_check_demo_seed.py'`.

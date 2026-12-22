@@ -1,0 +1,13 @@
+import type { AreaTableClasses } from '../../platform/database/table-class.js';
+
+/** Progress is site status: project-scoped (WSH). The marker is tenant-wide and holds ids only. */
+export const tableClasses: AreaTableClasses = {
+  progress_entry: 'WSH',
+  progress_leaf_current: 'WSH',
+  progress_method_step: 'WSH',
+  progress_node_used: 'TEN',
+  progress_verification: 'WSH',
+  progress_weight: 'WSH',
+  progress_weight_set: 'WSH',
+  wbs_progress_config: 'WSH',
+};

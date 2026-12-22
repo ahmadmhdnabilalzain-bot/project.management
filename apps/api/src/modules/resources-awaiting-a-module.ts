@@ -37,10 +37,7 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   cobie
   code_basis
   commitment
-  company_document
   competency_requirement
-  compliance_settings
-  compliance_status
   contract
   contract_event
   contract_notice
@@ -52,15 +49,12 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   dispute_matter
   dlc
   dlp
-  document_requirement
-  document_type
   emergency_plan
   envlog
   eot_claim
   erp
   evidence
   evm
-  expiry_watch
   facility_asset
   feasibility_model
   forecast
@@ -109,8 +103,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   pdc
   period
   periodic_report
-  person_certificate
-  person_document
   plant
   plant_certificate
   plant_condition
@@ -121,8 +113,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   portal_link
   position
   pour
-  pro_case
-  progress
   progress_report
   project_stage
   ptw
@@ -153,7 +143,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   taxinvoice
   tbt
   tc
-  tenant
   tender
   tender_addendum
   tender_award

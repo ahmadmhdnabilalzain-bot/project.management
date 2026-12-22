@@ -12,6 +12,8 @@ const ProjectSwitcherPanel = lazy(async () => {
 export interface ProjectSwitcherProps {
   readonly projects: readonly Project[];
   readonly selectedId: string | undefined;
+  /** Name of the shown project when the list does not hold it. */
+  readonly selectedName?: string | undefined;
   readonly onSelect: (projectId: string) => void;
   readonly isLoading?: boolean;
   readonly error?: unknown;
@@ -21,6 +23,7 @@ export interface ProjectSwitcherProps {
 export function ProjectSwitcher({
   projects,
   selectedId,
+  selectedName,
   onSelect,
   isLoading = false,
   error,
@@ -28,20 +31,22 @@ export function ProjectSwitcher({
   const { t } = useTranslation('shell');
   const { isOpen, toggle, close, containerRef, triggerRef } = useDismissible();
   const panelId = useId();
-  const selected = projects.find((project) => project.id === selectedId);
+  const name = projects.find((project) => project.id === selectedId)?.name ?? selectedName;
 
   return (
-    <div ref={containerRef} className="relative">
+    <div ref={containerRef} className="relative min-w-0">
       <button
         ref={triggerRef}
         type="button"
-        className="flex min-h-11 items-center gap-2 rounded-control px-3 py-1.5 text-sm font-medium text-text transition-colors duration-(--dur-fast) ease-out hover:bg-surface-2 md:min-h-9"
+        className="flex min-h-11 max-w-full items-center gap-2 rounded-control px-3 py-1.5 text-sm font-medium text-text transition-colors duration-(--dur-fast) ease-out hover:bg-surface-2 md:min-h-9"
         aria-expanded={isOpen}
         aria-controls={panelId}
         aria-label={t('projects.select')}
         onClick={toggle}
       >
-        <span>{selected ? selected.name : t('projects.none')}</span>
+        <span className="truncate">
+          {name === undefined ? t('projects.none') : <bdi>{name}</bdi>}
+        </span>
         <ChevronDownIcon className="size-4 shrink-0" />
       </button>
       {isOpen && (
