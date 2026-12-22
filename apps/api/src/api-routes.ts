@@ -21,6 +21,9 @@ import {
   recordProgressEntryRoute,
   type RouteContract,
   verifyProgressEntryRoute,
+  getDrawingRevisionFileRoute,
+  getDrawingRoute,
+  listDrawingsRoute,
 } from '@pm/contracts';
 import {
   completeAttachmentRoute,
@@ -51,6 +54,14 @@ import {
 } from './modules/blockers/blocker.contract.js';
 
 import {
+  createDrawingRoute,
+  createRevisionRoute,
+  publishRevisionRoute,
+  shareRevisionRoute,
+  withdrawRevisionRoute,
+  withdrawToWipRoute,
+} from './modules/document-control/register/drawing.contract.js';
+import {
   listNotificationsRoute,
   markAllReadRoute,
   markReadRoute,
@@ -77,6 +88,15 @@ import {
  */
 export const API_ROUTES: readonly RouteContract[] = [
   ...ALL_ROUTES,
+  createDrawingRoute,
+  listDrawingsRoute,
+  getDrawingRevisionFileRoute,
+  getDrawingRoute,
+  createRevisionRoute,
+  shareRevisionRoute,
+  withdrawToWipRoute,
+  publishRevisionRoute,
+  withdrawRevisionRoute,
   createAttachmentRoute,
   listAttachmentsRoute,
   completeAttachmentRoute,

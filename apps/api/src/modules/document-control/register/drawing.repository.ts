@@ -1,0 +1,246 @@
+import type { DrawingType } from '@pm/contracts';
+import { and, asc, desc, eq, gt, ilike, inArray, or, sql, type SQL } from 'drizzle-orm';
+import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import { organisations } from '../../../platform/database/schema/organisations.js';
+import { participants } from '../../../platform/database/schema/participants.js';
+import { recordPartyGrant } from '../../../platform/grants/record-party-grant.schema.js';
+import { drawingRevisions, drawings } from './drawings.schema.js';
+import type { DrawingPosition } from './drawing-cursor.js';
+import type { Container } from './drawing-rules.js';
+
+/**
+ * The register's queries. Every method runs in the caller's `withScope` transaction, so row
+ * security limits each one to the tenant and project, and revisions to what the company holds.
+ */
+
+export type RevisionRow = typeof drawingRevisions.$inferSelect;
+type DrawingInsert = typeof drawings.$inferInsert;
+type RevisionInsert = typeof drawingRevisions.$inferInsert;
+
+export interface DrawingFilter {
+  readonly disciplineCodes?: readonly string[] | undefined;
+  readonly drawingTypes?: readonly DrawingType[] | undefined;
+  readonly containers?: readonly Container[] | undefined;
+  readonly q?: string | undefined;
+  /** The position after which the page starts. */
+  readonly after?: DrawingPosition | undefined;
+  readonly limit: number;
+}
+
+const drawingWithOriginator = {
+  drawing: drawings,
+  /** The update time with every digit the database holds, for the cursor. */
+  position: sql<string>`to_char(${drawings.updatedAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+  originatorName: organisations.legalNameEn,
+  current: {
+    id: drawingRevisions.id,
+    code: drawingRevisions.code,
+    statusCode: drawingRevisions.statusCode,
+    publishedAt: drawingRevisions.publishedAt,
+  },
+};
+
+/** `%`, `_` and `\` typed by a person are text, not wildcards. */
+const containing = (words: string): string => `%${words.replaceAll(/[\\%_]/g, '\\$&')}%`;
+
+function selectDrawings(tx: TenantTransaction) {
+  return tx
+    .select(drawingWithOriginator)
+    .from(drawings)
+    .innerJoin(
+      organisations,
+      and(eq(organisations.tenantId, drawings.tenantId), eq(organisations.id, drawings.ownerOrgId)),
+    )
+    .leftJoin(
+      drawingRevisions,
+      and(
+        eq(drawingRevisions.tenantId, drawings.tenantId),
+        eq(drawingRevisions.id, drawings.currentPublishedRevisionId),
+      ),
+    )
+    .$dynamic();
+}
+
+export type DrawingRecord = Awaited<ReturnType<typeof listDrawings>>[number];
+
+export async function listDrawings(tx: TenantTransaction, filter: DrawingFilter) {
+  const { after, containers } = filter;
+  const wanted: (SQL | undefined)[] = [
+    filter.disciplineCodes === undefined
+      ? undefined
+      : inArray(drawings.disciplineCode, [...filter.disciplineCodes]),
+    filter.drawingTypes === undefined
+      ? undefined
+      : inArray(drawings.drawingType, [...filter.drawingTypes]),
+    // A revision the company holds no grant on is not there for this query either.
+    containers === undefined
+      ? undefined
+      : sql`exists (select 1 from drawing_revisions r where r.tenant_id = ${drawings.tenantId}
+          and r.drawing_id = ${drawings.id} and r.container in ${[...containers]})`,
+    filter.q === undefined
+      ? undefined
+      : or(
+          ilike(drawings.ref, containing(filter.q)),
+          ilike(drawings.titleEn, containing(filter.q)),
+          ilike(drawings.titleAr, containing(filter.q)),
+        ),
+    after === undefined
+      ? undefined
+      : or(
+          sql`${drawings.updatedAt} < ${after.updatedAt}::timestamptz`,
+          and(
+            sql`${drawings.updatedAt} = ${after.updatedAt}::timestamptz`,
+            gt(drawings.ref, after.number),
+          ),
+        ),
+  ];
+  return selectDrawings(tx)
+    .where(and(...wanted))
+    .orderBy(desc(drawings.updatedAt), asc(drawings.ref))
+    .limit(filter.limit);
+}
+
+export async function findDrawing(tx: TenantTransaction, id: string) {
+  const rows = await selectDrawings(tx).where(eq(drawings.id, id));
+  return rows[0];
+}
+
+/** Locks the register row, so two changes to one drawing run one after the other. */
+export async function lockDrawing(tx: TenantTransaction, id: string) {
+  const rows = await tx.select().from(drawings).where(eq(drawings.id, id)).for('update');
+  return rows[0];
+}
+
+export async function insertDrawing(tx: TenantTransaction, row: DrawingInsert): Promise<void> {
+  await tx.insert(drawings).values(row);
+}
+
+export async function setCurrentRevision(
+  tx: TenantTransaction,
+  drawingId: string,
+  revisionId: string | null,
+  userId: string,
+): Promise<void> {
+  await tx
+    .update(drawings)
+    .set({
+      currentPublishedRevisionId: revisionId,
+      version: sql`${drawings.version} + 1`,
+      updatedAt: sql`now()`,
+      updatedBy: userId,
+    })
+    .where(eq(drawings.id, drawingId));
+}
+
+export async function listRevisions(tx: TenantTransaction, drawingId: string) {
+  return tx
+    .select()
+    .from(drawingRevisions)
+    .where(eq(drawingRevisions.drawingId, drawingId))
+    .orderBy(desc(drawingRevisions.seq));
+}
+
+/** The revision and its drawing, as far as the company holds a grant on the revision. */
+export function selectRevisionWithDrawing(tx: TenantTransaction, revisionId: string) {
+  return tx
+    .select({ revision: drawingRevisions, drawing: drawings })
+    .from(drawingRevisions)
+    .innerJoin(
+      drawings,
+      and(
+        eq(drawings.tenantId, drawingRevisions.tenantId),
+        eq(drawings.id, drawingRevisions.drawingId),
+      ),
+    )
+    .where(eq(drawingRevisions.id, revisionId))
+    .$dynamic();
+}
+
+/**
+ * Locks a revision row. An upload locks it too, so no file can appear between the check of the
+ * files and the move.
+ */
+export async function lockRevision(tx: TenantTransaction, id: string): Promise<void> {
+  await tx
+    .select({ id: drawingRevisions.id })
+    .from(drawingRevisions)
+    .where(eq(drawingRevisions.id, id))
+    .for('update');
+}
+
+/** No `RETURNING`: the row is hidden from its own inserter until the originator grant exists. */
+export async function insertRevision(tx: TenantTransaction, row: RevisionInsert): Promise<void> {
+  await tx.insert(drawingRevisions).values(row);
+}
+
+export async function updateRevision(
+  tx: TenantTransaction,
+  id: string,
+  changes: Partial<RevisionInsert>,
+  userId: string,
+): Promise<void> {
+  await tx
+    .update(drawingRevisions)
+    .set({
+      ...changes,
+      version: sql`${drawingRevisions.version} + 1`,
+      updatedAt: sql`now()`,
+      updatedBy: userId,
+    })
+    .where(eq(drawingRevisions.id, id));
+}
+
+/** True while the company is an active or suspended participant of the project: it may read. */
+export async function takesPart(
+  tx: TenantTransaction,
+  projectId: string,
+  orgId: string,
+): Promise<boolean> {
+  const rows = await tx
+    .select({ id: participants.id })
+    .from(participants)
+    .where(
+      and(
+        eq(participants.projectId, projectId),
+        eq(participants.organisationId, orgId),
+        sql`${participants.status} in ('active', 'suspended')`,
+        sql`${participants.deletedAt} is null`,
+      ),
+    )
+    .limit(1);
+  return rows.length > 0;
+}
+
+/** The companies of the project that have a login: only they can be granted a record. */
+export async function companiesWithLogin(
+  tx: TenantTransaction,
+  projectId: string,
+): Promise<string[]> {
+  const rows = await tx
+    .selectDistinct({ orgId: participants.organisationId })
+    .from(participants)
+    .where(
+      and(
+        eq(participants.projectId, projectId),
+        eq(participants.accessMode, 'user'),
+        sql`${participants.status} in ('active', 'suspended')`,
+        sql`${participants.deletedAt} is null`,
+      ),
+    );
+  return rows.map((row) => row.orgId);
+}
+
+/** The companies that hold a grant on a record the caller holds too. */
+export async function holders(
+  tx: TenantTransaction,
+  recordType: string,
+  recordId: string,
+): Promise<string[]> {
+  const rows = await tx
+    .select({ orgId: recordPartyGrant.orgId })
+    .from(recordPartyGrant)
+    .where(
+      and(eq(recordPartyGrant.recordType, recordType), eq(recordPartyGrant.recordId, recordId)),
+    );
+  return rows.map((row) => row.orgId);
+}

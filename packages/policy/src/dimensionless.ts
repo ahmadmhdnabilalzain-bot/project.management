@@ -31,6 +31,11 @@ export const TYPES_WITHOUT_DIMENSIONS = {
     permissions: ['dsr:view', 'project:view', 'project:edit'],
     reason: 'One set of reporting times applies to the whole project.',
   },
+  drawing_register: {
+    permissions: ['drawing:view'],
+    reason:
+      'The register names every drawing to everyone on the project; a revision needs a grant.',
+  },
   attendance_headcount: {
     permissions: ['attendance_headcount:view'],
     reason: 'A count of companies and trades across the whole project names no person or area.',

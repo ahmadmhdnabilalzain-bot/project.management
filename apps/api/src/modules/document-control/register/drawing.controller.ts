@@ -1,0 +1,334 @@
+import {
+  Body,
+  Controller,
+  Headers,
+  HttpCode,
+  Inject,
+  Param,
+  Query,
+  Req,
+  Res,
+} from '@nestjs/common';
+import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
+import {
+  getDrawingRevisionFileRoute,
+  getDrawingRoute,
+  listDrawingsQuerySchema,
+  listDrawingsRoute,
+  type ListDrawingsQuery,
+} from '@pm/contracts';
+import { PROBLEM_CODES, type RouteContract } from '@pm/contracts';
+import type { FastifyReply } from 'fastify';
+import {
+  getRequestPrincipal,
+  type PrincipalRequest,
+  RequirePermission,
+} from '../../../platform/authz/index.js';
+import { parseIfMatch } from '../../../platform/concurrency/index.js';
+import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import { DomainError } from '../../../platform/errors/domain-error.js';
+import { Route } from '../../../platform/http/route.decorator.js';
+import { ZodValidationPipe } from '../../../platform/http/zod-validation.pipe.js';
+import {
+  fingerprintRequest,
+  IDEMPOTENCY_KEY_HEADER,
+  IdempotencyService,
+  parseIdempotencyKey,
+} from '../../../platform/idempotency/index.js';
+import type { RevisionAction } from './drawing-rules.js';
+import {
+  createDrawingRequestSchema,
+  type CreateDrawingRequest,
+  createDrawingRoute,
+  createRevisionRequestSchema,
+  type CreateRevisionRequest,
+  createRevisionRoute,
+  emptyRequestSchema,
+  idParamSchema,
+  projectIdParamSchema,
+  publishRevisionRoute,
+  shareRequestSchema,
+  shareRevisionRoute,
+  withdrawRequestSchema,
+  withdrawRevisionRoute,
+  withdrawToWipRoute,
+} from './drawing.contract.js';
+import { type DrawingCaller, DrawingService, type MoveBody } from './drawing.service.js';
+import {
+  drawingResource,
+  newDrawingResource,
+  registerResource,
+  revisionFileResource,
+} from './drawing.resource.js';
+
+const MOVE_ROUTES: Record<RevisionAction, RouteContract> = {
+  share: shareRevisionRoute,
+  'withdraw-to-wip': withdrawToWipRoute,
+  publish: publishRevisionRoute,
+  withdraw: withdrawRevisionRoute,
+};
+
+interface MoveHeaders {
+  readonly ifMatch: string | undefined;
+  readonly key: string | undefined;
+}
+
+const projectPipe = new ZodValidationPipe(projectIdParamSchema);
+const idPipe = new ZodValidationPipe(idParamSchema);
+
+function callerOf(request: PrincipalRequest, projectId: string): DrawingCaller {
+  const principal = getRequestPrincipal(request);
+  if (principal === undefined) {
+    // The guard answers 401 first; this only protects against a route wired without it.
+    throw new DomainError(PROBLEM_CODES.unauthorized, 401, 'Authentication is required.');
+  }
+  const { tenantId, userId, orgId } = principal;
+  return { tenantId, projectId, userId, orgId };
+}
+
+/** HTTP transport of the drawing register: identify the caller, parse, call, shape. */
+@Controller()
+export class DrawingController {
+  constructor(
+    @Inject(DrawingService) private readonly service: DrawingService,
+    @Inject(IdempotencyService) private readonly idempotency: IdempotencyService,
+    @InjectPinoLogger('DrawingController') private readonly logger: PinoLogger,
+  ) {}
+
+  @Route(createDrawingRoute)
+  @RequirePermission('drawing:create', newDrawingResource)
+  async create(
+    @Req() request: PrincipalRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', projectPipe) projectId: string,
+    @Headers(IDEMPOTENCY_KEY_HEADER) key: string | undefined,
+    @Body(new ZodValidationPipe(createDrawingRequestSchema)) body: CreateDrawingRequest,
+  ) {
+    const caller = callerOf(request, projectId);
+    return this.once(
+      { route: createDrawingRoute, status: 201 },
+      caller,
+      reply,
+      key,
+      { projectId },
+      body,
+      (tx) => this.service.create(caller, body, tx),
+    );
+  }
+
+  @Route(listDrawingsRoute)
+  @RequirePermission('drawing:view', registerResource)
+  async list(
+    @Req() request: PrincipalRequest,
+    @Param('projectId', projectPipe) projectId: string,
+    @Query(new ZodValidationPipe(listDrawingsQuerySchema)) query: ListDrawingsQuery,
+  ) {
+    return this.service.list(callerOf(request, projectId), {
+      disciplineCodes: query['filter[disciplineCode]'],
+      drawingTypes: query['filter[drawingType]'],
+      containers: query['filter[container]'],
+      q: query.q,
+      cursor: query.cursor,
+      limit: query.limit,
+    });
+  }
+
+  @Route(getDrawingRoute)
+  @RequirePermission('drawing:view', registerResource)
+  async get(
+    @Req() request: PrincipalRequest,
+    @Param('projectId', projectPipe) projectId: string,
+    @Param('drawingId', idPipe) drawingId: string,
+  ) {
+    return this.service.get(callerOf(request, projectId), drawingId);
+  }
+
+  @Route(getDrawingRevisionFileRoute)
+  @RequirePermission('drawing:download', revisionFileResource)
+  async file(
+    @Req() request: PrincipalRequest,
+    @Param('projectId', projectPipe) projectId: string,
+    @Param('drawingId', idPipe) drawingId: string,
+    @Param('revisionId', idPipe) revisionId: string,
+  ) {
+    const caller = callerOf(request, projectId);
+    const link = await this.service.file(caller, drawingId, revisionId);
+    // The link holds the storage key and a signature: only who asked is logged, never the link.
+    this.logger.info({ drawingId, revisionId }, 'Drawing file link issued');
+    return link;
+  }
+
+  @Route(createRevisionRoute)
+  @RequirePermission('drawing:create', drawingResource)
+  async createRevision(
+    @Req() request: PrincipalRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', projectPipe) projectId: string,
+    @Param('drawingId', idPipe) drawingId: string,
+    @Headers(IDEMPOTENCY_KEY_HEADER) key: string | undefined,
+    @Body(new ZodValidationPipe(createRevisionRequestSchema)) body: CreateRevisionRequest,
+  ) {
+    const caller = callerOf(request, projectId);
+    return this.once(
+      { route: createRevisionRoute, status: 201 },
+      caller,
+      reply,
+      key,
+      { projectId, drawingId },
+      body,
+      (tx) => this.service.createRevision(caller, drawingId, body, tx),
+    );
+  }
+
+  @Route(shareRevisionRoute)
+  @RequirePermission('drawing:submit', drawingResource)
+  @HttpCode(200)
+  async share(
+    @Req() request: PrincipalRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', projectPipe) projectId: string,
+    @Param('drawingId', idPipe) drawingId: string,
+    @Param('revisionId', idPipe) revisionId: string,
+    @Headers('if-match') ifMatch: string | undefined,
+    @Headers(IDEMPOTENCY_KEY_HEADER) key: string | undefined,
+    @Body(new ZodValidationPipe(shareRequestSchema)) body: MoveBody,
+  ) {
+    return this.move(
+      'share',
+      request,
+      reply,
+      [projectId, drawingId, revisionId],
+      { ifMatch, key },
+      body,
+    );
+  }
+
+  @Route(withdrawToWipRoute)
+  @RequirePermission('drawing:submit', drawingResource)
+  @HttpCode(200)
+  async withdrawToWip(
+    @Req() request: PrincipalRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', projectPipe) projectId: string,
+    @Param('drawingId', idPipe) drawingId: string,
+    @Param('revisionId', idPipe) revisionId: string,
+    @Headers('if-match') ifMatch: string | undefined,
+    @Headers(IDEMPOTENCY_KEY_HEADER) key: string | undefined,
+    @Body(new ZodValidationPipe(emptyRequestSchema)) _body: unknown,
+  ) {
+    return this.move(
+      'withdraw-to-wip',
+      request,
+      reply,
+      [projectId, drawingId, revisionId],
+      { ifMatch, key },
+      {},
+    );
+  }
+
+  @Route(publishRevisionRoute)
+  @RequirePermission('drawing:publish', drawingResource)
+  @HttpCode(200)
+  async publish(
+    @Req() request: PrincipalRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', projectPipe) projectId: string,
+    @Param('drawingId', idPipe) drawingId: string,
+    @Param('revisionId', idPipe) revisionId: string,
+    @Headers('if-match') ifMatch: string | undefined,
+    @Headers(IDEMPOTENCY_KEY_HEADER) key: string | undefined,
+    @Body(new ZodValidationPipe(emptyRequestSchema)) _body: unknown,
+  ) {
+    return this.move(
+      'publish',
+      request,
+      reply,
+      [projectId, drawingId, revisionId],
+      { ifMatch, key },
+      {},
+    );
+  }
+
+  @Route(withdrawRevisionRoute)
+  @RequirePermission('drawing:publish', drawingResource)
+  @HttpCode(200)
+  async withdraw(
+    @Req() request: PrincipalRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', projectPipe) projectId: string,
+    @Param('drawingId', idPipe) drawingId: string,
+    @Param('revisionId', idPipe) revisionId: string,
+    @Headers('if-match') ifMatch: string | undefined,
+    @Headers(IDEMPOTENCY_KEY_HEADER) key: string | undefined,
+    @Body(new ZodValidationPipe(withdrawRequestSchema)) body: MoveBody,
+  ) {
+    return this.move(
+      'withdraw',
+      request,
+      reply,
+      [projectId, drawingId, revisionId],
+      { ifMatch, key },
+      body,
+    );
+  }
+
+  private async move(
+    action: RevisionAction,
+    request: PrincipalRequest,
+    reply: FastifyReply,
+    [projectId, drawingId, revisionId]: readonly [string, string, string],
+    headers: MoveHeaders,
+    body: MoveBody,
+  ) {
+    const expected = parseIfMatch(headers.ifMatch);
+    const caller = callerOf(request, projectId);
+    const revision = await this.once(
+      { route: MOVE_ROUTES[action], status: 200 },
+      caller,
+      reply,
+      headers.key,
+      // The version read is part of the request: the same key with another one is another request.
+      { projectId, drawingId, revisionId, ifMatch: String(expected) },
+      body,
+      (tx) => this.service.move(caller, drawingId, revisionId, action, expected, body, tx),
+    );
+    reply.header('etag', `"${String(revision.rowVersion)}"`);
+    return revision;
+  }
+
+  /** Creates and commands run at most once per `Idempotency-Key` (conventions section 4). */
+  private async once<T>(
+    { route, status }: { readonly route: RouteContract; readonly status: 200 | 201 },
+    caller: DrawingCaller,
+    reply: FastifyReply,
+    header: string | undefined,
+    pathParams: Record<string, string>,
+    body: unknown,
+    work: (tx: TenantTransaction) => Promise<T>,
+  ): Promise<T> {
+    const key = parseIdempotencyKey(header, 'required');
+    if (key === undefined) throw new Error('A required idempotency key is never undefined.');
+    const result = await this.idempotency.execute(
+      {
+        tenantId: caller.tenantId,
+        userId: caller.userId,
+        // Binds the company for the protected writes, and ties the key to it.
+        scope: { tenantId: caller.tenantId, projectId: caller.projectId, partyOrgId: caller.orgId },
+        key,
+        fingerprint: fingerprintRequest({
+          method: 'POST',
+          routeTemplate: route.path,
+          pathParams,
+          body,
+        }),
+      },
+      async (tx) => ({
+        status,
+        headers: { 'content-type': 'application/json' },
+        body: await work(tx),
+      }),
+    );
+    if (result.replayed) void reply.header('idempotent-replayed', 'true');
+    return result.response.body as T;
+  }
+}
