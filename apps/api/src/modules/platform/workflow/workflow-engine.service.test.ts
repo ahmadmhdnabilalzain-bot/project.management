@@ -62,14 +62,18 @@ describe('lock order (ADR-0014 D8)', () => {
     const { engine, tx, calls, seed } = build({ busy: true });
     const state = await seed();
     const timerId = state.timers[0]?.id ?? '00000000-0000-4000-8000-0000000000ff';
-    expect(await engine.fireTimer(tx, timerId)).toBe('busy');
+    expect(await engine.fireTimer(tx, timerId, { accessLost: false })).toBe('busy');
     expect(calls).toEqual(['instance.findById', 'record.lock', 'instance.lock-nowait']);
   });
 
   it('the tick does not fire a timer that is not due for the engine clock, and takes no lock', async () => {
     const { engine, tx, calls, seed } = build({ timerDue: false });
     await seed();
-    expect(await engine.fireTimer(tx, '00000000-0000-4000-8000-0000000000ff')).toBe('not_due');
+    expect(
+      await engine.fireTimer(tx, '00000000-0000-4000-8000-0000000000ff', {
+        accessLost: false,
+      }),
+    ).toBe('not_due');
     expect(calls).toEqual([]);
   });
 });
