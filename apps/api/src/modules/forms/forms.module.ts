@@ -10,6 +10,8 @@ import { FormPublishService } from './form-publish.service.js';
 import { FormTemplateRepository } from './form-template.repository.js';
 import { FormVersionController } from './form-version.controller.js';
 import { FormVersionService } from './form-version.service.js';
+import { ProjectFormController } from './project-form.controller.js';
+import { ProjectFormService } from './project-form.service.js';
 
 /**
  * The forms builder (design `docs/design/forms-builder.md`): form definitions, their drafts and
@@ -18,7 +20,7 @@ import { FormVersionService } from './form-version.service.js';
  */
 @Module({
   imports: [IdempotencyModule],
-  controllers: [FormDefinitionController, FormVersionController],
+  controllers: [FormDefinitionController, FormVersionController, ProjectFormController],
   providers: [
     { provide: FormTemplateRepository, useFactory: () => new FormTemplateRepository() },
     {
@@ -45,6 +47,12 @@ import { FormVersionService } from './form-version.service.js';
         logger.setContext(FormPublishService.name);
         return new FormPublishService(repository, audit, new Outbox(), logger);
       },
+    },
+    {
+      provide: ProjectFormService,
+      inject: [Database, FormTemplateRepository],
+      useFactory: (database: Database, repository: FormTemplateRepository): ProjectFormService =>
+        new ProjectFormService(database, repository),
     },
     {
       provide: FormVersionService,

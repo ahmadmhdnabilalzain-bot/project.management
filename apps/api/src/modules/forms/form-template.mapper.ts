@@ -1,6 +1,12 @@
 import type { FormDefinitionResponse, FormDraftResponse } from './form-definition.contract.js';
+import type {
+  DefinitionRow,
+  DraftRow,
+  ResolvedRow,
+  VersionRow,
+} from './form-template.repository.js';
 import type { FormVersionResponse, FormVersionSummaryResponse } from './form-version.contract.js';
-import type { DefinitionRow, DraftRow, VersionRow } from './form-template.repository.js';
+import type { ProjectFormResponse } from './project-form.contract.js';
 
 const HASH_PREFIX = 'sha256:';
 
@@ -38,4 +44,14 @@ export const toVersion = (row: VersionRow): FormVersionResponse => ({
   statusReason: row.statusReason,
   retiredAt: row.retiredAt?.toISOString() ?? null,
   revokedAt: row.revokedAt?.toISOString() ?? null,
+});
+
+export const toProjectForm = ({
+  projectId,
+  documentSha256,
+  ...row
+}: ResolvedRow): ProjectFormResponse => ({
+  ...row,
+  scope: projectId === null ? 'tenant' : 'project',
+  documentSha256: `${HASH_PREFIX}${documentSha256}`,
 });

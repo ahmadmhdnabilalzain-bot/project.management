@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import {
   formDefinition,
@@ -12,6 +12,8 @@ export type DraftRow = typeof formVersionDraft.$inferSelect;
 export type VersionRow = typeof formVersion.$inferSelect;
 export type NewVersion = Omit<typeof formVersion.$inferInsert, 'number'>;
 
+export type ResolvedRow = Awaited<ReturnType<FormTemplateRepository['resolveForProject']>>[number];
+
 export interface Actor {
   readonly tenantId: string;
   readonly userId: string;
@@ -19,8 +21,8 @@ export interface Actor {
 
 /**
  * Tenant-wide form templates. Every query runs in the caller's tenant transaction, so row
- * security keeps other tenants out. Project override rows (`project_id`) are a later slice:
- * every read here leaves them out.
+ * security keeps other tenants out. Only `resolveForProject` reads project override rows
+ * (`project_id`); creating and reading them one by one is a later slice.
  */
 export class FormTemplateRepository {
   async insertDefinition(
@@ -55,6 +57,42 @@ export class FormTemplateRepository {
       .from(formDefinition)
       .where(page.after === undefined ? undefined : gt(formDefinition.key, page.after))
       .orderBy(asc(formDefinition.key))
+      .limit(page.limit);
+  }
+
+  /**
+   * One published version per definition, ordered by key: the project's newest override,
+   * otherwise the newest tenant version. A definition with neither is left out.
+   */
+  resolveForProject(
+    tx: TenantTransaction,
+    projectId: string,
+    page: { readonly limit: number; readonly after?: string | undefined },
+  ) {
+    return tx
+      .selectDistinctOn([formDefinition.key], {
+        definitionId: formDefinition.id,
+        key: formDefinition.key,
+        kind: formDefinition.kind,
+        versionId: formVersion.id,
+        number: formVersion.number,
+        projectId: formVersion.projectId,
+        documentSha256: formVersion.documentSha256,
+      })
+      .from(formDefinition)
+      .innerJoin(formVersion, eq(formVersion.definitionId, formDefinition.id))
+      .where(
+        and(
+          eq(formVersion.status, 'published'),
+          or(isNull(formVersion.projectId), eq(formVersion.projectId, projectId)),
+          page.after === undefined ? undefined : gt(formDefinition.key, page.after),
+        ),
+      )
+      .orderBy(
+        asc(formDefinition.key),
+        sql`${formVersion.projectId} is null`,
+        desc(formVersion.number),
+      )
       .limit(page.limit);
   }
 

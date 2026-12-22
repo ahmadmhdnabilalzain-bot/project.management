@@ -12,9 +12,9 @@ import { startMigratedPostgres, type MigratedPostgres } from './migrated-postgre
 
 // The forms routes through the real guard, pipes and database, shared by the HTTP test files.
 
-const TENANT_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+export const TENANT_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const TENANT_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
-const PROJECT = 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1';
+export const PROJECT = 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1';
 const ORG = 'c0c0c0c0-c0c0-4c0c-8c0c-c0c0c0c0c0c0';
 const AUTHOR = 'e0e0e0e0-e0e0-4e0e-8e0e-e0e0e0e0e0e0';
 const PUBLISHER = 'f0f0f0f0-f0f0-4f0f-8f0f-f0f0f0f0f0f0';
@@ -160,3 +160,13 @@ export const publish = (
 export const count = async (sql: string, values: unknown[] = []) =>
   (await postgres.adminPool.query<{ n: number }>(`select count(*)::int as n from ${sql}`, values))
     .rows[0]?.n;
+
+export const insertRows = async (sql: string, values: unknown[]): Promise<void> => {
+  await postgres.adminPool.query(sql, values);
+};
+export const insertProject = (id: string, code: string): Promise<void> =>
+  insertRows(`insert into projects (id, tenant_id, name, code) values ($1, $2, $3, $3)`, [
+    id,
+    TENANT_A,
+    code,
+  ]);
