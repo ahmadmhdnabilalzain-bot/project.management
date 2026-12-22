@@ -48,7 +48,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 COMPOSE_FILE = ROOT / "infra" / "docker" / "docker-compose.yml"
 NEON_DIR = ROOT / "infra" / "neon"
-# A consumer for the shipped relay and worker: the product registers none yet.
+# A consumer for the shipped relay and worker that depends on no product module.
 SMOKE_CONSUMER = ROOT / "scripts" / "ci" / "smoke_consumer.mjs"
 
 # Any non-root uid in group 0: what OpenShift does, and no image may depend on a named user.

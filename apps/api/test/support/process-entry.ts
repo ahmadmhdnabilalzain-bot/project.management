@@ -24,7 +24,7 @@ const recorder = defineConsumer({
 });
 
 const role = process.argv[2] ?? '';
-const consumers = role.startsWith('idle-') ? [] : [recorder];
+const consumers = () => (role.startsWith('idle-') ? [] : [recorder]);
 
 if (role.endsWith('relay')) {
   runRelay(consumers);
