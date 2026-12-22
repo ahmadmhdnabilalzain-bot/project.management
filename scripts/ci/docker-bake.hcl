@@ -63,6 +63,8 @@ target "keycloak" {
   context    = "."
   dockerfile = "infra/render/keycloak/Dockerfile"
   tags       = ["pm-keycloak:ci"]
+  # As for web: the stage that upgrades packages is never taken from the cache.
+  no-cache-filter = ["os-fixes"]
   cache-from = cache_from("keycloak")
   cache-to   = cache_to("keycloak")
 }
