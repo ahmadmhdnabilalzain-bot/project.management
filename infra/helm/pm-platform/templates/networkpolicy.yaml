@@ -139,7 +139,7 @@ spec:
           protocol: TCP
         - port: {{ $.Values.valkey.port }}
           protocol: TCP
-        {{- if and (eq $component "worker") (ne $.Values.worker.orphanSweep "off") }}
+        {{- if and (eq $component "worker") (or (ne $.Values.worker.orphanSweep "off") $.Values.worker.documentJobs) }}
         - port: {{ include "pm.storagePort" $ }}
           protocol: TCP
         {{- end }}
