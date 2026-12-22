@@ -89,6 +89,14 @@ export class NotificationController {
     @CurrentPrincipal() principal: RequestPrincipal,
     @Body(new ZodValidationPipe(readAllRequestSchema)) body: ReadAllRequest,
   ): Promise<void> {
+    // A screen left open across a change of company would hide the other company's notices.
+    if (body.organisationId !== principal.orgId) {
+      throw new DomainError(
+        PROBLEM_CODES.conflict,
+        409,
+        'You now act for another company. Reload the page and try again.',
+      );
+    }
     await this.feed.markAllRead(await this.feed.viewerFor(principal), body.upToSeq);
   }
 }

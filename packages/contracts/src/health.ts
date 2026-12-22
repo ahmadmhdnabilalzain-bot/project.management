@@ -21,3 +21,12 @@ export const readinessResponseSchema = z.object({
   }),
 });
 export type ReadinessResponse = z.infer<typeof readinessResponseSchema>;
+
+/** Which build of which client's copy answers. For signed-in administrators only. */
+export const healthDetailsResponseSchema = z.strictObject({
+  service: z.string(),
+  client: z.string(),
+  version: z.string(),
+  commit: z.string(),
+});
+export type HealthDetailsResponse = z.infer<typeof healthDetailsResponseSchema>;

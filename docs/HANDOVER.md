@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2026-12-22, 08:50 UTC. The leader is `session_01VEtrwmD8H1mTM4H1yxdRJH`. It audited the whole repository, and **batch A**, the ten fix sessions that followed (L-058), is complete and merged. The next round is running: see Active work. Everything you need is in the repository: this page, `docs/LEDGER.md` (L-001 to L-065), `docs/design/RULINGS.md` (§1 to §16), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9.
+**Last updated:** 2026-12-22, 10:30 UTC. The leader is `session_01VEtrwmD8H1mTM4H1yxdRJH`. It audited the whole repository, and **batch A**, the ten fix sessions that followed (L-058), is complete and merged. The next round is running: see Active work. Everything you need is in the repository: this page, `docs/LEDGER.md` (L-001 to L-065), `docs/design/RULINGS.md` (§1 to §16), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9.
 
 This page lets a fresh Claude account resume with no other context. It follows
 SBAR (Situation, Background, Assessment, Recommendation), the handoff format
@@ -47,7 +47,7 @@ History belongs in git and the ledger, not here.
 - Phases 2 and 3 (architecture, platform core) are mostly on main.
 - Phases 4 and 5 (the R1 module build) started with wave 0 and wave 1 of `docs/product/r1-build-plan.md`.
 
-### On main (as of the merge of #249)
+### On main (as of the merge of #259)
 
 - **Specs, upgrades and the sign-off.**
   - Specs 01 to 07 and the v2 party model (`docs/product/PARTIES.md`).
@@ -84,6 +84,14 @@ History belongs in git and the ledger, not here.
 - **Code: background services** (#249, replaces #208): the event relay and the worker ship as images, in Helm and compose, and the process's own passwords never reach a log line. Runbook: `docs/runbooks/background-processes.md`.
 - **Code: notification feed and unread count** (#224), and **workflow timers as private as their instance** (#206, migration 0023).
 - **Code: permissions** (#237, #247): the catalogue follow-up, and each party type narrowed against its class.
+- **Code: one client per installation** (#214, migration 0024): a second tenant stops the processes.
+- **Code: only an active party writes shared records** (#227, migration 0025).
+- **Code: staff document catalogue** (#240, migration 0026): which document each role needs, and which ones block.
+- **Code: named-worker guard** (#260): a fitness test keeps names from the client and the consultant. Design: `docs/design/named-people-privacy.md`.
+- **Code: sign-in slice 2a** (#218), **document render checks** (#233) and the **LEVEL and YYYY number tokens** (#252).
+- **Code: key store, part 2** (#248): compose, Helm, restore and runbook.
+- **Code: client, release and commit on every log line** (#257, replaces #210).
+- **Design: people screens** (#259): My Work, staff documents and attendance, `docs/design/people-web.md`.
 - **Design: site screens** (#221, #239): daily report, inspections, NCR, site registers and the offline conflict screen, with mock-ups.
 - **Demo seed** wave 2 so far: responsibilities and emergency contacts (#231), stamps and transmittals (#236), specification sections and the delivery log (#242).
 - **Demo seed** wave 1 (#144), record-only companies and a checked script of the 17 stories (#219).
@@ -136,7 +144,7 @@ History belongs in git and the ledger, not here.
 - A CI rerun reuses the old merge ref. After main moves, the PR must merge main and push.
 - The governance check keeps ADR numbers contiguous.
 - Cloud containers have no Docker, so Testcontainers tests run only in CI. `turbo` cannot spawn, so run package checks one package at a time.
-- Migrations are numbered in merge order, and the journal `when` must strictly increase (RULINGS §7). Main ends at **0023**. A PR keeps its migration in `apps/api/drizzle/drafts/` and gets its number at the merge with `scripts/renumber_migrations`.
+- Migrations are numbered in merge order, and the journal `when` must strictly increase (RULINGS §7). Main ends at **0026**. A PR keeps its migration in `apps/api/drizzle/drafts/` and gets its number at the merge with `scripts/renumber_migrations`.
 
 ### Sessions from the old account (assume unreachable)
 
@@ -170,7 +178,9 @@ No business question is open.
 
 ## Recommendation
 
-1. **Clear the PR queue** in the table below. Each migration takes the next free number when it merges, so whichever approved PR is green first goes first. The numbers are given in the table. Fixed orders: #227, then the removed-party slice, then #228; and the timer family (#206, in) before any CON module. After each merge, tell stacked and migration PRs to merge main.
+**The first demo story goes before everything else** (leader, 22 December): a consultant reviews a drawing, stamps it and sends it back. The owner looked at the repository and found little to click. The path, in order: #226, M02-2a drawings, #258 and P-WEB2 (web on the real sign-in), P-ENG2 2a (decision route), M02-3a and M02-4a, #261 and M03-3a, #256 and M03-5a, then the screens M02-11b and M02-12b. Give a free worker the next piece of this path first.
+
+1. **Clear the PR queue** in the table below. Each migration takes the next free number when it merges, so whichever approved PR is green first goes first. The numbers are given in the table. Fixed orders: the removed-party slice (#253), then #228. After each merge, tell stacked and migration PRs to merge main.
 2. **Finish the owner decisions in code.** The designs are done (#186, #193). What is left: the demo seed (its row), and the record-only slice L61-RECORD in the build plan. Before the money modules (R2) are planned, ask the owner one question: may the client's own cost consultant see the contract total? Until then no consultant sees it.
 3. **Keep the build moving** (L-054) with the next slices from `docs/product/r1-build-plan.md`:
    - P-CON-2, after #228;
@@ -230,27 +240,26 @@ Status words:
 
 | PR / branch | Slice | Status | What is left |
 | --- | --- | --- | --- |
-| #214 `claude/pd-one-tenant-guard` | One client per installation, migration **0024** | MERGE after numbering, session `session_01VEtrwjZjhiELqqYA4A8yPV` | Approved at d00612c4. Then L61-PEOPLE. |
-| #227 `claude/p3-grant-write-checks` | Only an active party writes grants, migration **0025** | MERGE after numbering, session `session_01VEtrwjne6wgE2cj7GzE5fS` | Approved at b205d4ac. Then the removed-party slice (draft P-GRTX: work-item functions check the organisation, grants revoked when its last appointment ends), before #228. |
-| #240 `claude/pa-db-roles` | M11-1a staff document catalogue, migration **0026** | MERGE after numbering, session `session_01VEtrwkzw4BDa1dwhKXpwui` | One correction: the four Dubai lifting rows become `practice`. Then M11-1b: routes and the seeding of a new installation. |
-| #226 `claude/pa-uploads`, replaces #123 | Attachments slice 2, migration **0027** | MERGE after numbering, session `session_01VEtrwjWE8WgNJVdcaLrkL9` | Approved at c13eab9c, with two small points sent. Then close #123, and P-SCAN: measure the scanner's memory while signatures reload; it decides the server size to tell the owner (L-064). |
-| #244 `claude/pd-module-switch` | M04-2a part 1, progress claims, migration **0028** | MERGE after numbering, session `session_01VEtrwkpZTzDgtmYqjELSG9` | Approved at 5d1a8960. Then part 2, the live overview. No money in this module. |
-| #218 `claude/pa-attendance-ingest` | Sign-in slice 2, parts 2a-1 and 2a-1b, no migration | MERGE after an update, session `session_01VEtrwn466G23Fyoq83k1cS` | Approved at 7f02fd88. Merges main and adds one test per party class. Then 2b, the project picker. |
-| #228 `claude/p3-contracts` | P-CON-1, contract register, draft migration | FIX, session `session_01VEtrwjne6wgE2cj7GzE5fS` | At de6aa3b3. Tests for seven surviving mutations; a party added again starts with no rights. After the removed-party slice. |
-| #246 `claude/pa-isolation-fitness` | M18-3a, form templates and versions, storage only | REVIEW at 277a945d, session `session_01VEtrwoQnZvfrc6eiJr8qDR` | The API follows as its own PR. To decide there: only the contractor's project manager may manage templates today. |
-| #248 `claude/pa-ci-images` | P-KEYS part 2: key store in Helm and compose, backups, runbook | FIX, session `session_01VEtrwjVCMzr2NeFBti2MSt` | Reviewed at 2e221d25: Helm commands and the restart steps of the README fail as written; policy tests. Then part 3: the escrowed key set of ADR-0019 D5.2, scheduled backups, and hand unsealing or an automatic seal. **No client installation starts before part 2, none holds real data before part 3.** |
-| #243 `claude/pa-images-deploy` | M05-1a, site blockers | FIX, session `session_01VEtrwoHfgXRMepaaJaHqi6` | Reviewed at 02080265: a retry by an offline foreman, record type limits. Then M05-2a. |
-| #235 `claude/p3-money-guard-calendar` | M06-1a weather, draft migration | FIX, session `session_01VEtrwkW8CNZb6ShXjFguDm` | Its fix list is being worked on. Then the next M06 slice. |
-| #233 `claude/pa-attendance-staff` | A document render fails when it loses text or a glyph | FIX, session `session_01VEtrwkrbFzZmUVKtkGMEgH` | Do not merge 7f3ff55b, although it is green: footer and table header are not compared. Then the stamped review sheet. |
-| #250 `claude/p1-adr-devices-qr` | P-TMR2: lost access delays a timer, no late deemed outcome, draft migration | REVIEW at 453b3720, session `session_01VEtrwngCUxJYMWpcYXVXz7` | Then P-ENG2 2a, the decision route. |
-| Version stamp, replaces #210 | Client, version and commit on every log line | in-process agent of the leader | Its session has no cloud place. If the agent is lost, continue #210 from 692158eb. |
-| Background services part 3 | One scheduler, the sweeps, the republish command | in-process agent of the leader | No release goes out without the republish command. The demo needs a paid Render worker: ask the owner when it is needed. |
-| Number tokens LEVEL, YYYY, ZONE | Follow-up of #201 | building, session `session_01VEtrwnewaHQH6QpSsB34SK` | A new PR is expected. |
-| M03-2, then P-NTF3 | Signing keys, then email | sent, waits for a cloud place, session `session_01VEtrwoDYPRN3DGujx3hLGU` | M03-2 is on the critical path of the stamped review. |
-| People screens | Design of My Work, staff documents and attendance | sent, waits for a cloud place, session `session_01VEtrwjAzVG6oPJUNyJWEvU` | `docs/design/people-web.md` with mock-ups; a client or consultant sees counts only. |
-| Dashboard seed records | `docs/design/dashboards-and-reports.md` §11.8 | not started, session `session_01VEtrwo1qBYCnfUauqx8BGL` | The brief was sent at 08:40 UTC; check that it started. |
+| #226 `claude/pa-uploads`, replaces #123 | Attachments slice 2, migration **0027** | MERGE after numbering, session `session_01VEtrwjWE8WgNJVdcaLrkL9` | Approved at c13eab9c. It adds `attachment-sweeper` to `ServiceName`, the installation variables to its config loader, `reportStartupFailure`, and `CLIENT_NAME` on its CronJob (#257 is in). Then close #123. Then **M02-2a**, already briefed; P-SCAN after it. |
+| #244 `claude/pd-module-switch` | M04-2a part 1, progress claims, migration **0028** | MERGE after numbering, session `session_01VEtrwkpZTzDgtmYqjELSG9` | Approved at 944b8175; it numbers itself when 0027 is on main. Then part 2, the live overview. |
+| #243 `claude/pa-images-deploy` | M05-1a, site blockers, migration **0029** | MERGE after numbering, session `session_01VEtrwoHfgXRMepaaJaHqi6` | Approved at 48ae75cd. Its files go on the lists of `request-scope.architecture.test.ts` with a reason. M05-2a is built locally. |
+| #235 `claude/p3-money-guard-calendar` | M06-1a weather, migration **0030** | MERGE after numbering, session `session_01VEtrwkW8CNZb6ShXjFguDm` | Approved at 7150343b. Building M06-2a, meetings. |
+| #246 `claude/pa-isolation-fitness` | M18-3a, form templates, storage only, migration **0031** | MERGE after numbering, session `session_01VEtrwoQnZvfrc6eiJr8qDR` | Approved at 0d487ca3. The API follows as its own PR. |
+| #254 `claude/p3-permission-catalogue` | M14-1a part 1, project stage and stage gate, migration **0032** | MERGE after numbering, session `session_01VEtrwnewaHQH6QpSsB34SK` | Approved at 0045c230. A red `governance` there was a failed image download. T-1 is #263 (stage routes, opening move, seed), stacked on it and waiting for review. |
+| #250 `claude/p1-adr-devices-qr` | P-TMR2, timers that lost access, next free number | MERGE after an update, session `session_01VEtrwngCUxJYMWpcYXVXz7` | Approved at 770a4dac. Merges main through `runAsTimer` with two tests; read that merge. Then **P-ENG2 2a**, the decision route. |
+| #253 `claude/p3-removed-parties` | Removed parties lose grants and work items, next free number, before #228 | REVIEW, session `session_01VEtrwjne6wgE2cj7GzE5fS` | Read by the leader at a55f2783 and good. The removal trigger must refuse isolation above READ COMMITTED (GR013). An independent review is running. |
+| #228 `claude/p3-contracts` | P-CON-1, contract register | FIX, session `session_01VEtrwjne6wgE2cj7GzE5fS` | At de6aa3b3. Seven surviving mutations; a party added again starts with no rights; a removed party stops reading contract rows. After #253. |
+| #258 `claude/pa-attendance-ingest` | Sign-in slice 2b, project picker and own-data routes | FIX, session `session_01VEtrwn466G23Fyoq83k1cS` | Reviewed at c6846e69. A suspended company still wrote its own notices when it had another, removed seat; a company choice can be lost to a concurrent `touch`; bound on the project list; tests for nine survivors. |
+| P-WEB2 | Web on the server session, project routes | briefed, session `session_01VEtrwjAzVG6oPJUNyJWEvU` | Starts from main (#259 is in). Stacked on #258 where needed. |
+| #261 `claude/p4-authority-rules` | M03-2 signing keys, Ed25519, draft migration | FIX, session `session_01VEtrwoDYPRN3DGujx3hLGU` | Reviewed at cf8bb785: TRUNCATE guard, impossible dates; a compromise can be marked while the key store is down and moved earlier, never later. Then **M03-3a**; email (P-NTF3) waits. |
+| #256 `claude/pa-attendance-staff` | Stamped review sheet | FIX, session `session_01VEtrwkrbFzZmUVKtkGMEgH` | Reviewed at 78cfe1d6: mixed Arabic and English text, comments required by R-25, signature box alone on a page, and no "work may proceed" while another approval is open. |
+| #262 `claude/pa-ci-images` | P-KEYS part 3: escrow, backups, sealed-store alert | DRAFT, session `session_01VEtrwjVCMzr2NeFBti2MSt` | Pass it the `person_data_key` holder of `docs/design/named-people-privacy.md`. **No installation holds real data before it.** |
+| Background services part 3 | One scheduler, the orphan sweep (counts only by default), the republish command | in-process agent of the leader | Built on a local branch and in review. If it is lost: ADR-0013 D5 and its amendments. No release goes out without the republish command. The demo needs a paid Render worker: ask the owner when it is needed. |
+| M11-1b | Staff document routes, and seeding a new installation | building, session `session_01VEtrwkzw4BDa1dwhKXpwui` | After #240. |
+| M11-4a | Roster, class PRV, holder only | building, session `session_01VEtrwjZjhiELqqYA4A8yPV` | After #260. |
+| Dashboard seed records | `docs/design/dashboards-and-reports.md` §11.8, seed file 27 | no cloud place at 09:21, session `session_01VEtrwo1qBYCnfUauqx8BGL` | Send the brief again when a place is free. |
 | Idle sessions | none | no cloud place | `session_01VEtrwmHELibYzHxitvAMdF`, `session_01VEtrwnVfxnSCbKbNrHJkXL`. Not needed, tell them to stop if they start: `session_01VEtrwnXP9pJPt6oRE3sGp4`, `session_01VEtrwnZpFmHhVQ7CAHtEqg`. |
-| Merged this round | leader | #165, #197, #186, #162, #199, #185, #192, #195, #191, #202, #193, #194, #204, #203, #207, #200, #213, #154, #215, #198, #216, #217, #209, #212, #161, #205, #220, #222, #211, #219, #196, #229, #230, #223, #158, #231, #201, #232, #221, #234, #225, #236, #241, #238, #237, #242, #206, #239, #224, #247, #249 | Done. #122 and #208 are closed. |
+| Merged this round | leader | #165, #197, #186, #162, #199, #185, #192, #195, #191, #202, #193, #194, #204, #203, #207, #200, #213, #154, #215, #198, #216, #217, #209, #212, #161, #205, #220, #222, #211, #219, #196, #229, #230, #223, #158, #231, #201, #232, #221, #234, #225, #236, #241, #238, #237, #242, #206, #239, #224, #247, #249, #251, #252, #233, #218, #255, #248, #214, #227, #260, #240, #257, #259 | Done. #122, #208 and #210 are closed. |
 
 ## How to resume
 
