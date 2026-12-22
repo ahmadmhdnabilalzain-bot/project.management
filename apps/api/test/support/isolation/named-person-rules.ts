@@ -1,0 +1,124 @@
+import type pg from 'pg';
+
+/**
+ * Tables that name workers (L-061, `docs/design/named-people-privacy.md`):
+ * - `unreadable`: no running process may SELECT a person column;
+ * - `owner-only`: rows are visible to the organisation that holds them, by row security.
+ */
+export type NamedPersonProtection = 'unreadable' | 'owner-only';
+
+export const NAMED_PERSON_TABLES: Readonly<Record<string, NamedPersonProtection>> = {
+  'public.attendance_ingest': 'unreadable',
+};
+
+/**
+ * Columns the pattern finds that do not name a worker, as `schema.table.column`, with why.
+ * Signed-in staff (`users`) are not workers: parties see whom they work with.
+ */
+export const NAMED_PERSON_EXEMPT: Readonly<Record<string, string>> = {
+  'public.users.mobile': "a signed-in user's own contact number, not a worker's record",
+};
+
+/** A column that names a worker or carries their contact or identity data. */
+const PERSON_COLUMN = [
+  '^([a-z_]*_)?(worker|person|project_person|person_record|employee|labourer)_(ref|id|name)$',
+  '^full_name(_[a-z]{2})?$',
+  '^([a-z_]*_)?(mobile|phone)(_(number|no))?$',
+  'date_of_birth|birth_date|emirates_id|passport|labour_card',
+].join('|');
+
+/** The one holder predicate, as `pg_get_expr` prints it. Anything wider, `OR true` say, differs. */
+const HOLDER_PREDICATE =
+  "(owner_org_id = (NULLIF(current_setting('app.party_org_id'::text, true), ''::text))::uuid)";
+
+/** The roles running processes log in as; `pm_timer` gets its login with the tick. */
+export const RUNNING_ROLES = ['pm_app', 'pm_relay', 'pm_timer'] as const;
+
+export interface NamedPersonViolation {
+  readonly table: string;
+  readonly rule: 'unregistered' | 'readable' | 'no-owner-policy' | 'stale-registration';
+  readonly detail: string;
+}
+
+interface PersonColumnRow {
+  table: string;
+  column: string;
+  readers: string[];
+  owner_policy: boolean;
+}
+
+/** The holder policy counts only if it binds every running role that can read the column. */
+const PERSON_COLUMNS = `
+  select n.nspname || '.' || c.relname as "table", a.attname as "column", reading.readers,
+    c.relrowsecurity and exists (
+      select 1 from pg_policy p
+      where p.polrelid = c.oid and p.polname = 'prv_owner_org' and not p.polpermissive
+        and p.polcmd in ('r', '*')
+        and pg_get_expr(p.polqual, p.polrelid) = $3
+        and not exists (
+          select 1 from unnest(reading.readers) r
+          where not (0 = any(p.polroles) or r::regrole = any(p.polroles))
+        )
+    ) as owner_policy
+  from pg_class c
+  join pg_namespace n on n.oid = c.relnamespace
+  join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
+  cross join lateral (
+    select array(
+      select r::text from unnest($2::text[]) r
+      where has_column_privilege(r, c.oid, a.attnum, 'SELECT')
+    ) as readers
+  ) reading
+  where c.relkind in ('r', 'p', 'v', 'm', 'f')
+    and n.nspname not in ('pg_catalog', 'information_schema')
+    and a.attname ~ $1
+  order by 1, 2
+`;
+
+const violation = (
+  table: string,
+  rule: NamedPersonViolation['rule'],
+  detail: string,
+): NamedPersonViolation => ({ table, rule, detail });
+
+/** What one person column breaks, given how its table says it is protected. */
+function violationsOf(
+  { table, column, readers, owner_policy: ownerPolicy }: PersonColumnRow,
+  protection: NamedPersonProtection | undefined,
+): NamedPersonViolation[] {
+  if (protection === undefined) {
+    return [violation(table, 'unregistered', `${column} names a person`)];
+  }
+  if (protection === 'unreadable' && readers.length > 0) {
+    return [violation(table, 'readable', `${column}: ${readers.join(', ')}`)];
+  }
+  if (protection === 'owner-only' && !ownerPolicy) {
+    return [violation(table, 'no-owner-policy', `${column} needs prv_owner_org`)];
+  }
+  return [];
+}
+
+export async function findNamedPersonViolations(
+  db: pg.Pool | pg.PoolClient,
+  registry: Readonly<Record<string, NamedPersonProtection>> = NAMED_PERSON_TABLES,
+  exempt: Readonly<Record<string, string>> = NAMED_PERSON_EXEMPT,
+): Promise<NamedPersonViolation[]> {
+  const { rows } = await db.query<PersonColumnRow>(PERSON_COLUMNS, [
+    PERSON_COLUMN,
+    RUNNING_ROLES,
+    HOLDER_PREDICATE,
+  ]);
+  const columns = new Set(rows.map((row) => `${row.table}.${row.column}`));
+  const named = rows.filter((row) => !Object.hasOwn(exempt, `${row.table}.${row.column}`));
+  const found = named.flatMap((row) => violationsOf(row, registry[row.table]));
+  const present = new Set(named.map((row) => row.table));
+  const stale = [
+    ...Object.keys(registry)
+      .filter((table) => !present.has(table))
+      .map((table) => violation(table, 'stale-registration', 'no person column found')),
+    ...Object.keys(exempt)
+      .filter((column) => !columns.has(column))
+      .map((column) => violation(column, 'stale-registration', 'the exempt column is gone')),
+  ];
+  return [...found, ...stale];
+}
