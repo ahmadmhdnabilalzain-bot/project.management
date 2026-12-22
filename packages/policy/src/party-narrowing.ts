@@ -1,4 +1,4 @@
-import type { PartyClassId, Permission } from './generated/catalogue.js';
+import { PARTY_CEILINGS, type PartyClassId, type Permission } from './generated/catalogue.js';
 
 /**
  * A party type maps to exactly one party class and may only narrow that class's
@@ -10,12 +10,6 @@ export interface PartyTypeNarrowing {
   /** The only permissions of the class ceiling this type keeps. */
   readonly permissions: readonly Permission[];
 }
-
-/**
- * Narrowing by party type id (`Principal.partyTypeId`). Empty by default: party
- * types arrive with a later spec 01 change, so adding them is a data change.
- */
-export const PARTY_TYPE_NARROWING: Readonly<Record<string, PartyTypeNarrowing>> = {};
 
 /**
  * Permissions of its class that a party type never holds, whatever its narrowing says (spec 01
@@ -54,17 +48,120 @@ export const PARTY_TYPE_CLASSES: Readonly<Record<string, PartyClassId>> = {
 };
 
 /**
- * Types that spec 01 3.7 marks "none": they hold their whole class ceiling. Every other type needs
- * a `PARTY_TYPE_NARROWING` entry, and until it has one it gets nothing under a ceiling.
+ * How spec 01 3.7 narrows a type's class ceiling, written as the spec table writes it. A rule can
+ * only take away. Where the spec is silent or can be read two ways, the narrower reading is used.
  */
-export const UNNARROWED_PARTY_TYPES: ReadonlySet<string> = new Set([
-  'developer',
-  'pmc',
-  'lead_consultant',
-  'mep_consultant',
-  'main_contractor',
-  'nominated_subcontractor',
-  'domestic_subcontractor',
-  'supplier',
-  'commissioning_agent',
-]);
+export type PartyTypeRule =
+  /** "none": the whole class ceiling. */
+  | { readonly keep: 'all' }
+  /** Record-only: its people have no login, so it holds nothing under a ceiling (L-040, L-061). */
+  | { readonly keep: 'none' }
+  /** "removes ...": the class ceiling without these. */
+  | { readonly keep: 'except'; readonly removes: readonly Permission[] }
+  /** "limited to ...": every action on `resources`, and only `view` on `viewOnly`. */
+  | {
+      readonly keep: 'only';
+      readonly resources: readonly string[];
+      readonly viewOnly: readonly string[];
+    };
+
+const ALL = { keep: 'all' } as const;
+const NONE = { keep: 'none' } as const;
+const except = (...removes: Permission[]): PartyTypeRule => ({ keep: 'except', removes });
+const only = (resources: string[], viewOnly: string[] = []): PartyTypeRule => ({
+  keep: 'only',
+  resources,
+  viewOnly,
+});
+
+const NOC_WRITES = ['noc:create', 'noc:edit', 'noc:submit'] as const;
+/** The list spec 01 3.7 gives the manpower agency, testing lab and hotel operator. */
+const RECORD_SHARING = only(['document', 'correspondence', 'ball_in_court', 'report']);
+
+export const PARTY_TYPE_RULES: Readonly<Record<string, PartyTypeRule>> = {
+  developer: ALL,
+  pmc: ALL,
+  // "create for sample_mismatch only" is a condition a permission cannot carry: create is denied.
+  cost_consultant: only(
+    [
+      'document',
+      'correspondence',
+      'meeting',
+      'minutes',
+      'meeting_action',
+      'report',
+      'ball_in_court',
+      'dashboard',
+    ],
+    ['submittal', 'rfi', 'deviation'],
+  ),
+  lead_consultant: ALL,
+  mep_consultant: ALL,
+  design_subconsultant: except(
+    'drawing:publish',
+    'drawing:manage_register',
+    'transmittal:void',
+    'rfi:close',
+    ...NOC_WRITES,
+  ),
+  supervision_consultant: except(
+    'drawing:create',
+    'drawing:edit',
+    'drawing:publish',
+    'drawing:manage_register',
+    'transmittal:void',
+    ...NOC_WRITES,
+  ),
+  enabling_contractor: except('noc:record_decision', 'noc:close'),
+  main_contractor: ALL,
+  nominated_subcontractor: NONE,
+  domestic_subcontractor: NONE,
+  supplier: NONE,
+  manpower_agency: NONE,
+  testing_lab: RECORD_SHARING,
+  tpi_agency: except('snag:create'),
+  commissioning_agent: ALL,
+  hotel_operator: RECORD_SHARING,
+  insurer_broker: NONE,
+  bonding_bank: NONE,
+  authority: NONE,
+  master_developer: NONE,
+  fm_operator: NONE,
+};
+
+function keeps(rule: PartyTypeRule, permission: Permission): boolean {
+  if (rule.keep === 'all') return true;
+  if (rule.keep === 'none') return false;
+  if (rule.keep === 'except') return !rule.removes.includes(permission);
+  const [resource = '', action] = permission.split(':');
+  return (
+    rule.resources.includes(resource) || (action === 'view' && rule.viewOnly.includes(resource))
+  );
+}
+
+const rulesByType = Object.entries(PARTY_TYPE_RULES);
+
+function classOf(type: string): PartyClassId {
+  const partyClass = PARTY_TYPE_CLASSES[type];
+  if (partyClass === undefined) throw new Error(`Party type ${type} has no class.`);
+  return partyClass;
+}
+
+/** Types that hold their whole class ceiling. Any other type needs a narrowing entry. */
+export const UNNARROWED_PARTY_TYPES: ReadonlySet<string> = new Set(
+  rulesByType.filter(([, rule]) => rule.keep === 'all').map(([type]) => type),
+);
+
+/**
+ * Narrowing by party type id (`Principal.partyTypeId`): the class ceiling after the type's rule.
+ */
+export const PARTY_TYPE_NARROWING: Readonly<Record<string, PartyTypeNarrowing>> =
+  Object.fromEntries(
+    rulesByType
+      .filter(([, rule]) => rule.keep !== 'all')
+      .map(([type, rule]) => {
+        const partyClass = classOf(type);
+        const permissions = PARTY_CEILINGS[partyClass].filter((p) => keeps(rule, p));
+        return [type, { class: partyClass, permissions }];
+      }),
+  );
