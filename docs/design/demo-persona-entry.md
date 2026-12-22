@@ -192,7 +192,7 @@ Sizing check (**UNVERIFIED**, to measure in the demo build): 150 sandboxes at ro
 | RFIs | 6: open (one overdue on the critical path), answered and closed. |
 | Meetings | 3 weekly meetings (two held with issued minutes, one booked), 7 actions (open, overdue and closed). |
 | Inspections | 6 work inspection requests: closed, inspected with comments, inspected and failed, two booked, one submitted. |
-| Material deliveries | 5 deliveries (received, expected, rejected and **one late**), shown as R1 records: the delivery inspection (MIR, spec 04) and, for the late one, a daily-site-report hindrance of category `material` (spec 03). **No site inventory**: stock is spec 06, R3 (open question 1). |
+| Material deliveries | 6 deliveries with their lines (one **late**, one quarantined, one awaiting inspection, one awaiting approval, one expected and one accepted), the delivery inspections `mir-301` to `mir-303`, and the lite site stock (U-51, `docs/design/deliveries-and-site-stock.md`), quantities only. |
 | Tasks | 15 across 13 personas (the My Work widget). |
 | Programme | 9 weighted work packages that add up to the project percentages, 7 milestones (one slipping), handover date. |
 | Money | 6 contracts and 5 payment applications. Visibility follows L-039 (section 6.4). |
@@ -241,7 +241,7 @@ Every commercial row carries a `contract_id`. The dataset's contracts have exact
 | Drawings, specifications and documents | `documents`: 8 drawings (including superseded ARC-RCP-210 revision C and the current revision D), 3 specifications, 3 documents | W27, W21 |
 | Tasks | `tasks`: 15 items across 13 personas, with overdue ones; `submittals` and `rfis` "ball in court" | W01, W02, W32 |
 | Progress against plan and pending items | `work_packages` (54.5% against 60.9%), `milestones` (one slipping), `submittals` and `rfis` open items, `actions` overdue | W03, W04, W05, W06, W22 |
-| Material deliveries and site inventory | `deliveries` (5, one late, one rejected), shown as MIR inspection slots and a material hindrance. Site inventory is **left out** until stock ships (spec 06, R3) | W07 for the delivery inspections. No R1 widget for stock (open question 1) |
+| Material deliveries and site inventory | `deliveries` (6), `inspections` (`mir-301` to `mir-303`), `site_stock` and `site_stock_ledger` (quantities only; priced stock stays in spec 06, R3) | W07 for the delivery inspections, W39 and W46 for deliveries and stock |
 | Weekly meeting notes and actions | `meetings` (2 held with issued minutes, 1 booked), `actions` (7) | W22 |
 | Inspections and meetings | `inspections` (6, booked and done, one failed), `meetings` | W07, W22 |
 | Blocking issues between parties | `blockers` blk-001 (ceiling blocks CCTV), blk-002 (MEP void inspection blocks the ceiling), blk-003 and blk-004; the B-coded CCTV submittal with open actions | W35, to be added to PARTIES.md as an R1 widget (open question 2) |
@@ -406,7 +406,7 @@ Mutation checks for the code slice (as in the review recipe): remove the L2 fact
 
 ## 10. Open questions and unverified facts
 
-1. **Deliveries kept as R1 records, site inventory dropped (leader ruling).** The demo shows only features in the R1 plan and does not change the release plan. Deliveries are R1 through the MIR (spec 04) and the daily-report hindrance category `material` (spec 03), so they stay. Purchase orders, shipments, GRN and stock are spec 06, R3, so the `inventory` data and its rule are removed. L-041 names site inventory, so the owner should know the demo omits it until R3.
+1. **Deliveries and lite site stock are R1 (U-51, owner sign-off L-052).** The delivery log and quantity-only stock are seeded (`docs/design/deliveries-and-site-stock.md` §9.1). Purchase orders, shipments, GRN and valued stock stay in spec 06, R3.
 2. **Cross-party blockers are an R1 widget (leader ruling).** L-041 names them on role dashboards. The nearest R1 data is the manually maintained look-ahead constraint list (spec 03 R-23, status `blocked`), which `blockers` maps to. PARTIES.md has no widget for it yet, so the leader adds one (proposed id W35 "Cross-party blockers", permission `constraint:view`, release R1) and a `blocking_participant_id` on `constraint`.
 3. **Audit log versus purge: accepted (AR-1).** Section 5.2 keeps the audit rows of expired sandboxes until the weekly reset. The leader's review accepted it. It is recorded here so it is not rediscovered as a bug.
 4. **Turnstile needs a Cloudflare account.** It is now a required mitigation (section 4), so the Cloudflare account in HANDOVER owner action 4 is needed before the demo URL is public, not only for object storage.

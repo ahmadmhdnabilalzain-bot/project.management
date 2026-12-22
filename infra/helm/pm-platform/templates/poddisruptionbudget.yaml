@@ -1,4 +1,4 @@
-{{- range $component := list "api" "web" }}
+{{- range $component := list "api" "web" "relay" "worker" }}
 {{- $cfg := index $.Values $component }}
 apiVersion: policy/v1
 kind: PodDisruptionBudget

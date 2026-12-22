@@ -73,7 +73,8 @@ ncr = words(page('ncr.html'))
 expect(f'due {fmt(plan_due)}' in ncr, 'ncr: plan due date')
 expect(('Due today' in ncr) == (plan_due == data.TODAY), 'ncr: "Due today" badge')
 
-STATES = {'default', 'offline', 'copied', 'photo', 'filled', 'result', 'answered', 'review', 'review-back', 'weather', 'partly', 'gate', 'stopped', 'countersign', 'countersign-sign', 'countersign-return'}
+STATES = {'default', 'offline', 'copied', 'photo', 'filled', 'result', 'answered', 'review', 'review-back', 'weather', 'partly', 'gate', 'stopped', 'countersign', 'countersign-sign', 'countersign-return', 'flag',
+          'filtered', 'empty', 'nomatch', 'chosen', 'second', 'deleted', 'done'}
 # Rules of the module designs that the screens must show.
 entry_page = page('report.html')
 entry = words(page('report.html'))
@@ -100,6 +101,63 @@ for figure in re.findall(r'<figure>.*?</figure>', entry_page, re.S):
 # The inspector's comment sits on an item answered "No", never on a "Yes".
 expect(data.FINDING_ANSWER == 'no' and data.CHECKLIST[data.FINDING_ITEM][2] != data.FINDING_ANSWER, 'inspection: finding')
 expect(data.FINDING_ACTION[0] in words(page('inspection.html')), 'inspection: the finding has no action')
+
+# The registers list every record once on a desktop and once on a phone, with the facts of data.py.
+for name, refs in (('reports.html', [f'DSR-MT-{day:%Y%m%d}-ALNOOR' for day in [data.TODAY, *[d for d, *_ in data.PREVIOUS]]]),
+                   ('inspections.html', [ref for ref, *_ in data.INSPECTIONS]),
+                   ('ncrs.html', [ref for ref, *_ in data.NCRS])):
+    table = re.search(r'<table.*?</table>', page(name), re.S)[0]
+    cards = re.search(r'<ul class="cards">.*?</ul>', page(name), re.S)[0]
+    for ref in refs:
+        expect(table.count(f'>{ref}<') == 1 and cards.count(f'>{ref}<') == 1, f'{name}: {ref} not once in each view')
+    expect('Clear filters' in words(page(name)), f'{name}: no "Clear filters"')
+    # One cursor page: only the first view of a longer register offers more.
+    expect(words(page(name)).count('Load more') == (0 if name == 'ncrs.html' else 1), f'{name}: "Load more" without a next page')
+
+# The status filters and the badges come from one table each, and the tables hold the designs' states.
+design = pathlib.Path(__file__).resolve().parents[2]
+quality = (design / '04-quality.md').read_text(encoding='utf-8')
+
+def states_of(section):
+    diagram = re.search(rf'^### {section}\b.*?```mermaid(.*?)```', quality, re.S | re.M)[1]
+    return {s for pair in re.findall(r'^\s*(\S+) --> ([^\s:]+)', diagram, re.M) for s in pair} - {'[*]'}
+
+report_states = re.search(r'\| `status` \| text \| CHECK in ((?:`\w+`, )+`\w+`)', (design / '03-meetings-and-daily-logs.md').read_text(encoding='utf-8'))[1]
+for name, table, designed in (('reports.html', data.REPORT_STATUS, set(re.findall(r'\w+', report_states))),
+                              ('inspections.html', data.INSPECTION_STATUS, states_of('3.1')),
+                              ('ncrs.html', data.NCR_STATUS, states_of('3.3'))):
+    expect(set(table) == designed, f'{name}: statuses differ from the design by {set(table) ^ designed}')
+    offered = [words(o) for o in re.findall(r'<option[^>]*>.*?</option>', page(name), re.S)]
+    missing = [en for en, *_ in table.values() if en not in offered]
+    expect(not missing, f'{name}: the status filter lacks {missing}')
+late = [ref for ref, *_, due in data.NCRS if due and due < data.TODAY]
+expect(re.search(r'<table.*?</table>', page('ncrs.html'), re.S)[0].count('<tr data-late') == len(late), f'ncrs: overdue rows are not {late}')
+expect(data.NCRS[0][-1] == plan_due, 'ncrs: the register and the record disagree on the due date')
+
+# A conflict really differs, and both values are on the screen before anything is chosen.
+conflict = words(page('conflict.html'))
+mine_count = next(n for c, en, _, n in data.MANPOWER if (c, en) == data.PENDING_COUNT)
+expect(mine_count != data.THEIRS_COUNT and data.QUANTITIES[0][0::3] != data.THEIRS_LINE, 'conflict: nothing differs')
+for value in (str(mine_count), str(data.THEIRS_COUNT), str(data.THEIRS_LINE[0]), str(data.QUANTITIES[0][0])):
+    expect(value in conflict, f'conflict: {value} not shown')
+expect(not re.search(r'<input[^>]*\bchecked\b(?![^>]*data-shot)', page('conflict.html')), 'conflict: a version is preselected')
+
+# Choosing one version says, beside the button, what will not be used; the dropped value can come back.
+# Split on the screens' opening tags, and allow for the formatter breaking any tag.
+screens = re.split(r'<div\s+class="conflict"', page('conflict.html'))[1:]
+expect(len(screens) == 4, f'conflict: {len(screens)} screens')
+for screen in screens:
+    for choice in ('mine', 'theirs'):
+        warning = re.search(rf'<p\s+class="not-used when-{choice}"\s*>(.*?)</p\s*>', screen, re.S)
+        expect(warning and 'until the report is submitted' in words(warning[1]), f'conflict: no warning beside "{choice}"')
+for dropped in (mine_count, data.THEIRS_LINE[0]):
+    expect(f'Use {dropped}' in conflict, f'conflict: {dropped} cannot be brought back')
+expect('Nothing on the server has changed' not in conflict, 'conflict: claims the server is unchanged')
+
+# Every open comment field has a visible label, and every outside-area flag explains itself.
+expect('Comment on this item' in words(page('inspection.html')), 'inspection: comment field without a label')
+for name in ('report.html', 'report-client.html'):
+    expect(page(name).count('class="why"') == 1, f'{name}: the flag does not explain itself')
 
 # A state the script does not know would hide its block on every screen.
 for file in pathlib.Path(__file__).parent.glob('*.html'):

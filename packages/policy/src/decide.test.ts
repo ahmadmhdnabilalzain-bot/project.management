@@ -99,8 +99,9 @@ describe('decide: party role (ABAC)', () => {
   });
 
   it('accepts either listed party of a two-party role', () => {
+    // A permission without a ceiling row: a subcontractor is record-only and holds nothing under one.
     const p = principal([assignment('site_engineer')], 'subcontractor');
-    expect(run(p, 'rfi:create').effect).toBe('allow');
+    expect(run(p, 'form_submission:create').effect).toBe('allow');
   });
 
   it('does not restrict roles whose party is Any', () => {
