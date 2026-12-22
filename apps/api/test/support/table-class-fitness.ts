@@ -6,7 +6,7 @@ import {
   REVIEWED_TABLE_CLASSES,
   UNCLASSIFIED_PENDING,
 } from './reviewed-table-classes.js';
-import { RLS_ALLOWLIST } from './rls-fitness.js';
+import { GLOBAL_ROLE_BOUND_TABLES, RLS_ALLOWLIST } from './rls-fitness.js';
 import { NON_APPLICATION_SCHEMAS, unclassifiedViolations } from './table-class-unclassified.js';
 import { RLS_POLICY_ALLOWLIST } from './rls-policy-allowlist.js';
 import type { RlsPolicyAllowlist } from './rls-fitness.js';
@@ -169,7 +169,7 @@ export async function findTableClassViolations(
     checkUnclassified?: boolean;
     /** "schema.table" -> reason for tables not yet classified; defaults to the reviewed list. */
     unclassifiedPending?: Readonly<Record<string, string>>;
-    /** Global tables, exempt from classification; defaults to the reviewed RLS allowlist. */
+    /** Global tables, exempt from classification; defaults to the two reviewed global lists. */
     globalTables?: Readonly<Record<string, string>>;
   } = {},
 ): Promise<TableClassViolation[]> {
@@ -281,7 +281,7 @@ export async function findTableClassViolations(
         schemaFilter,
         registered: new Set(registered),
         pending: options.unclassifiedPending ?? UNCLASSIFIED_PENDING,
-        globalTables: options.globalTables ?? RLS_ALLOWLIST,
+        globalTables: options.globalTables ?? { ...RLS_ALLOWLIST, ...GLOBAL_ROLE_BOUND_TABLES },
       })),
     );
   }

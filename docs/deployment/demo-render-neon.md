@@ -49,6 +49,7 @@ pm-demo-api --S3 API--> Cloudflare R2 bucket (config only; attachments are not b
 | `pm-demo-auth` | web service (Docker) | `0.5c-512mb` | `infra/render/auth-edge/Dockerfile`, `infra/edge/Caddyfile.auth` |
 | `pm-demo-keycloak` | private service (Docker) | `1c-2g` | `infra/render/keycloak/Dockerfile`, `infra/docker/keycloak/demo/pm-demo-realm.json` |
 | `pm-demo-valkey` | Key Value | `256mb` | `render.yaml` |
+| `pm-demo-session-valkey` | Key Value (sessions) | `256mb` | `render.yaml` |
 | Neon project | PostgreSQL | see [Cost](#monthly-cost) | `infra/neon/*.sql` |
 
 All Render resources are in `frankfurt`. A region cannot be changed after
@@ -206,11 +207,11 @@ migrations use the direct host because Neon says to (schema migrations and
 
 ### Roles
 
-The role names are `pm_migrator`, `pm_app` and `pm_relay`, not `app_migrator` and
+The role names are `pm_migrator`, `pm_app`, `pm_relay` and `pm_identity`, not `app_migrator` and
 `app_runtime`: the migrations grant to `pm_app` and `pm_relay`, and the API's production
-guard already refuses `pm_migrator` as a runtime role. The script also creates two roles
-that cannot log in, `pm_timer` and `pm_workflow_definer`, for the workflow engine
-(ADR-0014). All five must exist **before the first migration run**; the migrations do not
+guard already refuses `pm_migrator` as a runtime role. The script also creates three roles
+that cannot log in: `pm_timer` and `pm_workflow_definer` for the workflow engine
+(ADR-0014), and `pm_identity` for the sign-in lookup (ADR-0005). All six must exist **before the first migration run**; the migrations do not
 create them. Using the same names as local
 development and the integration tests keeps one role model (ADR-0005).
 
@@ -274,6 +275,9 @@ needs it run again before migration `0011_workflow_engine`, which grants to `pm_
 - `pm_timer`, for the workflow timer (ADR-0014), may only read timers that are due.
   `pm_workflow_definer` owns the engine's work-item functions. Neither can log in, so
   neither has a password.
+- `pm_identity` is a `NOLOGIN` role that owns the identity lookup function. `pm_migrator` is a
+  member of it so the auth-session migration can hand the function over. Without this role and
+  membership that migration fails. A project set up before it needs `01-app-roles.sql` run again.
 - `pm_app` and `pm_relay` have `statement_timeout = 10s` and `idle_in_transaction_session_timeout = 30s`
   set on the **role**; for `pm_app` they cover statements outside `withTenant`. Inside
   `withTenant` the API also sets `statement_timeout` for each transaction (see
@@ -340,25 +344,36 @@ How the API stays safe through PgBouncer:
 
 **Mandatory, and before Step 3.** The API reads generic S3 settings only; R2 is the demo
 choice. Outside the `local` profile the API refuses to start without a region, a bucket and
-both keys. Render runs the migration before it starts the API, so a deploy without them
+both key pairs. Render runs the migration before it starts the API, so a deploy without them
 migrates the database and then fails.
 
 1. In R2, create a bucket named `pm-demo-attachments`. Leave public access off.
-2. Create an **API token** with **Object Read & Write**, scoped to that bucket
-   (<https://developers.cloudflare.com/r2/api/s3/tokens/>, accessed 2026-12-07). The
-   dashboard shows the Access Key ID and the Secret Access Key **once**; copy both.
-3. Values for the API service:
+2. Create **two API tokens**, each with **Object Read & Write** scoped to that bucket
+   (<https://developers.cloudflare.com/r2/api/tokens/>, accessed 2026-12-22): one for the
+   API, one that only signs uploads. The dashboard shows the Access Key ID and the Secret
+   Access Key **once**; copy both of each.
+
+   **A static R2 token cannot be restricted further.** It is limited to a bucket, not to
+   writing or to a prefix, so the demo has two identities but not the separation that
+   `infra/storage/upload-policy.json` enforces on AWS S3 and MinIO. That is acceptable for
+   synthetic data only: the `production` profile refuses to start on R2 unless
+   `S3_ACCEPT_UNRESTRICTED_UPLOAD_IDENTITY=true`.
+3. In the bucket's **Settings**, add an **object lifecycle rule**: prefix `pending/`, delete
+   objects 2 days after upload (the rule in `infra/storage/lifecycle.json`).
+4. Values for the API service:
 
 | Variable | Value |
 | --- | --- |
 | `S3_ENDPOINT` | `https://<ACCOUNT_ID>.r2.cloudflarestorage.com` (the account id is on the R2 overview page; a bucket created in a jurisdiction needs that jurisdiction's endpoint instead) |
 | `S3_REGION` | `auto` (the value R2 documents for S3 clients; confirm on first use) |
 | `S3_BUCKET` | `pm-demo-attachments` |
-| `S3_ACCESS_KEY_ID` | from the token |
-| `S3_SECRET_ACCESS_KEY` | from the token |
+| `S3_ACCESS_KEY_ID` | from the API token |
+| `S3_SECRET_ACCESS_KEY` | from the API token |
+| `S3_UPLOAD_ACCESS_KEY_ID` | from the upload token |
+| `S3_UPLOAD_SECRET_ACCESS_KEY` | from the upload token |
 
-Set all five. The API refuses to start and names each missing variable (`S3_ENDPOINT` is
-optional only for AWS S3 itself, so R2 needs it). Rotating the token later is a Render environment
+Set all seven. The API refuses to start and names each missing variable (`S3_ENDPOINT` is
+optional only for AWS S3 itself, so R2 needs it). Rotating a token later is a Render environment
 change and a redeploy; no value is stored anywhere else.
 
 ## Step 3: Render
@@ -401,8 +416,12 @@ Nothing below is stored in the repository.
 | `pm-demo-web` | `KEYCLOAK_ORIGIN` | `AUTH` (no path, no trailing slash) |
 | `pm-demo-api` | `DATABASE_URL` | Step 1, pooled, role `pm_app` |
 | `pm-demo-api` | `DATABASE_MIGRATION_URL` | Step 1, direct, role `pm_migrator` |
-| `pm-demo-api` | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | Step 2, all mandatory |
+| `pm-demo-api` | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_UPLOAD_ACCESS_KEY_ID`, `S3_UPLOAD_SECRET_ACCESS_KEY` | Step 2, all mandatory |
 | `pm-demo-api` | `ATTENDANCE_DEVICE_SECRET_SEALING_KEY` | [Attendance sealing key](#attendance-sealing-key) |
+| `pm-demo-api` | `PUBLIC_ORIGIN` | `WEB` (no path, no trailing slash) |
+| `pm-demo-api` | `OIDC_ISSUER_URL` | `AUTH/realms/pm-demo` |
+| `pm-demo-api` | `OIDC_CLIENT_SECRET` | The `pm-web` client secret in the Keycloak realm |
+| `pm-demo-api` | `SESSION_LOCAL_KEK` | `openssl rand -base64 32`, kept in your password manager |
 | `pm-demo-keycloak` | `KC_HOSTNAME` | `AUTH`, the full URL the browser uses |
 | `pm-demo-keycloak` | `KC_DB_URL` | Step 1, JDBC, direct |
 | `pm-demo-keycloak` | `KC_DB_PASSWORD` | Step 1 |
@@ -411,11 +430,11 @@ Nothing below is stored in the repository.
 Created by Render (`generateValue: true`; read them in the Dashboard under the
 service's **Environment** tab, never commit them): `KC_BOOTSTRAP_ADMIN_PASSWORD`,
 `DEMO_PASSWORD_DEVELOPER`, `DEMO_PASSWORD_CONSULTANT`, `DEMO_PASSWORD_CONTRACTOR`,
-`DEMO_PASSWORD_SUBCONTRACTOR`.
+`DEMO_PASSWORD_SUBCONTRACTOR`, and the API's `AUTH_IP_PEPPER`.
 
 Wired by the Blueprint: `API_UPSTREAM` (private address of the API), `KEYCLOAK_UPSTREAM`
 (private address of Keycloak, for `pm-demo-auth`) and `VALKEY_URL` (connection string of
-`pm-demo-valkey`).
+`pm-demo-valkey`), and `SESSION_VALKEY_URL` (connection string of `pm-demo-session-valkey`, a separate instance).
 
 Fixed in the Blueprint: `NODE_ENV=production`, `DEPLOYMENT_PROFILE=demo`,
 `VITE_DEPLOYMENT_PROFILE=demo`, `TRUST_PROXY_HOPS=1`, `PORT`, `KC_HTTP_PORT`, pool and
@@ -635,7 +654,8 @@ In the Render logs of `pm-demo-api`, find one line with `"context":"API started"
   rollback or restore note (docs/development.md, "Migrations"). For a restore use
   Neon's restore and branching features within the plan's history window (check the
   window for your plan in the Neon documentation before relying on it). Demo data is
-  synthetic and can also simply be recreated.
+  synthetic and can also simply be recreated. After a point-in-time restore, keep the orphan
+  sweep off until the restore is reconciled (docs/development.md, "Orphan sweep").
 - **Keycloak realm:** see Step 4; recreate the `keycloak` database to start clean.
 - **Secrets:** rotate a database password by re-running the role script and updating
   the matching Render variable, then redeploy. Rotate an R2 token in Cloudflare and
@@ -659,19 +679,20 @@ Prices as published on the vendors' pricing pages, in US dollars, accessed
 | `pm-demo-auth` | Render `0.5c-512mb` | 7 |
 | `pm-demo-keycloak` | Render `1c-2g` (Keycloak needs about 1.25 GB) | 25 |
 | `pm-demo-valkey` | Render Key Value `256mb` | 10 |
+| `pm-demo-session-valkey` | Render Key Value `256mb` | 10 |
 | Render workspace | Hobby (1 seat, 500 build minutes, 5 GB bandwidth included) | 0 |
-| **Render total** | | **56** |
+| **Render total** | | **66** |
 | Neon | Free: 100 CU-hours, 1 GB storage per project, autosuspend after 5 minutes (cannot be turned off) | 0 |
 | Cloudflare R2 | free tier: 10 GB-month, 1 M Class A and 10 M Class B operations; egress free | 0 |
-| **Total with Neon Free** | | **about 56** |
+| **Total with Neon Free** | | **about 66** |
 
 If Keycloak's database connections suffer from Neon Free's autosuspend, the paid
 Neon Launch plan is usage-based (compute 0.106 per CU-hour, storage 0.35 per
 GB-month). An estimate, not a quote: one always-on 0.25 CU compute is
 0.25 x 730 h x 0.106, about **19** per month plus well under 1 for storage, so the
-total becomes **about 76**. Render's Pro workspace plan (25 per month) would add to
+total becomes **about 86**. Render's Pro workspace plan (25 per month) would add to
 this only if the first deploy shows that Hobby cannot run private services or
-pre-deploy commands (not stated on the pricing page); that case totals about 101.
+pre-deploy commands (not stated on the pricing page); that case totals about 111.
 Bandwidth beyond the included amounts is 0.15 per GB on Render. For comparison, the
 production estimate in ADR-0009 is a separate, much larger figure.
 

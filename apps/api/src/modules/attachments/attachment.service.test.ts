@@ -34,7 +34,7 @@ describe('requestUpload', () => {
       sizeBytes: 2048,
       rowVersion: 1,
     });
-    expect(attachment.storageKey).toBe(`t/${TENANT_A}/pending/${attachment.id}`);
+    expect(attachment.storageKey).toBe(`pending/${TENANT_A}/${attachment.id}`);
     expect(attachment.storageKey).not.toMatch(/plan|pdf/i);
     expect(upload).toMatchObject({
       method: 'PUT',
@@ -130,7 +130,7 @@ describe('completeUpload', () => {
     // A new random key, never derived from the attachment, so no later attempt can reach it.
     expect(result.storageKey).toMatch(new RegExp(`^t/${TENANT_A}/stored/[0-9a-f-]{36}$`));
     expect(result.storageKey).not.toContain(attachment.id);
-    expect(result.rowVersion).toBe(2);
+    expect(result.rowVersion).toBe(3); // claimed, then recorded
     expect(context.memory.keys()).toEqual([result.storageKey]);
   });
 
