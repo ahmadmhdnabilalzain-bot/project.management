@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { InMemorySessionStore } from '../adapters/in-memory-session-store.js';
 import { SessionStoreUnavailableError } from '../ports/session-store.port.js';
-import { RateLimitedError, RateLimiter } from './rate-limiter.js';
+import { AUTH_LIMITS, RateLimitedError, RateLimiter } from './rate-limiter.js';
 
 let nowMs = Date.UTC(2026, 11, 7, 12, 0, 10);
 const build = () => {
@@ -25,7 +25,7 @@ describe('RateLimiter', () => {
 
   it('limits by address even when no client id is known', async () => {
     const { limiter } = build();
-    for (let i = 0; i < 20; i += 1) {
+    for (let i = 0; i < AUTH_LIMITS.login.perIp; i += 1) {
       await limiter.check('login', { ipHash: 'ip-b' });
     }
     await expect(limiter.check('login', { ipHash: 'ip-b' })).rejects.toMatchObject({ scope: 'ip' });

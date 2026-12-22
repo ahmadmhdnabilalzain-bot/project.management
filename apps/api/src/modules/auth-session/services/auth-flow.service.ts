@@ -33,8 +33,12 @@ import { decryptRefreshToken, encryptRefreshToken } from './refresh-token-crypto
 import { RateLimitedError } from './rate-limiter.js';
 import type { SessionService } from './session.service.js';
 
-/** Pending-login caps (ADR-0011 D11). */
-const PENDING_PER_IP = 10;
+/**
+ * Pending-login cap per address (ADR-0011 D11). A site office of about 100 people shares one
+ * address and may all sign in at the start of a shift; 200 covers that with retries and is
+ * still 2% of the global cap.
+ */
+export const PENDING_PER_IP = 200;
 
 /** 503: too many logins are in flight; the caller retries shortly. */
 export class LoginBusyError extends DomainError {
@@ -233,18 +237,35 @@ export class AuthFlowService {
       return fail('IDP_ERROR', cookieName, 'no authorization code');
     }
 
+    // Set once the provider has opened a session: every refusal after that must end it, or the
+    // next attempt silently reuses the refused account.
+    let issuedRefreshToken: string | undefined;
+    const refuse = async (refusal: LoginFailedCode, why?: string): Promise<CallbackResult> => {
+      if (
+        issuedRefreshToken !== undefined &&
+        (await this.deps.oidc.endIdpSession(issuedRefreshToken)) === 'failed'
+      ) {
+        this.deps.log.error(
+          { code: refusal },
+          'Identity provider session of a refused sign-in could not be ended',
+        );
+      }
+      return fail(refusal, cookieName, why);
+    };
+
     try {
       const tokens = await this.deps.oidc.exchangeCode({
         code,
         codeVerifier: tx.data.codeVerifier,
         redirectUri: this.redirectUri,
       });
+      issuedRefreshToken = tokens.refreshToken;
       const claims = await this.deps.oidc.verifyIdToken(tokens.idToken, { nonce: tx.data.nonce });
 
       const identity = await this.deps.identities.findIdentityId(claims.iss, claims.sub);
       const tenants = identity === null ? [] : await this.deps.identities.tenantsFor(identity);
       if (identity === null || tenants.length === 0) {
-        return await fail('IDENTITY_NOT_LINKED', cookieName);
+        return await refuse('IDENTITY_NOT_LINKED');
       }
       const activeTenantId = tenants.length === 1 ? (tenants[0] ?? null) : null;
       const userId =
@@ -294,8 +315,8 @@ export class AuthFlowService {
         iss: claims.iss,
         sub: claims.sub,
         identityId: identity,
-        ...(activeTenantId === null ? {} : { tenantId: activeTenantId }),
-        ...(userId === null ? {} : { userId }),
+        tenantId: activeTenantId,
+        userId,
         ipHash: caller.ipHash,
         requestId: caller.requestId,
         detail: { acr: claims.acr },
@@ -305,6 +326,8 @@ export class AuthFlowService {
           name: 'auth.session.revoked',
           sidHash: sidHashPrefix(evictedHash),
           identityId: identity,
+          tenantId: activeTenantId,
+          userId,
           ipHash: caller.ipHash,
           requestId: caller.requestId,
           detail: { reason: 'cap_exceeded' },
@@ -313,10 +336,10 @@ export class AuthFlowService {
       return { ok: true, redirectTo: tx.data.returnTo, sessionId, txCookieName: cookieName };
     } catch (failure) {
       if (failure instanceof TokenExchangeError) {
-        return fail('TOKEN_EXCHANGE_FAILED', cookieName, failure.message);
+        return refuse('TOKEN_EXCHANGE_FAILED', failure.message);
       }
       if (failure instanceof IdTokenInvalidError) {
-        return fail('ID_TOKEN_INVALID', cookieName, failure.reason);
+        return refuse('ID_TOKEN_INVALID', failure.reason);
       }
       if (
         failure instanceof SessionStoreUnavailableError ||
@@ -326,10 +349,10 @@ export class AuthFlowService {
           { err: failure },
           'Session store or key provider unavailable during login',
         );
-        return fail('SESSION_STORE_UNAVAILABLE', cookieName);
+        return refuse('SESSION_STORE_UNAVAILABLE');
       }
       this.deps.log.error({ err: failure }, 'Unexpected error during login callback');
-      return fail('LOGIN_FAILED', cookieName);
+      return refuse('LOGIN_FAILED');
     }
   }
 
@@ -346,6 +369,8 @@ export class AuthFlowService {
     }
     await this.deps.audit.record({
       name: 'auth.logout',
+      tenantId: found?.record.activeTenantId ?? null,
+      userId: found?.record.userId ?? null,
       ...(found === null
         ? {}
         : {
@@ -353,9 +378,6 @@ export class AuthFlowService {
             iss: found.record.iss,
             sub: found.record.sub,
             identityId: found.record.identityId,
-            ...(found.record.activeTenantId === null
-              ? {}
-              : { tenantId: found.record.activeTenantId }),
           }),
       ipHash: caller.ipHash,
       requestId: caller.requestId,
@@ -392,6 +414,8 @@ export class AuthFlowService {
       await this.deps.audit.record({
         name: 'auth.session.revoked',
         sidHash: sidHashPrefix(hash),
+        tenantId: record.activeTenantId,
+        userId: record.userId,
         ipHash: caller.ipHash,
         requestId: caller.requestId,
         detail: { reason: 'key_missing' },

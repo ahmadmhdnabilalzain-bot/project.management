@@ -30,7 +30,7 @@ import {
 } from './domain/cookies.js';
 import { checkCsrf } from './domain/csrf.js';
 import { ipHashOf, sessionHash, sidHashPrefix } from './domain/ids.js';
-import { deviceLabelFrom } from './domain/session-record.js';
+import { deviceLabelFrom, type SessionRecord } from './domain/session-record.js';
 import { AuthAuditService } from './services/auth-audit.service.js';
 import { CsrfRejectedError, SessionNotFoundError } from './services/auth-errors.js';
 import {
@@ -76,6 +76,8 @@ export class AuthController {
     @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<void> {
     const caller = this.callerOf(request);
+    // Before the limiter: another site's images or frames must not use up this address's limit.
+    await this.requireNavigation(request, caller);
     const cookies = parseCookieHeader(request.headers.cookie);
     await this.limit('login', caller, request, cookies.get(SESSION_COOKIE), reply);
     const query = loginQuery.safeParse(request.query);
@@ -107,9 +109,10 @@ export class AuthController {
     noStore(reply);
     const query = callbackQuery.safeParse(request.query);
     try {
+      // The transaction is named by `state`; there is no session yet.
       await this.limiter.check('callback', {
         ipHash: caller.ipHash,
-        ...clientIdOf(cookies.get(SESSION_COOKIE)),
+        ...clientIdOf(query.success ? query.data.state : undefined),
       });
     } catch (error) {
       if (error instanceof RateLimitedError) {
@@ -271,6 +274,27 @@ export class AuthController {
     }
   }
 
+  /**
+   * Sign-in starts only as a top-level page navigation. Browsers that send Fetch Metadata say so;
+   * clients that send none are not refused.
+   */
+  private async requireNavigation(request: FastifyRequest, caller: CallerContext): Promise<void> {
+    const mode = headerValue(request.headers['sec-fetch-mode']);
+    const dest = headerValue(request.headers['sec-fetch-dest']);
+    if (mode === undefined && dest === undefined) {
+      return;
+    }
+    if (mode !== 'navigate' || dest !== 'document') {
+      await this.audit.record({
+        name: 'auth.csrf.rejected',
+        ipHash: caller.ipHash,
+        requestId: caller.requestId,
+        detail: { reason: 'not-a-navigation' },
+      });
+      throw new CsrfRejectedError('not-a-navigation');
+    }
+  }
+
   /** Counts the request; on a 429 it audits, sets `Retry-After` and rethrows for the problem filter. */
   private async limit(
     endpoint: LimitedEndpoint,
@@ -315,7 +339,7 @@ export class AuthController {
   }
 
   private auditRevoked(
-    current: { hash: string; record: { iss: string; sub: string } },
+    current: { hash: string; record: SessionRecord },
     caller: CallerContext,
     count: number,
   ): Promise<void> {
@@ -324,6 +348,9 @@ export class AuthController {
       sidHash: sidHashPrefix(current.hash),
       iss: current.record.iss,
       sub: current.record.sub,
+      identityId: current.record.identityId,
+      tenantId: current.record.activeTenantId,
+      userId: current.record.userId,
       ipHash: caller.ipHash,
       requestId: caller.requestId,
       detail: { reason: 'device_list', count },
@@ -347,7 +374,7 @@ function headerValue(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
 }
 
-/** The browser is identified by its session hash for per-client limits; without a cookie only the address counts. */
+/** Per-client limits count the hash of the session cookie (or sign-in state); without one only the address counts. */
 function clientIdOf(sessionId: string | undefined): { clientId?: string } {
   return sessionId === undefined || sessionId === '' ? {} : { clientId: sessionHash(sessionId) };
 }

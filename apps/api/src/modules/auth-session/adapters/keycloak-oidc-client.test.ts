@@ -37,6 +37,28 @@ describe('KeycloakOidcClient', () => {
     });
   });
 
+  it('never follows a redirect from the identity provider', async () => {
+    const idp = new FakeIdp({ issuer, clientId, now: () => nowMs });
+    const redirects: (string | undefined)[] = [];
+    const client = new KeycloakOidcClient(
+      { issuer, clientId, clientSecret: 'test-only-value', clockLeewaySeconds: 30 },
+      {
+        fetch: (input, init) => {
+          redirects.push(init?.redirect);
+          return idp.fetch(input, init);
+        },
+        now: () => nowMs,
+      },
+    );
+    const code = idp.issueCode({ sub: 'sub-1', nonce: 'n1', challenge: 'c' });
+
+    const tokens = await client.exchangeCode({ code, codeVerifier: 'v', redirectUri });
+    await client.verifyIdToken(tokens.idToken, { nonce: 'n1' });
+    await client.endIdpSession(tokens.refreshToken);
+
+    expect(redirects).toEqual(['error', 'error', 'error']);
+  });
+
   it('exchanges a code with client authentication and the verifier, then verifies the ID token', async () => {
     const { idp, client } = setup();
     const code = idp.issueCode({ sub: 'sub-1', nonce: 'n1', challenge: 'c', sid: 'kc-1' });

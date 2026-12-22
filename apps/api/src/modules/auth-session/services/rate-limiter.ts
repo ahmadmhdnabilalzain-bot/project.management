@@ -10,15 +10,19 @@ export interface EndpointLimit {
   readonly perClient: number | null;
 }
 
-/** ADR-0011 D11 defaults, per minute. */
+/**
+ * Per minute (ADR-0011 D11). The per-address limits fit a site office of about 100 people behind
+ * one address. `perClient` is the tighter limit beside them: per session, or per sign-in
+ * transaction on the callback.
+ */
 export const AUTH_LIMITS = {
-  login: { perIp: 20, perClient: 5 },
-  callback: { perIp: 30, perClient: 5 },
-  session: { perIp: 300, perClient: 60 },
-  logout: { perIp: 10, perClient: 5 },
-  sessions: { perIp: 60, perClient: 20 },
-  revokeOne: { perIp: 30, perClient: 10 },
-  revokeAll: { perIp: 10, perClient: 3 },
+  login: { perIp: 300, perClient: 5 },
+  callback: { perIp: 300, perClient: 5 },
+  session: { perIp: 3_000, perClient: 60 },
+  logout: { perIp: 200, perClient: 5 },
+  sessions: { perIp: 300, perClient: 20 },
+  revokeOne: { perIp: 200, perClient: 10 },
+  revokeAll: { perIp: 100, perClient: 3 },
 } as const satisfies Record<string, EndpointLimit>;
 export type LimitedEndpoint = keyof typeof AUTH_LIMITS;
 

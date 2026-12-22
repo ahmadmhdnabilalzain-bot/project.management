@@ -4,6 +4,7 @@ import { ISSUER } from '../src/modules/auth-session/testing/flow-harness.js';
 import { Browser, closeAuthApps, startAuthApp } from './support/auth-session-harness.js';
 
 afterEach(closeAuthApps);
+import { AUTH_LIMITS } from '../src/modules/auth-session/services/rate-limiter.js';
 
 describe('auth-session HTTP API', () => {
   it('signs in end to end and serves the session without ever returning a token', async () => {
@@ -276,8 +277,8 @@ describe('auth-session HTTP API', () => {
 
   describe('failure modes', () => {
     it.each([
-      ['revoke one', '/api/auth/sessions/AAAAAAAAAAAAAAAA', 30],
-      ['revoke all others', '/api/auth/sessions', 10],
+      ['revoke one', '/api/auth/sessions/AAAAAAAAAAAAAAAA', AUTH_LIMITS.revokeOne.perIp],
+      ['revoke all others', '/api/auth/sessions', AUTH_LIMITS.revokeAll.perIp],
     ] as const)('rate-limits %s before it checks CSRF', async (_name, url, perIpLimit) => {
       const s = await startAuthApp();
       const browser = new Browser(s);
@@ -293,11 +294,12 @@ describe('auth-session HTTP API', () => {
       const s = await startAuthApp();
       const browser = new Browser(s);
       const statuses: number[] = [];
-      for (let i = 0; i < 11; i += 1) {
+      const { perIp } = AUTH_LIMITS.logout;
+      for (let i = 0; i <= perIp; i += 1) {
         statuses.push((await browser.request('POST', '/api/auth/logout')).statusCode);
       }
-      expect(statuses.slice(0, 10).every((code) => code === 403)).toBe(true);
-      expect(statuses[10]).toBe(429);
+      expect(statuses.slice(0, perIp).every((code) => code === 403)).toBe(true);
+      expect(statuses[perIp]).toBe(429);
     });
 
     it('answers 503 SESSION_STORE_UNAVAILABLE for every endpoint when the store is down, never "signed out"', async () => {
@@ -319,7 +321,7 @@ describe('auth-session HTTP API', () => {
       const s = await startAuthApp();
       const browser = new Browser(s);
       let last;
-      for (let i = 0; i < 21; i += 1) {
+      for (let i = 0; i <= AUTH_LIMITS.login.perIp; i += 1) {
         browser.jar.clear();
         last = await browser.request('GET', '/api/auth/login');
       }

@@ -337,6 +337,19 @@ function checkAuthConfig(env: Env, context: z.core.$RefinementCtx): void {
       });
     }
   }
+  // Checked only once browser sessions are configured; without them the issuer is not used.
+  if (
+    env.PUBLIC_ORIGIN !== undefined &&
+    env.OIDC_ISSUER_URL !== undefined &&
+    new URL(env.OIDC_ISSUER_URL).protocol !== 'https:' &&
+    effectiveProfile(env) !== 'local'
+  ) {
+    context.addIssue({
+      code: 'custom',
+      path: ['OIDC_ISSUER_URL'],
+      message: 'must use https outside the local profile',
+    });
+  }
   if (
     env.SESSION_LOCAL_KEK !== undefined &&
     Buffer.from(env.SESSION_LOCAL_KEK, 'base64').length !== 32

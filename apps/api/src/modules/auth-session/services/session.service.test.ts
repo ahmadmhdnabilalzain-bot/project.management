@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { InMemorySessionStore } from '../adapters/in-memory-session-store.js';
 import { sessionHash, sessionRefOf } from '../domain/ids.js';
 import { storeKeys } from '../domain/keys.js';
@@ -248,5 +248,21 @@ describe('SessionService', () => {
     const { store, service } = build();
     store.failWith(new Error('down'));
     await expect(service.resolve('anything')).rejects.toBeInstanceOf(SessionStoreUnavailableError);
+  });
+
+  it('does not revive a session that is revoked between the read and the idle touch', async () => {
+    const { store, service } = build();
+    const { id, hash } = await signIn(service);
+    const read = store.get.bind(store);
+    vi.spyOn(store, 'get').mockImplementationOnce(async (key) => {
+      const value = await read(key);
+      await store.delete([key]);
+      return value;
+    });
+    nowMs += 61_000;
+
+    await service.resolve(id);
+
+    expect(await store.get(storeKeys.session(hash))).toBeNull();
   });
 });

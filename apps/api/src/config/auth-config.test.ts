@@ -100,6 +100,7 @@ describe('browser session configuration (ADR-0011)', () => {
       S3_ACCESS_KEY_ID: 'test-key-id',
       S3_SECRET_ACCESS_KEY: 'test-secret-value',
       PUBLIC_ORIGIN: 'https://demo.example.test',
+      OIDC_ISSUER_URL: 'https://idp.example.test/realms/pm',
     };
 
     it('accepts the local key provider in the demo profile', () => {
@@ -119,6 +120,12 @@ describe('browser session configuration (ADR-0011)', () => {
       expect(() => loadConfig({ ...demo, PUBLIC_ORIGIN: 'http://demo.example.test' })).toThrow(
         /PUBLIC_ORIGIN.*https/,
       );
+    });
+
+    it('requires an https identity provider', () => {
+      expect(() =>
+        loadConfig({ ...demo, OIDC_ISSUER_URL: 'http://idp.example.test/realms/pm' }),
+      ).toThrow(/OIDC_ISSUER_URL.*https/);
     });
 
     it('refuses the local key provider in production, naming ADR-0011 and the missing managed adapter', () => {

@@ -4,7 +4,7 @@ import { sha256Hex } from '../domain/ids.js';
 import { storeKeys } from '../domain/keys.js';
 import { SessionStoreUnavailableError } from '../ports/session-store.port.js';
 import { buildFlowHarness, type FlowHarness } from '../testing/flow-harness.js';
-import { LoginBusyError } from './auth-flow.service.js';
+import { LoginBusyError, PENDING_PER_IP } from './auth-flow.service.js';
 import { RateLimitedError } from './rate-limiter.js';
 
 const caller = { ipHash: 'iphash-1', requestId: 'req-1' };
@@ -82,7 +82,7 @@ describe('AuthFlowService.start', () => {
 
   it('answers LOGIN_BUSY when the per-address pending cap is reached', async () => {
     const h = buildFlowHarness();
-    for (let i = 0; i < 10; i += 1) {
+    for (let i = 0; i < PENDING_PER_IP; i += 1) {
       await h.flow.start({ returnTo: undefined, transactionCookieCount: 0 }, caller);
     }
     await expect(

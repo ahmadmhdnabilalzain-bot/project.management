@@ -96,6 +96,8 @@ export class KeycloakOidcClient implements OidcClient {
           client_id: this.config.clientId,
           client_secret: this.config.clientSecret,
         }),
+        // These requests carry the client secret or decide which keys are trusted.
+        redirect: 'error',
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
     } catch (error) {
@@ -157,6 +159,7 @@ export class KeycloakOidcClient implements OidcClient {
           client_secret: this.config.clientSecret,
           refresh_token: refreshToken,
         }),
+        redirect: 'error',
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
       if (response.status === 204 || response.status === 200) {
@@ -184,6 +187,7 @@ export class KeycloakOidcClient implements OidcClient {
     }
     const response = await this.fetchImpl(this.endpoint('certs'), {
       headers: { accept: 'application/json' },
+      redirect: 'error',
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
     if (!response.ok) {

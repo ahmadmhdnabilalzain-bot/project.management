@@ -16,7 +16,7 @@ export class DatabaseTenantAuditChain implements TenantAuditChain {
   async record(tenantId: string, event: AuthAuditEvent): Promise<void> {
     await this.database.withTenant(tenantId, async (tx) => {
       await this.writer.record(tx, {
-        actorType: event.userId === undefined ? 'system' : 'user',
+        actorType: typeof event.userId === 'string' ? 'user' : 'system',
         actorId: event.userId ?? null,
         action: event.name,
         after: { sidHash: event.sidHash ?? null, ...event.detail },

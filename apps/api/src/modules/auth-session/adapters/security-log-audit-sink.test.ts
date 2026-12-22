@@ -25,7 +25,13 @@ describe('SecurityLogAuditSink', () => {
 
   it('writes every other event as a plain audit record', () => {
     const { lines, sink } = build();
-    sink.record({ name: 'auth.logout', ipHash: 'h', detail: { idp: 'ended' } });
+    sink.record({
+      name: 'auth.logout',
+      tenantId: null,
+      userId: null,
+      ipHash: 'h',
+      detail: { idp: 'ended' },
+    });
     expect(lines[0]).toMatchObject({ level: 'info', message: 'auth.logout' });
     expect(lines[0]?.fields).toMatchObject({ audit: true, event: 'auth.logout' });
   });

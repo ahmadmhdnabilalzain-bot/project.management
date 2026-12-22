@@ -9,6 +9,8 @@ import {
 import type { SessionStore } from '../ports/session-store.port.js';
 
 const WINDOW_MS = 60_000;
+/** Most address-and-event pairs whose suppressed count is kept; the oldest is dropped beyond it. */
+export const MAX_SUPPRESSED_TALLIES = 10_000;
 
 /**
  * Emits auth events. Events an unauthenticated caller can trigger are written at most
@@ -41,7 +43,7 @@ export class AuthAuditService {
     try {
       const count = await this.store.incrementWindow(key, (windowIndex + 2) * WINDOW_MS);
       if (count > 1) {
-        this.suppressed.set(tally, (this.suppressed.get(tally) ?? 0) + 1);
+        this.countSuppressed(tally);
         return;
       }
     } catch {
@@ -53,11 +55,23 @@ export class AuthAuditService {
     this.sink.record(repeats === undefined ? event : { ...event, repeatCount: repeats });
   }
 
+  private countSuppressed(tally: string): void {
+    const count = this.suppressed.get(tally);
+    if (count === undefined && this.suppressed.size >= MAX_SUPPRESSED_TALLIES) {
+      const oldest = this.suppressed.keys().next();
+      if (oldest.done !== true) {
+        this.suppressed.delete(oldest.value);
+      }
+    }
+    this.suppressed.set(tally, (count ?? 0) + 1);
+  }
+
   /** Once a tenant is known the event also goes to its audit chain. A failure is reported, never silent. */
   private async appendToTenantChain(event: AuthAuditEvent): Promise<void> {
     if (
       this.chain === undefined ||
       event.tenantId === undefined ||
+      event.tenantId === null ||
       !TENANT_CHAIN_EVENTS.has(event.name)
     ) {
       return;

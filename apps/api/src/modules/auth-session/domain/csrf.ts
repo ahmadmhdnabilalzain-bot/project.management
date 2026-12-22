@@ -1,7 +1,8 @@
 /** The static header a cross-origin request cannot send without a CORS preflight, which the API never approves. */
 export const CSRF_HEADER = 'x-pm-csrf';
 
-export type CsrfFailureReason = 'missing-header' | 'bad-origin' | 'bad-fetch-site';
+export type CsrfFailureReason =
+  'missing-header' | 'bad-origin' | 'bad-fetch-site' | 'not-a-navigation';
 
 export interface CsrfInput {
   readonly method: string;

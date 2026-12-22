@@ -23,24 +23,42 @@ export const UNAUTHENTICATED_EVENTS: ReadonlySet<AuthEventName> = new Set([
   'auth.rate_limited',
 ]);
 
-export interface AuthAuditEvent {
-  readonly name: AuthEventName;
+interface AuthAuditEventFields {
   /** First 8 hex characters of the session hash (never the id), when one exists. */
   readonly sidHash?: string;
   readonly iss?: string;
   readonly sub?: string;
   readonly identityId?: string;
-  /** The user row in `tenantId`, when known; it is the actor of the tenant audit-chain entry. */
-  readonly userId?: string;
   /** Keyed hash of the client address (PDPL: no raw addresses). */
   readonly ipHash: string;
-  readonly tenantId?: string;
   readonly requestId?: string | undefined;
   /** Per-event fields such as `code`, `acr`, `reason`, `idp`. Never tokens, cookies, codes or state. */
   readonly detail?: Readonly<Record<string, string | number | boolean>>;
   /** How many identical events a cap suppressed since the last one written. */
   readonly repeatCount?: number;
 }
+
+/** Events that are also written to the tenant's audit chain. */
+export type TenantChainEventName = 'auth.login.success' | 'auth.logout' | 'auth.session.revoked';
+
+/**
+ * An event of the tenant chain must say which tenant and which user (the chain entry's actor),
+ * so a new call site cannot forget them. `null` states that there is none: no tenant has been
+ * chosen yet, or a logout found no session.
+ */
+export type AuthAuditEvent = AuthAuditEventFields &
+  (
+    | {
+        readonly name: TenantChainEventName;
+        readonly tenantId: string | null;
+        readonly userId: string | null;
+      }
+    | {
+        readonly name: Exclude<AuthEventName, TenantChainEventName>;
+        readonly tenantId?: string;
+        readonly userId?: string;
+      }
+  );
 
 /**
  * Where auth events go. The platform audit chain is per tenant with a fixed field set
@@ -57,7 +75,7 @@ export interface AuthAuditSink {
  * Events that, once a tenant is known, are also appended to that tenant's hash-chained audit log
  * (leader ruling on ADR-0011 D11). The rest have no tenant or are not tenant records.
  */
-export const TENANT_CHAIN_EVENTS: ReadonlySet<AuthEventName> = new Set([
+export const TENANT_CHAIN_EVENTS: ReadonlySet<AuthEventName> = new Set<TenantChainEventName>([
   'auth.login.success',
   'auth.logout',
   'auth.session.revoked',
