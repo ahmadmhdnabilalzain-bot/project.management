@@ -29,7 +29,9 @@ const { privateKey, publicKey } = generateKeyPairSync('ed25519', {
 
 let postgres: PostgresFixture;
 let valkey: ValkeyFixture;
-const { addTenant, addTwoTenants, reset } = installationDriver(() => postgres.adminPool);
+const { addTenant, addTwoTenants, forceSecondTenant, reset } = installationDriver(
+  () => postgres.adminPool,
+);
 
 beforeAll(async () => {
   [postgres, valkey] = await Promise.all([startPostgres(), startValkey()]);
@@ -219,12 +221,6 @@ describe('a recheck that cannot run', () => {
 });
 
 describe('a second tenant appearing while a process serves', () => {
-  /** The only way past the database: someone with the owner's rights turns the setting on. */
-  const forceSecondTenant = async (): Promise<void> => {
-    await allowMultipleTenants(postgres.adminPool);
-    await addTenant('B');
-  };
-
   it('closes the API and exits 1', async () => {
     await addTenant('A');
     const exit = vi.fn<(code: number) => void>();

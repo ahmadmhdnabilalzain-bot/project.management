@@ -56,6 +56,6 @@ export async function applyAllMigrations(
 }
 
 /** What a local or demo operator does by hand. `pool` must connect as the schema owner. */
-export async function allowMultipleTenants(pool: pg.Pool): Promise<void> {
+export async function allowMultipleTenants(pool: pg.Pool | pg.PoolClient): Promise<void> {
   await pool.query('update installation set multiple_tenants_allowed = true');
 }

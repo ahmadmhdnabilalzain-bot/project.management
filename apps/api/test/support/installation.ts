@@ -40,6 +40,24 @@ export function installationDriver(owner: () => pg.Pool) {
       await addTenant('B');
       await forbidMultipleTenants();
     },
+    /**
+     * The only way past the database: someone with the owner's rights turns the setting on and
+     * adds a tenant. Both commit together, so that a recheck sees two tenants and never the
+     * moment between, which it would report as a different refusal.
+     */
+    forceSecondTenant: async (): Promise<void> => {
+      const client = await owner().connect();
+      try {
+        await client.query('begin');
+        await allowMultipleTenants(client);
+        await addTenant('B', client);
+        await client.query('commit');
+      } finally {
+        // A failed transaction is rolled back; after a commit this does nothing.
+        await client.query('rollback');
+        client.release();
+      }
+    },
     tenantCount: async (): Promise<number> => {
       const { rows } = await owner().query<{ n: number }>('select count(*)::int as n from tenants');
       return rows[0]?.n ?? -1;
