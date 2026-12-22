@@ -1,0 +1,670 @@
+/* Site screens. Frame, tokens, badges and buttons come from ../shared/mock.css. */
+.sub {
+  margin: -4px 0 12px;
+  color: var(--muted);
+}
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 12px;
+  align-items: start;
+}
+.main-col,
+.side-col {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+}
+.side-col {
+  position: sticky;
+  top: 12px;
+}
+.card {
+  padding: 12px 14px;
+}
+.card > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.card h2,
+.card p {
+  margin: 0;
+}
+.card > p {
+  margin-top: 8px;
+}
+.facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 16px;
+  margin: 8px 0 0;
+}
+.facts dt {
+  color: var(--muted);
+}
+.facts dd {
+  margin: 0;
+}
+/* Rows are separated from below only, and no column is given a minimum width. */
+.card td,
+.card th {
+  border-top: 0;
+  min-width: 0;
+}
+.card thead th {
+  border-bottom: 1px solid var(--line2);
+}
+.card td,
+.card th {
+  padding: 5px 0;
+}
+.card .n {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.group-row th,
+.group-row td,
+tfoot th,
+tfoot td {
+  font-weight: 500;
+  text-align: start;
+}
+.group-row th,
+.group-row td {
+  padding: 8px 8px;
+  background: var(--surface2);
+  color: var(--text);
+}
+.card tbody th,
+.card tfoot th,
+.card tbody td,
+.card tfoot td {
+  border-bottom: 1px solid var(--line);
+}
+.card td.n,
+.card th.n {
+  padding-inline-start: 14px;
+}
+[hidden] {
+  display: none !important;
+}
+.counts-table {
+  border-collapse: collapse;
+}
+/* One narrow table per company, side by side, so a number stays next to its trade. */
+.companies {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 8px 20px;
+  align-items: start;
+}
+.companies > table {
+  width: 100%;
+  min-width: 0;
+}
+.companies th,
+.companies td {
+  white-space: normal;
+}
+.side-col .companies {
+  grid-template-columns: minmax(0, 1fr);
+}
+.total {
+  display: flex;
+  gap: 12px;
+  color: var(--muted);
+}
+.total strong {
+  font-weight: 500;
+  color: var(--text);
+}
+.from {
+  display: block;
+  color: var(--warn);
+}
+.card td.confirm {
+  width: 48px;
+  padding-inline-start: 4px;
+  text-align: end;
+}
+.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent-text);
+}
+.equipment input {
+  width: 56px;
+  text-align: end;
+}
+/* Reasons appear only when the answer needs one. */
+.na-reason,
+.stop-reason {
+  display: none !important;
+}
+.checklist li:has(input[data-na]:checked) .na-reason,
+.site-status:has(input[data-stop]:checked) .stop-reason {
+  display: grid !important;
+}
+/* The answer, what the other side said, and the comment button share one row. */
+.answer-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+.answer-row .segmented {
+  flex: 1 1 280px;
+  max-width: 432px;
+}
+.said {
+  flex: 1 1 120px;
+}
+.item-comment summary {
+  list-style: none;
+  cursor: pointer;
+}
+.item-comment summary::-webkit-details-marker {
+  display: none;
+}
+.item-comment[open] {
+  flex: 1 0 100%;
+}
+.item-comment[open] summary {
+  display: none;
+}
+.item-comment textarea {
+  width: 100%;
+  font: inherit;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  padding: 8px 10px;
+}
+.act:disabled {
+  background: transparent;
+  border: 0;
+}
+.wide {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 10px;
+}
+.grid2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 12px;
+}
+.checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 10px;
+}
+.checks label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+}
+.measures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 6px;
+}
+.measures label {
+  display: grid;
+  gap: 2px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.measures input {
+  width: 140px;
+  color: var(--text);
+}
+input[aria-invalid='true'] {
+  border: 2px solid var(--bad);
+}
+.refusal {
+  color: var(--bad);
+}
+.photos figcaption.flag {
+  color: var(--warn);
+}
+.menu {
+  display: none;
+}
+/* A text button: its text lines up with the content edge, its target stays 44 px. */
+.act {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin-inline-end: -8px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: var(--accent-text);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.card > header:has(.act) {
+  margin-block: -8px 0;
+}
+.when-accept,
+.when-back,
+.when-sign,
+.when-pass,
+.when-reject,
+.when-return,
+.when-comment,
+.when-chosen {
+  display: none !important;
+}
+.actionbar:has([data-choice]:checked) .when-none {
+  display: none !important;
+}
+.actionbar:has([data-choice='accept']:checked) .when-accept,
+.actionbar:has([data-choice='sign']:checked) .when-sign,
+.actionbar:has([data-choice='back']:checked) :is(button, p).when-back,
+.actionbar:has([data-choice='approve']:checked) :is(.when-pass, .when-chosen),
+.actionbar:has([data-choice='comments']:checked) :is(.when-pass, .when-chosen),
+.actionbar:has([data-choice='reject']:checked) :is(p.when-reject, .when-chosen),
+.actionbar:has([data-choice='return']:checked) :is(button, p).when-return {
+  display: block !important;
+}
+.actionbar:has([data-choice='back']:checked) .field.when-back,
+.actionbar:has([data-choice='comments']:checked) .when-comment,
+.actionbar:has([data-choice='reject']:checked) .field.when-reject,
+.actionbar:has([data-choice='return']:checked) .field.when-return {
+  display: grid !important;
+}
+.action-item {
+  gap: 8px;
+  justify-items: stretch;
+}
+.action-item .act {
+  justify-self: start;
+}
+.actionbar .field {
+  margin-top: 0;
+}
+.dialog.photo {
+  width: min(880px, 100%);
+}
+.dialog.photo header,
+.dialog.photo .row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+/* Room for the close button's focus ring above the photo. */
+.dialog.photo header {
+  margin-bottom: 8px;
+}
+.dialog.photo h2,
+.dialog.photo p {
+  margin: 8px 0;
+}
+.dialog.photo figure {
+  margin: 0;
+}
+.dialog.photo figure svg {
+  max-height: calc(100vh - 230px);
+  display: block;
+  width: 100%;
+  border-radius: 8px;
+}
+.counts-table td:first-child,
+.counts-table th:first-child {
+  padding-inline-start: 8px;
+}
+.counts-table .n {
+  padding-inline-end: 8px;
+}
+.group-row .n,
+tfoot .n {
+  text-align: end;
+}
+.counts-table input {
+  width: 72px;
+  text-align: end;
+}
+ul.plain,
+ul.work,
+ul.queue,
+ol.checklist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.plain li {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.work .line {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.work .line strong {
+  font-weight: 500;
+}
+.photos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.photos figure {
+  margin: 0;
+  width: 184px;
+}
+.photos.large figure {
+  width: 248px;
+}
+.open-photo {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+}
+.photos figure svg {
+  display: block;
+  width: 100%;
+  border-radius: 8px;
+}
+.photos figcaption {
+  font-size: 11px;
+  color: var(--muted);
+}
+.photos .add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 184px;
+  min-height: 138px;
+  border-style: dashed;
+  color: var(--muted);
+}
+.ground {
+  fill: var(--surface2);
+}
+.rebar {
+  stroke: var(--border);
+  stroke-width: 2;
+  fill: none;
+}
+.block {
+  fill: var(--line2);
+  stroke: var(--surface);
+}
+.slab {
+  fill: var(--border);
+}
+.void {
+  fill: var(--muted);
+}
+.pipe {
+  stroke: var(--info);
+  stroke-width: 7;
+  fill: none;
+}
+fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+legend {
+  padding: 0;
+  margin-bottom: 4px;
+}
+/* A short set of answers, one tap each. */
+.segmented {
+  display: flex;
+  gap: 6px;
+}
+.segmented label,
+.choices label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--line2);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.segmented label {
+  flex: 1;
+  max-width: 140px;
+}
+.segmented label:has(:checked),
+.choices label:has(:checked) {
+  border-color: var(--accent);
+  background: var(--soft);
+}
+.segmented input,
+.choices input {
+  min-height: 0;
+  accent-color: var(--accent);
+}
+.choices label {
+  justify-content: flex-start;
+  margin-bottom: 6px;
+}
+.checklist li + li {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.notice {
+  border: 1px solid var(--line2);
+  border-radius: 12px;
+  padding: 10px 14px;
+}
+.notice p {
+  margin: 0 0 6px;
+}
+div[data-state] > .steps,
+.site main .steps {
+  margin-bottom: 12px;
+}
+.notice.warn {
+  margin-bottom: 12px;
+}
+.queue li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--text);
+}
+.hold {
+  display: flex;
+  flex-direction: column;
+  border-color: var(--badl);
+  border-inline-start: 4px solid var(--bad);
+  background: var(--badt);
+}
+.hold strong {
+  color: var(--bad);
+  font-weight: 500;
+}
+.actionbar {
+  padding: 12px 14px;
+  display: grid;
+  gap: 8px;
+}
+.actionbar p {
+  margin: 0;
+}
+.actionbar button {
+  min-height: 44px;
+}
+button:disabled {
+  background: var(--surface2);
+  border-color: var(--line2);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+.field {
+  display: grid;
+  gap: 4px;
+  margin-top: 10px;
+  color: var(--muted);
+}
+.field textarea,
+.field select,
+.field input {
+  width: 100%;
+  font: inherit;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  padding: 8px 10px;
+}
+.stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.stats > div {
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  color: var(--muted);
+}
+.stats strong {
+  font-size: 22px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+@media (max-width: 767px) {
+  .columns {
+    display: block;
+  }
+  .main-col {
+    margin-bottom: 12px;
+  }
+  .side-col {
+    position: static;
+    margin-bottom: 12px;
+  }
+  .stats {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+  .actionbar {
+    position: fixed;
+    bottom: 0;
+    inset-inline: 0;
+    z-index: 6;
+    border-radius: 0;
+    border-width: 1px 0 0;
+    box-shadow: 0 -4px 16px rgb(0 0 0 / 0.15);
+  }
+  .photos figure,
+  .photos.large figure,
+  .photos .add {
+    width: calc(50% - 4px);
+  }
+  .photos .add {
+    min-height: 84px;
+  }
+  .menu {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    min-height: 44px;
+    border: 0;
+    background: transparent;
+  }
+  /* A decision that opens fields stays a bottom sheet and scrolls inside itself. */
+  .actionbar {
+    max-height: min(60vh, 500px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .actionbar > button {
+    position: sticky;
+    bottom: 0;
+    box-shadow:
+      0 12px 0 var(--surface),
+      0 -10px 10px -2px var(--surface);
+  }
+  .actionbar .choices {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .actionbar .choices label {
+    min-height: 44px;
+    margin: 0;
+    justify-content: center;
+    text-align: center;
+    padding: 0 4px;
+  }
+  .actionbar .choices legend {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .site main {
+    padding-bottom: 150px;
+  }
+  .site main:has(div[data-state]:not([hidden]) .actionbar .choices) {
+    padding-bottom: 230px;
+  }
+  .site
+    main:has(
+      div[data-state]:not([hidden])
+        .actionbar
+        :is(
+          [data-choice='comments'],
+          [data-choice='reject'],
+          [data-choice='return'],
+          [data-choice='back']
+        ):checked
+    ) {
+    padding-bottom: calc(min(60vh, 500px) + 16px);
+  }
+  .site table {
+    display: table !important;
+  }
+  .segmented label {
+    min-height: 44px;
+  }
+  .site .steps {
+    flex-direction: column;
+    gap: 6px;
+  }
+  .counts-table input {
+    width: 88px;
+  }
+}

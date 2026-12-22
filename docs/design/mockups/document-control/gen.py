@@ -1,23 +1,13 @@
-"""Writes the mock-up pages. English and Arabic strings stay side by side."""
+"""Writes the document control mock-up pages."""
 import pathlib
-import re
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / 'shared'))
 
 import data
 from data import fmt
 from sheet import sheet
-
-def isolate(ar):
-    """Codes, dates and numbers keep their own direction inside an Arabic line (LRI ... PDI)."""
-    return re.sub(r'[A-Za-z0-9][A-Za-z0-9./:\-]*(?<![./:\-])', lambda m: f'&#x2066;{m[0]}&#x2069;', ar)
-
-def t(en, ar, tag='span', attrs=''):
-    ar = isolate(ar)
-    return f'<{tag} {attrs} data-ar="{ar}">{en}</{tag}>'
-MONTHS_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر']
-
-def when(day):
-    """A date as the design's rule shows it: day, month name, year, in both languages."""
-    return t(fmt(day), f'{day.day} {MONTHS_AR[day.month-1]} {day.year}', 'span', 'class="date"')
+from ui import b, icon, label, t, thead, when, write_page
 
 def days_ar(n):
     return 'يوم واحد' if n == 1 else 'يومان' if n == 2 else f'{n} أيام' if 3 <= n <= 10 else f'{n} يومًا'
@@ -32,52 +22,11 @@ def time_badge(since, allowed, code_):
     tone = 'warn' if (data.TODAY - since).days * 2 >= allowed else ''
     return (f'{left} day{"s" * (left != 1)} left', f'المتبقي {days_ar(left)}', tone)
 
-def label(en, ar):
-    return f'aria-label="{en}" data-ar-label="{ar}"'
-def b(s):
-    return f'<bdi>{s}</bdi>'
-
-ICONS = {
-    'work': 'M4 5l1.5 1.5L8 4M11 5h6M4 10l1.5 1.5L8 9M11 10h6M4 15l1.5 1.5L8 14M11 15h6',
-    'drawings': 'M3 4h14v12H3zM3 13h14M12 13v3', 'submittals': 'M5 3h7l3 3v11H5zM7.500 11l2 2 3.500-4',
-    'rfi': 'M10 2.500a7.500 7.500 0 1 0 .01 0M8 8a2 2 0 1 1 2.500 2v1.500M10.500 14.500v.01', 'send': 'M3 10l14-6-5 13-2.500-5z',
-    'select': 'M5 3l10 8-5 .5-2.500 4.500z', 'cloud': 'M6 15a3 3 0 0 1-.5-6 4.500 4.500 0 0 1 8.800-1A3.500 3.500 0 0 1 14 15z',
-    'arrow': 'M5 15L15 5M8 5h7v7', 'text': 'M5 5V4h10v1M10 4v12M8 16h4', 'pen': 'M4 16l1-4 8-8 3 3-8 8zM11.500 5.500l3 3',
-    'compare': 'M3 4h6v12H3zM11 4h6v12h-6z', 'minus': 'M5 10h10', 'plus': 'M5 10h10M10 5v10', 'fit': 'M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4',
-    'prev': 'M12 5l-5 5 5 5', 'next': 'M8 5l5 5-5 5',
-}
-def icon(n):
-    flip = ' style="transform:scaleX(var(--flip,1))"' if n in ('prev', 'next', 'send') else ''
-    return f'<svg class="icon" viewBox="0 0 20 20" aria-hidden="true"{flip}><path d="{ICONS[n]}"/></svg>'
-
 NAV = [('work', 'My work', 'مهامي', '#'), ('drawings', 'Drawings', 'المخططات', 'register.html'), ('submittals', 'Submittals', 'التقديمات', 'submittals.html'),
        ('rfi', 'RFIs', 'طلبات المعلومات', '#'), ('send', 'Transmittals', 'خطابات الإرسال', '#')]
 
-def page(file, title, current, body, rail=False, cls='', after=''):
-    nav = ''.join(f'<a href="{href}" title="{en}" data-ar-label="{ar}" aria-label="{en}"{" aria-current=\"page\"" if key == current else ""}>{icon(key)}{t(en, ar)}</a>' for key, en, ar, href in NAV)
-    html = f'''<!doctype html>
-<html lang="en" dir="ltr">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{title} mock-up</title>
-<link rel="stylesheet" href="mock.css">
-<style>[dir='rtl'] svg.icon {{ --flip: -1; }}</style>
-</head>
-<body class="{'rail ' if rail else ''}{cls}">
-<header class="top"><strong>MubinFlow</strong>{t('Marina Tower (demo)', 'برج المارينا (تجريبي)', 'span', 'class="project muted"')}<button type="button" class="lang end"></button></header>
-<div class="shell">
-<nav class="nav" {label('Project', 'المشروع')}>{nav}</nav>
-<main>
-{body}
-</main>
-</div>
-{after}
-<script src="mock.js"></script>
-</body>
-</html>
-'''
-    pathlib.Path(file).write_text(html, encoding='utf-8')
+def page(file, title, current, body, **options):
+    write_page(file, title, NAV, current, body, **options)
 
 def select(en, ar, options):
     rows = ''.join(f'<label><input type="radio" name="{en}" {"checked" if i == 0 else ""}>{t(e, a)}</label>' for i, (e, a) in enumerate([(en, ar)] + options))
@@ -93,8 +42,6 @@ DISC = [('Architecture', 'العمارة'), ('Structure', 'الإنشائي'), (
 STATUS = {'current': ('Current', 'سارية', 'ok'), 'shared': ('Shared', 'مُشارَك', 'info'), 'wip': ('In progress', 'قيد الإعداد', '')}
 rows = [(n, te, ta, disc, r, STATUS[s], loc, q, u) for n, te, ta, disc, r, s, loc, q, u in data.DRAWINGS]
 heads = [('Number', 'الرقم', ''), ('Title', 'العنوان', ''), ('Discipline', 'التخصص', ''), ('Rev', 'المراجعة', ''), ('Status', 'الحالة', ''), ('Location', 'الموقع', ''), ('Open RFIs', 'طلبات مفتوحة', 'n'), ('Updated', 'آخر تحديث', 'n')]
-def thead(hs):
-    return '<thead><tr>' + ''.join(t(e, a, 'th', f'scope="col" class="{c}"') for e, a, c in hs) + '</tr></thead>'
 tr = ''.join(f'<tr><td class="ref"><a href="drawing.html">{b(n)}</a></td><td>{t(te, ta)}</td><td>{t(*DISC[d])}</td><td>{b(r)}</td><td>{t(s[0], s[1], "span", f"class=\"badge {s[2]}\"")}</td><td>{b(loc)}</td><td class="n">{q}</td><td class="n">{when(u)}</td></tr>\n' for n, te, ta, d, r, s, loc, q, u in rows)
 cards = ''.join(f'<li><div class="row"><a href="drawing.html">{b(n)}</a><span class="badge {s[2]}">{b(r)} · {t(s[0], s[1])}</span></div>{t(te, ta, "div")}{t(*DISC[d], "div", "class=\"muted\"")}</li>\n' for n, te, ta, d, r, s, loc, q, u in rows)
 filters = views([('All', 'الكل'), ('With us', 'لدينا'), ('Current for construction', 'السارية للتنفيذ')]) + search('Search number or title', 'ابحث بالرقم أو العنوان') + select('All disciplines', 'كل التخصصات', DISC) + select('All statuses', 'كل الحالات', [('Current', 'سارية'), ('Shared', 'مُشارَك')]) + select('All locations', 'كل المواقع', [('Level 5', 'الطابق الخامس')]) + t('Save view', 'حفظ العرض', 'button', 'type="button" class="quiet desktop"')
@@ -148,7 +95,7 @@ def tool(n, en, ar, pressed=None, cls=''):
     return f'<button type="button" class="{cls}" title="{en}" {label(en, ar)}{p}>{icon(n)}</button>'
 def toolbar():
     return f'''<div class="toolbar" role="toolbar" {label('Drawing tools', 'أدوات المخطط')}>
-<div class="group desktop" data-state="review stamp">{tool('select', 'Select', 'تحديد', False)}{tool('cloud', 'Revision cloud', 'سحابة مراجعة', True)}{tool('arrow', 'Arrow', 'سهم', False)}{tool('text', 'Text', 'نص', False)}{tool('pen', 'Pen', 'قلم', False)}<button type="button" title="My layer colour" {label('My layer colour: blue', 'لون طبقتي: أزرق')}><span class="swatch"></span></button></div>
+<div class="group desktop" data-state="default stamp">{tool('select', 'Select', 'تحديد', False)}{tool('cloud', 'Revision cloud', 'سحابة مراجعة', True)}{tool('arrow', 'Arrow', 'سهم', False)}{tool('text', 'Text', 'نص', False)}{tool('pen', 'Pen', 'قلم', False)}<button type="button" title="My layer colour" {label('My layer colour: blue', 'لون طبقتي: أزرق')}><span class="swatch"></span></button></div>
 <div class="group decided" data-state="stamped">{t("Decided B · read only", "القرار B · للاطلاع فقط", "span", "class=\"value\"")}</div>
 <div class="group">{tool('compare', 'Compare with R0', 'مقارنة مع R0', False)}</div>
 <div class="group">{tool('minus', 'Zoom out', 'تصغير')}<span class="value"><bdi>100%</bdi></span>{tool('plus', 'Zoom in', 'تكبير')}{tool('fit', 'Fit page', 'ملاءمة الصفحة')}</div>
@@ -167,26 +114,26 @@ def strip(done):
         steps += f'<li aria-current="step">{t("Consultant review: you are here", "مراجعة الاستشاري: أنتم هنا", "strong")}<small>{org(CONS)}</small><small>{meter}{t(f"{used} of {data.SHOP_AND_MATERIAL_DAYS} days · due {fmt(focus_due)}", f"{used} من {data.SHOP_AND_MATERIAL_DAYS} يومًا · الاستحقاق 24 ديسمبر")}</small></li>'
         steps += step('', 'Client', 'المالك', CLI, f'Waiting · {data.CLIENT_DAYS} days allowed', f'بالانتظار · المهلة {data.CLIENT_DAYS} أيام')
         line_en, line_ar = f'Step 2 of 3 · with you · {used} of {data.SHOP_AND_MATERIAL_DAYS} days', f'الخطوة 2 من 3 · لديكم · {used} من {data.SHOP_AND_MATERIAL_DAYS} يومًا'
-    return f'<details class="strip" open data-state="{"stamped" if done else "review stamp"}">{t(line_en, line_ar, "summary")}<ol class="steps">{steps}</ol></details>'
+    return f'<details class="strip" open data-state="{"stamped" if done else "default stamp"}">{t(line_en, line_ar, "summary")}<ol class="steps">{steps}</ol></details>'
 def comment(n, who_en, who_ar, en, ar):
-    return f'<li class="comment{" active" if n == 1 else ""}" data-pin="{n}"><button type="button" class="pin" {label(f"Show comment {n} on the sheet", f"إظهار الملاحظة {n} على المخطط")}>{n}</button><div>{t(who_en, who_ar, "div", "class=\"muted\"")}{t(en, ar, "div")}{t("Needs action", "تتطلب إجراءً", "span", "class=\"badge warn\" data-state=\"review stamp\"")}{t(f"Action {n} · open", f"الإجراء {n} · مفتوح", "span", "class=\"badge\" data-state=\"stamped\"")}</div></li>'
+    return f'<li class="comment{" active" if n == 1 else ""}" data-pin="{n}"><button type="button" class="pin" {label(f"Show comment {n} on the sheet", f"إظهار الملاحظة {n} على المخطط")}>{n}</button><div>{t(who_en, who_ar, "div", "class=\"muted\"")}{t(en, ar, "div")}{t("Needs action", "تتطلب إجراءً", "span", "class=\"badge warn\" data-state=\"default stamp\"")}{t(f"Action {n} · open", f"الإجراء {n} · مفتوح", "span", "class=\"badge\" data-state=\"stamped\"")}</div></li>'
 def code(letter, en, ar, checked=''):
     return f'<label><input type="radio" name="code" {checked}><span><strong>{b(letter)}</strong> {t(en, ar, "span", "class=\"long\"")}</span></label>'
 codes = code('A', 'Approved', 'معتمد') + code('B', 'Approved with comments', 'معتمد مع ملاحظات', 'checked') + code('C', 'Revise and resubmit', 'يُعدَّل ويُعاد تقديمه') + code('D', 'Rejected', 'مرفوض')
 pins = ('Comment 1: door D05 swings into the wheelchair turning space', 'Comment 2: floor level at the wet area threshold')
 layer_rows = ''.join(f'<label><input type="checkbox" checked><span class="dot {c}"></span>{t(e, a)}</label>' for c, e, a in [('', 'My comments (not shared yet)', 'ملاحظاتي (لم تُشارَك بعد)'), ('two', 'Al Noor Contracting, sealed', 'النور للمقاولات، مختومة')])
 tabs = ''.join(t(e, a, 'button', f'type="button" role="tab" aria-selected="{str(i == 0).lower()}"') for i, (e, a) in enumerate([('Comments 2', 'الملاحظات 2'), ('Previous', 'السابقة'), ('Files', 'الملفات'), ('History', 'السجل')]))
-body = f'''<div class="head">{t('Level 5 toilet core', 'دورات مياه الطابق الخامس', 'h1')}<span class="badge">{b('SUB-MT-SHD-0014 · R1')}</span>{t(f'{left} days left', f'المتبقي {days_ar(left)}', 'span', 'class="badge warn" data-state="review stamp"')}{t('Code B, with the client', 'الرمز B، لدى المالك', 'span', 'class="badge ok" data-state="stamped"')}</div>
+body = f'''<div class="head">{t('Level 5 toilet core', 'دورات مياه الطابق الخامس', 'h1')}<span class="badge">{b('SUB-MT-SHD-0014 · R1')}</span>{t(f'{left} days left', f'المتبقي {days_ar(left)}', 'span', 'class="badge warn" data-state="default stamp"')}{t('Code B, with the client', 'الرمز B، لدى المالك', 'span', 'class="badge ok" data-state="stamped"')}</div>
 {strip(False)}{strip(True)}
 <div class="review">
 <section class="viewer" {label('Drawing', 'المخطط')}>{toolbar()}
-<div data-state="review stamp" style="display:contents">{sheet('Shop drawing SHD-AR-014 revision R1 with 2 comments', markup=True, pins=pins)}</div>
+<div data-state="default stamp" style="display:contents">{sheet('Shop drawing SHD-AR-014 revision R1 with 2 comments', markup=True, pins=pins)}</div>
 <div data-state="stamped" style="display:contents">{sheet('Stamped shop drawing SHD-AR-014 revision R1, code B', markup=True, stamped=True, pins=pins)}</div>
 <details class="layers">{t('Layers', 'الطبقات', 'summary')}{layer_rows}</details></section>
 <section class="panel side" {label('Review', 'المراجعة')}>
 <div class="tabs" role="tablist">{tabs}</div>
 <ol class="list">{comment(1, 'You · page 1 · door D05', 'أنتم · صفحة 1 · الباب D05', 'Riser access door D05 swings into the wheelchair turning space. Use a sliding panel, or move it to the lobby side.', 'باب منور الخدمات D05 يُفتح داخل فراغ دوران الكرسي المتحرك. يُرجى استخدام لوح منزلق أو نقله إلى جهة الردهة.')}{comment(2, 'You · page 1 · door D03', 'أنتم · صفحة 1 · الباب D03', 'Show the floor level and the threshold detail at this door.', 'يُرجى بيان منسوب الأرضية وتفصيلة العتبة عند هذا الباب.')}</ol>
-<div class="decide" data-state="review stamp">
+<div class="decide" data-state="default stamp">
 {t('Saved. Only your company sees your comments until you decide.', 'تم الحفظ. لا يرى ملاحظاتكم غير شركتكم حتى القرار.', 'div', 'class="saved muted" role="status"')}
 <fieldset class="codes">{t('Review code', 'رمز المراجعة', 'legend')}{codes}</fieldset>
 {t('B creates 2 actions for the contractor.', 'الرمز B ينشئ إجراءين على المقاول.', 'div', 'class="hint muted"')}

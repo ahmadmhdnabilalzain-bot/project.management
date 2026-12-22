@@ -1,0 +1,1817 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Inspection request mock-up</title>
+    <link rel="stylesheet" href="../shared/mock.css" />
+    <link rel="stylesheet" href="site.css" />
+    <style>
+      [dir='rtl'] svg.icon {
+        --flip: -1;
+      }
+    </style>
+  </head>
+  <body class="site">
+    <header class="top">
+      <button type="button" class="menu" aria-label="Menu" data-ar-label="القائمة">
+        <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+          <path d="M3 5h14M3 10h14M3 15h14" />
+        </svg></button
+      ><strong>MubinFlow</strong
+      ><span class="project muted" data-ar="برج المارينا (تجريبي)">Marina Tower (demo)</span
+      ><button type="button" class="lang end"></button>
+    </header>
+    <div class="shell">
+      <nav class="nav" aria-label="Project" data-ar-label="المشروع">
+        <a href="#" title="My work" data-ar-label="مهامي" aria-label="My work"
+          ><svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+            <path
+              d="M4 5l1.5 1.5L8 4M11 5h6M4 10l1.5 1.5L8 9M11 10h6M4 15l1.5 1.5L8 14M11 15h6"
+            /></svg
+          ><span data-ar="مهامي">My work</span></a
+        ><a
+          href="report.html"
+          title="Daily reports"
+          data-ar-label="التقارير اليومية"
+          aria-label="Daily reports"
+          ><svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M5 3h10v14H5zM8 7h4M8 10h4M8 13h3" /></svg
+          ><span data-ar="التقارير اليومية">Daily reports</span></a
+        ><a
+          href="inspection.html"
+          title="Inspections"
+          data-ar-label="طلبات الفحص"
+          aria-label="Inspections"
+          aria-current="page"
+          ><svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M9 3a6 6 0 1 0 .01 0M13.500 13.500L17 17M6.500 9l2 2 3.500-4" /></svg
+          ><span data-ar="طلبات الفحص">Inspections</span></a
+        ><a href="ncr.html" title="NCRs" data-ar-label="تقارير عدم المطابقة" aria-label="NCRs"
+          ><svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M10 3l8 14H2zM10 8v4M10 14.500v.01" /></svg
+          ><span data-ar="تقارير عدم المطابقة">NCRs</span></a
+        ><a
+          href="../document-control/register.html"
+          title="Drawings"
+          data-ar-label="المخططات"
+          aria-label="Drawings"
+          ><svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M3 4h14v12H3zM3 13h14M12 13v3" /></svg
+          ><span data-ar="المخططات">Drawings</span></a
+        >
+      </nav>
+      <main>
+        <div data-state="default">
+          <div class="head">
+            <h1 data-ar="تسليح بلاطة الطابق السادس">Level 6 slab reinforcement</h1>
+            <span class="badge"><bdi>WIR-MT-0048</bdi></span
+            ><span class="badge" data-ar="مسودة">Draft</span>
+          </div>
+          <ol class="steps">
+            <li class="current" aria-current="step">
+              <strong data-ar="الطلب">Request</strong
+              ><small data-ar="النور · مسودة">Al Noor · draft</small>
+            </li>
+            <li class="">
+              <strong data-ar="الحجز">Booked</strong
+              ><small data-ar="أطلس تقبل الموعد">Atlas accepts the slot</small>
+            </li>
+            <li class="">
+              <strong data-ar="النتيجة">Result</strong
+              ><small data-ar="أطلس، في الموقع">Atlas, on site</small>
+            </li>
+          </ol>
+          <div class="columns">
+            <div class="main-col">
+              <div class="notice hold">
+                <strong data-ar="نقطة إيقاف">Hold point</strong
+                ><span data-ar="لا تصبّوا الخرسانة قبل أن يحرّر الاستشاري هذه النقطة."
+                  >Do not pour concrete until the consultant releases this point.</span
+                >
+              </div>
+              <section class="panel card">
+                <header><h2 data-ar="الحجز">Booking</h2></header>
+                <dl class="facts">
+                  <dt data-ar="الموقع">Where</dt>
+                  <dd>
+                    <span
+                      data-ar="بلاطة الطابق السادس، المحاور &#x2066;A&#x2069; إلى &#x2066;C&#x2069;"
+                      >Level 6 slab, grids A to C</span
+                    >
+                  </dd>
+                  <dt data-ar="المخطط">Drawing</dt>
+                  <dd>
+                    <span data-ar="&#x2066;MT-ST-L06-110&#x2069; · &#x2066;C01&#x2069;، سارية"
+                      >MT-ST-L06-110 · C01, current</span
+                    >
+                  </dd>
+                  <dt data-ar="خطة الفحص">Inspection plan</dt>
+                  <dd>
+                    <span data-ar="تسليح البلاطة قبل الصب">Slab reinforcement before pour</span>
+                  </dd>
+                  <dt data-ar="الموعد">Slot</dt>
+                  <dd>
+                    <span
+                      data-ar="&#x2066;23&#x2069; ديسمبر &#x2066;2026&#x2069;، &#x2066;10:00&#x2069;"
+                      >23 Dec 2026, 10:00</span
+                    >
+                  </dd>
+                  <dt data-ar="مهلة الإشعار">Notice</dt>
+                  <dd>
+                    <span data-ar="&#x2066;12&#x2069; ساعة عمل، والمطلوب &#x2066;8&#x2069;"
+                      >12 working hours, 8 required</span
+                    >
+                  </dd>
+                </dl>
+              </section>
+              <section class="panel card">
+                <header>
+                  <h2 data-ar="قائمة التحقق الخاصة بكم">Your checklist</h2>
+                  <span
+                    class="muted"
+                    data-ar="تمت الإجابة عن &#x2066;0&#x2069; من &#x2066;6&#x2069;"
+                    >0 of 6 answered</span
+                  >
+                </header>
+                <ol class="checklist">
+                  <li>
+                    <fieldset>
+                      <legend>
+                        <span data-ar="أقطار وتباعد التسليح مطابقة للمخطط الساري"
+                          >Bar sizes and spacing match the current drawing</span
+                        >
+                      </legend>
+                      <div class="answer-row">
+                        <div class="segmented">
+                          <label
+                            ><input type="radio" name="requester-0-0" /><span data-ar="نعم"
+                              >Yes</span
+                            ></label
+                          ><label
+                            ><input type="radio" name="requester-0-0" /><span data-ar="لا"
+                              >No</span
+                            ></label
+                          ><label
+                            ><input type="radio" name="requester-0-0" data-na /><span
+                              data-ar="لا ينطبق"
+                              >N/A</span
+                            ></label
+                          >
+                        </div>
+                      </div>
+                    </fieldset>
+                    <label class="field na-reason"
+                      ><span data-ar="سبب عدم الانطباق (مطلوب)">Why not applicable (required)</span
+                      ><input type="text" required
+                    /></label>
+                  </li>
+                  <li>
+                    <fieldset>
+                      <legend>
+                        <span data-ar="أطوال الوصلات حسب المواصفة">Lap lengths as specified</span>
+                      </legend>
+                      <div class="answer-row">
+                        <div class="segmented">
+                          <label
+                            ><input type="radio" name="requester-0-1" /><span data-ar="نعم"
+                              >Yes</span
+                            ></label
+                          ><label
+                            ><input type="radio" name="requester-0-1" /><span data-ar="لا"
+                              >No</span
+                            ></label
+                          ><label
+                            ><input type="radio" name="requester-0-1" data-na /><span
+                              data-ar="لا ينطبق"
+                              >N/A</span
+                            ></label
+                          >
+                        </div>
+                      </div>
+                    </fieldset>
+                    <label class="field na-reason"
+                      ><span data-ar="سبب عدم الانطباق (مطلوب)">Why not applicable (required)</span
+                      ><input type="text" required
+                    /></label>
+                  </li>
+                  <li>
+                    <fieldset>
+                      <legend>
+                        <span data-ar="كراسي الغطاء الخرساني في مكانها"
+                          >Concrete cover spacers in place</span
+                        >
+                      </legend>
+                      <div class="answer-row">
+                        <div class="segmented">
+                          <label
+                            ><input type="radio" name="requester-0-2" /><span data-ar="نعم"
+                              >Yes</span
+                            ></label
+                          ><label
+                            ><input type="radio" name="requester-0-2" /><span data-ar="لا"
+                              >No</span
+                            ></label
+                          ><label
+                            ><input type="radio" name="requester-0-2" data-na /><span
+                              data-ar="لا ينطبق"
+                              >N/A</span
+                            ></label
+                          >
+                        </div>
+                      </div>
+                    </fieldset>
+                    <label class="field na-reason"
+                      ><span data-ar="سبب عدم الانطباق (مطلوب)">Why not applicable (required)</span
+                      ><input type="text" required
+                    /></label>
+                  </li>
+                  <li>
+                    <fieldset>
+                      <legend>
+                        <span data-ar="الفتحات والأكمام مثبتة ومدعَّمة"
+                          >Openings and sleeves fixed and trimmed</span
+                        >
+                      </legend>
+                      <div class="answer-row">
+                        <div class="segmented">
+                          <label
+                            ><input type="radio" name="requester-0-3" /><span data-ar="نعم"
+                              >Yes</span
+                            ></label
+                          ><label
+                            ><input type="radio" name="requester-0-3" /><span data-ar="لا"
+                              >No</span
+                            ></label
+                          ><label
+                            ><input type="radio" name="requester-0-3" data-na /><span
+                              data-ar="لا ينطبق"
+                              >N/A</span
+                            ></label
+                          >
+                        </div>
+                      </div>
+                    </fieldset>
+                    <label class="field na-reason"
+                      ><span data-ar="سبب عدم الانطباق (مطلوب)">Why not applicable (required)</span
+                      ><input type="text" required
+                    /></label>
+                  </li>
+                  <li>
+                    <fieldset>
+                      <legend>
+                        <span data-ar="القوالب مستوية ونظيفة ومدهونة"
+                          >Formwork level, clean and oiled</span
+                        >
+                      </legend>
+                      <div class="answer-row">
+                        <div class="segmented">
+                          <label
+                            ><input type="radio" name="requester-0-4" /><span data-ar="نعم"
+                              >Yes</span
+                            ></label
+                          ><label
+                            ><input type="radio" name="requester-0-4" /><span data-ar="لا"
+                              >No</span
+                            ></label
+                          ><label
+                            ><input type="radio" name="requester-0-4" data-na /><span
+                              data-ar="لا ينطبق"
+                              >N/A</span
+                            ></label
+                          >
+                        </div>
+                      </div>
+                    </fieldset>
+                    <label class="field na-reason"
+                      ><span data-ar="سبب عدم الانطباق (مطلوب)">Why not applicable (required)</span
+                      ><input type="text" required
+                    /></label>
+                  </li>
+                  <li>
+                    <fieldset>
+                      <legend>
+                        <span data-ar="فحص مجاري الشد اللاحق">Post-tension ducts checked</span>
+                      </legend>
+                      <div class="answer-row">
+                        <div class="segmented">
+                          <label
+                            ><input type="radio" name="requester-0-5" /><span data-ar="نعم"
+                              >Yes</span
+                            ></label
+                          ><label
+                            ><input type="radio" name="requester-0-5" /><span data-ar="لا"
+                              >No</span
+                            ></label
+                          ><label
+                            ><input type="radio" name="requester-0-5" data-na /><span
+                              data-ar="لا ينطبق"
+                              >N/A</span
+                            ></label
+                          >
+                        </div>
+                      </div>
+                    </fieldset>
+                    <label class="field na-reason"
+                      ><span data-ar="سبب عدم الانطباق (مطلوب)">Why not applicable (required)</span
+                      ><input type="text" required
+                    /></label>
+                  </li>
+                </ol>
+              </section>
+              <section class="panel card">
+                <header>
+                  <h2 data-ar="الصور">Photos</h2>
+                  <button type="button" class="act">
+                    <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+                      <path d="M5 10h10M10 5v10" /></svg
+                    ><span data-ar="إضافة صورة">Add photo</span>
+                  </button>
+                </header>
+                <div class="photos">
+                  <figure>
+                    <svg
+                      viewBox="0 0 80 60"
+                      role="img"
+                      aria-label="Reinforcement at grid B"
+                      data-ar-label="التسليح عند المحور B"
+                    >
+                      <rect width="80" height="60" class="ground" />
+                      <g transform="translate(-14 -6) scale(1.35)">
+                        <path d="M2 -10v80" class="rebar" />
+                        <path d="M14 -10v80" class="rebar" />
+                        <path d="M26 -10v80" class="rebar" />
+                        <path d="M38 -10v80" class="rebar" />
+                        <path d="M50 -10v80" class="rebar" />
+                        <path d="M62 -10v80" class="rebar" />
+                        <path d="M74 -10v80" class="rebar" />
+                        <path d="M86 -10v80" class="rebar" />
+                        <path d="M-10 8h100" class="rebar" />
+                        <path d="M-10 20h100" class="rebar" />
+                        <path d="M-10 32h100" class="rebar" />
+                        <path d="M-10 44h100" class="rebar" />
+                        <path d="M-10 56h100" class="rebar" />
+                        <path d="M-10 68h100" class="rebar" />
+                      </g>
+                    </svg>
+                    <figcaption data-ar="داخل الموقع · &#x2066;07:21&#x2069;">
+                      On site · 07:21
+                    </figcaption>
+                  </figure>
+                  <figure>
+                    <svg
+                      viewBox="0 0 80 60"
+                      role="img"
+                      aria-label="Cover spacers"
+                      data-ar-label="كراسي الغطاء الخرساني"
+                    >
+                      <rect width="80" height="60" class="ground" />
+                      <g transform="rotate(-7 40 30) translate(-6 -4) scale(1.2)">
+                        <path d="M2 -10v80" class="rebar" />
+                        <path d="M14 -10v80" class="rebar" />
+                        <path d="M26 -10v80" class="rebar" />
+                        <path d="M38 -10v80" class="rebar" />
+                        <path d="M50 -10v80" class="rebar" />
+                        <path d="M62 -10v80" class="rebar" />
+                        <path d="M74 -10v80" class="rebar" />
+                        <path d="M86 -10v80" class="rebar" />
+                        <path d="M-10 8h100" class="rebar" />
+                        <path d="M-10 20h100" class="rebar" />
+                        <path d="M-10 32h100" class="rebar" />
+                        <path d="M-10 44h100" class="rebar" />
+                        <path d="M-10 56h100" class="rebar" />
+                        <path d="M-10 68h100" class="rebar" />
+                      </g>
+                    </svg>
+                    <figcaption data-ar="داخل الموقع · &#x2066;07:26&#x2069;">
+                      On site · 07:26
+                    </figcaption>
+                  </figure>
+                </div>
+                <p class="muted" data-ar="أعمال الخرسانة تتطلب صورة واحدة على الأقل من الموقع.">
+                  Concrete work needs at least one photo taken on site.
+                </p>
+              </section>
+            </div>
+            <aside class="side-col">
+              <div class="panel actionbar">
+                <p
+                  class="muted"
+                  data-ar="الموعد &#x2066;23&#x2069; ديسمبر &#x2066;2026&#x2069;، &#x2066;10:00&#x2069;"
+                >
+                  Slot 23 Dec 2026, 10:00
+                </p>
+                <button
+                  type="button"
+                  class="primary"
+                  disabled
+                  data-ar="أجيبوا عن البنود الستة أولًا"
+                >
+                  Answer the 6 checks first
+                </button>
+              </div>
+            </aside>
+          </div>
+        </div>
+        <div data-state="filled">
+          <div class="head">
+            <h1 data-ar="تسليح بلاطة الطابق السادس">Level 6 slab reinforcement</h1>
+            <span class="badge"><bdi>WIR-MT-0048</bdi></span
+            ><span class="badge" data-ar="مسودة">Draft</span>
+          </div>
+          <ol class="steps">
+            <li class="current" aria-current="step">
+              <strong data-ar="الطلب">Request</strong
+              ><small data-ar="النور · مسودة">Al Noor · draft</small>
+            </li>
+            <li class="">
+              <strong data-ar="الحجز">Booked</strong
+              ><small data-ar="أطلس تقبل الموعد">Atlas accepts the slot</small>
+            </li>
+            <li class="">
+              <strong data-ar="النتيجة">Result</strong
+              ><small data-ar="أطلس، في الموقع">Atlas, on site</small>
+            </li>
+          </ol>
+          <div class="columns">
+            <div class="main-col">
+              <div class="notice hold">
+                <strong data-ar="نقطة إيقاف">Hold point</strong
+                ><span data-ar="لا تصبّوا الخرسانة قبل أن يحرّر الاستشاري هذه النقطة."
+                  >Do not pour concrete until the consultant releases this point.</span
+                >
+              </div>
+              <section class="panel card">
+                <header><h2 data-ar="الحجز">Booking</h2></header>
+                <dl class="facts">
+                  <dt data-ar="الموقع">Where</dt>
+                  <dd>
+                    <span
+                      data-ar="بلاطة الطابق السادس، المحاور &#x2066;A&#x2069; إلى &#x2066;C&#x2069;"
+                      >Level 6 slab, grids A to C</span
+                    >
+                  </dd>
+                  <dt data-ar="المخطط">Drawing</dt>
+                  <dd>
+                    <span data-ar="&#x2066;MT-ST-L06-110&#x2069; · &#x2066;C01&#x2069;، سارية"
+                      >MT-ST-L06-110 · C01, current</span
+                    >
+                  </dd>
+                  <dt data-ar="خطة الفحص">Inspection plan</dt>
+                  <dd>
+                    <span data-ar="تسليح البلاطة قبل الصب">Slab reinforcement before pour</span>
+                  </dd>
+                  <dt data-ar="الموعد">Slot</dt>
+                  <dd>
+                    <span
+                      data-ar="&#x2066;23&#x2069; ديسمبر &#x2066;2026&#x2069;، &#x2066;10:00&#x2069;"
+                      >23 Dec 2026, 10:00</span
+                    >
+                  </dd>
+                  <dt data-ar="مهلة الإشعار">Notice</dt>
+                  <dd>
+                    <span data-ar="&#x2066;12&#x2069; ساعة عمل، والمطلوب &#x2066;8&#x2069;"
+                      >12 working hours, 8 required</span
+                    >
+                  </dd>
+                </dl>
+              </section>
+              <section class="panel card">
+                <header>
+                  <h2 data-ar="قائمة التحقق الخاصة بكم">Your checklist</h2>
+                  <span
+                    class="muted"
+                    data-ar="تمت الإجابة عن &#x2066;6&#x2069; من &#x2066;6&#x2069;"
+                    >6 of 6 answered</span
+                  >
+                </header>
+                <ol class="checklist">
+                  <li>
+                    <fieldset>
+                      <legend>
+                        <span data-ar="أقطار وتباعد التسليح مطابقة للمخطط الساري"
+                          >Bar sizes and spacing match the current drawing</span
+                        >
+                      </legend>
+                      <div class="answer-row">
+                        <div class="segmented">
+                          <label
+                            ><input type="radio" name="requester-1-0" checked /><span data-ar="نعم"
+                              >Yes</span
+                            ></label
+                          ><label
+                            ><input type="radio" name="requester-1-0" /><span data-ar="لا"
+                              >No</span
+                            ></label
+                          ><label
+                            ><input type="radio" name="requester-1-0" data-na /><span
+                              data-ar="لا ينطبق"
+                              >N/A</span
+                            ></label
+                          >
+                        </div>
+                      </div>
+                    </fieldset>
+                    <label class="field na-reason"
+                      ><span data-ar="سبب عدم الانطباق (مطلوب)">Why not applicable (required)</span
+                      ><input type="text" required
+                    /></label>
+                  </li>
+                  <li>
+                    <fieldset>
+                      <legend>
+                        <span data-ar="أطوال الوصلات حسب المواصفة">Lap lengths as specified</span>
+                      </legend>
+                      <div class="answer-row">
+                        <div class="segmented">
+                          <label
+                            ><input type="radio" name="requester-1-1" checked /><span data-ar="نعم"
+                              >Yes</span
+                            ></label
+                          ><label
+                            ><input type="radio" name="requester-1-1" /><span data-ar="لا"
+                              >No</span
+                            ></label
+                          ><label
+                            ><input type="radio" name="requester-1-1" data-na /><span
+                              data-ar="لا ينطبق"
+                              >N/A</span
+                            ></label
+                          >
+                        </div>
+                      </div>
+                    </fieldset>
+                    <label class="field na-reason"
+                      ><span data-ar="سبب عدم الانطباق (مطلوب)">Why not applicable (required)</span
+                      ><input type="text" required
+                    /></label>
+                  </li>
+                  <li>
+                    <fieldset>
+                      <legend>
+                        <span data-ar="كراسي الغطاء الخرساني في مكانها"
+                          >Concrete cover spacers in place</span
+                        >
+                      </legend>
+                      <div class="answer-row">
+                        <div class="segmented">
+                          <label
+                            ><input type="radio" name="requester-1-2" checked /><span data-ar="نعم"
+                              >Yes</span
+                            ></label
+                          ><label
+                            ><input type="radio" name="requester-1-2" /><span data-ar="لا"
+                              >No</span
+                            ></label
+                          ><label
+                            ><input type="radio" name="requester-1-2" data-na /><span
+                              data-ar="لا ينطبق"
+                              >N/A</span
+                            ></label
+                          >
+                        </div>
+                      </div>
+                    </fieldset>
+                    <label class="field na-reason"
+                      ><span data-ar="سبب عدم الانطباق (مطلوب)">Why not applicable (required)</span
+                      ><input type="text" required
+                    /></label>
+                  </li>
+                  <li>
+                    <fieldset>
+                      <legend>
+                        <span data-ar="الفتحات والأكمام مثبتة ومدعَّمة"
+                          >Openings and sleeves fixed and trimmed</span
+                        >
+                      </legend>
+                      <div class="answer-row">
+                        <div class="segmented">
+                          <label
+                            ><input type="radio" name="requester-1-3" checked /><span data-ar="نعم"
+                              >Yes</span
+                            ></label
+                          ><label
+                            ><input type="radio" name="requester-1-3" /><span data-ar="لا"
+                              >No</span
+                            ></label
+                          ><label
+                            ><input type="radio" name="requester-1-3" data-na /><span
+                              data-ar="لا ينطبق"
+                              >N/A</span
+                            ></label
+                          >
+                        </div>
+                      </div>
+                    </fieldset>
+                    <label class="field na-reason"
+                      ><span data-ar="سبب عدم الانطباق (مطلوب)">Why not applicable (required)</span
+                      ><input type="text" required
+                    /></label>
+                  </li>
+                  <li>
+                    <fieldset>
+                      <legend>
+                        <span data-ar="القوالب مستوية ونظيفة ومدهونة"
+                          >Formwork level, clean and oiled</span
+                        >
+                      </legend>
+                      <div class="answer-row">
+                        <div class="segmented">
+                          <label
+                            ><input type="radio" name="requester-1-4" checked /><span data-ar="نعم"
+                              >Yes</span
+                            ></label
+                          ><label
+                            ><input type="radio" name="requester-1-4" /><span data-ar="لا"
+                              >No</span
+                            ></label
+                          ><label
+                            ><input type="radio" name="requester-1-4" data-na /><span
+                              data-ar="لا ينطبق"
+                              >N/A</span
+                            ></label
+                          >
+                        </div>
+                      </div>
+                    </fieldset>
+                    <label class="field na-reason"
+                      ><span data-ar="سبب عدم الانطباق (مطلوب)">Why not applicable (required)</span
+                      ><input type="text" required
+                    /></label>
+                  </li>
+                  <li>
+                    <fieldset>
+                      <legend>
+                        <span data-ar="فحص مجاري الشد اللاحق">Post-tension ducts checked</span>
+                      </legend>
+                      <div class="answer-row">
+                        <div class="segmented">
+                          <label
+                            ><input type="radio" name="requester-1-5" /><span data-ar="نعم"
+                              >Yes</span
+                            ></label
+                          ><label
+                            ><input type="radio" name="requester-1-5" /><span data-ar="لا"
+                              >No</span
+                            ></label
+                          ><label
+                            ><input type="radio" name="requester-1-5" checked data-na /><span
+                              data-ar="لا ينطبق"
+                              >N/A</span
+                            ></label
+                          >
+                        </div>
+                      </div>
+                    </fieldset>
+                    <label class="field na-reason"
+                      ><span data-ar="سبب عدم الانطباق (مطلوب)">Why not applicable (required)</span
+                      ><input
+                        type="text"
+                        required
+                        value="This slab has no post-tensioning"
+                        data-ar-value="لا يوجد شد لاحق في هذه البلاطة"
+                    /></label>
+                  </li>
+                </ol>
+              </section>
+              <section class="panel card">
+                <header>
+                  <h2 data-ar="الصور">Photos</h2>
+                  <button type="button" class="act">
+                    <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+                      <path d="M5 10h10M10 5v10" /></svg
+                    ><span data-ar="إضافة صورة">Add photo</span>
+                  </button>
+                </header>
+                <div class="photos">
+                  <figure>
+                    <svg
+                      viewBox="0 0 80 60"
+                      role="img"
+                      aria-label="Reinforcement at grid B"
+                      data-ar-label="التسليح عند المحور B"
+                    >
+                      <rect width="80" height="60" class="ground" />
+                      <g transform="translate(-14 -6) scale(1.35)">
+                        <path d="M2 -10v80" class="rebar" />
+                        <path d="M14 -10v80" class="rebar" />
+                        <path d="M26 -10v80" class="rebar" />
+                        <path d="M38 -10v80" class="rebar" />
+                        <path d="M50 -10v80" class="rebar" />
+                        <path d="M62 -10v80" class="rebar" />
+                        <path d="M74 -10v80" class="rebar" />
+                        <path d="M86 -10v80" class="rebar" />
+                        <path d="M-10 8h100" class="rebar" />
+                        <path d="M-10 20h100" class="rebar" />
+                        <path d="M-10 32h100" class="rebar" />
+                        <path d="M-10 44h100" class="rebar" />
+                        <path d="M-10 56h100" class="rebar" />
+                        <path d="M-10 68h100" class="rebar" />
+                      </g>
+                    </svg>
+                    <figcaption data-ar="داخل الموقع · &#x2066;07:21&#x2069;">
+                      On site · 07:21
+                    </figcaption>
+                  </figure>
+                  <figure>
+                    <svg
+                      viewBox="0 0 80 60"
+                      role="img"
+                      aria-label="Cover spacers"
+                      data-ar-label="كراسي الغطاء الخرساني"
+                    >
+                      <rect width="80" height="60" class="ground" />
+                      <g transform="rotate(-7 40 30) translate(-6 -4) scale(1.2)">
+                        <path d="M2 -10v80" class="rebar" />
+                        <path d="M14 -10v80" class="rebar" />
+                        <path d="M26 -10v80" class="rebar" />
+                        <path d="M38 -10v80" class="rebar" />
+                        <path d="M50 -10v80" class="rebar" />
+                        <path d="M62 -10v80" class="rebar" />
+                        <path d="M74 -10v80" class="rebar" />
+                        <path d="M86 -10v80" class="rebar" />
+                        <path d="M-10 8h100" class="rebar" />
+                        <path d="M-10 20h100" class="rebar" />
+                        <path d="M-10 32h100" class="rebar" />
+                        <path d="M-10 44h100" class="rebar" />
+                        <path d="M-10 56h100" class="rebar" />
+                        <path d="M-10 68h100" class="rebar" />
+                      </g>
+                    </svg>
+                    <figcaption data-ar="داخل الموقع · &#x2066;07:26&#x2069;">
+                      On site · 07:26
+                    </figcaption>
+                  </figure>
+                </div>
+                <p class="muted" data-ar="أعمال الخرسانة تتطلب صورة واحدة على الأقل من الموقع.">
+                  Concrete work needs at least one photo taken on site.
+                </p>
+              </section>
+            </div>
+            <aside class="side-col">
+              <div class="panel actionbar">
+                <p
+                  class="muted"
+                  data-ar="الموعد &#x2066;23&#x2069; ديسمبر &#x2066;2026&#x2069;، &#x2066;10:00&#x2069;"
+                >
+                  Slot 23 Dec 2026, 10:00
+                </p>
+                <button type="button" class="primary" data-ar="طلب الفحص">
+                  Request inspection
+                </button>
+              </div>
+            </aside>
+          </div>
+        </div>
+        <div data-state="result">
+          <div class="head">
+            <h1 data-ar="تسليح بلاطة الطابق السادس">Level 6 slab reinforcement</h1>
+            <span class="badge"><bdi>WIR-MT-0048</bdi></span
+            ><span class="badge info" data-ar="محجوز">Scheduled</span>
+          </div>
+          <ol class="steps">
+            <li class="done">
+              <strong data-ar="الطلب">Request</strong
+              ><small data-ar="النور · &#x2066;22&#x2069; ديسمبر &#x2066;2026&#x2069;"
+                >Al Noor · 22 Dec 2026</small
+              >
+            </li>
+            <li class="done">
+              <strong data-ar="الحجز">Booked</strong
+              ><small
+                data-ar="&#x2066;23&#x2069; ديسمبر &#x2066;2026&#x2069;، &#x2066;10:00&#x2069;"
+                >23 Dec 2026, 10:00</small
+              >
+            </li>
+            <li class="current" aria-current="step">
+              <strong data-ar="النتيجة">Result</strong
+              ><small data-ar="أطلس، في الموقع">Atlas, on site</small>
+            </li>
+          </ol>
+          <div class="columns">
+            <div class="main-col">
+              <div class="notice hold">
+                <strong data-ar="نقطة إيقاف">Hold point</strong
+                ><span data-ar="لا تصبّوا الخرسانة قبل أن يحرّر الاستشاري هذه النقطة."
+                  >Do not pour concrete until the consultant releases this point.</span
+                >
+              </div>
+              <section class="panel card">
+                <header><h2 data-ar="الحجز">Booking</h2></header>
+                <dl class="facts">
+                  <dt data-ar="الموقع">Where</dt>
+                  <dd>
+                    <span
+                      data-ar="بلاطة الطابق السادس، المحاور &#x2066;A&#x2069; إلى &#x2066;C&#x2069;"
+                      >Level 6 slab, grids A to C</span
+                    >
+                  </dd>
+                  <dt data-ar="المخطط">Drawing</dt>
+                  <dd>
+                    <span data-ar="&#x2066;MT-ST-L06-110&#x2069; · &#x2066;C01&#x2069;، سارية"
+                      >MT-ST-L06-110 · C01, current</span
+                    >
+                  </dd>
+                  <dt data-ar="خطة الفحص">Inspection plan</dt>
+                  <dd>
+                    <span data-ar="تسليح البلاطة قبل الصب">Slab reinforcement before pour</span>
+                  </dd>
+                  <dt data-ar="الموعد">Slot</dt>
+                  <dd>
+                    <span
+                      data-ar="&#x2066;23&#x2069; ديسمبر &#x2066;2026&#x2069;، &#x2066;10:00&#x2069;"
+                      >23 Dec 2026, 10:00</span
+                    >
+                  </dd>
+                  <dt data-ar="مهلة الإشعار">Notice</dt>
+                  <dd>
+                    <span data-ar="&#x2066;12&#x2069; ساعة عمل، والمطلوب &#x2066;8&#x2069;"
+                      >12 working hours, 8 required</span
+                    >
+                  </dd>
+                </dl>
+              </section>
+              <section class="panel card">
+                <header>
+                  <h2 data-ar="فحصكم في الموقع">Your check on site</h2>
+                  <span
+                    class="muted"
+                    data-ar="تمت الإجابة عن &#x2066;0&#x2069; من &#x2066;6&#x2069;"
+                    >0 of 6 answered</span
+                  >
+                </header>
+                <ol class="checklist">
+                  <li>
+                    <fieldset>
+                      <legend>
+                        <span data-ar="أقطار وتباعد التسليح مطابقة للمخطط الساري"
+                          >Bar sizes and spacing match the current drawing</span
+                        >
+                      </legend>
+                      <div class="answer-row">
+                        <div class="segmented">
+                          <label
+                            ><input type="radio" name="inspector-0-0" /><span data-ar="نعم"
+                              >Yes</span
+                            ></label
+                          ><label
+                            ><input type="radio" name="inspector-0-0" /><span data-ar="لا"
+                              >No</span
+                            ></label
+                          ><label
+                            ><input type="radio" name="inspector-0-0" data-na /><span
+                              data-ar="لا ينطبق"
+                              >N/A</span
+                            ></label
+                          >
+                        </div>
+                        <span class="muted said" data-ar="المقاول: نعم">Contractor: Yes</span>
+                        <details class="item-comment">
+                          <summary
+                            class="icon-button"
+                            aria-label="Comment on: Bar sizes and spacing match the current drawing"
+                            data-ar-label="ملاحظة على: أقطار وتباعد التسليح مطابقة للمخطط الساري"
+                          >
+                            <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+                              <path d="M3 4h14v10H9l-4 3v-3H3z" />
+                            </svg>
+                          </summary>
+                          <textarea
+                            rows="2"
+                            aria-label="Comment"
+                            data-ar-label="ملاحظة"
+                            data-ar=""
+                          ></textarea>
+                        </details>
+                      </div>
+                    </fieldset>
+                    <label class="field na-reason"
+                      ><span data-ar="سبب عدم الانطباق (مطلوب)">Why not applicable (required)</span
+                      ><input type="text" required
+                    /></label>
+                  </li>
+                  <li>
+                    <fieldset>
+                      <legend>
+                        <span data-ar="أطوال الوصلات حسب المواصفة">Lap lengths as specified</span>
+                      </legend>
+                      <div class="answer-row">
+                        <div class="segmented">
+                          <label
+                            ><input type="radio" name="inspector-0-1" /><span data-ar="نعم"
+                              >Yes</span
+                            ></label
+                          ><label
+                            ><input type="radio" name="inspector-0-1" /><span data-ar="لا"
+                              >No</span
+                            ></label
+                          ><label
+                            ><input type="radio" name="inspector-0-1" data-na /><span
+                              data-ar="لا ينطبق"
+                              >N/A</span
+                            ></label
+                          >
+                        </div>
+                        <span class="muted said" data-ar="المقاول: نعم">Contractor: Yes</span>
+                        <details class="item-comment">
+                          <summary
+                            class="icon-button"
+                            aria-label="Comment on: Lap lengths as specified"
+                            data-ar-label="ملاحظة على: أطوال الوصلات حسب المواصفة"
+                          >
+                            <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+                              <path d="M3 4h14v10H9l-4 3v-3H3z" />
+                            </svg>
+                          </summary>
+                          <textarea
+                            rows="2"
+                            aria-label="Comment"
+                            data-ar-label="ملاحظة"
+                            data-ar=""
+                          ></textarea>
+                        </details>
+                      </div>
+                    </fieldset>
+                    <label class="field na-reason"
+                      ><span data-ar="سبب عدم الانطباق (مطلوب)">Why not applicable (required)</span
+                      ><input type="text" required
+                    /></label>
+                  </li>
+                  <li>
+                    <fieldset>
+                      <legend>
+                        <span data-ar="كراسي الغطاء الخرساني في مكانها"
+                          >Concrete cover spacers in place</span
+                        >
+                      </legend>
+                      <div class="answer-row">
+                        <div class="segmented">
+                          <label
+                            ><input type="radio" name="inspector-0-2" /><span data-ar="نعم"
+                              >Yes</span
+                            ></label
+                          ><label
+                            ><input type="radio" name="inspector-0-2" /><span data-ar="لا"
+                              >No</span
+                            ></label
+                          ><label
+                            ><input type="radio" name="inspector-0-2" data-na /><span
+                              data-ar="لا ينطبق"
+                              >N/A</span
+                            ></label
+                          >
+                        </div>
+                        <span class="muted said" data-ar="المقاول: نعم">Contractor: Yes</span>
+                        <details class="item-comment">
+                          <summary
+                            class="icon-button"
+                            aria-label="Comment on: Concrete cover spacers in place"
+                            data-ar-label="ملاحظة على: كراسي الغطاء الخرساني في مكانها"
+                          >
+                            <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+                              <path d="M3 4h14v10H9l-4 3v-3H3z" />
+                            </svg>
+                          </summary>
+                          <textarea
+                            rows="2"
+                            aria-label="Comment"
+                            data-ar-label="ملاحظة"
+                            data-ar=""
+                          ></textarea>
+                        </details>
+                      </div>
+                    </fieldset>
+                    <label class="field na-reason"
+                      ><span data-ar="سبب عدم الانطباق (مطلوب)">Why not applicable (required)</span
+                      ><input type="text" required
+                    /></label>
+                  </li>
+                  <li>
+                    <fieldset>
+                      <legend>
+                        <span data-ar="الفتحات والأكمام مثبتة ومدعَّمة"
+                          >Openings and sleeves fixed and trimmed</span
+                        >
+                      </legend>
+                      <div class="answer-row">
+                        <div class="segmented">
+                          <label
+                            ><input type="radio" name="inspector-0-3" /><span data-ar="نعم"
+                              >Yes</span
+                            ></label
+                          ><label
+                            ><input type="radio" name="inspector-0-3" /><span data-ar="لا"
+                              >No</span
+                            ></label
+                          ><label
+                            ><input type="radio" name="inspector-0-3" data-na /><span
+                              data-ar="لا ينطبق"
+                              >N/A</span
+                            ></label
+                          >
+                        </div>
+                        <span class="muted said" data-ar="المقاول: نعم">Contractor: Yes</span>
+                        <details class="item-comment">
+                          <summary
+                            class="icon-button"
+                            aria-label="Comment on: Openings and sleeves fixed and trimmed"
+                            data-ar-label="ملاحظة على: الفتحات والأكمام مثبتة ومدعَّمة"
+                          >
+                            <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+                              <path d="M3 4h14v10H9l-4 3v-3H3z" />
+                            </svg>
+                          </summary>
+                          <textarea
+                            rows="2"
+                            aria-label="Comment"
+                            data-ar-label="ملاحظة"
+                            data-ar=""
+                          ></textarea>
+                        </details>
+                      </div>
+                    </fieldset>
+                    <label class="field na-reason"
+                      ><span data-ar="سبب عدم الانطباق (مطلوب)">Why not applicable (required)</span
+                      ><input type="text" required
+                    /></label>
+                  </li>
+                  <li>
+                    <fieldset>
+                      <legend>
+                        <span data-ar="القوالب مستوية ونظيفة ومدهونة"
+                          >Formwork level, clean and oiled</span
+                        >
+                      </legend>
+                      <div class="answer-row">
+                        <div class="segmented">
+                          <label
+                            ><input type="radio" name="inspector-0-4" /><span data-ar="نعم"
+                              >Yes</span
+                            ></label
+                          ><label
+                            ><input type="radio" name="inspector-0-4" /><span data-ar="لا"
+                              >No</span
+                            ></label
+                          ><label
+                            ><input type="radio" name="inspector-0-4" data-na /><span
+                              data-ar="لا ينطبق"
+                              >N/A</span
+                            ></label
+                          >
+                        </div>
+                        <span class="muted said" data-ar="المقاول: نعم">Contractor: Yes</span>
+                        <details class="item-comment">
+                          <summary
+                            class="icon-button"
+                            aria-label="Comment on: Formwork level, clean and oiled"
+                            data-ar-label="ملاحظة على: القوالب مستوية ونظيفة ومدهونة"
+                          >
+                            <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+                              <path d="M3 4h14v10H9l-4 3v-3H3z" />
+                            </svg>
+                          </summary>
+                          <textarea
+                            rows="2"
+                            aria-label="Comment"
+                            data-ar-label="ملاحظة"
+                            data-ar=""
+                          ></textarea>
+                        </details>
+                      </div>
+                    </fieldset>
+                    <label class="field na-reason"
+                      ><span data-ar="سبب عدم الانطباق (مطلوب)">Why not applicable (required)</span
+                      ><input type="text" required
+                    /></label>
+                  </li>
+                  <li>
+                    <fieldset>
+                      <legend>
+                        <span data-ar="فحص مجاري الشد اللاحق">Post-tension ducts checked</span>
+                      </legend>
+                      <div class="answer-row">
+                        <div class="segmented">
+                          <label
+                            ><input type="radio" name="inspector-0-5" /><span data-ar="نعم"
+                              >Yes</span
+                            ></label
+                          ><label
+                            ><input type="radio" name="inspector-0-5" /><span data-ar="لا"
+                              >No</span
+                            ></label
+                          ><label
+                            ><input type="radio" name="inspector-0-5" data-na /><span
+                              data-ar="لا ينطبق"
+                              >N/A</span
+                            ></label
+                          >
+                        </div>
+                        <span
+                          class="muted said"
+                          data-ar="المقاول: لا ينطبق. لا يوجد شد لاحق في هذه البلاطة"
+                          >Contractor: N/A. This slab has no post-tensioning</span
+                        >
+                        <details class="item-comment">
+                          <summary
+                            class="icon-button"
+                            aria-label="Comment on: Post-tension ducts checked"
+                            data-ar-label="ملاحظة على: فحص مجاري الشد اللاحق"
+                          >
+                            <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+                              <path d="M3 4h14v10H9l-4 3v-3H3z" />
+                            </svg>
+                          </summary>
+                          <textarea
+                            rows="2"
+                            aria-label="Comment"
+                            data-ar-label="ملاحظة"
+                            data-ar=""
+                          ></textarea>
+                        </details>
+                      </div>
+                    </fieldset>
+                    <label class="field na-reason"
+                      ><span data-ar="سبب عدم الانطباق (مطلوب)">Why not applicable (required)</span
+                      ><input type="text" required
+                    /></label>
+                  </li>
+                </ol>
+              </section>
+              <section class="panel card">
+                <header><h2 data-ar="صور المقاول">Photos from the contractor</h2></header>
+                <div class="photos">
+                  <figure>
+                    <svg
+                      viewBox="0 0 80 60"
+                      role="img"
+                      aria-label="Reinforcement at grid B"
+                      data-ar-label="التسليح عند المحور B"
+                    >
+                      <rect width="80" height="60" class="ground" />
+                      <g transform="translate(-14 -6) scale(1.35)">
+                        <path d="M2 -10v80" class="rebar" />
+                        <path d="M14 -10v80" class="rebar" />
+                        <path d="M26 -10v80" class="rebar" />
+                        <path d="M38 -10v80" class="rebar" />
+                        <path d="M50 -10v80" class="rebar" />
+                        <path d="M62 -10v80" class="rebar" />
+                        <path d="M74 -10v80" class="rebar" />
+                        <path d="M86 -10v80" class="rebar" />
+                        <path d="M-10 8h100" class="rebar" />
+                        <path d="M-10 20h100" class="rebar" />
+                        <path d="M-10 32h100" class="rebar" />
+                        <path d="M-10 44h100" class="rebar" />
+                        <path d="M-10 56h100" class="rebar" />
+                        <path d="M-10 68h100" class="rebar" />
+                      </g>
+                    </svg>
+                    <figcaption data-ar="داخل الموقع · &#x2066;07:21&#x2069;">
+                      On site · 07:21
+                    </figcaption>
+                  </figure>
+                  <figure>
+                    <svg
+                      viewBox="0 0 80 60"
+                      role="img"
+                      aria-label="Cover spacers"
+                      data-ar-label="كراسي الغطاء الخرساني"
+                    >
+                      <rect width="80" height="60" class="ground" />
+                      <g transform="rotate(-7 40 30) translate(-6 -4) scale(1.2)">
+                        <path d="M2 -10v80" class="rebar" />
+                        <path d="M14 -10v80" class="rebar" />
+                        <path d="M26 -10v80" class="rebar" />
+                        <path d="M38 -10v80" class="rebar" />
+                        <path d="M50 -10v80" class="rebar" />
+                        <path d="M62 -10v80" class="rebar" />
+                        <path d="M74 -10v80" class="rebar" />
+                        <path d="M86 -10v80" class="rebar" />
+                        <path d="M-10 8h100" class="rebar" />
+                        <path d="M-10 20h100" class="rebar" />
+                        <path d="M-10 32h100" class="rebar" />
+                        <path d="M-10 44h100" class="rebar" />
+                        <path d="M-10 56h100" class="rebar" />
+                        <path d="M-10 68h100" class="rebar" />
+                      </g>
+                    </svg>
+                    <figcaption data-ar="داخل الموقع · &#x2066;07:26&#x2069;">
+                      On site · 07:26
+                    </figcaption>
+                  </figure>
+                </div>
+              </section>
+            </div>
+            <aside class="side-col">
+              <div class="panel actionbar">
+                <fieldset class="choices">
+                  <legend data-ar="النتيجة">Result</legend>
+                  <label
+                    ><input type="radio" name="result-result" data-choice="approve" /><span
+                      data-ar="معتمد"
+                      >Approved</span
+                    ></label
+                  ><label
+                    ><input type="radio" name="result-result" data-choice="comments" /><span
+                      data-ar="معتمد مع ملاحظات"
+                      >Approved with comments</span
+                    ></label
+                  ><label
+                    ><input type="radio" name="result-result" data-choice="reject" /><span
+                      data-ar="مرفوض"
+                      >Rejected</span
+                    ></label
+                  ><label
+                    ><input type="radio" name="result-result" data-choice="return" /><span
+                      data-ar="إعادة لعدم الاكتمال"
+                      >Return as incomplete</span
+                    ></label
+                  >
+                </fieldset>
+                <div class="when-comment action-item">
+                  <label class="field"
+                    ><span data-ar="الإجراء (مطلوب)">Action (required)</span
+                    ><textarea rows="3" required data-ar=""></textarea></label
+                  ><label class="field"
+                    ><span data-ar="المسؤول">Who</span
+                    ><select>
+                      <option data-ar="النور، مهندس الموقع">Al Noor, site engineer</option>
+                      <option data-ar="النور، مدير الجودة">Al Noor, QA/QC manager</option>
+                    </select></label
+                  ><label class="field"
+                    ><span data-ar="الاستحقاق">Due</span
+                    ><input type="text" required value="" data-ar-value="" /></label
+                  ><button type="button" class="act">
+                    <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+                      <path d="M5 10h10M10 5v10" /></svg
+                    ><span data-ar="إضافة إجراء آخر">Add another action</span>
+                  </button>
+                </div>
+                <label class="field when-reject"
+                  ><span data-ar="سبب الرفض (مطلوب)">Why it is rejected (required)</span
+                  ><textarea rows="3" required data-ar=""></textarea></label
+                ><label class="field when-return"
+                  ><span data-ar="ما الناقص (مطلوب)">What is missing (required)</span
+                  ><textarea rows="3" required data-ar=""></textarea>
+                </label>
+                <p class="muted when-pass" data-ar="الاعتماد يحرّر نقطة الإيقاف. توقّعون للتأكيد.">
+                  Approving releases the hold point. You sign to confirm.
+                </p>
+                <p class="muted when-reject" data-ar="الرفض يُبقي نقطة الإيقاف. توقّعون للتأكيد.">
+                  Rejecting keeps the hold point. You sign to confirm.
+                </p>
+                <p class="muted when-return" data-ar="يعود الطلب إلى المقاول ويتوقف احتساب المدة.">
+                  The request goes back to the contractor and the clock pauses.
+                </p>
+                <button
+                  type="button"
+                  class="primary when-none"
+                  disabled
+                  data-ar="أجيبوا عن البنود واختاروا النتيجة"
+                >
+                  Answer the 6 checks and choose</button
+                ><button type="button" class="primary when-chosen" data-ar="التوقيع وتسجيل النتيجة">
+                  Sign and record result</button
+                ><button type="button" class="primary when-return" data-ar="إعادة إلى النور">
+                  Return to Al Noor
+                </button>
+              </div>
+            </aside>
+          </div>
+        </div>
+        <div data-state="answered">
+          <div class="head">
+            <h1 data-ar="تسليح بلاطة الطابق السادس">Level 6 slab reinforcement</h1>
+            <span class="badge"><bdi>WIR-MT-0048</bdi></span
+            ><span class="badge info" data-ar="محجوز">Scheduled</span>
+          </div>
+          <ol class="steps">
+            <li class="done">
+              <strong data-ar="الطلب">Request</strong
+              ><small data-ar="النور · &#x2066;22&#x2069; ديسمبر &#x2066;2026&#x2069;"
+                >Al Noor · 22 Dec 2026</small
+              >
+            </li>
+            <li class="done">
+              <strong data-ar="الحجز">Booked</strong
+              ><small
+                data-ar="&#x2066;23&#x2069; ديسمبر &#x2066;2026&#x2069;، &#x2066;10:00&#x2069;"
+                >23 Dec 2026, 10:00</small
+              >
+            </li>
+            <li class="current" aria-current="step">
+              <strong data-ar="النتيجة">Result</strong
+              ><small data-ar="أطلس، في الموقع">Atlas, on site</small>
+            </li>
+          </ol>
+          <div class="columns">
+            <div class="main-col">
+              <div class="notice hold">
+                <strong data-ar="نقطة إيقاف">Hold point</strong
+                ><span data-ar="لا تصبّوا الخرسانة قبل أن يحرّر الاستشاري هذه النقطة."
+                  >Do not pour concrete until the consultant releases this point.</span
+                >
+              </div>
+              <section class="panel card">
+                <header><h2 data-ar="الحجز">Booking</h2></header>
+                <dl class="facts">
+                  <dt data-ar="الموقع">Where</dt>
+                  <dd>
+                    <span
+                      data-ar="بلاطة الطابق السادس، المحاور &#x2066;A&#x2069; إلى &#x2066;C&#x2069;"
+                      >Level 6 slab, grids A to C</span
+                    >
+                  </dd>
+                  <dt data-ar="المخطط">Drawing</dt>
+                  <dd>
+                    <span data-ar="&#x2066;MT-ST-L06-110&#x2069; · &#x2066;C01&#x2069;، سارية"
+                      >MT-ST-L06-110 · C01, current</span
+                    >
+                  </dd>
+                  <dt data-ar="خطة الفحص">Inspection plan</dt>
+                  <dd>
+                    <span data-ar="تسليح البلاطة قبل الصب">Slab reinforcement before pour</span>
+                  </dd>
+                  <dt data-ar="الموعد">Slot</dt>
+                  <dd>
+                    <span
+                      data-ar="&#x2066;23&#x2069; ديسمبر &#x2066;2026&#x2069;، &#x2066;10:00&#x2069;"
+                      >23 Dec 2026, 10:00</span
+                    >
+                  </dd>
+                  <dt data-ar="مهلة الإشعار">Notice</dt>
+                  <dd>
+                    <span data-ar="&#x2066;12&#x2069; ساعة عمل، والمطلوب &#x2066;8&#x2069;"
+                      >12 working hours, 8 required</span
+                    >
+                  </dd>
+                </dl>
+              </section>
+              <section class="panel card">
+                <header>
+                  <h2 data-ar="فحصكم في الموقع">Your check on site</h2>
+                  <span
+                    class="muted"
+                    data-ar="تمت الإجابة عن &#x2066;6&#x2069; من &#x2066;6&#x2069;"
+                    >6 of 6 answered</span
+                  >
+                </header>
+                <ol class="checklist">
+                  <li>
+                    <fieldset>
+                      <legend>
+                        <span data-ar="أقطار وتباعد التسليح مطابقة للمخطط الساري"
+                          >Bar sizes and spacing match the current drawing</span
+                        >
+                      </legend>
+                      <div class="answer-row">
+                        <div class="segmented">
+                          <label
+                            ><input type="radio" name="inspector-1-0" checked /><span data-ar="نعم"
+                              >Yes</span
+                            ></label
+                          ><label
+                            ><input type="radio" name="inspector-1-0" /><span data-ar="لا"
+                              >No</span
+                            ></label
+                          ><label
+                            ><input type="radio" name="inspector-1-0" data-na /><span
+                              data-ar="لا ينطبق"
+                              >N/A</span
+                            ></label
+                          >
+                        </div>
+                        <span class="muted said" data-ar="المقاول: نعم">Contractor: Yes</span>
+                        <details class="item-comment">
+                          <summary
+                            class="icon-button"
+                            aria-label="Comment on: Bar sizes and spacing match the current drawing"
+                            data-ar-label="ملاحظة على: أقطار وتباعد التسليح مطابقة للمخطط الساري"
+                          >
+                            <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+                              <path d="M3 4h14v10H9l-4 3v-3H3z" />
+                            </svg>
+                          </summary>
+                          <textarea
+                            rows="2"
+                            aria-label="Comment"
+                            data-ar-label="ملاحظة"
+                            data-ar=""
+                          ></textarea>
+                        </details>
+                      </div>
+                    </fieldset>
+                    <label class="field na-reason"
+                      ><span data-ar="سبب عدم الانطباق (مطلوب)">Why not applicable (required)</span
+                      ><input type="text" required
+                    /></label>
+                  </li>
+                  <li>
+                    <fieldset>
+                      <legend>
+                        <span data-ar="أطوال الوصلات حسب المواصفة">Lap lengths as specified</span>
+                      </legend>
+                      <div class="answer-row">
+                        <div class="segmented">
+                          <label
+                            ><input type="radio" name="inspector-1-1" checked /><span data-ar="نعم"
+                              >Yes</span
+                            ></label
+                          ><label
+                            ><input type="radio" name="inspector-1-1" /><span data-ar="لا"
+                              >No</span
+                            ></label
+                          ><label
+                            ><input type="radio" name="inspector-1-1" data-na /><span
+                              data-ar="لا ينطبق"
+                              >N/A</span
+                            ></label
+                          >
+                        </div>
+                        <span class="muted said" data-ar="المقاول: نعم">Contractor: Yes</span>
+                        <details class="item-comment">
+                          <summary
+                            class="icon-button"
+                            aria-label="Comment on: Lap lengths as specified"
+                            data-ar-label="ملاحظة على: أطوال الوصلات حسب المواصفة"
+                          >
+                            <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+                              <path d="M3 4h14v10H9l-4 3v-3H3z" />
+                            </svg>
+                          </summary>
+                          <textarea
+                            rows="2"
+                            aria-label="Comment"
+                            data-ar-label="ملاحظة"
+                            data-ar=""
+                          ></textarea>
+                        </details>
+                      </div>
+                    </fieldset>
+                    <label class="field na-reason"
+                      ><span data-ar="سبب عدم الانطباق (مطلوب)">Why not applicable (required)</span
+                      ><input type="text" required
+                    /></label>
+                  </li>
+                  <li>
+                    <fieldset>
+                      <legend>
+                        <span data-ar="كراسي الغطاء الخرساني في مكانها"
+                          >Concrete cover spacers in place</span
+                        >
+                      </legend>
+                      <div class="answer-row">
+                        <div class="segmented">
+                          <label
+                            ><input type="radio" name="inspector-1-2" checked /><span data-ar="نعم"
+                              >Yes</span
+                            ></label
+                          ><label
+                            ><input type="radio" name="inspector-1-2" /><span data-ar="لا"
+                              >No</span
+                            ></label
+                          ><label
+                            ><input type="radio" name="inspector-1-2" data-na /><span
+                              data-ar="لا ينطبق"
+                              >N/A</span
+                            ></label
+                          >
+                        </div>
+                        <span class="muted said" data-ar="المقاول: نعم">Contractor: Yes</span>
+                        <details class="item-comment">
+                          <summary
+                            class="icon-button"
+                            aria-label="Comment on: Concrete cover spacers in place"
+                            data-ar-label="ملاحظة على: كراسي الغطاء الخرساني في مكانها"
+                          >
+                            <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+                              <path d="M3 4h14v10H9l-4 3v-3H3z" />
+                            </svg>
+                          </summary>
+                          <textarea
+                            rows="2"
+                            aria-label="Comment"
+                            data-ar-label="ملاحظة"
+                            data-ar=""
+                          ></textarea>
+                        </details>
+                      </div>
+                    </fieldset>
+                    <label class="field na-reason"
+                      ><span data-ar="سبب عدم الانطباق (مطلوب)">Why not applicable (required)</span
+                      ><input type="text" required
+                    /></label>
+                  </li>
+                  <li>
+                    <fieldset>
+                      <legend>
+                        <span data-ar="الفتحات والأكمام مثبتة ومدعَّمة"
+                          >Openings and sleeves fixed and trimmed</span
+                        >
+                      </legend>
+                      <div class="answer-row">
+                        <div class="segmented">
+                          <label
+                            ><input type="radio" name="inspector-1-3" checked /><span data-ar="نعم"
+                              >Yes</span
+                            ></label
+                          ><label
+                            ><input type="radio" name="inspector-1-3" /><span data-ar="لا"
+                              >No</span
+                            ></label
+                          ><label
+                            ><input type="radio" name="inspector-1-3" data-na /><span
+                              data-ar="لا ينطبق"
+                              >N/A</span
+                            ></label
+                          >
+                        </div>
+                        <span class="muted said" data-ar="المقاول: نعم">Contractor: Yes</span>
+                        <details class="item-comment">
+                          <summary
+                            class="icon-button"
+                            aria-label="Comment on: Openings and sleeves fixed and trimmed"
+                            data-ar-label="ملاحظة على: الفتحات والأكمام مثبتة ومدعَّمة"
+                          >
+                            <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+                              <path d="M3 4h14v10H9l-4 3v-3H3z" />
+                            </svg>
+                          </summary>
+                          <textarea
+                            rows="2"
+                            aria-label="Comment"
+                            data-ar-label="ملاحظة"
+                            data-ar=""
+                          ></textarea>
+                        </details>
+                      </div>
+                    </fieldset>
+                    <label class="field na-reason"
+                      ><span data-ar="سبب عدم الانطباق (مطلوب)">Why not applicable (required)</span
+                      ><input type="text" required
+                    /></label>
+                  </li>
+                  <li>
+                    <fieldset>
+                      <legend>
+                        <span data-ar="القوالب مستوية ونظيفة ومدهونة"
+                          >Formwork level, clean and oiled</span
+                        >
+                      </legend>
+                      <div class="answer-row">
+                        <div class="segmented">
+                          <label
+                            ><input type="radio" name="inspector-1-4" /><span data-ar="نعم"
+                              >Yes</span
+                            ></label
+                          ><label
+                            ><input type="radio" name="inspector-1-4" checked /><span data-ar="لا"
+                              >No</span
+                            ></label
+                          ><label
+                            ><input type="radio" name="inspector-1-4" data-na /><span
+                              data-ar="لا ينطبق"
+                              >N/A</span
+                            ></label
+                          >
+                        </div>
+                        <span class="muted said" data-ar="المقاول: نعم">Contractor: Yes</span>
+                        <details class="item-comment" open>
+                          <summary
+                            class="icon-button"
+                            aria-label="Comment on: Formwork level, clean and oiled"
+                            data-ar-label="ملاحظة على: القوالب مستوية ونظيفة ومدهونة"
+                          >
+                            <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+                              <path d="M3 4h14v10H9l-4 3v-3H3z" />
+                            </svg>
+                          </summary>
+                          <textarea
+                            rows="2"
+                            aria-label="Comment"
+                            data-ar-label="ملاحظة"
+                            data-ar="قصاصات حديد وسلك ربط داخل القوالب قرب المحور B."
+                          >
+Offcuts and tie wire left in the formwork near grid B.</textarea>
+                        </details>
+                      </div>
+                    </fieldset>
+                    <label class="field na-reason"
+                      ><span data-ar="سبب عدم الانطباق (مطلوب)">Why not applicable (required)</span
+                      ><input type="text" required
+                    /></label>
+                  </li>
+                  <li>
+                    <fieldset>
+                      <legend>
+                        <span data-ar="فحص مجاري الشد اللاحق">Post-tension ducts checked</span>
+                      </legend>
+                      <div class="answer-row">
+                        <div class="segmented">
+                          <label
+                            ><input type="radio" name="inspector-1-5" /><span data-ar="نعم"
+                              >Yes</span
+                            ></label
+                          ><label
+                            ><input type="radio" name="inspector-1-5" /><span data-ar="لا"
+                              >No</span
+                            ></label
+                          ><label
+                            ><input type="radio" name="inspector-1-5" checked data-na /><span
+                              data-ar="لا ينطبق"
+                              >N/A</span
+                            ></label
+                          >
+                        </div>
+                        <span
+                          class="muted said"
+                          data-ar="المقاول: لا ينطبق. لا يوجد شد لاحق في هذه البلاطة"
+                          >Contractor: N/A. This slab has no post-tensioning</span
+                        >
+                        <details class="item-comment">
+                          <summary
+                            class="icon-button"
+                            aria-label="Comment on: Post-tension ducts checked"
+                            data-ar-label="ملاحظة على: فحص مجاري الشد اللاحق"
+                          >
+                            <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+                              <path d="M3 4h14v10H9l-4 3v-3H3z" />
+                            </svg>
+                          </summary>
+                          <textarea
+                            rows="2"
+                            aria-label="Comment"
+                            data-ar-label="ملاحظة"
+                            data-ar=""
+                          ></textarea>
+                        </details>
+                      </div>
+                    </fieldset>
+                    <label class="field na-reason"
+                      ><span data-ar="سبب عدم الانطباق (مطلوب)">Why not applicable (required)</span
+                      ><input
+                        type="text"
+                        required
+                        value="This slab has no post-tensioning"
+                        data-ar-value="لا يوجد شد لاحق في هذه البلاطة"
+                    /></label>
+                  </li>
+                </ol>
+              </section>
+              <section class="panel card">
+                <header><h2 data-ar="صور المقاول">Photos from the contractor</h2></header>
+                <div class="photos">
+                  <figure>
+                    <svg
+                      viewBox="0 0 80 60"
+                      role="img"
+                      aria-label="Reinforcement at grid B"
+                      data-ar-label="التسليح عند المحور B"
+                    >
+                      <rect width="80" height="60" class="ground" />
+                      <g transform="translate(-14 -6) scale(1.35)">
+                        <path d="M2 -10v80" class="rebar" />
+                        <path d="M14 -10v80" class="rebar" />
+                        <path d="M26 -10v80" class="rebar" />
+                        <path d="M38 -10v80" class="rebar" />
+                        <path d="M50 -10v80" class="rebar" />
+                        <path d="M62 -10v80" class="rebar" />
+                        <path d="M74 -10v80" class="rebar" />
+                        <path d="M86 -10v80" class="rebar" />
+                        <path d="M-10 8h100" class="rebar" />
+                        <path d="M-10 20h100" class="rebar" />
+                        <path d="M-10 32h100" class="rebar" />
+                        <path d="M-10 44h100" class="rebar" />
+                        <path d="M-10 56h100" class="rebar" />
+                        <path d="M-10 68h100" class="rebar" />
+                      </g>
+                    </svg>
+                    <figcaption data-ar="داخل الموقع · &#x2066;07:21&#x2069;">
+                      On site · 07:21
+                    </figcaption>
+                  </figure>
+                  <figure>
+                    <svg
+                      viewBox="0 0 80 60"
+                      role="img"
+                      aria-label="Cover spacers"
+                      data-ar-label="كراسي الغطاء الخرساني"
+                    >
+                      <rect width="80" height="60" class="ground" />
+                      <g transform="rotate(-7 40 30) translate(-6 -4) scale(1.2)">
+                        <path d="M2 -10v80" class="rebar" />
+                        <path d="M14 -10v80" class="rebar" />
+                        <path d="M26 -10v80" class="rebar" />
+                        <path d="M38 -10v80" class="rebar" />
+                        <path d="M50 -10v80" class="rebar" />
+                        <path d="M62 -10v80" class="rebar" />
+                        <path d="M74 -10v80" class="rebar" />
+                        <path d="M86 -10v80" class="rebar" />
+                        <path d="M-10 8h100" class="rebar" />
+                        <path d="M-10 20h100" class="rebar" />
+                        <path d="M-10 32h100" class="rebar" />
+                        <path d="M-10 44h100" class="rebar" />
+                        <path d="M-10 56h100" class="rebar" />
+                        <path d="M-10 68h100" class="rebar" />
+                      </g>
+                    </svg>
+                    <figcaption data-ar="داخل الموقع · &#x2066;07:26&#x2069;">
+                      On site · 07:26
+                    </figcaption>
+                  </figure>
+                </div>
+              </section>
+            </div>
+            <aside class="side-col">
+              <div class="panel actionbar">
+                <fieldset class="choices">
+                  <legend data-ar="النتيجة">Result</legend>
+                  <label
+                    ><input type="radio" name="result-answered" data-choice="approve" /><span
+                      data-ar="معتمد"
+                      >Approved</span
+                    ></label
+                  ><label
+                    ><input
+                      type="radio"
+                      name="result-answered"
+                      data-choice="comments"
+                      checked
+                    /><span data-ar="معتمد مع ملاحظات">Approved with comments</span></label
+                  ><label
+                    ><input type="radio" name="result-answered" data-choice="reject" /><span
+                      data-ar="مرفوض"
+                      >Rejected</span
+                    ></label
+                  ><label
+                    ><input type="radio" name="result-answered" data-choice="return" /><span
+                      data-ar="إعادة لعدم الاكتمال"
+                      >Return as incomplete</span
+                    ></label
+                  >
+                </fieldset>
+                <div class="when-comment action-item">
+                  <label class="field"
+                    ><span data-ar="الإجراء (مطلوب)">Action (required)</span
+                    ><textarea
+                      rows="3"
+                      required
+                      data-ar="أزيلوا القصاصات وسلك الربط عند المحور B قبل الصب."
+                    >
+Clear the offcuts and tie wire at grid B before the pour.</textarea></label
+                  ><label class="field"
+                    ><span data-ar="المسؤول">Who</span
+                    ><select>
+                      <option data-ar="النور، مهندس الموقع">Al Noor, site engineer</option>
+                      <option data-ar="النور، مدير الجودة">Al Noor, QA/QC manager</option>
+                    </select></label
+                  ><label class="field"
+                    ><span data-ar="الاستحقاق">Due</span
+                    ><input
+                      type="text"
+                      required
+                      value="23 Dec 2026"
+                      data-ar-value="23 ديسمبر 2026" /></label
+                  ><button type="button" class="act">
+                    <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+                      <path d="M5 10h10M10 5v10" /></svg
+                    ><span data-ar="إضافة إجراء آخر">Add another action</span>
+                  </button>
+                </div>
+                <label class="field when-reject"
+                  ><span data-ar="سبب الرفض (مطلوب)">Why it is rejected (required)</span
+                  ><textarea rows="3" required data-ar=""></textarea></label
+                ><label class="field when-return"
+                  ><span data-ar="ما الناقص (مطلوب)">What is missing (required)</span
+                  ><textarea rows="3" required data-ar=""></textarea>
+                </label>
+                <p class="muted when-pass" data-ar="الاعتماد يحرّر نقطة الإيقاف. توقّعون للتأكيد.">
+                  Approving releases the hold point. You sign to confirm.
+                </p>
+                <p class="muted when-reject" data-ar="الرفض يُبقي نقطة الإيقاف. توقّعون للتأكيد.">
+                  Rejecting keeps the hold point. You sign to confirm.
+                </p>
+                <p class="muted when-return" data-ar="يعود الطلب إلى المقاول ويتوقف احتساب المدة.">
+                  The request goes back to the contractor and the clock pauses.
+                </p>
+                <button
+                  type="button"
+                  class="primary when-none"
+                  disabled
+                  data-ar="أجيبوا عن البنود واختاروا النتيجة"
+                >
+                  Answer the 6 checks and choose</button
+                ><button type="button" class="primary when-chosen" data-ar="التوقيع وتسجيل النتيجة">
+                  Sign and record result</button
+                ><button type="button" class="primary when-return" data-ar="إعادة إلى النور">
+                  Return to Al Noor
+                </button>
+              </div>
+            </aside>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <script src="../shared/mock.js"></script>
+  </body>
+</html>
