@@ -305,17 +305,28 @@ RUN_UNLESS_DOCS_ONLY = "${{ !cancelled() && (needs.changes.result != 'success' |
 
 
 class ImageJobTests(unittest.TestCase):
-    def test_both_jobs_exist_and_cannot_be_switched_off(self):
-        jobs = workflow("ci.yml")["jobs"]
-        for name, command in (("images", "smoke_images.py"), ("image-scan", "scan_images.sh")):
-            with self.subTest(job=name):
-                job = jobs[name]
-                self.assertEqual(job["if"], RUN_UNLESS_DOCS_ONLY)
-                self.assertNotIn("continue-on-error", job)
-                for step in job["steps"]:
-                    self.assertNotIn("if", step)
-                    self.assertNotIn("continue-on-error", step)
-                self.assertTrue(any(command in step.get("run", "") for step in job["steps"]))
+    AFTER_BUILD = "${{ !cancelled() && steps.build.outcome == 'success' }}"
+
+    def steps(self) -> list[dict]:
+        job = workflow("ci.yml")["jobs"]["images"]
+        self.assertEqual(job["if"], RUN_UNLESS_DOCS_ONLY)
+        self.assertNotIn("continue-on-error", job)
+        return job["steps"]
+
+    def test_one_failing_check_does_not_hide_the_others_and_none_can_be_switched_off(self):
+        steps = self.steps()
+        (build,) = [n for n, step in enumerate(steps) if step.get("id") == "build"]
+        for number, step in enumerate(steps):
+            with self.subTest(step=step.get("name", step.get("uses"))):
+                self.assertNotIn("continue-on-error", step)
+                expected = self.AFTER_BUILD if number > build else None
+                if step.get("name", "").startswith(("Install Trivy", "Scan (")):
+                    # Not run without the tool: the failed fetch is the error to read.
+                    expected = self.AFTER_BUILD.replace(" }}", " && steps.fetch-trivy.outcome == 'success' }}")
+                self.assertEqual(step.get("if"), expected)
+        commands = "\n".join(step.get("run", "") for step in steps[build + 1 :])
+        for command in ("smoke_images.py", "scan_images.sh", "check_trivyignore.py", "caddy validate"):
+            self.assertIn(command, commands)
 
     def test_the_weekly_scan_runs_the_same_steps_as_the_pull_request_one(self):
         ci, weekly = workflow("ci.yml"), workflow("images-weekly.yml")
@@ -329,7 +340,87 @@ class ImageJobTests(unittest.TestCase):
         (job,) = weekly["jobs"].values()
         self.assertNotIn("if", job)
         self.assertNotIn("continue-on-error", job)
-        self.assertEqual(job["steps"], ci["jobs"]["image-scan"]["steps"])
+        start_up_only = ("smoke_images.py", "caddy validate")
+        expected = [s for s in self.steps() if not any(word in s.get("run", "") for word in start_up_only)]
+        self.assertEqual(job["steps"], expected)
+
+
+class DevStackScanTests(unittest.TestCase):
+    def test_it_runs_when_the_images_or_the_scan_change_and_once_a_day(self):
+        triggers = workflow("images-dev-stack.yml")[True]
+        self.assertRegex(triggers["schedule"][0]["cron"], r"^\d+ \d+ \* \* \*$")
+        inputs = [
+            "infra/docker/docker-compose.yml",
+            ".github/workflows/images-dev-stack.yml",
+            ".github/actions/fetch-tool/**",
+            "scripts/ci/fetch_tool.py",
+        ]
+        for event in ("pull_request", "push"):
+            paths = triggers[event]["paths"]
+            self.assertEqual(paths, inputs, event)
+            for path in paths:
+                with self.subTest(path=path):
+                    self.assertTrue(list(ROOT.glob(path)), "the filter names a file that does not exist")
+
+    def test_it_uses_the_same_scanner_as_ci(self):
+        ci, dev = workflow("ci.yml"), workflow("images-dev-stack.yml")
+        for name in ("TRIVY_VERSION", "TRIVY_SHA256"):
+            self.assertEqual(dev["env"][name], ci["env"][name])
+
+
+def all_steps() -> list[tuple[str, str, dict]]:
+    """(workflow file, job id, step) for every step of every workflow."""
+    return [
+        (path.name, job_id, step)
+        for path in sorted((ROOT / ".github" / "workflows").glob("*.yml"))
+        for job_id, job in workflow(path.name)["jobs"].items()
+        for step in job.get("steps", [])
+    ]
+
+
+class ToolDownloadTests(unittest.TestCase):
+    """Release downloads go through one action: retried, cached and checksum-verified."""
+
+    def test_no_workflow_downloads_a_release_by_itself(self):
+        for file, job, step in all_steps():
+            with self.subTest(workflow=file, job=job, step=step.get("name")):
+                self.assertNotRegex(step.get("run", ""), r"\b(curl|wget)\b.*https://|releases/download|\bgh\s+release\s+download")
+
+    def test_every_fetch_is_pinned_and_has_a_checkout_before_it(self):
+        fetches = 0
+        checked_out = set()
+        for file, job, step in all_steps():
+            if step.get("uses", "").startswith("actions/checkout@"):
+                checked_out.add((file, job))
+            if step.get("uses") != "./.github/actions/fetch-tool":
+                continue
+            fetches += 1
+            with self.subTest(workflow=file, job=job, step=step.get("name")):
+                self.assertIn((file, job), checked_out)
+                values = step["with"]
+                self.assertEqual(sorted(values), ["name", "sha256", "url", "version"])
+                self.assertRegex(values["sha256"], r"^\$\{\{ env\.\w+_SHA256 \}\}$")
+                self.assertRegex(values["version"], r"^\$\{\{ env\.\w+_VERSION \}\}$")
+                self.assertRegex(values["url"], r"^\$\{\{ format\('https://")
+        self.assertGreaterEqual(fetches, 8)
+
+    def test_the_matrix_scans_find_trivy_already_cached(self):
+        jobs = workflow("images-dev-stack.yml")["jobs"]
+        self.assertIn("compose-images", [jobs["image-scan-dev-stack"]["needs"]])
+        self.assertIn("./.github/actions/fetch-tool", [s.get("uses") for s in jobs["compose-images"]["steps"]])
+
+    def test_a_cache_hit_is_verified_like_a_download(self):
+        action = yaml.safe_load((ROOT / ".github" / "actions" / "fetch-tool" / "action.yml").read_text(encoding="utf-8"))
+        steps = action["runs"]["steps"]
+        (verify,) = [s for s in steps if "fetch_tool.py" in s.get("run", "")]
+        self.assertNotIn("if", verify)
+        self.assertNotIn("continue-on-error", verify)
+        (restore,) = [s for s in steps if s.get("uses", "").startswith("actions/cache/restore@")]
+        (save,) = [s for s in steps if s.get("uses", "").startswith("actions/cache/save@")]
+        self.assertGreater(steps.index(save), steps.index(verify))
+        key = "tool-${{ inputs.name }}-${{ inputs.version }}-${{ inputs.sha256 }}"
+        for step in (restore, save):
+            self.assertEqual(step["with"]["key"], key)
 
 
 class RepositoryRuleTests(unittest.TestCase):

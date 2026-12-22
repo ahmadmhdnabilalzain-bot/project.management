@@ -1,6 +1,7 @@
 import { tableClasses as attendanceDevices } from '../../modules/attendance-devices/attendance-devices.table-classes.js';
 import { tableClasses as authorityApprovals } from '../../modules/authority-approvals/authority-approvals.table-classes.js';
 import { tableClasses as documentControl } from '../../modules/document-control/document-control.table-classes.js';
+import { tableClasses as notifications } from '../../modules/platform/notifications/notifications.table-classes.js';
 import { tableClasses as workflow } from '../../modules/platform/workflow/workflow.table-classes.js';
 import { tableClasses as quality } from '../../modules/quality/quality.table-classes.js';
 import { tableClasses as crypto } from '../crypto/crypto.table-classes.js';
@@ -51,6 +52,7 @@ export const TABLE_CLASS_AREAS: readonly TableClassArea[] = [
   { area: 'authority-approvals', tableClasses: authorityApprovals },
   { area: 'crypto', tableClasses: crypto },
   { area: 'document-control', tableClasses: documentControl },
+  { area: 'notifications', tableClasses: notifications },
   { area: 'numbering', tableClasses: numbering },
   { area: 'quality', tableClasses: quality },
   { area: 'workflow', tableClasses: workflow },
