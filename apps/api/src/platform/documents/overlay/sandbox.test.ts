@@ -8,10 +8,12 @@ import { createOverlayCompositor, type OverlayCompositor } from './sandbox.js';
 const MiB = 1024 * 1024;
 let compositor: OverlayCompositor;
 let probes: URL;
+let orphaned: URL;
 
 beforeAll(async () => {
   const entry = await buildCompositor('sandbox-test');
   probes = await addStandIn(entry, standIn('probes'));
+  orphaned = await addStandIn(entry, standIn('orphaned'));
   compositor = createOverlayCompositor({
     entry,
     limits: { timeoutMs: 20_000, maxMemoryBytes: 400 * MiB },
@@ -41,7 +43,11 @@ describe('the overlay compositor process', () => {
     const frames = await compositor.pageFrames(source);
     expect(frames).toEqual([{ width: 842, height: 595 }]);
     const overlay = await overlayPdf(frames, [{ text: 'ANCHOR', across: 0.5, down: 0.5 }]);
-    const out = await compositor.compose({ source, overlay, pageNumbers: [1] });
+    const out = await compositor.compose({
+      canonical: await compositor.canonicalize(source),
+      overlay,
+      pageNumbers: [1],
+    });
     expect((await seenText(out)).map((item) => item.text)).toContain('ANCHOR');
   });
 
@@ -65,8 +71,12 @@ describe('the overlay compositor process', () => {
   it('stops a file that unpacks far past the memory limit', async () => {
     const source = await bomb(768 * MiB);
     expect(source.length).toBeLessThan(2 * MiB);
-    const overlay = await overlayPdf([{ width: 842, height: 595 }], []);
-    await expect(compositor.compose({ source, overlay, pageNumbers: [1] })).rejects.toMatchObject({
+    await expect(compositor.canonicalize(source)).rejects.toMatchObject({ code: 'MEMORY_LIMIT' });
+    const mark = [{ text: 'ANCHOR', across: 0.5, down: 0.5 }];
+    const overlay = await overlayPdf([{ width: 842, height: 595 }], mark);
+    await expect(
+      compositor.compose({ canonical: source, overlay, pageNumbers: [1] }),
+    ).rejects.toMatchObject({
       code: 'MEMORY_LIMIT',
     });
   }, 60_000);
@@ -79,10 +89,28 @@ describe('the overlay compositor process', () => {
     expect(Date.now() - started).toBeLessThan(5_000);
   });
 
-  it('reports a process that dies without an answer', async () => {
+  it('stops itself in time when the parent does not', async () => {
+    const started = Date.now();
+    await expect(run(orphaned).pageFrames(new Uint8Array())).rejects.toMatchObject({
+      code: 'TIME_LIMIT',
+    });
+    expect(Date.now() - started).toBeLessThan(10_000);
+  });
+
+  it('reports a process that dies without an answer, and how it ended', async () => {
     await expect(fixture('exits').pageFrames(new Uint8Array())).rejects.toMatchObject({
       code: 'FAILED',
+      cause: { message: expect.stringMatching(/ended with \S+$/) as string },
     });
+  });
+
+  it.each([
+    ['canonicalize', (signal: AbortSignal) => compositor.canonicalize(new Uint8Array(), signal)],
+    ['pageFrames', (signal: AbortSignal) => compositor.pageFrames(new Uint8Array(), signal)],
+  ])('rejects from %s when the caller has already given up', async (_name, call) => {
+    // Calling must not throw: the refusal comes through the promise.
+    const running = call(AbortSignal.abort(new Error('caller left')));
+    await expect(running).rejects.toThrow('caller left');
   });
 
   it('stops when the caller gives up', async () => {

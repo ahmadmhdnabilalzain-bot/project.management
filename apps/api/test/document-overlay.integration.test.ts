@@ -52,14 +52,14 @@ afterAll(async () => {
 describe('flattening markup onto a drawing', () => {
   it('lands where it was drawn on rotated and cropped pages of a mixed-language sheet', async () => {
     const printed = await printPages(renderer, [{ ...A1_LANDSCAPE, body: DRAWING_BODY }]);
-    const source = await drawingSet(printed);
+    const source = await compositor.canonicalize(await drawingSet(printed));
     const frames = await compositor.pageFrames(source);
     const overlay = await printPages(
       renderer,
       frames.map((frame) => ({ ...frame, body: markupBody(frame, 0.3, 0.45) })),
     );
 
-    const out = await compositor.compose({ source, overlay, pageNumbers: [1, 2, 3, 4] });
+    const out = await compositor.compose({ canonical: source, overlay, pageNumbers: [1, 2, 3, 4] });
 
     const alone = await seenText(overlay);
     const composed = await seenText(out);

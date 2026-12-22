@@ -87,6 +87,24 @@ with the migration that adds it.
 **Empty layer.** `annotations: []` is a valid draft. Sealing writes no layer for it, so a file never
 shows as marked up when nothing was drawn.
 
+## 3a. The canonical copy (RULINGS §19)
+
+A source file is read once. After the upload, a job makes its **canonical copy**
+(`apps/api/src/platform/documents/overlay/`): qpdf follows the file's cross-reference and writes it
+afresh, printable annotations and form fields are drawn into the page, open graphics states are
+closed, and everything interactive is removed.
+
+- The viewer, the markup, the stamp and the signature all use the canonical copy. The reviewer never
+  sees one file while another gets stamped. The upload is kept, and can be downloaded as it was.
+- The review signs the hash of the canonical copy beside the hash of the original. The statement of
+  §4 therefore needs `canonicalSha256` beside `sourceSha256`; M03-3a adds it to
+  `@pm/signature-core` with the outcome letter.
+- Coordinates of §3 are fractions of a page of the canonical copy.
+- A file that cannot be made safe is refused with its own code and what to do about it. A revision
+  whose canonical copy is not made yet, or was refused, cannot be marked up or stamped.
+
+The job that makes the copy, and where its file and hash are stored, belong to step 4.
+
 ## 4. Stamp and signature
 
 The sealed statement (`@pm/signature-core`, `kind = stamp_application`) holds: subject
@@ -132,7 +150,7 @@ under review is a submittal, which this slice covers.
 | 1 | Format schema, stamp rules (pure) | nothing |
 | 2 | Draft tables, draft routes | #268, P-GRT2 |
 | 3 | Sealed tables, triggers, sealing at the decision, stamp route | engine step hooks (P-ENG2 2a) |
-| 4 | Flatten job | #226, the consumer that may call the renderer (`document-jobs.md` §2.1) |
+| 4 | Canonical copy and flatten jobs | #226, the consumer that may call the renderer (`document-jobs.md` §2.1) |
 
 Step 4 has one unproven point. The renderer makes PDFs from templates and cannot draw on an existing
 file. The plan is that it renders the overlay (so Arabic is shaped by the same engine as every other

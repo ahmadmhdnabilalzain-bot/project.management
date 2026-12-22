@@ -1,0 +1,64 @@
+/** Reading a file into the library, after qpdf has rewritten it. */
+import { PDFDocument, type PDFPage } from '@cantoo/pdf-lib';
+import { OverlayError } from './errors.js';
+import { pageTreeNodes } from './page-tree.js';
+import {
+  type Box,
+  displayedSize,
+  type Rotation,
+  rotationOf,
+  type Size,
+  visibleBox,
+} from './placement.js';
+
+export async function load(bytes: Uint8Array): Promise<PDFDocument> {
+  try {
+    // A broken object is refused: a marked-up drawing that silently lost a part is worse than none.
+    const document = await PDFDocument.load(bytes, {
+      throwOnInvalidObject: true,
+      updateMetadata: false,
+    });
+    pageTreeNodes(document);
+    return document;
+  } catch (cause) {
+    if (cause instanceof OverlayError) throw cause;
+    throw new OverlayError((await isEncrypted(bytes)) ? 'SOURCE_ENCRYPTED' : 'SOURCE_UNREADABLE', {
+      cause,
+    });
+  }
+}
+
+/** The strict parse stops at the first unreadable object, before it can say why it is unreadable. */
+async function isEncrypted(bytes: Uint8Array): Promise<boolean> {
+  try {
+    const lenient = await PDFDocument.load(bytes, {
+      ignoreEncryption: true,
+      updateMetadata: false,
+    });
+    return lenient.isEncrypted;
+  } catch {
+    return false;
+  }
+}
+
+/** A library error while walking a broken file becomes the one refusal the caller handles. */
+export function reading<Result>(read: () => Result): Result {
+  try {
+    return read();
+  } catch (cause) {
+    if (cause instanceof OverlayError) throw cause;
+    throw new OverlayError('SOURCE_UNREADABLE', { cause });
+  }
+}
+
+export function frameOf(page: PDFPage): { box: Box; rotation: Rotation; shown: Size } {
+  const box = visibleBox(page.getMediaBox(), page.getCropBox());
+  const rotation = rotationOf(page.getRotation().angle);
+  return { box, rotation, shown: displayedSize(box, rotation) };
+}
+
+/** The size of every page as a reader sees it, in the page's own units: what to render onto. */
+export async function readPageFrames(source: Uint8Array): Promise<Size[]> {
+  const document = await load(source);
+  return reading(() => document.getPages().map((page) => frameOf(page).shown));
+}

@@ -30,7 +30,7 @@ const thread = () =>
   });
 
 process.on('message', async () => {
-  await armWatchdog(2 ** 30);
+  await armWatchdog({ maxMemoryBytes: 2 ** 30, timeoutMs: 60_000 });
   const value = [
     await attempt('read', () => readFileSync('/etc/hostname')),
     await attempt('write', () => writeFileSync(new URL('./probe-output', import.meta.url), '')),

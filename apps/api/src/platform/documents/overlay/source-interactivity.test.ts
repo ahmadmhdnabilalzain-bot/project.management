@@ -15,20 +15,23 @@ import {
   PRINT,
 } from '../../../../test/support/overlay-annotations.js';
 import { overlayPdf, seenText, sourcePdf } from '../../../../test/support/overlay-fixtures.js';
-import { composeOverlay, readPageFrames } from './compose.js';
+import { composeOverlay } from './compose.js';
+import { flattenSource } from './flatten.js';
+import { readPageFrames } from './load.js';
 
 /** The stamp goes a tenth in from the left and a fifth down: (84, 476) on this sheet. */
 const STAMP = { text: 'STAMP', across: 0.1, down: 0.2 };
 const OVER_THE_STAMP: [number, number, number, number] = [0, 0, 842, 595];
 
 async function flatten(document: PDFDocument, pageNumbers: readonly number[] = [1]) {
-  const source = await document.save();
+  // What the canonical copy is made of, without the qpdf rewrite before it.
+  const source = await flattenSource(await document.save());
   const frames = await readPageFrames(source);
   const overlay = await overlayPdf(
     frames.filter((_, index) => pageNumbers.includes(index + 1)),
     [STAMP],
   );
-  return composeOverlay({ source, overlay, pageNumbers });
+  return composeOverlay({ canonical: source, overlay, pageNumbers });
 }
 
 const texts = async (pdf: Uint8Array) => (await seenText(pdf)).map((item) => item.text);

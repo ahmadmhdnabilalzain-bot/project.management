@@ -1,16 +1,25 @@
 /** Entry of the compositor process: one request, one answer, then it ends. */
-import { composeOverlay, readPageFrames } from './compose.js';
+import { composeOverlay } from './compose.js';
 import { OverlayError } from './errors.js';
+import { flattenSource } from './flatten.js';
+import { readPageFrames } from './load.js';
 import type { OverlayRequest, OverlayResponse } from './protocol.js';
 import { armWatchdog } from './watchdog.js';
 
+function work(request: OverlayRequest) {
+  switch (request.kind) {
+    case 'flatten':
+      return flattenSource(request.rewritten);
+    case 'frames':
+      return readPageFrames(request.source);
+    case 'compose':
+      return composeOverlay(request.job);
+  }
+}
+
 async function answer(request: OverlayRequest): Promise<OverlayResponse> {
   try {
-    const value =
-      request.kind === 'frames'
-        ? await readPageFrames(request.source)
-        : await composeOverlay(request.job);
-    return { ok: true, value };
+    return { ok: true, value: await work(request) };
   } catch (error) {
     const code = error instanceof OverlayError ? error.code : 'FAILED';
     const cause = error instanceof OverlayError ? error.cause : error;
@@ -27,9 +36,12 @@ function reply(response: OverlayResponse): void {
   });
 }
 
+// A parent that is gone wants no answer.
+process.once('disconnect', () => process.exit(0));
+
 process.once('message', (request: OverlayRequest) => {
   // A failure to arm ends the process before the file is read.
-  void armWatchdog(request.maxMemoryBytes)
+  void armWatchdog(request)
     .then(() => answer(request))
     .then(reply);
 });

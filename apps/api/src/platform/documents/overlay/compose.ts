@@ -1,86 +1,18 @@
 /**
- * Lays overlay pages over pages of an uploaded PDF. The source is untrusted: run this only through
- * `runCompose` (sandbox.ts), which bounds its time and memory.
+ * Lays overlay pages over pages of a canonical copy (flatten.ts). Run this only through the
+ * compositor (sandbox.ts), which bounds its time and memory.
  */
-import {
-  PDFDocument,
-  type PDFEmbeddedPage,
-  PDFName,
-  type PDFPage,
-  type PDFRef,
-} from '@cantoo/pdf-lib';
-import { assertDrawableForm, printedAnnotations, type Stamped } from './annotations.js';
+import { PDFDocument, type PDFEmbeddedPage, PDFName, type PDFPage } from '@cantoo/pdf-lib';
 import { OverlayError } from './errors.js';
-import { pageTreeNodes } from './page-tree.js';
+import { load } from './load.js';
+import { redraw } from './redraw.js';
 import { sanitize } from './sanitize.js';
-import {
-  type Box,
-  displayedSize,
-  type Matrix,
-  placementMatrix,
-  type Rotation,
-  rotationOf,
-  type Size,
-  visibleBox,
-} from './placement.js';
 
 export interface ComposeJob {
-  readonly source: Uint8Array;
-  /** Page `i` of the overlay goes onto source page `pageNumbers[i]` (from 1). */
+  readonly canonical: Uint8Array;
+  /** Page `i` of the overlay goes onto page `pageNumbers[i]` (from 1) of the copy. */
   readonly overlay: Uint8Array;
   readonly pageNumbers: readonly number[];
-}
-
-async function load(bytes: Uint8Array): Promise<PDFDocument> {
-  try {
-    // A broken object is refused: a marked-up drawing that silently lost a part is worse than none.
-    const document = await PDFDocument.load(bytes, {
-      throwOnInvalidObject: true,
-      updateMetadata: false,
-    });
-    pageTreeNodes(document);
-    return document;
-  } catch (cause) {
-    if (cause instanceof OverlayError) throw cause;
-    throw new OverlayError((await isEncrypted(bytes)) ? 'SOURCE_ENCRYPTED' : 'SOURCE_UNREADABLE', {
-      cause,
-    });
-  }
-}
-
-/** The strict parse stops at the first unreadable object, before it can say why it is unreadable. */
-async function isEncrypted(bytes: Uint8Array): Promise<boolean> {
-  try {
-    const lenient = await PDFDocument.load(bytes, {
-      ignoreEncryption: true,
-      updateMetadata: false,
-    });
-    return lenient.isEncrypted;
-  } catch {
-    return false;
-  }
-}
-
-/** A library error while walking a broken file becomes the one refusal the caller handles. */
-function reading<Result>(read: () => Result): Result {
-  try {
-    return read();
-  } catch (cause) {
-    if (cause instanceof OverlayError) throw cause;
-    throw new OverlayError('SOURCE_UNREADABLE', { cause });
-  }
-}
-
-function frameOf(page: PDFPage): { box: Box; rotation: Rotation; shown: Size } {
-  const box = visibleBox(page.getMediaBox(), page.getCropBox());
-  const rotation = rotationOf(page.getRotation().angle);
-  return { box, rotation, shown: displayedSize(box, rotation) };
-}
-
-/** The size of every page as a reader sees it, in the page's own units: what to render onto. */
-export async function readPageFrames(source: Uint8Array): Promise<Size[]> {
-  const document = await load(source);
-  return reading(() => document.getPages().map((page) => frameOf(page).shown));
 }
 
 /** The item at `index`, which the checks before the loop guarantee to exist. */
@@ -90,9 +22,9 @@ function at<Item>(items: readonly Item[], index: number): Item {
   return item;
 }
 
-function assertPages(pageNumbers: readonly number[], sourcePages: number, overlayPages: number) {
+function assertPages(pageNumbers: readonly number[], pages: number, overlayPages: number) {
   const inRange = pageNumbers.every(
-    (number) => Number.isInteger(number) && number >= 1 && number <= sourcePages,
+    (number) => Number.isInteger(number) && number >= 1 && number <= pages,
   );
   if (!inRange || new Set(pageNumbers).size !== pageNumbers.length) {
     throw new OverlayError('PAGE_MISMATCH');
@@ -100,85 +32,47 @@ function assertPages(pageNumbers: readonly number[], sourcePages: number, overla
   if (pageNumbers.length !== overlayPages) throw new OverlayError('PAGE_MISMATCH');
 }
 
-/**
- * The page's own drawing becomes a form, which has a graphics state of its own. Wrapping it in
- * `q … Q` is not enough: a drawing that closes a state it never opened would move the overlay.
- */
-async function isolateDrawing(document: PDFDocument, page: PDFPage): Promise<PDFRef | undefined> {
-  if (page.node.normalizedEntries().Contents === undefined) return undefined;
-  const { x, y, width, height } = page.getMediaBox();
-  const form = await document.embedPage(
-    page,
-    { left: x, bottom: y, right: x + width, top: y + height },
-    [1, 0, 0, 1, 0, 0],
-  );
-  await form.embed();
-  return form.ref;
-}
-
-/** Replaces the page's content: its drawing, its printed annotations, then the overlay. */
-function redraw(
-  document: PDFDocument,
-  page: PDFPage,
-  drawing: PDFRef | undefined,
-  annotations: readonly Stamped[],
-  overlay: PDFEmbeddedPage | undefined,
-): void {
-  const forms: Record<string, PDFRef> = {};
-  const operators: string[] = [];
-  const draw = (key: string, form: PDFRef, matrix?: Matrix): void => {
-    forms[key] = form;
-    const place = matrix === undefined ? '' : `${matrix.join(' ')} cm `;
-    operators.push(`q ${place}/${key} Do Q\n`);
-  };
-  if (drawing !== undefined) draw('PmSource', drawing);
-  annotations.forEach(({ form, matrix }, i) => {
-    draw(`PmNote${String(i)}`, form, matrix);
-  });
-  if (overlay !== undefined) {
-    const { box, rotation } = frameOf(page);
-    draw('PmMarkup', overlay.ref, placementMatrix(box, rotation, overlay));
-  }
-  const content = document.context.stream(operators.join(''));
-  page.node.set(PDFName.of('Contents'), document.context.register(content));
-  page.node.set(PDFName.of('Resources'), document.context.obj({ XObject: forms }));
-}
-
-async function flattenPages(
-  document: PDFDocument,
-  overlays: ReadonlyMap<PDFPage, PDFEmbeddedPage>,
-): Promise<void> {
-  for (const page of document.getPages()) {
-    // Read before the drawing is embedded: that step rewrites the page's entries.
-    const annotations = printedAnnotations(page, frameOf(page).rotation);
-    const overlay = overlays.get(page);
-    if (overlay === undefined && annotations.length === 0) continue;
-    redraw(document, page, await isolateDrawing(document, page), annotations, overlay);
+/** An annotation would be drawn over the stamp, so a copy that has one was not prepared. */
+function assertCanonical(pages: readonly PDFPage[]): void {
+  // The library writes an empty list on a page it has touched.
+  const annotated = (page: PDFPage) => (page.node.Annots()?.size() ?? 0) > 0;
+  if (pages.some(annotated)) {
+    throw new OverlayError('NOT_CANONICAL');
   }
 }
 
-/**
- * The source with its printed annotations and the overlay as part of each page, and nothing
- * interactive left.
- */
+/** The overlay is printed by us, so whatever is wrong with it is our defect. */
+async function loadOverlay(overlay: Uint8Array): Promise<PDFDocument> {
+  try {
+    const marks = await PDFDocument.load(overlay, { throwOnInvalidObject: true });
+    const blank = marks.getPages().some((page) => !page.node.has(PDFName.of('Contents')));
+    if (blank) throw new Error('an overlay page draws nothing');
+    return marks;
+  } catch (cause) {
+    throw new OverlayError('OVERLAY_UNUSABLE', { cause });
+  }
+}
+
 export async function composeOverlay({
-  source,
+  canonical,
   overlay,
   pageNumbers,
 }: ComposeJob): Promise<Uint8Array> {
-  const [document, marks] = await Promise.all([load(source), load(overlay)]);
-  const pages = reading(() => document.getPages());
+  const [document, marks] = await Promise.all([load(canonical), loadOverlay(overlay)]);
+  const pages = document.getPages();
+  assertCanonical(pages);
   assertPages(pageNumbers, pages.length, marks.getPageCount());
-  reading(() => {
-    assertDrawableForm(document);
-  });
-  const forms = await document.embedPages(marks.getPages());
-  const overlays = new Map(
-    pageNumbers.map((number, index) => [at(pages, number - 1), at(forms, index)]),
-  );
 
+  let forms: PDFEmbeddedPage[];
   try {
-    await flattenPages(document, overlays);
+    forms = await document.embedPages(marks.getPages());
+  } catch (cause) {
+    throw new OverlayError('OVERLAY_UNUSABLE', { cause });
+  }
+  try {
+    for (const [index, number] of pageNumbers.entries()) {
+      await redraw(document, at(pages, number - 1), [], at(forms, index));
+    }
     // Written now, so that the clean-up sees what they point at.
     await Promise.all(forms.map((form) => form.embed()));
     sanitize(document);

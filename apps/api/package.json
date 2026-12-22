@@ -70,6 +70,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@napi-rs/canvas": "1.2.1",
     "@nestjs/testing": "12.6.3",
     "@pm/config": "workspace:*",
     "@testcontainers/postgresql": "12.2.2",

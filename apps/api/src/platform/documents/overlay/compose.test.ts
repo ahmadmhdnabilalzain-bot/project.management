@@ -1,4 +1,4 @@
-import { type PDFDict, PDFDocument, PDFName, PDFNull, PDFNumber } from '@cantoo/pdf-lib';
+import { PDFDict, PDFDocument, PDFName, PDFNull, PDFNumber, PDFStream } from '@cantoo/pdf-lib';
 import { describe, expect, it } from 'vitest';
 import {
   type Marker,
@@ -7,7 +7,8 @@ import {
   sourcePdf,
   type SourcePage,
 } from '../../../../test/support/overlay-fixtures.js';
-import { composeOverlay, readPageFrames } from './compose.js';
+import { composeOverlay } from './compose.js';
+import { readPageFrames } from './load.js';
 
 const MARKERS: readonly Marker[] = [
   { text: 'ANCHOR-A', across: 0.1, down: 0.2 },
@@ -29,7 +30,7 @@ async function flatten(source: Uint8Array, pageNumbers: readonly number[]): Prom
     frames.filter((_, index) => pageNumbers.includes(index + 1)),
     MARKERS,
   );
-  return composeOverlay({ source, overlay, pageNumbers });
+  return composeOverlay({ canonical: source, overlay, pageNumbers });
 }
 
 const expectAnchors = async (pdf: Uint8Array, page: number) => {
@@ -83,6 +84,21 @@ describe('laying an overlay over a source PDF', () => {
     await expectAnchors(await flatten(await document.save(), [1]), 1);
   });
 
+  // Neither test renderer honours a page group, so where it ends up is checked instead.
+  it('moves the colour space of a page to its drawing, away from the overlay', async () => {
+    const document = await sourcePdf([{ size: [842, 595] }]);
+    const group = document.context.obj({ S: 'Transparency', CS: 'DeviceGray' });
+    document.getPage(0).node.set(PDFName.of('Group'), group);
+    const out = await PDFDocument.load(await flatten(await document.save(), [1]));
+    const page = out.getPage(0).node;
+    expect(page.has(PDFName.of('Group'))).toBe(false);
+    const forms = page.Resources()?.lookup(PDFName.of('XObject'), PDFDict);
+    const source = forms?.lookup(PDFName.of('PmSource'), PDFStream).dict;
+    expect(source?.lookup(PDFName.of('Group'), PDFDict).get(PDFName.of('CS'))).toBe(
+      PDFName.of('DeviceGray'),
+    );
+  });
+
   it('does not keep the replaced drawing beside the new one', async () => {
     const document = await sourcePdf([{ size: [842, 595] }]);
     const page = document.getPage(0);
@@ -114,9 +130,11 @@ describe('laying an overlay over a source PDF', () => {
   ])('refuses %s', async (_name, pageNumbers) => {
     const source = await (await sourcePdf(PAGES)).save();
     const overlay = await overlayPdf([{ width: 10, height: 10 }], MARKERS);
-    await expect(composeOverlay({ source, overlay, pageNumbers })).rejects.toMatchObject({
-      code: 'PAGE_MISMATCH',
-    });
+    await expect(composeOverlay({ canonical: source, overlay, pageNumbers })).rejects.toMatchObject(
+      {
+        code: 'PAGE_MISMATCH',
+      },
+    );
   });
 
   /** A file of two pages whose page tree is then bent. */
