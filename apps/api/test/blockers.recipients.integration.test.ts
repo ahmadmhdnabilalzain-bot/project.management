@@ -150,7 +150,8 @@ describe('what a reader is shown, guard by guard', () => {
       await f.db.adminExec(
         `insert into projects
          select (jsonb_populate_record(null::projects,
-           to_jsonb(p) || jsonb_build_object('id', $1::uuid, 'code', $2::text))).*
+           to_jsonb(p) || jsonb_build_object(
+             'id', $1::uuid, 'code', $2::text, 'stage', 'appointment'))).*
          from projects p where p.id = $3`,
         [projectId, `QQ${String(n)}`, PROJECT_A1],
       );
