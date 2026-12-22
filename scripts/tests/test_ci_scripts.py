@@ -281,17 +281,24 @@ RUN_UNLESS_DOCS_ONLY = "${{ !cancelled() && (needs.changes.result != 'success' |
 
 
 class ImageJobTests(unittest.TestCase):
-    def test_both_jobs_exist_and_cannot_be_switched_off(self):
-        jobs = workflow("ci.yml")["jobs"]
-        for name, command in (("images", "smoke_images.py"), ("image-scan", "scan_images.sh")):
-            with self.subTest(job=name):
-                job = jobs[name]
-                self.assertEqual(job["if"], RUN_UNLESS_DOCS_ONLY)
-                self.assertNotIn("continue-on-error", job)
-                for step in job["steps"]:
-                    self.assertNotIn("if", step)
-                    self.assertNotIn("continue-on-error", step)
-                self.assertTrue(any(command in step.get("run", "") for step in job["steps"]))
+    AFTER_BUILD = "${{ !cancelled() && steps.build.outcome == 'success' }}"
+
+    def steps(self) -> list[dict]:
+        job = workflow("ci.yml")["jobs"]["images"]
+        self.assertEqual(job["if"], RUN_UNLESS_DOCS_ONLY)
+        self.assertNotIn("continue-on-error", job)
+        return job["steps"]
+
+    def test_one_failing_check_does_not_hide_the_others_and_none_can_be_switched_off(self):
+        steps = self.steps()
+        (build,) = [n for n, step in enumerate(steps) if step.get("id") == "build"]
+        for number, step in enumerate(steps):
+            with self.subTest(step=step.get("name", step.get("uses"))):
+                self.assertNotIn("continue-on-error", step)
+                self.assertEqual(step.get("if"), self.AFTER_BUILD if number > build else None)
+        commands = "\n".join(step.get("run", "") for step in steps[build + 1 :])
+        for command in ("smoke_images.py", "scan_images.sh", "check_trivyignore.py", "caddy validate"):
+            self.assertIn(command, commands)
 
     def test_the_weekly_scan_runs_the_same_steps_as_the_pull_request_one(self):
         ci, weekly = workflow("ci.yml"), workflow("images-weekly.yml")
@@ -305,7 +312,27 @@ class ImageJobTests(unittest.TestCase):
         (job,) = weekly["jobs"].values()
         self.assertNotIn("if", job)
         self.assertNotIn("continue-on-error", job)
-        self.assertEqual(job["steps"], ci["jobs"]["image-scan"]["steps"])
+        start_up_only = ("smoke_images.py", "caddy validate")
+        expected = [s for s in self.steps() if not any(word in s.get("run", "") for word in start_up_only)]
+        self.assertEqual(job["steps"], expected)
+
+
+class DevStackScanTests(unittest.TestCase):
+    def test_it_runs_when_the_images_or_the_scan_change_and_once_a_day(self):
+        triggers = workflow("images-dev-stack.yml")[True]
+        self.assertRegex(triggers["schedule"][0]["cron"], r"^\d+ \d+ \* \* \*$")
+        for event in ("pull_request", "push"):
+            paths = triggers[event]["paths"]
+            self.assertIn("infra/docker/docker-compose.yml", paths)
+            self.assertIn(".github/workflows/images-dev-stack.yml", paths)
+            for path in paths:
+                with self.subTest(path=path):
+                    self.assertTrue(list(ROOT.glob(path)), "the filter names a file that does not exist")
+
+    def test_it_uses_the_same_scanner_as_ci(self):
+        ci, dev = workflow("ci.yml"), workflow("images-dev-stack.yml")
+        for name in ("TRIVY_VERSION", "TRIVY_SHA256"):
+            self.assertEqual(dev["env"][name], ci["env"][name])
 
 
 def all_steps() -> list[tuple[str, str, dict]]:
@@ -344,7 +371,7 @@ class ToolDownloadTests(unittest.TestCase):
         self.assertGreaterEqual(fetches, 8)
 
     def test_the_matrix_scans_find_trivy_already_cached(self):
-        jobs = workflow("ci.yml")["jobs"]
+        jobs = workflow("images-dev-stack.yml")["jobs"]
         self.assertIn("compose-images", [jobs["image-scan-dev-stack"]["needs"]])
         self.assertIn("./.github/actions/fetch-tool", [s.get("uses") for s in jobs["compose-images"]["steps"]])
 

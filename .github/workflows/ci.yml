@@ -35,7 +35,6 @@ jobs:
     timeout-minutes: 5
     outputs:
       code: ${{ steps.decide.outputs.code }}
-      docker: ${{ steps.decide.outputs.docker }}
       deps: ${{ steps.decide.outputs.deps }}
       helm: ${{ steps.decide.outputs.helm }}
     steps:
@@ -113,31 +112,6 @@ jobs:
       - name: Check migration drafts are empty on main
         if: github.event_name == 'push'
         run: python3 scripts/check_migration_drafts.py --require-empty
-
-  edge-config:
-    name: edge-config
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    env:
-      # Same pinned image as infra/render/auth-edge/Dockerfile (tag + manifest-list digest).
-      CADDY_IMAGE: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      # The Caddyfiles read these placeholders at load time; the values are dummies.
-      - name: Validate edge Caddyfile
-        run: |
-          docker run --rm \
-            -e PORT=10000 -e API_UPSTREAM=api.invalid:3000 -e KEYCLOAK_ORIGIN=https://auth.invalid \
-            -v "${PWD}/infra/edge/Caddyfile:/etc/caddy/Caddyfile:ro" \
-            "${CADDY_IMAGE}" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
-      - name: Validate auth-edge Caddyfile
-        run: |
-          docker run --rm \
-            -e PORT=10000 -e KEYCLOAK_UPSTREAM=keycloak.invalid:8080 \
-            -v "${PWD}/infra/edge/Caddyfile.auth:/etc/caddy/Caddyfile:ro" \
-            "${CADDY_IMAGE}" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 
   secret-scan:
     name: secret-scan
@@ -458,36 +432,17 @@ jobs:
 
   # The images we ship (apps/*, infra/render/*), built once from a clean checkout and
   # then started the way a deployment starts them. Fails closed like the code jobs.
+  # Threat model T-34. One build serves the start-up check and the scan; the later steps run
+  # whenever the build succeeded, so that one failure does not hide another.
   images:
     name: images
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code != 'false') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c # v4.2.0
-      - name: Build the images
-        uses: docker/bake-action@d3418bd7d0e9324001bca92fa8ba175ea7e6dc9b # v7.3.0
-        with:
-          source: . # build this checkout, not a Git URL
-          files: scripts/ci/docker-bake.hcl
-          load: true
-        env:
-          GHA_CACHE: ${{ github.event_name == 'push' && 'write' || 'read' }}
-      - name: Start the images and check them
-        run: python3 scripts/ci/smoke_images.py
-
-  # Threat model T-34. Separate from `images` so that a failed smoke test does not
-  # hide the findings, and the other way round.
-  image-scan:
-    name: image-scan
-    needs: changes
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code != 'false') }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    env:
+      # Same pinned image as infra/render/auth-edge/Dockerfile (tag + manifest-list digest).
+      CADDY_IMAGE: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -497,18 +452,39 @@ jobs:
           python-version: "3.13"
       - name: Install Python dev dependencies (hash-pinned)
         run: python3 -m pip install --require-hashes -r requirements-dev.txt
-      - name: Check the image-scan exceptions
-        run: python3 scripts/ci/check_trivyignore.py
       - uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c # v4.2.0
       - name: Build the images
+        id: build
         uses: docker/bake-action@d3418bd7d0e9324001bca92fa8ba175ea7e6dc9b # v7.3.0
         with:
           source: .
           files: scripts/ci/docker-bake.hcl
           load: true
         env:
-          GHA_CACHE: read # the `images` job writes the cache
+          GHA_CACHE: ${{ github.event_name == 'push' && 'write' || 'read' }}
+      - name: Start the images and check them
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: python3 scripts/ci/smoke_images.py
+      # The Caddyfiles read these placeholders at load time; the values are dummies.
+      - name: Validate edge Caddyfile
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          docker run --rm \
+            -e PORT=10000 -e API_UPSTREAM=api.invalid:3000 -e KEYCLOAK_ORIGIN=https://auth.invalid \
+            -v "${PWD}/infra/edge/Caddyfile:/etc/caddy/Caddyfile:ro" \
+            "${CADDY_IMAGE}" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+      - name: Validate auth-edge Caddyfile
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          docker run --rm \
+            -e PORT=10000 -e KEYCLOAK_UPSTREAM=keycloak.invalid:8080 \
+            -v "${PWD}/infra/edge/Caddyfile.auth:/etc/caddy/Caddyfile:ro" \
+            "${CADDY_IMAGE}" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+      - name: Check the image-scan exceptions
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: python3 scripts/ci/check_trivyignore.py
       - name: Fetch Trivy
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         id: fetch-trivy
         uses: ./.github/actions/fetch-tool
         with:
@@ -517,6 +493,7 @@ jobs:
           url: ${{ format('https://github.com/aquasecurity/trivy/releases/download/v{0}/trivy_{0}_Linux-64bit.tar.gz', env.TRIVY_VERSION) }}
           sha256: ${{ env.TRIVY_SHA256 }}
       - name: Install Trivy
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         env:
           ARCHIVE: ${{ steps.fetch-trivy.outputs.path }}
         run: |
@@ -524,6 +501,7 @@ jobs:
           mkdir "${RUNNER_TEMP}/trivy"
           tar -xzf "${ARCHIVE}" -C "${RUNNER_TEMP}/trivy" trivy
       - name: Scan (fail on fixable HIGH and CRITICAL)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: TRIVY_BIN="${RUNNER_TEMP}/trivy/trivy" scripts/ci/scan_images.sh pm-api:ci pm-web:ci pm-auth-edge:ci pm-keycloak:ci
 
   sbom:
@@ -565,125 +543,3 @@ jobs:
           path: ${{ runner.temp }}/sbom.cdx.json
           retention-days: 30
           if-no-files-found: error
-
-  # INFORMATIONAL, and must never be a required check. These six images are
-  # third-party, dev-only and never shipped. Their findings clear only when the
-  # upstream maintainers rebuild, and they change daily, so a blocking gate
-  # would flap red and teach people to ignore red. Results go to code scanning
-  # (Security tab) and the job summary. The blocking `image-scan` job covers
-  # the images we build ourselves (see docs/development.md).
-  compose-images:
-    name: compose-images
-    needs: changes
-    # Fail closed: run unless `changes` succeeded AND said docker is 'false'. An empty or unknown output also runs the job.
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.docker != 'false') }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      matrix: ${{ steps.list.outputs.matrix }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      # The list comes from the compose file, so a new service is scanned
-      # without touching this workflow. An empty list fails instead of passing.
-      - name: List compose images
-        id: list
-        env:
-          COMPOSE_FILE: infra/docker/docker-compose.yml
-        run: |
-          set -euo pipefail
-          matrix="$(docker compose -f "${COMPOSE_FILE}" config --images | sort -u \
-            | jq -R -s -c 'split("\n") | map(select(length > 0)) | map({image: ., name: (sub("[@:].*$"; "") | gsub("[/.]"; "-"))})')"
-          if [ "$(jq 'length' <<<"${matrix}")" -eq 0 ]; then
-            echo "::error::No images found in ${COMPOSE_FILE}; refusing to pass an empty scan."
-            exit 1
-          fi
-          echo "matrix=${matrix}" >> "${GITHUB_OUTPUT}"
-      # The scan jobs below start together. Fetching here first fills the cache once.
-      - name: Fetch Trivy
-        id: fetch-trivy
-        uses: ./.github/actions/fetch-tool
-        with:
-          name: trivy
-          version: ${{ env.TRIVY_VERSION }}
-          url: ${{ format('https://github.com/aquasecurity/trivy/releases/download/v{0}/trivy_{0}_Linux-64bit.tar.gz', env.TRIVY_VERSION) }}
-          sha256: ${{ env.TRIVY_SHA256 }}
-
-  image-scan-dev-stack:
-    name: image-scan-dev-stack
-    needs: compose-images
-    # compose-images is itself gated (fail closed); scan only when it succeeded.
-    if: ${{ !cancelled() && needs.compose-images.result == 'success' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    permissions:
-      contents: read
-      security-events: write # upload SARIF results to code scanning
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.compose-images.outputs.matrix) }}
-    env:
-      IMAGE: ${{ matrix.image }}
-      IMAGE_NAME: ${{ matrix.name }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Fetch Trivy
-        id: fetch-trivy
-        uses: ./.github/actions/fetch-tool
-        with:
-          name: trivy
-          version: ${{ env.TRIVY_VERSION }}
-          url: ${{ format('https://github.com/aquasecurity/trivy/releases/download/v{0}/trivy_{0}_Linux-64bit.tar.gz', env.TRIVY_VERSION) }}
-          sha256: ${{ env.TRIVY_SHA256 }}
-      - name: Install Trivy
-        env:
-          ARCHIVE: ${{ steps.fetch-trivy.outputs.path }}
-        run: |
-          set -euo pipefail
-          mkdir "${RUNNER_TEMP}/trivy"
-          tar -xzf "${ARCHIVE}" -C "${RUNNER_TEMP}/trivy" trivy
-      # exit-code 0: findings never fail this job. A pull or scan error still
-      # does (a failed scan must not look like a clean one).
-      - name: Scan image (fixable HIGH and CRITICAL, informational)
-        run: |
-          set -euo pipefail
-          "${RUNNER_TEMP}/trivy/trivy" image --no-progress \
-            --severity HIGH,CRITICAL --ignore-unfixed --exit-code 0 \
-            --format json --output "${RUNNER_TEMP}/result.json" "${IMAGE}"
-          "${RUNNER_TEMP}/trivy/trivy" convert --format sarif \
-            --output "${RUNNER_TEMP}/result.sarif" "${RUNNER_TEMP}/result.json"
-      - name: Summarise
-        env:
-          ALERTS_URL: ${{ github.server_url }}/${{ github.repository }}/security/code-scanning?query=is%3Aopen+tool%3ATrivy
-        run: |
-          set -euo pipefail
-          python3 - <<'PY' >> "${GITHUB_STEP_SUMMARY}"
-          import json, os
-          from collections import Counter
-          with open(os.environ["RUNNER_TEMP"] + "/result.json", encoding="utf-8") as handle:
-              report = json.load(handle)
-          counts = Counter(
-              vuln["Severity"]
-              for result in report.get("Results") or []
-              for vuln in result.get("Vulnerabilities") or []
-          )
-          print("| Image | CRITICAL | HIGH | Alerts |")
-          print("| --- | --- | --- | --- |")
-          print(f"| `{os.environ['IMAGE']}` | {counts['CRITICAL']} | {counts['HIGH']} | [code scanning]({os.environ['ALERTS_URL']}) |")
-          PY
-      # Fork PRs and Dependabot-triggered runs get a read-only GITHUB_TOKEN
-      # (GitHub docs: "Troubleshooting Dependabot on GitHub Actions"), so they
-      # cannot upload. The summary above still runs for them.
-      - name: Upload SARIF to code scanning
-        if: >-
-          github.actor != 'dependabot[bot]' &&
-          (github.event_name != 'pull_request' ||
-          github.event.pull_request.head.repo.full_name == github.repository)
-        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
-        with:
-          sarif_file: ${{ runner.temp }}/result.sarif
-          category: trivy-dev-stack/${{ matrix.name }}

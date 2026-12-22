@@ -28,31 +28,10 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Same classifier as ci.yml: docs-only PRs skip CodeQL, and it fails closed
-  # (if this job does not succeed, `codeql` runs). Push and schedule run it always.
-  changes:
-    name: changes
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      code: ${{ steps.decide.outputs.code }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0 # the diff needs the base commit
-          persist-credentials: false
-      - name: Classify changed files
-        id: decide
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: python3 scripts/ci_changes.py
-
-  # The job ID is stable on purpose: it can become a required status check.
+  # The job ID is stable on purpose: it can become a required status check. Docs-only pull
+  # requests are filtered by the trigger above; push and schedule always run.
   codeql:
     name: codeql
-    needs: changes
-    # Fail closed: run unless `changes` succeeded AND said code is 'false'. An empty or unknown output also runs the job.
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code != 'false') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -71,19 +50,8 @@ jobs:
           build-mode: none
           queries: security-extended
       # Dependabot-triggered runs get a read-only token, so skip the upload
-      # there (analysis still runs). The default per-language categories
-      # (/language:<name>) apply because no `category` is set.
-      - id: analyze
-        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+      # there (analysis still runs). No `category` is set: do not add or change one
+      # casually, because results left under the old name make every pull request neutral.
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           upload: ${{ github.actor == 'dependabot[bot]' && 'never' || 'always' }}
-      # Code scanning compares results by category. A PR is reported as "neutral" when the
-      # default branch has a category that the PR did not upload, so print what was produced.
-      - name: Show the result categories
-        env:
-          SARIF_DIR: ${{ steps.analyze.outputs.sarif-output }}
-        run: |
-          set -euo pipefail
-          for file in "${SARIF_DIR}"/*.sarif; do
-            jq -r --arg file "${file##*/}" '.runs[] | "\($file): category=\(.automationDetails.id // "(none)")"' "${file}"
-          done
