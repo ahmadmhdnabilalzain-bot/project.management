@@ -124,9 +124,14 @@ describe('route authorisation', () => {
  * appears here, after checking that its family in `stage-gate.ts` is right, or needs no gate.
  */
 const STAGE_GATED_ROUTES: readonly string[] = [
+  // Blockers are site records.
+  'BlockerController.raise',
   // Progress is a site record: from construction, or from early works.
   'ProgressController.record',
   'ProgressController.verify',
+  // Its permission (`dsr:edit`) is gated, but it writes typed weather only, which the gate exempts
+  // by record type. `site-weather-entries.integration.test.ts` writes at `appointment`.
+  'SiteController.putEntry',
 ];
 
 describe('the stage gate over the routes', () => {

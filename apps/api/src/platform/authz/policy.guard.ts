@@ -12,6 +12,7 @@ import {
   type DecideOptions,
   type Decision,
   decideOwnData,
+  isExemptFromStageGate,
   isStageGated,
   type OwnDataPermission,
   type Permission,
@@ -200,9 +201,9 @@ export class PolicyGuard implements CanActivate {
   private async assertStageAllows(
     principal: RequestPrincipal,
     permission: Permission,
-    { projectId }: ResourceContext,
+    { projectId, resourceType }: ResourceContext,
   ): Promise<void> {
-    if (!isStageGated(permission)) {
+    if (!isStageGated(permission) || isExemptFromStageGate(permission, resourceType)) {
       return;
     }
     if (projectId === undefined || this.stages === undefined) {

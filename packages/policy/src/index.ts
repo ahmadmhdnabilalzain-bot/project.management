@@ -41,6 +41,7 @@ export { requiresParentWriteAction } from './parent-rule.js';
 export { validateAssignment } from './validate.js';
 export type { AbacCode, PermissionCondition, RoleDefinition, RoleParty } from './types.js';
 export {
+  isExemptFromStageGate,
   isStageGated,
   PROJECT_STAGES,
   type ProjectStage,

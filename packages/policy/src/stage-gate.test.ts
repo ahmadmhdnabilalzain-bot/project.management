@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { PERMISSIONS, type Permission } from './generated/catalogue.js';
 import {
+  isExemptFromStageGate,
   isStageGated,
   PROJECT_STAGES,
   type ProjectStage,
@@ -103,5 +104,21 @@ describe('the stage matrix', () => {
 
   it('closes a gated write when the stage is not one of the six', () => {
     expect(stageAllows('dsr:create', 'mobilisation' as ProjectStage)).toBe(false);
+  });
+});
+
+describe('record types the stage never refuses (tender design section 2.2)', () => {
+  it('lets typed weather through although it is written under the daily report permission', () => {
+    expect(isStageGated('dsr:edit')).toBe(true);
+    expect(isExemptFromStageGate('dsr:edit', 'weather_entry')).toBe(true);
+  });
+
+  it('keeps the daily report itself, and a record with no type, gated', () => {
+    expect(isExemptFromStageGate('dsr:edit')).toBe(false);
+    expect(isExemptFromStageGate('dsr:edit', 'dsr')).toBe(false);
+  });
+
+  it('exempts the listed permission only', () => {
+    expect(isExemptFromStageGate('dsr:create', 'weather_entry')).toBe(false);
   });
 });
