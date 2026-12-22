@@ -2,7 +2,12 @@ import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { AuditWriter } from '../audit/audit-writer.js';
 import type { TenantTransaction } from '../database/tenant-transaction.js';
-import { GRANT_ROLES, GRT_RECORD_TYPE_PATTERN, type GrantRole } from './grant-roles.js';
+import {
+  GRANT_ROLES,
+  GRT_RECORD_TYPE_PATTERN,
+  type GrantRole,
+  type SystemWriter,
+} from './grant-roles.js';
 import {
   RECORD_GRANT_REASONS,
   RecordGrantError,
@@ -22,9 +27,15 @@ const grantInputSchema = z.object({
   grantRole: z.enum(GRANT_ROLES),
 });
 const revokeInputSchema = grantInputSchema.omit({ grantRole: true });
+const stepGrantInputSchema = z.object({
+  stepId: z.uuid(),
+  recordType: z.string().regex(GRT_RECORD_TYPE_PATTERN),
+  recordId: z.uuid(),
+});
 
 export type GrantRecordAccessInput = z.input<typeof grantInputSchema>;
 export type RevokeRecordAccessInput = z.input<typeof revokeInputSchema>;
+export type OpenStepGrantInput = z.input<typeof stepGrantInputSchema>;
 
 /** The user who acts. The organisation the user acts for comes from the transaction's scope. */
 export interface GrantActor {
@@ -77,6 +88,42 @@ export class RecordGrantService {
     return { ...parsed, changed };
   }
 
+  /**
+   * Shows a record under review to the company of an approval step that is open, as `reviewer`.
+   * The database decides which company that is and whether this caller may pass the record on: it
+   * must hold the record and be its originator, or a company that decided an earlier stage of this
+   * cycle; for a part, it must hold the record under review too. Call it from the step-opened hook, in the transaction that opened the step. A decision
+   * the timer deems passes `'workflow_timer'` as the actor.
+   */
+  async grantToOpenStep(
+    transaction: TenantTransaction,
+    actor: GrantActor | SystemWriter,
+    input: OpenStepGrantInput,
+  ): Promise<GrantResult> {
+    const parsed = parse(stepGrantInputSchema, input);
+    const row = await firstRow<{ o_org_id: string; o_changed: boolean }>(
+      transaction,
+      sql`select o_org_id, o_changed from pm_grants.grant_step_reviewer_access(${parsed.stepId}::uuid, ${parsed.recordType}::text, ${parsed.recordId}::uuid)`,
+    );
+    const result = {
+      recordType: parsed.recordType,
+      recordId: parsed.recordId,
+      orgId: row.o_org_id,
+      grantRole: 'reviewer',
+      changed: row.o_changed,
+    } as const;
+    await this.audit.record(transaction, {
+      ...(typeof actor === 'string'
+        ? { actorType: 'system' as const }
+        : { actorType: 'user' as const, actorId: actor.userId }),
+      action: GRANT_AUDIT_ACTIONS.grant,
+      recordType: parsed.recordType,
+      recordId: parsed.recordId,
+      after: { orgId: result.orgId, grantRole: 'reviewer', changed: result.changed },
+    });
+    return result;
+  }
+
   async revoke(
     transaction: TenantTransaction,
     actor: GrantActor,
@@ -113,10 +160,21 @@ async function call(
   transaction: TenantTransaction,
   statement: ReturnType<typeof sql>,
 ): Promise<boolean> {
+  return (await firstRow<{ changed: boolean }>(transaction, statement)).changed;
+}
+
+async function firstRow<Row extends Record<string, unknown>>(
+  transaction: TenantTransaction,
+  statement: ReturnType<typeof sql>,
+): Promise<Row> {
+  let row: Row | undefined;
   try {
-    const result = await transaction.execute<{ changed: boolean }>(statement);
-    return result.rows[0]?.changed === true;
+    row = (await transaction.execute<Row>(statement)).rows[0] as Row | undefined;
   } catch (error) {
     throw toRecordGrantError(error) ?? error;
   }
+  if (row === undefined) {
+    throw new Error('A grant function returned no row.');
+  }
+  return row;
 }

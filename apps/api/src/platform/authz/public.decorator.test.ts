@@ -12,6 +12,7 @@ import { switchesWithOff } from '../../../test/support/module-switches.js';
 import { MODULE_SWITCHES } from '../modules/module-switches.token.js';
 import { PolicyGuard } from './policy.guard.js';
 import { IS_PUBLIC_KEY, Public } from './public.decorator.js';
+import { RequireStepUp } from './step-up.js';
 
 const PUBLIC_CONTROLLERS = [HealthController, OpenApiController];
 /** Handlers of those controllers that must stay behind sign-in. */
@@ -141,5 +142,28 @@ describe('class-level public metadata set by hand', () => {
     } finally {
       await started.close();
     }
+  });
+});
+
+describe('@Public() and @RequireStepUp() together', () => {
+  // The guard lets a public route through before it looks at any level, so the pair is a mistake.
+  const level = { minAcr: 'pm-password', maxAgeSeconds: 300 } as const;
+
+  it.each<[string, MethodDecorator, MethodDecorator]>([
+    ['@Public() written first', Public(), RequireStepUp(level)],
+    ['@Public() written last', RequireStepUp(level), Public()],
+  ])('is refused when the class is defined (%s)', (_order, first, second) => {
+    const define = () => {
+      class Refused {
+        @first
+        @second
+        handler(): boolean {
+          return true;
+        }
+      }
+      return Refused;
+    };
+
+    expect(define).toThrow('@Public and @RequireStepUp');
   });
 });

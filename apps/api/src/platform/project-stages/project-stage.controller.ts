@@ -1,5 +1,6 @@
 import { Body, Controller, Headers, HttpCode, Inject, Param, Req, Res } from '@nestjs/common';
 import { PROBLEM_CODES } from '@pm/contracts';
+import type { Principal } from '@pm/policy';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { getRequestPrincipal, RequirePermission, type ResourceResolver } from '../authz/index.js';
 import { DomainError } from '../errors/domain-error.js';
@@ -19,9 +20,9 @@ import {
   type OpenStageRequest,
   openStageRoute,
   stageProjectParamSchema,
-  type StageResponse,
+  type StageView,
 } from './project-stage.contract.js';
-import { ProjectStageService, type StageCaller } from './project-stage.service.js';
+import { ProjectStageService } from './project-stage.service.js';
 
 const projectPipe = new ZodValidationPipe(stageProjectParamSchema);
 
@@ -33,13 +34,13 @@ const projectResource: ResourceResolver = (request) => {
   return { tenantId: principal.tenantId, projectId, ownerOrgId: principal.orgId };
 };
 
-function callerOf(request: FastifyRequest): StageCaller {
+function callerOf(request: FastifyRequest): Principal {
   const principal = getRequestPrincipal(request);
   if (principal === undefined) {
     // The guard answers 401 first; this only protects against a route wired without it.
     throw new DomainError(PROBLEM_CODES.unauthorized, 401, 'Authentication is required.');
   }
-  return { tenantId: principal.tenantId, userId: principal.userId };
+  return principal;
 }
 
 function requiredKey(header: string | undefined): string {
@@ -66,8 +67,8 @@ export class ProjectStageController {
   get(
     @Req() request: FastifyRequest,
     @Param('projectId', projectPipe) projectId: string,
-  ): Promise<StageResponse> {
-    return this.service.get(callerOf(request).tenantId, projectId);
+  ): Promise<StageView> {
+    return this.service.get(callerOf(request), projectId);
   }
 
   @Route(openStageRoute)

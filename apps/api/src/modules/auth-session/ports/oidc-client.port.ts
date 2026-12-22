@@ -8,6 +8,8 @@ export interface IdentityClaims {
   readonly sub: string;
   readonly sid: string | null;
   readonly acr: string;
+  /** How the user authenticated; empty when the provider sends none. */
+  readonly amr: readonly string[];
   /** Seconds since the epoch; 0 (stale) when the provider omits `auth_time`. */
   readonly authTimeSeconds: number;
 }
@@ -76,6 +78,8 @@ export interface OidcClient {
     readonly nonce: string;
     readonly codeChallenge: string;
     readonly redirectUri: string;
+    /** Step-up: authenticate again, at this level, whatever the provider still remembers. */
+    readonly reauthenticate?: { readonly acr: string } | undefined;
   }): string;
   /** One attempt, explicit timeout, no retry: authorization codes are single use. */
   exchangeCode(input: {

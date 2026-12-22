@@ -62,9 +62,10 @@ export const projectStageTransitions = pgTable(
     ),
     // The legal moves. Only `tender` to `design` goes back, and only as a reopening. An opening
     // leaves `appointment` for any stage; nothing returns there, so it can only be the first move.
+    // It may also leave `design` forward, where the move trigger allows it only straight after G1.
     check(
       'project_stage_transitions_move_legal',
-      sql`(${table.fromStage}, ${table.toStage}, ${table.reasonCode}) in (('appointment', 'design', 'guard_met'), ('design', 'tender', 'guard_met'), ('tender', 'award', 'guard_met'), ('award', 'construction', 'guard_met'), ('construction', 'handover', 'guard_met'), ('tender', 'design', 'reopened')) or (${table.fromStage} = 'appointment' and ${table.toStage} <> 'appointment' and ${table.reasonCode} = 'opening')`,
+      sql`(${table.fromStage}, ${table.toStage}, ${table.reasonCode}) in (('appointment', 'design', 'guard_met'), ('design', 'tender', 'guard_met'), ('tender', 'award', 'guard_met'), ('award', 'construction', 'guard_met'), ('construction', 'handover', 'guard_met'), ('tender', 'design', 'reopened')) or (${table.fromStage} = 'appointment' and ${table.toStage} <> 'appointment' and ${table.reasonCode} = 'opening') or (${table.fromStage} = 'design' and ${table.toStage} in ('tender', 'award', 'construction', 'handover') and ${table.reasonCode} = 'opening')`,
     ),
     check(
       'project_stage_transitions_reason_required',
