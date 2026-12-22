@@ -128,6 +128,24 @@ describe('the project picker', () => {
   });
 });
 
+describe('the project code', () => {
+  it('comes with the list and the detail, and is null for a project without one', async () => {
+    await run(`update projects set code = 'TWR1' where id = $1`, [TOWER]);
+    const person = await people.seat(TOWER);
+    await people.alsoSeat(person, MALL);
+    const browser = await signedIn(person);
+
+    const projects = await projectsOf(browser);
+    const detail = await browser.request('GET', `/api/auth/projects/${TOWER}`);
+
+    expect(projects.map((project) => [project.name, project.code])).toEqual([
+      ['Mall', null],
+      ['Tower', 'TWR1'],
+    ]);
+    expect(projectDetailSchema.parse(detail.json()).code).toBe('TWR1');
+  });
+});
+
 describe('one project', () => {
   it('lists the permissions of the seat', async () => {
     const browser = await signedIn(await people.seat(TOWER));
