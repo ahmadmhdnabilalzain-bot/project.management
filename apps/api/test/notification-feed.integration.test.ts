@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import {
   createNotificationTypeRegistry,
   defineNotificationType,
@@ -66,16 +67,17 @@ const port =
     );
   };
 
-const amountType = defineNotificationType({
+const namedStepType = defineNotificationType({
   ...workflowStepAssigned,
   typeKey: 'workflow.step_named',
+  params: { stepKey: z.enum(['review']) },
   messages: { en: { title: 'Step {stepKey} is yours' }, ar: { title: 'الخطوة {stepKey} لك' } },
 });
 
 const feed = () =>
   new NotificationFeed({
     database,
-    types: createNotificationTypeRegistry([workflowStepAssigned, amountType]),
+    types: createNotificationTypeRegistry([workflowStepAssigned, namedStepType]),
     describers: new Map([
       ['submittal', port('submittal')],
       ['rfi', port('rfi')],
@@ -91,7 +93,7 @@ async function seed(
   const { rows } = await postgres.adminPool.query<{ id: string; seq: string }>(
     `insert into notification (tenant_id, owner_org_id, recipient_user_id, event_id, type_key,
        class, urgency, record_type, record_id, params, reasons, group_key)
-     values ($1, $2, $3, $4, $5, 'assignment', 'normal', $6, $7, '{"stepKey":"review"}',
+     values ($1, $2, $3, $4, $5, 'assignment', 'normal', $6, $7, $8,
        '{assignee}', 'g') returning id, seq`,
     [
       TENANT,
@@ -101,6 +103,7 @@ async function seed(
       overrides.typeKey ?? 'workflow.step_assigned',
       overrides.recordType ?? 'submittal',
       recordId,
+      overrides.typeKey === 'workflow.step_named' ? { stepKey: 'review' } : {},
     ],
   );
   return { id: rows[0]?.id ?? '', recordId, seq: Number(rows[0]?.seq) };
@@ -111,7 +114,7 @@ const seedMany = (count: number) =>
     `insert into notification (tenant_id, owner_org_id, recipient_user_id, event_id, type_key,
        class, urgency, record_type, record_id, params, reasons, group_key)
      select $1, $2, $3, gen_random_uuid(), 'workflow.step_assigned', 'assignment', 'normal',
-       'submittal', gen_random_uuid(), '{"stepKey":"review"}', '{assignee}', 'g'
+       'submittal', gen_random_uuid(), '{}', '{assignee}', 'g'
      from generate_series(1, $4)`,
     [TENANT, ORG, USER, count],
   );
