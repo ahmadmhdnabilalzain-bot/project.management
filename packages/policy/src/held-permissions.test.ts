@@ -15,20 +15,16 @@ const favourable = resource({
 const parties = [...PARTY_CLASS_IDS, 'other'] as PartyType[];
 
 describe('heldPermissions', () => {
-  it('lists everything decide can allow, for every role and party class, suspended or not', () => {
+  // One test per role: the full cross product in one test outran the time limit under coverage.
+  it.each(ROLE_IDS)('lists everything decide can allow for %s, suspended or not', (roleId) => {
     const missing: string[] = [];
-    for (const roleId of ROLE_IDS) {
-      for (const party of parties) {
-        for (const suspended of [false, true]) {
-          const who = principal([assignment(roleId)], party, {
-            suspended,
-            hostTenant: true,
-          });
-          const held = new Set(heldPermissions(who, PROJECT));
-          for (const permission of PERMISSIONS) {
-            if (!held.has(permission) && run(who, permission, favourable).effect === 'allow') {
-              missing.push(`${roleId} ${party} ${String(suspended)} ${permission}`);
-            }
+    for (const party of parties) {
+      for (const suspended of [false, true]) {
+        const who = principal([assignment(roleId)], party, { suspended, hostTenant: true });
+        const held = new Set(heldPermissions(who, PROJECT));
+        for (const permission of PERMISSIONS) {
+          if (!held.has(permission) && run(who, permission, favourable).effect === 'allow') {
+            missing.push(`${party} ${String(suspended)} ${permission}`);
           }
         }
       }
@@ -36,18 +32,14 @@ describe('heldPermissions', () => {
     expect(missing).toEqual([]);
   });
 
-  it('lists nothing decide refuses for the role, party or scope', () => {
+  it.each(ROLE_IDS)('lists nothing decide refuses %s for role, party or scope', (roleId) => {
     const excess: string[] = [];
-    for (const roleId of ROLE_IDS) {
-      for (const party of parties) {
-        const who = principal([assignment(roleId)], party);
-        for (const permission of heldPermissions(who, PROJECT)) {
-          const { reason } = run(who, permission, favourable);
-          if (
-            ['NO_GRANT', 'PARTY_CEILING', 'PARTY_ROLE_MISMATCH', 'OUT_OF_SCOPE'].includes(reason)
-          ) {
-            excess.push(`${roleId} ${party} ${permission} ${reason}`);
-          }
+    for (const party of parties) {
+      const who = principal([assignment(roleId)], party);
+      for (const permission of heldPermissions(who, PROJECT)) {
+        const { reason } = run(who, permission, favourable);
+        if (['NO_GRANT', 'PARTY_CEILING', 'PARTY_ROLE_MISMATCH', 'OUT_OF_SCOPE'].includes(reason)) {
+          excess.push(`${party} ${permission} ${reason}`);
         }
       }
     }
