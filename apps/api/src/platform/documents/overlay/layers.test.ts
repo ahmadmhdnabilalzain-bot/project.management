@@ -84,7 +84,11 @@ describe('a drawing with layers', () => {
       .enumerateIndirectObjects()
       .flatMap(([, object]) => (object instanceof PDFDict ? [object] : []))
       .flatMap((dict) => dict.entries().map(([key, value]) => `${String(key)} ${String(value)}`));
-    expect(entries.join('\n')).not.toMatch(/^\/(Usage|Intent|AS|Configs) | \/OCMD$/m);
+    const droppedKey = /^\/(?:Usage|Intent|AS|Configs) /;
+    const membershipType = / \/OCMD$/;
+    expect(entries.filter((entry) => droppedKey.test(entry) || membershipType.test(entry))).toEqual(
+      [],
+    );
   });
 
   it('says that something is hidden when only a combination of layers is', async () => {
