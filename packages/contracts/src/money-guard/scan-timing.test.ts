@@ -71,6 +71,7 @@ describe('running time on hostile input of the maximum length', () => {
       `AED\u1d43 \uff21ED${'\u2a74'.repeat(6_000)}x1`,
     ],
     ['approx with full stops', `AED ${repeatTo('approx.. ')}x1`],
+    ['full stops round site terms', repeatTo('1 approx.......... thousand....... in AED room ')],
     ['many near site terms', repeatTo('1 | AED station in AED room DB/AED/1 AED-01 ')],
   ])('stays within the bound on %s', (_label, text) => {
     const hostile = text.slice(0, MONEY_GUARD_MAX_LENGTH);

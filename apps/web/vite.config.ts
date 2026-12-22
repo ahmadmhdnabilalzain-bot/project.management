@@ -1,13 +1,15 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
+import { clientFolder } from './vite-plugins/client-folder';
 
 /** Dev ports are fixed: the Keycloak dev realm only allows these redirect URIs. */
 const WEB_DEV_PORT = 5173;
 const API_DEV_ORIGIN = 'http://127.0.0.1:3000';
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  // The client folder first: it edits the stylesheet before Tailwind compiles it.
+  plugins: [clientFolder(), react(), tailwindcss()],
   server: {
     host: '127.0.0.1',
     port: WEB_DEV_PORT,
