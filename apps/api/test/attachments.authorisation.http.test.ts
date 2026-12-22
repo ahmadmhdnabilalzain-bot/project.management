@@ -5,32 +5,28 @@ import { getLoggerToken } from 'nestjs-pino';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { configureHttpApp, createFastifyAdapter } from '../src/bootstrap/configure-http-app.js';
-import {
-  AttachmentController,
-  registerAttachmentParent,
-} from '../src/modules/attachments/attachment.controller.js';
-import {
-  AttachmentAccessPolicy,
-  AttachmentCallerResolver,
-  AttachmentRuntime,
-} from '../src/modules/attachments/attachment.ports.js';
+import { AttachableRecordRegistry } from '../src/modules/attachments/attachable-record-registry.js';
+import { AttachmentRuntime } from '../src/modules/attachments/attachment.ports.js';
 import { AttachmentRepository } from '../src/modules/attachments/attachment.repository.js';
+import { AttachmentService } from '../src/modules/attachments/attachment.service.js';
 import type { PrincipalRequest } from '../src/platform/authz/index.js';
 import { Database } from '../src/platform/database/database.js';
 import { InMemoryObjectStorage, ObjectStorage } from '../src/platform/storage/index.js';
 import {
-  callerA1,
   FixedRuntime,
   InMemoryAttachmentRepository,
   RECORD_ID,
-  StubPolicy,
+  ScriptedScanner,
   TENANT_A,
   testConfig,
   USER_1,
 } from './support/attachments-fixtures.js';
+import { VirusScanner } from '../src/modules/attachments/scan/virus-scanner.js';
 
 const OWN_ORG = 'org-subcontractor';
-const PROJECT = 'project-1';
+const PROJECT = 'c1c1c1c1-c1c1-4c1c-8c1c-c1c1c1c1c1c1';
+const BASE = `/api/v1/projects/${PROJECT}/attachments`;
+const HASH = 'a'.repeat(64);
 const BODY = {
   recordType: 'rfi',
   recordId: RECORD_ID,
@@ -55,10 +51,7 @@ const controller: Principal = {
 };
 
 let app: NestFastifyApplication | undefined;
-let unregister: (() => void) | undefined;
 afterEach(async () => {
-  unregister?.();
-  unregister = undefined;
   await app?.close();
   app = undefined;
 });
@@ -70,6 +63,19 @@ async function start(
   const config = testConfig();
   const repository = new InMemoryAttachmentRepository();
   const logger = { info: vi.fn(), debug: vi.fn(), warn: vi.fn(), error: vi.fn() };
+  const registry = new AttachableRecordRegistry();
+  if (parent !== 'unknown-type') {
+    registry.register({
+      recordType: 'rfi',
+      recordClass: 'WSH',
+      parentViewPermission: 'rfi:view',
+      parentWritePermission: parent === 'missing' ? 'rfi:edit' : (parent.write ?? 'rfi:edit'),
+      resolve: () =>
+        parent === 'missing'
+          ? undefined
+          : { tenantId: TENANT_A, projectId: PROJECT, ownerOrgId: parent.ownerOrgId },
+    });
+  }
   const moduleRef = await Test.createTestingModule({ imports: [AppModule.register(config)] })
     .overrideProvider(Database)
     .useValue({})
@@ -77,13 +83,13 @@ async function start(
     .useValue(new InMemoryObjectStorage())
     .overrideProvider(AttachmentRepository)
     .useValue(repository)
-    .overrideProvider(AttachmentAccessPolicy)
-    .useValue(new StubPolicy())
-    .overrideProvider(AttachmentCallerResolver)
-    .useValue({ resolve: () => callerA1 })
+    .overrideProvider(AttachableRecordRegistry)
+    .useValue(registry)
+    .overrideProvider(VirusScanner)
+    .useValue(new ScriptedScanner())
     .overrideProvider(AttachmentRuntime)
     .useValue(new FixedRuntime())
-    .overrideProvider(getLoggerToken(AttachmentController.name))
+    .overrideProvider(getLoggerToken(AttachmentService.name))
     .useValue(logger)
     .compile();
   app = moduleRef.createNestApplication<NestFastifyApplication>(createFastifyAdapter(config));
@@ -97,24 +103,11 @@ async function start(
     });
   await app.init();
   await app.getHttpAdapter().getInstance().ready();
-  if (parent !== 'unknown-type') {
-    unregister = registerAttachmentParent('rfi', () =>
-      Promise.resolve(
-        parent === 'missing'
-          ? undefined
-          : {
-              resource: { tenantId: TENANT_A, projectId: PROJECT, ownerOrgId: parent.ownerOrgId },
-              view: 'rfi:view',
-              write: [parent.write ?? 'rfi:edit'],
-            },
-      ),
-    );
-  }
   return { app, repository, logger };
 }
 
 const create = (running: NestFastifyApplication) =>
-  running.inject({ method: 'POST', url: '/api/v1/attachments', payload: BODY });
+  running.inject({ method: 'POST', url: BASE, payload: BODY });
 
 describe('attachments HTTP API: the parent record decides', () => {
   it('lets a caller attach to and read a parent they can see and write', async () => {
@@ -122,7 +115,7 @@ describe('attachments HTTP API: the parent record decides', () => {
 
     const created = await create(running);
     const { id } = created.json<{ attachment: { id: string } }>().attachment;
-    const read = await running.inject({ method: 'GET', url: `/api/v1/attachments/${id}` });
+    const read = await running.inject({ method: 'GET', url: `${BASE}/${id}` });
 
     expect(created.statusCode).toBe(201);
     expect(read.statusCode).toBe(200);
@@ -138,6 +131,7 @@ describe('attachments HTTP API: the parent record decides', () => {
       {
         id: '00000000-0000-4000-8000-0000000000aa',
         tenantId: TENANT_A,
+        projectId: PROJECT,
         recordType: 'rfi',
         recordId: RECORD_ID,
         uploadedBy: USER_1,
@@ -150,17 +144,18 @@ describe('attachments HTTP API: the parent record decides', () => {
       },
       new Date(0),
     );
-    const base = '/api/v1/attachments/00000000-0000-4000-8000-0000000000aa';
+    const base = `${BASE}/00000000-0000-4000-8000-0000000000aa`;
 
-    const responses = await Promise.all([
+    const [created, ...byPath] = await Promise.all([
       create(running),
       running.inject({ method: 'GET', url: base }),
       running.inject({ method: 'GET', url: `${base}/download` }),
-      running.inject({ method: 'POST', url: `${base}/complete` }),
-      running.inject({ method: 'POST', url: `${base}/mark-clean` }),
+      running.inject({ method: 'POST', url: `${base}/complete`, payload: { sha256: HASH } }),
     ]);
 
-    expect(responses.map((response) => response.statusCode)).toEqual([404, 404, 404, 404, 404]);
+    expect(created.statusCode).toBe(422);
+    expect(created.json<{ code: string }>().code).toBe('REFERENCE_INVALID');
+    expect(byPath.map((response) => response.statusCode)).toEqual([404, 404, 404]);
   });
 
   it('answers 403 to writes and 200 to reads when the caller can only view the parent', async () => {
@@ -175,6 +170,7 @@ describe('attachments HTTP API: the parent record decides', () => {
       {
         id,
         tenantId: TENANT_A,
+        projectId: PROJECT,
         recordType: 'rfi',
         recordId: RECORD_ID,
         uploadedBy: USER_1,
@@ -183,32 +179,27 @@ describe('attachments HTTP API: the parent record decides', () => {
         sizeBytes: 1,
         status: 'pending_upload',
         // A real key shape: a row may only name a key of its own tenant.
-        storageKey: `pending/${TENANT_A}/${id}`,
+        storageKey: `pending/${TENANT_A}/${PROJECT}/${id}`,
         createdAt: new Date(0),
       },
       new Date(0),
     );
-    const base = `/api/v1/attachments/${id}`;
+    const base = `${BASE}/${id}`;
 
     const writes = await Promise.all([
       create(running),
-      running.inject({
-        method: 'POST',
-        url: `${base}/complete`,
-        payload: { sha256: 'a'.repeat(64) },
-      }),
-      running.inject({ method: 'POST', url: `${base}/mark-clean` }),
+      running.inject({ method: 'POST', url: `${base}/complete`, payload: { sha256: HASH } }),
     ]);
     const read = await running.inject({ method: 'GET', url: base });
 
-    expect(writes.map((response) => response.statusCode)).toEqual([403, 403, 403]);
+    expect(writes.map((response) => response.statusCode)).toEqual([403, 403]);
     expect(read.statusCode).toBe(200);
     expect(logger.info).toHaveBeenCalledWith(
       {
         principalId: USER_1,
         permission: 'attachment:add',
         resourceType: 'attachment',
-        resourceId: undefined,
+        resourceId: RECORD_ID,
         effect: 'deny',
         visibility: 'visible',
         reason: 'NO_GRANT',

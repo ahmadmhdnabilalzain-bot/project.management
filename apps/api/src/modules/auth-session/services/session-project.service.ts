@@ -66,6 +66,7 @@ export class SessionProjectService implements ProfileReader {
       .map((seat) => ({
         projectId: seat.projectId,
         name: seat.projectName,
+        code: seat.projectCode,
         partyType: seat.partyType,
         suspended: seat.participantStatus === 'suspended',
       }));
@@ -82,14 +83,15 @@ export class SessionProjectService implements ProfileReader {
     if (tenantId === null || userId === null || !id.success) throw notFound();
     const { value } = await this.asLiveUser(session, caller, async (tx) => ({
       seat: await this.deps.participations.loadParticipation(tx, tenantId, userId, id.data),
-      name: await this.deps.participations.findProjectName(tx, id.data),
+      label: await this.deps.participations.findProjectLabel(tx, id.data),
     }));
-    const { seat, name } = value;
+    const { seat, label } = value;
     const principal = seat === null ? null : principalFor(seat)?.principal;
-    if (seat === null || principal == null || name === null) throw notFound();
+    if (seat === null || principal == null || label === null) throw notFound();
     return {
       projectId: id.data,
-      name,
+      name: label.name,
+      code: label.code,
       partyType: seat.partyType,
       suspended: principal.suspended === true,
       organisationId: principal.orgId,

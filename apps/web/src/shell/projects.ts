@@ -1,3 +1,8 @@
+import type { SessionProject } from '@pm/contracts';
+import { useProjectDetailQuery, useProjectListQuery } from '../api/projects';
+import { useSignedInUser } from '../features/auth/session-context';
+import { useProjectId } from './use-project-id';
+
 export interface Project {
   readonly id: string;
   readonly name: string;
@@ -13,12 +18,26 @@ export interface ProjectsResult {
   readonly error?: unknown;
 }
 
-const NO_PROJECTS: ProjectsResult = { projects: [], isLoading: false };
+function toProject({ projectId, name, code }: SessionProject): Project {
+  return { id: projectId, name, ...(code ? { code } : {}) };
+}
+
+/** The projects of the signed-in person, as the shell reads them. */
+export function useProjects(): ProjectsResult {
+  const user = useSignedInUser();
+  const query = useProjectListQuery(user);
+  return {
+    projects: (query.data ?? []).map(toProject),
+    isLoading: query.isPending,
+    ...(query.error ? { error: query.error } : {}),
+  };
+}
 
 /**
- * The port the shell reads projects through. The projects module (spec 01) is not built
- * yet, so this returns an empty list; that module replaces this body and nothing else changes.
+ * The project the address names, once the server has said so. It may belong to another of the
+ * person's companies than the chosen one (a followed link), and the frame must then name that one.
  */
-export function useProjects(): ProjectsResult {
-  return NO_PROJECTS;
+export function useShownProject() {
+  const user = useSignedInUser();
+  return useProjectDetailQuery(user, useProjectId()).data;
 }

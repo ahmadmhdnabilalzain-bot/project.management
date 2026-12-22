@@ -1,47 +1,12 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api/errors';
-import { fakeAuth, renderApp } from '../test/render-app';
+import { renderApp } from '../test/render-app';
 import { render } from '@testing-library/react';
 import { RouteErrorPage } from './route-error-page';
 import { createI18n } from '../i18n';
 import { I18nextProvider } from 'react-i18next';
-
-describe('authentication gate', () => {
-  it('sends_an_anonymous_visitor_to_sign_in_and_remembers_where_they_were_going', async () => {
-    const auth = fakeAuth({ isAuthenticated: false });
-
-    await renderApp({ auth, path: '/status' });
-
-    await waitFor(() => {
-      expect(auth.signinRedirect).toHaveBeenCalledTimes(1);
-    });
-    expect(auth.signinRedirect).toHaveBeenCalledWith({ state: { returnTo: '/status' } });
-    expect(screen.getByRole('status')).toHaveTextContent('Redirecting to sign in…');
-    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
-  });
-
-  it('shows_the_shell_and_the_users_name_once_signed_in', async () => {
-    await renderApp({ auth: fakeAuth({ name: 'Layla Hassan' }) });
-
-    expect(await screen.findByRole('heading', { level: 1, name: 'My work' })).toBeInTheDocument();
-    expect(screen.getByText('Welcome, Layla Hassan')).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: /Account menu for Layla Hassan/ }),
-    ).toBeInTheDocument();
-  });
-
-  it('shows_a_sign_in_error_with_a_retry_that_signs_in_again', async () => {
-    const auth = fakeAuth({ isAuthenticated: false, error: new Error('network down') });
-    await renderApp({ auth });
-
-    expect(await screen.findByText('Sign-in failed')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Sign in again' }));
-
-    expect(auth.signinRedirect).toHaveBeenCalledWith({ state: { returnTo: '/' } });
-  });
-});
 
 describe('routing', () => {
   it('renders_the_not_found_page_inside_the_shell_for_an_unknown_path', async () => {
@@ -63,7 +28,8 @@ describe('routing', () => {
       'aria-current',
       'page',
     );
-    expect(screen.getByRole('link', { name: 'System status' })).not.toHaveAttribute('aria-current');
+    // Not project work: only an administrator of the installation sees it.
+    expect(screen.queryByRole('link', { name: 'System status' })).not.toBeInTheDocument();
   });
 });
 

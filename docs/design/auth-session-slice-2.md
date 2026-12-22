@@ -154,3 +154,22 @@ Blocking P-WEB2:
 - **2b**, for the picker, the display name (`use-session.ts`), the portal and the permissions (the web shell denies all until it has them).
 
 Not blocking the swap: 2c (needs one web page later), 2d, 2e, 2f. Step-up screens wait for 2e.
+
+## 7. What the web designs still need from sign-in and the project shell
+
+Compared on `main` after #258: `document-control-web.md`, `people-web.md` and this note against the registered routes. Module routes (registers, work items, staff records) belong to their modules and are not listed.
+
+| Id | Gap | Effect | State |
+| --- | --- | --- | --- |
+| G-1 | `/auth/projects` returned no project code, which the project switcher shows | The switcher cannot show it | Closed: `code`, null for a project without one |
+| G-2 | A route that names no project answers 403 (section 2.1), and no table holds a role outside a project seat | `/v1/compliance/*` and `/v1/organisations/{organisationId}/*` refuse every signed-in person, and the shell has no permissions for app-wide screens | Open, needs a ruling (below) |
+| G-3 | No step-up or recent re-authentication | Submit and stamp cannot meet "fresh within 5 minutes" | Planned as 2e-2, after 2e-1 |
+| G-4 | `/v1/attachments*` names no project, so it answers 403 (section 2.1, "resolver of their own") | No upload or download from the browser | After attachments slice 2 |
+
+**G-2, proposed.** A table `organisation_member_roles` (membership, role key from a closed list of organisation-level roles, tenant row security). A route that names no project resolves the roles of the chosen company's membership; an `organisationId` in the path must be that company. `GET /auth/session` returns the permissions those roles hold. Roles are granted by the operator command (2c-2) and by invitations (2c-1), never by an open route.
+
+Three questions decide it, and none is answered in a design:
+
+1. Which roles may be held at organisation level, and which of them only by the host organisation (`tenant_admin`)?
+2. Which party type narrows such an action? A company has a type per project appointment, and the policy refuses a principal without one.
+3. When is the principal marked as the host tenant? Today none is.

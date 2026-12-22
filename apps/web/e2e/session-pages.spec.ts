@@ -1,0 +1,124 @@
+import { expect, test, type Page } from '@playwright/test';
+import { COMPANY, fakeServer, PROJECT, SECOND_COMPANY, seriousViolations } from './support';
+
+// Every screen this slice adds, at phone and desktop width, in both directions. With
+// SCREENSHOT_DIR set, the same run also writes the pictures used in the pull request.
+
+const widths = [
+  { name: 'phone', width: 390, height: 844 },
+  { name: 'desktop', width: 1440, height: 900 },
+] as const;
+
+const screens: readonly {
+  name: string;
+  open: (page: Page) => Promise<void>;
+}[] = [
+  {
+    name: 'signed-out',
+    open: async (page) => {
+      await fakeServer(page);
+      await page.goto('/signed-out');
+    },
+  },
+  {
+    name: 'login-failed',
+    open: async (page) => {
+      await fakeServer(page);
+      await page.goto('/login-failed?code=IDENTITY_NOT_LINKED');
+    },
+  },
+  {
+    name: 'company-chooser',
+    open: async (page) => {
+      await fakeServer(page, {
+        signedIn: true,
+        organisationId: null,
+        companies: [COMPANY, SECOND_COMPANY],
+      });
+      await page.goto('/');
+    },
+  },
+  {
+    name: 'project',
+    open: async (page) => {
+      await fakeServer(page, { signedIn: true });
+      await page.goto(`/projects/${PROJECT.projectId}`);
+    },
+  },
+  {
+    name: 'account-menu',
+    open: async (page) => {
+      await fakeServer(page, { signedIn: true, companies: [COMPANY, SECOND_COMPANY] });
+      await page.goto(`/projects/${PROJECT.projectId}`);
+      await page.getByRole('button', { name: /Account menu|قائمة الحساب/ }).click();
+    },
+  },
+  {
+    name: 'project-picker',
+    open: async (page) => {
+      await fakeServer(page, { signedIn: true });
+      await page.goto(`/projects/${PROJECT.projectId}`);
+      await page.getByRole('button', { name: /Switch project|تبديل المشروع/ }).click();
+      await expect(page.getByRole('button', { name: new RegExp(PROJECT.code) })).toBeVisible();
+    },
+  },
+];
+
+/**
+ * Controls cut off at a side. Scroll width alone misses this in right-to-left and for open panels.
+ * The navigation row scrolls on purpose, so it is left out.
+ */
+async function outsideTheViewport(page: Page): Promise<string[]> {
+  return page.evaluate(() =>
+    [...document.querySelectorAll('button, a, h1, p')]
+      .filter((element) => !element.closest('nav') && element.getClientRects().length > 0)
+      .filter((element) => {
+        const box = element.getBoundingClientRect();
+        // 1px wide: visually hidden text such as the skip link.
+        return box.width > 1 && (box.left < -0.5 || box.right > window.innerWidth + 0.5);
+      })
+      .map((element) => element.textContent.trim()),
+  );
+}
+
+const shots = process.env['SCREENSHOT_DIR'];
+
+const looks = (['en', 'ar'] as const).flatMap((language) =>
+  (['light', 'dark'] as const).map((scheme) => ({ language, scheme })),
+);
+
+for (const { language, scheme } of looks) {
+  for (const size of widths) {
+    test.describe(`${language}, ${scheme}, ${size.name}`, () => {
+      test.use({
+        viewport: { width: size.width, height: size.height },
+        locale: language,
+        colorScheme: scheme,
+        deviceScaleFactor: 2,
+      });
+
+      for (const screen of screens) {
+        test(`${screen.name}: accessible and no sideways scroll`, async ({ page }) => {
+          await screen.open(page);
+          await expect(page.locator('html')).toHaveAttribute(
+            'dir',
+            language === 'ar' ? 'rtl' : 'ltr',
+          );
+          await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+
+          expect(await seriousViolations(page)).toEqual([]);
+          const overflow = await page.evaluate(
+            () => document.documentElement.scrollWidth - window.innerWidth,
+          );
+          expect(overflow).toBeLessThanOrEqual(0);
+          expect(await outsideTheViewport(page)).toEqual([]);
+          if (shots) {
+            await page.screenshot({
+              path: `${shots}/${screen.name}-${language}-${scheme}-${size.name}.png`,
+            });
+          }
+        });
+      }
+    });
+  }
+}

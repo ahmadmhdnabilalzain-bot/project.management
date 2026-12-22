@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { LANGUAGE_STORAGE_KEY } from '../i18n/language-preference';
 import type { Language } from '../i18n/resources';
 import { seriousViolations } from '../test/axe';
-import { fakeAuth, renderApp } from '../test/render-app';
+import { renderApp } from '../test/render-app';
 
 describe.each([
   { language: 'en', dir: 'ltr' },
@@ -57,23 +57,19 @@ describe('keyboard and focus', () => {
     await renderApp();
     await screen.findByRole('main');
     const order: string[] = [];
-    for (let i = 0; i < 11; i += 1) {
+    for (let i = 0; i < 6; i += 1) {
       await userEvent.tab();
       const element = document.activeElement;
       order.push(element?.getAttribute('aria-label') ?? element?.textContent.trim() ?? '');
     }
     expect(order).toEqual([
       'Skip to main content',
+      // The menu button of a narrow screen; CSS hides it on a wide one, which jsdom cannot.
+      'Menu',
       'MubinFlow - Project Management',
       'Switch project',
-      'System',
-      'Light',
-      'Dark',
-      'Switch language to العربية',
       'Account menu for Dev User',
       'Collapsible navigation',
-      'Home',
-      'System status',
     ]);
   });
 });
@@ -81,9 +77,8 @@ describe('keyboard and focus', () => {
 describe('language switch', () => {
   it('flips_to_arabic_rtl_updates_the_text_and_persists_the_choice', async () => {
     await renderApp();
-    await userEvent.click(
-      await screen.findByRole('button', { name: /Switch language to العربية/ }),
-    );
+    await userEvent.click(await screen.findByRole('button', { name: /Account menu/ }));
+    await userEvent.click(screen.getByRole('button', { name: /Switch language to العربية/ }));
 
     await waitFor(() => {
       expect(document.documentElement.dir).toBe('rtl');
@@ -95,7 +90,8 @@ describe('language switch', () => {
 
   it('flips_back_to_english_ltr', async () => {
     await renderApp({ language: 'ar' });
-    await userEvent.click(await screen.findByRole('button', { name: /English/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /قائمة الحساب/ }));
+    await userEvent.click(screen.getByRole('button', { name: /English/ }));
 
     await waitFor(() => {
       expect(document.documentElement.dir).toBe('ltr');
@@ -104,10 +100,35 @@ describe('language switch', () => {
   });
 });
 
+describe('phone menu', () => {
+  it('opens_the_same_links_and_closes_on_choosing_one', async () => {
+    await renderApp({ path: '/status' });
+    const button = await screen.findByRole('button', { name: 'Menu' });
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+
+    await userEvent.click(button);
+    const panel = document.getElementById(button.getAttribute('aria-controls') ?? '');
+    if (!panel) throw new Error('The menu button names no open panel.');
+    await userEvent.click(within(panel).getByRole('link', { name: 'Home' }));
+
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+    expect(await screen.findByRole('heading', { level: 1, name: 'My work' })).toBeInTheDocument();
+  });
+});
+
 describe('user menu', () => {
+  it('holds_the_theme_and_language_controls', async () => {
+    await renderApp();
+    await userEvent.click(await screen.findByRole('button', { name: /Account menu/ }));
+
+    expect(screen.getByRole('group', { name: 'Colour theme' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Switch language to/ })).toBeInTheDocument();
+    expect(screen.getByText('Theme')).toBeInTheDocument();
+    expect(screen.getByText('Language')).toBeInTheDocument();
+  });
+
   it('opens_closes_with_escape_returning_focus_and_signs_out', async () => {
-    const auth = fakeAuth();
-    await renderApp({ auth });
+    const { api, assign } = await renderApp();
     const trigger = await screen.findByRole('button', { name: /Account menu for Dev User/ });
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
 
@@ -119,7 +140,10 @@ describe('user menu', () => {
 
     await userEvent.click(trigger);
     await userEvent.click(screen.getByRole('button', { name: 'Sign out' }));
-    expect(auth.signoutRedirect).toHaveBeenCalledTimes(1);
+    await waitFor(() => {
+      expect(assign).toHaveBeenCalledWith('/signed-out');
+    });
+    expect(api.call.mock.calls.map(([route]) => route.operationId)).toContain('logout');
   });
 
   it('closes_when_the_user_clicks_elsewhere', async () => {

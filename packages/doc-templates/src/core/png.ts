@@ -4,7 +4,7 @@
  * stamp that is a signature of nothing.
  */
 import { crc32, inflateSync } from 'node:zlib';
-import { rasterImage } from './image.js';
+import { fits, rasterImage } from './image.js';
 
 const SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
@@ -48,8 +48,11 @@ function rawSize(header: Buffer): number | undefined {
   if (!depths.includes(depth) || compression !== 0 || filter !== 0 || interlace !== 0) {
     return undefined;
   }
-  const lineBytes = Math.ceil((header.readUInt32BE(0) * channels * depth) / 8);
-  return header.readUInt32BE(4) * (1 + lineBytes);
+  const width = header.readUInt32BE(0);
+  const height = header.readUInt32BE(4);
+  // Checked again here: this figure bounds the unpacking, so it never rests on another check.
+  if (!fits(width) || !fits(height)) return undefined;
+  return height * (1 + Math.ceil((width * channels * depth) / 8));
 }
 
 function isWholePng(bytes: Uint8Array): boolean {
