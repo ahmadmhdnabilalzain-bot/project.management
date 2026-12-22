@@ -337,3 +337,36 @@ describe('what a reader of a signature gets', () => {
     }
   });
 });
+
+describe('superseding a signature', () => {
+  const supersede = (who: ActorContext, recordId: string, eventId: string, byEventId: string) =>
+    inScope(harness, who, (tx) =>
+      tx.execute(sql`insert into grt_signature_supersession
+        (id, tenant_id, project_id, signature_event_id, record_type, record_id,
+         superseded_by_event_id)
+        values (${randomUUID()}, ${IDS.tenantA}, ${IDS.projectA1}, ${eventId}, ${RECORD_TYPE},
+          ${recordId}, ${byEventId})`),
+    );
+
+  async function twoSignatures() {
+    const { recordId, eventId: first } = await insertSignature(await newRecord());
+    const { eventId: second } = await insertSignature(recordId, {
+      prev: hex,
+      evidence: 'b'.repeat(64),
+    });
+    return { recordId, first, second };
+  }
+
+  it('is done by the company that signed both', async () => {
+    const { recordId, first, second } = await twoSignatures();
+    await supersede(actor.reviewer, recordId, first, second);
+    expect(await count(actor.reviewer, 'grt_signature_supersession', recordId)).toBe(1);
+  });
+
+  it('is refused to another company that holds the record', async () => {
+    const { recordId, first, second } = await twoSignatures();
+    const other = supersede(actor.author, recordId, first, second);
+    expect(await refusal(other)).toMatch(/row-level security/);
+    expect(await count(actor.reviewer, 'grt_signature_supersession', recordId)).toBe(0);
+  });
+});

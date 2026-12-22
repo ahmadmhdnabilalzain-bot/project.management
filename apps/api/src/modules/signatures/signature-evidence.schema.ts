@@ -74,6 +74,25 @@ const privateTo = (column: AnyPgColumn) =>
     }),
   );
 
+/**
+ * On top of the grant: a company marks only its own signature as replaced, and only by another of
+ * its own (design 6: the same step or role). Holding the record is not enough.
+ */
+const ownSignaturesOnly = (
+  tenant: AnyPgColumn,
+  replaced: AnyPgColumn,
+  replacement: AnyPgColumn,
+) => {
+  const isOwn = (event: AnyPgColumn) =>
+    sql`exists (select 1 from grt_signature_event e where e.tenant_id = ${tenant} and e.id = ${event} and e.signer_org_id = ${currentPartyOrgId})`;
+  return pgPolicy('signature_own_company_insert', {
+    as: 'restrictive',
+    for: 'insert',
+    to: APP_ROLE,
+    withCheck: sql`${isOwn(replaced)} and ${isOwn(replacement)}`,
+  });
+};
+
 const scopeConstraints = (name: string, table: ScopeTable) => [
   primaryKey({ name: `${name}_pk`, columns: [table.tenantId, table.id] }),
   foreignKey({
@@ -273,6 +292,7 @@ export const grtSignatureSupersession = pgTable(
       'grt_signature_supersession_not_itself',
       sql`${table.signatureEventId} <> ${table.supersededByEventId}`,
     ),
+    ownSignaturesOnly(table.tenantId, table.signatureEventId, table.supersededByEventId),
     ...scopeConstraints('grt_signature_supersession', table),
   ],
 ).enableRLS();
