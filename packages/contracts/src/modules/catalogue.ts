@@ -121,6 +121,7 @@ export const PRODUCT_MODULES = {
     ...core('Who works on a project: attendance and staff documents build on it.'),
     resources: ['worker'],
   },
+  signatures: core('Platform: approvals and stamps are sealed with it.'),
   'staff-documents': {
     kind: 'switchable',
     requires: [],

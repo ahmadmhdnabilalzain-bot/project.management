@@ -1158,17 +1158,15 @@ The workflow `.github/workflows/web-e2e.yml` (job `web-e2e`) runs every spec in
 `apps/web/e2e/` on each pull request and each push to `main`. It is not a
 required check yet.
 
-- **What it starts:** Keycloak, from `infra/docker/docker-compose.yml`, which no
-  spec uses any more (the step is due to be removed). Playwright starts the Vite
-  dev server itself.
+- **What it starts:** nothing but the tests. Playwright starts the Vite dev server
+  itself.
 - **Steps:** install from the frozen lockfile, build `@pm/web` and its
-  dependencies, start Keycloak, install Playwright Chromium with system
+  dependencies, install Playwright Chromium with system
   dependencies, then run `playwright test --trace off`.
 - **Security:** `contents: read` only, actions pinned by full commit SHA, no
-  secrets. The realm and user are the dev-only ones from the repository.
+  secrets.
 - **On failure:** the HTML report and screenshots are uploaded as the artifact
-  `web-e2e-report` (kept 7 days), and the last 200 lines of the Keycloak log
-  are printed in the job log. There are no retries, so a flaky test fails the
+  `web-e2e-report` (kept 7 days). There are no retries, so a flaky test fails the
   run and must be fixed. Download the artifact and run
   `pnpm --filter @pm/web exec playwright show-report <folder>`.
 - **Reproduce locally:** `pnpm --filter @pm/web e2e`. Add `CI=1` to get the CI settings (HTML

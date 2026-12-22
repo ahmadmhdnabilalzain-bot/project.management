@@ -174,6 +174,12 @@ export const METRIC_REGISTRY = {
     description: 'Consumer outcomes',
     attributes: ['pm.consumer', 'pm.outcome'],
   },
+  workflow_timers_blocked_total: {
+    kind: 'counter',
+    unit: '{timer}',
+    description: 'Workflow timers whose scope lost sight of the record',
+    attributes: NO_ATTRIBUTES,
+  },
   workflow_timers_parked_total: {
     kind: 'counter',
     unit: '{timer}',

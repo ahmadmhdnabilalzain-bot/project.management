@@ -83,6 +83,7 @@ describe('module switches', () => {
       'openapi',
       'project-structure',
       'roster',
+      'signatures',
       'tenancy',
       'workflow',
     ]);

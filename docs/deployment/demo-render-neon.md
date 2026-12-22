@@ -150,7 +150,7 @@ Before creating anything, check that both public names are free. If either is no
 rename the services consistently in `render.yaml` and use the same names below. After
 creating the services, confirm the real addresses in the Dashboard: if one has a
 suffix, correct the values that contain it (`OIDC_ISSUER_URL`,
-`PUBLIC_ORIGIN`, `KEYCLOAK_ORIGIN`, `KC_HOSTNAME`, `DEMO_WEB_ORIGIN`) and redeploy the services that
+`PUBLIC_ORIGIN`, `KC_HOSTNAME`, `DEMO_WEB_ORIGIN`) and redeploy the services that
 use them.
 
 In the rest of this document:
@@ -432,7 +432,6 @@ Nothing below is stored in the repository.
 
 | Service | Variable | Source |
 | --- | --- | --- |
-| `pm-demo-web` | `KEYCLOAK_ORIGIN` | `AUTH` (no path, no trailing slash) |
 | `pm-demo-api` | `DATABASE_URL` | Step 1, pooled, role `pm_app` |
 | `pm-demo-api` | `DATABASE_MIGRATION_URL` | Step 1, direct, role `pm_migrator` |
 | `pm-demo-api` | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_UPLOAD_ACCESS_KEY_ID`, `S3_UPLOAD_SECRET_ACCESS_KEY` | Step 2, all mandatory |
