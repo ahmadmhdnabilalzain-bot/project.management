@@ -1,0 +1,192 @@
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { RaiseBlocker } from '../src/modules/blockers/blocker.model.js';
+import { may } from '../src/modules/blockers/blocker.visibility.js';
+import {
+  type BlockerFixture,
+  type Company,
+  provisionBlockerFixture,
+  role,
+} from './support/blocker-fixture.js';
+import { PROJECT_A1 } from './support/project-structure-fixture.js';
+
+/** Discipline-limited roles (leader ruling of 2026-12-22, design section 3). */
+let f: BlockerFixture;
+let main: Company;
+let other: Company;
+
+/** `null` is a blocker that concerns every discipline; `activity` has no location. */
+const DISCIPLINES = [null, 'MEP', 'CIV', 'ARC'] as const;
+const PLACES = ['towerA', 'towerB'] as const;
+const made: { id: string; discipline: string | null; path: string }[] = [];
+
+beforeAll(async () => {
+  f = await provisionBlockerFixture();
+  main = await f.company('main_contractor');
+  other = await f.company('enabling_contractor');
+  const { rows } = await f.db.postgres.adminPool.query<{ id: string; path: string }>(
+    `select id, path from location_nodes where id = any($1)`,
+    [[f.towerA, f.towerB]],
+  );
+  for (const discipline of DISCIPLINES) {
+    for (const place of PLACES) {
+      const { blockerId } = await raise(
+        f.raiseInput(main, other, {
+          locationId: f[place],
+          ...(discipline === null ? {} : { discipline }),
+        }),
+      );
+      const path = rows.find((row) => row.id === f[place])?.path ?? '';
+      made.push({ id: blockerId, discipline, path });
+    }
+  }
+});
+
+afterAll(async () => {
+  await f.db.postgres.stop();
+});
+
+type Roles = ReturnType<typeof role>[];
+const raise = (input: RaiseBlocker, roles?: Roles) =>
+  f.as(main, (tx, viewer) => f.service.raise(tx, viewer, input), roles ? { roles } : {});
+
+const listed = (roles: Roles) =>
+  f.as(
+    main,
+    async (tx, viewer) => {
+      const page = await f.service.list(tx, viewer, { limit: 100 });
+      return page.items.map((item) => item.id).sort();
+    },
+    { roles },
+  );
+
+const engineer = (disciplines: string[], locations?: string[]) =>
+  role('site_engineer', {
+    disciplines,
+    locationPrefixes: locations ?? [f.towerAPath],
+  });
+
+/** Every mix a filter must treat like the single check: none, one or two limits of each kind. */
+function assignments(): Record<string, Roles> {
+  const towerB = made.find((blocker) => blocker.path !== f.towerAPath)?.path ?? '';
+  return {
+    'one discipline, one tower': [engineer(['MEP'])],
+    'two disciplines, both towers': [engineer(['MEP', 'CIV'], [f.towerAPath, towerB])],
+    'a different discipline per tower': [engineer(['MEP']), engineer(['CIV'], [towerB])],
+    'a discipline nothing has': [engineer(['LAN'])],
+    'a limited role with no discipline listed': [engineer([])],
+    "another party's role": [
+      role('resident_engineer', { disciplines: ['ARC'], locationPrefixes: [towerB] }),
+    ],
+    'no limit': [role('project_manager')],
+    'limited here, unlimited there': [
+      engineer(['MEP']),
+      role('project_manager', { locationPrefixes: [towerB] }),
+    ],
+    'no right to view': [role('foreman', { locationPrefixes: [f.towerAPath] })],
+  };
+}
+
+describe('the list filter and the single-record check', () => {
+  it('agree for every mix of roles', async () => {
+    const seen: Record<string, number> = {};
+    for (const [name, roles] of Object.entries(assignments())) {
+      const allowed = await f.as(
+        main,
+        (_tx, viewer) =>
+          Promise.resolve(
+            made
+              .filter((b) =>
+                may(viewer, 'blocker:view', { locationPath: b.path, discipline: b.discipline }),
+              )
+              .map((b) => b.id)
+              .sort(),
+          ),
+        { roles },
+      );
+      expect({ name, ids: await listed(roles) }).toEqual({ name, ids: allowed });
+      seen[name] = allowed.length;
+    }
+
+    // Pinned, so the two cannot agree by both allowing nothing.
+    expect(seen).toEqual({
+      'one discipline, one tower': 2,
+      'two disciplines, both towers': 6,
+      'a different discipline per tower': 4,
+      'a discipline nothing has': 1,
+      'a limited role with no discipline listed': 0,
+      "another party's role": 0,
+      'no limit': 8,
+      'limited here, unlimited there': 6,
+      'no right to view': 0,
+    });
+  });
+
+  it("holds the consultant's resident engineer to discipline and place too", async () => {
+    const consultant = await f.company('supervision_consultant');
+    const roles = [
+      role('resident_engineer', { disciplines: ['ARC'], locationPrefixes: [f.towerAPath] }),
+    ];
+
+    const page = await f.as(
+      consultant,
+      (tx, viewer) => f.service.list(tx, viewer, { limit: 100 }),
+      { roles },
+    );
+
+    expect(page.items.map((item) => item.discipline).sort()).toEqual(['ARC', null]);
+  });
+
+  it('answers a get for another discipline like a missing blocker', async () => {
+    const civil = made.find((b) => b.discipline === 'CIV' && b.path === f.towerAPath);
+
+    await expect(
+      f.as(main, (tx, viewer) => f.service.get(tx, viewer, civil?.id ?? ''), {
+        roles: [engineer(['MEP'])],
+      }),
+    ).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe('raising with a discipline', () => {
+  it('lets a limited engineer raise their own discipline or none', async () => {
+    const roles = [engineer(['MEP'])];
+
+    await expect(
+      raise(f.raiseInput(main, other, { discipline: 'MEP' }), roles),
+    ).resolves.toMatchObject({ created: true });
+    await expect(raise(f.raiseInput(main, other), roles)).resolves.toMatchObject({
+      created: true,
+    });
+  });
+
+  it('refuses a discipline outside the limit, and a place outside it', async () => {
+    const roles = [engineer(['MEP'])];
+
+    await expect(
+      raise(f.raiseInput(main, other, { discipline: 'CIV' }), roles),
+    ).rejects.toMatchObject({ status: 403 });
+    await expect(
+      raise(f.raiseInput(main, other, { locationId: f.towerB }), roles),
+    ).rejects.toMatchObject({ status: 403 });
+  });
+
+  it('takes the discipline of the source record, and holds the raiser to it', async () => {
+    f.sources.register('snag', () => Promise.resolve({ discipline: 'CIV' }));
+    const source = () => ({ kind: 'inspection', refType: 'snag', refId: randomUUID() }) as const;
+
+    const { blockerId } = await raise(f.raiseInput(main, other, { source: source() }));
+    const { rows } = await f.db.postgres.adminPool.query(
+      `select discipline from blockers where id = $1 and project_id = $2`,
+      [blockerId, PROJECT_A1],
+    );
+    expect(rows).toEqual([{ discipline: 'CIV' }]);
+
+    await expect(
+      raise(f.raiseInput(main, other, { source: source(), discipline: 'MEP' })),
+    ).rejects.toMatchObject({ code: 'REFERENCE_INVALID' });
+    await expect(
+      raise(f.raiseInput(main, other, { source: source() }), [engineer(['MEP'])]),
+    ).rejects.toMatchObject({ status: 403 });
+  });
+});
