@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Daily reports mock-up</title>
+    <link rel="stylesheet" href="../shared/mock.css" />
+    <link rel="stylesheet" href="site.css" />
+    <link rel="stylesheet" href="lists.css" />
+    <style>
+      [dir='rtl'] svg.icon {
+        --flip: -1;
+      }
+    </style>
+  </head>
+  <body class="site">
+    <header class="top">
+      <button type="button" class="menu" aria-label="Menu" data-ar-label="القائمة">
+        <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+          <path d="M3 5h14M3 10h14M3 15h14" />
+        </svg></button
+      ><strong>MubinFlow</strong
+      ><span class="project muted" data-ar="برج المارينا (تجريبي)">Marina Tower (demo)</span
+      ><button type="button" class="lang end"></button>
+    </header>
+    <div class="shell">
+      <nav class="nav" aria-label="Project" data-ar-label="المشروع">
+        <a href="#" title="My work" data-ar-label="مهامي" aria-label="My work"
+          ><svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+            <path
+              d="M4 5l1.5 1.5L8 4M11 5h6M4 10l1.5 1.5L8 9M11 10h6M4 15l1.5 1.5L8 14M11 15h6"
+            /></svg
+          ><span data-ar="مهامي">My work</span></a
+        ><a
+          href="reports.html"
+          title="Daily reports"
+          data-ar-label="التقارير اليومية"
+          aria-label="Daily reports"
+          aria-current="page"
+          ><svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M5 3h10v14H5zM8 7h4M8 10h4M8 13h3" /></svg
+          ><span data-ar="التقارير اليومية">Daily reports</span></a
+        ><a
+          href="inspections.html"
+          title="Inspections"
+          data-ar-label="طلبات الفحص"
+          aria-label="Inspections"
+          ><svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M9 3a6 6 0 1 0 .01 0M13.500 13.500L17 17M6.500 9l2 2 3.500-4" /></svg
+          ><span data-ar="طلبات الفحص">Inspections</span></a
+        ><a href="ncrs.html" title="NCRs" data-ar-label="تقارير عدم المطابقة" aria-label="NCRs"
+          ><svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M10 3l8 14H2zM10 8v4M10 14.500v.01" /></svg
+          ><span data-ar="تقارير عدم المطابقة">NCRs</span></a
+        ><a
+          href="../document-control/register.html"
+          title="Drawings"
+          data-ar-label="المخططات"
+          aria-label="Drawings"
+          ><svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M3 4h14v12H3zM3 13h14M12 13v3" /></svg
+          ><span data-ar="المخططات">Drawings</span></a
+        >
+      </nav>
+      <main>
+        <div class="head">
+          <h1 data-ar="التقارير اليومية">Daily reports</h1>
+          <div class="end">
+            <button type="button" class="primary" data-ar="فتح تقرير اليوم">
+              Open today’s report
+            </button>
+          </div>
+        </div>
+        <div class="filters">
+          <div class="views" data-state="default empty nomatch">
+            <button type="button" class="quiet" aria-pressed="true" data-ar="الكل">All</button
+            ><button
+              type="button"
+              class="quiet"
+              aria-pressed="false"
+              data-ar="بانتظار التوقيع المقابل"
+            >
+              Not counter-signed
+            </button>
+          </div>
+          <div class="views" data-state="filtered">
+            <button type="button" class="quiet" aria-pressed="false" data-ar="الكل">All</button
+            ><button
+              type="button"
+              class="quiet"
+              aria-pressed="true"
+              data-ar="بانتظار التوقيع المقابل"
+            >
+              Not counter-signed
+            </button>
+          </div>
+          <input
+            type="search"
+            placeholder="Search reference"
+            data-ar-label="ابحث بالرقم المرجعي"
+            aria-label="Search reference"
+          />
+          <details class="more-filters" open>
+            <summary>
+              <span data-ar="عوامل التصفية">Filters</span
+              ><span class="badge info" data-state="nomatch">1</span>
+            </summary>
+            <div class="filter-fields">
+              <label class="field"
+                ><span data-ar="من">From</span
+                ><input
+                  type="text"
+                  placeholder="Any date"
+                  data-ar-label="أي تاريخ"
+                  aria-label="From"
+                  data-set-in="nomatch"
+                  data-value="22 Dec 2026"
+                  data-ar-set="22 ديسمبر 2026" /></label
+              ><label class="field"
+                ><span data-ar="إلى">To</span
+                ><input
+                  type="text"
+                  placeholder="Any date"
+                  data-ar-label="أي تاريخ"
+                  aria-label="To" /></label
+              ><label class="field"
+                ><span data-ar="الشركة">Company</span
+                ><select>
+                  <option data-ar="كل الشركات">All companies</option>
+                  <option data-ar="النور للمقاولات">Al Noor Contracting</option>
+                </select></label
+              ><label class="field"
+                ><span data-ar="الحالة">Status</span
+                ><select>
+                  <option data-ar="كل الحالات">All statuses</option>
+                  <option data-ar="مسودة">Draft</option>
+                  <option data-ar="مُرسَل">Submitted</option>
+                  <option data-ar="موقَّع">Countersigned</option>
+                  <option data-ar="مقفل">Locked</option>
+                  <option data-ar="مُعاد">Returned</option>
+                </select></label
+              ><label class="field"
+                ><span data-ar="الإدخال">Entry</span
+                ><select>
+                  <option data-ar="كل الإدخالات">All entries</option>
+                  <option data-ar="الإدخالات المتأخرة">Late entries</option>
+                </select></label
+              >
+            </div>
+          </details>
+        </div>
+        <p class="narrowed" data-state="filtered">
+          <button type="button" class="quiet" data-ar="مسح عوامل التصفية">Clear filters</button>
+        </p>
+        <div class="panel list" data-state="default">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col" class="" data-ar="التاريخ">Date</th>
+                <th scope="col" class="" data-ar="المرجع">Reference</th>
+                <th scope="col" class="" data-ar="الشركة">Company</th>
+                <th scope="col" class="n" data-ar="في الموقع">On site</th>
+                <th scope="col" class="" data-ar="الحالة">Status</th>
+                <th scope="col" class="" data-ar="ملاحظة">Note</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="date">
+                  <span class="date" data-ar="&#x2066;22&#x2069; ديسمبر &#x2066;2026&#x2069;"
+                    >22 Dec 2026</span
+                  >
+                </td>
+                <td class="ref">
+                  <a href="report.html"><bdi>DSR-MT-20261222-ALNOOR</bdi></a>
+                </td>
+                <td><span data-ar="النور للمقاولات">Al Noor Contracting</span></td>
+                <td class="n">97</td>
+                <td><span class="badge" data-ar="مسودة">Draft</span></td>
+                <td></td>
+              </tr>
+              <tr>
+                <td class="date">
+                  <span class="date" data-ar="&#x2066;21&#x2069; ديسمبر &#x2066;2026&#x2069;"
+                    >21 Dec 2026</span
+                  >
+                </td>
+                <td class="ref">
+                  <a href="report.html"><bdi>DSR-MT-20261221-ALNOOR</bdi></a>
+                </td>
+                <td><span data-ar="النور للمقاولات">Al Noor Contracting</span></td>
+                <td class="n">95</td>
+                <td><span class="badge info" data-ar="مُرسَل">Submitted</span></td>
+                <td></td>
+              </tr>
+              <tr>
+                <td class="date">
+                  <span class="date" data-ar="&#x2066;19&#x2069; ديسمبر &#x2066;2026&#x2069;"
+                    >19 Dec 2026</span
+                  >
+                </td>
+                <td class="ref">
+                  <a href="report.html"><bdi>DSR-MT-20261219-ALNOOR</bdi></a>
+                </td>
+                <td><span data-ar="النور للمقاولات">Al Noor Contracting</span></td>
+                <td class="n">64</td>
+                <td><span class="badge ok" data-ar="موقَّع">Countersigned</span></td>
+                <td></td>
+              </tr>
+              <tr>
+                <td class="date">
+                  <span class="date" data-ar="&#x2066;18&#x2069; ديسمبر &#x2066;2026&#x2069;"
+                    >18 Dec 2026</span
+                  >
+                </td>
+                <td class="ref">
+                  <a href="report.html"><bdi>DSR-MT-20261218-ALNOOR</bdi></a>
+                </td>
+                <td><span data-ar="النور للمقاولات">Al Noor Contracting</span></td>
+                <td class="n">92</td>
+                <td><span class="badge ok" data-ar="موقَّع">Countersigned</span></td>
+                <td></td>
+              </tr>
+              <tr>
+                <td class="date">
+                  <span class="date" data-ar="&#x2066;17&#x2069; ديسمبر &#x2066;2026&#x2069;"
+                    >17 Dec 2026</span
+                  >
+                </td>
+                <td class="ref">
+                  <a href="report.html"><bdi>DSR-MT-20261217-ALNOOR</bdi></a>
+                </td>
+                <td><span data-ar="النور للمقاولات">Al Noor Contracting</span></td>
+                <td class="n">96</td>
+                <td><span class="badge" data-ar="مقفل">Locked</span></td>
+                <td></td>
+              </tr>
+              <tr>
+                <td class="date">
+                  <span class="date" data-ar="&#x2066;16&#x2069; ديسمبر &#x2066;2026&#x2069;"
+                    >16 Dec 2026</span
+                  >
+                </td>
+                <td class="ref">
+                  <a href="report.html"><bdi>DSR-MT-20261216-ALNOOR</bdi></a>
+                </td>
+                <td><span data-ar="النور للمقاولات">Al Noor Contracting</span></td>
+                <td class="n">90</td>
+                <td><span class="badge" data-ar="مقفل">Locked</span></td>
+                <td><span class="badge warn" data-ar="إدخال متأخر">Late entry</span></td>
+              </tr>
+            </tbody>
+          </table>
+          <ul class="cards">
+            <li>
+              <div class="row">
+                <a href="report.html"><bdi>DSR-MT-20261222-ALNOOR</bdi></a
+                ><span class="badge" data-ar="مسودة">Draft</span>
+              </div>
+              <div>
+                <span class="date" data-ar="&#x2066;22&#x2069; ديسمبر &#x2066;2026&#x2069;"
+                  >22 Dec 2026</span
+                >
+              </div>
+              <div class="muted">
+                <span data-ar="&#x2066;97&#x2069; في الموقع">97 on site</span>
+              </div>
+            </li>
+            <li>
+              <div class="row">
+                <a href="report.html"><bdi>DSR-MT-20261221-ALNOOR</bdi></a
+                ><span class="badge info" data-ar="مُرسَل">Submitted</span>
+              </div>
+              <div>
+                <span class="date" data-ar="&#x2066;21&#x2069; ديسمبر &#x2066;2026&#x2069;"
+                  >21 Dec 2026</span
+                >
+              </div>
+              <div class="muted">
+                <span data-ar="&#x2066;95&#x2069; في الموقع">95 on site</span>
+              </div>
+            </li>
+            <li>
+              <div class="row">
+                <a href="report.html"><bdi>DSR-MT-20261219-ALNOOR</bdi></a
+                ><span class="badge ok" data-ar="موقَّع">Countersigned</span>
+              </div>
+              <div>
+                <span class="date" data-ar="&#x2066;19&#x2069; ديسمبر &#x2066;2026&#x2069;"
+                  >19 Dec 2026</span
+                >
+              </div>
+              <div class="muted">
+                <span data-ar="&#x2066;64&#x2069; في الموقع">64 on site</span>
+              </div>
+            </li>
+            <li>
+              <div class="row">
+                <a href="report.html"><bdi>DSR-MT-20261218-ALNOOR</bdi></a
+                ><span class="badge ok" data-ar="موقَّع">Countersigned</span>
+              </div>
+              <div>
+                <span class="date" data-ar="&#x2066;18&#x2069; ديسمبر &#x2066;2026&#x2069;"
+                  >18 Dec 2026</span
+                >
+              </div>
+              <div class="muted">
+                <span data-ar="&#x2066;92&#x2069; في الموقع">92 on site</span>
+              </div>
+            </li>
+            <li>
+              <div class="row">
+                <a href="report.html"><bdi>DSR-MT-20261217-ALNOOR</bdi></a
+                ><span class="badge" data-ar="مقفل">Locked</span>
+              </div>
+              <div>
+                <span class="date" data-ar="&#x2066;17&#x2069; ديسمبر &#x2066;2026&#x2069;"
+                  >17 Dec 2026</span
+                >
+              </div>
+              <div class="muted">
+                <span data-ar="&#x2066;96&#x2069; في الموقع">96 on site</span>
+              </div>
+            </li>
+            <li>
+              <div class="row">
+                <a href="report.html"><bdi>DSR-MT-20261216-ALNOOR</bdi></a
+                ><span class="badge" data-ar="مقفل">Locked</span>
+              </div>
+              <div>
+                <span class="date" data-ar="&#x2066;16&#x2069; ديسمبر &#x2066;2026&#x2069;"
+                  >16 Dec 2026</span
+                >
+              </div>
+              <div class="muted">
+                <span data-ar="&#x2066;90&#x2069; في الموقع">90 on site</span>
+                <span class="badge warn" data-ar="إدخال متأخر">Late entry</span>
+              </div>
+            </li>
+          </ul>
+          <div class="foot">
+            <span class="muted" data-ar="المعروض: &#x2066;6&#x2069;">6 shown</span
+            ><button type="button" class="" data-ar="تحميل المزيد">Load more</button>
+          </div>
+        </div>
+        <div class="panel list" data-state="filtered">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col" class="" data-ar="التاريخ">Date</th>
+                <th scope="col" class="" data-ar="المرجع">Reference</th>
+                <th scope="col" class="" data-ar="الشركة">Company</th>
+                <th scope="col" class="n" data-ar="في الموقع">On site</th>
+                <th scope="col" class="" data-ar="الحالة">Status</th>
+                <th scope="col" class="" data-ar="ملاحظة">Note</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="date">
+                  <span class="date" data-ar="&#x2066;21&#x2069; ديسمبر &#x2066;2026&#x2069;"
+                    >21 Dec 2026</span
+                  >
+                </td>
+                <td class="ref">
+                  <a href="report.html"><bdi>DSR-MT-20261221-ALNOOR</bdi></a>
+                </td>
+                <td><span data-ar="النور للمقاولات">Al Noor Contracting</span></td>
+                <td class="n">95</td>
+                <td><span class="badge info" data-ar="مُرسَل">Submitted</span></td>
+                <td></td>
+              </tr>
+            </tbody>
+          </table>
+          <ul class="cards">
+            <li>
+              <div class="row">
+                <a href="report.html"><bdi>DSR-MT-20261221-ALNOOR</bdi></a
+                ><span class="badge info" data-ar="مُرسَل">Submitted</span>
+              </div>
+              <div>
+                <span class="date" data-ar="&#x2066;21&#x2069; ديسمبر &#x2066;2026&#x2069;"
+                  >21 Dec 2026</span
+                >
+              </div>
+              <div class="muted">
+                <span data-ar="&#x2066;95&#x2069; في الموقع">95 on site</span>
+              </div>
+            </li>
+          </ul>
+          <div class="foot">
+            <span class="muted" data-ar="المعروض: &#x2066;1&#x2069;">1 shown</span
+            ><button type="button" class="" data-ar="تحميل المزيد">Load more</button>
+          </div>
+        </div>
+        <div class="panel empty" data-state="nomatch">
+          <h2 data-ar="لا توجد نتائج مطابقة لعوامل التصفية">Nothing matches these filters</h2>
+          <p data-ar="سجلاتكم ما زالت موجودة.">Your records are still there.</p>
+          <button type="button" class="primary" data-ar="مسح عوامل التصفية">Clear filters</button>
+        </div>
+        <div class="panel empty" data-state="empty">
+          <h2 data-ar="لا توجد تقارير يومية بعد">No daily reports yet</h2>
+          <p data-ar="أول تقرير يبدأ السجل اليومي للمشروع.">
+            The first report starts the project’s daily record.
+          </p>
+          <button type="button" class="primary" data-ar="بدء تقرير اليوم">
+            Start today’s report
+          </button>
+        </div>
+      </main>
+    </div>
+
+    <script src="../shared/mock.js"></script>
+  </body>
+</html>

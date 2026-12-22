@@ -4,9 +4,20 @@ const path = require('node:path');
 
 const PAGES = {
   report: ['default', 'offline', 'copied', 'weather', 'partly', 'gate'],
-  'report-client': ['default', 'countersign', 'countersign-sign', 'countersign-return', 'photo'],
+  'report-client': [
+    'default',
+    'countersign',
+    'countersign-sign',
+    'countersign-return',
+    'photo',
+    'flag',
+  ],
   inspection: ['default', 'filled', 'result', 'answered'],
   ncr: ['default', 'review', 'review-back'],
+  reports: ['default', 'filtered', 'empty', 'nomatch'],
+  inspections: ['default', 'filtered', 'empty', 'nomatch'],
+  ncrs: ['default', 'filtered', 'empty', 'nomatch'],
+  conflict: ['default', 'chosen', 'second', 'done'],
 };
 const SIZES = [
   [1440, 900],

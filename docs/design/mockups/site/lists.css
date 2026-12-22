@@ -1,0 +1,143 @@
+/* Registers and the offline conflict. Table, views and card list come from ../shared/mock.css. */
+.filters input[type='search'] {
+  min-height: 36px;
+}
+.more-filters summary {
+  display: none;
+}
+.filter-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: end;
+}
+.filter-fields .field {
+  margin: 0;
+  min-width: 150px;
+  font-size: 12px;
+}
+.more-filters {
+  flex: 1 0 100%;
+}
+.list {
+  overflow: hidden;
+}
+.list td .badge + .badge,
+.list td > span + .badge {
+  margin-inline-start: 6px;
+}
+.narrowed {
+  margin: 0 0 8px;
+}
+.empty {
+  text-align: center;
+  padding: 32px 16px;
+}
+.empty h2 {
+  margin: 0 0 4px;
+}
+.empty p {
+  margin: 0 0 16px;
+  color: var(--muted);
+}
+.empty button {
+  min-height: 44px;
+}
+.stop {
+  border-color: var(--warn);
+  border-inline-start-width: 4px;
+  background: var(--surface);
+}
+.stop p {
+  margin: 4px 0 0;
+}
+.versions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.version {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: start;
+  gap: 4px 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.version:has(:checked) {
+  border-color: var(--accent);
+  background: var(--soft);
+}
+.version input {
+  grid-row: 1;
+  accent-color: var(--accent);
+}
+.version .who {
+  font-weight: 500;
+}
+.version strong,
+.version .muted {
+  grid-column: 1 / -1;
+}
+.version strong {
+  font-size: 22px;
+  font-weight: 500;
+}
+.version .part {
+  display: block;
+}
+.outcomes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.when-mine,
+.when-theirs {
+  display: none !important;
+}
+.conflict:has([data-choice]:checked) .actionbar .when-none {
+  display: none !important;
+}
+.conflict:has([data-choice='mine']:checked) .when-mine,
+.conflict:has([data-choice='theirs']:checked) .when-theirs {
+  display: block !important;
+}
+
+@media (max-width: 767px) {
+  .more-filters summary {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    cursor: pointer;
+    list-style: none;
+  }
+  .filter-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-top: 8px;
+  }
+  .filter-fields .field {
+    min-width: 0;
+  }
+  .filter-fields input,
+  .filter-fields select {
+    min-height: 44px;
+    min-width: 0;
+    flex: none;
+  }
+  .views button {
+    white-space: nowrap;
+  }
+  .version strong {
+    font-size: 18px;
+  }
+}

@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Offline conflict mock-up</title>
+    <link rel="stylesheet" href="../shared/mock.css" />
+    <link rel="stylesheet" href="site.css" />
+    <link rel="stylesheet" href="lists.css" />
+    <style>
+      [dir='rtl'] svg.icon {
+        --flip: -1;
+      }
+    </style>
+  </head>
+  <body class="site">
+    <header class="top">
+      <button type="button" class="menu" aria-label="Menu" data-ar-label="القائمة">
+        <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+          <path d="M3 5h14M3 10h14M3 15h14" />
+        </svg></button
+      ><strong>MubinFlow</strong
+      ><span class="project muted" data-ar="برج المارينا (تجريبي)">Marina Tower (demo)</span
+      ><button type="button" class="lang end"></button>
+    </header>
+    <div class="shell">
+      <nav class="nav" aria-label="Project" data-ar-label="المشروع">
+        <a href="#" title="My work" data-ar-label="مهامي" aria-label="My work"
+          ><svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+            <path
+              d="M4 5l1.5 1.5L8 4M11 5h6M4 10l1.5 1.5L8 9M11 10h6M4 15l1.5 1.5L8 14M11 15h6"
+            /></svg
+          ><span data-ar="مهامي">My work</span></a
+        ><a
+          href="reports.html"
+          title="Daily reports"
+          data-ar-label="التقارير اليومية"
+          aria-label="Daily reports"
+          aria-current="page"
+          ><svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M5 3h10v14H5zM8 7h4M8 10h4M8 13h3" /></svg
+          ><span data-ar="التقارير اليومية">Daily reports</span></a
+        ><a
+          href="inspections.html"
+          title="Inspections"
+          data-ar-label="طلبات الفحص"
+          aria-label="Inspections"
+          ><svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M9 3a6 6 0 1 0 .01 0M13.500 13.500L17 17M6.500 9l2 2 3.500-4" /></svg
+          ><span data-ar="طلبات الفحص">Inspections</span></a
+        ><a href="ncrs.html" title="NCRs" data-ar-label="تقارير عدم المطابقة" aria-label="NCRs"
+          ><svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M10 3l8 14H2zM10 8v4M10 14.500v.01" /></svg
+          ><span data-ar="تقارير عدم المطابقة">NCRs</span></a
+        ><a
+          href="../document-control/register.html"
+          title="Drawings"
+          data-ar-label="المخططات"
+          aria-label="Drawings"
+          ><svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M3 4h14v12H3zM3 13h14M12 13v3" /></svg
+          ><span data-ar="المخططات">Drawings</span></a
+        >
+      </nav>
+      <main>
+        <div class="head">
+          <h1 data-ar="اختاروا النسخة">Choose a version</h1>
+          <span class="badge"><bdi>DSR-MT-20261222-ALNOOR</bdi></span
+          ><span class="badge warn" data-state="default chosen second" data-ar="الرفع متوقف"
+            >Upload paused</span
+          >
+        </div>
+        <p class="sub">
+          <span class="date" data-ar="&#x2066;22&#x2069; ديسمبر &#x2066;2026&#x2069;"
+            >22 Dec 2026</span
+          >
+        </p>
+        <div class="conflict" data-state="default">
+          <div class="columns">
+            <div class="main-col">
+              <div class="notice stop" role="status">
+                <strong data-ar="توقف الرفع مؤقتًا. لم يتغير شيء على الخادم."
+                  >Upload paused. Nothing on the server has changed.</strong
+                >
+                <p
+                  data-ar="غُيّر هذا البند على الخادم أيضًا بينما كان هاتفكم دون شبكة. لا يُحفظ أي شيء له حتى تختاروا."
+                >
+                  This line was also changed on the server while your phone had no signal. Nothing
+                  is saved for it until you choose.
+                </p>
+              </div>
+              <section class="panel card">
+                <header>
+                  <h2 data-ar="عمال عموميون · النور للمقاولات">
+                    General labour · Al Noor Contracting
+                  </h2>
+                  <span class="muted" data-ar="&#x2066;1&#x2069; من &#x2066;2&#x2069;">1 of 2</span>
+                </header>
+                <fieldset class="versions">
+                  <legend class="sr" data-ar="اختاروا نسخة واحدة">Choose one version</legend>
+                  <label class="version"
+                    ><input type="radio" name="version-default" data-choice="mine" /><span
+                      class="who"
+                      data-ar="على هذا الهاتف"
+                      >On this phone</span
+                    ><strong>24</strong
+                    ><span class="muted" data-ar="حُفظت دون شبكة الساعة &#x2066;11:50&#x2069;"
+                      >Saved without a signal at 11:50</span
+                    ></label
+                  ><label class="version"
+                    ><input type="radio" name="version-default" data-choice="theirs" /><span
+                      class="who"
+                      data-ar="على الخادم"
+                      >On the server</span
+                    ><strong>26</strong
+                    ><span
+                      class="muted"
+                      data-ar="غيّرها النور، مهندس الموقع الثاني الساعة &#x2066;12:05&#x2069;"
+                      >Changed by Al Noor, second site engineer at 12:05</span
+                    ></label
+                  >
+                </fieldset>
+              </section>
+            </div>
+            <aside class="side-col">
+              <div class="panel actionbar">
+                <button
+                  type="button"
+                  class="primary when-none"
+                  disabled
+                  data-ar="اختاروا النسخة التي تبقى"
+                >
+                  Choose which one to keep</button
+                ><button
+                  type="button"
+                  class="primary when-mine"
+                  data-ar="إبقاء &#x2066;24&#x2069; من الهاتف"
+                >
+                  Keep 24, from this phone</button
+                ><button
+                  type="button"
+                  class="primary when-theirs"
+                  data-ar="إبقاء &#x2066;26&#x2069; من الخادم"
+                >
+                  Keep 26, from the server</button
+                ><button type="button" class="quiet" data-ar="القرار لاحقًا">Decide later</button>
+              </div>
+            </aside>
+          </div>
+        </div>
+        <div class="conflict" data-state="chosen">
+          <div class="columns">
+            <div class="main-col">
+              <div class="notice stop" role="status">
+                <strong data-ar="توقف الرفع مؤقتًا. لم يتغير شيء على الخادم."
+                  >Upload paused. Nothing on the server has changed.</strong
+                >
+                <p
+                  data-ar="غُيّر هذا البند على الخادم أيضًا بينما كان هاتفكم دون شبكة. لا يُحفظ أي شيء له حتى تختاروا."
+                >
+                  This line was also changed on the server while your phone had no signal. Nothing
+                  is saved for it until you choose.
+                </p>
+              </div>
+              <section class="panel card">
+                <header>
+                  <h2 data-ar="عمال عموميون · النور للمقاولات">
+                    General labour · Al Noor Contracting
+                  </h2>
+                  <span class="muted" data-ar="&#x2066;1&#x2069; من &#x2066;2&#x2069;">1 of 2</span>
+                </header>
+                <fieldset class="versions">
+                  <legend class="sr" data-ar="اختاروا نسخة واحدة">Choose one version</legend>
+                  <label class="version"
+                    ><input type="radio" name="version-chosen" data-choice="mine" /><span
+                      class="who"
+                      data-ar="على هذا الهاتف"
+                      >On this phone</span
+                    ><strong>24</strong
+                    ><span class="muted" data-ar="حُفظت دون شبكة الساعة &#x2066;11:50&#x2069;"
+                      >Saved without a signal at 11:50</span
+                    ></label
+                  ><label class="version"
+                    ><input
+                      type="radio"
+                      name="version-chosen"
+                      data-choice="theirs"
+                      checked
+                      data-shot
+                    /><span class="who" data-ar="على الخادم">On the server</span><strong>26</strong
+                    ><span
+                      class="muted"
+                      data-ar="غيّرها النور، مهندس الموقع الثاني الساعة &#x2066;12:05&#x2069;"
+                      >Changed by Al Noor, second site engineer at 12:05</span
+                    ></label
+                  >
+                </fieldset>
+              </section>
+            </div>
+            <aside class="side-col">
+              <div class="panel actionbar">
+                <button
+                  type="button"
+                  class="primary when-none"
+                  disabled
+                  data-ar="اختاروا النسخة التي تبقى"
+                >
+                  Choose which one to keep</button
+                ><button
+                  type="button"
+                  class="primary when-mine"
+                  data-ar="إبقاء &#x2066;24&#x2069; من الهاتف"
+                >
+                  Keep 24, from this phone</button
+                ><button
+                  type="button"
+                  class="primary when-theirs"
+                  data-ar="إبقاء &#x2066;26&#x2069; من الخادم"
+                >
+                  Keep 26, from the server</button
+                ><button type="button" class="quiet" data-ar="القرار لاحقًا">Decide later</button>
+              </div>
+            </aside>
+          </div>
+        </div>
+        <div class="conflict" data-state="second">
+          <div class="columns">
+            <div class="main-col">
+              <div class="notice stop" role="status">
+                <strong data-ar="توقف الرفع مؤقتًا. لم يتغير شيء على الخادم."
+                  >Upload paused. Nothing on the server has changed.</strong
+                >
+                <p
+                  data-ar="غُيّر هذا البند على الخادم أيضًا بينما كان هاتفكم دون شبكة. لا يُحفظ أي شيء له حتى تختاروا."
+                >
+                  This line was also changed on the server while your phone had no signal. Nothing
+                  is saved for it until you choose.
+                </p>
+              </div>
+              <section class="panel card">
+                <header>
+                  <h2
+                    data-ar="تسليح البلاطة، المحاور &#x2066;A&#x2069; إلى &#x2066;C&#x2069; (&#x2066;L06&#x2069;)"
+                  >
+                    Slab reinforcement, grids A to C (L06)
+                  </h2>
+                  <span class="muted" data-ar="&#x2066;2&#x2069; من &#x2066;2&#x2069;">2 of 2</span>
+                </header>
+                <fieldset class="versions">
+                  <legend class="sr" data-ar="اختاروا نسخة واحدة">Choose one version</legend>
+                  <label class="version"
+                    ><input type="radio" name="version-second" data-choice="mine" /><span
+                      class="who"
+                      data-ar="على هذا الهاتف"
+                      >On this phone</span
+                    ><strong
+                      ><span class="part" data-ar="&#x2066;4.2&#x2069; طن">4.2 t</span
+                      ><span class="part" data-ar="أُضيف &#x2066;12%&#x2069;"
+                        >12% added</span
+                      ></strong
+                    ><span class="muted" data-ar="حُفظت دون شبكة الساعة &#x2066;11:50&#x2069;"
+                      >Saved without a signal at 11:50</span
+                    ></label
+                  ><label class="version"
+                    ><input type="radio" name="version-second" data-choice="theirs" /><span
+                      class="who"
+                      data-ar="على الخادم"
+                      >On the server</span
+                    ><strong
+                      ><span class="part" data-ar="&#x2066;3.8&#x2069; طن">3.8 t</span
+                      ><span class="part" data-ar="أُضيف &#x2066;10%&#x2069;"
+                        >10% added</span
+                      ></strong
+                    ><span
+                      class="muted"
+                      data-ar="غيّرها النور، مهندس الموقع الثاني الساعة &#x2066;12:05&#x2069;"
+                      >Changed by Al Noor, second site engineer at 12:05</span
+                    ></label
+                  >
+                </fieldset>
+              </section>
+            </div>
+            <aside class="side-col">
+              <div class="panel actionbar">
+                <button
+                  type="button"
+                  class="primary when-none"
+                  disabled
+                  data-ar="اختاروا النسخة التي تبقى"
+                >
+                  Choose which one to keep</button
+                ><button type="button" class="primary when-mine" data-ar="إبقاء بند الهاتف">
+                  Keep this phone’s line</button
+                ><button type="button" class="primary when-theirs" data-ar="إبقاء بند الخادم">
+                  Keep the server’s line</button
+                ><button type="button" class="quiet" data-ar="القرار لاحقًا">Decide later</button>
+              </div>
+            </aside>
+          </div>
+        </div>
+        <div data-state="done">
+          <div class="columns">
+            <div class="main-col">
+              <section class="panel card">
+                <header><h2 data-ar="حُسم الاختلافان">Both decided</h2></header>
+                <ul class="outcomes">
+                  <li>
+                    <strong data-ar="عمال عموميون · النور للمقاولات"
+                      >General labour · Al Noor Contracting</strong
+                    >
+                    <p>
+                      <span data-ar="أُبقي &#x2066;26&#x2069; من الخادم."
+                        >Kept 26, from the server.</span
+                      >
+                    </p>
+                    <p class="muted" data-ar="العدد &#x2066;24&#x2069; من الهاتف ليس في التقرير.">
+                      24 from this phone is not in the report.
+                    </p>
+                  </li>
+                  <li>
+                    <strong
+                      data-ar="تسليح البلاطة، المحاور &#x2066;A&#x2069; إلى &#x2066;C&#x2069; (&#x2066;L06&#x2069;)"
+                      >Slab reinforcement, grids A to C (L06)</strong
+                    >
+                    <p>
+                      <span
+                        data-ar="أُبقي &#x2066;4.2&#x2069; طن، أُضيف &#x2066;12%&#x2069;، من الهاتف."
+                        >Kept 4.2 t, 12% added, from this phone.</span
+                      >
+                    </p>
+                    <p
+                      class="muted"
+                      data-ar="يحل محل &#x2066;3.8&#x2069; طن، &#x2066;10%&#x2069; من النور، مهندس الموقع الثاني."
+                    >
+                      It replaces 3.8 t, 10% by Al Noor, second site engineer.
+                    </p>
+                  </li>
+                </ul>
+                <p class="muted" role="status" data-ar="جارٍ رفع صورتين.">2 photos are uploading.</p>
+              </section>
+            </div>
+            <aside class="side-col">
+              <div class="panel actionbar">
+                <button type="button" class="primary" data-ar="العودة إلى التقرير">
+                  Back to the report
+                </button>
+              </div>
+            </aside>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <script src="../shared/mock.js"></script>
+  </body>
+</html>

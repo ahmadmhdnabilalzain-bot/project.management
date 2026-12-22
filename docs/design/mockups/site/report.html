@@ -31,7 +31,7 @@
             /></svg
           ><span data-ar="مهامي">My work</span></a
         ><a
-          href="report.html"
+          href="reports.html"
           title="Daily reports"
           data-ar-label="التقارير اليومية"
           aria-label="Daily reports"
@@ -40,14 +40,14 @@
             <path d="M5 3h10v14H5zM8 7h4M8 10h4M8 13h3" /></svg
           ><span data-ar="التقارير اليومية">Daily reports</span></a
         ><a
-          href="inspection.html"
+          href="inspections.html"
           title="Inspections"
           data-ar-label="طلبات الفحص"
           aria-label="Inspections"
           ><svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
             <path d="M9 3a6 6 0 1 0 .01 0M13.500 13.500L17 17M6.500 9l2 2 3.500-4" /></svg
           ><span data-ar="طلبات الفحص">Inspections</span></a
-        ><a href="ncr.html" title="NCRs" data-ar-label="تقارير عدم المطابقة" aria-label="NCRs"
+        ><a href="ncrs.html" title="NCRs" data-ar-label="تقارير عدم المطابقة" aria-label="NCRs"
           ><svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
             <path d="M10 3l8 14H2zM10 8v4M10 14.500v.01" /></svg
           ><span data-ar="تقارير عدم المطابقة">NCRs</span></a
@@ -891,8 +891,22 @@ Read from the site weather station at 07:00.</textarea></label
                           <rect x="90" y="60" width="19" height="11" class="block" />
                         </g>
                       </svg>
-                      <figcaption class="flag" data-ar="خارج حدود الموقع · &#x2066;14:05&#x2069;">
-                        Outside site area · 14:05
+                      <figcaption class="flag">
+                        <details class="why">
+                          <summary>
+                            <span data-ar="خارج حدود الموقع · &#x2066;14:05&#x2069;"
+                              >Outside site area · 14:05</span
+                            ><svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+                              <path d="M10 3a7 7 0 1 0 .01 0M10 9v5M10 6.500v.01" />
+                            </svg>
+                          </summary>
+                          <p
+                            data-ar="التُقطت الصورة خارج حدود الموقع المحددة لهذا المشروع. تبقى الصورة محفوظة، ويرى هذا التنبيه كل من يقرأ التقرير."
+                          >
+                            The photo was taken outside the site boundary set for this project. It
+                            is kept, and everyone who reads the report sees this flag.
+                          </p>
+                        </details>
                       </figcaption>
                     </figure>
                     <button type="button" class="add">

@@ -96,6 +96,30 @@ NCR_ACK_WORKING_DAYS = 2
 NCR_PLAN_WORKING_DAYS = 3  # severity major
 CAPA_DUE = date(2026, 12, 27)
 
+# Registers. Today's report and PREVIOUS are the daily reports; one day was entered late.
+LATE_ENTRY = date(2026, 12, 16)
+# ref, title en, ar, place en, ar, slot, status key, hold point
+INSPECTIONS = [
+    (WIR, 'Level 6 slab reinforcement', 'تسليح بلاطة الطابق السادس', 'Level 6', 'الطابق السادس', WIR_SLOT, 'scheduled', True),
+    ('WIR-MT-0047', 'Blockwork, toilet core', 'أعمال البلوك، دورات المياه', 'Level 5', 'الطابق الخامس', datetime(2026, 12, 21, 9, 0), 'approved', False),
+    ('WIR-MT-0046', 'Waterproofing, wet areas', 'العزل المائي للمناطق الرطبة', 'Level 4', 'الطابق الرابع', datetime(2026, 12, 18, 11, 0), 'rejected', True),
+    ('WIR-MT-0045', 'Chilled water pipe supports', 'دعامات أنابيب المياه المبرَّدة', 'Basement 1', 'القبو الأول', datetime(2026, 12, 17, 14, 0), 'comments', False),
+    ('WIR-MT-0044', 'Column reinforcement', 'تسليح الأعمدة', 'Level 5', 'الطابق الخامس', datetime(2026, 12, 16, 8, 0), 'closed', True),
+]
+# ref, title en, ar, severity, responsible company, status key, due (None once nothing is due)
+NCRS = [
+    (NCR, 'Column C4 honeycombing', 'تعشيش في العمود C4', 'major', MAIN, 'acknowledged', date(2026, 12, 22)),
+    ('NCR-MT-0011', 'Cable tray fixed without approved supports', 'حامل كابلات مثبت دون دعامات معتمدة', 'minor', SUB_MEP, 'issued', date(2026, 12, 18)),
+    ('NCR-MT-0010', 'Blockwork out of plumb', 'جدار بلوك غير رأسي', 'minor', MAIN, 'rectified', date(2026, 12, 24)),
+    ('NCR-MT-0009', 'Formwork props not braced', 'دعامات القوالب دون تربيط', 'major', SUB_CIVIL, 'closed', None),
+]
+
+# Offline conflict: the value typed on this phone without a signal, and the value now on the server.
+MINE_AT, THEIRS_AT = '11:50', '12:05'
+OTHER_AUTHOR = ('Al Noor, second site engineer', 'النور، مهندس الموقع الثاني')
+THEIRS_COUNT = 26  # General labour
+THEIRS_LINE = (3.8, 10)  # quantity and progress of the first work line
+
 def people(company):
     return sum(n for c, *_, n in MANPOWER if c == company)
 

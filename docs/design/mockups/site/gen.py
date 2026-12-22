@@ -1,47 +1,12 @@
-"""Writes the site mock-up pages: daily report, its client view, inspection request and NCR."""
+"""Writes the site mock-up pages. Records are here; registers and the offline conflict have their own files."""
 import pathlib
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / 'shared'))
 
 import data
-from ui import b, fmt, fmt_ar, icon, label, t, when, write_page
-
-NAV = [('work', 'My work', 'مهامي', '#'), ('report', 'Daily reports', 'التقارير اليومية', 'report.html'),
-       ('inspect', 'Inspections', 'طلبات الفحص', 'inspection.html'), ('ncr', 'NCRs', 'تقارير عدم المطابقة', 'ncr.html'),
-       ('drawings', 'Drawings', 'المخططات', '../document-control/register.html')]
-
-def page(file, title, current, body, after=''):
-    write_page(file, title, NAV, current, body, styles=('site.css',), cls='site', after=after, menu=True)
-
-def act(en, ar, icon_name, attrs=''):
-    """A text button: the accent colour and an icon say that it does something."""
-    return f'<button type="button" class="act" {attrs}>{icon(icon_name)}{t(en, ar)}</button>'
-
-def badge(en, ar, tone='', state=''):
-    attrs = f'class="badge {tone}"' + (f' data-state="{state}"' if state else '')
-    return t(en, ar, 'span', attrs)
-
-def card(en, ar, body, aside='', attrs=''):
-    return f'<section class="panel card" {attrs}><header>{t(en, ar, "h2")}{aside}</header>{body}</section>'
-
-def head(en, ar, ref, chips):
-    return f'<div class="head">{t(en, ar, "h1")}<span class="badge">{b(ref)}</span>{chips}</div>'
-
-def facts(rows):
-    return '<dl class="facts">' + ''.join(f'{t(e, a, "dt")}<dd>{v}</dd>' for e, a, v in rows) + '</dl>'
-
-def steps(items):
-    """(css class, title en, ar, detail en, ar). `current` marks where the record is now."""
-    out = ''
-    for cls, en, ar, den, dar in items:
-        current = ' aria-current="step"' if cls == 'current' else ''
-        out += f'<li class="{cls}"{current}>{t(en, ar, "strong")}{t(den, dar, "small")}</li>'
-    return f'<ol class="steps">{out}</ol>'
-
-def bar(*children):
-    """The one decision of the screen: fixed at the bottom on a phone, in the side column otherwise."""
-    return '<div class="panel actionbar">' + ''.join(children) + '</div>'
+from parts import act, badge, bar, card, choices, company_name, facts, head, page, reason, steps
+from ui import b, fmt, fmt_ar, icon, label, t, when
 
 VIEWS = ['', 'translate(-14 -6) scale(1.35)', 'rotate(-7 40 30) translate(-6 -4) scale(1.2)', 'skewX(-10) scale(1.15)']
 
@@ -57,7 +22,10 @@ def thumb(scene, en, ar, view=0, taken='10:24', opens=False, flag=''):
     }
     stamp = t(f'On site · {taken}', f'داخل الموقع · {taken}', 'figcaption')
     if flag == 'outside':
-        stamp = t(f'Outside site area · {taken}', f'خارج حدود الموقع · {taken}', 'figcaption', 'class="flag"')
+        stamp = (f'<figcaption class="flag"><details class="why"><summary>{t(f"Outside site area · {taken}", f"خارج حدود الموقع · {taken}")}{icon("info")}</summary>'
+                 + t('The photo was taken outside the site boundary set for this project. It is kept, and everyone who reads the report sees this flag.',
+                     'التُقطت الصورة خارج حدود الموقع المحددة لهذا المشروع. تبقى الصورة محفوظة، ويرى هذا التنبيه كل من يقرأ التقرير.', 'p')
+                 + '</details></figcaption>')
     elif flag == 'pending':
         stamp = (t(f'On site · {taken}', f'داخل الموقع · {taken}', 'figcaption', f'data-state="{EDITING} copied"') +
                  t(f'Waiting to upload · device time {taken}', f'بانتظار الرفع · وقت الجهاز {taken}', 'figcaption', 'class="flag" data-state="offline"'))
@@ -67,17 +35,6 @@ def thumb(scene, en, ar, view=0, taken='10:24', opens=False, flag=''):
     return f'<figure>{drawing}{stamp}</figure>'
 
 # ---------- daily report ----------
-def company_name(key):
-    return t(*data.COMPANIES[key])
-
-def choices(name, legend_en, legend_ar, options, chosen):
-    """One decision among a few, none preselected. `options` are (choice, english, arabic)."""
-    radios = ''.join(f'<label><input type="radio" name="{name}" data-choice="{key}" {"checked" if key == chosen else ""}>{t(e, a)}</label>' for key, e, a in options)
-    return f'<fieldset class="choices">{t(legend_en, legend_ar, "legend")}{radios}</fieldset>'
-
-def reason(css, en, ar, value_en='', value_ar=''):
-    return f'<label class="field {css}">{t(en, ar)}<textarea rows="3" required data-ar="{value_ar}">{value_en}</textarea></label>'
-
 def trades(company):
     """(english, arabic, count today, count yesterday) of one company."""
     return [(en, ar, count, before) for (c, en, ar, count), before in zip(data.MANPOWER, data.YESTERDAY) if c == company]
@@ -299,7 +256,7 @@ def checklist(role, filled):
             typed = data.FINDING_COMMENT if filled and finding else ('', '')
             row += (t(*line, 'span', 'class="muted said"')
                     + f'<details class="item-comment" {"open" if typed[0] else ""}><summary class="icon-button" {label(f"Comment on: {en}", f"ملاحظة على: {ar}")}>{icon("comment")}</summary>'
-                    + f'<textarea rows="2" {label("Comment", "ملاحظة")} data-ar="{typed[1]}">{typed[0]}</textarea></details>')
+                    + f'<label class="field">{t("Comment on this item", "ملاحظة على هذا البند")}<textarea rows="2" data-ar="{typed[1]}">{typed[0]}</textarea></label></details>')
         out += f'<li><fieldset><legend>{t(en, ar)}</legend><div class="answer-row">{row}</div></fieldset>{reason_field}</li>'
     return f'<ol class="checklist">{out}</ol>'
 
@@ -475,3 +432,6 @@ def review_view(state, chosen):
 
 ncr_body += review_view('review', '') + review_view('review-back', 'back')
 page('ncr.html', 'Non-conformance report', 'ncr', ncr_body)
+
+import conflict  # noqa: E402,F401  (writes conflict.html)
+import registers  # noqa: E402,F401  (writes the three registers)
