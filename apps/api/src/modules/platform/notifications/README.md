@@ -7,15 +7,15 @@ registers a record type yet, so nothing is planned or shown.
 
 ## What is here
 
-| Path                                 | Job                                                                          |
-| ------------------------------------ | ---------------------------------------------------------------------------- |
-| `domain/notification-class.ts`       | The classes and their locks (ADR-0015 D4).                                   |
-| `domain/notification-type.ts`        | `defineNotificationType` and the registry. A bad declaration fails start-up. |
-| `ports.ts`                           | What a registering module supplies: its recipients and `describe`.           |
-| `persistence/notification.schema.ts` | The tables and their row security.                                           |
-| `planner/notification-planner.ts`    | The consumer: one event, at most one row per person.                         |
-| `types/`                             | The declared types. So far `workflow.step_assigned`.                         |
-| `feed/notification-feed.ts`          | List, unread count, mark one and mark all as read.                           |
+| Path | Job |
+| --- | --- |
+| `domain/notification-class.ts` | The classes and their locks (ADR-0015 D4). |
+| `domain/notification-type.ts` | `defineNotificationType` and the registry. A bad declaration fails start-up. |
+| `ports.ts` | What a registering module supplies: its recipients and `describe`. |
+| `persistence/notification.schema.ts` | The tables and their row security. |
+| `planner/notification-planner.ts` | The consumer: one event, at most one row per person. |
+| `types/` | The declared types. So far `workflow.step_assigned`. |
+| `feed/notification-feed.ts` | List, unread count, mark one and mark all as read. |
 
 ## Rules a type must keep
 
@@ -63,12 +63,12 @@ both, the database returns nothing.
 
 ## Troubleshooting
 
-| Symptom                                       | Cause and fix                                                                                                                                                                   |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| No notification arrives                       | Read `notification_suppressed_total` by `reason`: `no_describer`, `module_off`, `authz_denied`, `muted` or `inactive_recipient`. With no count, the step has no open work item. |
-| Start-up fails with `Notification type "..."` | The message names the rule that the declaration breaks.                                                                                                                         |
-| A recipient sees an empty feed                | The scope lacks `partyOrgId` or the `user:` key, the person now acts for another organisation than the row was made for, or that organisation no longer reads the project.      |
-| Permission denied on update                   | Only `read_at` may change.                                                                                                                                                      |
+| Symptom | Cause and fix |
+| --- | --- |
+| No notification arrives | Read `notification_suppressed_total` by `reason`: `no_describer`, `module_off`, `authz_denied`, `muted` or `inactive_recipient`. With no count, the step has no open work item. |
+| Start-up fails with `Notification type "..."` | The message names the rule that the declaration breaks. |
+| A recipient sees an empty feed | The scope lacks `partyOrgId` or the `user:` key, the person now acts for another organisation than the row was made for, or that organisation no longer reads the project. |
+| Permission denied on update | Only `read_at` may change. |
 
 ## Test
 
