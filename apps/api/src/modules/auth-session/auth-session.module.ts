@@ -1,3 +1,4 @@
+import { endProviderSession } from './services/provider-logout.js';
 import { type DynamicModule, Inject, Module, type OnApplicationShutdown } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import type { AuthConfig } from '../../config/index.js';
@@ -121,13 +122,27 @@ export class AuthSessionModule implements OnApplicationShutdown {
         },
         {
           provide: SessionService,
-          inject: [SESSION_STORE],
-          useFactory: (store: SessionStore) =>
-            new SessionService(store, {
-              idleSeconds: auth.idleSeconds,
-              absoluteSeconds: auth.absoluteSeconds,
-              maxSessionsPerIdentity: auth.maxSessionsPerIdentity,
-            }),
+          inject: [SESSION_STORE, DataKeyService, OIDC_CLIENT, PinoLogger],
+          useFactory: (
+            store: SessionStore,
+            dataKeys: DataKeyService,
+            oidc: OidcClient,
+            logger: PinoLogger,
+          ) => {
+            logger.setContext('ProviderLogout');
+            return new SessionService(
+              store,
+              {
+                idleSeconds: auth.idleSeconds,
+                absoluteSeconds: auth.absoluteSeconds,
+                maxSessionsPerIdentity: auth.maxSessionsPerIdentity,
+              },
+              () => Date.now(),
+              async (hash, record) => {
+                await endProviderSession({ dataKeys, oidc, log: logger }, hash, record);
+              },
+            );
+          },
         },
         {
           provide: AuthAuditService,

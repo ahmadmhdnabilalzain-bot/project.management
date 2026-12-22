@@ -275,6 +275,26 @@ describe('auth-session HTTP API', () => {
     });
   });
 
+  it('ends the old session on a new sign-in whose redirect does not carry its cookie', async () => {
+    const s = await startAuthApp();
+    const browser = new Browser(s);
+    s.identities.link('sub-again', [randomUUID()]);
+    expect((await browser.signIn('sub-again')).headers.location).toBe('/');
+    const old = browser.cookieHeader;
+
+    const again = await browser.signIn('sub-again', '/', undefined, { crossSiteReturn: true });
+
+    expect(again.headers.location).toBe('/');
+
+    const probe = await s.app.inject({
+      method: 'GET',
+      url: '/api/auth/session',
+      headers: { cookie: old },
+    });
+    expect(probe.json()).toMatchObject({ authenticated: false });
+    expect(s.idp.endedRefreshTokens).toHaveLength(1);
+  });
+
   describe('failure modes', () => {
     it.each([
       ['revoke one', '/api/auth/sessions/AAAAAAAAAAAAAAAA', AUTH_LIMITS.revokeOne.perIp],

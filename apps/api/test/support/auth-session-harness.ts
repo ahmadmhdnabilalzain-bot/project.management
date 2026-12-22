@@ -1,3 +1,4 @@
+import { SESSION_COOKIE } from '../../src/modules/auth-session/domain/cookies.js';
 import { randomBytes } from 'node:crypto';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
@@ -153,6 +154,8 @@ export class Browser {
     subject: string,
     returnTo = '/',
     authTime?: number | 'omit',
+    /** Like a redirect from another site: the `SameSite=Strict` session cookie stays behind. */
+    options: { crossSiteReturn?: boolean } = {},
   ): Promise<Awaited<ReturnType<Browser['request']>>> {
     const login = await this.request(
       'GET',
@@ -165,6 +168,9 @@ export class Browser {
       challenge: target.searchParams.get('code_challenge') ?? '',
       ...(authTime === undefined ? {} : { authTime }),
     });
+    if (options.crossSiteReturn === true) {
+      this.jar.delete(SESSION_COOKIE);
+    }
     return this.request(
       'GET',
       `/api/auth/callback?code=${code}&state=${target.searchParams.get('state') ?? ''}`,

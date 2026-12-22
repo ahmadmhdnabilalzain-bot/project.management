@@ -2,6 +2,14 @@
 
 Builds on ADR-0011 and slice 1 (#198). Binding rules: RULINGS §12 to §14. Order 2a to 2f approved by the leader; 2d may go earlier.
 
+## Ending provider sessions (done in 2a-1; retry still open)
+
+A revoked, evicted or replaced session ends here first, then at the identity provider with its
+stored refresh token. A provider failure is logged at error level with the session prefix and is
+**not retried yet**. A durable retry through the outbox (ADR-0013) follows the worker deployment:
+it needs a consumer that holds the provider client and the session data key, and the event payload
+may carry only the encrypted token.
+
 ## 1. Finding first: a session opens no business route yet
 
 `PolicyGuard` reads the request principal, and no production code sets it. ADR-0011 D8 (one guard, two credential paths) is not built. It is slice 2a, and every web screen depends on it.
