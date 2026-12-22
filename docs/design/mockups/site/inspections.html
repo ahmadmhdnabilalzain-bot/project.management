@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Inspections mock-up</title>
+    <link rel="stylesheet" href="../shared/mock.css" />
+    <link rel="stylesheet" href="site.css" />
+    <link rel="stylesheet" href="lists.css" />
+    <style>
+      [dir='rtl'] svg.icon {
+        --flip: -1;
+      }
+    </style>
+  </head>
+  <body class="site">
+    <header class="top">
+      <button type="button" class="menu" aria-label="Menu" data-ar-label="القائمة">
+        <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+          <path d="M3 5h14M3 10h14M3 15h14" />
+        </svg></button
+      ><strong>MubinFlow</strong
+      ><span class="project muted" data-ar="برج المارينا (تجريبي)">Marina Tower (demo)</span
+      ><button type="button" class="lang end"></button>
+    </header>
+    <div class="shell">
+      <nav class="nav" aria-label="Project" data-ar-label="المشروع">
+        <a href="#" title="My work" data-ar-label="مهامي" aria-label="My work"
+          ><svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+            <path
+              d="M4 5l1.5 1.5L8 4M11 5h6M4 10l1.5 1.5L8 9M11 10h6M4 15l1.5 1.5L8 14M11 15h6"
+            /></svg
+          ><span data-ar="مهامي">My work</span></a
+        ><a
+          href="reports.html"
+          title="Daily reports"
+          data-ar-label="التقارير اليومية"
+          aria-label="Daily reports"
+          ><svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M5 3h10v14H5zM8 7h4M8 10h4M8 13h3" /></svg
+          ><span data-ar="التقارير اليومية">Daily reports</span></a
+        ><a
+          href="inspections.html"
+          title="Inspections"
+          data-ar-label="طلبات الفحص"
+          aria-label="Inspections"
+          aria-current="page"
+          ><svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M9 3a6 6 0 1 0 .01 0M13.500 13.500L17 17M6.500 9l2 2 3.500-4" /></svg
+          ><span data-ar="طلبات الفحص">Inspections</span></a
+        ><a href="ncrs.html" title="NCRs" data-ar-label="تقارير عدم المطابقة" aria-label="NCRs"
+          ><svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M10 3l8 14H2zM10 8v4M10 14.500v.01" /></svg
+          ><span data-ar="تقارير عدم المطابقة">NCRs</span></a
+        ><a
+          href="../document-control/register.html"
+          title="Drawings"
+          data-ar-label="المخططات"
+          aria-label="Drawings"
+          ><svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M3 4h14v12H3zM3 13h14M12 13v3" /></svg
+          ><span data-ar="المخططات">Drawings</span></a
+        >
+      </nav>
+      <main>
+        <div class="head">
+          <h1 data-ar="طلبات الفحص">Inspections</h1>
+          <div class="end">
+            <button type="button" class="primary" data-ar="طلب فحص جديد">
+              New inspection request
+            </button>
+          </div>
+        </div>
+        <div class="filters">
+          <div class="views" data-state="default empty nomatch">
+            <button type="button" class="quiet" aria-pressed="true" data-ar="الكل">All</button
+            ><button type="button" class="quiet" aria-pressed="false" data-ar="المرفوضة">
+              Rejected
+            </button>
+          </div>
+          <div class="views" data-state="filtered">
+            <button type="button" class="quiet" aria-pressed="false" data-ar="الكل">All</button
+            ><button type="button" class="quiet" aria-pressed="true" data-ar="المرفوضة">
+              Rejected
+            </button>
+          </div>
+          <input
+            type="search"
+            placeholder="Search reference or title"
+            data-ar-label="ابحث بالرقم أو العنوان"
+            aria-label="Search reference or title"
+          />
+          <details class="more-filters" open>
+            <summary>
+              <span data-ar="عوامل التصفية">Filters</span
+              ><span class="badge info" data-state="nomatch">1</span>
+            </summary>
+            <div class="filter-fields">
+              <label class="field"
+                ><span data-ar="الحالة">Status</span
+                ><select>
+                  <option data-ar="كل الحالات">All statuses</option>
+                  <option data-ar="مسودة">Draft</option>
+                  <option data-ar="مُرسَل">Submitted</option>
+                  <option data-ar="مُعاد">Returned</option>
+                  <option data-ar="مجدول">Scheduled</option>
+                  <option data-ar="معتمد">Approved</option>
+                  <option data-ar="معتمد مع ملاحظات">Approved with comments</option>
+                  <option data-ar="مرفوض">Rejected</option>
+                  <option data-ar="صدر تقرير عدم مطابقة">NCR raised</option>
+                  <option data-ar="مغلق">Closed</option>
+                  <option data-ar="ملغى">Cancelled</option>
+                </select></label
+              ><label class="field"
+                ><span data-ar="الموقع">Location</span
+                ><select>
+                  <option data-ar="كل المواقع">All locations</option>
+                  <option data-ar="الطابق السادس">Level 6</option>
+                  <option data-ar="الطابق الخامس">Level 5</option>
+                </select></label
+              ><label class="field"
+                ><span data-ar="الموعد من">Slot from</span
+                ><input
+                  type="text"
+                  placeholder="Any date"
+                  data-ar-label="أي تاريخ"
+                  aria-label="Slot from"
+                  data-set-in="nomatch"
+                  data-value="22 Dec 2026"
+                  data-ar-set="22 ديسمبر 2026" /></label
+              ><label class="field"
+                ><span data-ar="الموعد إلى">Slot to</span
+                ><input
+                  type="text"
+                  placeholder="Any date"
+                  data-ar-label="أي تاريخ"
+                  aria-label="Slot to"
+              /></label>
+            </div>
+          </details>
+        </div>
+        <p class="narrowed" data-state="filtered">
+          <button type="button" class="act" data-ar="مسح عوامل التصفية">Clear filters</button>
+        </p>
+        <div class="panel list" data-state="default">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col" class="" data-ar="المرجع">Reference</th>
+                <th scope="col" class="" data-ar="العنوان">Title</th>
+                <th scope="col" class="" data-ar="الموقع">Location</th>
+                <th scope="col" class="" data-ar="الموعد">Slot</th>
+                <th scope="col" class="" data-ar="الحالة">Status</th>
+                <th scope="col" class="" data-ar="النقطة">Point</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="ref">
+                  <a href="inspection.html"><bdi>WIR-MT-0048</bdi></a>
+                </td>
+                <td><span data-ar="تسليح بلاطة الطابق السادس">Level 6 slab reinforcement</span></td>
+                <td><span data-ar="الطابق السادس">Level 6</span></td>
+                <td class="date">
+                  <span
+                    data-ar="&#x2066;23&#x2069; ديسمبر &#x2066;2026&#x2069;، &#x2066;10:00&#x2069;"
+                    >23 Dec 2026, 10:00</span
+                  >
+                </td>
+                <td><span class="badge info" data-ar="مجدول">Scheduled</span></td>
+                <td><span class="badge bad" data-ar="نقطة إيقاف">Hold point</span></td>
+              </tr>
+              <tr>
+                <td class="ref">
+                  <a href="inspection.html"><bdi>WIR-MT-0047</bdi></a>
+                </td>
+                <td><span data-ar="أعمال البلوك، دورات المياه">Blockwork, toilet core</span></td>
+                <td><span data-ar="الطابق الخامس">Level 5</span></td>
+                <td class="date">
+                  <span
+                    data-ar="&#x2066;21&#x2069; ديسمبر &#x2066;2026&#x2069;، &#x2066;09:00&#x2069;"
+                    >21 Dec 2026, 09:00</span
+                  >
+                </td>
+                <td><span class="badge ok" data-ar="معتمد">Approved</span></td>
+                <td></td>
+              </tr>
+              <tr>
+                <td class="ref">
+                  <a href="inspection.html"><bdi>WIR-MT-0046</bdi></a>
+                </td>
+                <td><span data-ar="العزل المائي للمناطق الرطبة">Waterproofing, wet areas</span></td>
+                <td><span data-ar="الطابق الرابع">Level 4</span></td>
+                <td class="date">
+                  <span
+                    data-ar="&#x2066;18&#x2069; ديسمبر &#x2066;2026&#x2069;، &#x2066;11:00&#x2069;"
+                    >18 Dec 2026, 11:00</span
+                  >
+                </td>
+                <td><span class="badge bad" data-ar="مرفوض">Rejected</span></td>
+                <td><span class="badge bad" data-ar="نقطة إيقاف">Hold point</span></td>
+              </tr>
+              <tr>
+                <td class="ref">
+                  <a href="inspection.html"><bdi>WIR-MT-0045</bdi></a>
+                </td>
+                <td>
+                  <span data-ar="دعامات أنابيب المياه المبرَّدة">Chilled water pipe supports</span>
+                </td>
+                <td><span data-ar="القبو الأول">Basement 1</span></td>
+                <td class="date">
+                  <span
+                    data-ar="&#x2066;17&#x2069; ديسمبر &#x2066;2026&#x2069;، &#x2066;14:00&#x2069;"
+                    >17 Dec 2026, 14:00</span
+                  >
+                </td>
+                <td>
+                  <span class="badge warn" data-ar="معتمد مع ملاحظات">Approved with comments</span>
+                </td>
+                <td></td>
+              </tr>
+              <tr>
+                <td class="ref">
+                  <a href="inspection.html"><bdi>WIR-MT-0044</bdi></a>
+                </td>
+                <td><span data-ar="تسليح الأعمدة">Column reinforcement</span></td>
+                <td><span data-ar="الطابق الخامس">Level 5</span></td>
+                <td class="date">
+                  <span
+                    data-ar="&#x2066;16&#x2069; ديسمبر &#x2066;2026&#x2069;، &#x2066;08:00&#x2069;"
+                    >16 Dec 2026, 08:00</span
+                  >
+                </td>
+                <td><span class="badge" data-ar="مغلق">Closed</span></td>
+                <td><span class="badge bad" data-ar="نقطة إيقاف">Hold point</span></td>
+              </tr>
+            </tbody>
+          </table>
+          <ul class="cards">
+            <li>
+              <div class="row">
+                <a href="inspection.html"><bdi>WIR-MT-0048</bdi></a
+                ><span class="badge info" data-ar="مجدول">Scheduled</span>
+              </div>
+              <div><span data-ar="تسليح بلاطة الطابق السادس">Level 6 slab reinforcement</span></div>
+              <div class="muted">
+                <span data-ar="الطابق السادس">Level 6</span> ·
+                <span
+                  data-ar="&#x2066;23&#x2069; ديسمبر &#x2066;2026&#x2069;، &#x2066;10:00&#x2069;"
+                  >23 Dec 2026, 10:00</span
+                >
+                <span class="badge bad" data-ar="نقطة إيقاف">Hold point</span>
+              </div>
+            </li>
+            <li>
+              <div class="row">
+                <a href="inspection.html"><bdi>WIR-MT-0047</bdi></a
+                ><span class="badge ok" data-ar="معتمد">Approved</span>
+              </div>
+              <div><span data-ar="أعمال البلوك، دورات المياه">Blockwork, toilet core</span></div>
+              <div class="muted">
+                <span data-ar="الطابق الخامس">Level 5</span> ·
+                <span
+                  data-ar="&#x2066;21&#x2069; ديسمبر &#x2066;2026&#x2069;، &#x2066;09:00&#x2069;"
+                  >21 Dec 2026, 09:00</span
+                >
+              </div>
+            </li>
+            <li>
+              <div class="row">
+                <a href="inspection.html"><bdi>WIR-MT-0046</bdi></a
+                ><span class="badge bad" data-ar="مرفوض">Rejected</span>
+              </div>
+              <div><span data-ar="العزل المائي للمناطق الرطبة">Waterproofing, wet areas</span></div>
+              <div class="muted">
+                <span data-ar="الطابق الرابع">Level 4</span> ·
+                <span
+                  data-ar="&#x2066;18&#x2069; ديسمبر &#x2066;2026&#x2069;، &#x2066;11:00&#x2069;"
+                  >18 Dec 2026, 11:00</span
+                >
+                <span class="badge bad" data-ar="نقطة إيقاف">Hold point</span>
+              </div>
+            </li>
+            <li>
+              <div class="row">
+                <a href="inspection.html"><bdi>WIR-MT-0045</bdi></a
+                ><span class="badge warn" data-ar="معتمد مع ملاحظات">Approved with comments</span>
+              </div>
+              <div>
+                <span data-ar="دعامات أنابيب المياه المبرَّدة">Chilled water pipe supports</span>
+              </div>
+              <div class="muted">
+                <span data-ar="القبو الأول">Basement 1</span> ·
+                <span
+                  data-ar="&#x2066;17&#x2069; ديسمبر &#x2066;2026&#x2069;، &#x2066;14:00&#x2069;"
+                  >17 Dec 2026, 14:00</span
+                >
+              </div>
+            </li>
+            <li>
+              <div class="row">
+                <a href="inspection.html"><bdi>WIR-MT-0044</bdi></a
+                ><span class="badge" data-ar="مغلق">Closed</span>
+              </div>
+              <div><span data-ar="تسليح الأعمدة">Column reinforcement</span></div>
+              <div class="muted">
+                <span data-ar="الطابق الخامس">Level 5</span> ·
+                <span
+                  data-ar="&#x2066;16&#x2069; ديسمبر &#x2066;2026&#x2069;، &#x2066;08:00&#x2069;"
+                  >16 Dec 2026, 08:00</span
+                >
+                <span class="badge bad" data-ar="نقطة إيقاف">Hold point</span>
+              </div>
+            </li>
+          </ul>
+          <div class="foot">
+            <span class="muted" data-ar="المعروض: &#x2066;5&#x2069;">5 shown</span
+            ><button type="button" class="" data-ar="عرض المزيد">Load more</button>
+          </div>
+        </div>
+        <div class="panel list" data-state="filtered">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col" class="" data-ar="المرجع">Reference</th>
+                <th scope="col" class="" data-ar="العنوان">Title</th>
+                <th scope="col" class="" data-ar="الموقع">Location</th>
+                <th scope="col" class="" data-ar="الموعد">Slot</th>
+                <th scope="col" class="" data-ar="الحالة">Status</th>
+                <th scope="col" class="" data-ar="النقطة">Point</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="ref">
+                  <a href="inspection.html"><bdi>WIR-MT-0046</bdi></a>
+                </td>
+                <td><span data-ar="العزل المائي للمناطق الرطبة">Waterproofing, wet areas</span></td>
+                <td><span data-ar="الطابق الرابع">Level 4</span></td>
+                <td class="date">
+                  <span
+                    data-ar="&#x2066;18&#x2069; ديسمبر &#x2066;2026&#x2069;، &#x2066;11:00&#x2069;"
+                    >18 Dec 2026, 11:00</span
+                  >
+                </td>
+                <td><span class="badge bad" data-ar="مرفوض">Rejected</span></td>
+                <td><span class="badge bad" data-ar="نقطة إيقاف">Hold point</span></td>
+              </tr>
+            </tbody>
+          </table>
+          <ul class="cards">
+            <li>
+              <div class="row">
+                <a href="inspection.html"><bdi>WIR-MT-0046</bdi></a
+                ><span class="badge bad" data-ar="مرفوض">Rejected</span>
+              </div>
+              <div><span data-ar="العزل المائي للمناطق الرطبة">Waterproofing, wet areas</span></div>
+              <div class="muted">
+                <span data-ar="الطابق الرابع">Level 4</span> ·
+                <span
+                  data-ar="&#x2066;18&#x2069; ديسمبر &#x2066;2026&#x2069;، &#x2066;11:00&#x2069;"
+                  >18 Dec 2026, 11:00</span
+                >
+                <span class="badge bad" data-ar="نقطة إيقاف">Hold point</span>
+              </div>
+            </li>
+          </ul>
+          <div class="foot">
+            <span class="muted" data-ar="المعروض: &#x2066;1&#x2069;">1 shown</span>
+          </div>
+        </div>
+        <div class="panel empty" data-state="nomatch">
+          <h2 data-ar="لا توجد نتائج مطابقة لعوامل التصفية">Nothing matches these filters</h2>
+          <p data-ar="سجلاتكم ما زالت موجودة.">Your records are still there.</p>
+          <button type="button" class="act" data-ar="مسح عوامل التصفية">Clear filters</button>
+        </div>
+        <div class="panel empty" data-state="empty">
+          <h2 data-ar="لا توجد طلبات فحص بعد">No inspection requests yet</h2>
+          <p data-ar="اطلبوا الفحص قبل تغطية عمل يجب معاينته.">
+            Request one before covering up work that must be seen.
+          </p>
+          <button type="button" class="primary" data-ar="طلب فحص جديد">
+            New inspection request
+          </button>
+        </div>
+      </main>
+    </div>
+
+    <script src="../shared/mock.js"></script>
+  </body>
+</html>

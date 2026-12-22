@@ -87,7 +87,10 @@ export const PRODUCT_MODULES = {
   },
   health: core('Liveness and readiness probes.'),
   'module-switches': core('Tells the web which modules are off.'),
-  notifications: core('Platform: every module notifies through it.'),
+  notifications: {
+    ...core('Platform: every module notifies through it.'),
+    resources: ['notification'],
+  },
   openapi: core('The published description of the API.'),
   progress: {
     kind: 'switchable',

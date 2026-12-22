@@ -6,11 +6,13 @@
  */
 import type { ModuleSwitches } from '@pm/contracts';
 import { z } from 'zod';
+import { registerSensitiveEnvironment } from '../platform/redaction/registered-values.js';
 import {
   blankToUndefined,
   checkProductionConnection,
   checkProductionProfile,
   checkRelayLease,
+  checkUrlPassword,
   DEPLOYMENT_PROFILES,
   type DeploymentProfile,
   effectiveProfile,
@@ -28,6 +30,8 @@ const requiredText = z.string().trim().min(1);
 const databaseUrl = z.url({ protocol: /^postgres(ql)?$/ });
 
 const commonShape = {
+  /** Declared only to be refused. */
+  DATABASE_MIGRATION_URL: z.string().optional(),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   DEPLOYMENT_PROFILE: z.enum(DEPLOYMENT_PROFILES).optional(),
   LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
@@ -46,6 +50,8 @@ const commonShape = {
 };
 
 const relayShape = {
+  /** Declared only to be refused: the worker's login. */
+  DATABASE_URL: z.string().optional(),
   ...commonShape,
   EVENTS_RELAY_HEALTH_PORT: integerVariable(0, 65535).default(3001),
   EVENTS_RELAY_DATABASE_URL: databaseUrl,
@@ -98,8 +104,13 @@ const workerShape = {
 type CommonEnv = z.infer<z.ZodObject<typeof commonShape>>;
 
 function checkCommon(env: CommonEnv, context: z.core.$RefinementCtx): void {
+  // The migration owner's login belongs to the pre-deploy migration only.
+  refuseLogin(env, 'DATABASE_MIGRATION_URL', env.DATABASE_MIGRATION_URL, context);
   checkTelemetryEnv(env, effectiveProfile(env), context);
   checkProductionProfile(env, context);
+  if (effectiveProfile(env) === 'production') {
+    checkUrlPassword('VALKEY_URL', env.VALKEY_URL, context);
+  }
 }
 
 const isStrict = (env: CommonEnv): boolean =>
@@ -115,10 +126,30 @@ function checkLogin(
   if (isStrict(env) && URL.canParse(url)) {
     checkProductionConnection(variable, new URL(url), context);
   }
+  if (effectiveProfile(env) === 'production') {
+    checkUrlPassword(variable, url, context);
+  }
+}
+
+/** As in the API: outside the local profile a process is handed only the logins it uses. */
+function refuseLogin(
+  env: CommonEnv,
+  variable: string,
+  value: string | undefined,
+  context: z.core.$RefinementCtx,
+): void {
+  if (isStrict(env) && value !== undefined) {
+    context.addIssue({
+      code: 'custom',
+      path: [variable],
+      message: 'is a login this process must not have; remove it from its environment',
+    });
+  }
 }
 
 const relaySchema = z.object(relayShape).superRefine((env, context) => {
   checkCommon(env, context);
+  refuseLogin(env, 'DATABASE_URL', env.DATABASE_URL, context);
   checkLogin(env, 'EVENTS_RELAY_DATABASE_URL', env.EVENTS_RELAY_DATABASE_URL, context);
   checkRelayLease(env, context);
 });
@@ -270,11 +301,19 @@ export function loadWorkerConfig(
     ...toProcess(environment, env, env.DATABASE_URL, env.EVENTS_WORKER_HEALTH_PORT),
     serviceName: 'worker',
     verifyKeys: env.EVENTS_VERIFY_PUBLIC_KEYS,
-    relay: withRelay ? loadRelayConfig(environment) : null,
+    // One demo process holds both logins: the relay's loader must not see the worker's.
+    relay: withRelay ? loadRelayConfig({ ...environment, DATABASE_URL: undefined }) : null,
   };
 }
 
-export const loadRelayConfigFromProcess = (): RelayConfig => loadRelayConfig(process.env);
-export const loadWorkerConfigFromProcess = (options: {
+export function loadRelayConfigFromProcess(): RelayConfig {
+  registerSensitiveEnvironment(process.env);
+  return loadRelayConfig(process.env);
+}
+
+export function loadWorkerConfigFromProcess(options: {
   readonly withRelay: boolean;
-}): WorkerConfig => loadWorkerConfig(process.env, options);
+}): WorkerConfig {
+  registerSensitiveEnvironment(process.env);
+  return loadWorkerConfig(process.env, options);
+}

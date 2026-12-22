@@ -556,6 +556,34 @@ def check_client_folder(root: Path, repository: str | None) -> list[Violation]:
     ]
 
 
+def check_replay_gate(root: Path) -> list[Violation]:
+    """A consumer needs the command that republishes events, or a release gate that asks for it.
+
+    Without that command, a lost queue loses the consumer's work for good (ADR-0013 D5).
+    """
+    registry = root / "apps/api/src/platform/events/registered-consumers.ts"
+    if not registry.is_file():
+        return []
+    registered = re.search(r"\breturn\s*\[\s*(\])?", registry.read_text(encoding="utf-8"))
+    if registered and registered.group(1):
+        return []
+    if (root / "apps/api/src/processes/republish.ts").is_file():
+        return []
+    release = root / "docs/design/release-and-client-copies.md"
+    if release.is_file() and re.search(
+        r"^\|[^|\n]*republishes events", release.read_text(encoding="utf-8"), re.MULTILINE
+    ):
+        return []
+    return [
+        Violation(
+            "docs/design/release-and-client-copies.md",
+            0,
+            "a consumer is registered: ship apps/api/src/processes/republish.ts, or keep the "
+            "release gate row that asks for the command that republishes events",
+        )
+    ]
+
+
 def run_all_checks(
     root: Path, today: date | None = None, repository: str | None = None
 ) -> list[Violation]:
@@ -568,6 +596,7 @@ def run_all_checks(
         *check_roadmap(root),
         *check_decisions(root),
         *check_client_folder(root, repository),
+        *check_replay_gate(root),
     ]
 
 
