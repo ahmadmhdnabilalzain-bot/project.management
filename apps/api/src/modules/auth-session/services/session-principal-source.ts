@@ -29,6 +29,9 @@ const notFound = (): DomainError =>
  * user, seat and roles are read on every request, so a change applies at once.
  */
 export class SessionPrincipalSource implements PrincipalSource {
+  /** Role keys already reported by this process: one line each, not one per request. */
+  private readonly reportedRoles = new Set<string>();
+
   constructor(
     private readonly deps: {
       readonly access: SessionAccessService;
@@ -56,14 +59,19 @@ export class SessionPrincipalSource implements PrincipalSource {
     await this.requireCsrf(request, caller);
     const session = await this.deps.access.requireActive(sessionId, caller);
     const seat = await this.seatOf(session, request, caller);
-    if (seat.ignoredRoles.length > 0) {
-      this.deps.log.warn(
-        { userId: seat.principal.userId, roleKeys: seat.ignoredRoles },
-        'Roles ignored: unknown key or conditions that cannot be applied',
-      );
-    }
+    this.reportIgnoredRoles(seat.ignoredRoles);
     request.principal = seat.principal;
     request.scope = seat.scope;
+  }
+
+  private reportIgnoredRoles(roleKeys: readonly string[]): void {
+    const unreported = roleKeys.filter((key) => !this.reportedRoles.has(key));
+    if (unreported.length === 0) return;
+    for (const key of unreported) this.reportedRoles.add(key);
+    this.deps.log.warn(
+      { roleKeys: unreported },
+      'Roles ignored: unknown key or conditions that cannot be applied',
+    );
   }
 
   private async seatOf(

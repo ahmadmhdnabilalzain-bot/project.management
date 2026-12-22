@@ -26,18 +26,36 @@ export interface SeatPrincipal {
 const LOGIN_PARTY_TYPES = ['developer', 'consultant', 'contractor'] as const;
 const ROLES: ReadonlySet<string> = new Set(ROLE_IDS);
 
+/** `withScope` takes at most 64 keys; two of them are the user and the participation. */
+const MAX_ROLE_KEYS = 62;
+
 const isRoleId = (key: string): key is RoleId => ROLES.has(key);
 
 /** No value format is defined for conditions yet, and ignoring one would widen access. */
 const hasNoConditions = (conditions: unknown): boolean =>
   typeof conditions === 'object' && conditions !== null && Object.keys(conditions).length === 0;
 
-/** The policy principal and request scope of a seat, or null when the seat gives no access. */
+/**
+ * A role key names the participation that holds the role: two companies on one project can have
+ * the same role, and a record granted to one of them must not open to the other.
+ */
+function principalKeys(userId: string, participantId: string, roles: readonly string[]): string[] {
+  const roleKeys = [...new Set(roles)]
+    .sort()
+    .slice(0, MAX_ROLE_KEYS)
+    .map((role) => `role:${participantId}:${role}`);
+  return [`participant:${participantId}`, ...roleKeys, `user:${userId}`];
+}
+
+/**
+ * The one place that turns a seat into the policy principal and the request scope, or null when
+ * the seat gives no access. Row security trusts the scope as it comes, so nothing else may set it.
+ */
 export function principalFor(seat: Participation): SeatPrincipal | null {
   const partyType = LOGIN_PARTY_TYPES.find((type) => type === seat.partyType);
   if (
     partyType === undefined ||
-    seat.participantStatus !== 'active' ||
+    (seat.participantStatus !== 'active' && seat.participantStatus !== 'suspended') ||
     seat.membershipStatus !== 'active'
   ) {
     return null;
@@ -53,13 +71,24 @@ export function principalFor(seat: Participation): SeatPrincipal | null {
     }
   }
   return {
-    principal: { userId, tenantId, orgId: organisationId, partyType, assignments },
+    principal: {
+      userId,
+      tenantId,
+      orgId: organisationId,
+      partyType,
+      assignments,
+      ...(seat.participantStatus === 'suspended' ? { suspended: true } : {}),
+    },
     scope: {
       tenantId,
       projectId,
       partyOrgId: organisationId,
       participantId,
-      principalKeys: [`user:${userId}`, `participant:${participantId}`],
+      principalKeys: principalKeys(
+        userId,
+        participantId,
+        assignments.map((assignment) => assignment.roleId),
+      ),
     },
     ignoredRoles,
   };

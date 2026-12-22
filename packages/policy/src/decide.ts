@@ -240,6 +240,10 @@ function maskFields(
   );
 }
 
+/** Fails closed: an action added later is a write until it is named here. */
+const isAllowedWhileSuspended = (action: string): boolean =>
+  isReadLike(action) || action === 'download';
+
 /**
  * Decides whether the principal may perform the permission on the resource.
  * Pure and deterministic. Order: unknown permission, tenant, explicit deny,
@@ -266,6 +270,9 @@ export function decide(input: DecideInput): Decision {
       !isRead && canSee(principal, permission, resource, provisionalParty) ? 'visible' : 'hidden',
     );
 
+  if (principal.suspended === true && !isAllowedWhileSuspended(split(permission).action)) {
+    return denied(ReasonCode.PartySuspended);
+  }
   if (explicitlyDenied(principal, permission, resource)) return denied(ReasonCode.ExplicitDeny);
 
   const failures = principal.assignments.map((assignment) =>

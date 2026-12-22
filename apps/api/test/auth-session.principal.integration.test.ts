@@ -5,10 +5,12 @@ import {
   Browser,
   closeAuthApps,
   ISSUER,
+  ORIGIN,
   startAuthApp,
   type StartedAuthApp,
 } from './support/auth-session-harness.js';
 import { type MigratedPostgres, startMigratedPostgres } from './support/migrated-postgres.js';
+import { unsafeUserRoutes } from './support/unsafe-routes.js';
 
 /** A signed-in browser on a business route, against the real tables and row-level security. */
 let fixture: MigratedPostgres;
@@ -122,7 +124,7 @@ describe('a session on a project route', () => {
   });
 
   it.each([
-    ['the participant is suspended', `update participants set status = 'suspended' where id = $1`],
+    ['the participant is removed', `update participants set status = 'removed' where id = $1`],
     [
       'the seat is removed',
       `update project_members set deleted_at = now() where participant_id = $1`,
@@ -133,6 +135,29 @@ describe('a session on a project route', () => {
     await run(statement, [person.participantId]);
 
     expect((await browser.request('GET', devicesOf(PROJECT))).statusCode).toBe(404);
+  });
+
+  it('lets a suspended participant read', async () => {
+    const person = await seat();
+    const browser = await signedIn(person);
+    await run(`update participants set status = 'suspended' where id = $1`, [person.participantId]);
+
+    expect((await browser.request('GET', devicesOf(PROJECT))).statusCode).toBe(200);
+  });
+
+  it('refuses every unsafe route of the application to a suspended participant', async () => {
+    const person = await seat();
+    const browser = await signedIn(person);
+    await run(`update participants set status = 'suspended' where id = $1`, [person.participantId]);
+    const routes = unsafeUserRoutes(app.app);
+    expect(routes.length).toBeGreaterThan(5);
+
+    for (const { method, path } of routes) {
+      const url = path.replace(':projectId', PROJECT).replace(/:[A-Za-z]+/g, randomUUID());
+      const response = await browser.request(method, url, { 'x-pm-csrf': '1', origin: ORIGIN });
+      expect(response.statusCode, `${method} ${path}: ${response.body}`).toBe(403);
+      expect(response.json()).toMatchObject({ code: 'FORBIDDEN' });
+    }
   });
 
   it('ends the session of a removed user', async () => {

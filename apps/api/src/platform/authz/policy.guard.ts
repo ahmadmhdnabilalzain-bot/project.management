@@ -35,6 +35,8 @@ const forbidden = (): DomainError =>
 const notFound = (): DomainError =>
   new DomainError(PROBLEM_CODES.notFound, NOT_FOUND, 'The requested resource was not found.');
 
+const SAFE_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'OPTIONS']);
+
 /**
  * Enforces `@RequirePermission` through the policy service (`decide`).
  * Allow passes. Hidden (the caller may not see the record, or it does not
@@ -67,6 +69,14 @@ export class PolicyGuard implements CanActivate {
         UNAUTHORIZED,
         'Authentication is required.',
       );
+    }
+    // The policy refuses write permissions too; this also covers a route whose permission reads.
+    if (principal.suspended === true && !SAFE_METHODS.has(request.method)) {
+      this.logger.info(
+        { principalId: principal.userId, effect: 'deny', reason: 'PARTY_SUSPENDED' },
+        'Authorization decision',
+      );
+      throw forbidden();
     }
     const requirement = this.reflector.getAllAndOverride<PermissionRequirement | undefined>(
       REQUIRE_PERMISSION_KEY,

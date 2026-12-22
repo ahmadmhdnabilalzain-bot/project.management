@@ -41,11 +41,13 @@ Per request, in this order: an `Authorization` header is refused until 2a-2; uns
 
 A seat fixes the organisation (one seat per user and project), so a project route never needs an organisation choice.
 
-**Suspended is read only, enforced twice.** The principal carries the participation state: the policy refuses every action that is not read-like, and the guard refuses unsafe methods. A test walks every guarded unsafe route of the running application, so a new route cannot forget it.
+**Suspended is read only, enforced twice.** The principal carries the participation state: the policy refuses every action that is not read-like or `download`, and the guard refuses unsafe methods. A test walks every guarded unsafe route of the running application, so a new route cannot forget it.
 
 **One factory binds the party settings.** Only it may build a scope that sets `app.party_org_id`, `app.participant_id` or principal keys. A fitness test allows `withScope` only with that scope or in the named system contexts (relay, worker, timers, device ingest). Services that build their own scope today (device registry) take the request's.
 
-**Fail closed, and still open:** unknown role keys and roles with any `abacConditions` are ignored and logged (no value format exists); `role:` principal keys are not sent; no principal is marked host tenant or has clearances; routes that find their project through a record (attachments) need a resolver of their own.
+**Principal keys**, sorted and without duplicates: `participant:<id>`, `user:<id>` and one `role:<participant id>:<role key>` per role applied (at most 62). The participation id keeps a grant to one company's role closed to another company's.
+
+**Fail closed, and still open:** unknown role keys and roles with any `abacConditions` are ignored and logged once per process and role (no value format exists); built-in roles that carry A3 or A4 are refused those permissions until a format for the lists exists; no principal is marked host tenant or has clearances; routes that find their project through a record (attachments) need a resolver of their own.
 
 ## 3. Portals (RULINGS §14)
 

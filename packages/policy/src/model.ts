@@ -24,6 +24,7 @@ export const ReasonCode = {
   CrewUnavailable: 'CREW_UNAVAILABLE',
   NotPresenter: 'NOT_PRESENTER',
   SeparationOfDuties: 'SEPARATION_OF_DUTIES',
+  PartySuspended: 'PARTY_SUSPENDED',
 } as const;
 export type ReasonCode = (typeof ReasonCode)[keyof typeof ReasonCode];
 
@@ -64,6 +65,8 @@ export interface RoleAssignment {
 export interface Principal {
   readonly userId: string;
   readonly tenantId: string;
+  /** The caller's participation is suspended: it may read what its roles allow and change nothing. */
+  readonly suspended?: boolean;
   readonly orgId: string;
   readonly partyType: PartyType;
   /**

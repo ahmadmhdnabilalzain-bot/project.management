@@ -36,7 +36,11 @@ describe('principalFor', () => {
         projectId: ids.projectId,
         partyOrgId: ids.organisationId,
         participantId: ids.participantId,
-        principalKeys: [`user:${ids.userId}`, `participant:${ids.participantId}`],
+        principalKeys: [
+          `participant:${ids.participantId}`,
+          `role:${ids.participantId}:project_manager`,
+          `user:${ids.userId}`,
+        ],
       },
       ignoredRoles: [],
     });
@@ -44,7 +48,6 @@ describe('principalFor', () => {
 
   it.each([
     ['an invited participant', { participantStatus: 'invited' }],
-    ['a suspended participant', { participantStatus: 'suspended' }],
     ['a removed participant', { participantStatus: 'removed' }],
     ['an inactive membership', { membershipStatus: 'inactive' }],
     ['no membership', { membershipStatus: null }],
@@ -53,6 +56,29 @@ describe('principalFor', () => {
     ['a party type this code does not know', { partyType: 'owner' }],
   ])('gives nothing for %s', (_label, overrides) => {
     expect(principalFor(participation(overrides))).toBeNull();
+  });
+
+  it('marks a suspended participant read only', () => {
+    const result = principalFor(participation({ participantStatus: 'suspended' }));
+
+    expect(result?.principal.suspended).toBe(true);
+    expect(result?.scope.participantId).toBe(ids.participantId);
+  });
+
+  it('keys a role to the participation that holds it, sorted and once, and only if applied', () => {
+    const role = (roleKey: string) => ({ roleKey, abacConditions: {} });
+    const result = principalFor(
+      participation({
+        roles: [role('planner'), role('hse_manager'), role('planner'), role('nope')],
+      }),
+    );
+
+    expect(result?.scope.principalKeys).toEqual([
+      `participant:${ids.participantId}`,
+      `role:${ids.participantId}:hse_manager`,
+      `role:${ids.participantId}:planner`,
+      `user:${ids.userId}`,
+    ]);
   });
 
   it.each([

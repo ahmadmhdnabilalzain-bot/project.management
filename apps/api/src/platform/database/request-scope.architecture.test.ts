@@ -1,0 +1,56 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+
+/**
+ * Row security trusts the party settings of a request scope as they come, so the code that may
+ * bind them is a reviewed list. Adding a file here is a security decision: say why.
+ */
+const SOURCE = fileURLToPath(new URL('../../', import.meta.url));
+
+const WITH_SCOPE_CALLERS = [
+  // The mechanism itself.
+  'platform/database/database.ts',
+  'platform/database/scope-transaction.ts',
+  'platform/database/tenant-transaction.ts',
+  // Takes the party binding of the request (`DeviceCaller.scope`).
+  'modules/attendance-devices/attendance-device.service.ts',
+  // System contexts: device ingest, a job, the timer sweeper. No user, so no party binding.
+  'modules/attendance-devices/attendance-ingest.service.ts',
+  'modules/attendance-devices/ingest-audit.ts',
+  'modules/authority-approvals/refresh-requirements.job.ts',
+  'modules/platform/workflow/timer-sweeper.ts',
+];
+
+const PARTY_BINDING_FILES = [
+  'modules/auth-session/domain/participation.ts', // the factory
+  'platform/database/scope-transaction.ts',
+  // The engine's own columns and the scope it is handed; it takes no scope from a caller's input.
+  'modules/platform/workflow/service-support.ts',
+  'modules/platform/workflow/persistence/schema/timer-and-work-item-tables.ts',
+  'modules/platform/workflow/persistence/schema/party-scope-tables.ts',
+  'modules/platform/workflow/persistence/row-writers.ts',
+  'modules/platform/workflow/persistence/instance-repository.ts',
+  'modules/platform/workflow/timer-sweeper.ts',
+];
+
+function filesMatching(pattern: RegExp): string[] {
+  return readdirSync(SOURCE, { recursive: true, encoding: 'utf8' })
+    .filter((name) => name.endsWith('.ts') && !/\.test(-support)?\.ts$/.test(name))
+    .filter((name) => pattern.test(readFileSync(join(SOURCE, name), 'utf8')))
+    .map((name) => relative(SOURCE, join(SOURCE, name)).replaceAll('\\', '/'))
+    .sort();
+}
+
+describe('who may bind a request scope', () => {
+  it('only reviewed files open a scoped transaction', () => {
+    expect(filesMatching(/\bwithScope(<[^(]*)?\(/)).toEqual([...WITH_SCOPE_CALLERS].sort());
+  });
+
+  it('only the factory and the engine name the party bindings', () => {
+    expect(filesMatching(/\b(partyOrgId|principalKeys)\b/)).toEqual(
+      [...PARTY_BINDING_FILES].sort(),
+    );
+  });
+});
