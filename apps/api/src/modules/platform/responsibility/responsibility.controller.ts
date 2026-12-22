@@ -75,8 +75,11 @@ export class ResponsibilityController {
       this.service.list(tx, viewer, { ...filter, after }),
     );
     return {
-      items: page.items.map(toRowResponse),
-      nextCursor: page.next === null ? null : encodeCursor(page.next),
+      data: page.items.map(toRowResponse),
+      page: {
+        limit: query.limit,
+        nextCursor: page.next === null ? null : encodeCursor(page.next),
+      },
     };
   }
 

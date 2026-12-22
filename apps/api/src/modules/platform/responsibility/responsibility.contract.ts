@@ -85,8 +85,8 @@ export const responsibilityRowSchema = z.object({
 export type ResponsibilityRowResponse = z.infer<typeof responsibilityRowSchema>;
 
 export const responsibilityListSchema = z.object({
-  items: z.array(responsibilityRowSchema),
-  nextCursor: z.string().nullable(),
+  data: z.array(responsibilityRowSchema),
+  page: z.object({ limit: z.number().int(), nextCursor: z.string().nullable() }),
 });
 export type ResponsibilityListResponse = z.infer<typeof responsibilityListSchema>;
 

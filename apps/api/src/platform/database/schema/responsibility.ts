@@ -32,6 +32,8 @@ export const RESPONSIBILITY_STATUSES = ['active', 'retired'] as const;
 const NO_ZONE = sql.raw(`'00000000-0000-0000-0000-000000000000'::uuid`);
 
 const instant = (name: string) => timestamp(name, { withTimezone: true });
+/** Milliseconds, as a list cursor carries them: rows of one transaction then tie and sort by id. */
+const stamped = (name: string) => timestamp(name, { withTimezone: true, precision: 3 });
 const scoped = (table: {
   readonly tenantId: Parameters<typeof sql>[1];
   readonly projectId: Parameters<typeof sql>[1];
@@ -61,8 +63,8 @@ export const responsibilityRows = pgTable(
     status: text('status').notNull().default('active'),
     retiredReason: text('retired_reason'),
     ...actorColumns(),
-    createdAt: instant('created_at').notNull().defaultNow(),
-    updatedAt: instant('updated_at').notNull().defaultNow(),
+    createdAt: stamped('created_at').notNull().defaultNow(),
+    updatedAt: stamped('updated_at').notNull().defaultNow(),
     rowVersion: integer('row_version').notNull().default(1),
     deletedAt: instant('deleted_at'),
   },

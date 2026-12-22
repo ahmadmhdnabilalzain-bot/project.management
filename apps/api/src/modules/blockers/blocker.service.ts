@@ -71,6 +71,11 @@ export class BlockerService extends Blockers {
     });
     this.checkNeededBy(input.neededBy);
     const discipline = await this.disciplineOf(tx, viewer, input, path);
+    // A repeat from the same source answers with its blocker, whatever the matrix says now.
+    if (input.blockingOrgId === undefined) {
+      const earlier = await this.converged(tx, viewer, standing, input);
+      if (earlier !== null) return earlier;
+    }
     const holder = await holderOf(this.deps.holders, tx, viewer, input);
     const { blockingOrgId } = holder;
     const converged = await this.converged(tx, viewer, standing, { ...input, blockingOrgId });
@@ -210,7 +215,7 @@ export class BlockerService extends Blockers {
     tx: TenantTransaction,
     viewer: BlockerViewer,
     standing: Standing,
-    input: RaiseBlocker & { readonly blockingOrgId: string },
+    input: RaiseBlocker,
   ): Promise<RaisedBlocker | null> {
     const { refType, refId, kind } = input.source;
     if (refType === undefined || refId === undefined) return null;
@@ -220,7 +225,7 @@ export class BlockerService extends Blockers {
       sourceRefId: refId,
       ownerOrgId: viewer.principal.orgId,
       blockedOrgId: input.blockedOrgId,
-      blockingOrgId: input.blockingOrgId,
+      ...(input.blockingOrgId === undefined ? {} : { blockingOrgId: input.blockingOrgId }),
     };
     const { repository } = this.deps;
     await repository.lock(tx, `blocker.source:${viewer.projectId}:${Object.values(key).join(':')}`);
@@ -291,7 +296,17 @@ export class BlockerService extends Blockers {
     });
     const stored = await repository.findStored(tx, projectId, blockerId);
     await emitRaised(outbox, tx, viewer, stored);
-    this.deps.logger.info({ projectId, blockerId, ref }, 'Blocker raised');
+    // The audit chain keeps hashes, so support reads the routing from this line.
+    this.deps.logger.info(
+      {
+        projectId,
+        blockerId,
+        ref,
+        routingSource: holder.routing.source,
+        matrixSuggestedOrgId: holder.suggestedOrgId,
+      },
+      'Blocker raised',
+    );
     // Said only when the server chose the company, so a raise that names one answers as before.
     const routing = holder.routing.source === 'matrix' ? { routing: holder.routing } : {};
     return { blockerId, ref, created: true, ...routing };

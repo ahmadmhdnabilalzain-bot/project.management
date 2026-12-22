@@ -101,7 +101,23 @@ export class ResponsibilityService extends ResponsibilityResolver {
     query: ResolveQuery,
   ): Promise<Resolution> {
     if (!(await this.standing(tx, viewer)).oversees) throw responsibilityForbidden();
+    await this.requireKnown(tx, viewer.projectId, query);
     return this.resolve(tx, viewer.projectId, query);
+  }
+
+  /** `404` for a query id that names nothing, rather than an answer for the whole project. */
+  private async requireKnown(
+    tx: TenantTransaction,
+    projectId: string,
+    { tradeId, wbsNodeId, lbsNodeId }: ResolveQuery,
+  ): Promise<void> {
+    const { repository } = this.deps;
+    const known = [
+      tradeId === undefined || (await repository.isActiveTrade(tx, tradeId)),
+      wbsNodeId === undefined || (await repository.wbsNode(tx, projectId, wbsNodeId)) !== null,
+      lbsNodeId === undefined || (await repository.locationPath(tx, projectId, lbsNodeId)) !== null,
+    ];
+    if (known.includes(false)) throw rowNotFound();
   }
 
   async resolve(
@@ -164,7 +180,7 @@ export class ResponsibilityService extends ResponsibilityResolver {
     { expectedRowVersion, ...change }: ResponsibilityChange & { expectedRowVersion: number },
   ): Promise<ResponsibilityRow> {
     await this.assertMayEdit(tx, viewer);
-    await this.requireActive(tx, viewer, id);
+    const before = await this.requireActive(tx, viewer, id);
     this.deps.moneyGuard.checkAll({ note: change.note ?? undefined });
     if (change.responsibleParticipantId !== undefined) {
       await this.checkParticipant(tx, viewer.projectId, change.responsibleParticipantId);
@@ -176,7 +192,7 @@ export class ResponsibilityService extends ResponsibilityResolver {
       ...(change.note === undefined ? {} : { note: change.note }),
       ...this.stamp(viewer),
     });
-    return this.record(tx, viewer, 'responsibility.row_changed', id);
+    return this.record(tx, viewer, 'responsibility.row_changed', id, before);
   }
 
   async retire(
@@ -186,14 +202,14 @@ export class ResponsibilityService extends ResponsibilityResolver {
     { reason, expectedRowVersion }: { reason: string; expectedRowVersion: number },
   ): Promise<ResponsibilityRow> {
     await this.assertMayEdit(tx, viewer);
-    await this.requireActive(tx, viewer, id);
+    const before = await this.requireActive(tx, viewer, id);
     this.deps.moneyGuard.checkAll({ reason });
     await this.deps.repository.update(tx, id, expectedRowVersion, {
       status: 'retired',
       retiredReason: reason,
       ...this.stamp(viewer),
     });
-    return this.record(tx, viewer, 'responsibility.row_retired', id);
+    return this.record(tx, viewer, 'responsibility.row_retired', id, before);
   }
 
   /** `null`: every row. Else the only company whose rows the caller reads. */
@@ -209,10 +225,11 @@ export class ResponsibilityService extends ResponsibilityResolver {
     tx: TenantTransaction,
     viewer: ResponsibilityViewer,
     id: string,
-  ): Promise<void> {
+  ): Promise<ResponsibilityRow> {
     const row = await this.deps.repository.findById(tx, viewer.projectId, null, id);
     if (row === null) throw rowNotFound();
     if (row.status !== 'active') throw rowRetired();
+    return row;
   }
 
   private async checkScope(
@@ -262,17 +279,25 @@ export class ResponsibilityService extends ResponsibilityResolver {
     action:
       'responsibility.row_created' | 'responsibility.row_changed' | 'responsibility.row_retired',
     id: string,
+    before?: ResponsibilityRow,
   ): Promise<ResponsibilityRow> {
     const row = await this.deps.repository.findById(tx, projectId, null, id);
     if (row === null) throw new Error('A written responsibility row could not be read back.');
-    const { kind, status, responsibleOrgId, note } = row;
+    const { kind } = row;
+    const audited = ({ status, responsibleOrgId, note }: ResponsibilityRow) => ({
+      kind,
+      status,
+      responsibleOrgId,
+      note,
+    });
     await this.deps.audit.record(tx, {
       actorType: 'user',
       actorId: principal.userId,
       action,
       recordType: 'responsibility_row',
       recordId: id,
-      after: { kind, status, responsibleOrgId, note },
+      ...(before === undefined ? {} : { before: audited(before) }),
+      after: audited(row),
     });
     this.deps.logger.info({ projectId, rowId: id, kind, action }, 'Responsibility matrix changed');
     return row;

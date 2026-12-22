@@ -12,9 +12,9 @@ Which company answers for a trade or a work package, optionally in one zone. Des
 
 ## Troubleshooting a raise that was routed wrongly or refused
 
-- The audit event `blocker.raised` carries `routingSource` (`matrix` or `manual`), and
-  `matrixSuggestedOrgId` when the raiser named another company.
+- The log line `Blocker raised` carries `routingSource` (`matrix` or `manual`) and, when the raiser
+  named another company, `matrixSuggestedOrgId`. The audit event holds both as hashes only.
 - A raise routed by the matrix answers with `routing.rowId`: read that row.
 - `GET /v1/projects/{projectId}/responsibility-rows/resolve?kind=blocker_holder&tradeId=…`
   answers with the outcome and the rows that tie.
-- A row is ignored when its company has left the project or its package or zone was removed.
+- A row is ignored when its company is not active on the project or its package or zone was removed.

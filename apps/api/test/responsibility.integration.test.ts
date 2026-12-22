@@ -143,6 +143,99 @@ describe('keeping the matrix', () => {
     await expect(holderRow(tradeId, joinery, level3.id)).resolves.toBeDefined();
   });
 
+  it('gives a suspended editor no write', async () => {
+    const paused = await f.company('main_contractor', { status: 'suspended' });
+    const input = {
+      kind: 'blocker_holder',
+      tradeId: await trade('paused'),
+      responsibleParticipantId: await participantOf(ceilings),
+    } as const;
+    await expect(create(paused, input)).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+    });
+  });
+
+  it('never routes a blocker to the company it blocks', async () => {
+    const tradeId = await trade('self');
+    await holderRow(tradeId, main);
+    await expect(raiseBy(main, { tradeId })).rejects.toMatchObject({
+      code: 'BLOCKER_HOLDER_UNRESOLVED',
+    });
+  });
+
+  it('ignores a row on a removed zone or work package', async () => {
+    const tradeId = await trade('removed_places');
+    const zone = await createNode(f.db.locations, ctxA, PROJECT_A1, f.towerA, 'building', 'GONE');
+    const pack = await createNode(f.db.wbs, ctxA, PROJECT_A1, work.id, 'package', 'GONE');
+    await create(main, {
+      kind: 'blocker_holder',
+      tradeId,
+      lbsNodeId: zone.id,
+      responsibleParticipantId: await participantOf(ceilings),
+    });
+    await create(main, {
+      kind: 'blocker_holder',
+      wbsNodeId: pack.id,
+      responsibleParticipantId: await participantOf(ceilings),
+    });
+    const resolve = () =>
+      f.as(main, (tx) =>
+        service.resolve(tx, PROJECT_A1, {
+          kind: 'blocker_holder',
+          tradeId,
+          wbsNodeId: pack.id,
+          lbsNodeId: zone.id,
+        }),
+      );
+    expect((await resolve()).outcome).toBe('resolved');
+    for (const [table, id] of [
+      ['location_nodes', zone.id],
+      ['wbs_nodes', pack.id],
+    ]) {
+      await f.db.adminExec(`update ${table} set deleted_at = now() where id = $1`, [id]);
+    }
+    expect((await resolve()).outcome).toBe('none');
+  });
+
+  it('refuses money in a retire reason and keeps the row', async () => {
+    const tradeId = await trade('money_reason');
+    const row = await holderRow(tradeId, ceilings);
+    await expect(
+      f.as(main, (tx, viewer) =>
+        service.retire(tx, viewer, row.id, {
+          reason: 'Owes AED 4,000 on the last claim',
+          expectedRowVersion: row.rowVersion,
+        }),
+      ),
+    ).rejects.toMatchObject({ code: 'MONEY_IN_TEXT' });
+    const stored = (await list(main)).find((one) => one.id === row.id);
+    expect(stored?.status).toBe('active');
+  });
+
+  it('answers a repeated source raise with its blocker, after the matrix moved on', async () => {
+    const tradeId = await trade('repeat_source');
+    const row = await holderRow(tradeId, ceilings);
+    f.sources.register('snag', () => Promise.resolve({ discipline: null }));
+    const source = { kind: 'meeting', refType: 'snag', refId: randomUUID() } as const;
+    const first = await raiseBy(main, { tradeId, source });
+    await f.as(main, (tx, viewer) =>
+      service.retire(tx, viewer, row.id, { reason: 'Left site', expectedRowVersion: 1 }),
+    );
+    const again = await raiseBy(main, { tradeId, source });
+    expect(again).toMatchObject({ blockerId: first.blockerId, created: false });
+  });
+
+  it('logs the routing of a raise, ids only', async () => {
+    const tradeId = await trade('logged_route');
+    await holderRow(tradeId, ceilings);
+    const other = await f.company('domestic_subcontractor');
+    await raiseBy(main, { tradeId, blockingOrgId: other.orgId });
+    expect(f.logged.findLast((line) => 'routingSource' in line)).toMatchObject({
+      routingSource: 'manual',
+      matrixSuggestedOrgId: ceilings.orgId,
+    });
+  });
+
   it('refuses a second live row in the database itself, for a trade and for a package', async () => {
     const tradeId = await trade('index');
     const pack = await createNode(f.db.wbs, ctxA, PROJECT_A1, work.id, 'package', 'IX');
