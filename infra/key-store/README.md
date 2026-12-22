@@ -30,6 +30,10 @@ Never put a share, a password or a token in git, a ticket or a chat.
 
 Vault Transit speaks the same API, but only OpenBao 2.7 is tested.
 
+**Before the first client installation on Kubernetes**, run `scripts/try_key_store_on_kind.sh` on a
+machine with Docker: it tries the chart's store and key guard on a throwaway cluster. It has not
+been run yet.
+
 All commands are run from **your own machine or the server's shell**, never from a shell inside the
 store's container, whose file system is read-only. `b` runs a command in the container, `p` does the
 same where the command asks you to type something. Define them again in every new shell.
