@@ -1,4 +1,4 @@
-import { eq, isNull } from 'drizzle-orm';
+import { eq, isNull, sql } from 'drizzle-orm';
 import type { AppDatabase } from '../../../platform/database/tenant-transaction.js';
 import { sessionKey } from '../../../platform/database/schema/index.js';
 
@@ -40,6 +40,19 @@ export class SessionKeyRepository {
       .where(eq(sessionKey.kid, kid))
       .limit(1);
     return row;
+  }
+
+  /**
+   * Retires the active key: the next one is wrapped under the key store's latest version.
+   * Existing sessions keep reading theirs by `kid`. Returns how many were retired (0 or 1).
+   */
+  async retireActive(): Promise<number> {
+    const retired = await this.db
+      .update(sessionKey)
+      .set({ retiredAt: sql`now()` })
+      .where(isNull(sessionKey.retiredAt))
+      .returning({ kid: sessionKey.kid });
+    return retired.length;
   }
 
   /** Inserts the first active key; returns `undefined` when another replica won the race. */
