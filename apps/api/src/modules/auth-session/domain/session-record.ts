@@ -15,6 +15,8 @@ export const sessionRecordSchema = z.object({
   identityId: z.uuid(),
   activeTenantId: z.uuid().nullable(),
   activeProjectId: z.uuid().nullable(),
+  /** The company chosen by a person who belongs to several. It narrows screens, never rights. */
+  activeOrganisationId: z.uuid().optional(),
   userId: z.uuid().nullable(),
   iss: z.string().min(1),
   sub: z.string().min(1),
