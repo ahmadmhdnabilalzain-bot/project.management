@@ -63,3 +63,22 @@ describe('party type narrowing hook', () => {
     expect((await run(p, 'rfi:view')).reason).toBe(ReasonCode.PartyCeiling);
   });
 });
+
+// Once party types get narrowing entries, an entry that lists the value must still not grant it.
+describe('party type exclusions beat a narrowing entry', () => {
+  it.each(['pmc', 'cost_consultant'])('denies %s the contract value', async (partyTypeId) => {
+    vi.resetModules();
+    const exclusions =
+      await vi.importActual<typeof import('./party-narrowing.js')>('./party-narrowing.js');
+    vi.doMock('./party-narrowing.js', () => ({
+      PARTY_TYPE_NARROWING: {
+        [partyTypeId]: { class: 'developer', permissions: ['contract:view_value'] },
+      },
+      PARTY_TYPE_EXCLUSIONS: exclusions.PARTY_TYPE_EXCLUSIONS,
+    }));
+    const { exceedsPartyCeiling } = await import('./decision-rules.js');
+    const { ROLE_GRANTS } = await import('./generated/role-grants.js');
+    const p = principal([], 'developer', { partyTypeId });
+    expect(exceedsPartyCeiling(p, ROLE_GRANTS.project_director, 'contract:view_value')).toBe(true);
+  });
+});
