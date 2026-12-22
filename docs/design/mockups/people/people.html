@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Staff documents mock-up</title>
+    <link rel="stylesheet" href="../shared/mock.css" />
+    <link rel="stylesheet" href="../site/site.css" />
+    <link rel="stylesheet" href="../site/lists.css" />
+    <link rel="stylesheet" href="people.css" />
+    <style>
+      [dir='rtl'] svg.icon {
+        --flip: -1;
+      }
+    </style>
+  </head>
+  <body class="site people">
+    <header class="top">
+      <button type="button" class="menu" aria-label="Menu" data-ar-label="القائمة">
+        <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+          <path d="M3 5h14M3 10h14M3 15h14" />
+        </svg></button
+      ><strong>MubinFlow</strong
+      ><span class="project muted" data-ar="برج المارينا (تجريبي)">Marina Tower (demo)</span
+      ><button type="button" class="lang end"></button>
+    </header>
+    <div class="shell">
+      <nav class="nav" aria-label="Project" data-ar-label="المشروع">
+        <a href="work.html" title="My work" data-ar-label="مهامي" aria-label="My work"
+          ><svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+            <path
+              d="M4 5l1.5 1.5L8 4M11 5h6M4 10l1.5 1.5L8 9M11 10h6M4 15l1.5 1.5L8 14M11 15h6"
+            /></svg
+          ><span data-ar="مهامي">My work</span></a
+        ><a
+          href="people.html"
+          title="Staff documents"
+          data-ar-label="وثائق العاملين"
+          aria-label="Staff documents"
+          aria-current="page"
+          ><svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+            <path
+              d="M7 4a3 3 0 1 0 .01 0M2 17c0-3 2.500-5 5-5s5 2 5 5M13 5a2.500 2.500 0 1 1 0 5M14 12c2.500 0 4 2 4 5"
+            /></svg
+          ><span data-ar="وثائق العاملين">Staff documents</span></a
+        ><a href="attendance.html" title="Attendance" data-ar-label="الحضور" aria-label="Attendance"
+          ><svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M5 3h10v14H5zM8 17v-3h4v3M8 7h.01M12 7h.01M8 10h.01M12 10h.01" /></svg
+          ><span data-ar="الحضور">Attendance</span></a
+        ><a
+          href="../site/reports.html"
+          title="Daily reports"
+          data-ar-label="التقارير اليومية"
+          aria-label="Daily reports"
+          ><svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M5 3h10v14H5zM8 7h4M8 10h4M8 13h3" /></svg
+          ><span data-ar="التقارير اليومية">Daily reports</span></a
+        ><a
+          href="../site/inspections.html"
+          title="Inspections"
+          data-ar-label="طلبات الفحص"
+          aria-label="Inspections"
+          ><svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M9 3a6 6 0 1 0 .01 0M13.500 13.500L17 17M6.500 9l2 2 3.500-4" /></svg
+          ><span data-ar="طلبات الفحص">Inspections</span></a
+        ><a
+          href="../site/ncrs.html"
+          title="NCRs"
+          data-ar-label="تقارير عدم المطابقة"
+          aria-label="NCRs"
+          ><svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M10 3l8 14H2zM10 8v4M10 14.500v.01" /></svg
+          ><span data-ar="تقارير عدم المطابقة">NCRs</span></a
+        >
+      </nav>
+      <main>
+        <div class="head">
+          <h1 data-ar="وثائق العاملين">Staff documents</h1>
+          <div class="end">
+            <button type="button" class="primary" data-ar="إضافة عامل">Add a person</button>
+          </div>
+        </div>
+        <nav class="subnav">
+          <a href="people.html" aria-current="page"><span data-ar="العاملون">People</span></a
+          ><a href="renewals.html"><span data-ar="التجديدات">Renewals</span></a
+          ><a href="matrix.html"><span data-ar="الوثائق المطلوبة">Required documents</span></a>
+        </nav>
+        <p
+          class="muted intro"
+          data-ar="تحتفظون أيضًا بوثائق عمال مقاوليكم من الباطن لأنه ليس لديهم حساب دخول."
+        >
+          You also keep the documents of your subcontractors’ people: they have no login.
+        </p>
+        <div class="filters">
+          <div class="views">
+            <button
+              type="button"
+              class="quiet"
+              aria-pressed="true"
+              data-ar="الكل &#x2066;97&#x2069;"
+            >
+              All 97</button
+            ><button
+              type="button"
+              class="quiet"
+              aria-pressed="false"
+              data-ar="ممنوع &#x2066;2&#x2069;"
+            >
+              Blocked 2</button
+            ><button
+              type="button"
+              class="quiet"
+              aria-pressed="false"
+              data-ar="مشروط &#x2066;5&#x2069;"
+            >
+              Conditional 5</button
+            ><button
+              type="button"
+              class="quiet"
+              aria-pressed="false"
+              data-ar="مسموح &#x2066;90&#x2069;"
+            >
+              Cleared 90
+            </button>
+          </div>
+          <input
+            type="search"
+            placeholder="Search by name"
+            data-ar-label="ابحث بالاسم"
+            aria-label="Search by name"
+          />
+          <details class="more-filters" open>
+            <summary><span data-ar="عوامل التصفية">Filters</span></summary>
+            <div class="filter-fields">
+              <label class="field"
+                ><span data-ar="الشركة">Company</span
+                ><select>
+                  <option data-ar="كل الشركات">All companies</option>
+                  <option data-ar="النور للمقاولات">Al Noor Contracting</option>
+                  <option data-ar="الخليج للقوالب">Gulf Formwork</option>
+                  <option data-ar="الصحراء للأعمال الكهروميكانيكية">Desert MEP</option>
+                </select></label
+              ><label class="field"
+                ><span data-ar="الوظيفة">Role</span
+                ><select>
+                  <option data-ar="كل الوظائف">All roles</option>
+                  <option data-ar="مشرف موقع">Site supervisor</option>
+                  <option data-ar="عامل عمومي">General labourer</option>
+                  <option data-ar="نجار">Carpenter</option>
+                  <option data-ar="حداد تسليح">Steel fixer</option>
+                  <option data-ar="كهربائي">Electrician</option>
+                  <option data-ar="مشغّل رافعة">Crane operator</option>
+                </select></label
+              >
+            </div>
+          </details>
+        </div>
+        <div class="panel list">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col" class="" data-ar="العامل">Person</th>
+                <th scope="col" class="" data-ar="الشركة">Company</th>
+                <th scope="col" class="" data-ar="الوظيفة">Role</th>
+                <th scope="col" class="" data-ar="الحالة">Status</th>
+                <th scope="col" class="" data-ar="المطلوب">Needs action</th>
+                <th scope="col" class="" data-ar="التاريخ">Date</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="ref">
+                  <a href="person.html"><bdi data-ar="سامي درويش">Sami Darwish</bdi></a>
+                </td>
+                <td><span data-ar="الخليج للقوالب">Gulf Formwork</span></td>
+                <td><span data-ar="حداد تسليح">Steel fixer</span></td>
+                <td><span class="badge bad" data-ar="ممنوع">Blocked</span></td>
+                <td><span data-ar="انتهى تصريح العمل">Work permit expired</span></td>
+                <td>
+                  <span class="date bad-text"
+                    ><span class="date" data-ar="&#x2066;19&#x2069; ديسمبر &#x2066;2026&#x2069;"
+                      >19 Dec 2026</span
+                    ></span
+                  >
+                </td>
+              </tr>
+              <tr>
+                <td class="ref">
+                  <a href="#"><bdi data-ar="رافي مينون">Ravi Menon</bdi></a>
+                </td>
+                <td><span data-ar="النور للمقاولات">Al Noor Contracting</span></td>
+                <td><span data-ar="مشغّل رافعة">Crane operator</span></td>
+                <td><span class="badge bad" data-ar="ممنوع">Blocked</span></td>
+                <td>
+                  <span data-ar="شهادة مشغّل الرافعة غير موجودة"
+                    >Crane operator certificate missing</span
+                  >
+                </td>
+                <td></td>
+              </tr>
+              <tr>
+                <td class="ref">
+                  <a href="#"><bdi data-ar="عمران قريشي">Imran Qureshi</bdi></a>
+                </td>
+                <td><span data-ar="الصحراء للأعمال الكهروميكانيكية">Desert MEP</span></td>
+                <td><span data-ar="كهربائي">Electrician</span></td>
+                <td><span class="badge warn" data-ar="مشروط">Conditional</span></td>
+                <td><span data-ar="ينتهي تدريب السلامة">Safety training expires</span></td>
+                <td>
+                  <span class="date warn-text"
+                    ><span class="date" data-ar="&#x2066;28&#x2069; ديسمبر &#x2066;2026&#x2069;"
+                      >28 Dec 2026</span
+                    ></span
+                  >
+                </td>
+              </tr>
+              <tr>
+                <td class="ref">
+                  <a href="#"><bdi data-ar="جويل سانتوس">Joel Santos</bdi></a>
+                </td>
+                <td><span data-ar="النور للمقاولات">Al Noor Contracting</span></td>
+                <td><span data-ar="عامل عمومي">General labourer</span></td>
+                <td><span class="badge ok" data-ar="مسموح">Cleared</span></td>
+                <td><span data-ar="تنتهي اللياقة الطبية">Medical fitness expires</span></td>
+                <td>
+                  <span class="date warn-text"
+                    ><span class="date" data-ar="&#x2066;15&#x2069; يناير &#x2066;2027&#x2069;"
+                      >15 Jan 2027</span
+                    ></span
+                  >
+                </td>
+              </tr>
+              <tr>
+                <td class="ref">
+                  <a href="#"><bdi data-ar="عمر خليل">Omar Khalil</bdi></a>
+                </td>
+                <td><span data-ar="النور للمقاولات">Al Noor Contracting</span></td>
+                <td><span data-ar="مشرف موقع">Site supervisor</span></td>
+                <td><span class="badge ok" data-ar="مسموح">Cleared</span></td>
+                <td><span data-ar="ينتهي التأمين الصحي">Health insurance expires</span></td>
+                <td>
+                  <span class="date -text"
+                    ><span class="date" data-ar="&#x2066;12&#x2069; فبراير &#x2066;2027&#x2069;"
+                      >12 Feb 2027</span
+                    ></span
+                  >
+                </td>
+              </tr>
+              <tr>
+                <td class="ref">
+                  <a href="#"><bdi data-ar="أرجون ناير">Arjun Nair</bdi></a>
+                </td>
+                <td><span data-ar="الخليج للقوالب">Gulf Formwork</span></td>
+                <td><span data-ar="نجار">Carpenter</span></td>
+                <td><span class="badge ok" data-ar="مسموح">Cleared</span></td>
+                <td><span class="muted">—</span></td>
+                <td></td>
+              </tr>
+              <tr>
+                <td class="ref">
+                  <a href="#"><bdi data-ar="بلال حمدان">Bilal Hamdan</bdi></a>
+                </td>
+                <td><span data-ar="الخليج للقوالب">Gulf Formwork</span></td>
+                <td><span data-ar="نجار">Carpenter</span></td>
+                <td><span class="badge ok" data-ar="مسموح">Cleared</span></td>
+                <td><span class="muted">—</span></td>
+                <td></td>
+              </tr>
+              <tr>
+                <td class="ref">
+                  <a href="#"><bdi data-ar="نيخيل داس">Nikhil Das</bdi></a>
+                </td>
+                <td><span data-ar="الصحراء للأعمال الكهروميكانيكية">Desert MEP</span></td>
+                <td><span data-ar="كهربائي">Electrician</span></td>
+                <td><span class="badge ok" data-ar="مسموح">Cleared</span></td>
+                <td><span class="muted">—</span></td>
+                <td></td>
+              </tr>
+              <tr>
+                <td class="ref">
+                  <a href="#"><bdi data-ar="كريم عزيز">Karim Aziz</bdi></a>
+                </td>
+                <td><span data-ar="الخليج للقوالب">Gulf Formwork</span></td>
+                <td><span data-ar="حداد تسليح">Steel fixer</span></td>
+                <td><span class="badge ok" data-ar="مسموح">Cleared</span></td>
+                <td><span class="muted">—</span></td>
+                <td></td>
+              </tr>
+              <tr>
+                <td class="ref">
+                  <a href="#"><bdi data-ar="ديف باتيل">Dev Patel</bdi></a>
+                </td>
+                <td><span data-ar="الصحراء للأعمال الكهروميكانيكية">Desert MEP</span></td>
+                <td><span data-ar="كهربائي">Electrician</span></td>
+                <td><span class="badge ok" data-ar="مسموح">Cleared</span></td>
+                <td><span class="muted">—</span></td>
+                <td></td>
+              </tr>
+            </tbody>
+          </table>
+          <ul class="cards">
+            <li>
+              <div class="row">
+                <a href="person.html"><bdi data-ar="سامي درويش">Sami Darwish</bdi></a
+                ><span class="badge bad" data-ar="ممنوع">Blocked</span>
+              </div>
+              <div>
+                <span data-ar="حداد تسليح">Steel fixer</span> ·
+                <span data-ar="الخليج للقوالب">Gulf Formwork</span>
+              </div>
+              <div class="muted">
+                <span data-ar="انتهى تصريح العمل">Work permit expired</span>
+                <span class="date bad-text"
+                  ><span class="date" data-ar="&#x2066;19&#x2069; ديسمبر &#x2066;2026&#x2069;"
+                    >19 Dec 2026</span
+                  ></span
+                >
+              </div>
+            </li>
+            <li>
+              <div class="row">
+                <a href="#"><bdi data-ar="رافي مينون">Ravi Menon</bdi></a
+                ><span class="badge bad" data-ar="ممنوع">Blocked</span>
+              </div>
+              <div>
+                <span data-ar="مشغّل رافعة">Crane operator</span> ·
+                <span data-ar="النور للمقاولات">Al Noor Contracting</span>
+              </div>
+              <div class="muted">
+                <span data-ar="شهادة مشغّل الرافعة غير موجودة"
+                  >Crane operator certificate missing</span
+                >
+              </div>
+            </li>
+            <li>
+              <div class="row">
+                <a href="#"><bdi data-ar="عمران قريشي">Imran Qureshi</bdi></a
+                ><span class="badge warn" data-ar="مشروط">Conditional</span>
+              </div>
+              <div>
+                <span data-ar="كهربائي">Electrician</span> ·
+                <span data-ar="الصحراء للأعمال الكهروميكانيكية">Desert MEP</span>
+              </div>
+              <div class="muted">
+                <span data-ar="ينتهي تدريب السلامة">Safety training expires</span>
+                <span class="date warn-text"
+                  ><span class="date" data-ar="&#x2066;28&#x2069; ديسمبر &#x2066;2026&#x2069;"
+                    >28 Dec 2026</span
+                  ></span
+                >
+              </div>
+            </li>
+            <li>
+              <div class="row">
+                <a href="#"><bdi data-ar="جويل سانتوس">Joel Santos</bdi></a
+                ><span class="badge ok" data-ar="مسموح">Cleared</span>
+              </div>
+              <div>
+                <span data-ar="عامل عمومي">General labourer</span> ·
+                <span data-ar="النور للمقاولات">Al Noor Contracting</span>
+              </div>
+              <div class="muted">
+                <span data-ar="تنتهي اللياقة الطبية">Medical fitness expires</span>
+                <span class="date warn-text"
+                  ><span class="date" data-ar="&#x2066;15&#x2069; يناير &#x2066;2027&#x2069;"
+                    >15 Jan 2027</span
+                  ></span
+                >
+              </div>
+            </li>
+            <li>
+              <div class="row">
+                <a href="#"><bdi data-ar="عمر خليل">Omar Khalil</bdi></a
+                ><span class="badge ok" data-ar="مسموح">Cleared</span>
+              </div>
+              <div>
+                <span data-ar="مشرف موقع">Site supervisor</span> ·
+                <span data-ar="النور للمقاولات">Al Noor Contracting</span>
+              </div>
+              <div class="muted">
+                <span data-ar="ينتهي التأمين الصحي">Health insurance expires</span>
+                <span class="date -text"
+                  ><span class="date" data-ar="&#x2066;12&#x2069; فبراير &#x2066;2027&#x2069;"
+                    >12 Feb 2027</span
+                  ></span
+                >
+              </div>
+            </li>
+            <li>
+              <div class="row">
+                <a href="#"><bdi data-ar="أرجون ناير">Arjun Nair</bdi></a
+                ><span class="badge ok" data-ar="مسموح">Cleared</span>
+              </div>
+              <div>
+                <span data-ar="نجار">Carpenter</span> ·
+                <span data-ar="الخليج للقوالب">Gulf Formwork</span>
+              </div>
+            </li>
+            <li>
+              <div class="row">
+                <a href="#"><bdi data-ar="بلال حمدان">Bilal Hamdan</bdi></a
+                ><span class="badge ok" data-ar="مسموح">Cleared</span>
+              </div>
+              <div>
+                <span data-ar="نجار">Carpenter</span> ·
+                <span data-ar="الخليج للقوالب">Gulf Formwork</span>
+              </div>
+            </li>
+            <li>
+              <div class="row">
+                <a href="#"><bdi data-ar="نيخيل داس">Nikhil Das</bdi></a
+                ><span class="badge ok" data-ar="مسموح">Cleared</span>
+              </div>
+              <div>
+                <span data-ar="كهربائي">Electrician</span> ·
+                <span data-ar="الصحراء للأعمال الكهروميكانيكية">Desert MEP</span>
+              </div>
+            </li>
+            <li>
+              <div class="row">
+                <a href="#"><bdi data-ar="كريم عزيز">Karim Aziz</bdi></a
+                ><span class="badge ok" data-ar="مسموح">Cleared</span>
+              </div>
+              <div>
+                <span data-ar="حداد تسليح">Steel fixer</span> ·
+                <span data-ar="الخليج للقوالب">Gulf Formwork</span>
+              </div>
+            </li>
+            <li>
+              <div class="row">
+                <a href="#"><bdi data-ar="ديف باتيل">Dev Patel</bdi></a
+                ><span class="badge ok" data-ar="مسموح">Cleared</span>
+              </div>
+              <div>
+                <span data-ar="كهربائي">Electrician</span> ·
+                <span data-ar="الصحراء للأعمال الكهروميكانيكية">Desert MEP</span>
+              </div>
+            </li>
+          </ul>
+          <div class="foot">
+            <span class="muted" data-ar="المعروض: &#x2066;10&#x2069;">10 shown</span
+            ><button type="button" class="" data-ar="عرض المزيد">Load more</button>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <script src="../shared/mock.js"></script>
+  </body>
+</html>
