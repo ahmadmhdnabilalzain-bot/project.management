@@ -14,6 +14,10 @@ export const AUTH_EVENTS = [
   'auth.session.revoked',
   // A suspended party took a copy of a record (design `auth-session-slice-2.md` section 2.1).
   'auth.suspended.read',
+  'auth.organisation.chosen',
+  'auth.refresh.failure',
+  'auth.backchannel.accepted',
+  'auth.backchannel.rejected',
 ] as const;
 export type AuthEventName = (typeof AUTH_EVENTS)[number];
 
@@ -23,6 +27,7 @@ export const UNAUTHENTICATED_EVENTS: ReadonlySet<AuthEventName> = new Set([
   'auth.login.failure',
   'auth.csrf.rejected',
   'auth.rate_limited',
+  'auth.backchannel.rejected',
 ]);
 
 interface AuthAuditEventFields {
@@ -42,7 +47,11 @@ interface AuthAuditEventFields {
 
 /** Events that are also written to the tenant's audit chain. */
 export type TenantChainEventName =
-  'auth.login.success' | 'auth.logout' | 'auth.session.revoked' | 'auth.suspended.read';
+  | 'auth.login.success'
+  | 'auth.logout'
+  | 'auth.session.revoked'
+  | 'auth.suspended.read'
+  | 'auth.organisation.chosen';
 
 /**
  * An event of the tenant chain must say which tenant and which user (the chain entry's actor),
@@ -82,6 +91,7 @@ export const TENANT_CHAIN_EVENTS: ReadonlySet<AuthEventName> = new Set<TenantCha
   'auth.login.success',
   'auth.logout',
   'auth.session.revoked',
+  'auth.organisation.chosen',
 ]);
 
 /** Appends an auth event to a tenant's audit chain (its own transaction, the tenant's context). */

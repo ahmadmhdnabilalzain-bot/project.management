@@ -1,10 +1,20 @@
-import { createRootRoute, createRouter, Outlet, type RouterHistory } from '@tanstack/react-router';
-import { AuthGate } from '../features/auth/auth-gate';
+import {
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Outlet,
+  useRouterState,
+  type RouterHistory,
+} from '@tanstack/react-router';
+import { LoginFailedPage } from '../features/auth/login-failed-page';
+import { SessionGate } from '../features/auth/session-gate';
+import { SignedOutPage } from '../features/auth/signed-out-page';
 import { NotFoundPage } from '../routes/not-found-page';
 import { AppShell } from '../shell/app-shell';
 import { ModuleSwitchGate } from '../shell/module-switch-gate';
 import { ModuleRouteGuard } from '../shell/module-switches';
 import { NavRegistryProvider } from '../shell/nav-registry';
+import { CurrentProjectProvider } from './current-project';
 import { createAppNavRegistry } from './navigation';
 import { buildFeatureRoutes, discoverRouteEntries } from './route-entries';
 import { RouteError, RouteErrorPage } from './route-error-page';
@@ -17,19 +27,29 @@ const PENDING_MIN_MS = 300;
 
 const navRegistry = createAppNavRegistry();
 
+/** Pages a person without a session may see. Everything else is behind the gate. */
+const PUBLIC_PAGES = [
+  { path: '/signed-out', component: SignedOutPage },
+  { path: '/login-failed', component: LoginFailedPage },
+] as const;
+
 function RootLayout() {
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  if (PUBLIC_PAGES.some((page) => page.path === pathname)) return <Outlet />;
   return (
-    <AuthGate>
+    <SessionGate statusPage={<Outlet />}>
       <ModuleSwitchGate statusPage={<Outlet />}>
         <NavRegistryProvider registry={navRegistry}>
-          <AppShell>
-            <ModuleRouteGuard>
-              <Outlet />
-            </ModuleRouteGuard>
-          </AppShell>
+          <CurrentProjectProvider>
+            <AppShell>
+              <ModuleRouteGuard>
+                <Outlet />
+              </ModuleRouteGuard>
+            </AppShell>
+          </CurrentProjectProvider>
         </NavRegistryProvider>
       </ModuleSwitchGate>
-    </AuthGate>
+    </SessionGate>
   );
 }
 
@@ -41,7 +61,10 @@ const rootRoute = createRootRoute({
 
 // Feature routes come from `features/<name>/route-entry.ts` (see `route-entries.ts`): each page is
 // its own lazy chunk, so the initial bundle holds only the frame. Adding a feature edits no file here.
-const routeTree = buildFeatureRoutes(rootRoute, discoverRouteEntries());
+const publicRoutes = PUBLIC_PAGES.map((page) =>
+  createRoute({ getParentRoute: () => rootRoute, path: page.path, component: page.component }),
+);
+const routeTree = buildFeatureRoutes(rootRoute, discoverRouteEntries(), publicRoutes);
 
 export function createAppRouter(options: { readonly history?: RouterHistory } = {}) {
   return createRouter({

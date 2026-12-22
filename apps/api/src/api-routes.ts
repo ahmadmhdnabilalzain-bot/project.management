@@ -1,10 +1,20 @@
-import { ALL_ROUTES, type RouteContract } from '@pm/contracts';
+import {
+  ALL_ROUTES,
+  getSiteSettingsRoute,
+  getEditableSiteSettingsRoute,
+  listWeatherRoute,
+  listWeatherEntriesRoute,
+  putWeatherEntryRoute,
+  updateSiteSettingsRoute,
+  recordProgressEntryRoute,
+  type RouteContract,
+  verifyProgressEntryRoute,
+} from '@pm/contracts';
 import {
   completeAttachmentRoute,
   createAttachmentRoute,
   downloadAttachmentRoute,
   getAttachmentRoute,
-  markAttachmentCleanRoute,
 } from './modules/attachments/attachment.contract.js';
 import {
   approveDeviceRoute,
@@ -16,6 +26,11 @@ import {
   revokeDeviceRoute,
   suspendDeviceRoute,
 } from './modules/attendance-devices/attendance-device.contract.js';
+import {
+  getBlockerRoute,
+  listBlockersRoute,
+  raiseBlockerRoute,
+} from './modules/blockers/blocker.contract.js';
 
 import {
   listNotificationsRoute,
@@ -40,7 +55,6 @@ export const API_ROUTES: readonly RouteContract[] = [
   completeAttachmentRoute,
   getAttachmentRoute,
   downloadAttachmentRoute,
-  markAttachmentCleanRoute,
   enrolDeviceRoute,
   listDevicesRoute,
   getDeviceRoute,
@@ -49,10 +63,21 @@ export const API_ROUTES: readonly RouteContract[] = [
   revokeDeviceRoute,
   ingestRoute,
   quarantineIngestRoute,
+  getSiteSettingsRoute,
+  getEditableSiteSettingsRoute,
+  updateSiteSettingsRoute,
+  listWeatherRoute,
+  listWeatherEntriesRoute,
+  putWeatherEntryRoute,
+  listBlockersRoute,
+  getBlockerRoute,
+  raiseBlockerRoute,
   listNotificationsRoute,
   unreadCountRoute,
   markReadRoute,
   markAllReadRoute,
+  recordProgressEntryRoute,
+  verifyProgressEntryRoute,
   getStageRoute,
   openStageRoute,
   markEarlyWorksRoute,

@@ -1,13 +1,65 @@
-import { and, eq, isNull } from 'drizzle-orm';
+import { MAX_SESSION_PROJECTS } from '@pm/contracts';
+import { and, asc, eq, isNull, type SQL } from 'drizzle-orm';
+import { notOnlyOnRecord } from '../../../platform/authz/index.js';
 import { findLocationPaths } from '../../../platform/database/location-paths.js';
 import {
   memberships,
+  organisations,
   participants,
   projectMemberRoles,
   projectMembers,
+  projects,
+  users,
 } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { Participation } from '../domain/participation.js';
+import { locationIdsOf } from '../domain/role-conditions.js';
+
+/** The columns that decide whether a seat gives access, joined once for every reader. */
+function seatQuery(tx: TenantTransaction, userId: string, only?: SQL) {
+  return (
+    tx
+      .select({
+        memberId: projectMembers.id,
+        projectId: projects.id,
+        projectName: projects.name,
+        projectCode: projects.code,
+        participantId: participants.id,
+        organisationId: participants.organisationId,
+        partyType: participants.partyType,
+        accessMode: participants.accessMode,
+        participantStatus: participants.status,
+        membershipStatus: memberships.status,
+      })
+      .from(projectMembers)
+      .innerJoin(projects, eq(projects.id, projectMembers.projectId))
+      .innerJoin(
+        participants,
+        and(eq(participants.id, projectMembers.participantId), isNull(participants.deletedAt)),
+      )
+      // A deleted company gives no access, on any route.
+      .innerJoin(
+        organisations,
+        and(eq(organisations.id, participants.organisationId), isNull(organisations.deletedAt)),
+      )
+      .leftJoin(
+        memberships,
+        and(
+          eq(memberships.userId, projectMembers.userId),
+          eq(memberships.organisationId, participants.organisationId),
+          isNull(memberships.deletedAt),
+        ),
+      )
+      .where(and(eq(projectMembers.userId, userId), isNull(projectMembers.deletedAt), only))
+      .orderBy(asc(projects.name), asc(projects.id))
+  );
+}
+
+export interface StoredProfile {
+  readonly displayName: string;
+  readonly locale: string;
+  readonly organisations: readonly { readonly organisationId: string; readonly name: string }[];
+}
 
 /** Reads the caller's seat under row-level security. Run inside `withTenant`. */
 export class ParticipationRepository {
@@ -26,37 +78,7 @@ export class ParticipationRepository {
     userId: string,
     projectId: string,
   ): Promise<Omit<Participation, 'locationPaths'> | null> {
-    const [seat] = await tx
-      .select({
-        memberId: projectMembers.id,
-        participantId: participants.id,
-        organisationId: participants.organisationId,
-        partyType: participants.partyType,
-        accessMode: participants.accessMode,
-        participantStatus: participants.status,
-        membershipStatus: memberships.status,
-      })
-      .from(projectMembers)
-      .innerJoin(
-        participants,
-        and(eq(participants.id, projectMembers.participantId), isNull(participants.deletedAt)),
-      )
-      .leftJoin(
-        memberships,
-        and(
-          eq(memberships.userId, projectMembers.userId),
-          eq(memberships.organisationId, participants.organisationId),
-          isNull(memberships.deletedAt),
-        ),
-      )
-      .where(
-        and(
-          eq(projectMembers.userId, userId),
-          eq(projectMembers.projectId, projectId),
-          isNull(projectMembers.deletedAt),
-        ),
-      )
-      .limit(1);
+    const [seat] = await seatQuery(tx, userId, eq(projectMembers.projectId, projectId)).limit(1);
     if (seat === undefined) {
       return null;
     }
@@ -67,7 +89,72 @@ export class ParticipationRepository {
       })
       .from(projectMemberRoles)
       .where(eq(projectMemberRoles.projectMemberId, seat.memberId));
-    const { memberId: _memberId, ...fields } = seat;
-    return { tenantId, userId, projectId, ...fields, roles };
+    const {
+      memberId: _memberId,
+      projectName: _projectName,
+      projectCode: _projectCode,
+      ...fields
+    } = seat;
+    return { tenantId, userId, ...fields, roles };
+  }
+
+  /** The seat with the current paths of the locations its roles name, ready for the factory. */
+  async loadParticipation(
+    tx: TenantTransaction,
+    tenantId: string,
+    userId: string,
+    projectId: string,
+  ): Promise<Participation | null> {
+    const seat = await this.findSeat(tx, tenantId, userId, projectId);
+    if (seat === null) return null;
+    const ids = locationIdsOf(seat.roles);
+    return { ...seat, locationPaths: await this.findLocationPaths(tx, projectId, ids) };
+  }
+
+  /** The live seats of the user for one company, without roles: whether each gives access is the factory's call. */
+  listSeats(tx: TenantTransaction, userId: string, organisationId: string) {
+    // One more than the bound, so that the caller can tell a full list from a cut one.
+    return seatQuery(tx, userId, eq(participants.organisationId, organisationId)).limit(
+      MAX_SESSION_PROJECTS + 1,
+    );
+  }
+
+  /** What a header names a project by. */
+  async findProjectLabel(
+    tx: TenantTransaction,
+    projectId: string,
+  ): Promise<{ readonly name: string; readonly code: string | null } | null> {
+    const [row] = await tx
+      .select({ name: projects.name, code: projects.code })
+      .from(projects)
+      .where(eq(projects.id, projectId));
+    return row ?? null;
+  }
+
+  /** The user's own name, language and active company memberships, or `null` once removed. */
+  async findProfile(tx: TenantTransaction, userId: string): Promise<StoredProfile | null> {
+    const [user] = await tx
+      .select({ displayName: users.displayName, locale: users.locale })
+      .from(users)
+      .where(and(eq(users.id, userId), isNull(users.deletedAt)));
+    if (user === undefined) return null;
+    const rows = await tx
+      .select({ organisationId: organisations.id, name: organisations.legalNameEn })
+      .from(memberships)
+      .innerJoin(
+        organisations,
+        and(eq(organisations.id, memberships.organisationId), isNull(organisations.deletedAt)),
+      )
+      .where(
+        and(
+          eq(memberships.userId, userId),
+          eq(memberships.status, 'active'),
+          isNull(memberships.deletedAt),
+          // A company on record only has no login (L-061), so it is never acted for.
+          notOnlyOnRecord,
+        ),
+      )
+      .orderBy(asc(organisations.legalNameEn), asc(organisations.id));
+    return { ...user, organisations: rows };
   }
 }

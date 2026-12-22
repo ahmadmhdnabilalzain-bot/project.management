@@ -20,11 +20,15 @@ const forms = [
 
 const capture = () => {
   const lines: string[] = [];
-  const logger = createProcessLogger({ logLevel: 'info', version: '1' }, 'relay', {
-    write: (line) => {
-      lines.push(line);
+  const logger = createProcessLogger(
+    { logLevel: 'info', client: 'acme-build', version: '1', commit: 'abcdef1' },
+    'relay',
+    {
+      write: (line) => {
+        lines.push(line);
+      },
     },
-  });
+  );
   return { logger, lines };
 };
 
@@ -47,6 +51,7 @@ describe('registered sensitive values', () => {
     'VALKEY_URL',
     'SESSION_VALKEY_URL',
     'DATABASE_MIGRATION_URL',
+    'ATTACHMENT_SWEEPER_DATABASE_URL',
   ])('take the password of %s, in every encoding', (variable) => {
     const password = `${variable} pw@1`;
     registerSensitiveEnvironment({

@@ -1,4 +1,5 @@
 export { decide } from './decide.js';
+export { heldPermissions } from './held-permissions.js';
 export { TYPES_WITHOUT_DIMENSIONS, type DimensionlessType } from './dimensionless.js';
 export {
   decideOwnData,
@@ -40,6 +41,7 @@ export { requiresParentWriteAction } from './parent-rule.js';
 export { validateAssignment } from './validate.js';
 export type { AbacCode, PermissionCondition, RoleDefinition, RoleParty } from './types.js';
 export {
+  isExemptFromStageGate,
   isStageGated,
   PROJECT_STAGES,
   type ProjectStage,

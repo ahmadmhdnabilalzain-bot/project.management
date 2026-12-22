@@ -3,6 +3,14 @@ import { z } from 'zod';
 /** Schema version of the stored record; bump with a migration plan, never silently. */
 export const SESSION_RECORD_VERSION = 1;
 
+/** A session is revalidated this long before its access token expires (ADR-0011 D5). */
+export const REFRESH_SKEW_MS = 30_000;
+
+/** When a session whose access token lives for `expiresInSeconds` from `nowMs` is next revalidated. */
+export function nextRevalidationAt(nowMs: number, expiresInSeconds: number): number {
+  return nowMs + Math.max(0, expiresInSeconds * 1000 - REFRESH_SKEW_MS);
+}
+
 const timeMs = z.number().int().nonnegative();
 
 /**
@@ -15,6 +23,8 @@ export const sessionRecordSchema = z.object({
   identityId: z.uuid(),
   activeTenantId: z.uuid().nullable(),
   activeProjectId: z.uuid().nullable(),
+  /** The company chosen by a person who belongs to several. It narrows screens, never rights. */
+  activeOrganisationId: z.uuid().optional(),
   userId: z.uuid().nullable(),
   iss: z.string().min(1),
   sub: z.string().min(1),

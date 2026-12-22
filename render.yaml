@@ -39,10 +39,6 @@ services:
     autoDeployTrigger: 'off'
     envVars:
       # Build-time values (Render passes them to `docker build` as ARGs). Public by nature.
-      - key: VITE_OIDC_AUTHORITY
-        sync: false # https://<auth host>/realms/pm-demo
-      - key: VITE_OIDC_CLIENT_ID
-        value: pm-web
       - key: VITE_API_BASE_PATH
         value: /api
       - key: VITE_DEPLOYMENT_PROFILE
@@ -53,8 +49,6 @@ services:
           type: pserv
           name: pm-demo-api
           property: hostport
-      - key: KEYCLOAK_ORIGIN
-        sync: false # https://<auth host>, no path, no trailing slash
 
   # ------------------------------------------------------------------- Private API
   - type: pserv
@@ -75,6 +69,12 @@ services:
         value: production
       - key: DEPLOYMENT_PROFILE
         value: demo
+      # Which installation this is, on every log line (L-059). The demo has no releases; the
+      # commit is baked in at build time from Render's RENDER_GIT_COMMIT (apps/api/Dockerfile).
+      - key: CLIENT_NAME
+        value: demo
+      - key: APP_VERSION
+        value: 0.0.0-demo
       - key: PORT
         value: '3000'
       # Number of proxies in front of the API on Render whose X-Forwarded-For entry is
@@ -142,6 +142,14 @@ services:
       # device enrolment answers 503. Keep a copy: see the runbook, "Attendance sealing key".
       - key: ATTENDANCE_DEVICE_SECRET_SEALING_KEY
         sync: false
+      # Demo only: the local signature scanner recognises just the EICAR test string and calls
+      # everything else clean, so the demo can serve uploads (synthetic data only). It is NOT an
+      # antivirus, and the production profile refuses it at startup.
+      - key: ATTACHMENT_SCANNER
+        value: local-signature
+      # The signature scanner reads a whole file into memory: one at a time on a small instance.
+      - key: ATTACHMENT_MAX_CONCURRENT_COMPLETIONS
+        value: '1'
 
   # -------------------------------------------------------------------- Auth edge
   # The only public door to Keycloak (Keycloak reverse-proxy guide: expose /realms/,
@@ -176,6 +184,12 @@ services:
     dockerContext: .
     autoDeployTrigger: 'off'
     envVars:
+      # Where the realm posts back-channel logout: the API, over the private network.
+      - key: DEMO_API_HOSTPORT
+        fromService:
+          type: pserv
+          name: pm-demo-api
+          property: hostport
       - key: KC_HTTP_PORT
         value: '10000'
       # https://<pm-demo-auth host>, exactly as the browser reaches it. A full URL fixes
@@ -195,6 +209,8 @@ services:
       - key: KC_BOOTSTRAP_ADMIN_PASSWORD
         generateValue: true
       # Used by the realm import: https://<web host>, no trailing slash.
+      - key: DEMO_OIDC_CLIENT_SECRET
+        sync: false # the same value as OIDC_CLIENT_SECRET on pm-demo-api
       - key: DEMO_WEB_ORIGIN
         sync: false
       - key: DEMO_PASSWORD_DEVELOPER

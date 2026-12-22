@@ -109,7 +109,16 @@ describe('pm.telemetry.attributes_dropped is wired to the trace exporter (ADR-00
       const meters = createMetrics(config, resourceFromAttributes({}), metricsMemory);
       createTraceExporter(config, meters, inner).export(spans, () => undefined);
       await meters.provider.forceFlush();
-      return counterPoints(metricsMemory.getMetrics(), 'pm.telemetry.export_failures', 'trace');
+      const points = counterPoints(
+        metricsMemory.getMetrics(),
+        'pm.telemetry.export_failures',
+        'trace',
+      );
+      // The signal is the only label: nothing about the failure itself leaves with the count.
+      for (const point of points) {
+        expect(point.attributes).toEqual({ 'pm.telemetry.signal': 'trace' });
+      }
+      return points;
     }
 
     const clean = [] as ReadableSpan[];

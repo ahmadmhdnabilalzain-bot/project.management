@@ -24,6 +24,8 @@ const PUBLIC_ROUTES: Readonly<Record<string, string>> = {
   'DisabledIngestController.quarantine': 'Attendance is off: as for ingest.',
   'ModuleSwitchesController.getDisabledModules':
     'Ids of switched-off modules only, which the refusing routes reveal anyway.',
+  'BackchannelLogoutController.backchannelLogout':
+    'The identity provider calls it: the signed logout token is the authority.',
   'AuthController.login': 'Starts sign-in, so there is no principal yet; rate limited.',
   'AuthController.callback':
     'The identity provider returns here; checked against the single-use login transaction.',
@@ -34,6 +36,10 @@ const PUBLIC_ROUTES: Readonly<Record<string, string>> = {
     "The caller's own sessions only; checks cookie, CSRF and a recent sign-in.",
   'AuthController.revokeOtherSessions':
     "The caller's own sessions only; checks cookie, CSRF and a recent sign-in.",
+  'AccountController.list': "The caller's own projects only; requires an active session itself.",
+  'AccountController.get': "The caller's own seat only; requires an active session itself.",
+  'AccountController.choose':
+    "Chooses among the caller's own companies; checks cookie and CSRF itself.",
   'AttendanceIngestController.ingest':
     'Device request: no user session, the service verifies the signature.',
   'AttendanceIngestController.quarantine':
@@ -119,7 +125,16 @@ describe('route authorisation', () => {
  * Tender design section 2.2: the routes the project stage can refuse. A new write route either
  * appears here, after checking that its family in `stage-gate.ts` is right, or needs no gate.
  */
-const STAGE_GATED_ROUTES: readonly string[] = [];
+const STAGE_GATED_ROUTES: readonly string[] = [
+  // Blockers are site records.
+  'BlockerController.raise',
+  // Progress is a site record: from construction, or from early works.
+  'ProgressController.record',
+  'ProgressController.verify',
+  // Its permission (`dsr:edit`) is gated, but it writes typed weather only, which the gate exempts
+  // by record type. `site-weather-entries.integration.test.ts` writes at `appointment`.
+  'SiteController.putEntry',
+];
 
 describe('the stage gate over the routes', () => {
   const gated = controllers.flatMap((controller) =>

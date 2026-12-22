@@ -11,6 +11,7 @@ import { OIDC_CLIENT } from '../../src/modules/auth-session/ports/oidc-client.po
 import { SESSION_STORE } from '../../src/modules/auth-session/ports/session-store.port.js';
 import { IdentityRepository } from '../../src/modules/auth-session/repositories/identity.repository.js';
 import { SessionKeyRepository } from '../../src/modules/auth-session/repositories/session-key.repository.js';
+import { SessionProjectService } from '../../src/modules/auth-session/services/session-project.service.js';
 import { FakeIdp } from '../../src/modules/auth-session/testing/fake-idp.js';
 import {
   FakeIdentities,
@@ -76,6 +77,9 @@ export async function startAuthApp(
       ),
     );
   if (database === undefined) {
+    builder.overrideProvider(SessionProjectService).useValue({
+      find: () => Promise.resolve({ displayName: 'Person', locale: 'en', organisations: [] }),
+    });
     builder
       .overrideProvider(Database)
       .useValue({ withTenant: (_t: string, fn: (tx: unknown) => Promise<unknown>) => fn({}) })
@@ -134,11 +138,13 @@ export class Browser {
     url: string,
     headers: Record<string, string> = {},
     remoteAddress?: string,
+    payload?: object,
   ) {
     const response = await this.s.app.inject({
       method,
       url,
       ...(remoteAddress === undefined ? {} : { remoteAddress }),
+      ...(payload === undefined ? {} : { payload }),
       headers: { ...headers, ...(this.jar.size > 0 ? { cookie: this.cookieHeader } : {}) },
     });
     this.absorb(response.headers['set-cookie']);
@@ -147,6 +153,10 @@ export class Browser {
 
   csrf(method: 'POST' | 'DELETE', url: string) {
     return this.request(method, url, { 'x-pm-csrf': '1', origin: ORIGIN });
+  }
+
+  csrfJson(method: 'POST', url: string, payload: object) {
+    return this.request(method, url, { 'x-pm-csrf': '1', origin: ORIGIN }, undefined, payload);
   }
 
   /** Full sign-in through the fake identity provider. Returns the callback response. */
@@ -177,3 +187,12 @@ export class Browser {
     );
   }
 }
+
+/** What Keycloak sends for a back-channel logout: a form, no cookie, no origin, no CSRF header. */
+export const postLogoutToken = (s: StartedAuthApp, logoutToken: string) =>
+  s.app.inject({
+    method: 'POST',
+    url: '/api/auth/backchannel-logout',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    payload: new URLSearchParams({ logout_token: logoutToken }).toString(),
+  });

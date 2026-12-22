@@ -4,16 +4,12 @@ import { z } from 'zod';
  * The only module that reads `import.meta.env` (docs/ENGINEERING_STANDARDS.md §3).
  *
  * Everything here ends up in the public browser bundle, so it must never hold a
- * secret. The OIDC client is a public PKCE client: there is no client secret.
+ * secret. Sign-in needs none: the API runs it and the browser only holds its cookie (ADR-0011).
  */
 export const DEPLOYMENT_PROFILES = ['local', 'demo', 'production'] as const;
 export type DeploymentProfile = (typeof DEPLOYMENT_PROFILES)[number];
 
 const envSchema = z.object({
-  VITE_OIDC_AUTHORITY: z.url({
-    error: 'must be an absolute URL, e.g. https://id.example.com/realms/pm',
-  }),
-  VITE_OIDC_CLIENT_ID: z.string().min(1, { error: 'must not be empty' }),
   VITE_API_BASE_PATH: z
     .string()
     .regex(/^\/[A-Za-z0-9/_-]*$/, { error: 'must be a path starting with "/", e.g. /api' })
@@ -29,8 +25,6 @@ const envSchema = z.object({
 });
 
 export interface AppConfig {
-  readonly oidcAuthority: string;
-  readonly oidcClientId: string;
   /** Path prefix for API calls, without a trailing slash (may be empty). */
   readonly apiBasePath: string;
   readonly deploymentProfile: DeploymentProfile;
@@ -38,8 +32,6 @@ export interface AppConfig {
 
 /** Defaults for the local docker-compose stack. Applied in development builds only. */
 const DEVELOPMENT_DEFAULTS = {
-  VITE_OIDC_AUTHORITY: 'http://127.0.0.1:8080/realms/pm-dev',
-  VITE_OIDC_CLIENT_ID: 'pm-web',
   VITE_API_BASE_PATH: '/api',
   VITE_DEPLOYMENT_PROFILE: 'local',
 } as const;
@@ -78,8 +70,6 @@ export function loadConfig(
     );
   }
   return {
-    oidcAuthority: result.data.VITE_OIDC_AUTHORITY,
-    oidcClientId: result.data.VITE_OIDC_CLIENT_ID,
     apiBasePath: result.data.VITE_API_BASE_PATH,
     deploymentProfile: result.data.VITE_DEPLOYMENT_PROFILE,
   };

@@ -349,3 +349,104 @@ These were sent in worker messages before the L-056 handover. They are recorded 
 ### Key store, before the first client holds real data
 
 - The escrow-wrapped key set and the canary row of ADR-0019 D5.2 exist, a restore has been tested in the right order, and rotation commands write audit events.
+
+## 17. Rulings of 2026-12-22, third round
+
+### Counts of people shown to the client and the consultant
+
+- A company with 5 or more people deployed shows its exact count. Smaller companies appear only together, as "other employers", and only when that holds 5 or more.
+- Within a company, a trade with fewer than 5 people deployed goes into "other trades", which takes the next smallest trades until it holds 5. The threshold counts people deployed, not people present.
+- A total on their screens is the sum of the rows shown. When people are left out, one line says so, without the number.
+
+### Parties and records
+
+- The only originator of a record cannot be removed from the project (GR015) until the hand-over slice exists.
+- A suspended company gets 403 on every write, its own notices included. Only seats that give access count when the question is whether a company is suspended.
+- "Mark all read" names the company it is for; when the session acts for another company by then, the answer is 409.
+
+### People on site
+
+- A manual attendance entry needs a reason, stored as declared free text and never logged.
+- "Found" marks on the muster list are not recorded in R1, and the screen says that they stay on that phone.
+- "Waiting on others" is a second view of `GET /v1/me/work-items`.
+
+### Project stages
+
+- Safety records are never blocked by the project's stage. The stage reader binds the tenant and the project, and no party.
+
+### Reviews and signatures
+
+- While another approval of a chain is open, a review sheet does not say that work may proceed. It names the organisation whose approval is pending.
+- C and D need a comment (R-25). A sheet with code A and a comment that requires action is refused, and so is a B without any comment.
+- Seals are Ed25519. A compromise is marked at once, also while the key store is down; until a new key exists, nothing is sealed. Its time can be moved earlier, never later. A retired key verifies only what was signed up to its retirement, by the database's clock.
+
+### Processes
+
+- A log line carries its text in `message`. With nestjs-pino a second argument lands in `context`, so the text goes into the object.
+- A job that deletes files counts only, until an operator switches deletion on. After a database restore it is switched back first.
+
+## 18. Rulings of 2026-12-22, fourth round
+
+### Record grants and parties
+
+- Grants change under one advisory lock per tenant and project: shared when a grant is given or taken back, exclusive when a party is removed.
+- Only an appointment that is active or suspended, with a login, keeps a company's grants and counts as an originator who can act. A revoke or a removal that would leave none is refused.
+- The company that must decide an open step gets its grant from one narrow function, `grant_step_reviewer_access`: always as `reviewer`, only for the open step, only for the record under decision or a declared part of it. A submit never grants the whole chain at once.
+- A file of a shared record belongs to one parent record, in `grt_attachments`. It is readable only with a live grant on that parent. The uploading company, the parent, the name and the hash never change once set, and a generated file is told apart from an uploaded one.
+
+### Drawings, submittals and markup
+
+- The drawing register is visible to the whole project, whatever discipline or location a role is limited to. The limits hold for every write and for a download, and the grant on the revision always applies.
+- A submitted revision is frozen by the database. A submittal has at most one draft revision. It may be withdrawn, but never once approved.
+- Codes B, C and D need a comment. Code A with a comment that requires action is refused. A stamp binds the step, the outcome and the person, is at most 30 minutes old, and is never edited once used.
+- Markup drafts belong to one company alone. The sealed copy becomes part of the revision.
+
+### Project stages and tenders
+
+- A project that joins under way may be opened from `appointment`, or from `design` when its consultant joining was the only move so far: forward, once, with a reason.
+- A lead consultant that hosts the project opens it and marks early works only while no developer or PMC with a login is on it. A cost consultant neither may nor counts. `is_host` is set by project creation alone and never changes.
+- A main contractor runs its own subcontract tenders, and only those. The client, the PMC and the consultants never learn that they exist.
+- Nobody invited to a subcontract tender signs in (L-061). The main contractor's runner enters each bid received. Until the deadline a bid is shown only as received, also to the person who typed it, and a correction is a new version.
+
+### People and staff documents
+
+- A company with logins holds its own employees in the roster, and no other company reads them. The client and the consultant get counts by trade and company.
+- A law row of the catalogue wins over the tenant's row, also when a later catalogue states it stricter or from another source. It never becomes weaker.
+
+### Sign-in and rights
+
+- A company without a seat left is not suspended; it has no project. A deleted company gives no access on any route.
+- Rights at company level come from a closed list of company roles (`tenant_admin`, `read_only_auditor`, `organisation_admin`) and add nothing on a project route. A route without a project is refused unless it is declared as a company route.
+- A login is linked to a person by one service, used by the first-administrator command and by a demo-only command that refuses to run elsewhere.
+- "Meetings of mine" lists only meetings where the caller is a named attendee.
+
+### Jobs with effects outside the database
+
+- A job that writes a file or sends a message claims its event for a limited time, works without a transaction, and finishes only if the claim still holds. A message carries a stable identifier, so that a repeat is recognised.
+- The API refuses to start in production when it cannot read the canary of its key store.
+
+## 19. Rulings of 2026-12-22, fifth round
+
+### Record grants
+
+- The first point of §18 changes: grants change under one advisory lock per tenant, project and organisation. Whoever gives a grant locks the giving and the receiving organisation, in a fixed order, before it checks them. A removal locks the organisation that leaves.
+- A company passes a record on through an open step only if it recorded a decision in an earlier stage. Being a candidate is not enough.
+
+### Reviewed and stamped files
+
+- A drawing gets one canonical copy after its upload, read the way viewers read it, with annotations and form fields drawn into the page. The viewer, the markup, the stamp and the signature all use that copy, and the review signs its hash beside the original's.
+- Nothing in a source file may cover, hide or move a stamp, or change what was reviewed. Tests prove it by pixels in two renderers. A file that cannot be made safe is refused with its own code.
+
+### Decisions and sign-in
+
+- A service that authorises by itself logs every decision, allowed and refused, in the guard's shape, and asks the module switch as well.
+- One idempotency key never answers for two companies: the acting organisation is part of the fingerprint.
+- A sign-out ends our own session first and tells the identity provider afterwards.
+
+### Signature evidence
+
+- Evidence is written only in the acting company's own name. The request to sign stays private to that company. Other companies see who signed, for which company, when and what, never network, device or session details.
+
+### Jobs with effects outside the database
+
+- A failure that a retry may cure leaves the job `queued`, also on the last attempt, so that a requeue resumes it. Only a permanent failure or an expired claim ends it.

@@ -472,6 +472,7 @@ jobs:
           load: true
         env:
           GHA_CACHE: ${{ github.event_name == 'push' && 'write' || 'read' }}
+          APP_COMMIT: ${{ github.sha }}
       - name: Start the images and check them
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: python3 scripts/ci/smoke_images.py
@@ -480,7 +481,7 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           docker run --rm \
-            -e PORT=10000 -e API_UPSTREAM=api.invalid:3000 -e KEYCLOAK_ORIGIN=https://auth.invalid \
+            -e PORT=10000 -e API_UPSTREAM=api.invalid:3000 \
             -v "${PWD}/infra/edge/Caddyfile:/etc/caddy/Caddyfile:ro" \
             "${CADDY_IMAGE}" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
       - name: Validate auth-edge Caddyfile

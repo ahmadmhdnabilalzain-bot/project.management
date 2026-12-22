@@ -3,7 +3,7 @@
   "title": "pm-platform values",
   "type": "object",
   "additionalProperties": false,
-  "required": ["image", "database", "objectStorage", "oidc", "valkey", "events", "session", "keyStore", "smtp"],
+  "required": ["image", "config", "database", "objectStorage", "oidc", "valkey", "events", "session", "keyStore", "smtp"],
   "$defs": {
     "nonEmpty": { "type": "string", "minLength": 1 },
     "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
@@ -135,7 +135,7 @@
     "database": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["app", "migrator", "relay"],
+      "required": ["app", "migrator", "relay", "attachmentSweeper"],
       "properties": {
         "app": {
           "type": "object",
@@ -185,6 +185,7 @@
             }
           }
         },
+        "attachmentSweeper": {"type": "object", "additionalProperties": false, "required": ["secretRef"], "properties": {"secretRef": {"type": "object", "additionalProperties": false, "required": ["name", "key"], "properties": {"name": {"$ref": "#/$defs/k8sName"}, "key": {"$ref": "#/$defs/secretKey"}}}}},
         "port": { "$ref": "#/$defs/port" },
         "poolMax": { "type": "integer", "minimum": 1, "maximum": 100 }
       }
@@ -423,7 +424,9 @@
     "config": {
       "type": "object",
       "additionalProperties": false,
+      "required": ["clientName"],
       "properties": {
+        "clientName": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,62}$" },
         "logLevel": { "enum": ["fatal", "error", "warn", "info", "debug", "trace", "silent"] },
         "trustProxyHops": { "type": "integer", "minimum": 0, "maximum": 2 },
         "telemetryMode": { "enum": ["off"] }
@@ -440,6 +443,7 @@
     "web": { "$ref": "#/$defs/workload" },
     "relay": { "$ref": "#/$defs/eventProcess" },
     "worker": { "$ref": "#/$defs/eventProcess" },
+    "attachmentSweeper": {"type": "object", "additionalProperties": false, "required": ["resources"], "properties": {"schedule": {"type": "string", "minLength": 9}, "pendingMaxAgeSeconds": {"type": "integer", "minimum": 600, "maximum": 2592000}, "batchSize": {"type": "integer", "minimum": 1, "maximum": 1000}, "activeDeadlineSeconds": {"type": "integer", "minimum": 60}, "backoffLimit": {"type": "integer", "minimum": 0, "maximum": 6}, "ttlSecondsAfterFinished": {"type": "integer", "minimum": 0}, "successfulJobsHistoryLimit": {"type": "integer", "minimum": 0}, "failedJobsHistoryLimit": {"type": "integer", "minimum": 0}, "resources": {"$ref": "#/$defs/resources"}, "podAnnotations": {"type": "object", "additionalProperties": {"type": "string"}}, "nodeSelector": {"type": "object", "additionalProperties": {"type": "string"}}, "tolerations": {"type": "array", "items": {"type": "object"}}, "affinity": {"type": "object"}}},
     "migration": {
       "type": "object",
       "additionalProperties": false,
@@ -495,6 +499,15 @@
           "properties": {
             "namespaceSelector": { "type": "object" },
             "podSelector": { "type": "object" }
+          }
+        },
+        "identityProviderFrom": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "namespaceSelector": { "type": "object" },
+            "podSelector": { "type": "object" },
+            "ipBlock": { "type": "object" }
           }
         },
         "dnsPorts": { "type": "array", "items": { "$ref": "#/$defs/port" } },

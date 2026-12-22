@@ -21,9 +21,7 @@ image:
     tag: ""
     digest: ""
   web:
-    # -- Registry path of the web image (SPA served by Caddy). REQUIRED. The image is
-    # built per deployment because the OIDC authority is a build argument
-    # (apps/web/Dockerfile, VITE_OIDC_AUTHORITY).
+    # -- Registry path of the web image (SPA served by Caddy). REQUIRED.
     repository: ""
     tag: ""
     digest: ""
@@ -60,6 +58,13 @@ database:
   port: 5432
   # -- Connections in the API pool.
   poolMax: 10
+  attachmentSweeper:
+    # -- Login for the abandoned-upload sweeper (role pm_attachment_sweeper: no BYPASSRLS, column
+    # grants on the attachments table only). Goes to the sweeper CronJob ONLY. The role must exist
+    # before the first migration (it is created with the other roles; see README). REQUIRED.
+    secretRef:
+      name: ""
+      key: ATTACHMENT_SWEEPER_DATABASE_URL
 
 objectStorage:
   # -- S3 API endpoint URL. Leave empty for AWS S3 (the SDK picks the regional endpoint).
@@ -192,6 +197,10 @@ smtp:
 # ----------------------------------------------------------------------------
 
 config:
+  # -- Short name of the client this installation belongs to: lower-case letters, digits and
+  # hyphens. On every log line of the API, relay and worker, so a support call leads to the right
+  # copy. It must equal client.slug when the images were built with a client folder. REQUIRED.
+  clientName: ""
   # -- API log level.
   logLevel: info
   # -- Proxies between the internet and the API whose X-Forwarded-For entries are
@@ -355,6 +364,32 @@ migration:
   tolerations: []
   affinity: {}
 
+attachmentSweeper:
+  # -- Cron schedule of the abandoned-upload sweep (ADR-0007).
+  schedule: "*/30 * * * *"
+  # -- Age in seconds after which an unconfirmed upload counts as abandoned (600 to 2592000).
+  pendingMaxAgeSeconds: 86400
+  # -- Uploads handled per run (1 to 1000).
+  batchSize: 100
+  # -- Seconds one run may take before Kubernetes fails it.
+  activeDeadlineSeconds: 600
+  backoffLimit: 1
+  # -- Seconds a finished Job (and its pod) is kept before Kubernetes deletes it.
+  ttlSecondsAfterFinished: 3600
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 250m
+      memory: 256Mi
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
 # ----------------------------------------------------------------------------
 # Exposure. Only the web edge is exposed; the API is reachable only from the web
 # pods (NetworkPolicy), because the browser must see one origin (ADR-0011).
@@ -389,6 +424,9 @@ networkPolicy:
     namespaceSelector:
       matchLabels:
         network.openshift.io/policy-group: ingress
+  # -- The identity provider, when its calls arrive from inside the cluster: a namespaceSelector,
+  # podSelector or ipBlock allowed to reach the API pods for back-channel logout. Empty: none.
+  identityProviderFrom: {}
   # -- Ports of the cluster DNS service (53 on most clusters, 5353 on OpenShift).
   dnsPorts: [53, 5353]
   egress:

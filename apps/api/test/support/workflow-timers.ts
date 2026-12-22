@@ -50,3 +50,27 @@ export async function instanceWithTimer(
   );
   return { recordId, snapshot, timerId: timer.id };
 }
+
+/** A step whose silence is deemed acceptance two days after its due time. */
+export const DEEMED_TEMPLATE = 'wf.timer_deemed';
+
+export const publishDeemedTemplate = (harness: Harness): Promise<unknown> =>
+  publishTemplate(
+    harness,
+    DEEMED_TEMPLATE,
+    definition(
+      serial(
+        step('review', {
+          outcomes: ['for_information'],
+          allowDeemed: true,
+          sla: {
+            due: { unit: 'calendar_days', amount: 2 },
+            reminders: [],
+            escalation: [],
+            deemedAfter: { unit: 'calendar_days', amount: 2 },
+          },
+        }),
+      ),
+      { deemedBasis: 'template' },
+    ),
+  );
