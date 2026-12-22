@@ -25,5 +25,7 @@ export function createCapturingLogger(extraEnvironment: Record<string, string> =
   const logger = pino(createLoggerOptions(config), stream);
   const lastLine = (): Record<string, unknown> =>
     JSON.parse(lines.at(-1) ?? '{}') as Record<string, unknown>;
-  return { logger, lastLine };
+  /** The line as written, where a duplicate key would still show. */
+  const lastRaw = (): string => lines.at(-1) ?? '';
+  return { logger, lastLine, lastRaw };
 }
