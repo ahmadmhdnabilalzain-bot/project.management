@@ -86,6 +86,8 @@ export interface RendererOverrides {
   readonly user?: string;
   /** Replaces the compose environment, for the control runs that prove a test can fail. */
   readonly environment?: Readonly<Record<string, string>>;
+  /** Replaces the compose mounts, for a control run that needs the image's own fonts. */
+  readonly tmpfs?: readonly string[];
   /** Host ports the container may reach, for the outbound-request tests. */
   readonly hostPorts?: boolean;
 }
@@ -97,7 +99,7 @@ export async function startRenderer(overrides: RendererOverrides = {}): Promise<
     .withReadOnlyRootFilesystem()
     .withTmpFs(
       Object.fromEntries(
-        service.tmpfs.map((entry) => {
+        (overrides.tmpfs ?? service.tmpfs).map((entry) => {
           const [path = '', options = ''] = entry.split(':');
           return [path, options];
         }),

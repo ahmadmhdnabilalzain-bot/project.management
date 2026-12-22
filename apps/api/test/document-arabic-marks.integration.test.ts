@@ -25,7 +25,7 @@ describe('arabic vowel marks', () => {
   // of the text and the file is not PDF/A. Such pairs are in everyday names and words.
   it.each([
     ['Alexandria', '', 'Alexandria'],
-    ['Noto', "*{font-family:'PM Fallback Arabic' !important}", 'NotoSansArabic'],
+    ['Noto', "*{font-family:'PM Fallback Arabic','PM Latin' !important}", 'NotoSansArabic'],
   ])('keeps_the_marks_on_a_shadda_in_%s', async (_name, css, font) => {
     const subject = 'محمَّد مُخَطَّطَات بُّ بِّ بًّ بٌّ بٍّ';
     const bundle = transmittalV1.compose({
@@ -49,7 +49,7 @@ describe('arabic vowel marks', () => {
 
   it.each([
     ['Alexandria', '', 'Alexandria'],
-    ['Noto', "*{font-family:'PM Fallback Arabic' !important}", 'NotoSansArabic'],
+    ['Noto', "*{font-family:'PM Fallback Arabic','PM Latin' !important}", 'NotoSansArabic'],
   ])('keeps_marks_on_lam_and_heh_in_both_weights_in_%s', async (_name, css, font) => {
     const words = 'اللَّهِ اللّٰه الإِلَّا';
     // The subject is set in bold, an item title in the regular weight.

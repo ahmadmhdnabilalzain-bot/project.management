@@ -68,7 +68,8 @@ beforeAll(async () => {
   );
   const started = await Promise.allSettled([
     startRenderer(),
-    startRenderer({ environment: credentialsOnly }),
+    // The image as shipped, fonts included: its leaked frame declares no font of its own.
+    startRenderer({ environment: credentialsOnly, tmpfs: ['/tmp:mode=1777', '/home/gotenberg'] }),
   ]);
   for (const result of started) {
     if (result.status === 'fulfilled') cleanups.push(() => result.value.stop());
