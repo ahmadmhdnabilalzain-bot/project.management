@@ -49,6 +49,17 @@ export interface SubmitDependencies {
 export class SubmittalSubmitService {
   constructor(private readonly dependencies: SubmitDependencies) {}
 
+  /** Kept above `submitIn`: a number is taken before the audit entry, and a test reads the order. */
+  /** The number is issued at the first submit and never changes. */
+  private async number(tx: TenantTransaction, projectId: string, draft: Submittal): Promise<void> {
+    if (draft.ref !== null) return;
+    const { formatted } = await this.dependencies.numbering.allocateNumber(tx, {
+      projectId,
+      series: seriesOf(SUBMITTAL_RECORD_TYPE),
+    });
+    await tx.update(submittals).set({ ref: formatted }).where(eq(submittals.id, draft.id));
+  }
+
   /** May this caller send this submittal? Asked before a stored answer is replayed to them. */
   async assertMaySubmit(
     tx: TenantTransaction,
@@ -209,15 +220,5 @@ export class SubmittalSubmitService {
       facts[step.fact] = party.organisationId;
     }
     return facts;
-  }
-
-  /** The number is issued at the first submit and never changes. */
-  private async number(tx: TenantTransaction, projectId: string, draft: Submittal): Promise<void> {
-    if (draft.ref !== null) return;
-    const { formatted } = await this.dependencies.numbering.allocateNumber(tx, {
-      projectId,
-      series: seriesOf(SUBMITTAL_RECORD_TYPE),
-    });
-    await tx.update(submittals).set({ ref: formatted }).where(eq(submittals.id, draft.id));
   }
 }
