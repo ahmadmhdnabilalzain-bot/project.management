@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "client": {
+    "slug": "example-developments",
+    "displayName": { "en": "Example Developments", "ar": "شركة المثال للتطوير" }
+  },
+  "product": {
+    "family": "Example Sites",
+    "descriptor": { "en": "Site Management", "ar": "إدارة المواقع" }
+  }
+}

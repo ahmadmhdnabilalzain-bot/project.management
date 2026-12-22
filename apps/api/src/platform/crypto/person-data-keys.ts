@@ -6,7 +6,12 @@ import type { TenantTransaction } from '../database/tenant-transaction.js';
 import { AES_KEY_BYTES } from './aes-gcm.js';
 import { CRYPTO_ERROR_REASONS, CryptoError } from './crypto.errors.js';
 import type { KeyPort } from './key-port.js';
-import type { DestroyOutcome, PersonDataKeyStore, StoredDataKey } from './person-data-key-store.js';
+import type {
+  DestroyOutcome,
+  PersonDataKeyStore,
+  StoredDataKey,
+  NewDataKey,
+} from './person-data-key-store.js';
 
 /** A plain data key in memory. Hold it only as long as one operation needs it, then call `wipe()`. */
 export interface DataKey {
@@ -104,6 +109,9 @@ export class PersonDataKeys {
     if (current.wrapped === null) {
       throw destroyed(current.keyId);
     }
+    // Wrap before retiring: if the key service fails, a caller that carries on and commits still
+    // leaves the person with a current key.
+    const next = await this.wrapNewKey(tenantId, subject);
     const retired = await this.store.retireCurrent(tx, subject, current.keyId);
     if (retired === null) {
       // A concurrent rotation retired it first and holds the new current key: use that one.
@@ -119,7 +127,7 @@ export class PersonDataKeys {
       }
       return { keyId: winner.keyId };
     }
-    const created = await this.createCurrent(tx, tenantId, subject);
+    const created = await this.insertCurrent(tx, next);
     this.logger.info(
       { subjectId: subject, retiredKeyId: retired.keyId, keyId: created.keyId },
       'Person data key rotated',
@@ -198,6 +206,11 @@ export class PersonDataKeys {
     tenantId: string,
     subjectId: string,
   ): Promise<StoredDataKey> {
+    return this.insertCurrent(tx, await this.wrapNewKey(tenantId, subjectId));
+  }
+
+  /** A new data key, wrapped and not yet stored. The plain key material does not outlive the call. */
+  private async wrapNewKey(tenantId: string, subjectId: string): Promise<NewDataKey> {
     const keyMaterial = new Uint8Array(this.randomBytes(AES_KEY_BYTES));
     const keyId = this.newKeyId();
     try {
@@ -205,30 +218,34 @@ export class PersonDataKeys {
         keyMaterial,
         wrapContext(tenantId, subjectId, keyId),
       );
-      const inserted = await this.store.insertCurrentIfAbsent(tx, {
+      return {
         subjectId,
         keyId,
         wrappingKeyId: wrapped.wrappingKeyId,
         wrappedBytes: wrapped.bytes,
-      });
-      // A concurrent first use may have won the insert: use its row and drop ours.
-      const stored = await this.store.findCurrent(tx, subjectId);
-      if (stored === null) {
-        throw new CryptoError(
-          CRYPTO_ERROR_REASONS.storageInvariant,
-          'A data key was inserted but cannot be read back.',
-        );
-      }
-      if (inserted) {
-        this.logger.info(
-          { keyId, subjectId, wrappingKeyId: wrapped.wrappingKeyId },
-          'Person data key created',
-        );
-      }
-      return stored;
+      };
     } finally {
       keyMaterial.fill(0);
     }
+  }
+
+  private async insertCurrent(tx: TenantTransaction, key: NewDataKey): Promise<StoredDataKey> {
+    const inserted = await this.store.insertCurrentIfAbsent(tx, key);
+    // A concurrent first use may have won the insert: use its row and drop ours.
+    const stored = await this.store.findCurrent(tx, key.subjectId);
+    if (stored === null) {
+      throw new CryptoError(
+        CRYPTO_ERROR_REASONS.storageInvariant,
+        'A data key was inserted but cannot be read back.',
+      );
+    }
+    if (inserted) {
+      this.logger.info(
+        { keyId: key.keyId, subjectId: key.subjectId, wrappingKeyId: key.wrappingKeyId },
+        'Person data key created',
+      );
+    }
+    return stored;
   }
 
   private async unwrap(stored: StoredDataKey, tenantId: string): Promise<DataKey> {
