@@ -40,6 +40,7 @@ const upload = (n: number): AbandonedUpload => ({
   projectId: PROJECT_1,
   storageKey: `t/${TENANT_A}/pending/${String(n)}`,
   rowVersion: 1,
+  table: 'attachments',
 });
 
 function setup(rows: AbandonedUpload[], env: Record<string, string> = {}) {

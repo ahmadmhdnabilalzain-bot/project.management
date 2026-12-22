@@ -7,6 +7,14 @@ import type { DefinerEntry } from './types.js';
  */
 export const DEFINER_REGISTRY: readonly DefinerEntry[] = [
   {
+    signature: 'pm_grants.attachment_status_of_key(text)',
+    owner: 'pm_grant_definer',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_app', 'pm_migrator'],
+    reason:
+      "RULINGS section 6: the orphan sweep acts for no company and must not remove a file a grant-protected row still names. Returns one status, within the transaction's tenant and project only.",
+  },
+  {
     signature: 'public.register_identity_tenant(uuid)',
     owner: 'pm_migrator',
     callers: ['pm_app'],

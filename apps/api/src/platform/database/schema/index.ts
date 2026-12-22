@@ -3,6 +3,9 @@ export {
   ATTACHMENT_SWEEPER_ROLE,
   type AttachmentStatus,
   attachments,
+  ATTACHMENT_ORIGINS,
+  grtAttachments,
+  type AttachmentOrigin,
 } from './attachments.js';
 export { auditEvents } from './audit-events.js';
 export {
