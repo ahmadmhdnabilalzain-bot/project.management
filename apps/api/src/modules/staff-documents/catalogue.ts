@@ -100,6 +100,42 @@ function assertUnique(kind: string, keys: readonly string[]): void {
   }
 }
 
+type EmirateProfile = (typeof EMIRATE_PROFILES)[number];
+
+const FEDERAL: readonly EmirateProfile[] = EMIRATE_PROFILES;
+
+/**
+ * The emirates each cited page speaks for. A `law` claim may only be made where its source
+ * reaches: it cannot be relaxed once seeded. Add a source here when a row first cites it.
+ */
+const SOURCE_COVERAGE: Readonly<Record<string, readonly EmirateProfile[]>> = {
+  'https://u.ae/en/information-and-services/visa-and-emirates-id/emirates-id': FEDERAL,
+  'https://u.ae/en/information-and-services/jobs/sector-of-employment/employment-in-the-private-sector/work-permits':
+    FEDERAL,
+  'https://u.ae/en/information-and-services/health-and-fitness/Healthcare-access-and-insurance/getting-a-health-insurance':
+    FEDERAL,
+  'https://www.dubai.ae/living/healthcare/medical-fitness-for-residence-visa': FEDERAL,
+  'https://www.dubai.ae/living/jobs-employment/involuntary-loss-of-employment': FEDERAL,
+  'https://dmpmedia.dm.gov.ae/uploads/2025/12/DM-HSD-S3_Certification-Scheme-for-OHS-Practitioner_V1.pdf':
+    ['dubai'],
+  // A Dubai Development Authority circular: narrower than the emirate, see the rows' notes.
+  'https://dda.gov.ae/-/media/5C148AD33E5949DC98B5BC5829B073DD.pdf': ['dubai'],
+  'https://dlp.dubai.gov.ae/Legislation%20Reference/2022/Executive%20Council%20Resolution%20No.%20(28)%20of%202022%20Concerning%20the%20Insurance%20Policy%20Required.html':
+    ['dubai'],
+};
+
+function assertLawIsSourced(
+  row: { readonly sourceRef: string | null; readonly emirateProfile: EmirateProfile },
+  label: string,
+): void {
+  if (row.sourceRef === null) {
+    throw new Error(`Seed catalogue: ${label} states a law and cites no source`);
+  }
+  if (!(SOURCE_COVERAGE[row.sourceRef] ?? []).includes(row.emirateProfile)) {
+    throw new Error(`Seed catalogue: ${label} states a law where its source does not reach`);
+  }
+}
+
 /** Checks the rows against each other; the zod schemas check each row on its own. */
 export function assertConsistent(catalogue: SeedCatalogue): void {
   const { documentTypes, staffRoles, requirements } = catalogue;
@@ -121,6 +157,12 @@ export function assertConsistent(catalogue: SeedCatalogue): void {
     if (row.role !== null && !roles.has(row.role)) {
       throw new Error(`Seed catalogue: requirement names unknown staff role ${row.role}`);
     }
+  }
+  for (const row of requirements.filter((each) => each.basis === 'law')) {
+    assertLawIsSourced(row, `requirement ${requirementSeedKey(row)}`);
+  }
+  for (const type of documentTypes.filter((each) => each.legalBasis === 'law')) {
+    assertLawIsSourced(type, `document type ${type.code}`);
   }
 }
 

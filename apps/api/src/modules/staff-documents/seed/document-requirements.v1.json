@@ -5,21 +5,21 @@
       "role": null,
       "type": "P-PASSPORT",
       "severity": "blocking",
-      "basis": "law",
+      "basis": "practice",
       "emirateProfile": "any",
-      "appliesToRegime": "any",
+      "appliesToRegime": "expatriate",
       "sourceRef": null,
-      "note": "The research tags the baseline as law; no official page was read for this document."
+      "note": "No official page stating this duty was read."
     },
     {
       "role": null,
       "type": "P-RESVISA",
       "severity": "blocking",
-      "basis": "law",
+      "basis": "practice",
       "emirateProfile": "any",
       "appliesToRegime": "expatriate",
       "sourceRef": null,
-      "note": "The research tags the baseline as law; no official page was read for this document."
+      "note": "No official page stating this duty was read."
     },
     {
       "role": null,
@@ -47,7 +47,7 @@
       "severity": "blocking",
       "basis": "law",
       "emirateProfile": "any",
-      "appliesToRegime": "any",
+      "appliesToRegime": "expatriate",
       "sourceRef": "https://u.ae/en/information-and-services/health-and-fitness/Healthcare-access-and-insurance/getting-a-health-insurance",
       "note": null
     },
@@ -57,25 +57,25 @@
       "severity": "blocking",
       "basis": "law",
       "emirateProfile": "any",
-      "appliesToRegime": "any",
+      "appliesToRegime": "expatriate",
       "sourceRef": "https://www.dubai.ae/living/healthcare/medical-fitness-for-residence-visa",
       "note": null
     },
     {
       "role": null,
       "type": "P-ILOE",
-      "severity": "blocking",
+      "severity": "advisory",
       "basis": "law",
       "emirateProfile": "any",
       "appliesToRegime": "any",
       "sourceRef": "https://www.dubai.ae/living/jobs-employment/involuntary-loss-of-employment",
-      "note": null
+      "note": "Some workers are exempt (investors, domestic workers, temporary contracts, juveniles)."
     },
     {
       "role": null,
       "type": "P-EMPCONTRACT",
       "severity": "advisory",
-      "basis": "law",
+      "basis": "practice",
       "emirateProfile": "any",
       "appliesToRegime": "any",
       "sourceRef": null,
@@ -404,12 +404,12 @@
     {
       "role": "hse_manager",
       "type": "C-OSHAD",
-      "severity": "blocking",
-      "basis": "law",
+      "severity": "advisory",
+      "basis": "unverified",
       "emirateProfile": "abu_dhabi",
       "appliesToRegime": "any",
-      "sourceRef": "https://www.mediaoffice.abudhabi/en/health/abu-dhabi-public-health-centre-launches-competency-based-regulatory-framework-for-registration-of-occupational-health-and-safety-specialists/",
-      "note": null
+      "sourceRef": null,
+      "note": "The research does not state that registration is mandatory."
     },
     {
       "role": "hse_manager",
@@ -444,12 +444,12 @@
     {
       "role": "hse_officer",
       "type": "C-OSHAD",
-      "severity": "blocking",
-      "basis": "law",
+      "severity": "advisory",
+      "basis": "unverified",
       "emirateProfile": "abu_dhabi",
       "appliesToRegime": "any",
-      "sourceRef": "https://www.mediaoffice.abudhabi/en/health/abu-dhabi-public-health-centre-launches-competency-based-regulatory-framework-for-registration-of-occupational-health-and-safety-specialists/",
-      "note": null
+      "sourceRef": null,
+      "note": "The research does not state that registration is mandatory."
     },
     {
       "role": "hse_officer",
@@ -536,10 +536,20 @@
       "type": "C-LIFTSUP",
       "severity": "conditional",
       "basis": "law",
-      "emirateProfile": "any",
+      "emirateProfile": "dubai",
       "appliesToRegime": "any",
       "sourceRef": "https://dda.gov.ae/-/media/5C148AD33E5949DC98B5BC5829B073DD.pdf",
-      "note": "Applies where the foreman supervises lifts."
+      "note": "Applies where the foreman supervises lifts. Dubai Development Authority Circular 614, addressed to that authority’s sites; it does not state that it covers the rest of Dubai."
+    },
+    {
+      "role": "foreman",
+      "type": "C-LIFTSUP",
+      "severity": "conditional",
+      "basis": "practice",
+      "emirateProfile": "any",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": "Applies where the foreman supervises lifts. No source read makes this a legal duty outside the Dubai Development Authority circular."
     },
     {
       "role": "foreman",
@@ -566,10 +576,20 @@
       "type": "C-CRANE",
       "severity": "blocking",
       "basis": "law",
-      "emirateProfile": "any",
+      "emirateProfile": "dubai",
       "appliesToRegime": "any",
       "sourceRef": "https://dda.gov.ae/-/media/5C148AD33E5949DC98B5BC5829B073DD.pdf",
-      "note": "Read on a Dubai Development Authority circular; confirm the scope outside its areas."
+      "note": "Dubai Development Authority Circular 614, addressed to that authority’s sites; it does not state that it covers the rest of Dubai."
+    },
+    {
+      "role": "crane_operator",
+      "type": "C-CRANE",
+      "severity": "conditional",
+      "basis": "practice",
+      "emirateProfile": "any",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": "No source read makes this a legal duty outside the Dubai Development Authority circular."
     },
     {
       "role": "forklift_operator",
@@ -626,20 +646,40 @@
       "type": "C-RIGGER",
       "severity": "blocking",
       "basis": "law",
-      "emirateProfile": "any",
+      "emirateProfile": "dubai",
       "appliesToRegime": "any",
       "sourceRef": "https://dda.gov.ae/-/media/5C148AD33E5949DC98B5BC5829B073DD.pdf",
-      "note": null
+      "note": "Dubai Development Authority Circular 614, addressed to that authority’s sites; it does not state that it covers the rest of Dubai."
+    },
+    {
+      "role": "rigger",
+      "type": "C-RIGGER",
+      "severity": "conditional",
+      "basis": "practice",
+      "emirateProfile": "any",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": "No source read makes this a legal duty outside the Dubai Development Authority circular."
     },
     {
       "role": "rigger",
       "type": "C-SIGNAL",
       "severity": "blocking",
       "basis": "law",
-      "emirateProfile": "any",
+      "emirateProfile": "dubai",
       "appliesToRegime": "any",
       "sourceRef": "https://dda.gov.ae/-/media/5C148AD33E5949DC98B5BC5829B073DD.pdf",
-      "note": null
+      "note": "Dubai Development Authority Circular 614, addressed to that authority’s sites; it does not state that it covers the rest of Dubai."
+    },
+    {
+      "role": "rigger",
+      "type": "C-SIGNAL",
+      "severity": "conditional",
+      "basis": "practice",
+      "emirateProfile": "any",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": "No source read makes this a legal duty outside the Dubai Development Authority circular."
     },
     {
       "role": "scaffolder",
@@ -690,6 +730,16 @@
       "appliesToRegime": "any",
       "sourceRef": null,
       "note": "Work at height."
+    },
+    {
+      "role": "hvac_technician",
+      "type": "C-MEWP",
+      "severity": "advisory",
+      "basis": "unverified",
+      "emirateProfile": "any",
+      "appliesToRegime": "any",
+      "sourceRef": null,
+      "note": "If working at height from a MEWP."
     },
     {
       "role": "fire_technician",

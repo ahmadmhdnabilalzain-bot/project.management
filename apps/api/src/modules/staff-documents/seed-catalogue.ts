@@ -1,27 +1,29 @@
+import { eq } from 'drizzle-orm';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { requirementSeedKey, SEED_CATALOGUE, type SeedCatalogue } from './catalogue.js';
 import { documentRequirements, documentTypes, staffRoles } from './staff-documents.schema.js';
 
-/** How many rows of each table this run added. All zero when the tenant already had them. */
-export interface SeededRows {
+/** What one run did. All counts are zero when the tenant already had the catalogue. */
+export interface SeedReport {
   readonly documentTypes: number;
   readonly staffRoles: number;
   readonly requirements: number;
+  /**
+   * Codes the catalogue uses that the tenant already holds as its OWN row. That row is left
+   * alone and no system requirement is attached to it; someone has to rename it and seed again.
+   */
+  readonly conflicts: {
+    readonly documentTypes: readonly string[];
+    readonly staffRoles: readonly string[];
+  };
 }
 
 const SYSTEM = 'system';
 
-function idOf(ids: ReadonlyMap<string, string>, code: string): string {
-  const id = ids.get(code);
-  if (id === undefined) {
-    throw new Error(`Seed catalogue: no row for code ${code} in this tenant`);
-  }
-  return id;
-}
-
 /**
  * Gives a tenant the system catalogue: document types, staff roles and the required-documents
- * matrix. Call it inside the tenant's transaction (`withTenant`), when the tenant is created.
+ * matrix. Call it inside the tenant's transaction (`withTenant`) when the installation or tenant
+ * is set up, on a PROVISIONING connection: the runtime role `pm_app` may not write system rows.
  *
  * It only ever adds: a row that exists (changed, re-scoped or deactivated by the tenant included)
  * is left exactly as it is, so it is safe to run again. It is the FIRST fill. Adding requirement
@@ -32,7 +34,7 @@ export async function seedStaffDocumentCatalogue(
   transaction: TenantTransaction,
   tenantId: string,
   catalogue: SeedCatalogue = SEED_CATALOGUE,
-): Promise<SeededRows> {
+): Promise<SeedReport> {
   const common = { tenantId, origin: SYSTEM, catalogueVersion: catalogue.catalogueVersion };
   const addedTypes = await transaction
     .insert(documentTypes)
@@ -58,22 +60,21 @@ export async function seedStaffDocumentCatalogue(
     .onConflictDoNothing()
     .returning({ id: staffRoles.id });
 
-  const typeIds = await codeIds(transaction, documentTypes);
-  const roleIds = await codeIds(transaction, staffRoles);
+  const types = await rowsByOrigin(transaction, documentTypes, tenantId);
+  const roles = await rowsByOrigin(transaction, staffRoles, tenantId);
+  const rows = catalogue.requirements.flatMap((row) => {
+    const { role, type, ...attributes } = row;
+    const documentTypeId = types.systemIds.get(type);
+    const staffRoleId = role === null ? null : roles.systemIds.get(role);
+    // A code the tenant holds as its own row has no system id: nothing is attached to it.
+    if (documentTypeId === undefined || staffRoleId === undefined) return [];
+    return [
+      { ...common, ...attributes, staffRoleId, documentTypeId, seedKey: requirementSeedKey(row) },
+    ];
+  });
   const addedRequirements = await transaction
     .insert(documentRequirements)
-    .values(
-      catalogue.requirements.map((row) => {
-        const { role, type, ...attributes } = row;
-        return {
-          ...common,
-          ...attributes,
-          staffRoleId: role === null ? null : idOf(roleIds, role),
-          documentTypeId: idOf(typeIds, type),
-          seedKey: requirementSeedKey(row),
-        };
-      }),
-    )
+    .values(rows)
     .onConflictDoNothing()
     .returning({ id: documentRequirements.id });
 
@@ -81,14 +82,30 @@ export async function seedStaffDocumentCatalogue(
     documentTypes: addedTypes.length,
     staffRoles: addedRoles.length,
     requirements: addedRequirements.length,
+    conflicts: {
+      documentTypes: catalogue.documentTypes
+        .map((type) => type.code)
+        .filter((code) => types.tenantCodes.has(code)),
+      staffRoles: catalogue.staffRoles
+        .map((role) => role.code)
+        .filter((code) => roles.tenantCodes.has(code)),
+    },
   };
 }
 
-/** Row level security limits the read to the bound tenant. */
-async function codeIds(
+/** The tenant filter is explicit: a provisioning login may not be bound by row level security. */
+async function rowsByOrigin(
   transaction: TenantTransaction,
   table: typeof documentTypes | typeof staffRoles,
-): Promise<ReadonlyMap<string, string>> {
-  const rows = await transaction.select({ code: table.code, id: table.id }).from(table);
-  return new Map(rows.map((row) => [row.code, row.id]));
+  tenantId: string,
+) {
+  const rows = await transaction
+    .select({ code: table.code, id: table.id, origin: table.origin })
+    .from(table)
+    .where(eq(table.tenantId, tenantId));
+  const system = rows.filter((row) => row.origin === SYSTEM);
+  return {
+    systemIds: new Map(system.map((row) => [row.code, row.id])),
+    tenantCodes: new Set(rows.filter((row) => row.origin !== SYSTEM).map((row) => row.code)),
+  };
 }

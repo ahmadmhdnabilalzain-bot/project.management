@@ -20,7 +20,8 @@ No routes, person records or documents yet.
 
 - `basis` and `legalBasis` are `law` only where the research says so. A claim nobody verified is
   `unverified`, and an unverified requirement is always `advisory`, so it never blocks a person.
-- `sourceRef` is a page the research read. It is null otherwise.
+- `sourceRef` is a page that was read. A `law` row must have one, and its `emirateProfile` must be
+  one the page covers.
 - `severity` changes a status only for `blocking` and, for competency types, `conditional`
   (design section 4.3). `advisory` is counted in completeness only.
 - `defaultAlertOffsetsDays` are product defaults, not legal deadlines. An empty list means the
@@ -35,16 +36,25 @@ Every `nameAr` in the three seed files needs a check. The 12 person document nam
 research (itself unreviewed). The 24 certificate names, the 13 company document names and the 26
 role names were drafted in slice M11-1a and have no source.
 
+## What "blocking" means
+
+`severity` is about eligibility for work only. A missing document never blocks an upload: it gives
+a note.
+
 ## Who calls the seed
 
-Tenant creation does not exist in the code yet. The slice that creates a tenant (and the demo
-seed) calls `seedStaffDocumentCatalogue` inside `withTenant`. Running it again adds only what is
-missing and never changes a row.
+Tenant creation does not exist in the code yet. The slice that sets up an installation (and the
+demo seed) calls `seedStaffDocumentCatalogue` inside `withTenant`, on a provisioning connection:
+the database refuses a `system` row from the runtime role `pm_app`. Running it again adds only
+what is missing and never changes a row. Its report lists `conflicts`: codes the tenant already
+uses for a row of its own.
 
 ## Troubleshooting
 
-| Symptom                                                      | Look at                                                                       |
-| ------------------------------------------------------------ | ----------------------------------------------------------------------------- |
-| The API does not start, `Seed catalogue: ...` or a zod error | The seed file the message names                                               |
-| A tenant has no document types                               | Whether tenant set-up called the seed; its return value counts the rows added |
-| `document_requirement_law_locked`                            | Someone tried to remove or relax a `law` row                                  |
+| Symptom                                                      | Look at                                                                                                       |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| The API does not start, `Seed catalogue: ...` or a zod error | The seed file the message names                                                                               |
+| A tenant has no document types                               | Whether tenant set-up called the seed; its return value counts the rows added                                 |
+| `document_requirement_law_locked`                            | Someone tried to remove or relax a `law` row                                                                  |
+| `staff_documents_system_row`                                 | The runtime role tried to write a `system` row, or the seed ran on the app connection                         |
+| `Seed catalogue: ... states a law ...`                       | A `law` row without a source, or outside the emirates its source covers (`SOURCE_COVERAGE` in `catalogue.ts`) |

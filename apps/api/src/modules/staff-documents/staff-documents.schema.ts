@@ -3,6 +3,7 @@ import {
   boolean,
   check,
   foreignKey,
+  index,
   integer,
   pgPolicy,
   pgTable,
@@ -33,7 +34,11 @@ import {
  * Reference data of staff and company documents (design
  * `docs/design/staff-and-company-documents.md` section 2.3). Class TEN: one equality policy on
  * `tenant_id`. No person and no document lives here. Nothing is deleted: a type or a requirement
- * is deactivated, and the runtime role has no DELETE grant.
+ * is deactivated, and the runtime role has no DELETE grant. The runtime role also cannot write a
+ * `system` row (trigger in the migration): the catalogue is seeded by provisioning.
+ *
+ * A severity of `blocking` is about eligibility for work only. A missing document never blocks an
+ * upload; it gives a note.
  */
 
 /** SQL `'a', 'b'` for a constant list from code, never user input. */
@@ -113,14 +118,22 @@ export const documentTypes = pgTable(
     ),
     check(
       'document_type_alert_offsets_valid',
-      sql`cardinality(${table.defaultAlertOffsetsDays}) <= 8 and 1 <= all(${table.defaultAlertOffsetsDays}) and 365 >= all(${table.defaultAlertOffsetsDays})`,
+      sql`cardinality(${table.defaultAlertOffsetsDays}) <= 8 and array_position(${table.defaultAlertOffsetsDays}, null) is null and 1 <= all(${table.defaultAlertOffsetsDays}) and 365 >= all(${table.defaultAlertOffsetsDays})`,
     ),
     check(
       'document_type_alert_audience_valid',
-      sql`cardinality(${table.alertAudience}) >= 1 and ${table.alertAudience} <@ ARRAY[${quoted(ALERT_AUDIENCES)}]::text[]`,
+      sql`cardinality(${table.alertAudience}) >= 1 and array_position(${table.alertAudience}, null) is null and ${table.alertAudience} <@ ARRAY[${quoted(ALERT_AUDIENCES)}]::text[]`,
     ),
     check('document_type_emirate_valid', oneOf(table.emirateProfile, EMIRATE_PROFILES)),
     check('document_type_legal_basis_valid', oneOf(table.legalBasis, LEGAL_BASES)),
+    check(
+      'document_type_law_is_system',
+      sql`${table.legalBasis} <> 'law' or ${table.origin} = 'system'`,
+    ),
+    check(
+      'document_type_law_is_sourced',
+      sql`${table.legalBasis} <> 'law' or ${table.sourceRef} is not null`,
+    ),
     check('document_type_row_version_positive', sql`${table.rowVersion} >= 1`),
     pgPolicy('tenant_isolation', {
       for: 'all',
@@ -155,6 +168,7 @@ export const staffRoles = pgTable(
       sql`char_length(${table.nameEn}) between 1 and 200 and char_length(${table.nameAr}) between 1 and 200`,
     ),
     check('staff_role_tier_valid', oneOf(table.tier, STAFF_TIERS)),
+    check('staff_role_party_types_no_null', sql`array_position(${table.partyTypes}, null) is null`),
     check('staff_role_row_version_positive', sql`${table.rowVersion} >= 1`),
     pgPolicy('tenant_isolation', {
       for: 'all',
@@ -193,6 +207,8 @@ export const documentRequirements = pgTable(
       foreignColumns: [documentTypes.tenantId, documentTypes.id],
     }),
     unique('document_requirement_seed_key_unique').on(table.tenantId, table.seedKey),
+    index('document_requirement_role_idx').on(table.tenantId, table.staffRoleId),
+    index('document_requirement_type_idx').on(table.tenantId, table.documentTypeId),
     uniqueIndex('document_requirement_active_role_unique')
       .on(
         table.tenantId,
@@ -214,6 +230,10 @@ export const documentRequirements = pgTable(
     check(
       'document_requirement_law_is_system',
       sql`${table.basis} <> 'law' or ${table.origin} = 'system'`,
+    ),
+    check(
+      'document_requirement_law_is_sourced',
+      sql`${table.basis} <> 'law' or ${table.sourceRef} is not null`,
     ),
     check('document_requirement_severity_valid', oneOf(table.severity, SEVERITIES)),
     check('document_requirement_basis_valid', oneOf(table.basis, LEGAL_BASES)),

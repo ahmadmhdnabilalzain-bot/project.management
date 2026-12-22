@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   SEED_CATALOGUE,
   seedStaffDocumentCatalogue,
-  type SeededRows,
+  type SeedReport,
 } from '../src/modules/staff-documents/index.js';
 import {
   documentRequirements,
@@ -12,19 +12,26 @@ import {
   staffRoles,
   tenants,
 } from '../src/platform/database/schema/index.js';
-import type { Database } from '../src/platform/database/database.js';
+import { Database } from '../src/platform/database/database.js';
 import type { TenantTransaction } from '../src/platform/database/tenant-transaction.js';
 import { type MigratedPostgres, startMigratedPostgres } from './support/migrated-postgres.js';
 
 const TENANT_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const TENANT_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+const TENANT_C = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+const TENANT_D = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
 const CHECK_VIOLATION = '23514';
 const UNIQUE_VIOLATION = '23505';
 const DENIED = '42501';
 
 let postgres: MigratedPostgres;
 let database: Database;
-let seeded: SeededRows;
+let provisioning: Database;
+let seeded: SeedReport;
+
+/** The catalogue is seeded by provisioning, never by the runtime role. */
+const seed = (tenantId: string) =>
+  provisioning.withTenant(tenantId, (tx) => seedStaffDocumentCatalogue(tx, tenantId));
 
 const inTenant = <T>(tenantId: string, fn: (transaction: TenantTransaction) => Promise<T>) =>
   database.withTenant(tenantId, fn);
@@ -64,6 +71,7 @@ const setRequirement = (
     .set(values)
     .where(eq(documentRequirements.seedKey, seedKey));
 
+const LIFT_LAW_ROW = 'foreman/C-LIFTSUP/dubai/any';
 const LAW_ROW = 'hse_manager/C-OHS-DM/dubai/any';
 const PRACTICE_ROW = 'hse_manager/C-NEBOSH/any/any';
 
@@ -74,9 +82,12 @@ beforeAll(async () => {
     .values([
       { id: TENANT_A, name: 'Tenant A' },
       { id: TENANT_B, name: 'Tenant B' },
+      { id: TENANT_C, name: 'Tenant C' },
+      { id: TENANT_D, name: 'Tenant D' },
     ]);
+  provisioning = new Database(postgres.adminPool, 10_000, { requireRestrictedRole: false });
   database = postgres.createAppDatabase(2);
-  seeded = await inTenant(TENANT_A, (tx) => seedStaffDocumentCatalogue(tx, TENANT_A));
+  seeded = await seed(TENANT_A);
 });
 
 afterAll(async () => {
@@ -84,18 +95,19 @@ afterAll(async () => {
 });
 
 describe('seeding a tenant', () => {
-  it('writes the whole catalogue as the runtime role', () => {
+  it('writes the whole catalogue on a provisioning connection', () => {
     expect(seeded).toEqual({
       documentTypes: 49,
       staffRoles: SEED_CATALOGUE.staffRoles.length,
       requirements: SEED_CATALOGUE.requirements.length,
+      conflicts: { documentTypes: [], staffRoles: [] },
     });
   });
 
   it('adds nothing when run again', async () => {
-    const again = await inTenant(TENANT_A, (tx) => seedStaffDocumentCatalogue(tx, TENANT_A));
+    const again = await seed(TENANT_A);
 
-    expect(again).toEqual({ documentTypes: 0, staffRoles: 0, requirements: 0 });
+    expect(again).toMatchObject({ documentTypes: 0, staffRoles: 0, requirements: 0 });
   });
 
   it('links each requirement to its role, and the baseline to none', async () => {
@@ -153,7 +165,7 @@ describe('tenant isolation', () => {
   });
 
   it('seeds a second tenant without touching the first', async () => {
-    const other = await inTenant(TENANT_B, (tx) => seedStaffDocumentCatalogue(tx, TENANT_B));
+    const other = await seed(TENANT_B);
 
     expect(other.documentTypes).toBe(49);
   });
@@ -187,11 +199,8 @@ describe('a requirement that states a law', () => {
 
   it('may be tightened, and its note edited', async () => {
     const row = await inTenant(TENANT_A, async (tx) => {
-      await setRequirement(tx, 'foreman/C-LIFTSUP/any/any', {
-        severity: 'blocking',
-        note: 'Lifts',
-      });
-      return requirementBySeedKey(tx, 'foreman/C-LIFTSUP/any/any');
+      await setRequirement(tx, LIFT_LAW_ROW, { severity: 'blocking', note: 'Lifts' });
+      return requirementBySeedKey(tx, LIFT_LAW_ROW);
     });
 
     expect(row).toMatchObject({ severity: 'blocking', note: 'Lifts' });
@@ -218,15 +227,16 @@ describe('a requirement that states a law', () => {
 
 describe('what a tenant changed', () => {
   it('survives seeding again, deactivated and re-scoped rows included', async () => {
-    const result = await inTenant(TENANT_A, async (tx) => {
+    await inTenant(TENANT_A, async (tx) => {
       await setRequirement(tx, PRACTICE_ROW, { active: false });
       await setRequirement(tx, 'planner/P-DEGREE/any/any', { emirateProfile: 'dubai' });
-      const again = await seedStaffDocumentCatalogue(tx, TENANT_A);
-      return { again, row: await requirementBySeedKey(tx, PRACTICE_ROW) };
     });
 
-    expect(result.again.requirements).toBe(0);
-    expect(result.row.active).toBe(false);
+    const again = await seed(TENANT_A);
+    const row = await inTenant(TENANT_A, (tx) => requirementBySeedKey(tx, PRACTICE_ROW));
+
+    expect(again.requirements).toBe(0);
+    expect(row.active).toBe(false);
   });
 
   it('refuses a second active row for the same role, type, emirate and regime', async () => {
@@ -246,5 +256,82 @@ describe('what a tenant changed', () => {
     });
 
     expect(code).toBe(UNIQUE_VIOLATION);
+  });
+});
+
+const ownType = (tenantId: string, values: object = {}) => ({
+  tenantId,
+  origin: 'tenant',
+  catalogueVersion: 1,
+  code: 'C-CRANE',
+  nameEn: 'Our crane card',
+  nameAr: 'بطاقة الرافعة',
+  subjectKind: 'person',
+  domain: 'competency',
+  statusCategory: 'competency',
+  sensitivity: 'S1',
+  health: false,
+  hasNumber: false,
+  numberRequired: false,
+  hasExpiry: true,
+  expirySource: 'own',
+  defaultAlertOffsetsDays: [60],
+  alertAudience: ['hr_officer'],
+  emirateProfile: 'any',
+  legalBasis: 'practice',
+  ...values,
+});
+
+describe('what the runtime role may not write', () => {
+  it.each([
+    ['a system type', { code: 'X-SYSTEM', origin: 'system' }, DENIED],
+    ['a type that states a law', { code: 'X-LAW', legalBasis: 'law' }, CHECK_VIOLATION],
+    [
+      'an empty alert offset',
+      { code: 'X-NULL', defaultAlertOffsetsDays: [60, null] },
+      CHECK_VIOLATION,
+    ],
+  ])('refuses %s', async (_name, values, expected) => {
+    const code = await refusal(TENANT_B, (tx) =>
+      tx.insert(documentTypes).values(ownType(TENANT_B, values)),
+    );
+
+    expect(code).toBe(expected);
+  });
+
+  it('refuses the seed itself', async () => {
+    const code = await refusal(TENANT_C, (tx) => seedStaffDocumentCatalogue(tx, TENANT_C));
+
+    expect(code).toBe(DENIED);
+  });
+});
+
+describe('a code the tenant already uses', () => {
+  it('is reported, not adopted: the tenant row gets no system requirement', async () => {
+    await inTenant(TENANT_C, async (tx) => {
+      await tx.insert(documentTypes).values(ownType(TENANT_C));
+    });
+
+    const report = await seed(TENANT_C);
+    const attached = await inTenant(TENANT_C, (tx) =>
+      tx
+        .select({ id: documentRequirements.id })
+        .from(documentRequirements)
+        .innerJoin(documentTypes, eq(documentTypes.id, documentRequirements.documentTypeId))
+        .where(eq(documentTypes.code, 'C-CRANE')),
+    );
+
+    expect(report.conflicts).toEqual({ documentTypes: ['C-CRANE'], staffRoles: [] });
+    expect(report.documentTypes).toBe(48);
+    expect(attached).toEqual([]);
+  });
+});
+
+describe('two seeds at once', () => {
+  it('write the catalogue exactly once', async () => {
+    const [first, second] = await Promise.all([seed(TENANT_D), seed(TENANT_D)]);
+
+    expect(first.documentTypes + second.documentTypes).toBe(49);
+    expect(first.requirements + second.requirements).toBe(SEED_CATALOGUE.requirements.length);
   });
 });

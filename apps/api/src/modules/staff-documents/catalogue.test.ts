@@ -74,17 +74,39 @@ describe('staff roles and requirements', () => {
     expect(new Set(positions).size).toBe(22);
   });
 
-  it('ask every person for the baseline documents, visa and work permit of expatriates only', () => {
+  it('ask every person for the baseline, and nationals for the Emirates ID and the ILOE only', () => {
     expect(rowsOf(null).map((row) => [row.type, row.severity, row.appliesToRegime])).toEqual([
-      ['P-PASSPORT', 'blocking', 'any'],
+      ['P-PASSPORT', 'blocking', 'expatriate'],
       ['P-RESVISA', 'blocking', 'expatriate'],
       ['P-EID', 'blocking', 'any'],
       ['P-WORKPERMIT', 'blocking', 'expatriate'],
-      ['P-HEALTHINS', 'blocking', 'any'],
-      ['P-MEDFIT', 'blocking', 'any'],
-      ['P-ILOE', 'blocking', 'any'],
+      ['P-HEALTHINS', 'blocking', 'expatriate'],
+      ['P-MEDFIT', 'blocking', 'expatriate'],
+      ['P-ILOE', 'advisory', 'any'],
       ['P-EMPCONTRACT', 'advisory', 'any'],
     ]);
+  });
+
+  it('state no law for the passport, the residence visa or the contract', () => {
+    for (const code of ['P-PASSPORT', 'P-RESVISA', 'P-EMPCONTRACT']) {
+      expect(rowOf(null, code)?.basis, code).toBe('practice');
+      expect(documentTypes.find((type) => type.code === code)?.legalBasis, code).toBe('practice');
+    }
+  });
+
+  it.each([
+    ['crane_operator', 'C-CRANE', 'blocking'],
+    ['rigger', 'C-RIGGER', 'blocking'],
+    ['rigger', 'C-SIGNAL', 'blocking'],
+    ['foreman', 'C-LIFTSUP', 'conditional'],
+  ])('state the lifting law for %s %s in Dubai only', (role, type, severity) => {
+    const rows = rowsOf(role).filter((row) => row.type === type);
+
+    expect(rows.map((row) => [row.emirateProfile, row.basis, row.severity])).toEqual([
+      ['dubai', 'law', severity],
+      ['any', 'practice', 'conditional'],
+    ]);
+    expect(rows[0]?.note).toContain('does not state that it covers the rest of Dubai');
   });
 
   it('never let an unverified claim change a status', () => {
@@ -98,20 +120,22 @@ describe('staff roles and requirements', () => {
     expect(requirements.filter((row) => row.sourceRef !== null && row.basis !== 'law')).toEqual([]);
   });
 
-  it('block an HSE manager without the certificate of the emirate', () => {
+  it('block an HSE manager in Dubai, and only note the unverified Abu Dhabi registration', () => {
     expect(rowOf('hse_manager', 'C-OHS-DM')).toMatchObject({
       severity: 'blocking',
       basis: 'law',
       emirateProfile: 'dubai',
     });
     expect(rowOf('hse_manager', 'C-OSHAD')).toMatchObject({
-      severity: 'blocking',
+      severity: 'advisory',
+      basis: 'unverified',
       emirateProfile: 'abu_dhabi',
     });
   });
 
   it('make a foreman conditional, and leave an electrician clear, for the demo story', () => {
     expect(rowOf('foreman', 'C-LIFTSUP')?.severity).toBe('conditional');
+    expect(rowOf('hvac_technician', 'C-MEWP')?.severity).toBe('advisory');
     expect(rowOf('electrician', 'C-ELEC')?.severity).toBe('advisory');
     expect(rowsOf('labourer')).toEqual([]);
   });
@@ -120,7 +144,7 @@ describe('staff roles and requirements', () => {
     const keys = requirements.map(requirementSeedKey);
 
     expect(new Set(keys).size).toBe(keys.length);
-    expect(requirementSeedKey(at(rowsOf(null), 0))).toBe('baseline/P-PASSPORT/any/any');
+    expect(requirementSeedKey(at(rowsOf(null), 0))).toBe('baseline/P-PASSPORT/any/expatriate');
   });
 });
 
@@ -137,6 +161,41 @@ describe('seed consistency check', () => {
     expect(() => {
       assertConsistent(broken);
     }).toThrow(message);
+  });
+});
+
+describe('a claim of law', () => {
+  const law = at(
+    requirements.filter((row) => row.role === 'hse_manager' && row.basis === 'law'),
+    0,
+  );
+
+  it.each([
+    ['no source', { sourceRef: null }, 'cites no source'],
+    ['a source of another emirate', { emirateProfile: 'abu_dhabi' }, 'does not reach'],
+    ['an emirate source applied everywhere', { emirateProfile: 'any' }, 'does not reach'],
+    ['a page nobody registered', { sourceRef: 'https://example.com/' }, 'does not reach'],
+  ] as const)('is refused with %s', (_name, change, message) => {
+    const broken = {
+      ...SEED_CATALOGUE,
+      requirements: [{ ...law, ...change }],
+    };
+
+    expect(() => {
+      assertConsistent(broken);
+    }).toThrow(message);
+  });
+
+  it('is refused on a document type too', () => {
+    const passport = at(documentTypes, 0);
+    const broken = {
+      ...SEED_CATALOGUE,
+      documentTypes: [{ ...passport, legalBasis: 'law' as const }, ...documentTypes.slice(1)],
+    };
+
+    expect(() => {
+      assertConsistent(broken);
+    }).toThrow('document type P-PASSPORT states a law and cites no source');
   });
 });
 
