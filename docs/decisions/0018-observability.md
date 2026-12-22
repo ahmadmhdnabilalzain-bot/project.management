@@ -284,6 +284,7 @@ An instrument is created only through the typed factory with the attributes belo
 | `pm.tenant.requests`, `pm.tenant.rate_limited` | `pm.tenant.bucket` | 16 |
 | `pm.rate_limit.rejections` | `pm.route.class` | 4 |
 | `pm.auth.failures` | none | 1 |
+| `pm.jobs.run.duration` (recurring jobs of the worker, ADR-0013 Amendment 2) | `pm.job`, `pm.job.outcome` | jobs times 4 |
 | `pm.attachments.orphan_sweep.objects` | `pm.sweep.outcome` | 3 |
 | `events_valkey_memory_ratio`, `pm.valkey.evicted_keys` | none | 1 each |
 | `pm.db.errors` | `pm.db.error.class` | SQLSTATE classes in use, about 20 |

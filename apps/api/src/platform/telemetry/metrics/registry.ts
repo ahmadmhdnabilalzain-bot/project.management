@@ -165,6 +165,13 @@ export const METRIC_REGISTRY = {
     description: 'Orphaned upload objects, by what the sweep did with them',
     attributes: ['pm.sweep.outcome'],
   },
+  'pm.jobs.run.duration': {
+    kind: 'histogram',
+    unit: 's',
+    description: 'Duration of a run of a recurring job, by how it ended',
+    attributes: ['pm.job', 'pm.job.outcome'],
+    boundaries: [0.1, 0.5, 1, 5, 10, 30, 60, 120, 300, 600, 900],
+  },
   'pm.auth.failures': {
     kind: 'counter',
     unit: '{attempt}',

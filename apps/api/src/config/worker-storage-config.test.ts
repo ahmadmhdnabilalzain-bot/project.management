@@ -1,0 +1,99 @@
+import { describe, expect, it } from 'vitest';
+import { ConfigValidationError } from './load-config.js';
+import { loadWorkerConfig } from './process-config.js';
+import { loadRepublishConfig } from './republish-config.js';
+
+const BASE = {
+  NODE_ENV: 'production',
+  DEPLOYMENT_PROFILE: 'production',
+  TELEMETRY_MODE: 'off',
+  VALKEY_URL: 'redis://valkey:6379',
+};
+const WORKER = {
+  ...BASE,
+  DATABASE_URL: 'postgres://pm_app:app-pass@db:5432/pm',
+  EVENTS_VERIFY_PUBLIC_KEYS: 'k1:cHVibGlj',
+};
+const STORAGE = {
+  S3_REGION: 'me-central-1',
+  S3_BUCKET: 'files',
+  S3_ACCESS_KEY_ID: 'sweeper',
+  S3_SECRET_ACCESS_KEY: 'sweeper-secret',
+};
+
+const load = (env: Record<string, string | undefined>) =>
+  loadWorkerConfig(env, { withRelay: false });
+
+const refused = (env: Record<string, string | undefined>): string[] => {
+  try {
+    load(env);
+  } catch (error) {
+    if (error instanceof ConfigValidationError) {
+      return error.issues.map((issue) => issue.variable);
+    }
+    throw error;
+  }
+  return [];
+};
+
+describe('the storage of the worker', () => {
+  it('only counts, deleting nothing, until the operator says otherwise', () => {
+    const config = load({ ...WORKER, ...STORAGE });
+
+    expect(config.orphanSweep).toBe('dry-run');
+    expect(config.storage).toMatchObject({ bucket: 'files', accessKeyId: 'sweeper' });
+    expect(load({ ...WORKER, ...STORAGE, ATTACHMENT_ORPHAN_SWEEP: 'delete' }).orphanSweep).toBe(
+      'delete',
+    );
+  });
+
+  it('is required outside local, unless the sweep is off', () => {
+    expect(refused(WORKER)).toEqual([
+      'S3_REGION',
+      'S3_BUCKET',
+      'S3_ACCESS_KEY_ID',
+      'S3_SECRET_ACCESS_KEY',
+    ]);
+    expect(load({ ...WORKER, ATTACHMENT_ORPHAN_SWEEP: 'off' }).storage).toBeNull();
+    expect(load({ ...WORKER, DEPLOYMENT_PROFILE: 'local', NODE_ENV: 'test' }).storage).toBeNull();
+  });
+
+  it('is never half configured', () => {
+    const env = { ...WORKER, ATTACHMENT_ORPHAN_SWEEP: 'off', S3_BUCKET: 'files' };
+    expect(refused(env)).toContain('S3_ACCESS_KEY_ID');
+  });
+
+  it.each([
+    ['the upload identity', { S3_UPLOAD_ACCESS_KEY_ID: 'upload' }, 'S3_UPLOAD_ACCESS_KEY_ID'],
+    [
+      'a development secret',
+      { S3_SECRET_ACCESS_KEY: 'minio_sweep_dev_password' },
+      'S3_SECRET_ACCESS_KEY',
+    ],
+    ['a secret too short to redact', { S3_SECRET_ACCESS_KEY: 'q79z' }, 'S3_SECRET_ACCESS_KEY'],
+    ['an unknown sweep mode', { ATTACHMENT_ORPHAN_SWEEP: 'yes' }, 'ATTACHMENT_ORPHAN_SWEEP'],
+  ])('refuses %s', (_what, extra, variable) => {
+    expect(refused({ ...WORKER, ...STORAGE, ...extra })).toEqual([variable]);
+  });
+});
+
+describe('the republish command configuration', () => {
+  const env = {
+    ...BASE,
+    EVENTS_RELAY_DATABASE_URL: 'postgres://pm_relay:relay-pass@db:5432/pm',
+    EVENTS_SIGNING_KEY_ID: 'k1',
+    EVENTS_SIGNING_PRIVATE_KEY: 'c2lnbmluZw==',
+    DATABASE_URL: 'postgres://pm_app:app-pass@db:5432/pm',
+  };
+
+  it('holds the relay configuration and the login of the audit log', () => {
+    expect(loadRepublishConfig(env)).toMatchObject({
+      database: { url: env.EVENTS_RELAY_DATABASE_URL },
+      auditDatabaseUrl: env.DATABASE_URL,
+    });
+  });
+
+  it('refuses to run without the login of the audit log', () => {
+    expect(() => loadRepublishConfig({ ...env, DATABASE_URL: undefined })).toThrow('DATABASE_URL');
+  });
+});

@@ -1,0 +1,8 @@
+import { attachmentOrphanSweepJob } from '../../modules/attachments/attachment.orphan-sweep.job.js';
+import type { JobDefinition } from './define-job.js';
+
+/**
+ * Every recurring job of the application. A module adds its `*.job.ts` definition here;
+ * `registered-jobs.test.ts` fails on one that is missing.
+ */
+export const REGISTERED_JOBS: readonly JobDefinition[] = [attachmentOrphanSweepJob];

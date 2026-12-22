@@ -18,11 +18,18 @@ import {
   effectiveProfile,
   integerVariable,
   LOG_LEVELS,
+  type ObjectStorageConfig,
 } from './app-config.js';
+import type { SweepMode } from '../platform/jobs/define-job.js';
 import { ConfigValidationError } from './load-config.js';
 import { processModuleSwitches } from './client-folder-config.js';
 import { moduleSwitchEnvShape } from './module-switch-config.js';
 import { checkTelemetryEnv, telemetryEnvShape, toTelemetryConfig } from './telemetry-config.js';
+import {
+  checkWorkerStorage,
+  toWorkerStorage,
+  workerStorageEnvShape,
+} from './worker-storage-config.js';
 
 type Environment = Readonly<Record<string, string | undefined>>;
 
@@ -99,6 +106,7 @@ const workerShape = {
   EVENTS_WORKER_HEALTH_PORT: integerVariable(0, 65535).default(3002),
   DATABASE_URL: databaseUrl,
   EVENTS_VERIFY_PUBLIC_KEYS: verifyKeys,
+  ...workerStorageEnvShape,
 };
 
 type CommonEnv = z.infer<z.ZodObject<typeof commonShape>>;
@@ -157,6 +165,11 @@ const relaySchema = z.object(relayShape).superRefine((env, context) => {
 const workerSchema = z.object(workerShape).superRefine((env, context) => {
   checkCommon(env, context);
   checkLogin(env, 'DATABASE_URL', env.DATABASE_URL, context);
+  checkWorkerStorage(
+    env,
+    { strict: isStrict(env), production: effectiveProfile(env) === 'production' },
+    context,
+  );
 });
 
 export interface ProcessConfig {
@@ -200,6 +213,9 @@ export interface RelayConfig extends ProcessConfig {
 export interface WorkerConfig extends ProcessConfig {
   readonly serviceName: 'worker';
   readonly verifyKeys: readonly { readonly keyId: string; readonly publicKey: string }[];
+  /** For the storage jobs; `null` when none is configured. */
+  readonly storage: ObjectStorageConfig | null;
+  readonly orphanSweep: SweepMode;
   /** Set only with `--with-relay` (demo). */
   readonly relay: RelayConfig | null;
 }
@@ -301,6 +317,8 @@ export function loadWorkerConfig(
     ...toProcess(environment, env, env.DATABASE_URL, env.EVENTS_WORKER_HEALTH_PORT),
     serviceName: 'worker',
     verifyKeys: env.EVENTS_VERIFY_PUBLIC_KEYS,
+    storage: toWorkerStorage(env),
+    orphanSweep: env.ATTACHMENT_ORPHAN_SWEEP,
     // One demo process holds both logins: the relay's loader must not see the worker's.
     relay: withRelay ? loadRelayConfig({ ...environment, DATABASE_URL: undefined }) : null,
   };

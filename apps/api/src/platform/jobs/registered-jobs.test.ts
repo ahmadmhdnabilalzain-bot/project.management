@@ -1,0 +1,97 @@
+/** Fitness: every recurring job is registered, so none can exist that the worker never runs. */
+import { readdirSync, readFileSync } from 'node:fs';
+import { dirname, join, relative, resolve, sep } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { productModuleIdOfPath } from '../../modules/registry.check.js';
+import type { JobDefinition } from './define-job.js';
+import { REGISTERED_JOBS } from './registered-jobs.js';
+
+const SRC = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+
+/** Periodic work the scheduler does not run, each with the reason. */
+const NOT_SCHEDULED: Readonly<Record<string, string>> = {
+  'platform/idempotency/idempotency-purge.ts':
+    'needs the list of tenants, which the application login cannot read yet',
+  'modules/platform/workflow/timer-sweeper.ts':
+    'needs the pm_timer login, which may not log in until the timer tick has its own workload',
+};
+/** A file named for periodic work. */
+const PERIODIC_FILE = /(sweep|sweeper|purge)[^/]*\.ts$/;
+
+const sources = readdirSync(SRC, { recursive: true, encoding: 'utf8' })
+  .map((file) => file.split(sep).join('/'))
+  .filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts'));
+const read = (file: string): string => readFileSync(join(SRC, file), 'utf8');
+const jobFiles = sources.filter((file) => file.endsWith('.job.ts'));
+
+const isJob = (value: unknown): value is JobDefinition =>
+  typeof value === 'object' && value !== null && (value as { kind?: unknown }).kind === 'job';
+
+async function jobsOf(file: string): Promise<JobDefinition[]> {
+  const exports = (await import(pathToFileURL(join(SRC, file)).href)) as Record<string, unknown>;
+  return Object.values(exports).filter(isJob);
+}
+
+/** Periodic files that no job file imports and that are not listed with a reason. */
+function unscheduled(
+  files: readonly string[],
+  contents: (file: string) => string,
+  jobs: readonly string[],
+): string[] {
+  const imported = new Set(
+    jobs.flatMap((job) =>
+      [...contents(job).matchAll(/from\s+'(\.[^']+)\.js'/g)].map((match) =>
+        relative(SRC, resolve(SRC, dirname(job), match[1] ?? '')).concat('.ts'),
+      ),
+    ),
+  );
+  return files.filter(
+    (file) =>
+      PERIODIC_FILE.test(file) &&
+      !file.endsWith('.job.ts') &&
+      !imported.has(file) &&
+      !(file in NOT_SCHEDULED),
+  );
+}
+
+describe('recurring jobs', () => {
+  it('registers every job that a *.job.ts file exports', async () => {
+    const declared = (await Promise.all(jobFiles.map(jobsOf))).flat();
+    expect(declared.length).toBeGreaterThan(0);
+    expect(declared.filter((job) => !REGISTERED_JOBS.includes(job)).map((job) => job.name)).toEqual(
+      [],
+    );
+    expect(REGISTERED_JOBS.filter((job) => !declared.includes(job))).toEqual([]);
+  });
+
+  it('declares jobs only in *.job.ts files, where the rule above looks', () => {
+    const elsewhere = sources.filter(
+      (file) =>
+        !file.endsWith('.job.ts') &&
+        file !== 'platform/jobs/define-job.ts' &&
+        /\bdefineJob\s*\(/.test(read(file)),
+    );
+    expect(elsewhere).toEqual([]);
+  });
+
+  it('keeps each job in the module it names', async () => {
+    for (const file of jobFiles) {
+      for (const job of await jobsOf(file)) {
+        expect(productModuleIdOfPath(relative(join(SRC, 'modules'), join(SRC, file)))).toBe(
+          job.module,
+        );
+      }
+    }
+  });
+
+  it('schedules every sweep and purge, or says why not', () => {
+    expect(unscheduled(sources, read, jobFiles)).toEqual([]);
+    expect(Object.keys(NOT_SCHEDULED).filter((file) => !sources.includes(file))).toEqual([]);
+  });
+
+  it('reports a sweep that no job runs', () => {
+    const files = ['modules/quality/old-record.sweep.ts'];
+    expect(unscheduled(files, () => '', [])).toEqual(files);
+  });
+});
