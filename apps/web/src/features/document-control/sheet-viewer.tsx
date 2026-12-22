@@ -9,7 +9,7 @@ const ZOOMS = [1, 1.5, 2, 3, 4] as const;
 const FALLBACK_WIDTH = 800;
 
 /** The name only: the library's messages quote the address, and a signed one opens the file. */
-const safeFields = (error: unknown) => ({ errorName: describeError(error).errorName });
+const safeFields = (error: unknown) => ({ errorName: describeError(error)['errorName'] });
 
 interface SheetViewerProps {
   readonly url: string;
