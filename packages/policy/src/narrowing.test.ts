@@ -1,3 +1,4 @@
+import type * as Narrowing from './party-narrowing.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { assignment, principal, resource } from './fixtures.js';
 import { PARTY_CEILINGS, PARTY_CLASS_IDS, type Permission } from './generated/catalogue.js';
@@ -68,8 +69,7 @@ describe('party type narrowing hook', () => {
 describe('party type exclusions beat a narrowing entry', () => {
   it.each(['pmc', 'cost_consultant'])('denies %s the contract value', async (partyTypeId) => {
     vi.resetModules();
-    const exclusions =
-      await vi.importActual<typeof import('./party-narrowing.js')>('./party-narrowing.js');
+    const exclusions = await vi.importActual<typeof Narrowing>('./party-narrowing.js');
     vi.doMock('./party-narrowing.js', () => ({
       PARTY_TYPE_NARROWING: {
         [partyTypeId]: { class: 'developer', permissions: ['contract:view_value'] },
