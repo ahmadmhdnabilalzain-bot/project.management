@@ -34,8 +34,15 @@ export interface RunningWorker extends RunningProcess {
 export async function startWorkerProcess(
   config: WorkerConfig,
   consumers: readonly ConsumerDefinition[],
-  /** The relay of `--with-relay`, whose health this process's routes report too. */
-  companion: HealthProbes = { isAlive: () => true, checks: {} },
+  {
+    companion = { isAlive: () => true, checks: {} },
+    database: deferred,
+  }: {
+    /** The relay of `--with-relay`, whose health this process's routes report too. */
+    readonly companion?: HealthProbes;
+    /** Receives this process's database, for consumers built before it existed. */
+    readonly database?: { bind(database: Database): void };
+  } = {},
 ): Promise<RunningWorker> {
   assertNoWorkForDisabledModules(consumers, config.moduleSwitches);
   assertPoolFits(consumers, config.database.poolMax);
@@ -46,6 +53,7 @@ export async function startWorkerProcess(
   });
   observePool(pool, 'worker');
   const database = new Database(pool, config.database.statementTimeoutMs, { logger });
+  deferred?.bind(database);
   // BullMQ workers block on Valkey and require unlimited retries; probes use their own connection.
   const queues = connectValkey(config.valkeyUrl, { maxRetriesPerRequest: null }, logger);
   const probe = connectValkey(config.valkeyUrl, { maxRetriesPerRequest: 1 }, logger);

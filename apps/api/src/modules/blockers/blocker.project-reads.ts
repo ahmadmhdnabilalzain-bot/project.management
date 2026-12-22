@@ -1,6 +1,12 @@
 import type { PartyType } from '@pm/contracts';
 import { and, eq, inArray, isNull, type SQL } from 'drizzle-orm';
-import { locationNodes, participants, wbsNodes } from '../../platform/database/schema/index.js';
+import {
+  locationNodes,
+  participants,
+  projectMembers,
+  projects,
+  wbsNodes,
+} from '../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { Participation } from './blocker.visibility.js';
 
@@ -72,6 +78,45 @@ export class BlockerProjectReads {
       )
       .orderBy(participants.createdAt, participants.id);
     return rows as (ProjectMember & { partyType: PartyType })[];
+  }
+
+  /** The users seated on the project for the organisation. */
+  async seatedUsers(
+    tx: TenantTransaction,
+    projectId: string,
+    organisationId: string,
+  ): Promise<readonly string[]> {
+    const rows = await tx
+      .selectDistinct({ userId: projectMembers.userId })
+      .from(projectMembers)
+      .innerJoin(participants, eq(participants.id, projectMembers.participantId))
+      .where(
+        and(
+          eq(projectMembers.projectId, projectId),
+          eq(participants.organisationId, organisationId),
+          isNull(projectMembers.deletedAt),
+          isNull(participants.deletedAt),
+        ),
+      )
+      .orderBy(projectMembers.userId);
+    return rows.map((row) => row.userId);
+  }
+
+  /** The projects the user has a seat on, whichever organisation it is for. */
+  async projectsOf(tx: TenantTransaction, userId: string): Promise<readonly string[]> {
+    const rows = await tx
+      .selectDistinct({ projectId: projectMembers.projectId })
+      .from(projectMembers)
+      .where(and(eq(projectMembers.userId, userId), isNull(projectMembers.deletedAt)));
+    return rows.map((row) => row.projectId);
+  }
+
+  async projectName(tx: TenantTransaction, projectId: string): Promise<string> {
+    const rows = await tx
+      .select({ name: projects.name })
+      .from(projects)
+      .where(eq(projects.id, projectId));
+    return rows[0]?.name ?? '';
   }
 
   async locationPath(tx: TenantTransaction, projectId: string, id: string): Promise<string | null> {

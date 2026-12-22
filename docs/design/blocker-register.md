@@ -281,6 +281,8 @@ Proposed problem codes: `MONEY_IN_TEXT`, `BLOCKER_PROXY_REQUIRED`, `BLOCKER_NOT_
 
 **As built in M05-2a, before the workflow engine's routes (P-ENG2).** The life cycle is direct routes, `POST .../blockers/{blockerId}/{acknowledge|resolve|confirm|reopen|escalate}`, each with `If-Match`. A step carries no `Idempotency-Key`: the version check applies it at most once, and a repeat is `409 STALE_VERSION`. The blocking organisation or its proxy acknowledges and resolves (`blocker:edit`), the raising organisation confirms or reopens (`blocker:close`), and the blocked side escalates by hand (`blocker:edit`). Cancel, reassign, "not ours", re-dating after the acknowledgement, the timers and the work items are not built. When the engine slice arrives, `resolve`, `confirm` and `reopen` become its decisions and the routes stay.
 
+**Notices as built in M05-2a.** One type, `platform.blocker_raised` (in-app), on `blocker.raised.v1`. It goes to the seated users of the proxy organisation, else of the blocking one, whose own roles hold `blocker:edit` at the blocker's place and discipline, read through the same seat-to-principal mapping as a request. A record-only company therefore never hears; the organisation that keeps it does. A reader's notification shows the blocker only while their seat shows it. Status changes are emitted but not yet notified.
+
 ### 6.1 Assistant reads (L-048)
 
 The assistant reads blockers **only through the read API above, running as the asking user** (their session, their permissions, their `BlockerVisibility`). It has no direct database access, no separate index and no service account that sees more.

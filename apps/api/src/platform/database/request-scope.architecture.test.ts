@@ -12,6 +12,8 @@ const SOURCE = fileURLToPath(new URL('../../', import.meta.url));
 const WITH_SCOPE_CALLERS = [
   // The mechanism itself.
   'platform/database/database.ts',
+  // Forwards to the process's database; it builds no scope.
+  'platform/database/deferred-database.ts',
   'platform/database/scope-transaction.ts',
   'platform/database/tenant-transaction.ts',
   // Tenant and project of the route; writes add the acting organisation (see below).
@@ -27,6 +29,8 @@ const WITH_SCOPE_CALLERS = [
   'modules/authority-approvals/refresh-requirements.job.ts',
   // The register binds the tenant and project of the route and the organisation of the principal.
   'modules/blockers/blocker.controller.ts',
+  // A notification reader's blockers, in the scope the seat factory built for that reader.
+  'modules/blockers/blocker.describe.ts',
   // The path of the location a raise names, for the permission check: tenant and project only.
   'modules/blockers/blockers.module.ts',
   // One person's feed: binds the principal's organisation and own user key (see below).

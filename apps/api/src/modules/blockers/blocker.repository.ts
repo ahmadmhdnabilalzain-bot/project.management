@@ -131,6 +131,21 @@ export class BlockerRepository extends BlockerProjectReads {
       .where(and(eq(blockers.projectId, projectId), partyReach(orgId, oversees)));
   }
 
+  /** The visible blockers among `ids`. */
+  async findVisible(
+    tx: TenantTransaction,
+    projectId: string,
+    visibility: BlockerVisibility,
+    ids: readonly string[],
+  ): Promise<readonly Blocker[]> {
+    if (ids.length === 0) return [];
+    const rows = await tx
+      .select(columns)
+      .from(blockers)
+      .where(and(visible(projectId, visibility), inArray(blockers.id, [...ids])));
+    return rows.map(toBlocker);
+  }
+
   async findById(
     tx: TenantTransaction,
     projectId: string,

@@ -1,5 +1,6 @@
 /** The body of every background entrypoint: check, start, then wait for SIGTERM. */
 import type { ModuleSwitches } from '@pm/contracts';
+import { deferredDatabase, type ScopedDatabase } from '../platform/database/deferred-database.js';
 import type { ProcessConfig } from '../config/process-config.js';
 import type { ConsumerDefinition } from '../platform/events/consumers/define-consumer.js';
 import type { EventLogger } from '../platform/events/observability/ports.js';
@@ -24,6 +25,8 @@ import { startWorkerProcess } from './worker-process.js';
 export type BuildConsumers = (
   logger: EventLogger,
   switches: ModuleSwitches,
+  /** Bound by the worker once its pool exists. The relay builds definitions and runs none. */
+  database: ScopedDatabase,
 ) => readonly ConsumerDefinition[];
 
 const WITH_RELAY_FLAG = '--with-relay';
@@ -82,7 +85,8 @@ export function runRelay(build: BuildConsumers, options: RunOptions = {}): void 
   const start = async (): Promise<[ProcessConfig, RunningProcess]> => {
     const config = loadRelayConfigFromProcess();
     assertTelemetryRegistered(config);
-    const consumers = build(createProcessLogger(config, 'relay'), config.moduleSwitches);
+    const logger = createProcessLogger(config, 'relay');
+    const consumers = build(logger, config.moduleSwitches, deferredDatabase());
     return [config, withTelemetryFlush(await startRelayProcess(config, consumers))];
   };
   run('relay', start, options);
@@ -97,13 +101,19 @@ export function runWorker(
   const start = async (): Promise<[ProcessConfig, RunningProcess]> => {
     const config = loadWorkerConfigFromProcess({ withRelay: args.includes(WITH_RELAY_FLAG) });
     assertTelemetryRegistered(config);
-    const consumers = build(createProcessLogger(config, 'worker'), config.moduleSwitches);
+    const database = deferredDatabase();
+    const logger = createProcessLogger(config, 'worker');
+    const consumers = build(logger, config.moduleSwitches, database);
     if (config.relay === null) {
-      return [config, withTelemetryFlush(await startWorkerProcess(config, consumers))];
+      const only = await startWorkerProcess(config, consumers, { database });
+      return [config, withTelemetryFlush(only)];
     }
     // The relay first, so the worker's health routes can report it from their first answer.
     const relay = await startRelayProcess(config.relay, consumers, { serveHealth: false });
-    const worker = await startWorkerProcess(config, consumers, relay.probes);
+    const worker = await startWorkerProcess(config, consumers, {
+      companion: relay.probes,
+      database,
+    });
     return [
       config,
       withTelemetryFlush({
