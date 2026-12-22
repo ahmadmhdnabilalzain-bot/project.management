@@ -195,9 +195,12 @@ b bao operator generate-root -init                  # note the Nonce and the OTP
 p bao operator generate-root -nonce=<nonce>         # three times, one holder each
 read -r ENCODED                                     # the Encoded Token of the third run
 read -r OTP                                         # the OTP of -init
-b sh -c 'bao operator generate-root -decode="$1" -otp="$2" | bao login -no-print -' sh "$ENCODED" "$OTP"
+printf %s "$ENCODED" | b sh -c 'bao operator generate-root -decode=- -otp="$1" | bao login -no-print -' sh "$OTP"
 unset ENCODED OTP
 ```
+
+The encoded token goes in on standard input, so the two halves are never together on a command
+line. The OTP alone is worth nothing.
 
 The commands that follow are now the administrator's. When done: `b bao token revoke -self`.
 
