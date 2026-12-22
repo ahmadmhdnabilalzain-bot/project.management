@@ -4,6 +4,7 @@ import { NAV_ORDER, type NavEntry } from '../../shell/nav-registry';
 
 export const navEntry: NavEntry = {
   id: 'quality',
+  moduleId: 'quality',
   labelKey: 'nav.quality',
   icon: PulseIcon,
   to: '/projects/$projectId/quality',

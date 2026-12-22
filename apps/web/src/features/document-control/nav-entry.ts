@@ -4,6 +4,7 @@ import { NAV_ORDER, type NavEntry } from '../../shell/nav-registry';
 
 export const navEntry: NavEntry = {
   id: 'document-control',
+  moduleId: 'document-control',
   labelKey: 'nav.documentControl',
   icon: InboxIcon,
   to: '/projects/$projectId/document-control',
