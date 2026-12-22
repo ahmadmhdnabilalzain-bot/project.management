@@ -1,3 +1,4 @@
+import { authTestEnvironment } from './auth-test-environment.js';
 import { describe, expect, it } from 'vitest';
 import { ConfigValidationError, loadConfig } from './load-config.js';
 
@@ -55,6 +56,7 @@ describe('loadConfig', () => {
     const config = loadConfig({
       ...validEnvironment,
       ...storageEnvironment,
+      ...authTestEnvironment,
       NODE_ENV: 'production',
       DEPLOYMENT_PROFILE: 'production',
       TELEMETRY_MODE: 'off',
@@ -135,6 +137,7 @@ describe('production configuration guard', () => {
     DEPLOYMENT_PROFILE: 'production',
     TELEMETRY_MODE: 'off',
     ...storageEnvironment,
+    ...authTestEnvironment,
   } as const;
   const runtimeUrl = 'postgres://pm_app:S3cure-pw@db.internal:5432/pm';
 
@@ -228,8 +231,12 @@ describe('DEPLOYMENT_PROFILE', () => {
 
     expect(loadConfig({ DATABASE_URL: url, NODE_ENV: 'test' }).deploymentProfile).toBe('local');
     expect(
-      loadConfig({ DATABASE_URL: url, TELEMETRY_MODE: 'off', ...storageEnvironment })
-        .deploymentProfile,
+      loadConfig({
+        DATABASE_URL: url,
+        TELEMETRY_MODE: 'off',
+        ...storageEnvironment,
+        ...authTestEnvironment,
+      }).deploymentProfile,
     ).toBe('production');
   });
 
@@ -238,6 +245,7 @@ describe('DEPLOYMENT_PROFILE', () => {
       loadConfig({
         ...validEnvironmentFor(),
         ...storageEnvironment,
+        ...authTestEnvironment,
         TELEMETRY_MODE: 'off',
         DEPLOYMENT_PROFILE: profile,
       }).deploymentProfile,
