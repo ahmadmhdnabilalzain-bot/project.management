@@ -30,7 +30,13 @@ import {
   sessionCookie,
   transactionCookie,
 } from './domain/cookies.js';
-import { refusedSignInLocation, refusedStepUpLocation } from './auth-navigation.js';
+import {
+  createFailureCounter,
+  createRefusalRecorder,
+  isPageNavigation,
+  refusedSignInLocation,
+  refusedStepUpLocation,
+} from './auth-navigation.js';
 import { sidHashPrefix } from './domain/ids.js';
 import { stepUpFailedLocation } from './domain/return-to.js';
 import { deviceLabelFrom, type SessionRecord } from './domain/session-record.js';
@@ -68,6 +74,8 @@ const sessionRefPattern = /^[A-Za-z0-9_-]{16}$/;
  */
 @Controller()
 export class AuthController {
+  private readonly countFailure = createFailureCounter();
+
   constructor(
     @Inject(AuthFlowService) private readonly flow: AuthFlowService,
     @Inject(SessionAccessService) private readonly access: SessionAccessService,
@@ -341,9 +349,9 @@ export class AuthController {
       await start();
     } catch (error) {
       // A frame or an image is refused as before: it is not a person looking at a page.
-      const isPage = headerValue(request.headers['sec-fetch-mode']) === 'navigate';
+      const isPage = isPageNavigation(request.headers);
       if (!isPage || error instanceof CsrfRejectedError) throw error;
-      this.logger.warn({ err: error, requestId: request.id }, 'Sign-in navigation refused');
+      createRefusalRecorder(this.logger, this.countFailure)(error, request.id);
       noStore(reply);
       void reply.redirect(locationFor(error), 302);
     }

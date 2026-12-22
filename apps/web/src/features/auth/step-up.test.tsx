@@ -375,6 +375,90 @@ describe('moving within the app while the prompt is up', () => {
   });
 });
 
+/** Presses Continue with a session that answers, so that the browser has been sent away. */
+async function sentAway() {
+  const app = await renderApp({ path: '/status' });
+  act(() => void app.stepUp.request(stepUpError()));
+  await userEvent.click(await screen.findByRole('button', { name: 'Continue to sign-in' }));
+  await waitFor(() => {
+    expect(app.assign).toHaveBeenCalledTimes(1);
+  });
+  return app;
+}
+
+describe('once the browser has been sent to sign in', () => {
+  it('cannot_be_closed_and_says_that_it_is_opening', async () => {
+    const { assign } = await sentAway();
+    const dialog = screen.getByRole('dialog');
+
+    expect(within(dialog).getByRole('status')).toHaveTextContent('Opening the sign-in page…');
+    expect(within(dialog).queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Not now' })).not.toBeInTheDocument();
+    const onward = within(dialog).getByRole('button', { name: /^Continue to sign-in/ });
+    expect(onward).toHaveAttribute('aria-disabled', 'true');
+    act(() => {
+      cancel(dialog);
+    });
+    await userEvent.click(dialog);
+
+    expect(dialogs()).toHaveLength(1);
+    expect(assign).toHaveBeenCalledTimes(1);
+  });
+
+  it('can_be_closed_or_retried_if_the_page_is_still_here_15_seconds_later', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const { assign } = await sentAway();
+
+      await act(() => vi.advanceTimersByTimeAsync(15_000));
+
+      const dialog = screen.getByRole('dialog');
+      expect(within(dialog).getByRole('status')).toHaveTextContent('The sign-in page did not open');
+      expect(within(dialog).getByRole('button', { name: 'Close' })).toBeInTheDocument();
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Try again' }));
+      await waitFor(() => {
+        expect(assign).toHaveBeenCalledTimes(2);
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('starts_afresh_when_the_person_comes_back_from_the_provider', async () => {
+    await sentAway();
+
+    act(() => {
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+    });
+
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByRole('button', { name: 'Not now' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Continue to sign-in' })).not.toHaveAttribute(
+      'aria-disabled',
+    );
+  });
+});
+
+describe('an attempt nobody is waiting for any more', () => {
+  it.each(['moving within the app', 'unmounting'])('is_cancelled_by_%s', async (how) => {
+    const app = await renderApp({ path: '/status' });
+    const answers = slowSession(app);
+    act(() => void app.stepUp.request(stepUpError()));
+    await userEvent.click(await screen.findByRole('button', { name: 'Continue to sign-in' }));
+
+    await act(async () => {
+      if (how === 'unmounting') app.unmount();
+      else await app.router.navigate({ to: '/' });
+    });
+    await act(async () => {
+      answers[0]?.ok();
+      await Promise.resolve();
+    });
+
+    expect(app.assign).not.toHaveBeenCalled();
+  });
+});
+
 describe('a step-up that failed', () => {
   it('says_nothing_changed_on_the_page_it_came_back_to', async () => {
     const { router } = await renderApp({ path: '/status?tab=1&step_up=failed#top' });
@@ -409,7 +493,7 @@ describe('a step-up that failed', () => {
     const { router } = await renderApp({ path: '/status?step_up=wait&retry_in=2' });
 
     const dialog = await screen.findByRole('dialog', { name: 'Please wait a moment' });
-    expect(dialog).toHaveAccessibleDescription(/minutes to wait: 2\./i);
+    expect(dialog).toHaveAccessibleDescription(/in 2 minutes/i);
     await userEvent.click(screen.getByText('Close', { selector: 'button' }));
 
     expect(router.state.location.href).toBe('/status');
@@ -420,16 +504,14 @@ describe('a step-up that failed', () => {
     async (query) => {
       await renderApp({ path: `/status?step_up=wait${query}` });
 
-      expect(await screen.findByRole('dialog')).toHaveAccessibleDescription(
-        /minutes to wait: 1\./i,
-      );
+      expect(await screen.findByRole('dialog')).toHaveAccessibleDescription(/in 1 minute\./i);
     },
   );
 
   it('says_how_long_on_the_sign_in_failure_page_too', async () => {
     await renderApp({ path: '/login-failed?code=RATE_LIMITED&retry_in=3', user: null });
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(/minutes to wait: 3\./i);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/in 3 minutes/i);
   });
 
   it('opens_only_for_the_failed_mark', async () => {

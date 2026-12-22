@@ -474,3 +474,21 @@ describe('a store that fails around the raise', () => {
     );
   });
 });
+
+describe('a read that fails after the successor is written', () => {
+  it('removes the successor, which nobody will hold', async () => {
+    const h = buildFlowHarness();
+    const session = await signedIn(h);
+    const start = await startStepUp(h, session);
+    // From the moment the audit row is in, the old session can no longer be read.
+    duringAuditAppend(h, () => {
+      vi.spyOn(h.sessions, 'find').mockRejectedValueOnce(new Error('store down'));
+      return Promise.resolve();
+    });
+
+    const result = await finish(h, start, { sid: 'kc-1' });
+
+    expect(result).toMatchObject({ ok: false });
+    expect((await live(h, session)).map((entry) => entry.hash)).toEqual([session.hash]);
+  });
+});

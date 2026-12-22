@@ -10,7 +10,13 @@ const require = createRequire(import.meta.url);
 
 /** Utilities that take a colour token. One that names no token makes no CSS, and no error. */
 const COLOUR_UTILITY =
-  /(?<![\w-])(?:[\w-]+(?:\[[^\]\s]*\])?:)*(?:text|bg|border(?:-[trblxyse])?|ring|ring-offset|outline|fill|stroke|divide|accent|caret|decoration|from|via|to)-[a-z][a-z-]*(?:\/\d+)?(?![\w\-[(])/g;
+  /^!?(?:text|bg|border(?:-[trblxyse])?|ring|ring-offset|outline|fill|stroke|divide|accent|caret|decoration|from|via|to)-[a-z][a-z0-9-]*(?:\/\d+)?!?$/;
+
+/**
+ * The class without its variants: what follows the last `:` outside brackets. Variants such as
+ * `[&_a]:` or `data-[state=open]:` say when a colour applies, not which colour it is.
+ */
+const utilityOf = (word: string): string => word.split(/:(?![^[\]]*\])/).at(-1) ?? word;
 
 /** The utilities of the real theme, so that "known" means "Tailwind makes CSS for it". */
 async function theme() {
@@ -37,7 +43,8 @@ function classCandidates(source: string): string[] {
     literal
       .slice(1, -1)
       .split(/\s+/)
-      .filter((word) => word.match(COLOUR_UTILITY)?.[0] === word),
+      .map(utilityOf)
+      .filter((utility) => COLOUR_UTILITY.test(utility)),
   );
 }
 
@@ -62,9 +69,13 @@ function sources(dir: string): string[] {
 
 describe('colour classes', () => {
   it('tells_a_class_the_theme_has_no_colour_for', async () => {
-    expect(await unknown(['text-critical', 'text-danger', 'hover:bg-nothing'])).toEqual([
+    const source = `'text-critical text-danger hover:bg-nothing [&_a]:text-danger2 data-[state=open]:bg-none2 [&:hover]:border-gone'`;
+    expect(await unknown(classCandidates(source))).toEqual([
       'text-danger',
-      'hover:bg-nothing',
+      'bg-nothing',
+      'text-danger2',
+      'bg-none2',
+      'border-gone',
     ]);
   });
 

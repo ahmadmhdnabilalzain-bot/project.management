@@ -208,3 +208,22 @@ for (const put of ['Escape', 'Not now'] as const) {
     await expect(account).toHaveAttribute('aria-expanded', 'false');
   });
 }
+
+test('once on its way to sign-in the prompt stays, however often Escape is pressed', async ({
+  page,
+}) => {
+  await fakeServer(page, { signedIn: true, companies: [COMPANY, SECOND_COMPANY] });
+  await askForStepUp(page);
+  // An answer with no content leaves the app where it is, as a navigation that stalls does.
+  await page.route('**/api/auth/step-up**', (route) => route.fulfill({ status: 204 }));
+  await page.goto(`/projects/${PROJECT.projectId}`);
+  await takeOtherCompany(page);
+  const dialog = page.getByRole('dialog', { name: 'Confirm it’s you' });
+  await dialog.getByRole('button', { name: 'Continue to sign-in' }).click();
+  await expect(dialog.getByRole('status')).toHaveText('Opening the sign-in page…');
+
+  for (let press = 0; press < 3; press += 1) await page.keyboard.press('Escape');
+
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Not now' })).toBeHidden();
+});

@@ -16,7 +16,8 @@ export function StepUpPrompt() {
   const level = useSyncExternalStore(stepUp.subscribe, stepUp.current);
   const router = useRouter();
   const location = useRouterState({ select: (state) => state.location.href });
-  const { signIn, cancel, isLeaving, problem } = useStepUpSignIn();
+  const { signIn, cancel, phase, problem } = useStepUpSignIn();
+  const isLeaving = phase === 'leaving';
   const mark = markOf(location);
   const isMarked = mark !== null;
   const isRequired = level !== null;
@@ -46,6 +47,10 @@ export function StepUpPrompt() {
     stepUp.dismiss();
   }, [page, cancel, stepUp]);
 
+  const progress = isLeaving ? t('stepUp.opening') : phase === 'stuck' ? t('stepUp.stuck') : null;
+  const onwardLabel =
+    phase === 'stuck' ? 'stepUp.retry' : isRequired ? 'stepUp.continue' : 'stepUp.again';
+
   const onward = () => {
     void signIn(level ?? rememberedLevel(storage), page);
   };
@@ -66,18 +71,25 @@ export function StepUpPrompt() {
       isOpen={state !== null}
       onClose={close}
       title={words.title}
-      description={words.body}
+      {...(progress === null ? { description: words.body } : {})}
+      isDismissible={!isLeaving}
       footer={
         <>
-          <Button variant="ghost" onClick={close}>
-            {t(isRequired ? 'stepUp.later' : 'stepUp.close')}
-          </Button>
-          <Button data-autofocus isLoading={isLeaving} onClick={onward}>
-            {t(isRequired ? 'stepUp.continue' : 'stepUp.again')}
+          {!isLeaving && (
+            <Button variant="ghost" onClick={close}>
+              {t(isRequired ? 'stepUp.later' : 'stepUp.close')}
+            </Button>
+          )}
+          <Button data-autofocus isLoading={phase === 'asking' || isLeaving} onClick={onward}>
+            {t(onwardLabel)}
           </Button>
         </>
       }
     >
+      {/* Always there, so that what appears in it is announced. */}
+      <p role="status" className={progress === null ? 'sr-only' : 'text-text-muted'}>
+        {progress}
+      </p>
       {problem && (
         <p role="alert" className="text-critical">
           {t(`stepUp.${problem}`)}

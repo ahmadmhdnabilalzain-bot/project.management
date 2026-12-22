@@ -39,25 +39,30 @@ export async function raiseSession(
   const { sessions, audit, log } = deps;
   const { replaces, hash, record } = input;
   const tenantId = replaces.record.activeTenantId;
-  const discard = async (why: string): Promise<RaiseOutcome> => {
-    await sessions.destroy(hash, record);
-    return { ok: false, why };
-  };
-  try {
-    input.onEvicted(await sessions.createSuccessor(replaces, record, hash));
-  } catch (error) {
-    // The store may have failed after the write, and nobody will ever hold this session.
+  const removeUnused = async () => {
+    // Nobody will ever hold this session; the failure that led here is the one to report.
     try {
       await sessions.destroy(hash, record);
     } catch (cleanUp) {
       log.error({ err: cleanUp }, 'An unused successor session could not be removed');
     }
+  };
+  const discard = async (why: string): Promise<RaiseOutcome> => {
+    await sessions.destroy(hash, record);
+    return { ok: false, why };
+  };
+
+  let chained: boolean;
+  let current: SessionRecord | null;
+  try {
+    input.onEvicted(await sessions.createSuccessor(replaces, record, hash));
+    chained = await audit.recordEvidence(input.reauthenticated);
+    current = await sessions.find(replaces.hash);
+  } catch (error) {
+    await removeUnused();
     throw error;
   }
-
-  const chained = await audit.recordEvidence(input.reauthenticated);
   if (tenantId !== null && !chained) return discard('the audit trail could not be written');
-  const current = await sessions.find(replaces.hash);
   if (current === null) return discard('the session has ended');
   if (current.activeTenantId !== tenantId) return discard('the company account changed');
 
@@ -66,7 +71,7 @@ export async function raiseSession(
     takenOver = await sessions.takeOver(replaces, replaces.record.kcSid === record.kcSid);
   } catch (error) {
     // This request did not take the old session, so it hands out no other.
-    await sessions.destroy(hash, record);
+    await removeUnused();
     throw error;
   }
   if (takenOver === null) return discard('the session has ended');

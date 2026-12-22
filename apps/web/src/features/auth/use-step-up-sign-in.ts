@@ -10,45 +10,73 @@ import type { StepUpLevel } from './step-up-requests';
 export type StepUpProblem = 'offline' | 'unavailable';
 
 /**
+ * `asking`: the session is being checked, and closing still cancels. `leaving`: the browser has been
+ * sent away, which nothing can call back. `stuck`: it was sent and the page is still here.
+ */
+export type StepUpPhase = 'idle' | 'asking' | 'leaving' | 'stuck';
+
+/** How long a page may take to be replaced before the person is offered a way out. */
+const STUCK_AFTER_MS = 15_000;
+
+/**
  * Leaves for a fresh sign-in. The step-up address is a whole page, so the session is asked for
  * first: a server that cannot answer is told about here, not as raw text on a blank page.
  *
- * `cancel` outdates the attempt under way: whatever it hears afterwards, it does nothing.
+ * `cancel` outdates the attempt under way: whatever it hears afterwards, it does nothing. So does
+ * coming back to a page the browser kept, which starts afresh.
  */
 export function useStepUpSignIn() {
   const client = useApiClient();
   const { apiBasePath, assign, storage } = useAuthPlatform();
-  const [isLeaving, setIsLeaving] = useState(false);
+  const [phase, setPhase] = useState<StepUpPhase>('idle');
   const [problem, setProblem] = useState<StepUpProblem | null>(null);
 
   const latest = useRef(0);
+  const stuckTimer = useRef<number>(undefined);
 
   const cancel = useCallback(() => {
     latest.current += 1;
+    window.clearTimeout(stuckTimer.current);
     setProblem(null);
-    setIsLeaving(false);
+    setPhase('idle');
   }, []);
   // A prompt that is gone altogether leaves nothing behind it either.
   useEffect(() => cancel, [cancel]);
+  useEffect(() => {
+    const startAfresh = (event: PageTransitionEvent) => {
+      if (event.persisted) cancel();
+    };
+    window.addEventListener('pageshow', startAfresh);
+    return () => {
+      window.removeEventListener('pageshow', startAfresh);
+    };
+  }, [cancel]);
+
+  const leave = (url: string) => {
+    setPhase('leaving');
+    stuckTimer.current = window.setTimeout(() => {
+      setPhase('stuck');
+    }, STUCK_AFTER_MS);
+    assign(url);
+  };
 
   const signIn = async (level: StepUpLevel, returnTo: string) => {
     latest.current += 1;
     const attempt = latest.current;
     const isStale = () => attempt !== latest.current;
-    setIsLeaving(true);
+    window.clearTimeout(stuckTimer.current);
+    setPhase('asking');
     setProblem(null);
     try {
       const { data } = await client.call(sessionRoute);
       if (isStale()) return;
       const isSignedIn = 'authenticated' in data && data.authenticated;
       if (isSignedIn) rememberLevel(storage, level);
-      assign(
-        isSignedIn ? stepUpUrl(apiBasePath, level, returnTo) : loginUrl(apiBasePath, returnTo),
-      );
+      leave(isSignedIn ? stepUpUrl(apiBasePath, level, returnTo) : loginUrl(apiBasePath, returnTo));
     } catch (error) {
       if (isStale()) return;
       if (error instanceof ApiError && error.status === 401) {
-        assign(loginUrl(apiBasePath, returnTo));
+        leave(loginUrl(apiBasePath, returnTo));
         return;
       }
       logger.warn('Could not start a fresh sign-in.', describeError(error));
@@ -56,9 +84,9 @@ export function useStepUpSignIn() {
         error instanceof ApiError &&
         (error.code === API_CLIENT_ERROR.network || error.code === API_CLIENT_ERROR.timeout);
       setProblem(isOffline ? 'offline' : 'unavailable');
-      setIsLeaving(false);
+      setPhase('idle');
     }
   };
 
-  return { signIn, cancel, isLeaving, problem };
+  return { signIn, cancel, phase, problem };
 }

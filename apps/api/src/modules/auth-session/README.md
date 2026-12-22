@@ -34,7 +34,8 @@ for the design and the "Not in this slice" list below for what is missing.
 - **A sign-in or step-up link is refused** (429, or a busy or failing store). A page navigation
   is redirected into the app, never left on JSON: `/login-failed?code=...` for sign-in, and for
   step-up its page with `step_up=wait&retry_in=<minutes>` or `step_up=failed`. The log line
-  `Sign-in navigation refused` carries the error. Other callers get the problem response.
+  `Sign-in navigation refused` carries the error; a failure of ours is logged as
+  `Sign-in navigation failed` and counted in `pm.auth.failures`. Other callers get the problem response.
 - **`IDENTITY_NOT_LINKED`.** The signed-in person has no identity row or no tenant.
   Tenants are linked only when an invitation is accepted (ADR-0005 Amendment 1).
 - **A device was signed out unexpectedly.** The browser's next request returns
