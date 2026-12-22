@@ -7,13 +7,21 @@ import {
   loadRelayConfigFromProcess,
   loadWorkerConfigFromProcess,
 } from '../config/process-config.js';
-import { createProcessLogger, type RunningProcess, stopOnSignals } from './process-runtime.js';
+import {
+  createProcessLogger,
+  failOnUnhandledRejection,
+  type RunningProcess,
+  stopOnSignals,
+} from './process-runtime.js';
 import { startRelayProcess } from './relay-process.js';
 import { startWorkerProcess } from './worker-process.js';
 
 const WITH_RELAY_FLAG = '--with-relay';
 
 function run(service: 'relay' | 'worker', start: () => Promise<[ProcessConfig, RunningProcess]>) {
+  // Usable before the configuration is read, so that even a refused start logs one JSON line.
+  const boot = createProcessLogger({ logLevel: 'info', version: 'unknown' }, service);
+  failOnUnhandledRejection(boot);
   start()
     .then(([config, running]) => {
       stopOnSignals(running, {
@@ -22,11 +30,11 @@ function run(service: 'relay' | 'worker', start: () => Promise<[ProcessConfig, R
       });
     })
     .catch((error: unknown) => {
-      const message =
-        error instanceof ConfigValidationError
-          ? error.message
-          : `Startup failed: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`;
-      process.stderr.write(`${message}\n`);
+      if (error instanceof ConfigValidationError) {
+        boot.fatal({ code: 'CONFIG_INVALID' }, error.message);
+      } else {
+        boot.fatal({ code: 'STARTUP_FAILED', err: error }, 'startup failed');
+      }
       process.exit(1);
     });
 }
@@ -53,17 +61,19 @@ export function runWorker(consumers: readonly ConsumerDefinition[], args: readon
   run('worker', async () => {
     const config = loadWorkerConfigFromProcess({ withRelay: args.includes(WITH_RELAY_FLAG) });
     assertTelemetryRegistered(config);
-    const worker = await startWorkerProcess(config, consumers);
     if (config.relay === null) {
-      return [config, withTelemetryFlush(worker)];
+      return [config, withTelemetryFlush(await startWorkerProcess(config, consumers))];
     }
-    const relay = await startRelayProcess(config.relay, consumers);
+    // The relay first, so the worker's health routes can report it from their first answer.
+    const relay = await startRelayProcess(config.relay, consumers, { serveHealth: false });
+    const worker = await startWorkerProcess(config, consumers, relay.probes);
     return [
       config,
       withTelemetryFlush({
         healthPort: worker.healthPort,
-        // The relay stops first, so nothing new is published into a closing worker.
+        // Unready at once; the relay stops first, so nothing new reaches a closing worker.
         stop: async () => {
+          worker.drain();
           const relayClean = await relay.stop();
           const workerClean = await worker.stop();
           return relayClean && workerClean;

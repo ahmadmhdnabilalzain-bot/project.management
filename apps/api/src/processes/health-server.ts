@@ -5,15 +5,19 @@ import type { AddressInfo } from 'node:net';
  * The only HTTP surface of a background process (ADR-0013 D11, ADR-0018 O7): `/healthz` says a
  * restart would not help, `/readyz` that its dependencies answer. Bodies carry statuses only.
  */
-export interface HealthServerOptions {
-  readonly host: string;
-  readonly port: number;
-  /** Bound on each readiness check. */
-  readonly timeoutMs: number;
+/** What one part of a process contributes to its health routes. */
+export interface HealthProbes {
   /** False only in a fatal state, for example a loop that stopped. Never a dependency check. */
   readonly isAlive: () => boolean;
   /** Named readiness checks; one that rejects or times out is `down`. */
   readonly checks: Readonly<Record<string, () => Promise<void>>>;
+}
+
+export interface HealthServerOptions extends HealthProbes {
+  readonly host: string;
+  readonly port: number;
+  /** Bound on each readiness check. */
+  readonly timeoutMs: number;
 }
 
 export interface HealthServer {

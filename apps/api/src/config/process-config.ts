@@ -9,12 +9,12 @@ import {
   blankToUndefined,
   checkProductionConnection,
   checkProductionProfile,
+  checkRelayLease,
   DEPLOYMENT_PROFILES,
   type DeploymentProfile,
   effectiveProfile,
   integerVariable,
   LOG_LEVELS,
-  RELAY_LEASE_MARGIN_MS,
 } from './app-config.js';
 import { ConfigValidationError } from './load-config.js';
 import { checkTelemetryEnv, telemetryEnvShape, toTelemetryConfig } from './telemetry-config.js';
@@ -73,6 +73,11 @@ const verifyKeys = requiredText.transform((value, context) => {
     context.addIssue({ code: 'custom', message: 'must be a list of keyId:base64PublicKey' });
     return z.NEVER;
   }
+  if (new Set(parsed.map((entry) => entry.keyId)).size !== parsed.length) {
+    // One of the two would silently win.
+    context.addIssue({ code: 'custom', message: 'must name each key id only once' });
+    return z.NEVER;
+  }
   return parsed;
 });
 
@@ -111,14 +116,7 @@ function checkLogin(
 const relaySchema = z.object(relayShape).superRefine((env, context) => {
   checkCommon(env, context);
   checkLogin(env, 'EVENTS_RELAY_DATABASE_URL', env.EVENTS_RELAY_DATABASE_URL, context);
-  const leaseMs = env.EVENTS_RELAY_LEASE_SECONDS * 1_000;
-  if (leaseMs < env.EVENTS_RELAY_PUBLISH_TIMEOUT_MS + RELAY_LEASE_MARGIN_MS) {
-    context.addIssue({
-      code: 'custom',
-      path: ['EVENTS_RELAY_LEASE_SECONDS'],
-      message: 'must exceed EVENTS_RELAY_PUBLISH_TIMEOUT_MS by at least 5 seconds',
-    });
-  }
+  checkRelayLease(env, context);
 });
 
 const workerSchema = z.object(workerShape).superRefine((env, context) => {

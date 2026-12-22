@@ -164,14 +164,7 @@ export const envSchema = baseEnvSchema.superRefine((env, context) => {
     }
   }
   checkTelemetryEnv(env, effectiveProfile(env), context);
-  const leaseMs = env.EVENTS_RELAY_LEASE_SECONDS * 1_000;
-  if (leaseMs < env.EVENTS_RELAY_PUBLISH_TIMEOUT_MS + RELAY_LEASE_MARGIN_MS) {
-    context.addIssue({
-      code: 'custom',
-      path: ['EVENTS_RELAY_LEASE_SECONDS'],
-      message: 'must exceed EVENTS_RELAY_PUBLISH_TIMEOUT_MS by at least 5 seconds',
-    });
-  }
+  checkRelayLease(env, context);
   if (env.NODE_ENV !== 'production' && effectiveProfile(env) === 'local') {
     return;
   }
@@ -244,6 +237,30 @@ export function checkProductionProfile(
 
 /** Time the relay keeps in hand before a lease runs out, beyond the publish timeout (ADR-0013 D2). */
 export const RELAY_LEASE_MARGIN_MS = 5_000;
+/** Time of a lease the claim itself may use before the relay measures what is left. */
+const RELAY_CLAIM_ALLOWANCE_MS = 1_000;
+
+/**
+ * A shorter lease makes the relay drop every batch it claims (`lease_too_short`), so nothing is
+ * ever published. One rule for the API and the relay configuration.
+ */
+export function checkRelayLease(
+  env: {
+    readonly EVENTS_RELAY_LEASE_SECONDS: number;
+    readonly EVENTS_RELAY_PUBLISH_TIMEOUT_MS: number;
+  },
+  context: z.core.$RefinementCtx,
+): void {
+  const needed =
+    env.EVENTS_RELAY_PUBLISH_TIMEOUT_MS + RELAY_LEASE_MARGIN_MS + RELAY_CLAIM_ALLOWANCE_MS;
+  if (env.EVENTS_RELAY_LEASE_SECONDS * 1_000 < needed) {
+    context.addIssue({
+      code: 'custom',
+      path: ['EVENTS_RELAY_LEASE_SECONDS'],
+      message: 'must exceed EVENTS_RELAY_PUBLISH_TIMEOUT_MS by at least 6 seconds',
+    });
+  }
+}
 
 const isRelayLogin = (url: string): boolean =>
   URL.canParse(url) && decodeURIComponent(new URL(url).username) === EVENT_RELAY_ROLE;

@@ -834,7 +834,10 @@ pnpm --filter @pm/api start:worker   # node dist/worker.js, login pm_app
 ```
 
 `node dist/worker.js --with-relay` runs both in one process, and is accepted only
-when `DEPLOYMENT_PROFILE=demo`. Each process reads only its own settings:
+when `DEPLOYMENT_PROFILE=demo`; its one health port (the worker's) then reports the
+relay too. `EVENTS_RELAY_LEASE_SECONDS` must exceed `EVENTS_RELAY_PUBLISH_TIMEOUT_MS`
+by at least 6 seconds, or the process refuses to start. Each process reads only its
+own settings:
 
 | Variable | Process | Default | Purpose |
 | --- | --- | --- | --- |

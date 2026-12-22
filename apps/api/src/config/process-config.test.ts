@@ -70,6 +70,18 @@ describe('relay configuration', () => {
 
     expect(problems(() => loadRelayConfig(env))).toContain('EVENTS_RELAY_LEASE_SECONDS');
   });
+
+  it('draws the lease boundary at the publish timeout, its margin and one second', () => {
+    const load = (timeout: string) => () =>
+      loadRelayConfig({
+        ...RELAY_ENV,
+        EVENTS_RELAY_LEASE_SECONDS: '10',
+        EVENTS_RELAY_PUBLISH_TIMEOUT_MS: timeout,
+      });
+
+    expect(load('4000')).not.toThrow();
+    expect(load('4001')).toThrow(/EVENTS_RELAY_LEASE_SECONDS.*EVENTS_RELAY_PUBLISH_TIMEOUT_MS/s);
+  });
 });
 
 describe('worker configuration', () => {
@@ -99,6 +111,23 @@ describe('worker configuration', () => {
     const env = { ...WORKER_ENV, ...RELAY_ENV };
 
     expect(() => loadWorkerConfig(env, { withRelay: true })).toThrow(/--with-relay.*demo/s);
+  });
+
+  it.each(['local', 'production', undefined])(
+    'refuses --with-relay with the profile %s',
+    (profile) => {
+      const env = { ...WORKER_ENV, ...RELAY_ENV, DEPLOYMENT_PROFILE: profile };
+
+      expect(() => loadWorkerConfig(env, { withRelay: true })).toThrow(/--with-relay.*demo/s);
+    },
+  );
+
+  it('refuses two verify keys under one id', () => {
+    const env = { ...WORKER_ENV, EVENTS_VERIFY_PUBLIC_KEYS: 'k1:cHVibGlj,k1:b3RoZXI=' };
+
+    expect(() => loadWorkerConfig(env, { withRelay: false })).toThrow(
+      /EVENTS_VERIFY_PUBLIC_KEYS.*once/s,
+    );
   });
 
   it('carries the relay configuration with --with-relay in the demo profile', () => {

@@ -50,7 +50,15 @@ interface Child {
   readonly exited: Promise<number | null>;
 }
 
-async function start(role: 'relay' | 'worker', handlerDelayMs = 0): Promise<Child> {
+/** `demo-worker` runs `worker --with-relay`, which needs passwords that are not dev defaults. */
+const DEMO_PASSWORD = 'process-test-password';
+const demoUrl = (role: 'pm_app' | 'pm_relay'): string => {
+  const url = new URL(fixture.postgres.urlFor(role));
+  url.password = DEMO_PASSWORD;
+  return url.href;
+};
+
+async function start(role: 'relay' | 'worker' | 'demo-worker', handlerDelayMs = 0): Promise<Child> {
   const port = await freePort();
   const shared = {
     PATH: process.env['PATH'] ?? '',
@@ -74,6 +82,16 @@ async function start(role: 'relay' | 'worker', handlerDelayMs = 0): Promise<Chil
           EVENTS_WORKER_HEALTH_PORT: String(port),
           EVENTS_VERIFY_PUBLIC_KEYS: `k1:${publicKey.toString('base64')}`,
         };
+  if (role === 'demo-worker') {
+    Object.assign(own, {
+      DEPLOYMENT_PROFILE: 'demo',
+      DATABASE_URL: demoUrl('pm_app'),
+      EVENTS_RELAY_DATABASE_URL: demoUrl('pm_relay'),
+      EVENTS_RELAY_POLL_INTERVAL_MS: '50',
+      EVENTS_SIGNING_KEY_ID: 'k1',
+      EVENTS_SIGNING_PRIVATE_KEY: privateKey.toString('base64'),
+    });
+  }
   const child = spawn(
     process.execPath,
     ['--import', 'tsx', 'test/support/process-entry.ts', role, String(handlerDelayMs)],
@@ -201,6 +219,68 @@ describe('the relay and worker processes', () => {
     expect(beforeRestart).toBeLessThan(ids.length);
     expect(await handled()).toEqual([...ids].sort());
     await Promise.all([stop(relayAgain), stop(workerAgain)]);
+  });
+
+  it('run as one demo process with --with-relay, whose one port reports both', async () => {
+    const setPasswords = async (password: (role: string) => string): Promise<void> => {
+      for (const role of ['pm_app', 'pm_relay']) {
+        await fixture.postgres.adminPool.query(`alter role ${role} password '${password(role)}'`);
+      }
+    };
+    await setPasswords(() => DEMO_PASSWORD);
+    try {
+      const both = await start('demo-worker');
+
+      const ids = await emit(2);
+      await waitForHandled(ids);
+      const ready = (await (await fetch(`${both.base}/readyz`)).json()) as { checks: object };
+
+      expect(Object.keys(ready.checks).sort()).toEqual(['database', 'relay', 'valkey']);
+      await expect(stop(both)).resolves.toBe(0);
+    } finally {
+      await setPasswords((role) => `${role}_dev`);
+    }
+  });
+
+  it('print one JSON object per line, also when a start is refused', async () => {
+    const run = async (env: Record<string, string>): Promise<[number | null, string[]]> => {
+      const printed: string[] = [];
+      const child = spawn(
+        process.execPath,
+        ['--import', 'tsx', 'test/support/process-entry.ts', 'relay'],
+        {
+          env: { PATH: process.env['PATH'] ?? '', NODE_ENV: 'test', TELEMETRY_MODE: 'off', ...env },
+          stdio: ['ignore', 'pipe', 'pipe'],
+        },
+      );
+      children.add(child);
+      child.stdout.on('data', (chunk: Buffer) => printed.push(chunk.toString()));
+      child.stderr.on('data', (chunk: Buffer) => printed.push(chunk.toString()));
+      const code = await new Promise<number | null>((resolve) => child.once('close', resolve));
+      children.delete(child);
+      return [code, printed.join('').split('\n').filter(Boolean)];
+    };
+    const wrongPassword = new URL(fixture.postgres.urlFor('pm_relay'));
+    wrongPassword.password = 'not-the-password';
+
+    for (const env of [
+      {},
+      {
+        VALKEY_URL: valkeyUrl,
+        EVENTS_RELAY_DATABASE_URL: wrongPassword.href,
+        EVENTS_SIGNING_KEY_ID: 'k1',
+        EVENTS_SIGNING_PRIVATE_KEY: privateKey.toString('base64'),
+      },
+    ]) {
+      const [code, printed] = await run(env);
+
+      expect(code).toBe(1);
+      expect(printed.length).toBeGreaterThan(0);
+      for (const line of printed) {
+        expect(JSON.parse(line)).toMatchObject({ service: 'relay' });
+      }
+      expect(printed.join('')).not.toContain('not-the-password');
+    }
   });
 
   it('turn unready while Valkey is down and recover without a restart', async () => {

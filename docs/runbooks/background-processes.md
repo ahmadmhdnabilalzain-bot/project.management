@@ -21,7 +21,7 @@ start logs `relay started` or `worker started`.
 | --- | --- | --- |
 | `database` | Is PostgreSQL reachable? Did the role of this process change? | The relay accepts only `pm_relay`; neither process may hold a superuser, `BYPASSRLS`, table-owner or engine role. |
 | `valkey` | Reachability, `maxmemory-policy`, `maxmemory` | Restore `noeviction` with a memory limit. Nothing is lost while it is down. |
-| `relay` | `relay tick failed` or `VALKEY_POLICY_INVALID` in the log | No completed cycle for 30 seconds: fix the database or Valkey error the log names, then restart if it stays. |
+| `relay` | `relay tick failed`, `lease too short` or `VALKEY_POLICY_INVALID` in the log | No cycle that made progress for 30 seconds: fix the database or Valkey error the log names, then restart if it stays. |
 
 ## The relay is stuck
 

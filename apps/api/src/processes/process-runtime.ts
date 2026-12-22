@@ -3,15 +3,34 @@
  * the process, and a bounded shutdown on SIGTERM.
  */
 import { Redis } from 'ioredis';
-import { pino, type Logger } from 'pino';
+import { type DestinationStream, type Logger, type LoggerOptions, pino } from 'pino';
 import type { ProcessConfig } from '../config/process-config.js';
 import { sanitizeSerializedError, scrubLogObject } from '../platform/logging/sensitive-data.js';
+
+/** `scheme://user:password@host`: the shared redactor does not cover credentials inside a URL. */
+const URL_CREDENTIALS = /([a-z][a-z0-9+.-]*:\/\/)[^\s/@"']*@/gi;
+
+function withoutUrlCredentials(value: unknown): unknown {
+  if (typeof value === 'string') {
+    return value.replace(URL_CREDENTIALS, '$1[redacted]@');
+  }
+  if (Array.isArray(value)) {
+    return value.map(withoutUrlCredentials);
+  }
+  if (typeof value === 'object' && value !== null) {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, entry]) => [key, withoutUrlCredentials(entry)]),
+    );
+  }
+  return value;
+}
 
 export function createProcessLogger(
   config: Pick<ProcessConfig, 'logLevel' | 'version'>,
   service: 'relay' | 'worker',
+  destination?: DestinationStream,
 ): Logger {
-  return pino({
+  const options: LoggerOptions = {
     level: config.logLevel,
     messageKey: 'message',
     base: { service, version: config.version },
@@ -21,8 +40,21 @@ export function createProcessLogger(
       log: scrubLogObject,
     },
     serializers: {
-      err: (error: Error) => sanitizeSerializedError(pino.stdSerializers.errWithCause(error)),
+      err: (error: Error) =>
+        withoutUrlCredentials(sanitizeSerializedError(pino.stdSerializers.errWithCause(error))),
     },
+  };
+  return destination === undefined ? pino(options) : pino(options, destination);
+}
+
+/** The part of `process` used here, so tests need not signal or end the test run. */
+export type ProcessHost = Pick<NodeJS.EventEmitter, 'on'> & { exit(code: number): void };
+
+/** Node would print a raw stack. This keeps the one-JSON-object-per-line rule and still exits 1. */
+export function failOnUnhandledRejection(logger: Logger, host: ProcessHost = process): void {
+  host.on('unhandledRejection', (reason: unknown) => {
+    logger.fatal({ err: reason, code: 'UNHANDLED_REJECTION' }, 'unhandled rejection');
+    host.exit(1);
   });
 }
 
@@ -68,7 +100,11 @@ export interface RunningProcess {
  */
 export function stopOnSignals(
   running: RunningProcess,
-  { timeoutMs, logger }: { readonly timeoutMs: number; readonly logger: Logger },
+  {
+    timeoutMs,
+    logger,
+    host = process,
+  }: { readonly timeoutMs: number; readonly logger: Logger; readonly host?: ProcessHost },
 ): void {
   let stopping = false;
   const stop = (signal: NodeJS.Signals): void => {
@@ -79,12 +115,12 @@ export function stopOnSignals(
     logger.info({ signal }, 'stopping');
     setTimeout(() => {
       logger.error({ code: 'SHUTDOWN_TIMEOUT', timeoutMs }, 'shutdown timed out');
-      process.exit(1);
+      host.exit(1);
     }, timeoutMs).unref();
     void running.stop().then((clean) => {
-      process.exit(clean ? 0 : 1);
+      host.exit(clean ? 0 : 1);
     });
   };
-  process.on('SIGTERM', stop);
-  process.on('SIGINT', stop);
+  host.on('SIGTERM', stop);
+  host.on('SIGINT', stop);
 }
