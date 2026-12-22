@@ -36,6 +36,12 @@ export interface ConsumerSpec {
    * subscription guard today: no party binding or `runAs` party exists yet (see `ConsumerScope`).
    */
   readonly scope?: ConsumerScope;
+  /**
+   * Event types whose handler runs inside the event's project (`app.project_id`, taken from the
+   * signed envelope only), for a handler that reads project-scoped tables. Each must also be in
+   * `subscribes`, and an event that names no project then fails. Defaults to none.
+   */
+  readonly projectBound?: readonly string[];
   readonly concurrency?: number;
   /** Deliveries per event, 1 to {@link MAX_DELIVERY_ATTEMPTS}: the relay stamps the ceiling on every job. */
   readonly maxAttempts?: number;
@@ -81,6 +87,12 @@ export function defineConsumer(
       );
     }
   });
+  const projectBound = spec.projectBound ?? [];
+  if (projectBound.some((eventType) => !spec.subscribes.includes(eventType))) {
+    throw new Error(
+      `Consumer "${spec.name}" has a projectBound event type that it does not subscribe to.`,
+    );
+  }
   const ordering: string = spec.ordering;
   if (ordering !== 'none') {
     throw new Error(
@@ -103,7 +115,7 @@ export function defineConsumer(
   }
   // Only a fully valid declaration becomes a valid metric label (ADR-0018 O8).
   recordConsumerName(spec.name);
-  return Object.freeze({ ...spec, scope, concurrency, maxAttempts });
+  return Object.freeze({ ...spec, scope, projectBound, concurrency, maxAttempts });
 }
 
 export interface ConsumerRegistry {
