@@ -1,0 +1,106 @@
+import type { WorkerConfig } from '../config/process-config.js';
+import { createPool } from '../platform/database/create-pool.js';
+import { Database } from '../platform/database/database.js';
+import { systemClock } from '../platform/events/clock.js';
+import {
+  bullmqWorkerFactory,
+  ConsumerWorkers,
+} from '../platform/events/consumers/consumer-workers.js';
+import {
+  type ConsumerDefinition,
+  createConsumerRegistry,
+} from '../platform/events/consumers/define-consumer.js';
+import { createOtelEventMetrics } from '../platform/events/observability/otel-metrics.js';
+import { BullmqEventTransport } from '../platform/events/relay/publisher.js';
+import { assertValkeyPolicy } from '../platform/events/relay/valkey.js';
+import { StaticVerifyKeys } from '../platform/events/static-key-port.js';
+import { type HealthProbes, startHealthServer } from './health-server.js';
+import {
+  connectValkey,
+  createProcessLogger,
+  releaseAll,
+  type RunningProcess,
+} from './process-runtime.js';
+
+export interface RunningWorker extends RunningProcess {
+  /** Turns readiness off ahead of the stop, when something else has to stop first. */
+  drain(): void;
+}
+
+export async function startWorkerProcess(
+  config: WorkerConfig,
+  consumers: readonly ConsumerDefinition[],
+  /** The relay of `--with-relay`, whose health this process's routes report too. */
+  companion: HealthProbes = { isAlive: () => true, checks: {} },
+): Promise<RunningWorker> {
+  const logger = createProcessLogger(config, 'worker');
+  const keys = new StaticVerifyKeys(config.verifyKeys);
+  const pool = createPool(config.database, (error) => {
+    logger.error({ err: error }, 'database connection error');
+  });
+  const database = new Database(pool, config.database.statementTimeoutMs, { logger });
+  // BullMQ workers block on Valkey and require unlimited retries; probes use their own connection.
+  const queues = connectValkey(config.valkeyUrl, { maxRetriesPerRequest: null }, logger);
+  const probe = connectValkey(config.valkeyUrl, { maxRetriesPerRequest: 1 }, logger);
+  const inspector = new BullmqEventTransport(probe, logger);
+  const workers = new ConsumerWorkers(createConsumerRegistry(consumers), {
+    runtime: { database, keys, clock: systemClock, logger, metrics: createOtelEventMetrics() },
+    workerFactory: bullmqWorkerFactory(queues),
+    inspector,
+    logger,
+  });
+  const releaseResources = [
+    // Active jobs finish first, then what they use is released.
+    ['consumers', () => workers.close()],
+    [
+      'valkey',
+      () => {
+        queues.disconnect();
+      },
+    ],
+    [
+      'probe',
+      () => {
+        probe.disconnect();
+      },
+    ],
+    ['database', () => database.onApplicationShutdown()],
+  ] as const;
+
+  try {
+    await database.assertRestrictedRuntimeRole();
+    await workers.start();
+  } catch (error) {
+    await releaseAll(releaseResources, logger);
+    throw error;
+  }
+
+  const health = await startHealthServer({
+    host: config.host,
+    port: config.healthPort,
+    timeoutMs: config.readinessTimeoutMs,
+    isAlive: companion.isAlive,
+    checks: {
+      ...companion.checks,
+      database: () => database.assertRestrictedRuntimeRole(),
+      valkey: async () => {
+        assertValkeyPolicy(await inspector.memoryReport());
+      },
+    },
+  });
+  logger.info(
+    { deploymentProfile: config.deploymentProfile, consumers: consumers.length },
+    'worker started',
+  );
+
+  return {
+    healthPort: health.port,
+    drain: () => {
+      health.drain();
+    },
+    stop: () => {
+      health.drain();
+      return releaseAll([...releaseResources, ['health', () => health.close()]], logger);
+    },
+  };
+}
