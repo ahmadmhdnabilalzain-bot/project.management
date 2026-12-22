@@ -79,6 +79,39 @@ export function isGrtDefinerPolicy(policy: GrtPolicyRow): boolean {
   );
 }
 
+/** Every table declared as a part of a record, with the parent's record type and the column; `$1` filters the schemas. */
+export const GRT_CHILD_DECLARATIONS_SQL = `select n.nspname || '.' || c.relname as qualified_name,
+        split_part(encode(t.tgargs, 'escape'), chr(92) || '000', 1) as parent_type,
+        split_part(encode(t.tgargs, 'escape'), chr(92) || '000', 2) as parent_column
+   from pg_trigger t
+   join pg_class c on c.oid = t.tgrelid
+   join pg_namespace n on n.oid = c.relnamespace
+  where t.tgname = 'grt_child_of' and not t.tgisinternal
+    and ($1::text[] is null or n.nspname = any ($1::text[]))`;
+
+export interface GrtChildDeclarationRow {
+  qualified_name: string;
+  parent_type: string;
+  parent_column: string;
+}
+
+/** A part's predicate, read and write, must ask for a grant on its parent. */
+function childPredicateProblems(
+  clause: 'USING' | 'WITH CHECK',
+  expression: string | null,
+  table: string,
+  child: GrtChildDeclarationRow,
+): string[] {
+  const name = table.slice(table.indexOf('.') + 1);
+  const problems = trivialGrtPredicateProblems('USING', expression, child.parent_type).map(
+    (problem) => problem.replace(/^USING/, clause),
+  );
+  const link = new RegExp(`record_id = ${name}\\.${child.parent_column}\\b`);
+  return link.test(expression ?? '')
+    ? problems
+    : [...problems, `${clause} does not tie the grant to ${child.parent_column}`];
+}
+
 /**
  * GRT satellite tables: their rows are not records of their own. Each row names the record it
  * belongs to (`record_type`, `record_id`) and is visible to whoever holds a grant on that record,
@@ -89,6 +122,9 @@ export const GRT_SATELLITE_TABLES: ReadonlySet<string> = new Set([
   'public.grt_workflow_step',
   'public.grt_workflow_decision',
   'public.grt_workflow_timer',
+  // Files of a grant-protected record (RULINGS section 6). Its definer policy serves one
+  // function that returns a status for a storage key, for the orphan sweep.
+  'public.grt_attachments',
 ]);
 
 /** A satellite predicate must tie the caller's grant to the row's own record. */
@@ -145,6 +181,7 @@ export function grtViolations(
   table: string,
   onTable: readonly GrtPolicyRow[],
   declaration: GrtDeclarationRow | undefined,
+  child?: GrtChildDeclarationRow,
 ): TableClassViolation[] {
   const restrictive = onTable.find(
     (policy) => policy.policyname === 'grt_record_grant' && policy.permissive === 'RESTRICTIVE',
@@ -159,6 +196,14 @@ export function grtViolations(
     return [...unguarded, ...trivial];
   }
   const found: TableClassViolation[] = [...unguarded];
+  if (child !== undefined && declaration === undefined) {
+    if (restrictive === undefined) return found; // class-restrictive-policy-missing is reported
+    const trivial = [
+      ...childPredicateProblems('USING', restrictive.qual, table, child),
+      ...childPredicateProblems('WITH CHECK', restrictive.with_check, table, child),
+    ].map((problem) => trivialPolicy(table, problem));
+    return [...found, ...trivial];
+  }
   if (declaration === undefined) {
     found.push({
       table,

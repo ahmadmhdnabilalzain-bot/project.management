@@ -11,6 +11,8 @@ import { NON_APPLICATION_SCHEMAS, unclassifiedViolations } from './table-class-u
 import { RLS_POLICY_ALLOWLIST } from './rls-policy-allowlist.js';
 import type { RlsPolicyAllowlist } from './rls-fitness.js';
 import {
+  GRT_CHILD_DECLARATIONS_SQL,
+  type GrtChildDeclarationRow,
   GRT_DECLARATIONS_SQL,
   type GrtDeclarationRow,
   grtViolations,
@@ -221,6 +223,11 @@ export async function findTableClassViolations(
   const declarations = await pool.query<GrtDeclarationRow>(GRT_DECLARATIONS_SQL, [schemaFilter]);
   const declared = new Map(declarations.rows.map((row) => [row.qualified_name, row]));
 
+  const children = await pool.query<GrtChildDeclarationRow>(GRT_CHILD_DECLARATIONS_SQL, [
+    schemaFilter,
+  ]);
+  const parts = new Map(children.rows.map((row) => [row.qualified_name, row]));
+
   const violations: TableClassViolation[] = [];
   for (const policy of policies.rows) {
     for (const expression of [policy.qual, policy.with_check]) {
@@ -242,12 +249,12 @@ export async function findTableClassViolations(
     }
   }
 
-  for (const row of declarations.rows) {
+  for (const row of [...declarations.rows, ...children.rows]) {
     if (tableClasses[row.qualified_name] !== 'GRT') {
       violations.push({
         table: row.qualified_name,
         rule: 'grt-declaration-unregistered',
-        detail: 'carries the grt_originator_required trigger but is not registered as class GRT',
+        detail: 'carries a GRT declaration trigger but is not registered as class GRT',
       });
     }
   }
@@ -294,7 +301,7 @@ export async function findTableClassViolations(
       });
     }
     if (tableClass === 'GRT') {
-      violations.push(...grtViolations(table, onTable, declared.get(table)));
+      violations.push(...grtViolations(table, onTable, declared.get(table), parts.get(table)));
     }
     for (const policy of onTable) {
       if (policy.policyname === SCOPE_POLICY) {

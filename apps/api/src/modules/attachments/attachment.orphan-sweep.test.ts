@@ -84,6 +84,27 @@ describe('sweeping orphaned uploads', () => {
     expect(report.nextCursor).toBeUndefined();
   });
 
+  it.each([
+    ['pending_upload', ORPHAN_PENDING, true],
+    ['quarantined', ORPHAN_STORED, true],
+    ['clean', ORPHAN_STORED, true],
+    ['scan_failed', ORPHAN_STORED, true],
+    ['infected', ORPHAN_STORED, false],
+    ['deleted', ORPHAN_PENDING, false],
+    ['rejected', ORPHAN_STORED, true],
+  ] as const)(
+    'treats an object named by a %s grant-protected row correctly: %s',
+    async (status, key, kept) => {
+      const { put, sweep, memory, repository } = world();
+      put(key);
+      repository.protectedKeys.set(key, status);
+
+      await sweep();
+
+      expect(memory.keys()).toEqual(kept ? [key] : []);
+    },
+  );
+
   it('removes the object of an infected file whose delete failed at scan time', async () => {
     const { slot, row, repository, sweep, memory, put } = world();
     const attachment = await slot();

@@ -54,6 +54,14 @@ const PARTY_BINDING_FILES = [
   'modules/platform/workflow/persistence/row-writers.ts',
   'modules/platform/workflow/persistence/instance-repository.ts',
   'modules/platform/workflow/timer-sweeper.ts',
+  // Attachments on grant-protected records: the company is always the authenticated principal's
+  // (`caller.principal.orgId`), passed down and carried on the row; never a request value.
+  'modules/attachments/attachable-record-registry.ts',
+  'modules/attachments/attachment.controller.ts',
+  'modules/attachments/attachment.repository.ts',
+  'modules/attachments/attachment.service.ts',
+  'modules/attachments/parent-record-access.policy.ts',
+  'platform/idempotency/idempotency.service.ts',
 ];
 
 function filesMatching(pattern: RegExp): string[] {

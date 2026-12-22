@@ -117,6 +117,9 @@ export class AttachmentService {
         tenantId: caller.tenantId,
         projectId: caller.projectId,
         ...record,
+        ...(this.policy.isGrantProtected(record.recordType)
+          ? { protectedFor: caller.principal.orgId }
+          : {}),
         uploadedBy: caller.userId,
         originalFilename: filename,
         declaredContentType: contentType,
@@ -229,7 +232,11 @@ export class AttachmentService {
 
   private async requireVisible(caller: AttachmentCaller, id: string): Promise<AttachmentRecord> {
     const attachment = await this.repository.findById(
-      { tenantId: caller.tenantId, projectId: caller.projectId },
+      {
+        tenantId: caller.tenantId,
+        projectId: caller.projectId,
+        partyOrgId: caller.principal.orgId,
+      },
       id,
     );
     if (attachment === undefined || !(await this.policy.canView(caller, attachment))) {

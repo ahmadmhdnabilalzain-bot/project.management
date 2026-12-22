@@ -136,6 +136,16 @@ export class InMemoryAttachmentRepository extends AttachmentRepository {
     return Promise.resolve(row !== undefined && key(row) === key(scope) ? row : undefined);
   }
 
+  /** Stands in for rows of `grt_attachments`, which the sweep cannot read, only ask about. */
+  readonly protectedKeys = new Map<string, AttachmentRecord['status']>();
+
+  findProtectedStatusByStorageKey(
+    _scope: AttachmentScope,
+    storageKey: string,
+  ): Promise<AttachmentRecord['status'] | undefined> {
+    return Promise.resolve(this.protectedKeys.get(storageKey));
+  }
+
   findByStorageKey(
     scope: AttachmentScope,
     storageKey: string,
@@ -220,6 +230,10 @@ export class FixedRuntime extends AttachmentRuntime {
 
 /** A policy the test controls; defaults to allowing everything. */
 export class StubPolicy extends AttachmentAccessPolicy {
+  isGrantProtected(): boolean {
+    return false;
+  }
+
   canAttachResult = true;
   canViewResult = true;
   readonly canView = vi.fn((): Promise<boolean> => Promise.resolve(this.canViewResult));

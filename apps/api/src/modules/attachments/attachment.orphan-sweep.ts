@@ -21,6 +21,7 @@ import type { ObjectStorage } from '../../platform/storage/index.js';
 import { createCounter, type TypedCounter } from '../../platform/telemetry/metrics/instruments.js';
 import { completionLeaseMs } from './attachment.completion-admission.js';
 import { failureFields, objectRef } from './attachment.log-fields.js';
+import type { AttachmentStatus } from './attachment-status.js';
 import type { AttachmentRecord } from './attachment.model.js';
 import type { AttachmentRuntime } from './attachment.ports.js';
 import type { AttachmentRepository } from './attachment.repository.js';
@@ -148,10 +149,13 @@ async function judge(
   }
   // A failure here ends the batch: "no row" must never be guessed.
   const row = await sweep.repository.findByStorageKey(scope, object.key);
-  if (row === undefined || row.status === 'rejected' || row.status === 'deleted') {
+  if (row === undefined) {
+    const status = await sweep.repository.findProtectedStatusByStorageKey(scope, object.key);
+    return judgeUnreadable(sweep, object.key, status);
+  }
+  if (row.status === 'rejected' || row.status === 'deleted') {
     // A closed row's stored copy is its record; only what was never checked may go.
-    const isRecord = row !== undefined && object.key.includes('/stored/');
-    return isRecord ? 'kept' : remove(sweep, object.key);
+    return object.key.includes('/stored/') ? 'kept' : remove(sweep, object.key);
   }
   // Recorded as infected but still stored: the delete at scan time failed.
   if (row.status === 'infected') {
@@ -165,6 +169,22 @@ async function judge(
     return held ? 'kept' : 'wouldDelete';
   }
   return (await closeAbandoned(sweep, row)) ? remove(sweep, object.key) : 'kept';
+}
+
+/**
+ * A key no readable row names. `status` is that of a grant-protected row, whose row the sweep never
+ * changes: the abandoned-upload sweeper closes those. Absent means the object is an orphan.
+ */
+function judgeUnreadable(
+  sweep: Sweep,
+  key: string,
+  status: AttachmentStatus | undefined,
+): Promise<SweepVerdict> | SweepVerdict {
+  const closed = status === 'rejected' || status === 'deleted';
+  if (status === undefined || status === 'infected' || (closed && !key.includes('/stored/'))) {
+    return remove(sweep, key);
+  }
+  return 'kept';
 }
 
 /** Takes the row's completion lease and closes it. False if a completion got there first. */

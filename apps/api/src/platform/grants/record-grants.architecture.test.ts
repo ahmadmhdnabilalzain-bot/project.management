@@ -21,7 +21,9 @@ function sourceFiles(directory: string): string[] {
 describe('record grants', () => {
   it('are granted and revoked only through RecordGrantService', () => {
     const callers = sourceFiles(SRC)
-      .filter((file) => /(grant|revoke)_record_access\s*\(/.test(readFileSync(file, 'utf8')))
+      .filter((file) =>
+        /(grant|revoke)_(record|step_reviewer)_access\s*\(/.test(readFileSync(file, 'utf8')),
+      )
       .map((file) => relative(SRC, file));
 
     expect(callers).toEqual([SERVICE]);

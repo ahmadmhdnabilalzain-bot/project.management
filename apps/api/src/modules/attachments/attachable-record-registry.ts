@@ -3,16 +3,18 @@ import type { Permission, ResourceContext } from '@pm/policy';
 import { AttachmentRecordTypeNotRegisteredError } from './attachment.errors.js';
 
 /**
- * The table class of the records a type refers to (ADR-0005 Amendment 2). Only `WSH` is
- * supported: files on GRT, CON and PRV records live in sibling tables that arrive with the
- * class infrastructure (slice 2b), so a module cannot register those classes yet.
+ * The table class of the records a type refers to (ADR-0005 Amendment 2). Files on `WSH` records
+ * live in `attachments`, on `GRT` records in `grt_attachments`. CON and PRV have no sibling table
+ * yet, so a module cannot register those classes.
  */
-export type AttachableRecordClass = 'WSH';
+export type AttachableRecordClass = 'WSH' | 'GRT';
 
 /** Where a record lives: the tenant and project of the request, both resolved by the server. */
 export interface RecordScope {
   readonly tenantId: string;
   readonly projectId: string;
+  /** The caller's company: a resolver of a GRT record binds it, or the record is hidden. */
+  readonly partyOrgId?: string;
 }
 
 export interface AttachableRecordType {
@@ -57,7 +59,7 @@ export class AttachableRecordRegistry {
       throw new AttachmentRecordTypeNotRegisteredError(entry.recordType);
     }
     // The type check guards compile time; this guards a JavaScript caller or a stale cast.
-    if ((entry.recordClass as string) !== 'WSH') {
+    if (!['WSH', 'GRT'].includes(entry.recordClass)) {
       throw new Error(
         `Record type "${entry.recordType}" declares class "${entry.recordClass as string}", which attachments do not support yet.`,
       );

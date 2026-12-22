@@ -1,3 +1,4 @@
+import { rowAddress } from './attachment.repository.js';
 import type { PinoLogger } from 'nestjs-pino';
 import type { AttachmentRecord } from './attachment.model.js';
 import type { AttachmentTransition } from './attachment.repository.js';
@@ -65,8 +66,7 @@ export function statusChange(
   storageKey?: string,
 ): AttachmentTransition {
   return {
-    tenantId: attachment.tenantId,
-    projectId: attachment.projectId,
+    ...rowAddress(attachment),
     id: attachment.id,
     from: attachment.status,
     expectedRowVersion: attachment.rowVersion,
