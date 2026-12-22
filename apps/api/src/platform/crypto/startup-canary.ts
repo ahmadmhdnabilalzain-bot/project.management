@@ -7,9 +7,9 @@ import type { Database } from '../database/database.js';
 import { CRYPTO_ERROR_REASONS, CryptoError, type CryptoErrorReason } from './crypto.errors.js';
 import type { ColumnEncryption } from './column-encryption.js';
 import { DrizzleKeyCanaryStore, KeyCanary } from './key-canary.js';
-import { keyHolders } from './key-holders.js';
+import { type KeyHolders, keyHolders } from './key-holders.js';
 import type { PersonDataKeys } from './person-data-keys.js';
-import { proveKeys } from './prove-keys.js';
+import { proveHeldKeys, proveKeys } from './prove-keys.js';
 
 export type StartupKeyState =
   | { readonly state: 'proven' }
@@ -49,12 +49,28 @@ export async function proveKeysAtStartup(
   if (tenantId === null) return { state: 'no-tenant' };
   const canary = new KeyCanary(encryption, new DrizzleKeyCanaryStore());
   try {
-    await proveKeys(keyHolders(database, tenantId), keys, canary);
+    return await proveOpens(keyHolders(database, tenantId), keys, canary);
   } catch (error) {
     if (!(error instanceof CryptoError)) throw error;
-    if (error.reason === CRYPTO_ERROR_REASONS.canaryMissing) return { state: 'no-canary' };
     if (UNAVAILABLE.has(error.reason)) return { state: 'store-unavailable', reason: error.reason };
     throw new KeyStoreCannotOpenDataError(error);
   }
-  return { state: 'proven' };
+}
+
+/** A missing canary excuses only the canary: every key that exists must still open. */
+async function proveOpens(
+  holders: KeyHolders,
+  keys: PersonDataKeys,
+  canary: KeyCanary,
+): Promise<StartupKeyState> {
+  try {
+    await proveKeys(holders, keys, canary);
+    return { state: 'proven' };
+  } catch (error) {
+    const noCanary =
+      error instanceof CryptoError && error.reason === CRYPTO_ERROR_REASONS.canaryMissing;
+    if (!noCanary) throw error;
+    await proveHeldKeys(holders, keys);
+    return { state: 'no-canary' };
+  }
 }

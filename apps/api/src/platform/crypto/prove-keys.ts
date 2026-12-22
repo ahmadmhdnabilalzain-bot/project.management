@@ -13,6 +13,14 @@ export async function proveKeys(
   canary: Pick<KeyCanary, 'check'>,
 ): Promise<number> {
   await holders.run(CANARY_HOLDER, (tx) => canary.check(tx));
+  return proveHeldKeys(holders, keys);
+}
+
+/** The proof over the keys that exist, which also stands when no canary is planted. */
+export async function proveHeldKeys(
+  holders: KeyHolders,
+  keys: Pick<PersonDataKeys, 'proveWrappingKeys'>,
+): Promise<number> {
   const proven = new Set<string>();
   for (const holder of await holders.list()) {
     await holders.run(holder, (tx) => keys.proveWrappingKeys(tx, proven));

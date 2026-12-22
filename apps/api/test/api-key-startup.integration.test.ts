@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/bootstrap/create-app.js';
 import { type AppConfig, loadConfig } from '../src/config/index.js';
 import { ColumnEncryption } from '../src/platform/crypto/column-encryption.js';
@@ -19,6 +19,11 @@ import { type OpenBaoFixture, startOpenBao } from './support/openbao.js';
  * The API as it starts against a real store: it refuses a store that cannot open the
  * installation's data, and waits for one that is only sealed. The tests run in order.
  */
+
+vi.mock(
+  '../src/modules/attachments/scan/create-virus-scanner.js',
+  () => import('./support/scanner-factory-stub.js'),
+);
 
 const PASSWORD = 'throwaway-test-only';
 const TENANT = randomUUID();
@@ -99,6 +104,13 @@ describe('the API and its keys at start-up', () => {
       code: 'KEY_CANARY_FAILED',
       message: expect.stringContaining('cannot open') as unknown,
     });
+  });
+
+  it('refuses that store when no canary is planted and a person key does not open', async () => {
+    await postgres.adminPool.query('delete from key_canary');
+    await postgres.adminPool.query('delete from person_data_key where subject_id <> $1', [PERSON]);
+
+    await expect(startAndStop()).rejects.toMatchObject({ code: 'KEY_CANARY_FAILED' });
   });
 
   it('starts while the store is sealed, which is not a wrong store', async () => {
