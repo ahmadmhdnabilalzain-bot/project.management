@@ -243,6 +243,14 @@ The audience test in S2 renders every `record` template with the baseline view a
 | `DOCGEN_CANCELLED` | job `cancelled` | The requester cancelled |
 | `DOCGEN_GLYPH_MISSING` | warning only | A code point has no glyph in the bundled fonts |
 
+**Amendment (2026-12-22): a missing glyph or lost text fails the render.** This replaces "warning only" for `DOCGEN_GLYPH_MISSING` in the table above, and in D2 the warning and the fall-back to a second font for a character no bundled font has.
+
+- `DOCGEN_GLYPH_MISSING` (job `failed`): a character in the data has no glyph in any bundled font. The error names the field and the code point, never the person's text.
+- `DOCGEN_CONTENT_LOST` (job `failed`): the file the renderer returned lacks text of the page, draws a missing-glyph box, or uses a font the page did not ask for.
+- **Reason:** a warning let a document be issued with text overlapped or absent, drawn from a font that is not ours. An issued record cannot be corrected silently, so none is better than a wrong one.
+- The bundled Noto faces stay as the fallback within our own fonts. The renderer image's fonts are hidden, but for one symbols-only face that Chromium needs to print at all.
+- The renderer has no network access in production, enforced by the network (`docs/design/release-and-client-copies.md` §5).
+
 A failed job is returned by `GET` with `200` and its error code. The statuses above for `failed` describe the job state, not the HTTP status.
 
 - **Reproduce a failure**: the job row, the template id and version, the renderer image digest and the logs locate the failing stage. Reproduce it locally from a **synthetic fixture** built for that template (never a production snapshot, which is S1 to S4 data under its own class and is readable by the worker role only). A snapshot is read in production only through the audited worker path.

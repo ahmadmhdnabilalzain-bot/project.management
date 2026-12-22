@@ -49,6 +49,8 @@ font has. Read `defects` to show the requester the rest; do not log it.
 
 - For lost text the fields listed are all those holding the character: the PDF cannot say
   which occurrence is gone.
+- The image's own fonts are hidden but one symbols-only face (`infra/renderer/compose.yaml`), so
+  nothing outside the request can draw a letter.
 - A bundled fallback standing in for a face that did not load is a replaced font.
 - No bundled font has the dirham sign (U+20C3). The refusal says to write `AED` in English and
   `درهم` in Arabic.
