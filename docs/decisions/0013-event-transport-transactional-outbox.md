@@ -688,6 +688,12 @@ dead letters are those of D5 and D9.
 
 ### Amendment 3: the republish command (2026-12-22)
 
+This is the catch-up command that Amendment 1 calls not built yet.
+
+For a consumer of Amendment 2 the job row, not the inbox, makes a repeat harmless: a finished job
+is acknowledged, a queued one runs, and an event with no job row is dead-lettered
+(`JOB_NOT_FOUND`). The command does not read job tables, so the operator bounds `--since`.
+
 The command of D5 is `node dist/processes/republish.js` in the API image, not a subcommand of an
 `events-cli`. It differs from the D5 table in four ways, each to bound a run:
 

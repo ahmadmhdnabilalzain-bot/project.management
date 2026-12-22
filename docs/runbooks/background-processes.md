@@ -113,6 +113,11 @@ A job missing from `jobs` in the `worker started` line has a `job not scheduled`
   Files stored after the restore point have no row any more, and `delete` would remove them once
   they are 24 hours old. Turn it back on only after each object under `t/` written after the
   restore point has its row restored, or a written decision to lose it.
+- **A copy of a production database must never point at the production bucket in `delete` mode**
+  (a rehearsed restore, a debugging or staging copy). The copy stopped learning about files when
+  it was taken, so every later production file has no row there and would be deleted from
+  production. The `unknownTenant` guard does not catch it: the tenant is the same. Give a copy its
+  own bucket, or set `off`.
 - Its storage identity (`infra/storage/sweep-policy.json`) may list and delete, never read or write.
 
 ### What the worker does not run, and why
@@ -125,9 +130,17 @@ that login would give each of them that reach. The same holds for the workflow t
 ## Republish past events
 
 For a consumer added by a release, or after Valkey lost its data. It sends events still in the
-outbox to **one** consumer. The consumer's inbox drops what it already handled, so a second run
-changes nothing. Events the consumer never saw are acted on now: a notification consumer sends
+outbox to **one** consumer. What the consumer already handled is dropped by its inbox, or, for a
+consumer whose effect is outside the database (renders, email), by its job row. So a second run
+repeats nothing. Events the consumer never saw are acted on now: a notification consumer sends
 notifications about them.
+
+**Consumers with an effect outside the database** act on a job row that the producer writes with
+its event. A finished job, succeeded or failed, is only acknowledged; a queued one is run. An
+event **without** a job row is dead-lettered (`HANDLER_NON_RETRYABLE`; the worker's log line has
+`effectCode: JOB_NOT_FOUND`). So for such a consumer, set
+`--since` no earlier than the release that began writing its jobs. A dry run cannot tell which
+events have a job.
 
 | Flag | Meaning |
 | --- | --- |
