@@ -74,6 +74,8 @@ const WITH_SCOPE_CALLERS = [
   // Tenant and project of the route, no party binding. Changing and previewing a pattern check
   // first that the caller's organisation is the project's main contractor.
   'platform/numbering/numbering-scheme.service.ts',
+  // Drawings: reads the drawing a route is decided on, in the principal's own scope.
+  'modules/document-control/register/drawing.resource.ts',
 ];
 
 const PARTY_BINDING_FILES = [
@@ -122,6 +124,8 @@ const PARTY_BINDING_FILES = [
   // Binds the organisation of the authenticated principal, never one from the request. The
   // controller hands the same scope to the idempotency service.
   'modules/roster/roster.service.ts',
+  // The drawing resolvers bind the principal's organisation to read the drawing they decide on.
+  'modules/document-control/register/drawing.resource.ts',
 ];
 
 /**

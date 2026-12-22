@@ -56,13 +56,20 @@ beforeAll(async () => {
     .getHttpAdapter()
     .getInstance()
     .addHook('onRequest', (request, _reply, done) => {
-      const [role, orgId] = String(request.headers['x-test-principal']).split('|');
-      const principal = principalFor(role as RoleId, {
+      const [role, orgId, discipline] = String(request.headers['x-test-principal']).split('|');
+      const base = principalFor(role as RoleId, {
         tenantId: IDS.tenantA,
         projectId: IDS.projectA1,
         userId: IDS.user,
         orgId: orgId ?? '',
       });
+      const principal =
+        discipline === undefined
+          ? base
+          : {
+              ...base,
+              assignments: base.assignments.map((a) => ({ ...a, disciplines: [discipline] })),
+            };
       // The helper builds contractors; a consultant role needs a consultant party.
       (request as PrincipalRequest).principal = String(role).startsWith('consultant_')
         ? { ...principal, partyType: 'consultant', partyTypeId: 'lead_consultant' }
@@ -188,6 +195,42 @@ describe('the drawing routes', () => {
       payload: drawing,
     });
     expect(keyless.json()).toMatchObject({ code: 'IDEMPOTENCY_KEY_REQUIRED' });
+  });
+
+  it('show the whole register to a discipline-limited role, and limit its changes', async () => {
+    const limited = `${controller}|MEP`;
+    const made = async (disciplineCode: string) =>
+      (await call('POST', base, controller, { ...drawing, disciplineCode })).json<{ id: string }>()
+        .id;
+    const architectural = await made('ARC');
+    const mechanical = await made('MEP');
+    const revise = (id: string) =>
+      call('POST', `${base}/${id}/revisions`, limited, { reasonForIssue: 'First issue' });
+
+    expect((await call('GET', base, limited)).statusCode).toBe(200);
+    expect((await call('GET', `${base}/${architectural}`, limited)).statusCode).toBe(200);
+    // The platform judges "may see" on the same resource as the change, so these answer 404.
+    expect((await call('POST', base, limited, drawing)).statusCode).toBe(404);
+    expect((await revise(architectural)).statusCode).toBe(404);
+    const revision = await revise(mechanical);
+    expect(revision.statusCode, revision.body).toBe(201);
+    const share = await call(
+      'POST',
+      `${base}/${mechanical}/revisions/${revision.json<{ id: string }>().id}/share`,
+      limited,
+      { recipientOrgIds: [IDS.consultant] },
+      { 'if-match': '"1"' },
+    );
+    expect(share.statusCode, share.body).toBe(200);
+  });
+
+  it('refuse a location that is not in the project', async () => {
+    const response = await call('POST', base, controller, {
+      ...drawing,
+      locationNodeId: IDS.user,
+    });
+    expect(response.statusCode, response.body).toBe(422);
+    expect(response.json()).toMatchObject({ code: 'REFERENCE_INVALID' });
   });
 
   it('refuse a role that may only look', async () => {

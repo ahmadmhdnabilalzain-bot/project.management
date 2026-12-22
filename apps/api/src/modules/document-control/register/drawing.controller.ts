@@ -21,7 +21,6 @@ import {
   getRequestPrincipal,
   type PrincipalRequest,
   RequirePermission,
-  type ResourceResolver,
 } from '../../../platform/authz/index.js';
 import { parseIfMatch } from '../../../platform/concurrency/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
@@ -53,6 +52,7 @@ import {
   withdrawToWipRoute,
 } from './drawing.contract.js';
 import { type DrawingCaller, DrawingService, type MoveBody } from './drawing.service.js';
+import { drawingResource, newDrawingResource, registerResource } from './drawing.resource.js';
 
 const MOVE_ROUTES: Record<RevisionAction, RouteContract> = {
   share: shareRevisionRoute,
@@ -68,23 +68,6 @@ interface MoveHeaders {
 
 const projectPipe = new ZodValidationPipe(projectIdParamSchema);
 const idPipe = new ZodValidationPipe(idParamSchema);
-
-/**
- * The project is the resource: the register is project-wide, and the service narrows changes to the
- * originating company. A new drawing carries its discipline, so a discipline-limited role applies.
- */
-const projectResource: ResourceResolver = (request) => {
-  const principal = getRequestPrincipal(request);
-  const { projectId } = request.params as { projectId?: string };
-  if (principal === undefined || projectId === undefined) return undefined;
-  const body = (request as { body?: { disciplineCode?: unknown } }).body;
-  return {
-    tenantId: principal.tenantId,
-    projectId,
-    ownerOrgId: principal.orgId,
-    ...(typeof body?.disciplineCode === 'string' ? { discipline: body.disciplineCode } : {}),
-  };
-};
 
 function callerOf(request: PrincipalRequest, projectId: string): DrawingCaller {
   const principal = getRequestPrincipal(request);
@@ -105,7 +88,7 @@ export class DrawingController {
   ) {}
 
   @Route(createDrawingRoute)
-  @RequirePermission('drawing:create', projectResource)
+  @RequirePermission('drawing:create', newDrawingResource)
   async create(
     @Req() request: PrincipalRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
@@ -126,7 +109,7 @@ export class DrawingController {
   }
 
   @Route(listDrawingsRoute)
-  @RequirePermission('drawing:view', projectResource)
+  @RequirePermission('drawing:view', registerResource)
   async list(
     @Req() request: PrincipalRequest,
     @Param('projectId', projectPipe) projectId: string,
@@ -143,7 +126,7 @@ export class DrawingController {
   }
 
   @Route(getDrawingRoute)
-  @RequirePermission('drawing:view', projectResource)
+  @RequirePermission('drawing:view', registerResource)
   async get(
     @Req() request: PrincipalRequest,
     @Param('projectId', projectPipe) projectId: string,
@@ -153,7 +136,7 @@ export class DrawingController {
   }
 
   @Route(createRevisionRoute)
-  @RequirePermission('drawing:create', projectResource)
+  @RequirePermission('drawing:create', drawingResource)
   async createRevision(
     @Req() request: PrincipalRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
@@ -175,7 +158,7 @@ export class DrawingController {
   }
 
   @Route(shareRevisionRoute)
-  @RequirePermission('drawing:submit', projectResource)
+  @RequirePermission('drawing:submit', drawingResource)
   @HttpCode(200)
   async share(
     @Req() request: PrincipalRequest,
@@ -198,7 +181,7 @@ export class DrawingController {
   }
 
   @Route(withdrawToWipRoute)
-  @RequirePermission('drawing:submit', projectResource)
+  @RequirePermission('drawing:submit', drawingResource)
   @HttpCode(200)
   async withdrawToWip(
     @Req() request: PrincipalRequest,
@@ -221,7 +204,7 @@ export class DrawingController {
   }
 
   @Route(publishRevisionRoute)
-  @RequirePermission('drawing:publish', projectResource)
+  @RequirePermission('drawing:publish', drawingResource)
   @HttpCode(200)
   async publish(
     @Req() request: PrincipalRequest,
@@ -244,7 +227,7 @@ export class DrawingController {
   }
 
   @Route(withdrawRevisionRoute)
-  @RequirePermission('drawing:publish', projectResource)
+  @RequirePermission('drawing:publish', drawingResource)
   @HttpCode(200)
   async withdraw(
     @Req() request: PrincipalRequest,

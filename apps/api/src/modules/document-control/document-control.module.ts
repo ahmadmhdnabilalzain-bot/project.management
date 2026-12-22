@@ -1,10 +1,11 @@
-import { Module } from '@nestjs/common';
+import { Inject, Module, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { Database } from '../../platform/database/database.js';
 import { RecordGrantService } from '../../platform/grants/record-grant.service.js';
 import { IdempotencyModule } from '../../platform/idempotency/idempotency.module.js';
 import { NumberingService } from '../../platform/numbering/numbering.service.js';
 import { DrawingController } from './register/drawing.controller.js';
+import { setDrawingResourceDatabase } from './register/drawing.resource.js';
 import { DrawingService } from './register/drawing.service.js';
 
 /**
@@ -23,4 +24,14 @@ import { DrawingService } from './register/drawing.service.js';
     },
   ],
 })
-export class DocumentControlModule {}
+export class DocumentControlModule implements OnModuleInit, OnModuleDestroy {
+  constructor(@Inject(Database) private readonly database: Database) {}
+
+  onModuleInit(): void {
+    setDrawingResourceDatabase(this.database);
+  }
+
+  onModuleDestroy(): void {
+    setDrawingResourceDatabase(undefined);
+  }
+}

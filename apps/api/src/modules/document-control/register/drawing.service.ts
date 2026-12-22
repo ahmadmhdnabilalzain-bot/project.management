@@ -8,6 +8,7 @@ import type {
 } from '@pm/contracts';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import { assertRowVersionMatches } from '../../../platform/concurrency/index.js';
+import { findLocationPaths } from '../../../platform/database/location-paths.js';
 import type { Database } from '../../../platform/database/database.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { RecordGrantService } from '../../../platform/grants/record-grant.service.js';
@@ -73,6 +74,11 @@ export class DrawingService {
     tx?: TenantTransaction,
   ): Promise<Drawing> {
     return this.inProject(caller, tx, async (scoped) => {
+      const { locationNodeId } = body;
+      if (locationNodeId !== undefined) {
+        const known = await findLocationPaths(scoped, caller.projectId, [locationNodeId]);
+        if (!known.has(locationNodeId)) throw referenceInvalid();
+      }
       const disciplineToken = body.disciplineCode.toUpperCase();
       const number = await this.numbering.allocateNumber(scoped, {
         projectId: caller.projectId,
