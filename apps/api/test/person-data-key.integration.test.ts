@@ -285,6 +285,48 @@ describe('person data keys on Postgres', () => {
     });
   });
 
+  describe('rotation', () => {
+    const OLD_ROOT = new Uint8Array(32).fill(5);
+    const NEW_ROOT = new Uint8Array(32).fill(6);
+
+    it('empties the list of people under the old root once they are re-wrapped', async () => {
+      await database.withTenant(TENANT_A, async (tx) => {
+        await keys.forSubject(tx, PERSON_1);
+        await keys.forSubject(tx, PERSON_2);
+      });
+      const oldRoot = new DevelopmentKeyPort(OLD_ROOT).wrappingKeyId;
+      const rotated = new PersonDataKeys(
+        new DevelopmentKeyPort(NEW_ROOT, [OLD_ROOT]),
+        new DrizzlePersonDataKeyStore(),
+        quiet,
+      );
+      const waiting = () =>
+        database.withTenant(TENANT_A, (tx) => rotated.subjectsWrappedBy(tx, oldRoot));
+
+      expect([...(await waiting())].sort()).toEqual([PERSON_1, PERSON_2]);
+      for (const person of await waiting()) {
+        await database.withTenant(TENANT_A, (tx) => rotated.rewrap(tx, person));
+      }
+
+      expect(await waiting()).toEqual([]);
+    });
+
+    it('creates exactly one new key when two rotations run at once', async () => {
+      await database.withTenant(TENANT_A, (tx) => keys.forSubject(tx, PERSON_1));
+      // The first to take the person's lock holds it, so the second has read the same current key
+      // by the time it can retire it: the overlap a double click or two workers would cause.
+      const pause = () => new Promise<void>((resolve) => setTimeout(resolve, 500));
+      const rotate = () =>
+        database.withTenant(TENANT_A, (tx) => keys.rotate(beforeUpdate(tx, pause), PERSON_1));
+
+      const [first, second] = await Promise.all([rotate(), rotate()]);
+
+      expect(first.keyId).toBe(second.keyId);
+      expect(await rowCount()).toBe(2);
+      expect(await rowCount('is_current')).toBe(1);
+    });
+  });
+
   describe('database guards', () => {
     it('refuses DELETE and an UPDATE of the id columns for the runtime role', async () => {
       await database.withTenant(TENANT_A, (tx) => keys.forSubject(tx, PERSON_1));
