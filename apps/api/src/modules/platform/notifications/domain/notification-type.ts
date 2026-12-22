@@ -1,6 +1,7 @@
 import { EVENT_CONTRACTS, findContractViolations } from '@pm/contracts';
 import { z } from 'zod';
-import type { DescribeRecords, RecipientResolver } from '../ports.js';
+import type { ConsumedEvent } from '../../../../platform/events/consumers/handler.js';
+import type { NotificationContent, RecipientResolver } from '../ports.js';
 import {
   NOTIFICATION_CLASSES,
   NOTIFICATION_LOCALES,
@@ -27,7 +28,9 @@ export interface NotificationTypeSpec {
   /** The title in every language, with `{param}` placeholders only. */
   readonly messages: Readonly<Record<NotificationLocale, { readonly title: string }>>;
   readonly recipients: RecipientResolver;
-  readonly describe: DescribeRecords;
+  /** Why they are told, stored on the row, for example `assignee`. */
+  readonly reason: string;
+  readonly content: (event: ConsumedEvent) => NotificationContent;
   /** A type that carries money. Refused until `notification_con` exists (R7, R9). */
   readonly commercial?: boolean;
 }

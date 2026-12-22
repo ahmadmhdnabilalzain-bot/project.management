@@ -1,0 +1,240 @@
+import { randomUUID } from 'node:crypto';
+import { workflowStepOpenedV1 } from '@pm/contracts';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  createNotificationTypeRegistry,
+  defineNotificationType,
+  type NotificationType,
+  type NotificationTypeSpec,
+} from '../src/modules/platform/notifications/domain/notification-type.js';
+import { notificationPlanner } from '../src/modules/platform/notifications/planner/notification-planner.js';
+import type { DescribeRecords } from '../src/modules/platform/notifications/ports.js';
+import { workflowStepAssigned } from '../src/modules/platform/notifications/types/workflow-step-assigned.js';
+import { definition, serial, step } from '../src/modules/platform/workflow/domain/fixtures.js';
+import { runConsumerDelivery } from '../src/platform/events/consumers/run-consumer.js';
+import { InMemoryEventKeys } from '../src/platform/events/testing/in-memory-key-port.js';
+import { recordingLogger, signedEnvelopeFor } from './events/support.js';
+import {
+  actor,
+  createHarness,
+  type Harness,
+  IDS,
+  inScope,
+  publishTemplate,
+  seedWorld,
+} from './support/workflow-harness.js';
+import { startWorkflowPostgres, type WorkflowPostgres } from './support/workflow-postgres.js';
+
+/**
+ * The planner (ADR-0015 slice 2): one event, one notification per person who may see the record,
+ * whatever the order or number of deliveries.
+ */
+const TEMPLATE = 'wf.notify';
+const keys = new InMemoryEventKeys();
+const recordId = randomUUID();
+
+let postgres: WorkflowPostgres;
+let harness: Harness;
+let stepId: string;
+
+/** Who the owning module lets see the record; `fail` makes its port reject. */
+let visibleTo: Set<string>;
+let fail: boolean;
+const locales: string[] = [];
+
+const describeSubmittal: DescribeRecords = (viewer, refs) => {
+  locales.push(viewer.locale);
+  if (fail) return Promise.reject(new Error('the owning module is down'));
+  const presentation = {
+    typeLabel: 'Submittal',
+    reference: 'SUB-1',
+    projectName: 'A1',
+    title: 'Secret title',
+    status: 'open',
+    dueDate: null,
+    deepLink: '/x',
+  };
+  return Promise.resolve(
+    new Map(refs.map((ref) => [ref.id, visibleTo.has(viewer.userId) ? presentation : null])),
+  );
+};
+
+const second = (overrides: Partial<NotificationTypeSpec>): NotificationType =>
+  defineNotificationType({
+    ...workflowStepAssigned,
+    typeKey: 'workflow.step_fyi',
+    class: 'activity',
+    reason: 'follower',
+    ...overrides,
+  });
+
+const rows = async () =>
+  (
+    await postgres.adminPool.query<Record<string, unknown>>(
+      'select recipient_user_id, owner_org_id, project_id, type_key, class, record_type, record_id, params, reasons, group_key from notification order by recipient_user_id',
+    )
+  ).rows;
+
+interface Delivery {
+  readonly types?: readonly NotificationType[];
+  readonly describers?: ReadonlyMap<string, DescribeRecords>;
+  readonly eventId?: string;
+}
+
+async function deliver({
+  types = [workflowStepAssigned],
+  describers = new Map([['submittal', describeSubmittal]]),
+  eventId = randomUUID(),
+}: Delivery = {}) {
+  const consumer = notificationPlanner({
+    types: createNotificationTypeRegistry(types),
+    describers,
+  });
+  const envelope = await signedEnvelopeFor(consumer.name, keys, {
+    eventId,
+    eventType: workflowStepOpenedV1.type,
+    tenantId: IDS.tenantA,
+    projectId: IDS.projectA1,
+    aggregateType: 'workflow_step',
+    payload: {
+      workflow_instance_id: randomUUID(),
+      record_ref: { type: 'submittal', id: recordId },
+      template_key: TEMPLATE,
+      step_id: stepId,
+      step_key: 'review',
+      cycle: 1,
+      due_at: null,
+    },
+  });
+  return runConsumerDelivery(
+    {
+      database: harness.database,
+      keys: keys.verifyOnly(),
+      clock: { now: () => new Date() },
+      logger: recordingLogger(),
+    },
+    consumer,
+    envelope,
+  );
+}
+
+beforeAll(async () => {
+  keys.rotateTo('k1');
+  postgres = await startWorkflowPostgres();
+  await seedWorld(postgres);
+  const { adminPool } = postgres;
+  await adminPool.query(
+    `insert into organisations (id, tenant_id, legal_name_en, party_types) values ($1, $2, 'Consultant', '{consultant}')`,
+    [IDS.orgConsultant, IDS.tenantA],
+  );
+  await adminPool.query(
+    `insert into users (id, tenant_id, display_name, locale) values ($1, $3, 'R1', 'ar'), ($2, $3, 'R2', 'en')`,
+    [IDS.userReviewer, IDS.userReviewer2, IDS.tenantA],
+  );
+  harness = createHarness(postgres);
+  await publishTemplate(harness, TEMPLATE, definition(serial(step('review'))));
+  harness.candidates.set('review', [actor.reviewer, actor.reviewer2]);
+  const { state } = await inScope(harness, actor.author, (tx) =>
+    harness.engine.submit(tx, {
+      actor: actor.author,
+      record: { type: 'submittal', id: recordId },
+      templateKey: TEMPLATE,
+      factsPublic: {},
+    }),
+  );
+  stepId = state.steps[0]?.id ?? '';
+});
+
+beforeEach(async () => {
+  visibleTo = new Set([IDS.userReviewer, IDS.userReviewer2]);
+  fail = false;
+  locales.length = 0;
+  await postgres.adminPool.query('delete from notification; delete from notification_preference');
+  await postgres.adminPool.query('update users set deleted_at = null');
+});
+
+afterAll(async () => {
+  await postgres.stop();
+});
+
+describe('notification planner', () => {
+  it('gives each assignee one row of references, in their organisation and project', async () => {
+    await deliver();
+    const stored = await rows();
+    expect(stored).toHaveLength(2);
+    expect(stored[0]).toEqual({
+      recipient_user_id: IDS.userReviewer,
+      owner_org_id: IDS.orgConsultant,
+      project_id: IDS.projectA1,
+      type_key: 'workflow.step_assigned',
+      class: 'assignment',
+      record_type: 'submittal',
+      record_id: recordId,
+      params: { stepKey: 'review' },
+      reasons: ['assignee'],
+      group_key: `submittal:${recordId}`,
+    });
+    expect(JSON.stringify(stored)).not.toContain('Secret title');
+    expect(locales.sort()).toEqual(['ar', 'en']);
+  });
+
+  it('gives the same event one notification however often it arrives', async () => {
+    const eventId = randomUUID();
+    expect(await deliver({ eventId })).toBe('applied');
+    expect(await deliver({ eventId })).toBe('duplicate');
+    // Past the inbox, as after its purge: the unique key still holds.
+    await postgres.adminPool.query('delete from inbox_event');
+    expect(await deliver({ eventId })).toBe('applied');
+    expect(await rows()).toHaveLength(2);
+  });
+
+  it('writes nothing for someone who may not see the record', async () => {
+    visibleTo = new Set([IDS.userReviewer2]);
+    await deliver();
+    expect((await rows()).map((row) => row['recipient_user_id'])).toEqual([IDS.userReviewer2]);
+  });
+
+  it('writes nothing for a record type that no module describes', async () => {
+    await deliver({ describers: new Map() });
+    expect(await rows()).toEqual([]);
+  });
+
+  it('writes nothing for a removed user', async () => {
+    await postgres.adminPool.query('update users set deleted_at = now() where id = $1', [
+      IDS.userReviewer,
+    ]);
+    await deliver();
+    expect((await rows()).map((row) => row['recipient_user_id'])).toEqual([IDS.userReviewer2]);
+  });
+
+  it('fails the delivery, to be retried, when visibility cannot be checked', async () => {
+    fail = true;
+    await expect(deliver()).rejects.toThrow();
+    expect(await rows()).toEqual([]);
+    fail = false;
+    await deliver();
+    expect(await rows()).toHaveLength(2);
+  });
+
+  it('merges two types for one person into one row of the stronger class', async () => {
+    await deliver({ types: [second({}), workflowStepAssigned] });
+    const stored = await rows();
+    expect(stored).toHaveLength(2);
+    expect(stored[0]).toMatchObject({
+      type_key: 'workflow.step_assigned',
+      class: 'assignment',
+      reasons: ['assignee', 'follower'],
+    });
+  });
+
+  it('honours a muted optional class but not a muted locked one', async () => {
+    await postgres.adminPool.query(
+      `insert into notification_preference (tenant_id, user_id, class, channel, enabled) values ($1, $2, 'activity', 'in_app', false), ($1, $2, 'assignment', 'in_app', false)`,
+      [IDS.tenantA, IDS.userReviewer],
+    );
+    await deliver({ types: [second({})] });
+    expect((await rows()).map((row) => row['recipient_user_id'])).toEqual([IDS.userReviewer2]);
+    await deliver();
+    expect(await rows()).toHaveLength(3);
+  });
+});

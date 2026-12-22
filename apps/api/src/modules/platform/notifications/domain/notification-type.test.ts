@@ -21,7 +21,8 @@ const spec = (overrides: Partial<NotificationTypeSpec> = {}): NotificationTypeSp
     ar: { title: 'خطوة بانتظارك: {stepKey}' },
   },
   recipients: () => Promise.resolve([]),
-  describe: () => Promise.resolve(new Map()),
+  reason: 'assignee',
+  content: () => ({ record: { type: 'submittal', id: '' }, params: {} }),
   ...overrides,
 });
 
