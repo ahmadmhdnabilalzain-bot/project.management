@@ -59,6 +59,28 @@ const PUBLIC_ROUTES: Readonly<Record<string, string>> = {
 const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
   'WorkflowDecisionController.decide':
     'StepDecisionService.authorise: the permission of the step and outcome, 404 when hidden.',
+  'ContractController.list':
+    'contractRequest: any participant of the project reads headers, which hold no amount.',
+  'ContractController.get':
+    'contractRequest: any participant of the project reads headers, which hold no amount.',
+  'ContractController.parties':
+    'contractRequest: any participant of the project reads headers, which hold no amount.',
+  'ContractController.create':
+    'ContractCommands.create: contract:create, then the register: whose employer, which stage.',
+  'ContractController.update':
+    'ContractRegisterService.writable: contract:edit as the active employer, 404 for no contract.',
+  'ContractController.addParty':
+    'ContractCommands.addParty: contract:edit, then ContractRegisterService.writable.',
+  'ContractController.removeParty':
+    'ContractRegisterService.writable: contract:edit as the active employer, 404 for no contract.',
+  'ContractMoneyController.value':
+    'ContractMoneyService.assertShown: a contracting role and contract:view_value.',
+  'ContractMoneyController.setValue':
+    'ContractMoneyService.assertShown: a contracting role and contract:view_value.',
+  'ContractMoneyController.authority':
+    'ContractMoneyService.assertShown: a contracting role and contract:view_value.',
+  'ContractMoneyController.setAuthority':
+    'ContractMoneyService.assertShown: a contracting role and contract:view_value.',
 };
 
 interface Route {

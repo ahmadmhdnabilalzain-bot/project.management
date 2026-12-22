@@ -113,16 +113,15 @@ The job that makes the copy, and where its file and hash are stored, belong to s
 
 The sealed statement (`@pm/signature-core`, `kind = stamp_application`) holds: subject
 `{documentVersionId, sourceSha256, revision, reviewStep}`; `stamp` block `{stampId, stampVersionId,
-imageSha256, reviewStep, documentVersionId, sourceSha256, outcomeSemantic, outcomeLetter}`; the signer
+imageSha256, reviewStep, documentVersionId, sourceSha256, outcomeSemantic, outcomeCode}`; the signer
 (user, organisation, role, HMAC of the name) and the server time. `documentVersionId` is the
 attachment id of the file.
 
 The statement does not hold the label wording or the line naming a pending approval. Both are stored on
 the stamp row and printed, and the recorded rendition hash binds what was printed.
 
-**Outcome letter (leader, 2026-12-22).** The project's review code wins: `outcomeLetter` becomes the
-printed code, 1 to 3 capitals or digits. M03-3a changes `@pm/signature-core`. Until then the ports
-carry the code as text of that pattern.
+**Outcome code (leader, 2026-12-22).** The project's review code wins: the statement field is
+`outcomeCode`, the printed code of 1 to 3 capitals or digits (`@pm/signature-core`, M03-3a).
 
 Rules, the same as the review sheet's:
 
