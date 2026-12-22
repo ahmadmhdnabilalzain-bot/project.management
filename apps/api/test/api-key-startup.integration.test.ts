@@ -1,4 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/bootstrap/create-app.js';
 import { type AppConfig, loadConfig } from '../src/config/index.js';
@@ -69,6 +72,26 @@ const startAndStop = async (): Promise<void> => {
   await (await createApp(config())).close();
 };
 
+/** An API whose data token the store refuses, until `replaceToken` writes a good one. */
+async function startWithRefusedToken() {
+  const tokenFile = join(await mkdtemp(join(tmpdir(), 'pm-token-')), 'token');
+  await writeFile(tokenFile, 'not-a-token-of-this-store');
+  const base = config();
+  if (base.keyStore === null) throw new Error('This test needs a key store.');
+  const app = await createApp({
+    ...base,
+    keyStore: { ...base.keyStore, dataTokenFile: tokenFile },
+  });
+  await app.init();
+  await app.getHttpAdapter().getInstance().ready();
+  return {
+    app,
+    ready: () => app.inject({ method: 'GET', url: '/api/ready' }),
+    // The file is read for each request, so a new token applies without a restart.
+    replaceToken: async () => writeFile(tokenFile, await readFile(bao.dataTokenFile, 'utf8')),
+  };
+}
+
 describe('the API and its keys at start-up', () => {
   it('starts before a canary is planted', async () => {
     await expect(startAndStop()).resolves.toBeUndefined();
@@ -95,6 +118,17 @@ describe('the API and its keys at start-up', () => {
     await expect(startAndStop()).resolves.toBeUndefined();
   });
 
+  it('starts when the store refuses the token, and proves the keys once it is replaced', async () => {
+    const { app, ready, replaceToken } = await startWithRefusedToken();
+    try {
+      expect((await ready()).statusCode).toBe(503);
+      await replaceToken();
+      expect((await ready()).statusCode).toBe(200);
+    } finally {
+      await app.close();
+    }
+  });
+
   it('refuses a store with other keys of the same names', async () => {
     await bao.admin('POST', `${MASTER}/config`, { deletion_allowed: true });
     await bao.admin('DELETE', MASTER);
@@ -113,9 +147,27 @@ describe('the API and its keys at start-up', () => {
     await expect(startAndStop()).rejects.toMatchObject({ code: 'KEY_CANARY_FAILED' });
   });
 
-  it('starts while the store is sealed, which is not a wrong store', async () => {
-    await bao.admin('PUT', 'sys/seal');
+  it('is not ready when the store it could not ask at start-up turns out wrong', async () => {
+    const { app, ready, replaceToken } = await startWithRefusedToken();
+    try {
+      await replaceToken();
+      const answer = await ready();
+      expect(answer.statusCode).toBe(503);
+      expect(answer.json()).toMatchObject({ checks: { keyStore: 'down' } });
+    } finally {
+      await app.close();
+    }
+  });
 
-    await expect(startAndStop()).resolves.toBeUndefined();
+  it('starts while the store is sealed, which is not a wrong store, and is not ready', async () => {
+    await bao.admin('PUT', 'sys/seal');
+    const app = await createApp(config());
+    try {
+      await app.init();
+      await app.getHttpAdapter().getInstance().ready();
+      expect((await app.inject({ method: 'GET', url: '/api/ready' })).statusCode).toBe(503);
+    } finally {
+      await app.close();
+    }
   });
 });

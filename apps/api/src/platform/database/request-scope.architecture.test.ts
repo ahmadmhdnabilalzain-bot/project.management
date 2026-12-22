@@ -58,6 +58,7 @@ const PARTY_BINDING_FILES = [
   'modules/platform/notifications/feed/notification-feed.ts',
   // Names the columns it compares with the setting; binds nothing.
   'platform/crypto/person-data-keys.ts', // names the setting it demands; binds nothing
+  'platform/crypto/person-key-material.ts', // reads the setting to demand it; binds nothing
   'platform/crypto/key-holders.ts',
   // The engine's own columns and the scope it is handed; it takes no scope from a caller's input.
   'modules/platform/workflow/service-support.ts',

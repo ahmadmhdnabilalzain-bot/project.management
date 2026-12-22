@@ -4,12 +4,12 @@ import { ColumnEncryption } from '../src/platform/crypto/column-encryption.js';
 import { CRYPTO_ERROR_REASONS } from '../src/platform/crypto/crypto.errors.js';
 import { DevelopmentKeyPort } from '../src/platform/crypto/development-key-port.js';
 import { DrizzlePersonDataKeyStore } from '../src/platform/crypto/person-data-key-store.js';
-import { PersonDataKeys } from '../src/platform/crypto/person-data-keys.js';
 import type { Database } from '../src/platform/database/database.js';
 import { type MigratedPostgres, startMigratedPostgres } from './support/migrated-postgres.js';
 import { failureMessage } from './support/tenancy-database.js';
 
 import { HOLDER_A, HOLDER_B, insertHolder } from './support/key-holder-fixture.js';
+import { PersonKeyUpkeep } from '../src/platform/crypto/person-key-upkeep.js';
 const TENANT_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const TENANT_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const SCOPE_A = { tenantId: TENANT_A, partyOrgId: HOLDER_A };
@@ -25,7 +25,7 @@ const BINDING = {
 
 let postgres: MigratedPostgres;
 let database: Database;
-let keys: PersonDataKeys;
+let keys: PersonKeyUpkeep;
 let encryption: ColumnEncryption;
 
 const quiet = { info: vi.fn(), debug: vi.fn(), error: vi.fn() };
@@ -46,7 +46,7 @@ beforeAll(async () => {
   await insertHolder(postgres.adminPool, TENANT_A, HOLDER_A);
   await insertHolder(postgres.adminPool, TENANT_B, HOLDER_B);
   database = postgres.createAppDatabase(8);
-  keys = new PersonDataKeys(
+  keys = new PersonKeyUpkeep(
     new DevelopmentKeyPort(new Uint8Array(32).fill(5)),
     new DrizzlePersonDataKeyStore(),
     quiet,
@@ -157,7 +157,7 @@ describe('person data key rotation and tombstone on Postgres', () => {
       const value = await database.withScope(SCOPE_A, (tx) =>
         encryption.encryptText(tx, { subjectId: PERSON_1, text: SECRET, binding: BINDING }),
       );
-      const rotated = new PersonDataKeys(
+      const rotated = new PersonKeyUpkeep(
         new DevelopmentKeyPort(root2, [root1]),
         new DrizzlePersonDataKeyStore(),
         quiet,
@@ -177,7 +177,7 @@ describe('person data key rotation and tombstone on Postgres', () => {
       expect(await database.withScope(SCOPE_A, (tx) => rotated.rewrap(tx, PERSON_1))).toBe(0);
 
       const onlyNewRoot = new ColumnEncryption(
-        new PersonDataKeys(new DevelopmentKeyPort(root2), new DrizzlePersonDataKeyStore(), quiet),
+        new PersonKeyUpkeep(new DevelopmentKeyPort(root2), new DrizzlePersonDataKeyStore(), quiet),
         quiet,
       );
       expect(

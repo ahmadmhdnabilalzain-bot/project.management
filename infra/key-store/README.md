@@ -134,7 +134,9 @@ With Compose the API's service also joins the external network `pm-key-store`. T
 no port and reaches nothing.
 
 The API renews its tokens. A token that is not renewed for 32 days expires: after a longer outage,
-issue new ones.
+**issue new tokens** (an administrator token, section 4, then the three `provision.sh token` lines)
+and replace the files or Secrets. Until then the API runs but reports not ready, with
+`KEY_STORE_DENIED`. It reads a token file for each request, so a replaced file needs no restart.
 
 ## 3. Unsealing, after every restart
 
@@ -292,8 +294,9 @@ CI runs this order (`apps/api/test/key-store-recovery.integration.test.ts`).
    With Kubernetes use the tool pod of section 8. If the database is older than the canary
    (`CANARY_MISSING`), run `plant` and then `check`, which still opens a key under every master key
    version in use. The API makes the same check when it starts and refuses a store that fails it.
-8. Start the API, retire the old session data key and restart it (commands in section 7), then
-   re-apply the erasure ledger (D7 step 5). Signing in works from the restart on.
+8. Apply the erasures made after the backup again (ADR-0019 D7 step 5; section 8 says why). Start
+   the API, retire the old session data key and restart it (commands in section 7). Signing in works
+   from the restart on.
 
 Everyone signs in again. Rehearse this before going live and yearly after (D8).
 
@@ -354,9 +357,10 @@ api node dist/platform/crypto/cli/key-canary.js check <tenant uuid>
 ```
 
 Run `check` after every restore and in the yearly drill. It opens the canary and one person key
-under every master key version in use, and exits with 2 when one does not open. The API does the
-same at start-up outside `local` and `demo`: it refuses a store that cannot open them, and starts
-with a sealed or silent one (readiness reports that).
+under every master key version in use (it tries several before it gives up on a version), and exits
+with 2 when one does not open. The API does the same at start-up outside `local` and `demo`: it
+refuses a store that cannot open them. With a sealed or silent store, or a refused token, it starts,
+reports not ready, and proves the keys at the first readiness check that reaches the store.
 
 **The tool pod (Kubernetes).** When the API is stopped or refuses to start, run the key commands in
 a pod made from its template, with the same settings and secrets:
@@ -378,8 +382,8 @@ It is never Ready, so no request reaches it. Delete it when done:
 `kubectl delete pod -n <namespace> pm-key-tool`.
 
 **Recovery, only when the store and its snapshots are gone.** Set up a new store (sections 1 to 3),
-give the API new tokens, restore the database, and leave the API stopped. Then three custodians'
-shares go in on standard input:
+give the API new tokens, restore the database, and **leave the API stopped until the erasures are
+applied again** (below). Then three custodians' shares go in on standard input:
 
 ```sh
 # Docker Compose
@@ -392,10 +396,33 @@ cat share-a share-b share-c | kubectl exec -i -n <namespace> pm-key-tool -- \
 
 The canary is recovered and checked first: with the wrong shares, or without a canary, nothing
 changes. Without a canary the command says so; run `key-canary plant` on the new store, then recover
-again. A key whose copy is missing or damaged is left, the rest are recovered, and the command exits
-with 2 and logs the key ids (never whose they are): restore those rows from another database backup
-and run it again. Then `check`, start the API, and everyone signs in again. Signing keys are not in
-the escrow set: new ones are made (ADR-0019 D5.1 says what their loss costs).
+again. The command recovers only keys that do not open, and **refuses a store that already opens the
+canary** (`RECOVERY_NOT_NEEDED`), so that a run against the wrong database moves nothing. Never run
+it with a throwaway store against the live database: drills use a copy.
+
+**Keys left behind.** A key whose copy is missing or damaged is left, the rest are recovered, and
+the command exits with 2 and logs the key ids (never whose they are). Restore those rows from another
+database backup and run it again with `--even-if-canary-opens`. When no good copy exists, mark each
+key lost, with the reason:
+
+```sh
+api node dist/platform/crypto/cli/mark-key-lost.js <tenant uuid> <key uuid> "<reason, no names>"
+```
+
+A lost key stops blocking the start-up proof, which logs how many there are. Its row and wrapped
+bytes stay: a copy found later still recovers it, with `--even-if-canary-opens`, and the mark goes.
+Reading that person's data answers `DATA_KEY_LOST`, which is not an erasure. The command writes an
+audit event and refuses a key that opens.
+
+**Erasures, before the API starts.** A database backup taken before an erasure still holds that
+person's key and escrow copy, and recovery wraps them again. Apply every erasure made after the
+backup was taken (the erasure ledger, ADR-0019 D7 step 5) **before the API starts**. The command
+cannot check this: the release has no erasure ledger to read yet, and the restored database, audit
+log included, knows nothing of what happened after its backup. It prints the requirement; the
+operator confirms it in the restore record.
+
+Then `check`, start the API, and everyone signs in again. Signing keys are not in the escrow set:
+new ones are made (ADR-0019 D5.1 says what their loss costs).
 
 **After a recovery, replace the escrow key:** shares that were brought together are no longer split.
 
@@ -418,11 +445,13 @@ too.
 | --- | --- | --- |
 | `KEY_STORE_SEALED` | Restarted, or sealed by hand | Unseal |
 | `KEY_STORE_UNREACHABLE` | Store down, network, or certificate | `docker compose ps`, then the certificate's names and date |
-| `KEY_STORE_DENIED` | Token expired or revoked, or policy older than the release | Issue new tokens; run `setup` |
+| `KEY_STORE_DENIED` (API runs, not ready) | Token expired or revoked, or policy older than the release | Issue new tokens (section 2); run `setup` |
 | `KEY_STORE_TIMEOUT` | Store overloaded or stalled | Its logs and the server's load |
 | Mail "Key store backup is late" | Guard stopped, backup token expired, volume full | The guard's log: `errorCode` `KEY_STORE_HTTP_403` is the token |
 | `ESCROW_KEY_INVALID` at start | `escrow.key` missing, damaged, or a private key | Put the ceremony's `escrow.key` back |
 | `KEY_CANARY_FAILED` at API start | The store is not the one that sealed this database, or lost a key version | Point the API at the right store, or restore it (section 6) |
-| Recovery ends with "keys could not be recovered" | An escrow copy is missing or damaged | Restore those rows from another database backup; run recovery again |
+| Recovery ends with "keys could not be recovered" | An escrow copy is missing or damaged | Restore those rows from another database backup and recover again, or mark them lost (section 8) |
+| `RECOVERY_NOT_NEEDED` | The store already opens this database | Nothing to do; after a partial recovery add `--even-if-canary-opens` |
+| `DATA_KEY_LOST` | A key an operator marked lost | Find a good copy of its row, then recover (section 8) |
 | Recovery fails on the canary alone | The canary's own copy is damaged | As the database owner, delete the canary's rows (`key_canary`, and `person_data_key` of the reserved id), then `plant` and recover again |
 | `CANARY_MISSING` | Never planted, or the database is from before it | `key-canary plant` on a new installation only |

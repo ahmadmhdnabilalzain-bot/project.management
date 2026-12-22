@@ -5,7 +5,7 @@ import {
 } from '../../../test/support/person-data-key-fakes.js';
 import { CRYPTO_ERROR_REASONS, CryptoError } from './crypto.errors.js';
 import { DevelopmentKeyPort } from './development-key-port.js';
-import { PersonDataKeys } from './person-data-keys.js';
+import { PersonKeyUpkeep } from './person-key-upkeep.js';
 
 const TENANT = '11111111-1111-4111-8111-111111111111';
 const PERSON_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -17,7 +17,7 @@ function setup(keyPort = new DevelopmentKeyPort(ROOT_1)) {
   const store = new InMemoryPersonDataKeyStore();
   const info = vi.fn();
   let counter = 0;
-  const keys = new PersonDataKeys(
+  const keys = new PersonKeyUpkeep(
     keyPort,
     store,
     { info, debug: vi.fn() },
@@ -107,7 +107,7 @@ describe('PersonDataKeys', () => {
 
   it('refuses a transaction that names no holding organisation', async () => {
     const unheld = transactionForTenant('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', null);
-    const keys = new PersonDataKeys(
+    const keys = new PersonKeyUpkeep(
       new DevelopmentKeyPort(new Uint8Array(32).fill(1)),
       new InMemoryPersonDataKeyStore(),
       { info: vi.fn(), debug: vi.fn() },
@@ -254,13 +254,13 @@ describe('PersonDataKeys', () => {
       const store = new InMemoryPersonDataKeyStore();
       const tx = transactionForTenant(TENANT);
       const logger = { info: vi.fn(), debug: vi.fn() };
-      const before = new PersonDataKeys(new DevelopmentKeyPort(ROOT_1), store, logger);
+      const before = new PersonKeyUpkeep(new DevelopmentKeyPort(ROOT_1), store, logger);
       const original = await before.forSubject(tx, PERSON_A);
       await before.rotate(tx, PERSON_A);
       const rootA = new DevelopmentKeyPort(ROOT_1).wrappingKeyId;
       const rootB = new DevelopmentKeyPort(ROOT_2).wrappingKeyId;
 
-      const after = new PersonDataKeys(new DevelopmentKeyPort(ROOT_2, [ROOT_1]), store, logger);
+      const after = new PersonKeyUpkeep(new DevelopmentKeyPort(ROOT_2, [ROOT_1]), store, logger);
 
       expect((await after.byKeyId(tx, original.keyId, PERSON_A)).keyMaterial).toEqual(
         original.keyMaterial,
@@ -280,18 +280,18 @@ describe('PersonDataKeys', () => {
       const store = new InMemoryPersonDataKeyStore();
       const tx = transactionForTenant(TENANT);
       const logger = { info: vi.fn(), debug: vi.fn() };
-      const first = await new PersonDataKeys(
+      const first = await new PersonKeyUpkeep(
         new DevelopmentKeyPort(ROOT_1),
         store,
         logger,
       ).forSubject(tx, PERSON_A);
-      const withoutRetired = new PersonDataKeys(new DevelopmentKeyPort(ROOT_2), store, logger);
+      const withoutRetired = new PersonKeyUpkeep(new DevelopmentKeyPort(ROOT_2), store, logger);
 
       expect(await reasonOf(withoutRetired.byKeyId(tx, first.keyId, PERSON_A))).toBe(
         CRYPTO_ERROR_REASONS.unknownWrappingKey,
       );
 
-      await new PersonDataKeys(new DevelopmentKeyPort(ROOT_2, [ROOT_1]), store, logger).rewrap(
+      await new PersonKeyUpkeep(new DevelopmentKeyPort(ROOT_2, [ROOT_1]), store, logger).rewrap(
         tx,
         PERSON_A,
       );
@@ -315,13 +315,13 @@ describe('PersonDataKeys', () => {
       const tx = transactionForTenant(TENANT);
       const info = vi.fn();
       const logger = { info, debug: vi.fn() };
-      const key = await new PersonDataKeys(
+      const key = await new PersonKeyUpkeep(
         new DevelopmentKeyPort(ROOT_1),
         store,
         logger,
       ).forSubject(tx, PERSON_A);
 
-      await new PersonDataKeys(new DevelopmentKeyPort(ROOT_2, [ROOT_1]), store, logger).rewrap(
+      await new PersonKeyUpkeep(new DevelopmentKeyPort(ROOT_2, [ROOT_1]), store, logger).rewrap(
         tx,
         PERSON_A,
       );

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { KeyGuard } from './guard.js';
-import { snapshotArchive, tarGzip } from './snapshot-archive.test-support.js';
+import { cutAfterSeal, snapshotArchive, tarGzip } from './snapshot-archive.test-support.js';
 import { SnapshotDirectory } from './snapshots.js';
 import type { StoreState } from './store-api.js';
 
@@ -133,6 +133,8 @@ describe('the key guard', () => {
     ['cut before the gzip trailer', whole.subarray(0, -4)],
     ['without the seal entry', tarGzip({ 'meta.json': '{}', 'state.bin': 'state' })],
     ['with an empty seal entry', tarGzip({ 'state.bin': 'state', 'SHA256SUMS.sealed': '' })],
+    ['cut in a header after the seal', cutAfterSeal(100)],
+    ['cut in an entry after the seal', cutAfterSeal(512 + 100)],
   ])('keeps no archive %s', async (_how, archive) => {
     const store = new SnapshotDirectory(directory);
     await expect(store.add(new Date(START), (file) => writeFile(file, archive))).rejects.toThrow(

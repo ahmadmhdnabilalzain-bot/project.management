@@ -5,10 +5,10 @@ import { DevelopmentKeyPort } from '../src/platform/crypto/development-key-port.
 import { CANARY_HOLDER } from '../src/platform/crypto/key-canary.js';
 import { keyHolders } from '../src/platform/crypto/key-holders.js';
 import { DrizzlePersonDataKeyStore } from '../src/platform/crypto/person-data-key-store.js';
-import { PersonDataKeys } from '../src/platform/crypto/person-data-keys.js';
 import type { Database } from '../src/platform/database/database.js';
 import { insertHolder } from './support/key-holder-fixture.js';
 import { type MigratedPostgres, startMigratedPostgres } from './support/migrated-postgres.js';
+import { PersonKeyUpkeep } from '../src/platform/crypto/person-key-upkeep.js';
 
 /**
  * L61-PEOPLE: a person's key is private to the organisation that holds their records, so that no
@@ -29,7 +29,7 @@ const SUBCONTRACTOR_WORKER = '33333333-3333-4333-8333-333333333333';
 
 let postgres: MigratedPostgres;
 let database: Database;
-let keys: PersonDataKeys;
+let keys: PersonKeyUpkeep;
 
 const acting = <T>(
   organisation: string,
@@ -46,7 +46,7 @@ beforeAll(async () => {
     await insertHolder(postgres.adminPool, TENANT, id);
   }
   database = postgres.createAppDatabase(4);
-  keys = new PersonDataKeys(
+  keys = new PersonKeyUpkeep(
     new DevelopmentKeyPort(new Uint8Array(32).fill(5)),
     new DrizzlePersonDataKeyStore(),
     { info: vi.fn(), debug: vi.fn() },
@@ -110,6 +110,12 @@ describe('who sees a person key', () => {
       cause: { constraint: 'person_data_key_holder_known' },
     });
     await expect(acting(CANARY_HOLDER, (tx) => keys.forSubject(tx, OWN_WORKER))).rejects.toThrow();
+  });
+
+  it('never lets a key change its holder, whoever asks', async () => {
+    await expect(
+      postgres.adminPool.query('update person_data_key set owner_org_id = $1', [CONSULTANT]),
+    ).rejects.toMatchObject({ constraint: 'person_data_key_holder_immutable' });
   });
 
   it('lists the canary’s holder and every organisation for installation-wide jobs', async () => {

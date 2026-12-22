@@ -1,15 +1,19 @@
 import { Global, Module } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { type AppConfig, APP_CONFIG } from '../../config/index.js';
+import { Database } from '../database/database.js';
+import { isSingleTenantProfile } from '../installation/index.js';
 import { ColumnEncryption } from './column-encryption.js';
 import { loadEscrowSealer } from './escrow.js';
 import { createKeyPort } from './key-port.factory.js';
 import { KEY_PORT } from './crypto.tokens.js';
 import type { KeyPort } from './key-port.js';
+import { KeyProof, proveInstallationKeys } from './key-proof.js';
 import { createKeyStore, KEY_STORE, type KeyStore } from './key-store/key-store.js';
 import { KeyStoreLifecycle } from './key-store/key-store.lifecycle.js';
 import { DrizzlePersonDataKeyStore } from './person-data-key-store.js';
 import { PersonDataKeys } from './person-data-keys.js';
+import { PersonKeyUpkeep } from './person-key-upkeep.js';
 
 /**
  * The platform crypto module: the key port, per-person data keys and column encryption.
@@ -60,7 +64,26 @@ import { PersonDataKeys } from './person-data-keys.js';
         return new ColumnEncryption(keys, logger);
       },
     },
+    {
+      provide: KeyProof,
+      inject: [APP_CONFIG, Database, KEY_PORT, ColumnEncryption, PinoLogger],
+      useFactory: (
+        config: AppConfig,
+        database: Database,
+        keyPort: KeyPort,
+        encryption: ColumnEncryption,
+        logger: PinoLogger,
+      ): KeyProof => {
+        logger.setContext(KeyProof.name);
+        const keys = new PersonKeyUpkeep(keyPort, new DrizzlePersonDataKeyStore(), logger);
+        return new KeyProof(
+          isSingleTenantProfile(config.deploymentProfile) && config.crypto.provider === 'transit',
+          () => proveInstallationKeys(database, keys, encryption),
+          logger,
+        );
+      },
+    },
   ],
-  exports: [KEY_STORE, KEY_PORT, PersonDataKeys, ColumnEncryption],
+  exports: [KEY_STORE, KEY_PORT, PersonDataKeys, ColumnEncryption, KeyProof],
 })
 export class CryptoModule {}

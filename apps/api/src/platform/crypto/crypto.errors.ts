@@ -28,6 +28,10 @@ export const CRYPTO_ERROR_REASONS = {
   dataKeyNotFound: 'DATA_KEY_NOT_FOUND',
   /** The person's data key was destroyed (crypto-shredding): the data is gone for good. */
   dataKeyDestroyed: 'DATA_KEY_DESTROYED',
+  /** An operator marked the key as one nothing can open. Not an erasure: a copy may yet be found. */
+  dataKeyLost: 'DATA_KEY_LOST',
+  /** A recovery from escrow was asked for, and the store in front of the database already works. */
+  recoveryNotNeeded: 'RECOVERY_NOT_NEEDED',
   /** A value names the data key of another person: refused, since that person's erasure would not cover it. */
   dataKeySubjectMismatch: 'DATA_KEY_SUBJECT_MISMATCH',
   invalidSubject: 'INVALID_SUBJECT',
@@ -51,6 +55,12 @@ export const CRYPTO_ERROR_REASONS = {
 } as const;
 
 export type CryptoErrorReason = (typeof CRYPTO_ERROR_REASONS)[keyof typeof CRYPTO_ERROR_REASONS];
+
+/** The store was asked and this key did not open. Every other reason says nothing about the key. */
+export const KEY_DOES_NOT_OPEN: ReadonlySet<CryptoErrorReason> = new Set([
+  CRYPTO_ERROR_REASONS.unwrapFailed,
+  CRYPTO_ERROR_REASONS.unknownWrappingKey,
+]);
 
 const HTTP_INTERNAL = 500;
 const HTTP_UNAVAILABLE = 503;

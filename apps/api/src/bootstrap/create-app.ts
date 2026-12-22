@@ -3,9 +3,7 @@ import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Logger } from 'nestjs-pino';
 import { AppModule } from '../app.module.js';
 import type { AppConfig } from '../config/index.js';
-import { ColumnEncryption } from '../platform/crypto/column-encryption.js';
-import { PersonDataKeys } from '../platform/crypto/person-data-keys.js';
-import { proveKeysAtStartup } from '../platform/crypto/startup-canary.js';
+import { KeyProof } from '../platform/crypto/key-proof.js';
 import { Database } from '../platform/database/database.js';
 import { isSingleTenantProfile } from '../platform/installation/index.js';
 import { configureHttpApp, createFastifyAdapter } from './configure-http-app.js';
@@ -45,28 +43,11 @@ async function checkInstallation(app: NestFastifyApplication, config: AppConfig)
 
 /**
  * Outside `local` and `demo`, a key store that cannot open the installation's data stops startup.
- * A sealed or silent store does not: readiness says so, and the process waits for the operator.
+ * One that could not be asked does not: readiness says so until the keys are proven.
  */
-async function checkKeys(app: NestFastifyApplication, config: AppConfig): Promise<void> {
-  if (!isSingleTenantProfile(config.deploymentProfile) || config.crypto.provider !== 'transit') {
-    return;
-  }
-  const logger = app.get(Logger);
+async function checkKeys(app: NestFastifyApplication): Promise<void> {
   try {
-    const found = await proveKeysAtStartup(
-      app.get(Database),
-      app.get(PersonDataKeys),
-      app.get(ColumnEncryption),
-    );
-    if (found.state === 'no-canary') {
-      logger.warn({ message: 'No key canary is planted: run keys:canary plant <tenant>' });
-    }
-    if (found.state === 'store-unavailable') {
-      logger.error({
-        message: 'The key store did not answer, so its keys are not proven; run keys:canary check',
-        reason: found.reason,
-      });
-    }
+    await app.get(KeyProof).ensureAtStartup();
   } catch (error) {
     await app.close();
     throw error;
@@ -98,7 +79,7 @@ export async function createApp(
   app.enableShutdownHooks();
   await checkRuntimeRole(app, config);
   await checkInstallation(app, config);
-  await checkKeys(app, config);
+  await checkKeys(app);
   await configureHttpApp(app, config);
   app
     .get(Logger)

@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { TenantTransaction } from '../database/tenant-transaction.js';
 import { currentPartyOrgId } from '../database/schema/current-scope.js';
 import { currentTenantId } from '../database/schema/current-tenant.js';
@@ -13,6 +13,8 @@ export interface StoredDataKey {
   readonly wrapped: { readonly wrappingKeyId: string; readonly bytes: Uint8Array } | null;
   readonly escrow: EscrowCopy | null;
   readonly destroyedAt: Date | null;
+  /** Set when an operator marked the key as one nothing can open. */
+  readonly lostAt: Date | null;
 }
 
 export interface NewDataKey {
@@ -59,7 +61,10 @@ export interface PersonDataKeyStore {
     wrappingKeyId: string,
     limit: number,
   ): Promise<readonly string[]>;
-  /** Replaces the wrapped bytes of a live key. Returns false when the key is destroyed or unknown. */
+  /**
+   * Replaces the wrapped bytes of a live key and clears its lost mark, since new bytes open.
+   * Returns false when the key is destroyed or unknown.
+   */
   updateWrapped(
     tx: TenantTransaction,
     keyId: string,
@@ -73,7 +78,14 @@ export interface PersonDataKeyStore {
     after: string | null,
     limit: number,
   ): Promise<readonly string[]>;
-  /** One live key for each wrapping key in use: what a check of the key store has to open. */
+  /** Marks a live key as lost. False when it is destroyed, unknown or already marked. */
+  markLost(tx: TenantTransaction, keyId: string, reason: string): Promise<boolean>;
+  /** How many live keys are marked as lost. */
+  countLost(tx: TenantTransaction): Promise<number>;
+  /**
+   * Up to {@link SAMPLES_PER_WRAPPING_KEY} live keys, not marked lost, for each wrapping key in
+   * use: what a check of the key store has to open.
+   */
   sampleByWrappingKey(tx: TenantTransaction): Promise<readonly StoredDataKey[]>;
   /**
    * Tombstones every version of the person in one step: every live key is destroyed, a person with
@@ -82,6 +94,9 @@ export interface PersonDataKeyStore {
    */
   destroy(tx: TenantTransaction, subjectId: string): Promise<DestroyResult>;
 }
+
+/** One damaged row must not read as a lost wrapping key, so a check has more than one to try. */
+export const SAMPLES_PER_WRAPPING_KEY = 5;
 
 type Row = typeof personDataKey.$inferSelect;
 
@@ -100,6 +115,7 @@ function toStored(row: Row): StoredDataKey {
         ? { escrowKeyId: row.escrowKeyId, bytes: row.escrowWrappedKey }
         : null,
     destroyedAt: row.destroyedAt,
+    lostAt: row.lostAt,
   };
 }
 
@@ -197,7 +213,12 @@ export class DrizzlePersonDataKeyStore implements PersonDataKeyStore {
   ): Promise<boolean> {
     const updated = await tx
       .update(personDataKey)
-      .set({ wrappedKey: wrapped.bytes, wrappingKeyId: wrapped.wrappingKeyId })
+      .set({
+        wrappedKey: wrapped.bytes,
+        wrappingKeyId: wrapped.wrappingKeyId,
+        lostAt: null,
+        lostReason: null,
+      })
       .where(and(eq(personDataKey.keyId, keyId), isNull(personDataKey.destroyedAt)))
       .returning({ keyId: personDataKey.keyId });
     return updated.length > 0;
@@ -231,12 +252,41 @@ export class DrizzlePersonDataKeyStore implements PersonDataKeyStore {
     return rows.map((row) => row.subjectId);
   }
 
+  async markLost(tx: TenantTransaction, keyId: string, reason: string): Promise<boolean> {
+    const marked = await tx
+      .update(personDataKey)
+      .set({ lostAt: sql`now()`, lostReason: reason })
+      .where(
+        and(
+          eq(personDataKey.keyId, keyId),
+          isNull(personDataKey.destroyedAt),
+          isNull(personDataKey.lostAt),
+        ),
+      )
+      .returning({ keyId: personDataKey.keyId });
+    return marked.length > 0;
+  }
+
+  async countLost(tx: TenantTransaction): Promise<number> {
+    return tx.$count(
+      personDataKey,
+      and(isNull(personDataKey.destroyedAt), isNotNull(personDataKey.lostAt)),
+    );
+  }
+
   async sampleByWrappingKey(tx: TenantTransaction): Promise<readonly StoredDataKey[]> {
     const rows = await tx
-      .selectDistinctOn([personDataKey.wrappingKeyId])
+      .select()
       .from(personDataKey)
-      .where(isNull(personDataKey.destroyedAt))
-      .orderBy(asc(personDataKey.wrappingKeyId), asc(personDataKey.keyId));
+      .where(
+        sql`${personDataKey.keyId} in (
+          select ranked.key_id from (
+            select key_id, row_number() over (partition by wrapping_key_id order by key_id) as n
+              from person_data_key
+             where destroyed_at is null and lost_at is null
+          ) as ranked
+          where ranked.n <= ${SAMPLES_PER_WRAPPING_KEY})`,
+      );
     return rows.map(toStored);
   }
 
@@ -248,7 +298,7 @@ export class DrizzlePersonDataKeyStore implements PersonDataKeyStore {
     const rows = await tx
       .selectDistinct({ subjectId: personDataKey.subjectId })
       .from(personDataKey)
-      .where(eq(personDataKey.wrappingKeyId, wrappingKeyId))
+      .where(and(eq(personDataKey.wrappingKeyId, wrappingKeyId), isNull(personDataKey.lostAt)))
       .orderBy(asc(personDataKey.subjectId))
       .limit(limit);
     return rows.map((row) => row.subjectId);
@@ -276,6 +326,8 @@ export class DrizzlePersonDataKeyStore implements PersonDataKeyStore {
         wrappingKeyId: null,
         escrowKeyId: null,
         escrowWrappedKey: null,
+        lostAt: null,
+        lostReason: null,
         destroyedAt: sql`now()`,
       })
       .where(and(eq(personDataKey.subjectId, subjectId), isNull(personDataKey.destroyedAt)))

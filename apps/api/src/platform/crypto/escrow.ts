@@ -169,20 +169,24 @@ export class EscrowPrivateKey {
   }
 }
 
-/** Read once at start-up, so a wrong path or file stops the process instead of the first write. */
+/**
+ * Read once at start-up, so a wrong path or file stops the process instead of the first write. The
+ * error names the variable, never the path, so it is thrown outside the `catch`: the original
+ * error's message and `path` hold the value.
+ */
 export function loadEscrowSealer(file: string | null): EscrowSealer | null {
   if (file === null) return null;
-  let content: string;
+  let code: string;
   try {
-    content = readFileSync(file, 'utf8');
+    return EscrowSealer.parse(readFileSync(file, 'utf8'));
   } catch (error) {
-    throw new CryptoError(
-      CRYPTO_ERROR_REASONS.escrowKeyInvalid,
-      `The escrow key file cannot be read: ${file}`,
-      { cause: error },
-    );
+    if (error instanceof CryptoError) throw error;
+    code = (error as NodeJS.ErrnoException).code ?? 'unknown';
   }
-  return EscrowSealer.parse(content);
+  throw new CryptoError(
+    CRYPTO_ERROR_REASONS.escrowKeyInvalid,
+    `CRYPTO_ESCROW_KEY_FILE: the escrow key file cannot be read (${code})`,
+  );
 }
 
 /** For the key ceremony, on a machine without a network. */

@@ -67,3 +67,12 @@ GRANT EXECUTE ON FUNCTION "installation_tenant_id"() TO "pm_app";--> statement-b
 GRANT CREATE ON SCHEMA public TO "pm_installation_definer";--> statement-breakpoint
 ALTER FUNCTION "installation_tenant_id"() OWNER TO "pm_installation_definer";--> statement-breakpoint
 REVOKE CREATE ON SCHEMA public FROM "pm_installation_definer";
+--> statement-breakpoint
+-- A key nothing can open, marked by an operator. The wrapped bytes stay for a later recovery.
+-- Rollback: drop the constraint and the two columns.
+ALTER TABLE "person_data_key" ADD COLUMN "lost_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "person_data_key" ADD COLUMN "lost_reason" text;--> statement-breakpoint
+ALTER TABLE "person_data_key" ADD CONSTRAINT "person_data_key_lost" CHECK (("person_data_key"."lost_at" is null) = ("person_data_key"."lost_reason" is null)
+  and ("person_data_key"."destroyed_at" is null or "person_data_key"."lost_at" is null)
+  and char_length("person_data_key"."lost_reason") between 1 and 500);--> statement-breakpoint
+GRANT UPDATE ("lost_at", "lost_reason") ON "person_data_key" TO "pm_app";

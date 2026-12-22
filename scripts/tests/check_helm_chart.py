@@ -224,6 +224,11 @@ class KeyStore(unittest.TestCase):
             claim["metadata"]["annotations"]["helm.sh/resource-policy"], "keep"
         )
 
+    def test_the_guard_cannot_be_switched_off(self) -> None:
+        result = render({"keyStore": {"guard": {"enabled": False}}}, check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("keyStore.guard.enabled=false is refused", result.stderr)
+
     def test_the_guard_needs_someone_to_tell(self) -> None:
         result = render({"keyStore": {"guard": {"recipients": []}}}, check=False)
         self.assertNotEqual(result.returncode, 0)
@@ -635,7 +640,9 @@ class Rendered(unittest.TestCase):
             component = obj["metadata"]["labels"]["app.kubernetes.io/component"]
             container = obj["spec"]["template"]["spec"]["containers"][0]
             if component == "key-guard":  # No listener: its loop's heartbeat file.
-                self.assertIn("heartbeat", container["livenessProbe"]["exec"]["command"][2])
+                for probe in ("livenessProbe", "readinessProbe"):
+                    self.assertIn("heartbeat", container[probe]["exec"]["command"][2])
+                self.assertGreater(obj["spec"]["minReadySeconds"], 0)
                 continue
             live, ready = expected[component]
             self.assertEqual(container["livenessProbe"]["httpGet"]["path"], live)

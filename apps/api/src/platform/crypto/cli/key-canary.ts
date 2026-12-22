@@ -26,6 +26,9 @@ runKeyCli('key-canary', usage, tenant, async (cli) => {
   if (verb !== 'check') {
     throw new Error(`Usage: ${usage}`);
   }
-  const wrappingKeys = await proveKeys(cli.holders, cli.keys, cli.canary);
-  cli.logger.info({ wrappingKeys }, 'The key canary opens, and a key under every wrapping key');
+  const { wrappingKeys, lost } = await proveKeys(cli.holders, cli.keys, cli.canary);
+  cli.logger.info(
+    { wrappingKeys, lost },
+    'The key canary opens, and a key under every wrapping key',
+  );
 });

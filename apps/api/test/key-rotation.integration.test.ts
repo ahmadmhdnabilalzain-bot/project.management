@@ -9,13 +9,13 @@ import { DataKeyService } from '../src/modules/auth-session/services/data-key.se
 import { createKeyStore, type KeyStore } from '../src/platform/crypto/key-store/key-store.js';
 import { keyHolders } from '../src/platform/crypto/key-holders.js';
 import { DrizzlePersonDataKeyStore } from '../src/platform/crypto/person-data-key-store.js';
-import { PersonDataKeys } from '../src/platform/crypto/person-data-keys.js';
 import { rewrapPersonKeys } from '../src/platform/crypto/rewrap-person-keys.js';
 import { TransitKeyPort } from '../src/platform/crypto/transit-key-port.js';
 import { Database } from '../src/platform/database/database.js';
 import { type PostgresFixture, startPostgres } from './support/infrastructure.js';
 import { HOLDER_A, insertHolder } from './support/key-holder-fixture.js';
 import { type OpenBaoFixture, startOpenBao } from './support/openbao.js';
+import { PersonKeyUpkeep } from '../src/platform/crypto/person-key-upkeep.js';
 
 /** Rotation of both master keys against the real store and database, with an erasure in between. */
 
@@ -79,7 +79,7 @@ const auditActions = async (): Promise<string[]> => {
 describe('master key rotation', () => {
   it('re-wraps person keys, and an erased person stays erased', async () => {
     const client = clientOf('personData');
-    const keys = new PersonDataKeys(
+    const keys = new PersonKeyUpkeep(
       new TransitKeyPort(client),
       new DrizzlePersonDataKeyStore(),
       quiet,

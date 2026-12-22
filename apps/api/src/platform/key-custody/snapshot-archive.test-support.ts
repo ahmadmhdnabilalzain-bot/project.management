@@ -1,5 +1,5 @@
 /** Builds archives of the shape the store sends, for tests that have no store. */
-import { gzipSync } from 'node:zlib';
+import { gunzipSync, gzipSync } from 'node:zlib';
 
 const BLOCK = 512;
 
@@ -24,3 +24,12 @@ export const snapshotArchive = (state: Buffer = Buffer.from('state')): Buffer =>
     SHA256SUMS: 'sums',
     'SHA256SUMS.sealed': 'seal',
   });
+
+/**
+ * A whole gzip stream around a tar that stops `bytes` into what follows the seal: the seal is
+ * there, and the entry after it is not all there.
+ */
+export function cutAfterSeal(bytes: number): Buffer {
+  const whole = gunzipSync(tarGzip({ 'SHA256SUMS.sealed': 'seal', 'state.bin': 'x'.repeat(4096) }));
+  return gzipSync(whole.subarray(0, 2 * BLOCK + bytes));
+}

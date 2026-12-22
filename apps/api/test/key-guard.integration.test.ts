@@ -22,24 +22,29 @@ afterAll(async () => {
 });
 
 describe('the key guard against the store', () => {
-  it('sees it sealed without a token, and takes a snapshot once it is open', async () => {
-    const ca = await readFile(certificates.caFile, 'utf8');
-    const { shares, rootToken } = await node.initialise();
-    root = rootToken;
-    const settings = { url: node.url, ca, tokenFile: path.join(certificates.directory, 'none') };
-    await expect(new HttpGuardedStore(settings).state()).resolves.toBe('sealed');
+  // Starts its own store node: about 11 s alone, more on a loaded runner.
+  it(
+    'sees it sealed without a token, and takes a snapshot once it is open',
+    { timeout: 90_000 },
+    async () => {
+      const ca = await readFile(certificates.caFile, 'utf8');
+      const { shares, rootToken } = await node.initialise();
+      root = rootToken;
+      const settings = { url: node.url, ca, tokenFile: path.join(certificates.directory, 'none') };
+      await expect(new HttpGuardedStore(settings).state()).resolves.toBe('sealed');
 
-    await node.unseal(shares);
-    await node.provision(rootToken);
-    const tokenFile = await node.tokenFile(rootToken, 'pm-backup', 'guard-token');
-    const store = new HttpGuardedStore({ ...settings, tokenFile });
-    await expect(store.state()).resolves.toBe('unsealed');
+      await node.unseal(shares);
+      await node.provision(rootToken);
+      const tokenFile = await node.tokenFile(rootToken, 'pm-backup', 'guard-token');
+      const store = new HttpGuardedStore({ ...settings, tokenFile });
+      await expect(store.state()).resolves.toBe('unsealed');
 
-    const directory = new SnapshotDirectory(certificates.directory);
-    const file = await directory.add(new Date(), (target) => store.snapshot(target));
-    expect(gunzipSync(await readFile(file)).length).toBeGreaterThan(1000);
-    await expect(directory.newest()).resolves.not.toBeNull();
-  });
+      const directory = new SnapshotDirectory(certificates.directory);
+      const file = await directory.add(new Date(), (target) => store.snapshot(target));
+      expect(gunzipSync(await readFile(file)).length).toBeGreaterThan(1000);
+      await expect(directory.newest()).resolves.not.toBeNull();
+    },
+  );
 
   it('is refused a snapshot with another policy, and says why in its code', async () => {
     const ca = await readFile(certificates.caFile, 'utf8');

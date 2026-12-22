@@ -1,5 +1,5 @@
 import type { KeyHolders } from './key-holders.js';
-import type { PersonDataKeys } from './person-data-keys.js';
+import type { PersonKeyUpkeep } from './person-key-upkeep.js';
 import { wrappingKeyIdOf } from './transit-key-port.js';
 
 /** People handled per transaction: small, so locks are short and a failure loses little. */
@@ -12,7 +12,7 @@ const BATCH = 20;
  */
 export async function rewrapPersonKeys(
   holders: KeyHolders,
-  keys: Pick<PersonDataKeys, 'subjectsWrappedBy' | 'rewrap'>,
+  keys: Pick<PersonKeyUpkeep, 'subjectsWrappedBy' | 'rewrap'>,
   latestVersion: number,
 ): Promise<number> {
   let moved = 0;
@@ -26,7 +26,7 @@ export async function rewrapPersonKeys(
 
 async function rewrapHolderVersion(
   holders: KeyHolders,
-  keys: Pick<PersonDataKeys, 'subjectsWrappedBy' | 'rewrap'>,
+  keys: Pick<PersonKeyUpkeep, 'subjectsWrappedBy' | 'rewrap'>,
   holder: string,
   wrappingKeyId: string,
 ): Promise<number> {
@@ -60,7 +60,7 @@ async function rewrapHolderVersion(
  */
 export async function addEscrowCopies(
   holders: KeyHolders,
-  keys: Pick<PersonDataKeys, 'subjects' | 'addEscrowCopies'>,
+  keys: Pick<PersonKeyUpkeep, 'subjects' | 'addEscrowCopies'>,
 ): Promise<number> {
   let written = 0;
   for (const holder of await holders.list()) {

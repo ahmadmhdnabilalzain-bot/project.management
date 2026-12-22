@@ -13,8 +13,16 @@ export interface GuardedStore {
   snapshot(file: string): Promise<void>;
 }
 
-const TIMEOUT_MS = 30_000;
+/** No answer, or no byte, for this long ends a request. */
+const IDLE_TIMEOUT_MS = 30_000;
+/** The whole of one request, a snapshot download included: far above a slow disk, below a day. */
+const TOTAL_TIMEOUT_MS = 30 * 60_000;
 const OK = 200;
+
+export interface StoreTimeouts {
+  readonly idleMs: number;
+  readonly totalMs: number;
+}
 
 export class HttpGuardedStore implements GuardedStore {
   constructor(
@@ -22,6 +30,10 @@ export class HttpGuardedStore implements GuardedStore {
       readonly url: string;
       readonly ca: string;
       readonly tokenFile: string;
+    },
+    private readonly timeouts: StoreTimeouts = {
+      idleMs: IDLE_TIMEOUT_MS,
+      totalMs: TOTAL_TIMEOUT_MS,
     },
   ) {}
 
@@ -68,11 +80,19 @@ export class HttpGuardedStore implements GuardedStore {
           method,
           ca: this.settings.ca,
           rejectUnauthorized: true,
-          signal: AbortSignal.timeout(TIMEOUT_MS),
+          signal: AbortSignal.timeout(this.timeouts.totalMs),
           headers: token === null ? {} : { 'x-vault-token': token },
         },
         resolve,
       );
+      // Restarts with every byte, so a large snapshot that keeps coming is not cut off.
+      sent.setTimeout(this.timeouts.idleMs, () => {
+        sent.destroy(
+          Object.assign(new Error('The key store stopped answering.'), {
+            code: 'KEY_STORE_TIMEOUT',
+          }),
+        );
+      });
       sent.on('error', reject);
       sent.end();
     });

@@ -11,6 +11,7 @@ export const KEY_AUDIT_ACTIONS = {
   recoveryStarted: 'keys.escrow_recovery_started',
   recoveryFinished: 'keys.escrow_recovery_finished',
   canaryPlanted: 'keys.canary_planted',
+  keyMarkedLost: 'keys.person_data_key_lost',
   sessionKeyRotated: 'keys.session_key_rotated',
 } as const;
 

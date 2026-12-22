@@ -6,7 +6,7 @@ import {
 import { CRYPTO_ERROR_REASONS } from './crypto.errors.js';
 import { DevelopmentKeyPort } from './development-key-port.js';
 import { EscrowPrivateKey, EscrowSealer, generateEscrowKeys } from './escrow.js';
-import { PersonDataKeys } from './person-data-keys.js';
+import { PersonKeyUpkeep } from './person-key-upkeep.js';
 
 const PERSON = '11111111-1111-4111-8111-111111111111';
 const tx = transactionForTenant('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
@@ -23,7 +23,7 @@ beforeAll(() => {
 });
 
 const keysOn = (port: DevelopmentKeyPort, store: InMemoryPersonDataKeyStore, withEscrow = true) =>
-  new PersonDataKeys(port, store, logger, { escrow: withEscrow ? escrow : null });
+  new PersonKeyUpkeep(port, store, logger, { escrow: withEscrow ? escrow : null });
 
 /** Flips one bit of the stored copy of a key, leaving the escrow key id as it was. */
 function damage(store: InMemoryPersonDataKeyStore, keyId: string): void {
@@ -63,6 +63,8 @@ describe('escrow copies of person data keys', () => {
     });
     await expect(after.recover(tx, PERSON, privateKey)).resolves.toEqual({
       recovered: 2,
+      alreadyOpen: 0,
+      lost: 0,
       left: [],
     });
     await expect(after.byKeyId(tx, before.keyId, PERSON)).resolves.toEqual(before);
@@ -77,6 +79,8 @@ describe('escrow copies of person data keys', () => {
 
     await expect(keysOn(replacement, store).recover(tx, PERSON, privateKey)).resolves.toEqual({
       recovered: 1,
+      alreadyOpen: 0,
+      lost: 0,
       left: [none.keyId, damaged.keyId],
     });
     await expect(
@@ -111,6 +115,8 @@ describe('escrow copies of person data keys', () => {
     await expect(keys.addEscrowCopies(tx, PERSON)).resolves.toBe(1);
     await expect(keysOn(replacement, store).recover(tx, PERSON, privateKey)).resolves.toEqual({
       recovered: 1,
+      alreadyOpen: 0,
+      lost: 0,
       left: [],
     });
   });

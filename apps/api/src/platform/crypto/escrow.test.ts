@@ -1,3 +1,4 @@
+import { inspect } from 'node:util';
 import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { CRYPTO_ERROR_REASONS } from './crypto.errors.js';
@@ -90,3 +91,21 @@ function pemOf(modulusLength: number, half: 'public' | 'private'): string {
   });
   return half === 'public' ? pair.publicKey : pair.privateKey;
 }
+
+describe('the error for an unreadable escrow key file', () => {
+  it('names the setting and never the path, in the message or a cause', () => {
+    const file = '/no/such/directory/operator-name.key';
+    let failure: unknown;
+    try {
+      loadEscrowSealer(file);
+    } catch (error) {
+      failure = error;
+    }
+
+    expect(failure).toMatchObject({
+      message: 'CRYPTO_ESCROW_KEY_FILE: the escrow key file cannot be read (ENOENT)',
+    });
+    expect(failure).not.toHaveProperty('cause');
+    expect(inspect(failure, { depth: null })).not.toContain('operator-name');
+  });
+});

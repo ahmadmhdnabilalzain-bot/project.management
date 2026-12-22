@@ -102,7 +102,8 @@ const personKey = () => {
 };
 
 describe('escrow and canary', () => {
-  it('brings person data keys back after the master key is lost', async () => {
+  // Containers, four node processes and RSA-4096 work: about 16 s alone, more on a loaded runner.
+  it('brings person data keys back after the master key is lost', { timeout: 90_000 }, async () => {
     // A key from before the ceremony: it has no escrow copy yet.
     const before = await personKey();
 
@@ -140,5 +141,16 @@ describe('escrow and canary', () => {
       'keys.escrow_recovery_started',
       'keys.escrow_recovery_finished',
     ]);
+
+    // What an operator may type afterwards, against a store that now works.
+    const again = await recover(`${await share(1)}${await share(2)}${await share(3)}`);
+    expect(again.code).toBe(2);
+    const { rows: keys } = await postgres.adminPool.query<{ key_id: string }>(
+      'select key_id from person_data_key where subject_id = $1',
+      [PERSON],
+    );
+    await expect(
+      command('mark-key-lost', [TENANT, keys[0]?.key_id ?? '', 'not really']),
+    ).rejects.toMatchObject({ code: 2 });
   });
 });

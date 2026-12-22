@@ -25,6 +25,7 @@ const bytea = customType<{ data: Uint8Array; driverData: Buffer }>({
 /** A wrapped 32-byte key is 60 bytes under the development adapter; a KMS blob is larger. Both fit. */
 export const WRAPPED_KEY_MIN_BYTES = 16;
 export const WRAPPED_KEY_MAX_BYTES = 512;
+export const LOST_REASON_MAX = 500;
 
 /**
  * Data keys per person record, stored wrapped by the key port (D-07 envelope encryption). A person
@@ -81,6 +82,13 @@ export const personDataKey = pgTable(
      */
     escrowKeyId: text('escrow_key_id'),
     escrowWrappedKey: bytea('escrow_wrapped_key'),
+    /**
+     * Set by an operator for a key nothing can open (a damaged row, a missing escrow copy). The
+     * wrapped bytes stay, so that a copy found later still recovers it. Not an erasure: reads
+     * answer `DATA_KEY_LOST`, never `DATA_KEY_DESTROYED`.
+     */
+    lostAt: timestamp('lost_at', { withTimezone: true }),
+    lostReason: text('lost_reason'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     destroyedAt: timestamp('destroyed_at', { withTimezone: true }),
   },
@@ -108,6 +116,12 @@ export const personDataKey = pgTable(
       'person_data_key_escrow',
       sql`(${table.escrowWrappedKey} is null) = (${table.escrowKeyId} is null)
         and (${table.destroyedAt} is null or ${table.escrowWrappedKey} is null)`,
+    ),
+    check(
+      'person_data_key_lost',
+      sql`(${table.lostAt} is null) = (${table.lostReason} is null)
+        and (${table.destroyedAt} is null or ${table.lostAt} is null)
+        and char_length(${table.lostReason}) between 1 and ${sql.raw(String(LOST_REASON_MAX))}`,
     ),
     pgPolicy('tenant_isolation', {
       for: 'all',

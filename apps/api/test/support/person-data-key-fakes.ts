@@ -46,6 +46,7 @@ export class InMemoryPersonDataKeyStore implements PersonDataKeyStore {
       wrapped: { wrappingKeyId: key.wrappingKeyId, bytes: key.wrappedBytes },
       escrow: key.escrow,
       destroyedAt: null,
+      lostAt: null,
     });
     return Promise.resolve(true);
   }
@@ -80,7 +81,7 @@ export class InMemoryPersonDataKeyStore implements PersonDataKeyStore {
     if (row === undefined) {
       return Promise.resolve(false);
     }
-    this.rows[index] = { ...row, wrapped };
+    this.rows[index] = { ...row, wrapped, lostAt: null };
     return Promise.resolve(true);
   }
 
@@ -106,11 +107,26 @@ export class InMemoryPersonDataKeyStore implements PersonDataKeyStore {
     return Promise.resolve([...new Set(subjects)].sort().slice(0, limit));
   }
 
-  sampleByWrappingKey(_tx: TenantTransaction): Promise<readonly StoredDataKey[]> {
-    const samples = new Map(
-      this.rows.flatMap((row) => (row.wrapped ? [[row.wrapped.wrappingKeyId, row]] : [])),
+  markLost(_tx: TenantTransaction, keyId: string, _reason: string): Promise<boolean> {
+    const index = this.rows.findIndex(
+      (row) => row.keyId === keyId && row.destroyedAt === null && row.lostAt === null,
     );
-    return Promise.resolve([...samples.values()]);
+    const row = this.rows[index];
+    if (row === undefined) {
+      return Promise.resolve(false);
+    }
+    this.rows[index] = { ...row, lostAt: new Date(0) };
+    return Promise.resolve(true);
+  }
+
+  countLost(_tx: TenantTransaction): Promise<number> {
+    return Promise.resolve(
+      this.rows.filter((row) => row.destroyedAt === null && row.lostAt !== null).length,
+    );
+  }
+
+  sampleByWrappingKey(_tx: TenantTransaction): Promise<readonly StoredDataKey[]> {
+    return Promise.resolve(this.rows.filter((row) => row.wrapped !== null && row.lostAt === null));
   }
 
   listSubjectsWrappedBy(
@@ -119,7 +135,7 @@ export class InMemoryPersonDataKeyStore implements PersonDataKeyStore {
     limit: number,
   ): Promise<readonly string[]> {
     const subjects = this.rows
-      .filter((row) => row.wrapped?.wrappingKeyId === wrappingKeyId)
+      .filter((row) => row.wrapped?.wrappingKeyId === wrappingKeyId && row.lostAt === null)
       .map((row) => row.subjectId);
     return Promise.resolve([...new Set(subjects)].sort().slice(0, limit));
   }
@@ -136,6 +152,7 @@ export class InMemoryPersonDataKeyStore implements PersonDataKeyStore {
         wrapped: null,
         escrow: null,
         destroyedAt: new Date(0),
+        lostAt: null,
       });
     }
     const keyIds: string[] = [];
@@ -144,7 +161,7 @@ export class InMemoryPersonDataKeyStore implements PersonDataKeyStore {
         return row;
       }
       keyIds.push(row.keyId);
-      return { ...row, wrapped: null, escrow: null, destroyedAt: new Date(0) };
+      return { ...row, wrapped: null, escrow: null, destroyedAt: new Date(0), lostAt: null };
     });
     if (keyIds.length > 0) {
       return Promise.resolve({ outcome: 'destroyed', keyIds });

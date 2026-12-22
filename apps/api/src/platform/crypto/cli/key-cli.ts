@@ -14,7 +14,7 @@ import { createKeyPort } from '../key-port.factory.js';
 import { createKeyStore } from '../key-store/key-store.js';
 import type { TransitClient } from '../key-store/transit-client.js';
 import { DrizzlePersonDataKeyStore } from '../person-data-key-store.js';
-import { PersonDataKeys } from '../person-data-keys.js';
+import { PersonKeyUpkeep } from '../person-key-upkeep.js';
 
 /** What every key command needs: the runtime role, the key store and one tenant. */
 export interface KeyCli {
@@ -22,7 +22,7 @@ export interface KeyCli {
   readonly config: AppConfig;
   readonly tenantId: string;
   readonly client: TransitClient;
-  readonly keys: PersonDataKeys;
+  readonly keys: PersonKeyUpkeep;
   readonly canary: KeyCanary;
   readonly audit: AuditWriter;
   readonly inTenant: <Result>(run: (tx: TenantTransaction) => Promise<Result>) => Promise<Result>;
@@ -57,7 +57,7 @@ export function runKeyCli(
       config.database.statementTimeoutMs,
     );
     try {
-      const keys = new PersonDataKeys(
+      const keys = new PersonKeyUpkeep(
         createKeyPort(config, { sessions: null, personData: client }),
         new DrizzlePersonDataKeyStore(),
         logger,

@@ -1,4 +1,6 @@
-{{- if .Values.keyStore.guard.enabled }}
+{{- if not .Values.keyStore.guard.enabled }}
+{{- fail "keyStore.guard.enabled=false is refused: this chart installs a production profile, and no installation holds real data without key store backups and alerts" }}
+{{- end }}
 {{- $guard := .Values.keyStore.guard }}
 # Scheduled backup of the key store, and the alerts to the people who hold unseal shares
 # (infra/key-store/README.md). One replica: it is the only writer of its volume.
@@ -32,6 +34,8 @@ metadata:
     app.kubernetes.io/component: key-guard
 spec:
   replicas: 1
+  # A pod that dies soon after its first round never counts as available.
+  minReadySeconds: 180
   revisionHistoryLimit: 5
   strategy:
     type: Recreate
@@ -94,7 +98,15 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.smtp.authSecretRef.name }}
                   key: {{ .Values.smtp.authSecretRef.passwordKey }}
-          # The loop writes this file after every round.
+          # The loop removes this file when it starts and writes it after every round.
+          readinessProbe:
+            exec:
+              command:
+                - node
+                - -e
+                - process.exit(Date.now()-require('node:fs').statSync('/backups/heartbeat').mtimeMs<600000?0:1)
+            periodSeconds: 30
+            timeoutSeconds: 10
           livenessProbe:
             exec:
               command:
@@ -175,5 +187,4 @@ spec:
         - port: {{ include "pm.urlPort" (include "pm.keyStoreUrl" .) }}
           protocol: TCP
         {{- end }}
-{{- end }}
 {{- end }}

@@ -7,13 +7,13 @@ import { ColumnEncryption } from '../src/platform/crypto/column-encryption.js';
 import { CRYPTO_ERROR_REASONS } from '../src/platform/crypto/crypto.errors.js';
 import { DevelopmentKeyPort } from '../src/platform/crypto/development-key-port.js';
 import { DrizzlePersonDataKeyStore } from '../src/platform/crypto/person-data-key-store.js';
-import { PersonDataKeys } from '../src/platform/crypto/person-data-keys.js';
 import type { Database } from '../src/platform/database/database.js';
 import { findRlsViolations, REVIEWED_RLS_OPTIONS } from './support/rls-fitness.js';
 import { type MigratedPostgres, startMigratedPostgres } from './support/migrated-postgres.js';
 import { failureMessage } from './support/tenancy-database.js';
 
 import { HOLDER_A, HOLDER_B, insertHolder } from './support/key-holder-fixture.js';
+import { PersonKeyUpkeep } from '../src/platform/crypto/person-key-upkeep.js';
 const TENANT_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const TENANT_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const SCOPE_A = { tenantId: TENANT_A, partyOrgId: HOLDER_A };
@@ -30,7 +30,7 @@ const BINDING = {
 
 let postgres: MigratedPostgres;
 let database: Database;
-let keys: PersonDataKeys;
+let keys: PersonKeyUpkeep;
 let encryption: ColumnEncryption;
 
 const quiet = { info: vi.fn(), debug: vi.fn(), error: vi.fn() };
@@ -51,7 +51,7 @@ beforeAll(async () => {
   await insertHolder(postgres.adminPool, TENANT_A, HOLDER_A);
   await insertHolder(postgres.adminPool, TENANT_B, HOLDER_B);
   database = postgres.createAppDatabase(8);
-  keys = new PersonDataKeys(
+  keys = new PersonKeyUpkeep(
     new DevelopmentKeyPort(new Uint8Array(32).fill(5)),
     new DrizzlePersonDataKeyStore(),
     quiet,
@@ -298,7 +298,7 @@ describe('person data keys on Postgres', () => {
       const first = await database.withScope(SCOPE_A, (tx) => keys.forSubject(tx, PERSON_1));
       const port = new DevelopmentKeyPort(new Uint8Array(32).fill(5));
       vi.spyOn(port, 'wrapDataKey').mockRejectedValue(new Error('key service is down'));
-      const failing = new PersonDataKeys(port, new DrizzlePersonDataKeyStore(), quiet);
+      const failing = new PersonKeyUpkeep(port, new DrizzlePersonDataKeyStore(), quiet);
 
       await database.withScope(SCOPE_A, async (tx) => {
         await expect(failing.rotate(tx, PERSON_1)).rejects.toThrow('key service is down');
@@ -337,7 +337,7 @@ describe('person data keys on Postgres', () => {
         await keys.forSubject(tx, PERSON_2);
       });
       const oldRoot = new DevelopmentKeyPort(OLD_ROOT).wrappingKeyId;
-      const rotated = new PersonDataKeys(
+      const rotated = new PersonKeyUpkeep(
         new DevelopmentKeyPort(NEW_ROOT, [OLD_ROOT]),
         new DrizzlePersonDataKeyStore(),
         quiet,

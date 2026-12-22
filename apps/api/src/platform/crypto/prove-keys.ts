@@ -1,29 +1,44 @@
+import { CryptoError } from './crypto.errors.js';
 import { CANARY_HOLDER, type KeyCanary } from './key-canary.js';
 import type { KeyHolders } from './key-holders.js';
-import type { PersonDataKeys } from './person-data-keys.js';
+import type { PersonKeyUpkeep, WrappingKeyProof } from './person-key-upkeep.js';
+
+type Proving = Pick<PersonKeyUpkeep, 'proveWrappingKeys' | 'lostCount'>;
+
+export interface KeysProven {
+  readonly wrappingKeys: number;
+  /** Keys marked lost, which the proof skips. */
+  readonly lost: number;
+}
 
 /**
  * Proves that the key store in front of the database is the right one (ADR-0019 D5.2): the canary
- * opens, and so does one key under every wrapping key in use, since a store can hold the latest
- * master key version and have lost an earlier one. Returns how many wrapping keys were proven.
+ * opens, and so does a key under every wrapping key in use, since a store can hold the latest
+ * master key version and have lost an earlier one.
  */
 export async function proveKeys(
   holders: KeyHolders,
-  keys: Pick<PersonDataKeys, 'proveWrappingKeys'>,
+  keys: Proving,
   canary: Pick<KeyCanary, 'check'>,
-): Promise<number> {
+): Promise<KeysProven> {
   await holders.run(CANARY_HOLDER, (tx) => canary.check(tx));
   return proveHeldKeys(holders, keys);
 }
 
 /** The proof over the keys that exist, which also stands when no canary is planted. */
-export async function proveHeldKeys(
-  holders: KeyHolders,
-  keys: Pick<PersonDataKeys, 'proveWrappingKeys'>,
-): Promise<number> {
-  const proven = new Set<string>();
+export async function proveHeldKeys(holders: KeyHolders, keys: Proving): Promise<KeysProven> {
+  const proof: WrappingKeyProof = { proven: new Set(), failed: new Map() };
+  let lost = 0;
   for (const holder of await holders.list()) {
-    await holders.run(holder, (tx) => keys.proveWrappingKeys(tx, proven));
+    lost += await holders.run(holder, async (tx) => {
+      await keys.proveWrappingKeys(tx, proof);
+      return keys.lostCount(tx);
+    });
   }
-  return proven.size;
+  const [failed] = proof.failed;
+  if (failed !== undefined) {
+    const [id, reason] = failed;
+    throw new CryptoError(reason, `The keys under ${id} do not open (${reason}).`);
+  }
+  return { wrappingKeys: proof.proven.size, lost };
 }

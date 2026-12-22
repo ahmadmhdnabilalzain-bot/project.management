@@ -168,7 +168,8 @@ keyStore:
     key: escrow.key
   guard:
     # -- Daily backup of the store, and mail to the share holders when it is sealed or the
-    # last backup is older than 26 hours. No installation holds real data without it.
+    # last backup is older than 26 hours. No installation holds real data without it, so the chart
+    # refuses false.
     enabled: true
     # -- E-mail addresses of the people who hold unseal shares. REQUIRED.
     recipients: []
