@@ -40,7 +40,7 @@ const stale = (currentRowVersion?: number): NumberingError =>
   new NumberingError(
     NUMBERING_ERROR_REASONS.staleVersion,
     'The number pattern changed since you read it. Read it again and repeat.',
-    currentRowVersion === undefined ? undefined : { params: { currentRowVersion } },
+    currentRowVersion === undefined ? undefined : { clientParams: { currentRowVersion } },
   );
 
 function assertSupplied(series: string, parts: readonly PatternPart[]): void {

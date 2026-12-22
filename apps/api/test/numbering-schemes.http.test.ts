@@ -119,6 +119,21 @@ describe('number pattern HTTP API', () => {
     expect(codeOf(response)).toBe(code);
   });
 
+  it.each([
+    ['the reason', 'M-{SEQ:4}', 'agreed for AED 5,000,000'],
+    ['the pattern', 'AED-5000000-{SEQ:4}', 'project numbering procedure'],
+  ])('refuses money written in %s', async (_field, pattern, reason) => {
+    const response = await app.inject({
+      method: 'PUT',
+      url: `${BASE}/MEMO`,
+      payload: { pattern, reason },
+      headers: { 'if-match': '"0"' },
+    });
+
+    expect(response.statusCode).toBe(422);
+    expect(codeOf(response)).toBe('MONEY_IN_TEXT');
+  });
+
   it('tells a stale editor the current version', async () => {
     await put('PIN', 'P-{SEQ:4}', '"0"');
     const stale = await put('PIN', 'N-{SEQ:4}', '"0"');

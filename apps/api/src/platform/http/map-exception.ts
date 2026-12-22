@@ -27,11 +27,6 @@ const TITLES: Readonly<Record<ProblemCode, string>> = {
   [PROBLEM_CODES.idempotencyKeyInvalid]: 'Idempotency Key Invalid',
   [PROBLEM_CODES.referenceInvalid]: 'Reference Invalid',
   [PROBLEM_CODES.projectCodeMissing]: 'Project Code Missing',
-  [PROBLEM_CODES.numberingPatternInvalid]: 'Numbering Pattern Invalid',
-  [PROBLEM_CODES.numberingPatternCollision]: 'Numbering Pattern Collision',
-  [PROBLEM_CODES.numberingSchemeFrozen]: 'Numbering Scheme Frozen',
-  [PROBLEM_CODES.numberingNumberTaken]: 'Numbering Number Taken',
-  [PROBLEM_CODES.numberingValueMissing]: 'Numbering Value Missing',
   [PROBLEM_CODES.segregationOfDuties]: 'Segregation Of Duties',
   [PROBLEM_CODES.clientIdReused]: 'Client Id Reused',
   [PROBLEM_CODES.deviceStateInvalid]: 'Device State Invalid',
@@ -40,6 +35,7 @@ const TITLES: Readonly<Record<ProblemCode, string>> = {
   [PROBLEM_CODES.unauthorized]: 'Unauthorized',
   [PROBLEM_CODES.forbidden]: 'Forbidden',
   [PROBLEM_CODES.notFound]: 'Not Found',
+  [PROBLEM_CODES.moneyInText]: 'Money In Text',
   [PROBLEM_CODES.uploadIncomplete]: 'Upload incomplete',
   [PROBLEM_CODES.uploadContentMismatch]: 'Upload content mismatch',
   [PROBLEM_CODES.attachmentStateChanged]: 'Attachment state changed',
@@ -62,6 +58,11 @@ const TITLES: Readonly<Record<ProblemCode, string>> = {
   [PROBLEM_CODES.previousInstanceAlreadyFollowed]: 'Previous Instance Already Followed',
   [PROBLEM_CODES.previousInstanceContractMismatch]: 'Previous Instance Contract Mismatch',
   [PROBLEM_CODES.factMissing]: 'Fact Missing',
+  [PROBLEM_CODES.numberingPatternInvalid]: 'Numbering Pattern Invalid',
+  [PROBLEM_CODES.numberingPatternCollision]: 'Numbering Pattern Collision',
+  [PROBLEM_CODES.numberingSchemeFrozen]: 'Numbering Scheme Frozen',
+  [PROBLEM_CODES.numberingNumberTaken]: 'Numbering Number Taken',
+  [PROBLEM_CODES.numberingValueMissing]: 'Numbering Value Missing',
   [PROBLEM_CODES.methodNotAllowed]: 'Method Not Allowed',
   [PROBLEM_CODES.payloadTooLarge]: 'Payload Too Large',
   [PROBLEM_CODES.uriTooLong]: 'URI Too Long',
@@ -199,11 +200,15 @@ export function mapExceptionToProblem(exception: unknown, context: ProblemContex
     // storage invariant), so the client gets the fixed line, as for any other 5xx. The original
     // message stays in the log (`err` in the exception filter).
     const detail = exception.status >= 500 ? GENERIC_SERVER_DETAIL : exception.message;
-    const { problemParams } = exception;
-    const params = exception.status < 500 && problemParams !== undefined;
-    return build(exception.code, exception.status, detail, context, {
-      ...(params ? { params: problemParams } : {}),
-    });
+    // `clientParams` are values the throwing code chose for the client, so a 5xx never carries them.
+    const params = exception.status >= 500 ? undefined : exception.clientParams;
+    return build(
+      exception.code,
+      exception.status,
+      detail,
+      context,
+      params === undefined ? {} : { params },
+    );
   }
   if (exception instanceof HttpException) {
     const status = exception.getStatus();

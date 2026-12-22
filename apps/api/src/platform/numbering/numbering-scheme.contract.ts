@@ -1,4 +1,9 @@
-import { defineRoute, PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '@pm/contracts';
+import {
+  defineRoute,
+  PROBLEM_CONTENT_TYPE,
+  problemDetailsSchema,
+  moneyFreeText,
+} from '@pm/contracts';
 import { z } from 'zod';
 import { MAX_PATTERN_LENGTH, SEQUENCE_SCOPES } from './number-pattern.js';
 import { SERIES_PATTERN, tokenCodeSchema } from './record-number.js';
@@ -12,15 +17,13 @@ export const seriesParamSchema = z.string().regex(SERIES_PATTERN);
 const pattern = z.string().min(1).max(MAX_PATTERN_LENGTH);
 
 export const setSchemeRequestSchema = z.strictObject({
-  pattern,
+  pattern: moneyFreeText(pattern),
   sequenceScope: z.enum(SEQUENCE_SCOPES).default('project_type'),
   /** Why the pattern is set or changed; kept with the version. */
-  reason: z
-    .string()
-    .trim()
-    .min(1)
-    .max(500)
-    .refine((value) => !/\p{Cc}/u.test(value), 'Control characters are not allowed.'),
+  reason: moneyFreeText(z.string().trim().min(1).max(500)).refine(
+    (value) => !/\p{Cc}/u.test(value),
+    'Control characters are not allowed.',
+  ),
 });
 export type SetSchemeRequest = z.infer<typeof setSchemeRequestSchema>;
 
