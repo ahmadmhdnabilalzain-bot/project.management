@@ -75,6 +75,12 @@ services:
         value: production
       - key: DEPLOYMENT_PROFILE
         value: demo
+      # Which installation this is, on every log line (L-059). The demo has no releases; the
+      # commit is baked in at build time from Render's RENDER_GIT_COMMIT (apps/api/Dockerfile).
+      - key: CLIENT_NAME
+        value: demo
+      - key: APP_VERSION
+        value: 0.0.0-demo
       - key: PORT
         value: '3000'
       # Number of proxies in front of the API on Render whose X-Forwarded-For entry is

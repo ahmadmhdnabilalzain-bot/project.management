@@ -5,6 +5,7 @@
  * and the rule, never the value.
  */
 import type { ModuleSwitches } from '@pm/contracts';
+import { loadClientSettings } from '@pm/client-config';
 import { z } from 'zod';
 import { registerSensitiveEnvironment } from '../platform/redaction/registered-values.js';
 import {
@@ -19,8 +20,17 @@ import {
   integerVariable,
   LOG_LEVELS,
 } from './app-config.js';
+import {
+  type InstallationIdentity,
+  checkInstallationEnv,
+  installationEnvShape,
+} from './installation-config.js';
 import { ConfigValidationError } from './load-config.js';
-import { processModuleSwitches } from './client-folder-config.js';
+import {
+  installationFor,
+  processModuleSwitches,
+  readingClientFolder,
+} from './client-folder-config.js';
 import { moduleSwitchEnvShape } from './module-switch-config.js';
 import { checkTelemetryEnv, telemetryEnvShape, toTelemetryConfig } from './telemetry-config.js';
 
@@ -35,7 +45,7 @@ const commonShape = {
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   DEPLOYMENT_PROFILE: z.enum(DEPLOYMENT_PROFILES).optional(),
   LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
-  APP_VERSION: z.string().min(1).default('0.0.0-dev'),
+  ...installationEnvShape,
   HOST: z.string().min(1).default('0.0.0.0'),
   VALKEY_URL: z.url({ protocol: /^rediss?$/ }),
   DATABASE_CONNECT_TIMEOUT_MS: integerVariable(100, 60_000).default(5_000),
@@ -108,6 +118,7 @@ function checkCommon(env: CommonEnv, context: z.core.$RefinementCtx): void {
   refuseLogin(env, 'DATABASE_MIGRATION_URL', env.DATABASE_MIGRATION_URL, context);
   checkTelemetryEnv(env, effectiveProfile(env), context);
   checkProductionProfile(env, context);
+  checkInstallationEnv(env, effectiveProfile(env), context);
   if (effectiveProfile(env) === 'production') {
     checkUrlPassword('VALKEY_URL', env.VALKEY_URL, context);
   }
@@ -162,8 +173,7 @@ const workerSchema = z.object(workerShape).superRefine((env, context) => {
   checkLogin(env, 'DATABASE_URL', env.DATABASE_URL, context);
 });
 
-export interface ProcessConfig {
-  readonly version: string;
+export interface ProcessConfig extends InstallationIdentity {
   readonly nodeEnv: CommonEnv['NODE_ENV'];
   readonly isProduction: boolean;
   readonly deploymentProfile: DeploymentProfile;
@@ -228,8 +238,9 @@ function toProcess(
   healthPort: number,
 ): ProcessConfig {
   const profile = effectiveProfile(env);
+  const folderSlug = readingClientFolder(environment, loadClientSettings).client?.slug;
   return {
-    version: env.APP_VERSION,
+    ...installationFor(env, profile, folderSlug),
     nodeEnv: env.NODE_ENV,
     isProduction: env.NODE_ENV === 'production',
     deploymentProfile: profile,

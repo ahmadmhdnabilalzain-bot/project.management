@@ -10,10 +10,16 @@ import {
   loadSweeperConfigFromProcess,
   loadWorkerConfig,
 } from './process-config.js';
+import { TEST_INSTALLATION } from '../../test/support/installation-identity.js';
 
 const RELAY_URL = 'postgres://pm_relay:r3lay-pass@db:5432/pm';
 const APP_URL = 'postgres://pm_app:app-pass@db:5432/pm';
-const BASE = { NODE_ENV: 'production', DEPLOYMENT_PROFILE: 'production', TELEMETRY_MODE: 'off' };
+const BASE = {
+  NODE_ENV: 'production',
+  DEPLOYMENT_PROFILE: 'production',
+  ...TEST_INSTALLATION,
+  TELEMETRY_MODE: 'off',
+};
 const RELAY_ENV = {
   ...BASE,
   VALKEY_URL: 'redis://valkey:6379',

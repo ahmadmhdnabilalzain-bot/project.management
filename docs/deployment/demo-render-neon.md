@@ -454,7 +454,8 @@ Wired by the Blueprint: `API_UPSTREAM` (private address of the API), `KEYCLOAK_U
 
 Fixed in the Blueprint: `NODE_ENV=production`, `DEPLOYMENT_PROFILE=demo`,
 `VITE_DEPLOYMENT_PROFILE=demo`, `TRUST_PROXY_HOPS=1`, `PORT`, `KC_HTTP_PORT`, pool and
-log settings.
+log settings, and `CLIENT_NAME=demo` with `APP_VERSION=0.0.0-demo`. Those two are on every
+API log line; the commit is baked in from Render's `RENDER_GIT_COMMIT`.
 
 How the pieces use these values:
 
@@ -634,7 +635,7 @@ Then sign in with a browser:
    right-to-left.
 4. Open **System status**: both liveness and readiness are green.
 
-In the Render logs of `pm-demo-api`, find one line with `"context":"API started"` and
+In the Render logs of `pm-demo-api`, find one line with `"message":"API started"` and
 `"deploymentProfile":"demo"`. If it says anything else, stop: the demo is mis-configured.
 
 ### If something fails

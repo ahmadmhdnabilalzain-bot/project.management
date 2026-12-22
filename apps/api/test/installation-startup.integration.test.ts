@@ -14,6 +14,7 @@ import {
   startValkey,
   type ValkeyFixture,
 } from './support/infrastructure.js';
+import { TEST_INSTALLATION } from './support/installation-identity.js';
 import { installationDriver } from './support/installation.js';
 
 /**
@@ -75,6 +76,7 @@ const relayConfig = (profile: Profile) =>
   loadRelayConfig({
     NODE_ENV: 'test',
     DEPLOYMENT_PROFILE: profile,
+    ...TEST_INSTALLATION,
     TELEMETRY_MODE: 'off',
     LOG_LEVEL: 'silent',
     VALKEY_URL: valkey.url,
@@ -90,6 +92,7 @@ const workerConfig = (profile: Profile) => {
     {
       NODE_ENV: 'test',
       DEPLOYMENT_PROFILE: profile,
+      ...TEST_INSTALLATION,
       TELEMETRY_MODE: 'off',
       LOG_LEVEL: 'silent',
       VALKEY_URL: valkey.url,
@@ -226,7 +229,15 @@ describe('a recheck that cannot run', () => {
 });
 
 describe('a second tenant appearing while a process serves', () => {
-  it('closes the API and exits 1', async () => {
+  it.each([
+    ['a second tenant appears', forceSecondTenant, 'HAS_MANY_TENANTS', 'more than one tenant'],
+    [
+      'the database is set to take a second one',
+      () => allowMultipleTenants(postgres.adminPool),
+      'ACCEPTS_MANY_TENANTS',
+      'accepts more than one tenant',
+    ],
+  ])('closes the API and exits 1 when %s', async (_name, change, code, message) => {
     await addTenant('A');
     const exit = vi.fn<(code: number) => void>();
     const app = await createApp(apiConfig('production'), {
@@ -243,7 +254,7 @@ describe('a second tenant appearing while a process serves', () => {
       });
     await app.listen({ host: '127.0.0.1', port: 0 });
 
-    await forceSecondTenant();
+    await change();
 
     await vi.waitFor(
       () => {
@@ -254,8 +265,8 @@ describe('a second tenant appearing while a process serves', () => {
     expect(closed).toHaveBeenCalled();
     expect(fatal).toHaveBeenCalledWith(
       expect.objectContaining({
-        code: 'INSTALLATION_HAS_MANY_TENANTS',
-        msg: expect.stringContaining('more than one tenant') as unknown,
+        code: `INSTALLATION_${code}`,
+        message: expect.stringContaining(message) as unknown,
       }),
     );
   });
@@ -271,6 +282,7 @@ describe('a second tenant appearing while a process serves', () => {
           PATH: process.env['PATH'] ?? '',
           NODE_ENV: 'test',
           DEPLOYMENT_PROFILE: 'production',
+          ...TEST_INSTALLATION,
           TELEMETRY_MODE: 'off',
           HOST: '127.0.0.1',
           VALKEY_URL: valkey.url,
