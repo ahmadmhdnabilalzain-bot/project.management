@@ -3,7 +3,7 @@
  * differs would be judged under the wrong ceiling, or get nothing at all.
  */
 import { PARTY_TYPE_CATALOGUE } from '@pm/contracts';
-import { PARTY_TYPE_CLASSES } from '@pm/policy';
+import { PARTY_TYPE_CLASSES, PARTY_TYPE_NARROWING } from '@pm/policy';
 import { describe, expect, it } from 'vitest';
 
 describe('party types in the policy engine', () => {
@@ -13,5 +13,17 @@ describe('party types in the policy engine', () => {
     );
 
     expect(PARTY_TYPE_CLASSES).toEqual(catalogue);
+  });
+
+  // These may have a login and still hold nothing: their sign-in screen must say "no access yet".
+  const MAY_SIGN_IN_AND_HOLD_NOTHING = ['bonding_bank', 'insurer_broker'];
+
+  it('leaves no type that can sign in with nothing, beyond the noted ones', () => {
+    const stranded = Object.entries(PARTY_TYPE_CATALOGUE)
+      .filter(([type]) => PARTY_TYPE_NARROWING[type]?.permissions.length === 0)
+      .filter(([, entry]) => entry.accessModes.some((mode) => mode === 'user'))
+      .map(([type]) => type);
+
+    expect(stranded.sort()).toEqual(MAY_SIGN_IN_AND_HOLD_NOTHING);
   });
 });
