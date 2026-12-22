@@ -1,3 +1,4 @@
+import { findLocationPaths } from '../../../platform/database/location-paths.js';
 import { Injectable } from '@nestjs/common';
 import type { ProjectMember, RoleAssignment } from '@pm/contracts';
 import { and, asc, eq, isNull } from 'drizzle-orm';
@@ -37,6 +38,14 @@ export function toRoleAssignment(row: RoleRow): RoleAssignment {
 /** Project members and their role assignments. Every method runs in the caller's tenant transaction. */
 @Injectable()
 export class ProjectMemberRepository {
+  findLocationPaths(
+    tx: TenantTransaction,
+    projectId: string,
+    ids: readonly string[],
+  ): Promise<ReadonlyMap<string, string>> {
+    return findLocationPaths(tx, projectId, ids);
+  }
+
   async insertMember(
     tx: TenantTransaction,
     tenantId: string,

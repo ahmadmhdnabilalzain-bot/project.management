@@ -185,6 +185,8 @@ personas:
     role: 'lead_consultant_design_manager'
     name: 'Anouk Farouk'
     email: 'anouk.farouk@alderfinch.example.com'
+    conditions:
+      disciplines: 'all'
     # Spec 01 section 3.4.3: a tender role held beside the site role (the consultant runs the tender).
     extra_roles:
       - 'tender_runner'
@@ -208,11 +210,17 @@ personas:
     role: 'resident_engineer'
     name: 'Ibrahim Novak'
     email: 'ibrahim.novak@keystone.example.com'
+    conditions:
+      disciplines: 'all'
+      locations: 'all'
   - id: 'u-salma'
     company: 'sup-keystone'
     role: 'inspector'
     name: 'Salma Reyes'
     email: 'salma.reyes@keystone.example.com'
+    conditions:
+      disciplines: 'all'
+      locations: 'all'
   - id: 'u-faris'
     company: 'gc-ironbark'
     role: 'project_manager'
@@ -228,11 +236,16 @@ personas:
     role: 'qa_qc_engineer'
     name: 'Dina Karlsson'
     email: 'dina.karlsson@ironbark.example.com'
+    conditions:
+      disciplines: 'all'
+      locations: 'all'
   - id: 'u-moussa'
     company: 'gc-ironbark'
     role: 'storekeeper'
     name: 'Moussa Ferreira'
     email: 'moussa.ferreira@ironbark.example.com'
+    conditions:
+      locations: 'all'
     # Also the site timekeeper: acts on attendance and staff documents of the record-only subcontractors (L-061).
     extra_roles:
       - 'timekeeper_hr'
@@ -256,6 +269,9 @@ personas:
     role: 'site_engineer'
     name: 'Tomas Haddad'
     email: 'tomas.haddad@palmcool.example.com'
+    conditions:
+      disciplines: 'all'
+      locations: 'all'
   - id: 'u-corin'
     company: 'mepc-cobalt-grove'
     role: 'design_engineer'
