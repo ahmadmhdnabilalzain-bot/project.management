@@ -13,7 +13,7 @@ const environment = {
   EVENTS_RELAY_DATABASE_URL: 'postgres://pm_relay:relay-fixture-password@localhost:5432/pm',
   DATABASE_URL: 'postgres://pm_app:app-fixture-password@localhost:5432/pm',
   EVENTS_SIGNING_KEY_ID: 'k1',
-  EVENTS_SIGNING_PRIVATE_KEY: 'a2V5LWZpeHR1cmUtb25seQ==',
+  EVENTS_SIGNING_PRIVATE_KEY: 'c2lnbmluZw==',
 };
 
 function problems(databaseUrl: string | undefined, profile = 'production'): string[] {
