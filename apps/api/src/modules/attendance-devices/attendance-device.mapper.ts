@@ -16,6 +16,7 @@ export function toDeviceResponse(device: AttendanceDevice): AttendanceDeviceResp
     isSimulated: device.isSimulated,
     name: device.name,
     ownerOrganisationId: device.ownerOrgId,
+    ownerActive: device.ownerActive,
     enrolledBy: device.enrolledBy,
     approvedBy: device.approvedBy,
     approvedAt: iso(device.approvedAt),

@@ -59,6 +59,7 @@ function toRow(
     skewSeconds: context.skewSeconds,
     skewFlagged: context.flagged,
     quarantined: context.quarantined,
+    employerInactive: !record.ownerActive,
   };
 }
 
@@ -96,6 +97,7 @@ export class IngestBatchApplier {
     const results = new Map<number, IngestResult>();
     let highestSeq = device.lastSeq;
     let reused = 0;
+    let accepted = 0;
     const inOrder = [...batch.events].sort((a, b) => a.deviceSeq - b.deviceSeq);
     for (const event of inOrder) {
       const hash = payloadHash(secret, canonicalizeJson(event));
@@ -142,6 +144,7 @@ export class IngestBatchApplier {
           quarantined: route === 'quarantine',
         }),
       );
+      accepted += 1;
       highestSeq = Math.max(highestSeq, event.deviceSeq);
       results.set(event.deviceSeq, {
         deviceSeq: event.deviceSeq,
@@ -154,6 +157,9 @@ export class IngestBatchApplier {
     }
     if (reused > 0) {
       await this.trail.sequenceReused(tx, record, reused);
+    }
+    if (!record.ownerActive && accepted > 0) {
+      await this.trail.employerInactive(tx, record, accepted);
     }
     this.logger.info(
       { deviceId: record.deviceId, events: batch.events.length, reused, route },
