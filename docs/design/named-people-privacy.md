@@ -88,6 +88,11 @@ more than the route. There is no recount to wait for, so the answer has no `stat
 takes no day: today only, on the UAE calendar. The presence counts and their stored tables
 come with attendance.
 
+Open, waiting for a ruling: on the demo roster all eight small companies are record-only, so one
+holder put the whole pool there and *other employers* is left out. A party without names sees 16
+of 40, while design 06 section 13.2 expects a row of 24. `roster-demo.integration.test.ts` pins
+today's answer.
+
 ## 5. Small counts
 
 The threshold is five deployed people. It is applied when the rows are written, not by the
