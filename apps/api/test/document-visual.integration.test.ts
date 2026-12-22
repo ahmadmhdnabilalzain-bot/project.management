@@ -5,7 +5,7 @@
  */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { reviewSheetV1, transmittalV1 } from '@pm/doc-templates';
+import { type RenderBundle, reviewSheetV1, transmittalV1 } from '@pm/doc-templates';
 import { SAMPLE_THEME_EN, SAMPLE_TRANSMITTAL_EN } from '@pm/doc-templates/fixtures';
 import {
   SAMPLE_REVIEW_SHEET_AR,
@@ -62,14 +62,16 @@ describe('visual goldens', () => {
     { data: SAMPLE_REVIEW_SHEET_AR, theme: SAMPLE_REVIEW_THEME_AR, locale: 'ar' },
   ] as const;
 
-  it.each([
+  const pages: (readonly [string, RenderBundle])[] = [
     ['transmittal-v1.en', sampleBundle('en')],
     ['transmittal-v1.ar', sampleBundle('ar')],
     ['transmittal-v1.en.long-number', longNumber],
     ...reviewSheets.map(
       (request) => [`review-sheet-v1.${request.locale}`, reviewSheetV1.compose(request)] as const,
     ),
-  ])(
+  ];
+
+  it.each(pages)(
     'keeps_the_page_of_%s',
     async (name, bundle) => {
       const { pdf } = await rendererFor(fixture).render(requestFor(bundle));
