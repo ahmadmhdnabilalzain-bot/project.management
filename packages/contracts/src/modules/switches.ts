@@ -30,13 +30,21 @@ export class ModuleSwitchError extends Error {
 
 type Catalogue = Readonly<Record<string, ProductModule>>;
 
-/** Splits a comma-separated list; blanks are dropped and repeats folded. */
+/**
+ * Splits a comma-separated list. An empty value means nothing is off. Empty and repeated entries
+ * are kept, so that `findSwitchProblems` refuses them: each is a sign of a mistyped setting.
+ */
 export function parseModuleList(value: string): string[] {
-  const ids = value
-    .split(',')
-    .map((id) => id.trim())
-    .filter((id) => id !== '');
-  return [...new Set(ids)];
+  return value.trim() === '' ? [] : value.split(',').map((id) => id.trim());
+}
+
+/** Mistakes in how the list is written, whatever the modules are. */
+function findListProblems(disabled: readonly string[]): string[] {
+  const repeated = new Set(disabled.filter((id, index) => disabled.indexOf(id) !== index));
+  return [
+    ...(disabled.includes('') ? ['the list has an empty entry; remove the stray comma'] : []),
+    ...[...repeated].filter((id) => id !== '').map((id) => `"${id}" is listed more than once`),
+  ];
 }
 
 /** Every reason the list cannot be applied; empty when it can. */
@@ -44,8 +52,8 @@ export function findSwitchProblems(
   disabled: readonly string[],
   catalogue: Catalogue = PRODUCT_MODULES,
 ): string[] {
-  const off = new Set(disabled);
-  const problems: string[] = [];
+  const off = new Set(disabled.filter((id) => id !== ''));
+  const problems: string[] = findListProblems(disabled);
   for (const id of off) {
     const module = Object.hasOwn(catalogue, id) ? catalogue[id] : undefined;
     if (module === undefined) {

@@ -31,12 +31,26 @@ export function controllersOf(module: Type<unknown>): Type<unknown>[] {
   return (Reflect.getMetadata('controllers', module) as Type<unknown>[] | undefined) ?? [];
 }
 
+/**
+ * The methods of a controller, inherited ones included, as Nest sees them: the nearest definition
+ * of a name wins.
+ */
+export function handlersOf(controller: Type<unknown>): object[] {
+  const handlers = new Map<string, unknown>();
+  let prototype = controller.prototype as object | null;
+  while (prototype !== null && prototype !== Object.prototype) {
+    for (const name of Object.getOwnPropertyNames(prototype)) {
+      if (name === 'constructor' || handlers.has(name)) continue;
+      handlers.set(name, Reflect.getOwnPropertyDescriptor(prototype, name)?.value);
+    }
+    prototype = Reflect.getPrototypeOf(prototype);
+  }
+  return [...handlers.values()].filter((value) => typeof value === 'function');
+}
+
 export function routeTemplatesOf(controller: Type<unknown>): RouteTemplate[] {
-  const prototype = controller.prototype as object;
   const bases = pathsOf(Reflect.getMetadata(PATH_METADATA, controller));
-  return Object.getOwnPropertyNames(prototype).flatMap((name) => {
-    const handler = Reflect.getOwnPropertyDescriptor(prototype, name)?.value as unknown;
-    if (name === 'constructor' || typeof handler !== 'function') return [];
+  return handlersOf(controller).flatMap((handler) => {
     const method = Reflect.getMetadata(METHOD_METADATA, handler) as number | undefined;
     if (method === undefined) return [];
     const paths = pathsOf(Reflect.getMetadata(PATH_METADATA, handler));

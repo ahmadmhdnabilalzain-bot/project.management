@@ -73,8 +73,18 @@ describe('module switches', () => {
   });
 
   it('parses a comma-separated list', () => {
-    expect(parseModuleList(' quality, attendance ,,quality ')).toEqual(['quality', 'attendance']);
+    expect(parseModuleList(' quality, attendance ')).toEqual(['quality', 'attendance']);
     expect(parseModuleList('')).toEqual([]);
+    expect(parseModuleList('  ')).toEqual([]);
+  });
+
+  it.each([
+    ['quality,', /empty entry/],
+    [',quality', /empty entry/],
+    ['attendance,,quality', /empty entry/],
+    ['quality,quality', /"quality" is listed more than once/],
+  ])('refuses the mistyped list "%s"', (value, message) => {
+    expect(findSwitchProblems(parseModuleList(value))).toEqual([expect.stringMatching(message)]);
   });
 
   it('names only known modules in requirements', () => {

@@ -1,4 +1,5 @@
 import type { ZodType } from 'zod';
+import { AUTH_ROUTES } from './auth/index.js';
 import { healthResponseSchema, readinessResponseSchema } from './health.js';
 import { disabledModulesResponseSchema } from './modules/switches-response.js';
 import { openApiDocumentSchema } from './openapi-document.js';
@@ -90,4 +91,5 @@ export const ALL_ROUTES: readonly RouteContract[] = [
   readinessRoute,
   openApiRoute,
   disabledModulesRoute,
+  ...AUTH_ROUTES,
 ];

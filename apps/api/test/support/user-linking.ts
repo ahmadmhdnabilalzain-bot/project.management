@@ -40,5 +40,8 @@ export async function createLinkedUser(
 ): Promise<User> {
   const user = await service.createUser(context, { displayName });
   const { token } = await service.inviteUser(context, user.id);
-  return service.acceptInvitation(createVerifiedPrincipal(identityId), token);
+  return service.acceptInvitation(
+    createVerifiedPrincipal({ identityId: identityId, keycloakSubject: identityId }),
+    token,
+  );
 }

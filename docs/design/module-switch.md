@@ -15,10 +15,10 @@ the `client/` folder of the release design can supply it later without touching 
 
 | Core | Switchable |
 | --- | --- |
-| attachments, health, module-switches, notifications, openapi, project-structure, tenancy, workflow | attendance, authority-approvals, document-control, quality |
+| attachments, auth-session, health, module-switches, notifications, openapi, project-structure, tenancy, workflow | attendance, authority-approvals, document-control, quality |
 
-Start-up stops, naming `MODULES_DISABLED` and the reason, for an unknown id, a core module, or a
-module switched off while a module that requires it stays on. Each process logs the set it applied.
+Start-up stops, naming `MODULES_DISABLED` and the reason, for an empty or repeated entry, an
+unknown id, a core module, or a module switched off while a module that requires it stays on. Each process logs the set it applied.
 
 `requires` covers imports and the functional needs the designs state. Today: quality requires
 document-control, because inspections check the drawing revision and the approved submittal, and
@@ -65,7 +65,8 @@ notifications, search, widgets), all **open** today. A test keeps the list compl
 
 ## Adding a module
 
-Add it to `PRODUCT_MODULES` and `REGISTRY`, give each web nav and route entry its `moduleId`, and
+Add it to `PRODUCT_MODULES` and `REGISTRY`, move its permission resources out of
+`resources-awaiting-a-module.ts`, give each web nav and route entry its `moduleId`, and
 each consumer its `module`. Tests fail for a missing entry, an undeclared import of another module,
 a permission resource the module does not list, or a page under the wrong module.
 

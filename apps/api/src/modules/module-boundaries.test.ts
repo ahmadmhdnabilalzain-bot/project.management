@@ -2,13 +2,16 @@ import 'reflect-metadata';
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PRODUCT_MODULES, type ProductModuleId } from '@pm/contracts';
+import { PRODUCT_MODULES, type ProductModule, type ProductModuleId } from '@pm/contracts';
+import { PERMISSIONS } from '@pm/policy';
 import { describe, expect, it } from 'vitest';
 import { REQUIRE_PERMISSION_KEY } from '../platform/authz/require-permission.decorator.js';
-import { controllersOf } from '../platform/modules/disabled-routes.js';
+import { controllersOf, handlersOf } from '../platform/modules/disabled-routes.js';
 import { DOCUMENT_CONTROL_RECORD_TYPES } from './document-control/document-control.numbering.js';
 import { QUALITY_SERIES } from './quality/quality.numbering.js';
+import { listModuleClasses, productModuleIdOfPath } from './registry.check.js';
 import { REGISTRY } from './registry.js';
+import { RESOURCES_AWAITING_A_MODULE } from './resources-awaiting-a-module.js';
 
 /**
  * Rules that keep a module switchable: what a switched-off module takes with it must be declared
@@ -17,40 +20,36 @@ import { REGISTRY } from './registry.js';
 const MODULES_DIR = dirname(fileURLToPath(import.meta.url));
 const SRC = resolve(MODULES_DIR, '..');
 
-/** Directory under `modules/` -> product module, for the directories that are not named after it. */
-const DIRECTORY_IDS: Readonly<Record<string, ProductModuleId>> = {
-  'attendance-devices': 'attendance',
-};
-
 const sourcesUnder = (root: string): string[] =>
   readdirSync(root, { recursive: true, encoding: 'utf8' })
     .filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts'))
     .map((file) => join(root, file));
 
-/** Imports from one module directory into another: `from -> to`. */
+/** Imports from one product module into another: `from -> to`. */
 function crossImports(files: readonly string[], read: (file: string) => string): string[][] {
-  const directoryOf = (file: string): string => relative(MODULES_DIR, file).split(sep)[0] ?? '';
+  const idOf = (file: string): string => productModuleIdOfPath(relative(MODULES_DIR, file));
   return files.flatMap((file) =>
     [...read(file).matchAll(/(?:from|import\()\s*'(\.[^']+)'/g)].flatMap((match) => {
       const target = resolve(dirname(file), match[1] ?? '');
-      const [from, to] = [directoryOf(file), directoryOf(target)];
-      const leaves = relative(MODULES_DIR, target).startsWith('..');
-      // Files directly in `modules/` (the registry) wire every module; `platform/` is core.
-      const isExempt = from.endsWith('.ts') || to === 'platform' || from === 'platform';
-      return leaves || isExempt || from === to ? [] : [[from, to]];
+      const path = relative(MODULES_DIR, target);
+      // Files directly in `modules/` (the registry) wire every module.
+      const isWiring = !relative(MODULES_DIR, file).includes(sep);
+      // Outside `modules/` is the shared platform, which every module may use.
+      if (isWiring || path.startsWith('..')) return [];
+      return idOf(file) === idOf(target) ? [] : [[idOf(file), idOf(target)]];
     }),
   );
 }
 
+const describedAs = (id: string): ProductModule | undefined =>
+  Object.hasOwn(PRODUCT_MODULES, id) ? PRODUCT_MODULES[id as ProductModuleId] : undefined;
+
 function undeclaredImports(pairs: readonly string[][]): string[] {
-  const idOf = (directory: string) => DIRECTORY_IDS[directory] ?? (directory as ProductModuleId);
   return pairs.flatMap(([from = '', to = '']) => {
-    const importer = PRODUCT_MODULES[idOf(from)];
-    const imported = PRODUCT_MODULES[idOf(to)];
+    const importer = describedAs(from);
     const isDeclared =
-      imported.kind === 'core' ||
-      (importer.kind === 'switchable' &&
-        importer.requires.some((need: { module: string }) => need.module === idOf(to)));
+      describedAs(to)?.kind === 'core' ||
+      (importer?.kind === 'switchable' && importer.requires.some(({ module }) => module === to));
     return isDeclared ? [] : [`${from} imports ${to} but does not require it`];
   });
 }
@@ -65,16 +64,51 @@ describe('module boundaries', () => {
     const file = join(MODULES_DIR, 'quality', 'x.ts');
     const pairs = crossImports([file], () => "import { a } from '../attendance-devices/a.js';");
     expect(undeclaredImports(pairs)).toEqual([
-      'quality imports attendance-devices but does not require it',
+      'quality imports attendance but does not require it',
     ]);
+  });
+
+  it('holds a module below modules/platform to the same rule', () => {
+    const file = join(MODULES_DIR, 'platform', 'workflow', 'x.ts');
+    const pairs = crossImports([file], () => "import { a } from '../../quality/a.js';");
+    expect(undeclaredImports(pairs)).toEqual(['workflow imports quality but does not require it']);
+  });
+
+  it('names a product module for every directory of modules/', () => {
+    const paths = sourcesUnder(MODULES_DIR)
+      .map((file) => relative(MODULES_DIR, file))
+      .filter((path) => path.includes(sep));
+    const unknown = paths.map(productModuleIdOfPath).filter((id) => !describedAs(id));
+    expect([...new Set(unknown)]).toEqual([]);
+  });
+
+  it('registers each Nest module under the id of its directory', () => {
+    const onDisk = listModuleClasses(MODULES_DIR);
+    for (const { id, module } of REGISTRY) {
+      expect(productModuleIdOfPath(onDisk.get(module.name) ?? ''), module.name).toBe(id);
+    }
+  });
+
+  it('gives every permission resource a module, or lists it as not built yet', () => {
+    const owned = Object.values(PRODUCT_MODULES).flatMap(({ resources }) => resources);
+    const catalogued = [
+      ...new Set(PERMISSIONS.map((permission) => permission.split(':')[0] ?? '')),
+    ];
+    const awaiting = RESOURCES_AWAITING_A_MODULE;
+
+    expect(
+      catalogued.filter((name) => !owned.includes(name) && !awaiting.includes(name)),
+      'add each to a module in PRODUCT_MODULES, or to resources-awaiting-a-module.ts',
+    ).toEqual([]);
+    expect(awaiting.filter((name) => owned.includes(name) || !catalogued.includes(name))).toEqual(
+      [],
+    );
   });
 
   it('lists the permission resources every module route asks for', () => {
     const missing = REGISTRY.flatMap(({ id, module }) =>
       controllersOf(module).flatMap((controller) => {
-        const prototype = controller.prototype as object;
-        return Object.getOwnPropertyNames(prototype).flatMap((name) => {
-          const handler = Reflect.get(prototype, name) as object;
+        return handlersOf(controller).flatMap((handler) => {
           const requirement = Reflect.getMetadata(REQUIRE_PERMISSION_KEY, handler) as
             { permission: string } | undefined;
           const resource = requirement?.permission.split(':')[0];
@@ -83,6 +117,23 @@ describe('module boundaries', () => {
         });
       }),
     );
+    expect(missing).toEqual([]);
+  });
+
+  it('lists the record types a switchable module writes', () => {
+    // A core module serves records of any module, so only switchable writers are checked.
+    const coreRecordTypes = Object.values(PRODUCT_MODULES).flatMap((module) =>
+      module.kind === 'core' ? [...module.recordTypes] : [],
+    );
+    const missing = sourcesUnder(MODULES_DIR).flatMap((file) => {
+      const id = productModuleIdOfPath(relative(MODULES_DIR, file));
+      const module = describedAs(id);
+      if (module?.kind !== 'switchable') return [];
+      return [...readFileSync(file, 'utf8').matchAll(/recordType:\s*'([a-z_]+)'/g)]
+        .map((match) => match[1] ?? '')
+        .filter((type) => !module.recordTypes.includes(type) && !coreRecordTypes.includes(type))
+        .map((type) => `${id}: ${type}`);
+    });
     expect(missing).toEqual([]);
   });
 

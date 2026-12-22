@@ -38,7 +38,7 @@ const core = (reason: string): ProductModule => ({
 export const PRODUCT_MODULES = {
   attachments: {
     ...core('Every record carries attachments (L-016).'),
-    resources: ['attachment'],
+    resources: ['attachment', 'document'],
   },
   attendance: {
     kind: 'switchable',
@@ -52,6 +52,7 @@ export const PRODUCT_MODULES = {
     ],
     recordTypes: ['attendance_device'],
   },
+  'auth-session': core('Browser sign-in and sessions (ADR-0011).'),
   'authority-approvals': {
     kind: 'switchable',
     requires: [],
@@ -61,7 +62,16 @@ export const PRODUCT_MODULES = {
   'document-control': {
     kind: 'switchable',
     requires: [],
-    resources: ['drawing', 'drawing_pin', 'noc', 'rfi', 'submittal', 'transmittal'],
+    resources: [
+      'correspondence',
+      'drawing',
+      'drawing_pin',
+      'markup',
+      'noc',
+      'rfi',
+      'submittal',
+      'transmittal',
+    ],
     recordTypes: [
       'drawing',
       'instruction_ai',
@@ -79,7 +89,10 @@ export const PRODUCT_MODULES = {
   'module-switches': core('Tells the web which modules are off.'),
   notifications: core('Platform: every module notifies through it.'),
   openapi: core('The published description of the API.'),
-  'project-structure': core('Locations and work breakdown that records hang on.'),
+  'project-structure': {
+    ...core('Locations and work breakdown that records hang on.'),
+    recordTypes: ['project'],
+  },
   quality: {
     kind: 'switchable',
     requires: [

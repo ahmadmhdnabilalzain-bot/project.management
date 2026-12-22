@@ -5,6 +5,7 @@ import type { Type } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
 import { IS_PUBLIC_KEY } from '../platform/authz/public.decorator.js';
 import { REQUIRE_PERMISSION_KEY } from '../platform/authz/require-permission.decorator.js';
+import { AuthController } from './auth-session/auth.controller.js';
 import { MODULES, REGISTRY } from './registry.js';
 
 /**
@@ -18,6 +19,16 @@ const PUBLIC_ROUTES: Readonly<Record<string, string>> = {
   'DisabledIngestController.quarantine': 'Attendance is off: as for ingest.',
   'ModuleSwitchesController.getDisabledModules':
     'Ids of switched-off modules only, which the refusing routes reveal anyway.',
+  'AuthController.login': 'Starts sign-in, so there is no principal yet; rate limited.',
+  'AuthController.callback':
+    'The identity provider returns here; checked against the single-use login transaction.',
+  'AuthController.getSession': "Reports the caller's own session; checks the cookie itself.",
+  'AuthController.logout': "Ends the caller's own session; checks cookie and CSRF itself.",
+  'AuthController.listSessions': "The caller's own sessions only; checks the cookie itself.",
+  'AuthController.revokeSession':
+    "The caller's own sessions only; checks cookie, CSRF and a recent sign-in.",
+  'AuthController.revokeOtherSessions':
+    "The caller's own sessions only; checks cookie, CSRF and a recent sign-in.",
   'AttendanceIngestController.ingest':
     'Device request: no user session, the service verifies the signature.',
   'AttendanceIngestController.quarantine':
@@ -35,9 +46,16 @@ interface Route {
 
 // The stand-ins of switched-off modules serve real routes too.
 const offModules = REGISTRY.flatMap(({ whenOff }) => (whenOff ? [whenOff] : []));
-const controllers = [...MODULES, ...offModules].flatMap(
-  (module) => (Reflect.getMetadata('controllers', module) as Type<unknown>[] | undefined) ?? [],
-);
+
+/** A dynamic module lists its controllers in `register()`, not in metadata, so they are named here. */
+const DYNAMIC_CONTROLLERS: readonly Type<unknown>[] = [AuthController];
+
+const controllers = [
+  ...[...MODULES, ...offModules].flatMap(
+    (module) => (Reflect.getMetadata('controllers', module) as Type<unknown>[] | undefined) ?? [],
+  ),
+  ...DYNAMIC_CONTROLLERS,
+];
 
 function routesOf(controller: Type<unknown>): Route[] {
   const prototype = controller.prototype as object;
