@@ -658,6 +658,24 @@ The order does not reach events that were already published. A consumer that mus
 with a catch-up: `republish --since <time> --consumer <name>` (D5), which is not built yet. The
 release that adds the first consumer brings it. The same rule applies to a rollback.
 
+### Amendment 2: the republish command (2026-12-22)
+
+The command of D5 is `node dist/processes/republish.js` in the API image, not a subcommand of an
+`events-cli`. It differs from the D5 table in four ways, each to bound a run:
+
+- `--consumer` is required, so one run never reaches more than one consumer; there is no `--type`
+  (the consumer's subscriptions are the types).
+- It counts only, unless `--execute` is given with a `--reason` from a closed list. The reason is
+  part of the audit action, because the audit log holds no free text.
+- It writes each tenant's audit event before it sends that tenant's events, so a run that cannot be
+  recorded sends nothing. A recorded run may still stop part way; running it again is safe.
+- It holds the relay's login and signing key and the `pm_app` login (for the audit log). It runs
+  once and ends: no long-running process holds both logins.
+
+It reads the outbox and marks nothing, skips quarantined rows and events too old for a consumer to
+accept (D3), and stops at the relay's high-water mark. Usage is in
+`docs/runbooks/background-processes.md`.
+
 ## Sources
 
 Accessed on 2026-12-07.

@@ -81,6 +81,8 @@ Keep the migrator Secret separate from the runtime one so the API's service acco
 
 Each process removes its own passwords and keys from its logs by value (RULINGS §15). A value shorter than 6 characters cannot be removed that way, so in the production profile a password that short stops the start.
 
+The worker also runs the hourly orphan sweep, as a dry run until `worker.orphanSweep` is `delete`. To send past events to one consumer again, create the one-off Job of `templates/republish-job.yaml`. Both are described in [the background processes runbook](../../../docs/runbooks/background-processes.md).
+
 `events.verifyPublicKeys` is not a secret: the worker reads it as a plain value. To create and rotate the signing pair, follow [the background processes runbook](../../../docs/runbooks/background-processes.md).
 
 The image's Docker `HEALTHCHECK` probes the API. Kubernetes ignores it and the chart probes the relay and the worker on their own health ports; a plain Docker host would have to override it for those two.
