@@ -3,13 +3,15 @@
  * straight to the renderer. A second instance without the hardening flags runs the same page
  * and must be caught calling out, which proves the listener would have seen a leak.
  */
+import { FONT_FACE_CSS, FONT_STACK, pageFurnitureCss } from '@pm/doc-templates';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { TestContainers } from 'testcontainers';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { rendererFor, requestFor, sampleBundle } from './support/document-samples.js';
+import { anyFont, rendererFor, requestFor, sampleBundle } from './support/document-samples.js';
 import { inspectPdf } from './support/pdf-inspect.js';
 import { readRendererService, type RendererFixture, startRenderer } from './support/renderer.js';
+import type { PdfContentReader } from '../src/platform/documents/renderer/index.js';
 
 let listener: Server;
 let hits: string[] = [];
@@ -31,6 +33,8 @@ function hostilePage(withInternal: boolean): string {
   return `<!doctype html><html lang="en" dir="ltr"><head><meta charset="utf-8">
 <link rel="stylesheet" href="${outside}/stylesheet">
 <style>@import url('${outside}/import');body{background:url('${outside}/background')}</style>
+<style>${FONT_FACE_CSS}body{font-family:${FONT_STACK}}</style>
+<style>@page{size:A4;margin:18mm}${pageFurnitureCss(sampleBundle('en').footer)}</style>
 </head><body><p>VISIBLE-MARKER</p>
 <img src="${outside}/image"><iframe src="${outside}/frame"></iframe>
 <object data="${outside}/object"></object>
@@ -39,9 +43,13 @@ ${withInternal ? INTERNAL : ''}
 </body></html>`;
 }
 
-async function textOf(fixture: RendererFixture, withInternal = true): Promise<string> {
+async function textOf(
+  fixture: RendererFixture,
+  withInternal = true,
+  readContent?: PdfContentReader,
+): Promise<string> {
   const bundle = { ...sampleBundle('en'), indexHtml: hostilePage(withInternal) };
-  const { pdf } = await rendererFor(fixture).render(requestFor(bundle));
+  const { pdf } = await rendererFor(fixture, readContent).render(requestFor(bundle));
   const pages = await inspectPdf(pdf);
   return pages.flatMap((page) => page.items.map((item) => item.text)).join(' ');
 }
@@ -61,7 +69,8 @@ beforeAll(async () => {
   );
   const started = await Promise.allSettled([
     startRenderer(),
-    startRenderer({ environment: credentialsOnly }),
+    // The image as shipped, fonts included: its leaked frame declares no font of its own.
+    startRenderer({ environment: credentialsOnly, tmpfs: ['/tmp:mode=1777', '/home/gotenberg'] }),
   ]);
   for (const result of started) {
     if (result.status === 'fulfilled') cleanups.push(() => result.value.stop());
@@ -88,7 +97,8 @@ describe('a hostile page on the render instance', () => {
 
   it('would_have_been_caught_on_an_unhardened_instance', async () => {
     hits = [];
-    const text = await textOf(open, false);
+    // The leaked frame is drawn in a font of the image, which the renderer would refuse.
+    const text = await textOf(open, false, anyFont);
     expect(hits).toEqual(expect.arrayContaining(['/image', '/frame', '/script']));
     expect(text).toContain('SCRIPT-RAN');
   });
@@ -107,6 +117,8 @@ describe('a hostile page on the render instance', () => {
       requestFor({ ...sampleBundle('en'), indexHtml: snoop }),
     );
     // Each request has its own directory, so the file simply is not there.
-    await expect(second).rejects.toThrow('ERR_FILE_NOT_FOUND');
+    await expect(second).rejects.toMatchObject({
+      detail: expect.stringContaining('ERR_FILE_NOT_FOUND') as unknown,
+    });
   });
 });

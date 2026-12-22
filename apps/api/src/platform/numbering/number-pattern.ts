@@ -4,7 +4,7 @@
  *
  *   pattern := (literal | token)+          at most MAX_PATTERN_LENGTH characters
  *   literal := A-Z 0-9 - _ / .
- *   token   := {PROJ} {ORG} {DISC} {TYPE} {ZONE} {YY} {SEQ:1..8}
+ *   token   := {PROJ} {ORG} {DISC} {TYPE} {ZONE} {LEVEL} {YY} {YYYY} {SEQ:1..8}
  *
  * Exactly one `{SEQ:n}`, and a separator (- _ / .) between any two tokens, so that two different
  * sets of values can never print the same number.
@@ -20,7 +20,7 @@ export const MAX_PATTERN_LENGTH = 64;
 export const MAX_PATTERN_TOKENS = 8;
 const MAX_SEQUENCE_DIGITS = 8;
 
-const VALUE_TOKENS = ['PROJ', 'ORG', 'DISC', 'TYPE', 'ZONE', 'YY'] as const;
+const VALUE_TOKENS = ['PROJ', 'ORG', 'DISC', 'TYPE', 'ZONE', 'LEVEL', 'YY', 'YYYY'] as const;
 export type ValueToken = (typeof VALUE_TOKENS)[number];
 
 export type PatternPart =
@@ -49,10 +49,12 @@ export interface TokenValues {
   readonly disciplineCode?: string | undefined;
   readonly typeCode?: string | undefined;
   readonly zoneCode?: string | undefined;
+  readonly levelCode?: string | undefined;
 }
 
 export interface FormatValues extends TokenValues {
   readonly projectCode: string;
+  /** Four digits; `{YY}` prints the last two. */
   readonly year: string;
   readonly sequence: number;
 }
@@ -145,7 +147,9 @@ function valueOf(token: ValueToken, values: FormatValues): string | undefined {
     DISC: values.disciplineCode,
     TYPE: values.typeCode,
     ZONE: values.zoneCode,
-    YY: values.year,
+    LEVEL: values.levelCode,
+    YY: values.year.slice(-2),
+    YYYY: values.year,
   };
   return byToken[token];
 }

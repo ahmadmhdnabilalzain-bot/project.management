@@ -6,6 +6,7 @@ import type { Principal, ResourceContext } from '@pm/policy';
 import { getLoggerToken, type PinoLogger } from 'nestjs-pino';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createStub } from '../../../test/support/create-stub.js';
+import { Database } from '../database/database.js';
 import { ProblemDetailsFilter } from '../http/problem-details.filter.js';
 import type { ActorContext } from '../../modules/tenancy/domain/actor-context.js';
 import { switchesWithOff } from '../../../test/support/module-switches.js';
@@ -213,6 +214,8 @@ class GlobalModule {}
 async function startGlobal(principal: Principal | undefined) {
   const moduleRef = await Test.createTestingModule({ imports: [GlobalModule] })
     .useMocker((token) => {
+      // The global module also asks for the database, which no route of this test reaches.
+      if (token === Database) return {};
       if (token === MODULE_SWITCHES) return switchesWithOff();
       return token === getLoggerToken(PolicyGuard.name) ? logs : undefined;
     })

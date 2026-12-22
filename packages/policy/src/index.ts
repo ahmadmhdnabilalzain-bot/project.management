@@ -2,6 +2,12 @@ export { decide } from './decide.js';
 export { heldPermissions } from './held-permissions.js';
 export { TYPES_WITHOUT_DIMENSIONS, type DimensionlessType } from './dimensionless.js';
 export {
+  decideOwnData,
+  OWN_DATA_PERMISSIONS,
+  type OwnDataInput,
+  type OwnDataPermission,
+} from './decide-own-data.js';
+export {
   BASELINE_PERMISSIONS,
   PARTY_CEILING_RESOURCES,
   PARTY_CLASS_IDS,

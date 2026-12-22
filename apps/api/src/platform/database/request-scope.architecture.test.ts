@@ -22,6 +22,8 @@ const WITH_SCOPE_CALLERS = [
   'modules/attendance-devices/disabled-ingest.service.ts',
   'modules/attendance-devices/ingest-audit.ts',
   'modules/authority-approvals/refresh-requirements.job.ts',
+  // One person's feed: binds the principal's organisation and own user key (see below).
+  'modules/platform/notifications/feed/notification-feed.ts',
   'modules/platform/workflow/timer-sweeper.ts',
   // An event consumer: tenant and project of the verified envelope. No user, so no party binding.
   'platform/events/consumers/run-consumer.ts',
@@ -35,6 +37,8 @@ const PARTY_BINDING_FILES = [
   'platform/database/scope-transaction.ts',
   // Binds the organisation of the principal the factory built, never one from the request.
   'modules/attendance-devices/attendance-device.service.ts',
+  // Binds the organisation and user of the authenticated principal, nothing from the request.
+  'modules/platform/notifications/feed/notification-feed.ts',
   // The engine's own columns and the scope it is handed; it takes no scope from a caller's input.
   'modules/platform/workflow/service-support.ts',
   'modules/platform/workflow/persistence/schema/timer-tables.ts',

@@ -130,6 +130,7 @@ Non-standard actions are kept only where the act is distinct in law or in contra
 | `approval_step` | `review`, `approve`, `reject`, `delegate`, `reassign` | 01 | R1 | Acts on assigned steps (A6) |
 | `form_template` | `view`, `create`, `edit`, `publish`, `retire` | 01 | R1 | Forms builder |
 | `form_submission` | `view`, `create`, `submit`, `approve`, `edit`, `export`, `withdraw` | 01 | R1 | Filled-in forms from the forms builder (U-07). `approve` decides a submission that feeds a workflow |
+| `notification` | `view` | 01 | R1 | Own in-app feed: the recipient is always the caller (ADR-0015) |
 | `notification_pref` | `view`, `edit` | 01 | R1 | Own preferences |
 | `dashboard` | `view`, `create`, `edit`, `share`, `export` | 01 | R1 | Includes portfolio (G). `export` produces Excel or PDF (section 9) |
 | `report` | `view`, `export` | 01 | R1 | Standard reports (section 9). Export obeys sensitivity classes. Specs 05 and 07 use `report:export` for commercial and finance exports |
@@ -329,7 +330,7 @@ Entries owned by other specs are authoritative here for naming. A spec that need
 
 Every project role below also holds this explicit baseline. It is listed once to avoid repeating it in every row and is expanded into each role at install time.
 
-`search:query`, `my_work:read`, `notification_pref:view`, `notification_pref:edit`, `attachment:view`, `attachment:add`, `drawing_pin:view`, `qr_code:view`, `qr_code:scan`, `signature:create`, `dashboard:view`, `org_chart:view`, `approved_sample:view`, `deviation:view`, `authority_inspection:view`, `soil_investigation:view`, `site_certified_item:view`, `periodic_report:view`, `attendance_headcount:view`, `code_basis:view`, `ai_assistant:use`, `client_decision:view`, `responsibility:view`, `emergency_plan:view`, `project_stage:view`, `material_check:view`, `calendar:view`.
+`search:query`, `my_work:read`, `notification:view`, `notification_pref:view`, `notification_pref:edit`, `attachment:view`, `attachment:add`, `drawing_pin:view`, `qr_code:view`, `qr_code:scan`, `signature:create`, `dashboard:view`, `org_chart:view`, `approved_sample:view`, `deviation:view`, `authority_inspection:view`, `soil_investigation:view`, `site_certified_item:view`, `periodic_report:view`, `attendance_headcount:view`, `code_basis:view`, `ai_assistant:use`, `client_decision:view`, `responsibility:view`, `emergency_plan:view`, `project_stage:view`, `material_check:view`, `calendar:view`.
 
 `attachment:add` and `signature:create` apply only to records on which the role has another action that writes or decides (A6 still applies).
 
@@ -645,6 +646,11 @@ A **party class** is the ceiling column in 3.4.1. A **party type** is the specif
 | `bonding_bank` | execution (proposed) | `financier` | record-only, no ceiling | |
 | `hotel_operator` | verification (proposed) | `verifier` | limited to `document`, `correspondence`, `ball_in_court`, `report`. Later release | |
 | `fm_operator` | verification | `operator` | record-only, no ceiling (L-042). A recipient of handover documents. Tier proposed: verification | |
+
+**Two points on `cost_consultant`.**
+
+- **`deviation:create` is refused for now, on purpose.** The row above allows it for `sample_mismatch` only, and a permission cannot carry that condition. The type gains it with the deviation register, which refuses the other kinds.
+- **Open contradiction: payment certificates and contracts.** The row says that commercial access comes from contract roles, but the list it limits the type to has no `ipc` or `contract`, and a role can never exceed the narrowing. So the type has no access to either. The owner decides it with the money modules; until then it stays closed.
 
 **Default type per class** keeps old data valid. The migration sets `consultant` to `lead_consultant`, `contractor` to `main_contractor`, `subcontractor` to `domestic_subcontractor` and the other ids to themselves (R-55). An administrator who retypes a participant into another class re-evaluates its roles at once, and the change is audited. The full catalogue of types, widgets and releases is `docs/product/PARTIES.md`. Release assignments are proposed. The leader sets the R1 party set after the UAE project lifecycle research (L-044).
 

@@ -1,3 +1,4 @@
+import type { ModuleSwitches } from '@pm/contracts';
 import { randomUUID } from 'node:crypto';
 import { workflowStepOpenedV1 } from '@pm/contracts';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -7,13 +8,17 @@ import {
   type NotificationType,
   type NotificationTypeSpec,
 } from '../src/modules/platform/notifications/domain/notification-type.js';
-import { notificationPlanner } from '../src/modules/platform/notifications/planner/notification-planner.js';
+import {
+  notificationPlanner,
+  PLANNER_METRICS,
+} from '../src/modules/platform/notifications/planner/notification-planner.js';
 import type { DescribeRecords } from '../src/modules/platform/notifications/ports.js';
 import { workflowStepAssigned } from '../src/modules/platform/notifications/types/workflow-step-assigned.js';
 import { definition, serial, step } from '../src/modules/platform/workflow/domain/fixtures.js';
 import { runConsumerDelivery } from '../src/platform/events/consumers/run-consumer.js';
 import { InMemoryEventMetrics } from '../src/platform/events/observability/ports.js';
 import { InMemoryEventKeys } from '../src/platform/events/testing/in-memory-key-port.js';
+import { switchesWithOff } from './support/module-switches.js';
 import { recordingLogger, signedEnvelopeFor } from './events/support.js';
 import {
   actor,
@@ -83,6 +88,7 @@ interface Delivery {
   readonly describers?: ReadonlyMap<string, DescribeRecords>;
   readonly eventId?: string;
   readonly database?: Harness['database'];
+  readonly switches?: ModuleSwitches;
 }
 
 async function deliver({
@@ -90,10 +96,12 @@ async function deliver({
   describers = new Map([['submittal', describeSubmittal]]),
   eventId = randomUUID(),
   database = harness.database,
+  switches = switchesWithOff(),
 }: Delivery = {}) {
   const consumer = notificationPlanner({
     types: createNotificationTypeRegistry(types),
     describers,
+    switches,
     logger,
     metrics,
   });
@@ -268,10 +276,17 @@ describe('notification planner', () => {
     });
   });
 
+  it('plans nothing about a record of a switched-off module', async () => {
+    await deliver({ switches: switchesWithOff('document-control', 'quality') });
+    expect(await rows()).toEqual([]);
+    expect(metrics.read(PLANNER_METRICS.suppressed, { reason: 'module_off' })).toBe(2);
+  });
+
   it('declares that its deliveries need a second connection, so the worker sizes the pool', () => {
     const consumer = notificationPlanner({
       types: createNotificationTypeRegistry([workflowStepAssigned]),
       describers: new Map(),
+      switches: switchesWithOff(),
       logger,
     });
     expect(consumer.needsSecondConnection).toBe(true);

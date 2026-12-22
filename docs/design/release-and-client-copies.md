@@ -10,6 +10,12 @@ Status: proposed design, no tooling yet. Sources: L-059, L-060, RULINGS §13, AD
 - **Notes** list changes, migrations, settings and hand steps. Tags never move.
 - **Security fixes** are described neutrally in the public master. Details are published only after every copy is patched.
 
+**Release gates.** A release is not cut while one of these is open. Remove a gate only in the PR that closes it.
+
+| Gate | Why |
+| --- | --- |
+| The command that republishes events (ADR-0013 D5) is shipped | The notification planner is the first consumer: without the command, a lost queue loses notifications for good (RULINGS §15) |
+
 ## 2. A client copy
 
 **Made** by one command from a release tag: a new **private** repository named after the client, the master's history pushed into it (not a GitHub fork), the master added as `upstream`, and `client/manifest.yaml` written (client, base release, hosting, contacts). Then: a branch ruleset with the eight required checks that **allows merge commits**, and a deploy environment.
@@ -62,6 +68,7 @@ Destructive migrations are first rehearsed on a restored copy of the client's da
 - **Secrets** are generated per client at install and kept in that client's server or secret store. The copy's deploy environment holds only credentials for that one client. Nothing is reused. Key escrow follows ADR-0019 D5.
 - **Backups** follow ADR-0019 D2 to D4, both databases, to storage in that client's own account. A restore test runs before go-live and then every quarter; `fleet status` shows its date.
 - **Restore approval.** ADR-0019 D7 (amended 2026-12-22): the **client's named contact** is the second approver, in writing, of the target time. Only if they cannot be reached does the founder proceed alone; the restore record gives the reason, and the contact is told afterwards, within 24 hours.
+- **Renderer network isolation (condition for production).** The network enforces that the document renderer has **no egress**: a network policy or an isolated network that denies all outbound traffic and allows only the API to reach it. The browser's own deny flags are a second layer, not this one (ADR-0017 D1, threat T-20). Check it at install: an outbound connection from the renderer's container must fail.
 - **Support access:** none standing. Time-limited, approved by the client, logged, then removed (ADR-0012). Health output and every log line carry client, release version and commit.
 - **No client reaches another:** separate repository, server, database, object store, identity provider, keys, registry and credentials. Clients get **images, not source code**, by default (the history holds our ledger and notes); the owner can sell source separately.
 
