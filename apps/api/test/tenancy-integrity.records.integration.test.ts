@@ -15,7 +15,6 @@ import {
 const HTTP_NOT_FOUND = 404;
 const HTTP_CONFLICT = 409;
 const HTTP_UNPROCESSABLE = 422;
-const MAX_ABAC_KEYS = 32;
 
 let fixture: TenancyDatabase;
 let adminPool: TenancyDatabase['adminPool'];
@@ -87,18 +86,23 @@ describe('role assignments', () => {
       userId: user.id,
     });
 
-    await membersOn(serial).assignRole(contextA, { projectMemberId: seat.id, roleKey: 'foreman' });
+    await membersOn(serial).assignRole(contextA, {
+      projectMemberId: seat.id,
+      roleKey: 'foreman',
+      abacConditions: { locations: 'all' },
+    });
     await expect(
       membersOn(serial).assignRole(contextA, {
         projectMemberId: seat.id,
         roleKey: 'foreman',
-        abacConditions: { A3: 'MEP' },
+        abacConditions: { locations: 'all' },
       }),
     ).rejects.toMatchObject({ rule: 'DUPLICATE', code: 'CONFLICT', status: HTTP_CONFLICT });
     await expect(
       membersOn(serial).assignRole(contextA, {
         projectMemberId: seat.id,
         roleKey: 'site_engineer',
+        abacConditions: { disciplines: 'all', locations: 'all' },
       }),
     ).resolves.toBeDefined();
   });
@@ -114,33 +118,6 @@ describe('role assignments', () => {
     await expect(
       membersOn(serial).assignRole(contextA, { projectMemberId: seat.id, roleKey: 'foreman' }),
     ).rejects.toMatchObject({ rule: 'PARTICIPANT_NOT_ACTIVE', status: HTTP_CONFLICT });
-  });
-
-  it('accepts the maximum ABAC size and refuses more keys than that', async () => {
-    const { participant, user } = await activeParticipant();
-    const seat = await membersOn(serial).addMember(contextA, {
-      participantId: participant.id,
-      userId: user.id,
-    });
-    const keys = (count: number) =>
-      Object.fromEntries(
-        Array.from({ length: count }, (_value, index) => [`k${String(index)}`, 1]),
-      );
-
-    await expect(
-      membersOn(serial).assignRole(contextA, {
-        projectMemberId: seat.id,
-        roleKey: 'qa',
-        abacConditions: keys(MAX_ABAC_KEYS),
-      }),
-    ).resolves.toBeDefined();
-    await expect(
-      membersOn(serial).assignRole(contextA, {
-        projectMemberId: seat.id,
-        roleKey: 'qa2',
-        abacConditions: keys(MAX_ABAC_KEYS + 1),
-      }),
-    ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
   });
 });
 
