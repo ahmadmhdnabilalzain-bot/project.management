@@ -75,6 +75,7 @@ export function principalFor(
     tenantId: options.tenantId ?? TENANT_A,
     orgId: options.orgId ?? ORG_1,
     partyType: 'contractor',
+    partyTypeId: 'main_contractor',
     ...(options.hostTenant === true ? { hostTenant: true } : {}),
     assignments: [assignment],
   };
