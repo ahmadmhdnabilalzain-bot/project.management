@@ -1,4 +1,4 @@
-import { createPublicKey, generateKeyPairSync, verify } from 'node:crypto';
+import { generateKeyPairSync } from 'node:crypto';
 
 import { describe, expect, it } from 'vitest';
 
@@ -114,10 +114,14 @@ describe('sealEnvelope and checkSeal', () => {
     },
   );
 
-  it('would_otherwise_accept_a_seal_nobody_made', () => {
-    const identity = createPublicKey({ key: jwkOf(SMALL_ORDER[1] ?? ''), format: 'jwk' });
+  // With the identity point as the key, the signature `R = identity, S = 0` holds for every
+  // message on some runtimes. The verifier refuses the key itself, whatever the runtime does.
+  it('refuses_the_seal_nobody_made', () => {
     const forged = Buffer.concat([Buffer.from(SMALL_ORDER[1] ?? '', 'hex'), Buffer.alloc(32)]);
-    expect(verify(null, Buffer.from('any message'), identity, forged)).toBe(true);
+    expect(checkSeal(jwkOf(SMALL_ORDER[1] ?? ''), new Uint8Array(32), forged)).toEqual({
+      ok: false,
+      reason: 'KEY_MALFORMED',
+    });
   });
 
   it('reports_a_key_of_the_right_shape_that_did_not_sign_as_a_mismatch', async () => {
