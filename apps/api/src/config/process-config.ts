@@ -1,0 +1,268 @@
+/**
+ * Configuration of the background processes (ADR-0013 D11). Each process has its own schema, so it
+ * asks only for what it uses and holds only its own secrets: the relay has the signing key and the
+ * `pm_relay` login, the worker the verify keys and the `pm_app` login. Messages name the variable
+ * and the rule, never the value.
+ */
+import { z } from 'zod';
+import {
+  blankToUndefined,
+  checkProductionConnection,
+  checkProductionProfile,
+  checkRelayLease,
+  DEPLOYMENT_PROFILES,
+  type DeploymentProfile,
+  effectiveProfile,
+  integerVariable,
+  LOG_LEVELS,
+} from './app-config.js';
+import { ConfigValidationError } from './load-config.js';
+import { checkTelemetryEnv, telemetryEnvShape, toTelemetryConfig } from './telemetry-config.js';
+
+type Environment = Readonly<Record<string, string | undefined>>;
+
+const requiredText = z.string().trim().min(1);
+const databaseUrl = z.url({ protocol: /^postgres(ql)?$/ });
+
+const commonShape = {
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  DEPLOYMENT_PROFILE: z.enum(DEPLOYMENT_PROFILES).optional(),
+  LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
+  APP_VERSION: z.string().min(1).default('0.0.0-dev'),
+  HOST: z.string().min(1).default('0.0.0.0'),
+  VALKEY_URL: z.url({ protocol: /^rediss?$/ }),
+  DATABASE_CONNECT_TIMEOUT_MS: integerVariable(100, 60_000).default(5_000),
+  DATABASE_STATEMENT_TIMEOUT_MS: integerVariable(100, 300_000).default(10_000),
+  DATABASE_POOL_MAX: integerVariable(1, 100).default(10),
+  READINESS_TIMEOUT_MS: integerVariable(100, 30_000).default(2_000),
+  /** Upper bound of a graceful stop; keep it below the platform's kill grace period. */
+  SHUTDOWN_TIMEOUT_MS: integerVariable(1_000, 300_000).default(25_000),
+  EVENTS_VALKEY_POLICY_CHECK_INTERVAL_MS: integerVariable(1_000, 3_600_000).default(300_000),
+  ...telemetryEnvShape,
+};
+
+const relayShape = {
+  ...commonShape,
+  EVENTS_RELAY_HEALTH_PORT: integerVariable(0, 65535).default(3001),
+  EVENTS_RELAY_DATABASE_URL: databaseUrl,
+  EVENTS_SIGNING_KEY_ID: requiredText.max(64),
+  EVENTS_SIGNING_PRIVATE_KEY: requiredText,
+  EVENTS_RELAY_BATCH_SIZE: integerVariable(1, 1_000).default(200),
+  EVENTS_RELAY_LEASE_SECONDS: integerVariable(10, 300).default(30),
+  EVENTS_RELAY_POLL_INTERVAL_MS: integerVariable(50, 10_000).default(500),
+  EVENTS_RELAY_PUBLISH_TIMEOUT_MS: integerVariable(500, 60_000).default(5_000),
+  EVENTS_RELAY_MAX_CLAIMS: integerVariable(2, 100).default(10),
+  EVENTS_RELAY_MAX_REFUNDED_FAILURES: integerVariable(1, 1_000).default(20),
+  EVENTS_QUEUE_WAITING_LIMIT: integerVariable(100, 1_000_000).default(5_000),
+};
+
+/** `keyId:base64,keyId:base64`. The issue never echoes an entry. */
+const verifyKeys = requiredText.transform((value, context) => {
+  const entries = value
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter((entry) => entry !== '')
+    .map((entry) => {
+      const [keyId = '', publicKey = '', ...rest] = entry.split(':');
+      return rest.length === 0 && keyId !== '' && publicKey !== ''
+        ? { keyId, publicKey }
+        : undefined;
+    });
+  const parsed = entries.filter((entry) => entry !== undefined);
+  if (parsed.length === 0 || parsed.length !== entries.length) {
+    context.addIssue({ code: 'custom', message: 'must be a list of keyId:base64PublicKey' });
+    return z.NEVER;
+  }
+  if (new Set(parsed.map((entry) => entry.keyId)).size !== parsed.length) {
+    // One of the two would silently win.
+    context.addIssue({ code: 'custom', message: 'must name each key id only once' });
+    return z.NEVER;
+  }
+  return parsed;
+});
+
+/** Variables that belong to the relay alone (ADR-0013 D3, T-35). */
+const RELAY_ONLY = ['EVENTS_SIGNING_PRIVATE_KEY', 'EVENTS_RELAY_DATABASE_URL'] as const;
+
+const workerShape = {
+  ...commonShape,
+  EVENTS_WORKER_HEALTH_PORT: integerVariable(0, 65535).default(3002),
+  DATABASE_URL: databaseUrl,
+  EVENTS_VERIFY_PUBLIC_KEYS: verifyKeys,
+};
+
+type CommonEnv = z.infer<z.ZodObject<typeof commonShape>>;
+
+function checkCommon(env: CommonEnv, context: z.core.$RefinementCtx): void {
+  checkTelemetryEnv(env, effectiveProfile(env), context);
+  checkProductionProfile(env, context);
+}
+
+const isStrict = (env: CommonEnv): boolean =>
+  env.NODE_ENV === 'production' || effectiveProfile(env) !== 'local';
+
+function checkLogin(
+  env: CommonEnv,
+  variable: string,
+  url: string,
+  context: z.core.$RefinementCtx,
+): void {
+  // Also runs when a field failed its own check, so the URL may be unreadable.
+  if (isStrict(env) && URL.canParse(url)) {
+    checkProductionConnection(variable, new URL(url), context);
+  }
+}
+
+const relaySchema = z.object(relayShape).superRefine((env, context) => {
+  checkCommon(env, context);
+  checkLogin(env, 'EVENTS_RELAY_DATABASE_URL', env.EVENTS_RELAY_DATABASE_URL, context);
+  checkRelayLease(env, context);
+});
+
+const workerSchema = z.object(workerShape).superRefine((env, context) => {
+  checkCommon(env, context);
+  checkLogin(env, 'DATABASE_URL', env.DATABASE_URL, context);
+});
+
+export interface ProcessConfig {
+  readonly version: string;
+  readonly nodeEnv: CommonEnv['NODE_ENV'];
+  readonly isProduction: boolean;
+  readonly deploymentProfile: DeploymentProfile;
+  readonly logLevel: CommonEnv['LOG_LEVEL'];
+  readonly telemetry: ReturnType<typeof toTelemetryConfig>;
+  readonly host: string;
+  readonly healthPort: number;
+  readonly valkeyUrl: string;
+  readonly readinessTimeoutMs: number;
+  readonly shutdownTimeoutMs: number;
+  readonly valkeyPolicyCheckIntervalMs: number;
+  readonly database: {
+    readonly url: string;
+    readonly poolMax: number;
+    readonly connectTimeoutMs: number;
+    readonly statementTimeoutMs: number;
+  };
+}
+
+export interface RelayConfig extends ProcessConfig {
+  readonly serviceName: 'relay';
+  readonly signing: { readonly keyId: string; readonly privateKey: string };
+  readonly relay: {
+    readonly batchSize: number;
+    readonly leaseSeconds: number;
+    readonly pollIntervalMs: number;
+    readonly publishTimeoutMs: number;
+    readonly maxClaims: number;
+    readonly maxRefundedFailures: number;
+    readonly queueWaitingLimit: number;
+    readonly valkeyPolicyCheckIntervalMs: number;
+  };
+}
+
+export interface WorkerConfig extends ProcessConfig {
+  readonly serviceName: 'worker';
+  readonly verifyKeys: readonly { readonly keyId: string; readonly publicKey: string }[];
+  /** Set only with `--with-relay` (demo). */
+  readonly relay: RelayConfig | null;
+}
+
+function parse<Output>(schema: z.ZodType<Output>, environment: Environment): Output {
+  const result = schema.safeParse(environment);
+  if (result.success) {
+    return result.data;
+  }
+  throw new ConfigValidationError(
+    result.error.issues.map((issue) => {
+      const variable = issue.path.map(String).join('.') || '(environment)';
+      const isMissing = environment[variable] === undefined && issue.code !== 'custom';
+      return { variable, problem: isMissing ? 'is required but not set' : issue.message };
+    }),
+  );
+}
+
+function toProcess(env: CommonEnv, url: string, healthPort: number): ProcessConfig {
+  const profile = effectiveProfile(env);
+  return {
+    version: env.APP_VERSION,
+    nodeEnv: env.NODE_ENV,
+    isProduction: env.NODE_ENV === 'production',
+    deploymentProfile: profile,
+    logLevel: env.LOG_LEVEL,
+    telemetry: toTelemetryConfig(env, profile),
+    host: env.HOST,
+    healthPort,
+    valkeyUrl: env.VALKEY_URL,
+    readinessTimeoutMs: env.READINESS_TIMEOUT_MS,
+    shutdownTimeoutMs: env.SHUTDOWN_TIMEOUT_MS,
+    valkeyPolicyCheckIntervalMs: env.EVENTS_VALKEY_POLICY_CHECK_INTERVAL_MS,
+    database: {
+      url,
+      poolMax: env.DATABASE_POOL_MAX,
+      connectTimeoutMs: env.DATABASE_CONNECT_TIMEOUT_MS,
+      statementTimeoutMs: env.DATABASE_STATEMENT_TIMEOUT_MS,
+    },
+  };
+}
+
+export function loadRelayConfig(environment: Environment): RelayConfig {
+  const env = parse(relaySchema, environment);
+  return {
+    ...toProcess(env, env.EVENTS_RELAY_DATABASE_URL, env.EVENTS_RELAY_HEALTH_PORT),
+    serviceName: 'relay',
+    signing: { keyId: env.EVENTS_SIGNING_KEY_ID, privateKey: env.EVENTS_SIGNING_PRIVATE_KEY },
+    relay: {
+      batchSize: env.EVENTS_RELAY_BATCH_SIZE,
+      leaseSeconds: env.EVENTS_RELAY_LEASE_SECONDS,
+      pollIntervalMs: env.EVENTS_RELAY_POLL_INTERVAL_MS,
+      publishTimeoutMs: env.EVENTS_RELAY_PUBLISH_TIMEOUT_MS,
+      maxClaims: env.EVENTS_RELAY_MAX_CLAIMS,
+      maxRefundedFailures: env.EVENTS_RELAY_MAX_REFUNDED_FAILURES,
+      queueWaitingLimit: env.EVENTS_QUEUE_WAITING_LIMIT,
+      valkeyPolicyCheckIntervalMs: env.EVENTS_VALKEY_POLICY_CHECK_INTERVAL_MS,
+    },
+  };
+}
+
+/** Refuses relay secrets in a worker, and `--with-relay` outside the demo profile. */
+function checkRelayBoundary(environment: Environment, withRelay: boolean): void {
+  if (withRelay) {
+    if (environment['DEPLOYMENT_PROFILE'] !== 'demo') {
+      throw new ConfigValidationError([
+        {
+          variable: 'DEPLOYMENT_PROFILE',
+          problem: '--with-relay is accepted only in the demo profile; run the relay on its own',
+        },
+      ]);
+    }
+    return;
+  }
+  const held = RELAY_ONLY.filter((name) => blankToUndefined(environment[name]) !== undefined);
+  if (held.length > 0) {
+    throw new ConfigValidationError(
+      held.map((variable) => ({
+        variable,
+        problem: 'belongs to the relay process alone; remove it from the worker',
+      })),
+    );
+  }
+}
+
+export function loadWorkerConfig(
+  environment: Environment,
+  { withRelay }: { readonly withRelay: boolean },
+): WorkerConfig {
+  checkRelayBoundary(environment, withRelay);
+  const env = parse(workerSchema, environment);
+  return {
+    ...toProcess(env, env.DATABASE_URL, env.EVENTS_WORKER_HEALTH_PORT),
+    serviceName: 'worker',
+    verifyKeys: env.EVENTS_VERIFY_PUBLIC_KEYS,
+    relay: withRelay ? loadRelayConfig(environment) : null,
+  };
+}
+
+export const loadRelayConfigFromProcess = (): RelayConfig => loadRelayConfig(process.env);
+export const loadWorkerConfigFromProcess = (options: {
+  readonly withRelay: boolean;
+}): WorkerConfig => loadWorkerConfig(process.env, options);
