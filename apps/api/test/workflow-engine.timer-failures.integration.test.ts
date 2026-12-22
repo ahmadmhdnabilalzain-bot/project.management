@@ -266,6 +266,10 @@ describe('a timer that keeps failing', () => {
 describe('the timer of an instance the writer cannot see', () => {
   const outsiders = {
     'a party outside the contract': () => scopeFor(actor.client),
+    'its own organisation as another participant': () => ({
+      ...scopeFor(actor.author),
+      participantId: IDS.participantClient,
+    }),
     'a scope that names no party': () => ({ tenantId: IDS.tenantA, projectId: IDS.projectA1 }),
   };
   const writes = {
