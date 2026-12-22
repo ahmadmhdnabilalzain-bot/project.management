@@ -23,6 +23,7 @@ export {
   WORKER_REF_REGEX,
 } from './attendance-devices.js';
 export { locationNodes, wbsNodes } from './project-structure.js';
+export { projectEarlyWorks } from './project-early-works.js';
 export { projectStageTransitions } from './project-stage-transitions.js';
 export { projects } from './projects.js';
 export { identity, identityRole } from './identity.js';

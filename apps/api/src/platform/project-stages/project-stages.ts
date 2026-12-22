@@ -1,14 +1,25 @@
 import { PROJECT_STAGES, type ProjectStage } from '@pm/policy';
 import { and, eq } from 'drizzle-orm';
 import type { AuditWriter } from '../audit/audit-writer.js';
+import { projectEarlyWorks } from '../database/schema/project-early-works.js';
 import {
   projectStageTransitions,
   type StageReasonCode,
 } from '../database/schema/project-stage-transitions.js';
 import { projects } from '../database/schema/projects.js';
 import type { TenantTransaction } from '../database/tenant-transaction.js';
+import { RequestValidationError } from '../errors/request-validation.error.js';
 import type { MoneyGuard } from '../money-guard/index.js';
 import { ProjectStageMoveError } from './project-stage-move.error.js';
+
+/** The CHECK on the column counts characters, so this does too. */
+const MAX_REASON_LENGTH = 500;
+
+const AUDIT_ACTIONS: Readonly<Record<StageReasonCode, string>> = {
+  guard_met: 'project.stage_advanced',
+  reopened: 'project.stage_reopened',
+  opening: 'project.stage_opened',
+};
 
 /** The record that met the guard, for example the issued tender or the signed contract. */
 export interface StageEvidence {
@@ -52,14 +63,74 @@ export class ProjectStages {
     return true;
   }
 
+  /**
+   * For a project that joins when work is already under way: from `appointment` to any stage, as
+   * its first move only. The caller checks the actor may advance stages.
+   */
+  async open(
+    tx: TenantTransaction,
+    move: StageMove & { to: ProjectStage; reason: string },
+  ): Promise<void> {
+    const reason = this.checkedReason(move.reason);
+    const current = await this.lockStage(tx, move);
+    if (current !== 'appointment' || move.to === 'appointment') {
+      throw new ProjectStageMoveError(current, move.to);
+    }
+    await this.write(tx, move, current, move.to, 'opening', reason);
+  }
+
   /** Back from `tender` to `design`, the only way back. The caller checks no tender is issued. */
   async reopenDesign(tx: TenantTransaction, move: StageMove & { reason: string }): Promise<void> {
-    this.money.check('reason', move.reason);
+    const reason = this.checkedReason(move.reason);
     const current = await this.lockStage(tx, move);
     if (current !== 'tender') {
       throw new ProjectStageMoveError(current, 'design');
     }
-    await this.write(tx, move, current, 'design', 'reopened', move.reason);
+    await this.write(tx, move, current, 'design', 'reopened', reason);
+  }
+
+  /**
+   * Records that enabling works have started. Returns false, and writes nothing, when the project
+   * already carries the mark.
+   */
+  async markEarlyWorks(
+    tx: TenantTransaction,
+    mark: StageMove & { actorId: string },
+  ): Promise<boolean> {
+    const inserted = await tx
+      .insert(projectEarlyWorks)
+      .values({
+        tenantId: mark.tenantId,
+        projectId: mark.projectId,
+        evidenceKind: mark.evidence.kind,
+        evidenceId: mark.evidence.id,
+        markedBy: mark.actorId,
+      })
+      .onConflictDoNothing()
+      .returning({ projectId: projectEarlyWorks.projectId });
+    if (inserted.length === 0) {
+      return false;
+    }
+    await this.audit.record(tx, {
+      actorType: 'user',
+      actorId: mark.actorId,
+      action: 'project.early_works_marked',
+      recordType: 'project',
+      recordId: mark.projectId,
+      after: { evidence: { kind: mark.evidence.kind, id: mark.evidence.id } },
+    });
+    return true;
+  }
+
+  private checkedReason(reason: string): string {
+    const text = reason.trim();
+    if (text === '' || Array.from(text).length > MAX_REASON_LENGTH) {
+      throw new RequestValidationError([
+        { path: 'reason', message: `Between 1 and ${String(MAX_REASON_LENGTH)} characters.` },
+      ]);
+    }
+    this.money.check('reason', text);
+    return text;
   }
 
   private async lockStage(tx: TenantTransaction, move: StageMove): Promise<ProjectStage> {
@@ -67,7 +138,7 @@ export class ProjectStages {
       .select({ stage: projects.stage })
       .from(projects)
       .where(and(eq(projects.tenantId, move.tenantId), eq(projects.id, move.projectId)))
-      .for('update');
+      .for('no key update');
     if (project === undefined) {
       throw new Error(`Project ${move.projectId} is not visible in this transaction.`);
     }
@@ -96,7 +167,7 @@ export class ProjectStages {
     await this.audit.record(tx, {
       actorType: move.actorId === null ? 'system' : 'user',
       actorId: move.actorId,
-      action: reasonCode === 'reopened' ? 'project.stage_reopened' : 'project.stage_advanced',
+      action: AUDIT_ACTIONS[reasonCode],
       recordType: 'project',
       recordId: move.projectId,
       before: { stage: from },

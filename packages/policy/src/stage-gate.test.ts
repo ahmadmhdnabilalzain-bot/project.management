@@ -19,18 +19,60 @@ const MATRIX: readonly (readonly [string, Permission, string])[] = [
   ['contractor submittals', 'submittal:create', '---WWW'],
   ['contractor RFIs', 'rfi:create', '---WWW'],
   ['baseline programme', 'schedule:baseline', '---WW-'],
-  ['site records', 'dsr:create', '----W-'],
-  ['inspection requests', 'wir:create', '----W-'],
-  ['non-conformances', 'ncr:create', '----W-'],
+  ['site records', 'dsr:create', '----WW'],
+  ['inspection requests', 'wir:create', '----WW'],
+  ['non-conformances', 'ncr:create', '----WW'],
+  ['deliveries', 'delivery:create', '----WW'],
   ['snagging and handover', 'snag:create', '----WW'],
   ['variations and deviations', 'variation:create', '----WW'],
   ['payment certificates', 'ipc:create', '----WW'],
-  ['handover dossier', 'closeout:approve', '-----W'],
+  ['subcontractor payments', 'subcontract_payment:create', '----WW'],
+  ['consultant fees', 'payment:create', 'WWWWWW'],
+  ['meeting actions', 'meeting_action:create', 'WWWWWW'],
+  ['handover dossier', 'closeout:create', '----WW'],
 ];
 
 describe('the stage matrix', () => {
   it.each(MATRIX)('%s (%s): %s', (_family, permission, row) => {
     const actual = PROJECT_STAGES.map((stage) => (stageAllows(permission, stage) ? 'W' : '-'));
+    expect(actual.join('')).toBe(row);
+  });
+
+  // An accident does not wait for a stage.
+  it.each([
+    'incident:create',
+    'incident_action:create',
+    'incident_cost:edit',
+    'hse_observation:create',
+    'ptw:create',
+    'tbt:create',
+    'heat_log:create',
+    'midday_schedule:create',
+    'man_hours:create',
+    'weather_observation:create',
+    'weather_hold:create',
+    'lift_plan:create',
+    'attendance_event:create',
+    'attendance_day:edit',
+    'timesheet:create',
+    'plant_timesheet:create',
+  ] as Permission[])('never refuses %s, a record about safety or people on site', (permission) => {
+    expect(isStageGated(permission)).toBe(false);
+  });
+
+  it.each([
+    ['site records', 'dsr:create', '-WWWWW'],
+    ['variations', 'variation:create', '-WWWWW'],
+    ['payment certificates', 'ipc:create', '-WWWWW'],
+    ['contracts', 'contract:create', '-WWWWW'],
+    ['submittals', 'submittal:create', '-WWWWW'],
+    ['programme', 'schedule:baseline', '-WWWW-'],
+    ['snagging', 'snag:create', '----WW'],
+    ['handover dossier', 'closeout:create', '----WW'],
+  ] as const)('with early works marked, %s (%s): %s', (_family, permission, row) => {
+    const actual = PROJECT_STAGES.map((stage) =>
+      stageAllows(permission, stage, true) ? 'W' : '-',
+    );
     expect(actual.join('')).toBe(row);
   });
 

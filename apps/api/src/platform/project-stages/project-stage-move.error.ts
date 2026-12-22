@@ -8,7 +8,7 @@ const UNPROCESSABLE = 422;
 export class ProjectStageMoveError extends DomainError {
   constructor(current: ProjectStage, to: ProjectStage) {
     super(
-      PROBLEM_CODES.stageGateClosed,
+      PROBLEM_CODES.stageTransitionBlocked,
       UNPROCESSABLE,
       `The project is at stage ${current} and cannot move to ${to}.`,
       { clientParams: { stage: current } },

@@ -278,9 +278,14 @@ describe('PolicyGuard: the stage gate', () => {
     hostTenant: false,
   };
 
-  async function request(principal: Principal, stage: string | undefined, path: string) {
+  async function request(
+    principal: Principal,
+    stage: ProjectStage | undefined,
+    path: string,
+    earlyWorks = false,
+  ) {
     const started = await start(principal, [], {
-      stageOf: () => Promise.resolve(stage as ProjectStage | undefined),
+      stateOf: () => Promise.resolve(stage === undefined ? undefined : { stage, earlyWorks }),
     });
     return started.inject({ url: `/rfis/rfi-1${path}` });
   }
@@ -297,6 +302,12 @@ describe('PolicyGuard: the stage gate', () => {
 
   it('lets the write through once the stage allows it', async () => {
     await expect(request(manager, 'construction', '/create')).resolves.toMatchObject({
+      statusCode: HTTP.ok,
+    });
+  });
+
+  it('lets site work through in design once early works are marked', async () => {
+    await expect(request(manager, 'design', '/create', true)).resolves.toMatchObject({
       statusCode: HTTP.ok,
     });
   });

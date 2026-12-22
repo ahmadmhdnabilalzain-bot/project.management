@@ -16,7 +16,7 @@ import { inList } from './common.js';
 import { projects } from './projects.js';
 import { tenants } from './tenants.js';
 
-export const STAGE_REASON_CODES = ['guard_met', 'reopened'] as const;
+export const STAGE_REASON_CODES = ['guard_met', 'reopened', 'opening'] as const;
 export type StageReasonCode = (typeof STAGE_REASON_CODES)[number];
 
 /**
@@ -60,14 +60,15 @@ export const projectStageTransitions = pgTable(
       'project_stage_transitions_reason_code_valid',
       inList(table.reasonCode, STAGE_REASON_CODES),
     ),
-    // The legal moves. Only `tender` to `design` goes back, and only as a reopening.
+    // The legal moves. Only `tender` to `design` goes back, and only as a reopening. An opening
+    // leaves `appointment` for any stage; nothing returns there, so it can only be the first move.
     check(
       'project_stage_transitions_move_legal',
-      sql`(${table.fromStage}, ${table.toStage}, ${table.reasonCode}) in (('appointment', 'design', 'guard_met'), ('design', 'tender', 'guard_met'), ('tender', 'award', 'guard_met'), ('award', 'construction', 'guard_met'), ('construction', 'handover', 'guard_met'), ('tender', 'design', 'reopened'))`,
+      sql`(${table.fromStage}, ${table.toStage}, ${table.reasonCode}) in (('appointment', 'design', 'guard_met'), ('design', 'tender', 'guard_met'), ('tender', 'award', 'guard_met'), ('award', 'construction', 'guard_met'), ('construction', 'handover', 'guard_met'), ('tender', 'design', 'reopened')) or (${table.fromStage} = 'appointment' and ${table.toStage} <> 'appointment' and ${table.reasonCode} = 'opening')`,
     ),
     check(
-      'project_stage_transitions_reopen_has_reason',
-      sql`${table.reasonCode} <> 'reopened' or length(btrim(coalesce(${table.reason}, ''))) > 0`,
+      'project_stage_transitions_reason_required',
+      sql`${table.reasonCode} = 'guard_met' or length(btrim(coalesce(${table.reason}, ''))) > 0`,
     ),
     check(
       'project_stage_transitions_reason_length',

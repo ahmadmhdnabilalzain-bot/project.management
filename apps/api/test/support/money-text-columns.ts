@@ -14,11 +14,15 @@ export type TextColumnDeclaration =
 
 /** Keyed `table.column`. */
 export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclaration>> = {
+  'project_early_works.evidence_kind': {
+    notFreeText:
+      'A record type named by the module that marks early works (CHECK: lower-case code).',
+  },
   'project_stage_transitions.evidence_kind': {
     notFreeText: 'A record type named by the module that moves the stage (CHECK: lower-case code).',
   },
   'project_stage_transitions.from_stage': { notFreeText: 'One of the six stages (CHECK).' },
-  'project_stage_transitions.reason': { guardedBy: 'ProjectStages.reopenDesign' },
+  'project_stage_transitions.reason': { guardedBy: 'ProjectStages.open and reopenDesign' },
   'project_stage_transitions.reason_code': { notFreeText: 'A closed list (CHECK constraint).' },
   'project_stage_transitions.to_stage': { notFreeText: 'One of the six stages (CHECK).' },
   'record_number_counter.scope_key': {

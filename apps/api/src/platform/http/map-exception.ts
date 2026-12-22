@@ -26,6 +26,7 @@ const TITLES: Readonly<Record<ProblemCode, string>> = {
   [PROBLEM_CODES.idempotencyKeyRequired]: 'Idempotency Key Required',
   [PROBLEM_CODES.idempotencyKeyInvalid]: 'Idempotency Key Invalid',
   [PROBLEM_CODES.stageGateClosed]: 'Stage Gate Closed',
+  [PROBLEM_CODES.stageTransitionBlocked]: 'Stage Change Not Allowed',
   [PROBLEM_CODES.referenceInvalid]: 'Reference Invalid',
   [PROBLEM_CODES.projectCodeMissing]: 'Project Code Missing',
   [PROBLEM_CODES.segregationOfDuties]: 'Segregation Of Duties',

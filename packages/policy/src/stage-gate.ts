@@ -27,13 +27,26 @@ const FAMILY_STAGES = {
   contracts: ['award', 'construction', 'handover'],
   submissions: ['award', 'construction', 'handover'],
   programme: ['award', 'construction'],
-  site: ['construction'],
+  site: ['construction', 'handover'],
   completion: ['construction', 'handover'],
   changes: ['construction', 'handover'],
   payments: ['construction', 'handover'],
-  closeout: ['handover'],
 } as const satisfies Record<string, readonly ProjectStage[]>;
 export type StageFamily = keyof typeof FAMILY_STAGES;
+
+/**
+ * Enabling works (piling, shoring) start while the main contract is still in tender. A project
+ * marked for early works opens these families from `design` on.
+ */
+const EARLY_WORKS_FAMILIES: ReadonlySet<StageFamily> = new Set([
+  'contracts',
+  'submissions',
+  'programme',
+  'site',
+  'changes',
+  'payments',
+]);
+const EARLY_WORKS_STAGES: ReadonlySet<ProjectStage> = new Set(['design', 'tender', 'award']);
 
 /** Every resource of the catalogue, once. A new resource does not compile until it is placed. */
 export const STAGE_FAMILY_RESOURCES = {
@@ -83,7 +96,6 @@ export const STAGE_FAMILY_RESOURCES = {
     'tender',
     'bid_decision',
     'rfq',
-    'subcontract_payment',
     'bond',
     'insurance_policy',
     'risk',
@@ -171,6 +183,25 @@ export const STAGE_FAMILY_RESOURCES = {
     'chat_channel',
     'chat_message',
     'chat_hold',
+    'incident',
+    'incident_action',
+    'incident_access',
+    'incident_cost',
+    'hse_observation',
+    'ptw',
+    'tbt',
+    'heat_log',
+    'midday_schedule',
+    'man_hours',
+    'weather_observation',
+    'weather_hold',
+    'lift_plan',
+    'attendance_event',
+    'attendance_day',
+    'attendance_review',
+    'attendance_headcount',
+    'timesheet',
+    'plant_timesheet',
   ],
   designDocuments: ['drawing', 'bim_link'],
   tendering: [
@@ -205,35 +236,25 @@ export const STAGE_FAMILY_RESOURCES = {
     'grn',
     'pour',
     'blocker',
-    'hse_observation',
-    'heat_log',
-    'midday_schedule',
-    'man_hours',
-    'ptw',
-    'incident',
-    'incident_cost',
-    'incident_action',
-    'incident_access',
-    'tbt',
     'hsekpi',
     'waste',
     'envlog',
-    'attendance_event',
-    'attendance_day',
-    'attendance_review',
-    'attendance_headcount',
-    'timesheet',
-    'plant_timesheet',
-    'lift_plan',
-    'weather_observation',
-    'weather_hold',
     'wir_comment_action',
     'site_certified_item',
   ],
-  completion: ['snag', 'tc', 'toc', 'dlc', 'warranty', 'dlp', 'cobie', 'facility_asset'],
+  completion: [
+    'snag',
+    'tc',
+    'toc',
+    'dlc',
+    'warranty',
+    'dlp',
+    'cobie',
+    'facility_asset',
+    'closeout',
+  ],
   changes: ['variation', 'deviation', 'eot_claim', 'back_charge'],
-  payments: ['ipc'],
-  closeout: ['closeout'],
+  payments: ['ipc', 'subcontract_payment'],
 } as const satisfies Record<StageFamily, readonly Resource[]>;
 
 type Unplaced = Exclude<Resource, (typeof STAGE_FAMILY_RESOURCES)[StageFamily][number]>;
@@ -250,8 +271,8 @@ const parts = (permission: Permission): { resource: string; action: string } => 
   return { resource, action };
 };
 
-/** Taking a copy of a record, or resolving its code, changes nothing: still a read here. */
-const COPY_ACTIONS: ReadonlySet<string> = new Set(['download', 'export', 'scan']);
+/** Taking a copy of a record changes nothing: still a read here. */
+const COPY_ACTIONS: ReadonlySet<string> = new Set(['download', 'export']);
 
 /** Set-up work on a gated resource: numbering patterns are agreed before the first drawing exists. */
 const SET_UP_PERMISSIONS: ReadonlySet<Permission> = new Set(['drawing:manage_register']);
@@ -266,10 +287,15 @@ export function isStageGated(permission: Permission): boolean {
 }
 
 /** Fails closed: an unknown resource or stage allows no gated write. */
-export function stageAllows(permission: Permission, stage: ProjectStage): boolean {
+export function stageAllows(
+  permission: Permission,
+  stage: ProjectStage,
+  earlyWorks = false,
+): boolean {
   if (!isStageGated(permission)) return EVERY_RESOURCE_IS_PLACED;
   const family = familyByResource.get(parts(permission).resource);
   if (family === undefined) return false;
   const allowed: readonly ProjectStage[] = FAMILY_STAGES[family];
-  return allowed.includes(stage);
+  if (allowed.includes(stage)) return true;
+  return earlyWorks && EARLY_WORKS_FAMILIES.has(family) && EARLY_WORKS_STAGES.has(stage);
 }

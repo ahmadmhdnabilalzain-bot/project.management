@@ -13,6 +13,8 @@ export const PROBLEM_CODES = {
   idempotencyKeyInvalid: 'IDEMPOTENCY_KEY_INVALID',
   /** 422: the project's stage does not allow this kind of write yet, or any more. */
   stageGateClosed: 'STAGE_GATE_CLOSED',
+  /** 422: the project cannot make this stage move (tender design section 7). */
+  stageTransitionBlocked: 'STAGE_TRANSITION_BLOCKED',
   /** 422: an id in the request body names something that is missing or hidden for this tenant. */
   referenceInvalid: 'REFERENCE_INVALID',
   /** 422: the project has no code yet, so its records cannot be numbered (`NumberingService`). */
