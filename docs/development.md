@@ -64,7 +64,7 @@ defaults.
 | minio     | 9000 (S3), 9001 (console) | S3-compatible object storage                                       |
 | keycloak  | 8080                      | Identity provider, dev mode (admin user `admin`)                   |
 | mailpit   | 1025 (SMTP), 8025 (UI)    | Catches outgoing mail                                              |
-| gotenberg | 3001 | Template HTML to PDF/A (ADR-0017); basic auth `renderer` / `renderer_dev_only` |
+| gotenberg | 3001                      | HTML to PDF/A (ADR-0017); `renderer` / `renderer_dev_only`         |
 
 `make dev-down` stops the stack and keeps the data volumes. To wipe all local
 data, run `docker compose -f infra/docker/docker-compose.yml down -v`.
