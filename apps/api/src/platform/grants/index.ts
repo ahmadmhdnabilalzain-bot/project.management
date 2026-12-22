@@ -8,7 +8,13 @@ export {
   GRT_TRIGGER_NAME,
 } from './grant-roles.js';
 export { GrantsModule } from './grants.module.js';
-export { grtDeclarationSql, grtPolicies, grtRestrictiveUsing } from './grt-table.js';
+export {
+  grtDeclarationSql,
+  grtPolicies,
+  grtRestrictiveUsing,
+  grtWritePolicies,
+} from './grt-table.js';
+export { markSystemWriter } from './system-writer.js';
 export {
   RECORD_GRANT_REASONS,
   RecordGrantError,

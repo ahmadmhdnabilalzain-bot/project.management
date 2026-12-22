@@ -1,6 +1,7 @@
 import type pg from 'pg';
 import type { RequestScope } from '../../../platform/database/scope-transaction.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import { markSystemWriter } from '../../../platform/grants/system-writer.js';
 import { recordTimerFailure, retryParkedTimer } from './persistence/timer-attempts.js';
 import type { TimerAlerts } from './timer-alerts.js';
 import type { TimerOutcome, WorkflowEngineService } from './workflow-engine.service.js';
@@ -102,9 +103,7 @@ export class TimerSweeper {
     for (const timer of due) {
       const { timerId, scope } = timer;
       try {
-        const outcome = await this.runner.withScope(scope, (tx) =>
-          this.engine.fireTimer(tx, timerId),
-        );
+        const outcome = await this.runAsTimer(scope, (tx) => this.engine.fireTimer(tx, timerId));
         if (outcome === 'no_access') {
           await this.defer(timer, NO_ACCESS);
         }
@@ -122,13 +121,22 @@ export class TimerSweeper {
     return this.runner.withScope(scope, (tx) => retryParkedTimer(tx, timerId));
   }
 
+  /** The tick acts for the system: what falls due happens even when the party was suspended. */
+  private runAsTimer<T>(
+    scope: RequestScope,
+    fn: (transaction: TenantTransaction) => Promise<T>,
+  ): Promise<T> {
+    return this.runner.withScope(scope, async (tx) => {
+      await markSystemWriter(tx, 'workflow_timer');
+      return fn(tx);
+    });
+  }
+
   private async defer({ timerId, scope }: DueTimer, errorCode: string): Promise<void> {
     const about = { timerId, tenantId: scope.tenantId, projectId: scope.projectId };
     let recorded;
     try {
-      recorded = await this.runner.withScope(scope, (tx) =>
-        recordTimerFailure(tx, timerId, errorCode),
-      );
+      recorded = await this.runAsTimer(scope, (tx) => recordTimerFailure(tx, timerId, errorCode));
     } catch (error) {
       // The pass goes on: the timer stays as it was and the alert says nothing was counted.
       this.alerts.failed({ ...about, attempts: null, errorCode: errorCodeOf(error) });

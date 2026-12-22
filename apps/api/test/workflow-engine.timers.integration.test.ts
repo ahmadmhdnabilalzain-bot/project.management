@@ -248,6 +248,31 @@ describe('the timer tick', () => {
     );
     expect(only(pending.rows).n).toBe('3');
   });
+
+  it('records a due deemed outcome although the organisation that opened the step was suspended', async () => {
+    const recordId = randomUUID();
+    harness.module.register(recordId, { recordClass: 'grt', contractId: null });
+    await grant(postgres, 'submittal', recordId, IDS.orgContractor);
+    const { state } = await submit(DEEMED, recordId);
+    const timers = await timerIdsOf(state.id);
+    const setStatus = (status: string) =>
+      postgres.adminPool.query(`update participants set status = $1 where organisation_id = $2`, [
+        status,
+        IDS.orgContractor,
+      ]);
+    await setStatus('suspended');
+    try {
+      advance(3);
+      await sweepFor(timers);
+      const closed = await postgres.adminPool.query(
+        `select status, close_outcome from grt_workflow_instance where id = $1`,
+        [state.id],
+      );
+      expect(closed.rows).toEqual([{ status: 'closed', close_outcome: 'deemed_accepted' }]);
+    } finally {
+      await setStatus('active');
+    }
+  });
 });
 
 describe('the tick role', () => {
