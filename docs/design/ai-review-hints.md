@@ -21,7 +21,7 @@ This is a technical design, not a spec and not an ADR. It decides how R1 builds 
 | AH-4 | **Every code claim cites a retrieved clause or is labelled general practice.** The model supplies a `clauseId` that was given to it in the run. Our code fills in code, edition, clause number and excerpt from the corpus and validates it. A claim without a retrieved clause is category `practice` and carries the label "General engineering practice, not a code citation" | ADR-0008 H2, research section 7.2 |
 | AH-5 | **Private to the receiving organisation.** A pre-submission hint belongs to the submitting organisation, a review hint to the reviewing organisation. Only a **reviewer's** adoption as a review comment moves text into the record. An uploader's hint never does | ADR-0008 H4, U-49b |
 | AH-6 | **A fixed chain of gates runs before the provider sees a byte** (section 5). The order is: kill switch, tenant and project opt-in, region acceptance, subject visibility, price-bearing, classification, per-document exclusion, size and type, budget reservation. Each refusal has its own code and writes an audit event, and no `ai_hints` row is written | Design 02 section 2.5.4, ADR-0008 D2, D4 and D8 |
-| AH-7 | **Production is off until owner question k is answered yes.** The deployment has a platform flag `ai.production_region_approved`, false by default. While it is false, no tenant can switch hints on in the production profile and no run is created. The demo uses synthetic drawings and the fake adapter. A government tenant stays locked unless it approves in writing | ADR-0008 D2 and D3, L-049 |
+| AH-7 | **Closed (L-055 k): no region approval.** There is no platform approval flag. The demo uses synthetic drawings and the fake adapter. A government tenant stays locked | L-055, RULINGS §8 |
 | AH-8 | **The provider port is `AiReviewPort` of ADR-0008 D6, unchanged.** This design adds the run pipeline around it: a run table, retries, a budget ledger, a failure state per reason, and audit | One boundary, one SDK importer |
 | AH-9 | **Money stays out of the shared rows.** A run row holds token counts. The cost in micro-dollars lives in a tenant-scoped ledger (class TEN) that is platform usage, not project money | R7, the money-column fitness rule |
 | AH-10 | **Evaluation is a release gate and a monitor.** Synthetic planted-defect sets, Wilson lower bounds, an injection corpus, a signed gate record per class, and a per-check automatic suppression from user feedback. Three kill switches (platform, class, check) take effect within 30 seconds | ADR-0008 D9 and H3 |
@@ -112,8 +112,8 @@ A class ships only after it passes its gate on an evaluation set of drawings wit
 
 | Part | Minimum | Content |
 | --- | --- | --- |
-| Planted defects | 50, with at least 10 for each of checks 11 to 15 | Door tag with no schedule entry, window count different from the schedule, device count different from the schedule and legend, bar mark with no matching section, one symbol used with two meanings, fire-rated wall drawn without its continuity, a penetration not marked |
-| Clean sheets | 40, each with no defect | Same templates, no planted defect |
+| Planted defects | 100, at least 10 per check | Door tag with no schedule entry, window count different from the schedule, device count different from the schedule and legend, bar mark with no matching section, one symbol used with two meanings, fire-rated wall drawn without its continuity, a penetration not marked |
+| Clean sheets | 100, each with no defect | Same templates, no planted defect |
 | Language | At least 30 percent of sheets with Arabic text or Arabic labels | Right-to-left and mixed-direction |
 | Form | At least 25 percent raster-only PDFs and at least 25 percent vector PDFs | The deterministic count path applies to the vector ones |
 | Size | At least 5 sheets at A1 or larger | They exercise tiling and the mapping back to sheet coordinates (ADR-0008 D4) |
@@ -287,7 +287,7 @@ The chain runs **synchronously when a run is requested**, and **again when the w
 | --- | --- | --- | --- |
 | 1 | **Kill switch.** The platform, the class and the check switches of section 9.4 | The run is not created. The panel shows "No hints available". `GET` returns 200 with `status: 'unavailable'` and `reason: 'disabled'` | ADR-0008 D11 |
 | 2 | **Tenant and project opt-in.** Both switches on, the project's guest terms confirmed | `404 NOT_FOUND` (the feature is not discoverable) | Design 02 section 2.5.4, ADR-0008 D2 |
-| 3 | **Region acceptance.** The profile allows the adapter, the statement version is the current one and accepted, and in the production profile `ai.production_region_approved` is true | `422 AI_REGION_NOT_APPROVED` | ADR-0008 D2 and D3, AH-7 |
+| 3 | **Region acceptance.** The profile allows the adapter, the statement version is the current one and accepted, in every profile | `422 AI_REGION_NOT_APPROVED` | ADR-0008 D2 and D3, AH-7 |
 | 4 | **Subject visibility.** The caller may see the revision and the file version, and the subject state allows this mode | `404` (path id) or `422 REFERENCE_INVALID` (body id). `422 AI_HINT_SUBJECT_STATE_INVALID` for a state that does not allow a run | ADR-0008 D1 rule 5, D4 |
 | 5 | **Price-bearing.** Refused when (a) the file's current classification is price-bearing, (b) the file has no classification row and belongs, or will attach, to a submittal with `pricing <> 'none'`, or (c) its attachment role is `boq_priced` | `422 AI_HINT_FILE_PRICE_BEARING` | Design 02 section 2.5.4 (the gate that runs before the provider is handed any content) |
 | 6 | **Data classification.** The file's class is above the tenant's `ai.max_class` (default S1), or is S3 or S4 (never sent, fixed in code) | `422 AI_HINT_CLASSIFICATION_EXCEEDED` | ADR-0008 D2 |
@@ -300,23 +300,14 @@ The gates 5 to 8 apply to the **file bytes about to be sent**, so they run on ea
 
 ### 5.2 Settings and the opt-in
 
-- **Off by default at every level.** A tenant admin enables `reviewHints` for the tenant, then a tenant admin or project admin enables it per project. Both switches are audited. A new tenant, a new project and a new deployment start off (ADR-0008 D2).
+- **Commercial tenants and projects default on; government off and locked.** Each switch change is audited.
 - **The opt-in screen** shows, before the switch can be turned on, the processing location of the configured profile. With the Claude API today it reads: "Documents sent for AI hints are processed outside the UAE, in the United States or elsewhere, and the provider retains them for up to 30 days. No tenant data is used to train models." The admin ticks it. The acceptance is stored with the admin's id, the time and the statement version. If the profile changes the processing location, the switch turns itself off until the admin accepts the new statement (ADR-0008 D2). The retention and the `inference_geo` values are **cited** from ADR-0008 A1.2 and D3.
 - **Government tenants** (L-030) stay off and the switch is **locked** (`government_locked`). A platform administrator unlocks it only after a written approval from the tenant is stored as an attachment, and only once the tenant's classification label (GOV-04 follow-up) exists. Until then the lock cannot be released. Turning on a locked switch is `422 AI_SETTING_LOCKED`.
 - **Guest uploaders** (L-043). The host tenant opts in, and guests upload. Both are required: the project's guest terms or contract clause say that submitted documents may be sent for AI hints under the host's opt-in (`guest_terms_confirmed`), and the upload screen shows a per-uploader notice that names the processing location and links the exclude control. Without the confirmation the project switch cannot be turned on: `422 AI_GUEST_TERMS_MISSING`. A guest can exclude its own document. A guest's own tenant never has a switch on a host's project.
 
-### 5.3 Owner question k: production stays off
+### 5.3 Owner question k
 
-The model the owner named runs in global or US data centres, and no verified route processes a Claude model inside the UAE (ADR-0008 D3, **cited**; the per-route UAE status of Bedrock, Claude Platform on AWS and Vertex AI is **UNVERIFIED**). The owner's question k, re-asked in plain words after L-049, is still open: may a client's drawings be sent there for hints if that client switches it on?
-
-Until it is answered yes, in the **production profile**:
-
-1. the platform flag `ai.production_region_approved` is false;
-2. no tenant can switch hints on (`422 AI_REGION_NOT_APPROVED`), and no run is created;
-3. the configuration validator refuses to start the production profile with a hint class enabled while the flag is false;
-4. a `uae_only` region profile has no adapter, so the panel shows "AI hints are not available for this deployment" (D3).
-
-Setting the flag to true is a recorded change that cites the ledger entry that answers question k. The code needs no change when it is.
+Closed (L-055 k): no region approval. Where the model runs is not a constraint. A `uae_only` region profile still has no adapter, so its panel shows "AI hints are not available for this deployment" (D3).
 
 ### 5.4 Sending and storing, in one list
 
@@ -457,7 +448,7 @@ Each is added in the same change as the module, with a status, an English and an
 
 | Code | Status | Rule | `params` |
 | --- | --- | --- | --- |
-| `AI_REGION_NOT_APPROVED` | 422 | The production profile is not approved for the processing location (owner question k), the profile forbids the adapter, or the statement version is not accepted | `reason` (`production_not_approved`, `profile`, `statement_not_accepted`) |
+| `AI_REGION_NOT_APPROVED` | 422 | The profile forbids the adapter, or the statement version is not accepted | `reason` (`profile`, `statement_not_accepted`) |
 | `AI_SETTING_LOCKED` | 422 | A government tenant's switch is locked | none |
 | `AI_GUEST_TERMS_MISSING` | 422 | The project switch needs the guest terms confirmation | none |
 | `AI_HINT_SUBJECT_STATE_INVALID` | 422 | The revision's state does not allow this mode (not a draft for `pre_submission`, no open review step for `review`) | `mode` |
@@ -561,7 +552,7 @@ Each criterion is a test in the slice that ships it (section 12.2). IDs are `AC-
 | AC-AH-9 | Given a new tenant, a new project, or a new deployment, then hints are off, and `GET /ai-hints` and `POST ...ai-hint-runs` return `404 NOT_FOUND` | `ai/gates/off-by-default.int.spec.ts` |
 | AC-AH-10 | Given the tenant switch on and the project switch off, or the reverse, then `404`. Both on, then the run is created | `ai/gates/two-switches.int.spec.ts` |
 | AC-AH-11 | Given a government tenant, then the switch is locked (`422 AI_SETTING_LOCKED`) until a platform administrator unlocks it with a stored written approval and a set classification label | `ai/gates/government-lock.int.spec.ts` |
-| AC-AH-12 | Given the production profile and `ai.production_region_approved = false`, then no tenant can switch hints on (`422 AI_REGION_NOT_APPROVED`), no run is created, and the startup validator refuses a production configuration with a class enabled | `ai/gates/production-region-approval.int.spec.ts`, `ai/config-validator.spec.ts` |
+| AC-AH-12 | A government tenant cannot switch hints on; no run is created | `ai/gates/government-lock.int.spec.ts` |
 | AC-AH-13 | Given a changed processing location in the profile, then the switch turns itself off until the admin accepts the new statement | `ai/gates/region-statement.int.spec.ts` |
 | AC-AH-14 | Given a project whose guest terms are not confirmed, then the project switch cannot be turned on (`422 AI_GUEST_TERMS_MISSING`) | `ai/gates/guest-terms.int.spec.ts` |
 | AC-AH-15 | Given a file that is not a PDF, or exceeds 150 sheets, 100 MB, 600 pages or the cost cap, then the matching 422 code and no provider call | `ai/gates/type-and-size.spec.ts` |
@@ -656,7 +647,7 @@ A slice is a vertical increment with its own migration (forward-only, expand the
 
 | Slice | Scope | Flag | Tests (section 10) |
 | --- | --- | --- | --- |
-| AIH-1 Settings and switches | `ai_tenant_settings`, `ai_project_settings`, the two switches, the region acceptance, the government lock, guest terms, the production approval flag, the configuration validator, the kill-switch reader | `ai_hint_settings` | AC-AH-9 to 14, 38 (part) |
+| AIH-1 Settings and switches | `ai_tenant_settings`, `ai_project_settings`, the two switches, the region acceptance, the government lock, guest terms, the configuration validator, the kill-switch reader | `ai_hint_settings` | AC-AH-9 to 14, 38 (part) |
 | AIH-2 Catalogue, corpus port and code basis | The catalogue loader, `CodeCorpusPort` with a fixture corpus of invented text, `project_code_basis`, the validator for clause refs | `ai_hint_catalogue` | AC-AH-16 to 18 |
 | AIH-3 The run pipeline | `ai_hint_runs`, the TEN budget tables, the atomic reservation, the queue, gates 1 to 10, retries, the cache, the fake adapter and the first real adapter, the location check | `ai_hint_runs` | AC-AH-4 to 8, 15, 30 to 35, 37, 44 |
 | AIH-4 Hints, grants and the API | `ai_hints`, `ai_hint_clause_refs`, the single-grant trigger, the policies, the routes, read-time scope, retention, the panel hook of design 02 | `ai_hints` | AC-AH-1 to 3, 19 to 25, 28, 29 |
@@ -686,7 +677,7 @@ A slice is a vertical increment with its own migration (forward-only, expand the
 
 | # | Question | Proposal |
 | --- | --- | --- |
-| O-1 | **Question k (still open).** May a client's drawings be sent to an AI service that runs outside the UAE, to produce hints, if that client switches it on? | Off by default, each client opts in per project, and government clients stay off unless they approve in writing. Production hints stay off until the owner says yes |
+| O-1 | **Question k.** Closed (L-055 k): no region approval. | Commercial tenants default on, government tenants stay off |
 | O-2 | Who co-signs the class (b) gate record with the leader? | Closed (L-057): there is no co-signer. Class (b) ships once its gate passes |
 
 **For the leader (technical).**

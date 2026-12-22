@@ -16,7 +16,7 @@ This is a technical design, not a spec. It decides how the L-046 scope is built.
 | SD-2 | **A `person_record` per employing organisation.** Every compliance row points at `person_record`, which points at exactly one of a `user` or a `worker`. The employer on the work permit owns it. | Avoids polymorphic foreign keys on four tables. Handles an agency worker or a user with two employers |
 | SD-3 | **Staff documents are class PRV, owned by the employing organisation, with no project line.** The host tenant holds the rows (guests have no tenant in R1). A host administrator, a tenant administrator and every other party read zero rows. Passports, Emirates ID, visas and labour cards are S3. A `health` flag marks medical fitness and health insurance. Wage and bank data are not modelled here. | Leader decision 2. ADR-0005 Amendment 2 (PRV without project line for organisation-wide data) |
 | SD-4 | **Other parties see a compliance status, never a document, and a named person's status only through a grant.** A named person's status is personal data, so `person_site_status` and `person_competency_flag` are class **GRT**, granted to the employer, the project host and the main contractor for its own subcontractors' staff (section 3.2). Every other party sees **aggregate counts only**, from the WSH table `org_status_count`. A consultant or client, host or not, reads no named status; its grant serves only the count refresh. All of them, and the company-level `org_compliance_flag` (WSH), are written only by one registered `SECURITY DEFINER` pair that reads the PRV rows and also writes the grants. A fixed column allow-list stops any date or number leaking into them. | Leader decision 3 and ruling B3 (N4) |
-| SD-5 | **Immigration documents never show a date.** `conditional` is driven by competency certificates and unverified documents, not by an immigration document nearing expiry. The employer is warned by the watchtower; other parties learn only that the person is `blocked` once a right-to-work document is not valid. | Leader decision 3 ("no number and no date"). A `conditional` caused by a near visa expiry would leak timing |
+| SD-5 | **Immigration documents never show a date.** `conditional` is driven by competency certificates not by an immigration document nearing expiry. The employer is warned by the watchtower; other parties learn only that the person is `blocked` once a right-to-work document is not valid. | Leader decision 3 ("no number and no date"). A `conditional` caused by a near visa expiry would leak timing |
 | SD-6 | **One expiry watchtower** for staff documents, company documents, authority permits, third-party plant certificates, bonds and insurance. Items are projected into three sibling tables by class (`expiry_item` PRV, `expiry_item_wsh`, `expiry_item_con`), read together through one `security_invoker` view. One hourly sweep per tenant emits thin alert events. Alert offsets are tenant-configurable defaults, not legal deadlines. Fines and grace periods come from rule-pack data. | Leader decision 4, R7, R9 |
 | SD-7 | **Alerts go only through the ADR-0015 planner.** This module registers notification types and recipient resolvers and has no send call. | Leader decision 4, R8 |
 | SD-8 | **A PRO case is a task, not an approval.** `pro_case` is class PRV, owned by the employing organisation. The company-level `pro` role holds no standing document permission. A case names documents (`pro_case_item`), and a new ABAC condition **A10 "case grant"** lets the assigned PRO read exactly those documents while the case is open. Closing the case ends the access. Nothing is sent to government. Email comes later and carries a link only. | Leader decision 5 |
@@ -96,6 +96,7 @@ This is a technical design, not a spec. It decides how the L-046 scope is built.
 | `document_type`, `document_requirement`, `staff_role`, `position_requirement`, `compliance_settings`, `person_profile_version` | TEN | Reference data and tenant settings |
 | `org_compliance_settings` | PRV (no project line) | One organisation's offsets |
 | `person_record`, `person_document`, `company_document` | PRV | The documents themselves |
+| `document_check_notes` | PRV | Notes of the automatic check (section 3.6), same owner and visibility as the document |
 | `expiry_item` | PRV | Clock rows for staff and company documents (derived) |
 | `pro_case`, `pro_case_item`, `pro_case_event` | PRV | A company's PRO work |
 | `project_person` | WSH | Who an organisation has on a project (R1 roster). Names, roles and company only. No document data. Reading it needs `worker:view`, which no consultant or client role holds (RULINGS §14) |
@@ -150,7 +151,7 @@ The required-documents matrix (research §3, U-71). One row per `(role, type)`.
 | --- | --- |
 | `staff_role_id` | A role, or NULL for the baseline that applies to every person |
 | `document_type_id` | |
-| `severity` | `blocking` (missing, expired or unverified turns the category false and the status to `blocked`), `conditional` (the status becomes `conditional`) or `advisory` (counted in completeness, never in the status) |
+| `severity` | `blocking` (missing or expired turns the category false and the status to `blocked`), `conditional` (the status becomes `conditional`) or `advisory` (counted in completeness, never in the status) |
 | `emirate_profile` | `any`, `dubai` or `abu_dhabi`. The person's `emirate_profile` selects the rows |
 | `applies_to_regime` | `expatriate`, `uae_national`, `gcc_national`, or `any`. `P-RESVISA` and `P-WORKPERMIT` apply to expatriates only (research §2.1) |
 | `basis` | `law`, `practice`, `unverified`, carried from the research. A tenant may add rows and change `severity` of `practice` and `unverified` rows. A `law` row cannot be removed or relaxed (`422 REQUIREMENT_LOCKED`) |
@@ -220,14 +221,13 @@ Unique `(tenant_id, owner_org_id, user_id)` and `(tenant_id, owner_org_id, worke
 | `health` | boolean | Copied from the type at insert and immutable. It lets the policy and the export gate act without a join |
 | `created_by_user_id` | uuid | |
 | `submitted_by_user_id`, `submitted_at` | | Set on `submitted` |
-| `rejection_reason` | text NULL | S1, 500 characters |
 | `scan_document_id` | uuid NULL | ADR-0007 `document` reference. The scan is attached through an `attachment_link` with role `person_document_scan`. The attachments pipeline scans for malware and applies the **S3** handling rules of data classification §4.1. **Private attachment path:** attachments slice 1 (#58) is class TEN and accepts only WSH record types, so it cannot hold a PRV scan. Staff and company document scans **depend on the attachments `prv_` sibling tables of attachments slice 2**, whose rows carry the parent's owner policy (`owner_org_id`, the PRV predicate). Until slice 2 ships, the document engine ships without scan upload (the document row, number and dates work, `DOCUMENT_SCAN_REQUIRED` is waived behind a feature flag in the demo seed only). **The API serves a file only through a parent the caller can read:** the attachment route resolves the parent `person_document` or `company_document` under the caller's policy, and a caller who cannot read the parent gets `404 NOT_FOUND`, never the file or its existence |
 
 Renewal creates a new row with `supersedes_id` set. When the new row is submitted, the old row becomes `superseded` in the same transaction. History is never edited (spec 01 R-8 pattern).
 
 #### `company_document`
 
-Columns: `id`, `tenant_id`, `owner_org_id` (the company), `ref` (`CDOC-<org>-<seq>`), `document_type_id` (`subject_kind = company`), `scope_project_id uuid NULL` (a project-specific document such as the Dubai project insurance, a plain column and not a policy input), `state` (same set as `person_document`), `supersedes_id`, `reference_no text NULL` (S1: licence or policy number), `issuer text NULL`, `issue_date`, `expiry_date`, `expiry_source` (`own` or `organisation_licence`), `created_by_user_id`, `verified_by_user_id`, `verified_at`, `verification_basis`, `rejection_reason`, `scan_document_id`, `is_synthetic`.
+Columns: `id`, `tenant_id`, `owner_org_id` (the company), `ref` (`CDOC-<org>-<seq>`), `document_type_id` (`subject_kind = company`), `scope_project_id uuid NULL` (a project-specific document such as the Dubai project insurance, a plain column and not a policy input), `state` (same set as `person_document`), `supersedes_id`, `reference_no text NULL` (S1: licence or policy number), `issuer text NULL`, `issue_date`, `expiry_date`, `expiry_source` (`own` or `organisation_licence`), `created_by_user_id`, `submitted_by_user_id`, `submitted_at`, `scan_document_id`, `is_synthetic`.
 
 For a type with `expiry_source = organisation_licence` (the trade licence) the expiry stays owned by `organisation` (glossary C-13, spec 06 R-48): the row holds the scan and `expiry_date` is NULL, and the watchtower reads the date through the organisation read port and re-evaluates on E-05 `organisation.licence_status_changed`. No second copy of the date exists.
 
@@ -661,7 +661,7 @@ A transaction that refreshes a page of people holds **one role**. The consumer t
 
 | Change | Effect on a person the row applies to |
 | --- | --- |
-| A `blocking` row is added, or a row is raised to `blocking` | `cleared` or `conditional` becomes `blocked` when the document is missing, unverified or expired. Unchanged when it is held and valid |
+| A `blocking` row is added, or a row is raised to `blocking` | `cleared` or `conditional` becomes `blocked` when the document is missing or expired. Unchanged when it is held and valid |
 | A row is added or raised to `conditional` | `cleared` becomes `conditional` when the document is missing. A `blocked` person stays `blocked` |
 | A row is lowered to `conditional` or `advisory`, or deactivated | `blocked` becomes `conditional` or `cleared` when that row was the only unmet requirement. A person with another unmet row keeps the worse status |
 | `emirate_profile` or `applies_to_regime` of a row changes | People move into or out of the row's scope, and their status follows |
@@ -788,7 +788,7 @@ stateDiagram-v2
 | start | The assigned PRO, or any PRO of the pool (it then assigns itself) | Needs at least one item (`422 PRO_CASE_NO_ITEMS`) |
 | submit to authority | The assigned PRO | A recording of what the PRO did outside the platform. **Nothing is sent to any authority.** The note is free text with no number |
 | block | The assigned PRO | A reason is required. The initiator is notified |
-| complete | The assigned PRO | For `renew_*` actions a `renewal` item is required (`422 PRO_RENEWAL_MISSING`). Completion closes the case and ends A10 access. The alert clears when HR verifies the renewal, not at completion (section 6.5) |
+| complete | The assigned PRO | For `renew_*` actions a `renewal` item is required (`422 PRO_RENEWAL_MISSING`). Completion closes the case and ends A10 access. The alert clears when the renewal is submitted, not at completion (section 6.5) |
 | cancel | The initiator, or a holder of `pro_case:assign` | A reason is required |
 | reassign | A holder of `pro_case:assign` | The target must hold the `pro` role (`422 PRO_ROLE_REQUIRED`) |
 
@@ -802,11 +802,11 @@ A case in `completed` or `cancelled` accepts no change (`422 PRO_CASE_NOT_OPEN`)
 - **The grant ends when the case closes.** The access predicate reads the case status at request time, so there is no cleanup job to forget. Removing an item ends access to that document at once. Both are tested (section 15).
 - Every PRO view is audited with the case id.
 - A `health` document in a case additionally needs `person_document:view_health` on the PRO's role. By default the PRO role does not hold it, so health documents are processed by HR (question O-7).
-- The PRO may upload a **renewal**. It creates a `draft` `person_document` with `supersedes_id` and a `renewal` item. The PRO holds `person_document:create` only through A10 and only for a document named on its case. **A different user** verifies the renewal (section 3.5).
+- The PRO may upload a **renewal**. It creates a `draft` `person_document` with `supersedes_id` and a `renewal` item. The PRO holds `person_document:create` only through A10 and only for a document named on its case. It counts once submitted (section 3.5).
 
 ### 6.5 Alerts while a case is open
 
-An open case that names a document sets `muted_by_case_id` on its `expiry_item`, so the weekly repeat stops while someone is working. The mute lifts when the case becomes `blocked`, is `cancelled`, or passes its `target_date` without completing, and the alert resumes. When the renewal is verified the `expiry_item` moves to the new document's date and the schedule restarts.
+An open case that names a document sets `muted_by_case_id` on its `expiry_item`, so the weekly repeat stops while someone is working. The mute lifts when the case becomes `blocked`, is `cancelled`, or passes its `target_date` without completing, and the alert resumes. When the renewal is submitted the `expiry_item` moves to the new document's date and the schedule restarts.
 
 ### 6.6 PRO inbox
 
@@ -893,8 +893,8 @@ All routes follow `docs/api/conventions.md` and the leader rulings. JSON is came
 | `GET .../people/{personId}/documents` | `person_document:view` and `person_certificate:view` (by `domain`) | A list returns only the rows the caller may read, by a shared predicate. Numbers masked. Filters `domain`, `state`, `validity`, `typeCode` |
 | `POST .../people/{personId}/documents` | `person_document:create` or `person_certificate:create` | Body: `documentTypeId`, optional `number`, `issueDate`, `expiryDate`, `issuingBody`. The server encrypts the number, computes the mask and the blind index. `422 DOCUMENT_TYPE_NOT_APPLICABLE`, `422 DOCUMENT_DATES_INVALID`, `422 DOCUMENT_NUMBER_DUPLICATE` |
 | `GET`, `PATCH .../documents/{documentId}` | view or edit | `PATCH` only while `draft`, plus `issuingBody` after submission |
-| `POST .../documents/{documentId}/submit` | create or edit | `422 DOCUMENT_SCAN_REQUIRED` with no scan. `422 DOCUMENT_DATES_INVALID` when a type with expiry has none |
-| `POST .../documents/{documentId}/submit` | `person_document:create` or `person_certificate:create` | Needs an attached scan. Starts the check of section 3.6 and returns without waiting for it |
+| `GET .../documents/{documentId}/check-notes` (the same route under company documents) | `person_document:view`, `person_certificate:view` or `company_document:view`, as for the document | Returns the notes of section 3.6. A caller who cannot read the document gets `404` |
+| `POST .../documents/{documentId}/submit` | `person_document:create` or `person_certificate:create`, or the matching edit | `422 DOCUMENT_SCAN_REQUIRED` with no scan. `422 DOCUMENT_DATES_INVALID` when a type with expiry has none. Starts the check of section 3.6 and returns without waiting for it |
 | `POST .../documents/{documentId}/renewals` | create | New `draft` with `supersedes_id`. `422 DOCUMENT_ALREADY_SUPERSEDED` when the source is not current |
 | `POST .../documents/{documentId}/reveal` | `worker:view_identity` (and `person_document:view_health` for `health`) | Body `reasonCode`. Returns the number and a 60-second presigned scan URL. Audited. Rate limited |
 | `POST .../documents/{documentId}/share-with-pro` | `pro_case:create` | Section 6.2 |
@@ -1006,7 +1006,7 @@ New events follow ADR-0013 D6: thin, S0 and S1 fields only, every field annotate
 
 EV-S5 is PRV-scoped: its consumers are the planner and the E-03 publisher for the **owning organisation only**. EV-S5 carries `requestedAction` and `status`. **The email and notification rules of section 5.4 keep both out of any non-employer consumer's task title, work item, notification and email** (a non-employer consumer does not exist for this event, and the hostile-fixture test asserts that neither field renders outside the owning organisation).
 
-**Consumed:** E-35 `induction.status_changed` (spec 04) into `person_induction_state`; E-05 `organisation.licence_status_changed` (spec 01) for organisation-backed company documents; `membership` activation and deactivation (spec 01) to create and offboard person records for users; E-59 and spec 05 bond and insurance changes as those sources register; E-03 is **published** for My Work tasks (verification waiting, case assigned, case target near).
+**Consumed:** E-35 `induction.status_changed` (spec 04) into `person_induction_state`; E-05 `organisation.licence_status_changed` (spec 01) for organisation-backed company documents; `membership` activation and deactivation (spec 01) to create and offboard person records for users; E-59 and spec 05 bond and insurance changes as those sources register; E-03 is **published** for My Work tasks (case assigned, case target near).
 
 **Audit events** (identifiers and hashes only): `person_document.created`, `.submitted`, `.check_noted`, `.revealed`, `.exported`, `.superseded`, `.archived`; `company_document.*` likewise; `pro_case.created`, `.started`, `.submitted_to_authority`, `.blocked`, `.completed`, `.cancelled`, `.assigned`, `.item_added`, `.item_removed`, `.document_viewed`; `compliance.site_status_changed`; `position.created`, `.holder_changed`; `compliance.settings_changed`; `compliance.requirement_changed` (ids, change kind, a hash of the row before and after); `compliance.requirement_reevaluation_completed` (event id and counts).
 
@@ -1040,7 +1040,7 @@ Each criterion is testable. AC-SD numbers are local to this design.
 
 ### 12.1 Documents and visibility
 
-- AC-SD-1: An HR officer of organisation A creates, submits and (as a second user) verifies a passport for one of its workers. The number is stored encrypted, the default read returns the mask, and the plain number appears only after a reveal with a reason.
+- AC-SD-1: An HR officer of organisation A creates and submits a passport for one of its workers. The number is stored encrypted, the default read returns the mask, and the plain number appears only after a reveal with a reason.
 - AC-SD-2: A user of organisation B, a user of the main contractor, the developer's project director and the tenant administrator each request organisation A's document by id and get `404`. A direct `SELECT` on `person_document` under each of their contexts returns zero rows.
 - AC-SD-3: The HSE manager of A reads A's competency certificates and gets `404` for A's visa. A user holding `person_document:view` but not `view_health` gets `404` for the medical fitness result and the health insurance document, and these never appear in a list, a count or an export.
 - AC-SD-4: A document submitted with a wrong expiry date, against a scan that shows another date, is saved and counts, and one `mismatch` note names the field. When the check cannot run, a `not_run` note is written and the submission still succeeds.
@@ -1072,7 +1072,7 @@ Each criterion is testable. AC-SD numbers are local to this design.
 - AC-SD-18: "Share with PRO" on an expiring labour card creates one case, assigned to the pool, with the document as the only item. Pressing it again on the same person and action adds to the same case and returns `200`.
 - AC-SD-19: The assigned PRO reads the named document and gets `404` for every other document of the same person. After the case is completed or cancelled the same request returns `404`. Removing an item ends access to it at once.
 - AC-SD-20: Starting a case with no items returns `PRO_CASE_NO_ITEMS`. Completing a renewal case without a renewal returns `PRO_RENEWAL_MISSING`.
-- AC-SD-21: A PRO uploads a renewal. HR (a different user) verifies it. The old document is superseded, the alert clears and the case reads completed.
+- AC-SD-21: A PRO uploads a renewal. HR submits it. The old document is superseded, the alert clears and the case reads completed.
 - AC-SD-22: Every PRO view, every reveal and every transition writes an audit event with the case id and no number.
 - AC-SD-23: No call in the module reaches an authority. A search of the code for outbound hosts finds none.
 
@@ -1179,7 +1179,7 @@ The demo persona entry design lists personas as `user`. The seeder creates a use
 
 | Seed id | Person and story | Fields |
 | --- | --- | --- |
-| `p-foreman-02` | **The U-71 story.** Reema Fitzgerald (`u-reema`, `mep-palmcool`, project manager) opens her compliance widget and sees one foreman `conditional` because the position needs `C-LIFTSUP` and he has none. Every baseline document is submitted | `company: mep-palmcool`, `staff_role: foreman`, `regime: expatriate`, baseline documents `verified`, no `C-LIFTSUP` |
+| `p-foreman-02` | **The U-71 story.** Reema Fitzgerald (`u-reema`, `mep-palmcool`, project manager) opens her compliance widget and sees one foreman `conditional` because the position needs `C-LIFTSUP` and he has none. Every baseline document is submitted | `company: mep-palmcool`, `staff_role: foreman`, `regime: expatriate`, baseline documents `submitted`, no `C-LIFTSUP` |
 | `p-hse-01` | An HSE manager at `gc-ironbark` with the baseline and `C-OHS-DM`, `C-NEBOSH` and `C-FIRSTAID`, all submitted. He shows `cleared`, which proves a position with several added documents evaluates | `company: gc-ironbark`, `staff_role: hse_manager`, `emirate_profile: dubai` |
 | `p-electrician-03` | An electrician with the baseline and no `C-ELEC`. He stays `cleared`, because that row is `advisory` (UNVERIFIED in the research) | `company: mep-palmcool`, `staff_role: electrician` |
 | `p-labourer-07` | Already in the seed for the PRO story. A labourer evaluates against the baseline alone. No change for U-71 | unchanged |
@@ -1255,7 +1255,7 @@ The seed also records every requirement version (baseline, company and each role
 
 | Symptom | Look at |
 | --- | --- |
-| A person shows `blocked` and the employer thinks the documents are fine | `GET .../people/{personId}/compliance` (the employer's own view: which required type is missing, unverified or expired), then `person_site_status.computedAt` against `expiry_sweep_lag_seconds` |
+| A person shows `blocked` and the employer thinks the documents are fine | `GET .../people/{personId}/compliance` (the employer's own view: which required type is missing or expired), then `person_site_status.computedAt` against `expiry_sweep_lag_seconds` |
 | Status looks stale | `person_status_refresh_lag_seconds` and the outbox backlog for EV-S1. The refresh is retried with backoff. Check the consumer log by `requestId` |
 | An alert did not arrive | `expiry_item.next_alert_at`, `last_alert_offset_days`, whether `muted_by_case_id` is set, the recipient's role against `alert_audience`, then the planner's suppression counter `notification_suppressed_total{reason="authz_denied"}` |
 | A PRO cannot open a document | The case status, whether the item is removed, whether the PRO is the assignee or the pool, and whether the document is `health` and the PRO lacks `view_health` |

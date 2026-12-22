@@ -210,8 +210,8 @@ R = reads under its normal permissions. C = reads only the contracts it is a par
 
 | Record family | Client | PMC | PQS | Lead or supervision consultant | Main contractor |
 | --- | --- | --- | --- | --- | --- |
-| Main contract value and terms | C | C (delegated) | C | C if named `engineer` | C |
-| Main contract rates and priced BOQ lines. Consultant roles read items and quantities without rates (RULINGS §14) | C | N | N | N | C |
+| Main contract terms, dates and parties, without amounts. A term that states an amount or a percentage of the value counts as an amount | C | C (delegated) | C | C if named `engineer` | C |
+| Main contract value, rates and priced BOQ lines. In R1 only the employer and the contractor read the value (spec 05 section 3.3); consultant roles read items and quantities without rates. The owner may open the value to the client's own cost consultant when R2 is planned | C | N | N | N | C |
 | Payment claim status under the main contract: number, period, stage, due date, days late, holder (4.6) | Y | Y | Y | Y | Y |
 | Payment claim amount, claim lines and any attached document that shows them (L-062) | N | N | N | N | R (the contractor that raised it) |
 | Variations priced on the main contract (R2; the owner is asked about their prices then, L-062) | C | C | C | C if named `engineer` | C |

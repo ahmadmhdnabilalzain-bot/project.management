@@ -52,7 +52,7 @@ This is a technical design, not a spec. It decides how the assistant of ADR-0008
 | Chat between people | ADR-0020 (in-app chat). The assistant conversation is not that chat and is never shared |
 | Voice, attachments sent to the assistant, answers about the content of documents | A later release. R1 answers about records and their metadata. Document text reaches the model only through search snippets of the S0 class (ADR-0016 3.4) |
 | Kiosk users, record-only parties (authorities, laboratories, insurers) and anonymous visitors | No assistant (L-049, ADR-0008 A2.5) |
-| Production use | Off until owner question k (non-UAE processing) is answered yes. The demo runs on synthetic data (section 7.4) |
+| Production use | Owner question k is closed (L-055 k): no region approval. Commercial tenants default on, government tenants stay off (section 7.5) |
 
 ### 1.3 Non-goals
 
@@ -255,7 +255,7 @@ Notes:
 
 | Group | What it would answer | Why off |
 | --- | --- | --- |
-| `commercial` (variation amounts, NCR cost, IPC status and dates, never a claim amount (L-062), subcontract valuations) | "What is the value of VO-014?" | Money reaches a model outside the UAE only for a contract party, and only if the tenant allows class S2 (ADR-0008 A1 D2) and the owner confirms commercial data may be processed there (question k). The group is built so it **cannot be enabled by configuration alone**: it needs a code change that adds the group to the registry and a fitness test update |
+| `commercial` (variation amounts, NCR cost, IPC status and dates, never a claim amount (L-062), subcontract valuations) | "What is the value of VO-014?" | Money reaches a model outside the UAE only for a contract party, and only if the tenant allows class S2 (ADR-0008 A1 D2). The group is built so it **cannot be enabled by configuration alone**: it needs a code change that adds the group to the registry and a fitness test update |
 | `staff_documents_detail` | "Whose visa expires?" | S3 personal data is never sent to the model (ADR-0008 A1 D2). Not available at any setting |
 
 ### 4.4 Sequence and cost bound
@@ -321,7 +321,7 @@ All taken from ADR-0008 Amendment 2 A2.2, which cites the pages, and unchanged h
 - Tool use is supported on all current models, and tool calls run in our application. `tool_choice` of `any` or `tool` returns a 400 error on Fable 5.2, Opus 5.5 and Sonnet 5.5, so the adapter uses `auto` or `none` only (<https://platform.claude.com/docs/en/agents-and-tools/tool-use/implement-tool-use>).
 - Strict tool schemas on Fable 5.2 are **unconfirmed**. Our own argument validation always runs, so the design does not depend on them.
 - Citations are supported on all active models, and they cannot be combined with structured outputs (<https://platform.claude.com/docs/en/build-with-claude/citations>). The assistant answers in free text and validates its own placeholders, so it does not depend on the API's citation feature.
-- Fable 5.2 requires 30-day provider retention and is not available under zero data retention (<https://platform.claude.com/docs/en/build-with-claude/zero-data-retention>). Processing location is global or US only today (<https://platform.claude.com/docs/en/build-with-claude/data-residency>). This is why production stays off until owner question k is answered yes (section 7.4).
+- Fable 5.2 requires 30-day provider retention and is not available under zero data retention (<https://platform.claude.com/docs/en/build-with-claude/zero-data-retention>). Processing location is global or US only today (<https://platform.claude.com/docs/en/build-with-claude/data-residency>). Processing location is not a constraint (L-055 k).
 
 ## 6. API
 
@@ -411,7 +411,7 @@ The assistant publishes **no integration event** in R1. One event is requested s
 ### 7.5 Rollout and production gate
 
 - **Demo profile:** the assistant is on, with synthetic data only, the fake adapter by default, real calls only with the explicit flag and under the global daily cap, and never for anonymous visitors (ADR-0008 A1 D8, A2 E8). The persona entry of `docs/design/demo-persona-entry.md` is anonymous, so it always gets the fake adapter. The fake adapter answers from a scripted table keyed on question patterns for the golden questions, so a sales demo is repeatable.
-- **Production:** off by default, per tenant and per project, and **off for every tenant until owner question k is answered yes**. A government tenant stays off unless it approves in writing. The processing statement of ADR-0008 A2.5 is shown at opt-in, and the tenant admin's acceptance is stored with the statement version.
+- **Production:** commercial tenants and projects default on; government tenants are off and locked (L-055 k). The processing statement of ADR-0008 A2.5 is shown to the tenant admin.
 
 ## 8. The widget
 
@@ -586,7 +586,7 @@ Test names are the names of the test files or describe blocks in `apps/api/test/
 | AC-28 | Given the evaluation set, when the release gate runs, then every hard gate is 0 and every accuracy gate meets its threshold | `assistant.eval.release_gate` (27) |
 | AC-29 | Given the widget, when used with the keyboard and a screen reader in English and Arabic, then it passes axe, focus order, announcement and RTL checks | `e2e/assistant/a11y_keyboard_rtl` |
 | AC-30 | Given the demo profile, when an anonymous persona asks a question, then the fake adapter answers and no real call is made | `assistant.demo.anonymous_gets_fake_adapter` (18) |
-| AC-31 | Given the production profile, when owner question k is unanswered, then the config validator refuses to enable the assistant for any tenant | `assistant.config.production_off_until_k` |
+| AC-31 | Given a government tenant, when anyone tries to enable the assistant, then it stays off | `assistant.config.government_locked` |
 | AC-32 | Given a stream cut mid-answer, when the client reconnects with `Last-Event-ID` or `GET`, then it receives the validated final text | `e2e/assistant/stream_resume` |
 | AC-33 | Given one seeded row in each CON sibling (`work_item_con`, `expiry_item_con` once it exists), when tools 2 and 12 run for a user who is a contract party, then neither row appears in a tool result or in the prompt sent to the model | `assistant.isolation.con_siblings_never_reach_tool_or_prompt` |
 | AC-34 | Given a tenant with no period row for the month, when a turn reserves, then step 1 creates it with the limit from the settings. Given no settings row or a disabled setting, then `422 ASSISTANT_NOT_ENABLED`. Given a period row with no budget left, then `422 ASSISTANT_BUDGET_EXHAUSTED` | `assistant.budget.period_upsert_and_not_enabled_versus_exhausted` |
@@ -624,7 +624,7 @@ AS-3 and AS-4 can run in parallel with AS-5 after AS-1. AS-6 can start once the 
 | O-1 | L-049 says every screen, but RLS needs a tenant and a project. On a screen with no project (the project picker) the assistant cannot read anything | The launcher is present everywhere and, with no project, asks the user to choose one (AS-13). No data path is opened |
 | O-2 | Conversations are PRV narrowed by `owner_participant_id`. ADR-0005 has no user-private class | Register `PRV, narrowedBy: owner_participant_id` (request R-2). The alternative, a fifth class, adds a class for one use |
 | O-3 | Answers that used CON data are not stored (section 2.3) | Keep. A single `contract_id` cannot describe an answer that mixes contracts, and R9 forbids mixed-class rows |
-| O-4 | The commercial tool group is registered but off, and the staff-document detail group never exists (section 4.3) | Keep. Money and personal data reach a non-UAE model only after the owner's answer to question k and a code change |
+| O-4 | The commercial tool group is registered but off, and the staff-document detail group never exists (section 4.3) | Keep. Money and personal data reach a non-UAE model only after a code change |
 | O-5 | Default retention 30 days, range 0 to 365, no admin read (ADR-0008 A2.10) | Keep |
 | O-6 | The permission name. ADR-0008 Amendment 2 (merged) says `ai_assistant:use` | **Resolved by the leader:** the design uses `ai_assistant:use`, and request R-1 asks for that string |
 | O-7 | Reserve factor 3 times the p95 turn cost | Start at 3 and tune after the baseline |
@@ -648,5 +648,5 @@ AS-3 and AS-4 can run in parallel with AS-5 after AS-1. AS-6 can start once the 
 
 - **Not on `main` when written:** PR #75 (progress, tool 9), the staff and company documents design (tool 12), ADR-0020. Tools 9 and 12 are registered when their modules land.
 - **Assumed:** `app.participant_id` is set by the same resolver as `app.party_org_id` and is stable for one user on one project. If a user holds several participant rows, the active one is named by the session, as for `app.party_org_id` (ADR-0005 Amendment 2).
-- **Owner question k** (non-UAE processing) blocks production. Answering it for project records, not only drawings, is part of the question (ADR-0008 A2.5).
+- **Owner question k** (non-UAE processing) is closed (L-055 k): it blocks nothing.
 - **Vendor and regulatory claims:** every Anthropic fact is cited in section 5.5 and in ADR-0008 Amendments 1 and 2. Server-sent events through the BFF and load balancer, the Unicode bidirectional characters, and the latency targets are **UNVERIFIED**. No regulatory text is relied on beyond ADR-0008 and `docs/security/government-compliance.md`.

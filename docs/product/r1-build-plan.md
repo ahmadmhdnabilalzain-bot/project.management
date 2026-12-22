@@ -93,10 +93,10 @@ R1 light accounting is the claim tracker and the existing cost records. Reading 
 
 | ID | Slice | Depends on | Size |
 | --- | --- | --- | --- |
-| L59-ONE | Start-up guard: refuse to serve with more than one tenant outside `local` and `demo` (registered definer for the count) | PA-1 | S |
-| L59-SWITCH | Module on/off on the module registry: hides navigation, refuses routes, stops jobs, keeps data. Designed before the next module slices | P-HOT | M |
-| L59-VERSION | Client name, release version and commit in the health output for administrators and in every log line | - | S |
-| L59-RELEASE | Release, client-copy and upgrade runbook, including how client-only migrations are numbered. Needed before the first client copy | - | M |
+| L59-ONE | Start-up guard: refuse to serve with more than one tenant outside `local` and `demo` (registered definer for the count) | PA-1. **Now** | S |
+| L59-SWITCH | Module on/off on the module registry: hides navigation, refuses routes, stops jobs, keeps data. Designed before the next module slices | P-HOT. **Before the next module slices** | M |
+| L59-VERSION | Client name, release version and commit in the health output for administrators and in every log line | - . **Now** | S |
+| L59-RELEASE | Release, client-copy and upgrade runbook, including how client-only migrations are numbered, how a security fix reaches every client copy and by when, secrets per client, backup and restore per client, and support access | -. **Before the first client copy** | M |
 
 ## 2. Slice list
 

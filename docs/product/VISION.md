@@ -62,7 +62,7 @@ designed for phones.
 | **R2** | Plan, measure & get paid | Scheduling (P6/MSP import, baselines, lookahead, EVM), BOQ and estimation, contracts, IPCs, valuation of variations and EOT claims, subcontracts and back-charges, bonds and insurance, risk register, native mobile apps (offline-first) |
 | **R3** | Resources & supply chain | Workforce compliance, attendance and productivity, payroll and WPS, procurement, imports and customs, inventory, concrete, plant and fleet, camps and transport |
 | **R4** | Finance, compliance & handover | Project accounting and cost control, VAT and corporate-tax engine, multi-currency, PDC register, sustainability (Al Sa'fat, Estidama), T&C, handover and its document pack, warranty documents as part of the handover pack (no alerts after handover, L-042, L-049), disputes vault, ERP integrations |
-| **R5** | Deeper AI | Drawing and BOQ reading, submittal-versus-spec checks, letter and report drafting, deeper questions over project data (L-017). The assistant widget and the first review hints arrive earlier (L-048). Production use of AI on a client's records needs owner question k answered yes. The demo runs it on synthetic data |
+| **R5** | Deeper AI | Drawing and BOQ reading, submittal-versus-spec checks, letter and report drafting, deeper questions over project data (L-017). The assistant widget and the first review hints arrive earlier (L-048). The demo runs it on synthetic data |
 
 **Scope notes.**
 
