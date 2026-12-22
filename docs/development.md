@@ -15,7 +15,7 @@ is [ENGINEERING_STANDARDS.md](ENGINEERING_STANDARDS.md).
 
 ## Prerequisites
 
-- **Node.js 26.14.0** (the current LTS line, pinned in `.nvmrc` and `engines`). With nvm: `nvm install && nvm use`.
+- **Node.js 26.15.1** (the current LTS line, pinned in `.nvmrc` and `engines`). With nvm: `nvm install && nvm use`.
 - **pnpm 12.26.0**, pinned by the `packageManager` field. With Corepack: `corepack enable`. Corepack then selects the right version automatically.
 - **Docker** with the Compose plugin: needed for the local stack and for the integration tests (Testcontainers).
 - **make** (optional but convenient). Every target is a thin wrapper over a `pnpm` or `docker compose` command.
@@ -133,7 +133,7 @@ run `pnpm --filter @pm/api test:unit` and rely on CI for the integration tests.
 
 ## CI security checks
 
-Five jobs close threat-model gap T-34 (decision D-15). They run next to the
+These jobs close threat-model gap T-34 (decision D-15). They run next to the
 eight required jobs and are **not required checks yet**; the leader adds them
 once they are stable. Tool versions and checksums are pinned in
 `.github/workflows/ci.yml` and `.github/workflows/codeql.yml`.
@@ -143,6 +143,7 @@ once they are stable. Tool versions and checksums are pinned in
 | `dependency-audit` (ci.yml) | PR, push to `main` | HIGH or CRITICAL advisories in `pnpm-lock.yaml`. Lower severities are printed, not blocking. | `pnpm audit --audit-level=high` |
 | `dependency-review` (ci.yml) | PR only | New dependencies with a HIGH+ advisory, or an AGPL, GPL or SSPL licence (the code is proprietary, L-021). | Not possible: needs GitHub's dependency graph. Check licences with `pnpm licenses list`. |
 | `codeql` (codeql.yml) | PR, push to `main`, weekly | Alerts from the `security-extended` JavaScript/TypeScript queries. Results also appear under Security, Code scanning. | Not practical: use the CodeQL CLI only to reproduce one alert. |
+| `image-scan` (ci.yml) | PR (code changes), push to `main` | Fixable HIGH or CRITICAL findings in the four images we ship. | See [The images we ship](#the-images-we-ship). |
 | `sbom` (ci.yml) | push to `main` | Nothing. Uploads a CycloneDX SBOM (`sbom-cyclonedx`) as a workflow artifact kept 30 days. | `trivy fs --format cyclonedx --output sbom.cdx.json .` |
 | `image-scan-dev-stack` (ci.yml) | PR, push to `main` | **Nothing (informational, never a required check).** Scans the third-party dev-stack images in `infra/docker/docker-compose.yml` for fixable HIGH or CRITICAL findings, uploads SARIF to code scanning (one category per image) and writes a per-image count table to the job summary. A pull or scan error still fails the job. | `docker compose -f infra/docker/docker-compose.yml config --images` lists the images; scan each with `trivy image --severity HIGH,CRITICAL --ignore-unfixed <image>`. |
 
@@ -151,6 +152,7 @@ When a job fails:
 - **`dependency-audit`:** run `pnpm why <package>` to find the parent, upgrade it or add an `overrides` entry (`pnpm-workspace.yaml`) in a reviewed PR. Never lower `--audit-level` to get green.
 - **`dependency-review`:** the job summary names the package and licence or advisory. Replace the dependency. A licence exception needs an ADR.
 - **`image-scan-dev-stack`:** it never blocks. Read the job summary and the code-scanning alerts (tool Trivy). Findings clear when Dependabot proposes a rebuilt image digest. Bump the pinned tag and digest deliberately in a reviewed PR.
+- **`image-scan`:** the log names each package, the installed version and the fixed version. Bump the base image (tag and digest) or the dependency. See [Image scanning policy](#image-scanning-policy) for the only allowed exception.
 - **`codeql`:** open the alert under Security, Code scanning. Fix it, or dismiss it with a written reason.
 
 Compose images are pinned by tag **and** `sha256` digest (the multi-arch index
@@ -175,7 +177,7 @@ the PR against its base and gates the heavy jobs. No third-party action is used.
 
 | Flag | True when | Jobs it gates |
 | --- | --- | --- |
-| `code` | any changed file is not a document: a document is any `*.md`, or an inert asset (`.txt`, `.svg`, `.png`, `.jpg`, `.gif`, `.webp`, `.pdf`, `.csv`) under `docs/`. YAML, JSON and any unknown type under `docs/` count as code, because prettier checks them | `lint`, `typecheck`, `test`, `build`, `codeql` |
+| `code` | any changed file is not a document: a document is any `*.md`, or an inert asset (`.txt`, `.svg`, `.png`, `.jpg`, `.gif`, `.webp`, `.pdf`, `.csv`) under `docs/`. YAML, JSON and any unknown type under `docs/` count as code, because prettier checks them, and so does every document that code or a test reads (`TEST_READ_DOCS`; a test fails when one is missing) | `lint`, `typecheck`, `test`, `build`, `codeql`, `images`, `image-scan` |
 | `deps` | a `package.json`, `pnpm-lock.yaml` or `pnpm-workspace.yaml` changed anywhere | `dependency-audit` (also runs when `code` is true) |
 | `docker` | anything under `infra/docker/` or `.github/workflows/` changed | `compose-images`, `image-scan-dev-stack` |
 | `helm` | anything under `infra/helm/`, `scripts/tests/check_helm*`, `.github/workflows/`, or the `Makefile` changed | `helm-check` |
@@ -183,6 +185,10 @@ the PR against its base and gates the heavy jobs. No third-party action is used.
 `markdown-lint`, `governance`, `secret-scan`, `workflow-lint` and
 `dependency-review` always run. Pushes to `main` and scheduled runs set every
 flag, so nothing is skipped there.
+
+On a pull request, a newer push cancels the older run. Every other run has its own
+concurrency group per commit, so each commit on `main` gets a full result. A group
+shared by `main` would not be enough, because GitHub replaces a pending run in it.
 
 The gate **fails closed**. GitHub counts a job skipped by `if` as a pass for a
 required check, so a wrong skip would let an unchecked change merge. Each gated
@@ -205,6 +211,20 @@ open PR's branch would then turn the required check red on every other PR.
 A secret committed to a PR and then removed in a later commit is still found,
 because the PR's commits are scanned, not its final tree. Rotate it, then clean
 the history. Never add an allowlist entry for a real secret.
+
+### Base image pins
+
+The shipped Dockerfiles pin their base images in literal `FROM` lines, because
+Dependabot (`docker` ecosystem) does not read `ARG` references.
+`scripts/check_image_pins.py` (in `make governance` and the CI `governance` job)
+requires every copy of the Node, Keycloak and Caddy pins to be identical, and
+`.nvmrc` to match both the Node version and `engines` in `package.json`. A bare or
+non-numeric tag of these images (`node`, `node:lts-slim`) is refused. A Dependabot bump that leaves a copy behind fails
+on purpose. Finish it by hand in the same PR:
+
+- **Node:** `.nvmrc`, `engines` in `package.json`, and the version in this guide.
+- **Caddy:** `CADDY_IMAGE` in `.github/workflows/ci.yml`.
+- **Keycloak:** the image in `infra/docker/docker-compose.yml`.
 
 ### Dev-stack version pins
 
@@ -240,10 +260,42 @@ a migration check and the same change in every place above.
 ### Image scanning policy
 
 - `image-scan-dev-stack` covers third-party, dev-only images that we never ship. Their findings clear only when upstream rebuilds and change daily, so the job reports and never blocks. It must not be added to the required checks.
-- The job name `image-scan` is reserved for the images **we build and ship**. It is added with the first Dockerfiles.
-- When it exists it blocks on HIGH or CRITICAL findings that have a fix available (`ignore-unfixed`).
-- An exception is allowed only as an entry in `.trivyignore.yaml` with a `statement` (the reason) and an `expired_at` date at most 30 days out. A bare `.trivyignore` list is not allowed.
+- `image-scan` covers the images **we build and ship**. It blocks on HIGH or CRITICAL findings that have a fix available (`ignore-unfixed`).
+- An exception is allowed only as an entry in `.trivyignore.yaml` with a `statement` (the reason) and an `expired_at` date at most 30 days out. A bare `.trivyignore` list is not allowed. A vulnerability entry also lists the files it covers in `paths`, literally (no globs), and each id appears once. `scripts/ci/check_trivyignore.py` enforces all of this in `image-scan`, and fails on an expired entry until it is removed.
+- Stages that run `apk upgrade` are never taken from the build cache (`no-cache-filter` in `scripts/ci/docker-bake.hcl`), so a newly published Alpine fix arrives with the next build.
+- The `images-weekly` workflow (Mondays, or run it by hand from the Actions tab) builds and scans `main` with the same steps, so that a new CVE shows without a code change.
 - `sbom` shows as *skipped* on pull requests because it runs only on pushes to `main`: one SBOM per merged commit. Its artifact appears on the `main` run.
+
+### The images we ship
+
+`scripts/ci/docker-bake.hcl` is the one list of them: API, web, auth edge and
+Keycloak. The `images` job builds all four from a clean checkout and runs
+`scripts/ci/smoke_images.py`; `image-scan` builds them again (from the cache) and
+runs `scripts/ci/scan_images.sh`. A test fails if a `Dockerfile` under `apps/` or
+`infra/` has no bake target.
+
+The smoke test fails when:
+
+- the Neon role scripts (`infra/neon/*.sql`) fail when run, or re-run, by a database owner that is not a superuser;
+- `node migrate.mjs` in the API image cannot apply every migration;
+- the relay's login (`pm_relay`) cannot log in or read the outbox after the migrations (no relay process ships yet, so none is started);
+- the API image does not refuse to serve with the migrator's login, or with a login that merely inherits it;
+- the API or web image does not become healthy as an arbitrary non-root uid (group 0) with a read-only root filesystem and no capabilities;
+- `/api/health` or `/api/ready` through the web edge is not healthy, the app shell or its asset is not served, or a missing `/assets/` file is not a 404;
+- Keycloak does not serve the demo realm through the auth edge, or the auth edge exposes an admin path.
+
+Object storage is configured with placeholder values and is not started: nothing
+calls it at start-up. Run it all locally (needs Docker):
+
+```bash
+docker buildx bake -f scripts/ci/docker-bake.hcl --load
+python3 scripts/ci/smoke_images.py
+scripts/ci/scan_images.sh pm-api:ci pm-web:ci pm-auth-edge:ci pm-keycloak:ci   # needs trivy
+```
+
+On failure the script prints the last log lines of every container it started,
+then removes only those containers. Pushes to `main` write the build cache and
+pull requests only read it.
 
 ### Private-repo fallback
 
@@ -929,8 +981,8 @@ secret here.
 | `VITE_API_BASE_PATH` | production | Path the browser calls the API on. Development default: `/api`. |
 | `VITE_DEPLOYMENT_PROFILE` | no | Build-time `local` (default), `demo` or `production`. `demo` shows the permanent "Demo: synthetic data only" banner (English and Arabic). Any other value stops the app with a message naming the key. |
 
-In development, Vite proxies `/api/*` to the API on `127.0.0.1:3000` (stripping
-`/api`), so no CORS is needed. See `apps/web/.env.example`.
+In development, Vite proxies `/api/*` to the API on `127.0.0.1:3000` and forwards
+the path unchanged, so no CORS is needed. See `apps/web/.env.example`.
 
 ### Rules the web app enforces
 
