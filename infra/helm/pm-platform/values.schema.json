@@ -550,6 +550,15 @@
             "podSelector": { "type": "object" }
           }
         },
+        "identityProviderFrom": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "namespaceSelector": { "type": "object" },
+            "podSelector": { "type": "object" },
+            "ipBlock": { "type": "object" }
+          }
+        },
         "dnsPorts": { "type": "array", "items": { "$ref": "#/$defs/port" } },
         "egress": {
           "type": "object",
