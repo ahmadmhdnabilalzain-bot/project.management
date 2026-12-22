@@ -123,6 +123,7 @@ describe('labels closed by registries on main (leader ruling on #160)', () => {
     expect(isValidMetricValue('pm.consumer', name)).toBe(false);
     defineConsumer({
       name,
+      module: 'workflow',
       subscribes: ['workflow.closed.v1'],
       ordering: 'none',
       runAs: { originalActor: true },
@@ -136,6 +137,7 @@ describe('labels closed by registries on main (leader ruling on #160)', () => {
     expect(() =>
       defineConsumer({
         name,
+        module: 'workflow',
         subscribes: ['no.such.event.v1'],
         ordering: 'none',
         runAs: { originalActor: true },

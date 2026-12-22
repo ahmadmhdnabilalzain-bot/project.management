@@ -1116,7 +1116,7 @@ Each criterion is testable. AC-SD numbers are local to this design.
 
 The demo seed (`docs/design/demo-seed/`) gains a file, `06-staff-and-company-documents.yaml`, written in the same small YAML subset and checked by the same script. This design does not write that file. It fixes the shape so the seed author and the schema change are one piece of work.
 
-**Rules.** Everything is synthetic and obviously fake. Numbers use a visible pattern, never a plausible one: Emirates ID `784-0000-0000-0001` style with a running suffix, passport `DEMO00001`, labour card `LC-DEMO-0001`. Names reuse the personas of `02-parties.yaml` (for example `u-faris`, `u-dina`, `u-zaid`, `u-petra`) and add fictional labourers and engineers. No real firm or authority appears (the deny list applies). Dates are `*_day` offsets from the clone day, so the spread stays current. A scan is a generated one-page placeholder reading "SYNTHETIC SAMPLE", created by the seeder, never an image of a real document. Every seeded person and company row sets `is_synthetic`, and the production validator refuses a tenant that contains one (ADR-0012).
+**Rules.** Everything is synthetic and obviously fake. Numbers use a visible pattern, never a plausible one: Emirates ID `784-0000-0000-0001` style with a running suffix, passport `DEMO00001`, labour card `LC-DEMO-0001`. Names reuse the personas of `02-parties.yaml` (for example `u-faris`, `u-dina`, `u-tomas`) and add fictional labourers and engineers. No real firm or authority appears (the deny list applies). Dates are `*_day` offsets from the clone day, so the spread stays current. A scan is a generated one-page placeholder reading "SYNTHETIC SAMPLE", created by the seeder, never an image of a real document. Every seeded person and company row sets `is_synthetic`, and the production validator refuses a tenant that contains one (ADR-0012).
 
 **Shape (fields are illustrative).**
 
@@ -1125,7 +1125,7 @@ schema_version: 1
 people:
   - id: 'p-zaid'
     company: 'nsc-sentinel-vision'
-    user: 'u-zaid'            # a user-backed person
+    user: null                # record-only employer: no login, the main contractor keeps the record
     staff_role: 'foreman'
     emirate_profile: 'dubai'
     regime: 'expatriate'
