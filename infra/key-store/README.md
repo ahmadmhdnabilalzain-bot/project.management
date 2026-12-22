@@ -242,6 +242,14 @@ dist/platform/key-custody/main.js test-alert`.
 
 **Every share holder confirms that the test mail arrived before the installation holds real data.**
 
+**Watch the guard from outside: a step of the installation.** Nothing in the installation tells
+anyone when the guard itself has stopped, and the API cannot see its volume. Put one check on the
+client's own monitoring, and see it fire once before real data:
+
+- Docker Compose, from the server's cron (which mails any output):
+  `test -n "$(find <backup dir>/heartbeat -mmin -15)" || echo "PM key guard is not running"`
+- Kubernetes: alert when the `key-guard` deployment has had no available replica for 15 minutes.
+
 The guard's volume is on the same server or cluster. **Copy the snapshots off it** with the client's
 own backup tool, to a place that is not the database backups'. A snapshot is encrypted; opening it
 needs three unseal shares. Keep snapshots as long as the oldest database backup that must stay
@@ -274,7 +282,17 @@ CI runs this order (`apps/api/test/key-store-recovery.integration.test.ts`).
 5. Replace the session master key, so that no copy of it brings sessions back:
    `b /openbao/pm/provision.sh reset-session-key`. If it stops half-way, run it again.
 6. **Now** restore the database (ADR-0019 D7), into an empty database.
-7. Start the API, retire the old session data key and restart it (commands in section 7), then
+7. **With the API still stopped, prove the keys.** Stop here if it fails: the store and the database
+   do not belong together.
+
+   ```sh
+   docker compose run --rm <api service> node dist/platform/crypto/cli/key-canary.js check <tenant uuid>
+   ```
+
+   With Kubernetes use the tool pod of section 8. If the database is older than the canary
+   (`CANARY_MISSING`), run `plant` and then `check`, which still opens a key under every master key
+   version in use. The API makes the same check when it starts and refuses a store that fails it.
+8. Start the API, retire the old session data key and restart it (commands in section 7), then
    re-apply the erasure ledger (D7 step 5). Signing in works from the restart on.
 
 Everyone signs in again. Rehearse this before going live and yearly after (D8).
@@ -335,20 +353,57 @@ api node dist/platform/crypto/cli/rewrap-keys.js <tenant uuid>   # adds missing 
 api node dist/platform/crypto/cli/key-canary.js check <tenant uuid>
 ```
 
-Run `check` after every restore and in the yearly drill. It exits with 2 when the keys do not open
-the canary.
+Run `check` after every restore and in the yearly drill. It opens the canary and one person key
+under every master key version in use, and exits with 2 when one does not open. The API does the
+same at start-up outside `local` and `demo`: it refuses a store that cannot open them, and starts
+with a sealed or silent one (readiness reports that).
 
-**Recovery, only when the store and its snapshots are gone.** Set up a new store (sections 1 to 3),
-give the API new tokens, restore the database, then three custodians' shares go in on standard input:
+**The tool pod (Kubernetes).** When the API is stopped or refuses to start, run the key commands in
+a pod made from its template, with the same settings and secrets:
 
 ```sh
-cat share-a share-b share-c | docker compose exec -T <api service> \
+kubectl get deploy <release>-pm-platform-api -n <namespace> -o json |
+  jq '{apiVersion: "v1", kind: "Pod",
+       metadata: {name: "pm-key-tool", labels: .spec.template.metadata.labels},
+       spec: (.spec.template.spec | .restartPolicy = "Never"
+              | .containers[0] |= (del(.livenessProbe, .startupProbe, .args)
+                  | .readinessProbe = {exec: {command: ["false"]}}
+                  | .command = ["node", "-e", "setInterval(() => {}, 1 << 30)"]))}' |
+  kubectl apply -n <namespace> -f -
+kubectl wait -n <namespace> --for=jsonpath='{.status.phase}'=Running pod/pm-key-tool
+kubectl exec -n <namespace> pm-key-tool -- node dist/platform/crypto/cli/key-canary.js check <tenant uuid>
+```
+
+It is never Ready, so no request reaches it. Delete it when done:
+`kubectl delete pod -n <namespace> pm-key-tool`.
+
+**Recovery, only when the store and its snapshots are gone.** Set up a new store (sections 1 to 3),
+give the API new tokens, restore the database, and leave the API stopped. Then three custodians'
+shares go in on standard input:
+
+```sh
+# Docker Compose
+cat share-a share-b share-c | docker compose run --rm -T <api service> \
+  node dist/platform/crypto/cli/escrow-recover.js <tenant uuid>
+# Kubernetes, with the tool pod
+cat share-a share-b share-c | kubectl exec -i -n <namespace> pm-key-tool -- \
   node dist/platform/crypto/cli/escrow-recover.js <tenant uuid>
 ```
 
-It is all or nothing and checks the canary before it commits. Everyone signs in again. Signing keys
-are not in the escrow set: new ones are made (ADR-0019 D5.1 says what their loss costs). Delete the share files, and run a new ceremony afterwards: shares
-that have been brought together are no longer split.
+The canary is recovered and checked first: with the wrong shares, or without a canary, nothing
+changes. Without a canary the command says so; run `key-canary plant` on the new store, then recover
+again. A key whose copy is missing or damaged is left, the rest are recovered, and the command exits
+with 2 and logs the key ids (never whose they are): restore those rows from another database backup
+and run it again. Then `check`, start the API, and everyone signs in again. Signing keys are not in
+the escrow set: new ones are made (ADR-0019 D5.1 says what their loss costs).
+
+**After a recovery, replace the escrow key:** shares that were brought together are no longer split.
+
+1. Run a new ceremony (above).
+2. Replace `escrow.key` where the API reads it (with Kubernetes, the Secret) and restart the API.
+3. `rewrap-keys.js <tenant uuid>` writes every copy again for the new key, then `check`.
+4. The custodians destroy the old shares and `share-*` files. Database backups taken before this
+   still hold copies for the old key; they age out with the backups' retention.
 
 ## Another mount name
 
@@ -367,4 +422,7 @@ too.
 | `KEY_STORE_TIMEOUT` | Store overloaded or stalled | Its logs and the server's load |
 | Mail "Key store backup is late" | Guard stopped, backup token expired, volume full | The guard's log: `errorCode` `KEY_STORE_HTTP_403` is the token |
 | `ESCROW_KEY_INVALID` at start | `escrow.key` missing, damaged, or a private key | Put the ceremony's `escrow.key` back |
+| `KEY_CANARY_FAILED` at API start | The store is not the one that sealed this database, or lost a key version | Point the API at the right store, or restore it (section 6) |
+| Recovery ends with "keys could not be recovered" | An escrow copy is missing or damaged | Restore those rows from another database backup; run recovery again |
+| Recovery fails on the canary alone | The canary's own copy is damaged | As the database owner, delete the canary's rows (`key_canary`, and `person_data_key` of the reserved id), then `plant` and recover again |
 | `CANARY_MISSING` | Never planted, or the database is from before it | `key-canary plant` on a new installation only |

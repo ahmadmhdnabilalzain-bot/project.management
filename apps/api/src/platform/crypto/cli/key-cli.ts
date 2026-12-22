@@ -9,6 +9,7 @@ import type { TenantTransaction } from '../../database/tenant-transaction.js';
 import { ColumnEncryption } from '../column-encryption.js';
 import { loadEscrowSealer } from '../escrow.js';
 import { DrizzleKeyCanaryStore, KeyCanary } from '../key-canary.js';
+import { keyHolders, type KeyHolders } from '../key-holders.js';
 import { createKeyPort } from '../key-port.factory.js';
 import { createKeyStore } from '../key-store/key-store.js';
 import type { TransitClient } from '../key-store/transit-client.js';
@@ -25,6 +26,8 @@ export interface KeyCli {
   readonly canary: KeyCanary;
   readonly audit: AuditWriter;
   readonly inTenant: <Result>(run: (tx: TenantTransaction) => Promise<Result>) => Promise<Result>;
+  /** Person keys are visible only in their holder's scope. */
+  readonly holders: KeyHolders;
 }
 
 const EXIT_ERROR = 2;
@@ -69,6 +72,7 @@ export function runKeyCli(
         canary: new KeyCanary(new ColumnEncryption(keys, logger), new DrizzleKeyCanaryStore()),
         audit: new AuditWriter(),
         inTenant: (work) => database.withTenant(tenant.data, work),
+        holders: keyHolders(database, tenant.data),
       });
     } finally {
       await database.onApplicationShutdown();

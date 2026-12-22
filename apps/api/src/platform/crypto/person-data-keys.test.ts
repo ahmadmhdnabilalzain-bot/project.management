@@ -105,6 +105,18 @@ describe('PersonDataKeys', () => {
     }
   });
 
+  it('refuses a transaction that names no holding organisation', async () => {
+    const unheld = transactionForTenant('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', null);
+    const keys = new PersonDataKeys(
+      new DevelopmentKeyPort(new Uint8Array(32).fill(1)),
+      new InMemoryPersonDataKeyStore(),
+      { info: vi.fn(), debug: vi.fn() },
+    );
+    await expect(
+      keys.forSubject(unheld, '11111111-1111-4111-8111-111111111111'),
+    ).rejects.toMatchObject({ reason: CRYPTO_ERROR_REASONS.holderNotBound });
+  });
+
   it('refuses a transaction that is not bound to a tenant', async () => {
     const { keys, store } = setup();
 

@@ -1,12 +1,10 @@
-import { writeFile } from 'node:fs/promises';
-import path from 'node:path';
-import { setTimeout as pause } from 'node:timers/promises';
 import { readInstallationFromProcess } from '../../config/client-folder-config.js';
 import { createProcessLogger } from '../../processes/process-runtime.js';
 import { logFailure } from '../audit/cli/log-failure.js';
 import { loadKeyGuardConfig } from './config.js';
 import { KeyGuard } from './guard.js';
 import { smtpAlerter } from './mailer.js';
+import { runRounds } from './rounds.js';
 import { SnapshotDirectory } from './snapshots.js';
 import { HttpGuardedStore } from './store-api.js';
 
@@ -42,15 +40,12 @@ async function main(): Promise<void> {
     });
   }
   logger.info({ checkSeconds: config.checkSeconds }, 'Key guard started');
-  while (!stop.signal.aborted) {
-    await guard.check();
-    await writeFile(path.join(config.backup.directory, 'heartbeat'), new Date().toISOString());
-    await pause(config.checkSeconds * 1000, undefined, { signal: stop.signal }).catch(
-      (error: unknown) => {
-        if (!stop.signal.aborted) throw error;
-      },
-    );
-  }
+  await runRounds({
+    check: () => guard.check(),
+    directory: config.backup.directory,
+    checkSeconds: config.checkSeconds,
+    stop: stop.signal,
+  });
 }
 
 main().catch((error: unknown) => {

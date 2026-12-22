@@ -25,6 +25,16 @@ beforeAll(() => {
 const keysOn = (port: DevelopmentKeyPort, store: InMemoryPersonDataKeyStore, withEscrow = true) =>
   new PersonDataKeys(port, store, logger, { escrow: withEscrow ? escrow : null });
 
+/** Flips one bit of the stored copy of a key, leaving the escrow key id as it was. */
+function damage(store: InMemoryPersonDataKeyStore, keyId: string): void {
+  store.rows = store.rows.map((row) => {
+    if (row.keyId !== keyId || row.escrow === null) return row;
+    const bytes = new Uint8Array(row.escrow.bytes);
+    bytes[0] = (bytes[0] ?? 0) ^ 1;
+    return { ...row, escrow: { ...row.escrow, bytes } };
+  });
+}
+
 describe('escrow copies of person data keys', () => {
   it('writes a copy with every new key, also the next version', async () => {
     const store = new InMemoryPersonDataKeyStore();
@@ -51,31 +61,63 @@ describe('escrow copies of person data keys', () => {
     await expect(after.byKeyId(tx, before.keyId, PERSON)).rejects.toMatchObject({
       reason: CRYPTO_ERROR_REASONS.unknownWrappingKey,
     });
-    await expect(after.recover(tx, PERSON, privateKey)).resolves.toBe(2);
+    await expect(after.recover(tx, PERSON, privateKey)).resolves.toEqual({
+      recovered: 2,
+      left: [],
+    });
     await expect(after.byKeyId(tx, before.keyId, PERSON)).resolves.toEqual(before);
   });
 
-  it('refuses to report a recovery when a key has no copy', async () => {
+  it('leaves and names a key with no copy or a damaged one, and recovers the rest', async () => {
     const store = new InMemoryPersonDataKeyStore();
-    await keysOn(lost, store, false).forSubject(tx, PERSON);
-    await expect(keysOn(replacement, store).recover(tx, PERSON, privateKey)).rejects.toMatchObject({
-      reason: CRYPTO_ERROR_REASONS.dataKeyNotFound,
+    const none = await keysOn(lost, store, false).forSubject(tx, PERSON);
+    const damaged = await keysOn(lost, store).rotate(tx, PERSON);
+    const sound = await keysOn(lost, store).rotate(tx, PERSON);
+    damage(store, damaged.keyId);
+
+    await expect(keysOn(replacement, store).recover(tx, PERSON, privateKey)).resolves.toEqual({
+      recovered: 1,
+      left: [none.keyId, damaged.keyId],
     });
+    await expect(
+      keysOn(replacement, store).byKeyId(tx, sound.keyId, PERSON),
+    ).resolves.toBeDefined();
+  });
+
+  it('does not take a store failure for a damaged copy', async () => {
+    const store = new InMemoryPersonDataKeyStore();
+    await keysOn(lost, store).forSubject(tx, PERSON);
+    const port = new DevelopmentKeyPort(new Uint8Array(32).fill(3));
+    vi.spyOn(port, 'wrapDataKey').mockRejectedValue(new Error('store is down'));
+    await expect(keysOn(port, store).recover(tx, PERSON, privateKey)).rejects.toThrow(
+      'store is down',
+    );
   });
 
   it('backfills keys made before there was an escrow key, once', async () => {
     const store = new InMemoryPersonDataKeyStore();
     await keysOn(lost, store, false).forSubject(tx, PERSON);
     const keys = keysOn(lost, store);
-    await expect(keys.subjectsWithoutEscrow(tx)).resolves.toEqual([PERSON]);
+    await expect(keys.subjects(tx, null, 10)).resolves.toEqual([PERSON]);
     await expect(keys.addEscrowCopies(tx, PERSON)).resolves.toBe(1);
     await expect(keys.addEscrowCopies(tx, PERSON)).resolves.toBe(0);
-    await expect(keys.subjectsWithoutEscrow(tx)).resolves.toEqual([]);
+  });
+
+  it('replaces a damaged copy that still names the current escrow key', async () => {
+    const store = new InMemoryPersonDataKeyStore();
+    const keys = keysOn(lost, store);
+    const key = await keys.forSubject(tx, PERSON);
+    damage(store, key.keyId);
+    await expect(keys.addEscrowCopies(tx, PERSON)).resolves.toBe(1);
+    await expect(keysOn(replacement, store).recover(tx, PERSON, privateKey)).resolves.toEqual({
+      recovered: 1,
+      left: [],
+    });
   });
 
   it('says so when there is no escrow key to backfill with', async () => {
     const keys = keysOn(lost, new InMemoryPersonDataKeyStore(), false);
-    await expect(keys.subjectsWithoutEscrow(tx)).rejects.toMatchObject({
+    await expect(keys.addEscrowCopies(tx, PERSON)).rejects.toMatchObject({
       reason: CRYPTO_ERROR_REASONS.providerNotConfigured,
     });
   });

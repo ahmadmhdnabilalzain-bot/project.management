@@ -1,5 +1,6 @@
-import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, isNull, sql } from 'drizzle-orm';
 import type { TenantTransaction } from '../database/tenant-transaction.js';
+import { currentPartyOrgId } from '../database/schema/current-scope.js';
 import { currentTenantId } from '../database/schema/current-tenant.js';
 import type { EscrowCopy } from './escrow.js';
 import { personDataKey } from './person-data-key.schema.js';
@@ -66,12 +67,14 @@ export interface PersonDataKeyStore {
   ): Promise<boolean>;
   /** Adds or replaces the escrow copy of a live key. False when the key is destroyed or unknown. */
   updateEscrow(tx: TenantTransaction, keyId: string, escrow: EscrowCopy): Promise<boolean>;
-  /** People with a live key that has no copy for this escrow key, in this tenant. */
-  listSubjectsWithoutEscrow(
+  /** People with a live key, by id, after `after`: the work list of backfill and recovery. */
+  listSubjects(
     tx: TenantTransaction,
-    escrowKeyId: string,
+    after: string | null,
     limit: number,
   ): Promise<readonly string[]>;
+  /** One live key for each wrapping key in use: what a check of the key store has to open. */
+  sampleByWrappingKey(tx: TenantTransaction): Promise<readonly StoredDataKey[]>;
   /**
    * Tombstones every version of the person in one step: every live key is destroyed, a person with
    * no current row gets a tombstone row (so no key can be created for them later), destroyed keys
@@ -100,9 +103,9 @@ function toStored(row: Row): StoredDataKey {
   };
 }
 
-/** The partial unique index "one current key per person": `ON CONFLICT (tenant_id, subject_id) WHERE is_current`. */
+/** The partial unique index "one current key per person and holder". */
 const CURRENT_TARGET = {
-  target: [personDataKey.tenantId, personDataKey.subjectId],
+  target: [personDataKey.tenantId, personDataKey.ownerOrgId, personDataKey.subjectId],
   where: sql`${personDataKey.isCurrent}`,
 };
 
@@ -151,6 +154,7 @@ export class DrizzlePersonDataKeyStore implements PersonDataKeyStore {
       .insert(personDataKey)
       .values({
         tenantId: sql`${currentTenantId}`,
+        ownerOrgId: sql`${currentPartyOrgId}`,
         subjectId: key.subjectId,
         keyId: key.keyId,
         wrappingKeyId: key.wrappingKeyId,
@@ -208,9 +212,9 @@ export class DrizzlePersonDataKeyStore implements PersonDataKeyStore {
     return updated.length > 0;
   }
 
-  async listSubjectsWithoutEscrow(
+  async listSubjects(
     tx: TenantTransaction,
-    escrowKeyId: string,
+    after: string | null,
     limit: number,
   ): Promise<readonly string[]> {
     const rows = await tx
@@ -219,12 +223,21 @@ export class DrizzlePersonDataKeyStore implements PersonDataKeyStore {
       .where(
         and(
           isNull(personDataKey.destroyedAt),
-          sql`${personDataKey.escrowKeyId} is distinct from ${escrowKeyId}`,
+          after === null ? undefined : gt(personDataKey.subjectId, after),
         ),
       )
       .orderBy(asc(personDataKey.subjectId))
       .limit(limit);
     return rows.map((row) => row.subjectId);
+  }
+
+  async sampleByWrappingKey(tx: TenantTransaction): Promise<readonly StoredDataKey[]> {
+    const rows = await tx
+      .selectDistinctOn([personDataKey.wrappingKeyId])
+      .from(personDataKey)
+      .where(isNull(personDataKey.destroyedAt))
+      .orderBy(asc(personDataKey.wrappingKeyId), asc(personDataKey.keyId));
+    return rows.map(toStored);
   }
 
   async listSubjectsWrappedBy(
@@ -247,7 +260,12 @@ export class DrizzlePersonDataKeyStore implements PersonDataKeyStore {
     // or a concurrent first use holds it, the insert waits and does nothing.
     const [tombstone] = await tx
       .insert(personDataKey)
-      .values({ tenantId: sql`${currentTenantId}`, subjectId, destroyedAt: sql`now()` })
+      .values({
+        tenantId: sql`${currentTenantId}`,
+        ownerOrgId: sql`${currentPartyOrgId}`,
+        subjectId,
+        destroyedAt: sql`now()`,
+      })
       .onConflictDoNothing(CURRENT_TARGET)
       .returning({ keyId: personDataKey.keyId });
     // Always, whatever the insert did: a live earlier version must not survive an erasure.

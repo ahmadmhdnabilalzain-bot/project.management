@@ -94,15 +94,23 @@ export class InMemoryPersonDataKeyStore implements PersonDataKeyStore {
     return Promise.resolve(true);
   }
 
-  listSubjectsWithoutEscrow(
+  listSubjects(
     _tx: TenantTransaction,
-    escrowKeyId: string,
+    after: string | null,
     limit: number,
   ): Promise<readonly string[]> {
     const subjects = this.rows
-      .filter((row) => row.destroyedAt === null && row.escrow?.escrowKeyId !== escrowKeyId)
-      .map((row) => row.subjectId);
+      .filter((row) => row.destroyedAt === null)
+      .map((row) => row.subjectId)
+      .filter((subject) => after === null || subject > after);
     return Promise.resolve([...new Set(subjects)].sort().slice(0, limit));
+  }
+
+  sampleByWrappingKey(_tx: TenantTransaction): Promise<readonly StoredDataKey[]> {
+    const samples = new Map(
+      this.rows.flatMap((row) => (row.wrapped ? [[row.wrapped.wrappingKeyId, row]] : [])),
+    );
+    return Promise.resolve([...samples.values()]);
   }
 
   listSubjectsWrappedBy(
@@ -149,9 +157,18 @@ export class InMemoryPersonDataKeyStore implements PersonDataKeyStore {
   }
 }
 
-/** A transaction stub whose only job is to answer which tenant is bound. `null` models a caller that forgot `withTenant`. */
-export function transactionForTenant(tenantId: string | null): TenantTransaction {
+/** The organisation the stubbed transaction is scoped to, unless a test says otherwise. */
+export const HOLDER = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+
+/**
+ * A transaction stub whose only job is to answer which tenant and holder are bound. `null` models
+ * a caller that did not bind it. The fake store does not model row security between holders.
+ */
+export function transactionForTenant(
+  tenantId: string | null,
+  holderId: string | null = HOLDER,
+): TenantTransaction {
   return createStub<TenantTransaction>({
-    execute: () => Promise.resolve({ rows: [{ tenant_id: tenantId }] }),
+    execute: () => Promise.resolve({ rows: [{ tenant_id: tenantId, holder_id: holderId }] }),
   });
 }

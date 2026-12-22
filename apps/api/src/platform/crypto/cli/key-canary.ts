@@ -1,4 +1,6 @@
+import { CANARY_HOLDER } from '../key-canary.js';
 import { KEY_AUDIT_ACTIONS, recordKeyEvent } from '../key-events.js';
+import { proveKeys } from '../prove-keys.js';
 import { runKeyCli } from './key-cli.js';
 
 /**
@@ -11,7 +13,7 @@ const usage = 'key-canary plant|check <tenant-uuid>';
 
 runKeyCli('key-canary', usage, tenant, async (cli) => {
   if (verb === 'plant') {
-    const planted = await cli.inTenant(async (tx) => {
+    const planted = await cli.holders.run(CANARY_HOLDER, async (tx) => {
       const added = await cli.canary.plant(tx, cli.tenantId);
       if (added) {
         await recordKeyEvent(cli.audit, tx, cli.tenantId, KEY_AUDIT_ACTIONS.canaryPlanted);
@@ -24,6 +26,6 @@ runKeyCli('key-canary', usage, tenant, async (cli) => {
   if (verb !== 'check') {
     throw new Error(`Usage: ${usage}`);
   }
-  await cli.inTenant((tx) => cli.canary.check(tx));
-  cli.logger.info('The key canary opens');
+  const wrappingKeys = await proveKeys(cli.holders, cli.keys, cli.canary);
+  cli.logger.info({ wrappingKeys }, 'The key canary opens, and a key under every wrapping key');
 });

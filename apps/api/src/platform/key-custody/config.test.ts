@@ -31,4 +31,17 @@ describe('key guard configuration', () => {
   ])('refuses %s', (_, change, variable) => {
     expect(() => loadKeyGuardConfig({ ...environment, ...change })).toThrow(variable);
   });
+
+  it.each([
+    ['KEY_STORE_CA_FILE', '/nowhere/private-path.crt'],
+    ['KEY_STORE_URL', 'http://private-host:8200'],
+    ['KEY_ALERT_RECIPIENTS', 'private-person-without-domain'],
+    ['SMTP_FROM', 'private-sender'],
+    ['SMTP_PORT', 'private-port'],
+    ['SMTP_SECURE', 'private-flag'],
+  ])('names %s and never its value when it is wrong', (variable, value) => {
+    const load = () => loadKeyGuardConfig({ ...environment, [variable]: value });
+    expect(load).toThrow(variable);
+    expect(load).not.toThrow(/private-/);
+  });
 });

@@ -27,6 +27,8 @@ const WITH_SCOPE_CALLERS = [
   'modules/platform/workflow/timer-sweeper.ts',
   // An event consumer: tenant and project of the verified envelope. No user, so no party binding.
   'platform/events/consumers/run-consumer.ts',
+  // Installation-wide key jobs: one scope per holding organisation, never one from a request.
+  'platform/crypto/key-holders.ts',
   // Tenant and project of the route, no party binding. Changing and previewing a pattern check
   // first that the caller's organisation is the project's main contractor.
   'platform/numbering/numbering-scheme.service.ts',
@@ -39,6 +41,9 @@ const PARTY_BINDING_FILES = [
   'modules/attendance-devices/attendance-device.service.ts',
   // Binds the organisation and user of the authenticated principal, nothing from the request.
   'modules/platform/notifications/feed/notification-feed.ts',
+  // Names the columns it compares with the setting; binds nothing.
+  'platform/crypto/person-data-keys.ts', // names the setting it demands; binds nothing
+  'platform/crypto/key-holders.ts',
   // The engine's own columns and the scope it is handed; it takes no scope from a caller's input.
   'modules/platform/workflow/service-support.ts',
   'modules/platform/workflow/persistence/schema/timer-tables.ts',

@@ -44,8 +44,9 @@ const subjectIdSchema = z.uuid();
  *   key. Tenant, person and key id are bound in the wrap context, so a wrapped key copied to
  *   another person, tenant or version fails to unwrap. No code destroys keys on tenant offboarding yet:
  *   the offboarding slice must destroy every person row (ADR-0019 D5.3, amendment).
- * - **Tenant from the transaction.** There is no tenant argument. The transaction must be opened
- *   with `withTenant` or `withScope`; RLS then confines every statement to that tenant.
+ * - **Tenant and holder from the transaction.** There is no tenant or organisation argument. The
+ *   transaction must be opened with `withScope` naming the organisation that holds the person's
+ *   records (`partyOrgId`); RLS then shows that organisation its own people's keys and no others.
  * - **Never in the clear at rest.** The plain key exists in memory for one call.
  * - **Two rotations, both lazy (ADR-0019 D5.3).** {@link rotate} starts a new data-key version:
  *   new writes use it, and a value sealed under an older version stays readable (the envelope names
@@ -79,7 +80,7 @@ export class PersonDataKeys {
   /** The person's current key, creating and wrapping the first one on first use. Refuses an erased person. */
   async forSubject(tx: TenantTransaction, subjectId: string): Promise<DataKey> {
     const subject = parseSubjectId(subjectId);
-    const tenantId = await boundTenant(tx);
+    const tenantId = await boundScope(tx);
     const existing = await this.store.findCurrent(tx, subject);
     return this.unwrap(existing ?? (await this.createCurrent(tx, tenantId, subject)), tenantId);
   }
@@ -91,7 +92,7 @@ export class PersonDataKeys {
    */
   async byKeyId(tx: TenantTransaction, keyId: string, subjectId: string): Promise<DataKey> {
     const subject = parseSubjectId(subjectId);
-    const tenantId = await boundTenant(tx);
+    const tenantId = await boundScope(tx);
     const stored = z.uuid().safeParse(keyId).success
       ? await this.store.findByKeyId(tx, keyId)
       : null;
@@ -117,7 +118,7 @@ export class PersonDataKeys {
    */
   async rotate(tx: TenantTransaction, subjectId: string): Promise<{ readonly keyId: string }> {
     const subject = parseSubjectId(subjectId);
-    const tenantId = await boundTenant(tx);
+    const tenantId = await boundScope(tx);
     const current = await this.store.findCurrent(tx, subject);
     if (current === null) {
       return { keyId: (await this.createCurrent(tx, tenantId, subject)).keyId };
@@ -158,7 +159,7 @@ export class PersonDataKeys {
    */
   async rewrap(tx: TenantTransaction, subjectId: string): Promise<number> {
     const subject = parseSubjectId(subjectId);
-    const tenantId = await boundTenant(tx);
+    const tenantId = await boundScope(tx);
     let moved = 0;
     for (const stored of await this.store.listLive(tx, subject)) {
       if (stored.wrapped === null) {
@@ -188,21 +189,22 @@ export class PersonDataKeys {
   }
 
   /**
-   * Gives every live key of the person a copy for the current escrow key: for keys made before the
-   * installation had one, and after a new ceremony. Returns how many copies were written.
+   * Gives every live key of the person an intact copy for the current escrow key: for keys made
+   * before the installation had one, after a new ceremony, and in place of a damaged copy. A copy
+   * that names the current key is verified, not trusted. Returns how many copies were written.
    */
   async addEscrowCopies(tx: TenantTransaction, subjectId: string): Promise<number> {
     const subject = parseSubjectId(subjectId);
-    const tenantId = await boundTenant(tx);
+    const tenantId = await boundScope(tx);
     const escrow = this.requireEscrow();
     let written = 0;
     for (const stored of await this.store.listLive(tx, subject)) {
-      if (stored.escrow?.escrowKeyId === escrow.id) {
+      const context = wrapContext(tenantId, subject, stored.keyId);
+      if (stored.escrow !== null && escrow.verifies(stored.escrow, context)) {
         continue;
       }
       const key = await this.unwrap(stored, tenantId);
       try {
-        const context = wrapContext(tenantId, subject, stored.keyId);
         const copy = escrow.wrap(key.keyMaterial, context);
         written += (await this.store.updateEscrow(tx, stored.keyId, copy)) ? 1 : 0;
       } finally {
@@ -212,33 +214,38 @@ export class PersonDataKeys {
     return written;
   }
 
-  /** Who has a live key without a copy for the current escrow key: the backfill work list. */
-  async subjectsWithoutEscrow(tx: TenantTransaction, limit = 500): Promise<readonly string[]> {
-    await boundTenant(tx);
-    return this.store.listSubjectsWithoutEscrow(tx, this.requireEscrow().id, limit);
+  /** The holder's people with a live key, by id, after `after`. */
+  async subjects(
+    tx: TenantTransaction,
+    after: string | null,
+    limit: number,
+  ): Promise<readonly string[]> {
+    await boundScope(tx);
+    return this.store.listSubjects(tx, after, limit);
   }
 
   /**
    * Recovery after the key store is lost: opens each escrow copy with the rebuilt private key and
-   * wraps the same data key under the (new) store. No ciphertext changes. Returns how many keys.
+   * wraps the same data key under the (new) store. No ciphertext changes. A key whose copy is
+   * missing or does not open is left as it is and named in `left`, so that one bad row does not
+   * keep everyone else's data closed. A store failure still ends the whole call.
    */
   async recover(
     tx: TenantTransaction,
     subjectId: string,
     escrowKey: EscrowPrivateKey,
-  ): Promise<number> {
+  ): Promise<{ readonly recovered: number; readonly left: readonly string[] }> {
     const subject = parseSubjectId(subjectId);
-    const tenantId = await boundTenant(tx);
+    const tenantId = await boundScope(tx);
     let recovered = 0;
+    const left: string[] = [];
     for (const stored of await this.store.listLive(tx, subject)) {
       const context = wrapContext(tenantId, subject, stored.keyId);
-      if (stored.escrow === null) {
-        throw new CryptoError(
-          CRYPTO_ERROR_REASONS.dataKeyNotFound,
-          `Data key ${stored.keyId} has no escrow copy.`,
-        );
+      const keyMaterial = openCopy(escrowKey, stored, context);
+      if (keyMaterial === null) {
+        left.push(stored.keyId);
+        continue;
       }
-      const keyMaterial = escrowKey.unwrap(stored.escrow, context);
       try {
         const wrapped = await this.keyPort.wrapDataKey(keyMaterial, context);
         recovered += (await this.store.updateWrapped(tx, stored.keyId, wrapped)) ? 1 : 0;
@@ -246,7 +253,29 @@ export class PersonDataKeys {
         keyMaterial.fill(0);
       }
     }
-    return recovered;
+    return { recovered, left };
+  }
+
+  /**
+   * Opens one live key under each wrapping key the holder's keys use, skipping those already in
+   * `proven` and adding the rest. Throws at the first that does not open, naming it.
+   */
+  async proveWrappingKeys(tx: TenantTransaction, proven: Set<string>): Promise<void> {
+    const tenantId = await boundScope(tx);
+    for (const stored of await this.store.sampleByWrappingKey(tx)) {
+      const id = stored.wrapped?.wrappingKeyId;
+      if (id === undefined || proven.has(id)) continue;
+      try {
+        wipe(await this.unwrap(stored, tenantId));
+      } catch (error) {
+        const reason =
+          error instanceof CryptoError ? error.reason : CRYPTO_ERROR_REASONS.unwrapFailed;
+        throw new CryptoError(reason, `The keys under ${id} do not open (${reason}).`, {
+          cause: error,
+        });
+      }
+      proven.add(id);
+    }
   }
 
   private requireEscrow(): EscrowSealer {
@@ -269,19 +298,20 @@ export class PersonDataKeys {
     wrappingKeyId: string,
     limit = 500,
   ): Promise<readonly string[]> {
-    await boundTenant(tx);
+    await boundScope(tx);
     return this.store.listSubjectsWrappedBy(tx, wrappingKeyId, limit);
   }
 
   /**
-   * Crypto-shredding for PDPL erasure: destroys every version of the person's wrapped key.
+   * Crypto-shredding for PDPL erasure: destroys every version of the person's wrapped key held by
+   * the bound organisation. A person with keys at two holders is erased once for each.
    * Idempotent, and fail-closed: a person who has no key yet gets a tombstone, so a later or
    * concurrent first use cannot give an erased person a fresh key. The caller writes the
    * erasure-ledger record and the audit event in the same transaction (ADR-0019 D10).
    */
   async destroy(tx: TenantTransaction, subjectId: string): Promise<DestroyOutcome> {
     const subject = parseSubjectId(subjectId);
-    await boundTenant(tx);
+    await boundScope(tx);
     const { outcome, keyIds } = await this.store.destroy(tx, subject);
     if (outcome !== 'already_destroyed') {
       this.logger.info({ keyIds, subjectId: subject, outcome }, 'Person data key destroyed');
@@ -374,16 +404,38 @@ function wrapContext(tenantId: string, subjectId: string, keyId: string): string
   return `pm.person-data-key.v2:tenant:${tenantId.toLowerCase()}:subject:${subjectId.toLowerCase()}:key:${keyId.toLowerCase()}`;
 }
 
-/** The tenant bound to the transaction, or a `TENANT_NOT_BOUND` caller-bug error. */
-async function boundTenant(tx: TenantTransaction): Promise<string> {
-  const result = await tx.execute<{ tenant_id: string | null }>(
-    sql`select nullif(current_setting('app.tenant_id', true), '') as tenant_id`,
+/** The data key behind the row's escrow copy, or null when there is none that opens. */
+function openCopy(
+  escrowKey: EscrowPrivateKey,
+  stored: StoredDataKey,
+  context: string,
+): Buffer | null {
+  if (stored.escrow === null) return null;
+  try {
+    return escrowKey.unwrap(stored.escrow, context);
+  } catch (error) {
+    if (error instanceof CryptoError) return null;
+    throw error;
+  }
+}
+
+/** The tenant bound to the transaction. Refuses one without a tenant or a holding organisation. */
+async function boundScope(tx: TenantTransaction): Promise<string> {
+  const result = await tx.execute<{ tenant_id: string | null; holder_id: string | null }>(
+    sql`select nullif(current_setting('app.tenant_id', true), '') as tenant_id,
+               nullif(current_setting('app.party_org_id', true), '') as holder_id`,
   );
-  const tenantId = result.rows[0]?.tenant_id ?? null;
+  const { tenant_id: tenantId = null, holder_id: holderId = null } = result.rows[0] ?? {};
   if (tenantId === null) {
     throw new CryptoError(
       CRYPTO_ERROR_REASONS.tenantNotBound,
-      'The transaction is not bound to a tenant. Open it with withTenant or withScope.',
+      'The transaction is not bound to a tenant. Open it with withScope.',
+    );
+  }
+  if (holderId === null) {
+    throw new CryptoError(
+      CRYPTO_ERROR_REASONS.holderNotBound,
+      'The transaction names no holding organisation. Open it with withScope and partyOrgId.',
     );
   }
   return tenantId;

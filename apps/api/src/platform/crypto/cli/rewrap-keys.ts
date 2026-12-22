@@ -13,9 +13,9 @@ runKeyCli('keys-rewrap', 'keys:rewrap <tenant-uuid>', process.argv[2], async (cl
   const record = (action: (typeof KEY_AUDIT_ACTIONS)[keyof typeof KEY_AUDIT_ACTIONS]) =>
     cli.inTenant((tx) => recordKeyEvent(cli.audit, tx, cli.tenantId, action));
   await record(KEY_AUDIT_ACTIONS.rewrapStarted);
-  const moved = await rewrapPersonKeys(cli.inTenant, cli.keys, latestVersion);
+  const moved = await rewrapPersonKeys(cli.holders, cli.keys, latestVersion);
   const copied =
-    cli.config.crypto.escrowKeyFile === null ? 0 : await addEscrowCopies(cli.inTenant, cli.keys);
+    cli.config.crypto.escrowKeyFile === null ? 0 : await addEscrowCopies(cli.holders, cli.keys);
   await record(KEY_AUDIT_ACTIONS.rewrapFinished);
   cli.logger.info(
     { moved, copied, latestVersion },

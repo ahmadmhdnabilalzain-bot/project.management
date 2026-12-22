@@ -49,6 +49,12 @@ const tagOf = (tagKey: Uint8Array, context: string, escrowKeyId: string, body: U
     .update(body)
     .digest();
 
+function hasValidTag(tagKey: Uint8Array, context: string, copy: EscrowCopy): boolean {
+  const tag = copy.bytes.subarray(-TAG_BYTES);
+  const expected = tagOf(tagKey, context, copy.escrowKeyId, copy.bytes.subarray(0, -TAG_BYTES));
+  return tag.length === TAG_BYTES && timingSafeEqual(tag, expected);
+}
+
 const invalidKey = (cause?: unknown): CryptoError =>
   new CryptoError(
     CRYPTO_ERROR_REASONS.escrowKeyInvalid,
@@ -108,6 +114,11 @@ export class EscrowSealer {
     const tag = tagOf(this.tagKey, context, this.id, body);
     return { escrowKeyId: this.id, bytes: new Uint8Array(Buffer.concat([body, tag])) };
   }
+
+  /** Whether a stored copy is intact and was made by this key for this context. */
+  verifies(copy: EscrowCopy, context: string): boolean {
+    return copy.escrowKeyId === this.id && hasValidTag(this.tagKey, context, copy);
+  }
 }
 
 /** The private half, only ever rebuilt from the custodians' shares for a recovery or a drill. */
@@ -140,12 +151,10 @@ export class EscrowPrivateKey {
         `This escrow copy was made for ${copy.escrowKeyId}, not for ${this.id}.`,
       );
     }
-    const body = copy.bytes.subarray(0, -TAG_BYTES);
-    const tag = copy.bytes.subarray(-TAG_BYTES);
-    const expected = tagOf(this.tagKey, context, this.id, body);
-    if (tag.length !== TAG_BYTES || !timingSafeEqual(tag, expected)) {
+    if (!hasValidTag(this.tagKey, context, copy)) {
       throw refusedCopy();
     }
+    const body = copy.bytes.subarray(0, -TAG_BYTES);
     let dataKey: Buffer;
     try {
       dataKey = privateDecrypt({ key: this.key, ...oaep(context) }, body);

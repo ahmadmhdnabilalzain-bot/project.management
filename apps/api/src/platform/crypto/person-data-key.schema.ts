@@ -12,6 +12,7 @@ import {
   unique,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { currentPartyOrgId } from '../database/schema/current-scope.js';
 import { currentTenantId } from '../database/schema/current-tenant.js';
 import { tenants } from '../database/schema/tenants.js';
 
@@ -48,6 +49,13 @@ export const WRAPPED_KEY_MAX_BYTES = 512;
  * stay as tombstones, so an erased person can never be handed a fresh key by accident, and the
  * ciphertexts that named any `key_id` become unreadable for good. No row is ever deleted. A
  * trigger (migration) makes the tombstone one-way: once `destroyed_at` is set, no column changes.
+ *
+ * **Holder** (L61-PEOPLE, `docs/design/named-people-privacy.md`): every key row belongs to the
+ * organisation that holds the person's records, and only that organisation's scope sees it, so
+ * that no other party can count an installation's people from their key ids. For a record-only
+ * employer the holder is the main contractor (RULINGS §14). One person may hold a key at two
+ * organisations; an erasure runs once for each holder. A record another party may read must not
+ * rely on that party opening this key.
  */
 export const personDataKey = pgTable(
   'person_data_key',
@@ -55,6 +63,8 @@ export const personDataKey = pgTable(
     tenantId: uuid('tenant_id')
       .notNull()
       .references(() => tenants.id, { onDelete: 'restrict' }),
+    /** The organisation that holds the person's records; the reserved id for the canary. */
+    ownerOrgId: uuid('owner_org_id').notNull(),
     subjectId: uuid('subject_id').notNull(),
     /** The id written into every envelope sealed under this key. Not secret. */
     keyId: uuid('key_id').notNull().defaultRandom(),
@@ -80,10 +90,10 @@ export const personDataKey = pgTable(
       columns: [table.tenantId, table.subjectId, table.keyId],
     }),
     unique('person_data_key_key_id_uq').on(table.tenantId, table.keyId),
-    // At most one current key per person. A tombstoned person keeps its current row, which is
+    // At most one current key per person and holder. A tombstoned person keeps its current row, which is
     // what stops a new key from being created for them.
     uniqueIndex('person_data_key_current_uq')
-      .on(table.tenantId, table.subjectId)
+      .on(table.tenantId, table.ownerOrgId, table.subjectId)
       .where(sql`${table.isCurrent}`),
     check(
       'person_data_key_state',
@@ -104,6 +114,13 @@ export const personDataKey = pgTable(
       to: 'pm_app',
       using: sql`${table.tenantId} = ${currentTenantId}`,
       withCheck: sql`${table.tenantId} = ${currentTenantId}`,
+    }),
+    pgPolicy('prv_owner_org', {
+      as: 'restrictive',
+      for: 'all',
+      to: 'pm_app',
+      using: sql`${table.ownerOrgId} = ${currentPartyOrgId}`,
+      withCheck: sql`${table.ownerOrgId} = ${currentPartyOrgId}`,
     }),
   ],
 ).enableRLS();

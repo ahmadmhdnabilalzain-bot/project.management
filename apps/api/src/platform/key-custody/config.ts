@@ -65,6 +65,20 @@ export interface KeyGuardConfig {
   };
 }
 
+/**
+ * Reads a configured file. The error names the variable, never the path it holds, so it is thrown
+ * outside the `catch`: the original error's message and `path` hold the value and must not travel.
+ */
+function readConfiguredFile(variable: string, file: string): string {
+  let code: string;
+  try {
+    return readFileSync(file, 'utf8');
+  } catch (error) {
+    code = (error as NodeJS.ErrnoException).code ?? 'unknown';
+  }
+  throw new Error(`Invalid configuration. ${variable}: the file cannot be read (${code})`);
+}
+
 /** Messages name the variable and the rule, never the value. */
 export function loadKeyGuardConfig(
   environment: Readonly<Record<string, string | undefined>>,
@@ -81,7 +95,7 @@ export function loadKeyGuardConfig(
   return {
     store: {
       url: env.KEY_STORE_URL,
-      ca: readFileSync(env.KEY_STORE_CA_FILE, 'utf8'),
+      ca: readConfiguredFile('KEY_STORE_CA_FILE', env.KEY_STORE_CA_FILE),
       tokenFile: env.KEY_STORE_BACKUP_TOKEN_FILE,
     },
     backup: {

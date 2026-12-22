@@ -12,6 +12,7 @@ import { PersonDataKeys } from '../src/platform/crypto/person-data-keys.js';
 import { TransitKeyPort } from '../src/platform/crypto/transit-key-port.js';
 import { Database } from '../src/platform/database/database.js';
 import { type PostgresFixture, startPostgres } from './support/infrastructure.js';
+import { HOLDER_A, insertHolder } from './support/key-holder-fixture.js';
 import { type OpenBaoFixture, startOpenBao } from './support/openbao.js';
 
 /**
@@ -33,6 +34,7 @@ let directory: string;
 beforeAll(async () => {
   [postgres, bao] = await Promise.all([startPostgres(), startOpenBao()]);
   await postgres.adminPool.query(`insert into tenants (id, name) values ($1, 'Escrow')`, [TENANT]);
+  await insertHolder(postgres.adminPool, TENANT, HOLDER_A);
   database = new Database(new pg.Pool({ connectionString: postgres.urlFor('pm_app') }), 5000);
   directory = await mkdtemp(path.join(tmpdir(), 'pm-ceremony-'));
 });
@@ -94,7 +96,9 @@ const personKey = () => {
     new DrizzlePersonDataKeyStore(),
     quiet,
   );
-  return database.withTenant(TENANT, (tx) => keys.forSubject(tx, PERSON));
+  return database.withScope({ tenantId: TENANT, partyOrgId: HOLDER_A }, (tx) =>
+    keys.forSubject(tx, PERSON),
+  );
 };
 
 describe('escrow and canary', () => {

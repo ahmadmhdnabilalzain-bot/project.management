@@ -8,6 +8,8 @@ import { keyCanary } from './person-data-key.schema.js';
 
 /** The canary's "person": a reserved id that no record can have (a random UUID is never this). */
 export const CANARY_SUBJECT = '00000000-0000-4000-8000-00000000ca17';
+/** Who holds the canary's key: no organisation. The migration's holder trigger names it too. */
+export const CANARY_HOLDER = CANARY_SUBJECT;
 export const CANARY_TEXT = 'pm key canary v1';
 
 export interface KeyCanaryStore {
@@ -38,6 +40,8 @@ const binding = (tenantId: string): FieldBinding => ({
 });
 
 /**
+ * The canary is used in a transaction scoped to {@link CANARY_HOLDER}.
+ *
  * Planting and checking are separate on purpose: a check that planted a missing canary would pass
  * on any keys, which is the one thing it must never do.
  */
@@ -66,7 +70,10 @@ export class KeyCanary {
   async check(tx: TenantTransaction): Promise<void> {
     const row = await this.store.find(tx);
     if (row === null) {
-      throw new CryptoError(CRYPTO_ERROR_REASONS.canaryMissing, 'The tenant has no key canary.');
+      throw new CryptoError(
+        CRYPTO_ERROR_REASONS.canaryMissing,
+        'The tenant has no key canary. Run `keys:canary plant <tenant>` on the key store in use.',
+      );
     }
     const text = await this.encryption.decryptText(tx, {
       subjectId: CANARY_SUBJECT,

@@ -33,6 +33,8 @@ export const CRYPTO_ERROR_REASONS = {
   invalidSubject: 'INVALID_SUBJECT',
   /** The transaction was not opened with `withTenant` or `withScope`: a caller bug. */
   tenantNotBound: 'TENANT_NOT_BOUND',
+  /** The transaction names no holding organisation (`app.party_org_id`): a caller bug. */
+  holderNotBound: 'HOLDER_NOT_BOUND',
   storageInvariant: 'STORAGE_INVARIANT',
   /** No canary was ever planted for this tenant, so nothing can prove its keys. */
   canaryMissing: 'CANARY_MISSING',

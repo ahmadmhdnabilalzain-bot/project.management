@@ -90,6 +90,8 @@ A physical backup can carry a silent corruption forward and can only restore the
 
 ### D4. Object storage: versioning, write-once, replication
 
+> **Superseded in part by Amendment 2 (2026-12-22):** escrow copies are kept on the key's database row, not in a separate bucket.
+
 Objects are content-addressed and immutable (ADR-0007), which makes replication safe: a stored object is never rewritten.
 
 | Control                                 | Rule                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
@@ -124,6 +126,8 @@ Object Lock availability in `me-central-1` is still an ADR-0009 staging step (st
 | **Keycloak realm signing keys**                                        | Tokens already issued stop verifying. Users sign in again                                            | In the Keycloak database, so recovered with it. Realm export kept with the logical export                                                   |
 
 #### D5.2 Escrow
+
+> **Superseded in part by Amendment 2 (2026-12-22):** there is no escrow bucket. Each copy is on the key's own row, so it is written with the key and destroyed with it.
 
 - **Cloud KMS keys cannot be exported.** AWS states KMS never deletes a key unless it is scheduled for deletion and a mandatory waiting period passes. We therefore protect the key itself (dual control for disable and schedule-deletion, alarm on any such call, an explicit deny in policy for the application roles) **and** keep an independent way to recover the data keys.
 - **Escrow-wrapped DEK set (mandatory in production).** At key creation and at every rotation, each tenant DEK is also wrapped to an **escrow public key** using a vetted scheme (HPKE, RFC 9180, or RSA-OAEP from a reviewed library). Each tenant's entry is written as its own object to the **governance-mode escrow bucket** (D4), never to the compliance-locked anchor bucket, so a tenant's entry can be deleted at offboarding (D10.4). The escrow **private key** is generated offline at a key ceremony and split with Shamir's secret sharing, **3 of 5** by default, among named custodians. It is never stored online.
@@ -338,6 +342,8 @@ The floor is stored per project as `retention_floor_until`, computed from the ha
 - Placing and lifting a hold are audit events with ids only.
 
 #### D10.4 Offboarding and deletion
+
+> **Superseded in part by Amendment 2 (2026-12-22):** there is no escrow bucket entry to delete. Destroying a key removes its escrow copy; older database backups hold both until they expire.
 
 - **Archive first.** A closed project stays archived (read-only, cold storage tier, ADR-0007 lifecycle) for its retention period. This is the normal end state, and it is what the host pays for.
 - **Early deletion** is possible only for records **outside** the floor and any hold. Inside the floor it needs the host's administrator plus a second approver, a written reason and a **hash-verified export receipt**, that is, the host confirmed that the downloaded package matches the manifest hash. The platform is a processor: the legal duty to keep the records sits with the host, and the receipt is the evidence that the host holds the copy. For government tenants this override is **off by default**.
@@ -575,5 +581,8 @@ of the client's backup, and D5 still forbids the database backups' location.
 - The private key is generated in a ceremony without a network, split 3 of 5 and never written whole.
   Custody follows D5.2. The production profile does not start without `escrow.key`.
 - The canary is one row per tenant. Planting and checking are separate commands, so that a check can
-  never pass by planting.
+  never pass by planting. A check also opens one person key under every master key version in use,
+  and the API makes it at start-up outside `local` and `demo`.
+- A person key is private to the organisation that holds the person (RULINGS §14 and §16): row
+  security on `owner_org_id`. Jobs for the whole installation visit one holder at a time.
 - Rotation, recovery and canary planting write audit events, with no key material.
