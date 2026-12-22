@@ -16,12 +16,18 @@ import type { RecordGrantService } from '../../../platform/grants/record-grant.s
 import { checkCommand } from './domain/submittal-state.js';
 import { SUBMITTAL_RECORD_TYPE, SUBMITTAL_REVISION_RECORD_TYPE } from './submittal.schema.js';
 import { decodeSubmittalCursor, encodeSubmittalCursor } from './submittal.cursor.js';
-import { SUBMITTAL_ERROR_REASONS, SubmittalError } from './submittal.errors.js';
+import {
+  badReference,
+  notAllowed,
+  notFound,
+  SUBMITTAL_ERROR_REASONS,
+  SubmittalError,
+} from './submittal.errors.js';
 import { toAuditSnapshot } from './submittal.mapper.js';
 import type { Submittal, SubmittalAccess, SubmittalCaller } from './submittal.model.js';
+import { revisionFields } from './submittal.fields.js';
 import type { RevisionFields, SubmittalRepository } from './submittal.repository.js';
 
-/** The most database pages one register request reads while it skips rows the caller may not see. */
 /** Rows read per query while a register page is filled; above the largest page. */
 const REGISTER_BATCH = 200;
 const SLOW_REGISTER_BATCHES = 5;
@@ -30,41 +36,6 @@ export interface SubmittalPage {
   readonly items: readonly Submittal[];
   readonly nextCursor: string | null;
 }
-
-type Editable = Omit<CreateSubmittalRequest, 'kind'> | UpdateSubmittalRequest;
-
-const pick = <T extends object>(source: T, keys: readonly (keyof T)[]) =>
-  Object.fromEntries(
-    keys.filter((key) => source[key] !== undefined).map((key) => [key, source[key]]),
-  );
-
-function revisionFields(input: Editable): RevisionFields {
-  const { subcontractorOrganisationId, ...rest } = input;
-  return {
-    ...pick(rest, [
-      'titleEn',
-      'titleAr',
-      'specSection',
-      'countryOfOrigin',
-      'drawingRef',
-      'disciplineCode',
-      'wbsNodeId',
-      'locationNodeId',
-    ]),
-    ...(subcontractorOrganisationId === undefined
-      ? {}
-      : { subcontractorOrgId: subcontractorOrganisationId }),
-  };
-}
-
-const notFound = () =>
-  new SubmittalError(SUBMITTAL_ERROR_REASONS.notFound, 'The submittal does not exist.');
-
-const notAllowed = () =>
-  new SubmittalError(
-    SUBMITTAL_ERROR_REASONS.notAllowed,
-    'You are not allowed to do this on this discipline or location.',
-  );
 
 const titleRequired = () =>
   RequestValidationError.fromZod(
@@ -78,11 +49,11 @@ const waitingOnNotServed = () =>
     { path: 'filter[waitingOn]', message: 'This filter is not available yet.' },
   ]);
 
-const badReference = (what: string) =>
-  new SubmittalError(
-    SUBMITTAL_ERROR_REASONS.referenceInvalid,
-    `The ${what} does not exist in this project.`,
-  );
+/** The draft a change names, and the version the caller saw. */
+export interface DraftTarget {
+  readonly id: string;
+  readonly version: number;
+}
 
 /** Drafts and the register. Submit, recall and review live in their own services. */
 export class SubmittalDraftService {
@@ -210,22 +181,7 @@ export class SubmittalDraftService {
     input: UpdateSubmittalRequest,
   ): Promise<Submittal> {
     return this.inScope(caller, projectId, async (tx) => {
-      const before = await this.visible(tx, projectId, access, id);
-      if (!access.mayEdit(before)) throw notAllowed();
-      if (before.rowVersion !== expectedRowVersion) {
-        throw new StaleVersionError(expectedRowVersion, before.rowVersion);
-      }
-      const verdict = checkCommand('edit', {
-        state: before.state,
-        previousRevision: 'none',
-        hasDecision: false,
-      });
-      if (!verdict.ok) {
-        throw new SubmittalError(
-          SUBMITTAL_ERROR_REASONS.stateInvalid,
-          'Only a draft can be changed. Start a new revision instead.',
-        );
-      }
+      const before = await this.editable(tx, projectId, access, id, expectedRowVersion);
       const fields = revisionFields(input);
       const merged = { ...before, ...fields };
       if (!merged.titleEn && !merged.titleAr) throw titleRequired();
@@ -237,19 +193,77 @@ export class SubmittalDraftService {
         ...('locationNodeId' in fields ? { locationPath } : {}),
       };
       if (!access.mayEdit(target)) throw notAllowed();
-      const saved = await this.repository.update(tx, {
-        revisionId: before.revisionId,
-        expectedRowVersion,
-        userId: caller.userId,
-        at: this.clock.now(),
-        fields,
-      });
-      // Lost the race since the read above. The version in the error is for the log only.
-      if (!saved) throw new StaleVersionError(expectedRowVersion, expectedRowVersion + 1);
+      await this.touch(tx, caller, before, expectedRowVersion, fields);
       const after = await this.visible(tx, projectId, access, id);
       await this.recordChange(tx, caller, 'submittal.update', before, after);
       return after;
     });
+  }
+
+  /**
+   * One change to a part of a draft, such as its files. The version moves first, which locks the revision, so a
+   * submit that runs at the same time sees the files before the change or after it.
+   */
+  async changeDraft(
+    caller: SubmittalCaller,
+    projectId: string,
+    access: SubmittalAccess,
+    target: DraftTarget,
+    change: (tx: TenantTransaction, draft: Submittal) => Promise<void>,
+  ): Promise<Submittal> {
+    return this.inScope(caller, projectId, async (tx) => {
+      const before = await this.editable(tx, projectId, access, target.id, target.version);
+      await this.touch(tx, caller, before, target.version, {});
+      await change(tx, before);
+      const after = await this.visible(tx, projectId, access, target.id);
+      await this.recordChange(tx, caller, 'submittal.update', before, after);
+      return after;
+    });
+  }
+
+  /** The draft, when the caller may change it and saw its latest version. */
+  private async editable(
+    tx: TenantTransaction,
+    projectId: string,
+    access: SubmittalAccess,
+    id: string,
+    expectedRowVersion: number,
+  ): Promise<Submittal> {
+    const submittal = await this.visible(tx, projectId, access, id);
+    if (!access.mayEdit(submittal)) throw notAllowed();
+    if (submittal.rowVersion !== expectedRowVersion) {
+      throw new StaleVersionError(expectedRowVersion, submittal.rowVersion);
+    }
+    const verdict = checkCommand('edit', {
+      state: submittal.state,
+      previousRevision: 'none',
+      hasDecision: false,
+    });
+    if (!verdict.ok) {
+      throw new SubmittalError(
+        SUBMITTAL_ERROR_REASONS.stateInvalid,
+        'Only a draft can be changed. Start a new revision instead.',
+      );
+    }
+    return submittal;
+  }
+
+  private async touch(
+    tx: TenantTransaction,
+    caller: SubmittalCaller,
+    draft: Submittal,
+    expectedRowVersion: number,
+    fields: RevisionFields,
+  ): Promise<void> {
+    const saved = await this.repository.update(tx, {
+      revisionId: draft.revisionId,
+      expectedRowVersion,
+      userId: caller.userId,
+      at: this.clock.now(),
+      fields,
+    });
+    // Lost the race since the read. The version in the error is for the log only.
+    if (!saved) throw new StaleVersionError(expectedRowVersion, expectedRowVersion + 1);
   }
 
   private inScope<T>(

@@ -111,6 +111,7 @@ export {
   staffRoles,
 } from '../../../modules/staff-documents/staff-documents.schema.js';
 export {
+  submittalFiles,
   submittalRevisions,
   submittals,
 } from '../../../modules/document-control/submittals/submittal.schema.js';

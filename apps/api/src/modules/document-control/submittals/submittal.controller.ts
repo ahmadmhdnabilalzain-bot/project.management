@@ -8,6 +8,10 @@ import {
   listSubmittalsRoute,
   type ListSubmittalsQuery,
   PROBLEM_CODES,
+  removeSubmittalFileRoute,
+  setSubmittalFileRequestSchema,
+  setSubmittalFileRoute,
+  type SetSubmittalFileRequest,
   type SubmittalDetail,
   type SubmittalListResponse,
   updateSubmittalRequestSchema,
@@ -28,6 +32,7 @@ import { ZodValidationPipe } from '../../../platform/http/zod-validation.pipe.js
 import { IDEMPOTENCY_KEY_HEADER } from '../../../platform/idempotency/index.js';
 import { submittalAccess } from './submittal.access.js';
 import { SubmittalCommands } from './submittal.commands.js';
+import { SubmittalFileService } from './submittal-file.service.js';
 import { SubmittalDraftService } from './submittal-draft.service.js';
 import { toSubmittalDetail, toSubmittalResponse } from './submittal.mapper.js';
 import type { SubmittalCaller } from './submittal.model.js';
@@ -35,6 +40,7 @@ import { submittalRouteResource } from './submittal.resource.js';
 
 const projectPipe = new ZodValidationPipe(z.uuid());
 const submittalPipe = new ZodValidationPipe(z.uuid());
+const attachmentPipe = new ZodValidationPipe(z.uuid());
 
 function principalOf(request: FastifyRequest): RequestPrincipal {
   const principal = getRequestPrincipal(request);
@@ -68,6 +74,7 @@ export class SubmittalController {
   constructor(
     @Inject(SubmittalDraftService) private readonly drafts: SubmittalDraftService,
     @Inject(SubmittalCommands) private readonly commands: SubmittalCommands,
+    @Inject(SubmittalFileService) private readonly files: SubmittalFileService,
   ) {}
 
   @Route(createSubmittalRoute)
@@ -141,6 +148,41 @@ export class SubmittalController {
       parseIfMatch(ifMatch),
       body,
     );
+    reply.header('etag', formatRowVersionEtag(submittal.rowVersion));
+    return toSubmittalDetail(submittal, { caller, access });
+  }
+
+  @Route(setSubmittalFileRoute)
+  @RequirePermission('submittal:edit', submittalRouteResource('submittal:edit'))
+  async setFile(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', projectPipe) projectId: string,
+    @Param('submittalId', submittalPipe) submittalId: string,
+    @Param('attachmentId', attachmentPipe) attachmentId: string,
+    @Headers('if-match') ifMatch: string | undefined,
+    @Body(new ZodValidationPipe(setSubmittalFileRequestSchema)) body: SetSubmittalFileRequest,
+  ): Promise<SubmittalDetail> {
+    const { caller, access } = contextOf(request, projectId);
+    const target = { id: submittalId, attachmentId, version: parseIfMatch(ifMatch) };
+    const submittal = await this.files.setFile(caller, projectId, access, target, body.role);
+    reply.header('etag', formatRowVersionEtag(submittal.rowVersion));
+    return toSubmittalDetail(submittal, { caller, access });
+  }
+
+  @Route(removeSubmittalFileRoute)
+  @RequirePermission('submittal:edit', submittalRouteResource('submittal:edit'))
+  async removeFile(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', projectPipe) projectId: string,
+    @Param('submittalId', submittalPipe) submittalId: string,
+    @Param('attachmentId', attachmentPipe) attachmentId: string,
+    @Headers('if-match') ifMatch: string | undefined,
+  ): Promise<SubmittalDetail> {
+    const { caller, access } = contextOf(request, projectId);
+    const target = { id: submittalId, attachmentId, version: parseIfMatch(ifMatch) };
+    const submittal = await this.files.removeFile(caller, projectId, access, target);
     reply.header('etag', formatRowVersionEtag(submittal.rowVersion));
     return toSubmittalDetail(submittal, { caller, access });
   }

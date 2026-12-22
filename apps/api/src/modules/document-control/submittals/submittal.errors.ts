@@ -32,3 +32,18 @@ export class SubmittalError extends DomainError {
     super(code, status, message);
   }
 }
+
+export const notFound = () =>
+  new SubmittalError(SUBMITTAL_ERROR_REASONS.notFound, 'The submittal does not exist.');
+
+export const notAllowed = () =>
+  new SubmittalError(
+    SUBMITTAL_ERROR_REASONS.notAllowed,
+    'You are not allowed to do this on this discipline or location.',
+  );
+
+export const badReference = (what: string) =>
+  new SubmittalError(
+    SUBMITTAL_ERROR_REASONS.referenceInvalid,
+    `The ${what} does not exist in this project.`,
+  );

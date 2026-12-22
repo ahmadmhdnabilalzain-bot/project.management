@@ -11,6 +11,7 @@ import {
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { SubmittalKind } from './domain/submittal-requirements.js';
 import type { SubmittalState } from './domain/submittal-state.js';
+import { SubmittalFileRepository } from './submittal-file.repository.js';
 import type { SubmittalPosition } from './submittal.cursor.js';
 import type { Submittal, SubmittalRevisionRecord } from './submittal.model.js';
 
@@ -71,6 +72,8 @@ export interface RegisterPage {
  * each company to the records and revisions it holds a grant on.
  */
 export class SubmittalRepository {
+  constructor(private readonly files = new SubmittalFileRepository()) {}
+
   async locationPath(tx: TenantTransaction, projectId: string, id: string): Promise<string | null> {
     const [node] = await tx
       .select({ path: locationNodes.path })
@@ -245,6 +248,10 @@ export class SubmittalRepository {
       tx,
       rows.map((row) => row.record.id),
     );
+    const files = await this.files.filesOf(
+      tx,
+      rows.map((row) => row.revision.id),
+    );
     return rows.map(
       ({
         record,
@@ -255,6 +262,7 @@ export class SubmittalRepository {
         ...revision,
         ownerOrgName,
         revisions: revisions.get(record.id) ?? [],
+        files: files.get(revisionId) ?? [],
         id: record.id,
         projectId: record.projectId,
         ref: record.ref,

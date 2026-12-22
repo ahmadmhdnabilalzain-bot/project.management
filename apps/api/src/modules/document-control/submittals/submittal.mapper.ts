@@ -72,6 +72,7 @@ export function toSubmittalResponse(
 export function toSubmittalDetail(submittal: Submittal, viewer: SubmittalViewer): SubmittalDetail {
   return {
     ...toSubmittalResponse(submittal, viewer),
+    files: [...submittal.files],
     revisions: submittal.revisions.map((revision) => ({
       id: revision.id,
       revisionNo: revision.revisionNo,

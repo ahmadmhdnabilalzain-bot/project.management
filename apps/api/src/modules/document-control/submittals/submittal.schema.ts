@@ -1,3 +1,4 @@
+import { SUBMITTAL_FILE_ROLES } from '@pm/contracts';
 import { type SQL, sql } from 'drizzle-orm';
 import {
   type AnyPgColumn,
@@ -13,12 +14,14 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { actorForeignKeys } from '../../../platform/database/schema/actor-keys.js';
+import { grtAttachments } from '../../../platform/database/schema/attachments.js';
 import { actorColumns, inList, tenantIdColumn } from '../../../platform/database/schema/common.js';
 import { organisations } from '../../../platform/database/schema/organisations.js';
 import { locationNodes, wbsNodes } from '../../../platform/database/schema/project-structure.js';
 import { projects } from '../../../platform/database/schema/projects.js';
+import { tenants } from '../../../platform/database/schema/tenants.js';
 import { users } from '../../../platform/database/schema/users.js';
-import { grtPolicies } from '../../../platform/grants/grt-table.js';
+import { grtChildPolicies, grtPolicies } from '../../../platform/grants/grt-table.js';
 import { SUBMITTAL_KINDS } from './domain/submittal-requirements.js';
 import { SUBMITTAL_STATES } from './domain/submittal-state.js';
 
@@ -195,5 +198,51 @@ export const submittalRevisions = pgTable(
       sql`(${table.workflowInstanceId} is null) = (${table.workflowCycle} is null)`,
     ),
     ...grtPolicies(table, SUBMITTAL_REVISION_RECORD_TYPE),
+  ],
+).enableRLS();
+
+/**
+ * What each uploaded file of a revision is. A part of the revision: whoever reads the revision reads
+ * it. The migration's trigger ties the file to the revision and freezes the row with it.
+ */
+export const submittalFiles = pgTable(
+  'submittal_files',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'restrict' }),
+    projectId: uuid('project_id').notNull(),
+    submittalRevisionId: uuid('submittal_revision_id').notNull(),
+    attachmentId: uuid('attachment_id')
+      .notNull()
+      .references(() => grtAttachments.id, { onDelete: 'restrict' }),
+    role: text('role').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    createdBy: uuid('created_by').notNull(),
+  },
+  (table) => [
+    // One file has one role.
+    uniqueIndex('submittal_files_attachment_uq').on(table.tenantId, table.attachmentId),
+    index('submittal_files_revision_idx').on(table.tenantId, table.submittalRevisionId),
+    foreignKey({
+      name: 'submittal_files_revision_fk',
+      columns: [table.tenantId, table.projectId, table.submittalRevisionId],
+      foreignColumns: [
+        submittalRevisions.tenantId,
+        submittalRevisions.projectId,
+        submittalRevisions.id,
+      ],
+    }),
+    foreignKey({
+      name: 'submittal_files_created_by_fk',
+      columns: [table.tenantId, table.createdBy],
+      foreignColumns: [users.tenantId, users.id],
+    }),
+    check('submittal_files_role_valid', inList(table.role, SUBMITTAL_FILE_ROLES)),
+    ...grtChildPolicies(
+      { ...table, parentId: table.submittalRevisionId },
+      SUBMITTAL_REVISION_RECORD_TYPE,
+    ),
   ],
 ).enableRLS();

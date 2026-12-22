@@ -11,6 +11,8 @@ import { SubmittalCommands } from './submittals/submittal.commands.js';
 import { SubmittalController } from './submittals/submittal.controller.js';
 import { submittalRevisionFiles } from './submittals/submittal-attachments.js';
 import { SubmittalRepository } from './submittals/submittal.repository.js';
+import { SubmittalFileRepository } from './submittals/submittal-file.repository.js';
+import { SubmittalFileService } from './submittals/submittal-file.service.js';
 import { SubmittalDraftService } from './submittals/submittal-draft.service.js';
 
 const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
@@ -41,6 +43,12 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
         logger.setContext(SubmittalDraftService.name);
         return new SubmittalDraftService(database, repository, grants, audit, clock, logger);
       },
+    },
+    {
+      provide: SubmittalFileService,
+      inject: [SubmittalDraftService],
+      useFactory: (drafts: SubmittalDraftService) =>
+        new SubmittalFileService(drafts, new SubmittalFileRepository()),
     },
     {
       provide: SubmittalCommands,

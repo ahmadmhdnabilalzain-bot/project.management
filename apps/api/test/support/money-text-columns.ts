@@ -74,6 +74,7 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'project_stage_transitions.reason': { guardedBy: 'ProjectStages.open and reopenDesign' },
   'project_stage_transitions.reason_code': { notFreeText: 'A closed list (CHECK constraint).' },
   'project_stage_transitions.to_stage': { notFreeText: 'One of the six stages (CHECK).' },
+  'submittal_files.role': { notFreeText: 'A closed list (CHECK constraint).' },
   'submittal_revisions.country_of_origin': {
     notFreeText: 'Two capital letters (CHECK constraint).',
   },

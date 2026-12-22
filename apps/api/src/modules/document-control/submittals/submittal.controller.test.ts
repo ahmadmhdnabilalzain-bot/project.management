@@ -5,6 +5,7 @@ import { createStub } from '../../../../test/support/create-stub.js';
 import type { SubmittalCommands } from './submittal.commands.js';
 import { SubmittalController } from './submittal.controller.js';
 import type { SubmittalDraftService } from './submittal-draft.service.js';
+import type { SubmittalFileService } from './submittal-file.service.js';
 
 const PROJECT = '11111111-1111-4111-8111-111111111111';
 
@@ -22,7 +23,11 @@ async function list(nextCursor: string | null) {
       assignments: [],
     }),
   });
-  const controller = new SubmittalController(drafts, createStub<SubmittalCommands>({}));
+  const controller = new SubmittalController(
+    drafts,
+    createStub<SubmittalCommands>({}),
+    createStub<SubmittalFileService>({}),
+  );
   await controller.list(request, createStub<FastifyReply>({ header }), PROJECT, {
     limit: 2,
     'filter[kind]': ['mas', 'shop_drawing'],

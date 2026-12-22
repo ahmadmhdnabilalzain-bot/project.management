@@ -13,7 +13,14 @@ import { WORKFLOW_STEP_STATUSES } from '../workflow/vocabulary.js';
 export const SUBMITTAL_KINDS = ['mas', 'shop_drawing'] as const;
 export type SubmittalKind = (typeof SUBMITTAL_KINDS)[number];
 
-export const SUBMITTAL_FILE_ROLES = ['primary', 'datasheet', 'compliance_statement'] as const;
+export const SUBMITTAL_FILE_ROLES = [
+  'primary',
+  'datasheet',
+  'compliance_statement',
+  'test_report',
+  'sample_photo',
+  'supporting',
+] as const;
 export type SubmittalFileRole = (typeof SUBMITTAL_FILE_ROLES)[number];
 
 /** `returned` (code C) and `rejected` (code D) are both "sent back": open for a new revision. */
@@ -198,7 +205,21 @@ export const submittalRevisionSchema = z.object({
 export type SubmittalRevision = z.infer<typeof submittalRevisionSchema>;
 
 /** One submittal with the revisions the caller's company may see, newest first. */
+/** What one file of a revision is. The file itself is an attachment of the revision. */
+export const submittalFileSchema = z.object({
+  attachmentId: z.uuid(),
+  role: z.enum(SUBMITTAL_FILE_ROLES),
+});
+export type SubmittalFile = z.infer<typeof submittalFileSchema>;
+
+export const setSubmittalFileRequestSchema = z.strictObject({
+  role: z.enum(SUBMITTAL_FILE_ROLES),
+});
+export type SetSubmittalFileRequest = z.infer<typeof setSubmittalFileRequestSchema>;
+
 export const submittalDetailSchema = submittalSchema.extend({
+  /** The files of the revision shown, each with what it is. */
+  files: z.array(submittalFileSchema),
   revisions: z.array(submittalRevisionSchema),
 });
 export type SubmittalDetail = z.infer<typeof submittalDetailSchema>;
@@ -274,6 +295,40 @@ export const updateSubmittalRoute = defineRoute({
     409: problem('Changed by someone else'),
     422: problem('Not a draft, a reference is not valid, or the text holds an amount'),
     428: problem('`If-Match` is missing'),
+  },
+});
+
+const FILE = `${ITEM}/files/{attachmentId}`;
+const fileFailures = {
+  400: problem('Invalid request'),
+  403: forbidden,
+  404: hidden,
+  409: problem('Changed by someone else'),
+  422: problem('Not a draft, or the file or its role does not fit this submittal'),
+  428: problem('`If-Match` is missing'),
+};
+
+export const setSubmittalFileRoute = defineRoute({
+  operationId: 'setSubmittalFile',
+  method: 'put',
+  path: FILE,
+  summary: 'Say what an uploaded file of a draft is. Needs `If-Match` of the submittal.',
+  tags,
+  responses: {
+    200: { description: 'The draft with the file named', schema: submittalDetailSchema },
+    ...fileFailures,
+  },
+});
+
+export const removeSubmittalFileRoute = defineRoute({
+  operationId: 'removeSubmittalFile',
+  method: 'delete',
+  path: FILE,
+  summary: 'Take a file off a draft. The upload stays. Needs `If-Match` of the submittal.',
+  tags,
+  responses: {
+    200: { description: 'The draft without the file’s role', schema: submittalDetailSchema },
+    ...fileFailures,
   },
 });
 

@@ -36,6 +36,8 @@ import {
   getSubmittalRoute,
   listSubmittalsRoute,
   updateSubmittalRoute,
+  setSubmittalFileRoute,
+  removeSubmittalFileRoute,
 } from '@pm/contracts';
 import {
   completeAttachmentRoute,
@@ -149,6 +151,8 @@ export const API_ROUTES: readonly RouteContract[] = [
   listSubmittalsRoute,
   getSubmittalRoute,
   updateSubmittalRoute,
+  setSubmittalFileRoute,
+  removeSubmittalFileRoute,
   listContractsRoute,
   getContractRoute,
   listContractPartiesRoute,

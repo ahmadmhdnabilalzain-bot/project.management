@@ -1,7 +1,7 @@
 -- M02-4a, submittals and their revisions (design 02 §2.4.1), class GRT.
 -- Each table is its own record type, so a draft revision is granted to its owner alone.
 -- No DELETE grant: a numbered record is withdrawn, and a draft leaves by `deleted_at`.
--- Restore: before the first row, drop both tables, `submittal_ref_is_write_once()` and
+-- Restore: before the first row, drop the three tables, `submittal_file_follows_its_revision()`, `submittal_ref_is_write_once()` and
 -- `submittal_revision_is_evidence()`. After a
 -- submittal exists, restore the pre-migration backup, because its number is already issued.
 CREATE TABLE "submittal_revisions" (
@@ -181,4 +181,99 @@ END;
 $$;--> statement-breakpoint
 CREATE TRIGGER "submittal_revisions_evidence" BEFORE UPDATE ON "submittal_revisions"
 FOR EACH ROW EXECUTE FUNCTION "submittal_revision_is_evidence"();--> statement-breakpoint
-GRANT SELECT, INSERT, UPDATE ON "submittals", "submittal_revisions" TO "pm_app";
+GRANT SELECT, INSERT, UPDATE ON "submittals", "submittal_revisions" TO "pm_app";--> statement-breakpoint
+-- What each uploaded file of a revision is: a part of the revision, frozen with it.
+CREATE TABLE "submittal_files" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"tenant_id" uuid NOT NULL,
+	"project_id" uuid NOT NULL,
+	"submittal_revision_id" uuid NOT NULL,
+	"attachment_id" uuid NOT NULL,
+	"role" text NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"created_by" uuid NOT NULL,
+	CONSTRAINT "submittal_files_role_valid" CHECK ("submittal_files"."role" in ('primary', 'datasheet', 'compliance_statement', 'test_report', 'sample_photo', 'supporting'))
+);
+--> statement-breakpoint
+ALTER TABLE "submittal_files" ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "submittal_files" ADD CONSTRAINT "submittal_files_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "submittal_files" ADD CONSTRAINT "submittal_files_attachment_id_grt_attachments_id_fk" FOREIGN KEY ("attachment_id") REFERENCES "public"."grt_attachments"("id") ON DELETE restrict ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "submittal_files" ADD CONSTRAINT "submittal_files_revision_fk" FOREIGN KEY ("tenant_id","project_id","submittal_revision_id") REFERENCES "public"."submittal_revisions"("tenant_id","project_id","id") ON DELETE no action ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "submittal_files" ADD CONSTRAINT "submittal_files_created_by_fk" FOREIGN KEY ("tenant_id","created_by") REFERENCES "public"."users"("tenant_id","id") ON DELETE no action ON UPDATE no action;
+--> statement-breakpoint
+CREATE UNIQUE INDEX "submittal_files_attachment_uq" ON "submittal_files" USING btree ("tenant_id","attachment_id");
+--> statement-breakpoint
+CREATE INDEX "submittal_files_revision_idx" ON "submittal_files" USING btree ("tenant_id","submittal_revision_id");
+--> statement-breakpoint
+CREATE POLICY "tenant_project_scope" ON "submittal_files" AS PERMISSIVE FOR ALL TO "pm_app" USING ("submittal_files"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "submittal_files"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("submittal_files"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "submittal_files"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
+--> statement-breakpoint
+CREATE POLICY "grt_record_grant" ON "submittal_files" AS RESTRICTIVE FOR ALL TO "pm_app" USING ("submittal_files"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "submittal_files"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid
+    and exists (
+      select 1 from "record_party_grant"
+      where "record_party_grant"."tenant_id" = "submittal_files"."tenant_id"
+        and "record_party_grant"."project_id" = "submittal_files"."project_id"
+        and "record_party_grant"."record_type" = 'submittal_revision'
+        and "record_party_grant"."record_id" = "submittal_files"."submittal_revision_id"
+        and "record_party_grant"."org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid
+    )) WITH CHECK ("submittal_files"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "submittal_files"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid
+    and exists (
+      select 1 from "record_party_grant"
+      where "record_party_grant"."tenant_id" = "submittal_files"."tenant_id"
+        and "record_party_grant"."project_id" = "submittal_files"."project_id"
+        and "record_party_grant"."record_type" = 'submittal_revision'
+        and "record_party_grant"."record_id" = "submittal_files"."submittal_revision_id"
+        and "record_party_grant"."org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid
+    ));
+--> statement-breakpoint
+CREATE POLICY "grt_writer_insert" ON "submittal_files" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ((select public.grt_caller_may_write()));
+--> statement-breakpoint
+CREATE POLICY "grt_writer_update" ON "submittal_files" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING (true) WITH CHECK ((select public.grt_caller_may_write()));
+--> statement-breakpoint
+CREATE POLICY "grt_writer_delete" ON "submittal_files" AS RESTRICTIVE FOR DELETE TO "pm_app" USING ((select public.grt_caller_may_write()));
+--> statement-breakpoint
+ALTER TABLE "submittal_files" FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+SELECT public.grt_declare_child_table('submittal_files'::regclass, 'submittal_revision', 'submittal_revision_id');
+--> statement-breakpoint
+-- The files of a revision are evidence with it: named only on a draft, only for an upload of that
+-- revision by its own company. The share lock makes a submit and a change of files queue.
+CREATE FUNCTION "submittal_file_follows_its_revision"() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+	v_row public.submittal_files;
+	v_state text;
+	v_owner uuid;
+BEGIN
+	IF TG_OP = 'DELETE' THEN
+		v_row := OLD;
+	ELSE
+		v_row := NEW;
+	END IF;
+	SELECT r.state, r.owner_org_id INTO v_state, v_owner FROM public.submittal_revisions r
+	WHERE r.tenant_id = v_row.tenant_id AND r.id = v_row.submittal_revision_id FOR SHARE;
+	IF v_state IS DISTINCT FROM 'draft' THEN
+		RAISE EXCEPTION 'the files of a submitted revision cannot change' USING ERRCODE = 'check_violation';
+	END IF;
+	IF TG_OP = 'UPDATE' AND NEW.attachment_id IS DISTINCT FROM OLD.attachment_id THEN
+		RAISE EXCEPTION 'a named file cannot be swapped for another' USING ERRCODE = 'check_violation';
+	END IF;
+	IF TG_OP <> 'DELETE' AND NOT EXISTS (
+		SELECT 1 FROM public.grt_attachments a
+		WHERE a.tenant_id = v_row.tenant_id AND a.id = v_row.attachment_id
+			AND a.record_type = 'submittal_revision' AND a.record_id = v_row.submittal_revision_id
+			AND a.uploaded_org_id = v_owner
+	) THEN
+		RAISE EXCEPTION 'a file is named on its own revision, uploaded by its company' USING ERRCODE = 'check_violation';
+	END IF;
+	RETURN v_row;
+END;
+$$;
+--> statement-breakpoint
+CREATE TRIGGER "submittal_files_follow_revision" BEFORE INSERT OR UPDATE OR DELETE ON "submittal_files"
+FOR EACH ROW EXECUTE FUNCTION "submittal_file_follows_its_revision"();
+--> statement-breakpoint
+GRANT SELECT, INSERT, UPDATE, DELETE ON "submittal_files" TO "pm_app";

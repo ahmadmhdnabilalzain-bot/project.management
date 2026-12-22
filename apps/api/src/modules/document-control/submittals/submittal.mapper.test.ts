@@ -29,6 +29,7 @@ const submittal = (change: Partial<Submittal> = {}): Submittal => ({
   ownerOrgId: OWNER,
   ownerOrgName: 'Builder LLC',
   revisions: [{ id: ID, revisionNo: 1, state: 'draft', submittedAt: null }],
+  files: [],
   handlerUserId: ID,
   createdBy: ID,
   rowVersion: 1,

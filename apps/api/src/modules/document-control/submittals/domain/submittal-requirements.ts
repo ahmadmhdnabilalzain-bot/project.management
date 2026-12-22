@@ -15,6 +15,12 @@ export interface SubmittalContent {
   readonly fileRoles: readonly SubmittalFileRole[];
 }
 
+/** The roles a file of each kind may have (design 02 §2.5.1). */
+export const FILE_ROLES_OF_KIND: Readonly<Record<SubmittalKind, readonly SubmittalFileRole[]>> = {
+  mas: ['datasheet', 'compliance_statement', 'test_report', 'sample_photo', 'supporting'],
+  shop_drawing: ['primary', 'compliance_statement', 'supporting'],
+};
+
 type TextField = 'wbsNodeId' | 'specSection' | 'countryOfOrigin' | 'drawingRef';
 
 interface Requirement {

@@ -1,3 +1,4 @@
+import type { SubmittalFile } from '@pm/contracts';
 import type { SubmittalKind } from './domain/submittal-requirements.js';
 import type { SubmittalState } from './domain/submittal-state.js';
 
@@ -39,6 +40,8 @@ export interface Submittal {
   readonly ownerOrgName: string;
   /** The revisions row security lets this company read, newest first. */
   readonly revisions: readonly SubmittalRevisionRecord[];
+  /** The files of the revision shown that are named and not deleted. */
+  readonly files: readonly SubmittalFile[];
   readonly handlerUserId: string;
   readonly createdBy: string | null;
   readonly rowVersion: number;
