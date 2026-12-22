@@ -21,6 +21,7 @@ import {
   recordProgressEntryRoute,
   type RouteContract,
   verifyProgressEntryRoute,
+  getDrawingRevisionFileRoute,
   getDrawingRoute,
   listDrawingsRoute,
 } from '@pm/contracts';
@@ -89,6 +90,7 @@ export const API_ROUTES: readonly RouteContract[] = [
   ...ALL_ROUTES,
   createDrawingRoute,
   listDrawingsRoute,
+  getDrawingRevisionFileRoute,
   getDrawingRoute,
   createRevisionRoute,
   shareRevisionRoute,

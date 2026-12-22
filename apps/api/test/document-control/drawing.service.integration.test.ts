@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AuditWriter } from '../../src/platform/audit/audit-writer.js';
 import { NumberingService } from '../../src/platform/numbering/numbering.service.js';
+import { RecordFileLinks } from '../../src/modules/attachments/record-file-links.js';
+import { InMemoryObjectStorage } from '../../src/platform/storage/index.js';
 import { RecordGrantService } from '../../src/platform/grants/record-grant.service.js';
 import { DrawingService } from '../../src/modules/document-control/register/drawing.service.js';
 import { IDS, startGrantsFixture, type GrantsFixture } from '../grants/grants-fixture.js';
@@ -25,6 +27,7 @@ beforeAll(async () => {
     new NumberingService(logger),
     new RecordGrantService(new AuditWriter()),
     new AuditWriter(),
+    new RecordFileLinks(new InMemoryObjectStorage(), 60),
   );
 });
 

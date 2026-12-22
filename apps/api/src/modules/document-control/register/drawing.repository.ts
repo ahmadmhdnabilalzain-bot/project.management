@@ -140,6 +140,22 @@ export async function listRevisions(tx: TenantTransaction, drawingId: string) {
     .orderBy(desc(drawingRevisions.seq));
 }
 
+/** The revision and its drawing, as far as the company holds a grant on the revision. */
+export function selectRevisionWithDrawing(tx: TenantTransaction, revisionId: string) {
+  return tx
+    .select({ revision: drawingRevisions, drawing: drawings })
+    .from(drawingRevisions)
+    .innerJoin(
+      drawings,
+      and(
+        eq(drawings.tenantId, drawingRevisions.tenantId),
+        eq(drawings.id, drawingRevisions.drawingId),
+      ),
+    )
+    .where(eq(drawingRevisions.id, revisionId))
+    .$dynamic();
+}
+
 /**
  * Locks a revision row. An upload locks it too, so no file can appear between the check of the
  * files and the move.

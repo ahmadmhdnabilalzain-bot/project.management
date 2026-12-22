@@ -6,6 +6,7 @@ import { IdempotencyModule } from '../../platform/idempotency/idempotency.module
 import { NumberingService } from '../../platform/numbering/numbering.service.js';
 import { AttachableRecordRegistry } from '../attachments/attachable-record-registry.js';
 import { AttachmentsModule } from '../attachments/attachments.module.js';
+import { RecordFileLinks } from '../attachments/record-file-links.js';
 import { drawingRevisionAttachments } from './register/drawing.attachments.js';
 import { DrawingController } from './register/drawing.controller.js';
 import { setDrawingResourceDatabase } from './register/drawing.resource.js';
@@ -21,9 +22,13 @@ import { DrawingService } from './register/drawing.service.js';
   providers: [
     {
       provide: DrawingService,
-      inject: [Database, NumberingService, AuditWriter],
-      useFactory: (database: Database, numbering: NumberingService, audit: AuditWriter) =>
-        new DrawingService(database, numbering, new RecordGrantService(audit), audit),
+      inject: [Database, NumberingService, AuditWriter, RecordFileLinks],
+      useFactory: (
+        database: Database,
+        numbering: NumberingService,
+        audit: AuditWriter,
+        links: RecordFileLinks,
+      ) => new DrawingService(database, numbering, new RecordGrantService(audit), audit, links),
     },
   ],
 })

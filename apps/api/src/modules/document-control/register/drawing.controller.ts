@@ -9,7 +9,9 @@ import {
   Req,
   Res,
 } from '@nestjs/common';
+import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import {
+  getDrawingRevisionFileRoute,
   getDrawingRoute,
   listDrawingsQuerySchema,
   listDrawingsRoute,
@@ -52,7 +54,12 @@ import {
   withdrawToWipRoute,
 } from './drawing.contract.js';
 import { type DrawingCaller, DrawingService, type MoveBody } from './drawing.service.js';
-import { drawingResource, newDrawingResource, registerResource } from './drawing.resource.js';
+import {
+  drawingResource,
+  newDrawingResource,
+  registerResource,
+  revisionFileResource,
+} from './drawing.resource.js';
 
 const MOVE_ROUTES: Record<RevisionAction, RouteContract> = {
   share: shareRevisionRoute,
@@ -85,6 +92,7 @@ export class DrawingController {
   constructor(
     @Inject(DrawingService) private readonly service: DrawingService,
     @Inject(IdempotencyService) private readonly idempotency: IdempotencyService,
+    @InjectPinoLogger('DrawingController') private readonly logger: PinoLogger,
   ) {}
 
   @Route(createDrawingRoute)
@@ -133,6 +141,21 @@ export class DrawingController {
     @Param('drawingId', idPipe) drawingId: string,
   ) {
     return this.service.get(callerOf(request, projectId), drawingId);
+  }
+
+  @Route(getDrawingRevisionFileRoute)
+  @RequirePermission('drawing:download', revisionFileResource)
+  async file(
+    @Req() request: PrincipalRequest,
+    @Param('projectId', projectPipe) projectId: string,
+    @Param('drawingId', idPipe) drawingId: string,
+    @Param('revisionId', idPipe) revisionId: string,
+  ) {
+    const caller = callerOf(request, projectId);
+    const link = await this.service.file(caller, drawingId, revisionId);
+    // The link holds the storage key and a signature: only who asked is logged, never the link.
+    this.logger.info({ drawingId, revisionId }, 'Drawing file link issued');
+    return link;
   }
 
   @Route(createRevisionRoute)

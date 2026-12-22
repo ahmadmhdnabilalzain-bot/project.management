@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type {
   Drawing,
   DrawingDetail,
+  DrawingFile,
   DrawingPage,
   DrawingRevision,
   DrawingType,
@@ -13,6 +14,7 @@ import type { Database } from '../../../platform/database/database.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { RecordGrantService } from '../../../platform/grants/record-grant.service.js';
 import type { NumberingService } from '../../../platform/numbering/numbering.service.js';
+import type { RecordFileLinks } from '../../attachments/record-file-links.js';
 import { findRecordFiles } from '../../attachments/record-files.js';
 import { seriesOf } from '../document-control.numbering.js';
 import { decodeDrawingCursor, encodeDrawingCursor } from './drawing-cursor.js';
@@ -70,6 +72,7 @@ export class DrawingService {
     private readonly numbering: NumberingService,
     private readonly grants: RecordGrantService,
     private readonly audit: AuditWriter,
+    private readonly links: RecordFileLinks,
   ) {}
 
   async create(
@@ -141,6 +144,28 @@ export class DrawingService {
         ...this.drawingOf(drawing, caller),
         revisions: revisions.map((row) => toRevisionView(row, caller.orgId)),
       };
+    });
+  }
+
+  /**
+   * The file of a revision: the newest one while it is work in progress, the pinned one once
+   * issued. An archived revision has none to give: an unmarked superseded sheet looks valid, and
+   * its watermarked copy cannot be made yet.
+   */
+  async file(caller: DrawingCaller, drawingId: string, revisionId: string): Promise<DrawingFile> {
+    return this.inProject(caller, undefined, async (tx) => {
+      const revisions = await repository.listRevisions(tx, drawingId);
+      const revision = revisions.find((row) => row.id === revisionId);
+      if (revision === undefined || revision.container === 'archived') throw notFound();
+      const record = { recordType: DRAWING_REVISION_RECORD_TYPE, recordId: revision.id };
+      let fileId = revision.attachmentId;
+      if (revision.container === 'wip') {
+        const newest = revisionFile(await findRecordFiles(tx, record.recordType, record.recordId));
+        fileId = newest.state === 'ready' ? newest.id : null;
+      }
+      const link = fileId === null ? undefined : await this.links.linkTo(tx, { ...record, fileId });
+      if (link === undefined) throw notFound();
+      return link;
     });
   }
 

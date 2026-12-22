@@ -295,6 +295,58 @@ describe('the drawing routes', () => {
     expect(general.statusCode, general.body).toBe(403);
   });
 
+  it('give the file of a revision to those who hold it, and never a superseded one', async () => {
+    const { id } = (await call('POST', base, controller, drawing)).json<{ id: string }>();
+    const revise = async () =>
+      (
+        await call('POST', `${base}/${id}/revisions`, controller, { reasonForIssue: 'Issue' })
+      ).json<{ id: string }>().id;
+    const at = (revisionId: string) => `${base}/${id}/revisions/${revisionId}`;
+    const file = (revisionId: string, as: string) => call('GET', `${at(revisionId)}/file`, as);
+    const issue = async (revisionId: string) => {
+      await call(
+        'POST',
+        `${at(revisionId)}/share`,
+        controller,
+        { recipientOrgIds: [IDS.consultant] },
+        { 'if-match': '"1"' },
+      );
+      await call('POST', `${at(revisionId)}/publish`, controller, undefined, {
+        'if-match': '"2"',
+      });
+    };
+
+    const first = await revise();
+    expect((await file(first, controller)).statusCode).toBe(404);
+    const fileId = await stored(first);
+    const own = await file(first, controller);
+    expect(own.statusCode, own.body).toBe(200);
+    expect(own.json()).toMatchObject({
+      filename: 'sheet.pdf',
+      contentType: 'application/pdf',
+      url: expect.stringContaining(`protected-${fileId}`) as string,
+    });
+    // Work in progress is the originator's own.
+    expect((await file(first, reviewer)).statusCode).toBe(404);
+
+    await issue(first);
+    expect((await file(first, reviewer)).statusCode).toBe(200);
+    // Discipline limits do not hide the register, and do apply to the file.
+    expect((await file(first, `${controller}|MEP`)).statusCode).toBe(404);
+    // A revision is found only under its own drawing.
+    const other = (await call('POST', base, controller, drawing)).json<{ id: string }>().id;
+    const wrong = await call('GET', `${base}/${other}/revisions/${first}/file`, controller);
+    expect(wrong.statusCode).toBe(404);
+
+    const second = await revise();
+    await stored(second);
+    await issue(second);
+
+    expect((await file(second, reviewer)).statusCode).toBe(200);
+    expect((await file(first, reviewer)).statusCode).toBe(404);
+    expect((await file(first, controller)).statusCode).toBe(404);
+  });
+
   it('refuse a role that may only look', async () => {
     const response = await call('POST', base, `contractor_foreman|${IDS.contractor}`, drawing);
 

@@ -31,12 +31,37 @@ export async function drawingDimensions(
   };
 }
 
+/**
+ * One revision as its originating company's record, read in the caller's own scope: the row shows
+ * only to a company that holds a grant on it.
+ */
+export async function revisionContext(
+  tx: TenantTransaction,
+  scope: { projectId: string },
+  revisionId: string,
+): Promise<ResourceContext | undefined> {
+  const [found] = await repository.selectRevisionWithDrawing(tx, revisionId);
+  if (found === undefined) return undefined;
+  const { revision, drawing } = found;
+  return {
+    tenantId: revision.tenantId,
+    projectId: revision.projectId,
+    id: revision.id,
+    ownerOrgId: revision.ownerOrgId,
+    ...(await drawingDimensions(tx, scope.projectId, drawing)),
+  };
+}
+
 function target(request: Parameters<ResourceResolver>[0]) {
   const principal = getRequestPrincipal(request);
-  const { projectId, drawingId } = request.params as { projectId?: string; drawingId?: string };
+  const { projectId, drawingId, revisionId } = request.params as {
+    projectId?: string;
+    drawingId?: string;
+    revisionId?: string;
+  };
   return principal === undefined || projectId === undefined
     ? null
-    : { principal, projectId, drawingId };
+    : { principal, projectId, drawingId, revisionId };
 }
 
 /** The register as a whole: decision of the leader, on the list `TYPES_WITHOUT_DIMENSIONS`. */
@@ -106,4 +131,20 @@ export const drawingResource: ResourceResolver = async (request) => {
       ...(await drawingDimensions(tx, at.projectId, drawing)),
     };
   });
+};
+
+/**
+ * The file of a revision: whoever holds the revision, within the drawing's discipline and area.
+ * Holding it assigns the record to the company (A2) for this download only; attaching and the
+ * general attachment routes stay with the originator.
+ */
+export const revisionFileResource: ResourceResolver = async (request) => {
+  const at = target(request);
+  const id = idParamSchema.safeParse(at?.revisionId);
+  if (at === null || !id.success) return undefined;
+  const scope = { projectId: at.projectId, partyOrgId: at.principal.orgId };
+  const found = await inScope(at.principal, at.projectId, (tx) =>
+    revisionContext(tx, scope, id.data),
+  );
+  return found === undefined ? undefined : { ...found, assignedOrgId: at.principal.orgId };
 };

@@ -1,5 +1,6 @@
 import type pg from 'pg';
 import { randomUUID } from 'node:crypto';
+import { pendingKeyFor, storedKeyFor } from '../../src/modules/attachments/attachment.storage.js';
 
 export type StoredAs = 'pending_upload' | 'quarantined' | 'clean' | 'infected' | 'deleted';
 
@@ -20,6 +21,11 @@ export async function storeDrawingFile(
   status: StoredAs = 'clean',
 ): Promise<string> {
   const id = randomUUID();
+  const owner = {
+    tenantId: file.tenantId,
+    projectId: file.projectId,
+    protectedFor: file.revisionId,
+  };
   await admin.query(
     `insert into users (id, tenant_id, display_name) values ($1, $2, 'Uploader')
      on conflict do nothing`,
@@ -36,13 +42,13 @@ export async function storeDrawingFile(
       file.revisionId,
       file.userId,
       file.orgId,
-      `up/protected-${id}`,
+      pendingKeyFor(owner, id),
     ],
   );
   if (status === 'pending_upload') return id;
   await admin.query(
     `update grt_attachments set status = 'quarantined', sha256 = $2, storage_key = $3 where id = $1`,
-    [id, sha256Of(id), `kept/protected-${id}`],
+    [id, sha256Of(id), storedKeyFor(owner, id)],
   );
   if (status !== 'quarantined') await setFileStatus(admin, id, status);
   return id;
