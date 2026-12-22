@@ -141,7 +141,9 @@ describe('who the database shows a tender to', () => {
     try {
       expect((await visible(outsider))[0]).toBe(1);
     } finally {
-      await world.run(`alter policy tender_membership on tenders using (${policy?.qual ?? 'false'})`);
+      await world.run(
+        `alter policy tender_membership on tenders using (${policy?.qual ?? 'false'})`,
+      );
     }
     expect((await visible(outsider))[0]).toBe(0);
   });

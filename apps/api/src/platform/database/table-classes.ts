@@ -70,7 +70,6 @@ export const TABLE_CLASS_AREAS: readonly TableClassArea[] = [
   { area: 'blockers', tableClasses: blockers },
   { area: 'calendar', tableClasses: calendar },
   { area: 'contracts', tableClasses: contracts },
-  { area: 'tendering', tableClasses: tendering },
   { area: 'crypto', tableClasses: crypto },
   { area: 'document-control', tableClasses: documentControl },
   { area: 'forms', tableClasses: forms },
@@ -85,6 +84,7 @@ export const TABLE_CLASS_AREAS: readonly TableClassArea[] = [
   { area: 'signatures', tableClasses: signatures },
   { area: 'site', tableClasses: site },
   { area: 'staff-documents', tableClasses: staffDocuments },
+  { area: 'tendering', tableClasses: tendering },
   { area: 'workflow', tableClasses: workflow },
 ];
 

@@ -250,16 +250,28 @@ describe('table-class fitness: the rules fire on a bad table', () => {
     expect(rules(wrongRole)).toEqual(['class-extra-permissive-policy']);
   });
 
-  it('does not hold a TEN or TND table to the project scope policy', async () => {
+  it('does not hold a TEN table to the project scope policy', async () => {
     const violations = await probe(
       `create table ${SCRATCH}.cfg (tenant_id uuid not null);
-       alter table ${SCRATCH}.cfg enable row level security;
-       create table ${SCRATCH}.bids (tenant_id uuid not null);
-       alter table ${SCRATCH}.bids enable row level security;`,
-      { [`${SCRATCH}.cfg`]: 'TEN', [`${SCRATCH}.bids`]: 'TND' },
+       alter table ${SCRATCH}.cfg enable row level security;`,
+      { [`${SCRATCH}.cfg`]: 'TEN' },
     );
 
     expect(violations).toEqual([]);
+  });
+
+  it('holds a TND table to the project scope and to the membership policy', async () => {
+    const violations = await probe(
+      `create table ${SCRATCH}.bids (tenant_id uuid not null);
+       alter table ${SCRATCH}.bids enable row level security;`,
+      { [`${SCRATCH}.bids`]: 'TND' },
+    );
+
+    expect(rules(violations)).toEqual([
+      'class-column-missing',
+      'class-scope-policy-missing',
+      'class-restrictive-policy-missing',
+    ]);
   });
 });
 

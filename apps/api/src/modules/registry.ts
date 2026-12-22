@@ -61,11 +61,11 @@ export const REGISTRY: readonly RegisteredModule[] = [
   { id: 'project-structure', module: ProjectStructureModule },
   { id: 'quality', module: QualityModule },
   { id: 'responsibility', module: ResponsibilityModule },
-  { id: 'tendering', module: TenderingModule },
   { id: 'roster', module: RosterModule },
   { id: 'site', module: SiteModule },
   { id: 'staff-documents', module: StaffDocumentsModule },
   { id: 'tenancy', module: TenancyModule },
+  { id: 'tendering', module: TenderingModule },
   { id: 'workflow', module: WorkflowModule },
 ];
 
