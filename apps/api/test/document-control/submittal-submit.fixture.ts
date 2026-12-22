@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { DEFAULT_SUBMITTAL_CHAIN } from '../../src/modules/document-control/submittals/domain/review-chain.js';
+import { ParticipationRepository } from '../../src/modules/auth-session/index.js';
 import { SubmittalReviewRepository } from '../../src/modules/document-control/submittals/submittal-review.repository.js';
 import { SubmittalReviewersRepository } from '../../src/modules/document-control/submittals/submittal-reviewers.repository.js';
 import { SubmittalSubmitService } from '../../src/modules/document-control/submittals/submittal-submit.service.js';
@@ -74,9 +75,10 @@ export async function unseat(name: Person): Promise<void> {
 }
 
 async function grantRole(memberId: string | undefined, role: string): Promise<void> {
+  // A role reaches only the disciplines and places its conditions name.
   await fixture.postgres.adminPool.query(
-    `insert into project_member_roles (tenant_id, project_member_id, role_key)
-     values ($1, $2, $3)`,
+    `insert into project_member_roles (tenant_id, project_member_id, role_key, abac_conditions)
+     values ($1, $2, $3, '{"disciplines": "all", "locations": "all"}')`,
     [IDS.tenantA, memberId, role],
   );
 }
@@ -98,6 +100,11 @@ export async function seat(name: Person): Promise<void> {
     `insert into users (id, tenant_id, identity_id, display_name) values ($1, $2, $3, $4)`,
     [userId, IDS.tenantA, identity, name],
   );
+  await admin.query(
+    `insert into memberships (tenant_id, user_id, organisation_id, status)
+     values ($1, $2, $3, 'active')`,
+    [IDS.tenantA, userId, org],
+  );
   const member = await admin.query<{ id: string; participant_id: string }>(
     `insert into project_members (tenant_id, project_id, user_id, participant_id)
      select tenant_id, project_id, $1, id from participants
@@ -113,7 +120,8 @@ export async function seat(name: Person): Promise<void> {
 }
 
 async function start(publishChain: boolean): Promise<void> {
-  fixture = await startGrantsFixture();
+  // Two transactions at once, as two people would have.
+  fixture = await startGrantsFixture({ poolMax: 4 });
   await Promise.all(
     (Object.keys(PEOPLE) as Person[]).filter((name) => name !== 'manager').map(seat),
   );
@@ -129,7 +137,7 @@ async function start(publishChain: boolean): Promise<void> {
       }),
     );
   }
-  const reviewers = new SubmittalReviewersRepository();
+  const reviewers = new SubmittalReviewersRepository(new ParticipationRepository());
   const workflow = new SubmittalWorkflow(
     fixture.grants,
     reviewers,

@@ -18,6 +18,7 @@ import {
 import { drawingRevisionAttachments } from './register/drawing.attachments.js';
 import { DrawingController } from './register/drawing.controller.js';
 import { setDrawingResourceDatabase } from './register/drawing.resource.js';
+import { ParticipationRepository } from '../auth-session/index.js';
 import { DRAWING_APPROVAL, type DrawingApproval } from './register/drawing-approval.js';
 import { approvedSubmittalBehind } from './submittals/drawing-approval.js';
 import { DrawingService } from './register/drawing.service.js';
@@ -105,7 +106,10 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
       useFactory: (drafts: SubmittalDraftService) =>
         new SubmittalFileService(drafts, new SubmittalFileRepository()),
     },
-    { provide: SubmittalReviewersRepository, useFactory: () => new SubmittalReviewersRepository() },
+    {
+      provide: SubmittalReviewersRepository,
+      useFactory: () => new SubmittalReviewersRepository(new ParticipationRepository()),
+    },
     {
       provide: SubmittalWorkflow,
       inject: [RecordGrantService, SubmittalReviewersRepository],

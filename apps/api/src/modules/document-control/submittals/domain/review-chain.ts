@@ -8,7 +8,9 @@ export const SUBMITTAL_TEMPLATE_KEY = '02.submittal_review';
 
 export const REVIEW_STEPS = {
   contractorCheck: {
-    party: 'main_contractor',
+    // Whoever submits checks its own work first: the main contractor, or a contractor the owner
+    // appointed directly, without the main contractor seeing it (design 02 §2.4.6).
+    party: 'submitter',
     fact: 'contractorOrg',
     permission: 'submittal:check',
   },

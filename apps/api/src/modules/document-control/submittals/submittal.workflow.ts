@@ -35,7 +35,7 @@ import { SUBMITTAL_RECORD_TYPE, SUBMITTAL_REVISION_RECORD_TYPE } from './submitt
 export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
   constructor(
     private readonly grants: Pick<RecordGrantService, 'grantToOpenStep'>,
-    private readonly reviewers: Pick<SubmittalReviewersRepository, 'holders'>,
+    private readonly reviewers: Pick<SubmittalReviewersRepository, 'eligible'>,
     private readonly reviews: Pick<SubmittalReviewRepository, 'stepOpened' | 'stepDecided'>,
   ) {}
 
@@ -81,8 +81,16 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
     if (!isReviewStepKey(step.key)) return [];
     const { fact, permission } = REVIEW_STEPS[step.key];
     const organisationId = context.factsPublic[fact];
-    if (typeof organisationId !== 'string') return [];
-    const users = await this.reviewers.holders(tx, context.projectId, organisationId, permission);
+    const submittalId = context.factsPublic['submittalId'];
+    if (typeof organisationId !== 'string' || typeof submittalId !== 'string') return [];
+    const current = await this.current(tx, submittalId);
+    const users = await this.reviewers.eligible(tx, {
+      tenantId: current.tenantId,
+      projectId: context.projectId,
+      organisationId,
+      permission,
+      record: current,
+    });
     return users.map((userId) => ({ userId, organisationId }));
   }
 

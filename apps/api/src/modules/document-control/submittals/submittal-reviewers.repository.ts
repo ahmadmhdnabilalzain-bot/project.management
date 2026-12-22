@@ -1,23 +1,37 @@
-import { type Permission, ROLE_GRANTS, type RoleId } from '@pm/policy';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull } from 'drizzle-orm';
 import {
   organisations,
   participants,
-  projectMemberRoles,
   projectMembers,
+  users,
 } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import type { Permission } from '@pm/policy';
+import { principalFor, type ParticipationRepository } from '../../auth-session/index.js';
+import { submittalAccess } from './submittal.access.js';
+import type { SubmittalAttributes } from './submittal.model.js';
 
 export interface ReviewingParty {
   readonly organisationId: string;
   readonly name: string;
 }
 
-const grantsOf = (roleKey: string): readonly Permission[] =>
-  Object.hasOwn(ROLE_GRANTS, roleKey) ? ROLE_GRANTS[roleKey as RoleId].permissions : [];
+export interface ReviewerSearch {
+  readonly tenantId: string;
+  readonly projectId: string;
+  /** The company of the step. */
+  readonly organisationId: string;
+  readonly permission: Permission;
+  /** What is to be decided on: the role's discipline and location have to reach it. */
+  readonly record: SubmittalAttributes;
+}
 
 /** Who on the project can take a review step. */
 export class SubmittalReviewersRepository {
+  constructor(
+    private readonly participations: Pick<ParticipationRepository, 'loadParticipation'>,
+  ) {}
+
   /** The active party of this type that signs in, or null. The first appointed when several. */
   async party(
     tx: TenantTransaction,
@@ -42,28 +56,43 @@ export class SubmittalReviewersRepository {
     return row ?? null;
   }
 
-  /** The users of the company with a live seat whose role grants the permission. */
-  async holders(
-    tx: TenantTransaction,
-    projectId: string,
-    organisationId: string,
-    permission: Permission,
-  ): Promise<string[]> {
-    const rows = await tx
-      .select({ userId: projectMembers.userId, roleKey: projectMemberRoles.roleKey })
+  /**
+   * The users of the company who could decide on the record if they signed in now: a seat becomes a
+   * principal by the session's own rule, and the policy answers as it would on the request. So a
+   * step never goes to somebody the request would refuse (RULINGS §26).
+   */
+  async eligible(tx: TenantTransaction, search: ReviewerSearch): Promise<string[]> {
+    const { tenantId, projectId, organisationId, permission, record } = search;
+    const seated = await tx
+      .select({ userId: projectMembers.userId })
       .from(projectMembers)
       .innerJoin(participants, eq(participants.id, projectMembers.participantId))
-      .innerJoin(projectMemberRoles, eq(projectMemberRoles.projectMemberId, projectMembers.id))
+      // Somebody without a sign-in cannot decide anything.
+      .innerJoin(users, eq(users.id, projectMembers.userId))
       .where(
         and(
           eq(projectMembers.projectId, projectId),
           eq(participants.organisationId, organisationId),
-          eq(participants.status, 'active'),
           isNull(projectMembers.deletedAt),
+          isNull(users.deletedAt),
+          isNotNull(users.identityId),
         ),
       )
       .orderBy(projectMembers.userId);
-    const holding = rows.filter((row) => grantsOf(row.roleKey).includes(permission));
-    return [...new Set(holding.map((row) => row.userId))];
+    const eligible: string[] = [];
+    // A review team is a handful of people, so one read of each seat is cheap.
+    for (const { userId } of seated) {
+      const seat = await this.participations.loadParticipation(tx, tenantId, userId, projectId);
+      const principal = seat === null ? null : principalFor(seat)?.principal;
+      if (
+        principal &&
+        principal.suspended !== true &&
+        principal.orgId === organisationId &&
+        submittalAccess(principal, projectId).mayDecide(record, permission)
+      ) {
+        eligible.push(userId);
+      }
+    }
+    return eligible;
   }
 }

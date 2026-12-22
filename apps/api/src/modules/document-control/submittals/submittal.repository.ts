@@ -159,10 +159,11 @@ export class SubmittalRepository {
   }
 
   async find(tx: TenantTransaction, projectId: string, id: string): Promise<Submittal | null> {
-    const [submittal] = await this.read(tx, [
-      eq(submittals.projectId, projectId),
-      eq(submittals.id, id),
-    ]);
+    const [submittal] = await this.read(
+      tx,
+      [eq(submittals.projectId, projectId), eq(submittals.id, id)],
+      { only: id },
+    );
     return submittal ?? null;
   }
 
@@ -196,12 +197,22 @@ export class SubmittalRepository {
   private async read(
     tx: TenantTransaction,
     conditions: Parameters<typeof and>,
-    { criteria = {}, limit = 1 }: { criteria?: RegisterCriteria; limit?: number } = {},
+    {
+      criteria = {},
+      limit = 1,
+      only,
+    }: { criteria?: RegisterCriteria; limit?: number; only?: string } = {},
   ): Promise<Submittal[]> {
     const latest = tx
       .selectDistinctOn([submittalRevisions.submittalId])
       .from(submittalRevisions)
-      .where(ne(submittalRevisions.state, 'discarded'))
+      .where(
+        and(
+          ne(submittalRevisions.state, 'discarded'),
+          // For one record, only its own revisions are sorted through.
+          only === undefined ? undefined : eq(submittalRevisions.submittalId, only),
+        ),
+      )
       .orderBy(submittalRevisions.submittalId, desc(submittalRevisions.revisionNo))
       .as('latest');
     const { kinds, states, disciplineCodes, search, waitingOn } = criteria;

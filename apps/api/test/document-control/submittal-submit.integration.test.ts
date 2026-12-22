@@ -62,6 +62,7 @@ describe('sending a submittal for review', () => {
       [revisionId],
     );
     expect(facts.rows[0]?.facts_public).toEqual({
+      submittalId,
       contractorOrg: IDS.contractor,
       consultantOrg: IDS.consultant,
     });
@@ -72,7 +73,7 @@ describe('sending a submittal for review', () => {
     const unnamed = await file(null);
 
     await expect(send(submittalId)).rejects.toMatchObject({
-      code: 'SUBMITTAL_INCOMPLETE',
+      code: 'VALIDATION_FAILED',
       status: HTTP_UNPROCESSABLE,
       fieldErrors: expect.arrayContaining(
         [
@@ -160,17 +161,18 @@ describe('sending a submittal for review', () => {
     });
   });
 
-  it('keeps the preparer and the sender among the makers of the chain', async () => {
+  it('names the sender as submitter and keeps the preparer among the makers', async () => {
     const { submittalId, revisionId } = await draft({ preparedBy: 'developer' });
 
     await send(submittalId, 'engineer', 2);
 
-    const makers = await fixture.postgres.adminPool.query<{ ids: string[] }>(
-      `select i.submitter_ids as ids from workflow_instance_all i
+    const makers = await fixture.postgres.adminPool.query<{ ids: string[]; sender: string }>(
+      `select r.contributor_ids as ids, i.submitter_id as sender from workflow_instance_all i
          join submittal_revisions r on r.workflow_instance_id = i.id where r.id = $1`,
       [revisionId],
     );
-    expect(makers.rows[0]?.ids.sort()).toEqual([users.engineer, users.developer].sort());
+    expect(makers.rows[0]?.ids).toContain(users.developer);
+    expect(makers.rows[0]?.sender).toBe(users.engineer);
   });
 
   type Draft = Awaited<ReturnType<typeof draft>>;

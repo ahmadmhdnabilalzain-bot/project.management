@@ -108,7 +108,7 @@ afterAll(async () => {
 
 function call(
   who: Person,
-  method: 'GET' | 'POST' | 'PUT',
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   path: string,
   options: { body?: object; version?: number } = {},
 ) {
@@ -218,5 +218,39 @@ describe('a material submittal, from draft to sent back', () => {
       outcomeCode: 'C',
       comment: COMMENT,
     });
+  });
+});
+
+describe('a draft in a real session', () => {
+  it('is edited, gets and loses a file, and shows in its company register alone', async () => {
+    const created = await call('engineer', 'POST', '/submittals', {
+      body: { kind: 'mas', titleEn: 'Skirting' },
+    });
+    const { id, revisionId, rowVersion } = created.json<SubmittalDetail>();
+    const listed = async (who: Person) => {
+      const response = await call(who, 'GET', '/submittals');
+      expect(response.statusCode, response.body).toBe(200);
+      return response.json<{ data: { id: string }[] }>().data.map((row) => row.id);
+    };
+
+    const edited = await call('engineer', 'PATCH', `/submittals/${id}`, {
+      body: { titleEn: 'Stone skirting' },
+      version: rowVersion,
+    });
+    expect(edited.statusCode, edited.body).toBe(200);
+    const file = await uploaded(revisionId);
+    const named = await call('engineer', 'PUT', `/submittals/${id}/files/${file}`, {
+      body: { role: 'datasheet' },
+      version: edited.json<SubmittalDetail>().rowVersion,
+    });
+    expect(named.statusCode, named.body).toBe(200);
+    const removed = await call('engineer', 'DELETE', `/submittals/${id}/files/${file}`, {
+      version: named.json<SubmittalDetail>().rowVersion,
+    });
+    expect(removed.statusCode, removed.body).toBe(200);
+    expect(removed.json<SubmittalDetail>().files).toEqual([]);
+
+    expect(await listed('engineer')).toContain(id);
+    expect(await listed('resident')).not.toContain(id);
   });
 });

@@ -22,6 +22,7 @@ import {
   SubmittalError,
   submittalIncomplete,
 } from './submittal.errors.js';
+import { ensureReviewChain } from './review-chain.publish.js';
 import { toAuditSnapshot } from './submittal.mapper.js';
 import type { Submittal, SubmittalAccess, SubmittalCaller } from './submittal.model.js';
 import type { SubmittalReviewersRepository } from './submittal-reviewers.repository.js';
@@ -36,7 +37,7 @@ export interface SubmitTarget {
 
 export interface SubmitDependencies {
   readonly repository: Pick<SubmittalRepository, 'find'>;
-  readonly reviewers: Pick<SubmittalReviewersRepository, 'party' | 'holders'>;
+  readonly reviewers: Pick<SubmittalReviewersRepository, 'party' | 'eligible'>;
   readonly workflow: Pick<SubmittalWorkflow, 'lockRecord'>;
   readonly engine: Pick<WorkflowEngineService, 'submit'>;
   readonly numbering: Pick<NumberingService, 'allocateNumber'>;
@@ -84,22 +85,28 @@ export class SubmittalSubmitService {
     const { workflow, engine, audit, clock, logger } = this.dependencies;
     // The record lock first, as on every path: an edit or a second submit queues here.
     await workflow.lockRecord(tx, { type: SUBMITTAL_RECORD_TYPE, id: target.id });
+    // An edit, a file change and an upload all take the revision's row. Holding it before the draft
+    // is read means what is checked here is what goes to review.
+    await tx
+      .select({ id: submittalRevisions.id })
+      .from(submittalRevisions)
+      .where(eq(submittalRevisions.submittalId, target.id))
+      .for('update');
     const draft = await this.draft(tx, projectId, access, target);
-    // Also locks the revision against a change of its files or a late upload.
     const [revision] = await tx
       .select({
         preparedBy: submittalRevisions.createdBy,
         contributorIds: submittalRevisions.contributorIds,
       })
       .from(submittalRevisions)
-      .where(eq(submittalRevisions.id, draft.revisionId))
-      .for('update');
+      .where(eq(submittalRevisions.id, draft.revisionId));
     if (revision === undefined) throw notFound();
     await this.assertComplete(tx, draft);
     // Whoever prepared, edited or sends it never approves it, in this cycle or a later one.
     const preparer = revision.preparedBy ?? actor.userId;
     const makers = [actor.userId, preparer, ...revision.contributorIds];
-    const facts = await this.chooseReviewers(tx, projectId, makers);
+    await ensureReviewChain(tx, caller.tenantId);
+    const facts = await this.chooseReviewers(tx, caller.tenantId, draft, makers);
     await this.number(tx, projectId, draft);
     const snapshot = await engine.submit(tx, {
       actor,
@@ -107,11 +114,11 @@ export class SubmittalSubmitService {
       templateKey: SUBMITTAL_TEMPLATE_KEY,
       factsPublic: facts,
       extraConstraints: REVIEW_CONSTRAINTS,
-      // The engine keeps both this person and the actor among the instance's makers.
-      submitter: { userId: preparer, organisationId: draft.ownerOrgId },
+      // Who sends it may recall it. The preparer and editors are barred as makers on their own.
+      submitter: { userId: actor.userId, organisationId: draft.ownerOrgId },
     });
     const at = clock.now();
-    await tx
+    const updated = await tx
       .update(submittalRevisions)
       .set({
         state: stateAfterEngine(snapshot.state),
@@ -121,7 +128,18 @@ export class SubmittalSubmitService {
         updatedBy: caller.userId,
         updatedAt: at,
       })
-      .where(eq(submittalRevisions.id, draft.revisionId));
+      .where(
+        and(
+          eq(submittalRevisions.id, draft.revisionId),
+          eq(submittalRevisions.rowVersion, draft.rowVersion),
+          eq(submittalRevisions.state, 'draft'),
+        ),
+      )
+      .returning({ id: submittalRevisions.id });
+    // The lock above should make this impossible; a submit that slipped past it is undone.
+    if (updated.length !== 1) {
+      throw new StaleVersionError(draft.rowVersion, draft.rowVersion + 1);
+    }
     const sent = await this.dependencies.repository.find(tx, projectId, draft.id);
     if (sent === null) throw new Error('The submittal just sent cannot be read back.');
     await audit.record(tx, {
@@ -195,21 +213,28 @@ export class SubmittalSubmitService {
   /** The company of each step, kept with the instance. No step is ever left without a person. */
   private async chooseReviewers(
     tx: TenantTransaction,
-    projectId: string,
+    tenantId: string,
+    draft: Submittal,
     makers: readonly string[],
   ): Promise<Record<string, string>> {
-    const facts: Record<string, string> = {};
+    const { reviewers } = this.dependencies;
+    const { projectId } = draft;
+    const facts: Record<string, string> = { submittalId: draft.id };
     for (const step of Object.values(REVIEW_STEPS)) {
-      const party = await this.dependencies.reviewers.party(tx, projectId, step.party);
+      const party =
+        step.party === 'submitter'
+          ? { organisationId: draft.ownerOrgId, name: draft.ownerOrgName }
+          : await reviewers.party(tx, projectId, step.party);
       const holders =
         party === null
           ? []
-          : await this.dependencies.reviewers.holders(
-              tx,
+          : await reviewers.eligible(tx, {
+              tenantId,
               projectId,
-              party.organisationId,
-              step.permission,
-            );
+              organisationId: party.organisationId,
+              permission: step.permission,
+              record: draft,
+            });
       if (party === null || holders.every((userId) => makers.includes(userId))) {
         const who = party?.name ?? `The project's ${step.party.replace('_', ' ')}`;
         throw new SubmittalError(

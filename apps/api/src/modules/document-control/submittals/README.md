@@ -36,8 +36,8 @@ its row version above the previous one, so an old `ETag` never matches it.
 
 Review decisions use the engine's decision route (P-ENG2 2a); this slice adds no route for them.
 
-Built so far: create, edit, read and the register, without revisions beyond the first. The
-rest of the table above is not served yet.
+Built so far: create, edit, read, the register, naming and removing files, and submit of a first
+revision. Revisions beyond the first, recall and withdraw are not served yet.
 
 ## States
 
@@ -50,10 +50,22 @@ C and D need a comment.
 
 ## Submit guards, in order
 
-Fields of the kind; all files ready and scanned (`SubmittalFiles`); the resubmission gate
-(`ResubmissionGate`); no revision already in review; the chain resolves to an organisation per step.
-Then, in one transaction: lock the row, allocate the number (first submit only), call the engine
-(`submit` or `resubmit`), write the step rows and grants, audit, outbox.
+The submittal row and its revision are locked before the draft is read, so nothing an edit or a
+file change does meanwhile goes to review unseen. Then: the fields of the kind (`400
+VALIDATION_FAILED`, each one in `errors[]`), all files scanned clean and named, and a reviewer for
+every step (`SUBMITTAL_NO_REVIEWER`). In the same transaction: the number (first submit), the engine,
+the step rows and grants, audit.
+
+## Who reviews
+
+- **Contractor check:** the submitting company itself, so an enabling contractor checks its own work
+  and the main contractor sees nothing of it.
+- **Consultant review:** the lead consultant, until discipline scopes exist. The responsibility
+  matrix is keyed by trade and zone, so it does not route submittals.
+- **A person counts only if they could decide when signed in:** `eligible` builds each seat into a
+  principal by the session's rule and asks the policy, with the revision's discipline and location.
+- **Chain:** `ensureReviewChain` publishes the default `02.submittal_review` at the first submit of
+  a tenant that has none. Project set-up should call it once that exists.
 
 ## Ports (each with a fake, so M02-2a and M02-3a can run beside this slice)
 

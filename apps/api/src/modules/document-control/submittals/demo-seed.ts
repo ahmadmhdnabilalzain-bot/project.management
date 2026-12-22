@@ -3,20 +3,14 @@ import { and, eq } from 'drizzle-orm';
 import type { Database } from '../../../platform/database/database.js';
 import { participants } from '../../../platform/database/schema/participants.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
-import {
-  type ActorContext,
-  TemplateRepository,
-  type WorkflowEngineService,
-  WORKFLOW_RULES,
-  WorkflowRuleError,
-} from '../../platform/workflow/index.js';
+import type { ActorContext, WorkflowEngineService } from '../../platform/workflow/index.js';
 import {
   DEMO_SUBMITTALS,
   type DemoSubmittal,
   type DemoSubmittalTarget,
 } from './demo-submittals.js';
-import { DEFAULT_SUBMITTAL_CHAIN, SUBMITTAL_TEMPLATE_KEY } from './domain/review-chain.js';
 import type { SubmittalKind } from './domain/submittal-requirements.js';
+import { ensureReviewChain } from './review-chain.publish.js';
 import type { SubmittalDraftService } from './submittal-draft.service.js';
 import type { SubmittalFileService } from './submittal-file.service.js';
 import type { SubmittalSubmitService } from './submittal-submit.service.js';
@@ -90,7 +84,9 @@ export async function seedDemoSubmittals(
   services: DemoSubmittalsServices,
   context: DemoSubmittalsContext,
 ): Promise<void> {
-  await publishChain(services, context);
+  await inScope(services, context, context.preparer, (tx) =>
+    ensureReviewChain(tx, context.tenantId),
+  );
   for (const demo of DEMO_SUBMITTALS) {
     await seedOne(services, context, demo);
   }
@@ -234,33 +230,6 @@ async function raise(
         : { wbsNodeId: context.wbsNodeId, drawingRef: demo.key.toUpperCase() }),
     }),
   );
-}
-
-async function publishChain(
-  services: DemoSubmittalsServices,
-  context: DemoSubmittalsContext,
-): Promise<void> {
-  const { tenantId, preparer } = context;
-  const templates = new TemplateRepository();
-  await inScope(services, context, preparer, async (tx) => {
-    // A project that has a chain, this one or its own, keeps it.
-    const published = await templates.load(tx, SUBMITTAL_TEMPLATE_KEY).then(
-      () => true,
-      (error: unknown) => {
-        if (error instanceof WorkflowRuleError && error.rule === WORKFLOW_RULES.notFound) {
-          return false;
-        }
-        throw error;
-      },
-    );
-    if (published) return;
-    await templates.publish(tx, {
-      tenantId,
-      templateKey: SUBMITTAL_TEMPLATE_KEY,
-      definition: DEFAULT_SUBMITTAL_CHAIN,
-      publishedBy: null,
-    });
-  });
 }
 
 const callerOf = (context: DemoSubmittalsContext, person: DemoPerson): SubmittalCaller => ({
