@@ -3086,7 +3086,6 @@ export const ROLE_GRANTS: Grants = {
       'incident_access:grant',
       'incident_access:revoke',
       'lift_plan:view',
-      'man_hours:view',
       'material_check:view',
       'my_work:read',
       'notification_pref:edit',

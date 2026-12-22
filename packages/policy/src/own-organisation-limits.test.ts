@@ -142,6 +142,11 @@ describe('worker records stay with the employer and the main contractor', () => 
   it.each(clientSide)('%s does not hold worker:view', (id) => {
     expect(ROLE_GRANTS[id].permissions).not.toContain('worker:view');
   });
+
+  // Man-hour records can lead back to named people, so these roles read headcounts instead.
+  it.each(clientSide)('%s does not hold man_hours:view', (id) => {
+    expect(ROLE_GRANTS[id].permissions).not.toContain('man_hours:view');
+  });
 });
 
 // L-061, money walls: no party sees another party's internal finances (wages, labour and internal
@@ -310,6 +315,31 @@ describe('every commercial and finance permission is classified', () => {
       ).toBe(1);
     },
   );
+});
+
+// RULINGS §14: the client and consultant sides see workforce counts, never named compliance rows.
+describe('the client and consultant sides see compliance counts only', () => {
+  const PROJECT_LEADS = [
+    'project_director',
+    'developer_representative',
+    'lead_consultant_design_manager',
+    'resident_engineer',
+    'inspector',
+  ] as const;
+
+  const clientSide = ROLE_IDS.filter((id) =>
+    (ROLE_GRANTS[id].parties as readonly string[]).some(
+      (party) => party === 'consultant' || party === 'developer',
+    ),
+  );
+
+  it.each(clientSide)('%s does not hold compliance_status:view', (id) => {
+    expect(ROLE_GRANTS[id].permissions).not.toContain('compliance_status:view');
+  });
+
+  it.each(PROJECT_LEADS)('%s holds compliance_status:view_counts', (id) => {
+    expect(ROLE_GRANTS[id].permissions).toContain('compliance_status:view_counts');
+  });
 });
 
 // L-062 and spec 05 section 5.0: `ipc:*` opens the claim status, and only the raising contractor's
