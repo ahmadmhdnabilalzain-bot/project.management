@@ -5,6 +5,8 @@ import { ColumnEncryption } from './column-encryption.js';
 import { createKeyPort } from './key-port.factory.js';
 import { KEY_PORT } from './crypto.tokens.js';
 import type { KeyPort } from './key-port.js';
+import { createKeyStore, KEY_STORE, type KeyStore } from './key-store/key-store.js';
+import { KeyStoreLifecycle } from './key-store/key-store.lifecycle.js';
 import { DrizzlePersonDataKeyStore } from './person-data-key-store.js';
 import { PersonDataKeys } from './person-data-keys.js';
 
@@ -21,9 +23,23 @@ import { PersonDataKeys } from './person-data-keys.js';
 @Module({
   providers: [
     {
-      provide: KEY_PORT,
+      provide: KEY_STORE,
       inject: [APP_CONFIG],
-      useFactory: (config: AppConfig): KeyPort => createKeyPort(config),
+      useFactory: (config: AppConfig): KeyStore => createKeyStore(config.keyStore),
+    },
+    {
+      provide: KeyStoreLifecycle,
+      inject: [KEY_STORE, PinoLogger],
+      useFactory: (keyStore: KeyStore, logger: PinoLogger): KeyStoreLifecycle => {
+        logger.setContext(KeyStoreLifecycle.name);
+        return new KeyStoreLifecycle(keyStore, logger);
+      },
+    },
+    {
+      provide: KEY_PORT,
+      inject: [APP_CONFIG, KEY_STORE],
+      useFactory: (config: AppConfig, keyStore: KeyStore): KeyPort =>
+        createKeyPort(config, keyStore),
     },
     {
       provide: PersonDataKeys,
@@ -42,6 +58,6 @@ import { PersonDataKeys } from './person-data-keys.js';
       },
     },
   ],
-  exports: [KEY_PORT, PersonDataKeys, ColumnEncryption],
+  exports: [KEY_STORE, KEY_PORT, PersonDataKeys, ColumnEncryption],
 })
 export class CryptoModule {}

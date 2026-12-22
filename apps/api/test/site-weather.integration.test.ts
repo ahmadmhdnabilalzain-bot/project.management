@@ -266,7 +266,7 @@ describe('demo story from the demo seed', () => {
   const seed = (
     parse(
       readFileSync(
-        new URL('../../../docs/design/demo-seed/24-provisional-site-weather.yaml', import.meta.url),
+        new URL('../../../docs/design/demo-seed/25-provisional-site-weather.yaml', import.meta.url),
         'utf8',
       ),
     ) as { provisional_site_weather: SeededWeather }
