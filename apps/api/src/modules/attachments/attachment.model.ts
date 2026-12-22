@@ -21,6 +21,13 @@ export interface AttachmentRecord {
   readonly scannedAt: Date | null;
   /** While in the future, one completion or the orphan sweep holds this pending row. */
   readonly completionLeaseUntil?: Date | null;
+  /** The stored bytes' hash, on grant-protected files. */
+  readonly sha256?: string | null;
+  /**
+   * Set only on a grant-protected file: the company it was read or added as, which every later
+   * statement about the row binds. Its presence says which of the two tables holds the row.
+   */
+  readonly protectedFor?: string;
 }
 
 /**

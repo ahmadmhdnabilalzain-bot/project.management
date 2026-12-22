@@ -136,6 +136,7 @@ export class AttachmentController {
         tenantId: caller.tenantId,
         userId: caller.userId,
         projectId,
+        partyOrgId: caller.principal.orgId,
         key,
         fingerprint: fingerprintRequest({
           method: 'POST',

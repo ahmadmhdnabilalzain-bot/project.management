@@ -1,3 +1,4 @@
+import { scopeOfRow } from './attachment.repository.js';
 import { timingSafeEqual } from 'node:crypto';
 import {
   ObjectChangedError,
@@ -110,9 +111,10 @@ export class UploadCompletion {
     assertTransition(attachment.status, 'quarantined');
     let updated: AttachmentRecord | undefined;
     try {
-      updated = await this.repository.transition(
-        statusChange(attachment, 'quarantined', this.runtime.now(), storedKey),
-      );
+      updated = await this.repository.transition({
+        ...statusChange(attachment, 'quarantined', this.runtime.now(), storedKey),
+        sha256,
+      });
     } catch (error) {
       await this.discardIfNeverRecorded(attachment, storedKey);
       throw error;
@@ -191,10 +193,7 @@ export class UploadCompletion {
   }
 
   private async reread(attachment: AttachmentRecord): Promise<AttachmentRecord> {
-    const current = await this.repository.findById(
-      { tenantId: attachment.tenantId, projectId: attachment.projectId },
-      attachment.id,
-    );
+    const current = await this.repository.findById(scopeOfRow(attachment), attachment.id);
     if (current === undefined) {
       throw new AttachmentNotFoundError();
     }

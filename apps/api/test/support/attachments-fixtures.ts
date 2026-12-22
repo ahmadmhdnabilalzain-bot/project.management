@@ -230,6 +230,10 @@ export class FixedRuntime extends AttachmentRuntime {
 
 /** A policy the test controls; defaults to allowing everything. */
 export class StubPolicy extends AttachmentAccessPolicy {
+  isGrantProtected(): boolean {
+    return false;
+  }
+
   canAttachResult = true;
   canViewResult = true;
   readonly canView = vi.fn((): Promise<boolean> => Promise.resolve(this.canViewResult));

@@ -47,7 +47,7 @@ describe('AttachableRecordRegistry', () => {
     }).toThrow(/already registered/);
   });
 
-  it.each(['GRT', 'CON', 'PRV', 'TEN'])(
+  it.each(['CON', 'PRV', 'TEN'])(
     'refuses class %s until its sibling table exists (a JavaScript caller can still pass it)',
     (recordClass) => {
       expect(() => {

@@ -18,6 +18,10 @@ export class ParentRecordAccessPolicy extends AttachmentAccessPolicy {
     super();
   }
 
+  isGrantProtected(recordType: string): boolean {
+    return this.registry.get(recordType)?.recordClass === 'GRT';
+  }
+
   canAttach(caller: AttachmentCaller, record: RecordReference): Promise<boolean> {
     return this.allows(caller, 'attachment:add', record, true);
   }
@@ -40,7 +44,11 @@ export class ParentRecordAccessPolicy extends AttachmentAccessPolicy {
       return false;
     }
     const resource = await registration.resolve(
-      { tenantId: caller.tenantId, projectId: caller.projectId },
+      {
+        tenantId: caller.tenantId,
+        projectId: caller.projectId,
+        partyOrgId: caller.principal.orgId,
+      },
       record.recordId,
     );
     // Whatever the module returns, the record must belong to this request's tenant and project.

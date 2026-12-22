@@ -2,7 +2,7 @@ import type { TenantTransaction } from '../../platform/database/tenant-transacti
 import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, isNull, lte, or, sql, inArray } from 'drizzle-orm';
 import { Database } from '../../platform/database/database.js';
-import { attachments } from '../../platform/database/schema/index.js';
+import { attachments, grtAttachments } from '../../platform/database/schema/index.js';
 import type { AttachmentRecord } from './attachment.model.js';
 import type { AttachmentStatus } from './attachment-status.js';
 
@@ -15,11 +15,20 @@ export type NewAttachment = Omit<
 export interface AttachmentScope {
   readonly tenantId: string;
   readonly projectId: string;
+  /** The acting company. Without it grant-protected files are not looked for. */
+  readonly partyOrgId?: string;
 }
 
-export interface AttachmentTransition {
+/** What a later statement about this row has to carry. */
+export interface RowAddress {
   readonly tenantId: string;
   readonly projectId: string;
+  readonly protectedFor?: string;
+}
+
+export interface AttachmentTransition extends RowAddress {
+  /** Recorded on grant-protected files only, as the upload leaves `pending_upload`. */
+  readonly sha256?: string;
   readonly id: string;
   /** The update applies only if the row still has this status and version (optimistic concurrency). */
   readonly from: AttachmentStatus;
@@ -34,14 +43,14 @@ export interface AttachmentTransition {
 }
 
 /** Takes the completion lease of a pending row, if nobody holds it. */
-export interface CompletionClaim extends AttachmentScope {
+export interface CompletionClaim extends RowAddress {
   readonly id: string;
   readonly expectedRowVersion: number;
   readonly now: Date;
   readonly leaseUntil: Date;
 }
 
-export interface CompletionRelease extends AttachmentScope {
+export interface CompletionRelease extends RowAddress {
   readonly id: string;
   /** Releases only this lease, never one somebody else took since. */
   readonly leaseUntil: Date;
@@ -81,6 +90,31 @@ export abstract class AttachmentRepository {
   abstract transition(change: AttachmentTransition): Promise<AttachmentRecord | undefined>;
 }
 
+/** Carries a row's table and company into the next statement about it. */
+export const rowAddress = ({ tenantId, projectId, protectedFor }: RowAddress): RowAddress => ({
+  tenantId,
+  projectId,
+  ...(protectedFor === undefined ? {} : { protectedFor }),
+});
+
+/** The transaction scope of a row: grant-protected rows also need the company bound. */
+export const scopeOfRow = ({ tenantId, projectId, protectedFor }: RowAddress) => ({
+  tenantId,
+  projectId,
+  ...(protectedFor === undefined ? {} : { partyOrgId: protectedFor }),
+});
+
+/** Puts the company back on a row an update returned, for the next statement. */
+const withAddress = (
+  row: AttachmentRecord | undefined,
+  { protectedFor }: RowAddress,
+): AttachmentRecord | undefined =>
+  row === undefined || protectedFor === undefined ? row : { ...row, protectedFor };
+
+/** The two sibling tables have the columns every statement below uses. */
+const tableOf = ({ protectedFor }: RowAddress) =>
+  (protectedFor === undefined ? attachments : grtAttachments) as typeof attachments;
+
 @Injectable()
 export class DrizzleAttachmentRepository extends AttachmentRepository {
   constructor(@Inject(Database) private readonly database: Database) {
@@ -92,30 +126,37 @@ export class DrizzleAttachmentRepository extends AttachmentRepository {
     now: Date,
     tx?: TenantTransaction,
   ): Promise<AttachmentRecord> {
+    const { protectedFor, ...columns } = attachment;
+    const values = { ...columns, createdAt: now, updatedAt: now };
     const write = (transaction: TenantTransaction) =>
-      transaction
-        .insert(attachments)
-        .values({ ...attachment, createdAt: now, updatedAt: now })
-        .returning();
+      protectedFor === undefined
+        ? transaction.insert(attachments).values(values).returning()
+        : transaction
+            .insert(grtAttachments)
+            .values({ ...values, uploadedOrgId: protectedFor })
+            .returning();
     const [row] =
       tx === undefined
-        ? await this.database.withScope(
-            { tenantId: attachment.tenantId, projectId: attachment.projectId },
-            write,
-          )
+        ? await this.database.withScope(scopeOfRow(attachment), write)
         : await write(tx);
     if (row === undefined) {
       throw new Error('Inserting an attachment returned no row.');
     }
-    return row;
+    return protectedFor === undefined ? row : { ...row, protectedFor };
   }
 
   async findById(scope: AttachmentScope, id: string): Promise<AttachmentRecord | undefined> {
-    const [row] = await this.database.withScope(
-      { tenantId: scope.tenantId, projectId: scope.projectId },
-      (tx) => tx.select().from(attachments).where(eq(attachments.id, id)).limit(1),
+    const { tenantId, projectId, partyOrgId } = scope;
+    const [row] = await this.database.withScope({ tenantId, projectId }, (tx) =>
+      tx.select().from(attachments).where(eq(attachments.id, id)).limit(1),
     );
-    return row;
+    if (row !== undefined || partyOrgId === undefined) {
+      return row;
+    }
+    const [held] = await this.database.withScope({ tenantId, projectId, partyOrgId }, (tx) =>
+      tx.select().from(grtAttachments).where(eq(grtAttachments.id, id)).limit(1),
+    );
+    return held === undefined ? undefined : { ...held, protectedFor: partyOrgId };
   }
 
   async findByStorageKey(
@@ -144,74 +185,73 @@ export class DrizzleAttachmentRepository extends AttachmentRepository {
   }
 
   async claimCompletion(claim: CompletionClaim): Promise<AttachmentRecord | undefined> {
-    const [row] = await this.database.withScope(
-      { tenantId: claim.tenantId, projectId: claim.projectId },
-      (tx) =>
-        tx
-          .update(attachments)
-          .set({
-            completionLeaseUntil: claim.leaseUntil,
-            updatedAt: claim.now,
-            rowVersion: claim.expectedRowVersion + 1,
-          })
-          .where(
-            and(
-              eq(attachments.id, claim.id),
-              inArray(attachments.status, ['pending_upload', 'quarantined']),
-              eq(attachments.rowVersion, claim.expectedRowVersion),
-              or(
-                isNull(attachments.completionLeaseUntil),
-                lte(attachments.completionLeaseUntil, claim.now),
-              ),
+    const attachments = tableOf(claim);
+    const [row] = await this.database.withScope(scopeOfRow(claim), (tx) =>
+      tx
+        .update(attachments)
+        .set({
+          completionLeaseUntil: claim.leaseUntil,
+          updatedAt: claim.now,
+          rowVersion: claim.expectedRowVersion + 1,
+        })
+        .where(
+          and(
+            eq(attachments.id, claim.id),
+            inArray(attachments.status, ['pending_upload', 'quarantined']),
+            eq(attachments.rowVersion, claim.expectedRowVersion),
+            or(
+              isNull(attachments.completionLeaseUntil),
+              lte(attachments.completionLeaseUntil, claim.now),
             ),
-          )
-          .returning(),
+          ),
+        )
+        .returning(),
     );
-    return row;
+    return withAddress(row, claim);
   }
 
   async releaseCompletion(release: CompletionRelease): Promise<void> {
-    await this.database.withScope(
-      { tenantId: release.tenantId, projectId: release.projectId },
-      (tx) =>
-        tx
-          .update(attachments)
-          .set({ completionLeaseUntil: null })
-          .where(
-            and(
-              eq(attachments.id, release.id),
-              eq(attachments.completionLeaseUntil, release.leaseUntil),
-            ),
+    const attachments = tableOf(release);
+    await this.database.withScope(scopeOfRow(release), (tx) =>
+      tx
+        .update(attachments)
+        .set({ completionLeaseUntil: null })
+        .where(
+          and(
+            eq(attachments.id, release.id),
+            eq(attachments.completionLeaseUntil, release.leaseUntil),
           ),
+        ),
     );
   }
 
   async transition(change: AttachmentTransition): Promise<AttachmentRecord | undefined> {
-    const [row] = await this.database.withScope(
-      { tenantId: change.tenantId, projectId: change.projectId },
-      (tx) =>
-        tx
-          .update(attachments)
-          .set({
-            status: change.to,
-            completionLeaseUntil: null,
-            ...(change.storageKey === undefined ? {} : { storageKey: change.storageKey }),
-            ...(change.scannedAt === undefined ? {} : { scannedAt: change.scannedAt }),
-            ...(change.countScanAttempt === true
-              ? { scanAttempts: sql`${attachments.scanAttempts} + 1` }
-              : {}),
-            updatedAt: change.now,
-            rowVersion: change.expectedRowVersion + 1,
-          })
-          .where(
-            and(
-              eq(attachments.id, change.id),
-              eq(attachments.status, change.from),
-              eq(attachments.rowVersion, change.expectedRowVersion),
-            ),
-          )
-          .returning(),
+    const attachments = tableOf(change);
+    const hash = change.protectedFor === undefined ? undefined : change.sha256;
+    const [row] = await this.database.withScope(scopeOfRow(change), (tx) =>
+      tx
+        .update(attachments)
+        .set({
+          ...(hash === undefined ? {} : ({ sha256: hash } as object)),
+          status: change.to,
+          completionLeaseUntil: null,
+          ...(change.storageKey === undefined ? {} : { storageKey: change.storageKey }),
+          ...(change.scannedAt === undefined ? {} : { scannedAt: change.scannedAt }),
+          ...(change.countScanAttempt === true
+            ? { scanAttempts: sql`${attachments.scanAttempts} + 1` }
+            : {}),
+          updatedAt: change.now,
+          rowVersion: change.expectedRowVersion + 1,
+        })
+        .where(
+          and(
+            eq(attachments.id, change.id),
+            eq(attachments.status, change.from),
+            eq(attachments.rowVersion, change.expectedRowVersion),
+          ),
+        )
+        .returning(),
     );
-    return row;
+    return withAddress(row, change);
   }
 }
