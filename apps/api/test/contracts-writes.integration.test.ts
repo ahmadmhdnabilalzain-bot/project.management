@@ -101,6 +101,51 @@ describe('automatic numbers beside typed ones', () => {
   });
 });
 
+describe('typed and automatic numbers written at the same moment', () => {
+  // Each pair races an automatic number against the same number typed in lower case.
+  it('never leave two references that differ only in case, nor refuse an automatic one', async () => {
+    const { reference } = await created();
+    const digits = /\d+$/.exec(reference)?.[0] ?? '';
+    const prefix = reference.slice(0, -digits.length);
+    const typed = (ahead: number) =>
+      `${prefix}${String(Number(digits) + ahead).padStart(digits.length, '0')}`.toLowerCase();
+    for (let pair = 0; pair < 12; pair += 1) {
+      const [automatic, byHand] = await Promise.all([
+        create(),
+        create({ reference: typed(pair * 2 + 1) }),
+      ]);
+      expect(automatic.statusCode, automatic.body).toBe(201);
+      expect([201, 422], byHand.body).toContain(byHand.statusCode);
+    }
+    const twins = await world.rows(
+      'select upper(reference) from contract group by upper(reference) having count(*) > 1',
+    );
+    expect(twins).toHaveLength(0);
+  }, 60_000);
+});
+
+describe('a replay after the role is lost', () => {
+  it('is refused, for a contract and for a party', async () => {
+    const keys = { contract: randomUUID(), party: randomUUID() };
+    const post = () =>
+      world.call('mainContractor', 'POST', BASE, { payload: body(), key: keys.contract });
+    const first = await post();
+    expect(first.statusCode, first.body).toBe(201);
+    const url = `${BASE}/${first.json<{ id: string }>().id}/parties`;
+    const payload = { participantId: PARTY.mainContractor, role: 'administrator' };
+    const give = () => world.call('mainContractor', 'POST', url, { payload, key: keys.party });
+    expect((await give()).statusCode).toBe(201);
+    world.withoutRole.add('mainContractor');
+    try {
+      for (const replay of [await post(), await give()]) {
+        expect(replay.statusCode, replay.body).toBe(403);
+      }
+    } finally {
+      world.withoutRole.delete('mainContractor');
+    }
+  });
+});
+
 describe('a contract without both contracting parties', () => {
   const lacking = {
     kind: 'main',
@@ -180,12 +225,14 @@ describe('where a new record is, and its version', () => {
   it('answers 201 with Location and ETag', async () => {
     const response = await create();
     const { id } = response.json<{ id: string }>();
-    expect(response.headers.location).toBe(`/v1/projects/${PROJECT}/contracts/${id}`);
+    expect(response.headers.location).toBe(`${BASE}/${id}`);
+    const followed = await world.call('developer', 'GET', String(response.headers.location));
+    expect(followed.statusCode, followed.body).toBe(200);
     expect(response.headers.etag).toBe('"1"');
     const payload = { participantId: PARTY.mainContractor, role: 'administrator' };
     const added = await world.call('mainContractor', 'POST', `${BASE}/${id}/parties`, { payload });
     expect(added.headers.location).toBe(
-      `/v1/projects/${PROJECT}/contracts/${id}/parties/${PARTY.mainContractor}/roles/administrator`,
+      `${BASE}/${id}/parties/${PARTY.mainContractor}/roles/administrator`,
     );
     expect(added.headers.etag).toBe('"2"');
   });

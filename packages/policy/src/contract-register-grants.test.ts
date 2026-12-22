@@ -26,6 +26,18 @@ describe('who writes the contract register for the owner side (spec 01 3.4.3)', 
     expect(decide({ principal: who, permission, resource }).effect).toBe('deny');
   });
 
+  // A PMC is of the developer's class and may hold the role, but employs nobody: headers only.
+  it.each(WRITES)('a PMC does not get %s through the role', (permission) => {
+    const who = principal('developer', 'pmc', 'developer_finance');
+    expect(decide({ principal: who, permission, resource }).effect).toBe('deny');
+  });
+
+  it('a PMC keeps the header', () => {
+    const who = principal('developer', 'pmc', 'developer_finance');
+    const decision = decide({ principal: who, permission: 'contract:view', resource });
+    expect(decision.effect).toBe('allow');
+  });
+
   // A consultant that hosts the project writes nobody else's contract.
   it.each(WRITES)('a consultant host does not get %s through the role', (permission) => {
     const who = principal('consultant', 'lead_consultant', 'developer_finance');

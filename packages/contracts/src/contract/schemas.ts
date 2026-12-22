@@ -7,7 +7,7 @@ import {
   DELEGATED_ROLES,
   PRICING_BASES,
 } from './values.js';
-import { typedNumber } from '../typed-number.js';
+import { typedNumber, typedTitle } from '../typed-text.js';
 
 /**
  * Wire shapes of the contract register (design `docs/design/contracts-minimal.md` §8). Amounts
@@ -23,15 +23,7 @@ const CONTRACT_PAGE_DEFAULT = 100;
 export const CONTRACT_CURSOR_MAX = 800;
 
 const reference = moneyFreeText(typedNumber(MAX_REFERENCE_LENGTH));
-// PostgreSQL text holds no NUL, so it is refused here rather than by the database.
-const title = moneyFreeText(
-  z
-    .string()
-    .trim()
-    .min(1)
-    .max(MAX_TITLE_LENGTH)
-    .refine((value) => !value.includes('\u0000'), { error: 'A title holds no NUL character.' }),
-);
+const title = moneyFreeText(typedTitle(MAX_TITLE_LENGTH));
 /** Integer minor units (conventions §7.4). */
 const amountMinor = z.int().min(0);
 const currency = z.string().regex(/^[A-Z]{3}$/);

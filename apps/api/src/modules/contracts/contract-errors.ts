@@ -94,8 +94,8 @@ function redactedCause(fields: PostgresFields): Error {
   return new Error(`sqlstate ${String(fields.code)} constraint ${String(fields.constraint)}`);
 }
 
-/** The typed refusal `error` stands for, or `null` when it is not one and must keep propagating. */
-export function toContractError(error: unknown): ContractError | null {
+/** The refusal a contract hint or constraint names, or `null`. */
+function namedRefusal(error: unknown): ContractError | null {
   const fields = postgresFields(error);
   const hint = typeof fields.hint === 'string' ? fields.hint : '';
   const constraint = typeof fields.constraint === 'string' ? fields.constraint : '';
@@ -107,9 +107,6 @@ export function toContractError(error: unknown): ContractError | null {
       'The contract rules refuse this change.',
       redactedCause(fields),
     );
-  }
-  if (fields.code === '42501') {
-    return contractForbidden(redactedCause(fields));
   }
   if (fields.code === '23503' && hint === PROBLEM_CODES.referenceInvalid) {
     return new ContractError(
@@ -123,15 +120,28 @@ export function toContractError(error: unknown): ContractError | null {
 }
 
 /**
+ * The typed refusal `error` stands for, or `null` when it is not one and must keep propagating. A
+ * statement row security refuses (`42501`) is the caller's `403`.
+ */
+export function toContractError(error: unknown): ContractError | null {
+  const fields = postgresFields(error);
+  return (
+    namedRefusal(error) ??
+    (fields.code === '42501' ? contractForbidden(redactedCause(fields)) : null)
+  );
+}
+
+/**
  * Runs a whole transaction, so that a refusal raised at COMMIT (a deferred constraint) is answered
- * like one raised in a statement. Anything that is not ours passes through as it is.
+ * like one raised in a statement. Only a named refusal is ours: anything else at this point, a
+ * `42501` included, is a fault of the service and passes through to a `500`.
  */
 export async function atCommit<T>(transaction: () => Promise<T>): Promise<T> {
   try {
     return await transaction();
   } catch (error) {
     if (error instanceof DomainError) throw error;
-    throw toContractError(error) ?? error;
+    throw namedRefusal(error) ?? error;
   }
 }
 

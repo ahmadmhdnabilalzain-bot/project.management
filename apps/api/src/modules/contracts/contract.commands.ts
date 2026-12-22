@@ -119,4 +119,4 @@ interface Created {
 }
 
 const contractPath = (projectId: string, contractId: string): string =>
-  `/v1/projects/${projectId}/contracts/${contractId}`;
+  `/api/v1/projects/${projectId}/contracts/${contractId}`;

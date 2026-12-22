@@ -26,16 +26,27 @@ async function inUse(tx: TenantTransaction, reference: string, except?: string):
   return found.rows.length > 0;
 }
 
+/**
+ * Typed and allocated writers of one reference, in any letter case, take turns: the unique
+ * constraint is on the raw text. Held until the transaction ends.
+ */
+async function lockReference(
+  tx: TenantTransaction,
+  projectId: string,
+  reference: string,
+): Promise<void> {
+  await tx.execute(sql`
+    select pg_advisory_xact_lock(
+      hashtextextended('contract-reference:' || ${projectId} || ':' || upper(${reference}), 0))`);
+}
+
 /** Claims a typed reference for `contractId`, or refuses one another contract holds. */
 export async function claimReference(
   tx: TenantTransaction,
   claim: { readonly projectId: string; readonly reference: string; readonly contractId: string },
 ): Promise<void> {
   const { projectId, reference, contractId } = claim;
-  // The unique constraint is case-sensitive: writers of one reference take turns here.
-  await tx.execute(sql`
-    select pg_advisory_xact_lock(
-      hashtextextended('contract-reference:' || ${projectId} || ':' || upper(${reference}), 0))`);
+  await lockReference(tx, projectId, reference);
   if (await inUse(tx, reference, contractId)) {
     throw referenceTaken('Another contract of this project already has this reference.');
   }
@@ -50,6 +61,7 @@ export async function allocateReference(
   for (let skipped = 0; skipped <= MAX_SKIPPED_NUMBERS; skipped += 1) {
     const request = { projectId, series: CONTRACT_SERIES };
     const { formatted } = await numbering.allocateNumber(tx, request);
+    await lockReference(tx, projectId, formatted);
     if (!(await inUse(tx, formatted))) return formatted;
   }
   throw referenceTaken(

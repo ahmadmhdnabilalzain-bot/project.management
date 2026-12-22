@@ -4,7 +4,7 @@ export * from './openapi-document.js';
 export * from './openapi.js';
 export * from './problem.js';
 export * from './routes.js';
-export * from './typed-number.js';
+export * from './typed-text.js';
 
 // One line per module folder, in alphabetical order. A module adds `src/<module>/index.ts` and
 // one line here (see README.md, "Adding a module's contracts"). `barrel.test.ts` fails when this

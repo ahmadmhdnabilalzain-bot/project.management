@@ -56,7 +56,7 @@ export const USER = Object.fromEntries(
   Object.keys(SEATS).map((seat) => [seat, userId(seat as Seat)]),
 ) as Record<Seat, string>;
 
-function seatRequest(seat: Seat) {
+function seatRequest(seat: Seat, withoutRole: boolean) {
   const [party, partyType, roleId] = SEATS[seat];
   const principal: Principal = {
     userId: USER[seat],
@@ -64,7 +64,7 @@ function seatRequest(seat: Seat) {
     orgId: PARTY[party],
     partyType,
     partyTypeId: PARTY_TYPE_IDS[party] ?? '',
-    assignments: [{ roleId, scope: { level: 'project', projectId: PROJECT } }],
+    assignments: withoutRole ? [] : [{ roleId, scope: { level: 'project', projectId: PROJECT } }],
   };
   return { principal, scope: { ...scopeOf(PARTY[party]), partyOrgId: PARTY[party] } };
 }
@@ -93,13 +93,15 @@ export async function startContractApp() {
     .compile();
   const app = moduleRef.createNestApplication<NestFastifyApplication>(createFastifyAdapter(config));
   await configureHttpApp(app, config);
+  /** Seats whose role has since been taken away: the next request is built without it. */
+  const withoutRole = new Set<Seat>();
   app
     .getHttpAdapter()
     .getInstance()
     .addHook('onRequest', (request, _reply, done) => {
       const target: PrincipalRequest = request;
       const seat = request.headers['x-test-seat'] as Seat | undefined;
-      if (seat !== undefined) Object.assign(target, seatRequest(seat));
+      if (seat !== undefined) Object.assign(target, seatRequest(seat, withoutRole.has(seat)));
       done();
     });
   await app.init();
@@ -163,5 +165,5 @@ export async function startContractApp() {
     }
   }
 
-  return { postgres, database, app, stop, call, rows, setStage };
+  return { postgres, database, app, stop, call, rows, setStage, withoutRole };
 }
