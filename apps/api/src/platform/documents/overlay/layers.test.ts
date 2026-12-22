@@ -90,6 +90,22 @@ describe('a drawing with layers', () => {
     });
   });
 
+  it.each([
+    ['a form', '/Type/XObject/Subtype/Form/BBox[0 0 9 9]/OC<</Usage<<>>>>'],
+    ['a form, naming layers', '/Type/XObject/Subtype/Form/BBox[0 0 9 9]/OC<</OCGs[5 0 R]>>'],
+  ])('refuses a layer of %s that does not say what it is', async (_name, entries) => {
+    const source = rawPdf({
+      ...onePage('/F Do'),
+      1: '<</Type/Catalog/Pages 2 0 R/OCProperties<</OCGs[5 0 R]/D<<>>>>>>',
+      3: '<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]/Resources<</XObject<</F 6 0 R>>>>/Contents 4 0 R>>',
+      5: '<</Type/OCG/Name(Draft)>>',
+      6: stream('0 0 9 9 re f', entries),
+    });
+    await expect(harness.compositor.canonicalize(source)).rejects.toMatchObject({
+      code: 'SOURCE_UNSAFE_CONTENT',
+    });
+  });
+
   it('has something to fix: pdf.js shows the source otherwise on paper than on screen', async () => {
     const source = rawPdf({ ...layered(CONFIG), 4: stream(square('A', 0)) });
     expect(shown(await RENDERERS['pdf.js'](source, 1))[0]).toBe(true);

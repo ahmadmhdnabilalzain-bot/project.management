@@ -3,7 +3,7 @@
  * content that a stream leaves open, or lets it restore what it never saved: either can move or
  * hide what is drawn afterwards, a stamp included.
  */
-import { endOfInlineImage } from './inline-image.js';
+import { readInlineImage } from './inline-image.js';
 import {
   endOfLine,
   endOfRegular,
@@ -42,8 +42,18 @@ function isNumber(bytes: Uint8Array, from: number, end: number): boolean {
   return digits > 0 && points <= 1;
 }
 
-/** The operators of a stream. Anything a reader might read another way is refused. */
-function* operators(bytes: Uint8Array): Generator<string> {
+/** A part of a stream to be written another way. */
+interface Replacement {
+  readonly from: number;
+  readonly to: number;
+  readonly written: Buffer;
+}
+
+/**
+ * The operators of a stream. Anything a reader might read another way is refused; an image
+ * written into the stream is added to `images`.
+ */
+function* operators(bytes: Uint8Array, images: Replacement[]): Generator<string> {
   // What closes each array or dictionary that is open, innermost last.
   const open: string[] = [];
   const closes = (bracket: string): void => {
@@ -78,7 +88,9 @@ function* operators(bytes: Uint8Array): Generator<string> {
       const word = text(bytes, start, end);
       if (LITERALS.has(word)) continue;
       if (open.length === 0 && word === 'BI') {
-        i = endOfInlineImage(bytes, end);
+        const image = readInlineImage(bytes, end);
+        images.push({ from: start, to: image.end, written: image.written });
+        i = image.end;
         continue;
       }
       if (open.length > 0 || !OPERATORS.has(word)) throw unsafe();
@@ -88,26 +100,42 @@ function* operators(bytes: Uint8Array): Generator<string> {
   if (open.length > 0) throw unsafe();
 }
 
-/**
- * The operators to add at the end so that the stream leaves nothing open; empty when it already
- * does. A stream that restores or closes what it never opened is refused.
- */
-export function closersFor(content: Uint8Array): string {
+function replaced(bytes: Uint8Array, parts: readonly Replacement[]): Buffer {
+  const written: Uint8Array[] = [];
+  let from = 0;
+  for (const part of parts) {
+    written.push(bytes.subarray(from, part.from), part.written);
+    from = part.to;
+  }
+  return Buffer.concat([...written, bytes.subarray(from)]);
+}
+
+export interface Checked {
+  /** The stream written again, when a viewer could have read the old one another way. */
+  readonly content?: Buffer;
+  /** The operators to add at the end so that nothing is left open; empty when nothing is. */
+  readonly closers: string;
+}
+
+/** A stream that restores or closes what it never opened is refused. */
+export function checkContent(bytes: Uint8Array): Checked {
+  const images: Replacement[] = [];
   const open: Opener[] = [];
   const close = (opener: Opener): boolean => {
     const at = open.lastIndexOf(opener);
     if (at !== -1) open.splice(at, 1);
     return at !== -1;
   };
-  for (const operator of operators(content)) {
+  for (const operator of operators(bytes, images)) {
     if (operator === 'q' || operator === 'BT') open.push(operator);
     else if (operator === 'BMC' || operator === 'BDC') open.push('BMC');
     else if (operator === 'Q' && !close('q')) throw unsafe();
     else if (operator === 'EMC' && !close('BMC')) throw unsafe();
     else if (operator === 'ET') close('BT');
   }
-  return open
+  const closers = open
     .reverse()
     .map((opener) => CLOSER[opener])
     .join(' ');
+  return images.length === 0 ? { closers } : { closers, content: replaced(bytes, images) };
 }

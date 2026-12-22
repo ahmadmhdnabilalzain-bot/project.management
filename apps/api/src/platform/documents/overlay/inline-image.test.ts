@@ -1,6 +1,6 @@
 import { deflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { closersFor } from './content-check.js';
+import { checkContent } from './content-check.js';
 
 const content = (...parts: (string | Buffer)[]) =>
   Buffer.concat(parts.map((part) => (typeof part === 'string' ? Buffer.from(part) : part)));
@@ -9,23 +9,39 @@ const image = (dictionary: string, data: string | Buffer) =>
 
 const GREY = '/W 4 /H 1 /BPC 8 /CS /G';
 const MASK = '/IM true /W 8 /H 2';
+const hex = (data: string | Buffer) => Buffer.from(data).toString('hex');
+
+const rewritten = (bytes: Buffer) => Buffer.from(checkContent(bytes).content ?? []).toString();
+const refusal = expect.objectContaining({ code: 'SOURCE_UNSAFE_CONTENT' }) as Error;
 
 describe('an image written into a content stream', () => {
   it.each([
-    ['stored as it is', image(GREY, 'abcd')],
-    ['a bitmap glyph of a font', image(MASK, Buffer.from([0x00, 0xff]))],
-    ['with its length', image(`${GREY} /L 4`, 'abcd')],
-    ['packed', image(`${GREY} /F /Fl`, deflateSync(Buffer.from('abcd')))],
-    ['written in hexadecimal', image(`${GREY} /F /AHx`, '61626364>')],
-    ['with an array among its entries', image(`${GREY} /D [0 1]`, 'abcd')],
-  ])('%s is passed over', (_name, bytes) => {
-    expect(closersFor(bytes)).toBe('');
+    ['stored as it is', GREY, 'abcd', `${GREY} /F [/AHx]`],
+    ['with its length', `${GREY} /L 4`, 'abcd', `${GREY} /F [/AHx]`],
+    ['holding the two letters', MASK, 'EI', `${MASK} /F [/AHx]`],
+    ['with an array among its entries', `${GREY} /D [0 1]`, 'abcd', `${GREY} /D [0 1] /F [/AHx]`],
+  ])('%s is written again in hexadecimal', (_name, dictionary, data, written) => {
+    const bytes = image(dictionary, data);
+    expect(rewritten(bytes)).toBe(`q BI ${written} ID ${hex(data)}> EI Q`);
+    expect(checkContent(bytes).closers).toBe('');
+  });
+
+  it('keeps its own encoding under the hexadecimal', () => {
+    const packed = deflateSync(Buffer.from('abcd'));
+    expect(rewritten(image(`${GREY} /F /Fl /DP <</Predictor 1>>`, packed))).toBe(
+      `q BI ${GREY} /F [/AHx /Fl] /DP [null <</Predictor 1>>] ID ${hex(packed)}> EI Q`,
+    );
+    expect(rewritten(image(`${GREY} /F [/A85 /Fl]`, 'xyz~>'))).toBe(
+      `q BI ${GREY} /F [/AHx /A85 /Fl] ID ${hex('xyz~>')}> EI Q`,
+    );
+  });
+
+  it('leaves content without one as it is', () => {
+    expect(checkContent(content('q 1 g Q')).content).toBeUndefined();
   });
 
   it('is followed by instructions that are still checked', () => {
-    expect(() => closersFor(content(image(GREY, 'abcd'), ' Q'))).toThrow(
-      expect.objectContaining({ code: 'SOURCE_UNSAFE_CONTENT' }),
-    );
+    expect(() => checkContent(content(image(GREY, 'abcd'), ' Q'))).toThrow(refusal);
   });
 
   it.each([
@@ -34,16 +50,11 @@ describe('an image written into a content stream', () => {
     ['gives a length that is not its size', image(`${GREY} /L 9`, 'abcd EI Q')],
     ['has two widths', image(`${GREY} /Width 900`, 'abcd')],
     ['says a key twice', image(`/W 900 ${GREY}`, 'abcd')],
-    ['does not say how many bytes a dot takes', image('/W 1 /H 1 /BPC 8 /CS /Named', 'a')],
-    ['holds more than the picture, with the two letters in it', image(`${GREY} /F /AHx`, 'EIQ>')],
-    [
-      'is packed, longer than the picture and holds the two letters',
-      image(`${GREY} /F /Fl`, deflateSync(Buffer.from('abcdEIQ Q Q'), { level: 0 })),
-    ],
+    ['writes a key in code', image(`/Wid#74h 900 ${GREY}`, 'abcd')],
+    ['writes a filter in code', image(`${GREY} /F /Fl#61teDecode`, 'abcd')],
+    ['has a key that is not known', image(`${GREY} /Unheard 1`, 'abcd')],
     ['has no end', content(`BI ${GREY} ID abcd`)],
   ])('is refused when it %s', (_name, bytes) => {
-    expect(() => closersFor(bytes)).toThrow(
-      expect.objectContaining({ code: 'SOURCE_UNSAFE_CONTENT' }),
-    );
+    expect(() => checkContent(bytes)).toThrow(refusal);
   });
 });

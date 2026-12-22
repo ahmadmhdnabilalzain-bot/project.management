@@ -53,6 +53,8 @@ M02-3a, printed by the renderer of ADR-0017) over it. Nothing calls it yet; the 
   what it never saved, and a stream under a key that is not known, are refused. The crafted cases
   in `hostile-sources.test.ts` and `disguised-streams.test.ts` are what this has been shown
   against; it is not a proof about every viewer.
+- An image written into a content stream is written again in hexadecimal. Viewers guess
+  differently where such data ends; hexadecimal data ends at `>` for all of them.
 - Layers are fixed as the file opens them by default: each is on or off and locked, with no rule
   for printing, and combined rules (`OCMD`) are worked out. Screen and paper show the same.
 - No annotation, form, action, script, attachment or bookmark is left, their bytes included, and
@@ -85,8 +87,8 @@ larger than 256 MiB is refused.
   signalling others run by the same user.
 - Layer buttons of a viewer do nothing on a canonical copy: a hidden layer cannot be shown there.
   The upload is kept for that.
-- An image written into a content stream whose end can be read two ways is refused. Most are
-  unambiguous; some encoded ones (ASCII85 with the letters `EI` in the data) are refused.
+- An image written into a content stream is refused only when its entries can be read two ways
+  or its end cannot be found.
 - Nothing limits how many files run at once. The calling job must.
 
 ## Measured (4 vCPU)

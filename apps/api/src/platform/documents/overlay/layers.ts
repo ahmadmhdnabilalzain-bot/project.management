@@ -73,6 +73,26 @@ interface Found {
   readonly memberships: { holder: PDFDict; key: PDFName; membership: PDFDict }[];
 }
 
+/** The entries by which a viewer treats a dictionary as a layer or a rule about layers. */
+const LAYER_ENTRIES = ['Usage', 'Intent', 'OCGs', 'VE'].map(name);
+
+/**
+ * A dictionary used as optional content must say that it is: viewers differ on one that does
+ * not, and its `Usage` could show it otherwise on paper.
+ */
+function assertNoUntypedLayer(key: PDFName, dict: PDFDict): void {
+  const isLayerPlace = key === name('OC') || key === name('Properties');
+  if (!isLayerPlace) return;
+  const candidates =
+    key === name('Properties') ? dict.values().map((v) => dict.context.lookup(v)) : [dict];
+  for (const candidate of candidates) {
+    if (!(candidate instanceof PDFDict)) continue;
+    const type = candidate.lookup(name('Type'));
+    if (type === name('OCG') || type === name('OCMD')) continue;
+    if (LAYER_ENTRIES.some((entry) => candidate.has(entry))) throw refused();
+  }
+}
+
 /** Looks through a dictionary and everything written inside it. */
 function search(document: PDFDocument, object: PDFObject, found: Found): void {
   if (object instanceof PDFArray) {
@@ -83,6 +103,7 @@ function search(document: PDFDocument, object: PDFObject, found: Found): void {
   if (!(dict instanceof PDFDict)) return;
   for (const [key, value] of dict.entries()) {
     const target = document.context.lookup(value);
+    if (target instanceof PDFDict) assertNoUntypedLayer(key, target);
     const type = target instanceof PDFDict ? target.lookup(name('Type')) : undefined;
     if (type === name('OCMD')) {
       found.memberships.push({ holder: dict, key, membership: target as PDFDict });

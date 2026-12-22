@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { closersFor } from './content-check.js';
+import { checkContent } from './content-check.js';
 
-const check = (content: string) => closersFor(Buffer.from(content, 'latin1'));
+const check = (content: string) => checkContent(Buffer.from(content, 'latin1')).closers;
 
 describe('what a content stream leaves open', () => {
   it.each([

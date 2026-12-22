@@ -13,7 +13,7 @@ import {
   PDFRawStream,
   PDFRef,
 } from '@cantoo/pdf-lib';
-import { closersFor } from './content-check.js';
+import { type Checked, checkContent } from './content-check.js';
 import { OverlayError } from './errors.js';
 
 /** What a value is, told by where it was found. `data` holds nothing that is ever executed. */
@@ -174,23 +174,28 @@ class Walk {
     if (use === 'xobject' && stream.dict.lookup(name('Subtype')) === name('Image')) return;
     if (use !== 'drawing' && use !== 'xobject' && use !== 'pattern') throw unknownUse(use);
     if (!(value instanceof PDFRef)) throw new OverlayError('SOURCE_UNREADABLE');
-    const closers = closersFor(decode(stream));
-    if (closers !== '') close(this.document, value, closers);
+    const bytes = decode(stream);
+    const checked = checkContent(bytes);
+    if (changes(checked)) rewrite(this.document, value, mended(bytes, checked));
     this.entries(stream.dict, TABLES.drawing);
   }
 }
 
-/** Writes the stream again with `closers` at its end, under the same reference. */
-function close(document: PDFDocument, ref: PDFRef, closers: string): void {
+const changes = ({ content, closers }: Checked): boolean => content !== undefined || closers !== '';
+
+const mended = (bytes: Uint8Array, { content, closers }: Checked): Buffer =>
+  Buffer.concat([content ?? bytes, Buffer.from(closers === '' ? '' : `\n${closers}`)]);
+
+/** Writes the stream again under the same reference, with its dictionary. */
+function rewrite(document: PDFDocument, ref: PDFRef, content: Buffer): void {
   const { context } = document;
   const old = context.lookup(ref) as PDFRawStream;
-  const content = Buffer.concat([decode(old), Buffer.from(`\n${closers}`)]);
-  const repaired = context.flateStream(content);
+  const written = context.flateStream(content);
   const replaced = new Set([name('Length'), name('Filter'), name('DecodeParms')]);
   for (const [key, value] of old.dict.entries()) {
-    if (!replaced.has(key)) repaired.dict.set(key, value);
+    if (!replaced.has(key)) written.dict.set(key, value);
   }
-  context.assign(ref, repaired);
+  context.assign(ref, written);
 }
 
 function balancePage(
@@ -201,11 +206,15 @@ function balancePage(
   const target = context.lookup(contents);
   if (target === undefined) return contents;
   const streams = target instanceof PDFArray ? target.asArray() : [contents];
-  const bytes = streams.map((item) => decode(context.lookup(item)));
-  const closers = closersFor(Buffer.concat(bytes.flatMap((part) => [part, Buffer.from('\n')])));
-  if (closers === '') return contents;
-  // Added as a stream of its own: the others may be shared with another page.
-  const end = context.register(context.flateStream(`\n${closers}`));
+  const parts = streams.map((item) => decode(context.lookup(item)));
+  const bytes = Buffer.concat(parts.flatMap((part) => [part, Buffer.from('\n')]));
+  const checked = checkContent(bytes);
+  if (!changes(checked)) return contents;
+  // Written as streams of the page's own: the old ones may be shared with another page.
+  if (checked.content !== undefined) {
+    return context.register(context.flateStream(mended(bytes, checked)));
+  }
+  const end = context.register(context.flateStream(`\n${checked.closers}`));
   return context.obj([...streams, end] as PDFObject[]);
 }
 

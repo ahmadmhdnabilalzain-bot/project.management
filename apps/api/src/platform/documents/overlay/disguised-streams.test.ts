@@ -2,6 +2,7 @@
  * Streams that a viewer runs although they say they are something else, and content that is
  * written inside other content. Judged by the refusal, or by what pdf.js and Poppler paint.
  */
+import { deflateSync } from 'node:zlib';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { colourAt, RENDERERS } from '../../../../test/support/overlay-pixels.js';
 import {
@@ -18,6 +19,22 @@ import {
 } from '../../../../test/support/overlay-stamping.js';
 
 let harness: StampHarness;
+
+/** ASCII85 of a few bytes, without the shorthand for zeros. */
+function a85(bytes: Buffer): string {
+  let text = '';
+  for (let at = 0; at < bytes.length; at += 4) {
+    const group = bytes.subarray(at, at + 4);
+    let value = Buffer.concat([group, Buffer.alloc(4 - group.length)]).readUInt32BE(0);
+    const digits = Array.from({ length: 5 }, () => {
+      const digit = value % 85;
+      value = Math.floor(value / 85);
+      return String.fromCharCode(33 + digit);
+    }).reverse();
+    text += digits.slice(0, group.length + 1).join('');
+  }
+  return `${text}~>`;
+}
 
 beforeAll(async () => {
   harness = await stampHarness('disguised');
@@ -120,6 +137,40 @@ describe('an image written inside other content', () => {
     ],
   ])('is kept in %s', async (_name, objects) => {
     const { out } = await harness.stamped(rawPdf(objects));
+    await expectDrawingAndStamp(out);
+  });
+});
+
+describe('where an image in the content ends', () => {
+  const packed = deflateSync(Buffer.from([0, 0]));
+  const a85Zero = 'z~>';
+
+  it.each([
+    ['packed with a predictor', '/F /Fl /DP <</Predictor 12 /Columns 1>>', packed],
+    ['encoded twice', '/F [/A85 /RL]', Buffer.from(a85(Buffer.from([0, 0, 128])))],
+    ['encoded as text', '/F /A85', Buffer.from(a85Zero)],
+  ])('is still painted by every viewer when %s', async (_name, filter, data) => {
+    const contents = Buffer.concat([
+      Buffer.from(`q 80 0 0 80 20 20 cm BI /W 1 /H 1 /BPC 8 /CS /G ${filter} ID `),
+      data,
+      Buffer.from('\nEI Q'),
+    ]);
+    const { out } = await harness.stamped(rawPdf(onePage(stream(contents))));
+    await expectDrawingAndStamp(out);
+  });
+
+  /**
+   * A viewer that guesses may pass over the first end, when what follows it looks odd, and take
+   * a later one inside a string. What then follows would run as instructions.
+   */
+  const image = 'q 9 0 0 9 150 150 cm BI /W 1 /H 1 /BPC 8 /CS /G ID a EI';
+  const later = `/x (EI Q Q Q Q Q Q 0.001 0 0 0.001 0 0 cm %) DP`;
+
+  it.each([
+    ['odd bytes follow the first', `${image} Q\n%\u00ff\u00ff\n${later}`],
+    ['no space follows the first', `${image}%\nQ\n${later}`],
+  ])('is the same to every viewer when %s', async (_name, tail) => {
+    const { out } = await harness.stamped(rawPdf(onePage(`${SQUARE}\n${tail}`)));
     await expectDrawingAndStamp(out);
   });
 });
