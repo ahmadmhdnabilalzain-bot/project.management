@@ -2,11 +2,13 @@ import { HttpException } from '@nestjs/common';
 import {
   CONTRACT_PROBLEM_CODES,
   type ContractProblemCode,
+  DOCUMENT_CONTROL_PROBLEM_CODES,
   PROBLEM_CODES,
   type ProblemCode,
   type ProblemDetails,
   problemTypeUri,
 } from '@pm/contracts';
+import { isStatementTimeout } from '../database/transaction-runner.js';
 import { DomainError } from '../errors/domain-error.js';
 import { RequestValidationError } from '../errors/request-validation.error.js';
 
@@ -22,7 +24,13 @@ export interface MappedProblem {
   readonly logLevel: 'error' | 'warn';
 }
 
-const TITLES: Readonly<Record<ProblemCode | ContractProblemCode, string>> = {
+/** A module code gets its title with the slice that first raises it. */
+type TitledCode =
+  | ProblemCode
+  | ContractProblemCode
+  | (typeof DOCUMENT_CONTROL_PROBLEM_CODES)['resubmissionActionsOpen'];
+
+const TITLES: Readonly<Record<TitledCode, string>> = {
   [CONTRACT_PROBLEM_CODES.contractRoleInvalid]: 'Contract Role Invalid',
   [CONTRACT_PROBLEM_CODES.contractRoleFixed]: 'Contract Role Fixed',
   [CONTRACT_PROBLEM_CODES.contractRoleConflict]: 'Contract Role Conflict',
@@ -56,6 +64,10 @@ const TITLES: Readonly<Record<ProblemCode | ContractProblemCode, string>> = {
   [PROBLEM_CODES.deviceStateInvalid]: 'Device State Invalid',
   [PROBLEM_CODES.deviceRevoked]: 'Device Revoked',
   [PROBLEM_CODES.blockerProxyRequired]: 'Blocker Proxy Required',
+  [PROBLEM_CODES.blockerHolderUnresolved]: 'Blocker Holder Unresolved',
+  [PROBLEM_CODES.blockerHolderAmbiguous]: 'Blocker Holder Ambiguous',
+  [PROBLEM_CODES.responsibilityScopeTaken]: 'Responsibility Scope Taken',
+  [PROBLEM_CODES.responsibilityRowRetired]: 'Responsibility Row Retired',
   [PROBLEM_CODES.rateLimited]: 'Too Many Requests',
   [PROBLEM_CODES.unauthorized]: 'Unauthorized',
   [PROBLEM_CODES.forbidden]: 'Forbidden',
@@ -72,6 +84,11 @@ const TITLES: Readonly<Record<ProblemCode | ContractProblemCode, string>> = {
   [PROBLEM_CODES.grantRoleConflict]: 'Grant role conflict',
   [PROBLEM_CODES.lastOriginator]: 'Last originator',
   [PROBLEM_CODES.conflict]: 'Conflict',
+  [PROBLEM_CODES.revisionInUse]: 'Revision In Use',
+  [PROBLEM_CODES.revisionFileRequired]: 'Revision File Required',
+  [DOCUMENT_CONTROL_PROBLEM_CODES.resubmissionActionsOpen]: 'Approval Required',
+  [PROBLEM_CODES.revisionFileNotReady]: 'Revision File Not Ready',
+  [PROBLEM_CODES.revisionStateInvalid]: 'Revision State Invalid',
   [PROBLEM_CODES.staleVersion]: 'Stale Version',
   [PROBLEM_CODES.idempotencyInProgress]: 'Idempotency Request In Progress',
   [PROBLEM_CODES.idempotencyKeyReused]: 'Idempotency Key Reused',
@@ -92,6 +109,11 @@ const TITLES: Readonly<Record<ProblemCode | ContractProblemCode, string>> = {
   [PROBLEM_CODES.previousInstanceContractMismatch]: 'Previous Instance Contract Mismatch',
   [PROBLEM_CODES.factMissing]: 'Fact Missing',
   [PROBLEM_CODES.numberingPatternInvalid]: 'Numbering Pattern Invalid',
+  [PROBLEM_CODES.documentTypeNotApplicable]: 'Document Type Not Applicable',
+  [PROBLEM_CODES.documentTypeLocked]: 'Document Type Locked',
+  [PROBLEM_CODES.documentTypeCodeDuplicate]: 'Document Type Code Duplicate',
+  [PROBLEM_CODES.requirementLocked]: 'Requirement Locked',
+  [PROBLEM_CODES.requirementDuplicate]: 'Requirement Duplicate',
   [PROBLEM_CODES.numberingPatternCollision]: 'Numbering Pattern Collision',
   [PROBLEM_CODES.numberingSchemeFrozen]: 'Numbering Scheme Frozen',
   [PROBLEM_CODES.numberingNumberTaken]: 'Numbering Number Taken',
@@ -271,6 +293,10 @@ export function mapExceptionToProblem(exception: unknown, context: ProblemContex
   const clientStatus = clientStatusOf(exception);
   if (clientStatus !== undefined) {
     return clientProblem(clientStatus, stringProperty(exception, 'code'), context);
+  }
+  // A statement that ran out of time is worth retrying, unlike a defect. The filter logs it.
+  if (isStatementTimeout(exception)) {
+    return build(PROBLEM_CODES.serviceUnavailable, 503, GENERIC_SERVER_DETAIL, context);
   }
   return build(PROBLEM_CODES.internalError, 500, GENERIC_SERVER_DETAIL, context);
 }

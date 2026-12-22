@@ -3,7 +3,7 @@ import { exceedsPartyCeiling } from './decision-rules.js';
 import { principal } from './fixtures.js';
 import { PARTY_CEILINGS, PERMISSIONS, type Permission } from './generated/catalogue.js';
 import { ROLE_GRANTS, ROLE_IDS } from './generated/role-grants.js';
-import { PARTY_TYPE_EXCLUSIONS } from './party-narrowing.js';
+import { PARTY_TYPE_CLASSES, PARTY_TYPE_EXCLUSIONS } from './party-narrowing.js';
 import type { RoleDefinition } from './types.js';
 
 const holdersOf = (permission: string) =>
@@ -145,5 +145,63 @@ describe('the contract value never reaches a consultant', () => {
       pmc: [VALUE, 'contract:create', 'contract:edit'],
       cost_consultant: [VALUE],
     });
+  });
+});
+
+// Tender design 2.1. A custom role shows that the ceiling refuses, whatever a role grants.
+describe('who may administer a project stage', () => {
+  const custom: RoleDefinition = {
+    id: 'custom_stage',
+    name: 'Custom',
+    parties: ['any'],
+    abac: [],
+    permissions: ['project_stage:view', 'project_stage:admin', 'project_stage:reopen'],
+    conditions: {},
+  };
+  const allowed = (partyTypeId: string) =>
+    custom.permissions.filter(
+      (permission) =>
+        !exceedsPartyCeiling(
+          principal([], PARTY_TYPE_CLASSES[partyTypeId], { partyTypeId }),
+          custom,
+          permission,
+        ),
+    );
+
+  it.each(['developer', 'pmc'])('the client side does: %s', (type) => {
+    expect(allowed(type)).toEqual(custom.permissions);
+  });
+
+  it('a lead consultant opens a stage and never reopens one', () => {
+    expect(allowed('lead_consultant')).toEqual(['project_stage:view', 'project_stage:admin']);
+  });
+
+  it.each([
+    'cost_consultant',
+    'mep_consultant',
+    'design_subconsultant',
+    'supervision_consultant',
+    'main_contractor',
+    'enabling_contractor',
+    'testing_lab',
+  ])('a %s only sees it', (type) => {
+    expect(allowed(type)).toEqual(['project_stage:view']);
+  });
+
+  // The stage service relies on this: it asks nothing more about a company of the client's class.
+  it.each([false, true])('no built-in role lets a cost consultant move one (host: %s)', (host) => {
+    const moves: Permission[] = ['project_stage:admin', 'project_stage:reopen'];
+    const caller = principal([], 'developer', {
+      partyTypeId: 'cost_consultant',
+      hostTenant: host,
+    });
+    const through = moves.flatMap((permission) =>
+      holdersOf(permission).filter(
+        (id) => !exceedsPartyCeiling(caller, ROLE_GRANTS[id], permission),
+      ),
+    );
+
+    expect(moves.flatMap(holdersOf)).not.toEqual([]);
+    expect(through).toEqual([]);
   });
 });

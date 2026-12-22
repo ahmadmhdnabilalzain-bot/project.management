@@ -5,6 +5,7 @@ import { parse } from 'yaml';
 import {
   DEMO_WORKERS,
   SEED_TRADES,
+  readDeployedHeadcount,
   seedDemoRoster,
   seedTrades,
 } from '../src/modules/roster/index.js';
@@ -128,5 +129,19 @@ describe('the demo roster', () => {
       { owner: 'gc-ironbark', people: 34 },
       { owner: 'mep-palmcool', people: 6 },
     ]);
+  });
+
+  // Design 06 section 13.2, step 5.
+  it('gives a party without names Ironbark, Palmcool and the eight others together', async () => {
+    const counts = await readDeployedHeadcount(database, TENANT, PROJECT);
+
+    expect(counts.companies.map((company) => company.deployed).sort((a, b) => a - b)).toEqual([
+      6, 10,
+    ]);
+    expect(counts).toMatchObject({
+      others: { deployed: 24 },
+      total: { deployed: 40 },
+      incomplete: false,
+    });
   });
 });

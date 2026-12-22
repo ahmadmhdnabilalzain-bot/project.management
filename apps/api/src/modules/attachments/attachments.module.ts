@@ -1,6 +1,6 @@
 import { Inject, Module, type OnModuleInit } from '@nestjs/common';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
-import { APP_CONFIG } from '../../config/index.js';
+import { APP_CONFIG, type AppConfig } from '../../config/index.js';
 import { IdempotencyModule } from '../../platform/idempotency/idempotency.module.js';
 import { ObjectStorage } from '../../platform/storage/index.js';
 import { StorageModule } from '../../platform/storage/storage.module.js';
@@ -15,6 +15,7 @@ import { AttachmentTransitions } from './attachment-transitions.js';
 import { ParentRecordAccessPolicy } from './parent-record-access.policy.js';
 import { createVirusScanner } from './scan/create-virus-scanner.js';
 import { VirusScanner } from './scan/virus-scanner.js';
+import { RecordFileLinks } from './record-file-links.js';
 
 /**
  * Attachments on the records of the modules that register a type (L-016). Routes sit under
@@ -30,6 +31,12 @@ import { VirusScanner } from './scan/virus-scanner.js';
     AttachmentScanService,
     AttachmentTransitions,
     AttachableRecordRegistry,
+    {
+      provide: RecordFileLinks,
+      inject: [ObjectStorage, APP_CONFIG],
+      useFactory: (storage: ObjectStorage, config: AppConfig) =>
+        new RecordFileLinks(storage, config.attachments.urlTtlSeconds),
+    },
     { provide: AttachmentRepository, useClass: DrizzleAttachmentRepository },
     { provide: AttachmentAccessPolicy, useClass: ParentRecordAccessPolicy },
     { provide: AttachmentRuntime, useClass: SystemAttachmentRuntime },
@@ -39,7 +46,7 @@ import { VirusScanner } from './scan/virus-scanner.js';
       useFactory: createVirusScanner,
     },
   ],
-  exports: [AttachableRecordRegistry],
+  exports: [AttachableRecordRegistry, RecordFileLinks],
 })
 export class AttachmentsModule implements OnModuleInit {
   constructor(

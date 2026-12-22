@@ -15,6 +15,7 @@ import {
   REQUIRE_PERMISSION_KEY,
   TAKES_A_COPY_KEY,
 } from '../platform/authz/require-permission.decorator.js';
+import { REFERENCE_KEY } from '../platform/authz/require-reference.decorator.js';
 import { allControllers as controllers } from '../../test/support/all-controllers.js';
 
 /**
@@ -103,7 +104,8 @@ function routesOf(controller: Type<unknown>): Route[] {
       hasPermission:
         Reflect.getMetadata(REQUIRE_PERMISSION_KEY, handler) !== undefined ||
         Reflect.getMetadata(REQUIRE_PERMISSION_KEY, controller) !== undefined ||
-        Reflect.getMetadata(OWN_DATA_KEY, handler) !== undefined,
+        Reflect.getMetadata(OWN_DATA_KEY, handler) !== undefined ||
+        Reflect.getMetadata(REFERENCE_KEY, handler) !== undefined,
     }));
 }
 
@@ -205,6 +207,13 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   'BlockerController.raise',
   'BlockerController.reopen',
   'BlockerController.resolve',
+  // Drawings are design work: registering and every move, from the design stage.
+  'DrawingController.create',
+  'DrawingController.createRevision',
+  'DrawingController.publish',
+  'DrawingController.share',
+  'DrawingController.withdraw',
+  'DrawingController.withdrawToWip',
   // Progress is a site record: from construction, or from early works.
   'ProgressController.record',
   'ProgressController.verify',

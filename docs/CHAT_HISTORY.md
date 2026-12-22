@@ -1,0 +1,249 @@
+# Chat history with the owner
+
+What the owner said to the leader, in order, and what the leader answered. It exists so that the
+owner never has to repeat anything to another Claude account (L-056, L-067).
+
+- **Order of authority.** An instruction counts as written in `docs/LEDGER.md`. This page gives the
+  conversation around it. If the two differ, the ledger wins.
+- **The owner's words** are quoted exactly. Long messages stand in full in the ledger, and this page
+  points there. **The leader's answers** are shortened to what was said, decided or promised.
+- **Left out**, because this repository is public: account and billing matters, anything personal,
+  and anything about work outside this project. None of it affects the build.
+- **Before 21 December 2026** the owner talked to other sessions. Their instructions are L-001 to
+  L-057 in the ledger.
+- **Updated** with the handover, every 30 minutes. New entries go at the end. Times are UTC.
+
+## What the owner was promised
+
+These stay in force for whoever leads next.
+
+| Promise | State |
+| --- | --- |
+| The first clickable story (a consultant reviews a drawing, stamps it, sends it back) goes before more groundwork | In force, see "Recommendation" in the handover |
+| Only reviewed work with green checks is merged | In force |
+| Nothing is bought, nothing goes online, and no business decision is changed without the owner | In force |
+| Ask before a paid Render worker (about $7 a month) or any other paid scheduled job | Open, asked when the demo needs it |
+| Tell the owner from which server size the virus scanner costs nothing extra | Told: 16 GB memory, 4 processors, 20 GB free disk. To be confirmed on a full installation before the first client |
+| Ask again if a client's server is too small for the scanner | In force |
+| Tell the owner that the key store set-up has never run on a real server cluster | Raise it when the first installation gets close. No installation holds real data before that |
+| Check on the real screen that a switched-off feature is gone from the menu | Open, once the API and the web run together |
+| A step-by-step guide for making and updating a client's copy, before the first sale | Design is on main (#203); the tooling is open |
+| Ask, when the money modules are planned, whether the client's own cost consultant may see the contract total | Open. Until then no consultant sees it |
+| A drawing never leaves something out without saying so | In force, being built in #303 |
+| Try the drawing screens on a real site tablet before site use | Open |
+| Pictures and videos are shown only when checked | In force |
+
+## What the owner was asked and has not answered
+
+None of it blocks the build.
+
+1. Two or three real CAD drawings as PDF, to test the canonical copy with. They must stay out of
+   this repository.
+2. The Arabic wording needs a native reader before the first client. The list is at the end of this
+   page.
+3. The account's limit on cloud sessions slows the build. Whether to free places is the owner's
+   choice.
+
+## What the owner was told, and did not object to
+
+- Suppliers have no login either; the main contractor enters their deliveries.
+- Correspondence, links for outsiders, pins on drawings and search are in the first release.
+- E-invoicing for clients above AED 50 million a year comes in the second release.
+- Full payroll and accounting come after the first release. An accountant confirms the basis for
+  holiday pay and the end date of Small Business Relief before that.
+- A consultant sees the items and quantities of a bill of quantities, without prices.
+- Clients get images, not source code, by default. The master repository stays public until the
+  build is finished (L-008).
+- Upload limits: photo 25 MB, document 100 MB, video 1 GB, CAD and BIM 2 GB.
+- Until the virus scanner exists, a live installation opens no uploaded file.
+- One sign-in confirmation covers five minutes of signing. A signature stays valid after the
+  signer's personal data is erased. A company that left still sees what its own people signed.
+- The client's finance person can record the client's own contracts and see their values. The site
+  representative sees the headers only, consultants see no amounts, and a project-management
+  consultant creates no contract and records no completion date in the first release.
+- A foreman can open a drawing on screen. Saving it needs the download right.
+- Review deadlines are stored, but nothing acts on them yet.
+- Clearing up leftover files is switched on per client by an operator, and needs one more storage
+  login that may only list and delete.
+- If a client hosts the installation, their staff can open the database directly and see amounts the
+  app hides. If that matters for a sale, the owner should host it.
+
+## The conversation
+
+### 21 December 2026
+
+**20:50, owner:** "audit the full repo line by line and find bugs, errors, upgrades and draft a plan"
+
+The leader ran 22 parallel audits over the whole repository and drafted a plan: batch A, ten fix
+jobs, then the build. Among the findings: signed-off work that no build step covered, documents that
+contradicted owner decisions, and gaps in the separation of companies. All were folded into batch A,
+the build plan and the rulings.
+
+**21:14, owner:** "Start batch A"
+
+**21:15, owner:** "use sub sessions with sonnet", "run 10 in parallel", "sonnet 5.6" (L-058)
+
+Ten cloud sessions started, one per fix job. All ten are merged.
+
+**21:22, owner:** "what is tenant isolation?"
+
+It means that clients who share one system never see each other's data. The app checks the person,
+the database refuses rows of others, and automatic tests try to break both rules.
+
+**21:23, owner:** "i dont wanna do the tenant system. for every client, i will duplicate the master
+repo and do the adjustments they need. this way its easier for me. tenant system will be much
+riskier for me" (L-059)
+
+**21:25, owner:** a longer message on copies per client: different colours, labels and fields, the
+master holds everything, each copy private and named after the client, hosted by the owner or the
+client, and support per copy, as a solo founder. Full text in L-060.
+
+The shared server was dropped. The leader explained two consequences: a fix has to be made in the
+master first and then pulled into each copy, and a client who hosts can open the database. The
+separation of companies on one project stays, because a client must not see subcontractor prices.
+
+**21:30, owner:** the longest message, on what comes after the fixes: every aspect of a UAE site
+including HR and accounting, three portals (client, main consultant, main contractor),
+subcontractors without access, who may see which money, alerts on late payments, inspections with
+the authorities, chats, labourers as records, and the question whether similar apps exist. Full text
+in L-061.
+
+The leader confirmed the plan and that it was recorded. Similar apps do exist (Zepth and others), so
+buyers should not be told that nothing like this exists. The question it raised: should the client
+and the consultant see the amount of the contractor's payment claims?
+
+**21:35, owner:** "no they shouldnt" (L-062)
+
+Client and consultant see that a claim exists, its step, its due date, how late it is and who holds
+it, never the amount. The amount is certified and paid outside the app.
+
+**22:35 to 22:53:** the automatic checks on GitHub stood still for a while and came back. Nothing
+to remember for the build.
+
+**23:12, owner:** "can you remove the project scaffolder skill. i am tired from allowing every step"
+
+Switched off for that session. **To keep in mind:** the owner does not want to click approvals.
+Avoid commands and tools that ask for one, and tell workers the same.
+
+**23:18, owner:** "how far did we progress"
+
+Planning nearly done, foundations well advanced, most of the app still to build, 13 pull requests
+merged that day, no reliable finish date.
+
+**23:57, owner:** "is there a better font for the arabic. i dont like this one"
+
+**23:58, owner:** "make sure whatever font we use is commercial free"
+
+Seven fonts were tried on a sample screen, and three shown: 1 Alexandria, 2 Almarai, 3 Cairo. All
+have the SIL Open Font License.
+
+### 22 December 2026
+
+**00:00, owner:** "can i see them", then "1" (L-063)
+
+The owner got pictures and chose Alexandria. The app uses it, documents will too, and a test refuses
+any font without a free commercial licence.
+
+**01:19, owner:** "how far we progressed?"
+
+Groundwork nearly done, features just started: about 140 pieces in the first release.
+
+**01:46, owner:** "You wanna run more sub sessions in parallel?"
+
+Yes: three started, two waited for a cloud place. Much of the work has to happen in order, so more
+sessions do not speed up everything.
+
+**02:04, owner:** "what is it?"
+
+The leader explained the money guard: it refuses amounts typed into text that the wrong company
+could read. It does not catch amounts written in words.
+
+**02:04, owner:** "yes"
+
+Taken as the approval for the file upload worker to push to its own branch.
+
+**02:23, owner:** "if free yea" (L-064)
+
+The answer to whether every installation gets the virus scanner. ClamAV is free, runs on the server
+the client already has, and nothing is bought.
+
+**03:09, owner:** "I am gonna go sleep for few hours and leave you running. So dont expect me to
+reply. Keep building and upgrading" (L-065)
+
+**06:45, owner:** "Wanna start more sub sessions?"
+
+**06:55, owner:** "Any sub sessions stalling?"
+
+Five were, because every cloud place was taken. The leader also corrected itself: two workers it had
+counted as running had never started. Since then a start is checked before it is reported.
+
+**07:20, owner:** "Update"
+
+Nine pieces merged in 40 minutes, among them record access, document numbers, the on/off switch for
+features and archivable PDFs.
+
+**10:14, owner:** "Is the set up on the repo fine? I feel the repo is barely filled"
+
+The set-up is fine, but there is little to click: most of it is foundation, and the web had four
+starter screens. From here on the first clickable story goes before more groundwork.
+
+**11:26, owner:** "You wanna open more sub sessions?"
+
+Tried, and refused by the limit on cloud sessions. Two workers ran on the leader's own machine
+instead.
+
+**13:27, owner:** "How far we progressed"
+
+A fifth to a quarter of the first release: about 32 of 146 planned pieces on main.
+
+**19:10, owner:** "How far did we progress"
+
+About a quarter, by estimate. 185 changes merged. Still no story clickable from start to finish, and
+no reliable date. The limit on cloud sessions is what slows the build most.
+
+**19:55, owner:** "I am going to sleep now, keep going" (L-066)
+
+The leader named the order for the night: approval steps, the drawing register and its screens, then
+signing a decision and its comment, then the five approved pieces that wait for their turn.
+
+**19:58, owner:** "Update the handover of the repo every 30 minutes and make sure its really
+detailed and includes the chat history. I dont wanna repeat my self again if i use another account of
+claude" (L-067)
+
+This page and the detailed handover are the answer.
+
+**20:00 to 20:50, the leader** (the owner sleeps and has not written)
+
+- The page and the detailed handover went on main at 20:12.
+- The five approved pieces go in together, not one after the other: company roles, who answers for
+  which trade, live progress, staff documents and headcounts.
+- Owned up to a mistake: a question of the submittals worker had waited since 19:03 and blocked the
+  submit step. Answered at 20:30.
+- Told the owner that the staff document functions refuse everyone who signs in for real. No data is
+  exposed and no screen uses them yet. The correction is with the worker.
+- The test run on GitHub had outgrown its 20 minutes. It now runs in four parallel parts; no test was
+  removed.
+
+**20:50 to 21:13, the leader** (the owner sleeps and has not written)
+
+- The batch of five is on main at 20:52. The test run takes about 8 minutes instead of up to 19.
+- Told the owner the rules set for contract dates: one approved claim moves the date once, a
+  correction never drops approved days, and a contractor never grants itself time.
+- Told the owner the privacy rules for attendance: names go to the company responsible for the worker
+  and to the contractor whose gate was used. The client and the consultants see numbers only, and
+  those follow every 15 minutes, so that nobody can watch one person arrive.
+- Built one piece itself: who may move a project to its next stage. A security check raised a doubt
+  about it; there was no gap, and a test now guards it.
+- Gave the first part of the subcontract tenders to a worker. The client and the consultants cannot
+  see that such a tender exists.
+- The site checklists wait: their worker was refused a machine.
+
+## Arabic wording that needs a native reader
+
+- "Superseded": the drafts say ملغاة and "ملغى بإصدار أحدث"; the proposal is مُستبدلة.
+- The word for "submittals", الإصدار for "Revision", "ساري", and the month names.
+- The lists of staff document names, the 17 trades, the specification titles and delivery lines, the
+  stamp names of the demo and the emergency poster.
+- `docs/design/site-web.md` §4, `docs/design/people-web.md` §5 and the review sheet.
+- The messages in `apps/web/src/locales/ar/`: sign-in, waiting times with their plurals, "Confirm
+  it's you", errors, document control, contracts, submittals, forms, files and signatures.

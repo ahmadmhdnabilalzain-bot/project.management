@@ -66,29 +66,36 @@ export class ProgressRepository {
   }
 
   /**
-   * True when `organisationId` is record-only on the project and `actorOrgId` is its active main
-   * contractor, who then acts for it (RULINGS §14).
+   * The record-only organisations `actorOrgId` acts for: those not removed from the project, while
+   * it is the active main contractor (RULINGS §14). The one statement of this rule, for reads and
+   * writes alike.
    */
-  async actsForRecordOnly(
+  async recordOnlyOversight(
     tx: TenantTransaction,
     projectId: string,
     actorOrgId: string,
-    organisationId: string,
-  ): Promise<boolean> {
-    const result = await tx.execute<{ acts: boolean }>(sql`
-      select exists (
-        select 1 from participants owner
-        where owner.project_id = ${projectId} and owner.organisation_id = ${organisationId}
-          and owner.access_mode = 'record_only' and owner.status <> 'removed'
-          and owner.deleted_at is null
-      ) and exists (
-        select 1 from participants contractor
-        where contractor.project_id = ${projectId} and contractor.organisation_id = ${actorOrgId}
-          and contractor.party_type = ${MAIN_CONTRACTOR} and contractor.status = 'active'
-          and contractor.deleted_at is null
-      ) as acts
-    `);
-    return result.rows[0]?.acts === true;
+  ): Promise<ReadonlySet<string>> {
+    const rows = await tx
+      .select({
+        organisationId: participants.organisationId,
+        accessMode: participants.accessMode,
+        partyType: participants.partyType,
+        status: participants.status,
+      })
+      .from(participants)
+      .where(and(eq(participants.projectId, projectId), isNull(participants.deletedAt)));
+    const isContractor = rows.some(
+      (row) =>
+        row.organisationId === actorOrgId &&
+        row.partyType === MAIN_CONTRACTOR &&
+        row.status === 'active',
+    );
+    if (!isContractor) return new Set();
+    return new Set(
+      rows
+        .filter((row) => row.accessMode === 'record_only' && row.status !== 'removed')
+        .map((row) => row.organisationId),
+    );
   }
 
   /** A live WBS node of the project with its configuration and location, or null. */

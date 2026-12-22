@@ -623,3 +623,86 @@ These were sent in worker messages before the L-056 handover. They are recorded 
 
 - A test starts one attempt at a time when it expects each to fail. A promise that rejects before anyone listens fails the whole run.
 - A test that counts up to a limit per clock minute uses `holdClockDuringEachTest`.
+
+## 25. Rulings of 2026-12-22, eleventh round
+
+### Drawings
+
+- The file route takes `disposition`. `inline`, the default, needs `drawing:view`, lives a minute at most and serves only PDF, JPEG, PNG and WebP. `attachment` needs `drawing:download` within the drawing's discipline and area, and leaves an audit line.
+- A shop or as-built drawing is not published before its submittal is approved. The port is closed until submittals fill it.
+- Only a consultant party creates design drawings, unless `docs/product/PARTIES.md` says otherwise.
+- A company that joins a project or comes back gets published drawings through an explicit, repeatable step of the originator, never by itself. Until then the detail says that a published revision exists that this company was not given.
+- A suspended company never blocks a publish.
+
+### Signing a decision
+
+- A decision and its signature are one transaction. There is no route that signs a step without deciding it.
+- Lock order: the workflow instance and the record, then the challenge, and the tenant's audit lock last.
+- The minimum sign-in level comes from the template step, `pm-mfa` when the step does not say.
+- A second signature by the same person on the same step and cycle is refused.
+- The verifier compares the outcome, the intent, the kind and the signer's company, not only the step.
+
+### Forms
+
+- An idempotency record keeps the id of a version, not its document.
+- The list of forms to choose from shows active companies only. An issued version stays readable whatever became of its owner.
+- A save that changes nothing makes nobody the second person of a critical form.
+
+### Contracts
+
+- A project-management consultant records no contract or completion date in R1. A corrected date names the entry it corrects, and a terminated contract takes no new one.
+
+## 26. Rulings of 2026-12-22, twelfth round
+
+### Submittals
+
+- Each file of a revision has a role in `submittal_files`, frozen when the revision leaves draft. Submit names the missing roles and refuses a file without one.
+- `resolveReviewRoute` runs at submit and its result is stored: the main contractor's check, then the consultant whose discipline scope covers the submittal, otherwise the lead consultant. The person who submitted never reviews.
+- A step without anybody to do it refuses the submit and names the company and the missing role. A submittal never waits for nobody.
+- While a review is open the submitter sees the step, the company it waits for and since when. The outcome and the comment of a step appear outside the reviewing side only when the chain has finished or the submittal is returned. The contractor's internal check stays with the contractor.
+- The review projection stores the step id, the company and the code letter. The status is read from the engine.
+
+### The comment of a decision
+
+- It is a column on the three decision tables. Commercial comments follow the contract policy alone, like the decision row, and an amount in them is refused.
+- One function gives it its form: line breaks as LF, NFC, trimmed. What is stored is what is hashed, and stored text is never validated again.
+- Something must show. Direction overrides, half surrogates and control characters other than line break and tab are refused; the marks, joiners and isolates of Arabic stay.
+
+### Copies of drawings, addition to §24
+
+- The copy shows what a viewer shows on the screen: every annotation that is neither Hidden nor NoView, with or without the Print flag. A print-only mark, and a mark without the Print flag that has no appearance, are left out, counted and told to the uploader.
+- A dead reference that draws nothing does not refuse a file.
+
+### Sign-in
+
+- A read of a shared reference list signs in with the roles of the acting company and of the person's live seats, denies included.
+- Lists and settings of the whole installation are changed only by the administrator of the host company.
+- A route carries one kind of access. A company marker goes with a permission and nothing else.
+
+### Contract dates
+
+- One accepted claim extends a date once. A correction names the last entry it has seen and is refused when a newer one exists.
+- A correction replaces the date of the entry it names, and the accepted days of later entries are added on top again. A correction of the first entry also replaces the original date.
+- Only the employer side or the engineer of the contract records accepted time, in the database too. The contractor never does.
+- Date events have their own aggregate, `contract_dates`, with the entry number as version.
+
+## 27. Rulings of 2026-12-22, thirteenth round
+
+### Attendance events
+
+- The holder of a worker (`project_person.owner_org_id`) is the originator of an event. The owner of the device is an addressee only when it is neither developer nor consultant. Those two get a grant only for workers they hold themselves.
+- An unresolved reference goes to the device owner, with the reference and the device and never a guess at a person.
+- Presence counts are computed on read, per company and in total, without trade lines. A number that may not be shown is `null`, never zero.
+- A reader sees the live count of its own workers. The numbers of other companies are those of the last full quarter of an hour, and the answer says that time. The definer sets it, never the caller.
+- Nobody co-signs or decides on an event about themselves or one they typed.
+
+### Project stages and subcontract tenders
+
+- `project_stage` has a party ceiling. Only the developer and the PMC, or the lead consultant that hosts the project, administer a stage, and only the client's side reopens one.
+- `tender_package` belongs to the main contractor alone until the owner-run tender widens it. The tenant administrator and the auditor of the client get the same answer as for an unknown id.
+- No audit entry or log line holds the title or the scope label of a tender.
+
+### Contract dates
+
+- A correction names the first date or an accepted extension, never another correction. An extension entered by mistake is corrected to zero days, and never below.
+- A contract is over when its employer or its contractor is removed from the project. A suspension does not end it.

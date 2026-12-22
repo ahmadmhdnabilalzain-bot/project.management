@@ -1,3 +1,4 @@
+import { complianceRequirementChangedV1 } from './compliance/requirement-changed.v1.js';
 import { blockerRaisedV1 } from './blockers/blocker-raised.v1.js';
 import { blockerStatusChangedV1 } from './blockers/blocker-status-changed.v1.js';
 import type { EventContract } from './contract.js';
@@ -22,6 +23,11 @@ export * from './envelope.js';
 export { contractCommercialChangedV1 } from './contract/contract-commercial-changed.v1.js';
 export { contractCreatedV1 } from './contract/contract-created.v1.js';
 export { contractPartyChangedV1 } from './contract/contract-party-changed.v1.js';
+export {
+  complianceRequirementChangedV1,
+  REQUIREMENT_CHANGE_KINDS,
+  type RequirementChangeKind,
+} from './compliance/requirement-changed.v1.js';
 export { progressEntryRecordedV1 } from './progress/progress-entry-recorded.v1.js';
 export { progressNodeCertifiedV1 } from './progress/progress-node-certified.v1.js';
 export { blockerRaisedV1 } from './blockers/blocker-raised.v1.js';
@@ -43,6 +49,7 @@ export const EVENT_CONTRACTS: readonly EventContract[] = [
   contractCommercialChangedV1,
   contractCreatedV1,
   contractPartyChangedV1,
+  complianceRequirementChangedV1,
   progressEntryRecordedV1,
   progressNodeCertifiedV1,
   blockerRaisedV1,

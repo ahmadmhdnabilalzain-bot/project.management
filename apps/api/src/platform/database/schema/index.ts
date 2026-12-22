@@ -39,6 +39,7 @@ export {
   VERIFICATION_STATUSES,
   type VerificationStatus,
 } from './progress-ledger.js';
+export * from './progress-plan.js';
 export {
   PROGRESS_METHODS,
   type ProgressMethod,
@@ -107,7 +108,17 @@ export {
   formVersionDraft,
 } from '../../../modules/forms/persistence/schema/form-templates.schema.js';
 export {
+  complianceSettings,
   documentRequirements,
   documentTypes,
   staffRoles,
 } from '../../../modules/staff-documents/staff-documents.schema.js';
+export {
+  drawingRevisions,
+  drawings,
+} from '../../../modules/document-control/register/drawings.schema.js';
+export {
+  RESPONSIBILITY_KINDS,
+  RESPONSIBILITY_STATUSES,
+  responsibilityRows,
+} from './responsibility.js';
