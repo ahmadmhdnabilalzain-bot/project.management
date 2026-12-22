@@ -15,6 +15,7 @@ Setup, configuration and troubleshooting: the **Web app** section of
 pnpm --filter @pm/web dev        # http://127.0.0.1:5173; signing in needs the API and Keycloak
 pnpm --filter @pm/web test       # unit + accessibility (axe, LTR and RTL)
 pnpm --filter @pm/web e2e        # Playwright, over a fake API at the network edge
+# It starts its own dev server; E2E_REUSE_SERVER=1 reuses the one you have running.
 pnpm --filter @pm/web build      # type-check, bundle, then the 200 KB gzip budget check
 ```
 

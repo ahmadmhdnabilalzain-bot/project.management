@@ -10,6 +10,7 @@ import { loginUrl, useAuthPlatform } from './platform';
 import { clearSignInMark, markSentToSignIn, wasJustSentToSignIn } from './redirect-guard';
 import { sanitizeReturnTo } from './return-to';
 import { SessionUserContext } from './session-context';
+import { StepUpPrompt } from './step-up-prompt';
 import { useSessionQuery, type SessionState } from './session';
 import { usePageHeading } from './use-page-heading';
 import { useSignOut } from './use-sign-out';
@@ -63,6 +64,7 @@ function SignedIn({
   return (
     <SessionUserContext.Provider value={user}>
       {user.organisationId === null ? <CompanyRequired /> : children}
+      <StepUpPrompt />
     </SessionUserContext.Provider>
   );
 }
