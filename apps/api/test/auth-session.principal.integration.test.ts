@@ -388,3 +388,54 @@ describe('rows the seat read leaves out', () => {
     captured.restore();
   });
 });
+
+/**
+ * Party-type limits are closed by default (#237, #247), so each kind of party that signs in is
+ * shown to keep an ordinary right, from its rows through the factory to the policy.
+ */
+describe('the principal built for each party type', () => {
+  it.each([
+    ['developer', 'project_director'],
+    ['pmc', 'project_director'],
+    ['cost_consultant', 'developer_representative'],
+    ['lead_consultant', 'resident_engineer'],
+    ['mep_consultant', 'resident_engineer'],
+    ['design_subconsultant', 'consultant_document_controller'],
+    ['supervision_consultant', 'resident_engineer'],
+    ['main_contractor', 'project_manager'],
+    ['enabling_contractor', 'project_manager'],
+  ])('lets a %s read what its role reads', async (partyType, roleKey) => {
+    const person = await seat();
+    const { rows } = await run(`select organisation_id from participants where id = $1`, [
+      person.participantId,
+    ]);
+    const { organisation_id: organisationId } = rows[0] as { organisation_id: string };
+    await run(`update organisations set party_types = array[$1] where id = $2`, [
+      partyType,
+      organisationId,
+    ]);
+    await run(`update participants set party_type = $1 where id = $2`, [
+      partyType,
+      person.participantId,
+    ]);
+    await run(
+      `update project_member_roles set role_key = $1, abac_conditions = $2
+       where project_member_id = (select id from project_members where participant_id = $3)`,
+      [roleKey, JSON.stringify({ disciplines: 'all', locations: 'all' }), person.participantId],
+    );
+    const browser = await signedIn(person);
+    const captured = capturePrincipals();
+
+    await browser.request('GET', devicesOf(PROJECT));
+    const principal = captured.latest();
+    captured.restore();
+
+    const resource = { tenantId: TENANT, projectId: PROJECT, ownerOrgId: organisationId };
+    expect(principal.partyTypeId).toBe(partyType);
+    for (const permission of ['document:view', 'rfi:view'] as const) {
+      expect(decide({ principal, permission, resource }), permission).toMatchObject({
+        effect: 'allow',
+      });
+    }
+  });
+});
