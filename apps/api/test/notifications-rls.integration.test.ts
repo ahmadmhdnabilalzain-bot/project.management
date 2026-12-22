@@ -61,8 +61,12 @@ const markReadAs = async (scope: RequestScope): Promise<number> =>
     return result.rowCount ?? 0;
   });
 
-/** Rows `pm_app` sees under `scope` after `mutation`, all rolled back. */
-async function countWithout(mutation: string, scope: RequestScope): Promise<number> {
+/** Rows `statement` touches as `pm_app` under `scope` after `mutation`, all rolled back. */
+async function countWithout(
+  mutation: string,
+  scope: RequestScope,
+  statement = 'select id from notification',
+): Promise<number> {
   const client: pg.PoolClient = await postgres.adminPool.connect();
   try {
     await client.query('begin');
@@ -72,7 +76,7 @@ async function countWithout(mutation: string, scope: RequestScope): Promise<numb
       `select set_config('app.tenant_id', $1, true), set_config('app.party_org_id', $2, true), set_config('app.principal_keys', $3, true)`,
       [scope.tenantId, scope.partyOrgId, scope.principalKeys?.join(',')],
     );
-    return (await client.query('select id from notification')).rows.length;
+    return (await client.query(statement)).rowCount ?? 0;
   } finally {
     await client.query('rollback');
     client.release();
@@ -142,5 +146,17 @@ describe('notification row security', () => {
   ])('would leak without the %s policy', async (policy, scope) => {
     expect(await countWithout('select 1', scope ?? owner)).toBe(0);
     expect(await countWithout(`drop policy ${policy} on notification`, scope ?? owner)).toBe(1);
+  });
+
+  it.each([
+    ['recipient_only_update', strangers[0]?.[1]],
+    ['prv_owner_org_update', strangers[1]?.[1]],
+  ])('would let a stranger mark it read without the %s policy', async (policy, scope) => {
+    // No WHERE clause, so PostgreSQL applies the UPDATE policies only.
+    const markAll = 'update notification set read_at = now()';
+    expect(await countWithout('select 1', scope ?? owner, markAll)).toBe(0);
+    expect(
+      await countWithout(`drop policy ${policy} on notification`, scope ?? owner, markAll),
+    ).toBe(1);
   });
 });
