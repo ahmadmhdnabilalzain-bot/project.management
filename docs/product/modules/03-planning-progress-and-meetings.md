@@ -198,7 +198,7 @@ Durations and SLAs below are configurable defaults, not statutory rules. All sta
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Draft: site engineer creates (contractor or subcontractor)
+    [*] --> Draft: site engineer creates (contractor)
     Draft --> Submitted: author submits (dsr:submit)
     Draft --> Draft: autosave, offline sync
     Submitted --> Returned: reviewer returns with comment (contractor PM)
@@ -212,7 +212,7 @@ stateDiagram-v2
 
 | Transition | Who | SLA clock and escalation | Notifications | Audit writes |
 | --- | --- | --- | --- | --- |
-| Draft to Submitted | Author (contractor site engineer, or subcontractor foreman for own section) | Due by 18:00 site time the same day (default). Missing DSR at 20:00 raises an overdue alert to the contractor PM. A missing DSR for two consecutive working days escalates to the consultant RE. | Subcontractor submission notifies the main-contractor compiler. Final contractor DSR notifies the consultant RE. | Version, who, device, geofence result, attachment hashes, weather source. |
+| Draft to Submitted | Author (contractor site engineer, also for a subcontractor's section) | Due by 18:00 site time the same day (default). Missing DSR at 20:00 raises an overdue alert to the contractor PM. A missing DSR for two consecutive working days escalates to the consultant RE. | A submitted section notifies the main-contractor compiler. Final contractor DSR notifies the consultant RE. | Version, who, device, geofence result, attachment hashes, weather source. |
 | Submitted to Returned | Main contractor PM or reviewer | Reviewer acts within 1 working day (default). | Author. | Comment text. |
 | Submitted to CounterSigned | Consultant RE (scope: assigned zones) | 2 working days (default); at expiry the DSR shows "not countersigned" on the developer dashboard. Counter-signing records agreement that the report is a fair record, not agreement on claims. | Contractor PM. | Signature, `dsr:approve` check. |
 | to Locked | System | Lock window: 3 working days after submission (default, configurable). | None. | Locked hash of the whole DSR, including attachment hashes. |
@@ -340,7 +340,7 @@ A programme version goes through Draft, Submitted to the consultant, the consult
 | R-2 | A DSR cannot be submitted without a weather observation or an explicit manual override with a reason. | Submit without either returns `DSR_WEATHER_MISSING`. |
 | R-3 | Weather auto-capture stores source, station, distance, fetch time and payload hash. A manual override is flagged on the DSR and in reports. | Override sets `is_manual_override`; the weather evidence class shows "manual". |
 | R-4 | Locked is immutable (`DSR_LOCKED`). A Submitted DSR changes only by Return to Draft (§5.1). Amendments exist only after lock and are versioned. | Update on a locked DSR returns `DSR_LOCKED`; update on a Submitted DSR returns `DSR_NOT_EDITABLE`; amendment on a locked DSR creates a versioned `dsr_amendment` row. |
-| R-5 | Subcontractor lines are visible only to their own organisation, the main contractor, and the consultant and developer. | A different subcontractor reading the DSR sees no foreign lines (ABAC test). |
+| R-5 | Subcontractor lines name the subcontractor and are visible to the main contractor, the consultant and the developer. Subcontractors have no user (L-061). | A caller outside those parties sees no lines (ABAC test). |
 | R-6 | Every `dsr_work_line` references a `wbs_node` of type activity (and from R2 optionally a `schedule_activity`) or a free-text work type, and a location. Photos on a work line need EXIF time and an accepted geofence result, or are flagged. | Photo outside geofence shows `OUTSIDE_GEOFENCE`; flagged evidence still saves. |
 | R-7 | A photo keeps three times: EXIF capture time, device clock time at upload start, and server receipt time. A skew over 10 minutes (configurable) between EXIF and server time for an online upload is flagged. Offline captures are flagged `device_time` until synced. | Test with a 15-minute skew sets `TIME_SKEW`. |
 | R-8 | The original file is never modified. A watermark is applied to a derived copy only. | `sha256(original)` is unchanged after watermarking. |
@@ -626,9 +626,9 @@ Agenda templates ship for the four meeting types, each a different mix of sectio
 
 | Meeting type | Typical attendees | Default recurrence | Template sections |
 | --- | --- | --- | --- |
-| Weekly progress | Contractor PM, planner, site engineers, subcontractor PMs, consultant RE | Weekly, same day and time | Matters arising, Progress, Look-ahead, Delays, Documents, Quality, HSE, AOB |
+| Weekly progress | Contractor PM, planner, site engineers, consultant RE | Weekly, same day and time | Matters arising, Progress, Look-ahead, Delays, Documents, Quality, HSE, AOB |
 | Technical coordination | Discipline engineers, BIM coordinator, consultants | Weekly or fortnightly | Matters arising, Open RFIs, Clash and coordination items, Submittals, Drawing issues, AOB |
-| HSE | HSE officers, contractor PM, consultant HSE, subcontractor safety leads | Weekly or monthly | Matters arising, Incidents and near misses, Observations, Permits, Training, Campaign topics, AOB |
+| HSE | HSE officers, contractor PM, consultant HSE | Weekly or monthly | Matters arising, Incidents and near misses, Observations, Permits, Training, Campaign topics, AOB |
 | Client or developer | Developer rep, consultant, contractor PM | Fortnightly or monthly | Matters arising, Progress and report, Commercial, Approvals needed from the client, Key risks, AOB |
 
 ### 8.5 Planner (R2)
