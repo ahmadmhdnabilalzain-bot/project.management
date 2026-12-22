@@ -3,6 +3,7 @@ import {
   createMembershipSchema,
   createUserSchema,
   invitationTokenSchema,
+  isRecordOnlyOrganisation,
   linkIdentitySchema,
   type Membership,
   type User,
@@ -195,8 +196,20 @@ export class UserService {
         if ((await this.users.findUserById(tx, fields.userId)) === undefined) {
           throw referenceInvalid('user');
         }
-        if ((await this.organisations.findById(tx, fields.organisationId)) === undefined) {
+        // FOR SHARE: the organisation cannot become record-only before this membership commits.
+        const organisation = await this.organisations.findByIdLocked(
+          tx,
+          fields.organisationId,
+          'share',
+        );
+        if (organisation === undefined) {
           throw referenceInvalid('organisation');
+        }
+        if (isRecordOnlyOrganisation(organisation.partyTypes)) {
+          throw new TenancyRuleError(
+            TENANCY_RULES.recordOnlyParticipant,
+            'A record-only party has no users.',
+          );
         }
         return this.users.insertMembership(tx, context.tenantId, context.actorUserId, fields);
       });
