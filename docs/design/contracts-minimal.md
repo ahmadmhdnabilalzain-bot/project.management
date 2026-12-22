@@ -300,6 +300,23 @@ Fixture: the one tenant, one project and nine viewer participants of variations 
 
 P-CON-1 has no route, so nothing is reachable by a user before the policy is proven. Neither slice ships a temporary fallback: if the party-catalogue migration is missing, P-CON-1 does not start.
 
+## 10a. What P-CON-1 built differently
+
+Rulings of the leader and of RULINGS §14 replace parts of the text above. Where they differ, this
+section is current.
+
+- **Money readers.** Only the employer and the contractor of a contract read its value and its
+  delegation rows. No organisation of the consultant class does, the PMC and PQS included, so AC-CON-3
+  reads: the employer and the contractor read the value; every other participant reads zero rows. The
+  reader must be `active` or `suspended`, with a login. Opening the value to another role is a change
+  of `MONEY_SIDE_ROLES`, one migration and one test.
+- **Headers.** Every participant of the project reads a header; only its `active` employer edits it.
+- **Sub-subcontracts** are refused (`CONTRACT_SUB_SUBCONTRACT_UNSUPPORTED`): a subcontractor has no
+  login (L-061), so nobody could maintain one.
+- **Record-only organisations** may only be a contractor.
+- **Not in P-CON-1:** routes, services, audit and events (P-CON-2); the money guard on `reference`
+  and `title` (P-CON-2); the attendance narrowing (its own change).
+
 ## 11. Disagreements, requests and open questions
 
 ### 11.1 Where other documents disagree with this design
