@@ -5,13 +5,21 @@ chain `02.submittal_review`. This page is the plan of the slice; code follows it
 
 ## Tables (class GRT, written inside `withScope`)
 
-| Table                    | Record type and grant                                                             | Holds                                                                                                                                                                                                                                       |
-| ------------------------ | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `submittals`             | `submittal`, declared                                                             | Identity and current state: number (`ref`, null until first submit), kind (`mas`, `shop_drawing`), `discipline_code`, WBS and location node, subcontractor named on the record, handler, state, current revision number, engine instance id |
-| `submittal_revisions`    | `submittal_revision`, declared, so a draft revision is readable by its owner only | Title (EN, AR), specification section, country of origin (MAS), drawing reference (shop drawing), revision state, engine instance and cycle                                                                                                 |
-| `submittal_review_steps` | child of the revision: policy keyed on `submittal_revision_id`                    | Per step: key, organisation, state, code letter, due date, decided time                                                                                                                                                                     |
+| Table                    | Record type and grant                                                             | Holds                                                                                                                                                                                                                     |
+| ------------------------ | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `submittals`             | `submittal`, declared                                                             | What every holder may see at any time: number (`ref`, null until first submit), kind (`mas`, `shop_drawing`), owner, handler                                                                                              |
+| `submittal_revisions`    | `submittal_revision`, declared, so a draft revision is readable by its owner only | Everything a draft can change: state, titles, specification section, country of origin (MAS), drawing reference (shop drawing), discipline, work package, location, subcontractor, engine instance and cycle, row version |
+| `submittal_review_steps` | child of the revision (P-GRT2 `grt_declare_child_table`), not built yet           | Per step: key, organisation, state, code letter, due date, decided time                                                                                                                                                   |
 
-No money column and no price field. The `boq` kind and `pricing` arrive with their own slice.
+A company reads a submittal as the latest revision it holds: state, fields and `ETag` are that
+revision's, so a newer draft does not show to anyone else. No money column and no price field. The
+`boq` kind and `pricing` arrive with their own slice.
+
+The database keeps a revision with its submittal and owner, allows one draft per submittal, and
+freezes a revision's content once it leaves draft. A recall returns it to draft and clears the
+engine instance, cycle and time, so the next submit starts a new engine cycle. That no decision
+exists yet is checked by the engine, not by the database. Starting a new revision (not built) sets
+its row version above the previous one, so an old `ETag` never matches it.
 
 ## Routes (under `/v1/projects/{projectId}`)
 

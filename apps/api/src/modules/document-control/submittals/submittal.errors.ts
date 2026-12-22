@@ -7,7 +7,6 @@ export const SUBMITTAL_ERROR_REASONS = {
   notAllowed: 'SUBMITTAL_NOT_ALLOWED',
   stateInvalid: 'SUBMITTAL_STATE_INVALID',
   referenceInvalid: 'SUBMITTAL_REFERENCE_INVALID',
-  cursorInvalid: 'CURSOR_INVALID',
 } as const;
 export type SubmittalErrorReason =
   (typeof SUBMITTAL_ERROR_REASONS)[keyof typeof SUBMITTAL_ERROR_REASONS];
@@ -22,7 +21,6 @@ const PROBLEMS: Readonly<
     code: PROBLEM_CODES.referenceInvalid,
     status: 422,
   },
-  [SUBMITTAL_ERROR_REASONS.cursorInvalid]: { code: PROBLEM_CODES.validationFailed, status: 400 },
 };
 
 export class SubmittalError extends DomainError {

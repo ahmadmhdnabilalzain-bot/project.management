@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import type { PinoLogger } from 'nestjs-pino';
+import { z } from 'zod';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import { StaleVersionError } from '../../../platform/concurrency/index.js';
 import type { Database } from '../../../platform/database/database.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import { RequestValidationError } from '../../../platform/errors/request-validation.error.js';
 import type { Clock } from '../../../platform/events/clock.js';
 import type { RecordGrantService } from '../../../platform/grants/record-grant.service.js';
 import { checkCommand } from './domain/submittal-state.js';
@@ -17,7 +19,7 @@ import { decodeSubmittalCursor, encodeSubmittalCursor } from './submittal.cursor
 import { SUBMITTAL_ERROR_REASONS, SubmittalError } from './submittal.errors.js';
 import { toSubmittalResponse } from './submittal.mapper.js';
 import type { Submittal, SubmittalAccess, SubmittalCaller } from './submittal.model.js';
-import type { RecordFields, RevisionFields, SubmittalRepository } from './submittal.repository.js';
+import type { RevisionFields, SubmittalRepository } from './submittal.repository.js';
 
 /** The most database pages one register request reads while it skips rows the caller may not see. */
 const MAX_PAGES_PER_REQUEST = 5;
@@ -34,16 +36,22 @@ const pick = <T extends object>(source: T, keys: readonly (keyof T)[]) =>
     keys.filter((key) => source[key] !== undefined).map((key) => [key, source[key]]),
   );
 
-function split(input: Editable): { record: RecordFields; revision: RevisionFields } {
+function revisionFields(input: Editable): RevisionFields {
   const { subcontractorOrganisationId, ...rest } = input;
   return {
-    record: {
-      ...pick(rest, ['disciplineCode', 'wbsNodeId', 'locationNodeId']),
-      ...(subcontractorOrganisationId === undefined
-        ? {}
-        : { subcontractorOrgId: subcontractorOrganisationId }),
-    },
-    revision: pick(rest, ['titleEn', 'titleAr', 'specSection', 'countryOfOrigin', 'drawingRef']),
+    ...pick(rest, [
+      'titleEn',
+      'titleAr',
+      'specSection',
+      'countryOfOrigin',
+      'drawingRef',
+      'disciplineCode',
+      'wbsNodeId',
+      'locationNodeId',
+    ]),
+    ...(subcontractorOrganisationId === undefined
+      ? {}
+      : { subcontractorOrgId: subcontractorOrganisationId }),
   };
 }
 
@@ -54,6 +62,13 @@ const notAllowed = () =>
   new SubmittalError(
     SUBMITTAL_ERROR_REASONS.notAllowed,
     'You are not allowed to do this on this discipline or location.',
+  );
+
+const titleRequired = () =>
+  RequestValidationError.fromZod(
+    new z.ZodError([
+      { code: 'custom', path: ['titleEn'], message: 'A title in English or Arabic is required.' },
+    ]),
   );
 
 const badReference = (what: string) =>
@@ -82,11 +97,11 @@ export class SubmittalDraftService {
     input: CreateSubmittalRequest,
   ): Promise<Submittal> {
     const { kind, ...fields } = input;
-    const { record, revision } = split(fields);
-    const locationPath = await this.checkReferences(tx, projectId, record);
+    const revision = revisionFields(fields);
+    const locationPath = await this.checkReferences(tx, projectId, revision);
     const allowed = access.mayCreate({
       ownerOrgId: caller.orgId,
-      disciplineCode: record.disciplineCode ?? null,
+      disciplineCode: revision.disciplineCode ?? null,
       locationPath,
     });
     if (!allowed) throw notAllowed();
@@ -100,7 +115,6 @@ export class SubmittalDraftService {
       ownerOrgId: caller.orgId,
       userId: caller.userId,
       kind,
-      record,
       revision,
       createdAt: this.clock.now(),
     });
@@ -146,21 +160,26 @@ export class SubmittalDraftService {
     return this.inScope(caller, projectId, async (tx) => {
       const items: Submittal[] = [];
       for (let read = 0; read < MAX_PAGES_PER_REQUEST; read += 1) {
-        const rows = await this.repository.page(tx, projectId, {
-          limit: limit + 1,
+        const page = await this.repository.page(tx, projectId, {
+          limit,
           ...(kind === undefined ? {} : { kind }),
           ...(state === undefined ? {} : { state }),
           ...(after === undefined ? {} : { after }),
         });
-        for (const [index, row] of rows.entries()) {
+        for (const [index, row] of page.items.entries()) {
           if (access.mayView(row)) items.push(row);
           after = row;
-          const more = index < rows.length - 1;
           if (items.length === limit) {
+            const more = page.more || index < page.items.length - 1;
             return { items, nextCursor: more ? encodeSubmittalCursor(row) : null };
           }
         }
-        if (rows.length <= limit) return { items, nextCursor: null };
+        if (!page.more) return { items, nextCursor: null };
+      }
+      if (items.length === 0) {
+        // Conventions say an empty page has no cursor. A register that hits this often needs the
+        // discipline and location conditions in SQL.
+        this.logger.info({ projectId }, 'Submittal register page empty but not at its end');
       }
       return { items, nextCursor: after === undefined ? null : encodeSubmittalCursor(after) };
     });
@@ -191,23 +210,23 @@ export class SubmittalDraftService {
           'Only a draft can be changed. Start a new revision instead.',
         );
       }
-      const { record, revision } = split(input);
-      const locationPath = await this.checkReferences(tx, projectId, record);
+      const fields = revisionFields(input);
+      const merged = { ...before, ...fields };
+      if (!merged.titleEn && !merged.titleAr) throw titleRequired();
+      const locationPath = await this.checkReferences(tx, projectId, fields);
       // The edit may move the record to another discipline or zone: the caller needs rights there.
       const target = {
         ...before,
-        ...('disciplineCode' in record ? { disciplineCode: record.disciplineCode ?? null } : {}),
-        ...('locationNodeId' in record ? { locationPath } : {}),
+        ...('disciplineCode' in fields ? { disciplineCode: fields.disciplineCode ?? null } : {}),
+        ...('locationNodeId' in fields ? { locationPath } : {}),
       };
       if (!access.mayEdit(target)) throw notAllowed();
       const saved = await this.repository.update(tx, {
-        id,
         revisionId: before.revisionId,
         expectedRowVersion,
         userId: caller.userId,
         at: this.clock.now(),
-        record,
-        revision,
+        fields,
       });
       // Lost the race since the read above. The version in the error is for the log only.
       if (!saved) throw new StaleVersionError(expectedRowVersion, expectedRowVersion + 1);
@@ -243,14 +262,14 @@ export class SubmittalDraftService {
   private async checkReferences(
     tx: TenantTransaction,
     projectId: string,
-    record: RecordFields,
+    fields: RevisionFields,
   ): Promise<string | null> {
-    const { wbsNodeId, locationNodeId, subcontractorOrgId } = record;
+    const { wbsNodeId, locationNodeId, subcontractorOrgId } = fields;
     if (wbsNodeId && !(await this.repository.wbsNodeExists(tx, projectId, wbsNodeId))) {
       throw badReference('work package');
     }
     if (subcontractorOrgId) {
-      if (!(await this.repository.isActiveParty(tx, projectId, subcontractorOrgId))) {
+      if (!(await this.repository.isWorkingParty(tx, projectId, subcontractorOrgId))) {
         throw badReference('subcontractor');
       }
     }

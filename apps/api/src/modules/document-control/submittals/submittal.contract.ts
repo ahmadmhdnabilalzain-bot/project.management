@@ -129,7 +129,8 @@ export const listSubmittalsRoute = defineRoute({
   operationId: 'listSubmittals',
   method: 'get',
   path: COLLECTION,
-  summary: 'The submittal register: what the caller’s company holds, newest first.',
+  summary:
+    'The submittal register: what the caller’s company holds, newest first. A page hidden by discipline or location rights may be empty and still name a next cursor.',
   tags,
   responses: {
     200: { description: 'A page', schema: submittalListSchema },

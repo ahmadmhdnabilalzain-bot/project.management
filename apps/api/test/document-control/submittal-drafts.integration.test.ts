@@ -1,5 +1,6 @@
+import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { SubmittalDraftService } from '../../src/modules/document-control/submittals/submittal-draft.service.js';
 import { SubmittalCommands } from '../../src/modules/document-control/submittals/submittal.commands.js';
 import type { SubmittalAccess } from '../../src/modules/document-control/submittals/submittal.model.js';
@@ -102,7 +103,7 @@ describe('submittal drafts', () => {
   it('refuses a change to a record that is no longer a draft', async () => {
     const { body } = await create('Doors');
     await fixture.postgres.adminPool.query(
-      `update submittals set state = 'in_review' where id = $1`,
+      `update submittal_revisions set state = 'in_review' where submittal_id = $1`,
       [body.id],
     );
 
@@ -146,35 +147,129 @@ describe('submittal drafts', () => {
     expect(seen).toEqual(all.filter((id) => id !== hidden));
   });
 
-  it('shows a reviewer the last revision they were given, not a newer draft', async () => {
-    const { body } = await create('Stone');
+  /** Grants the consultant the submittal and, unless told otherwise, its first revision. */
+  async function shareWithConsultant(submittalId: string, withRevision = true): Promise<void> {
     await fixture.asParty(IDS.contractor, async (tx) => {
       const first = await tx.execute<{ id: string }>(
-        sql`select id from submittal_revisions where submittal_id = ${body.id}`,
+        sql`select id from submittal_revisions where submittal_id = ${submittalId} and revision_no = 1`,
       );
       for (const [type, id] of [
-        ['submittal', body.id],
-        ['submittal_revision', first.rows[0]?.id],
+        ['submittal', submittalId],
+        ...(withRevision ? [['submittal_revision', first.rows[0]?.id]] : []),
       ]) {
         await tx.execute(
           sql`select pm_grants.grant_record_access(${type}::text, ${id}::uuid, ${IDS.consultant}::uuid, 'reviewer')`,
         );
       }
     });
+  }
+
+  it('shows a reviewer the revision they were given, unmoved by a newer draft', async () => {
+    const { body } = await create('Stone');
+    await fixture.postgres.adminPool.query(
+      `update submittal_revisions set state = 'in_review' where submittal_id = $1`,
+      [body.id],
+    );
+    await shareWithConsultant(body.id);
+    const seenBy = (caller: SubmittalCaller) =>
+      drafts.get(caller, IDS.projectA1, everything, body.id);
+    const before = await seenBy(consultant);
+    const second = randomUUID();
     await fixture.asParty(IDS.contractor, async (tx) => {
-      const id = '12121212-1212-4121-8121-121212121212';
       await tx.execute(sql`
-        insert into submittal_revisions (id, tenant_id, project_id, owner_org_id, submittal_id, revision_no, title_en)
-        values (${id}, ${IDS.tenantA}, ${IDS.projectA1}, ${IDS.contractor}, ${body.id}, 2, 'Stone, revised')`);
+        insert into submittal_revisions (id, tenant_id, project_id, owner_org_id, submittal_id,
+          revision_no, title_en, discipline_code, row_version)
+        values (${second}, ${IDS.tenantA}, ${IDS.projectA1}, ${IDS.contractor}, ${body.id},
+          2, 'Stone, revised', 'MEP', 3)`);
       await tx.execute(
-        sql`select pm_grants.grant_record_access('submittal_revision', ${id}::uuid, ${IDS.contractor}::uuid, 'originator')`,
+        sql`select pm_grants.grant_record_access('submittal_revision', ${second}::uuid, ${IDS.contractor}::uuid, 'originator')`,
       );
     });
 
-    const seenBy = async (caller: SubmittalCaller) =>
-      drafts.get(caller, IDS.projectA1, everything, body.id);
+    expect(await seenBy(consultant)).toEqual(before);
+    expect(before).toMatchObject({ revisionNo: 1, state: 'in_review', disciplineCode: null });
+    expect(await seenBy(contractor)).toMatchObject({
+      revisionNo: 2,
+      state: 'draft',
+      titleEn: 'Stone, revised',
+      disciplineCode: 'MEP',
+    });
+    const inState = async (caller: SubmittalCaller, state: 'draft' | 'in_review') =>
+      (await drafts.list(caller, IDS.projectA1, everything, { limit: 50, state })).items.map(
+        (item) => item.id,
+      );
+    expect(await inState(consultant, 'in_review')).toContain(body.id);
+    expect(await inState(consultant, 'draft')).not.toContain(body.id);
+  });
 
-    expect(await seenBy(consultant)).toMatchObject({ revisionNo: 1, titleEn: 'Stone' });
-    expect(await seenBy(contractor)).toMatchObject({ revisionNo: 2, titleEn: 'Stone, revised' });
+  it('pages past records with no readable revision, in the middle and at the end', async () => {
+    const titles = ['Readable-1', 'Hidden-1', 'Readable-2', 'Hidden-2'];
+    const ids: string[] = [];
+    for (const title of titles) ids.push((await create(title)).body.id);
+    for (const [index, id] of ids.entries()) {
+      await shareWithConsultant(id, titles[index]?.startsWith('Readable'));
+    }
+
+    const seen: string[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await list(consultant, 1, cursor);
+      expect(page.items).toHaveLength(1);
+      seen.push(...page.items.map((item) => item.id));
+      cursor = page.nextCursor ?? undefined;
+    } while (cursor !== undefined);
+
+    expect(seen).toEqual(expect.arrayContaining([ids[0], ids[2]]));
+    expect(seen).not.toContain(ids[1]);
+    expect(seen).not.toContain(ids[3]);
+  });
+
+  it('refuses to clear the last title', async () => {
+    const { body } = await create('OnlyTitle');
+
+    await expect(
+      drafts.update(contractor, IDS.projectA1, everything, body.id, 1, { titleEn: null }),
+    ).rejects.toMatchObject({ status: 400 });
+    await expect(
+      drafts.update(contractor, IDS.projectA1, everything, body.id, 1, {
+        titleEn: null,
+        titleAr: 'عنوان',
+      }),
+    ).resolves.toMatchObject({ titleEn: null, titleAr: 'عنوان' });
+  });
+
+  it('names a subcontractor or contractor as doing the work, never the client or consultant', async () => {
+    const withWorker = (org: string) =>
+      commands.create({
+        caller: contractor,
+        projectId: IDS.projectA1,
+        access: everything,
+        keyHeader: `"worker-${org}"`,
+        body: { kind: 'mas', titleEn: 'Worker', subcontractorOrganisationId: org },
+      });
+
+    for (const org of [IDS.client, IDS.consultant]) {
+      await expect(withWorker(org)).rejects.toMatchObject({ code: 'REFERENCE_INVALID' });
+    }
+    await expect(withWorker(IDS.subcontractor)).resolves.toMatchObject({ status: 201 });
+  });
+
+  it('logs a page the policy left empty before the end of the register', async () => {
+    const info = vi.spyOn(silent, 'info');
+    const nothing = { ...everything, mayView: () => false };
+    // More records than one request reads: five database pages of one.
+    for (const title of ['Deep-1', 'Deep-2', 'Deep-3', 'Deep-4', 'Deep-5', 'Deep-6']) {
+      await create(title);
+    }
+
+    const page = await list(contractor, 1, undefined, nothing);
+
+    expect(page).toMatchObject({ items: [] });
+    expect(page.nextCursor).not.toBeNull();
+    expect(info).toHaveBeenCalledWith(
+      { projectId: IDS.projectA1 },
+      'Submittal register page empty but not at its end',
+    );
+    info.mockRestore();
   });
 });

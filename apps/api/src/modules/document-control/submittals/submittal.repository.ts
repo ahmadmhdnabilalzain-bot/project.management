@@ -1,3 +1,4 @@
+import type { PartyClass } from '@pm/contracts';
 import { and, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import {
   locationNodes,
@@ -12,21 +13,20 @@ import type { SubmittalState } from './domain/submittal-state.js';
 import type { SubmittalPosition } from './submittal.cursor.js';
 import type { Submittal } from './submittal.model.js';
 
-/** The fields of a submittal that stay with the record across revisions. */
-export interface RecordFields {
-  readonly disciplineCode?: string | null;
-  readonly wbsNodeId?: string | null;
-  readonly locationNodeId?: string | null;
-  readonly subcontractorOrgId?: string | null;
-}
+/** Who can be named as doing the work of a submittal (party catalogue classes). */
+const WORKING_CLASSES: readonly PartyClass[] = ['contractor', 'subcontractor', 'supplier'];
 
-/** The fields each revision carries. */
+/** The editable fields of a revision; a new revision starts from the one before. */
 export interface RevisionFields {
   readonly titleEn?: string | null;
   readonly titleAr?: string | null;
   readonly specSection?: string | null;
   readonly countryOfOrigin?: string | null;
   readonly drawingRef?: string | null;
+  readonly disciplineCode?: string | null;
+  readonly wbsNodeId?: string | null;
+  readonly locationNodeId?: string | null;
+  readonly subcontractorOrgId?: string | null;
 }
 
 export interface NewSubmittal {
@@ -37,7 +37,6 @@ export interface NewSubmittal {
   readonly ownerOrgId: string;
   readonly userId: string;
   readonly kind: SubmittalKind;
-  readonly record: RecordFields;
   readonly revision: RevisionFields;
   /** Set by the application, to the millisecond, so the keyset cursor is exact. */
   readonly createdAt: Date;
@@ -48,6 +47,12 @@ export interface RegisterFilter {
   readonly state?: SubmittalState;
   readonly after?: SubmittalPosition;
   readonly limit: number;
+}
+
+export interface RegisterPage {
+  readonly items: readonly Submittal[];
+  /** Whether the register holds more rows after these. */
+  readonly more: boolean;
 }
 
 /**
@@ -79,22 +84,6 @@ export class SubmittalRepository {
     return rows.length > 0;
   }
 
-  /** True when the organisation is an active party of the project. */
-  async isActiveParty(tx: TenantTransaction, projectId: string, orgId: string): Promise<boolean> {
-    const rows = await tx
-      .select({ id: participants.id })
-      .from(participants)
-      .where(
-        and(
-          eq(participants.projectId, projectId),
-          eq(participants.organisationId, orgId),
-          eq(participants.status, 'active'),
-          isNull(participants.deletedAt),
-        ),
-      );
-    return rows.length > 0;
-  }
-
   /**
    * Inserts the record and its first revision. No `RETURNING`: a row is hidden even from its
    * inserter until the originator grant exists, which the caller adds in the same transaction.
@@ -111,7 +100,6 @@ export class SubmittalRepository {
     };
     await tx.insert(submittals).values({
       ...stamp,
-      ...input.record,
       id: input.id,
       kind: input.kind,
       handlerUserId: input.userId,
@@ -125,47 +113,36 @@ export class SubmittalRepository {
     });
   }
 
-  /**
-   * Applies an edit if the record is still at `expectedRowVersion`. The record row is written even
-   * when only revision fields change, so one version guards both.
-   */
+  /** Applies an edit if the revision is still at `expectedRowVersion` and still a draft. */
   async update(
     tx: TenantTransaction,
     change: {
-      readonly id: string;
       readonly revisionId: string;
       readonly expectedRowVersion: number;
       readonly userId: string;
       readonly at: Date;
-      readonly record: RecordFields;
-      readonly revision: RevisionFields;
+      readonly fields: RevisionFields;
     },
   ): Promise<boolean> {
-    const touched = { updatedBy: change.userId, updatedAt: change.at };
     const updated = await tx
-      .update(submittals)
-      .set({ ...change.record, ...touched })
+      .update(submittalRevisions)
+      .set({ ...change.fields, updatedBy: change.userId, updatedAt: change.at })
       .where(
-        and(eq(submittals.id, change.id), eq(submittals.rowVersion, change.expectedRowVersion)),
+        and(
+          eq(submittalRevisions.id, change.revisionId),
+          eq(submittalRevisions.rowVersion, change.expectedRowVersion),
+          eq(submittalRevisions.state, 'draft'),
+        ),
       )
-      .returning({ id: submittals.id });
-    if (updated.length === 0) return false;
-    if (Object.keys(change.revision).length > 0) {
-      await tx
-        .update(submittalRevisions)
-        .set({ ...change.revision, ...touched })
-        .where(eq(submittalRevisions.id, change.revisionId));
-    }
-    return true;
+      .returning({ id: submittalRevisions.id });
+    return updated.length > 0;
   }
 
   async find(tx: TenantTransaction, projectId: string, id: string): Promise<Submittal | null> {
-    const [record] = await this.records(tx, [
+    const [submittal] = await this.read(tx, [
       eq(submittals.projectId, projectId),
       eq(submittals.id, id),
     ]);
-    if (record === undefined) return null;
-    const [submittal] = await this.withRevisions(tx, [record]);
     return submittal ?? null;
   }
 
@@ -174,86 +151,105 @@ export class SubmittalRepository {
     tx: TenantTransaction,
     projectId: string,
     filter: RegisterFilter,
-  ): Promise<Submittal[]> {
+  ): Promise<RegisterPage> {
     const { kind, state, after, limit } = filter;
-    const records = await this.records(
+    const rows = await this.read(
       tx,
       [
         eq(submittals.projectId, projectId),
         ...(kind === undefined ? [] : [eq(submittals.kind, kind)]),
-        ...(state === undefined ? [] : [eq(submittals.state, state)]),
         ...(after === undefined
           ? []
           : [
               sql`(${submittals.createdAt}, ${submittals.id}) < (${after.createdAt.toISOString()}::timestamptz, ${after.id}::uuid)`,
             ]),
       ],
-      limit,
+      { state, limit: limit + 1 },
     );
-    return this.withRevisions(tx, records);
+    return { items: rows.slice(0, limit), more: rows.length > limit };
   }
 
-  private records(tx: TenantTransaction, conditions: Parameters<typeof and>, limit = 1) {
-    return tx
-      .select({ submittal: submittals, locationPath: locationNodes.path })
-      .from(submittals)
-      .leftJoin(locationNodes, eq(locationNodes.id, submittals.locationNodeId))
-      .where(and(isNull(submittals.deletedAt), ...conditions))
-      .orderBy(desc(submittals.createdAt), desc(submittals.id))
-      .limit(limit);
-  }
-
-  /** Adds to each record the latest revision row security lets this company read. */
-  private async withRevisions(
+  /**
+   * Submittals, each with the latest revision row security lets this company read. A submittal with
+   * none is left out by the join, so it never shortens a page; the state filter is on what the
+   * company reads, not on a newer draft it cannot see.
+   */
+  private async read(
     tx: TenantTransaction,
-    records: Awaited<ReturnType<SubmittalRepository['records']>>,
+    conditions: Parameters<typeof and>,
+    { state, limit = 1 }: { state?: SubmittalState | undefined; limit?: number } = {},
   ): Promise<Submittal[]> {
-    if (records.length === 0) return [];
-    const revisions = await tx
+    const latest = tx
       .selectDistinctOn([submittalRevisions.submittalId])
       .from(submittalRevisions)
+      .where(ne(submittalRevisions.state, 'discarded'))
+      .orderBy(submittalRevisions.submittalId, desc(submittalRevisions.revisionNo))
+      .as('latest');
+    const rows = await tx
+      .select({
+        record: submittals,
+        revision: {
+          id: latest.id,
+          revisionNo: latest.revisionNo,
+          state: latest.state,
+          titleEn: latest.titleEn,
+          titleAr: latest.titleAr,
+          specSection: latest.specSection,
+          countryOfOrigin: latest.countryOfOrigin,
+          drawingRef: latest.drawingRef,
+          disciplineCode: latest.disciplineCode,
+          wbsNodeId: latest.wbsNodeId,
+          locationNodeId: latest.locationNodeId,
+          subcontractorOrgId: latest.subcontractorOrgId,
+          rowVersion: latest.rowVersion,
+          updatedAt: latest.updatedAt,
+        },
+        locationPath: locationNodes.path,
+      })
+      .from(submittals)
+      .innerJoin(latest, eq(latest.submittalId, submittals.id))
+      .leftJoin(locationNodes, eq(locationNodes.id, latest.locationNodeId))
       .where(
         and(
-          inArray(
-            submittalRevisions.submittalId,
-            records.map((record) => record.submittal.id),
-          ),
-          ne(submittalRevisions.status, 'discarded'),
+          isNull(submittals.deletedAt),
+          ...(state === undefined ? [] : [eq(latest.state, state)]),
+          ...conditions,
         ),
       )
-      .orderBy(submittalRevisions.submittalId, desc(submittalRevisions.revisionNo));
-    const latest = new Map(revisions.map((revision) => [revision.submittalId, revision]));
-    return records.flatMap(({ submittal, locationPath }) => {
-      const revision = latest.get(submittal.id);
-      // A record whose every revision is another company's draft has nothing to show.
-      if (revision === undefined) return [];
-      return [
-        {
-          id: submittal.id,
-          projectId: submittal.projectId,
-          ref: submittal.ref,
-          kind: submittal.kind as SubmittalKind,
-          state: submittal.state as SubmittalState,
-          revisionId: revision.id,
-          revisionNo: revision.revisionNo,
-          titleEn: revision.titleEn,
-          titleAr: revision.titleAr,
-          specSection: revision.specSection,
-          countryOfOrigin: revision.countryOfOrigin,
-          drawingRef: revision.drawingRef,
-          disciplineCode: submittal.disciplineCode,
-          wbsNodeId: submittal.wbsNodeId,
-          locationNodeId: submittal.locationNodeId,
-          locationPath,
-          subcontractorOrgId: submittal.subcontractorOrgId,
-          ownerOrgId: submittal.ownerOrgId,
-          handlerUserId: submittal.handlerUserId,
-          createdBy: submittal.createdBy,
-          rowVersion: submittal.rowVersion,
-          createdAt: submittal.createdAt,
-          updatedAt: submittal.updatedAt,
-        },
-      ];
-    });
+      .orderBy(desc(submittals.createdAt), desc(submittals.id))
+      .limit(limit);
+    return rows.map(
+      ({ record, revision: { id: revisionId, state: stored, ...revision }, locationPath }) => ({
+        ...revision,
+        id: record.id,
+        projectId: record.projectId,
+        ref: record.ref,
+        kind: record.kind as SubmittalKind,
+        state: stored as SubmittalState,
+        revisionId,
+        locationPath,
+        ownerOrgId: record.ownerOrgId,
+        handlerUserId: record.handlerUserId,
+        createdBy: record.createdBy,
+        createdAt: record.createdAt,
+      }),
+    );
+  }
+
+  /** True when the organisation is an active party of a class that can do work on the project. */
+  async isWorkingParty(tx: TenantTransaction, projectId: string, orgId: string): Promise<boolean> {
+    const rows = await tx
+      .select({ id: participants.id })
+      .from(participants)
+      .where(
+        and(
+          eq(participants.projectId, projectId),
+          eq(participants.organisationId, orgId),
+          eq(participants.status, 'active'),
+          isNull(participants.deletedAt),
+          inArray(participants.partyClass, [...WORKING_CLASSES]),
+        ),
+      );
+    return rows.length > 0;
   }
 }

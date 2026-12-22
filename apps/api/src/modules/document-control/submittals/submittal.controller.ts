@@ -46,6 +46,14 @@ function principalOf(request: FastifyRequest): RequestPrincipal {
   return principal;
 }
 
+/** `Link: rel="next"` (conventions 2.2), keeping the filters of this request. */
+function nextLink(projectId: string, query: ListSubmittalsQuery, cursor: string): string {
+  const params = new URLSearchParams(
+    Object.entries({ ...query, cursor }).map(([key, value]) => [key, String(value)]),
+  );
+  return `</api/v1/projects/${projectId}/submittals?${params.toString()}>; rel="next"`;
+}
+
 function contextOf(request: FastifyRequest, projectId: string) {
   const principal = principalOf(request);
   const caller: SubmittalCaller = {
@@ -86,11 +94,15 @@ export class SubmittalController {
   @RequirePermission('submittal:view', submittalRouteResource('submittal:view'))
   async list(
     @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
     @Param('projectId', projectPipe) projectId: string,
     @Query(new ZodValidationPipe(listSubmittalsQuerySchema)) query: ListSubmittalsQuery,
   ): Promise<SubmittalListResponse> {
     const { caller, access } = contextOf(request, projectId);
     const page = await this.drafts.list(caller, projectId, access, query);
+    if (page.nextCursor !== null) {
+      reply.header('link', nextLink(projectId, query, page.nextCursor));
+    }
     return {
       data: page.items.map(toSubmittalResponse),
       page: { limit: query.limit, nextCursor: page.nextCursor },

@@ -128,10 +128,114 @@ describe('submittal tables', () => {
     expect(await refusedBy(remove)).toContain('permission denied');
   });
 
+  const change = (org: string, set: ReturnType<typeof sql>, id: string) =>
+    refusedBy(
+      fixture.asParty(org, (tx) =>
+        tx.execute(sql`update submittal_revisions set ${set} where id = ${id}`),
+      ),
+    );
+  const insertRevision = (org: string, submittal: string, revisionNo: number) =>
+    refusedBy(
+      fixture.asParty(org, async (tx) => {
+        const id = newId();
+        await tx.execute(sql`
+          insert into submittal_revisions (id, tenant_id, project_id, owner_org_id, submittal_id, revision_no, title_en)
+          values (${id}, ${IDS.tenantA}, ${IDS.projectA1}, ${org}, ${submittal}, ${revisionNo}, 'Mine')`);
+        await tx.execute(
+          sql`select pm_grants.grant_record_access('submittal_revision', ${id}::uuid, ${org}::uuid, 'originator')`,
+        );
+      }),
+    );
+  const submit = () =>
+    sql`state = 'submitted', submitted_at = now(), workflow_instance_id = ${newId()}, workflow_cycle = 1`;
+
+  it('refuses a revision filed under another company’s submittal', async () => {
+    const { submittal } = await createSubmittal();
+    await grant(IDS.contractor, 'submittal', submittal, IDS.consultant, 'reviewer');
+    await fixture.postgres.adminPool.query(
+      `update submittal_revisions set state = 'returned' where submittal_id = $1`,
+      [submittal],
+    );
+
+    expect(await insertRevision(IDS.consultant, submittal, 2)).toContain(
+      'submittal_revisions_owner_submittal_fk',
+    );
+  });
+
+  it('allows one draft of a submittal at a time', async () => {
+    const { submittal } = await createSubmittal();
+
+    expect(await insertRevision(IDS.contractor, submittal, 2)).toContain(
+      'submittal_revisions_one_draft_uq',
+    );
+  });
+
+  it('keeps a revision with its submittal, owner and number, and a numbered record with its owner', async () => {
+    const { submittal, revision } = await createSubmittal();
+    const other = await createSubmittal();
+
+    for (const set of [
+      sql`revision_no = 7`,
+      sql`submittal_id = ${other.submittal}`,
+      sql`owner_org_id = ${IDS.consultant}`,
+    ]) {
+      expect(await change(IDS.contractor, set, revision)).toContain('stays with its submittal');
+    }
+    await fixture.asParty(IDS.contractor, (tx) =>
+      tx.execute(sql`update submittals set ref = 'SUB-AAA1-0100' where id = ${submittal}`),
+    );
+    for (const set of [sql`kind = 'shop_drawing'`, sql`owner_org_id = ${IDS.consultant}`]) {
+      const update = fixture.asParty(IDS.contractor, (tx) =>
+        tx.execute(sql`update submittals set ${set} where id = ${submittal}`),
+      );
+      expect(await refusedBy(update)).toContain('owner and kind');
+    }
+  });
+
+  it('freezes the content of a submitted revision', async () => {
+    const { revision } = await createSubmittal();
+    expect(await change(IDS.contractor, submit(), revision)).toBe('not refused');
+
+    for (const set of [
+      sql`title_en = 'Other'`,
+      sql`title_ar = 'آخر'`,
+      sql`spec_section = '09'`,
+      sql`country_of_origin = 'AE'`,
+      sql`drawing_ref = 'D-1'`,
+      sql`discipline_code = 'ARC'`,
+      sql`subcontractor_org_id = ${IDS.contractor}`,
+    ]) {
+      expect(await change(IDS.contractor, set, revision)).toContain('content of a submitted');
+    }
+    for (const set of [
+      sql`submitted_at = now() + interval '1 day'`,
+      sql`workflow_cycle = 2`,
+      sql`workflow_instance_id = ${newId()}`,
+    ]) {
+      expect(await change(IDS.contractor, set, revision)).toContain('submission of a revision');
+    }
+    expect(await change(IDS.contractor, sql`state = 'in_review'`, revision)).toBe('not refused');
+  });
+
+  it('returns to draft by recall only, clearing the submission', async () => {
+    const { revision } = await createSubmittal();
+    await change(IDS.contractor, submit(), revision);
+
+    expect(await change(IDS.contractor, sql`state = 'draft'`, revision)).toContain(
+      'a recall clears',
+    );
+    const recall = sql`state = 'draft', submitted_at = null, workflow_instance_id = null, workflow_cycle = null`;
+    expect(await change(IDS.contractor, recall, revision)).toBe('not refused');
+
+    await change(IDS.contractor, submit(), revision);
+    await change(IDS.contractor, sql`state = 'returned'`, revision);
+    expect(await change(IDS.contractor, recall, revision)).toContain('only a recall');
+  });
+
   it('counts each change on the row version', async () => {
     const { submittal } = await createSubmittal();
     await fixture.asParty(IDS.contractor, (tx) =>
-      tx.execute(sql`update submittals set discipline_code = 'ARC' where id = ${submittal}`),
+      tx.execute(sql`update submittals set handler_user_id = ${HANDLER} where id = ${submittal}`),
     );
     const row = await fixture.postgres.adminPool.query<{ row_version: number }>(
       'select row_version from submittals where id = $1',
