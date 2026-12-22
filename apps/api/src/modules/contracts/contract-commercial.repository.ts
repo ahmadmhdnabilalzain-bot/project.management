@@ -61,6 +61,13 @@ async function assertValueWriter(tx: TenantTransaction, contractId: string): Pro
   if (!held.has(MONEY_WRITER_ROLE)) {
     throw contractForbidden();
   }
+  // The policy refuses a suspended employer too; asking first tells them apart from a stale version.
+  const active = await tx.execute(
+    sql`select 1 from participants where id = ${currentParticipant} and status = 'active'`,
+  );
+  if (active.rows.length === 0) {
+    throw contractForbidden();
+  }
 }
 
 /**

@@ -6,6 +6,30 @@ import type { RlsPolicyAllowlist } from './rls-fitness.js';
  * Adding an entry is a security decision.
  */
 export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
+  'public.record_party_grant.grant_definer_select': {
+    roles: ['pm_grant_definer'],
+    command: 'SELECT',
+    reason:
+      'Leader ruling section 3: the NOLOGIN definer role pm_grant_definer reads the grant store inside grant_record_access and revoke_record_access; the policy is tenant and project only and the role has no other table access.',
+  },
+  'public.record_party_grant.grant_definer_insert': {
+    roles: ['pm_grant_definer'],
+    command: 'INSERT',
+    reason:
+      'Leader ruling section 3: grant_record_access writes grants as pm_grant_definer; WITH CHECK is tenant and project only, so the function cannot write into another tenant or project.',
+  },
+  'public.record_party_grant.grant_definer_delete': {
+    roles: ['pm_grant_definer'],
+    command: 'DELETE',
+    reason:
+      'Leader ruling section 3: revoke_record_access removes grants as pm_grant_definer; USING is tenant and project only.',
+  },
+  'public.participants.grant_definer_select': {
+    roles: ['pm_grant_definer'],
+    command: 'SELECT',
+    reason:
+      'Leader ruling section 3: grant_record_access and revoke_record_access check the participation of the caller and of the grantee. SELECT on six columns, tenant and project only.',
+  },
   'public.outbox_event.relay_select': {
     roles: ['pm_relay'],
     command: 'SELECT',
@@ -88,55 +112,61 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     roles: ['pm_contract_definer'],
     command: 'ALL',
     reason:
-      'RULINGS §3 and §6: the NOLOGIN owner of the contract party functions reaches only the transaction tenant and project. Mutation-tested in contracts-rls.integration.test.ts.',
+      'RULINGS §3 and §6: the NOLOGIN owner of the contract party functions reaches only the transaction tenant and project. Mutation-tested in contracts-money.integration.test.ts.',
   },
   'public.contract_party.definer_scope': {
     roles: ['pm_contract_definer'],
     command: 'ALL',
     reason:
-      'RULINGS §3 and §6: the NOLOGIN owner of the contract party functions reaches only the transaction tenant and project. Mutation-tested in contracts-rls.integration.test.ts.',
+      'RULINGS §3 and §6: the NOLOGIN owner of the contract party functions reaches only the transaction tenant and project. Mutation-tested in contracts-money.integration.test.ts.',
   },
   'public.contract_party_authority.definer_scope': {
     roles: ['pm_contract_definer'],
     command: 'ALL',
     reason:
-      'RULINGS §3 and §6: the NOLOGIN owner of the contract party functions reaches only the transaction tenant and project. Mutation-tested in contracts-rls.integration.test.ts.',
+      'RULINGS §3 and §6: the NOLOGIN owner of the contract party functions reaches only the transaction tenant and project. Mutation-tested in contracts-money.integration.test.ts.',
   },
   'public.contract_party_authority.con_contract_party': {
     roles: ['pm_app'],
     command: 'ALL',
     reason:
-      'ADR-0005 Amendment 4, class CON: RESTRICTIVE, ANDs with tenant_project_scope; only participants on the contract. No OR. Mutation-tested in contracts-rls.integration.test.ts.',
+      'ADR-0005 Amendment 4, class CON: RESTRICTIVE, ANDs with tenant_project_scope; only participants on the contract. No OR. Mutation-tested in contracts-money.integration.test.ts.',
   },
   'public.contract_party_authority.con_money_side': {
     roles: ['pm_app'],
     command: 'ALL',
     reason:
-      'RULINGS §14 (L-062), RESTRICTIVE: money is read by the employer and the contractor of that contract only. Mutation-tested in contracts-rls.integration.test.ts.',
+      'RULINGS §14 (L-062), RESTRICTIVE: money is read by the employer and the contractor of that contract only. Mutation-tested in contracts-money.integration.test.ts.',
   },
   'public.contract_commercial.con_contract_party': {
     roles: ['pm_app'],
     command: 'ALL',
     reason:
-      'ADR-0005 Amendment 4, class CON: RESTRICTIVE, ANDs with tenant_project_scope; only participants on the contract. No OR. Mutation-tested in contracts-rls.integration.test.ts.',
+      'ADR-0005 Amendment 4, class CON: RESTRICTIVE, ANDs with tenant_project_scope; only participants on the contract. No OR. Mutation-tested in contracts-money.integration.test.ts.',
   },
   'public.contract_commercial.con_money_side': {
     roles: ['pm_app'],
     command: 'ALL',
     reason:
-      'RULINGS §14 (L-062), RESTRICTIVE: money is read by the employer and the contractor of that contract only. Mutation-tested in contracts-rls.integration.test.ts.',
+      'RULINGS §14 (L-062), RESTRICTIVE: money is read by the employer and the contractor of that contract only. Mutation-tested in contracts-money.integration.test.ts.',
+  },
+  'public.contract.con_employer_update': {
+    roles: ['pm_app'],
+    command: 'UPDATE',
+    reason:
+      'RESTRICTIVE: only the employer, while active, edits a contract header. Mutation-tested in contracts-money.integration.test.ts.',
   },
   'public.contract_commercial.con_employer_insert': {
     roles: ['pm_app'],
     command: 'INSERT',
     reason:
-      'RESTRICTIVE: only the employer, while active, records or changes a contract value. Mutation-tested in contracts-rls.integration.test.ts.',
+      'RESTRICTIVE: only the employer, while active, records or changes a contract value. Mutation-tested in contracts-money.integration.test.ts.',
   },
   'public.contract_commercial.con_employer_update': {
     roles: ['pm_app'],
     command: 'UPDATE',
     reason:
-      'RESTRICTIVE: only the employer, while active, records or changes a contract value. Mutation-tested in contracts-rls.integration.test.ts.',
+      'RESTRICTIVE: only the employer, while active, records or changes a contract value. Mutation-tested in contracts-money.integration.test.ts.',
   },
   'public.contract_party.definer_read': {
     roles: ['pm_workflow_definer'],

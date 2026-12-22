@@ -236,7 +236,7 @@ describe('what the runtime role cannot do directly', () => {
     const run = asApp();
     await expect(
       run(
-        sql`insert into record_party_grant (tenant_id, project_id, record_type, record_id, party_org_id) values (${IDS.tenantA}, ${IDS.projectA1}, 'submittal', ${randomUUID()}, ${IDS.orgClient})`,
+        sql`insert into record_party_grant (tenant_id, project_id, record_type, record_id, org_id, grant_role, granted_by_org_id) values (${IDS.tenantA}, ${IDS.projectA1}, 'submittal', ${randomUUID()}, ${IDS.orgClient}, 'originator', ${IDS.orgClient})`,
       ),
     ).rejects.toHaveProperty('cause.message', expect.stringMatching(DENIED));
     await expect(

@@ -17,7 +17,10 @@ export const PROBLEM_CODES = {
   projectCodeMissing: 'PROJECT_CODE_MISSING',
   /** 422: the same person may not take both parts of a maker-checker pair (device enrol and approve). */
   segregationOfDuties: 'SEGREGATION_OF_DUTIES',
-  /** 422: a record-only party (authority, master developer, FM operator, or any party set record-only) has no users, so nobody can be seated for it (spec 01 R-62). */
+  /**
+   * 422: a record-only party (spec 01 R-62, L-061: a subcontractor, supplier, authority or any party set
+   * record-only) has no users, so nobody can be seated for it and no record can be shared with it.
+   */
   recordOnlyParticipant: 'RECORD_ONLY_PARTICIPANT',
   /** 422: a `clientId` was repeated with a different body (docs/api/conventions.md §4.5). */
   clientIdReused: 'CLIENT_ID_REUSED',
@@ -40,6 +43,10 @@ export const PROBLEM_CODES = {
   uploadContentMismatch: 'UPLOAD_CONTENT_MISMATCH',
   /** 422: a concurrent request changed the attachment first; re-read it and retry. */
   attachmentStateChanged: 'ATTACHMENT_STATE_CHANGED',
+  /** 422: the grantee already holds another role on the record; revoke it before granting a different one (`record_party_grant`). */
+  grantRoleConflict: 'GRANT_ROLE_CONFLICT',
+  /** 422: a record always keeps at least one originator, so the last one cannot be revoked (`record_party_grant`). */
+  lastOriginator: 'LAST_ORIGINATOR',
   /** 422: a free-text field of a WSH, GRT or TND record carries an amount or a price (conventions section 7.8). `params.field` names the field. */
   moneyInText: 'MONEY_IN_TEXT',
   /** 429: too many requests; `Retry-After` is set. */

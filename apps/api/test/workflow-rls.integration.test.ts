@@ -179,13 +179,45 @@ describe('GRT: visible to organisations holding a grant on the record', () => {
 
   it('loses sight the moment the grant is withdrawn', async () => {
     await postgres.adminPool.query(
-      `delete from record_party_grant where record_id = $1 and party_org_id = $2`,
+      `delete from record_party_grant where record_id = $1 and org_id = $2`,
       [record.grt, IDS.orgConsultant],
     );
     try {
       expect(await instanceIdsSeenBy(actor.reviewer)).not.toContain(instance.grt);
     } finally {
       await grant(postgres, 'submittal', record.grt, IDS.orgConsultant);
+    }
+  });
+
+  it('hides the instance, its steps, decisions and grants from an organisation removed from the project', async () => {
+    const tables = [
+      'grt_workflow_instance',
+      'grt_workflow_step',
+      'grt_workflow_decision',
+      'record_party_grant',
+    ];
+    const seen = () =>
+      Promise.all(
+        tables.map(async (table) => {
+          const result = await harness.database.withScope(scopeFor(actor.reviewer), (tx) =>
+            tx.execute(sql`select 1 from ${sql.identifier(table)}`),
+          );
+          return result.rows.length;
+        }),
+      );
+    const setStatus = (status: string) =>
+      postgres.adminPool.query(`update participants set status = $1 where organisation_id = $2`, [
+        status,
+        IDS.orgConsultant,
+      ]);
+    for (const count of await seen()) {
+      expect(count).toBeGreaterThan(0);
+    }
+    await setStatus('removed');
+    try {
+      expect(await seen()).toEqual([0, 0, 0, 0]);
+    } finally {
+      await setStatus('active');
     }
   });
 

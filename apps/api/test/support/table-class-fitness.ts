@@ -11,6 +11,12 @@ import { GLOBAL_ROLE_BOUND_TABLES, RLS_ALLOWLIST } from './rls-fitness.js';
 import { NON_APPLICATION_SCHEMAS, unclassifiedViolations } from './table-class-unclassified.js';
 import { RLS_POLICY_ALLOWLIST } from './rls-policy-allowlist.js';
 import type { RlsPolicyAllowlist } from './rls-fitness.js';
+import {
+  GRT_DECLARATIONS_SQL,
+  type GrtDeclarationRow,
+  grtViolations,
+  isGrtDefinerPolicy,
+} from './grt-class-fitness.js';
 
 /**
  * Fitness rules for the table classes of ADR-0005 Amendments 2 and 4 and leader rulings R9 and
@@ -27,6 +33,14 @@ import type { RlsPolicyAllowlist } from './rls-fitness.js';
  * - **Registered tables exist**, with the columns their class needs: WSH, GRT, PRV and CON have
  *   `tenant_id` and `project_id`; PRV adds `owner_org_id`; CON adds `contract_id NOT NULL` (R9).
  *
+ * - **GRT tables are declared and their class policy is real** (`grt_record_grant`, ruling section 2):
+ *   a registered GRT table has the deferred `grt_originator_required` trigger that
+ *   `grt_declare_table` installs (it registers the record type and fails a commit without an
+ *   originator grant) and the `grt_definer_scope` SELECT policy TO pm_grant_definer. Its restrictive
+ *   USING must read `record_party_grant` for this table's record type, the caller's
+ *   `app.party_org_id`, the tenant and the project; a predicate such as `true` is refused. A table
+ *   that carries the trigger but is not registered as GRT is refused too.
+ *
  * Each table has one class by construction: the registry is a map keyed by table name.
  */
 export type TableClassRule =
@@ -38,6 +52,9 @@ export type TableClassRule =
   | 'class-scope-policy-invalid'
   | 'class-extra-permissive-policy'
   | 'class-restrictive-policy-missing'
+  | 'class-restrictive-policy-trivial'
+  | 'grt-table-not-declared'
+  | 'grt-declaration-unregistered'
   | 'table-unclassified'
   | 'pending-entry-stale'
   | ConClassRule;
@@ -202,6 +219,8 @@ export async function findTableClassViolations(
     [registered],
   );
   const existingTables = new Set(existing.rows.map((row) => row.qualified_name));
+  const declarations = await pool.query<GrtDeclarationRow>(GRT_DECLARATIONS_SQL, [schemaFilter]);
+  const declared = new Map(declarations.rows.map((row) => [row.qualified_name, row]));
 
   const violations: TableClassViolation[] = [];
   for (const policy of policies.rows) {
@@ -220,6 +239,16 @@ export async function findTableClassViolations(
         table: policy.qualified_name,
         rule: 'restrictive-policy-role',
         detail: `RESTRICTIVE policy "${policy.policyname}" must be explicitly TO ${RUNTIME_ROLE} (roles: ${policy.roles.join(', ')})`,
+      });
+    }
+  }
+
+  for (const row of declarations.rows) {
+    if (tableClasses[row.qualified_name] !== 'GRT') {
+      violations.push({
+        table: row.qualified_name,
+        rule: 'grt-declaration-unregistered',
+        detail: 'carries the grt_originator_required trigger but is not registered as class GRT',
       });
     }
   }
@@ -265,9 +294,14 @@ export async function findTableClassViolations(
         detail: `class ${tableClass} needs a RESTRICTIVE policy named ${restrictiveName} TO ${RUNTIME_ROLE}`,
       });
     }
+    if (tableClass === 'GRT') {
+      violations.push(...grtViolations(table, onTable, declared.get(table)));
+    }
     for (const policy of onTable) {
       if (policy.policyname === SCOPE_POLICY) {
         violations.push(...scopePolicyViolations(policy));
+      } else if (tableClass === 'GRT' && isGrtDefinerPolicy(policy)) {
+        // Checked by grtViolations: the one reviewed permissive policy next to the scope policy.
       } else if (policy.permissive === 'PERMISSIVE' && !matchesAllowance(policy, policyAllowlist)) {
         violations.push({
           table,

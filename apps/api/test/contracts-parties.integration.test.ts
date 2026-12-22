@@ -1,6 +1,6 @@
 /**
- * P-CON-1: who sees a contract's money and who may write its parties (ADR-0005 Amendment 4,
- * docs/design/contracts-minimal.md, RULINGS §6 and §14). Runs on a real PostgreSQL as `pm_app`.
+ * P-CON-1: what the database refuses on parties and headers, the primary main contract, and the
+ * read ports (ADR-0005 Amendment 4, docs/design/contracts-minimal.md).
  */
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
@@ -9,234 +9,38 @@ import {
   contractsForParticipant,
   employersOf,
   getContract,
-  getContractValue,
-  listContracts,
   primaryMainContract,
   roleHolders,
-  setContractValue,
 } from '../src/modules/contracts/index.js';
-import type { Database } from '../src/platform/database/database.js';
-import type { TenantTransaction } from '../src/platform/database/tenant-transaction.js';
 import {
   addParty,
   insertHeader,
   OTHER_PROJECT,
   PARTY,
-  PARTY_KEYS,
-  type PartyKey,
   PROJECT,
   removeParty,
   scopeOf,
-  seedContract,
-  seedParties,
   TENANT,
+  type PartyKey,
 } from './support/contract-fixtures.js';
-import { type MigratedPostgres, startMigratedPostgres } from './support/migrated-postgres.js';
+import {
+  ids,
+  refusal,
+  SENTINEL,
+  startContractWorld,
+  type ContractWorld,
+} from './support/contract-world.js';
 
-/** An amount nobody could produce by accident: it must never appear outside the two parties. */
-const SENTINEL = 765432109n;
-
-const CONTRACTS = [
-  'main',
-  'mep',
-  'lead',
-  'design',
-  'appointment',
-  'nominated',
-  'domestic',
-  'mepSubcontract',
-  'supply',
-] as const;
-type ContractKey = (typeof CONTRACTS)[number];
-
-/** The two contracting parties of each contract: the only readers of its value. */
-const PARTIES_OF: Record<ContractKey, readonly [PartyKey, PartyKey]> = {
-  main: ['developer', 'mainContractor'],
-  mep: ['developer', 'mepContractor'],
-  lead: ['developer', 'leadConsultant'],
-  design: ['leadConsultant', 'subConsultant'],
-  appointment: ['developer', 'pmc'],
-  nominated: ['mainContractor', 'nominated'],
-  domestic: ['mainContractor', 'domestic'],
-  mepSubcontract: ['mepContractor', 'otherDomestic'],
-  supply: ['mainContractor', 'supplier'],
-};
-
-const RECORD_ONLY: ReadonlySet<PartyKey> = new Set([
-  'nominated',
-  'domestic',
-  'otherDomestic',
-  'supplier',
-]);
-/** Everyone who can log in; a record-only organisation is never a request's participant. */
-const VIEWERS = PARTY_KEYS.filter((key) => !RECORD_ONLY.has(key));
-
-const ids = Object.fromEntries(CONTRACTS.map((key) => [key, randomUUID()])) as Record<
-  ContractKey,
-  string
->;
-
-let postgres: MigratedPostgres;
-let database: Database;
-
-const as = <T>(who: PartyKey, fn: (tx: TenantTransaction) => Promise<T>): Promise<T> =>
-  database.withScope(scopeOf(PARTY[who]), fn);
+let postgres: ContractWorld['postgres'];
+let database: ContractWorld['database'];
+let as: ContractWorld['as'];
 
 beforeAll(async () => {
-  postgres = await startMigratedPostgres();
-  database = postgres.createAppDatabase(4);
-  await seedParties(postgres.adminPool);
-
-  const contract = (
-    key: ContractKey,
-    spec: Omit<Parameters<typeof seedContract>[1], 'id' | 'employer' | 'contractor'>,
-  ) =>
-    seedContract(database, {
-      ...spec,
-      id: ids[key],
-      employer: PARTY[PARTIES_OF[key][0]],
-      contractor: PARTY[PARTIES_OF[key][1]],
-      sum: SENTINEL,
-    });
-
-  await contract('main', {
-    kind: 'main',
-    roles: [
-      [PARTY.pmc, 'pmc'],
-      [PARTY.costConsultant, 'pqs'],
-      [PARTY.supervision, 'engineer'],
-    ],
-  });
-  await contract('mep', { kind: 'main' });
-  await contract('lead', { kind: 'consultancy', roles: [[PARTY.pmc, 'pmc']] });
-  await contract('design', { kind: 'consultancy', parent: ids.lead });
-  await contract('appointment', { kind: 'other' });
-  await contract('nominated', { kind: 'subcontract', parent: ids.main });
-  await contract('domestic', { kind: 'subcontract', parent: ids.main });
-  await contract('mepSubcontract', { kind: 'subcontract', parent: ids.mep });
-  await contract('supply', { kind: 'supply', parent: ids.main });
+  ({ postgres, database, as } = await startContractWorld());
 });
 
 afterAll(async () => {
   await postgres.stop();
-});
-
-/** The SQLSTATE and hint behind a refused statement. */
-async function refusal(attempt: Promise<unknown>): Promise<{ code?: string; hint?: string }> {
-  try {
-    await attempt;
-  } catch (error) {
-    const cause = (error instanceof Error && error.cause !== undefined ? error.cause : error) as {
-      code?: string;
-      hint?: string;
-    };
-    return {
-      ...(cause.code === undefined ? {} : { code: cause.code }),
-      ...(cause.hint === undefined ? {} : { hint: cause.hint }),
-    };
-  }
-  throw new Error('expected the statement to be refused');
-}
-
-describe('contract value: only the two contracting parties read it', () => {
-  it.each(VIEWERS)('%s sees exactly the values of the contracts it is a party to', async (who) => {
-    const seen = await as(who, async (tx) => {
-      const rows = await tx.execute<{ contract_id: string }>(
-        sql`select contract_id from contract_commercial`,
-      );
-      return rows.rows.map((row) => row.contract_id).sort();
-    });
-    const expected = CONTRACTS.filter((key) => PARTIES_OF[key].includes(who))
-      .map((key) => ids[key])
-      .sort();
-    expect(seen).toEqual(expected);
-  });
-
-  it('answers a hidden value and a missing contract the same way', async () => {
-    await expect(as('pmc', (tx) => getContractValue(tx, ids.main))).resolves.toBeNull();
-    await expect(as('pmc', (tx) => getContractValue(tx, randomUUID()))).resolves.toBeNull();
-  });
-
-  it('shows every header to a participant of the project, with no amount in it', async () => {
-    const headers = await as('supervision', (tx) => listContracts(tx));
-    expect(headers).toHaveLength(CONTRACTS.length);
-    expect(JSON.stringify(headers)).not.toContain(SENTINEL.toString());
-    expect(Object.keys(headers[0] ?? {}).join()).not.toMatch(/sum|minor|amount|currency/i);
-  });
-
-  it('matches no row without a participant', async () => {
-    const rows = await database.withScope({ tenantId: TENANT, projectId: PROJECT }, (tx) =>
-      tx.execute(sql`select 1 from contract_commercial`),
-    );
-    expect(rows.rows).toEqual([]);
-  });
-});
-
-describe('contract value: only the employer writes it, while active', () => {
-  const value = { currency: 'AED', contractSumMinor: 5n, contractSumAedMinor: 5n };
-
-  it('refuses the contractor with 403 and everyone off the money side with 404', async () => {
-    await expect(
-      as('mainContractor', (tx) => setContractValue(tx, ids.main, value, 1)),
-    ).rejects.toMatchObject({ status: 403 });
-    for (const who of ['pmc', 'costConsultant', 'supervision', 'mepContractor'] as const) {
-      await expect(as(who, (tx) => setContractValue(tx, ids.main, value, 1))).rejects.toMatchObject(
-        { status: 404 },
-      );
-    }
-  });
-
-  it('refuses the contractor in the database too, without the port', async () => {
-    const updated = await as('mainContractor', (tx) =>
-      tx.execute(sql`update contract_commercial set contract_sum_minor = 1, contract_sum_aed_minor = 1
-                     where contract_id = ${ids.main} returning 1`),
-    );
-    expect(updated.rows).toEqual([]);
-  });
-
-  it('refuses a stale version and accepts the current one', async () => {
-    await expect(
-      as('developer', (tx) => setContractValue(tx, ids.mep, value, 7)),
-    ).rejects.toMatchObject({ status: 409 });
-    await expect(
-      as('developer', (tx) => setContractValue(tx, ids.mep, value, 1)),
-    ).resolves.toMatchObject({ rowVersion: 2 });
-    await expect(
-      as('developer', (tx) => setContractValue(tx, ids.mep, value)),
-    ).rejects.toMatchObject({ status: 409 });
-  });
-
-  it('refuses a suspended employer', async () => {
-    const suspend = (status: string): Promise<unknown> =>
-      postgres.adminPool.query(`update participants set status = $1 where id = $2`, [
-        status,
-        PARTY.mainContractor,
-      ]);
-    await suspend('suspended');
-    try {
-      const updated = await as('mainContractor', (tx) =>
-        tx.execute(sql`update contract_commercial set row_version = row_version
-                       where contract_id = ${ids.domestic} returning 1`),
-      );
-      expect(updated.rows).toEqual([]);
-    } finally {
-      await suspend('active');
-    }
-  });
-
-  it('names an AED mismatch without repeating an amount', async () => {
-    const error: unknown = await as('developer', (tx) =>
-      setContractValue(
-        tx,
-        ids.mep,
-        { currency: 'AED', contractSumMinor: SENTINEL, contractSumAedMinor: 1n },
-        2,
-      ),
-    ).catch((caught: unknown) => caught);
-    expect(error).toMatchObject({ status: 422, code: 'CONTRACT_AED_AMOUNT_MISMATCH' });
-    const { message, cause } = error as Error & { cause: Error };
-    expect(`${message} ${cause.message} ${String(cause.stack)}`).not.toContain(SENTINEL.toString());
-  });
 });
 
 describe('parties and headers: what the database refuses', () => {
@@ -498,57 +302,5 @@ describe('contract reads', () => {
         administrator: [],
       });
     });
-  });
-});
-
-/**
- * Each policy is load-bearing: with it dropped or widened, inside a transaction that is rolled
- * back, the refused party gets through.
- */
-describe('mutants', () => {
-  async function mutated(mutation: string, who: PartyKey, probe: string): Promise<number> {
-    const client = await postgres.adminPool.connect();
-    try {
-      await client.query('begin');
-      await client.query(mutation);
-      await client.query('set local role pm_app');
-      await client.query(
-        `select set_config('app.tenant_id', $1, true), set_config('app.project_id', $2, true),
-                set_config('app.participant_id', $3, true)`,
-        [TENANT, PROJECT, PARTY[who]],
-      );
-      const result = await client.query(probe);
-      return result.rowCount ?? 0;
-    } finally {
-      await client.query('rollback');
-      client.release();
-    }
-  }
-
-  const read = 'select 1 from contract_commercial';
-
-  it('shows the PMC, the PQS and the engineer the value without con_money_side', async () => {
-    for (const who of ['pmc', 'costConsultant', 'supervision'] as const) {
-      const honest = await mutated('select 1', who, read);
-      const open = await mutated('drop policy con_money_side on contract_commercial', who, read);
-      expect(open, who).toBeGreaterThan(honest);
-    }
-  });
-
-  it('shows everyone every value without both membership policies', async () => {
-    const open = await mutated(
-      'drop policy con_money_side on contract_commercial; drop policy con_contract_party on contract_commercial',
-      'supervision',
-      read,
-    );
-    expect(open).toBe(CONTRACTS.length);
-  });
-
-  it('lets the contractor change the value without con_employer_update', async () => {
-    const update = `update contract_commercial set row_version = row_version where contract_id = '${ids.main}'`;
-    await expect(mutated('select 1', 'mainContractor', update)).resolves.toBe(0);
-    await expect(
-      mutated('drop policy con_employer_update on contract_commercial', 'mainContractor', update),
-    ).resolves.toBe(1);
   });
 });

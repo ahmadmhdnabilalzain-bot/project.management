@@ -11,4 +11,3 @@ export {
   workflowStep,
 } from './instance-tables.js';
 export { conWorkItem, workflowTimer, workItem } from './timer-and-work-item-tables.js';
-export { recordPartyGrant } from './party-scope-tables.js';

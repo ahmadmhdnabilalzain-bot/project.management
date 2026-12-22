@@ -15,6 +15,4 @@ export const tableClasses: AreaTableClasses = {
   con_workflow_decision: 'CON',
   work_item: 'PRV',
   con_work_item: 'CON',
-  // Provisional: the grant table the GRT class policy reads; the grants slice owns it.
-  record_party_grant: 'WSH',
 };

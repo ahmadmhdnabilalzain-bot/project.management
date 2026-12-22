@@ -6,9 +6,8 @@
  * below are the access rule; the triggers and the SECURITY DEFINER functions that write parties are
  * in the migration.
  */
-import { sql, type SQL } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import {
-  type AnyPgColumn,
   bigint,
   boolean,
   check,
@@ -17,7 +16,6 @@ import {
   index,
   integer,
   pgPolicy,
-  pgRole,
   pgTable,
   primaryKey,
   text,
@@ -27,11 +25,6 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { inList, tenantIdColumn } from '../../../platform/database/schema/common.js';
-import {
-  currentParticipantId,
-  currentProjectId,
-} from '../../../platform/database/schema/current-scope.js';
-import { currentTenantId } from '../../../platform/database/schema/current-tenant.js';
 import { participants } from '../../../platform/database/schema/participants.js';
 import { projects } from '../../../platform/database/schema/projects.js';
 import {
@@ -39,85 +32,23 @@ import {
   CONTRACT_KINDS,
   CONTRACT_ROLES,
   DELEGATED_ROLES,
-  MONEY_SIDE_ROLES,
   MONEY_WRITER_ROLE,
   PRICING_BASES,
 } from '../contract-values.js';
-
-const pmApp = pgRole('pm_app').existing();
-/** Owner of the party functions (RULINGS §3, §6): NOLOGIN, reaches the contract tables only. */
-const pmContractDefiner = pgRole('pm_contract_definer').existing();
-/** The work-item functions check that the caller is on the contract before they act (R10). */
-const pmWorkflowDefiner = pgRole('pm_workflow_definer').existing();
+import {
+  activeEmployerOf,
+  callerIsActive,
+  conContractParty,
+  conMoneySide,
+  definerScope,
+  onContract,
+  pmApp,
+  pmWorkflowDefiner,
+  tenantProjectScope,
+  inScope,
+} from './policies.js';
 
 const xid8 = customType<{ data: string }>({ dataType: () => 'xid8' });
-
-interface ScopedColumns {
-  readonly tenantId: AnyPgColumn;
-  readonly projectId: AnyPgColumn;
-}
-
-const inScope = (table: ScopedColumns): SQL =>
-  sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`;
-
-const tenantProjectScope = (table: ScopedColumns) =>
-  pgPolicy('tenant_project_scope', {
-    as: 'permissive',
-    for: 'all',
-    to: pmApp,
-    using: inScope(table),
-    withCheck: inScope(table),
-  });
-
-const definerScope = (table: ScopedColumns) =>
-  pgPolicy('definer_scope', {
-    as: 'permissive',
-    for: 'all',
-    to: pmContractDefiner,
-    using: inScope(table),
-    withCheck: inScope(table),
-  });
-
-interface ContractRow {
-  readonly tenantId: AnyPgColumn;
-  readonly contractId: AnyPgColumn;
-}
-
-/** The caller's participant holds a row on the contract, in one of `roles` when roles are named. */
-const onContract = (table: ContractRow, roles?: readonly string[]): SQL => {
-  const holding =
-    roles === undefined
-      ? sql``
-      : sql` and ${sql.raw(`c.role in (${roles.map((role) => `'${role}'`).join(', ')})`)}`;
-  return sql`exists (select 1 from contract_party c where c.tenant_id = ${table.tenantId} and c.contract_id = ${table.contractId} and c.participant_id = ${currentParticipantId}${holding})`;
-};
-
-/** The money writer is an active participant: a suspended party reads and writes nothing new. */
-const callerIsActive = (table: { readonly tenantId: AnyPgColumn }): SQL =>
-  sql`exists (select 1 from participants p where p.tenant_id = ${table.tenantId} and p.id = ${currentParticipantId} and p.status = 'active' and p.access_mode = 'user' and p.deleted_at is null)`;
-
-/** CON class policy: a member of the contract, in any role. */
-const conContractParty = (table: ContractRow) =>
-  pgPolicy('con_contract_party', {
-    as: 'restrictive',
-    for: 'all',
-    to: pmApp,
-    using: onContract(table),
-    withCheck: onContract(table),
-  });
-
-/**
- * Money is read by the two contracting parties only (RULINGS §6 and §14, L-062). Opening it to
- * another role is a change of `MONEY_SIDE_ROLES`, one migration and one test.
- */
-const conMoneySide = (table: ContractRow) =>
-  pgPolicy('con_money_side', {
-    as: 'restrictive',
-    for: 'all',
-    to: pmApp,
-    using: onContract(table, MONEY_SIDE_ROLES),
-    withCheck: onContract(table, MONEY_SIDE_ROLES),
-  });
 
 export const contract = pgTable(
   'contract',
@@ -170,6 +101,14 @@ export const contract = pgTable(
     }).onDelete('restrict'),
     tenantProjectScope(table),
     definerScope(table),
+    // Every participant of the project reads a header; only its active employer edits it.
+    pgPolicy('con_employer_update', {
+      as: 'restrictive',
+      for: 'update',
+      to: pmApp,
+      using: activeEmployerOf({ tenantId: table.tenantId, contractId: table.id }),
+      withCheck: activeEmployerOf({ tenantId: table.tenantId, contractId: table.id }),
+    }),
   ],
 ).enableRLS();
 
