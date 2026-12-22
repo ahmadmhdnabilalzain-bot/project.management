@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ABAC_CONDITIONS_MAX_BYTES,
-  ABAC_CONDITIONS_MAX_KEYS,
   addProjectMemberSchema,
   assignRoleSchema,
   createOrganisationSchema,
@@ -139,29 +137,32 @@ describe('assignRoleSchema', () => {
   });
 });
 
-describe('assignRoleSchema ABAC bounds', () => {
-  const withConditions = (abacConditions: Record<string, unknown>) =>
+describe('assignRoleSchema conditions', () => {
+  const withConditions = (abacConditions: unknown) =>
     assignRoleSchema.safeParse({ projectMemberId: ID, roleKey: 'site_engineer', abacConditions });
-  const keys = (count: number) =>
-    Object.fromEntries(Array.from({ length: count }, (_, index) => [`k${String(index)}`, 1]));
+  const ids = (count: number) =>
+    Array.from({ length: count }, (_, i) => `${ID.slice(0, -4)}${String(1000 + i)}`);
+  const codes = (count: number) => Array.from({ length: count }, (_, i) => `D${String(i)}`);
 
-  it('accepts exactly the maximum number of keys and refuses one more', () => {
-    expect(withConditions(keys(ABAC_CONDITIONS_MAX_KEYS)).success).toBe(true);
-    expect(withConditions(keys(ABAC_CONDITIONS_MAX_KEYS + 1)).success).toBe(false);
+  it.each([
+    ['nothing', {}],
+    ['the whole project', { disciplines: 'all', locations: 'all' }],
+    ['lists', { disciplines: ['MEP'], locations: ids(1) }],
+    ['the longest lists', { disciplines: codes(64), locations: ids(64) }],
+  ])('accepts %s', (_label, conditions) => {
+    expect(withConditions(conditions).success).toBe(true);
   });
 
-  it('refuses conditions that serialise to more than the byte limit', () => {
-    const overhead = JSON.stringify({ a: '' }).length;
-    const atLimit = { a: 'x'.repeat(ABAC_CONDITIONS_MAX_BYTES - overhead) };
-
-    expect(withConditions(atLimit).success).toBe(true);
-    expect(withConditions({ a: `${atLimit.a}x` }).success).toBe(false);
-  });
-
-  it('counts bytes, not characters', () => {
-    const multiByte = { a: 'é'.repeat(ABAC_CONDITIONS_MAX_BYTES / 2) };
-
-    expect(withConditions(multiByte).success).toBe(false);
+  it.each([
+    ['an unknown key', { A3: 'MEP' }],
+    ['a value that is neither "all" nor a list', { disciplines: 'MEP' }],
+    ['an empty list, which would read as no restriction', { locations: [] }],
+    ['a location that is not a node id', { locations: ['/SITE/B1'] }],
+    ['a blank discipline', { disciplines: [''] }],
+    ['a list that is too long', { disciplines: codes(65) }],
+    ['not an object', []],
+  ])('refuses %s', (_label, conditions) => {
+    expect(withConditions(conditions).success).toBe(false);
   });
 });
 

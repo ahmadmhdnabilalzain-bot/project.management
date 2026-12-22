@@ -7,6 +7,7 @@ import {
 } from '@pm/contracts';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { Database } from '../../../platform/database/database.js';
+import { assertRoleAssignable } from '../domain/role-assignment-rules.js';
 import type { ActorContext } from '../domain/actor-context.js';
 import {
   referenceInvalid,
@@ -140,6 +141,18 @@ export class ProjectMemberService {
             'Roles can only be assigned through an active participant.',
           );
         }
+        const { locations } = fields.abacConditions;
+        const locationPaths = await this.members.findLocationPaths(
+          tx,
+          member.projectId,
+          Array.isArray(locations) ? locations : [],
+        );
+        assertRoleAssignable(
+          fields.roleKey,
+          member.projectId,
+          fields.abacConditions,
+          locationPaths,
+        );
         return this.members.insertRole(tx, context.tenantId, context.actorUserId, fields);
       })
       .catch((error: unknown) => {

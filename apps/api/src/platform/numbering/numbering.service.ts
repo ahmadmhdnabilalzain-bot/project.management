@@ -56,7 +56,7 @@ interface AllocationRow extends Record<string, unknown> {
 export class NumberingService {
   constructor(
     private readonly logger: Pick<PinoLogger, 'debug'>,
-    /** A test's instant for `{YY}`; without it the database clock is used. */
+    /** A test's instant for the year tokens; without it the database clock is used. */
     private readonly clock?: () => Date,
   ) {}
 
