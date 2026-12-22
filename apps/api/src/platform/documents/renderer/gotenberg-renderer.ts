@@ -11,12 +11,7 @@ import {
   type RenderedDocument,
   type RenderRequest,
 } from './document-renderer.js';
-import {
-  DocumentContentError,
-  DocumentRenderError,
-  rendererUnavailable,
-  tooLarge,
-} from './errors.js';
+import { DocumentContentError, DocumentRenderError, rendererUnavailable } from './errors.js';
 import { type LoadedFonts, loadFonts } from './font-store.js';
 import { type GotenbergConnection, type GotenbergResponse, postForm } from './gotenberg-client.js';
 import { DEFAULT_RENDER_LIMITS, type RenderLimits } from './limits.js';
