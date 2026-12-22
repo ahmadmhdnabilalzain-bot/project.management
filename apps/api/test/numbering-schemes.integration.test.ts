@@ -21,6 +21,9 @@ const USER = 'e0e0e0e0-e0e0-4e0e-8e0e-e0e0e0e0e0e0';
 const SCOPED = 'a2a2a2a2-a2a2-4a2a-8a2a-a2a2a2a2a2a2';
 const LOCKS = 'a3a3a3a3-a3a3-4a3a-8a3a-a3a3a3a3a3a3';
 const REFERENCES = 'a4a4a4a4-a4a4-4a4a-8a4a-a4a4a4a4a4a4';
+const DRAWINGS = 'a5a5a5a5-a5a5-4a5a-8a5a-a5a5a5a5a5a5';
+const SUBMITTALS = 'a6a6a6a6-a6a6-4a6a-8a6a-a6a6a6a6a6a6';
+const TAKEN = 'a7a7a7a7-a7a7-4a7a-8a7a-a7a7a7a7a7a7';
 
 const caller = { tenantId: TENANT, userId: USER, orgId: CONTRACTOR };
 
@@ -43,6 +46,11 @@ beforeAll(async () => {
     [SCOPED, LOCKS, REFERENCES, TENANT],
   );
   await adminPool.query(
+    `insert into projects (id, tenant_id, name, code) values
+       ($1, $4, 'Drawings', 'DRW'), ($2, $4, 'Submittals', 'SBM'), ($3, $4, 'Taken', 'TKN')`,
+    [DRAWINGS, SUBMITTALS, TAKEN, TENANT],
+  );
+  await adminPool.query(
     `insert into organisations (id, tenant_id, legal_name_en, party_types) values
        ($1, $3, 'Main contractor', '{contractor}'), ($2, $3, 'Consultant', '{consultant}')`,
     [CONTRACTOR, CONSULTANT, TENANT],
@@ -55,7 +63,7 @@ beforeAll(async () => {
   await adminPool.query(
     `insert into participants (tenant_id, project_id, organisation_id, party_type, status)
      select $1, p, $2, 'contractor', 'active' from unnest($3::uuid[]) as p`,
-    [TENANT, CONTRACTOR, [SCOPED, LOCKS, REFERENCES]],
+    [TENANT, CONTRACTOR, [SCOPED, LOCKS, REFERENCES, DRAWINGS, SUBMITTALS, TAKEN]],
   );
   database = postgres.createAppDatabase(20);
   schemes = new NumberingSchemeService(database, new AuditWriter(), { info: () => undefined });
@@ -471,7 +479,7 @@ describe('scoped sequences', () => {
   });
 
   it('counts per type and discipline, gap-free under concurrency', async () => {
-    await set('DWG', 'D-{TYPE}-{DISC}-{SEQ:4}', 0, 'project_type_discipline');
+    await set('DWG', '{TYPE}-{DISC}-{SEQ:4}', 0, 'project_type_discipline');
     const issue = (disciplineCode: string) =>
       allocate('DWG', { typeCode: 'SD', disciplineCode }).then((number) => number.formatted);
 
@@ -482,7 +490,7 @@ describe('scoped sequences', () => {
     const expected = ['ARC', 'STR'].flatMap((discipline) =>
       Array.from(
         { length: 10 },
-        (_unused, i) => `D-SD-${discipline}-${String(i + 1).padStart(4, '0')}`,
+        (_unused, i) => `SD-${discipline}-${String(i + 1).padStart(4, '0')}`,
       ),
     );
     expect([...numbers].sort()).toEqual(expected);
@@ -577,5 +585,60 @@ describe('{YY} is the year in the project time zone (Asia/Dubai)', () => {
     );
 
     expect(formatted).toBe(`${series}-${year}-01`);
+  });
+});
+
+describe('patterns that projects bring', () => {
+  const COMMON = [
+    '{DISC}-{TYPE}-{SEQ:4}',
+    '{TYPE}-{DISC}-{SEQ:4}',
+    '{ORG}-{TYPE}-{SEQ:4}',
+    '{TYPE}-{PROJ}-{SEQ:4}',
+    '{ORG}-{PROJ}-{SEQ:4}',
+    '{PROJ}-{ORG}-{DISC}-{TYPE}-{SEQ:4}',
+    '{PROJ}-{DISC}-{SEQ:4}',
+    '{PROJ}-{TYPE}-{SEQ:4}',
+    '{PROJ}-{ORG}-{SEQ:4}',
+    '{ORG}-{SEQ:4}',
+  ];
+
+  describe.each([
+    ['DWG', DRAWINGS],
+    ['SUB', SUBMITTALS],
+  ])('for %s', (series, project) => {
+    it.each(COMMON.map((pattern, version) => [pattern, version] as const))(
+      'accepts %s',
+      async (pattern, version) => {
+        await expect(set(series, pattern, version, 'project_type', project)).resolves.toMatchObject(
+          { rowVersion: version + 1 },
+        );
+      },
+    );
+  });
+});
+
+describe('a number another series already holds', () => {
+  it('names that series, consumes nothing, and a new pattern lets the next number issue', async () => {
+    const values = { typeCode: 'RFI' };
+    await allocate('RFI', undefined, TAKEN);
+    await set('SUB', '{TYPE}-{PROJ}-{SEQ:4}', 0, 'project_type', TAKEN);
+
+    await expect(allocate('SUB', values, TAKEN)).rejects.toMatchObject({
+      reason: NUMBERING_ERROR_REASONS.numberTaken,
+      message: expect.stringContaining('series RFI') as string,
+      clientParams: { series: 'RFI' },
+    });
+    const { rows } = await postgres.adminPool.query(
+      `select 1 from record_number_counter where project_id = $1 and series = 'SUB'`,
+      [TAKEN],
+    );
+    expect(rows).toEqual([]);
+    await expect(schemes.preview(caller, TAKEN, 'SUB', values)).rejects.toMatchObject({
+      clientParams: { series: 'RFI' },
+    });
+
+    await set('SUB', 'S-{TYPE}-{PROJ}-{SEQ:4}', 1, 'project_type', TAKEN);
+
+    expect((await allocate('SUB', values, TAKEN)).formatted).toBe('S-RFI-TKN-0001');
   });
 });

@@ -1,8 +1,8 @@
 import { sql } from 'drizzle-orm';
 import type { PinoLogger } from 'nestjs-pino';
-import { isUniqueViolation } from '../database/pg-errors.js';
 import type { TenantTransaction } from '../database/tenant-transaction.js';
-import { numberTaken, NUMBERING_ERROR_REASONS, NumberingError } from './numbering.errors.js';
+import { NUMBERING_ERROR_REASONS, NumberingError } from './numbering.errors.js';
+import { registerNumber } from './number-register.js';
 import {
   formatPattern,
   type FormatValues,
@@ -113,34 +113,11 @@ export class NumberingService {
       );
     }
     const formatted = format(plan.parts, { ...formatValues, sequence: value });
-    await register(tx, { projectId, series, formatted, value, version: plan.version });
+    await registerNumber(tx, { projectId, series, formatted, value, version: plan.version });
 
     // Identifiers only, never record content (Standards §5).
     this.logger.debug({ series, projectId, value }, 'Record number allocated');
     return { value, formatted };
-  }
-}
-
-async function register(
-  tx: TenantTransaction,
-  issue: {
-    readonly projectId: string;
-    readonly series: string;
-    readonly formatted: string;
-    readonly value: number;
-    readonly version: number;
-  },
-): Promise<void> {
-  try {
-    await tx.execute(sql`
-      insert into record_number_issue
-        (tenant_id, project_id, series, number, sequence_value, scheme_version)
-      select tenant_id, id, ${issue.series}, ${issue.formatted}, ${issue.value}, ${issue.version}
-      from projects where id = ${issue.projectId}
-    `);
-  } catch (error) {
-    if (!isUniqueViolation(error, 'record_number_issue_number_uq')) throw error;
-    throw numberTaken(issue.formatted, error);
   }
 }
 

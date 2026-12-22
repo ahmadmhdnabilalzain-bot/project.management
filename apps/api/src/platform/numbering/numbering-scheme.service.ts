@@ -15,6 +15,7 @@ import {
 } from './number-pattern.js';
 import { numberTaken, NUMBERING_ERROR_REASONS, NumberingError } from './numbering.errors.js';
 import { readNumberingPlan } from './numbering-plan.js';
+import { findNumberOwner } from './number-register.js';
 import { assertNoCollision } from './pattern-collision.js';
 import { unsuppliedTokens } from './series-tokens.js';
 import type {
@@ -177,7 +178,8 @@ export class NumberingSchemeService {
           'The number pattern needs a code that was not supplied.',
         );
       }
-      if (await this.isIssued(tx, projectId, next)) throw numberTaken(next);
+      const owner = await findNumberOwner(tx, projectId, next);
+      if (owner !== undefined) throw numberTaken(next, owner);
       return next;
     });
   }
@@ -248,18 +250,6 @@ export class NumberingSchemeService {
       .returning();
     if (row === undefined) throw stale();
     return row;
-  }
-
-  private async isIssued(
-    tx: TenantTransaction,
-    projectId: string,
-    number: string,
-  ): Promise<boolean> {
-    const result = await tx.execute(sql`
-      select 1 from record_number_issue
-      where project_id = ${projectId} and upper(number) = upper(${number})
-    `);
-    return result.rows.length > 0;
   }
 
   private async issuedSeries(tx: TenantTransaction, projectId: string): Promise<Set<string>> {

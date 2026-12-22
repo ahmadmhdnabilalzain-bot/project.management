@@ -111,9 +111,12 @@ export class NumberingError extends DomainError {
   }
 }
 
-export const numberTaken = (number: string, cause?: unknown): NumberingError =>
-  new NumberingError(
+/** `ownerSeries` is named only when the caller may see it; without it the message stays neutral. */
+export const numberTaken = (number: string, ownerSeries: string | undefined): NumberingError => {
+  const owner = ownerSeries === undefined ? '' : ` in series ${ownerSeries}`;
+  return new NumberingError(
     NUMBERING_ERROR_REASONS.numberTaken,
-    `The number ${number} already exists in this project. Change the number pattern.`,
-    { cause },
+    `The number ${number} already exists${owner} in this project. Ask the project administrator to change the number pattern.`,
+    ownerSeries === undefined ? undefined : { clientParams: { series: ownerSeries } },
   );
+};

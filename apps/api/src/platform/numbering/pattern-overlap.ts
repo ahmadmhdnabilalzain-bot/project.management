@@ -2,6 +2,10 @@
  * Can two number patterns print the same reference? A pattern is a small regular language, so the
  * question is whether two of them share a word: both become automata that are walked together.
  * Bounded by the grammar (64 characters, 8 tokens), so no input can make it expensive.
+ *
+ * A free code (originator, discipline, type, zone) is never matched against literal text (the
+ * pattern's own, or the project code): a code could spell anything, and assuming so would refuse
+ * the patterns projects use. The register still refuses a reference that already exists.
  */
 import type { PatternPart, ValueToken } from './number-pattern.js';
 
@@ -11,11 +15,19 @@ const CODE = `ABCDEFGHIJKLMNOPQRSTUVWXYZ${DIGITS}`;
 /** The longest code a token prints (`tokenCodeSchema`). */
 const MAX_CODE_LENGTH = 16;
 
+interface Accepts {
+  readonly kind: 'literal' | 'digit' | 'code';
+  readonly chars: string;
+}
+
 interface Edge {
-  /** The characters the edge accepts; absent for an edge that consumes nothing. */
-  readonly chars?: string;
+  /** What the edge consumes; absent for an edge that consumes nothing. */
+  readonly on?: Accepts;
   readonly to: number;
 }
+
+const digit = (chars: string): Accepts => ({ kind: 'digit', chars });
+const CODE_CHARACTER: Accepts = { kind: 'code', chars: CODE };
 
 class Automaton {
   readonly edges: Edge[][] = [[]];
@@ -25,29 +37,31 @@ class Automaton {
     return this.edges.push([]) - 1;
   }
 
-  private link(from: number, to: number, chars?: string): void {
-    this.edges[from]?.push(chars === undefined ? { to } : { chars, to });
+  private link(from: number, to: number, on?: Accepts): void {
+    this.edges[from]?.push(on === undefined ? { to } : { on, to });
   }
 
-  /** Appends one character of `chars` and returns the state after it. */
-  private step(from: number, chars: string): number {
+  /** Appends one consumed character and returns the state after it. */
+  private step(from: number, on: Accepts): number {
     const to = this.state();
-    this.link(from, to, chars);
+    this.link(from, to, on);
     return to;
   }
 
   literal(text: string): void {
-    for (const character of text) this.end = this.step(this.end, character);
+    for (const character of text) {
+      this.end = this.step(this.end, { kind: 'literal', chars: character });
+    }
   }
 
   digits(count: number): void {
-    for (let i = 0; i < count; i += 1) this.end = this.step(this.end, DIGITS);
+    for (let i = 0; i < count; i += 1) this.end = this.step(this.end, digit(DIGITS));
   }
 
   code(): void {
-    this.end = this.step(this.end, CODE);
+    this.end = this.step(this.end, CODE_CHARACTER);
     for (let i = 1; i < MAX_CODE_LENGTH; i += 1) {
-      const next = this.step(this.end, CODE);
+      const next = this.step(this.end, CODE_CHARACTER);
       this.link(this.end, next);
       this.end = next;
     }
@@ -58,9 +72,9 @@ class Automaton {
     const start = this.end;
     this.digits(digits);
     const padded = this.end;
-    this.end = this.step(start, NON_ZERO);
+    this.end = this.step(start, digit(NON_ZERO));
     this.digits(digits);
-    this.link(this.end, this.end, DIGITS);
+    this.link(this.end, this.end, digit(DIGITS));
     this.link(padded, this.end);
   }
 }
@@ -95,19 +109,23 @@ function automatonOf(parts: readonly PatternPart[], projectCode: string): Automa
   return automaton;
 }
 
-const shareACharacter = (a: string, b: string): boolean =>
-  Array.from(a).some((character) => b.includes(character));
+/** Whether two edges can consume the same character (see the rule on free codes above). */
+function canAgree(a: Accepts, b: Accepts): boolean {
+  const kinds = [a.kind, b.kind];
+  if (kinds.includes('code') && kinds.includes('literal')) return false;
+  return Array.from(a.chars).some((character) => b.chars.includes(character));
+}
 
 /** The pairs reachable from one pair of states by one edge of either or both automata. */
 function successors(a: Automaton, b: Automaton, i: number, j: number): [number, number][] {
   const fromA = a.edges[i] ?? [];
   const fromB = b.edges[j] ?? [];
   const next: [number, number][] = [];
-  for (const edge of fromA) if (edge.chars === undefined) next.push([edge.to, j]);
-  for (const edge of fromB) if (edge.chars === undefined) next.push([i, edge.to]);
+  for (const edge of fromA) if (edge.on === undefined) next.push([edge.to, j]);
+  for (const edge of fromB) if (edge.on === undefined) next.push([i, edge.to]);
   for (const x of fromA) {
     for (const y of fromB) {
-      if (x.chars !== undefined && y.chars !== undefined && shareACharacter(x.chars, y.chars)) {
+      if (x.on !== undefined && y.on !== undefined && canAgree(x.on, y.on)) {
         next.push([x.to, y.to]);
       }
     }
