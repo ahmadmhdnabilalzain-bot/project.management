@@ -1,5 +1,6 @@
 import { PARTY_TYPES, partyClassOf } from '@pm/contracts';
 import { type Principal, ROLE_IDS, type RoleId } from '@pm/policy';
+import { roleLists } from './role-conditions.js';
 import type { RequestScope } from '../../../platform/database/scope-transaction.js';
 
 /** One user's seat on one project, as the tables hold it. */
@@ -16,6 +17,8 @@ export interface Participation {
   /** Null when the user has no live membership of the participant's organisation. */
   readonly membershipStatus: string | null;
   readonly roles: readonly { readonly roleKey: string; readonly abacConditions: unknown }[];
+  /** Current path of each live location the roles name, by node id. */
+  readonly locationPaths: ReadonlyMap<string, string>;
 }
 
 export interface SeatPrincipal {
@@ -31,10 +34,6 @@ const ROLES: ReadonlySet<string> = new Set(ROLE_IDS);
 const MAX_ROLE_KEYS = 62;
 
 const isRoleId = (key: string): key is RoleId => ROLES.has(key);
-
-/** No value format is defined for conditions yet, and ignoring one would widen access. */
-const hasNoConditions = (conditions: unknown): boolean =>
-  typeof conditions === 'object' && conditions !== null && Object.keys(conditions).length === 0;
 
 /**
  * A role key names the participation that holds the role: two companies on one project can have
@@ -67,8 +66,9 @@ export function principalFor(seat: Participation): SeatPrincipal | null {
   const assignments: Principal['assignments'][number][] = [];
   const ignoredRoles: string[] = [];
   for (const { roleKey, abacConditions } of seat.roles) {
-    if (isRoleId(roleKey) && hasNoConditions(abacConditions)) {
-      assignments.push({ roleId: roleKey, scope: { level: 'project', projectId } });
+    const lists = isRoleId(roleKey) ? roleLists(abacConditions, seat.locationPaths) : null;
+    if (isRoleId(roleKey) && lists !== null) {
+      assignments.push({ roleId: roleKey, scope: { level: 'project', projectId }, ...lists });
     } else {
       ignoredRoles.push(roleKey);
     }

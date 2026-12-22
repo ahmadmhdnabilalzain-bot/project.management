@@ -17,6 +17,7 @@ const participation = (overrides: Partial<Participation> = {}): Participation =>
   participantStatus: 'active',
   membershipStatus: 'active',
   roles: [{ roleKey: 'project_manager', abacConditions: {} }],
+  locationPaths: new Map(),
   ...overrides,
 });
 
@@ -70,6 +71,27 @@ describe('principalFor', () => {
     });
   });
 
+  it('turns stored conditions into the lists the policy reads, resolving node ids to paths', () => {
+    const [kept, archived] = [randomUUID(), randomUUID()];
+    const result = principalFor(
+      participation({
+        locationPaths: new Map([[kept, '/SITE/B1']]),
+        roles: [
+          {
+            roleKey: 'site_engineer',
+            abacConditions: { disciplines: ['MEP'], locations: [kept, archived] },
+          },
+          { roleKey: 'qa_qc_engineer', abacConditions: { disciplines: 'all', locations: 'all' } },
+        ],
+      }),
+    );
+
+    expect(result?.principal.assignments).toMatchObject([
+      { roleId: 'site_engineer', disciplines: ['MEP'], locationPrefixes: ['/SITE/B1'] },
+      { roleId: 'qa_qc_engineer', disciplines: 'all', locationPrefixes: 'all' },
+    ]);
+  });
+
   it('marks a suspended participant read only', () => {
     const result = principalFor(participation({ participantStatus: 'suspended' }));
 
@@ -96,6 +118,10 @@ describe('principalFor', () => {
   it.each([
     ['an unknown role key', { roleKey: 'superuser', abacConditions: {} }],
     ['conditions it cannot interpret', { roleKey: 'project_manager', abacConditions: { A3: [] } }],
+    [
+      'locations of which none is live, which would otherwise lift the restriction',
+      { roleKey: 'project_manager', abacConditions: { locations: [randomUUID()] } },
+    ],
     ['conditions that are not an object', { roleKey: 'project_manager', abacConditions: null }],
   ])('ignores a role with %s, and says so', (_label, role) => {
     const result = principalFor(participation({ roles: [role] }));

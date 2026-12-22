@@ -17,6 +17,7 @@ function sourceFor(roleKeys: string[]) {
     sessions: {},
     identities: { findUserIdInTenant: () => Promise.resolve(userId) },
     participations: {
+      findLocationPaths: () => Promise.resolve(new Map()),
       findSeat: () =>
         Promise.resolve({
           tenantId,

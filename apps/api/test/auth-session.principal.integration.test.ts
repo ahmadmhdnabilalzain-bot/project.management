@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { ParticipationRepository } from '../src/modules/auth-session/repositories/participation.repository.js';
 import type { Database } from '../src/platform/database/database.js';
 import {
   Browser,
@@ -216,6 +217,33 @@ describe('a session on a project route', () => {
 
     expect(during.statusCode, during.body).toBe(503);
     expect(after.statusCode).toBe(200);
+  });
+
+  it('keeps a role on its building when the building is renamed', async () => {
+    const person = await seat();
+    const location = randomUUID();
+    await run(
+      `insert into location_nodes (id, tenant_id, project_id, node_type, code, name_en, path, depth, created_by, updated_by)
+       values ($1, $2, $3, 'building', 'B1', 'Block 1', '/B1', 0, $4, $4)`,
+      [location, TENANT, PROJECT, person.userId],
+    );
+    await run(
+      `update project_member_roles set role_key = 'site_engineer',
+         abac_conditions = jsonb_build_object('disciplines', 'all', 'locations', jsonb_build_array($2::text))
+       where project_member_id = (select id from project_members where participant_id = $1)`,
+      [person.participantId, location],
+    );
+    const paths = vi.spyOn(ParticipationRepository.prototype, 'findLocationPaths');
+    const browser = await signedIn(person);
+    await browser.request('GET', devicesOf(PROJECT));
+    await run(`update location_nodes set code = 'B9', path = '/B9' where id = $1`, [location]);
+    await browser.request('GET', devicesOf(PROJECT));
+
+    const resolved = await Promise.all(
+      paths.mock.results.map((result) => result.value as Promise<unknown>),
+    );
+    expect(resolved).toEqual([new Map([[location, '/B1']]), new Map([[location, '/B9']])]);
+    paths.mockRestore();
   });
 
   it('ends the session of a removed user', async () => {

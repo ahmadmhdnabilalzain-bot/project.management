@@ -1,4 +1,5 @@
 import { and, eq, isNull } from 'drizzle-orm';
+import { findLocationPaths } from '../../../platform/database/location-paths.js';
 import {
   memberships,
   participants,
@@ -10,13 +11,21 @@ import type { Participation } from '../domain/participation.js';
 
 /** Reads the caller's seat under row-level security. Run inside `withTenant`. */
 export class ParticipationRepository {
+  findLocationPaths(
+    tx: TenantTransaction,
+    projectId: string,
+    ids: readonly string[],
+  ): Promise<ReadonlyMap<string, string>> {
+    return findLocationPaths(tx, projectId, ids);
+  }
+
   /** The live seat of the user on the project, or `null`. A user has at most one. */
   async findSeat(
     tx: TenantTransaction,
     tenantId: string,
     userId: string,
     projectId: string,
-  ): Promise<Participation | null> {
+  ): Promise<Omit<Participation, 'locationPaths'> | null> {
     const [seat] = await tx
       .select({
         memberId: projectMembers.id,

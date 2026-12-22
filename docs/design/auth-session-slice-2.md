@@ -12,7 +12,7 @@ Builds on ADR-0011 and slice 1 (#198). Binding rules: RULINGS §12 to §14. Orde
 | --- | --- | --- |
 | 2a-1 Principal | Section 2.1: the session cookie becomes the request principal and scope | #198, #161 |
 | 2b Picker | A project picker; `displayName`, `locale`, permissions. No tenant list or switch (one tenant per installation, RULINGS §13). A person in two organisations chooses one explicitly, kept in the session | 2a-1 |
-| 2c-1 Invitation | Section 4, with a sign-in against a real Keycloak in CI | 2a-1, #162 |
+| 2c-1 Invitation | Section 4, with a sign-in against a real Keycloak in CI. The invitation and role screens ask for discipline and area, with "whole project" as a visible choice and no default | 2a-1, #162 |
 | 2c-2 First administrator | The one-time, audited operator command | 2c-1 |
 | 2e-1 Token life | Refresh and back-channel logout | 2a-1 |
 | 2a-2 Bearer and revalidation | The mobile bearer path (both credentials refused); periodic revalidation | 2a-1 |
@@ -51,7 +51,9 @@ A user has at most one seat on a project (a unique index), so a project route ne
 
 **Principal keys**, sorted and without duplicates: `participant:<id>`, `user:<id>` and one `role:<participant id>:<role key>` per role applied (at most 62). The participation id keeps a grant to one company's role closed to another company's.
 
-**Fail closed, and still open:** unknown role keys and roles with any `abacConditions` are ignored and logged once per process and role (no value format exists); built-in roles that carry A3 or A4 are refused those permissions until a format for the lists exists; no principal is marked host tenant or has clearances; routes that find their project through a record (attachments) need a resolver of their own.
+**Role conditions.** `abacConditions` is `{ disciplines?: "all" | [codes], locations?: "all" | [location node ids] }`. Node ids are stored because moving or renaming a location rewrites its path; the principal resolves them on every request. `"all"` lifts the condition, also for a record with no discipline or location. Assigning a role that carries A3 or A4 without its value is refused (`ROLE_CONDITIONS_INCOMPLETE`). A stored value that cannot be applied, or a location list with no live node left, gives the role nothing.
+
+**Fail closed, and still open:** unknown role keys and unusable conditions are ignored and logged once per process and role; no principal is marked host tenant or has clearances; routes that find their project through a record (attachments) need a resolver of their own.
 
 ## 3. Portals (RULINGS §14)
 

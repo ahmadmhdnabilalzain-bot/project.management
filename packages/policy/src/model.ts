@@ -44,14 +44,18 @@ export type AssignmentScope =
 export interface RoleAssignment {
   readonly roleId: RoleId;
   readonly scope: AssignmentScope;
-  /** A3: only resources whose `discipline` is listed. Absent = no restriction. */
-  readonly disciplines?: readonly string[];
+  /**
+   * A3: only resources whose `discipline` is listed, or `'all'` for no restriction. Absent = no
+   * restriction, except for a role that carries A3, which is then refused.
+   */
+  readonly disciplines?: 'all' | readonly string[];
   /**
    * A4: only resources whose `locationPath` is at or under one of these paths,
    * e.g. `/site/b1/l3`. Each must be a valid non-root path (see `validateAssignment`);
-   * an invalid prefix matches nothing.
+   * an invalid prefix matches nothing. `'all'` lifts the condition, also for a record that has
+   * no location; a role that carries A4 is refused without a value.
    */
-  readonly locationPrefixes?: readonly string[];
+  readonly locationPrefixes?: 'all' | readonly string[];
   /**
    * A5: non-read actions only on records the principal created. Left unset, the
    * role template decides (on when its ABAC column lists A5). Set `false` to

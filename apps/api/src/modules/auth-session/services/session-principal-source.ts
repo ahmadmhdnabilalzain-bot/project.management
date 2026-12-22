@@ -9,6 +9,7 @@ import { parseCookieHeader, SESSION_COOKIE } from '../domain/cookies.js';
 import { checkCsrf } from '../domain/csrf.js';
 import { ipHashOf, sidHashPrefix } from '../domain/ids.js';
 import { principalFor, type SeatPrincipal } from '../domain/participation.js';
+import { locationIdsOf } from '../domain/role-conditions.js';
 import type { IdentityRepository } from '../repositories/identity.repository.js';
 import type { ParticipationRepository } from '../repositories/participation.repository.js';
 import type { TenantAuditChain } from '../ports/auth-audit.port.js';
@@ -127,8 +128,16 @@ export class SessionPrincipalSource implements PrincipalSource {
       if (userId === null || !project.success) {
         return { userId, seat: null };
       }
-      const seat = await this.deps.participations.findSeat(tx, tenantId, userId, project.data);
-      return { userId, seat };
+      const stored = await this.deps.participations.findSeat(tx, tenantId, userId, project.data);
+      if (stored === null) {
+        return { userId, seat: null };
+      }
+      const locationPaths = await this.deps.participations.findLocationPaths(
+        tx,
+        project.data,
+        locationIdsOf(stored.roles),
+      );
+      return { userId, seat: { ...stored, locationPaths } };
     });
 
     if (found.userId === null) {
