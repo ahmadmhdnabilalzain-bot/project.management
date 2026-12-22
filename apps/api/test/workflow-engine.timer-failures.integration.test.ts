@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { definition, serial, step } from '../src/modules/platform/workflow/domain/fixtures.js';
 import {
   DueTimerFinder,
@@ -14,6 +14,7 @@ import {
   type Harness,
   IDS,
   inScope,
+  joinContract,
   only,
   publishTemplate,
   scopeFor,
@@ -219,6 +220,18 @@ describe('a timer that keeps failing', () => {
     });
   });
 
+  it('lets its own scope park and retry a timer whose instance is out of sight', async () => {
+    const hidden = await hiddenTimer();
+    later();
+    for (let pass = 0; pass < 8; pass += 1) {
+      await sweeper.sweep(10);
+      await elapse();
+    }
+
+    expect(await rowOf(hidden.timerId)).toMatchObject({ status: 'failed', attempts: 8 });
+    expect(await sweeper.retry(scopeFor(actor.author), hidden.timerId)).toBe(true);
+  });
+
   it('is cancelled, not left parked, when its step is decided', async () => {
     const made = await brokenTimer();
     later();
@@ -244,4 +257,39 @@ describe('a timer that keeps failing', () => {
       ),
     ).rejects.toHaveProperty('cause.constraint', 'workflow_timer_parent_open');
   });
+});
+
+/**
+ * The timer row is visible to the whole project, its CON instance only to the contract. Postponing
+ * or parking it would stop an SLA action, so only the timer's own scope may do that unseen.
+ */
+describe('the timer of an instance the writer cannot see', () => {
+  const outsiders = {
+    'a party outside the contract': () => scopeFor(actor.client),
+    'a scope that names no party': () => ({ tenantId: IDS.tenantA, projectId: IDS.projectA1 }),
+  };
+  const writes = {
+    postponed: sql.raw(`next_attempt_at = now() + interval '100 years'`),
+    'marked failed': sql.raw(`status = 'failed'`),
+  };
+  let timerId: string;
+
+  beforeAll(async () => {
+    await joinContract(postgres, IDS.participantContractor);
+  });
+
+  beforeEach(async () => {
+    const recordId = randomUUID();
+    harness.module.register(recordId, { recordClass: 'con', contractId: IDS.contract });
+    timerId = (await instanceWithTimer({ recordId })).timerId;
+  });
+
+  for (const [who, scope] of Object.entries(outsiders)) {
+    it.each(Object.entries(writes))(`cannot be %s by ${who}`, async (_, assignment) => {
+      const write = harness.database.withScope(scope(), (tx) =>
+        tx.execute(sql`update workflow_timer set ${assignment} where id = ${timerId}`),
+      );
+      await expect(write).rejects.toHaveProperty('cause.constraint', 'workflow_timer_parent_open');
+    });
+  }
 });

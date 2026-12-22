@@ -99,7 +99,8 @@ select id, tenant_id, project_id, party_org_id, participant_id, kind, attempts, 
   from workflow_timer where status = 'failed' or attempts > 0;
 ```
 
-Fix the cause, then call `TimerSweeper.retry(scope, timerId)` with the scope from that row. A parked
+Fix the cause, then call `TimerSweeper.retry(scope, timerId)` with the scope from that row (any other
+scope is refused for an instance it cannot see). A parked
 timer of a step that closes is cancelled.
 
 ## Troubleshooting
@@ -112,7 +113,7 @@ timer of a step that closes is cancelled.
   instance closed.
 * **`SEGREGATION_OF_DUTIES` for someone who did not submit this cycle**: read `submitter_ids` on the
   instance; an earlier cycle or revision counts. A step where every candidate is in it is
-  `unassignable`: give the step another assignee.
+  `unassignable`: no command reassigns a step yet.
 * **`TEMPLATE_INVALID` on `resubmit`**: the current template version dropped a step that one of the
   instance's `extra_constraints` names. Publish a version that keeps the step.
 * **403 on `decide` for a listed candidate**: compare the organisation the session acts for with the

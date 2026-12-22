@@ -115,11 +115,15 @@ ALTER TABLE "workflow_timer" ADD CONSTRAINT "workflow_timer_attempts_valid" CHEC
 ALTER TABLE "workflow_timer" ADD CONSTRAINT "workflow_timer_status_valid" CHECK ("workflow_timer"."status" in ('pending', 'fired', 'cancelled', 'failed'));--> statement-breakpoint
 GRANT UPDATE ("attempts", "next_attempt_at", "last_error_code") ON "workflow_timer" TO "pm_app";--> statement-breakpoint
 -- A timer of a hidden instance must still be countable and parkable, or it stays at the front of the
--- queue for good. Moving between `pending` and `failed` fires nothing, so only that is let through;
--- firing, cancelling and reviving a fired or cancelled timer still need an open, visible instance.
+-- queue for good. So one update skips the open-and-visible check: between `pending` and `failed`, which
+-- fires nothing, by a session scoped to the timer's OWN organisation and participant (the scope the tick
+-- runs under). Anyone else in the project can see the row but not postpone or park it. Both columns
+-- are NOT NULL, so a missing setting (NULL) is always distinct and never opens the exemption.
 DROP TRIGGER "workflow_timer_parent_open" ON "workflow_timer";--> statement-breakpoint
 CREATE TRIGGER "workflow_timer_parent_open" AFTER INSERT ON "workflow_timer"
   FOR EACH ROW EXECUTE FUNCTION "workflow_child_requires_open_instance"();--> statement-breakpoint
 CREATE TRIGGER "workflow_timer_parent_open_on_update" AFTER UPDATE ON "workflow_timer"
-  FOR EACH ROW WHEN (NOT (OLD.status IN ('pending', 'failed') AND NEW.status IN ('pending', 'failed')))
+  FOR EACH ROW WHEN (NOT (OLD.status IN ('pending', 'failed') AND NEW.status IN ('pending', 'failed')
+    AND OLD.party_org_id IS NOT DISTINCT FROM nullif(current_setting('app.party_org_id', true), '')::uuid
+    AND OLD.participant_id IS NOT DISTINCT FROM nullif(current_setting('app.participant_id', true), '')::uuid))
   EXECUTE FUNCTION "workflow_child_requires_open_instance"();
