@@ -1,12 +1,15 @@
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { applyAllMigrations } from './support/apply-migrations.js';
 import { startPostgres, type PostgresFixture } from './support/infrastructure.js';
-import { databaseUpTo } from './support/migrate-up-to.js';
 
 /** Migration 0014 on a database that already holds workflow rows written under 0011. */
+const DRIZZLE_DIR = fileURLToPath(new URL('../drizzle', import.meta.url));
 const AUTHOR = randomUUID();
 const SECOND = randomUUID();
 const REVIEWER = randomUUID();
@@ -30,8 +33,30 @@ afterAll(async () => {
 /** A database at 0011 holding a closed first revision, an open second one and one decision. */
 async function databaseAt0011(candidates: readonly { organisationId: string }[], cycle = 1) {
   databases += 1;
-  const database = await databaseUpTo(postgres, scratch, `backfill_${String(databases)}`, 11);
-  const { admin } = database;
+  const name = `backfill_${String(databases)}`;
+  await postgres.adminPool.query(`create database ${name} owner pm_migrator`);
+  const urlOf = (base: string): string => {
+    const url = new URL(base);
+    url.pathname = `/${name}`;
+    return url.toString();
+  };
+  const owner = new pg.Pool({ connectionString: urlOf(postgres.urlFor('pm_migrator')), max: 2 });
+  const admin = new pg.Pool({
+    connectionString: urlOf(postgres.adminPool.options.connectionString ?? ''),
+    max: 2,
+  });
+  const drizzleDir = join(scratch, name);
+  cpSync(DRIZZLE_DIR, drizzleDir, { recursive: true });
+  // Drafts are not part of this test, and applyAllMigrations, which runs twice here, replays them.
+  rmSync(join(drizzleDir, 'drafts'), { recursive: true, force: true });
+  const journalPath = join(drizzleDir, 'meta', '_journal.json');
+  const journal = readFileSync(journalPath, 'utf8');
+  const parsed = JSON.parse(journal) as { entries: { idx: number }[] };
+  parsed.entries = parsed.entries.filter((entry) => entry.idx <= 11);
+  writeFileSync(journalPath, JSON.stringify(parsed));
+  await applyAllMigrations(owner, { drizzleDir });
+  writeFileSync(journalPath, journal);
+
   const [tenant, project, record, first, second, step] = Array.from({ length: 6 }, () =>
     randomUUID(),
   );
@@ -71,7 +96,11 @@ async function databaseAt0011(candidates: readonly { organisationId: string }[],
     [first],
   );
   await instance(second, SECOND, first ?? null);
-  return { admin, migrate: () => database.finish(), close: () => database.close() };
+  return {
+    admin,
+    migrate: () => applyAllMigrations(owner, { drizzleDir }),
+    close: () => Promise.all([owner.end(), admin.end()]),
+  };
 }
 
 describe('migration 0014 on existing rows', () => {
