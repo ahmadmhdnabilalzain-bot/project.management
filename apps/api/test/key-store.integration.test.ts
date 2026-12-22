@@ -119,7 +119,9 @@ describe('person data keys in the key store', () => {
     for (const path of ['rotate', 'config', 'trim']) {
       await expect(asDataToken('POST', `${signing}/${path}`)).resolves.toBe(403);
     }
-    await expect(asDataToken('GET', signing)).resolves.toBe(200);
+    // The mount grants writes only: a write answers with the key, so nothing needs to read it.
+    await expect(asDataToken('GET', signing)).resolves.toBe(403);
+    await expect(port.publicKey('rotation-denied')).resolves.toHaveLength(32);
     // The signing mount's wildcard does not reach the session master key.
     await expect(asDataToken('GET', 'transit/keys/pm-session-kek')).resolves.toBe(403);
   });

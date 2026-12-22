@@ -153,3 +153,9 @@ Call with a dict: root, component, constraints. */}}
 {{- required "keyStore.url is required unless keyStore.deploy.enabled" .Values.keyStore.url -}}
 {{- end -}}
 {{- end -}}
+
+{{/* A file of infra/key-store. A packaging that lost the link must not install an empty store. */}}
+{{- define "pm.keyStoreFile" -}}
+{{- $path := printf "files/key-store/%s" .name -}}
+{{- required (printf "%s is missing or empty in this chart" $path) (.root.Files.Get $path) -}}
+{{- end -}}

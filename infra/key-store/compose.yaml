@@ -19,6 +19,8 @@ services:
     tmpfs: [/tmp]
     restart: unless-stopped
     environment:
+      # In memory: `bao login` keeps the administrator token here.
+      HOME: /tmp
       SKIP_CHOWN: "1"
       BAO_ADDR: https://127.0.0.1:8200
       BAO_CACERT: /openbao/tls/ca.crt

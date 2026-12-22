@@ -140,12 +140,12 @@ export class TransitClient {
    * would otherwise show only at the first signature.
    */
   async checkSigningMount(): Promise<void> {
-    await this.readKey(SIGNING_PROBE_KEY, this.signingMount);
+    await this.signingKey(SIGNING_PROBE_KEY);
   }
 
   /** Creates an Ed25519 signing key; a key that exists is left as it is. */
   async createSigningKey(key: string): Promise<void> {
-    await this.post('create key', `keys/${key}`, { type: 'ed25519' }, this.signingMount);
+    await this.signingKey(key);
   }
 
   async sign(key: string, message: Uint8Array): Promise<Buffer> {
@@ -155,9 +155,9 @@ export class TransitClient {
     return Buffer.from(signature.slice(signature.lastIndexOf(':') + 1), 'base64');
   }
 
-  /** The public half of a signing key's latest version, base64. */
+  /** The public half of a signing key's latest version, base64. Creates the key if need be. */
   async publicKey(key: string): Promise<string> {
-    const data = await this.readKey(key, this.signingMount);
+    const data = await this.signingKey(key);
     const latest = z
       .object({ public_key: z.string() })
       .safeParse(data.keys[String(data.latest_version)]);
@@ -183,12 +183,19 @@ export class TransitClient {
     return `${this.settings.mount}-signing`;
   }
 
-  private async readKey(
-    key: string,
-    mount = this.settings.mount,
-  ): Promise<z.output<typeof keyResponse>['data']> {
-    const reply = await this.send('read key', 'GET', `/v1/${mount}/keys/${key}`);
+  private async readKey(key: string): Promise<z.output<typeof keyResponse>['data']> {
+    const reply = await this.send('read key', 'GET', `/v1/${this.settings.mount}/keys/${key}`);
     return this.parse('read key', keyResponse, reply).data;
+  }
+
+  /**
+   * Writing a signing key creates it or leaves it as it is, and answers with the key either way.
+   * So the access policy needs no read of this mount, and can demand the key type on every write.
+   */
+  private async signingKey(key: string): Promise<z.output<typeof keyResponse>['data']> {
+    const body = { type: 'ed25519' };
+    const reply = await this.post('create key', `keys/${key}`, body, this.signingMount);
+    return this.parse('create key', keyResponse, reply).data;
   }
 
   private async withMasterKey(operation: string, body: object): Promise<Reply> {

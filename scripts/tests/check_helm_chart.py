@@ -150,6 +150,59 @@ class KeyStore(unittest.TestCase):
             peer["podSelector"]["matchLabels"]["app.kubernetes.io/component"], "api"
         )
         self.assertNotIn("egress", policy)
+        self.assertEqual(policy["policyTypes"], ["Ingress", "Egress"])
+        self.assertEqual(rule["ports"], [{"port": 8200, "protocol": "TCP"}])
+        self.assertEqual(
+            policy["podSelector"]["matchLabels"]["app.kubernetes.io/component"],
+            "key-store",
+        )
+
+    def test_the_api_may_call_it(self) -> None:
+        egress = self.named("NetworkPolicy", "-api")["spec"]["egress"]
+        (rule,) = [
+            r
+            for r in egress
+            if any(
+                peer.get("podSelector", {})
+                .get("matchLabels", {})
+                .get("app.kubernetes.io/component")
+                == "key-store"
+                for peer in r.get("to", [])
+            )
+        ]
+        self.assertEqual(rule["ports"], [{"port": 8200, "protocol": "TCP"}])
+
+    def test_no_probe_restarts_a_sealed_store(self) -> None:
+        (container,) = self.named("StatefulSet", "-key-store")["spec"]["template"][
+            "spec"
+        ]["containers"]
+        # Sealed means unready, never dead: liveness only asks whether the port answers.
+        self.assertEqual(container["livenessProbe"]["tcpSocket"], {"port": "https"})
+        self.assertNotIn("exec", container["livenessProbe"])
+        self.assertNotIn("startupProbe", container)
+        # An open port is not a usable store: readiness asks the store itself.
+        self.assertEqual(
+            container["readinessProbe"]["exec"], {"command": ["bao", "status"]}
+        )
+        self.assertNotIn("tcpSocket", container["readinessProbe"])
+
+    def test_it_is_reachable_inside_the_cluster_only(self) -> None:
+        service = self.named("Service", "-key-store")["spec"]
+        self.assertEqual(service["type"], "ClusterIP")
+        self.assertIs(service["publishNotReadyAddresses"], True)
+
+    def test_a_chart_without_the_files_does_not_install(self) -> None:
+        helm = require(HELM, "helm")
+        with tempfile.TemporaryDirectory() as tmp:
+            chart = Path(tmp) / "chart"
+            shutil.copytree(CHART, chart, ignore=shutil.ignore_patterns("files"))
+            overrides = Path(tmp) / "own.yaml"
+            overrides.write_text(yaml.safe_dump(OWN_KEY_STORE), encoding="utf-8")
+            args = [helm, "template", "rel", str(chart)]
+            args += ["-f", str(CI_VALUES), "-f", str(overrides)]
+            result = run(args, check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("is missing or empty", result.stderr)
 
     def test_it_ships_the_files_of_the_runbook(self) -> None:
         data = self.named("ConfigMap", "-key-store")["data"]

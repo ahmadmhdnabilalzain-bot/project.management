@@ -11,12 +11,12 @@ metadata:
     app.kubernetes.io/component: key-store
 data:
   openbao.hcl: |
-    {{- .Files.Get "files/key-store/openbao.hcl" | nindent 4 }}
+    {{- include "pm.keyStoreFile" (dict "root" . "name" "openbao.hcl") | nindent 4 }}
   provision.sh: |
-    {{- .Files.Get "files/key-store/provision.sh" | nindent 4 }}
+    {{- include "pm.keyStoreFile" (dict "root" . "name" "provision.sh") | nindent 4 }}
   {{- range $name := list "pm-sessions" "pm-person-data" "pm-backup" "pm-operator" }}
   {{ $name }}.hcl: |
-    {{- $.Files.Get (printf "files/key-store/policies/%s.hcl" $name) | nindent 4 }}
+    {{- include "pm.keyStoreFile" (dict "root" $ "name" (printf "policies/%s.hcl" $name)) | nindent 4 }}
   {{- end }}
 ---
 apiVersion: v1
@@ -84,6 +84,9 @@ spec:
           securityContext:
             {{- include "pm.containerSecurityContext" . | nindent 12 }}
           env:
+            # In memory: `bao login` keeps the administrator token here.
+            - name: HOME
+              value: /tmp
             - name: SKIP_CHOWN
               value: "1"
             - name: BAO_ADDR

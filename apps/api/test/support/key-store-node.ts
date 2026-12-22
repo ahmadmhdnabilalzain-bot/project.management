@@ -55,7 +55,7 @@ export class KeyStoreNode {
     const container = await new GenericContainer(OPENBAO_IMAGE)
       .withCommand(['server'])
       .withUser('openbao')
-      .withEnvironment({ SKIP_CHOWN: '1' })
+      .withEnvironment({ SKIP_CHOWN: '1', HOME: '/tmp' })
       .withCopyFilesToContainer([
         ...PROVISION_FILES,
         { source: keyStoreFile('openbao.hcl'), target: '/openbao/config/openbao.hcl', mode: 0o644 },
@@ -119,26 +119,26 @@ export class KeyStoreNode {
 
   /** A new administrator token: the operator login, then three shares. */
   async generateRoot(password: string, shares: readonly string[]): Promise<string> {
-    const operator =
-      (await this.run([
-        'bao', 'login', '-method=userpass', '-token-only', 'username=pm-operator',
-        `password=${password}`,
-      ])) // prettier-ignore
-        .trim();
+    // As the runbook does: `bao login` keeps the token in memory, so no later command carries it.
+    await this.run([
+      'bao', 'login', '-no-print', '-method=userpass', 'username=pm-operator',
+      `password=${password}`,
+    ]); // prettier-ignore
     const generate = async (...args: string[]) =>
-      JSON.parse(
-        await this.run(['bao', 'operator', 'generate-root', '-format=json', ...args], operator),
-      ) as { nonce: string; otp?: string; encoded_token?: string };
+      JSON.parse(await this.run(['bao', 'operator', 'generate-root', '-format=json', ...args])) as {
+        nonce: string;
+        otp?: string;
+        encoded_token?: string;
+      };
     const { nonce, otp } = await generate('-init');
     let encoded = '';
     for (const share of shares.slice(0, 3)) {
       encoded = (await generate(`-nonce=${nonce}`, share)).encoded_token ?? '';
     }
     // Decoding asks the server for the code's length, so it needs the login too.
-    const decoded = await this.run(
-      ['bao', 'operator', 'generate-root', `-decode=${encoded}`, `-otp=${otp ?? ''}`],
-      operator,
-    );
+    const decoded = await this.run([
+      'bao', 'operator', 'generate-root', `-decode=${encoded}`, `-otp=${otp ?? ''}`,
+    ]); // prettier-ignore
     return decoded.trim();
   }
 
@@ -154,8 +154,10 @@ export class KeyStoreNode {
     return file;
   }
 
+  /** As the backup job does: the backup token on standard input, the snapshot on standard output. */
   async snapshot(backupToken: string): Promise<Buffer> {
-    await this.run(['bao', 'operator', 'raft', 'snapshot', 'save', '/tmp/store.snap'], backupToken);
+    const command = 'printf %s "$1" | /openbao/pm/provision.sh snapshot > /tmp/store.snap';
+    await this.run(['sh', '-c', command, 'sh', backupToken]);
     return Buffer.from(await this.run(['base64', '/tmp/store.snap']), 'base64');
   }
 

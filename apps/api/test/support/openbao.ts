@@ -38,6 +38,8 @@ export interface OpenBaoFixture {
   tokenFile(name: string, policies: readonly string[], ttl?: string): Promise<string>;
   /** A call with the root token, for provisioning and faults. */
   admin(method: string, path: string, body?: object): Promise<unknown>;
+  /** Runs the shipped provisioning script with the root token, as an installation does. */
+  provision(command: string): Promise<void>;
   stop(): Promise<void>;
 }
 
@@ -96,23 +98,25 @@ export async function startOpenBao(): Promise<OpenBaoFixture> {
     return file;
   };
 
+  const provisionEnv = {
+    BAO_ADDR: `https://127.0.0.1:${String(PORT)}`,
+    BAO_CACERT: (await container.exec(['sh', '-c', `ls ${TLS_DIR}/*ca*.pem`])).output.trim(),
+    BAO_TOKEN: ROOT_TOKEN,
+  };
+  const provision = async (command: string): Promise<void> => {
+    const { exitCode, output } = await container.exec(['sh', '-c', command], { env: provisionEnv });
+    if (exitCode !== 0) throw new Error(`provisioning failed: ${output}`);
+  };
+
   // The same provisioning a client installation does, by the same script.
-  const provisioned = await container.exec(['/openbao/pm/provision.sh', 'setup'], {
-    env: {
-      BAO_ADDR: `https://127.0.0.1:${String(PORT)}`,
-      BAO_CACERT: (await container.exec(['sh', '-c', `ls ${TLS_DIR}/*ca*.pem`])).output.trim(),
-      BAO_TOKEN: ROOT_TOKEN,
-    },
-  });
-  if (provisioned.exitCode !== 0) {
-    throw new Error(`provisioning failed: ${provisioned.output}`);
-  }
+  await provision('/openbao/pm/provision.sh setup');
 
   return {
     url,
     ca,
     caFile,
     admin,
+    provision,
     tokenFile,
     sessionTokenFile: await tokenFile('session-token', ['pm-sessions']),
     dataTokenFile: await tokenFile('data-token', ['pm-person-data']),
