@@ -5,7 +5,7 @@ import {
 } from '../../../test/support/person-data-key-fakes.js';
 import { CRYPTO_ERROR_REASONS } from './crypto.errors.js';
 import { DevelopmentKeyPort } from './development-key-port.js';
-import { EscrowPrivateKey, EscrowPublicKey, generateEscrowKeyPair } from './escrow.js';
+import { EscrowPrivateKey, EscrowSealer, generateEscrowKeys } from './escrow.js';
 import { PersonDataKeys } from './person-data-keys.js';
 
 const PERSON = '11111111-1111-4111-8111-111111111111';
@@ -14,12 +14,12 @@ const logger = { info: vi.fn(), debug: vi.fn() };
 const lost = new DevelopmentKeyPort(new Uint8Array(32).fill(1));
 const replacement = new DevelopmentKeyPort(new Uint8Array(32).fill(2));
 
-let escrow: EscrowPublicKey;
+let escrow: EscrowSealer;
 let privateKey: EscrowPrivateKey;
 beforeAll(() => {
-  const pair = generateEscrowKeyPair();
-  escrow = EscrowPublicKey.fromPem(pair.publicPem);
-  privateKey = EscrowPrivateKey.fromPkcs8(pair.privatePkcs8);
+  const generated = generateEscrowKeys();
+  escrow = EscrowSealer.parse(generated.sealerFile);
+  privateKey = EscrowPrivateKey.fromSecret(generated.secret);
 });
 
 const keysOn = (port: DevelopmentKeyPort, store: InMemoryPersonDataKeyStore, withEscrow = true) =>

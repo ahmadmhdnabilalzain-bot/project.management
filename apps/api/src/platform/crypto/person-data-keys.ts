@@ -4,7 +4,7 @@ import type { PinoLogger } from 'nestjs-pino';
 import { z } from 'zod';
 import type { TenantTransaction } from '../database/tenant-transaction.js';
 import { AES_KEY_BYTES } from './aes-gcm.js';
-import type { EscrowPrivateKey, EscrowPublicKey } from './escrow.js';
+import type { EscrowPrivateKey, EscrowSealer } from './escrow.js';
 import { CRYPTO_ERROR_REASONS, CryptoError } from './crypto.errors.js';
 import type { KeyPort } from './key-port.js';
 import type {
@@ -27,7 +27,7 @@ export type { DestroyOutcome };
 
 export interface PersonDataKeyOptions {
   /** When set, every new key also gets an escrow copy (ADR-0019 D5.2). */
-  readonly escrow?: EscrowPublicKey | null;
+  readonly escrow?: EscrowSealer | null;
   /** Test seams. */
   readonly randomBytes?: (size: number) => Uint8Array;
   readonly newKeyId?: () => string;
@@ -61,7 +61,7 @@ const subjectIdSchema = z.uuid();
  * A cache needs an invalidation rule on destroy, so it is a separate, measured change (Standards §11).
  */
 export class PersonDataKeys {
-  private readonly escrow: EscrowPublicKey | null;
+  private readonly escrow: EscrowSealer | null;
   private readonly randomBytes: (size: number) => Uint8Array;
   private readonly newKeyId: () => string;
 
@@ -249,11 +249,11 @@ export class PersonDataKeys {
     return recovered;
   }
 
-  private requireEscrow(): EscrowPublicKey {
+  private requireEscrow(): EscrowSealer {
     if (this.escrow === null) {
       throw new CryptoError(
         CRYPTO_ERROR_REASONS.providerNotConfigured,
-        'No escrow public key is configured (CRYPTO_ESCROW_PUBLIC_KEY_FILE).',
+        'No escrow key is configured (CRYPTO_ESCROW_KEY_FILE).',
       );
     }
     return this.escrow;

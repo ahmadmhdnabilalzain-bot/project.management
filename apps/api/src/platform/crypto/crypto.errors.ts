@@ -34,6 +34,8 @@ export const CRYPTO_ERROR_REASONS = {
   /** The transaction was not opened with `withTenant` or `withScope`: a caller bug. */
   tenantNotBound: 'TENANT_NOT_BOUND',
   storageInvariant: 'STORAGE_INVARIANT',
+  /** No canary was ever planted for this tenant, so nothing can prove its keys. */
+  canaryMissing: 'CANARY_MISSING',
   /** The key store did not answer, or answered with a server error. */
   keyStoreUnreachable: 'KEY_STORE_UNREACHABLE',
   /** The key store did not answer within the time limit. */

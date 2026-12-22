@@ -17,6 +17,7 @@ import { SESSION_KEY_PROVIDER } from '../src/modules/auth-session/ports/session-
 import { SESSION_STORE } from '../src/modules/auth-session/ports/session-store.port.js';
 import { Database } from '../src/platform/database/database.js';
 import { InstallationMonitor } from '../src/platform/installation/index.js';
+import { throwawayEscrowKeyFile } from './support/escrow-key.js';
 
 const baseEnvironment = {
   DATABASE_URL: 'postgres://pm_app:pw-fixture@localhost:5432/pm',
@@ -41,6 +42,8 @@ const authEnvironment = {
   AUTH_IP_PEPPER: 'app-test-pepper-of-sixteen-chars',
 };
 
+const escrowKeyFile = throwawayEscrowKeyFile();
+
 async function startApp(options: {
   databaseUp: boolean;
   nodeEnv?: 'production' | 'test';
@@ -58,6 +61,7 @@ async function startApp(options: {
           KEY_STORE_URL: 'https://unused:8200',
           SESSION_KEY_STORE_TOKEN_FILE: '/unused',
           CRYPTO_KEY_PROVIDER: 'transit',
+          CRYPTO_ESCROW_KEY_FILE: escrowKeyFile,
           DATA_KEY_STORE_TOKEN_FILE: '/unused-data',
         }
       : {}),

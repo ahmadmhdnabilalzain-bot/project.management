@@ -107,3 +107,27 @@ export const personDataKey = pgTable(
     }),
   ],
 ).enableRLS();
+
+/**
+ * One known value per tenant, sealed like any personal field (ADR-0019 D5.2). Opening it proves
+ * that the keys in front of the database are the right ones, without reading anybody's data.
+ * Class TEN. Written once, never changed.
+ */
+export const keyCanary = pgTable(
+  'key_canary',
+  {
+    tenantId: uuid('tenant_id')
+      .primaryKey()
+      .references(() => tenants.id, { onDelete: 'restrict' }),
+    envelope: bytea('envelope').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    pgPolicy('tenant_isolation', {
+      for: 'all',
+      to: 'pm_app',
+      using: sql`${table.tenantId} = ${currentTenantId}`,
+      withCheck: sql`${table.tenantId} = ${currentTenantId}`,
+    }),
+  ],
+).enableRLS();

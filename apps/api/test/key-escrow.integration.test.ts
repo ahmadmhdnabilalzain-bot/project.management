@@ -1,0 +1,140 @@
+import { execFile, spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { promisify } from 'node:util';
+import pg from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createKeyStore } from '../src/platform/crypto/key-store/key-store.js';
+import { DrizzlePersonDataKeyStore } from '../src/platform/crypto/person-data-key-store.js';
+import { PersonDataKeys } from '../src/platform/crypto/person-data-keys.js';
+import { TransitKeyPort } from '../src/platform/crypto/transit-key-port.js';
+import { Database } from '../src/platform/database/database.js';
+import { type PostgresFixture, startPostgres } from './support/infrastructure.js';
+import { type OpenBaoFixture, startOpenBao } from './support/openbao.js';
+
+/**
+ * The drill of ADR-0019 D5.2, with the commands an operator runs, in their own processes: a key
+ * ceremony, an installation that predates it, then the loss of the master key and the way back.
+ */
+
+const TENANT = randomUUID();
+const PERSON = randomUUID();
+const MASTER = 'transit/keys/pm-person-data-kek';
+const run = promisify(execFile);
+const quiet = { info: () => undefined, debug: () => undefined };
+
+let postgres: PostgresFixture;
+let bao: OpenBaoFixture;
+let database: Database;
+let directory: string;
+
+beforeAll(async () => {
+  [postgres, bao] = await Promise.all([startPostgres(), startOpenBao()]);
+  await postgres.adminPool.query(`insert into tenants (id, name) values ($1, 'Escrow')`, [TENANT]);
+  database = new Database(new pg.Pool({ connectionString: postgres.urlFor('pm_app') }), 5000);
+  directory = await mkdtemp(path.join(tmpdir(), 'pm-ceremony-'));
+});
+
+afterAll(async () => {
+  await database.onApplicationShutdown();
+  await Promise.all([postgres.stop(), bao.stop()]);
+  await rm(directory, { recursive: true, force: true });
+});
+
+const environment = (): Record<string, string> => ({
+  PATH: process.env['PATH'] ?? '',
+  DEPLOYMENT_PROFILE: 'local',
+  DATABASE_URL: postgres.urlFor('pm_app'),
+  CRYPTO_KEY_PROVIDER: 'transit',
+  CRYPTO_ESCROW_KEY_FILE: path.join(directory, 'escrow.key'),
+  KEY_STORE_URL: bao.url,
+  KEY_STORE_CA_FILE: bao.caFile,
+  DATA_KEY_STORE_TOKEN_FILE: bao.dataTokenFile,
+});
+
+const script = (name: string) => `src/platform/crypto/cli/${name}.ts`;
+const command = (name: string, args: string[]) =>
+  run(process.execPath, ['--import', 'tsx', script(name), ...args], { env: environment() });
+
+/** The recovery takes the shares on standard input. */
+function recover(shares: string): Promise<{ code: number | null; stdout: string }> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, ['--import', 'tsx', script('escrow-recover'), TENANT], {
+      env: environment(),
+      stdio: ['pipe', 'pipe', 'inherit'],
+    });
+    let stdout = '';
+    child.stdout.on('data', (chunk: Buffer) => (stdout += chunk.toString('utf8')));
+    child.on('error', reject);
+    child.on('close', (code) => {
+      resolve({ code, stdout });
+    });
+    child.stdin.end(shares);
+  });
+}
+
+const share = (index: number) =>
+  readFile(path.join(directory, `escrow-share-${String(index)}.txt`), 'utf8');
+
+/** As a freshly started API would read it: nothing cached. */
+const personKey = () => {
+  const store = createKeyStore({
+    url: bao.url,
+    caFile: bao.caFile,
+    mount: 'transit',
+    timeoutMs: 3000,
+    sessionTokenFile: null,
+    dataTokenFile: bao.dataTokenFile,
+  });
+  if (store.personData === null) throw new Error('no person data client');
+  const keys = new PersonDataKeys(
+    new TransitKeyPort(store.personData),
+    new DrizzlePersonDataKeyStore(),
+    quiet,
+  );
+  return database.withTenant(TENANT, (tx) => keys.forSubject(tx, PERSON));
+};
+
+describe('escrow and canary', () => {
+  it('brings person data keys back after the master key is lost', async () => {
+    // A key from before the ceremony: it has no escrow copy yet.
+    const before = await personKey();
+
+    await run(process.execPath, ['--import', 'tsx', script('escrow-ceremony'), directory], {
+      env: { PATH: process.env['PATH'] },
+    });
+    await expect(command('key-canary', ['check', TENANT])).rejects.toMatchObject({ code: 2 });
+    await command('key-canary', ['plant', TENANT]);
+    await command('rewrap-keys', [TENANT]);
+    await command('key-canary', ['check', TENANT]);
+
+    // The master key is gone, and a new store holds a new one under the same name.
+    await bao.admin('POST', `${MASTER}/config`, { deletion_allowed: true });
+    await bao.admin('DELETE', MASTER);
+    await bao.provision('/openbao/pm/provision.sh setup');
+    await expect(command('key-canary', ['check', TENANT])).rejects.toMatchObject({ code: 2 });
+
+    const tooFew = await recover(`${await share(1)}${await share(2)}`);
+    expect(tooFew.code).toBe(2);
+
+    const done = await recover(`${await share(5)}${await share(2)}${await share(3)}`);
+    expect(done.code).toBe(0);
+    await command('key-canary', ['check', TENANT]);
+    await expect(personKey()).resolves.toEqual(before);
+
+    const { rows } = await postgres.adminPool.query<{ action: string }>(
+      'select action from audit_event where tenant_id = $1 order by seq',
+      [TENANT],
+    );
+    expect(rows.map((row) => row.action)).toEqual([
+      'keys.canary_planted',
+      'keys.person_data_rewrap_started',
+      'keys.person_data_rewrap_finished',
+      // The run with too few shares never got as far as the database.
+      'keys.escrow_recovery_started',
+      'keys.escrow_recovery_finished',
+    ]);
+  });
+});

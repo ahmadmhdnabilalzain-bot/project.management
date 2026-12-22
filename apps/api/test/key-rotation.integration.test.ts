@@ -65,6 +65,14 @@ const clientOf = (use: keyof KeyStore) => {
   return client;
 };
 
+const auditActions = async (): Promise<string[]> => {
+  const { rows } = await postgres.adminPool.query<{ action: string }>(
+    'select action from audit_event where tenant_id = $1 order by seq',
+    [TENANT],
+  );
+  return rows.map((row) => row.action);
+};
+
 describe('master key rotation', () => {
   it('re-wraps person keys, and an erased person stays erased', async () => {
     const client = clientOf('personData');
@@ -110,8 +118,15 @@ describe('master key rotation', () => {
     });
     expect(rewrap.stdout).toContain('Person data keys are on the latest version');
 
-    const rotate = await command('src/modules/auth-session/cli/rotate-session-key.ts', []);
+    const rotate = await command('src/modules/auth-session/cli/rotate-session-key.ts', [TENANT]);
     expect(rotate.stdout).toContain('Session data key retired');
+    await expect(auditActions()).resolves.toEqual(
+      expect.arrayContaining([
+        'keys.person_data_rewrap_started',
+        'keys.person_data_rewrap_finished',
+        'keys.session_key_rotated',
+      ]),
+    );
   });
 
   it('starts a new session data key and keeps the old one readable', async () => {

@@ -2,6 +2,7 @@ import { Global, Module } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { type AppConfig, APP_CONFIG } from '../../config/index.js';
 import { ColumnEncryption } from './column-encryption.js';
+import { loadEscrowSealer } from './escrow.js';
 import { createKeyPort } from './key-port.factory.js';
 import { KEY_PORT } from './crypto.tokens.js';
 import type { KeyPort } from './key-port.js';
@@ -43,10 +44,12 @@ import { PersonDataKeys } from './person-data-keys.js';
     },
     {
       provide: PersonDataKeys,
-      inject: [KEY_PORT, PinoLogger],
-      useFactory: (keyPort: KeyPort, logger: PinoLogger): PersonDataKeys => {
+      inject: [APP_CONFIG, KEY_PORT, PinoLogger],
+      useFactory: (config: AppConfig, keyPort: KeyPort, logger: PinoLogger): PersonDataKeys => {
         logger.setContext(PersonDataKeys.name);
-        return new PersonDataKeys(keyPort, new DrizzlePersonDataKeyStore(), logger);
+        return new PersonDataKeys(keyPort, new DrizzlePersonDataKeyStore(), logger, {
+          escrow: loadEscrowSealer(config.crypto.escrowKeyFile),
+        });
       },
     },
     {

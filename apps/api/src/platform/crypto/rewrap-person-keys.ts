@@ -41,3 +41,30 @@ export async function rewrapPersonKeys(
   }
   return moved;
 }
+
+/** Writes the missing escrow copies of one tenant's live keys. Returns how many were written. */
+export async function addEscrowCopies(
+  inTenant: <Result>(run: (tx: TenantTransaction) => Promise<Result>) => Promise<Result>,
+  keys: Pick<PersonDataKeys, 'subjectsWithoutEscrow' | 'addEscrowCopies'>,
+): Promise<number> {
+  let written = 0;
+  for (;;) {
+    const batch = await inTenant(async (tx) => {
+      const subjects = await keys.subjectsWithoutEscrow(tx, BATCH);
+      let count = 0;
+      for (const subject of subjects) {
+        count += await keys.addEscrowCopies(tx, subject);
+      }
+      return { subjects, count };
+    });
+    written += batch.count;
+    if (batch.subjects.length === 0) return written;
+    // Nothing written: the batch may have been erased meanwhile. Only a person still listed is stuck.
+    if (batch.count === 0) {
+      const still = await inTenant((tx) => keys.subjectsWithoutEscrow(tx, BATCH));
+      if (still.some((subject) => batch.subjects.includes(subject))) {
+        throw new Error('Escrow copies could not be written; stopping.');
+      }
+    }
+  }
+}
