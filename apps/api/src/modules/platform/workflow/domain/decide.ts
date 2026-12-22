@@ -1,4 +1,4 @@
-import type { WorkflowDecisionOutcome } from '@pm/contracts';
+import { COMMENT_REQUIRED_OUTCOMES, type WorkflowDecisionOutcome } from '@pm/contracts';
 import { stepOutcomePermissions, type WorkflowDefinition } from './definition.js';
 import { WORKFLOW_RULES, WorkflowRuleError, WorkflowUsageError } from './errors.js';
 import { advanceAfterDecision } from './lifecycle.js';
@@ -16,13 +16,8 @@ export interface DecideInput {
   readonly signatureEventId?: string | null | undefined;
   /** The step's `row_version` the caller last saw. A mismatch is `STALE_VERSION`. */
   readonly expectedStepRowVersion?: number | undefined;
-  /** True when a comment or form data was stored with the decision. */
-  readonly hasText?: boolean | undefined;
-  /**
-   * A rule of the caller's that stands in the way of this decision. It runs where business rules
-   * do: after the assignee, the version and the state of the step, and throws to refuse.
-   */
-  readonly assertRecordable?: (() => void) | undefined;
+  /** Why, in the person's words. Some outcomes are refused without it. */
+  readonly comment?: string | undefined;
 }
 
 /**
@@ -84,7 +79,11 @@ export async function decideStep(
       },
     );
   }
-  input.assertRecordable?.();
+  if (input.comment === undefined && COMMENT_REQUIRED_OUTCOMES.includes(input.outcome)) {
+    throw new WorkflowRuleError(WORKFLOW_RULES.commentRequired, 'This outcome needs a comment.', {
+      outcome: input.outcome,
+    });
+  }
   if (entry.step.signatureRequired && !input.signatureEventId) {
     throw new WorkflowRuleError(WORKFLOW_RULES.signatureRequired, 'This step needs a signature.');
   }
@@ -132,7 +131,8 @@ export async function decideStep(
     actorOrganisationId: input.actorOrganisationId,
     outcome: input.outcome,
     signatureEventId: input.signatureEventId ?? null,
-    hasText: input.hasText ?? false,
+    comment: input.comment ?? null,
+    hasText: input.comment !== undefined,
     decidedAt: deps.now,
   });
   run.effects.push({ type: 'step_decided', stepId: step.id, decisionId });

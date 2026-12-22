@@ -218,6 +218,7 @@ describe('POST a step decision', () => {
         instanceId,
         stepId: second.id,
         outcome: 'rejected',
+        comment: 'As noted.',
       }),
     );
     await inScope(harness, actor.author, (tx) =>
@@ -270,5 +271,20 @@ describe('POST a step decision', () => {
     const response = await post(open.id, open.rowVersion, { outcome: 'approved' });
 
     expect(response.statusCode).toBe(404);
+  });
+});
+
+describe('POST a step decision with a comment', () => {
+  it.each([
+    ['a blank one', '  ', 400, 'VALIDATION_FAILED'],
+    ['one over the limit', 'x'.repeat(4001), 400, 'VALIDATION_FAILED'],
+    ['one that states an amount', 'Add AED 25,000.', 422, 'MONEY_IN_TEXT'],
+  ])('refuses %s', async (_case, comment, status, code) => {
+    principal = reviewer;
+    const open = await openStep();
+
+    const response = await post(open.id, open.rowVersion, { outcome: 'approved', comment });
+
+    expect([response.statusCode, response.json<{ code: string }>().code]).toEqual([status, code]);
   });
 });

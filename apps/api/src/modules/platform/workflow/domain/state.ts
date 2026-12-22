@@ -48,6 +48,8 @@ export interface DecisionState {
   readonly actorOrganisationId: string | null;
   readonly outcome: WorkflowStepOutcome;
   readonly signatureEventId: string | null;
+  /** Free text: never in a log, an event or an audit payload. */
+  readonly comment: string | null;
   readonly hasText: boolean;
   readonly decidedAt: Date;
 }

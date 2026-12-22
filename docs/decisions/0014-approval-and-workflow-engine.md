@@ -501,6 +501,16 @@ Decided by the leader and the P-ENG2 worker. It settles what D1 leaves open.
 - **A repeat is judged as the step was.** Each step row keeps the template version of its cycle. A replay of a stored answer asks for the permission of that version, so a later, stricter template cannot refuse it.
 - **Route markers.** A route its service authorises carries no other marker (public, permission, own data, takes a copy, step-up). The API does not start otherwise, and the guard refuses such a route.
 
+## Amendment 9 (2026-12-22): the comment of a decision
+
+Decided by the leader. It closes the comment part of Amendment 5 and replaces the text tables of D3 and D9 for comments.
+
+- **The comment is a column of the decision row** (`comment` on `workflow_decision`, `grt_workflow_decision` and `con_workflow_decision`), not a separate text table. It therefore has the decision's policies, its append-only triggers and its transaction, with no second set of grants to keep in step. A commercial instance is class CON, so its decision rows are already contract-scoped and a comment that holds a price never reaches a GRT row. A company outside the contract reads no row at all. `formData` will decide its own storage (M18-2).
+- **The engine enforces it,** for the route and for a module's call: `approved_with_comments`, `revise_and_resubmit` and `rejected` need a comment (`422 DECISION_COMMENT_REQUIRED`). It is trimmed, 1 to 4,000 characters, without NUL, and passes the money guard. The database bounds the length too.
+- **Read back** with `WorkflowEngineService.decisionsOf(tx, instanceId)`, in the module's own response, after its own read check.
+- **Never in logs, events or audit payloads.** The state the audit entry hashes names each comment by its SHA-256.
+- **Denial audit** (`workflow.denied`, D6) is still not built.
+
 ## Sources
 
 All pages were read on 2026-12-07.
