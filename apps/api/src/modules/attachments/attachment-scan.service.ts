@@ -2,7 +2,9 @@ import { Inject, Injectable } from '@nestjs/common';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { type AppConfig, APP_CONFIG } from '../../config/index.js';
 import { ObjectStorage } from '../../platform/storage/index.js';
+import { underCompletionLease } from './attachment.completion-admission.js';
 import type { AttachmentRecord } from './attachment.model.js';
+import { AttachmentRepository } from './attachment.repository.js';
 import { AttachmentRuntime } from './attachment.ports.js';
 import { AttachmentTransitions } from './attachment-transitions.js';
 import { needsScan } from './attachment-status.js';
@@ -30,6 +32,7 @@ export class AttachmentScanService {
     @Inject(AttachmentTransitions) private readonly transitions: AttachmentTransitions,
     @Inject(AttachmentRuntime) private readonly runtime: AttachmentRuntime,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    @Inject(AttachmentRepository) private readonly repository: AttachmentRepository,
     @InjectPinoLogger(AttachmentScanService.name) private readonly logger: ScanLogger,
   ) {}
 
@@ -45,7 +48,16 @@ export class AttachmentScanService {
       }
       current = await this.transitions.moveTo(current, 'quarantined');
     }
+    // One scan per file across replicas: a repeated confirm is refused, not scanned again.
+    const { repository, runtime, logger } = this;
+    return underCompletionLease(
+      { repository, runtime, logger },
+      current,
+      ({ attachment: leased }) => this.judge(leased),
+    );
+  }
 
+  private async judge(current: AttachmentRecord): Promise<AttachmentRecord> {
     let verdict;
     try {
       verdict = await this.scanner.scan({ key: current.storageKey, sizeBytes: current.sizeBytes });

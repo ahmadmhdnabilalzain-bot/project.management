@@ -53,6 +53,7 @@ describe('attachment logging', () => {
         transitions,
         runtime,
         config,
+        repository,
         logger,
       ),
       logger,

@@ -140,7 +140,7 @@ export class InMemoryAttachmentRepository extends AttachmentRepository {
     if (
       row === undefined ||
       key(row) !== key(claim) ||
-      row.status !== 'pending_upload' ||
+      (row.status !== 'pending_upload' && row.status !== 'quarantined') ||
       row.rowVersion !== claim.expectedRowVersion ||
       (row.completionLeaseUntil != null && row.completionLeaseUntil > claim.now)
     ) {

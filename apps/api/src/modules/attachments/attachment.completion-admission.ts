@@ -73,8 +73,8 @@ export interface LeasedAttachment {
 }
 
 /**
- * Runs `work` as the only completion of this attachment. If the row can no longer be claimed
- * because it is no longer pending, that outcome is the answer.
+ * Runs `work` as the only one confirming or scanning this attachment. If the row can no longer be
+ * claimed because its status moved on, that outcome is the answer.
  */
 export async function underCompletionLease(
   { repository, runtime, logger }: LeaseDependencies,
@@ -94,7 +94,7 @@ export async function underCompletionLease(
   });
   if (claimed === undefined) {
     const current = await repository.findById({ tenantId, projectId }, id);
-    if (current !== undefined && current.status !== 'pending_upload') {
+    if (current !== undefined && current.status !== attachment.status) {
       return current;
     }
     throw new AttachmentCompletionBusyError(COMPLETION_RETRY_AFTER_SECONDS);

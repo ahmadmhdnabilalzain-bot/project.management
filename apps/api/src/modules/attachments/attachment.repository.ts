@@ -1,6 +1,6 @@
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, isNull, lte, or, sql } from 'drizzle-orm';
+import { and, eq, isNull, lte, or, sql, inArray } from 'drizzle-orm';
 import { Database } from '../../platform/database/database.js';
 import { attachments } from '../../platform/database/schema/index.js';
 import type { AttachmentRecord } from './attachment.model.js';
@@ -135,7 +135,7 @@ export class DrizzleAttachmentRepository extends AttachmentRepository {
           .where(
             and(
               eq(attachments.id, claim.id),
-              eq(attachments.status, 'pending_upload'),
+              inArray(attachments.status, ['pending_upload', 'quarantined']),
               eq(attachments.rowVersion, claim.expectedRowVersion),
               or(
                 isNull(attachments.completionLeaseUntil),

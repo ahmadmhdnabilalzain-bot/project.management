@@ -5,7 +5,6 @@ import {
   TENANT_A,
   PROJECT_1,
 } from '../../../../test/support/attachments-fixtures.js';
-import { InMemoryObjectStorage, ObjectStorageError } from '../../../platform/storage/index.js';
 import { type AbandonedUpload, AbandonedUploadStore } from './abandoned-upload.store.js';
 import { AttachmentSweeper } from './attachment-sweeper.js';
 
@@ -45,29 +44,20 @@ const upload = (n: number): AbandonedUpload => ({
 
 function setup(rows: AbandonedUpload[], env: Record<string, string> = {}) {
   const store = new FakeStore(rows);
-  const storage = new InMemoryObjectStorage();
   const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
   const config = testConfig(env);
-  const sweeper = new AttachmentSweeper(
-    store,
-    storage,
-    new FixedRuntime(),
-    config.attachments,
-    logger,
-  );
-  return { store, storage, logger, sweeper };
+  const sweeper = new AttachmentSweeper(store, new FixedRuntime(), config.attachments, logger);
+  return { store, logger, sweeper };
 }
 
 describe('AttachmentSweeper', () => {
-  it('deletes the pending object and marks the row deleted for each abandoned upload', async () => {
-    const { store, storage, sweeper } = setup([upload(1), upload(2)]);
-    storage.simulateUpload(upload(1).storageKey, 5, 'application/pdf');
+  it('closes each abandoned row; objects belong to the orphan sweep', async () => {
+    const { store, sweeper } = setup([upload(1), upload(2)]);
 
     const result = await sweeper.sweepOnce();
 
     expect(result).toEqual({ examined: 2, deleted: 2, skipped: 0, failed: 0 });
     expect(store.deleted).toEqual([upload(1).id, upload(2).id]);
-    expect(storage.keys()).toEqual([]);
   });
 
   it('asks only for uploads older than the configured age, in batches of the configured size', async () => {
@@ -91,34 +81,16 @@ describe('AttachmentSweeper', () => {
     expect(result).toEqual({ examined: 1, deleted: 0, skipped: 1, failed: 0 });
   });
 
-  it('logs and counts a storage failure, keeps the row pending, and carries on with the batch', async () => {
-    const { store, storage, logger, sweeper } = setup([upload(1), upload(2)]);
-    vi.spyOn(storage, 'delete').mockRejectedValueOnce(new ObjectStorageError('delete'));
+  it('logs and counts a database failure, keeps the row pending, and carries on with the batch', async () => {
+    const { store, logger, sweeper } = setup([upload(1), upload(2)]);
+    vi.spyOn(store, 'markDeleted').mockRejectedValueOnce(new Error('connection lost'));
 
     const result = await sweeper.sweepOnce();
 
     expect(result).toEqual({ examined: 2, deleted: 1, skipped: 0, failed: 1 });
-    expect(store.deleted).toEqual([upload(2).id]);
     expect(logger.error).toHaveBeenCalledWith(
       expect.objectContaining({ attachmentId: upload(1).id, tenantId: TENANT_A }) as unknown,
       expect.stringContaining('stays pending') as unknown,
     );
-  });
-
-  it('removes the object before marking the row, so a failure between them can be retried', async () => {
-    const { store, storage, sweeper } = setup([upload(1)]);
-    const order: string[] = [];
-    vi.spyOn(storage, 'delete').mockImplementation(() => {
-      order.push('object');
-      return Promise.resolve();
-    });
-    vi.spyOn(store, 'markDeleted').mockImplementation(() => {
-      order.push('row');
-      return Promise.resolve(true);
-    });
-
-    await sweeper.sweepOnce();
-
-    expect(order).toEqual(['object', 'row']);
   });
 });

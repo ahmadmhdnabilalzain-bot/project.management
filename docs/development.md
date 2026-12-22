@@ -138,13 +138,13 @@ eight required jobs and are **not required checks yet**; the leader adds them
 once they are stable. Tool versions and checksums are pinned in
 `.github/workflows/ci.yml` and `.github/workflows/codeql.yml`.
 
-| Job | Runs on | Blocks | Run locally |
-| --- | --- | --- | --- |
-| `dependency-audit` (ci.yml) | PR, push to `main` | HIGH or CRITICAL advisories in `pnpm-lock.yaml`. Lower severities are printed, not blocking. | `pnpm audit --audit-level=high` |
-| `dependency-review` (ci.yml) | PR only | New dependencies with a HIGH+ advisory, or an AGPL, GPL or SSPL licence (the code is proprietary, L-021). | Not possible: needs GitHub's dependency graph. Check licences with `pnpm licenses list`. |
-| `codeql` (codeql.yml) | PR, push to `main`, weekly | Alerts from the `security-extended` JavaScript/TypeScript queries. Results also appear under Security, Code scanning. | Not practical: use the CodeQL CLI only to reproduce one alert. |
-| `images` (ci.yml) | PR (code changes), push to `main` | Fixable HIGH or CRITICAL findings in the four images we ship. | See [The images we ship](#the-images-we-ship). |
-| `sbom` (ci.yml) | push to `main` | Nothing. Uploads a CycloneDX SBOM (`sbom-cyclonedx`) as a workflow artifact kept 30 days. | `trivy fs --format cyclonedx --output sbom.cdx.json .` |
+| Job                                           | Runs on                                              | Blocks                                                                                                                                                                                                                                                                                                                           | Run locally                                                                                                                                                           |
+| --------------------------------------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dependency-audit` (ci.yml)                   | PR, push to `main`                                   | HIGH or CRITICAL advisories in `pnpm-lock.yaml`. Lower severities are printed, not blocking.                                                                                                                                                                                                                                     | `pnpm audit --audit-level=high`                                                                                                                                       |
+| `dependency-review` (ci.yml)                  | PR only                                              | New dependencies with a HIGH+ advisory, or an AGPL, GPL or SSPL licence (the code is proprietary, L-021).                                                                                                                                                                                                                        | Not possible: needs GitHub's dependency graph. Check licences with `pnpm licenses list`.                                                                              |
+| `codeql` (codeql.yml)                         | PR, push to `main`, weekly                           | Alerts from the `security-extended` JavaScript/TypeScript queries. Results also appear under Security, Code scanning.                                                                                                                                                                                                            | Not practical: use the CodeQL CLI only to reproduce one alert.                                                                                                        |
+| `images` (ci.yml)                             | PR (code changes), push to `main`                    | Fixable HIGH or CRITICAL findings in the four images we ship.                                                                                                                                                                                                                                                                    | See [The images we ship](#the-images-we-ship).                                                                                                                        |
+| `sbom` (ci.yml)                               | push to `main`                                       | Nothing. Uploads a CycloneDX SBOM (`sbom-cyclonedx`) as a workflow artifact kept 30 days.                                                                                                                                                                                                                                        | `trivy fs --format cyclonedx --output sbom.cdx.json .`                                                                                                                |
 | `image-scan-dev-stack` (images-dev-stack.yml) | when the compose file or the scan changes, and daily | **Nothing (informational, never a required check).** Scans the third-party dev-stack images in `infra/docker/docker-compose.yml` for fixable HIGH or CRITICAL findings, uploads SARIF to code scanning (one category per image) and writes a per-image count table to the job summary. A pull or scan error still fails the job. | `docker compose -f infra/docker/docker-compose.yml config --images` lists the images; scan each with `trivy image --severity HIGH,CRITICAL --ignore-unfixed <image>`. |
 
 When a job fails:
@@ -197,11 +197,11 @@ Most pull requests change only documents, and CI capacity is limited, so a
 `changes` job (`scripts/ci_changes.py`, in `ci.yml`) diffs
 the PR against its base and gates the heavy jobs. No third-party action is used.
 
-| Flag | True when | Jobs it gates |
-| --- | --- | --- |
+| Flag   | True when                                                                                                                                                                                                                                                                                                                                                             | Jobs it gates                                                                                |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | `code` | any changed file is not a document: a document is any `*.md`, or an inert asset (`.txt`, `.svg`, `.png`, `.jpg`, `.gif`, `.webp`, `.pdf`, `.csv`) under `docs/`. YAML, JSON and any unknown type under `docs/` count as code, because prettier checks them, and so does every document that code or a test reads (`TEST_READ_DOCS`; a test fails when one is missing) | `lint`, `typecheck`, `test`, `build`, `images` (CodeQL filters documents in its own trigger) |
-| `deps` | a `package.json`, `pnpm-lock.yaml` or `pnpm-workspace.yaml` changed anywhere | `dependency-audit` (also runs when `code` is true) |
-| `helm` | anything under `infra/helm/`, `scripts/tests/check_helm*`, `.github/workflows/`, `.github/actions/`, or the `Makefile` changed | `helm-check` |
+| `deps` | a `package.json`, `pnpm-lock.yaml` or `pnpm-workspace.yaml` changed anywhere                                                                                                                                                                                                                                                                                          | `dependency-audit` (also runs when `code` is true)                                           |
+| `helm` | anything under `infra/helm/`, `scripts/tests/check_helm*`, `.github/workflows/`, `.github/actions/`, or the `Makefile` changed                                                                                                                                                                                                                                        | `helm-check`                                                                                 |
 
 `markdown-lint`, `governance`, `secret-scan`, `workflow-lint` and
 `dependency-review` always run. Pushes to `main` and scheduled runs set every
@@ -565,8 +565,8 @@ exists.** `ATTACHMENT_SCANNER` selects what is bound:
 
 **Sweeper.** A presigned slot that is never confirmed leaves a `pending_upload` row and possibly an
 object. `pnpm --filter @pm/api sweep:attachments` (built: `node dist/modules/attachments/sweeper/main.js`)
-removes uploads older than `ATTACHMENT_PENDING_MAX_AGE_SECONDS`: it deletes the object, then
-marks the row `deleted`, and exits non-zero if any row failed. Run it as a scheduled job (a
+closes rows older than `ATTACHMENT_PENDING_MAX_AGE_SECONDS` (marks them `deleted`) and exits
+non-zero if any row failed. It never touches storage: the orphan sweep removes the objects. Run it as a scheduled job (a
 Kubernetes CronJob, a Render cron job). It connects as its own role, **`pm_attachment_sweeper`**
 (`ATTACHMENT_SWEEPER_DATABASE_URL`), never as the API: the role is not BYPASSRLS, reads pending
 uploads of every tenant through role-targeted policies (and `deleted` rows, because PostgreSQL
@@ -952,15 +952,15 @@ relay too. `EVENTS_RELAY_LEASE_SECONDS` must exceed `EVENTS_RELAY_PUBLISH_TIMEOU
 by at least 6 seconds, or the process refuses to start. Each process reads only its
 own settings:
 
-| Variable | Process | Default | Purpose |
-| --- | --- | --- | --- |
-| `VALKEY_URL` | both | required | The queue instance. |
-| `EVENTS_RELAY_DATABASE_URL` | relay | required | Login `pm_relay`. A worker that holds it refuses to start. |
-| `EVENTS_SIGNING_KEY_ID`, `EVENTS_SIGNING_PRIVATE_KEY` | relay | required | Ed25519 key id and base64 PKCS#8 DER private key. A worker that holds the key refuses to start. |
-| `DATABASE_URL` | worker | required | Login `pm_app`. |
-| `EVENTS_VERIFY_PUBLIC_KEYS` | worker | required | `keyId:base64` SPKI DER public keys, comma separated: the active key and every one not yet retired. |
-| `EVENTS_RELAY_HEALTH_PORT`, `EVENTS_WORKER_HEALTH_PORT` | each | `3001`, `3002` | `GET /healthz` and `GET /readyz`. No other route. |
-| `SHUTDOWN_TIMEOUT_MS` | both | `25000` | Upper bound of a graceful stop on `SIGTERM`. |
+| Variable                                                | Process | Default        | Purpose                                                                                             |
+| ------------------------------------------------------- | ------- | -------------- | --------------------------------------------------------------------------------------------------- |
+| `VALKEY_URL`                                            | both    | required       | The queue instance.                                                                                 |
+| `EVENTS_RELAY_DATABASE_URL`                             | relay   | required       | Login `pm_relay`. A worker that holds it refuses to start.                                          |
+| `EVENTS_SIGNING_KEY_ID`, `EVENTS_SIGNING_PRIVATE_KEY`   | relay   | required       | Ed25519 key id and base64 PKCS#8 DER private key. A worker that holds the key refuses to start.     |
+| `DATABASE_URL`                                          | worker  | required       | Login `pm_app`.                                                                                     |
+| `EVENTS_VERIFY_PUBLIC_KEYS`                             | worker  | required       | `keyId:base64` SPKI DER public keys, comma separated: the active key and every one not yet retired. |
+| `EVENTS_RELAY_HEALTH_PORT`, `EVENTS_WORKER_HEALTH_PORT` | each    | `3001`, `3002` | `GET /healthz` and `GET /readyz`. No other route.                                                   |
+| `SHUTDOWN_TIMEOUT_MS`                                   | both    | `25000`        | Upper bound of a graceful stop on `SIGTERM`.                                                        |
 
 Make a key pair for one installation (keep the private half in the platform's secret store):
 

@@ -46,6 +46,7 @@ describe('warnings about stored objects', () => {
         new AttachmentTransitions(repository, new FixedRuntime()),
         new FixedRuntime(),
         config,
+        repository,
         pino({ ...createLoggerOptions(config), level: 'trace' }, sink),
       ),
       pino({ ...createLoggerOptions(config), level: 'trace' }, sink),

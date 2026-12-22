@@ -54,7 +54,15 @@ export function setup(
   const config = testConfig(options.env);
   const logger = { info: vi.fn(), warn: vi.fn() };
   const transitions = new AttachmentTransitions(repository, runtime);
-  const scans = new AttachmentScanService(storage, scanner, transitions, runtime, config, logger);
+  const scans = new AttachmentScanService(
+    storage,
+    scanner,
+    transitions,
+    runtime,
+    config,
+    repository,
+    logger,
+  );
   const service = new AttachmentService(
     repository,
     storage,

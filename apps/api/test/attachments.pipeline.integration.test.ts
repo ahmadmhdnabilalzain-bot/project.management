@@ -60,6 +60,7 @@ beforeAll(async () => {
     transitions,
     runtime,
     config,
+    db.repository,
     logger,
   );
   service = new AttachmentService(
@@ -73,7 +74,6 @@ beforeAll(async () => {
   );
   sweeper = new AttachmentSweeper(
     new DrizzleAbandonedUploadStore(db.sweeper),
-    storage,
     runtime,
     config.attachments,
     logger,
@@ -220,7 +220,8 @@ describe('attachments pipeline against PostgreSQL and MinIO', () => {
 
     expect(result).toMatchObject({ failed: 0 });
     expect(result.deleted).toBeGreaterThanOrEqual(1);
-    expect(await storage.head(attachment.storageKey)).toBeUndefined();
+    // The row sweeper owns rows only; the orphan sweep removes the object later.
+    expect(await storage.head(attachment.storageKey)).toBeDefined();
     const row = await db.postgres.adminPool.query(`select status from attachments where id = $1`, [
       attachment.id,
     ]);

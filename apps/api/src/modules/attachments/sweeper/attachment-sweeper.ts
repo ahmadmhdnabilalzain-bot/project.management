@@ -1,28 +1,26 @@
 import type { PinoLogger } from 'nestjs-pino';
 import type { AttachmentConfig } from '../../../config/index.js';
-import { type ObjectStorage } from '../../../platform/storage/index.js';
 import type { AttachmentRuntime } from '../attachment.ports.js';
 import { type AbandonedUploadStore } from './abandoned-upload.store.js';
 
 export interface SweepResult {
   /** Abandoned uploads found in this pass (at most the batch size). */
   readonly examined: number;
-  /** Object removed and row marked `deleted`. */
+  /** Row marked `deleted`. */
   readonly deleted: number;
   /** Row changed under the sweeper (the client confirmed in time): left alone. */
   readonly skipped: number;
-  /** Storage or database failure for this row; logged, the row stays pending, the next pass retries. */
+  /** Database failure for this row; logged, the row stays pending, the next pass retries. */
   readonly failed: number;
 }
 
 type SweeperLogger = Pick<PinoLogger, 'info' | 'warn' | 'error'>;
 
 /**
- * Removes abandoned uploads: a presigned upload slot that was never confirmed within
- * `ATTACHMENT_PENDING_MAX_AGE_SECONDS` leaves a `pending_upload` row and possibly an object in the
- * client-writable `pending` prefix. For each, delete the object (idempotent) and then mark the row
- * `deleted`. Order matters: a failure between the two leaves the row pending, so the next pass
- * retries; the reverse order could strand an object nothing points at.
+ * Closes abandoned uploads: a presigned upload slot never confirmed within
+ * `ATTACHMENT_PENDING_MAX_AGE_SECONDS` leaves a `pending_upload` row, which this marks `deleted`,
+ * whether or not an object was ever written. It owns rows only and never touches storage: objects
+ * belong to the orphan sweep (`attachment.orphan-sweep.ts`), which removes those of closed rows.
  *
  * One bad row never stops the batch. Failures are logged with the attachment id and counted in the
  * result so the caller can alert; nothing is swallowed.
@@ -30,7 +28,6 @@ type SweeperLogger = Pick<PinoLogger, 'info' | 'warn' | 'error'>;
 export class AttachmentSweeper {
   constructor(
     private readonly store: AbandonedUploadStore,
-    private readonly storage: ObjectStorage,
     private readonly runtime: AttachmentRuntime,
     private readonly config: AttachmentConfig,
     private readonly logger: SweeperLogger,
@@ -45,7 +42,6 @@ export class AttachmentSweeper {
     let failed = 0;
     for (const upload of abandoned) {
       try {
-        await this.storage.delete(upload.storageKey);
         if (await this.store.markDeleted(upload, now)) {
           deleted += 1;
         } else {

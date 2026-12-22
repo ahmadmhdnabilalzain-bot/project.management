@@ -151,17 +151,19 @@ export class AttachmentService {
     if (attachment.uploadedBy !== caller.userId) {
       throw new AttachmentNotFoundError();
     }
+    // Hashing and scanning both read the whole file, so both run inside the slot.
     if (attachment.status !== 'pending_upload') {
-      return this.scans.scan(attachment);
+      return this.hashing.use(attachment.sizeBytes, () => this.scans.scan(attachment));
     }
     const { repository, runtime, logger } = this;
     const completion = new UploadCompletion(repository, this.storage, runtime, logger);
-    const confirmed = await this.hashing.use(attachment.sizeBytes, () =>
-      underCompletionLease({ repository, runtime, logger }, attachment, (leased) =>
-        completion.confirm(leased, sha256),
+    return this.hashing.use(attachment.sizeBytes, async () =>
+      this.scans.scan(
+        await underCompletionLease({ repository, runtime, logger }, attachment, (leased) =>
+          completion.confirm(leased, sha256),
+        ),
       ),
     );
-    return this.scans.scan(confirmed);
   }
 
   /** Metadata for one attachment; hidden and missing attachments are both 404 (D-04). */

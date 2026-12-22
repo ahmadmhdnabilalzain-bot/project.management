@@ -56,6 +56,7 @@ function context(backend: UploadBackend) {
       new AttachmentTransitions(repository, new SystemAttachmentRuntime()),
       new SystemAttachmentRuntime(),
       testConfig({ DEPLOYMENT_PROFILE: 'local' }),
+      repository,
       logger,
     ),
     logger,

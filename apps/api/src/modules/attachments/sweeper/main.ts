@@ -3,7 +3,6 @@ import { loadConfigFromProcess } from '../../../config/index.js';
 import { createPool } from '../../../platform/database/create-pool.js';
 import { Database } from '../../../platform/database/database.js';
 import { createLoggerOptions } from '../../../platform/logging/logger-options.js';
-import { S3ObjectStorage } from '../../../platform/storage/index.js';
 import { SystemAttachmentRuntime } from '../attachment.runtime.js';
 import { DrizzleAbandonedUploadStore } from './abandoned-upload.store.js';
 import { AttachmentSweeper } from './attachment-sweeper.js';
@@ -18,9 +17,9 @@ async function run(): Promise<number> {
   const config = loadConfigFromProcess();
   const logger = pino(createLoggerOptions(config));
   const { databaseUrl } = config.attachments.sweeper;
-  if (databaseUrl === undefined || config.objectStorage === null) {
+  if (databaseUrl === undefined) {
     logger.error(
-      'The sweeper needs ATTACHMENT_SWEEPER_DATABASE_URL (the pm_attachment_sweeper role) and the S3_* settings.',
+      'The sweeper needs ATTACHMENT_SWEEPER_DATABASE_URL (the pm_attachment_sweeper role).',
     );
     return 1;
   }
@@ -39,7 +38,6 @@ async function run(): Promise<number> {
   try {
     const sweeper = new AttachmentSweeper(
       new DrizzleAbandonedUploadStore(database),
-      new S3ObjectStorage(config.objectStorage),
       new SystemAttachmentRuntime(),
       config.attachments,
       logger,
