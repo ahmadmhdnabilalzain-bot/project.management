@@ -155,7 +155,7 @@ this file's structure.
 
 **Goal:** release R4 (specs 07 and the remaining parts of 04 and 05).
 
-**Deliverables:** project accounting and committed cost, IFRS 15, VAT engine (FTA rules, reverse charge), corporate-tax tagging, multi-currency, PDC register, sustainability tracking, T&C, handover and warranties, DLP close-out (pending owner question l; no occupant reporting, L-042), disputes vault, developer escrow and sales, ERP connectors.
+**Deliverables:** project accounting and committed cost, IFRS 15, VAT engine (FTA rules, reverse charge), corporate-tax tagging, multi-currency, PDC register, sustainability tracking, T&C, handover and warranties, DLP close-out (pending owner question l; no occupant reporting, L-042), disputes vault, ERP connectors (no escrow or property sales, L-055).
 
 **Exit criteria:** R4 acceptance criteria pass, and tax outputs are reviewed by a qualified UAE tax professional.
 

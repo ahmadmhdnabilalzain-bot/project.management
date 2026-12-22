@@ -255,7 +255,7 @@ Notes:
 
 | Group | What it would answer | Why off |
 | --- | --- | --- |
-| `commercial` (variation amounts, NCR cost, IPC status with amounts, subcontract valuations) | "What is the value of VO-014?" | Money reaches a model outside the UAE only for a contract party, and only if the tenant allows class S2 (ADR-0008 A1 D2) and the owner confirms commercial data may be processed there (question k). The group is built so it **cannot be enabled by configuration alone**: it needs a code change that adds the group to the registry and a fitness test update |
+| `commercial` (variation amounts, NCR cost, IPC status and dates, never a claim amount (L-062), subcontract valuations) | "What is the value of VO-014?" | Money reaches a model outside the UAE only for a contract party, and only if the tenant allows class S2 (ADR-0008 A1 D2) and the owner confirms commercial data may be processed there (question k). The group is built so it **cannot be enabled by configuration alone**: it needs a code change that adds the group to the registry and a fitness test update |
 | `staff_documents_detail` | "Whose visa expires?" | S3 personal data is never sent to the model (ADR-0008 A1 D2). Not available at any setting |
 
 ### 4.4 Sequence and cost bound

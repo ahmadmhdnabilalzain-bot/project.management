@@ -5,6 +5,7 @@ import { AuthSessionModule } from './modules/auth-session/index.js';
 import { MODULES } from './modules/registry.js';
 import { AuthzModule } from './platform/authz/authz.module.js';
 import { AuditModule } from './platform/audit/audit.module.js';
+import { CryptoModule } from './platform/crypto/crypto.module.js';
 import { DatabaseModule } from './platform/database/database.module.js';
 import { ProblemDetailsFilter } from './platform/http/problem-details.filter.js';
 import { LoggingModule } from './platform/logging/logging.module.js';
@@ -25,6 +26,7 @@ export class AppModule {
         DatabaseModule,
         AuditModule,
         NumberingModule,
+        CryptoModule,
         AuthzModule,
         ...MODULES,
         // Only when the browser-session settings are configured (ADR-0011).

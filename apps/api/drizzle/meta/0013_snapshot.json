@@ -1,5 +1,5 @@
 {
-  "id": "729fd151-ca4f-4fb4-9c59-8d29f7d91fa6",
+  "id": "c2845142-057a-442c-8bda-d58f39631f28",
   "prevId": "e9015883-6e60-4099-b64a-6e724bc292b7",
   "version": "7",
   "dialect": "postgresql",
@@ -1997,73 +1997,6 @@
       },
       "isRLSEnabled": true
     },
-    "public.identity": {
-      "name": "identity",
-      "schema": "",
-      "columns": {
-        "identity_id": {
-          "name": "identity_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "issuer": {
-          "name": "issuer",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "subject": {
-          "name": "subject",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "identity_issuer_subject_uq": {
-          "name": "identity_issuer_subject_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "issuer",
-            "subject"
-          ]
-        }
-      },
-      "policies": {
-        "identity_lookup": {
-          "name": "identity_lookup",
-          "as": "PERMISSIVE",
-          "for": "SELECT",
-          "to": [
-            "pm_identity"
-          ],
-          "using": "true"
-        }
-      },
-      "checkConstraints": {
-        "identity_issuer_length": {
-          "name": "identity_issuer_length",
-          "value": "char_length(\"identity\".\"issuer\") between 1 and 512"
-        },
-        "identity_subject_length": {
-          "name": "identity_subject_length",
-          "value": "char_length(\"identity\".\"subject\") between 1 and 512"
-        }
-      },
-      "isRLSEnabled": true
-    },
     "public.identity_tenant": {
       "name": "identity_tenant",
       "schema": "",
@@ -3774,6 +3707,145 @@
       },
       "isRLSEnabled": true
     },
+    "public.person_data_key": {
+      "name": "person_data_key",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "subject_id": {
+          "name": "subject_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "key_id": {
+          "name": "key_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "wrapping_key_id": {
+          "name": "wrapping_key_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "wrapped_key": {
+          "name": "wrapped_key",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "is_current": {
+          "name": "is_current",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "destroyed_at": {
+          "name": "destroyed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "person_data_key_current_uq": {
+          "name": "person_data_key_current_uq",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "subject_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"person_data_key\".\"is_current\"",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "person_data_key_tenant_id_tenants_id_fk": {
+          "name": "person_data_key_tenant_id_tenants_id_fk",
+          "tableFrom": "person_data_key",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "person_data_key_pk": {
+          "name": "person_data_key_pk",
+          "columns": [
+            "tenant_id",
+            "subject_id",
+            "key_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "person_data_key_key_id_uq": {
+          "name": "person_data_key_key_id_uq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "key_id"
+          ]
+        }
+      },
+      "policies": {
+        "tenant_isolation": {
+          "name": "tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "pm_app"
+          ],
+          "using": "\"person_data_key\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid",
+          "withCheck": "\"person_data_key\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "person_data_key_state": {
+          "name": "person_data_key_state",
+          "value": "(\"person_data_key\".\"destroyed_at\" is null and \"person_data_key\".\"wrapped_key\" is not null and \"person_data_key\".\"wrapping_key_id\" is not null)\n        or (\"person_data_key\".\"destroyed_at\" is not null and \"person_data_key\".\"wrapped_key\" is null and \"person_data_key\".\"wrapping_key_id\" is null)"
+        },
+        "person_data_key_wrapped_size": {
+          "name": "person_data_key_wrapped_size",
+          "value": "\"person_data_key\".\"wrapped_key\" is null or octet_length(\"person_data_key\".\"wrapped_key\") between 16 and 512"
+        }
+      },
+      "isRLSEnabled": true
+    },
     "public.project_member_roles": {
       "name": "project_member_roles",
       "schema": "",
@@ -4480,77 +4552,6 @@
         }
       },
       "isRLSEnabled": true
-    },
-    "public.session_key": {
-      "name": "session_key",
-      "schema": "",
-      "columns": {
-        "kid": {
-          "name": "kid",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "wrapped_dek": {
-          "name": "wrapped_dek",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "provider": {
-          "name": "provider",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "retired_at": {
-          "name": "retired_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "session_key_one_active": {
-          "name": "session_key_one_active",
-          "columns": [
-            {
-              "expression": "(true)",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"session_key\".\"retired_at\" is null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "session_key_provider_not_blank": {
-          "name": "session_key_provider_not_blank",
-          "value": "length(btrim(\"session_key\".\"provider\")) > 0"
-        },
-        "session_key_wrapped_not_empty": {
-          "name": "session_key_wrapped_not_empty",
-          "value": "length(\"session_key\".\"wrapped_dek\") > 0"
-        }
-      },
-      "isRLSEnabled": false
     },
     "public.tenants": {
       "name": "tenants",

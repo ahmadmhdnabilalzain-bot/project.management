@@ -7,6 +7,8 @@
 - **Depends on (not yet on `main`):** ADR-0014 approval engine (PR #43), ADR-0015 notifications (PR #59), ADR-0017 document generation (PR #60), ADR-0005 amendments (PRs #42 and #62), and the project-structure slice (`wbs_nodes`, `location_nodes`). Where this design leans on a draft, the sentence says so.
 - **Verification status key:** a claim marked **UNVERIFIED** has no measurement or official source behind it yet. Every performance figure in §12 is an estimate until the benchmark in slice S3 or S5 produces `EXPLAIN (ANALYZE)` evidence.
 
+**Record-only subcontractors (L-061, RULINGS §14).** Subcontractors and suppliers have no user. Wherever this document has a subcontractor or supplier, or one of their roles or personas, sign in, act, read or be notified, the main contractor does it instead and names that organisation on the record. Nothing is sent to it. This paragraph prevails over the text below.
+
 ## 0. Summary
 
 The live progress report is a computed view over four kinds of data: the project's work structure (WBS), weights that say how much each part of the work counts, claimed and certified progress per work item, and a baseline programme that says what should have happened by now. A **frozen snapshot** of that view is what the consultant certifies and what leaves the system as a PDF, an Excel file or an evidence pack.
