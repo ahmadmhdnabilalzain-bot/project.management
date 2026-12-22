@@ -3,8 +3,14 @@ import { checkSeal, sealMessage } from '@pm/signature-core';
 import { sql } from 'drizzle-orm';
 import { pino } from 'pino';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { SignatureKeys, SignatureKeyStateError } from '../src/modules/signatures/signature-keys.js';
+import {
+  NoActiveSealKeyError,
+  SealKeyNotReplacedError,
+  SignatureKeys,
+  SignatureKeyStateError,
+} from '../src/modules/signatures/signature-keys.js';
 import { AuditWriter } from '../src/platform/audit/audit-writer.js';
+import { hashState } from '../src/platform/audit/canonical-json.js';
 import { DevelopmentKeyPort } from '../src/platform/crypto/development-key-port.js';
 import type { KeyPort } from '../src/platform/crypto/key-port.js';
 import { createPool } from '../src/platform/database/create-pool.js';
@@ -48,6 +54,18 @@ const audited = async () =>
     )
   ).rows.map((row) => row.action);
 
+/** A key provider that cannot be reached, and counts how often it was asked. */
+function downPort() {
+  const asked: string[] = [];
+  const down: KeyPort = Object.assign(Object.create(port) as KeyPort, {
+    publicKey: (kid: string) => {
+      asked.push(kid);
+      return Promise.reject(new Error('provider down'));
+    },
+  });
+  return { down, asked };
+}
+
 const verifies = async (kid: string, signature: Uint8Array) => {
   const found = await database.withTenant(TENANT, (tx) => keys().find(tx, kid));
   return checkSeal(found?.publicKey, EVIDENCE, signature).ok;
@@ -55,7 +73,6 @@ const verifies = async (kid: string, signature: Uint8Array) => {
 const sealWithActive = async () =>
   database.withTenant(TENANT, async (tx) => {
     const active = await keys().lockActive(tx);
-    if (active === undefined) throw new Error('no active key');
     return { kid: active.kid, signature: await port.sign(active.kid, sealMessage(EVIDENCE)) };
   });
 
@@ -163,16 +180,57 @@ describe('rotation', () => {
     await new Promise((resolve) => setTimeout(resolve, 500));
     await rotation.query('commit');
     rotation.release();
-    expect((await sealing)?.kid).toBe('seal.next.2');
+    expect((await sealing).kid).toBe('seal.next.2');
   });
 
   it('keeps the old key active when the provider cannot make a new one', async () => {
     await keys().ensureActive(TENANT);
-    const down: KeyPort = Object.assign(Object.create(port) as KeyPort, {
-      publicKey: () => Promise.reject(new Error('provider down')),
-    });
+    const { down } = downPort();
     await expect(keys(down).rotate(TENANT, ADMIN)).rejects.toThrow('provider down');
     expect(await statuses()).toEqual(['active']);
+  });
+
+  it.each([
+    ['now', (service: SignatureKeys, tenant: string) => service.rotate(tenant, ADMIN)],
+    ['the first key', (service: SignatureKeys, tenant: string) => service.ensureActive(tenant)],
+    ['what is due', (service: SignatureKeys, tenant: string) => service.rotateIfDue(tenant)],
+    [
+      'a compromise',
+      (service: SignatureKeys, tenant: string) =>
+        service.markCompromised(tenant, 'seal.x.1', clock, ADMIN),
+    ],
+  ])(
+    'of a tenant that does not exist is refused before the provider is asked: %s',
+    async (_name, run) => {
+      const { down, asked } = downPort();
+      await expect(run(keys(down), randomUUID())).rejects.toThrow(SignatureKeyStateError);
+      expect(asked).toEqual([]);
+    },
+  );
+
+  it('refuses a public key that would accept seals nobody made', async () => {
+    const weak: KeyPort = Object.assign(Object.create(port) as KeyPort, {
+      publicKey: () => Promise.resolve(Uint8Array.from([1, ...new Uint8Array(31)])),
+    });
+    await expect(keys(weak).ensureActive(TENANT)).rejects.toThrow(/small order/);
+    expect(await statuses()).toEqual([]);
+  });
+
+  it('retires on the database clock, after a seal it had to wait for', async () => {
+    await keys().ensureActive(TENANT);
+    let rotating: Promise<unknown> = Promise.resolve();
+    let signedAt = new Date(0);
+    await database.withTenant(TENANT, async (tx) => {
+      await keys().lockActive(tx);
+      rotating = keys().rotate(TENANT, ADMIN);
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      // The signing time of a seal: read after the lock, as late as a sealer can.
+      signedAt = (await keys().lockActive(tx)).signedAt;
+    });
+    await rotating;
+    const old = await database.withTenant(TENANT, (tx) => keys().find(tx, `seal.${TENANT}.1`));
+    expect(old?.retiredAt?.getTime()).toBeGreaterThanOrEqual(signedAt.getTime());
+    expect(Math.abs(signedAt.getTime() - Date.now())).toBeLessThan(60_000);
   });
 
   it('is due after twelve months and not a day before', async () => {
@@ -205,19 +263,89 @@ describe('compromise', () => {
     expect(await statuses()).toEqual(['compromised', 'active']);
   });
 
-  it('is refused for an unknown key, a second time and for a time still to come', async () => {
+  it('is refused for an unknown key, a later time and a time still to come', async () => {
     const first = await keys().ensureActive(TENANT);
-    const later = new Date(clock.getTime() + 1000);
-    await expect(keys().markCompromised(TENANT, first.kid, later, ADMIN)).rejects.toThrow(
+    const soon = new Date(clock.getTime() + 1000);
+    await expect(keys().markCompromised(TENANT, first.kid, soon, ADMIN)).rejects.toThrow(
       SignatureKeyStateError,
     );
     await expect(keys().markCompromised(TENANT, 'seal.none.1', at, ADMIN)).rejects.toThrow(
       SignatureKeyStateError,
     );
     await keys().markCompromised(TENANT, first.kid, at, ADMIN);
-    await expect(keys().markCompromised(TENANT, first.kid, at, ADMIN)).rejects.toThrow(
-      SignatureKeyStateError,
+    await expect(
+      keys().markCompromised(TENANT, first.kid, new Date(at.getTime() + 1), ADMIN),
+    ).rejects.toThrow(SignatureKeyStateError);
+  });
+
+  it('can be found to have begun earlier, which is another audit event', async () => {
+    const first = await keys().ensureActive(TENANT);
+    await keys().markCompromised(TENANT, first.kid, at, ADMIN);
+    const earlier = new Date('2026-12-01T00:00:00.000Z');
+    await keys().markCompromised(TENANT, first.kid, earlier, ADMIN);
+    const found = await database.withTenant(TENANT, (tx) => keys().find(tx, first.kid));
+    expect(found?.compromisedAt).toEqual(earlier);
+    expect(await statuses()).toEqual(['compromised', 'active']);
+    const { rows: events } = await postgres.adminPool.query<{ before: string; after: string }>(
+      `select before_hash as before, after_hash as after from audit_event
+       where tenant_id = $1 and action = 'signature_key.compromised' order by seq`,
+      [TENANT],
     );
+    expect(events.map((event) => [event.before, event.after])).toEqual([
+      [hashState({ compromisedAt: null }), hashState({ compromisedAt: at.toISOString() })],
+      [
+        hashState({ compromisedAt: at.toISOString() }),
+        hashState({ compromisedAt: earlier.toISOString() }),
+      ],
+    ]);
+  });
+
+  it('is marked while the key store is down, and nothing seals until a new key exists', async () => {
+    const first = await keys().ensureActive(TENANT);
+    const { down } = downPort();
+    await expect(keys(down).markCompromised(TENANT, first.kid, at, ADMIN)).rejects.toThrow(
+      SealKeyNotReplacedError,
+    );
+    expect(await statuses()).toEqual(['compromised']);
+    expect(await audited()).toContain('signature_key.compromised');
+    await expect(sealWithActive()).rejects.toMatchObject({
+      name: 'NoActiveSealKeyError',
+      code: 'SIGNATURE_KEY_UNAVAILABLE',
+    });
+    await expect(database.withTenant(TENANT, (tx) => keys().lockActive(tx))).rejects.toThrow(
+      NoActiveSealKeyError,
+    );
+
+    // The same request again, once the store answers: one mark, and now the new key.
+    const next = await keys().markCompromised(TENANT, first.kid, at, ADMIN);
+    expect(next.kid).toBe(`seal.${TENANT}.2`);
+    expect((await audited()).filter((a) => a === 'signature_key.compromised')).toHaveLength(1);
+  });
+
+  it.each([
+    ['the scheduled job', () => keys().rotateIfDue(TENANT)],
+    ['a rotation', () => keys().rotate(TENANT, ADMIN)],
+  ])('is repaired by %s once the key store answers, with one new key', async (_name, run) => {
+    const first = await keys().ensureActive(TENANT);
+    await expect(
+      keys(downPort().down).markCompromised(TENANT, first.kid, at, ADMIN),
+    ).rejects.toThrow(SealKeyNotReplacedError);
+    expect((await run())?.kid).toBe(`seal.${TENANT}.2`);
+    expect(await statuses()).toEqual(['compromised', 'active']);
+  });
+
+  it('is audited with the person who marked it', async () => {
+    const first = await keys().ensureActive(TENANT);
+    await keys().markCompromised(TENANT, first.kid, at, ADMIN);
+    const { rows: events } = await postgres.adminPool.query(
+      `select action, actor_type, actor_id from audit_event where tenant_id = $1 order by seq`,
+      [TENANT],
+    );
+    expect(events).toEqual([
+      { action: 'signature_key.created', actor_type: 'system', actor_id: null },
+      { action: 'signature_key.compromised', actor_type: 'user', actor_id: ADMIN },
+      { action: 'signature_key.created', actor_type: 'user', actor_id: ADMIN },
+    ]);
   });
 });
 
@@ -240,6 +368,16 @@ describe('what the database refuses', () => {
       `update signature_key set kid = 'seal.x.9' where tenant_id = $1`,
     ],
     ['a delete', 'signature_key_no_delete', 'delete from signature_key where tenant_id = $1'],
+    [
+      'a retirement without its time',
+      'signature_key_state',
+      `update signature_key set status = 'retired' where tenant_id = $1`,
+    ],
+    [
+      'an active key with a retirement time',
+      'signature_key_state',
+      `update signature_key set retired_at = now() where tenant_id = $1`,
+    ],
     [
       'a key born retired',
       'signature_key_born_active',
@@ -272,10 +410,45 @@ describe('what the database refuses', () => {
       'signature_key_forward_only',
     );
     await keys().markCompromised(TENANT, first.kid, new Date('2026-12-21T00:00:00Z'), ADMIN);
-    await refuses(
-      `update signature_key set compromised_at = now() ${firstRow}`,
-      'signature_key_forward_only',
+    for (const change of [
+      `compromised_at = now()`,
+      `compromised_at = null`,
+      `status = 'retired', compromised_at = null`,
+      `retired_at = now()`,
+    ]) {
+      await refuses(`update signature_key set ${change} ${firstRow}`, 'signature_key_forward_only');
+    }
+  });
+
+  it('a truncate, even by the schema owner', async () => {
+    await keys().ensureActive(TENANT);
+    await expect(postgres.adminPool.query('truncate signature_key')).rejects.toMatchObject({
+      constraint: 'signature_key_no_delete',
+    });
+    await expect(
+      postgres.adminPool.query(
+        `set session_replication_role = replica; truncate signature_key; reset session_replication_role`,
+      ),
+    ).rejects.toMatchObject({ constraint: 'signature_key_no_delete' });
+    expect(await statuses()).toEqual(['active']);
+  });
+
+  it('every write of the application role but the life cycle of a key', async () => {
+    const { rows: granted } = await postgres.adminPool.query<{ grant: string }>(
+      `select privilege_type as grant from information_schema.role_table_grants
+         where grantee = 'pm_app' and table_name = 'signature_key'
+       union all
+       select 'UPDATE (' || column_name || ')' from information_schema.column_privileges
+         where grantee = 'pm_app' and table_name = 'signature_key' and privilege_type = 'UPDATE'
+       order by 1`,
     );
+    expect(granted.map((row) => row.grant)).toEqual([
+      'INSERT',
+      'SELECT',
+      'UPDATE (compromised_at)',
+      'UPDATE (retired_at)',
+      'UPDATE (status)',
+    ]);
   });
 
   it('a delete by the application role', async () => {

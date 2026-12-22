@@ -13,7 +13,30 @@ export const USAGE = 'Usage: keys:rotate-seal <tenant-uuid> [--now | --compromis
 /** An instant with its zone, so that nobody's local time is guessed. */
 const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
 
-export function parseArguments(args: readonly string[]): RotateSealCommand | undefined {
+const WALL_TIME_LENGTH = 'yyyy-mm-ddThh:mm:ss'.length;
+
+/**
+ * The instant that `time` names. Undefined for one that no calendar or clock has, such as
+ * 30 February: `Date` would move it to another instant.
+ */
+function instantOf(time: string): Date | undefined {
+  if (!INSTANT.test(time)) {
+    return undefined;
+  }
+  const wall = time.slice(0, WALL_TIME_LENGTH);
+  const asUtc = new Date(`${wall}Z`);
+  const at = new Date(time);
+  return !Number.isNaN(asUtc.getTime()) &&
+    asUtc.toISOString().startsWith(wall) &&
+    !Number.isNaN(at.getTime())
+    ? at
+    : undefined;
+}
+
+export function parseArguments(
+  args: readonly string[],
+  now: Date = new Date(),
+): RotateSealCommand | undefined {
   const [tenantId, flag, kid, time, ...rest] = args;
   if (tenantId === undefined || tenantId.startsWith('-') || rest.length > 0) {
     return undefined;
@@ -27,8 +50,6 @@ export function parseArguments(args: readonly string[]): RotateSealCommand | und
   if (flag !== '--compromised' || kid === undefined || time === undefined) {
     return undefined;
   }
-  const at = new Date(time);
-  return INSTANT.test(time) && !Number.isNaN(at.getTime())
-    ? { tenantId, kind: 'compromised', kid, at }
-    : undefined;
+  const at = instantOf(time);
+  return at === undefined || at > now ? undefined : { tenantId, kind: 'compromised', kid, at };
 }

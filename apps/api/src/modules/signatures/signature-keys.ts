@@ -18,9 +18,41 @@ export interface SealKey {
   readonly compromisedAt: Date | null;
 }
 
-/** A change that the state of the keys does not allow, such as marking an unknown key. */
+/** The key of one seal, with the time to write into it. */
+export interface SigningKey extends SealKey {
+  /** `signedAt` of the seal. From the database clock, never from a caller. */
+  readonly signedAt: Date;
+}
+
+/**
+ * A change or a use that the state of the keys does not allow. The message is written here and
+ * holds ids only, so it may be logged.
+ */
 export class SignatureKeyStateError extends Error {
-  override readonly name = 'SignatureKeyStateError';
+  override readonly name: string = 'SignatureKeyStateError';
+  readonly code: string = 'SEAL_KEY_REQUEST_REFUSED';
+}
+
+export class NoActiveSealKeyError extends SignatureKeyStateError {
+  override readonly name = 'NoActiveSealKeyError';
+  override readonly code = 'SIGNATURE_KEY_UNAVAILABLE';
+
+  constructor() {
+    super('The tenant has no active seal key, so nothing can be sealed.');
+  }
+}
+
+export class SealKeyNotReplacedError extends SignatureKeyStateError {
+  override readonly name = 'SealKeyNotReplacedError';
+  override readonly code = 'SEAL_KEY_NOT_REPLACED';
+
+  constructor(kid: string, options: { readonly cause: unknown }) {
+    super(
+      `The key ${kid} is marked as compromised, and no new key could be made: nothing can be sealed. ` +
+        'Run the command again once the key store answers.',
+    );
+    this.cause = options.cause;
+  }
 }
 
 export interface SignatureKeyDependencies {
@@ -44,14 +76,17 @@ export class SignatureKeys {
 
   /**
    * The key to seal with, held until the caller's transaction ends, so that it cannot be retired
-   * in between. Undefined before the first key: call {@link ensureActive} first.
+   * in between. Throws {@link NoActiveSealKeyError}: call {@link ensureActive} first.
    */
-  async lockActive(tx: TenantTransaction): Promise<SealKey | undefined> {
+  async lockActive(tx: TenantTransaction): Promise<SigningKey> {
     // A rotation that commits while this waits leaves the first statement with no row: its
     // snapshot is older than the new key. The second statement sees it.
     const row =
       (await repository.findActiveForShare(tx)) ?? (await repository.findActiveForShare(tx));
-    return row === undefined ? undefined : toSealKey(row);
+    if (row === undefined) {
+      throw new NoActiveSealKeyError();
+    }
+    return { ...toSealKey(row), signedAt: await repository.databaseClock(tx) };
   }
 
   /** Any key of the bound tenant, to verify a seal with. */
@@ -60,49 +95,55 @@ export class SignatureKeys {
     return row === undefined ? undefined : toSealKey(row);
   }
 
-  /** The active key, making the first one if the tenant has none. */
+  /** The active key, making one if the tenant has none. */
   async ensureActive(tenantId: string): Promise<SealKey> {
-    const current = await this.deps.database.withTenant(tenantId, repository.findActive);
-    if (current !== undefined) {
-      return toSealKey(current);
+    const { active } = await this.read(tenantId);
+    return active === undefined ? this.makeActive(tenantId, null) : toSealKey(active);
+  }
+
+  /**
+   * Retires the active key and makes a new one. `actorId` is null for the scheduled rotation.
+   * With no active key, making one is all there is to do.
+   */
+  async rotate(tenantId: string, actorId: string | null): Promise<SealKey> {
+    const { active: seen } = await this.read(tenantId);
+    if (seen === undefined) {
+      return this.makeActive(tenantId, actorId);
     }
     const next = await this.prepare(tenantId);
     return this.change(tenantId, async (tx) => {
-      const made = await repository.findActive(tx);
-      return toSealKey(made ?? (await this.activate(tx, next, null)));
-    });
-  }
-
-  /** Retires the active key and makes a new one. `actorId` is null for the scheduled rotation. */
-  async rotate(tenantId: string, actorId: string | null): Promise<SealKey> {
-    const seen = await this.ensureActive(tenantId);
-    const next = await this.prepare(tenantId);
-    return this.change(tenantId, async (tx) => {
-      const current = await repository.findActive(tx);
-      if (current?.kid !== seen.kid) {
+      const current = await repository.findActiveForUpdate(tx);
+      if (current !== undefined && current.kid !== seen.kid) {
         // Somebody else replaced it while the provider made our key: theirs stands.
-        return this.required(current);
+        return toSealKey(current);
       }
-      await repository.markRetired(tx, current.id, this.deps.now());
-      await this.record(tx, 'signature_key.retired', current, actorId);
+      if (current !== undefined) {
+        await repository.markRetired(tx, current.id);
+        await this.record(tx, 'signature_key.retired', current, actorId);
+      }
       return toSealKey(await this.activate(tx, next, actorId));
     });
   }
 
-  /** The scheduled job: rotates only a key that is old enough. Undefined when none was due. */
+  /**
+   * The scheduled job: rotates a key that is old enough, and makes the one that a compromise left
+   * missing. Undefined when there is nothing to do, as for a tenant that never had a key.
+   */
   async rotateIfDue(tenantId: string): Promise<SealKey | undefined> {
-    const current = await this.deps.database.withTenant(tenantId, repository.findActive);
-    if (current === undefined) {
-      return undefined;
+    const { active, latestEpoch } = await this.read(tenantId);
+    if (active === undefined) {
+      return latestEpoch === 0 ? undefined : this.makeActive(tenantId, null);
     }
-    const due = new Date(current.createdAt);
+    const due = new Date(active.createdAt);
     due.setUTCMonth(due.getUTCMonth() + ROTATE_AFTER_MONTHS);
     return this.deps.now() < due ? undefined : this.rotate(tenantId, null);
   }
 
   /**
-   * Marks a key as compromised from `at`, and replaces it if it was the active one. Returns the
-   * key that seals from now on.
+   * Marks a key as compromised from `at`, or moves that time earlier, then replaces it if it was
+   * the active one. The mark is committed first and needs no key provider: no active key is
+   * better than a trusted bad one. The same call again is safe, and makes the key that a failed
+   * call could not. Returns the key that seals from now on.
    */
   async markCompromised(
     tenantId: string,
@@ -113,17 +154,57 @@ export class SignatureKeys {
     if (at > this.deps.now()) {
       throw new SignatureKeyStateError('A key cannot be compromised at a time still to come.');
     }
-    const next = await this.prepare(tenantId);
-    return this.change(tenantId, async (tx) => {
+    await this.change(tenantId, async (tx) => {
+      await this.assertTenant(tx);
       const marked = await repository.findByKid(tx, kid);
-      if (marked === undefined || marked.status === 'compromised') {
-        throw new SignatureKeyStateError(`No seal key ${kid} that can be marked as compromised.`);
+      if (marked === undefined) {
+        throw new SignatureKeyStateError('The tenant has no seal key with this key id.');
+      }
+      const before = marked.compromisedAt;
+      if (before !== null && at > before) {
+        throw new SignatureKeyStateError('A compromise time can be moved earlier only.');
+      }
+      if (before !== null && at.getTime() === before.getTime()) {
+        return;
       }
       await repository.markAsCompromised(tx, marked.id, at);
-      await this.record(tx, 'signature_key.compromised', marked, actorId);
-      return marked.status === 'active'
-        ? toSealKey(await this.activate(tx, next, actorId))
-        : this.required(await repository.findActive(tx));
+      await this.record(tx, 'signature_key.compromised', marked, actorId, {
+        before: { compromisedAt: before?.toISOString() ?? null },
+        after: { compromisedAt: at.toISOString() },
+      });
+    });
+    try {
+      const { active } = await this.read(tenantId);
+      return active === undefined ? await this.makeActive(tenantId, actorId) : toSealKey(active);
+    } catch (cause) {
+      throw new SealKeyNotReplacedError(kid, { cause });
+    }
+  }
+
+  private async assertTenant(tx: TenantTransaction): Promise<void> {
+    if (!(await repository.tenantExists(tx))) {
+      throw new SignatureKeyStateError('No tenant with this id.');
+    }
+  }
+
+  /** What is there now. Refuses an unknown tenant before the provider is asked for a key. */
+  private read(
+    tenantId: string,
+  ): Promise<{ active: repository.SignatureKeyRow | undefined; latestEpoch: number }> {
+    return this.deps.database.withTenant(tenantId, async (tx) => {
+      await this.assertTenant(tx);
+      return {
+        active: await repository.findActive(tx),
+        latestEpoch: await repository.latestEpoch(tx),
+      };
+    });
+  }
+
+  private async makeActive(tenantId: string, actorId: string | null): Promise<SealKey> {
+    const next = await this.prepare(tenantId);
+    return this.change(tenantId, async (tx) => {
+      const made = await repository.findActive(tx);
+      return toSealKey(made ?? (await this.activate(tx, next, actorId)));
     });
   }
 
@@ -167,22 +248,17 @@ export class SignatureKeys {
     action: string,
     key: repository.SignatureKeyRow,
     actorId: string | null,
+    change: { readonly before?: object; readonly after?: object } = {},
   ): Promise<void> {
     await this.deps.audit.record(tx, {
+      ...change,
       actorType: actorId === null ? 'system' : 'user',
       actorId,
       action,
       recordType: 'signature_key',
       recordId: key.id,
     });
-    this.deps.logger.info({ tenantId: key.tenantId, kid: key.kid }, action);
-  }
-
-  private required(row: repository.SignatureKeyRow | undefined): SealKey {
-    if (row === undefined) {
-      throw new SignatureKeyStateError('The tenant has no active seal key.');
-    }
-    return toSealKey(row);
+    this.deps.logger.info({ tenantId: key.tenantId, kid: key.kid, ...change }, action);
   }
 }
 

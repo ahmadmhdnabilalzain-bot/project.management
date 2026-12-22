@@ -39,13 +39,15 @@ REVOKE ALL ON "signature_key" FROM PUBLIC;--> statement-breakpoint
 GRANT SELECT, INSERT ON "signature_key" TO "pm_app";--> statement-breakpoint
 GRANT UPDATE ("status", "retired_at", "compromised_at") ON "signature_key" TO "pm_app";--> statement-breakpoint
 -- For every role, the schema owner included: a key is born active, keeps its identity, moves only
--- forward (active, retired, compromised) and is never deleted.
+-- forward (active, retired, compromised) and is never deleted or truncated. A compromise time may
+-- be moved earlier, never later and never cleared. ENABLE ALWAYS keeps the triggers firing under
+-- `session_replication_role = replica`.
 CREATE FUNCTION "signature_key_guard"() RETURNS trigger
   LANGUAGE plpgsql
   SET search_path = pg_catalog
 AS $$
 BEGIN
-  IF TG_OP = 'DELETE' THEN
+  IF TG_OP IN ('DELETE', 'TRUNCATE') THEN
     RAISE EXCEPTION 'signature_key rows are kept for ever'
       USING ERRCODE = 'check_violation', CONSTRAINT = 'signature_key_no_delete';
   END IF;
@@ -62,8 +64,12 @@ BEGIN
     RAISE EXCEPTION 'signature_key identity columns are immutable'
       USING ERRCODE = 'check_violation', CONSTRAINT = 'signature_key_identity_immutable';
   END IF;
-  IF OLD.status = 'compromised'
-     OR (OLD.retired_at IS NOT NULL AND NEW.retired_at IS DISTINCT FROM OLD.retired_at) THEN
+  IF (OLD.retired_at IS NOT NULL AND NEW.retired_at IS DISTINCT FROM OLD.retired_at)
+     OR (OLD.status = 'compromised'
+         AND (NEW.status <> 'compromised'
+              OR NEW.retired_at IS DISTINCT FROM OLD.retired_at
+              OR NEW.compromised_at IS NULL
+              OR NEW.compromised_at > OLD.compromised_at)) THEN
     RAISE EXCEPTION 'signature_key moves forward only'
       USING ERRCODE = 'check_violation', CONSTRAINT = 'signature_key_forward_only';
   END IF;
@@ -71,4 +77,8 @@ BEGIN
 END;
 $$;--> statement-breakpoint
 CREATE TRIGGER "signature_key_guard" BEFORE INSERT OR UPDATE OR DELETE ON "signature_key"
-  FOR EACH ROW EXECUTE FUNCTION "signature_key_guard"();
+  FOR EACH ROW EXECUTE FUNCTION "signature_key_guard"();--> statement-breakpoint
+CREATE TRIGGER "signature_key_no_truncate" BEFORE TRUNCATE ON "signature_key"
+  FOR EACH STATEMENT EXECUTE FUNCTION "signature_key_guard"();--> statement-breakpoint
+ALTER TABLE "signature_key" ENABLE ALWAYS TRIGGER "signature_key_guard";--> statement-breakpoint
+ALTER TABLE "signature_key" ENABLE ALWAYS TRIGGER "signature_key_no_truncate";

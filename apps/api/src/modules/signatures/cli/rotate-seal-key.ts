@@ -6,7 +6,7 @@ import { createKeyPort } from '../../../platform/crypto/key-port.factory.js';
 import { createKeyStore } from '../../../platform/crypto/key-store/key-store.js';
 import { createPool } from '../../../platform/database/create-pool.js';
 import { Database } from '../../../platform/database/database.js';
-import { SignatureKeys } from '../signature-keys.js';
+import { SignatureKeys, SignatureKeyStateError } from '../signature-keys.js';
 import { parseArguments, USAGE } from './arguments.js';
 
 /**
@@ -52,11 +52,24 @@ async function main(): Promise<number> {
   }
 }
 
+/** Our own errors say what to do; anything else is logged by name and code only. */
+function report(error: unknown): void {
+  const logger = pino({ messageKey: 'message' });
+  if (!(error instanceof SignatureKeyStateError)) {
+    logFailure(logger, error, 'Seal key rotation could not finish');
+    return;
+  }
+  if (error.cause !== undefined) {
+    logFailure(logger, error.cause, 'The key provider did not make a key');
+  }
+  logger.error({ errorName: error.name, errorCode: error.code }, error.message);
+}
+
 main()
   .then((code) => {
     process.exitCode = code;
   })
   .catch((error: unknown) => {
-    logFailure(pino({ messageKey: 'message' }), error, 'Seal key rotation could not finish');
+    report(error);
     process.exitCode = EXIT_ERROR;
   });
