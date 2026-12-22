@@ -37,6 +37,11 @@ describe('a letter glued to a currency code', () => {
     expect(cases.filter((text) => scanForMoney(text).clean)).toEqual([]);
   });
 
+  it('reads a code whose letters are written in two forms', () => {
+    // Full width "A", mathematical "E", plain "D": only the reading with both forms sees it.
+    expect(scanForMoney('\uff21\u{1d404}D 500').clean).toBe(false);
+  });
+
   it('reads a longer word in one form as a word, as in plain text', () => {
     expect(scanForMoney('AEDa 500')).toEqual({ clean: true });
   });

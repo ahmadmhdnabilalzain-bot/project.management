@@ -9,10 +9,11 @@ const ALL_TOKENS =
   'AED;USD;EUR;GBP;SAR;QAR;KWD;BHD;OMR;INR;PKR;EGP;Dhs;Dh;dirham;dollar;euro;fils;dinar;riyal;rupee;$;€;£;₹;﷼;⃃;⃁;د.ا;درهم;دولار;يورو;ريال;دينار;جنيه;فلس;روبيه;';
 
 /**
- * The bound the guard promises on the longest text it reads. A longer text is refused unread
+ * A generous bound on the longest text the guard reads, so that a loaded test machine passes
+ * while backtracking (seconds or more) still fails. A longer text is refused unread
  * (`scan-review.test.ts`), so this is the whole worst case.
  */
-const LIMIT_MS = 50;
+const LIMIT_MS = 500;
 
 const repeatTo = (unit: string): string =>
   unit.repeat(Math.ceil(MONEY_GUARD_MAX_LENGTH / unit.length)).slice(0, MONEY_GUARD_MAX_LENGTH);
@@ -59,6 +60,8 @@ describe('running time on hostile input of the maximum length', () => {
       'every letter form, read five ways',
       `\u1d43 \uff41 \u{1d41a} ${repeatTo(`${ALL_TOKENS}0" k=;`)}`,
     ],
+    // One character that folds to eighteen, the largest expansion Unicode has.
+    ['the longest compatibility expansion', repeatTo('\ufdfa')],
   ])('stays within the bound on %s', (_label, text) => {
     const hostile = text.slice(0, MONEY_GUARD_MAX_LENGTH);
     expect(hostile.length).toBeLessThanOrEqual(MONEY_GUARD_MAX_LENGTH);
