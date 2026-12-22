@@ -133,7 +133,7 @@ export const PARTY_TYPE_RULES: Readonly<Record<string, PartyTypeRule>> = {
 export function ruleKeeps(rule: PartyTypeRule, permission: string): boolean {
   if (rule.keep === 'all') return true;
   if (rule.keep === 'none') return false;
-  if (rule.keep === 'except') return !rule.removes.includes(permission);
+  if (rule.keep === 'except') return !(rule.removes as readonly string[]).includes(permission);
   const [resource = '', action] = permission.split(':');
   return (
     rule.resources.includes(resource) || (action === 'view' && rule.viewOnly.includes(resource))
