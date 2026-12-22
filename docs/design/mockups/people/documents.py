@@ -2,7 +2,7 @@
 from datetime import date, timedelta
 
 import data
-from parts import badge, button, card, columns, company, flag, head, note, page, person, role, rows, stats
+from parts import left_out_note, badge, button, card, columns, company, flag, head, note, page, person, role, rows, stats
 from ui import b, fmt, fmt_ar, icon, t, thead, when
 
 TODAY = data.TODAY
@@ -184,14 +184,14 @@ count_rows = ''.join(f'<tr data-company="{key}"><th scope="row">{company(key)}</
 heading = ''.join(t(e, a, 'th', 'scope="col" class="n"') for e, a, _ in data.STATUS.values())
 counts_card = card('People by company and status', 'العاملون حسب الشركة والحالة',
                    f'<table class="status-counts"><thead><tr>{t("Company", "الشركة", "th", "scope=\"col\"")}{heading}{t("Total", "الإجمالي", "th", "scope=\"col\" class=\"n\"")}</tr></thead><tbody>{count_rows}</tbody></table>'
-                   + note('Names and documents stay with the company that keeps them. A company with fewer than 5 people is counted under “Other employers”.',
-                          'تبقى الأسماء والوثائق لدى الشركة التي تحتفظ بها. والشركة التي لديها أقل من 5 عمال تُحتسب ضمن «جهات عمل أخرى».'))
+                   + note('Names and documents stay with the company that keeps them. Companies with fewer than 5 people are counted together as “Other employers”, shown only when that holds 5.',
+                          'تبقى الأسماء والوثائق لدى الشركة التي تحتفظ بها. والشركات التي لدى كل منها أقل من 5 عمال تُجمع ضمن «جهات عمل أخرى»، ولا تظهر إلا إذا بلغ مجموعها 5.'))
 flag_items = [('' if ok else 'data-late', t(en, ar, 'strong'), f'{company(firm)} · ' + t(f'{"Valid until" if ok else "Expired"} {fmt(day)}', f'{"سارية حتى" if ok else "انتهت"} {fmt_ar(day)}'),
                flag(data.DOC_STATE['valid' if ok else 'expired'])) for firm, en, ar, ok, day in data.COMPANY_FLAGS]
 flags_card = card('Company documents', 'وثائق الشركات', rows(flag_items))
 summary = stats([(total(key), en, ar, '') for key, (en, ar, _) in data.STATUS.items()] + [(everyone, 'People on the project', 'العاملون في المشروع', '')])
 page('people-host.html', 'Staff compliance', 'people', head('Staff compliance', 'امتثال العاملين', t(f'Updated {fmt(TODAY)}, 14:00', f'حُدِّثت {fmt_ar(TODAY)}، 14:00', 'span', 'class="muted"'))
-     + summary + columns(counts_card, flags_card), host=True)
+     + summary + left_out_note() + columns(counts_card, flags_card), host=True)
 
 entries = [(day, '' if ok else 'late', t(en, ar, 'strong'), company(firm), '') for firm, en, ar, ok, day in data.COMPANY_FLAGS]
 page('renewals-host.html', 'Company renewals', 'people', head('Company documents ending', 'وثائق الشركات المنتهية قريبًا')

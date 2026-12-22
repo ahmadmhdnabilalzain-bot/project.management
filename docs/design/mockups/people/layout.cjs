@@ -12,14 +12,14 @@ const PAGES = {
   renewals: ['default'],
   matrix: ['default'],
   'matrix-host': ['default'],
-  'people-host': ['default'],
+  'people-host': ['default', 'partial'],
   'renewals-host': ['default'],
   'not-found': ['default'],
   attendance: ['default', 'offline'],
   review: ['default', 'rejecting'],
   manual: ['default', 'saved'],
   muster: ['default'],
-  'attendance-host': ['default'],
+  'attendance-host': ['default', 'partial'],
 };
 const SIZES = [
   [1440, 900],

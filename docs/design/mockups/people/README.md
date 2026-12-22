@@ -12,7 +12,7 @@ Static pages for `docs/design/people-web.md`. All names and data are invented.
 | `people-host.html`, `renewals-host.html`, `matrix-host.html` | The client and consultant versions: counts and company documents |
 | `attendance.html` | Who is on site; `?state=offline` with a silent gate reader |
 | `review.html`, `manual.html`, `muster.html` | Exceptions (`?state=rejecting`), a manual entry (`saved`), the muster list |
-| `attendance-host.html` | The counts the client and consultant read |
+| `attendance-host.html` | The counts the client and consultant read; `?state=partial` here and on `people-host.html` shows the line for people left out |
 | `not-found.html` | What a party sees at a screen that is not theirs |
 
 Add `?lang=ar` for Arabic and `?theme=dark` for the dark theme. Fonts load from `apps/web/node_modules` after `pnpm install`. `shots/` holds screenshots at 1440 and 390 px.

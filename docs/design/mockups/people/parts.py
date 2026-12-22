@@ -43,6 +43,10 @@ def stats(items):
     out = ''.join(f'<div class="panel {tone}"><strong>{value}</strong>{t(en, ar)}</div>' for value, en, ar, tone in items)
     return f'<div class="stats">{out}</div>'
 
+def left_out_note():
+    return ('<div data-state="partial">' + note('Some people are not included in these figures.',
+                                               'بعض العاملين غير مشمولين في هذه الأرقام.', 'intro') + '</div>')
+
 def person(key):
     return t(data.PEOPLE[key][0], data.PEOPLE[key][1], 'bdi')
 

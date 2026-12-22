@@ -1,6 +1,6 @@
 """Attendance for the company that runs the gate, and the counts every other party reads."""
 import data
-from parts import badge, button, card, columns, company, flag, head, note, page, person, role, rows, stats
+from parts import left_out_note, badge, button, card, columns, company, flag, head, note, page, person, role, rows, stats
 from ui import b, fmt, fmt_ar, t, thead
 
 TODAY = data.TODAY
@@ -12,7 +12,7 @@ waiting = sum(len(r[-1]) for r in data.REVIEW)
 def gate(key):
     return t(key, data.GATES[key])
 
-def trade_table(trades_of):
+def trade_table(trades_of, present=None):
     """`trades_of(company)` returns (shown cells, pooled count)."""
     out = ''
     for key in data.COMPANIES:
@@ -20,8 +20,17 @@ def trade_table(trades_of):
         body = ''.join(f'<tr><td>{t(en, ar)}</td><td class="n" data-trade="{key}">{n}</td></tr>' for en, ar, n in shown)
         if pooled:
             body += f'<tr class="pooled"><td>{t("Trades not shown one by one", "حِرف لا تظهر منفردة")}</td><td class="n" data-trade="{key}">{pooled}</td></tr>'
-        out += f'<table class="counts-table"><tbody><tr class="group-row"><th scope="rowgroup">{company(key)}</th><td class="n" data-company-total="{key}">{data.on_site(key)}</td></tr>{body}</tbody></table>'
+        out += f'<table class="counts-table"><tbody><tr class="group-row"><th scope="rowgroup">{company(key)}{today_line(key, present)}</th><td class="n" data-company-total="{key}">{data.on_site(key)}</td></tr>{body}</tbody></table>'
     return f'<div class="companies">{out}</div>'
+
+def today_line(key, present):
+    """A host's "present today" is the sum of what is listed, so each company shows its share."""
+    if not present:
+        return ''
+    n = present[key]
+    return t(f'{n} present today', f'حضر اليوم {n}', 'span', f'class="meta" data-company-present="{key}"')
+
+present_by_company = {key: sum(n for c, *_, n in data.site.MANPOWER if c == key) for key in data.COMPANIES}
 
 def everything(key):
     return [(en, ar, n) for c, en, ar, n in data.ON_SITE if c == key], 0
@@ -136,5 +145,5 @@ page('muster.html', 'Muster list', 'attendance', head('Muster list', 'قائمة
 # ---------- the client side and the consultant: counts only ----------
 page('attendance-host.html', 'Attendance', 'attendance', head('Attendance', 'الحضور', AS_OF)
      + stats([(data.ON_SITE_TOTAL, 'On site now', 'في الموقع الآن', ''), (data.PRESENT_TODAY, 'Present today', 'حضروا اليوم', '')])
-     + card('By company and trade', 'حسب الشركة والحرفة', trade_table(data.shown_trades)
+     + left_out_note() + card('By company and trade', 'حسب الشركة والحرفة', trade_table(data.shown_trades, present_by_company)
             + note(f'Counts only. A trade with fewer than {data.THRESHOLD} people is not shown on its own.', f'أعداد فقط. الحرفة التي يقل عدد أفرادها عن {data.THRESHOLD} لا تظهر منفردة.')), host=True)

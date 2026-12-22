@@ -99,6 +99,32 @@ for part in (f'{to_find} to find', f'{expected["accounted"]} accounted for', f'{
     expect(part in answer, f'muster answer line lacks "{part}"')
 expect('stay on this phone only' in words(muster), 'muster: does not say the marks stay on this phone')
 
+# A total on a client's or consultant's screen is the sum of the rows shown there (spec 06, AC-56).
+def stat(name, label):
+    return int(re.search(rf'<strong>(\d+)</strong\s*>\s*<span[^>]*>\s*{label}\s*</span', page(name), re.S)[1])
+
+
+rows = [dict((k, int(v)) for k, v in re.findall(r'data-count="(\w+)">(\d+)', row)) for row in
+        re.findall(r'<tr data-company="\w+">(.*?)</tr\s*>', page('people-host.html'), re.S)]
+for status, (label, _, _) in data.STATUS.items():
+    expect(stat('people-host.html', label) == sum(r[status] for r in rows), f'people-host: {label} is not the sum of the rows')
+expect(stat('people-host.html', 'People on the project') == sum(sum(r.values()) for r in rows), 'people-host: total is not the sum of the rows')
+host = page('attendance-host.html')
+for label, attr in (('On site now', 'data-company-total'), ('Present today', 'data-company-present')):
+    shown = [int(n) for n in re.findall(rf'{attr}="\w+"[^>]*>\s*(\d+)', host)]
+    expect(stat('attendance-host.html', label) == sum(shown), f'attendance-host: {label} is not the sum of {shown}')
+for name in ('people-host.html', 'attendance-host.html'):
+    expect('Some people are not included in these figures.' in words(page(name)), f'{name}: no line for people left out')
+
+# The pooling rule itself, on cases the demo data does not have.
+for counts, expected in (({'a': 30, 'b': 3, 'c': 4}, ({'a': 30, 'other': 7}, 37, False)),
+                         ({'a': 30, 'b': 3}, ({'a': 30}, 30, True)),
+                         ({'a': 5}, ({'a': 5}, 5, False))):
+    expect(data.host_rows(counts) == expected, f'host_rows({counts}) = {data.host_rows(counts)}')
+for counts in (data.STATUS_COUNTS, ):
+    everyone = {key: sum(c.values()) for key, c in counts.items()}
+    expect(data.host_rows(everyone)[0] == everyone, 'demo data: a company needs pooling and the pages do not pool')
+
 # Bulk confirmation exists only for old-list scans (design 06 section 6).
 review = page('review.html')
 for code, block in re.findall(r'data-reason="(\w+)">(.*?)</section\s*>', review, re.S):

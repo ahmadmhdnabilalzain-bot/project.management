@@ -38,6 +38,21 @@ STATUS = {'blocked': ('Blocked', 'ممنوع', 'bad'), 'conditional': ('Conditio
 STATUS_COUNTS = {MAIN: {'cleared': 30, 'conditional': 2, 'blocked': 1},
                  SUB_CIVIL: {'cleared': 49, 'conditional': 2, 'blocked': 1},
                  SUB_MEP: {'cleared': 18, 'conditional': 1, 'blocked': 0}}
+
+
+def host_rows(by_company, threshold=5):
+    """What a client or consultant may list, from a count per company (spec 06, AC-56).
+
+    A company at the threshold or above has its own row. Smaller ones are pooled as
+    "other employers", shown only if the pool reaches the threshold. Returns the rows, the total
+    (always the sum of the rows) and whether anyone was left out, never how many."""
+    rows = {key: n for key, n in by_company.items() if n >= threshold}
+    pool = sum(n for n in by_company.values() if n < threshold)
+    if pool >= threshold:
+        rows['other'] = pool
+    return rows, sum(rows.values()), 0 < pool < threshold
+
+
 # A cell smaller than this is pooled or withheld, so a count never points at one person.
 THRESHOLD = 5
 

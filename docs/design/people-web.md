@@ -46,7 +46,7 @@ Three tabs: **People**, **Renewals**, **Required documents**.
 | Attendance | *On site now*, *Present today*, counts by company and trade | Names, times, gates, verification, devices, review, manual entry, muster list and export |
 | Review, add an entry, muster | Not found | The whole screen |
 
-A company with fewer than 5 people has no row of its own. Small companies are counted together as *Other employers*, which is shown only when it holds 5 or more. A count that is being recalculated shows *updating*, never an older figure as current. A link to a screen they may not open answers *This page is not here*, and does not say which of the two is true.
+A company with 5 or more people shows its exact count. Companies under 5 have no row of their own: they are counted together as *Other employers*, shown only when that holds 5 or more (spec 06, AC-56). **A total on these screens is the sum of the rows shown there.** When that leaves people out, one line says so and does not give the number, because the difference would reveal it. Within a company, trades follow P-1. A count that is being recalculated shows *updating*, never an older figure as current. A link to a screen they may not open answers *This page is not here*, and does not say which of the two is true.
 
 ## 4. Data, routes and states
 
