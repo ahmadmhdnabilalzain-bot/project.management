@@ -5,7 +5,7 @@
 //
 // The intent lock is append-only: an existing (code, version) whose text hash changed is an
 // error, because a text edit needs a version bump. The golden vectors are written once with a
-// throwaway ES256 key whose private half is discarded; a later byte change must fail the tests,
+// throwaway Ed25519 key whose private half is discarded; a later byte change must fail the tests,
 // so regenerating them is a deliberate, reviewed act (delete the file first).
 import { generateKeyPairSync, sign } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -16,7 +16,7 @@ import {
   buildStatement,
   canonicalBytes,
   canonicalize,
-  ecPublicJwkSchema,
+  sealPublicJwkSchema,
   evidenceDigest,
   hashChannelFields,
   hashEnvelope,
@@ -148,7 +148,7 @@ const statementInputs = {
 
 function generateGolden() {
   const path = new URL('golden-vectors.json', fixtures);
-  const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+  const { privateKey, publicKey } = generateKeyPairSync('ed25519');
   const keyId = 'golden-key-1';
   const vectors = Object.entries(statementInputs).map(([name, statementInput], index) => {
     const statement = buildStatement(statementInput);
@@ -180,7 +180,7 @@ function generateGolden() {
     };
     const envelope = buildEnvelope(envelopeInput);
     const message = sealMessage(evidenceDigest(envelope));
-    const signature = sign('sha256', message, { key: privateKey, dsaEncoding: 'ieee-p1363' });
+    const signature = sign(null, message, privateKey);
     return {
       name,
       statementInput,
@@ -197,7 +197,7 @@ function generateGolden() {
   });
   const golden = {
     keyId,
-    publicKey: ecPublicJwkSchema.parse(publicKey.export({ format: 'jwk' })),
+    publicKey: sealPublicJwkSchema.parse(publicKey.export({ format: 'jwk' })),
     vectors,
   };
   // Flag 'wx' fails if the file exists: no check-then-write race, and no silent overwrite.

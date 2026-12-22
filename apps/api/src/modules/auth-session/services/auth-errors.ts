@@ -9,7 +9,8 @@ export class NotSignedInError extends DomainError {
 }
 
 export class SessionExpiredError extends DomainError {
-  constructor(readonly limit: 'idle' | 'absolute') {
+  /** `provider`: the identity provider no longer honours the session. */
+  constructor(readonly limit: 'idle' | 'absolute' | 'provider') {
     super(PROBLEM_CODES.sessionExpired, 401, 'Your session expired. Sign in again.');
   }
 }
@@ -17,6 +18,17 @@ export class SessionExpiredError extends DomainError {
 export class SessionRevokedError extends DomainError {
   constructor(readonly reason: string) {
     super(PROBLEM_CODES.sessionRevoked, 401, 'Your session was ended. Sign in again.');
+  }
+}
+
+/** The session cannot be revalidated and its access token has expired. The session is kept. */
+export class IdentityProviderUnavailableError extends DomainError {
+  constructor() {
+    super(
+      PROBLEM_CODES.identityProviderUnavailable,
+      503,
+      'The sign-in service is temporarily unavailable. Try again shortly.',
+    );
   }
 }
 

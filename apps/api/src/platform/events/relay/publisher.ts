@@ -80,6 +80,11 @@ export class BullmqEventTransport implements EventPublisher, ValkeyInspector {
     });
   }
 
+  /** Where the consumer's queue holds this event's job, or `unknown` when it does not. */
+  async jobState(consumer: string, eventId: string): Promise<string> {
+    return within(this.readTimeoutMs, this.queue(consumer).getJobState(eventId));
+  }
+
   async memoryReport(): Promise<ValkeyMemoryReport> {
     const info = await within(this.readTimeoutMs, this.connection.info('memory'));
     return toMemoryReport(parseInfo(info));

@@ -154,6 +154,13 @@ A restore needs things in this order. The runbook and the restore tool follow it
 4. DEK unwrap and canary checks pass for every tenant.
 5. Only then do objects, the application and the rest come back.
 
+- **Amendment, 2026-12-22 (orphan sweep).** Before any process of the application starts on a
+  restored database, **set the attachment orphan sweep to `dry-run` or `off`** (`ATTACHMENT_ORPHAN_SWEEP`,
+  Helm `worker.orphanSweep`). A restored
+  database is older than the file store: it has no row for a file uploaded after the restore point,
+  so a sweep in delete mode would remove that file. Turn delete mode on again only after step 7 of
+  D7 and after a dry run whose counts have been read.
+
 ### D6. Recovery targets as numbers
 
 **Contract numbers are those of spec 01.** The design targets are tighter, so a normal drill passes with room. Every number is a target to be **measured** in a drill. A number that has not been measured is not a promise.
