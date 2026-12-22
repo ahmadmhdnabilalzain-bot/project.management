@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>NCRs mock-up</title>
+    <link rel="stylesheet" href="../shared/mock.css" />
+    <link rel="stylesheet" href="site.css" />
+    <link rel="stylesheet" href="lists.css" />
+    <style>
+      [dir='rtl'] svg.icon {
+        --flip: -1;
+      }
+    </style>
+  </head>
+  <body class="site">
+    <header class="top">
+      <button type="button" class="menu" aria-label="Menu" data-ar-label="القائمة">
+        <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+          <path d="M3 5h14M3 10h14M3 15h14" />
+        </svg></button
+      ><strong>MubinFlow</strong
+      ><span class="project muted" data-ar="برج المارينا (تجريبي)">Marina Tower (demo)</span
+      ><button type="button" class="lang end"></button>
+    </header>
+    <div class="shell">
+      <nav class="nav" aria-label="Project" data-ar-label="المشروع">
+        <a href="#" title="My work" data-ar-label="مهامي" aria-label="My work"
+          ><svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+            <path
+              d="M4 5l1.5 1.5L8 4M11 5h6M4 10l1.5 1.5L8 9M11 10h6M4 15l1.5 1.5L8 14M11 15h6"
+            /></svg
+          ><span data-ar="مهامي">My work</span></a
+        ><a
+          href="reports.html"
+          title="Daily reports"
+          data-ar-label="التقارير اليومية"
+          aria-label="Daily reports"
+          ><svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M5 3h10v14H5zM8 7h4M8 10h4M8 13h3" /></svg
+          ><span data-ar="التقارير اليومية">Daily reports</span></a
+        ><a
+          href="inspections.html"
+          title="Inspections"
+          data-ar-label="طلبات الفحص"
+          aria-label="Inspections"
+          ><svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M9 3a6 6 0 1 0 .01 0M13.500 13.500L17 17M6.500 9l2 2 3.500-4" /></svg
+          ><span data-ar="طلبات الفحص">Inspections</span></a
+        ><a
+          href="ncrs.html"
+          title="NCRs"
+          data-ar-label="تقارير عدم المطابقة"
+          aria-label="NCRs"
+          aria-current="page"
+          ><svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M10 3l8 14H2zM10 8v4M10 14.500v.01" /></svg
+          ><span data-ar="تقارير عدم المطابقة">NCRs</span></a
+        ><a
+          href="../document-control/register.html"
+          title="Drawings"
+          data-ar-label="المخططات"
+          aria-label="Drawings"
+          ><svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M3 4h14v12H3zM3 13h14M12 13v3" /></svg
+          ><span data-ar="المخططات">Drawings</span></a
+        >
+      </nav>
+      <main>
+        <div class="head"><h1 data-ar="تقارير عدم المطابقة">NCRs</h1></div>
+        <div class="filters">
+          <div class="views" data-state="default empty nomatch">
+            <button type="button" class="quiet" aria-pressed="true" data-ar="الكل">All</button
+            ><button type="button" class="quiet" aria-pressed="false" data-ar="المتأخرة">
+              Overdue
+            </button>
+          </div>
+          <div class="views" data-state="filtered">
+            <button type="button" class="quiet" aria-pressed="false" data-ar="الكل">All</button
+            ><button type="button" class="quiet" aria-pressed="true" data-ar="المتأخرة">
+              Overdue
+            </button>
+          </div>
+          <input
+            type="search"
+            placeholder="Search reference or title"
+            data-ar-label="ابحث بالرقم أو العنوان"
+            aria-label="Search reference or title"
+          />
+          <details class="more-filters" open>
+            <summary>
+              <span data-ar="عوامل التصفية">Filters</span
+              ><span class="badge info" data-state="nomatch">1</span>
+            </summary>
+            <div class="filter-fields">
+              <label class="field"
+                ><span data-ar="الحالة">Status</span
+                ><select>
+                  <option data-ar="كل الحالات">All statuses</option>
+                  <option data-ar="مسودة">Draft</option>
+                  <option data-ar="صادر">Issued</option>
+                  <option data-ar="تم الإقرار">Acknowledged</option>
+                  <option data-ar="اقتُرح تحليل السبب">RCA proposed</option>
+                  <option data-ar="مقبول">Accepted</option>
+                  <option data-ar="تمت المعالجة">Rectified</option>
+                  <option data-ar="إعادة الفحص">Re-inspection</option>
+                  <option data-ar="مغلق">Closed</option>
+                  <option data-ar="تم التحقق من الفاعلية">Effectiveness checked</option>
+                  <option data-ar="ملغى">Void</option>
+                </select></label
+              ><label class="field"
+                ><span data-ar="الخطورة">Severity</span
+                ><select>
+                  <option data-ar="كل الدرجات">All severities</option>
+                  <option data-ar="بسيطة">Minor</option>
+                  <option data-ar="جسيمة">Major</option>
+                  <option data-ar="حرجة">Critical</option>
+                </select></label
+              ><label class="field"
+                ><span data-ar="الجهة المسؤولة">Responsible</span
+                ><select>
+                  <option data-ar="كل الشركات">All companies</option>
+                  <option data-ar="النور للمقاولات">Al Noor Contracting</option>
+                  <option data-ar="الخليج للقوالب">Gulf Formwork</option>
+                  <option data-ar="الصحراء للأعمال الكهروميكانيكية">Desert MEP</option>
+                </select></label
+              ><label class="field"
+                ><span data-ar="الاستحقاق قبل">Due before</span
+                ><input
+                  type="text"
+                  placeholder="Any date"
+                  data-ar-label="أي تاريخ"
+                  aria-label="Due before"
+                  data-set-in="nomatch"
+                  data-value="22 Dec 2026"
+                  data-ar-set="22 ديسمبر 2026"
+              /></label>
+            </div>
+          </details>
+        </div>
+        <p class="narrowed" data-state="filtered">
+          <button type="button" class="act" data-ar="مسح عوامل التصفية">Clear filters</button>
+        </p>
+        <div class="panel list" data-state="default">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col" class="" data-ar="المرجع">Reference</th>
+                <th scope="col" class="" data-ar="العنوان">Title</th>
+                <th scope="col" class="" data-ar="الخطورة">Severity</th>
+                <th scope="col" class="" data-ar="الجهة المسؤولة">Responsible</th>
+                <th scope="col" class="" data-ar="الحالة">Status</th>
+                <th scope="col" class="" data-ar="الاستحقاق">Due</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="ref">
+                  <a href="ncr.html"><bdi>NCR-MT-0012</bdi></a>
+                </td>
+                <td>
+                  <span data-ar="تعشيش في العمود &#x2066;C4&#x2069;">Column C4 honeycombing</span>
+                </td>
+                <td>
+                  <span class="severity" data-severity="major"
+                    ><span class="mark" aria-hidden="true">▲</span>
+                    <span data-ar="جسيمة">Major</span></span
+                  >
+                </td>
+                <td><span data-ar="النور للمقاولات">Al Noor Contracting</span></td>
+                <td><span class="badge" data-ar="تم الإقرار">Acknowledged</span></td>
+                <td class="date">
+                  <span class="date" data-ar="&#x2066;22&#x2069; ديسمبر &#x2066;2026&#x2069;"
+                    >22 Dec 2026</span
+                  >
+                  <span class="badge warn" data-ar="تستحق اليوم">Due today</span>
+                </td>
+              </tr>
+              <tr data-late>
+                <td class="ref">
+                  <a href="ncr.html"><bdi>NCR-MT-0011</bdi></a>
+                </td>
+                <td>
+                  <span data-ar="حامل كابلات مثبت دون دعامات معتمدة"
+                    >Cable tray fixed without approved supports</span
+                  >
+                </td>
+                <td>
+                  <span class="severity" data-severity="minor"
+                    ><span data-ar="بسيطة">Minor</span></span
+                  >
+                </td>
+                <td>
+                  <span data-ar="الصحراء للأعمال الكهروميكانيكية">Desert MEP</span
+                  ><span class="muted answers" data-ar="يرد عنه: النور للمقاولات"
+                    >Al Noor Contracting answers</span
+                  >
+                </td>
+                <td><span class="badge" data-ar="صادر">Issued</span></td>
+                <td class="date">
+                  <span class="date" data-ar="&#x2066;18&#x2069; ديسمبر &#x2066;2026&#x2069;"
+                    >18 Dec 2026</span
+                  >
+                  <span class="badge bad" data-ar="متأخر">Overdue</span>
+                </td>
+              </tr>
+              <tr>
+                <td class="ref">
+                  <a href="ncr.html"><bdi>NCR-MT-0010</bdi></a>
+                </td>
+                <td><span data-ar="جدار بلوك غير رأسي">Blockwork out of plumb</span></td>
+                <td>
+                  <span class="severity" data-severity="minor"
+                    ><span data-ar="بسيطة">Minor</span></span
+                  >
+                </td>
+                <td><span data-ar="النور للمقاولات">Al Noor Contracting</span></td>
+                <td><span class="badge" data-ar="تمت المعالجة">Rectified</span></td>
+                <td class="date">
+                  <span class="date" data-ar="&#x2066;24&#x2069; ديسمبر &#x2066;2026&#x2069;"
+                    >24 Dec 2026</span
+                  >
+                </td>
+              </tr>
+              <tr>
+                <td class="ref">
+                  <a href="ncr.html"><bdi>NCR-MT-0009</bdi></a>
+                </td>
+                <td><span data-ar="دعامات القوالب دون تربيط">Formwork props not braced</span></td>
+                <td>
+                  <span class="severity" data-severity="major"
+                    ><span class="mark" aria-hidden="true">▲</span>
+                    <span data-ar="جسيمة">Major</span></span
+                  >
+                </td>
+                <td>
+                  <span data-ar="الخليج للقوالب">Gulf Formwork</span
+                  ><span class="muted answers" data-ar="يرد عنه: النور للمقاولات"
+                    >Al Noor Contracting answers</span
+                  >
+                </td>
+                <td><span class="badge" data-ar="مغلق">Closed</span></td>
+                <td class="date">—</td>
+              </tr>
+            </tbody>
+          </table>
+          <ul class="cards">
+            <li>
+              <div class="row">
+                <a href="ncr.html"><bdi>NCR-MT-0012</bdi></a
+                ><span class="badge" data-ar="تم الإقرار">Acknowledged</span>
+              </div>
+              <div>
+                <span data-ar="تعشيش في العمود &#x2066;C4&#x2069;">Column C4 honeycombing</span>
+              </div>
+              <div class="muted">
+                <span data-ar="النور للمقاولات">Al Noor Contracting</span> ·
+                <span class="severity" data-severity="major"
+                  ><span class="mark" aria-hidden="true">▲</span>
+                  <span data-ar="جسيمة">Major</span></span
+                >
+                <div>
+                  <span data-ar="الاستحقاق">Due</span>
+                  <span class="date" data-ar="&#x2066;22&#x2069; ديسمبر &#x2066;2026&#x2069;"
+                    >22 Dec 2026</span
+                  >
+                  <span class="badge warn" data-ar="تستحق اليوم">Due today</span>
+                </div>
+              </div>
+            </li>
+            <li data-late>
+              <div class="row">
+                <a href="ncr.html"><bdi>NCR-MT-0011</bdi></a
+                ><span class="badge" data-ar="صادر">Issued</span>
+              </div>
+              <div>
+                <span data-ar="حامل كابلات مثبت دون دعامات معتمدة"
+                  >Cable tray fixed without approved supports</span
+                >
+              </div>
+              <div class="muted">
+                <span data-ar="الصحراء للأعمال الكهروميكانيكية">Desert MEP</span> ·
+                <span class="severity" data-severity="minor"
+                  ><span data-ar="بسيطة">Minor</span></span
+                ><span class="muted answers" data-ar="يرد عنه: النور للمقاولات"
+                  >Al Noor Contracting answers</span
+                >
+                <div>
+                  <span data-ar="الاستحقاق">Due</span>
+                  <span class="date" data-ar="&#x2066;18&#x2069; ديسمبر &#x2066;2026&#x2069;"
+                    >18 Dec 2026</span
+                  >
+                  <span class="badge bad" data-ar="متأخر">Overdue</span>
+                </div>
+              </div>
+            </li>
+            <li>
+              <div class="row">
+                <a href="ncr.html"><bdi>NCR-MT-0010</bdi></a
+                ><span class="badge" data-ar="تمت المعالجة">Rectified</span>
+              </div>
+              <div><span data-ar="جدار بلوك غير رأسي">Blockwork out of plumb</span></div>
+              <div class="muted">
+                <span data-ar="النور للمقاولات">Al Noor Contracting</span> ·
+                <span class="severity" data-severity="minor"
+                  ><span data-ar="بسيطة">Minor</span></span
+                >
+                <div>
+                  <span data-ar="الاستحقاق">Due</span>
+                  <span class="date" data-ar="&#x2066;24&#x2069; ديسمبر &#x2066;2026&#x2069;"
+                    >24 Dec 2026</span
+                  >
+                </div>
+              </div>
+            </li>
+            <li>
+              <div class="row">
+                <a href="ncr.html"><bdi>NCR-MT-0009</bdi></a
+                ><span class="badge" data-ar="مغلق">Closed</span>
+              </div>
+              <div><span data-ar="دعامات القوالب دون تربيط">Formwork props not braced</span></div>
+              <div class="muted">
+                <span data-ar="الخليج للقوالب">Gulf Formwork</span> ·
+                <span class="severity" data-severity="major"
+                  ><span class="mark" aria-hidden="true">▲</span>
+                  <span data-ar="جسيمة">Major</span></span
+                ><span class="muted answers" data-ar="يرد عنه: النور للمقاولات"
+                  >Al Noor Contracting answers</span
+                >
+              </div>
+            </li>
+          </ul>
+          <div class="foot">
+            <span class="muted" data-ar="المعروض: &#x2066;4&#x2069;">4 shown</span>
+          </div>
+        </div>
+        <div class="panel list" data-state="filtered">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col" class="" data-ar="المرجع">Reference</th>
+                <th scope="col" class="" data-ar="العنوان">Title</th>
+                <th scope="col" class="" data-ar="الخطورة">Severity</th>
+                <th scope="col" class="" data-ar="الجهة المسؤولة">Responsible</th>
+                <th scope="col" class="" data-ar="الحالة">Status</th>
+                <th scope="col" class="" data-ar="الاستحقاق">Due</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr data-late>
+                <td class="ref">
+                  <a href="ncr.html"><bdi>NCR-MT-0011</bdi></a>
+                </td>
+                <td>
+                  <span data-ar="حامل كابلات مثبت دون دعامات معتمدة"
+                    >Cable tray fixed without approved supports</span
+                  >
+                </td>
+                <td>
+                  <span class="severity" data-severity="minor"
+                    ><span data-ar="بسيطة">Minor</span></span
+                  >
+                </td>
+                <td>
+                  <span data-ar="الصحراء للأعمال الكهروميكانيكية">Desert MEP</span
+                  ><span class="muted answers" data-ar="يرد عنه: النور للمقاولات"
+                    >Al Noor Contracting answers</span
+                  >
+                </td>
+                <td><span class="badge" data-ar="صادر">Issued</span></td>
+                <td class="date">
+                  <span class="date" data-ar="&#x2066;18&#x2069; ديسمبر &#x2066;2026&#x2069;"
+                    >18 Dec 2026</span
+                  >
+                  <span class="badge bad" data-ar="متأخر">Overdue</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <ul class="cards">
+            <li data-late>
+              <div class="row">
+                <a href="ncr.html"><bdi>NCR-MT-0011</bdi></a
+                ><span class="badge" data-ar="صادر">Issued</span>
+              </div>
+              <div>
+                <span data-ar="حامل كابلات مثبت دون دعامات معتمدة"
+                  >Cable tray fixed without approved supports</span
+                >
+              </div>
+              <div class="muted">
+                <span data-ar="الصحراء للأعمال الكهروميكانيكية">Desert MEP</span> ·
+                <span class="severity" data-severity="minor"
+                  ><span data-ar="بسيطة">Minor</span></span
+                ><span class="muted answers" data-ar="يرد عنه: النور للمقاولات"
+                  >Al Noor Contracting answers</span
+                >
+                <div>
+                  <span data-ar="الاستحقاق">Due</span>
+                  <span class="date" data-ar="&#x2066;18&#x2069; ديسمبر &#x2066;2026&#x2069;"
+                    >18 Dec 2026</span
+                  >
+                  <span class="badge bad" data-ar="متأخر">Overdue</span>
+                </div>
+              </div>
+            </li>
+          </ul>
+          <div class="foot">
+            <span class="muted" data-ar="المعروض: &#x2066;1&#x2069;">1 shown</span>
+          </div>
+        </div>
+        <div class="panel empty" data-state="nomatch">
+          <h2 data-ar="لا توجد نتائج مطابقة لعوامل التصفية">Nothing matches these filters</h2>
+          <p data-ar="سجلاتكم ما زالت موجودة.">Your records are still there.</p>
+          <button type="button" class="act" data-ar="مسح عوامل التصفية">Clear filters</button>
+        </div>
+        <div class="panel empty" data-state="empty">
+          <h2 data-ar="لا توجد تقارير عدم مطابقة في هذا المشروع">No NCRs on this project</h2>
+          <p data-ar="تظهر هنا عندما يصدرها أحد المفتشين.">
+            They appear here when an inspector raises one.
+          </p>
+        </div>
+      </main>
+    </div>
+
+    <script src="../shared/mock.js"></script>
+  </body>
+</html>
