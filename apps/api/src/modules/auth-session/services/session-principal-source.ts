@@ -1,4 +1,5 @@
 import { PROBLEM_CODES } from '@pm/contracts';
+import type { PartyType } from '@pm/policy';
 import { z } from 'zod';
 import type { PrincipalRequest, PrincipalSource } from '../../../platform/authz/index.js';
 import type { Database } from '../../../platform/database/database.js';
@@ -6,6 +7,7 @@ import { DomainError } from '../../../platform/errors/domain-error.js';
 import { parseCookieHeader, SESSION_COOKIE } from '../domain/cookies.js';
 import { checkCsrf } from '../domain/csrf.js';
 import { ipHashOf } from '../domain/ids.js';
+import { activeOrganisation } from '../domain/organisation.js';
 import { principalFor, type SeatPrincipal } from '../domain/participation.js';
 import type { IdentityRepository } from '../repositories/identity.repository.js';
 import type { ParticipationRepository } from '../repositories/participation.repository.js';
@@ -24,6 +26,17 @@ const forbidden = (detail: string): DomainError =>
 /** One answer for every reason a project is not the caller's to see (D-04). */
 const notFound = (): DomainError =>
   new DomainError(PROBLEM_CODES.notFound, 404, 'The requested resource was not found.');
+
+/** The type demands a party class; with no assignment it is never consulted for a right. */
+const NO_PARTY: PartyType = 'other';
+
+function tenantOf(session: ActiveSession): string {
+  const { activeTenantId } = session.record;
+  if (activeTenantId === null) {
+    throw forbidden('No company account is selected for this session.');
+  }
+  return activeTenantId;
+}
 
 /**
  * The session cookie as the principal of a business route (ADR-0011 D8, design
@@ -50,7 +63,10 @@ export class SessionPrincipalSource implements PrincipalSource {
     },
   ) {}
 
-  async authenticate(request: PrincipalRequest): Promise<void> {
+  async authenticate(
+    request: PrincipalRequest,
+    { ownData }: { readonly ownData: boolean },
+  ): Promise<void> {
     // The bearer path is not built. It must never fall through to the cookie (D8).
     if (request.headers.authorization !== undefined) {
       throw new NotSignedInError();
@@ -62,6 +78,10 @@ export class SessionPrincipalSource implements PrincipalSource {
     const caller = { ipHash: ipHashOf(request.ip, this.deps.ipPepper), requestId: request.id };
     await this.requireCsrf(request, caller);
     const session = await this.deps.access.requireActive(sessionId, caller);
+    if (ownData) {
+      request.principal = await this.ownPrincipal(session, caller);
+      return;
+    }
     const seat = await this.seatOf(session, request, caller);
     this.reportIgnoredRoles(seat.ignoredRoles);
     request.principal = seat.principal;
@@ -96,10 +116,8 @@ export class SessionPrincipalSource implements PrincipalSource {
     request: PrincipalRequest,
     caller: CallerContext,
   ): Promise<SeatPrincipal> {
-    const { activeTenantId: tenantId, identityId } = session.record;
-    if (tenantId === null) {
-      throw forbidden('No company account is selected for this session.');
-    }
+    const { identityId } = session.record;
+    const tenantId = tenantOf(session);
     const { projectId } = request.params as { projectId?: string };
     const project = projectIdSchema.safeParse(projectId);
 
@@ -123,6 +141,39 @@ export class SessionPrincipalSource implements PrincipalSource {
       throw notFound();
     }
     return principal;
+  }
+
+  /**
+   * For a route over the caller's own data: no project, so no seat and no role. It can permit
+   * nothing but what membership itself grants, which the guard checks on every request.
+   */
+  private async ownPrincipal(session: ActiveSession, caller: CallerContext) {
+    const { identityId } = session.record;
+    const tenantId = tenantOf(session);
+    const found = await readInTenant(this.deps.database, tenantId, async (tx) => {
+      const userId = await this.deps.identities.findUserIdInTenant(tx, identityId);
+      if (userId === null) return null;
+      const profile = await this.deps.participations.findProfile(tx, userId);
+      if (profile === null) return null;
+      return { userId, profile, seats: await this.deps.participations.listSeats(tx, userId) };
+    });
+    if (found === null) {
+      return this.deps.removed.end(session, tenantId, caller);
+    }
+    const orgId = activeOrganisation(session.record, found.profile);
+    if (orgId === null) {
+      throw forbidden('Choose a company first.');
+    }
+    const seats = found.seats.filter((seat) => seat.organisationId === orgId);
+    return {
+      userId: found.userId,
+      tenantId,
+      orgId,
+      // Suspended everywhere: it may read its own data and change none of it.
+      suspended: seats.length > 0 && seats.every((seat) => seat.participantStatus === 'suspended'),
+      partyType: NO_PARTY,
+      assignments: [],
+    };
   }
 
   private async requireCsrf(request: PrincipalRequest, caller: CallerContext): Promise<void> {

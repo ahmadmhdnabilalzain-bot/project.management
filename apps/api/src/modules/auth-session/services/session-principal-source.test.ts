@@ -38,13 +38,16 @@ function sourceFor(roleKeys: string[]) {
     log: { warn },
   } as unknown as ConstructorParameters<typeof SessionPrincipalSource>[0]);
   const call = () =>
-    source.authenticate({
-      method: 'GET',
-      headers: { cookie: '__Host-pm_sid=abc' },
-      params: { projectId },
-      ip: '203.0.113.1',
-      id: 'r',
-    } as unknown as PrincipalRequest);
+    source.authenticate(
+      {
+        method: 'GET',
+        headers: { cookie: '__Host-pm_sid=abc' },
+        params: { projectId },
+        ip: '203.0.113.1',
+        id: 'r',
+      } as unknown as PrincipalRequest,
+      { ownData: false },
+    );
   return { call, warn };
 }
 

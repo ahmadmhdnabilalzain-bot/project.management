@@ -219,3 +219,68 @@ describe('a removed user', () => {
     expect(response.json()).toMatchObject({ code: 'SESSION_REVOKED' });
   });
 });
+
+/** Routes over the person's own data name no project: the chosen company is what they act for. */
+describe('the own-data routes in a browser', () => {
+  const UNREAD = '/api/v1/me/notifications/unread-count';
+  const readAll = (browser: Browser) =>
+    browser.csrfJson('POST', '/api/v1/me/notifications/read-all', { upToSeq: 1 });
+
+  it('serve a signed-in person', async () => {
+    const browser = await signedIn(await people.seat(TOWER));
+
+    const unread = await browser.request('GET', UNREAD);
+
+    expect(unread.statusCode, unread.body).toBe(200);
+    expect(unread.json()).toEqual({ count: 0, capped: false });
+    expect((await readAll(browser)).statusCode).toBe(204);
+  });
+
+  it('ask a person in two companies to choose one first', async () => {
+    const person = await people.seat(TOWER);
+    const second = await people.secondCompany(person, MALL);
+    const browser = await signedIn(person);
+
+    expect((await browser.request('GET', UNREAD)).statusCode).toBe(403);
+    await choose(browser, second);
+    expect((await browser.request('GET', UNREAD)).statusCode).toBe(200);
+  });
+
+  it('end the session of a removed user', async () => {
+    const person = await people.seat(TOWER);
+    const browser = await signedIn(person);
+    await run(`update users set deleted_at = now() where id = $1`, [person.userId]);
+
+    const response = await browser.request('GET', UNREAD);
+
+    expect(response.statusCode, response.body).toBe(401);
+    expect(response.json()).toMatchObject({ code: 'SESSION_REVOKED' });
+  });
+
+  it('need the CSRF header to mark as read', async () => {
+    const browser = await signedIn(await people.seat(TOWER));
+
+    const response = await browser.request('POST', '/api/v1/me/notifications/read-all', {
+      origin: ORIGIN,
+    });
+
+    expect(response.statusCode).toBe(403);
+  });
+
+  it.each([
+    ['refuse a change when every seat of the company is suspended', [TOWER, MALL], 403],
+    ['allow it while one seat is still active', [TOWER], 204],
+  ])('%s', async (_label, suspendedOn, status) => {
+    const person = await people.seat(TOWER);
+    await people.alsoSeat(person, MALL);
+    await run(
+      `update participants set status = 'suspended'
+       where organisation_id = $1 and project_id = any($2)`,
+      [person.organisationId, suspendedOn],
+    );
+    const browser = await signedIn(person);
+
+    expect((await browser.request('GET', UNREAD)).statusCode).toBe(200);
+    expect((await readAll(browser)).statusCode).toBe(status);
+  });
+});

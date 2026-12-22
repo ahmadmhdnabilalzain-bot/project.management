@@ -61,3 +61,14 @@ means no usable seat, and a role that was left out is named in a warning.
 project missing from the picker therefore has the same causes as a 404 on its routes: no live seat
 or membership, or a participation that is not active or suspended. A person in several companies sees
 nothing until one is chosen.
+
+## Routes over the caller's own data
+
+A route marked `@RequireOwnData` names no project. Its principal carries the chosen company and no
+role, so it permits only what membership itself grants; the guard checks membership on each request.
+
+| Answer | Why | Where to look |
+| --- | --- | --- |
+| 401 `SESSION_REVOKED` | The user was removed | `services/removed-user-sessions.ts` |
+| 403 "Choose a company first." | Member of several companies, none chosen | `POST /auth/organisation` |
+| 403 on a change | Every seat of the company is suspended | `participants.status` |
