@@ -78,33 +78,41 @@ describe('the work-item functions', () => {
       );
     } finally {
       await setStatus('active');
+      await admin(
+        `delete from participants where organisation_id = $1 and party_type = 'supervision_consultant'`,
+        [IDS.orgConsultant],
+      );
     }
   });
 
-  it.each(['suspended', 'removed'])(
-    'refuse to open or close for an organisation that is %s',
-    async (status) => {
-      const setStatus = (value: string) =>
-        admin(`update participants set status = $1 where organisation_id = $2`, [
-          value,
-          IDS.orgConsultant,
-        ]);
-      const attempt = (statement: ReturnType<typeof openItem>) =>
-        harness.database.withScope(scopeFor(actor.reviewer), (tx) => tx.execute(statement));
-      await setStatus(status);
-      try {
-        for (const statement of [
-          openItem('wsh', null),
-          sql`select ${sql.identifier(CLOSE)}(${randomUUID()}::uuid, 'closed')`,
-        ]) {
-          await expect(attempt(statement)).rejects.toMatchObject({ cause: { code: '42501' } });
-        }
-      } finally {
-        await setStatus('active');
+  it.each([
+    ['invited', `status = 'invited'`],
+    ['suspended', `status = 'suspended'`],
+    ['removed', `status = 'removed'`],
+    ['soft-deleted', `deleted_at = now()`],
+    ['record-only', `access_mode = 'record_only', party_type = 'domestic_subcontractor'`],
+  ])('refuse to open or close for an organisation that is %s', async (_name, change) => {
+    const set = (assignment: string) =>
+      admin(`update participants set ${assignment} where organisation_id = $1`, [
+        IDS.orgConsultant,
+      ]);
+    const attempt = (statement: ReturnType<typeof openItem>) =>
+      harness.database.withScope(scopeFor(actor.reviewer), (tx) => tx.execute(statement));
+    await set(change);
+    try {
+      for (const statement of [
+        openItem('wsh', null),
+        sql`select ${sql.identifier(CLOSE)}(${randomUUID()}::uuid, 'closed')`,
+      ]) {
+        await expect(attempt(statement)).rejects.toMatchObject({ cause: { code: '42501' } });
       }
-      await expect(attempt(openItem('wsh', null))).resolves.toBeDefined();
-    },
-  );
+    } finally {
+      await set(
+        `status = 'active', deleted_at = null, access_mode = 'user', party_type = 'main_contractor'`,
+      );
+    }
+    await expect(attempt(openItem('wsh', null))).resolves.toBeDefined();
+  });
 
   it('are owned by the dedicated NOLOGIN role, pin their search_path, and run as the definer', async () => {
     const rows = await admin<{

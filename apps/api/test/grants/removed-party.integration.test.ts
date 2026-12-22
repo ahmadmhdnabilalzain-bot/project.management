@@ -1,9 +1,10 @@
 /**
  * What happens to record grants when an organisation leaves a project: revoked with its last
- * appointment.
+ * appointment, refused while it is the only originator of a record.
  */
 import { sql } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type pg from 'pg';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { IDS, newId, startGrantsFixture, type GrantsFixture } from './grants-fixture.js';
 import { grantHelpers } from './grants-helpers.js';
 
@@ -23,6 +24,18 @@ const change = (set: string, partyType = 'lead_consultant'): Promise<unknown> =>
     `update participants set ${set} where project_id = $1 and organisation_id = $2 and party_type = $3`,
     [IDS.projectA1, IDS.consultant, partyType],
   );
+
+/** Gives the consultant a second appointment on project A1, or brings the one it has back. */
+async function secondAppointment(): Promise<void> {
+  const revived = await change("status = 'active'", 'supervision_consultant');
+  if ((revived as pg.QueryResult).rowCount === 0) {
+    await fixture.postgres.adminPool.query(
+      `insert into participants (tenant_id, project_id, organisation_id, party_type, status)
+       values ($1, $2, $3, 'supervision_consultant', 'active')`,
+      [IDS.tenantA, IDS.projectA1, IDS.consultant],
+    );
+  }
+}
 
 async function sharedNote(): Promise<string> {
   const note = newId();
@@ -54,11 +67,7 @@ describe('an organisation that leaves a project', () => {
 
   it('keeps them while another appointment of the organisation takes part', async () => {
     const note = await sharedNote();
-    await fixture.postgres.adminPool.query(
-      `insert into participants (tenant_id, project_id, organisation_id, party_type, status)
-       values ($1, $2, $3, 'supervision_consultant', 'active')`,
-      [IDS.tenantA, IDS.projectA1, IDS.consultant],
-    );
+    await secondAppointment();
     await change("status = 'removed'");
     await expect(fixture.visibleNotes(IDS.consultant)).resolves.toContain(note);
     await change("status = 'removed'", 'supervision_consultant');
@@ -68,13 +77,19 @@ describe('an organisation that leaves a project', () => {
     await change("status = 'active'");
   });
 
-  // The hand-over slice refuses this removal first (docs/design/party-hand-over.md rule 1).
-  it('loses an originator grant too, even the only one', async () => {
+  // A record with no grant at all would be taken as new, and anyone could claim it.
+  it('is refused while it is the only originator of a record, and keeps everything', async () => {
     const note = newId();
     await fixture.createNote(IDS.consultant, note);
+    await expect(change("status = 'removed'")).rejects.toMatchObject({ code: 'GR015' });
+    await expect(fixture.visibleNotes(IDS.consultant)).resolves.toContain(note);
+    // With a second originator the removal goes through, and the record keeps a controller.
+    await grantHelpers(fixture).grantAs(IDS.consultant, note, IDS.contractor, 'originator');
     await change("status = 'removed'");
     await change("status = 'active'");
-    await expect(grantHelpers(fixture).grantRows(note)).resolves.toEqual([]);
+    await expect(grantHelpers(fixture).grantRows(note)).resolves.toEqual([
+      `${IDS.contractor}:originator`,
+    ]);
   });
 
   it('is revoked by the runtime role too, which has no project in scope', async () => {
@@ -90,5 +105,63 @@ describe('an organisation that leaves a project', () => {
     await expect(grantHelpers(fixture).grantRows(note)).resolves.toEqual([
       `${IDS.contractor}:originator`,
     ]);
+  });
+});
+
+/** Runs `second` while `first` holds its transaction open, and lets `first` commit once it waits. */
+async function overlapping(
+  first: (client: pg.PoolClient) => Promise<unknown>,
+  second: () => Promise<unknown>,
+): Promise<unknown> {
+  const client = await fixture.postgres.adminPool.connect();
+  try {
+    await client.query('begin');
+    await first(client);
+    const outcome = second().catch((error: unknown) => error);
+    // Asked on the first connection: the pool has none to spare, and pg_locks is never cached.
+    await vi.waitFor(async () => {
+      const waiting = await client.query(
+        `select 1 from pg_locks where locktype = 'advisory' and not granted`,
+      );
+      expect(waiting.rowCount).toBe(1);
+    });
+    await client.query('commit');
+    return await outcome;
+  } finally {
+    await client.query('rollback');
+    client.release();
+  }
+}
+
+const removeAppointment = (client: pg.PoolClient, partyType: string): Promise<unknown> =>
+  client.query(
+    `update participants set status = 'removed'
+     where project_id = $1 and organisation_id = $2 and party_type = $3`,
+    [IDS.projectA1, IDS.consultant, partyType],
+  );
+
+describe('removal and a concurrent change', () => {
+  it('makes a grant to the leaving organisation wait, and then refuses it', async () => {
+    const note = newId();
+    await fixture.createNote(IDS.contractor, note);
+    const result = await overlapping(
+      (client) => removeAppointment(client, 'lead_consultant'),
+      () => grantHelpers(fixture).grantAs(IDS.contractor, note, IDS.consultant, 'reviewer'),
+    );
+    expect(result).toMatchObject({ cause: { code: 'GR006' } });
+    await change("status = 'active'");
+  });
+
+  it('revokes when the last two appointments end at the same time', async () => {
+    await secondAppointment();
+    const note = await sharedNote();
+    await overlapping(
+      (client) => removeAppointment(client, 'lead_consultant'),
+      () => change("status = 'removed'", 'supervision_consultant'),
+    );
+    await expect(grantHelpers(fixture).grantRows(note)).resolves.toEqual([
+      `${IDS.contractor}:originator`,
+    ]);
+    await change("status = 'active'");
   });
 });
