@@ -15,6 +15,7 @@ import {
   type ListMeetingsQuery,
   listMeetingsQuerySchema,
   listMeetingsRoute,
+  meetingInvitationRoute,
   type MeetingDetailResponse,
   type MeetingListResponse,
   type MeetingResponse,
@@ -34,6 +35,7 @@ import { Route } from '../../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../../platform/http/zod-validation.pipe.js';
 import { callerOf, principalOf } from '../site-request.js';
 import { meetingResource } from '../site.resource.js';
+import { invitationIcs } from './invitation-ics.js';
 import type { MeetingRow } from './meeting.repository.js';
 import { type MeetingDetail, MeetingService } from './meeting.service.js';
 
@@ -129,6 +131,30 @@ export class MeetingController {
     @Param('meetingId', idPipe) meetingId: string,
   ): Promise<MeetingDetailResponse> {
     return respond(reply, await this.meetings.get(callerOf(request), projectId, meetingId));
+  }
+
+  @Route(meetingInvitationRoute)
+  @RequirePermission('meeting:view', meetingResource)
+  async invitation(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('meetingId', idPipe) meetingId: string,
+  ): Promise<string> {
+    const detail = await this.meetings.get(callerOf(request), projectId, meetingId);
+    const { meeting, series } = detail;
+    reply.header('content-type', 'text/calendar; charset=utf-8');
+    reply.header('content-disposition', 'attachment; filename="invitation.ics"');
+    return invitationIcs({
+      meetingId: meeting.id,
+      version: meeting.rowVersion,
+      title: series.titleEn ?? series.titleAr ?? '',
+      place: meeting.venueText,
+      startsAt: meeting.scheduledAt,
+      durationMin: series.durationMin,
+      cancelled: meeting.status === 'cancelled',
+      changedAt: meeting.updatedAt,
+    });
   }
 
   @Route(addAgendaItemRoute)

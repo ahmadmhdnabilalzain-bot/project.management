@@ -187,6 +187,17 @@ export const getMeetingRoute = defineRoute({
   tags: ['site'],
   responses: { ...meetingResult, 404: NOT_FOUND },
 });
+export const meetingInvitationRoute = defineRoute({
+  operationId: 'getMeetingInvitation',
+  method: 'get',
+  path: `${BASE}/meetings/{meetingId}/invitation.ics`,
+  summary: 'The calendar file of one meeting: title, time and place only',
+  tags: ['site'],
+  responses: {
+    200: { description: 'iCalendar file.', schema: z.string(), contentType: 'text/calendar' },
+    404: NOT_FOUND,
+  },
+});
 const command = <const P extends string>(
   operationId: string,
   method: 'post' | 'put',

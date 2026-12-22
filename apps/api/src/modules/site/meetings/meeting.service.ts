@@ -43,7 +43,7 @@ import { nextOccurrence, parseRecurrence } from './recurrence.js';
 
 export interface MeetingDetail {
   readonly meeting: MeetingRow;
-  readonly series: Pick<SeriesRow, 'titleEn' | 'titleAr'>;
+  readonly series: Pick<SeriesRow, 'titleEn' | 'titleAr' | 'durationMin'>;
   readonly agenda: readonly AgendaItemRow[];
   readonly attendees: readonly AttendeeRow[];
 }

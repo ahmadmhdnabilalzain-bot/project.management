@@ -335,6 +335,23 @@ describe('who can know a meeting exists', () => {
     ).rejects.toMatchObject({ cause: { code: '23503' } });
   });
 
+  it('gives_the_calendar_file_to_the_invited_and_nothing_to_others', async () => {
+    const url = `${P}/meetings/${meeting.id}/invitation.ics`;
+    caller = principalOf(INVITED);
+    const file = await get(url);
+    expect([file.statusCode, file.headers['content-type']]).toEqual([
+      200,
+      'text/calendar; charset=utf-8',
+    ]);
+    expect(file.body).toContain('SUMMARY:Weekly progress meeting\r\n');
+    expect(file.body).toContain('LOCATION:Site office\r\n');
+    expect(file.body).not.toContain(meeting.ref);
+    expect(file.body).not.toContain('Private until issued');
+
+    caller = principalOf(OUTSIDER);
+    expect((await get(url)).statusCode).toBe(404);
+  });
+
   it('grants_the_record_only_company_nothing', async () => {
     const grants = await postgres.adminPool.query(
       'select 1 from record_party_grant where org_id = $1',
