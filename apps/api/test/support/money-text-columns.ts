@@ -16,9 +16,7 @@ export type TextColumnDeclaration =
 export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclaration>> = {
   'blocker_updates.kind': { notFreeText: 'CHECK list' },
   'blocker_updates.lang': { notFreeText: 'CHECK list' },
-  'blocker_updates.note': {
-    guardedBy: 'no path writes it yet: the slice that adds the write passes it through MoneyGuard',
-  },
+  'blocker_updates.note': { guardedBy: 'BlockerLifecycleService.apply: MoneyGuard.checkAll' },
   'blocker_updates.status_after': { notFreeText: 'CHECK list' },
   'blocker_updates.status_before': { notFreeText: 'CHECK list' },
   'blockers.cancel_reason': {
@@ -27,6 +25,7 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'blockers.cause_authority_kind': { notFreeText: 'CHECK list' },
   'blockers.cause_class': { notFreeText: 'CHECK list' },
   'blockers.client_fingerprint': { notFreeText: 'SHA-256 in hex (CHECK constraint)' },
+  'blockers.discipline': { notFreeText: 'a discipline code (CHECK constraint)' },
   'blockers.description': { guardedBy: 'BlockerService.raise: MoneyGuard.checkAll' },
   'blockers.impact_level': { notFreeText: 'CHECK list' },
   'blockers.lang': { notFreeText: 'CHECK list' },
