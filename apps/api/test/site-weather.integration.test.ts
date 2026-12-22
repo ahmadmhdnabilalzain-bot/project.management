@@ -59,11 +59,20 @@ let database: Database;
 let app: NestFastifyApplication;
 let caller: Principal;
 
+/** The type of each class that spec 01 3.7 does not narrow, as sign-in will set it. */
+const TYPE_OF: Partial<Record<PartyType, string>> = {
+  developer: 'developer',
+  consultant: 'lead_consultant',
+  contractor: 'main_contractor',
+  subcontractor: 'domestic_subcontractor',
+};
+
 const principalWith = (roleId: RoleId, partyType: PartyType, extra = {}): Principal => ({
   tenantId: TENANT_A,
   userId: USER,
   orgId: ORG_A,
   partyType,
+  partyTypeId: TYPE_OF[partyType] ?? '',
   assignments: [{ roleId, scope: { level: 'project', projectId: PROJECT_A1 }, ...extra }],
 });
 const projectManager = principalWith('project_manager', 'contractor');

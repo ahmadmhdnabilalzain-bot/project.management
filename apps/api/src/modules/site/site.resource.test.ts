@@ -8,6 +8,7 @@ const principal: Principal = {
   tenantId: 'tenant-1',
   orgId: 'org-1',
   partyType: 'contractor',
+  partyTypeId: 'main_contractor',
   assignments: [{ roleId: 'site_engineer', scope: { level: 'project', projectId: 'project-1' } }],
 };
 
