@@ -7,9 +7,17 @@ describe('ExprLimits cannot be skipped (#163)', () => {
   const raised = { ...DEFAULT_EXPR_LIMITS, maxDepth: 100_000 };
 
   it('rejects_a_hand_built_limits_object_at_compile_time', () => {
-    // @ts-expect-error: a plain object is not a parsed `ExprLimits`.
-    const literal: ExprLimits = { ...raised, maxSteps: 1 };
-    expect(literal.maxSteps).toBe(1);
+    // @ts-expect-error: a literal is not a parsed `ExprLimits`, even with every budget in it.
+    const literal: ExprLimits = {
+      maxExpressionLength: 500,
+      maxNodes: 200,
+      maxDepth: 16,
+      maxSteps: 10_000,
+      maxListLength: 1_000,
+      maxStringLength: 1_000,
+      maxPassSteps: 1_000_000,
+    };
+    expect(() => parse('1', literal)).toThrow(TypeError);
   });
 
   it('rejects_a_copy_that_raised_a_cap_at_run_time', () => {
