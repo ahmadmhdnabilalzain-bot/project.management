@@ -5,7 +5,10 @@ import type { Type } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
 import { IS_PUBLIC_KEY } from '../platform/authz/public.decorator.js';
 import { OWN_DATA_KEY } from '../platform/authz/require-own-data.decorator.js';
-import { REQUIRE_PERMISSION_KEY } from '../platform/authz/require-permission.decorator.js';
+import {
+  REQUIRE_PERMISSION_KEY,
+  TAKES_A_COPY_KEY,
+} from '../platform/authz/require-permission.decorator.js';
 import { allControllers as controllers } from '../../test/support/all-controllers.js';
 
 /**
@@ -29,6 +32,10 @@ const PUBLIC_ROUTES: Readonly<Record<string, string>> = {
     "The caller's own sessions only; checks cookie, CSRF and a recent sign-in.",
   'AuthController.revokeOtherSessions':
     "The caller's own sessions only; checks cookie, CSRF and a recent sign-in.",
+  'AccountController.list': "The caller's own projects only; requires an active session itself.",
+  'AccountController.get': "The caller's own seat only; requires an active session itself.",
+  'AccountController.choose':
+    "Chooses among the caller's own companies; checks cookie and CSRF itself.",
   'AttendanceIngestController.ingest':
     'Device request: no user session, the service verifies the signature.',
   'AttendanceIngestController.quarantine':
@@ -78,6 +85,29 @@ describe('route authorisation', () => {
       .map((route) => route.name);
 
     expect(undeclared).toEqual([]);
+  });
+
+  it('has every route that hands out a copy say so, by its permission or a mark', () => {
+    const unmarked = controllers.flatMap((controller) => {
+      const prototype = controller.prototype as object;
+      return Object.getOwnPropertyNames(prototype)
+        .filter((key) => key !== 'constructor')
+        .map((key) => ({ key, handler: Reflect.get(prototype, key) as object }))
+        .filter(({ handler }) =>
+          /(download|export)/.test(String(Reflect.getMetadata('path', handler))),
+        )
+        .filter(({ handler }) => {
+          const requirement = Reflect.getMetadata(REQUIRE_PERMISSION_KEY, handler) as
+            { permission: string } | undefined;
+          return (
+            Reflect.getMetadata(TAKES_A_COPY_KEY, handler) !== true &&
+            !/:(download|export)$/.test(requirement?.permission ?? '')
+          );
+        })
+        .map(({ key }) => `${controller.name}.${key}`);
+    });
+
+    expect(unmarked).toEqual([]);
   });
 
   it('lists exactly the public routes, each with its reason', () => {

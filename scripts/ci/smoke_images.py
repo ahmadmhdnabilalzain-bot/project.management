@@ -7,15 +7,16 @@ What it does, in order:
   1. PostgreSQL and Valkey from the image pins in infra/docker/docker-compose.yml.
   2. A non-superuser database owner (as on Neon), then the REAL role scripts
      infra/neon/*.sql, run twice because the runbook says re-running rotates passwords.
-  3. `node migrate.mjs` from the API image, as the schema owner. The relay's own login
-     must then work against the migrated schema (no relay process ships yet).
+  3. `node migrate.mjs` from the API image, as the schema owner. The relay and the worker
+     then start from the same image, each with its own login, become ready and stop
+     cleanly on SIGTERM. With a test consumer mounted, an event goes through both.
   4. The API image must refuse the owner's login and one that only inherits it. Then the API and web images as an arbitrary non-root uid with a read-only root
      filesystem, then HTTP checks through the web edge.
   5. Keycloak behind the auth edge: the public discovery document answers and the
      admin paths do not.
 
 Run it locally after building the images:
-    docker buildx bake -f scripts/ci/docker-bake.hcl --load
+    APP_COMMIT=$(git rev-parse HEAD) docker buildx bake -f scripts/ci/docker-bake.hcl --load
     python3 scripts/ci/smoke_images.py
 
 Every password is generated per run and passed through the environment, never on a
@@ -47,6 +48,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 COMPOSE_FILE = ROOT / "infra" / "docker" / "docker-compose.yml"
 NEON_DIR = ROOT / "infra" / "neon"
+# A consumer for the shipped relay and worker that depends on no product module.
+SMOKE_CONSUMER = ROOT / "scripts" / "ci" / "smoke_consumer.mjs"
 
 # Any non-root uid in group 0: what OpenShift does, and no image may depend on a named user.
 ARBITRARY_USER = "23456:0"
@@ -65,6 +68,8 @@ DB_OWNER = "neondb_owner"
 # What the API says when it refuses a login: by name (app-config.ts) and by catalog (runtime-role.ts).
 OWNER_LOGIN_REFUSAL = "must not use the migration owner role"
 CATALOG_REFUSAL = "Refusing to serve: the database login"
+SMOKE_CLIENT = "smoke"
+COMMIT = re.compile(r"[0-9a-f]{7,40}")
 MISSING_ASSET = "/assets/does-not-exist-0000.js"
 DISCOVERY = "/realms/pm-demo/.well-known/openid-configuration"
 # The public address of the Keycloak container this run starts (its KC_HOSTNAME and realm).
@@ -276,6 +281,47 @@ def check_app(base: str, failures: list[str]) -> None:
     )
 
 
+def build_facts(image: str) -> dict[str, str]:
+    """The release and commit baked into an image, as the API's log lines must report them."""
+    env = json.loads(docker("image", "inspect", "--format", "{{json .Config.Env}}", image))
+    baked = dict(entry.split("=", 1) for entry in env)
+    return {"version": baked.get("APP_VERSION", ""), "commit": baked.get("APP_COMMIT", "")}
+
+
+def log_lines(text: str) -> list[dict]:
+    """The JSON log lines of a container; anything else it printed is left out."""
+    lines = []
+    for raw in text.splitlines():
+        try:
+            line = json.loads(raw)
+        except ValueError:
+            continue
+        if isinstance(line, dict):
+            lines.append(line)
+    return lines
+
+
+def check_identity(image: str, logs: str, service: str, failures: list[str]) -> None:
+    facts = build_facts(image)
+    check(
+        failures,
+        f"the {service} image carries a version and a commit",
+        bool(facts["version"]) and bool(COMMIT.fullmatch(facts["commit"])),
+        f"{facts}",
+    )
+    expected = {"service": service, "client": SMOKE_CLIENT, **facts}
+    lines = log_lines(logs)
+    wrong = [
+        line for line in lines if any(line.get(k) != v for k, v in expected.items())
+    ]
+    check(
+        failures,
+        f"every {service} log line carries {expected}",
+        bool(lines) and not wrong,
+        f"{len(lines)} lines, first wrong: {wrong[:1]}",
+    )
+
+
 def check_auth(base: str, failures: list[str]) -> None:
     # Keycloak can report healthy while it still imports the realm and answers 503, so wait for the document.
     last: list[tuple[int, str]] = []
@@ -410,10 +456,198 @@ def run_role_script(
         log(f"PASS: infra/neon/{script} ({attempt})")
 
 
-def check_relay_login(postgres: str, relay_password: str) -> None:
-    """The relay's own login works against the migrated schema. No relay process ships yet."""
-    psql(postgres, "pm_relay", relay_password, "app", "SELECT count(*) FROM outbox_event;")
-    log("PASS: pm_relay logs in with its own password and reads the outbox")
+# Ports of /healthz and /readyz, the defaults of apps/api/src/config/process-config.ts.
+RELAY_HEALTH_PORT = 3001
+WORKER_HEALTH_PORT = 3002
+# A throwaway signing pair for one run, made by the Node that ships in the image.
+KEY_PAIR_SCRIPT = (
+    "const {generateKeyPairSync}=require('node:crypto');"
+    "const k=generateKeyPairSync('ed25519');"
+    "const b=(key,type)=>key.export({format:'der',type}).toString('base64');"
+    "console.log(JSON.stringify([b(k.privateKey,'pkcs8'),b(k.publicKey,'spki')]))"
+)
+
+
+def process_command(entrypoint: str) -> tuple[str, ...]:
+    """The command of one background process, with its telemetry registration (as in the chart)."""
+    return (
+        "node",
+        "--import",
+        f"./dist/platform/telemetry/register-{entrypoint}.js",
+        f"dist/{entrypoint}.js",
+    )
+
+
+# Events of a real contract, inserted past row security by the database superuser.
+TENANT_ID = "0b6f9f3e-5d0a-4a43-9c47-1f7a3c2d9e10"
+PUBLISHED_EVENT_ID = "1c7a0a4f-6e1b-4b54-8d58-2a8b4d3eaf21"
+CONSUMED_EVENT_ID = "2d8b1b50-7f2c-4c65-9e69-3b9c5e4fb032"
+TENANT_SQL = f"INSERT INTO tenants (id, name) VALUES ('{TENANT_ID}', 'Smoke tenant');"
+
+
+def outbox_event_sql(event_id: str) -> str:
+    return f"""
+INSERT INTO outbox_event (id, tenant_id, event_type, aggregate_type, aggregate_id,
+    aggregate_version, payload, actor_type, occurred_at, correlation_id)
+VALUES ('{event_id}', '{TENANT_ID}', 'workflow.closed.v1', 'workflow_instance',
+    '{event_id}', 1, jsonb_build_object(
+        'workflow_instance_id', '{event_id}',
+        'record_ref', jsonb_build_object('type', 'submittal', 'id', '{event_id}'),
+        'template_key', '02.submittal_review', 'outcome', 'approved', 'closed_by', 'user',
+        'cycle', 1),
+    'system', now(), 'smoke');
+"""
+
+
+def outbox_state_sql(event_id: str) -> str:
+    return f"""
+SELECT CASE WHEN quarantined_at IS NOT NULL THEN 'RELAY_QUARANTINED'
+    WHEN published_at IS NOT NULL THEN 'RELAY_PUBLISHED' ELSE 'RELAY_PENDING' END
+FROM outbox_event WHERE id = '{event_id}';
+"""
+
+
+# The worker writes this row in the transaction of the delivery.
+CONSUMED_SQL = f"""
+SELECT 'WORKER_CONSUMED' FROM inbox_event
+WHERE consumer = 'smoke.consumer' AND event_id = '{CONSUMED_EVENT_ID}' AND outcome = 'applied';
+"""
+
+
+def check_relay_publishes(
+    postgres: str, superuser_password: str, alive: Callable[[], None]
+) -> None:
+    """The shipped relay takes an event out of the outbox, with its own login and grants.
+
+    A ready relay is not proof of this.
+    """
+
+    def query(sql: str) -> str:
+        return psql(postgres, "postgres", superuser_password, "app", sql)
+
+    query(TENANT_SQL + outbox_event_sql(PUBLISHED_EVENT_ID))
+    wait_until(
+        "the relay to publish an outbox event",
+        lambda: "RELAY_PUBLISHED" in query(outbox_state_sql(PUBLISHED_EVENT_ID)),
+        60,
+        alive,
+    )
+
+
+def check_event_is_consumed(
+    postgres: str, superuser_password: str, alive: Callable[[], None]
+) -> None:
+    """An event reaches a consumer: published by the relay, handled by the worker."""
+
+    def query(sql: str) -> str:
+        return psql(postgres, "postgres", superuser_password, "app", sql)
+
+    query(outbox_event_sql(CONSUMED_EVENT_ID))
+    wait_until(
+        "the worker to consume a relayed event",
+        lambda: "WORKER_CONSUMED" in query(CONSUMED_SQL),
+        60,
+        alive,
+    )
+
+
+def check_event_processes(
+    stack: Stack, image: str, postgres: str, password: dict[str, str], failures: list[str]
+) -> None:
+    """Relay and worker start from the API image, pass an event on, and exit 0 on SIGTERM."""
+    private_key, public_key = json.loads(
+        docker("run", "--rm", image, "node", "-e", KEY_PAIR_SCRIPT).strip()
+    )
+    common = {
+        "NODE_ENV": "production",
+        "DEPLOYMENT_PROFILE": "demo",
+        "CLIENT_NAME": SMOKE_CLIENT,
+        "VALKEY_URL": "redis://valkey:6379",
+    }
+    processes = {
+        "relay": (
+            RELAY_HEALTH_PORT,
+            {
+                "EVENTS_RELAY_DATABASE_URL": f"postgres://pm_relay:{password['relay']}@postgres:5432/app",
+                "EVENTS_SIGNING_KEY_ID": "smoke",
+                "EVENTS_SIGNING_PRIVATE_KEY": private_key,
+            },
+        ),
+        "worker": (
+            WORKER_HEALTH_PORT,
+            {
+                "DATABASE_URL": f"postgres://pm_app:{password['app']}@postgres:5432/app",
+                "EVENTS_VERIFY_PUBLIC_KEYS": f"smoke:{public_key}",
+            },
+        ),
+    }
+
+    def start(
+        alias: str, entrypoint: str, command: tuple[str, ...], *options: str
+    ) -> tuple[str, str]:
+        port, env = processes[entrypoint]
+        name = stack.run(
+            alias,
+            image,
+            *command,
+            env={**common, **env},
+            options=(*HARDENED, "--publish", f"127.0.0.1::{port}", *options),
+        )
+        url = stack.base_url(name, port)
+        wait_until(
+            f"{alias} ready",
+            lambda: http_get(f"{url}/readyz")[0] == 200,
+            60,
+            lambda: stack.assert_running(name),
+        )
+        return alias, name
+
+    def stop(started: tuple[str, str]) -> None:
+        alias, name = started
+        docker("stop", "--time", "30", name)
+        exit_code = stack.state(name, "{{.State.ExitCode}}")
+        check(
+            failures,
+            f"the {alias} is ready and exits 0 on SIGTERM",
+            exit_code == "0",
+            f"exit {exit_code}",
+        )
+
+    # As shipped, each with the command of the chart.
+    for entrypoint in processes:
+        running = start(entrypoint, entrypoint, process_command(entrypoint))
+        if entrypoint == "relay":
+            check_relay_publishes(
+                postgres,
+                password["superuser"],
+                lambda: stack.assert_running(running[1]),
+            )
+        stop(running)
+        check_identity(image, docker("logs", running[1]), entrypoint, failures)
+
+    # The same code with one consumer, so that an event has somewhere to go.
+    consuming = [
+        start(
+            f"consuming-{entrypoint}",
+            entrypoint,
+            (
+                *process_command(entrypoint)[:-1],
+                "smoke/consumer.mjs",
+                entrypoint,
+            ),
+            "--volume",
+            f"{SMOKE_CONSUMER}:/app/smoke/consumer.mjs:ro",
+        )
+        for entrypoint in processes
+    ]
+
+    def both_running() -> None:
+        for _, name in consuming:
+            stack.assert_running(name)
+
+    check_event_is_consumed(postgres, password["superuser"], both_running)
+    for running in consuming:
+        stop(running)
 
 
 def check_login_is_refused(
@@ -454,6 +688,7 @@ def smoke(stack: Stack, images: argparse.Namespace) -> list[str]:
         "migrator",
         "app",
         "relay",
+        "sweeper",
         "keycloak_db",
         "keycloak_admin",
         "demo_user",
@@ -469,7 +704,13 @@ def smoke(stack: Stack, images: argparse.Namespace) -> list[str]:
         "postgres", pins["postgres"], env={"POSTGRES_PASSWORD": password["superuser"]}
     )
     valkey = stack.run(
-        "valkey", pins["valkey"], "valkey-server", "--maxmemory-policy", "noeviction"
+        "valkey",
+        pins["valkey"],
+        "valkey-server",
+        "--maxmemory",
+        "256mb",
+        "--maxmemory-policy",
+        "noeviction",
     )
     # Sessions get their own instance, as in a deployment (ADR-0011).
     session_valkey = stack.run(
@@ -510,6 +751,7 @@ def smoke(stack: Stack, images: argparse.Namespace) -> list[str]:
             "PM_MIGRATOR_PASSWORD": password["migrator"],
             "PM_APP_PASSWORD": password["app"],
             "PM_RELAY_PASSWORD": password["relay"],
+            "PM_ATTACHMENT_SWEEPER_PASSWORD": password["sweeper"],
         },
     )
     run_role_script(
@@ -535,7 +777,7 @@ def smoke(stack: Stack, images: argparse.Namespace) -> list[str]:
     if exit_code != "0":
         raise SmokeError(f"migrate.mjs from the API image exited {exit_code}")
     log("PASS: migrations applied by the runner in the API image")
-    check_relay_login(postgres, password["relay"])
+    check_event_processes(stack, images.api_image, postgres, password, failures)
 
     # Keycloak is slow to start, so it starts now and is checked after the app.
     keycloak = stack.run(
@@ -550,6 +792,7 @@ def smoke(stack: Stack, images: argparse.Namespace) -> list[str]:
             "KC_BOOTSTRAP_ADMIN_USERNAME": "smoke-admin",
             "KC_BOOTSTRAP_ADMIN_PASSWORD": password["keycloak_admin"],
             "DEMO_WEB_ORIGIN": "https://web.smoke.invalid",
+            "DEMO_OIDC_CLIENT_SECRET": password["oidc_client"],
             "DEMO_PASSWORD_DEVELOPER": password["demo_user"],
             "DEMO_PASSWORD_CONSULTANT": password["demo_user"],
             "DEMO_PASSWORD_CONTRACTOR": password["demo_user"],
@@ -560,6 +803,7 @@ def smoke(stack: Stack, images: argparse.Namespace) -> list[str]:
     api_env = {
         "NODE_ENV": "production",
         "DEPLOYMENT_PROFILE": "demo",
+        "CLIENT_NAME": SMOKE_CLIENT,
         "TRUST_PROXY_HOPS": "1",
         "DATABASE_URL": f"postgres://pm_app:{password['app']}@postgres:5432/app",
         "VALKEY_URL": "redis://valkey:6379",
@@ -613,6 +857,7 @@ def smoke(stack: Stack, images: argparse.Namespace) -> list[str]:
     stack.wait_healthy(web, 60)
 
     check_app(stack.base_url(web, 10000), failures)
+    check_identity(images.api_image, docker("logs", api), "api", failures)
     check_login_redirect(stack.base_url(web, 10000), failures)
 
     stack.wait_healthy(keycloak, 240)

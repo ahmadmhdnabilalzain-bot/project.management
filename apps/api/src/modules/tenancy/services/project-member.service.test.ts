@@ -209,47 +209,77 @@ describe('ProjectMemberService.addMember', () => {
 
 describe('ProjectMemberService.assignRole', () => {
   const role = { projectMemberId: ID_4, roleKey: 'site_engineer' };
+  const everywhere = { disciplines: 'all' as const, locations: 'all' as const };
 
-  it('stores the role with its ABAC conditions', async () => {
-    const insertRole = vi
-      .fn()
-      .mockResolvedValue({ id: ID_1, ...role, abacConditions: { A3: 'MEP' } });
-    const service = setup(
-      { findMemberById: () => Promise.resolve(projectMemberFixture()), insertRole },
+  const seated = (
+    insertRole: NonNullable<Parameters<typeof setup>[0]['insertRole']>,
+    paths: Record<string, string> = {},
+  ) =>
+    setup(
+      {
+        findMemberById: () => Promise.resolve(projectMemberFixture()),
+        findLocationPaths: () => Promise.resolve(new Map(Object.entries(paths))),
+        insertRole,
+      },
       { findByIdForShare: activeParticipant },
     );
 
-    await service.assignRole(context, { ...role, abacConditions: { A3: 'MEP' } });
+  it.each([
+    ['the whole project', everywhere, {}],
+    ['lists', { disciplines: ['MEP'], locations: [ID_1] }, { [ID_1]: '/SITE/B1' }],
+  ])('stores the role with %s', async (_label, abacConditions, paths) => {
+    const insertRole = vi.fn().mockResolvedValue({ id: ID_1 });
+
+    await seated(insertRole, paths).assignRole(context, { ...role, abacConditions });
 
     expect(insertRole).toHaveBeenCalledWith(
       expect.anything(),
       context.tenantId,
       context.actorUserId,
-      {
-        ...role,
-        abacConditions: { A3: 'MEP' },
-      },
+      { ...role, abacConditions },
     );
   });
 
-  it('defaults to no conditions', async () => {
+  it('defaults to no conditions for a role that needs none', async () => {
     const insertRole = vi.fn().mockResolvedValue({ id: ID_1 });
-    const service = setup(
-      { findMemberById: () => Promise.resolve(projectMemberFixture()), insertRole },
-      { findByIdForShare: activeParticipant },
-    );
 
-    await service.assignRole(context, role);
+    await seated(insertRole).assignRole(context, { ...role, roleKey: 'project_manager' });
 
     expect(insertRole).toHaveBeenCalledWith(
       expect.anything(),
       context.tenantId,
       context.actorUserId,
-      {
-        ...role,
-        abacConditions: {},
-      },
+      { ...role, roleKey: 'project_manager', abacConditions: {} },
     );
+  });
+
+  it.each([
+    ['disciplines', { locations: 'all' as const }],
+    ['locations', { disciplines: 'all' as const }],
+  ])('refuses a role that needs %s without a value, naming it', async (field, abacConditions) => {
+    const insertRole = vi.fn();
+
+    await expect(
+      seated(insertRole).assignRole(context, { ...role, abacConditions }),
+    ).rejects.toMatchObject({
+      rule: 'ROLE_CONDITIONS_INCOMPLETE',
+      code: 'VALIDATION_FAILED',
+      status: HTTP_UNPROCESSABLE,
+      message: expect.stringMatching(new RegExp(`^${field}:`)) as string,
+    });
+    expect(insertRole).not.toHaveBeenCalled();
+  });
+
+  it('refuses a location that is not a live location of the project', async () => {
+    const insertRole = vi.fn();
+
+    await expect(
+      seated(insertRole).assignRole(context, {
+        ...role,
+        abacConditions: { disciplines: 'all', locations: [ID_1] },
+      }),
+    ).rejects.toMatchObject({ rule: 'REFERENCE_INVALID', status: HTTP_UNPROCESSABLE });
+    expect(insertRole).not.toHaveBeenCalled();
   });
 
   it('rejects a malformed role key', async () => {
@@ -303,6 +333,7 @@ describe('ProjectMemberService.assignRole', () => {
   it('turns a second grant of the same role key into DUPLICATE (409)', async () => {
     const service = setup(
       {
+        findLocationPaths: () => Promise.resolve(new Map()),
         findMemberById: () => Promise.resolve(projectMemberFixture()),
         insertRole: () =>
           Promise.reject(uniqueViolation('project_member_roles_member_role_unique')),
@@ -310,7 +341,9 @@ describe('ProjectMemberService.assignRole', () => {
       { findByIdForShare: activeParticipant },
     );
 
-    await expect(service.assignRole(context, role)).rejects.toMatchObject({
+    await expect(
+      service.assignRole(context, { ...role, abacConditions: everywhere }),
+    ).rejects.toMatchObject({
       rule: 'DUPLICATE',
       code: 'CONFLICT',
       status: HTTP_CONFLICT,
@@ -320,26 +353,26 @@ describe('ProjectMemberService.assignRole', () => {
   it('maps a concurrent delete of the member to REFERENCE_INVALID', async () => {
     const service = setup(
       {
+        findLocationPaths: () => Promise.resolve(new Map()),
         findMemberById: () => Promise.resolve(projectMemberFixture()),
         insertRole: () => Promise.reject(foreignKeyViolation('project_member_roles_member_fk')),
       },
       { findByIdForShare: activeParticipant },
     );
 
-    await expect(service.assignRole(context, role)).rejects.toMatchObject({
+    await expect(
+      service.assignRole(context, { ...role, abacConditions: everywhere }),
+    ).rejects.toMatchObject({
       rule: 'REFERENCE_INVALID',
       status: HTTP_UNPROCESSABLE,
     });
   });
 
-  it('rejects oversized ABAC conditions before touching the database', async () => {
+  it('rejects conditions of an unknown shape before touching the database', async () => {
     const service = setup({});
-    const tooMany = Object.fromEntries(
-      Array.from({ length: 33 }, (_value, index) => [`k${String(index)}`, 1]),
-    );
 
     await expect(
-      service.assignRole(context, { ...role, abacConditions: tooMany }),
+      service.assignRole(context, { ...role, abacConditions: { A3: 'MEP' } }),
     ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
   });
 });

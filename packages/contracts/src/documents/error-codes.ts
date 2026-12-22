@@ -9,8 +9,10 @@ export const DOCUMENT_GENERATION_ERROR_CODES = {
   docgenPdfaNoncompliant: 'DOCGEN_PDFA_NONCOMPLIANT',
   docgenExportTooLarge: 'DOCGEN_EXPORT_TOO_LARGE',
   docgenCancelled: 'DOCGEN_CANCELLED',
-  /** A warning on a successful job: a character has no glyph in the bundled fonts. */
+  /** A character has no glyph in the bundled fonts: nothing is rendered. */
   docgenGlyphMissing: 'DOCGEN_GLYPH_MISSING',
+  /** The PDF does not hold all of the page's text, or draws it with another font. */
+  docgenContentLost: 'DOCGEN_CONTENT_LOST',
 } as const;
 
 export type DocumentGenerationErrorCode =

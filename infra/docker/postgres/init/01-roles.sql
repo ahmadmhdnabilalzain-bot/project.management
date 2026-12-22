@@ -23,6 +23,11 @@ CREATE ROLE pm_app LOGIN PASSWORD 'pm_app_dev'
 CREATE ROLE pm_relay LOGIN PASSWORD 'pm_relay_dev'
   NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
 
+-- The abandoned-upload sweeper (ADR-0007 slice 2): reads pending attachment uploads of every
+-- tenant and may only mark them deleted. NOT BYPASSRLS: it reaches other tenants' rows only
+-- through role-targeted policies on the attachments table, and holds no privilege on any other table.
+CREATE ROLE pm_attachment_sweeper LOGIN PASSWORD 'pm_attachment_sweeper_dev'
+  NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
 -- Owner of the identity lookup function (ADR-0005 Amendment 1, ADR-0011 D7). NOLOGIN, owns no table,
 -- not BYPASSRLS: it reaches `identity` only through the policy and grant that name it. The
 -- migration owner joins it so the auth-session migration can hand the function over.
@@ -43,6 +48,12 @@ CREATE ROLE pm_workflow_definer NOLOGIN
 -- new owner), so it is a member; the definer role is not a member of anything.
 GRANT pm_workflow_definer TO pm_migrator;
 
+-- Owner of the installation functions, which count tenants (L-059). NOLOGIN, like the role above,
+-- and pm_migrator is a member for the same reason.
+CREATE ROLE pm_installation_definer NOLOGIN
+  NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+GRANT pm_installation_definer TO pm_migrator;
+
 -- Owner of the function that tells the notification planner who muted a class (ADR-0015): NOLOGIN,
 -- and it may only read the preference columns that answer that.
 CREATE ROLE pm_notification_definer NOLOGIN
@@ -50,9 +61,9 @@ CREATE ROLE pm_notification_definer NOLOGIN
 GRANT pm_notification_definer TO pm_migrator;
 
 SELECT format('ALTER DATABASE %I OWNER TO pm_migrator', current_database()) \gexec
-SELECT format('GRANT CONNECT ON DATABASE %I TO pm_app, pm_relay, pm_timer, pm_notification_definer', current_database()) \gexec
+SELECT format('GRANT CONNECT ON DATABASE %I TO pm_app, pm_relay, pm_timer, pm_attachment_sweeper, pm_installation_definer, pm_notification_definer', current_database()) \gexec
 
 ALTER SCHEMA public OWNER TO pm_migrator;
 -- Defence in depth: only the schema owner may create objects, whatever the server default.
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
-GRANT USAGE ON SCHEMA public TO pm_app, pm_relay, pm_timer, pm_identity, pm_notification_definer;
+GRANT USAGE ON SCHEMA public TO pm_app, pm_relay, pm_timer, pm_attachment_sweeper, pm_identity, pm_installation_definer, pm_notification_definer;

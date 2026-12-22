@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { blankToUndefined } from './env-values.js';
 
 /**
  * Telemetry settings (ADR-0018 O3). Kept apart from `app-config.ts`, which composes them:
@@ -13,9 +14,6 @@ export const OTLP_PROTOCOLS = ['http/protobuf', 'http/json'] as const;
 export type OtlpProtocol = (typeof OTLP_PROTOCOLS)[number];
 
 type Profile = 'local' | 'demo' | 'production';
-
-const blankToUndefined = (value: unknown) =>
-  typeof value === 'string' && value.trim() === '' ? undefined : value;
 
 const integerVariable = (min: number, max: number) =>
   z.preprocess(

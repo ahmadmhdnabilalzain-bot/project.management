@@ -1,3 +1,4 @@
+import { projectReviewCodes, REVIEW_CODES } from '../src/core/review-codes.js';
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -10,7 +11,7 @@ import {
   FONT_FAMILIES,
   readCoverage,
 } from '../src/index.js';
-import { cssString, pageFurnitureCss } from '../src/core/page-furniture.js';
+import { cssString, footerText, pageFurnitureCss } from '../src/core/page-furniture.js';
 
 const directory = fileURLToPath(FONT_DIRECTORY);
 const coverage = BUNDLED_FONTS.map((font) =>
@@ -42,7 +43,25 @@ describe('glyph coverage', () => {
   });
 
   it('names_the_field_that_has_an_uncovered_character_and_never_the_value', () => {
-    expect(findGlyphGaps({ ok: 'slab', bad: 'site 工地' }, coverage)).toEqual(['bad']);
+    expect(findGlyphGaps({ ok: 'slab', bad: 'site 工地工' }, coverage)).toEqual([
+      { field: 'bad', codePoint: 0x5de5 },
+      { field: 'bad', codePoint: 0x5730 },
+    ]);
+  });
+
+  it('ignores_variation_selectors_which_draw_nothing', () => {
+    expect(findGlyphGaps({ a: '\u2122\uFE0F \u845B\u{E0100}' }, coverage)).toEqual([
+      { field: 'a', codePoint: 0x845b },
+    ]);
+  });
+
+  it.each([
+    ['precomposed', '\u01E7 \u01F5 \u1E21'],
+    ['typed as letter and mark', 'g\u030C g\u0301 g\u0304'],
+  ])('refuses_a_letter_that_cannot_be_archived_%s', (_name, text) => {
+    expect(findGlyphGaps({ a: text }, coverage).map(({ codePoint }) => codePoint)).toEqual([
+      0x1e7, 0x1f5, 0x1e21,
+    ]);
   });
 
   it('refuses_a_file_that_is_not_a_font', () => {
@@ -130,5 +149,34 @@ describe('css strings in the page footer', () => {
     });
     expect(css).toContain(`${edge}{content:"A\\2d 1"`);
     expect(css).toContain(counter);
+  });
+});
+
+describe('the footer of one page as it reads', () => {
+  const footer = {
+    locale: 'ar',
+    reference: 'P1 · TR-1',
+    pageLabel: 'صفحة',
+    ofLabel: 'من',
+  } as const;
+
+  it.each([
+    ['latn', 'P1 · TR-1 صفحة 2 من 13'],
+    ['arab', 'P1 · TR-1 صفحة ٢ من ١٣'],
+  ] as const)('counts_pages_in_%s_digits', (digits, text) => {
+    expect(footerText({ ...footer, digits }, 2, 13)).toBe(text);
+  });
+});
+
+describe('the labels of a project', () => {
+  const codes = (labels: string[]) =>
+    Object.fromEntries(REVIEW_CODES.map((code, i) => [code, { letter: `${i}`, label: labels[i] }]));
+
+  it.each([
+    [['A', 'B', 'C', 'D'], true],
+    [['Approved', 'approved', 'C', 'D'], false],
+    [['A', 'B', 'Same', 'Same'], false],
+  ])('must_differ_%j', (labels, accepted) => {
+    expect(projectReviewCodes.safeParse(codes(labels)).success).toBe(accepted);
   });
 });

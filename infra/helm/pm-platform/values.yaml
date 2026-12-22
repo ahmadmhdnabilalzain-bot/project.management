@@ -21,9 +21,7 @@ image:
     tag: ""
     digest: ""
   web:
-    # -- Registry path of the web image (SPA served by Caddy). REQUIRED. The image is
-    # built per deployment because the OIDC authority is a build argument
-    # (apps/web/Dockerfile, VITE_OIDC_AUTHORITY).
+    # -- Registry path of the web image (SPA served by Caddy). REQUIRED.
     repository: ""
     tag: ""
     digest: ""
@@ -50,11 +48,23 @@ database:
     secretRef:
       name: ""
       key: DATABASE_MIGRATION_URL
+  relay:
+    # -- Login of the event relay (role pm_relay). Goes to the relay only. REQUIRED.
+    secretRef:
+      name: ""
+      key: EVENTS_RELAY_DATABASE_URL
   # -- TCP port of the PostgreSQL server in the URLs above. Only the NetworkPolicy
   # reads it (egress to this port); the URLs themselves live in the Secrets.
   port: 5432
   # -- Connections in the API pool.
   poolMax: 10
+  attachmentSweeper:
+    # -- Login for the abandoned-upload sweeper (role pm_attachment_sweeper: no BYPASSRLS, column
+    # grants on the attachments table only). Goes to the sweeper CronJob ONLY. The role must exist
+    # before the first migration (it is created with the other roles; see README). REQUIRED.
+    secretRef:
+      name: ""
+      key: ATTACHMENT_SWEEPER_DATABASE_URL
 
 objectStorage:
   # -- S3 API endpoint URL. Leave empty for AWS S3 (the SDK picks the regional endpoint).
@@ -99,6 +109,20 @@ valkey:
     name: ""
     key: VALKEY_URL
 
+events:
+  # Event envelopes are signed by the relay and checked by the worker (ADR-0013 D3).
+  # Ed25519, base64 DER; see "Run the relay and the worker" in docs/development.md.
+  signingKey:
+    # -- Id of the active key, stamped on every envelope.
+    id: k1
+    secretRef:
+      # -- Secret holding the PKCS#8 private key. Goes to the relay only. REQUIRED.
+      name: ""
+      key: EVENTS_SIGNING_PRIVATE_KEY
+  # -- `keyId:base64SpkiPublicKey`, comma separated: the active key and every one not yet
+  # retired. Public, so a plain value. REQUIRED.
+  verifyPublicKeys: ""
+
 # Browser sessions (ADR-0011). All of it is REQUIRED: the API refuses to start in a deployed
 # profile without it, so sign-in is never silently off.
 session:
@@ -115,17 +139,44 @@ session:
   # writes instead of silently dropping sessions). The schema refuses any other value, and the API
   # re-checks the live policy at startup (ADR-0011 provider requirement 2).
   valkeyMaxmemoryPolicy: noeviction
-  keyEncryptionKeySecretRef:
-    # -- Secret holding the session key-encryption key: base64 of 32 random bytes. The only key
-    # provider today is `local`, which keeps it in process memory; a managed provider replaces it.
-    # REQUIRED.
-    name: ""
-    key: SESSION_LOCAL_KEK
   ipPepperSecretRef:
     # -- Secret holding the pepper (16 or more characters) for the keyed hash of client addresses
     # in auth audit events. REQUIRED.
     name: ""
     key: AUTH_IP_PEPPER
+
+# The key store holds the master keys (ADR-0012 Amendment 1): OpenBao or Vault Transit. REQUIRED.
+# Follow infra/key-store/README.md to initialise it and to create the Secrets below.
+keyStore:
+  # -- Address of an existing store, https://host:port. Not used with deploy.enabled.
+  url: ""
+  caSecretRef:
+    # -- Secret holding the certificate authority that signed the store's certificate. REQUIRED.
+    name: ""
+    key: ca.crt
+  sessionTokenSecretRef:
+    # -- Secret holding the token of policy pm-sessions. REQUIRED.
+    name: ""
+    key: token
+  dataTokenSecretRef:
+    # -- Secret holding the token of policy pm-person-data, a different one. REQUIRED.
+    name: ""
+    key: token
+  deploy:
+    # -- Run the store as part of this release (one pod with its own volume).
+    enabled: false
+    image: openbao/openbao:2.7.4@sha256:6e7c059d654591ae0bc342e9d86d7f8e8c63ecc3353d1b7ea9087da302969908
+    # -- Secret with tls.crt (names <release>-key-store and 127.0.0.1), tls.key and ca.crt.
+    tlsSecretName: ""
+    storage:
+      size: 1Gi
+      storageClassName: ""
+    resources:
+      requests: {cpu: 50m, memory: 128Mi}
+      limits: {cpu: 500m, memory: 512Mi}
+    # -- Added to the pod's securityContext. Empty on OpenShift. Plain Kubernetes needs
+    # {runAsUser: 100, runAsGroup: 1000, fsGroup: 1000}.
+    podSecurityContext: {}
 
 smtp:
   # -- SMTP relay host. REQUIRED.
@@ -146,6 +197,10 @@ smtp:
 # ----------------------------------------------------------------------------
 
 config:
+  # -- Short name of the client this installation belongs to: lower-case letters, digits and
+  # hyphens. On every log line of the API, relay and worker, so a support call leads to the right
+  # copy. It must equal client.slug when the images were built with a client folder. REQUIRED.
+  clientName: ""
   # -- API log level.
   logLevel: info
   # -- Proxies between the internet and the API whose X-Forwarded-For entries are
@@ -211,6 +266,56 @@ api:
     maxReplicas: 6
     targetCPUUtilizationPercentage: 75
 
+# -- Publishes outbox rows. Two replicas never claim the same row.
+relay:
+  replicaCount: 2
+  # -- Port of /healthz and /readyz. Only the kubelet calls it.
+  healthPort: 3011
+  # -- Connections in its database pool.
+  poolMax: 5
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 512Mi
+  topologySpreadConstraints:
+    - maxSkew: 1
+      topologyKey: kubernetes.io/hostname
+      whenUnsatisfiable: ScheduleAnyway
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  podDisruptionBudget:
+    maxUnavailable: 1
+
+# -- Runs the event consumers.
+worker:
+  replicaCount: 2
+  # -- Port of /healthz and /readyz. Only the kubelet calls it.
+  healthPort: 3012
+  # -- Connections in its database pool.
+  poolMax: 10
+  resources:
+    requests:
+      cpu: 250m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 768Mi
+  topologySpreadConstraints:
+    - maxSkew: 1
+      topologyKey: kubernetes.io/hostname
+      whenUnsatisfiable: ScheduleAnyway
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  podDisruptionBudget:
+    maxUnavailable: 1
+
 web:
   replicaCount: 2
   # -- Container port. The Caddy edge listens on PORT (10000 in the image).
@@ -254,6 +359,32 @@ migration:
     limits:
       cpu: 500m
       memory: 384Mi
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+attachmentSweeper:
+  # -- Cron schedule of the abandoned-upload sweep (ADR-0007).
+  schedule: "*/30 * * * *"
+  # -- Age in seconds after which an unconfirmed upload counts as abandoned (600 to 2592000).
+  pendingMaxAgeSeconds: 86400
+  # -- Uploads handled per run (1 to 1000).
+  batchSize: 100
+  # -- Seconds one run may take before Kubernetes fails it.
+  activeDeadlineSeconds: 600
+  backoffLimit: 1
+  # -- Seconds a finished Job (and its pod) is kept before Kubernetes deletes it.
+  ttlSecondsAfterFinished: 3600
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 250m
+      memory: 256Mi
   podAnnotations: {}
   nodeSelector: {}
   tolerations: []

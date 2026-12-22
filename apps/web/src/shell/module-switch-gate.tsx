@@ -1,17 +1,17 @@
 import { disabledModulesRoute } from '@pm/contracts';
 import { useQuery } from '@tanstack/react-query';
-import { Link, useMatches } from '@tanstack/react-router';
+import { Link } from '@tanstack/react-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ApiClient } from '../api/client';
 import { useApiClient } from '../api/api-client-context';
+import { disabledModulesQueryKey } from '../api/query-keys';
 import { ErrorState, Skeleton } from '../components/ui';
 import { describeError, logger } from '../observability/logger';
 import { MAIN_CONTENT_ID } from './app-shell';
 import { BareFrame } from './bare-frame';
 import { DisabledModulesProvider } from './module-switches';
-
-export const disabledModulesQueryKey = ['disabled-modules'] as const;
+import { useIsStatusPage } from './use-is-status-page';
 
 /** The server caches its answer for this long too. A change needs a restart of the installation. */
 const FRESH_FOR_MS = 60_000;
@@ -61,9 +61,7 @@ export function ModuleSwitchGate({
 }) {
   const { t } = useTranslation(['common', 'shell']);
   const { data, error, isFetching, refetch } = useDisabledModulesQuery();
-  const isStatusPage = useMatches({
-    select: (matches) => matches.some(({ staticData }) => staticData.moduleId === 'health'),
-  });
+  const isStatusPage = useIsStatusPage();
   // A retry clears the query's error. Keeping it keeps the screen, and the focus on its button.
   const [failure, setFailure] = useState<Error | null>(null);
   if (error && error !== failure) setFailure(error);

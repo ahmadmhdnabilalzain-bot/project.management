@@ -1,8 +1,10 @@
 import { loadClientBranding, readMasterBranding, type ClientSettings } from '@pm/client-config';
+import { registerSensitiveEnvironment } from '../platform/redaction/registered-values.js';
 import { type AppConfig, envSchema, toAppConfig } from './app-config.js';
 import {
   type Environment,
   fromRepository,
+  installationFor,
   moduleSwitchesFor,
   readingClientFolder,
   setOr,
@@ -19,8 +21,10 @@ export function loadConfig(environment: Environment): AppConfig {
   const result = envSchema.safeParse(environment);
   if (result.success) {
     const clientFolder = readClientFolder(environment);
+    const config = toAppConfig(result.data);
     return {
-      ...toAppConfig(result.data),
+      ...config,
+      ...installationFor(result.data, config.deploymentProfile, clientFolder.client?.slug),
       clientFolder,
       moduleSwitches: moduleSwitchesFor(result.data.MODULES_DISABLED, clientFolder.disabledModules),
     };
@@ -51,5 +55,6 @@ function readClientFolder(environment: Environment): ClientSettings {
 
 /** The only place in the application that reads `process.env` (Standards §3). */
 export function loadConfigFromProcess(): AppConfig {
+  registerSensitiveEnvironment(process.env);
   return loadConfig(process.env);
 }

@@ -640,6 +640,24 @@ Each item is checked by a named test or command. All tests run in CI job `test` 
 
 Definition of done also includes: a `README.md` section in `apps/api` that says how to run the relay and worker locally with verbose logging, the alert runbooks of D9, and the changelog entry.
 
+## Amendments
+
+### Amendment 1: upgrade order when a subscription is added (2026-12-22)
+
+The relay fans an event out to the consumers its own build declares (D4), and marks the row
+published even when that is none. A relay of the previous release can therefore mark an event
+published that a consumer of the new release subscribes to, and nothing sends it again by itself.
+
+For a release that adds a consumer or a subscription:
+
+1. Stop every relay of the previous release. Events wait in PostgreSQL meanwhile.
+2. Upgrade. The new relay is then the only one that publishes, and events for the new consumer
+   wait in its queue until its worker arrives.
+
+The order does not reach events that were already published. A consumer that must see them ships
+with a catch-up: `republish --since <time> --consumer <name>` (D5), which is not built yet. The
+release that adds the first consumer brings it. The same rule applies to a rollback.
+
 ## Sources
 
 Accessed on 2026-12-07.

@@ -4,13 +4,16 @@ import type { Options } from 'pino-http';
 import type { AppConfig } from '../../config/index.js';
 import { getRequestContext } from '../context/request-context.js';
 import { resolveRequestId } from '../http/request-id.js';
+import { logStamp } from './log-base.js';
 import {
   SENSITIVE_FIELD_SERIALIZERS,
   sanitizeSerializedError,
+  scrubLogArguments,
+  scrubLogLine,
   scrubLogObject,
-  scrubString,
   scrubValue,
 } from './sensitive-data.js';
+import { activeTraceFields } from './trace-fields.js';
 
 /** Paths never written to logs, whatever a caller passes (Standards §5: redact at the logger). */
 export const LOG_REDACTED_PATHS = [
@@ -60,19 +63,21 @@ function serializeResponse(response: ServerResponse | LoggedResponse): LoggedRes
 
 /**
  * Structured JSON logging (Standards §5): one object per line with an ISO-8601
- * UTC `timestamp`, a `level` label, `service`, `version`, `message`, and the
- * `requestId` / `tenantId` of the current request.
+ * UTC `timestamp`, a `level` label, `service`, `client`, `version`, `commit`, `message`, and
+ * the `requestId` / `tenantId` of the current request. Inside a span, `trace_id`, `span_id` and
+ * `trace_flags` too.
  */
 export function createLoggerOptions(config: AppConfig): Options {
+  const stamp = logStamp(config.serviceName, config);
   return {
     level: config.logLevel,
     messageKey: 'message',
-    base: { service: config.serviceName, version: config.version },
+    base: stamp.base,
     timestamp: () => `,"timestamp":"${new Date().toISOString()}"`,
     formatters: {
       level: (label: string) => ({ level: label }),
       // Runs on every log object before serialization: S3/S4 field names and presigned URLs.
-      log: scrubLogObject,
+      log: (object) => stamp.reserve(scrubLogObject(object)),
       // pino applies this to the root logger's bindings only; `logger.child({...})` bindings
       // bypass it. Canonical S3/S4 names are blanked there by the serializers below, and the
       // rule is: never bind personal data to a child logger (Standards, logging).
@@ -84,16 +89,9 @@ export function createLoggerOptions(config: AppConfig): Options {
       // argument stays as is when it is an object (the merging object, scrubbed by `formatters.log`)
       // or an Error (pino serializes it with the `err` serializer).
       logMethod(args, method) {
-        method.apply(
-          this,
-          args.map((arg, index) => {
-            if (typeof arg === 'string') {
-              return scrubString(arg);
-            }
-            return index > 0 && typeof arg === 'object' && arg !== null ? scrubValue(arg) : arg;
-          }) as Parameters<typeof method>,
-        );
+        method.apply(this, scrubLogArguments(args) as Parameters<typeof method>);
       },
+      streamWrite: scrubLogLine,
     },
     redact: { paths: [...LOG_REDACTED_PATHS], censor: '[redacted]' },
     genReqId: (request: IncomingMessage) => resolveRequestId(request),
@@ -105,6 +103,7 @@ export function createLoggerOptions(config: AppConfig): Options {
       const { requestId, clientIp, tenantId } = getRequestContext() ?? {};
       const isSecurityEvent = (mergeObject as { stream?: unknown }).stream === SECURITY_STREAM;
       return {
+        ...activeTraceFields(),
         ...(requestId !== undefined && { requestId }),
         ...(tenantId !== undefined && { tenantId }),
         ...(config.securityLogClientIp &&
@@ -115,14 +114,16 @@ export function createLoggerOptions(config: AppConfig): Options {
     serializers: {
       // Child-logger bindings bypass formatters.log; these blank canonical S3/S4 names there.
       ...SENSITIVE_FIELD_SERIALIZERS,
+      ...stamp.serializers,
       // Database errors echo values in `detail`, `where` and bound parameters (T-29).
       err: (error: Error) => sanitizeSerializedError(pino.stdSerializers.errWithCause(error)),
-      req: (request: { id?: string; method?: string; url?: string }) => ({
-        id: request.id,
-        method: request.method,
-        url: request.url?.split('?')[0],
-      }),
-      res: serializeResponse,
+      req: (request: { id?: string; method?: string; url?: string }) =>
+        scrubValue({
+          id: request.id,
+          method: request.method,
+          url: request.url?.split('?')[0],
+        }),
+      res: (response: ServerResponse | LoggedResponse) => scrubValue(serializeResponse(response)),
     },
     autoLogging: { ignore: (request: IncomingMessage) => PROBE_PATHS.has(request.url ?? '') },
     customLogLevel: (

@@ -54,7 +54,7 @@ describe('withScope', () => {
       projectId: PROJECT_ID,
       partyOrgId: ORG_ID,
       participantId: PARTICIPANT_ID,
-      principalKeys: ['role:site_engineer', 'user:42', 'role:site_engineer'],
+      principalKeys: ['role:7:site_engineer', 'user:42', 'role:7:site_engineer'],
     };
 
     await withScope(
@@ -82,7 +82,7 @@ describe('withScope', () => {
       'app.party_org_id': ORG_ID,
       'app.participant_id': PARTICIPANT_ID,
       // sorted and de-duplicated, so the value is stable per caller
-      'app.principal_keys': 'role:site_engineer,user:42',
+      'app.principal_keys': 'role:7:site_engineer,user:42',
       statement_timeout: '7500',
     });
   });
