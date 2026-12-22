@@ -20,6 +20,9 @@ afterAll(async () => {
 const GRANT_RULE = `exists (select 1 from record_party_grant g
   where g.record_type = '${SHEET}' and g.record_id = grt_case.sheet_id)`;
 
+const OTHER_TYPE = GRANT_RULE.replace(SHEET, 'sample_other');
+const OTHER_COLUMN = GRANT_RULE.replace('grt_case.sheet_id', 'grt_case.id');
+
 const VALID = [
   `create table grt_case (id uuid primary key, tenant_id uuid not null, project_id uuid not null,
      sheet_id uuid not null, constraint grt_case_fk foreign key (tenant_id, project_id, sheet_id)
@@ -95,19 +98,11 @@ describe('grt_declare_child_table', () => {
     ],
     ['a read rule that asks nothing', policy('true', GRANT_RULE), /RESTRICTIVE grt_record_grant/],
     ['a write rule that asks nothing', policy(GRANT_RULE, 'true'), /RESTRICTIVE grt_record_grant/],
-    [
-      'a rule on another record type',
-      policy(GRANT_RULE.replace(SHEET, 'sample_other'), GRANT_RULE.replace(SHEET, 'sample_other')),
-      /RESTRICTIVE grt_record_grant/,
-    ],
-    [
-      'a rule on another column',
-      policy(
-        GRANT_RULE.replace('grt_case.sheet_id', 'grt_case.id'),
-        GRANT_RULE.replace('grt_case.sheet_id', 'grt_case.id'),
-      ),
-      /RESTRICTIVE grt_record_grant/,
-    ],
+    // One condition of one side at a time: each of the four is checked on its own.
+    ['a read rule on another record type', policy(OTHER_TYPE, GRANT_RULE), /grt_record_grant/],
+    ['a write rule on another record type', policy(GRANT_RULE, OTHER_TYPE), /grt_record_grant/],
+    ['a read rule on another column', policy(OTHER_COLUMN, GRANT_RULE), /grt_record_grant/],
+    ['a write rule on another column', policy(GRANT_RULE, OTHER_COLUMN), /grt_record_grant/],
     ['been declared once', [DECLARE], /already declared/],
   ])('refuses a part with %s', async (_name, changes, message) => {
     await expect(declare(changes)).rejects.toThrow(message);

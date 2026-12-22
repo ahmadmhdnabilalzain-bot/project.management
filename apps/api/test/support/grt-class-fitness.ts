@@ -115,6 +115,7 @@ function childPredicateProblems(
 /** The triggers that keep a record's or a part's identity and parent; `$1` filters the schemas. */
 export const GRT_GUARD_TRIGGERS_SQL = `select n.nspname || '.' || c.relname as qualified_name,
         t.tgname as name, t.tgenabled::text as enabled,
+        t.tgtype::int as type, t.tgattr::text as columns, t.tgqual is not null as conditional,
         pn.nspname || '.' || p.proname as function_name
    from pg_trigger t
    join pg_class c on c.oid = t.tgrelid
@@ -129,6 +130,12 @@ export interface GrtGuardTriggerRow {
   qualified_name: string;
   name: string;
   enabled: string;
+  /** pg_trigger.tgtype: the bits for row, timing and events. */
+  type: number;
+  /** pg_trigger.tgattr: the columns of `UPDATE OF`; empty for any update. */
+  columns: string;
+  /** Whether the trigger has a `WHEN` clause. */
+  conditional: boolean;
   function_name: string;
 }
 
@@ -138,12 +145,27 @@ const GUARD_FUNCTIONS: Readonly<Record<string, string>> = {
   grt_record_parent: 'pm_grants.grt_forbid_parent_change',
 };
 
+/** ROW (1) + BEFORE (2) + UPDATE (16): every changed row, before it is written, and nothing else. */
+const BEFORE_EACH_ROW_UPDATE = 19;
+
 /** `O` fires in normal sessions, `A` always; `D` and `R` do not guard the application. */
 const FIRING = new Set(['O', 'A']);
 
+/** Why an existing guard trigger does not guard; empty when it does. */
+function guardTriggerFaults(row: GrtGuardTriggerRow): string[] {
+  const faults: readonly (readonly [boolean, string])[] = [
+    [!FIRING.has(row.enabled), 'is disabled'],
+    [row.function_name !== GUARD_FUNCTIONS[row.name], 'calls another function'],
+    [row.type !== BEFORE_EACH_ROW_UPDATE, 'is not BEFORE UPDATE FOR EACH ROW'],
+    [row.columns !== '', 'fires for named columns only'],
+    [row.conditional, 'has a WHEN condition'],
+  ];
+  return faults.filter(([broken]) => broken).map(([, fault]) => fault);
+}
+
 /**
  * Every declared record and part has its identity trigger, and each guard trigger that exists is
- * enabled and calls its own function. (A missing declaration trigger shows as an unguarded table,
+ * enabled, calls its own function and fires on every update of every row. (A missing declaration trigger shows as an unguarded table,
  * a missing `grt_record_parent` as a definer column grant nobody declared.)
  */
 export function guardTriggerViolations(
@@ -163,9 +185,9 @@ export function guardTriggerViolations(
         ),
     )
     .map((table) => invalid(table, 'has no grt_identity_immutable trigger'));
-  const wrong = triggers
-    .filter((row) => !FIRING.has(row.enabled) || row.function_name !== GUARD_FUNCTIONS[row.name])
-    .map((row) => invalid(row.qualified_name, `${row.name} is disabled or calls another function`));
+  const wrong = triggers.flatMap((row) =>
+    guardTriggerFaults(row).map((fault) => invalid(row.qualified_name, `${row.name} ${fault}`)),
+  );
   return [...missing, ...wrong];
 }
 

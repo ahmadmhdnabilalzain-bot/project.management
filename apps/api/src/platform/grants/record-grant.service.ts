@@ -91,8 +91,8 @@ export class RecordGrantService {
   /**
    * Shows a record under review to the company of an approval step that is open, as `reviewer`.
    * The database decides which company that is and whether this caller may pass the record on: it
-   * must hold the record and be its originator, or the company of a step already decided in this
-   * cycle. Call it from the step-opened hook, in the transaction that opened the step. A decision
+   * must hold the record and be its originator, or a company that decided an earlier stage of this
+   * cycle; for a part, it must hold the record under review too. Call it from the step-opened hook, in the transaction that opened the step. A decision
    * the timer deems passes `'workflow_timer'` as the actor.
    */
   async grantToOpenStep(

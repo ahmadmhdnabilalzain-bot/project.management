@@ -1,4 +1,5 @@
 import { sql } from 'drizzle-orm';
+import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type GrantsFixture, IDS, newId, startGrantsFixture } from './grants-fixture.js';
 import { sampleReviewSql, SHEET } from './sample-review.js';
@@ -24,7 +25,9 @@ afterAll(async () => {
 });
 
 const admin = () => fixture.postgres.adminPool;
-const { newSheet, chain, pass, grantsOn, overlapping } = stepChains(() => fixture);
+const { newSheet, chain, decide, open, pass, give, grantsOn, overlapping } = stepChains(
+  () => fixture,
+);
 const refused = (reason: string) => ({ reason });
 
 const setParty = (org: string, change: string) =>
@@ -34,33 +37,69 @@ const setParty = (org: string, change: string) =>
   );
 
 describe('a removal and a step grant at the same time', () => {
-  it.each([
-    ['the company of the step', IDS.consultant, 'GRANTEE_NOT_PARTICIPANT'],
-    ['the calling company', IDS.contractor, 'CALLER_NOT_LIVE'],
-  ])('waits for the removal of %s and then refuses', async (_name, org, reason) => {
+  // The removal is the plain update a module makes: the trigger of P-GRTX takes the project lock.
+  const remove = (org: string) => (client: pg.PoolClient) =>
+    client.query(
+      `update participants set status = 'removed' where organisation_id = $1 and project_id = $2`,
+      [org, IDS.projectA1],
+    );
+
+  it('waits for the removal of the company of the step and then refuses', async () => {
     const { sheet } = await newSheet();
     const [step] = await chain(sheet, {});
-    // Suspension keeps grants, so a sole originator can be tried without the hand-over refusal.
-    const change = org === IDS.contractor ? "status = 'suspended'" : "status = 'removed'";
     try {
-      const outcome = await overlapping(
-        async (client) => {
-          await client.query(
-            `select pg_advisory_xact_lock(hashtextextended('pm.grants.project:' || $1::text || ':' || $2::text, 0))`,
-            [IDS.tenantA, IDS.projectA1],
-          );
-          await client.query(
-            `update participants set ${change} where organisation_id = $1 and project_id = $2`,
-            [org, IDS.projectA1],
-          );
-        },
-        () => pass(IDS.contractor, step, sheet),
+      const outcome = await overlapping(remove(IDS.consultant), () =>
+        pass(IDS.contractor, step, sheet),
       );
 
-      expect(outcome).toMatchObject(refused(reason));
+      expect(outcome).toMatchObject(refused('GRANTEE_NOT_PARTICIPANT'));
       expect(await grantsOn(sheet)).toEqual([]);
     } finally {
-      await setParty(org, "status = 'active'");
+      await setParty(IDS.consultant, "status = 'active'");
+    }
+  });
+
+  it('waits for the removal of the calling company and then refuses', async () => {
+    const { sheet } = await newSheet();
+    // The consultant decided the first stage and passes on to the client: no sole originator.
+    const [first, second] = await chain(
+      sheet,
+      { status: 'pending' },
+      { org: IDS.client, status: 'pending' },
+    );
+    await give(sheet, IDS.consultant, 'reviewer');
+    await decide(first, IDS.consultant);
+    await open(second);
+    try {
+      const outcome = await overlapping(remove(IDS.consultant), () =>
+        pass(IDS.consultant, second, sheet),
+      );
+
+      expect(outcome).toMatchObject(refused('CALLER_NOT_LIVE'));
+    } finally {
+      await setParty(IDS.consultant, "status = 'active'");
+    }
+  });
+
+  it('treats a grant made while a suspension is uncommitted as granted before it', async () => {
+    const { sheet } = await newSheet();
+    const [step] = await chain(sheet, {});
+    const client = await admin().connect();
+    try {
+      await client.query('begin');
+      await client.query(
+        `update participants set status = 'suspended' where organisation_id = $1 and project_id = $2`,
+        [IDS.consultant, IDS.projectA1],
+      );
+      // A suspension keeps grants, so it takes no lock and the grant does not wait.
+      await expect(pass(IDS.contractor, step, sheet)).resolves.toMatchObject({ changed: true });
+      await client.query('commit');
+
+      expect(await grantsOn(sheet)).toHaveLength(1);
+    } finally {
+      await client.query('rollback');
+      client.release();
+      await setParty(IDS.consultant, "status = 'active'");
     }
   });
 

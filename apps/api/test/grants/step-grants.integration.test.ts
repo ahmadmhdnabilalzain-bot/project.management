@@ -161,6 +161,24 @@ describe('grant_step_reviewer_access', () => {
     await expect(pass(IDS.client, step, sheet)).rejects.toMatchObject(refused('RECORD_NOT_FOUND'));
   });
 
+  it('refuses a company that files its own revision under a sheet it does not hold', async () => {
+    const { sheet } = await newSheet();
+    const [step] = await chain(sheet, {});
+    const revision = newId();
+    await fixture.asParty(IDS.client, async (tx) => {
+      await tx.execute(sql`insert into grt_sample_sheet_revision (id, tenant_id, project_id, sheet_id)
+        values (${revision}, ${IDS.tenantA}, ${IDS.projectA1}, ${sheet})`);
+      await tx.execute(
+        sql`select pm_grants.grant_record_access(${SHEET_REVISION}::text, ${revision}::uuid, ${IDS.client}::uuid, 'originator')`,
+      );
+    });
+
+    await expect(pass(IDS.client, step, revision, SHEET_REVISION)).rejects.toMatchObject(
+      refused('RECORD_NOT_FOUND'),
+    );
+    expect(await grantsOn(revision)).toEqual([]);
+  });
+
   it('refuses a holder that is one of the candidates of an earlier step but did not decide it', async () => {
     const { sheet } = await newSheet();
     const [first, second] = await chain(
@@ -474,4 +492,94 @@ describe('the declarations under the fitness rules', () => {
       await admin().query(`alter table ${table} enable trigger ${trigger}`);
     }
   });
+
+  // Each variant keeps the trigger's name and leaves some update unguarded.
+  const BEFORE_UPDATE = 'BEFORE UPDATE ON public.';
+  it.each<[string, string, string, (definition: string) => string]>([
+    [
+      'fires on insert only',
+      'grt_child_of',
+      'grt_sample_sheet_line',
+      (sql_) => sql_.replace(BEFORE_UPDATE, 'BEFORE INSERT ON public.'),
+    ],
+    [
+      'fires for named columns only',
+      'grt_child_of',
+      'grt_sample_sheet_line',
+      (sql_) => sql_.replace(BEFORE_UPDATE, 'BEFORE UPDATE OF id ON public.'),
+    ],
+    [
+      'never passes its WHEN condition',
+      'grt_child_of',
+      'grt_sample_sheet_line',
+      (sql_) => sql_.replace('FOR EACH ROW', 'FOR EACH ROW WHEN (false)'),
+    ],
+    [
+      'guards deletes instead of updates',
+      'grt_identity_immutable',
+      'grt_sample_sheet',
+      (sql_) => sql_.replace(BEFORE_UPDATE, 'BEFORE DELETE ON public.'),
+    ],
+    [
+      'fires on insert instead of update',
+      'grt_record_parent',
+      'grt_sample_sheet_revision',
+      (sql_) => sql_.replace(BEFORE_UPDATE, 'BEFORE INSERT ON public.'),
+    ],
+    [
+      'calls another function',
+      'grt_child_of',
+      'grt_sample_sheet_line',
+      (sql_) =>
+        sql_.replace(
+          /EXECUTE FUNCTION .*$/,
+          'EXECUTE FUNCTION suppress_redundant_updates_trigger()',
+        ),
+    ],
+  ])('refuses a guard trigger that %s', async (_name, trigger, table, bend) => {
+    await withTrigger(trigger, table, bend, async () => {
+      expect(await violations()).toContainEqual(
+        expect.objectContaining({ rule: 'grt-guard-trigger-invalid', table: `public.${table}` }),
+      );
+    });
+    expect(await violations()).toEqual([]);
+  });
+
+  it('refuses a declared record that lost its identity trigger', async () => {
+    await withTrigger('grt_identity_immutable', 'grt_sample_sheet', null, async () => {
+      expect(await violations()).toContainEqual(
+        expect.objectContaining({
+          rule: 'grt-guard-trigger-invalid',
+          detail: 'has no grt_identity_immutable trigger',
+        }),
+      );
+    });
+  });
 });
+
+/** Runs `run` with the trigger dropped, or recreated as `bend` rewrites it, then puts it back. */
+async function withTrigger(
+  trigger: string,
+  table: string,
+  bend: ((definition: string) => string) | null,
+  run: () => Promise<void>,
+): Promise<void> {
+  const { rows } = await admin().query<{ definition: string }>(
+    `select pg_get_triggerdef(oid) as definition from pg_trigger
+      where tgname = $1 and tgrelid = $2::regclass`,
+    [trigger, table],
+  );
+  const original = rows[0]?.definition ?? '';
+  const bent = bend?.(original);
+  expect(bent, 'the variant must differ from the trigger').not.toBe(original);
+  await admin().query(`drop trigger ${trigger} on ${table}`);
+  try {
+    if (bent !== undefined) {
+      await admin().query(bent);
+    }
+    await run();
+  } finally {
+    await admin().query(`drop trigger if exists ${trigger} on ${table}`);
+    await admin().query(original);
+  }
+}
