@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import { sessionHash } from '../domain/ids.js';
-import { buildFlowHarness, type FlowHarness } from '../testing/flow-harness.js';
+import { buildFlowHarness, type FlowHarness, signIn } from '../testing/flow-harness.js';
 import { caller, finish, signedIn, startStepUp, tenant } from '../testing/step-up-flow.js';
 
 type Session = Awaited<ReturnType<typeof signedIn>>;
@@ -161,9 +161,13 @@ describe('the audit row behind a step-up', () => {
     const hash = sessionHash(result.sessionId);
     const raised = await h.sessions.find(hash);
     expect(raised?.authEventTenantId).toBe(tenant);
-    expect(h.chained.at(-1)).toMatchObject({
+    expect(h.chained.at(-2)).toMatchObject({
       tenantId: tenant,
-      event: { name: 'auth.stepup.success', eventId: raised?.authEventId, sessionHash: hash },
+      event: {
+        name: 'auth.stepup.reauthenticated',
+        eventId: raised?.authEventId,
+        sessionHash: hash,
+      },
     });
   });
 
@@ -195,5 +199,101 @@ describe('the audit row behind a step-up', () => {
     const session = await signedIn(h);
 
     expect(session.record.authEventTenantId).toBeUndefined();
+  });
+});
+
+describe('the small print of a step-up', () => {
+  it('counts neither of two successors being written against the cap', async () => {
+    const h = buildFlowHarness({ maxSessionsPerIdentity: 2 });
+    const session = await signedIn(h);
+    const other = await signIn(h, 'sub-1', [tenant]);
+    const starts = [await startStepUp(h, session), await startStepUp(h, session)];
+    const revoke = vi.spyOn(h.sessions, 'revoke');
+
+    await Promise.all(starts.map((start) => finish(h, start, { sid: 'kc-1' })));
+
+    expect((await h.sessions.resolve(other.sessionId)).kind).toBe('active');
+    expect(revoke).not.toHaveBeenCalled();
+  });
+
+  it('audits an eviction even when the session is then not raised', async () => {
+    const h = buildFlowHarness();
+    const session = await signedIn(h);
+    const start = await startStepUp(h, session);
+    vi.spyOn(h.sessions, 'createSuccessor').mockResolvedValueOnce(['0123456789abcdef']);
+    vi.spyOn(h.sessions, 'takeOver').mockResolvedValueOnce(null);
+
+    await finish(h, start, { sid: 'kc-1' });
+
+    expect(h.events).toContainEqual(
+      expect.objectContaining({ name: 'auth.session.revoked', sidHash: '01234567' }),
+    );
+  });
+
+  it('records that the person signed in again, then that the session was raised', async () => {
+    const h = buildFlowHarness();
+    const session = await signedIn(h);
+
+    const result = await finish(h, await startStepUp(h, session), { sid: 'kc-1' });
+
+    if (!result.ok) throw new Error(result.code);
+    const raised = await h.sessions.find(sessionHash(result.sessionId));
+    expect(h.chained.slice(-2).map((entry) => entry.event.name)).toEqual([
+      'auth.stepup.reauthenticated',
+      'auth.stepup.success',
+    ]);
+    expect(h.chained.at(-2)?.event.eventId).toBe(raised?.authEventId);
+    expect(h.chained.at(-1)?.event.eventId).toBeUndefined();
+  });
+
+  it('records no success for a session that could not be raised', async () => {
+    const h = buildFlowHarness();
+    const session = await signedIn(h);
+    const start = await startStepUp(h, session);
+    duringAuditAppend(h, () => h.flow.logout(session.sessionId, caller));
+
+    await finish(h, start, { sid: 'kc-1' });
+
+    expect(h.chained.map((entry) => entry.event.name)).not.toContain('auth.stepup.success');
+  });
+
+  it('marks the old session handed on, so a late refresh cannot end the provider session', async () => {
+    const h = buildFlowHarness();
+    const session = await signedIn(h);
+
+    await finish(h, await startStepUp(h, session), { sid: 'kc-1' });
+
+    expect(await h.sessions.providerSessionWasHandedOn(session.hash)).toBe(true);
+  });
+
+  it('ends the provider session of a refused sign-in even when the store cannot be asked', async () => {
+    const h = buildFlowHarness();
+    vi.spyOn(h.sessions, 'providerSessionInUse').mockRejectedValue(new Error('store down'));
+    const start = await h.flow.start({ returnTo: undefined, transactionCookieCount: 0 }, caller);
+
+    const result = await finish(h, start, { sub: 'nobody', sid: 'kc-9' });
+
+    expect(result).toMatchObject({ ok: false, code: 'IDENTITY_NOT_LINKED' });
+    expect(h.idp.endedRefreshTokens).toHaveLength(1);
+  });
+
+  it('leaves the provider session of a refused step-up when the store cannot be asked', async () => {
+    const h = buildFlowHarness();
+    const session = await signedIn(h);
+    const start = await startStepUp(h, session);
+    vi.spyOn(h.sessions, 'providerSessionInUse').mockRejectedValue(new Error('store down'));
+
+    await finish(h, start, { sid: 'kc-1', acr: '1' });
+
+    expect(h.idp.endedRefreshTokens).toHaveLength(0);
+  });
+
+  it('comes back to the page it started from when it fails', async () => {
+    const h = buildFlowHarness();
+    const session = await signedIn(h);
+
+    const result = await finish(h, await startStepUp(h, session), { sid: 'kc-1', acr: '1' });
+
+    expect(result).toMatchObject({ ok: false, stepUpReturnTo: '/sign/1' });
   });
 });

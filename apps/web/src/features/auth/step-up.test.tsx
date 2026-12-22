@@ -76,34 +76,32 @@ describe('an action that needs a fresh sign-in', () => {
 });
 
 describe('a step-up that failed', () => {
-  it('says_nothing_changed_and_goes_back_to_the_page_it_started_from', async () => {
-    const first = await asked();
-    await userEvent.click(await screen.findByRole('button', { name: 'Continue to sign-in' }));
-    first.unmount();
+  it('says_nothing_changed_on_the_page_it_came_back_to', async () => {
+    const { router } = await renderApp({ path: '/status?tab=1&step_up=failed' });
 
-    const { assign } = await renderApp({
-      path: '/login-failed?code=STEP_UP_NOT_SATISFIED',
-      user: null,
+    const dialog = await screen.findByRole('dialog', { name: 'We could not confirm it was you' });
+    expect(dialog).toHaveAccessibleDescription(/nothing was changed/i);
+    expect(dialog).not.toHaveTextContent(/second factor/i);
+    expect(await seriousViolations()).toEqual([]);
+    await userEvent.click(screen.getByRole('button', { name: 'OK' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
-
-    expect(
-      await screen.findByRole('heading', { name: 'We could not confirm it was you' }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('alert')).toHaveTextContent('Nothing was changed');
-    expect(screen.getByRole('alert')).not.toHaveTextContent(/second factor/i);
-    await userEvent.click(screen.getByRole('button', { name: 'Go back' }));
-    expect(assign).toHaveBeenCalledWith('/status?tab=1');
+    expect(router.state.location.href).toBe('/status?tab=1');
   });
 
-  it('goes_to_the_start_page_when_it_does_not_know_where_it_started', async () => {
-    window.sessionStorage.clear();
-    const { assign } = await renderApp({
-      path: '/login-failed?code=STEP_UP_NOT_SATISFIED',
-      user: null,
-    });
+  it('speaks_arabic_there_too', async () => {
+    await renderApp({ path: '/status?step_up=failed', language: 'ar' });
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Go back' }));
+    expect(
+      await screen.findByRole('dialog', { name: 'تعذر علينا التأكد من هويتكم' }),
+    ).toBeInTheDocument();
+  });
 
-    expect(assign).toHaveBeenCalledWith('/');
+  it('does_not_name_a_second_factor_on_the_sign_in_failure_page', async () => {
+    await renderApp({ path: '/login-failed?code=STEP_UP_NOT_SATISFIED', user: null });
+
+    expect(await screen.findByRole('alert')).not.toHaveTextContent(/second factor/i);
   });
 });

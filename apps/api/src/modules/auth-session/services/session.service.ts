@@ -98,7 +98,9 @@ export class SessionService {
       sessionHash,
       replaces.record.absoluteExpiresAt,
     );
-    return this.enforceCap(record, [sessionHash, replaces.hash]);
+    // Neither the old session nor any successor of it is one more session of the person.
+    const beside = (await this.successorsOf(replaces.hash)).map((next) => next.hash);
+    return this.enforceCap(record, [replaces.hash, ...beside]);
   }
 
   /**

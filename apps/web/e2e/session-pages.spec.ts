@@ -1,5 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
-import { COMPANY, fakeServer, PROJECT, SECOND_COMPANY, seriousViolations } from './support';
+import {
+  askForStepUp,
+  COMPANY,
+  fakeServer,
+  PROJECT,
+  SECOND_COMPANY,
+  seriousViolations,
+  takeOtherCompany,
+} from './support';
 
 // Every screen this slice adds, at phone and desktop width, in both directions. With
 // SCREENSHOT_DIR set, the same run also writes the pictures used in the pull request.
@@ -62,6 +70,24 @@ const screens: readonly {
       await expect(page.getByRole('button', { name: new RegExp(PROJECT.code) })).toBeVisible();
     },
   },
+  {
+    name: 'step-up-required',
+    open: async (page) => {
+      await fakeServer(page, { signedIn: true, companies: [COMPANY, SECOND_COMPANY] });
+      await askForStepUp(page);
+      await page.goto(`/projects/${PROJECT.projectId}`);
+      await takeOtherCompany(page);
+      await expect(page.getByRole('dialog')).toBeVisible();
+    },
+  },
+  {
+    name: 'step-up-failed',
+    open: async (page) => {
+      await fakeServer(page, { signedIn: true });
+      await page.goto(`/projects/${PROJECT.projectId}?step_up=failed`);
+      await expect(page.getByRole('dialog')).toBeVisible();
+    },
+  },
 ];
 
 /**
@@ -122,3 +148,32 @@ for (const { language, scheme } of looks) {
     });
   }
 }
+
+test('a held-back action goes to sign in again and comes back to the same page', async ({
+  page,
+}) => {
+  const state = await fakeServer(page, {
+    signedIn: true,
+    companies: [COMPANY, SECOND_COMPANY],
+  });
+  await askForStepUp(page);
+  // The real server goes through the identity provider; here it refuses and sends the page back.
+  await page.route(
+    (url) => url.pathname === '/api/auth/step-up',
+    (route) => {
+      const returnTo = new URL(route.request().url()).searchParams.get('return_to') ?? '/';
+      return route.fulfill({ status: 302, headers: { location: `${returnTo}?step_up=failed` } });
+    },
+  );
+  await page.goto(`/projects/${PROJECT.projectId}`);
+  await takeOtherCompany(page);
+  await expect(page.getByRole('dialog', { name: 'Confirm it’s you' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Continue to sign-in' }).click();
+
+  await expect(page.getByRole('dialog', { name: 'We could not confirm it was you' })).toBeVisible();
+  await page.getByRole('button', { name: 'OK' }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page).toHaveURL(new RegExp(`/projects/${PROJECT.projectId}$`));
+  expect(state.signedIn).toBe(true);
+});

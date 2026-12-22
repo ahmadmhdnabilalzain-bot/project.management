@@ -68,7 +68,8 @@ web app says why and then navigates to `GET /api/auth/step-up?acr=&return_to=`
 (`apps/web/src/features/auth/step-up-prompt.tsx`). The provider asks for the
 credentials again (`max_age=0`), and the callback raises the session only when it is the same
 person, at least at the level asked, authenticated after the step-up started, and the old
-session still lives. Otherwise it redirects with `STEP_UP_NOT_SATISFIED` and changes nothing.
+session still lives. Otherwise it changes nothing and redirects to the page it started from
+with `step_up=failed`.
 The new session keeps the old one's start and end.
 
 - `services/session-raise.ts` swaps the two sessions: write the successor, append the audit row,

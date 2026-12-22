@@ -24,3 +24,12 @@ export function safeReturnTo(value: string | undefined): string {
   const encoded = value.toWellFormed().replace(/[^\x21-\x7e]+/g, (run) => encodeURIComponent(run));
   return encoded.length > MAX_RETURN_TO_LENGTH ? '/' : encoded;
 }
+
+/** The page a failed step-up goes back to, marked so that the app can say what happened. */
+export function stepUpFailedLocation(returnTo: string): string {
+  const url = new URL(returnTo, 'http://x.invalid');
+  // Resolving `.` and `..` can leave a path that starts `//`, so it is checked again.
+  const path = safeReturnTo(url.pathname);
+  url.searchParams.set('step_up', 'failed');
+  return `${path}${url.search}${url.hash}`;
+}

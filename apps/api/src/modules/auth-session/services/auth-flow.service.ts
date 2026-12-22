@@ -65,7 +65,13 @@ export type CallbackResult =
       readonly sessionId: string;
       readonly txCookieName: string;
     }
-  | { readonly ok: false; readonly code: LoginFailedCode; readonly txCookieName: string | null };
+  | {
+      readonly ok: false;
+      readonly code: LoginFailedCode;
+      readonly txCookieName: string | null;
+      /** Set when what failed was a step-up: the page it started from. */
+      readonly stepUpReturnTo?: string;
+    };
 
 export interface CallerContext {
   readonly ipHash: string;
@@ -239,8 +245,15 @@ export class AuthFlowService {
       if (why !== undefined) {
         this.deps.log.warn({ code, why }, 'Login callback failed');
       }
-      return { ok: false, code, txCookieName: cookieName };
+      return {
+        ok: false,
+        code,
+        txCookieName: cookieName,
+        ...(stepUpReturnTo === null ? {} : { stepUpReturnTo }),
+      };
     };
+    // Set once the transaction is known to be a step-up: its failures go back where it started.
+    let stepUpReturnTo: string | null = null;
 
     const { state, code, error } = input.query;
     if (state === undefined || state === '') {
@@ -270,6 +283,7 @@ export class AuthFlowService {
     if (!tx.success) {
       return fail('LOGIN_TRANSACTION_INVALID', cookieName);
     }
+    if (tx.data.stepUp !== undefined) stepUpReturnTo = tx.data.returnTo;
     if (!timingSafeEqualStrings(state, tx.data.state)) {
       return fail('STATE_MISMATCH', cookieName);
     }
@@ -293,7 +307,10 @@ export class AuthFlowService {
       if (issuedFor === null) return stepUp !== undefined;
       const { iss, sub, kcSid } = issuedFor;
       if (kcSid === null) return false;
-      return this.deps.sessions.providerSessionInUse({ iss, sub, kcSid }).catch(() => true);
+      // The store cannot be asked: a step-up may be on the person's own session, a sign-in is not.
+      return this.deps.sessions
+        .providerSessionInUse({ iss, sub, kcSid })
+        .catch(() => stepUp !== undefined);
     };
     const refuse = async (refusal: LoginFailedCode, why?: string): Promise<CallbackResult> => {
       if (
@@ -405,8 +422,8 @@ export class AuthFlowService {
           input.oldSessionId === undefined ? undefined : sessionHash(input.oldSessionId),
         ].filter((old) => old !== undefined),
       );
-      const success: AuthAuditEvent = {
-        name: stepUp === undefined ? 'auth.login.success' : 'auth.stepup.success',
+      const authenticated: AuthAuditEvent = {
+        name: stepUp === undefined ? 'auth.login.success' : 'auth.stepup.reauthenticated',
         sidHash: sidHashPrefix(hash),
         sessionHash: hash,
         eventId,
@@ -426,10 +443,23 @@ export class AuthFlowService {
           replaces: { hash: tx.data.replaces, record: raised },
           hash,
           record,
-          success,
+          reauthenticated: authenticated,
+          raised: {
+            name: 'auth.stepup.success',
+            sidHash: sidHashPrefix(hash),
+            identityId: identity,
+            tenantId: seat.activeTenantId,
+            userId: seat.userId,
+            ipHash: caller.ipHash,
+            requestId: caller.requestId,
+            detail: { acr: claims.acr, eventId },
+          },
         });
-        if (!outcome.ok) return await refuseStepUp(raised, outcome.why);
         evicted = outcome.evicted;
+        if (!outcome.ok) {
+          await this.auditEvictions(evicted, { identity, ...seat }, caller);
+          return await refuseStepUp(raised, outcome.why);
+        }
         replaced.delete(tx.data.replaces);
         if (
           raised.kcSid !== claims.sid &&
@@ -442,7 +472,7 @@ export class AuthFlowService {
         // Replace first: the browser's old session goes before the new one is written (D1 step 7).
         for (const oldHash of replaced) await this.replaceSession(oldHash, claims.sid);
         evicted = await this.deps.sessions.create(record, hash);
-        const chained = await this.deps.audit.recordEvidence(success);
+        const chained = await this.deps.audit.recordEvidence(authenticated);
         const tenantId = seat.activeTenantId;
         if (chained && tenantId !== null) {
           await this.deps.sessions.amend(hash, (current) => ({
@@ -451,18 +481,7 @@ export class AuthFlowService {
           }));
         }
       }
-      for (const evictedHash of evicted) {
-        await this.deps.audit.record({
-          name: 'auth.session.revoked',
-          sidHash: sidHashPrefix(evictedHash),
-          identityId: identity,
-          tenantId: seat.activeTenantId,
-          userId: seat.userId,
-          ipHash: caller.ipHash,
-          requestId: caller.requestId,
-          detail: { reason: 'cap_exceeded' },
-        });
-      }
+      await this.auditEvictions(evicted, { identity, ...seat }, caller);
       return { ok: true, redirectTo: tx.data.returnTo, sessionId, txCookieName: cookieName };
     } catch (failure) {
       if (failure instanceof TokenExchangeError) {
@@ -483,6 +502,25 @@ export class AuthFlowService {
       }
       this.deps.log.error({ err: failure }, 'Unexpected error during login callback');
       return refuse('LOGIN_FAILED');
+    }
+  }
+
+  private async auditEvictions(
+    evicted: readonly string[],
+    who: { identity: string; activeTenantId: string | null; userId: string | null },
+    caller: CallerContext,
+  ): Promise<void> {
+    for (const hash of evicted) {
+      await this.deps.audit.record({
+        name: 'auth.session.revoked',
+        sidHash: sidHashPrefix(hash),
+        identityId: who.identity,
+        tenantId: who.activeTenantId,
+        userId: who.userId,
+        ipHash: caller.ipHash,
+        requestId: caller.requestId,
+        detail: { reason: 'cap_exceeded' },
+      });
     }
   }
 

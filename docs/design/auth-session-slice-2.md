@@ -192,7 +192,7 @@ export interface SessionAuthentication {
   readonly amr: readonly string[]; // empty when the provider sends none
   readonly issuerClass: 'platform';
   readonly sidHash: string;
-  /** Server-made `detail.eventId` of the `auth.login.success` or `auth.stepup.success` event. */
+  /** Server-made `detail.eventId` of the `auth.login.success` or `auth.stepup.reauthenticated` event. */
   readonly eventId: string;
 }
 

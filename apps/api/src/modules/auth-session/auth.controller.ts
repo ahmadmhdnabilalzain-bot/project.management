@@ -30,6 +30,7 @@ import {
   transactionCookie,
 } from './domain/cookies.js';
 import { sidHashPrefix } from './domain/ids.js';
+import { stepUpFailedLocation } from './domain/return-to.js';
 import { deviceLabelFrom, type SessionRecord } from './domain/session-record.js';
 import { AuthAuditService } from './services/auth-audit.service.js';
 import { CsrfRejectedError, SessionNotFoundError } from './services/auth-errors.js';
@@ -176,7 +177,7 @@ export class AuthController {
       caller,
     );
     if (!result.ok) {
-      this.failLogin(reply, result.code, result.txCookieName);
+      this.failLogin(reply, result.code, result.txCookieName, result.stepUpReturnTo);
       return;
     }
     void reply
@@ -343,12 +344,24 @@ export class AuthController {
     });
   }
 
-  /** Failed sign-in lands on a fixed page keyed by an allow-listed code, never on the provider again (D1). */
-  private failLogin(reply: FastifyReply, code: LoginFailedCode, txCookieName: string | null): void {
+  /**
+   * A failed sign-in lands on a fixed page keyed by an allow-listed code, never on the provider
+   * again (D1). A failed step-up goes back where it started: the person is still signed in.
+   */
+  private failLogin(
+    reply: FastifyReply,
+    code: LoginFailedCode,
+    txCookieName: string | null,
+    stepUpReturnTo?: string,
+  ): void {
     if (txCookieName !== null) {
       void reply.header('set-cookie', clearedTransactionCookie(txCookieName));
     }
-    void reply.redirect(`/login-failed?code=${code}`, 302);
+    const location =
+      stepUpReturnTo === undefined
+        ? `/login-failed?code=${code}`
+        : stepUpFailedLocation(stepUpReturnTo);
+    void reply.redirect(location, 302);
   }
 }
 

@@ -4,10 +4,14 @@ import type { AuthAuditService } from './auth-audit.service.js';
 import type { SessionService } from './session.service.js';
 import { keptAcrossStepUp } from './step-up-rules.js';
 
-export type RaiseOutcome =
-  | { readonly ok: true; readonly evicted: readonly string[] }
+export type RaiseOutcome = {
+  /** Sessions the cap ended while the successor was written: to audit whatever happens next. */
+  readonly evicted: readonly string[];
+} & (
+  | { readonly ok: true }
   /** `why` is for the log. */
-  | { readonly ok: false; readonly why: string };
+  | { readonly ok: false; readonly why: string }
+);
 
 /**
  * Puts the raised session in the place of the one it raises. The order matters: the successor is
@@ -21,7 +25,10 @@ export async function raiseSession(
     readonly replaces: { readonly hash: string; readonly record: SessionRecord };
     readonly hash: string;
     readonly record: SessionRecord;
-    readonly success: AuthAuditEvent;
+    /** Says the person signed in again: what evidence points to, so it comes first. */
+    readonly reauthenticated: AuthAuditEvent;
+    /** Says the session was raised: recorded only once it is. */
+    readonly raised: AuthAuditEvent;
   },
 ): Promise<RaiseOutcome> {
   const { sessions, audit } = deps;
@@ -30,10 +37,10 @@ export async function raiseSession(
   const evicted = await sessions.createSuccessor(replaces, record, hash);
   const discard = async (why: string): Promise<RaiseOutcome> => {
     await sessions.destroy(hash, record);
-    return { ok: false, why };
+    return { ok: false, why, evicted };
   };
 
-  const chained = await audit.recordEvidence(input.success);
+  const chained = await audit.recordEvidence(input.reauthenticated);
   if (tenantId !== null && !chained) return discard('the audit trail could not be written');
   const taken = await sessions.takeOver(replaces, replaces.record.kcSid === record.kcSid);
   if (taken === null) return discard('the session has ended');
@@ -45,7 +52,8 @@ export async function raiseSession(
     ...keptAcrossStepUp(taken),
     ...(chained && tenantId !== null ? { authEventTenantId: tenantId } : {}),
   }));
-  if (kept === null) return { ok: false, why: 'the session has ended' };
+  if (kept === null) return { ok: false, why: 'the session has ended', evicted };
   await sessions.indexProviderSession(kept, hash);
+  await audit.record(input.raised);
   return { ok: true, evicted };
 }
