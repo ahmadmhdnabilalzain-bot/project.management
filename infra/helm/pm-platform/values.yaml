@@ -53,6 +53,12 @@ database:
     secretRef:
       name: ""
       key: EVENTS_RELAY_DATABASE_URL
+  timer:
+    # -- Login of the workflow timer job (role pm_timer: it lists due timers and nothing else).
+    # Goes to the worker only. REQUIRED unless worker.workflowTimers is false.
+    secretRef:
+      name: ""
+      key: WORKFLOW_TIMER_DATABASE_URL
   # -- TCP port of the PostgreSQL server in the URLs above. Only the NetworkPolicy
   # reads it (egress to this port); the URLs themselves live in the Secrets.
   port: 5432
@@ -374,6 +380,9 @@ worker:
   documentJobs: true
   # -- Room in /tmp: the copy of one file is made there.
   tmpSizeLimit: 512Mi
+  # -- Fire the reminders, due dates and escalations of approval steps. Set false before the worker
+  # starts on a database restored from a backup (runbook "The workflow timers").
+  workflowTimers: true
   resources:
     requests:
       cpu: 250m

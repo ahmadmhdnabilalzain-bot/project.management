@@ -53,7 +53,7 @@ interface Child {
 
 /** `demo-worker` runs `worker --with-relay`, which needs passwords that are not dev defaults. */
 const DEMO_PASSWORD = 'process-test-password';
-const demoUrl = (role: 'pm_app' | 'pm_relay'): string => {
+const demoUrl = (role: 'pm_app' | 'pm_relay' | 'pm_timer'): string => {
   const url = new URL(fixture.postgres.urlFor(role));
   url.password = DEMO_PASSWORD;
   return url.href;
@@ -100,6 +100,7 @@ async function start(
       S3_DOCUMENT_ACCESS_KEY_ID: 'none',
       S3_DOCUMENT_SECRET_ACCESS_KEY: 'process-test-storage',
       DATABASE_URL: demoUrl('pm_app'),
+      WORKFLOW_TIMER_DATABASE_URL: demoUrl('pm_timer'),
       EVENTS_RELAY_DATABASE_URL: demoUrl('pm_relay'),
       EVENTS_RELAY_POLL_INTERVAL_MS: '50',
       EVENTS_SIGNING_KEY_ID: 'k1',
@@ -265,7 +266,7 @@ describe('the relay and worker processes', () => {
 
   it('run as one demo process with --with-relay, whose one port reports both', async () => {
     const setPasswords = async (password: (role: string) => string): Promise<void> => {
-      for (const role of ['pm_app', 'pm_relay']) {
+      for (const role of ['pm_app', 'pm_relay', 'pm_timer']) {
         await fixture.postgres.adminPool.query(`alter role ${role} password '${password(role)}'`);
       }
     };
@@ -281,6 +282,7 @@ describe('the relay and worker processes', () => {
         'database',
         'relay',
         'relayDatabase',
+        'timerDatabase',
         'valkey',
       ]);
       // The relay's login gains the runtime role: the one port must say so.

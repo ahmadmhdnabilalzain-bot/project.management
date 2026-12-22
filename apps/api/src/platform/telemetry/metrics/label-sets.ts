@@ -44,7 +44,7 @@ export type JobOutcome = (typeof JOB_OUTCOMES)[number];
 export const REFRESH_RESULTS = ['ok', 'invalid_grant', 'unavailable'] as const;
 export const QUEUE_STATES = ['wait', 'active', 'delayed', 'failed'] as const;
 /** Which pool of the process: `--with-relay` runs two of them. */
-export const DB_POOL_ROLES = ['app', 'relay', 'worker'] as const;
+export const DB_POOL_ROLES = ['app', 'relay', 'timer', 'worker'] as const;
 export type DbPoolRole = (typeof DB_POOL_ROLES)[number];
 export const DB_CONNECTION_STATES = ['idle', 'used'] as const;
 export const HTTP_METHODS = [
