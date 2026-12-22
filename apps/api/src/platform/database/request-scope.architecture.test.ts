@@ -96,6 +96,7 @@ const WITH_SCOPE_CALLERS = [
   'modules/document-control/register/drawing.attachments.ts',
   // The demo drawings: the holder of each sheet, derived from the participant rows.
   'modules/document-control/register/demo-seed.ts',
+  'modules/document-control/submittals/demo-seed.ts',
 ];
 
 const PARTY_BINDING_FILES = [
@@ -162,6 +163,7 @@ const PARTY_BINDING_FILES = [
   'modules/document-control/register/drawing.resource.ts',
   // The demo drawings: the holder of each sheet, derived from the participant rows.
   'modules/document-control/register/demo-seed.ts',
+  'modules/document-control/submittals/demo-seed.ts',
   // A job on rows protected by grants acts as the company its signed event names.
   'platform/events/consumers/outside-effect.ts',
   // Acts as the company of its signed event, to copy a file that company added.

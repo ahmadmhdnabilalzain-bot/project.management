@@ -112,22 +112,23 @@ export async function seat(name: Person): Promise<void> {
   };
 }
 
-/** Database, people with seats, the published chain and the service under test. */
-export async function startSubmitFixture(): Promise<void> {
+async function start(publishChain: boolean): Promise<void> {
   fixture = await startGrantsFixture();
   await Promise.all(
     (Object.keys(PEOPLE) as Person[]).filter((name) => name !== 'manager').map(seat),
   );
 
   templates = new TemplateRepository();
-  await fixture.asParty(IDS.contractor, (tx) =>
-    templates.publish(tx, {
-      tenantId: IDS.tenantA,
-      templateKey: '02.submittal_review',
-      definition: DEFAULT_SUBMITTAL_CHAIN,
-      publishedBy: null,
-    }),
-  );
+  if (publishChain) {
+    await fixture.asParty(IDS.contractor, (tx) =>
+      templates.publish(tx, {
+        tenantId: IDS.tenantA,
+        templateKey: '02.submittal_review',
+        definition: DEFAULT_SUBMITTAL_CHAIN,
+        publishedBy: null,
+      }),
+    );
+  }
   const reviewers = new SubmittalReviewersRepository();
   const workflow = new SubmittalWorkflow(
     fixture.grants,
@@ -161,6 +162,11 @@ export async function startSubmitFixture(): Promise<void> {
     logger: silent,
   });
 }
+
+/** Database, people with seats, the published chain and the service under test. */
+export const startSubmitFixture = (): Promise<void> => start(true);
+/** The same with no chain published, for a caller that publishes its own. */
+export const startSubmitFixtureWithoutChain = (): Promise<void> => start(false);
 
 /** Takes a new upload to `status` along the only steps the database allows. */
 async function move(id: string, status: FileStatus): Promise<void> {

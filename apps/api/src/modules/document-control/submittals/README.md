@@ -70,4 +70,7 @@ resolver for this chain.
 
 ## Seed
 
-12 submittals that together show every state above, on the demo project.
+`seedDemoSubmittals` raises 11 of the 15 submittals of the seed file through the use cases above,
+and `submittal-demo.integration.test.ts` compares the two. Left out until their features exist:
+the method statement, the incomplete return, the developer's approval and the acknowledgement of
+code B. Every record is a first revision and was sent when the seed ran.

@@ -1,0 +1,208 @@
+import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { sql } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
+import {
+  DEMO_SUBMITTALS,
+  type DemoPerson,
+  seedDemoSubmittals,
+} from '../../src/modules/document-control/submittals/demo-seed.js';
+import { SubmittalDraftService } from '../../src/modules/document-control/submittals/submittal-draft.service.js';
+import { SubmittalFileRepository } from '../../src/modules/document-control/submittals/submittal-file.repository.js';
+import { SubmittalFileService } from '../../src/modules/document-control/submittals/submittal-file.service.js';
+import { SubmittalRepository } from '../../src/modules/document-control/submittals/submittal.repository.js';
+import { AuditWriter } from '../../src/platform/audit/audit-writer.js';
+import type { TenantTransaction } from '../../src/platform/database/tenant-transaction.js';
+import { IDS } from '../grants/grants-fixture.js';
+import {
+  actors,
+  engine,
+  fixture,
+  service,
+  silent,
+  startSubmitFixtureWithoutChain,
+} from './submittal-submit.fixture.js';
+
+interface YamlSubmittal {
+  id: string;
+  kind: string;
+  title: string;
+  status: string;
+  review_code: string | null;
+  subcontractor_company: string | null;
+}
+
+const yaml = parse(
+  readFileSync(
+    new URL('../../../../docs/design/demo-seed/03-documents-submittals-rfis.yaml', import.meta.url),
+    'utf8',
+  ),
+) as { submittals: YamlSubmittal[] };
+
+/**
+ * What the module cannot produce yet: method statements, the incomplete return, the developer's
+ * approval and the acknowledgement of code B.
+ */
+const NOT_YET = ['sub-001', 'sub-004', 'sub-008', 'sub-009'];
+/** A closed record with code A is what an approved one is today. */
+const TARGETS: Record<string, string> = {
+  submitted: 'contractor_check',
+  contractor_check: 'contractor_check',
+  in_review: 'in_review',
+  review_a: 'A',
+  review_b: 'B',
+  review_c: 'C',
+  review_d: 'D',
+  closed_approved: 'A',
+};
+
+const WBS_NODE = randomUUID();
+
+beforeAll(async () => {
+  await startSubmitFixtureWithoutChain();
+  await fixture.postgres.adminPool.query(
+    `insert into wbs_nodes (id, tenant_id, project_id, node_type, code, name_en, path, depth,
+       sort_order, created_by, updated_by)
+     values ($1, $2, $3, 'project', 'DEMO', 'Demo', '/DEMO', 0, 0, $4, $4)`,
+    [WBS_NODE, IDS.tenantA, IDS.projectA1, actors.engineer.userId],
+  );
+});
+
+afterAll(async () => {
+  await fixture.stop();
+});
+
+/** Stands in for the upload and the scan. */
+async function attachFile(
+  tx: TenantTransaction,
+  person: DemoPerson,
+  revisionId: string,
+): Promise<string> {
+  const id = randomUUID();
+  await tx.execute(sql`
+    insert into grt_attachments (id, tenant_id, project_id, record_type, record_id,
+      uploaded_org_id, uploaded_by, original_filename, declared_content_type, size_bytes,
+      storage_key)
+    values (${id}, ${IDS.tenantA}, ${IDS.projectA1}, 'submittal_revision', ${revisionId},
+      ${person.organisationId}, ${person.userId}, 'file.pdf', 'application/pdf', 2048,
+      ${`test/protected-${id}`})`);
+  await tx.execute(
+    sql`update grt_attachments set status = 'quarantined', sha256 = ${'a'.repeat(64)}
+        where id = ${id}`,
+  );
+  await tx.execute(sql`update grt_attachments set status = 'clean' where id = ${id}`);
+  return id;
+}
+
+function seed(): Promise<void> {
+  const repository = new SubmittalRepository();
+  const drafts = new SubmittalDraftService(
+    fixture.database,
+    repository,
+    fixture.grants,
+    new AuditWriter(),
+    { now: () => new Date() },
+    silent,
+    engine,
+  );
+  const person = (name: 'engineer' | 'checker' | 'resident') => actors[name];
+  return seedDemoSubmittals(
+    {
+      database: fixture.database,
+      repository,
+      drafts,
+      files: new SubmittalFileService(drafts, new SubmittalFileRepository()),
+      submit: service,
+      engine,
+    },
+    {
+      tenantId: IDS.tenantA,
+      projectId: IDS.projectA1,
+      preparer: person('engineer'),
+      checker: person('checker'),
+      reviewer: person('resident'),
+      organisationIds: new Map(
+        DEMO_SUBMITTALS.flatMap(({ subcontractorCompany }) =>
+          subcontractorCompany === null ? [] : [[subcontractorCompany, IDS.subcontractor] as const],
+        ),
+      ),
+      wbsNodeId: WBS_NODE,
+      attachFile,
+    },
+  );
+}
+
+const stored = async () => {
+  const { rows } = await fixture.postgres.adminPool.query<{
+    title_en: string;
+    state: string;
+    code: string | null;
+    steps: number;
+    open_step: string | null;
+  }>(
+    `select r.title_en, r.state, count(s.id)::int as steps,
+            max(s.step_key) filter (where w.status = 'open') as open_step,
+            (array_agg(s.code_letter) filter (where s.step_key = 'consultantReview'))[1] as code
+       from submittal_revisions r
+       left join submittal_review_steps s on s.submittal_revision_id = r.id
+       left join workflow_step_all w on w.id = s.workflow_step_id
+      group by r.id order by r.title_en`,
+  );
+  return rows;
+};
+
+/** State, review code and the step still open. */
+const STANDS: Record<string, [string, string | null, string | null]> = {
+  contractor_check: ['in_review', null, 'contractorCheck'],
+  in_review: ['in_review', null, 'consultantReview'],
+  A: ['approved', 'A', null],
+  B: ['approved_with_comments', 'B', null],
+  C: ['returned', 'C', null],
+  D: ['rejected', 'D', null],
+};
+
+describe('the demo submittals', () => {
+  it('are the records of the seed file that the module can produce', () => {
+    const expected = yaml.submittals
+      .filter(({ id }) => !NOT_YET.includes(id))
+      .map(({ id, kind, title, status, subcontractor_company }) => ({
+        key: id,
+        kind: kind === 'MAS' ? 'mas' : kind,
+        titleEn: title,
+        subcontractorCompany: subcontractor_company,
+        target: TARGETS[status],
+      }));
+    const fromCode = DEMO_SUBMITTALS.map(
+      ({ key, kind, titleEn, subcontractorCompany, target }) => ({
+        key,
+        kind,
+        titleEn,
+        // The main contractor submits for its subcontractor, itself on record only.
+        subcontractorCompany: subcontractorCompany === 'mep-palmcool' ? null : subcontractorCompany,
+        target,
+      }),
+    );
+
+    expect(fromCode).toEqual(expected);
+  });
+
+  it('stand where the seed file puts them, and a second run adds nothing', async () => {
+    await seed();
+    const first = await stored();
+    await seed();
+
+    expect(await stored()).toEqual(first);
+    expect(
+      first.map(({ title_en, state, code, open_step }) => [title_en, state, code, open_step]),
+    ).toEqual(
+      DEMO_SUBMITTALS.map(({ titleEn, target }) => [titleEn, ...(STANDS[target] ?? [])]).sort(
+        (a, b) => String(a[0]).localeCompare(String(b[0])),
+      ),
+    );
+    const { rows } = await fixture.postgres.adminPool.query<{ versions: number }>(
+      `select count(*)::int as versions from workflow_template_version`,
+    );
+    expect(rows[0]?.versions).toBe(1);
+  });
+});
