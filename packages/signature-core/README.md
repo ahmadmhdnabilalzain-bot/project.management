@@ -68,7 +68,8 @@ Verdicts rank `invalid`, `revoked`, `superseded`, `indeterminate`, `valid`: the 
 | `invalid`                | At least one `integrity` finding                                            |
 | `indeterminate`          | No integrity finding, but a step did not run (`unavailable` or `skipped`)   |
 
-Finding codes are in `FINDING_CODES`. `ATTACHMENTS_ADDED_AFTER` is `informational` and never makes a
+Finding codes are in `FINDING_CODES`. A private value given as `withheld` (erased, or another
+company's) is reported and does not lower the verdict. `ATTACHMENTS_ADDED_AFTER` is `informational` and never makes a
 signature invalid. `skippedSteps` lists steps the caller could not run (an offline bundle skips the
 column HMACs, the audit anchor, the stored snapshot, the attachments and the rendition), and the
 informational `STEP_NOT_CHECKED` finding names every step that did not run, marked `skipped` or
