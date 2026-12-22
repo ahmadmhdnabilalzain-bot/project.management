@@ -336,6 +336,46 @@ describe('PRV: a work item is private to its owner organisation', () => {
     },
   );
 
+  it('lets a suspended party read a CON instance and not change it, unless a system job writes', async () => {
+    // The seeded instances are decided and so immutable: this one stays open.
+    const recordId = randomUUID();
+    harness.module.register(recordId, { recordClass: 'con', contractId: IDS.contract });
+    const { state } = await inScope(harness, actor.author, (tx) =>
+      harness.engine.submit(tx, {
+        actor: actor.author,
+        record: { type: 'submittal', id: recordId },
+        templateKey: TEMPLATE,
+        factsPublic: {},
+      }),
+    );
+    const touch = (systemWriter?: string): Promise<number> =>
+      harness.database.withScope(scopeFor(actor.reviewer), async (tx) => {
+        if (systemWriter !== undefined) {
+          await tx.execute(sql`select set_config('app.system_writer', ${systemWriter}, true)`);
+        }
+        const rows = await tx.execute(
+          sql`update con_workflow_instance set row_version = row_version where id = ${state.id} returning 1`,
+        );
+        return rows.rows.length;
+      });
+    const setStatus = (status: string): Promise<unknown> =>
+      postgres.adminPool.query(`update participants set status = $1 where id = $2`, [
+        status,
+        IDS.participantConsultant,
+      ]);
+    await expect(touch()).resolves.toBe(1);
+    await setStatus('suspended');
+    try {
+      expect(await instanceIdsSeenBy(actor.reviewer)).toContain(instance.con);
+      // Still reads the open one, but may not write it.
+      await expect(touch()).rejects.toMatchObject({ cause: { code: '42501' } });
+      await expect(touch('workflow_timer')).resolves.toBe(1);
+      await expect(touch('anything_else')).rejects.toMatchObject({ cause: { code: '42501' } });
+    } finally {
+      await setStatus('active');
+    }
+  });
+
   it('keeps the CON work item to a contract party that owns it', async () => {
     const own = await harness.database.withScope(scopeFor(actor.reviewer), (tx) =>
       tx.execute<{ n: string }>(sql`select count(*) as n from con_work_item`),

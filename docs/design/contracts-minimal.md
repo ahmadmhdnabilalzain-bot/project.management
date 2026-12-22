@@ -312,6 +312,8 @@ section is current.
   of `MONEY_SIDE_ROLES`, one migration and one test.
 - **Removed parties.** A membership row outlives the participation. The CON policies, those of the
   workflow tables included, also require the participant to be `active` or `suspended` with a login.
+  Writing a contract-restricted workflow row needs `active` (`con_caller_may_write()`); a system job
+  marked in `app.system_writer` still writes, so that a deemed outcome falls due.
 - **Headers.** Every participant of the project reads a header; only its `active` employer edits it.
 - **Sub-subcontracts** are refused (`CONTRACT_SUB_SUBCONTRACT_UNSUPPORTED`): a subcontractor has no
   login (L-061), so nobody could maintain one.

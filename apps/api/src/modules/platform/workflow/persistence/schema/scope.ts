@@ -75,5 +75,6 @@ export const conClassPolicy = (table: Parameters<typeof memberOfContract>[0]) =>
     for: 'all',
     to: pmApp,
     using: memberOfContract(table),
-    withCheck: memberOfContract(table),
+    // A suspended party reads and takes no new action; a system job still writes for it.
+    withCheck: sql`${memberOfContract(table)} and (select public.con_caller_may_write())`,
   });
