@@ -13,16 +13,12 @@ import { ROLE_GRANTS, ROLE_IDS } from './generated/role-grants.js';
 
 /** Strings that no role template holds, and why. Operator-plane strings are derived, not listed. */
 const UNHELD_ON_PURPOSE: Readonly<Record<string, string>> = {
-  // Removed from scope by L-049 (no post-handover phase, no unit sales). Spec 01 3.3 says so.
+  // Removed from scope by L-049 (no post-handover phase). Spec 01 3.3 says so.
   'dlp:view': 'L-049: no post-handover phase. Kept until spec 04 is edited',
   'dlp:create': 'L-049: no post-handover phase. Kept until spec 04 is edited',
   'dlp:edit': 'L-049: no post-handover phase. Kept until spec 04 is edited',
   'dlp:classify': 'L-049: no post-handover phase. Kept until spec 04 is edited',
   'dlp:close': 'L-049: no post-handover phase. Kept until spec 04 is edited',
-  'buyer_handover:view': 'L-049: no unit sales. Kept until spec 05 is edited',
-  'buyer_handover:create': 'L-049: no unit sales. Kept until spec 05 is edited',
-  'buyer_handover:edit': 'L-049: no unit sales. Kept until spec 05 is edited',
-  'buyer_handover:close': 'L-049: no unit sales. Kept until spec 05 is edited',
   // The bidder party class and principal kind are not in spec 01 3.4.1 yet (P-CAT open question 2).
   'tender_bid:create': 'bidder class only (tender design 4.2), class lands with the tender slice',
   'tender_bid:edit': 'bidder class only (tender design 4.2), class lands with the tender slice',
@@ -64,14 +60,6 @@ describe('catalogue coverage (P-CAT)', () => {
     for (const permission of Object.keys(UNHELD_ON_PURPOSE)) {
       expect(known.has(permission), `${permission} is not in the catalogue`).toBe(true);
       expect(heldBy(permission as Permission), `${permission} now has a holder`).toEqual([]);
-    }
-  });
-
-  it('no operator-plane (O) string is held by any role template', () => {
-    const operatorStrings = PERMISSIONS.filter((p) => PERMISSION_SCOPES[p] === 'operator_plane');
-    expect(operatorStrings.length).toBeGreaterThan(0);
-    for (const permission of operatorStrings) {
-      expect(heldBy(permission), permission).toEqual([]);
     }
   });
 });

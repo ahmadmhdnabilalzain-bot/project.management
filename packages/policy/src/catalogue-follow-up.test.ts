@@ -1,0 +1,95 @@
+import { describe, expect, it } from 'vitest';
+import { exceedsPartyCeiling } from './decision-rules.js';
+import { principal } from './fixtures.js';
+import { PARTY_CEILINGS, PERMISSIONS, type Permission } from './generated/catalogue.js';
+import { ROLE_GRANTS, ROLE_IDS } from './generated/role-grants.js';
+import type { RoleDefinition } from './types.js';
+
+const holdersOf = (permission: string) =>
+  ROLE_IDS.filter((id) => (ROLE_GRANTS[id].permissions as readonly string[]).includes(permission));
+
+describe('removed from the catalogue (L-055, L-057, L-059)', () => {
+  it.each([
+    /^(person_document|person_certificate|company_document):verify$/,
+    /^operator_(tenant|invitation):/,
+    /^operator_access:(request|approve|review)$/,
+    /^(sales_contract|buyer_instalment|buyer_handover):/,
+    /escrow/,
+  ])('has no permission matching %s', (pattern) => {
+    expect(PERMISSIONS.filter((permission) => pattern.test(permission))).toEqual([]);
+  });
+
+  it('has no sales manager role', () => {
+    expect(ROLE_IDS).not.toContain('sales_manager');
+  });
+});
+
+// CAT-CON-1: the register has no amount; the value is a separate right.
+describe('contract register and contract value', () => {
+  const VALUE = 'contract:view_value' as Permission;
+
+  it('keeps the value with the commercial roles of the employer and the contractor', () => {
+    expect([...holdersOf(VALUE)].sort()).toEqual([
+      'commercial_manager',
+      'developer_finance',
+      'project_director',
+      'project_manager',
+      'quantity_surveyor',
+    ]);
+  });
+
+  it('is in no consultant ceiling', () => {
+    expect(PARTY_CEILINGS.consultant).not.toContain(VALUE);
+    expect(PARTY_CEILINGS.consultant).toContain('contract:view');
+  });
+});
+
+// The main contractor also acts for record-only subcontractors, so the queue must not wait on two
+// named people.
+describe('who clears the attendance review queue', () => {
+  it('adds the contractor project manager, limited to the own organisation', () => {
+    expect([...holdersOf('attendance_review:decide')].sort()).toEqual([
+      'project_manager',
+      'security_supervisor',
+      'timekeeper_hr',
+    ]);
+    expect(ROLE_GRANTS.project_manager.conditions['attendance_review:decide']).toContain('A2');
+    expect(ROLE_GRANTS.project_manager.conditions['attendance_review:view']).toContain('A2');
+  });
+
+  it('is in no consultant or developer ceiling', () => {
+    for (const party of ['consultant', 'developer'] as const) {
+      expect(PARTY_CEILINGS[party]).not.toContain('attendance_review:decide');
+    }
+  });
+
+  it.each(holdersOf('attendance_review:decide'))('%s is a contractor role only', (id) => {
+    expect(ROLE_GRANTS[id].parties).toEqual(['contractor']);
+  });
+});
+
+describe('a host-tenant role that is not built in keeps the party ceiling', () => {
+  const custom = (id: string): RoleDefinition => ({
+    id,
+    name: 'Custom',
+    parties: ['host_tenant'],
+    abac: [],
+    permissions: ['submittal:approve', 'submittal:create'],
+    conditions: {},
+  });
+  const host = principal([], 'consultant', { hostTenant: true });
+
+  it.each(['custom_approver', 'tenant_admin'])('bounds a custom role with id %s', (id) => {
+    expect(exceedsPartyCeiling(host, custom(id), 'submittal:approve')).toBe(false);
+    expect(exceedsPartyCeiling(host, custom(id), 'submittal:create')).toBe(true);
+  });
+
+  it('leaves the built-in host roles as they are', () => {
+    expect(exceedsPartyCeiling(host, ROLE_GRANTS.tenant_admin, 'project:view')).toBe(false);
+    expect(
+      ROLE_GRANTS.tenant_admin.permissions.filter((permission) =>
+        exceedsPartyCeiling(host, ROLE_GRANTS.tenant_admin, permission),
+      ),
+    ).toEqual([]);
+  });
+});

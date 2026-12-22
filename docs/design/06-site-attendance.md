@@ -311,7 +311,9 @@ A registered job role `pm_attendance_pull` runs a job per active `vendor_pull` d
 
 ## 6. The review queue
 
-The queue is `attendance_review_queue_view`: events whose effective state is `unverified`, grouped by reason, oldest first, with the `verification_hint`. A reviewer holds `attendance_review:decide` (R-52).
+The queue is `attendance_review_queue_view`: events whose effective state is `unverified`, grouped by reason, oldest first, with the `verification_hint`. A reviewer holds `attendance_review:decide` (R-52). That is the timekeeper, the security supervisor and the contractor's project manager, each for the own organisation. No consultant or developer role may hold it.
+
+- Nobody decides on an event of their own: the decide operation refuses when the event's worker is the reviewer. The catalogue cannot express this, so the review slice enforces it and tests it.
 
 - A decision on `LATE_FROM_REVOKED_DEVICE` needs a security supervisor who is not the device's enroller.
 - A bulk decision is allowed only for `LIST_STALE` events whose hint is `would_pass` (R-52).

@@ -68,6 +68,17 @@ export function scopeApplies(assignment: RoleAssignment, resource: ResourceConte
 }
 
 /**
+ * The built-in host-tenant templates are not party roles, so no ceiling applies to them (spec 01
+ * 3.4.1). Identity, not id or parties: a custom role keeps the ceiling of the host's party class.
+ */
+function isBuiltInHostRole(role: RoleDefinition): boolean {
+  return (
+    role.parties.every((party) => party === 'host_tenant') &&
+    Object.values<RoleDefinition>(ROLE_GRANTS).includes(role)
+  );
+}
+
+/**
  * Spec 01 3.4.1: a party can never receive an action outside its template, whatever a
  * role grants. Applies to the four party types and only to resources with a 3.4.1 row.
  */
@@ -76,10 +87,7 @@ export function exceedsPartyCeiling(
   role: RoleDefinition,
   permission: Permission,
 ): boolean {
-  // Host-tenant roles are not party roles: no ceiling applies to them (spec 01 3.4.1).
-  if (principal.hostTenant === true && role.parties.every((party) => party === 'host_tenant')) {
-    return false;
-  }
+  if (principal.hostTenant === true && isBuiltInHostRole(role)) return false;
   if (!PARTY_CEILING_RESOURCES.includes(split(permission).resource)) return false;
   // The ceiling is that of the principal's party class. Classes are data, never listed here.
   const ceilings: Readonly<Record<string, readonly string[]>> = PARTY_CEILINGS;
