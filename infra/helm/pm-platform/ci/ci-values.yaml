@@ -8,6 +8,9 @@ image:
     repository: registry.example.test/pm/web
     tag: ci
 
+config:
+  clientName: ci-client
+
 database:
   app:
     secretRef:

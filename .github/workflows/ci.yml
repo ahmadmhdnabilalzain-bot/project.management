@@ -472,6 +472,7 @@ jobs:
           load: true
         env:
           GHA_CACHE: ${{ github.event_name == 'push' && 'write' || 'read' }}
+          APP_COMMIT: ${{ github.sha }}
       - name: Start the images and check them
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: python3 scripts/ci/smoke_images.py

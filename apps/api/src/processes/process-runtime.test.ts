@@ -70,10 +70,12 @@ describe('stopping for a reason no signal carries', () => {
   });
 });
 
+const installation = { version: 'v1.4.2', client: 'acme-build', commit: 'abcdef1' };
+
 describe('the process logger', () => {
   it('scrubs a message string and a message taken from an error', () => {
     const lines: string[] = [];
-    const logger = createProcessLogger({ logLevel: 'info', version: 'test' }, 'worker', {
+    const logger = createProcessLogger({ logLevel: 'info', ...installation }, 'worker', {
       write: (line: string) => {
         lines.push(line);
       },
@@ -94,7 +96,7 @@ describe('an error nobody handled', () => {
   ])('%s is logged as one redacted JSON line and ends the process with 1', (event, code) => {
     const lines: string[] = [];
     const write = vi.spyOn(process.stdout, 'write');
-    const logger = createProcessLogger({ logLevel: 'info', version: 'test' }, 'relay', {
+    const logger = createProcessLogger({ logLevel: 'info', ...installation }, 'relay', {
       write: (line: string) => {
         lines.push(line);
       },
@@ -108,6 +110,8 @@ describe('an error nobody handled', () => {
     expect(lines).toHaveLength(1);
     expect(JSON.parse(lines[0] ?? '{}')).toMatchObject({
       level: 'fatal',
+      service: 'relay',
+      ...installation,
       code,
     });
     expect(lines[0]).not.toContain('hunter2');
@@ -119,7 +123,7 @@ describe('an error nobody handled', () => {
 describe('the process logger and values that are not plain strings', () => {
   const capture = () => {
     const lines: string[] = [];
-    const logger = createProcessLogger({ logLevel: 'info', version: 'test' }, 'relay', {
+    const logger = createProcessLogger({ logLevel: 'info', ...installation }, 'relay', {
       write: (line: string) => {
         lines.push(line);
       },

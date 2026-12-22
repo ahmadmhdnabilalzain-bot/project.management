@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { TEST_INSTALLATION } from '../../test/support/installation-identity.js';
 import { authTestEnvironment } from './auth-test-environment.js';
 import { ConfigValidationError, loadConfig } from './load-config.js';
 
@@ -12,6 +13,7 @@ const production = {
   ...TOKEN_FILES,
   NODE_ENV: 'production',
   DEPLOYMENT_PROFILE: 'production',
+  ...TEST_INSTALLATION,
   TELEMETRY_MODE: 'off',
   DATABASE_URL: 'postgres://pm_app:a-real-password@db.internal:5432/pm',
   S3_REGION: 'me-central-1',

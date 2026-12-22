@@ -29,13 +29,13 @@ export function watchAppInstallation(
     return;
   }
   const nest = app.get(Logger);
-  // nestjs-pino files a second argument under `context`, so the text travels as `msg`.
+  // nestjs-pino files a second argument under `context`, so the text travels as `message`.
   const logger: InstallationLogger = {
-    error: (details, msg) => {
-      nest.error({ ...details, msg });
+    error: (details, message) => {
+      nest.error({ ...details, message });
     },
-    fatal: (details, msg) => {
-      nest.fatal({ ...details, msg });
+    fatal: (details, message) => {
+      nest.fatal({ ...details, message });
     },
   };
   const database = app.get(Database);
