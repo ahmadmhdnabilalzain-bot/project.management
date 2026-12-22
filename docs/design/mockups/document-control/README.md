@@ -11,4 +11,4 @@ Static pages for `docs/design/document-control-web.md`. All names and data are i
 
 Add `?lang=ar` for Arabic and `?theme=dark` for the dark theme. Fonts load from `apps/web/node_modules` after `pnpm install`; without it the system fonts are used. `shots/` holds screenshots at 1440 and 390 px.
 
-The pages are generated: edit `gen.py` (screens) or `sheet.py` (the drawing), then run `python3 gen.py` in this folder (Python 3.12 or newer) and `pnpm format`. Do not edit the HTML by hand.
+All demo figures are in `data.py`. The pages are generated: edit it, `gen.py` (screens) or `sheet.py` (the drawing), run `python3 gen.py && python3 check.py` in this folder (Python 3.12 or newer) and `pnpm format`. Do not edit the HTML by hand.

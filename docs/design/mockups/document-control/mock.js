@@ -68,3 +68,6 @@ if (state === 'stamp') {
   for (const el of all('.top, .shell')) el.inert = true;
   document.querySelector('.dialog .primary').focus();
 }
+
+// After the decision nothing is editable, so no comment is shown as being worked on.
+if (state === 'stamped') for (const el of all('.comment')) el.classList.remove('active');

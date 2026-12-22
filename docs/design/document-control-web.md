@@ -96,6 +96,23 @@ Landing list: contractor and consultant open on *With us*, sorted by due date; c
 - **Phone (390 px), for site use.** Registers become a list: number, current revision badge, title, held by. Search first, filters in a sheet. The sheet fills the first screen, opened on the marked area; the decision is a fixed bar at the bottom; revisions and details follow below. The stamp dialog opens zoomed on the stamp. A reviewer can read, comment on a page or pin, and decide; freehand markup and the transmittal builder are offered from 768 px up. Touch targets 44 px.
 - **Keyboard.** Every action is reachable by Tab with the one focus ring. In a focused table: arrows move, Enter opens. In a focused viewer: plus, minus, 0 (fit), Page Up and Down, arrows pan, Esc leaves. A comment or pin can be placed and moved without a mouse. No single-key shortcut works outside its focused region. The toolbar is one Tab stop with arrow keys inside it, and an open dialog holds the focus.
 
+**Dates and days.** A date shows day, month name and year (`8 Dec 2026`, `8 ديسمبر 2026`), with Latin digits, through the app's formatter. Its `en-AE` medium style already does this; its `ar-AE` medium style prints `8‏/12‏/2026`, which a site with many nationalities can misread, so M02-11b changes the formatter to the long month name for Arabic. Step allowances follow design 02: the consultant, client and RFI-free review steps count **calendar days** (14 for shop drawings and materials, 7 for method statements and RAMS), and the contractor's check counts **working days**. *Days used* is today minus the day the step opened; *days left* is the due date minus today. The mock-ups take every figure from `mockups/document-control/data.py`, and `check.py` fails when a page disagrees with it.
+
+**Arabic terms, for a native reader to check.** `GLOSSARY.md` has no Arabic. These are proposals.
+
+| English | Arabic |
+| --- | --- |
+| Submittals / one submittal | التقديمات / التقديم |
+| Drawing register | سجل المخططات |
+| Shop drawing | مخطط تنفيذي |
+| Method statement | أسلوب تنفيذ |
+| Transmittal | خطاب الإرسال |
+| RFI | طلب معلومات |
+| Revision | المراجعة |
+| Review code | رمز المراجعة |
+| Approved with comments | معتمد مع ملاحظات |
+| Superseded | ملغاة |
+
 ## 6. Components
 
 Existing, used as they are: `AppShell`, `PageHeader`, `Button`, `IconButton`, `Badge`, `Dialog`, `Select`, `TextField`, `EmptyState`, `ErrorState`, `Skeleton`, `Card`, `Heading`.

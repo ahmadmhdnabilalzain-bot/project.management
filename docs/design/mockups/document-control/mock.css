@@ -373,7 +373,7 @@ main {
   align-items: start;
 }
 .register.with-preview {
-  grid-template-columns: minmax(0, 1fr) 300px;
+  grid-template-columns: minmax(0, 1fr) 260px;
 }
 .with-preview th,
 .with-preview td {
@@ -495,36 +495,30 @@ li[hidden] {
   border: 2px solid var(--border);
   background: var(--surface);
 }
-.steps li:not(:last-child)::after {
-  content: '';
-  position: absolute;
-  inset-inline-start: 26px;
-  inset-inline-end: -6px;
-  top: 8px;
-  height: 2px;
-  background: var(--line2);
-}
 .steps li.done::before {
   background: var(--accent);
   border-color: var(--accent);
-}
-.steps li.done::after {
-  background: var(--accent);
 }
 .steps li[aria-current]::before {
   border-color: var(--accent);
   box-shadow: 0 0 0 4px var(--soft);
   background: var(--accent);
 }
+/* The connector starts after the label, so nothing runs between a dot and its name. */
 .steps strong {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-weight: 500;
-  position: relative;
-  z-index: 1;
-  background: var(--canvas);
-  width: fit-content;
-  max-width: 100%;
-  padding-inline-end: 8px;
+}
+.steps li:not(:last-child) strong::after {
+  content: '';
+  flex: 1;
+  height: 2px;
+  background: var(--line2);
+}
+.steps li.done strong::after {
+  background: var(--accent);
 }
 .steps li[aria-current] strong {
   color: var(--accent-text);
@@ -1019,4 +1013,54 @@ input[type='checkbox'] {
 /* Must win over every display rule above, including inline `display: contents`. */
 [hidden] {
   display: none !important;
+}
+
+.group.decided {
+  color: var(--ok);
+  background: var(--okt);
+  border-color: var(--okl);
+  font-weight: 500;
+  min-height: 40px;
+}
+td .date {
+  white-space: nowrap;
+}
+@media (max-width: 767px) {
+  .steps strong::after {
+    display: none;
+  }
+  /* After the decision the bar holds the result, and the notice sits above it. */
+  .done-box {
+    position: fixed;
+    bottom: 0;
+    inset-inline: 0;
+    background: var(--surface);
+    box-shadow: 0 -4px 16px rgb(0 0 0 / 0.15);
+    z-index: 6;
+  }
+  .toast {
+    top: auto;
+    bottom: 170px;
+    inset-inline: 10px;
+  }
+}
+
+/* Fourteen rows with full dates have to fit beside the preview, in Arabic too. */
+.with-preview th,
+.with-preview td {
+  padding-inline: 5px;
+}
+.with-preview td:nth-child(2) {
+  min-width: 0;
+}
+@media (max-width: 1599px) {
+  .with-preview table {
+    font-size: 12px;
+  }
+}
+
+/* The sheet reads left to right in both languages, so its layer list stays on the same corner. */
+.layers {
+  left: 10px;
+  right: auto;
 }

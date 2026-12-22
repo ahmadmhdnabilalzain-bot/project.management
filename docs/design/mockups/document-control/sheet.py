@@ -1,4 +1,6 @@
 """The synthetic shop drawing: toilet core, level 5. Sheet units are SVG user units (1200 x 848)."""
+import data
+
 INK, THIN, FAINT, MARK = '#1d232b', '#4a525c', '#aab1ba', '#1f5fa8'
 
 def line(x1, y1, x2, y2, w=1, c=THIN, dash=''):
@@ -27,21 +29,23 @@ def basin(x, y):  # counter against the wall at the bottom
 def level(x, y, s):
     return f'<circle cx="{x}" cy="{y}" r="6" fill="none" stroke="{INK}"/>' + line(x-9, y, x+9, y, .8, INK) + line(x, y-9, x, y+9, .8, INK) + text(x+13, y+4, s, 10, 'start')
 
-def dim(x1, x2, y, labels_at):
-    out = [line(x1-8, y, x2+8, y, .7)]
-    for x in labels_at[0]:
-        out += [line(x, y-10, x, y+10, .6), line(x-4, y+4, x+4, y-4, 1.4, INK)]
-    for a, b, s in zip(labels_at[0], labels_at[0][1:], labels_at[1]):
-        out.append(text((a+b)/2, y-4, s, 10))
-    return ''.join(out)
+def tick(x, y):
+    return line(x-4, y+4, x+4, y-4, 1.4, INK)
 
-def vdim(x, ys, labels):
-    out = [line(x, ys[0]-8, x, ys[-1]+8, .7)]
-    for y in ys:
-        out += [line(x-10, y, x+10, y, .6), line(x-4, y+4, x+4, y-4, 1.4, INK)]
-    for a, b, s in zip(ys, ys[1:], labels):
-        cy = (a+b)/2
-        out.append(text(x-4, cy, s, 10, extra=f'transform="rotate(-90 {x-4} {cy})"'))
+def chain(start, sizes, at, key, vertical=False):
+    """A dimension chain drawn from millimetres; a narrow end segment carries its figure outside."""
+    pos = [start]
+    for mm in sizes:
+        pos.append(pos[-1] + mm / data.MM_PER_UNIT)
+    a, z = pos[0] - 8, pos[-1] + 8
+    out = [line(at, a, at, z, .7) if vertical else line(a, at, z, at, .7)]
+    for p in pos:
+        out += [line(at-8, p, at+8, p, .6), tick(at, p)] if vertical else [line(p, at-8, p, at+8, .6), tick(p, at)]
+    for i, (p, q, mm) in enumerate(zip(pos, pos[1:], sizes)):
+        narrow = q - p < 30 and len(sizes) > 1
+        c = (p + q) / 2 if not narrow else (p - 24 if i == 0 else q + 24)
+        extra = f'data-dim="{key}"' + (f' transform="rotate(-90 {at-5} {c})"' if vertical else '')
+        out.append(text(at-5, c, mm, 10, extra=extra) if vertical else text(c, at-5, mm, 10, extra=extra))
     return ''.join(out)
 
 def bubble(cx, cy, s):
@@ -70,7 +74,7 @@ def title_block(number, name, subtitle, revisions, status):
         out.append(text(x+10, 68+i*16, s, 9.5, 'start'))
     out.append(line(x, 372, x+224, 372, .8, INK)); out.append(text(x+10, 388, 'REVISIONS', 9, 'start', 500))
     for i, (r, d, s) in enumerate(revisions):
-        yy = 408+i*17; out.extend([text(x+10, yy, r, 9.5, 'start', 500), text(x+38, yy, d, 9.5, 'start'), text(x+98, yy, s, 9.5, 'start')])
+        yy = 408+i*17; out.extend([text(x+10, yy, r, 9.5, 'start', 500), text(x+32, yy, d, 9, 'start'), text(x+98, yy, s, 9, 'start')])
     row(524, 'PROJECT', 'Marina Tower (demo)')
     row(566, 'CONTRACTOR', 'Al Noor Contracting (demo)', 11.5)
     row(608, 'CONSULTANT', 'Atlas Consultants (demo)', 11.5)
@@ -78,60 +82,55 @@ def title_block(number, name, subtitle, revisions, status):
     row(712, 'DRAWING NUMBER', number, 20)
     out.extend([line(x, 754, x+224, 754, .8, INK), line(x+74, 754, x+74, 796, .8, INK), line(x+148, 754, x+148, 796, .8, INK)])
     for i, (k, v) in enumerate([('REVISION', revisions[0][0]), ('SCALE', '1:50'), ('DATE', revisions[0][1])]):
-        out.extend([text(x+8+i*74, 769, k, 8.5, 'start', c=THIN), text(x+8+i*74, 788, v, 13, 'start', 500)])
+        out.extend([text(x+8+i*74, 769, k, 8.5, 'start', c=THIN), text(x+8+i*74, 788, v, 11 if k == 'DATE' else 13, 'start', 500)])
     out.extend([line(x, 796, x+224, 796, .8, INK), text(x+112, 814, status, 10.5, weight=500)])
     return ''.join(out)
 
 def plan():
     o = [f'<rect x="24" y="24" width="1152" height="800" fill="none" stroke="{INK}" stroke-width="1.6"/>']
-    for gx, s in [(150, '3'), (450, '4'), (810, '5')]:
-        o += [line(gx, 78, gx, 690, .6, FAINT, '14 4 3 4'), bubble(gx, 64, s)]
-    for gy, s in [(170, 'C'), (600, 'B')]:
-        o += [line(86, gy, 900, gy, .6, FAINT, '14 4 3 4'), bubble(72, gy, s)]
-    # Floor finish: 600 x 600 tiles in wet rooms.
-    o += [f'<rect x="162" y="182" width="490" height="228" fill="url(#tile)"/>', f'<rect x="162" y="482" width="636" height="106" fill="url(#tile)"/>']
-    # External and core walls, 200 thick.
-    o += [wall(144, 164, 672, 18), wall(144, 588, 672, 18), wall(144, 182, 18, 406), wall(798, 182, 18, 406)]
-    # Partitions, 100 thick, with door openings left in the corridor wall.
-    o += [wall(321, 182, 10, 228), wall(490, 182, 10, 228), wall(652, 182, 10, 228)]
-    for a, b in [(162, 266), (314, 436), (484, 542), (600, 798)]:
-        o.append(wall(a, 410, b-a, 10))
-    o += [wall(162, 472, 84, 10), wall(296, 472, 502, 10)]
-    # Services riser with access door D05, which swings into the accessible WC door zone.
-    o += [wall(662, 300, 136, 10), f'<path d="M668 188L792 294M792 188L668 294" stroke="{FAINT}"/>']
-    for px, r in [(694, 16), (734, 12), (768, 9)]:
-        o.append(f'<circle cx="{px}" cy="212" r="{r}" fill="#fff" stroke="{THIN}"/>')
-    o += [text(730, 270, 'SERVICES RISER', 11, weight=500), text(730, 286, 'R-02', 10)]
-    # Cubicles and fixtures.
-    for x in (202, 281): o += [wc(x, 184)]
-    for x in (371, 450): o += [wc(x, 184)]
-    o += [line(242, 182, 242, 290, 2, INK), line(410, 182, 410, 290, 2, INK)]
-    for a, b in [(162, 182), (220, 262), (300, 321), (331, 350), (390, 430), (468, 490)]:
+    # Outer faces 144..816 by 164..604: 8400 x 5500 mm. Grids run on wall centre lines.
+    for gx, s in [(152, '3'), (488, '4'), (808, '5')]:
+        o += [line(gx, 78, gx, 90, .6, FAINT), line(gx, 134, gx, 164, .6, FAINT), line(gx, 604, gx, 660, .6, FAINT), bubble(gx, 64, s)]
+    for gy, s in [(172, 'C'), (596, 'B')]:
+        o += [line(86, gy, 144, gy, .6, FAINT), line(816, gy, 924, gy, .6, FAINT), bubble(72, gy, s)]
+    o += ['<rect x="160" y="180" width="492" height="208" fill="url(#tile)"/>', '<rect x="160" y="492" width="640" height="96" fill="url(#tile)"/>']
+    o += [wall(144, 164, 672, 16), wall(144, 588, 672, 16), wall(144, 180, 16, 408), wall(800, 180, 16, 408)]
+    o += [wall(316, 180, 8, 208), wall(484, 180, 8, 208), wall(652, 180, 8, 120), wall(652, 356, 8, 32)]
+    for a, b in [(160, 262), (310, 430), (478, 500), (572, 800)]:
+        o.append(wall(a, 388, b-a, 8))
+    o += [wall(160, 484, 86, 8), wall(296, 484, 504, 8)]
+    for px, r in [(692, 16), (732, 12), (768, 9)]:
+        o.append(f'<circle cx="{px}" cy="214" r="{r}" fill="#fff" stroke="{THIN}"/>')
+    o += [text(730, 270, 'SERVICES RISER', 11, weight=500), text(730, 285, 'R-02', 10)]
+    for x in (199, 277, 364, 444): o.append(wc(x, 182))
+    o += [line(238, 180, 238, 290, 2, INK), line(404, 180, 404, 290, 2, INK)]
+    for a, b in [(160, 180), (218, 258), (296, 316), (324, 345), (383, 425), (463, 484)]:
         o.append(line(a, 290, b, 290, 2, INK))
-    for hx, n in [(182, 'D11'), (262, 'D12')]: o.append(door(hx, 290, 38, (hx, 328), (hx+38, 290), n, hx+24, 312))
-    for hx, n in [(350, 'D13'), (430, 'D14')]: o.append(door(hx, 290, 38, (hx, 328), (hx+38, 290), n, hx+24, 312))
-    for x in (188, 236, 356, 404): o.append(basin(x, 392))
-    o += [line(170, 374, 276, 374, 1), line(340, 374, 450, 374, 1)]
-    o += [wc(540, 184), f'<path d="M508 200v70M572 200v44h-8" stroke="{INK}" stroke-width="3" fill="none"/>', basin(624, 196),
-          f'<circle cx="575" cy="340" r="52" fill="none" stroke="{THIN}" stroke-dasharray="4 4"/>', text(575, 344, '⌀1500', 10)]
-    o += [door(266, 410, 48, (266, 362), (314, 410), 'D01', 290, 438), door(436, 410, 48, (436, 362), (484, 410), 'D02', 460, 438),
-          door(542, 420, 58, (542, 478), (600, 420), 'D03', 516, 446)]
-    o += [door(662, 312, 70, (592, 312), (662, 382), 'D05', 628, 350)]
-    o += [door(246, 472, 50, (246, 522), (296, 472), 'D00', 320, 500)]
-    for x, y, a, b in [(240, 356, 'MALE WC', '5.01'), (408, 356, 'FEMALE WC', '5.02'), (606, 252, 'ACCESSIBLE WC', '5.03'), (480, 530, 'LOBBY', '5.00')]:
+    for hx, n in [(180, 'D11'), (258, 'D12'), (345, 'D13'), (425, 'D14')]:
+        o.append(door(hx, 290, 38, (hx, 328), (hx+38, 290), n, hx+24, 306))
+    for x in (188, 230, 352, 396): o.append(basin(x, 368))
+    o += [line(170, 352, 254, 352, 1), line(334, 352, 418, 352, 1)]
+    o += [wc(540, 182), f'<path d="M508 198v60M572 198v40h-8" stroke="{INK}" stroke-width="3" fill="none"/>', basin(624, 194),
+          f'<circle cx="556" cy="326" r="60" fill="none" stroke="{THIN}" stroke-dasharray="4 4"/>', text(548, 320, '⌀1500', 10)]
+    o += [door(262, 388, 48, (262, 340), (310, 388), 'D01', 286, 416), door(430, 388, 48, (430, 340), (478, 388), 'D02', 454, 416),
+          door(572, 396, 72, (572, 468), (500, 396), 'D03', 478, 436), door(652, 300, 56, (596, 300), (652, 356), 'D05', 694, 334),
+          door(246, 492, 50, (246, 542), (296, 492), 'D00', 320, 516)]
+    for x, y, a, b in [(226, 328, 'MALE WC', '5.01'), (388, 328, 'FEMALE WC', '5.02'), (608, 250, 'ACCESSIBLE WC', '5.03'), (480, 532, 'LOBBY', '5.00')]:
         o += [text(x, y, a, 10.5, weight=500), text(x, y+13, b, 9.5)]
-    o += [level(360, 562, 'FFL +18.000'), level(512, 282, 'FFL +17.985'), line(600, 420, 542, 420, 1, THIN, '3 3')]
-    o.append(f'<path d="M180 345l24 24m0-10v10h-10" stroke="{THIN}" fill="none"/>' + text(186, 340, '1:80', 9))
-    # Section mark A-A.
-    for x, a in [(112, 'start'), (836, 'end')]:
-        o += [f'<circle cx="{x}" cy="536" r="14" fill="#fff" stroke="{INK}"/>', text(x, 540, 'A', 12, weight=500), f'<path d="M{x-10} 522L{x} 506L{x+10} 522z" fill="{INK}"/>']
-    o += [line(126, 536, 190, 536, 1.6, INK, '18 5 4 5'), line(760, 536, 832, 536, 1.6, INK, '18 5 4 5')]
-    # Dimension chains.
-    o.append(dim(144, 816, 122, ([144, 162, 321, 490, 652, 798, 816], ['200', '3100', '3300', '3200', '2850', '200'])))
-    o.append(dim(150, 810, 640, ([150, 450, 810], ['5880', '7050'])))
-    o.append(dim(144, 816, 672, ([144, 816], ['13150'])))
-    o.append(vdim(880, [164, 300, 410, 472, 606], ['2650', '2150', '1200', '2620']))
-    o += [text(150, 730, 'PLAN: LEVEL 5 TOILET CORE', 15, 'start', 500), text(150, 748, 'Scale 1:50 at A1', 10, 'start'), line(150, 736, 372, 736, 1.6, INK)]
+    o += [level(360, 562, 'FFL +18.000'), level(528, 344, '+17.985')]
+    # Section mark A-A, outside the walls.
+    for x, a, z in [(112, 126, 142), (840, 818, 826)]:
+        o += [f'<circle cx="{x}" cy="540" r="14" fill="#fff" stroke="{INK}"/>', text(x, 544, 'A', 12, weight=500),
+              f'<path d="M{x-10} 526L{x} 510L{x+10} 526z" fill="{INK}"/>', line(a, 540, z, 540, 1.6, INK)]
+    # Dimension chains: wall to wall, grid to grid, overall.
+    half = data.WALL / 2 / data.MM_PER_UNIT
+    o.append(chain(144, data.CHAIN_X, 122, 'cx'))
+    o.append(chain(144 + half, data.GRID_X, 640, 'gx'))
+    o.append(chain(144, [data.OVERALL_X], 674, 'ox'))
+    o.append(chain(164, data.CHAIN_Y, 874, 'cy', vertical=True))
+    o.append(chain(164 + half, data.GRID_Y, 908, 'gy', vertical=True))
+    o.append(chain(164, [data.OVERALL_Y], 942, 'oy', vertical=True))
+    o += [text(150, 730, 'PLAN: LEVEL 5 TOILET CORE', 15, 'start', 500), text(150, 752, 'Scale 1:50 at A1', 10, 'start'), line(150, 737, 372, 737, 1.6, INK)]
     return ''.join(o)
 
 DEFS = ('<defs><pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="#e3e6ea"/><path d="M0 0v5" stroke="#6b737d" stroke-width="1"/></pattern>'
@@ -145,17 +144,17 @@ def stamp(x, y, w=250):
     return (f'<g transform="translate({x} {y}) scale({w/250})"><rect width="250" height="112" rx="4" fill="#fff" stroke="{c}" stroke-width="3"/>'
             + text(12, 22, 'ATLAS CONSULTANTS (DEMO)', 11.5, 'start', 500, c) + line(0, 32, 250, 32, 1, c)
             + text(12, 66, 'B', 34, 'start', 500, c) + text(48, 52, 'APPROVED WITH', 13, 'start', 500, c) + text(48, 68, 'COMMENTS', 13, 'start', 500, c)
-            + line(0, 78, 250, 78, 1, c) + text(12, 93, 'Demo Reviewer · 22.12.2026', 10.5, 'start', 400, c)
+            + line(0, 78, 250, 78, 1, c) + text(12, 93, 'Demo Reviewer · 22 Dec 2026', 10.5, 'start', 400, c)
             + text(12, 106, 'SUB-MT-SHD-0014 · R1', 10.5, 'start', 400, c) + '</g>')
 
 SHOP = ('SHD-AR-014', 'LEVEL 5 TOILET CORE', 'Shop drawing: plan and finishes',
-        [('R1', '18.12.26', 'Comments incorporated'), ('R0', '27.11.26', 'First submission')])
+        [('R1', '07 Dec 2026', 'Comments incorporated'), ('R0', '16 Nov 2026', 'First submission')])
 
 def sheet(label, block=SHOP, markup=False, stamped=False, watermark=False, status='SUBMITTED FOR APPROVAL', pins=('', '')):
     o = [f'<svg class="drawing" viewBox="0 0 1200 848" role="{"img" if not markup else "group"}" aria-label="{label}" direction="ltr" font-family="IBM Plex Sans, sans-serif">', DEFS,
          '<rect width="1200" height="848" fill="#fff"/>', plan(), title_block(*block, status)]
     if markup:
-        o += ['<g class="layer mine">', cloud(580, 296, 104, 100), pin('1', 686, 296, pins[0]), pin('2', 534, 408, pins[1]), '</g>']
+        o += ['<g class="layer mine">', cloud(588, 290, 80, 80), pin('1', 680, 286, pins[0]), pin('2', 536, 392, pins[1]), '</g>']
     if stamped: o.append(stamp(690, 700))
     if watermark: o.append(text(470, 450, 'SUPERSEDED', 120, weight=500, c='#b42318', extra='opacity=".22" transform="rotate(-28 470 420)" letter-spacing="6"'))
     o.append('</svg>')
