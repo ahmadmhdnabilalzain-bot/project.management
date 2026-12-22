@@ -9,8 +9,8 @@ export * from './routes.js';
 // one line here (see README.md, "Adding a module's contracts"). `barrel.test.ts` fails when this
 // list is unsorted, names a folder twice, or misses a folder that has an `index.ts`.
 export * from './auth/index.js';
-export * from './contract/index.js';
 export * from './blockers/index.js';
+export * from './contract/index.js';
 export * from './dashboards/index.js';
 export * from './document-control/index.js';
 export * from './documents/index.js';
