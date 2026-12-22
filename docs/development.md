@@ -139,7 +139,7 @@ A GRT table holds records that only the organisations granted on them may see (A
    ```
 
 2. **Migration.** Generate it with `pnpm --filter @pm/api db:generate`, then add `grtDeclarationSql('submittals', 'submittal')` at the end (it prints `FORCE ROW LEVEL SECURITY` and `SELECT public.grt_declare_table('submittals'::regclass, 'submittal');`) and `GRANT` the table rights to `pm_app` as usual. `grt_declare_table` verifies the table is empty (declare it in the migration that creates it), has the columns, the forced RLS and the three policies, and fails the migration if not. It gives `pm_grant_definer` a column-level `SELECT (id, tenant_id, project_id)` and installs the deferred trigger `grt_originator_required`, which registers the record type and fails a commit when a record has no `originator` grant.
-3. **Registry.** Add the table to `TABLE_CLASSES` as `'GRT'`. The fitness rules then check the declaration, the three policies, and that `grt_record_grant` is not a trivial predicate (`class-restrictive-policy-trivial`).
+3. **Registry.** Add the table to `TABLE_CLASSES` as `'GRT'`. The fitness rules then check the declaration, the policies (scope, class, definer and the three write checks), and that `grt_record_grant` is not a trivial predicate (`class-restrictive-policy-trivial`).
 
 **Creating a record.** Inside `withScope` for the project and the acting organisation, generate the id in application code, `INSERT` the row **without `RETURNING`**, then call `RecordGrantService.grant(tx, actor, { recordType, recordId, orgId, grantRole: 'originator' })` for the creating organisation. The restrictive policy hides a row from its own inserter until the grant exists, and `RETURNING` reads it back through that policy, so it fails with a row-level-security error. Grant the other parties (`addressee`, `reviewer`, `copy`) in the same transaction. A seed loader does the same.
 
@@ -147,9 +147,9 @@ A GRT table holds records that only the organisations granted on them may see (A
 
 **When a party leaves**, its records must first be handed over: see [party hand-over](design/party-hand-over.md).
 
-A grant gives read access only: what the party may do with the record is the policy service's decision.
+A grant gives sight of a record, not the right to act on it: what the party may do with it is the policy service's decision.
 
-**Removing an organisation (not built yet).** ADR-0005 requires that removing an organisation from a project revokes its grants in the same transaction. No participant-removal operation exists yet; its slice adds one definer function that, inside that transaction, deletes the organisation's grants on the project. Where it is a record's only originator, the function first makes a named successor (a participant with a login, normally the main contractor or the host) the originator, and refuses without one (`GR008`). The remover does not hold the originator grant, so `revoke_record_access` cannot do this.
+**Who writes.** The database backs that decision with three restrictive policies on every GRT table (`grt_writer_insert`, `_update`, `_delete`; `grtPolicies` includes them). Only a party that takes part as `active`, with a login, may write; a suspended party reads and does not write. A refused insert or update fails with `42501`; a refused delete matches no row. A job that writes for the system calls `markSystemWriter` inside its transaction, as the workflow timer tick does, so that a deemed outcome still falls due. Only the files listed in `system-writer.architecture.test.ts` may do so.
 
 **GRT satellite tables.** The GRT workflow tables hold rows about another record, so they follow that record's grants and are not declared with `grt_declare_table`. They are listed in `GRT_SATELLITE_TABLES` (`apps/api/test/support/grt-class-fitness.ts`), and the fitness rule checks that each policy ties the caller's grant to the row's `tenant_id`, `record_type` and `record_id`.
 
