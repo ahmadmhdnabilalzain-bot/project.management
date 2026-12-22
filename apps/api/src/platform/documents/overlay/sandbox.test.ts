@@ -1,0 +1,80 @@
+import { deflateSync } from 'node:zlib';
+import { PDFName } from '@cantoo/pdf-lib';
+import { describe, expect, it } from 'vitest';
+import { overlayPdf, seenText, sourcePdf } from '../../../../test/support/overlay-fixtures.js';
+import { createOverlayCompositor } from './sandbox.js';
+
+const MiB = 1024 * 1024;
+const fromSource = {
+  entry: new URL('./compose-child.ts', import.meta.url),
+  execArgv: ['--import', 'tsx'],
+};
+const compositor = createOverlayCompositor({
+  ...fromSource,
+  limits: { timeoutMs: 20_000, maxMemoryBytes: 400 * MiB },
+});
+const fixture = (name: string, timeoutMs = 20_000) =>
+  createOverlayCompositor({
+    entry: new URL(`../../../../test/support/overlay-children/${name}.mjs`, import.meta.url),
+    limits: { timeoutMs, maxMemoryBytes: 400 * MiB },
+  });
+
+const onePage = async () => (await sourcePdf([{ size: [842, 595] }])).save();
+
+/** A few hundred kilobytes that unpack to `bytes` of page drawing. */
+async function bomb(bytes: number): Promise<Uint8Array> {
+  const document = await sourcePdf([{ size: [842, 595] }]);
+  const packed = deflateSync(Buffer.alloc(bytes, ' '), { level: 9 });
+  const stream = document.context.stream(packed, { Filter: PDFName.of('FlateDecode') });
+  document.getPage(0).node.set(PDFName.of('Contents'), document.context.register(stream));
+  return document.save();
+}
+
+describe('the overlay compositor process', () => {
+  it('answers with the page sizes and the flattened file', async () => {
+    const source = await onePage();
+    const frames = await compositor.pageFrames(source);
+    expect(frames).toEqual([{ width: 842, height: 595 }]);
+    const overlay = await overlayPdf(frames, [{ text: 'ANCHOR', across: 0.5, down: 0.5 }]);
+    const out = await compositor.compose({ source, overlay, pageNumbers: [1] });
+    expect((await seenText(out)).map((item) => item.text)).toContain('ANCHOR');
+  });
+
+  it('keeps the refusal code of a file it cannot read', async () => {
+    await expect(compositor.pageFrames(new Uint8Array([1, 2, 3]))).rejects.toMatchObject({
+      code: 'SOURCE_UNREADABLE',
+    });
+  });
+
+  it('stops a file that unpacks far past the memory limit', async () => {
+    const source = await bomb(768 * MiB);
+    expect(source.length).toBeLessThan(2 * MiB);
+    const overlay = await overlayPdf([{ width: 842, height: 595 }], []);
+    await expect(compositor.compose({ source, overlay, pageNumbers: [1] })).rejects.toMatchObject({
+      code: 'MEMORY_LIMIT',
+    });
+  }, 60_000);
+
+  it('stops work that does not finish in time', async () => {
+    const started = Date.now();
+    await expect(fixture('spins', 500).pageFrames(new Uint8Array())).rejects.toMatchObject({
+      code: 'TIME_LIMIT',
+    });
+    expect(Date.now() - started).toBeLessThan(5_000);
+  });
+
+  it('reports a process that dies without an answer', async () => {
+    await expect(fixture('exits').pageFrames(new Uint8Array())).rejects.toMatchObject({
+      code: 'FAILED',
+    });
+  });
+
+  it('stops when the caller gives up', async () => {
+    const caller = new AbortController();
+    const running = fixture('spins').pageFrames(new Uint8Array(), caller.signal);
+    setTimeout(() => {
+      caller.abort(new Error('caller left'));
+    }, 100);
+    await expect(running).rejects.toThrow('caller left');
+  });
+});
