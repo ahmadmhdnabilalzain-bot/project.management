@@ -123,6 +123,9 @@ export class FakeRecordModule implements WorkflowModulePort {
   /** Every step and return hook the engine called, as `<hook>:<step key or outcome>`. */
   readonly hooks: string[] = [];
   failOnStepOpened: Error | null = null;
+  /** Runs inside `onStepOpened`, for a test of what a hook may do. */
+  duringStepOpened: ((tx: TenantTransaction, context: StepHookContext) => Promise<void>) | null =
+    null;
   /** When set, records are confidential and only these users are on the access list. */
   confidentialFor: readonly string[] | null = null;
   /** False lets two commands on one record run side by side, to prove the database backstop. */
@@ -161,12 +164,12 @@ export class FakeRecordModule implements WorkflowModulePort {
     );
   }
 
-  onStepOpened(_tx: TenantTransaction, { step }: StepHookContext): Promise<void> {
+  async onStepOpened(tx: TenantTransaction, context: StepHookContext): Promise<void> {
     if (this.failOnStepOpened !== null) {
-      return Promise.reject(this.failOnStepOpened);
+      throw this.failOnStepOpened;
     }
-    this.hooks.push(`opened:${step.key}`);
-    return Promise.resolve();
+    await this.duringStepOpened?.(tx, context);
+    this.hooks.push(`opened:${context.step.key}`);
   }
 
   onStepDecided(_tx: TenantTransaction, { step }: StepHookContext): Promise<void> {
@@ -188,6 +191,8 @@ export interface Harness {
   readonly templates: TemplateRepository;
   readonly module: FakeRecordModule;
   readonly database: Database;
+  /** What the engine logged about failed hooks. */
+  readonly logged: Record<string, unknown>[];
   /** Mutable test clock. */
   clock: { now: () => Date; at: Date };
   /** Who may act on each step key; a step not listed gets the reviewer. */
@@ -211,6 +216,7 @@ export function createHarness(postgres: WorkflowPostgres, options: HarnessOption
   const candidates = new Map<string, readonly ActorContext[]>();
   const templates = new TemplateRepository();
   const hooks: Pick<Harness, 'beforeResolve'> = { beforeResolve: null };
+  const logged: Record<string, unknown>[] = [];
   const engine = new WorkflowEngineService({
     instances: new InstanceRepository(),
     templates,
@@ -230,10 +236,11 @@ export function createHarness(postgres: WorkflowPostgres, options: HarnessOption
     },
     outbox: new Outbox(),
     audit: new AuditWriter(() => clock.at),
+    logger: { error: (fields) => void logged.push(fields) },
     clock,
     newId: randomUUID,
   });
-  return Object.assign(hooks, { engine, templates, module, database, clock, candidates });
+  return Object.assign(hooks, { engine, templates, module, database, clock, candidates, logged });
 }
 
 /** Rows every test needs: tenants, projects, and the grant and contract membership the class policies read. */

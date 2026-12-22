@@ -1,9 +1,11 @@
+import { DomainError } from '../../../platform/errors/domain-error.js';
 import { describe, expect, it, vi } from 'vitest';
 import { createStub } from '../../../../test/support/create-stub.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { decideStep } from './domain/decide.js';
 import { definition, group, serial, step } from './domain/fixtures.js';
-import type { Transition } from './domain/state.js';
+import type { Transition, WorkflowState } from './domain/state.js';
+import { recallWorkflow } from './domain/recall.js';
 import { makeDeps, start as started, stepOf } from './domain/testing.js';
 import type { StepHookContext, WorkflowModulePort } from './ports.js';
 import { runRecordHooks } from './record-hooks.js';
@@ -56,8 +58,20 @@ const decided = (
     makeDeps(),
   );
 
-const run = (module: WorkflowModulePort, template: typeof chain, transition: Transition) =>
-  runRecordHooks(tx, { module, definition: template, transition });
+const run = (
+  module: WorkflowModulePort,
+  template: typeof chain,
+  transition: Transition,
+  before: WorkflowState | null = null,
+) =>
+  runRecordHooks(tx, {
+    module,
+    definition: template,
+    before,
+    transition,
+    cause: { kind: 'system', scopedOrganisationId: 'org-a' },
+    logger: { error: () => undefined },
+  });
 
 describe('the record hooks', () => {
   it('tells the module what closed before what opened', async () => {
@@ -155,6 +169,125 @@ describe('the record hooks', () => {
       onStepOpened: () => Promise.reject(new Error('the record cannot be shared')),
     });
 
-    await expect(run(module, chain, await started(chain))).rejects.toThrow('cannot be shared');
+    await expect(run(module, chain, await started(chain))).rejects.toMatchObject({
+      code: 'INTERNAL_ERROR',
+      site: { hook: 'onStepOpened' },
+      cause: { message: 'the record cannot be shared' },
+    });
+  });
+});
+
+describe('cancelled and unassignable steps', () => {
+  const anyOf = definition([group('any', step('civil'), step('mep'))]);
+  const startedAny = () => started(anyOf, { candidates: { mep: ['second'] } });
+  const cancelled = (contexts: readonly StepHookContext[]) =>
+    contexts.filter((context) => 'opened' in context);
+
+  it('tells of the sibling a parallel "any" no longer needs', async () => {
+    const { module, calls, contexts } = recorder();
+    const before = await startedAny();
+    const after = await decided(before, anyOf, 'civil');
+
+    await run(module, anyOf, after, before.state);
+
+    expect(calls).toContain('cancelled:mep');
+    expect(cancelled(contexts)).toEqual([expect.objectContaining({ opened: true })]);
+  });
+
+  it('tells of the step a recall cancels', async () => {
+    const { module, calls } = recorder();
+    const before = await started(chain);
+    const after = recallWorkflow(
+      before.state,
+      chain,
+      {
+        userId: before.state.submitterIds[0] ?? '',
+        organisationId: before.state.submitterOrganisationId,
+      },
+      makeDeps(),
+    );
+
+    await run(module, chain, after, before.state);
+
+    expect(calls).toEqual(['cancelled:prepare', 'closed:withdrawn']);
+  });
+
+  it('tells of a step nobody may take, and later that it never opened', async () => {
+    const { module, calls, contexts } = recorder();
+    const before = await started(chain, { candidates: { prepare: [] } });
+
+    await run(module, chain, before);
+    expect(calls).toEqual(['unassignable:prepare']);
+
+    const after = recallWorkflow(
+      before.state,
+      chain,
+      {
+        userId: before.state.submitterIds[0] ?? '',
+        organisationId: before.state.submitterOrganisationId,
+      },
+      makeDeps(),
+    );
+    await run(module, chain, after, before.state);
+
+    expect(cancelled(contexts)).toEqual([expect.objectContaining({ opened: false })]);
+  });
+});
+
+describe('the context of a hook', () => {
+  it('carries the cause, and only the decisions of its own cycle', async () => {
+    const { module, contexts } = recorder();
+    const transition = await decided(await started(chain), chain, 'prepare');
+    const secondCycle = {
+      ...transition,
+      state: {
+        ...transition.state,
+        cycle: 2,
+        decisions: [
+          ...transition.state.decisions,
+          ...transition.state.decisions.map((made) => ({ ...made, cycle: 2, actorId: 'later' })),
+        ],
+      },
+    };
+
+    await run(module, chain, secondCycle);
+
+    expect(contexts[0]?.cause).toEqual({ kind: 'system', scopedOrganisationId: 'org-a' });
+    expect(contexts[0]?.cycle).toBe(2);
+    expect(contexts[0]?.decisions.map((made) => made.actorId)).toEqual(['later']);
+  });
+});
+
+describe('a hook that fails', () => {
+  it('is logged once with identifiers only, and keeps the answer of a refusal', async () => {
+    const refusal = new DomainError('CONFLICT', 409, 'The record is frozen.');
+    const module = createStub<WorkflowModulePort>({
+      onStepOpened: () => Promise.reject(refusal),
+    });
+    const transition = await started(chain);
+    const error = vi.fn();
+
+    await expect(
+      runRecordHooks(tx, {
+        module,
+        definition: chain,
+        before: null,
+        transition,
+        cause: { kind: 'system', scopedOrganisationId: 'org-a' },
+        logger: { error },
+      }),
+    ).rejects.toMatchObject({ code: 'CONFLICT', status: 409, cause: refusal });
+
+    expect(error).toHaveBeenCalledTimes(1);
+    expect(error.mock.calls[0]?.[0]).toEqual({
+      code: 'WORKFLOW_HOOK_FAILED',
+      hook: 'onStepOpened',
+      recordType: transition.state.recordType,
+      recordId: transition.state.recordId,
+      instanceId: transition.state.id,
+      stepId: stepOf(transition.state, 'prepare').id,
+      causeName: 'DomainError',
+      causeCode: 'CONFLICT',
+    });
   });
 });

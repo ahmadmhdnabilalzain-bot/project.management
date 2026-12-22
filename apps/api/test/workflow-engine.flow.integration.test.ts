@@ -58,7 +58,10 @@ describe('the step hooks', () => {
             outcome: 'approved',
           }),
         ),
-      ).rejects.toThrow('cannot be shared');
+      ).rejects.toMatchObject({
+        site: { hook: 'onStepOpened', recordType: 'submittal', instanceId: state.id },
+        cause: { message: 'the record cannot be shared' },
+      });
     } finally {
       harness.module.failOnStepOpened = null;
     }
@@ -273,7 +276,10 @@ describe('submit, decide and close', () => {
             outcome: 'approved',
           }),
         ),
-      ).rejects.toThrow('record module is down');
+      ).rejects.toMatchObject({
+        site: { hook: 'onClosed', instanceId: state.id, stepId: null },
+        cause: { message: 'record module is down' },
+      });
     } finally {
       harness.module.failOnClose = null;
     }
@@ -328,5 +334,76 @@ describe('submit, decide and close', () => {
     );
     expect(again.state.templateVersion).toBe(2);
     expect(again.state.steps.map((s) => s.key)).toEqual(['review', 'approve']);
+  });
+});
+
+describe('a hook and the engine', () => {
+  it('refuses a hook that calls the engine, and rolls the decision back', async () => {
+    const { state } = await submit();
+    harness.module.duringStepOpened = async (tx) => {
+      await harness.engine.systemWithdraw(tx, {
+        instanceId: state.id,
+        reasonCode: 'source_cleared',
+      });
+    };
+    try {
+      await expect(
+        inScope(harness, actor.reviewer, (tx) =>
+          harness.engine.decide(tx, {
+            actor: actor.reviewer,
+            instanceId: state.id,
+            stepId: stepAt(state, 0).id,
+            outcome: 'approved',
+          }),
+        ),
+      ).rejects.toMatchObject({ cause: { message: 'A record hook may not call the engine.' } });
+    } finally {
+      harness.module.duringStepOpened = null;
+    }
+    const rows = await adminRows<{ status: string }>(
+      `select status from workflow_instance where id = $1`,
+      [state.id],
+    );
+    expect(rows).toEqual([{ status: 'open' }]);
+    expect(harness.logged.at(-1)).toMatchObject({
+      code: 'WORKFLOW_HOOK_FAILED',
+      hook: 'onStepOpened',
+      instanceId: state.id,
+    });
+  });
+
+  it('tells the hook which person acts', async () => {
+    const causes: unknown[] = [];
+    harness.module.duringStepOpened = (_tx, context) => {
+      causes.push(context.cause);
+      return Promise.resolve();
+    };
+    try {
+      await submit();
+    } finally {
+      harness.module.duringStepOpened = null;
+    }
+    expect(causes).toEqual([
+      {
+        kind: 'person',
+        userId: actor.author.userId,
+        organisationId: actor.author.organisationId,
+      },
+    ]);
+  });
+});
+
+describe('publishing a new version of a template', () => {
+  it('refuses to rename a step a maker-checker rule names', async () => {
+    const key = 'wf.permanent';
+    const rule = { constraints: { actorNot: ['step:prepare.actor'] } };
+    await publishTemplate(harness, key, definition(serial(step('prepare'), step('check', rule))));
+
+    await expect(
+      publishTemplate(harness, key, definition(serial(step('draft'), step('check')))),
+    ).rejects.toMatchObject({ code: 'TEMPLATE_INVALID' });
+    await expect(
+      publishTemplate(harness, key, definition(serial(step('prepare'), step('check')))),
+    ).resolves.toBe(2);
   });
 });

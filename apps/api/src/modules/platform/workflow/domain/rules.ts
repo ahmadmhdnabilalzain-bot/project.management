@@ -105,9 +105,13 @@ export function resolveActorRef(state: WorkflowState, ref: string): readonly str
     return state.submitterIds;
   }
   const key = ACTOR_OF_STEP.exec(ref)?.[1];
-  return [...state.priorActors, ...state.decisions].flatMap((decision) =>
-    decision.stepKey === key && decision.actorId !== null ? [decision.actorId] : [],
-  );
+  // A rule about the preparing step also covers whoever made an earlier instance, whatever that
+  // instance's template called its steps.
+  const preparing = state.steps.some((step) => step.key === key && step.stageIndex === 0);
+  return [
+    ...state.priorActors.filter((prior) => prior.stepKey === key || (preparing && prior.prepared)),
+    ...state.decisions.filter((decision) => decision.stepKey === key),
+  ].flatMap((entry) => (entry.actorId === null ? [] : [entry.actorId]));
 }
 
 /** The maker-checker references that apply to a step: the template's plus the module's extra ones. */

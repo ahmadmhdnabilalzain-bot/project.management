@@ -1,4 +1,5 @@
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import { ModuleDisabledError } from '../../../platform/modules/module-disabled.error.js';
 import { WorkflowUsageError } from './domain/errors.js';
 import { WorkflowPortMissingError } from './missing-ports.js';
 import type { AssigneeContext, Candidate, StepDefinition } from './domain/index.js';
@@ -21,7 +22,11 @@ export class WorkflowRegistry implements ModuleRegistry, AssigneeResolver {
   private readonly registrations = new Map<string, WorkflowRegistration>();
   private sealed = false;
 
-  constructor(private readonly declared: readonly string[]) {}
+  constructor(
+    private readonly declared: readonly string[],
+    /** A switched-off module is not loaded, so it cannot register (module-switch design). */
+    private readonly isEnabled: (recordType: string) => boolean,
+  ) {}
 
   register(registration: WorkflowRegistration): void {
     const { recordType } = registration;
@@ -44,7 +49,9 @@ export class WorkflowRegistry implements ModuleRegistry, AssigneeResolver {
   }
 
   assertComplete(): void {
-    const missing = this.declared.filter((recordType) => !this.registrations.has(recordType));
+    const missing = this.declared.filter(
+      (recordType) => this.isEnabled(recordType) && !this.registrations.has(recordType),
+    );
     if (missing.length > 0) {
       throw new WorkflowUsageError(
         `No module registered for the record types: ${missing.join(', ')}.`,
@@ -66,6 +73,9 @@ export class WorkflowRegistry implements ModuleRegistry, AssigneeResolver {
   }
 
   private registrationOf(recordType: string): WorkflowRegistration {
+    if (!this.isEnabled(recordType)) {
+      throw new ModuleDisabledError();
+    }
     const registration = this.registrations.get(recordType);
     if (registration === undefined) {
       throw new WorkflowPortMissingError(`module for the record type "${recordType}"`);

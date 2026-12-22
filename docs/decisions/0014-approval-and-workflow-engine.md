@@ -519,3 +519,13 @@ All pages were read on 2026-12-07.
 - BullMQ delayed jobs (timing not exact): <https://docs.bullmq.io/guide/jobs/delayed>
 - BullMQ stalled jobs: <https://docs.bullmq.io/guide/jobs/stalled>
 - OAuth 2.0 step-up authentication challenge (the `insufficient_user_authentication` error, `acr_values`, `max_age`): RFC 9470, <https://www.rfc-editor.org/rfc/rfc9470.html>
+
+## Amendment 8 (2026-12-22): hook contract after review
+
+- **Step keys are permanent** once an `actorNot` names them: publishing a version that drops or renames one is refused.
+- **The preparing step stands for the makers.** A rule naming a first-stage step also bars whoever submitted or decided the first stage of an earlier instance, under any step name. `prior_actors` entries carry `prepared`, and a submitter's entry has no step key.
+- **A hook may not call the engine**, so that each step is told as opened and then ended once.
+- **A hook learns its cause** (a person, or the system and the company whose scope is bound), and `onStepCancelled` learns whether the step ever opened.
+- **A failing hook** is wrapped with its site and logged once as `WORKFLOW_HOOK_FAILED`.
+- **A switched-off record module** does not register and is not required; its record type answers `MODULE_DISABLED`. A module that stays loaded still hides the step from a caller who may not see it.
+- **A public route cannot also require a permission.** The start-up check refuses it.

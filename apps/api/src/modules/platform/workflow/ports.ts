@@ -51,7 +51,20 @@ export interface GroupProgress {
   readonly result: string | null;
 }
 
-/** What a step hook may read (ADR-0014 D1, ER-6). Read only: a hook never calls the engine. */
+/**
+ * Who caused a transition. A hook runs in the transaction of that cause: a person's own request
+ * scope, or, for a timer and a system withdrawal, the scope the system bound. `organisationId` of a
+ * system cause is only whose scope that is: a hook must never take it for the reviewer, who is
+ * among `step.candidates`.
+ */
+export type HookCause =
+  | { readonly kind: 'person'; readonly userId: string; readonly organisationId: string }
+  | { readonly kind: 'system'; readonly scopedOrganisationId: string };
+
+/**
+ * What a step hook may read (ADR-0014 D1, ER-6). Read only: the engine refuses a call made from a
+ * hook.
+ */
 export interface StepHookContext {
   readonly record: RecordRef;
   readonly instanceId: string;
@@ -61,6 +74,12 @@ export interface StepHookContext {
   readonly decisions: readonly DecisionState[];
   /** Null for a step that is not in a parallel group. */
   readonly group: GroupProgress | null;
+  readonly cause: HookCause;
+}
+
+export interface StepCancelledContext extends StepHookContext {
+  /** False for an unassignable step, which never opened and has no grant. */
+  readonly opened: boolean;
 }
 
 /** A cycle ended in a return: the record waits for its author. */
@@ -118,7 +137,7 @@ export interface WorkflowModulePort {
   onStepOpened?(tx: TenantTransaction, context: StepHookContext): Promise<void>;
   onStepDecided?(tx: TenantTransaction, context: StepHookContext): Promise<void>;
   /** A recall, a withdrawal or a group already decided: revoke what `onStepOpened` granted. */
-  onStepCancelled?(tx: TenantTransaction, context: StepHookContext): Promise<void>;
+  onStepCancelled?(tx: TenantTransaction, context: StepCancelledContext): Promise<void>;
   /** Nobody may take the step, so it did not open and no grant exists for it. */
   onUnassignable?(tx: TenantTransaction, context: StepHookContext): Promise<void>;
   onReturned?(tx: TenantTransaction, event: ReturnedEvent): Promise<void>;

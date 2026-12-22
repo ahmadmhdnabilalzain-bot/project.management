@@ -18,17 +18,26 @@ const OTHER_MARKERS = [
   [STEP_UP_KEY, 'a step-up'],
 ] as const;
 
+const carries = (key: string, handler: object, controller: object): boolean =>
+  Reflect.getMetadata(key, handler) !== undefined ||
+  Reflect.getMetadata(key, controller) !== undefined;
+
 /** Why the markers of a route contradict each other, or null. Reads the handler and its class. */
 export function conflictingRouteMarkers(handler: object, controller: object): string | null {
-  if (Reflect.getMetadata(AUTHORISED_IN_SERVICE_KEY, handler) !== true) {
-    return null;
+  if (Reflect.getMetadata(AUTHORISED_IN_SERVICE_KEY, handler) === true) {
+    const others = OTHER_MARKERS.filter(([key]) => carries(key, handler, controller)).map(
+      ([, name]) => name,
+    );
+    return others.length === 0
+      ? null
+      : `A route its service authorises also carries ${others.join(', ')}.`;
   }
-  const others = OTHER_MARKERS.filter(
-    ([key]) =>
-      Reflect.getMetadata(key, handler) !== undefined ||
-      Reflect.getMetadata(key, controller) !== undefined,
-  ).map(([, name]) => name);
-  return others.length === 0
-    ? null
-    : `A route its service authorises also carries ${others.join(', ')}.`;
+  // A public route is let through before any permission is looked at.
+  if (
+    carries(IS_PUBLIC_KEY, handler, controller) &&
+    carries(REQUIRE_PERMISSION_KEY, handler, controller)
+  ) {
+    return 'A public route also carries a permission.';
+  }
+  return null;
 }

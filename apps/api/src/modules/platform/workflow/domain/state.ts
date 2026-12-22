@@ -71,10 +71,13 @@ export interface ExtraConstraint {
   readonly actorNot: readonly string[];
 }
 
-/** A person and the step they decided. */
+/** A person who acted in an earlier instance of the record. */
 export interface ActorOfStep {
-  readonly stepKey: string;
+  /** The step they decided, or null for having started or submitted the instance. */
+  readonly stepKey: string | null;
   readonly actorId: string;
+  /** Whether that made them a maker of the record: they submitted it or decided its first stage. */
+  readonly prepared: boolean;
 }
 
 export interface WorkflowState {

@@ -21,6 +21,7 @@ import { WorkflowRegistry } from './workflow-registry.js';
 import {
   WORKFLOW_ASSIGNEE_RESOLVER,
   WORKFLOW_MODULE_REGISTRY,
+  WORKFLOW_RECORD_TYPES,
   WORKFLOW_SIGNATURE_VERIFIER,
 } from './workflow.tokens.js';
 
@@ -36,40 +37,37 @@ const LOG_CONTEXT = 'Workflow';
   controllers: [WorkflowDecisionController],
   providers: [
     // A factory, so that each application has its own registry: it is sealed at its start.
+    { provide: WORKFLOW_RECORD_TYPES, useValue: WORKFLOW_ENGINE_RECORD_TYPES },
     {
       provide: WorkflowRegistry,
-      useFactory: () => new WorkflowRegistry(WORKFLOW_ENGINE_RECORD_TYPES),
+      inject: [WORKFLOW_RECORD_TYPES, MODULE_SWITCHES],
+      useFactory: (recordTypes: readonly string[], switches: ModuleSwitches) =>
+        new WorkflowRegistry(recordTypes, (type) => switches.isRecordTypeEnabled(type)),
     },
     { provide: WORKFLOW_MODULE_REGISTRY, useExisting: WorkflowRegistry },
     { provide: WORKFLOW_ASSIGNEE_RESOLVER, useExisting: WorkflowRegistry },
     { provide: WORKFLOW_SIGNATURE_VERIFIER, useValue: missingSignatureVerifier },
     {
-      provide: StepDecisionCommands,
+      provide: WorkflowEngineService,
       inject: [
         CalendarService,
         AuditWriter,
-        IdempotencyService,
         getLoggerToken(LOG_CONTEXT),
         WORKFLOW_MODULE_REGISTRY,
         WORKFLOW_ASSIGNEE_RESOLVER,
         WORKFLOW_SIGNATURE_VERIFIER,
-        MODULE_SWITCHES,
       ],
       useFactory: (
         calendars: CalendarService,
         audit: AuditWriter,
-        idempotency: IdempotencyService,
         logger: PinoLogger,
         modules: ModuleRegistry,
         resolver: AssigneeResolver,
         signatures: SignatureVerifier,
-        switches: ModuleSwitches,
-      ): StepDecisionCommands => {
-        const instances = new InstanceRepository();
-        const templates = new TemplateRepository();
-        const engine = new WorkflowEngineService({
-          instances,
-          templates,
+      ): WorkflowEngineService =>
+        new WorkflowEngineService({
+          instances: new InstanceRepository(),
+          templates: new TemplateRepository(),
           workItems: new WorkItemGateway(),
           modules,
           resolver,
@@ -77,11 +75,29 @@ const LOG_CONTEXT = 'Workflow';
           outbox: new Outbox(),
           audit,
           signatures,
-        });
+          logger,
+        }),
+    },
+    {
+      provide: StepDecisionCommands,
+      inject: [
+        WorkflowEngineService,
+        IdempotencyService,
+        getLoggerToken(LOG_CONTEXT),
+        WORKFLOW_MODULE_REGISTRY,
+        MODULE_SWITCHES,
+      ],
+      useFactory: (
+        engine: WorkflowEngineService,
+        idempotency: IdempotencyService,
+        logger: PinoLogger,
+        modules: ModuleRegistry,
+        switches: ModuleSwitches,
+      ): StepDecisionCommands => {
         const decisions = new StepDecisionService({
           engine,
-          instances,
-          templates,
+          instances: new InstanceRepository(),
+          templates: new TemplateRepository(),
           modules,
           switches,
           logger,
@@ -90,7 +106,8 @@ const LOG_CONTEXT = 'Workflow';
       },
     },
   ],
-  exports: [WorkflowRegistry],
+  // A record module registers on the first and submits through the second.
+  exports: [WorkflowRegistry, WorkflowEngineService],
 })
 export class WorkflowModule implements OnApplicationBootstrap {
   constructor(

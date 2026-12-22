@@ -24,6 +24,7 @@ import type {
   WorkflowSnapshot,
 } from './commands.js';
 import { EffectApplier } from './effects.js';
+import { assertOutsideHook } from './hook-guard.js';
 import { assertFollows } from './instance-chain.js';
 import { TransitionFinisher } from './transition-finisher.js';
 import {
@@ -73,12 +74,14 @@ export class WorkflowEngineService {
     this.finisher = new TransitionFinisher(
       new EffectApplier(options.outbox, options.workItems),
       options.audit,
+      options.logger,
     );
     this.clock = options.clock ?? systemClock;
     this.newId = options.newId ?? randomUUID;
   }
 
   async submit(tx: TenantTransaction, command: SubmitCommand): Promise<WorkflowSnapshot> {
+    assertOutsideHook();
     const module = this.options.modules.forRecordType(command.record.type);
     await module.lockRecord(tx, command.record);
     await module.assertCanRead(tx, command.record, command.actor);
@@ -209,6 +212,7 @@ export class WorkflowEngineService {
     tx: TenantTransaction,
     command: SystemWithdrawCommand,
   ): Promise<WorkflowSnapshot> {
+    assertOutsideHook();
     const ref = await this.requireRef(tx, command.instanceId);
     const module = this.options.modules.forRecordType(ref.recordType);
     await module.lockRecord(tx, { type: ref.recordType, id: ref.recordId });
@@ -255,6 +259,7 @@ export class WorkflowEngineService {
       readonly recheck?: () => Promise<boolean>;
     },
   ): Promise<TimerOutcome> {
+    assertOutsideHook();
     const timer = await readTimer(tx, timerId);
     if (timer === null) {
       return 'no_access';
@@ -338,6 +343,7 @@ export class WorkflowEngineService {
     ) => Promise<Transition> | Transition,
     templates: 'pinned' | 'latest' = 'pinned',
   ): Promise<WorkflowSnapshot> {
+    assertOutsideHook();
     const ref = await this.requireRef(tx, command.instanceId);
     const module = this.options.modules.forRecordType(ref.recordType);
     await module.lockRecord(tx, { type: ref.recordType, id: ref.recordId });

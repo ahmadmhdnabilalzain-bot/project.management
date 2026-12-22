@@ -236,7 +236,7 @@ describe('maker-checker across a new instance of the record', () => {
   async function reviewOpen(): Promise<WorkflowState> {
     const started = await start(prepared, {
       ...people,
-      input: { priorActors: [{ stepKey: 'prepare', actorId: 'earlier' }] },
+      input: { priorActors: [{ stepKey: 'prepare', actorId: 'earlier', prepared: false }] },
     });
     return (await decide(started.state, prepared, 'prepare', { actorId: 'preparer' }, people))
       .state;
@@ -256,6 +256,31 @@ describe('maker-checker across a new instance of the record', () => {
   it('remembers earlier actors in the instance that follows', async () => {
     const state = await reviewOpen();
 
-    expect(state.priorActors).toEqual([{ stepKey: 'prepare', actorId: 'earlier' }]);
+    expect(state.priorActors).toEqual([
+      { stepKey: 'prepare', actorId: 'earlier', prepared: false },
+    ]);
+  });
+});
+
+describe('whoever made an earlier instance', () => {
+  const two = definition(
+    serial(step('prepare'), step('review', { constraints: { actorNot: ['step:prepare.actor'] } })),
+  );
+  const openReview = async (prepared: boolean) => {
+    const options = { candidates: { prepare: ['preparer'], review: ['earlier'] } };
+    const before = await start(two, {
+      ...options,
+      input: { priorActors: [{ stepKey: 'draft', actorId: 'earlier', prepared }] },
+    });
+    const after = await decide(before.state, two, 'prepare', { actorId: 'preparer' }, options);
+    return stepOf(after.state, 'review').status;
+  };
+
+  it('is barred by a rule about the preparing step, whatever the earlier template called it', async () => {
+    await expect(openReview(true)).resolves.toBe('unassignable');
+  });
+
+  it('is not barred for a later step of that instance under another name', async () => {
+    await expect(openReview(false)).resolves.toBe('open');
   });
 });

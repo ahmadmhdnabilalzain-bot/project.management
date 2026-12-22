@@ -127,6 +127,17 @@ every tenant, so it stays its own CronJob. The worker runs handlers of every mod
 that login would give each of them that reach. The same holds for the workflow timer tick and
 `pm_timer`. A job belongs here only when the worker's own login and storage identity are enough.
 
+## A record hook fails
+
+The code `WORKFLOW_HOOK_FAILED` means a record module refused or broke while the workflow engine told
+it about a step. The transition rolled back, so nothing was half done. The log line `A record hook
+failed` names the hook, record type, record, instance and step, with the cause's name and code.
+
+1. Find the line by instance id and read `causeName` and `causeCode`.
+2. A database code means a fault below the module: check the database first.
+3. Otherwise fix the module or the record it refuses, then repeat the action. A timer retries by
+   itself and is parked after its limit.
+
 ## Republish past events
 
 For a consumer added by a release, or after Valkey lost its data. It sends events still in the

@@ -1,3 +1,4 @@
+import { AuthzModule } from './authz.module.js';
 import { Controller, Get } from '@nestjs/common';
 import { DiscoveryModule } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
@@ -31,5 +32,11 @@ describe('the start-up check of route markers', () => {
     }).toThrow(
       'ClashingController.both: A route its service authorises also carries a public marker.',
     );
+  });
+});
+
+describe('the authorisation module', () => {
+  it('runs the check', () => {
+    expect(Reflect.getMetadata('providers', AuthzModule)).toContain(RouteMarkerCheck);
   });
 });

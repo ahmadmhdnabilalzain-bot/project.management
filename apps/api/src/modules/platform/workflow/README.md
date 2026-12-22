@@ -164,11 +164,17 @@ The API does not start when a declared type has no registration, when a type is 
 | 2     | `onReturned`, `onClosed`           | The cycle returned to its author, or the instance closed.                             |
 | 3     | `onStepOpened`, `onUnassignable`   | A step began, or nobody may take it.                                                  |
 
-Only `onClosed` is required. Every `onStepOpened` is followed by exactly one `onStepDecided` or `onStepCancelled` for that step (property P-15). A step the template skips never opened, so it has no hook. An unassignable step has no grant, and may still be cancelled, so `onStepCancelled` must accept a step it never saw open.
+Only `onClosed` is required. Every `onStepOpened` is followed by exactly one `onStepDecided` or `onStepCancelled` for that step (property P-15). A step the template skips never opened, so it has no hook. An unassignable step has no grant, and may still be cancelled: `onStepCancelled` then says `opened: false`.
+
+- **Who acts.** `context.cause` is a person (user and company) or the system, with the company whose scope is bound. A hook runs in the scope of that cause: the person's request, the timer's own scope, or the scope of the module that withdrew. A system cause never names the reviewer; read `step.candidates`.
+- **No calls back.** The engine refuses any write call made from a hook.
+- **Failure.** `WorkflowHookError` wraps what the hook threw, with the hook, record, instance and step, and keeps the `cause`. A module's own refusal keeps its code and status; anything else is a 500. The engine logs it once (`WORKFLOW_HOOK_FAILED`), and a timer alert carries that code.
+- **Switched off.** A record type whose modules are all off is not required at the start, and any engine call for it answers `MODULE_DISABLED`.
+- **Submitting.** A record module imports `WorkflowModule`, registers on `WorkflowRegistry` in `onModuleInit` and submits through `WorkflowEngineService`.
 
 ## Maker-checker across restarts
 
-`resolveActorRef` reads the decisions of every cycle of the instance and `prior_actors`, the deciders of the instances before it. Candidates are stored unfiltered; the rule is applied when a step opens (no eligible person: `unassignable`) and when someone decides (`422`).
+`resolveActorRef` reads the decisions of every cycle of the instance and `prior_actors`: who submitted the instances before it and who decided their steps. A rule that names a step of the first stage also bars everyone who submitted or prepared an earlier instance, whatever that template called the step. A published version may not drop or rename a key that an earlier version's `actorNot` names. Candidates are stored unfiltered; the rule is applied when a step opens (no eligible person: `unassignable`) and when someone decides (`422`).
 
 ## Decisions and their log
 

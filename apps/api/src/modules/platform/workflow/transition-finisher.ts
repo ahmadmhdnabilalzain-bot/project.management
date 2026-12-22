@@ -5,8 +5,8 @@ import type { Transition, WorkflowDefinition, WorkflowState } from './domain/ind
 import type { EffectApplier } from './effects.js';
 import type { LoadedInstance } from './persistence/instance-repository.js';
 import type { WorkflowModulePort } from './ports.js';
-import { runRecordHooks } from './record-hooks.js';
-import { summary } from './service-support.js';
+import { type HookLogger, runRecordHooks } from './record-hooks.js';
+import { boundSetting, summary } from './service-support.js';
 
 export interface FinishInput {
   readonly module: WorkflowModulePort;
@@ -31,6 +31,7 @@ export class TransitionFinisher {
   constructor(
     private readonly effects: EffectApplier,
     private readonly audit: AuditWriter,
+    private readonly logger: HookLogger,
   ) {}
 
   async finish(tx: TenantTransaction, input: FinishInput): Promise<void> {
@@ -45,7 +46,17 @@ export class TransitionFinisher {
     await runRecordHooks(tx, {
       module: input.module,
       definition: input.definition,
+      before: input.before,
       transition: input.transition,
+      cause:
+        input.actor.type === 'user'
+          ? {
+              kind: 'person',
+              userId: input.actor.id,
+              organisationId: await boundSetting(tx, 'app.party_org_id'),
+            }
+          : { kind: 'system', scopedOrganisationId: await boundSetting(tx, 'app.party_org_id') },
+      logger: this.logger,
     });
     await this.audit.record(tx, {
       actorType: input.actor.type === 'user' ? 'user' : 'system',

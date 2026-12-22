@@ -13,7 +13,11 @@ function warningsAtStart(signatures: SignatureVerifier): unknown[] {
     info: () => undefined,
     warn: (fields: unknown) => warnings.push(fields),
   } as unknown as PinoLogger;
-  new WorkflowModule(new WorkflowRegistry([]), signatures, logger).onApplicationBootstrap();
+  new WorkflowModule(
+    new WorkflowRegistry([], () => true),
+    signatures,
+    logger,
+  ).onApplicationBootstrap();
   return warnings;
 }
 
@@ -26,5 +30,18 @@ describe('the start of the workflow module', () => {
 
   it('names only what is really missing', () => {
     expect(warningsAtStart(verifier)).toEqual([{ missing: ['record module'] }]);
+  });
+});
+
+describe('a record type declared and left without a module', () => {
+  it('stops the start', () => {
+    const module = new WorkflowModule(new WorkflowRegistry(['submittal'], () => true), verifier, {
+      info: () => undefined,
+      warn: () => undefined,
+    } as unknown as PinoLogger);
+
+    expect(() => {
+      module.onApplicationBootstrap();
+    }).toThrow('No module registered for the record types: submittal.');
   });
 });
