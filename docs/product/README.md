@@ -18,7 +18,7 @@
 | `04-quality-hse-and-handover.md` | §6 QA/QC, §7 HSE, §13 Sustainability, §15 T&C, handover & DLP | U-11, U-21, U-22, U-28, U-29 |
 | `05-commercial-and-contracts.md` | §2 Tendering & estimation, §11 Contracts & subcontracts, §14 Risk, bonds, insurance & disputes, §16 Developer & sales | U-24–U-26 |
 | `06-resources-and-supply-chain.md` | §8 Labour & WPS, §9 Procurement & customs, §10 Inventory, batching & plant | U-19, U-27, U-30 |
-| `07-finance-and-tax.md` | §12 Finance, VAT, corporate tax & escrow | — |
+| `07-finance-and-tax.md` | §12 Finance, VAT and corporate tax | — |
 
 The AI opportunities in every spec feed U-31 to U-37 (ADR-0008).
 
