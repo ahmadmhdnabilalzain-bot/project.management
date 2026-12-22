@@ -110,6 +110,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GIT_TERMINAL_PROMPT: "0"
         run: |
+          # The single quotes are intended: the helper's own shell expands GH_TOKEN, so the
+          # token never appears in git's arguments.
+          # shellcheck disable=SC2016
           git -c credential.helper= \
             -c credential.helper='!f() { echo username=x-access-token; echo "password=${GH_TOKEN}"; }; f' \
             fetch --no-tags --depth=1 origin main:refs/remotes/origin/main
