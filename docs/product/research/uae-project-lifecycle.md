@@ -154,12 +154,12 @@ Other statutory authorities give approvals, and the building permit follows from
 | Main contractor | `main_contractor` | Login | – | May design (D&B) | Tenders, signs, provides bonds | Uploads authority permits and NOCs (L-040), contractor registration | Mobilises, site permits | Builds, submits, applies for payment | Tests and commissions | Applies for completion (contractor applies in DDA zones [S5]) | Compiles handover dossier |
 | EPC contractor | New (maps to `main_contractor`, form is a contract attribute) | Login | – | Designs and procures | Fixed-price tender | Applies for permits | Mobilises | Builds | Leads commissioning | Applies | Hands over with performance tests |
 | Process licensor / technology vendor (industrial) | New | Record | – | Supplies process design | – | – | – | Supplies equipment | Performance guarantee tests | – | Hands over process documentation |
-| Nominated subcontractor | `nominated_subcontractor` | Login | – | Early input | Nominated by client | – | Mobilises | Works in package | Tests its works | – | Submits own O&M |
-| Domestic subcontractor | `domestic_subcontractor` | Login | – | – | Priced by main contractor | – | Mobilises | Works in package | Tests its works | – | Submits own O&M |
-| Specialist MEP contractor | `domestic_subcontractor` or `nominated_subcontractor` (specialism `mep`) | Login | – | May do contractor design | – | – | – | Installs MEP | Commissions MEP | – | O&M and training |
-| Fit-out contractor | `domestic_subcontractor` or a main contractor (specialism `fit_out`) | Login | – | Tenant design | Tenders | Fit-out approvals (UNVERIFIED) | – | Fits out | Tests | Completion for fit-out | Handover of fit-out |
-| Supplier / vendor | `supplier` | Login (R3) | – | – | – | – | – | Delivers, submits material approvals | – | – | O&M documents |
-| Manpower agency | `manpower_agency` | Login (R3) | – | – | – | – | – | Supplies labour | – | – | – |
+| Nominated subcontractor | `nominated_subcontractor` | Record only (L-061) | – | Early input | Nominated by client | – | Mobilises | Works in package | Tests its works | – | Submits own O&M |
+| Domestic subcontractor | `domestic_subcontractor` | Record only (L-061) | – | – | Priced by main contractor | – | Mobilises | Works in package | Tests its works | – | Submits own O&M |
+| Specialist MEP contractor | `domestic_subcontractor` or `nominated_subcontractor` (specialism `mep`) | Record only (L-061) | – | May do contractor design | – | – | – | Installs MEP | Commissions MEP | – | O&M and training |
+| Fit-out contractor | `domestic_subcontractor` or a main contractor (specialism `fit_out`) | Record only as a subcontractor (L-061), login as a main contractor | – | Tenant design | Tenders | Fit-out approvals (UNVERIFIED) | – | Fits out | Tests | Completion for fit-out | Handover of fit-out |
+| Supplier / vendor | `supplier` | Record only (L-061) | – | – | – | – | – | Delivers, submits material approvals | – | – | O&M documents |
+| Manpower agency | `manpower_agency` | Record only (L-061) | – | – | – | – | – | Supplies labour | – | – | – |
 | Testing laboratory | `testing_lab` | Login (R2) | Soil investigation | – | – | – | – | Tests materials | Tests | – | – |
 | Third-party inspection agency (TPI) | `tpi_agency` | Login (R2) | – | – | – | – | – | Inspects plant and cranes | Inspects | Third-party survey report in DDA zones [S5] | – |
 | Commissioning agent (CxA) | `commissioning_agent` | Login (R3) | – | Reviews design for commissioning | – | – | – | Witnesses | Verifies MEP commissioning | – | Reports |
@@ -237,7 +237,7 @@ R1 serves the contractor, consultant and developer approval loops (L-023), weekl
 | Design sub-consultants | Login for those the lead consultant invites | They review in their discipline. Small R1 pilot can start with the lead consultant only |
 | Enabling contractor | Login | Same workflows as the main contractor on its own package |
 | Main contractor | Login | The submitting party in every loop |
-| Nominated and domestic subcontractors | Login | Their delays and submittals reach consultant and client (L-039) |
+| Nominated and domestic subcontractors | Record only (L-061) | The main contractor enters their records. Their delays stay visible to consultant and client (L-039) |
 | Testing lab, TPI | Wait for R2 | Contractor or supervisor records their results in R1 |
 | Supplier, manpower agency | Wait for R3 | Material approvals pass through the contractor in R1 |
 | Commissioning agent, FM operator | Wait for R3 | Their loops come late in the project. FM operator after handover is outside current scope (L-042) |
