@@ -211,7 +211,8 @@ The role names are `pm_migrator`, `pm_app`, `pm_relay` and `pm_identity`, not `a
 `app_runtime`: the migrations grant to `pm_app` and `pm_relay`, and the API's production
 guard already refuses `pm_migrator` as a runtime role. The script also creates three roles
 that cannot log in: `pm_timer` and `pm_workflow_definer` for the workflow engine
-(ADR-0014), and `pm_identity` for the sign-in lookup (ADR-0005). All six must exist **before the first migration run**; the migrations do not
+(ADR-0014), `pm_identity` for the sign-in lookup (ADR-0005), and `pm_notification_definer` for
+notifications (ADR-0015). All seven must exist **before the first migration run**; the migrations do not
 create them. Using the same names as local
 development and the integration tests keeps one role model (ADR-0005).
 
@@ -261,7 +262,8 @@ at the same time and redeploy. A project set up before `pm_relay` was part of th
 needs `01-app-roles.sql` run again before the next deploy: reuse the two stored passwords
 and generate only `PM_RELAY_PASSWORD`. A project set up before the workflow engine also
 needs it run again before migration `0011_workflow_engine`, which grants to `pm_timer` and
-`pm_workflow_definer`; that run needs all three stored passwords. Run
+`pm_workflow_definer`, and any project needs it before the notification migration that grants
+to `pm_notification_definer`; that run needs all three stored passwords. Run
 `02-keycloak-role.sql` again too, with the stored password: earlier versions left the
 `keycloak` database open to every role for `CONNECT`. What
 `01-app-roles.sql` sets up:
@@ -273,8 +275,8 @@ needs it run again before migration `0011_workflow_engine`, which grants to `pm_
   privileges on the outbox tables only, from the migrations, and has no `BYPASSRLS`. No
   process connects as it yet, so Render needs no variable for it; keep the password.
 - `pm_timer`, for the workflow timer (ADR-0014), may only read timers that are due.
-  `pm_workflow_definer` owns the engine's work-item functions. Neither can log in, so
-  neither has a password.
+  `pm_workflow_definer` owns the engine's work-item functions, and
+  `pm_notification_definer` the planner's mute lookup. None can log in, so none has a password.
 - `pm_identity` is a `NOLOGIN` role that owns the identity lookup function. `pm_migrator` is a
   member of it so the auth-session migration can hand the function over. Without this role and
   membership that migration fails. A project set up before it needs `01-app-roles.sql` run again.
@@ -282,8 +284,8 @@ needs it run again before migration `0011_workflow_engine`, which grants to `pm_
   set on the **role**; for `pm_app` they cover statements outside `withTenant`. Inside
   `withTenant` the API also sets `statement_timeout` for each transaction (see
   [Pooled connections](#pooled-connections)).
-- A closing check fails the script if one of the five roles is a superuser, has
-  `BYPASSRLS`, `CREATEROLE` or `CREATEDB`, belongs to any other role (except `pm_migrator`, a member of `pm_workflow_definer`), cannot connect or
+- A closing check fails the script if one of the seven roles is a superuser, has
+  `BYPASSRLS`, `CREATEROLE` or `CREATEDB`, belongs to any other role (except `pm_migrator`, a member of the three definer roles), cannot connect or
   use the schema, or if `pm_migrator` does not own the database.
 - A failed migration logs the SQLSTATE and the server's message (`code`, `cause`); a
   missing role is also named in `missingRole`.

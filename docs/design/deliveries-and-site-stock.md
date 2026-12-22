@@ -270,7 +270,7 @@ The seed is `docs/design/demo-seed/04-operations.yaml`. This design does not edi
 | New `site_stock_ledger` | Four rows on that balance: `receipt +12000` (day `-8`, `dl-006`), `issue -2500` to `wp-structure` (day `-5`), `issue -400` to `wp-structure` (day `-2`), `adjustment +100` (day `-1`, kind `count_correction`, reason "Recount after the weighbridge ticket"). On hand is 12000 - 2500 - 400 + 100 = 9200. |
 | Checker rules | Every delivery line with a null submittal has `line_state` in `expected`, `received` or `inspected_unlinked`. Every ledger sum equals its balance. No key named like a price or value. A subcontractor-only delivery has a holder that is that subcontractor. |
 
-Demo story: Moussa opens the delivery log and sees 6 deliveries: one late (`dl-002`, which blocks the CCTV first fix), one quarantined (`dl-005`), one awaiting inspection (`dl-004`), one awaiting approval (`dl-001`), one expected (`dl-003`), and the steel with its stock balance (`dl-006`). All three approval states show: approved, awaiting and none. Zaid (`u-zaid`, CCTV foreman) sees only `dl-002`.
+Demo story: Moussa opens the delivery log and sees 6 deliveries: one late (`dl-002`, which blocks the CCTV first fix), one quarantined (`dl-005`), one awaiting inspection (`dl-004`), one awaiting approval (`dl-001`), one expected (`dl-003`), and the steel with its stock balance (`dl-006`). All three approval states show: approved, awaiting and none. Tomas (`u-tomas`) narrows the log to the CCTV subcontractor and sees only `dl-002`.
 
 ### 9.2 Path to R3
 
