@@ -38,6 +38,11 @@ describe('folding compatibility characters never hides a code', () => {
     '500 AED\u1d43',
     '\u00aaAED 500',
     'x\u2122AED 500',
+    // Invisible fillers that are also letters: they must stay invisible, never become a space.
+    '500 AE\u3164D\u1d43',
+    '500 AE\uffa0D\u1d43',
+    'A\u3164ED\u1d43 500',
+    'A\uffa0ED\u1d43 500',
     '500 AED\u2460',
     '\u2075\u2070\u2070 AED\u2122',
     'AED\u1d43 \u2075\u2070\u2070',

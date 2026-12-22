@@ -117,7 +117,8 @@ const isFullwidth = (code: number): boolean => code >= 0xff01 && code <= 0xff5e;
  */
 function mapCodePoint(code: number, original: string, foldLetters: boolean): string {
   const folded = code === RIAL_SIGN ? original : original.normalize('NFKC');
-  if (folded === original || isFullwidth(code)) {
+  // Invisible fillers come first: some count as letters and must not become a space below.
+  if (folded === original || isFullwidth(code) || INVISIBLE.test(original)) {
     return mapFolded(code, original);
   }
   if (!foldLetters && LETTER.test(folded)) {
