@@ -56,9 +56,7 @@ describe('one drawing', () => {
 
   it('says_when_the_company_may_see_no_revision', async () => {
     await open({ detail: detail({ currentRevision: null, revisions: [] }) });
-    expect(
-      await screen.findByText('No revision is open to your company.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('No revision is open to your company.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Download/ })).not.toBeInTheDocument();
   });
 
