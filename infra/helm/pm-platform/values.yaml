@@ -298,7 +298,6 @@ relay:
   podDisruptionBudget:
     maxUnavailable: 1
 
-# -- Runs the event consumers.
 # The republish command (ADR-0013 Amendment 3), a one-off Job an operator creates by hand:
 # `helm template ... --set republish.consumer=... --show-only templates/republish-job.yaml |
 # kubectl create -f -` (runbook "Republish past events"). Leave `consumer` empty otherwise.
@@ -321,6 +320,7 @@ republish:
       cpu: "1"
       memory: 768Mi
 
+# -- Runs the event consumers.
 worker:
   replicaCount: 2
   # -- Port of /healthz and /readyz. Only the kubelet calls it.
