@@ -113,11 +113,14 @@ function checkCommon(env: CommonEnv, context: z.core.$RefinementCtx): void {
   }
 }
 
-const isStrict = (env: CommonEnv): boolean =>
+/** The part of a process environment that decides how strictly a login is checked. */
+type ProfileEnv = Pick<CommonEnv, 'NODE_ENV' | 'DEPLOYMENT_PROFILE'>;
+
+const isStrict = (env: ProfileEnv): boolean =>
   env.NODE_ENV === 'production' || effectiveProfile(env) !== 'local';
 
 function checkLogin(
-  env: CommonEnv,
+  env: ProfileEnv,
   variable: string,
   url: string,
   context: z.core.$RefinementCtx,
@@ -322,11 +325,12 @@ const sweeperSchema = z
   })
   .superRefine((env, context) => {
     checkProductionProfile(env, context);
-    const isStrictRun = env.NODE_ENV === 'production' || effectiveProfile(env) !== 'local';
-    const url = env.ATTACHMENT_SWEEPER_DATABASE_URL;
-    if (isStrictRun && URL.canParse(url)) {
-      checkProductionConnection('ATTACHMENT_SWEEPER_DATABASE_URL', new URL(url), context);
-    }
+    checkLogin(
+      env,
+      'ATTACHMENT_SWEEPER_DATABASE_URL',
+      env.ATTACHMENT_SWEEPER_DATABASE_URL,
+      context,
+    );
   });
 
 /** The abandoned-upload sweeper asks only for its own login: no API database, no object storage. */
@@ -357,7 +361,10 @@ export function loadSweeperConfig(environment: Environment): SweeperConfig {
   };
 }
 
-export const loadSweeperConfigFromProcess = (): SweeperConfig => loadSweeperConfig(process.env);
+export function loadSweeperConfigFromProcess(): SweeperConfig {
+  registerSensitiveEnvironment(process.env);
+  return loadSweeperConfig(process.env);
+}
 
 export function loadRelayConfigFromProcess(): RelayConfig {
   registerSensitiveEnvironment(process.env);

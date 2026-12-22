@@ -1,9 +1,15 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
+import { scrubString } from '../platform/redaction/sensitive-data.js';
 import { ConfigValidationError } from './load-config.js';
-import { loadRelayConfig, loadSweeperConfig, loadWorkerConfig } from './process-config.js';
+import {
+  loadRelayConfig,
+  loadSweeperConfig,
+  loadSweeperConfigFromProcess,
+  loadWorkerConfig,
+} from './process-config.js';
 
 const RELAY_URL = 'postgres://pm_relay:r3lay-pass@db:5432/pm';
 const APP_URL = 'postgres://pm_app:app-pass@db:5432/pm';
@@ -257,6 +263,28 @@ describe('the abandoned-upload sweeper', () => {
   const URL_OK = 'postgres://pm_attachment_sweeper:generated@db:5432/pm';
   const env = { ...BASE, ATTACHMENT_SWEEPER_DATABASE_URL: URL_OK };
 
+  it('registers its password for the log before the configuration is checked', () => {
+    const password = 'sweeper-only-pw@1';
+    vi.stubEnv(
+      'ATTACHMENT_SWEEPER_DATABASE_URL',
+      `postgres://pm_attachment_sweeper:${encodeURIComponent(password)}@db:5432/pm`,
+    );
+    vi.stubEnv('ATTACHMENT_SWEEPER_BATCH_SIZE', '0');
+
+    expect(() => loadSweeperConfigFromProcess()).toThrow(ConfigValidationError);
+
+    expect(scrubString(`a ${password} b`)).toBe('a [redacted] b');
+    vi.unstubAllEnvs();
+  });
+
+  it('refuses a password too short to be kept out of the log', () => {
+    const url = 'postgres://pm_attachment_sweeper:abc@db:5432/pm';
+
+    expect(
+      problems(() => loadSweeperConfig({ ...env, ATTACHMENT_SWEEPER_DATABASE_URL: url })),
+    ).toEqual(['ATTACHMENT_SWEEPER_DATABASE_URL']);
+  });
+
   it('needs only its own login: no API database, no object storage', () => {
     expect(loadSweeperConfig(env)).toMatchObject({
       database: { url: URL_OK },
@@ -289,7 +317,7 @@ describe('the abandoned-upload sweeper', () => {
   });
 
   it.each([
-    ['the migration owner', 'postgres://pm_migrator:real@db:5432/pm'],
+    ['the migration owner', 'postgres://pm_migrator:real-password@db:5432/pm'],
     [
       'a development password',
       'postgres://pm_attachment_sweeper:pm_attachment_sweeper_dev@db:5432/pm',

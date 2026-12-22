@@ -131,7 +131,6 @@ Call with a dict: root, component, constraints. */}}
 {{- end -}}
 
 {{/* External CIDR peers for egress rules; fails unless explicit. */}}
-{{/* Egress ports of the attachment sweeper: PostgreSQL and the object store only. */}}
 {{- define "pm.externalCidrs" -}}
 {{- if .Values.networkPolicy.egress.allowAnyExternalEgress -}}
 - ipBlock:
