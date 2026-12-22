@@ -59,8 +59,10 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'contract.contract_form': { notFreeText: 'one of a fixed set (contract_form_valid)' },
   'contract.pricing_basis': { notFreeText: 'one of a fixed set (contract_pricing_basis_valid)' },
   // P-CON-1 ships no route or writer of these two; the service that adds one (P-CON-2) runs the guard.
-  'contract.reference': { guardedBy: 'contract service (P-CON-2)' },
-  'contract.title': { guardedBy: 'contract service (P-CON-2)' },
+  'contract.reference': {
+    guardedBy: 'createContractSchema and updateContractSchema (@pm/contracts)',
+  },
+  'contract.title': { guardedBy: 'createContractSchema and updateContractSchema (@pm/contracts)' },
   'project_early_works.evidence_kind': {
     notFreeText:
       'A record type named by the module that marks early works (CHECK: lower-case code).',

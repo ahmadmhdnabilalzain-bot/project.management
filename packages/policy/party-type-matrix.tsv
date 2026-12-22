@@ -24,8 +24,8 @@ closeout:submit	.	.	.	.	.	.	.	x	x	-	-	.	.	.	.	.	.	.	.	.	.	.
 closeout:view	x	x	-	x	x	x	x	x	x	-	-	.	.	.	.	.	.	.	.	.	.	.
 contract:approve	x	x	-	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.
 contract:close	x	x	-	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
-contract:create	x	x	-	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
-contract:edit	x	x	-	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
+contract:create	x	-	-	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
+contract:edit	x	-	-	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 contract:view	x	x	-	x	x	x	x	x	x	-	-	.	.	.	.	.	.	.	.	.	.	.
 contract:view_value	x	-	-	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 correspondence:acknowledge	x	x	x	x	x	x	x	x	x	-	-	-	-	x	x	x	.	.	.	.	x	.

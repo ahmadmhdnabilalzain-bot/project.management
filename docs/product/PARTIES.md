@@ -326,6 +326,11 @@ The leader dispatches follow-ups from this list. This PR edits only spec 01. Sec
 | `consultancy` with a parent | The contractor party of the parent: the lead consultant (traditional, FIDIC Red) or the main contractor (FIDIC Yellow, design-and-build, EPC). The sub-consultant (class `consultant`) is the `contractor` party | required (a `main` or `consultancy` contract) |
 | `supply` | The contractor party of its parent contract | required |
 
+**Who writes for the developer (decided by the leader, P-CON-2).** In R1 the role is `developer_finance`,
+with `contract:view`, `create`, `edit` and `view_value`, for contracts in which its own company is a
+party. `developer_representative` sees headers only, and so does a PMC, which employs nobody. Where the host is a consultant, no consultant role
+gets any of the four for the contracts of others.
+
 A subcontractor has no login and creates nothing (L-061). On every contract with a parent a developer-class participant is never a party, and a consultant-class participant is a party only on a `consultancy`, so supply and manpower contracts under a main contract are hidden from the client and the consultants too. The trigger checks the parent's tenant, project and kind, and `add_contract_party` checks that the party class matches the contract kind (a `main` contract's contractor must be class `contractor`).
 
 ## 7. Self-check: every party of the owner's list appears
