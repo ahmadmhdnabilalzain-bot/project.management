@@ -152,8 +152,11 @@ describe('two commits at once', () => {
 
   it('keeps one chain even when the record module does not lock', async () => {
     const record = await newRecord();
-    const challenges = [await challengeFor(record), await challengeFor(record)];
-    const authentications = [await signedIn(), await signedIn()];
+    const attempt = async () => ({
+      challengeId: (await challengeFor(record)).challengeId,
+      authentication: await signedIn(),
+    });
+    const attempts = [await attempt(), await attempt()];
     const meet = meetingPoint();
     const { signers } = dependencies();
     const change = {
@@ -166,8 +169,8 @@ describe('two commits at once', () => {
     };
 
     const results = await Promise.allSettled(
-      challenges.map(({ challengeId }, at) =>
-        commit(challengeId, { authentication: authentications[at]!, change }),
+      attempts.map(({ challengeId, authentication }) =>
+        commit(challengeId, { authentication, change }),
       ),
     );
 
