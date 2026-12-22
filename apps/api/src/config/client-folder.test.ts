@@ -58,6 +58,13 @@ describe('the client folder at startup', () => {
     );
   });
 
+  it('refuses a client list that would switch sign-in off', () => {
+    const CLIENT_DIR = clientDir(modules('auth-session'));
+    expect(() => loadConfig({ ...environment, CLIENT_DIR })).toThrow(
+      /"auth-session" is a core module/,
+    );
+  });
+
   it('gives the relay and the worker the same list as the API', () => {
     const CLIENT_DIR = clientDir(modules('attendance'));
     expect(processModuleSwitches({ CLIENT_DIR }, '').disabled).toEqual(['attendance']);

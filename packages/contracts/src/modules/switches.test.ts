@@ -72,6 +72,12 @@ describe('module switches', () => {
     expect(findSwitchProblems(['document-control', 'quality'])).toEqual([]);
   });
 
+  it('never lets sign-in be switched off', () => {
+    expect(findSwitchProblems(['auth-session'])).toEqual([
+      expect.stringContaining('"auth-session" is a core module and cannot be off'),
+    ]);
+  });
+
   it('parses a comma-separated list', () => {
     expect(parseModuleList(' quality, attendance ')).toEqual(['quality', 'attendance']);
     expect(parseModuleList('')).toEqual([]);
