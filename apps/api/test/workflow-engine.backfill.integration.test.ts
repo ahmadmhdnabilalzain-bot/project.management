@@ -101,7 +101,7 @@ async function databaseAt0011(candidates: readonly { organisationId: string }[],
   await instance(second, SECOND, first ?? null);
   return {
     admin,
-    ids: { first, second, step },
+    ids: { record, first, second, step },
     migrateTo,
     migrate: () => applyAllMigrations(owner, { drizzleDir }),
     close: () => Promise.all([owner.end(), admin.end()]),
@@ -207,6 +207,74 @@ describe('migration 0046 on existing rows', () => {
     }
   });
 
+  it('reads the whole chain, in each of the three table families', async () => {
+    const database = await databaseAt0011([{ organisationId: ORG }]);
+    const [third, sharedContract] = [randomUUID(), randomUUID()];
+    const { admin, ids } = database;
+    // Copies rows as they are: the guards of the grant and contract tables are not under test.
+    const client = await database.migrateTo(45).then(() => admin.connect());
+    const copy = async (from: string, to: string, changed: Record<string, string | null>) => {
+      const columns = await client.query<{ name: string }>(
+        `select column_name as name from information_schema.columns where table_name = $1
+          and (column_name = any($3) or column_name in
+            (select column_name from information_schema.columns where table_name = $2))`,
+        [to, from, Object.keys(changed)],
+      );
+      const names = columns.rows.map((column) => column.name);
+      const values = names.map((name) => {
+        const value = changed[name];
+        if (value === undefined) return `"${name}"`;
+        return value === null ? 'null' : `'${value}'`;
+      });
+      await client.query(
+        `insert into ${to} (${names.map((name) => `"${name}"`).join(', ')})
+         select ${values.join(', ')} from ${from}
+          where ${from === to ? `id = '${ids.second ?? ''}'` : 'true'}`,
+      );
+    };
+    try {
+      try {
+        await client.query(`set session_replication_role = replica`);
+        await client.query(
+          `update workflow_instance set status = 'closed', close_outcome = 'approved', closed_by = 'user' where id = $1`,
+          [ids.second],
+        );
+        await copy('workflow_instance', 'workflow_instance', {
+          id: third,
+          previous_instance_id: ids.second ?? null,
+          status: 'open',
+          close_outcome: null,
+          closed_by: null,
+        });
+        for (const table of ['instance', 'step', 'decision']) {
+          await copy(`workflow_${table}`, `grt_workflow_${table}`, {
+            record_type: 'submittal',
+            record_id: ids.record ?? null,
+          });
+          await copy(`workflow_${table}`, `con_workflow_${table}`, { contract_id: sharedContract });
+        }
+      } finally {
+        client.release(true);
+      }
+      await database.migrate();
+      for (const family of ['', 'grt_', 'con_']) {
+        const actors = await admin.query<{ prior_actors: unknown[] }>(
+          `select prior_actors from ${family}workflow_instance where id = $1`,
+          [third],
+        );
+        const expected = [
+          { stepKey: 'review', actorId: REVIEWER },
+          ...[AUTHOR, SECOND].sort().map((actorId) => ({ stepKey: null, actorId })),
+        ];
+        expect(actors.rows, family).toEqual([{ prior_actors: expected }]);
+        const steps = await admin.query(`select template_version from ${family}workflow_step`);
+        expect(steps.rows, family).toEqual([{ template_version: 1 }]);
+      }
+    } finally {
+      await database.close();
+    }
+  });
+
   it('stops when a step of an earlier cycle does not say which version it ran on', async () => {
     const database = await databaseAt0011([{ organisationId: ORG }]);
     try {
@@ -223,8 +291,13 @@ describe('migration 0046 on existing rows', () => {
         database.ids.second,
       ]);
       await expect(database.migrate()).rejects.toHaveProperty(
-        'cause.message',
-        expect.stringMatching(/template_version/),
+        'cause',
+        expect.objectContaining({
+          message: expect.stringMatching(
+            /1 step\(s\) of an earlier cycle in workflow_step/,
+          ) as string,
+          hint: expect.stringMatching(/s\.cycle <> i\.cycle/) as string,
+        }),
       );
       // The whole migration rolled back.
       const added = await database.admin.query(

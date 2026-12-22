@@ -7,7 +7,8 @@
 -- exist are filled, in the window of migration 0014: FORCE ROW LEVEL SECURITY, the closed-instance
 -- guard and the open-parent guard are off for this transaction only. The migration stops, changing
 -- nothing, when a step belongs to an earlier cycle: a resubmission may have moved the instance to a
--- newer version, and the row does not say which one the step ran on. Take it from the audit trail.
+-- newer version, and nothing stored says which one the step ran on. That cannot be settled by hand:
+-- such a database needs a corrected migration, and the error names a query that lists its steps.
 ALTER TABLE "workflow_instance" ADD COLUMN "prior_actors" jsonb DEFAULT '[]'::jsonb NOT NULL;
 --> statement-breakpoint
 ALTER TABLE "grt_workflow_instance" ADD COLUMN "prior_actors" jsonb DEFAULT '[]'::jsonb NOT NULL;
@@ -59,6 +60,7 @@ ALTER TABLE "con_workflow_step" DISABLE TRIGGER "con_workflow_step_parent_open";
 DO $$
 DECLARE
   family text;
+  unsettled bigint;
 BEGIN
   FOREACH family IN ARRAY ARRAY['', 'grt_', 'con_'] LOOP
     EXECUTE format($sql$
@@ -67,6 +69,14 @@ BEGIN
        WHERE instance.tenant_id = step.tenant_id AND instance.id = step.instance_id
          AND instance.cycle = step.cycle
     $sql$, family || 'workflow_step', family || 'workflow_instance');
+    EXECUTE format('SELECT count(*) FROM %I WHERE template_version IS NULL', family || 'workflow_step')
+      INTO unsettled;
+    IF unsettled > 0 THEN
+      RAISE EXCEPTION '% step(s) of an earlier cycle in %: nothing stored says which template_version they ran on. Nothing was changed.',
+        unsettled, family || 'workflow_step'
+        USING ERRCODE = 'not_null_violation',
+              HINT = format('This database needs a corrected migration. List the steps: SELECT s.id, s.instance_id, s.cycle FROM %I s JOIN %I i ON i.tenant_id = s.tenant_id AND i.id = s.instance_id WHERE s.cycle <> i.cycle', family || 'workflow_step', family || 'workflow_instance');
+    END IF;
     -- Every submitter and every decider of the instances before this one, as `actorsOf` reads them.
     EXECUTE format($sql$
       WITH RECURSIVE earlier AS (
@@ -134,7 +144,6 @@ ALTER TABLE "grt_workflow_decision" FORCE ROW LEVEL SECURITY;
 --> statement-breakpoint
 ALTER TABLE "con_workflow_decision" FORCE ROW LEVEL SECURITY;
 --> statement-breakpoint
--- The check: a step the fill above could not settle stops the migration here.
 ALTER TABLE "workflow_step" ALTER COLUMN "template_version" SET NOT NULL;
 --> statement-breakpoint
 ALTER TABLE "grt_workflow_step" ALTER COLUMN "template_version" SET NOT NULL;
