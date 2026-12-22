@@ -123,6 +123,11 @@ async function main() {
     log('info', 'Applying migrations', { role: rows[0].role, database: rows[0].db });
     await migrate(drizzle(pool), { migrationsFolder: MIGRATIONS_FOLDER });
     log('info', 'Migrations are up to date');
+    // The one place a demo opts in to more than one tenant (L-059). No other profile does.
+    if (process.env.DEPLOYMENT_PROFILE === 'demo') {
+      await pool.query('update installation set multiple_tenants_allowed = true');
+      log('info', 'Demo database accepts more than one tenant');
+    }
   } finally {
     await pool.end();
   }
