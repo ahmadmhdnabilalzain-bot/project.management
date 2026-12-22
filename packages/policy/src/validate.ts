@@ -7,8 +7,7 @@ import type { RoleAssignment } from './model.js';
  * empty when valid. `decide` also fails closed on an invalid prefix, but the
  * assignment should be rejected here so the mistake is visible.
  *
- * Project-wide access is the project scope itself (`scope.level === 'project'`);
- * a location prefix can never express "everything".
+ * `'all'` is the explicit choice of no restriction; a location prefix never expresses it.
  */
 export function validateAssignment(assignment: RoleAssignment): readonly string[] {
   const role = Object.hasOwn(ROLE_GRANTS, assignment.roleId)
@@ -22,7 +21,8 @@ export function validateAssignment(assignment: RoleAssignment): readonly string[
       ? `locationPrefixes: role ${assignment.roleId} carries A4, so at least one location prefix is required`
       : undefined,
   ].filter((issue): issue is string => issue !== undefined);
-  const invalid = (assignment.locationPrefixes ?? [])
+  const stored = assignment.locationPrefixes;
+  const invalid = (stored === undefined || stored === 'all' ? [] : stored)
     .filter((prefix) => parseLocationPath(prefix) === undefined)
     .map(
       (prefix) =>

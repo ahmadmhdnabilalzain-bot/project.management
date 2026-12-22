@@ -15,10 +15,16 @@ import { PgRelayStore } from '../platform/events/relay/relay-store.js';
 import { EventRelay } from '../platform/events/relay/relay.js';
 import { assertValkeyPolicy } from '../platform/events/relay/valkey.js';
 import { StaticSigningKeys } from '../platform/events/static-key-port.js';
+import {
+  assertSingleTenantInstallation,
+  InstallationMonitor,
+  isSingleTenantProfile,
+} from '../platform/installation/index.js';
 import { type HealthProbes, startHealthServer } from './health-server.js';
 import {
   connectValkey,
   createProcessLogger,
+  releaseAfterLoop,
   releaseAll,
   type RunningProcess,
 } from './process-runtime.js';
@@ -76,8 +82,17 @@ export async function startRelayProcess(
     ['database', () => pool.end()],
   ] as const;
 
+  const installation = isSingleTenantProfile(config.deploymentProfile)
+    ? new InstallationMonitor(() => assertSingleTenantInstallation(pool))
+    : null;
+  const installationCheck = installation?.check ?? null;
+  const installationDetails = installation && {
+    installation: () => (installation.status() === 'down' ? 'down' : 'up'),
+  };
+
   try {
     await assertRestrictedRuntimeRole(pool, 'relay');
+    await installationCheck?.();
     await relay.start();
   } catch (error) {
     await releaseAll(releaseResources, logger);
@@ -106,6 +121,7 @@ export async function startRelayProcess(
       },
       ...relayHealth.probes.checks,
     },
+    ...(installationDetails && { details: installationDetails }),
   };
   const health = serveHealth
     ? await startHealthServer({
@@ -125,13 +141,21 @@ export async function startRelayProcess(
 
   return {
     healthPort: health?.port ?? 0,
-    // Beside a worker the database check is the worker's own login, under its own name.
-    probes: { isAlive: probes.isAlive, checks: relayHealth.probes.checks },
+    installationCheck,
+    // Beside a worker, `database` and `valkey` are the worker's. The relay has its own login.
+    probes: {
+      isAlive: probes.isAlive,
+      checks: {
+        relayDatabase: () => assertRestrictedRuntimeRole(pool, 'relay'),
+        ...relayHealth.probes.checks,
+      },
+    },
     stop: () => {
       health?.drain();
       abort.abort();
-      return releaseAll(
-        [['loop', () => loop], ...releaseResources, ['health', () => health?.close()]],
+      return releaseAfterLoop(
+        loop,
+        [...releaseResources, ['health', () => health?.close()]],
         logger,
       );
     },

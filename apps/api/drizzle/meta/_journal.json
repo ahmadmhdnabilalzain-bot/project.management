@@ -169,6 +169,20 @@
       "when": 1796690000012,
       "tag": "0023_workflow_timer_families",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796690000013,
+      "tag": "0024_installation_single_tenant",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796690000014,
+      "tag": "0025_p_grtw",
+      "breakpoints": true
     }
   ]
 }

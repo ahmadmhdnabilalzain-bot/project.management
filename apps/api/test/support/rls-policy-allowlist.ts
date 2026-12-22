@@ -6,6 +6,12 @@ import type { RlsPolicyAllowlist } from './rls-fitness.js';
  * Adding an entry is a security decision.
  */
 export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
+  'public.tenants.installation_count': {
+    roles: ['pm_installation_definer'],
+    command: 'SELECT',
+    reason:
+      'L-059: the NOLOGIN owner of the installation functions counts every tenant, which no tenant predicate can do. Its functions return no id and no name. Mutation-tested in installation.integration.test.ts.',
+  },
   'public.record_party_grant.grant_definer_select': {
     roles: ['pm_grant_definer'],
     command: 'SELECT',

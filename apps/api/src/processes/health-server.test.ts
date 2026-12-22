@@ -84,3 +84,27 @@ describe('process health endpoints', () => {
     expect((await fetch(`${base}/healthz`, { method: 'POST' })).status).toBe(404);
   });
 });
+
+describe('health server details', () => {
+  it('reports a detail that is down without turning readiness off', async () => {
+    const server = await startHealthServer({
+      host: '127.0.0.1',
+      port: 0,
+      timeoutMs: 100,
+      isAlive: () => true,
+      checks: { database: () => Promise.resolve() },
+      details: { installation: () => 'down' },
+    });
+    try {
+      const response = await fetch(`http://127.0.0.1:${String(server.port)}/readyz`);
+
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({
+        status: 'ready',
+        checks: { database: 'up', installation: 'down' },
+      });
+    } finally {
+      await server.close();
+    }
+  });
+});

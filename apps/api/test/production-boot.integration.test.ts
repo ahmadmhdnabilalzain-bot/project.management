@@ -7,6 +7,7 @@ import {
   startPostgres,
   startValkey,
 } from './support/infrastructure.js';
+import { installationDriver } from './support/installation.js';
 import { type OpenBaoFixture, startOpenBao } from './support/openbao.js';
 
 /**
@@ -34,6 +35,8 @@ let bao: OpenBaoFixture;
 beforeAll(async () => {
   [postgres, valkey, bao] = await Promise.all([startPostgres(), startValkey(), startOpenBao()]);
   await postgres.adminPool.query(`alter role pm_app password '${DB_PASSWORD}'`);
+  // The harness lets its databases take many tenants; a client installation does not (L-059).
+  await installationDriver(() => postgres.adminPool).reset();
 });
 
 afterAll(async () => {
@@ -88,7 +91,7 @@ describe('booting in the production profile', () => {
       const before = await ready();
       expect(before.json()).toEqual({
         status: 'ready',
-        checks: { database: 'up', keyStore: 'up' },
+        checks: { database: 'up', keyStore: 'up', installation: 'up' },
       });
 
       await bao.admin('PUT', 'sys/seal');
@@ -97,7 +100,7 @@ describe('booting in the production profile', () => {
       expect(sealed.statusCode).toBe(503);
       expect(sealed.json()).toEqual({
         status: 'not_ready',
-        checks: { database: 'up', keyStore: 'down' },
+        checks: { database: 'up', keyStore: 'down', installation: 'up' },
       });
     } finally {
       await app.close();

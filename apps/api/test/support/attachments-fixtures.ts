@@ -90,7 +90,7 @@ export const callerA1: AttachmentCaller = callerFor(principalFor('site_engineer'
 
 export function testConfig(overrides: Record<string, string> = {}): AppConfig {
   return loadConfig({
-    DATABASE_URL: 'postgres://pm_app:pw@localhost:5432/pm',
+    DATABASE_URL: 'postgres://pm_app:pw-fixture@localhost:5432/pm',
     LOG_LEVEL: 'silent',
     NODE_ENV: 'test',
     // Dummy values: any non-local profile requires storage. Services under test get an injected fake.

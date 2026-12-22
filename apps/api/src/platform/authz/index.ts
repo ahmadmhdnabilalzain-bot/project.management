@@ -6,14 +6,17 @@ export { AUTHZ_OPTIONS, PolicyGuard } from './policy.guard.js';
 export {
   REQUIRE_PERMISSION_KEY,
   RequirePermission,
+  TakesACopy,
   type PermissionRequirement,
   type ResourceResolver,
 } from './require-permission.decorator.js';
 export {
   getRequestActor,
   getRequestPrincipal,
+  getRequestScope,
   toActor,
   type AuthorisedActor,
   type PrincipalRequest,
   type RequestPrincipal,
 } from './request-principal.js';
+export { PRINCIPAL_SOURCE, type PrincipalSource } from './principal-source.js';

@@ -105,6 +105,23 @@ describe('relay configuration', () => {
   });
 });
 
+describe('a password too short to redact', () => {
+  it.each([
+    ['the relay login', 'EVENTS_RELAY_DATABASE_URL', 'postgres://pm_relay:q79z@db/pm'],
+    ['Valkey', 'VALKEY_URL', 'redis://:q79z@valkey:6379'],
+  ])('is refused for %s in production', (_name, variable, value) => {
+    expect(problems(() => loadRelayConfig({ ...RELAY_ENV, [variable]: value }))).toEqual([
+      variable,
+    ]);
+  });
+
+  it('is refused for the worker login in production', () => {
+    const env = { ...WORKER_ENV, DATABASE_URL: 'postgres://pm_app:q79z@db/pm' };
+
+    expect(problems(() => loadWorkerConfig(env, { withRelay: false }))).toEqual(['DATABASE_URL']);
+  });
+});
+
 describe('worker configuration', () => {
   it('reads the runtime login and the verify keys', () => {
     const config = loadWorkerConfig(WORKER_ENV, { withRelay: false });
@@ -180,6 +197,59 @@ describe('the deployment profile in a production build', () => {
 
   it.each(loaders)('is never "local" for the %s', (_name, load) => {
     expect(problems(() => load({ DEPLOYMENT_PROFILE: 'local' }))).toContain('DEPLOYMENT_PROFILE');
+  });
+});
+
+describe('logins a process must not be handed', () => {
+  const owner = 'postgres://pm_migrator:x-strong@db:5432/app';
+  const processes = [
+    [
+      'relay',
+      'DATABASE_MIGRATION_URL',
+      (extra: Record<string, string>) =>
+        loadRelayConfig({ ...RELAY_ENV, DEPLOYMENT_PROFILE: 'demo', ...extra }),
+    ],
+    [
+      'relay',
+      'DATABASE_URL',
+      (extra: Record<string, string>) =>
+        loadRelayConfig({ ...RELAY_ENV, DEPLOYMENT_PROFILE: 'demo', ...extra }),
+    ],
+    [
+      'worker',
+      'DATABASE_MIGRATION_URL',
+      (extra: Record<string, string>) =>
+        loadWorkerConfig(
+          { ...WORKER_ENV, DEPLOYMENT_PROFILE: 'demo', ...extra },
+          { withRelay: false },
+        ),
+    ],
+    [
+      'demo worker',
+      'DATABASE_MIGRATION_URL',
+      (extra: Record<string, string>) =>
+        loadWorkerConfig(
+          { ...RELAY_ENV, ...WORKER_ENV, DEPLOYMENT_PROFILE: 'demo', ...extra },
+          { withRelay: true },
+        ),
+    ],
+  ] as const;
+
+  it.each(processes)('the %s refuses %s', (_name, variable, load) => {
+    expect(() => load({})).not.toThrow();
+    expect(problems(() => load({ [variable]: owner }))).toContain(variable);
+  });
+
+  it('are tolerated in the local profile of a source build, as the API does', () => {
+    const env = {
+      ...RELAY_ENV,
+      NODE_ENV: 'development',
+      DEPLOYMENT_PROFILE: 'local',
+      DATABASE_URL: owner,
+      DATABASE_MIGRATION_URL: owner,
+    };
+
+    expect(() => loadRelayConfig(env)).not.toThrow();
   });
 });
 

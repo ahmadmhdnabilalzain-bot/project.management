@@ -48,6 +48,12 @@ CREATE ROLE pm_workflow_definer NOLOGIN
 -- new owner), so it is a member; the definer role is not a member of anything.
 GRANT pm_workflow_definer TO pm_migrator;
 
+-- Owner of the installation functions, which count tenants (L-059). NOLOGIN, like the role above,
+-- and pm_migrator is a member for the same reason.
+CREATE ROLE pm_installation_definer NOLOGIN
+  NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+GRANT pm_installation_definer TO pm_migrator;
+
 -- Owner of the function that tells the notification planner who muted a class (ADR-0015): NOLOGIN,
 -- and it may only read the preference columns that answer that.
 CREATE ROLE pm_notification_definer NOLOGIN
@@ -55,9 +61,9 @@ CREATE ROLE pm_notification_definer NOLOGIN
 GRANT pm_notification_definer TO pm_migrator;
 
 SELECT format('ALTER DATABASE %I OWNER TO pm_migrator', current_database()) \gexec
-SELECT format('GRANT CONNECT ON DATABASE %I TO pm_app, pm_relay, pm_timer, pm_attachment_sweeper, pm_notification_definer', current_database()) \gexec
+SELECT format('GRANT CONNECT ON DATABASE %I TO pm_app, pm_relay, pm_timer, pm_attachment_sweeper, pm_installation_definer, pm_notification_definer', current_database()) \gexec
 
 ALTER SCHEMA public OWNER TO pm_migrator;
 -- Defence in depth: only the schema owner may create objects, whatever the server default.
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
-GRANT USAGE ON SCHEMA public TO pm_app, pm_relay, pm_timer, pm_attachment_sweeper, pm_identity, pm_notification_definer;
+GRANT USAGE ON SCHEMA public TO pm_app, pm_relay, pm_timer, pm_attachment_sweeper, pm_identity, pm_installation_definer, pm_notification_definer;

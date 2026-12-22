@@ -6,6 +6,7 @@ import {
   getRequestPrincipal,
   type PrincipalRequest,
 } from '../../platform/authz/request-principal.js';
+import { TakesACopy } from '../../platform/authz/require-permission.decorator.js';
 import type { FastifyReply } from 'fastify';
 import {
   fingerprintRequest,
@@ -186,6 +187,7 @@ export class AttachmentController {
   }
 
   @Route(downloadAttachmentRoute)
+  @TakesACopy()
   @mayViewFiles
   async download(
     @Req() request: PrincipalRequest,
