@@ -75,7 +75,7 @@ Guards:
 
 **Opening after G1.** A project that joins under way must not get stuck because its consultant accepted first. The opening move is also allowed from `design` when the only history row is the G1 move itself (`guard_met`, `appointment` to `design`, evidence of kind `participant`). It goes forward only, once, with a reason. The database guard holds the same rule.
 
-**Consultant host (L-043).** The developer side opens and marks early works. Where the host is the lead consultant and no developer on the project has a login, the host's lead consultant does both. All of these must hold, read in the same transaction as the write:
+**Consultant host (L-043).** The developer side, meaning the types `developer` and `pmc` and not the cost consultant, opens and marks early works. The stage service checks the type: `project_stage` has no party ceiling row, so the policy alone would let a cost consultant through. Where the host is the lead consultant and no developer on the project has a login, the host's lead consultant does both. All of these must hold, read in the same transaction as the write:
 
 1. The project's host participant (`participant.is_host`, at most one per project, set when the project is created and never changed) has the type `lead_consultant` and is `active`.
 2. The caller acts for that participant's organisation, as `lead_consultant`, with the role `lead_consultant_design_manager`.

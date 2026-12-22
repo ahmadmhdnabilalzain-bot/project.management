@@ -6,7 +6,11 @@ import type { TenantTransaction } from '../database/tenant-transaction.js';
 
 /** Why a caller may not administer a project's stage; goes to the log, never to the caller. */
 export type StageRefusal =
-  'NO_PERMISSION' | 'NOT_THE_HOST_CONSULTANT' | 'HOST_NOT_ACTIVE' | 'DEVELOPER_SIDE_APPOINTED';
+  | 'NO_PERMISSION'
+  | 'NOT_THE_DEVELOPER_SIDE'
+  | 'NOT_THE_HOST_CONSULTANT'
+  | 'HOST_NOT_ACTIVE'
+  | 'DEVELOPER_SIDE_APPOINTED';
 
 export interface StageAuthorityQuestion {
   readonly principal: Principal;
@@ -18,8 +22,12 @@ export interface StageAuthorityQuestion {
   readonly lock: boolean;
 }
 
-/** The client's side of a project. A cost consultant cannot open a stage, so it does not count. */
-const DEVELOPER_SIDE = ['developer', 'pmc'];
+/**
+ * The client's side of a project. The developer class also holds the cost consultant, which may
+ * not move a stage and so does not count. The type is checked here because the policy cannot:
+ * `project_stage` has no party ceiling row, so no party-type narrowing reaches it.
+ */
+const DEVELOPER_SIDE: readonly string[] = ['developer', 'pmc'];
 const HOST_CONSULTANT_ROLE = 'lead_consultant_design_manager';
 
 /**
@@ -36,7 +44,10 @@ export async function refuseStageAdmin(
   const resource = { tenantId: principal.tenantId, projectId, ownerOrgId: principal.orgId };
   const decision = decide({ principal, permission: 'project_stage:admin', resource, options });
   if (decision.effect !== 'allow') return 'NO_PERMISSION';
-  if (principal.partyType === 'developer') return undefined;
+  if (principal.partyType === 'developer') {
+    const isClientSide = DEVELOPER_SIDE.includes(principal.partyTypeId ?? '');
+    return isClientSide ? undefined : 'NOT_THE_DEVELOPER_SIDE';
+  }
   return refuseConsultant(tx, { principal, projectId, lock });
 }
 
@@ -86,7 +97,7 @@ async function refuseConsultant(
     .where(
       and(
         onProject,
-        inArray(participants.partyType, DEVELOPER_SIDE),
+        inArray(participants.partyType, [...DEVELOPER_SIDE]),
         eq(participants.accessMode, 'user'),
         ne(participants.status, 'removed'),
       ),
