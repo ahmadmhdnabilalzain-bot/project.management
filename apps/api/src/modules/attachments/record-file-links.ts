@@ -2,7 +2,11 @@ import { and, eq } from 'drizzle-orm';
 import { grtAttachments } from '../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { ObjectStorage } from '../../platform/storage/index.js';
-import { attachmentContentDisposition } from './attachment-filename.js';
+import {
+  attachmentContentDisposition,
+  inlineContentDisposition,
+  isViewable,
+} from './attachment-filename.js';
 import { isDownloadable } from './attachment-status.js';
 import { assertOwnKey } from './attachment.storage.js';
 import { callStorage } from './storage-call.js';
@@ -14,6 +18,11 @@ export interface RecordFileLink {
   readonly filename: string;
   readonly contentType: string;
 }
+
+export type LinkDisposition = 'inline' | 'attachment';
+
+/** A link a screen opens is used at once, so it lives no longer than this. */
+const INLINE_TTL_SECONDS = 60;
 
 /**
  * Links to the files of grant-protected records, for the module that decides which copy may be
@@ -29,6 +38,7 @@ export class RecordFileLinks {
   async linkTo(
     tx: TenantTransaction,
     file: { recordType: string; recordId: string; fileId: string },
+    disposition: LinkDisposition,
   ): Promise<RecordFileLink | undefined> {
     const [row] = await tx
       .select()
@@ -42,13 +52,17 @@ export class RecordFileLinks {
       );
     if (row === undefined || !isDownloadable(row.status)) return undefined;
     assertOwnKey(row);
+    const shown = disposition === 'inline' && isViewable(row.declaredContentType);
     const { url, expiresAt } = await callStorage(() =>
       this.storage.presignGet({
         key: row.storageKey,
-        expiresInSeconds: this.ttlSeconds,
-        contentDisposition: attachmentContentDisposition(row.originalFilename),
-        // Never echo the stored type: a browser must not render user content (T-19).
-        responseContentType: 'application/octet-stream',
+        expiresInSeconds: shown ? Math.min(INLINE_TTL_SECONDS, this.ttlSeconds) : this.ttlSeconds,
+        contentDisposition: shown
+          ? inlineContentDisposition(row.originalFilename)
+          : attachmentContentDisposition(row.originalFilename),
+        // A saved file never echoes the stored type, so a browser cannot render it (T-19). A
+        // shown one has to, and only types that run nothing are shown.
+        responseContentType: shown ? row.declaredContentType : 'application/octet-stream',
       }),
     );
     return {

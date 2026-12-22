@@ -1,3 +1,4 @@
+import { decide, type ResourceContext } from '@pm/policy';
 import {
   Body,
   Controller,
@@ -16,6 +17,8 @@ import {
   listDrawingsQuerySchema,
   listDrawingsRoute,
   type ListDrawingsQuery,
+  drawingFileQuerySchema,
+  type DrawingFileQuery,
 } from '@pm/contracts';
 import { PROBLEM_CODES, type RouteContract } from '@pm/contracts';
 import type { FastifyReply } from 'fastify';
@@ -54,12 +57,7 @@ import {
   withdrawToWipRoute,
 } from './drawing.contract.js';
 import { type DrawingCaller, DrawingService, type MoveBody } from './drawing.service.js';
-import {
-  drawingResource,
-  newDrawingResource,
-  registerResource,
-  revisionFileResource,
-} from './drawing.resource.js';
+import { drawingResource, newDrawingResource, registerResource } from './drawing.resource.js';
 
 const MOVE_ROUTES: Record<RevisionAction, RouteContract> = {
   share: shareRevisionRoute,
@@ -144,17 +142,27 @@ export class DrawingController {
   }
 
   @Route(getDrawingRevisionFileRoute)
-  @RequirePermission('drawing:download', revisionFileResource)
+  @RequirePermission('drawing:view', registerResource)
   async file(
     @Req() request: PrincipalRequest,
     @Param('projectId', projectPipe) projectId: string,
     @Param('drawingId', idPipe) drawingId: string,
     @Param('revisionId', idPipe) revisionId: string,
+    @Query(new ZodValidationPipe(drawingFileQuerySchema)) query: DrawingFileQuery,
   ) {
     const caller = callerOf(request, projectId);
-    const link = await this.service.file(caller, drawingId, revisionId);
+    const maySave = (resource: ResourceContext): boolean => {
+      const principal = getRequestPrincipal(request);
+      const allowed =
+        principal !== undefined &&
+        decide({ principal, permission: 'drawing:download', resource }).effect === 'allow';
+      if (!allowed) this.logger.warn({ drawingId, revisionId }, 'Saving a drawing file refused');
+      return allowed;
+    };
+    const { disposition } = query;
+    const link = await this.service.file(caller, drawingId, revisionId, disposition, maySave);
     // The link holds the storage key and a signature: only who asked is logged, never the link.
-    this.logger.info({ drawingId, revisionId }, 'Drawing file link issued');
+    this.logger.info({ drawingId, revisionId, disposition }, 'Drawing file link issued');
     return link;
   }
 

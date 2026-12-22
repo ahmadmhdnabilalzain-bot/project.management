@@ -1,3 +1,4 @@
+import type { ResourceContext } from '@pm/policy';
 import { randomUUID } from 'node:crypto';
 import type {
   Drawing,
@@ -14,8 +15,10 @@ import type { Database } from '../../../platform/database/database.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { RecordGrantService } from '../../../platform/grants/record-grant.service.js';
 import type { NumberingService } from '../../../platform/numbering/numbering.service.js';
-import type { RecordFileLinks } from '../../attachments/record-file-links.js';
-import { findRecordFiles } from '../../attachments/record-files.js';
+import { isViewable } from '../../attachments/attachment-filename.js';
+import type { LinkDisposition, RecordFileLinks } from '../../attachments/record-file-links.js';
+import { findRecordFiles, type RecordFile } from '../../attachments/record-files.js';
+import { revisionContext } from './drawing.resource.js';
 import { seriesOf } from '../document-control.numbering.js';
 import { decodeDrawingCursor, encodeDrawingCursor } from './drawing-cursor.js';
 import { mayMove, revisionCode, revisionFile, type RevisionAction } from './drawing-rules.js';
@@ -28,6 +31,7 @@ import {
   revisionFileRequired,
   revisionInUse,
   revisionStateInvalid,
+  saveNotPermitted,
 } from './drawing.errors.js';
 import * as repository from './drawing.repository.js';
 import type { DrawingFilter, DrawingRecord, RevisionRow } from './drawing.repository.js';
@@ -151,22 +155,59 @@ export class DrawingService {
    * The file of a revision: the newest one while it is work in progress, the pinned one once
    * issued. An archived revision has none to give: an unmarked superseded sheet looks valid, and
    * its watermarked copy cannot be made yet.
+   *
+   * A file is opened on screen or saved. Saving needs its own right, asked of `maySave` for the
+   * revision, and leaves a line in the audit chain. A type that cannot be shown is a saved one.
    */
-  async file(caller: DrawingCaller, drawingId: string, revisionId: string): Promise<DrawingFile> {
+  async file(
+    caller: DrawingCaller,
+    drawingId: string,
+    revisionId: string,
+    disposition: LinkDisposition,
+    maySave: (revision: ResourceContext) => boolean,
+  ): Promise<DrawingFile> {
     return this.inProject(caller, undefined, async (tx) => {
       const revisions = await repository.listRevisions(tx, drawingId);
       const revision = revisions.find((row) => row.id === revisionId);
       if (revision === undefined || revision.container === 'archived') throw notFound();
-      const record = { recordType: DRAWING_REVISION_RECORD_TYPE, recordId: revision.id };
-      let fileId = revision.attachmentId;
-      if (revision.container === 'wip') {
-        const newest = revisionFile(await findRecordFiles(tx, record.recordType, record.recordId));
-        fileId = newest.state === 'ready' ? newest.id : null;
+      const file = await this.currentFile(tx, revision);
+      const saved = disposition === 'attachment' || !isViewable(file.contentType);
+      if (saved) {
+        const context = await revisionContext(tx, caller, revision.id);
+        if (context === undefined || !maySave({ ...context, assignedOrgId: caller.orgId })) {
+          throw saveNotPermitted();
+        }
       }
-      const link = fileId === null ? undefined : await this.links.linkTo(tx, { ...record, fileId });
+      const link = await this.links.linkTo(
+        tx,
+        { recordType: DRAWING_REVISION_RECORD_TYPE, recordId: revision.id, fileId: file.id },
+        saved ? 'attachment' : 'inline',
+      );
       if (link === undefined) throw notFound();
+      if (saved) {
+        await this.record(
+          tx,
+          caller,
+          'drawing.file_save_link_issued',
+          DRAWING_REVISION_RECORD_TYPE,
+          revision.id,
+          { drawingId, fileId: file.id },
+        );
+      }
       return link;
     });
+  }
+
+  private async currentFile(tx: TenantTransaction, revision: RevisionRow): Promise<RecordFile> {
+    const files = await findRecordFiles(tx, DRAWING_REVISION_RECORD_TYPE, revision.id);
+    let fileId = revision.attachmentId;
+    if (revision.container === 'wip') {
+      const newest = revisionFile(files);
+      fileId = newest.state === 'ready' ? newest.id : null;
+    }
+    const file = files.find((candidate) => candidate.id === fileId);
+    if (file === undefined) throw notFound();
+    return file;
   }
 
   async createRevision(

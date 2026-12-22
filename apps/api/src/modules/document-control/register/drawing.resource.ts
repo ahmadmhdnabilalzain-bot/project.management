@@ -33,7 +33,8 @@ export async function drawingDimensions(
 
 /**
  * One revision as its originating company's record, read in the caller's own scope: the row shows
- * only to a company that holds a grant on it.
+ * only to a company that holds a grant on it. Saving its file also assigns it to that company (A2);
+ * attaching and the general attachment routes stay with the originator.
  */
 export async function revisionContext(
   tx: TenantTransaction,
@@ -131,20 +132,4 @@ export const drawingResource: ResourceResolver = async (request) => {
       ...(await drawingDimensions(tx, at.projectId, drawing)),
     };
   });
-};
-
-/**
- * The file of a revision: whoever holds the revision, within the drawing's discipline and area.
- * Holding it assigns the record to the company (A2) for this download only; attaching and the
- * general attachment routes stay with the originator.
- */
-export const revisionFileResource: ResourceResolver = async (request) => {
-  const at = target(request);
-  const id = idParamSchema.safeParse(at?.revisionId);
-  if (at === null || !id.success) return undefined;
-  const scope = { projectId: at.projectId, partyOrgId: at.principal.orgId };
-  const found = await inScope(at.principal, at.projectId, (tx) =>
-    revisionContext(tx, scope, id.data),
-  );
-  return found === undefined ? undefined : { ...found, assignedOrgId: at.principal.orgId };
 };

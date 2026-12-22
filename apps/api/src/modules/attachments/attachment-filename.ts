@@ -45,8 +45,22 @@ function encodeExtendedValue(value: string): string {
  * `attachment` stops browsers rendering user content inline (threat model T-19).
  */
 export function attachmentContentDisposition(filename: string): string {
+  return contentDisposition('attachment', filename);
+}
+
+/** As above, for a file a module shows in place. Only for types {@link isViewable} accepts. */
+export function inlineContentDisposition(filename: string): string {
+  return contentDisposition('inline', filename);
+}
+
+/** Types a browser shows without running anything in them. */
+const VIEWABLE = new Set(['application/pdf', 'image/jpeg', 'image/png', 'image/webp']);
+
+export const isViewable = (contentType: string): boolean => VIEWABLE.has(contentType);
+
+function contentDisposition(kind: 'attachment' | 'inline', filename: string): string {
   const fallback = filename.replaceAll(/[^\x20-\x7E]|["\\%;]/g, '_');
-  return `attachment; filename="${fallback}"; filename*=UTF-8''${encodeExtendedValue(filename)}`;
+  return `${kind}; filename="${fallback}"; filename*=UTF-8''${encodeExtendedValue(filename)}`;
 }
 
 /** Media type without parameters, lower-cased: `Image/PNG; charset=x` -> `image/png`. `undefined` if malformed. */

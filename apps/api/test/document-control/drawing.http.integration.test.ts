@@ -303,6 +303,8 @@ describe('the drawing routes', () => {
       ).json<{ id: string }>().id;
     const at = (revisionId: string) => `${base}/${id}/revisions/${revisionId}`;
     const file = (revisionId: string, as: string) => call('GET', `${at(revisionId)}/file`, as);
+    const save = (revisionId: string, as: string) =>
+      call('GET', `${at(revisionId)}/file?disposition=attachment`, as);
     const issue = async (revisionId: string) => {
       await call(
         'POST',
@@ -331,8 +333,10 @@ describe('the drawing routes', () => {
 
     await issue(first);
     expect((await file(first, reviewer)).statusCode).toBe(200);
-    // Discipline limits do not hide the register, and do apply to the file.
-    expect((await file(first, `${controller}|MEP`)).statusCode).toBe(404);
+    // Discipline limits do not apply to opening a sheet on screen, and do apply to saving it.
+    expect((await file(first, `${controller}|MEP`)).statusCode).toBe(200);
+    expect((await save(first, `${controller}|MEP`)).statusCode).toBe(403);
+    expect((await save(first, reviewer)).statusCode).toBe(200);
     // A revision is found only under its own drawing.
     const other = (await call('POST', base, controller, drawing)).json<{ id: string }>().id;
     const wrong = await call('GET', `${base}/${other}/revisions/${first}/file`, controller);
@@ -345,6 +349,35 @@ describe('the drawing routes', () => {
     expect((await file(second, reviewer)).statusCode).toBe(200);
     expect((await file(first, reviewer)).statusCode).toBe(404);
     expect((await file(first, controller)).statusCode).toBe(404);
+  });
+
+  it('let a role without the download right open a sheet and not save it', async () => {
+    const { id } = (await call('POST', base, controller, drawing)).json<{ id: string }>();
+    const revision = (
+      await call('POST', `${base}/${id}/revisions`, controller, { reasonForIssue: 'Issue' })
+    ).json<{ id: string }>().id;
+    await stored(revision);
+    const file = `${base}/${id}/revisions/${revision}/file`;
+    const foreman = `foreman|${IDS.contractor}`;
+    const linksSaved = async () =>
+      (
+        await fixture.postgres.adminPool.query<{ total: number }>(
+          `select count(*)::int as total from audit_event
+           where action = 'drawing.file_save_link_issued' and record_id = $1`,
+          [revision],
+        )
+      ).rows[0]?.total;
+
+    const opened = await call('GET', file, foreman);
+    expect(opened.statusCode, opened.body).toBe(200);
+    expect((await call('GET', `${file}?disposition=inline`, foreman)).statusCode).toBe(200);
+    const refused = await call('GET', `${file}?disposition=attachment`, foreman);
+    expect(refused.statusCode, refused.body).toBe(403);
+    expect((await call('GET', `${file}?disposition=print`, foreman)).statusCode).toBe(400);
+    expect(await linksSaved()).toBe(0);
+
+    expect((await call('GET', `${file}?disposition=attachment`, controller)).statusCode).toBe(200);
+    expect(await linksSaved()).toBe(1);
   });
 
   it('refuse a role that may only look', async () => {

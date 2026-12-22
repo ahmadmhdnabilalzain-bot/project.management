@@ -8,6 +8,7 @@ export interface RecordFile {
   readonly id: string;
   readonly status: AttachmentStatus;
   readonly sha256: string | null;
+  readonly contentType: string;
 }
 
 /**
@@ -24,6 +25,7 @@ export async function findRecordFiles(
       id: grtAttachments.id,
       status: grtAttachments.status,
       sha256: grtAttachments.sha256,
+      contentType: grtAttachments.declaredContentType,
     })
     .from(grtAttachments)
     .where(and(eq(grtAttachments.recordType, recordType), eq(grtAttachments.recordId, recordId)))

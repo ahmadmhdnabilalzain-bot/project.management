@@ -38,3 +38,6 @@ export const revisionFileNotReady = (): DomainError =>
     422,
     'The file of this revision has not passed the security check.',
   );
+
+export const saveNotPermitted = (): DomainError =>
+  new DomainError(PROBLEM_CODES.forbidden, 403, 'You may open this file on screen, not save it.');
