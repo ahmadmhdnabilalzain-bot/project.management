@@ -43,6 +43,8 @@ export interface JobSchedulerDependencies {
   readonly duration?: TypedHistogram<'pm.jobs.run.duration'>;
   /** How often the schedules are written again. */
   readonly reconcileMs?: number;
+  /** How long one write of a schedule may take. */
+  readonly reconcileTimeoutMs?: number;
 }
 
 export class JobScheduler {
@@ -108,7 +110,7 @@ export class JobScheduler {
       }
       try {
         await within(
-          RECONCILE_TIMEOUT_MS,
+          this.deps.reconcileTimeoutMs ?? RECONCILE_TIMEOUT_MS,
           (async () => {
             await queue.setGlobalConcurrency(1);
             await queue.upsertJobScheduler(

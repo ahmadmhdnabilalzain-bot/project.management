@@ -9,6 +9,7 @@ import {
 } from '../src/platform/jobs/job-scheduler.js';
 import type { TypedHistogram } from '../src/platform/telemetry/metrics/instruments.js';
 import { recordingLogger, waitFor } from './events/support.js';
+import { startStallProxy } from './support/stall-proxy.js';
 import { startValkey, type ValkeyFixture } from './support/infrastructure.js';
 
 let valkey: ValkeyFixture;
@@ -246,6 +247,44 @@ describe('the job scheduler', () => {
 
     await runsOf(calls, before + 2);
     await expect(admin.keys(`bull:${jobQueueName('test.lost')}:*`)).resolves.not.toEqual([]);
+  });
+
+  it('gives up on a schedule write that Valkey never answers, and tries again', async () => {
+    const target = new URL(valkey.url);
+    const link = await startStallProxy({ host: target.hostname, port: Number(target.port) });
+    const command = new Redis(`redis://127.0.0.1:${String(link.port)}`, {
+      maxRetriesPerRequest: 1,
+    });
+    connections.push(command);
+    await command.ping();
+    link.stall();
+    const calls: number[] = [];
+    const logger = recordingLogger();
+    const scheduler = new JobScheduler({
+      jobs: [job('test.stalled', counting(calls), { everyMs: 300 })],
+      workerConnection: connect(null),
+      commandConnection: command,
+      logger,
+      reconcileMs: 200,
+      reconcileTimeoutMs: 100,
+    });
+    schedulers.push(scheduler);
+    scheduler.start();
+    const worker = { scheduler, logger, outcomes: [] };
+
+    // Twice: the first one that hung did not stop the next attempt.
+    await waitFor('two failed attempts', () =>
+      lines(worker, 'job schedule could not be written; it is tried again').length >= 2
+        ? true
+        : undefined,
+    );
+
+    link.resume();
+    await runsOf(calls, 1);
+    await scheduler.close();
+    schedulers.length = 0;
+    command.disconnect();
+    await link.stop();
   });
 
   it('keeps a job’s place between runs, for whichever worker runs next', async () => {

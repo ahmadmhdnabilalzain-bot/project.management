@@ -192,6 +192,51 @@ describe('republish', () => {
     ).resolves.toMatchObject({ eligible: 0, sent: 0 });
   });
 
+  it('sends nothing created before --since', async () => {
+    const [before, after] = await emit(2);
+    await harness.fixture.postgres.adminPool.query(
+      "update outbox_event set created_at = now() - interval '2 hours' where id = $1",
+      [before],
+    );
+
+    await expect(run(true)).resolves.toMatchObject({ eligible: 1, sent: 1 });
+
+    await expect(harness.transport.jobState(added.name, before ?? '')).resolves.toBe('unknown');
+    await expect(harness.transport.jobState(added.name, after ?? '')).resolves.toBe('waiting');
+  });
+
+  it('refuses a Valkey that may evict jobs, and records nothing', async () => {
+    await emit(1);
+    const transport = {
+      publish: harness.transport.publish.bind(harness.transport),
+      jobState: harness.transport.jobState.bind(harness.transport),
+      waitingJobs: (names: readonly string[]) => harness.transport.waitingJobs(names),
+      memoryReport: async () => ({
+        ...(await harness.transport.memoryReport()),
+        maxmemoryPolicy: 'allkeys-lru',
+      }),
+    };
+
+    await expect(run(true, { transport })).rejects.toThrow('noeviction');
+
+    await expect(newAudit()).resolves.toEqual([]);
+    await expect(waiting(added.name)).resolves.toBe(0);
+  });
+
+  it('gives up on a publish that Valkey never answers', async () => {
+    await emit(1);
+    const transport = {
+      publish: () => new Promise<void>(() => undefined),
+      jobState: harness.transport.jobState.bind(harness.transport),
+      waitingJobs: (names: readonly string[]) => harness.transport.waitingJobs(names),
+      memoryReport: () => harness.transport.memoryReport(),
+    };
+
+    await expect(run(true, { transport, publishTimeoutMs: 100 })).rejects.toThrow(
+      'did not take the job',
+    );
+  });
+
   it('sends nothing for a run it cannot record', async () => {
     await emit(2);
     const database = {
@@ -280,6 +325,60 @@ describe('republish', () => {
       runRepublishCommand(() => [added], config, { ...args, consumer: 'test.unknown' }),
     ).rejects.toThrow('registered: test.added');
     await expect(waiting(added.name)).resolves.toBe(2);
+  });
+
+  const commandConfig = () => {
+    const { privateKey } = generateKeyPairSync('ed25519', {
+      privateKeyEncoding: { type: 'pkcs8', format: 'der' },
+      publicKeyEncoding: { type: 'spki', format: 'der' },
+    });
+    return loadRepublishConfig({
+      NODE_ENV: 'test',
+      DEPLOYMENT_PROFILE: 'local',
+      TELEMETRY_MODE: 'off',
+      LOG_LEVEL: 'silent',
+      VALKEY_URL: harness.fixture.valkey.url,
+      EVENTS_RELAY_DATABASE_URL: harness.fixture.postgres.urlFor('pm_relay'),
+      DATABASE_URL: harness.fixture.postgres.urlFor('pm_app'),
+      EVENTS_SIGNING_KEY_ID: 'k1',
+      EVENTS_SIGNING_PRIVATE_KEY: privateKey.toString('base64'),
+    });
+  };
+  const command: RepublishArguments = {
+    consumer: added.name,
+    since: new Date(0),
+    execute: undefined,
+  };
+
+  it.each([
+    ['the application’s login as the relay’s', 'pm_app', 'pm_app'],
+    ['the relay’s login as the application’s', 'pm_relay', 'pm_relay'],
+  ] as const)('refuses %s, even for a dry run', async (_what, relayLogin, auditLogin) => {
+    const config = commandConfig();
+
+    await expect(
+      runRepublishCommand(
+        () => [added],
+        {
+          ...config,
+          database: { ...config.database, url: harness.fixture.postgres.urlFor(relayLogin) },
+          auditDatabaseUrl: harness.fixture.postgres.urlFor(auditLogin),
+        },
+        command,
+      ),
+    ).rejects.toThrow(/role/i);
+  });
+
+  it('refuses a consumer of a switched-off module', async () => {
+    const config = commandConfig();
+    const moduleSwitches = {
+      ...config.moduleSwitches,
+      isEnabled: () => false,
+    };
+
+    await expect(
+      runRepublishCommand(() => [added], { ...config, moduleSwitches }, command),
+    ).rejects.toThrow('cannot be switched off');
   });
 
   // Last: its workers stay up and would take the jobs the tests above count.
