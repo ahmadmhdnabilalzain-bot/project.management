@@ -43,7 +43,17 @@ export async function raiseSession(
     await sessions.destroy(hash, record);
     return { ok: false, why };
   };
-  input.onEvicted(await sessions.createSuccessor(replaces, record, hash));
+  try {
+    input.onEvicted(await sessions.createSuccessor(replaces, record, hash));
+  } catch (error) {
+    // The store may have failed after the write, and nobody will ever hold this session.
+    try {
+      await sessions.destroy(hash, record);
+    } catch (cleanUp) {
+      log.error({ err: cleanUp }, 'An unused successor session could not be removed');
+    }
+    throw error;
+  }
 
   const chained = await audit.recordEvidence(input.reauthenticated);
   if (tenantId !== null && !chained) return discard('the audit trail could not be written');

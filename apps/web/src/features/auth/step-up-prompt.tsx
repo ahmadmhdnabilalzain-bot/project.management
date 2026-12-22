@@ -1,9 +1,9 @@
 import { useRouter, useRouterState } from '@tanstack/react-router';
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Dialog } from '../../components/ui';
 import { useAuthPlatform } from './platform';
-import { hasFailedMark, rememberedLevel, withoutMark } from './step-up-address';
+import { markOf, rememberedLevel, withoutMark } from './step-up-address';
 import { useStepUpSignIn } from './use-step-up-sign-in';
 
 /**
@@ -16,8 +16,9 @@ export function StepUpPrompt() {
   const level = useSyncExternalStore(stepUp.subscribe, stepUp.current);
   const router = useRouter();
   const location = useRouterState({ select: (state) => state.location.href });
-  const { signIn, isLeaving, problem, reset } = useStepUpSignIn();
-  const isMarked = hasFailedMark(location);
+  const { signIn, cancel, isLeaving, problem } = useStepUpSignIn();
+  const mark = markOf(location);
+  const isMarked = mark !== null;
   const isRequired = level !== null;
 
   // Takes the mark off the address, so that neither a reload nor a later prompt says it again.
@@ -31,14 +32,32 @@ export function StepUpPrompt() {
   }, [isRequired]);
 
   const close = () => {
-    reset();
+    cancel();
     if (isRequired) stepUp.dismiss();
     else clearMark();
   };
+  // Back or a link within the app puts the prompt off as "Not now" does: it was about that page.
+  const page = withoutMark(location);
+  const shownOn = useRef(page);
+  useEffect(() => {
+    if (shownOn.current === page) return;
+    shownOn.current = page;
+    cancel();
+    stepUp.dismiss();
+  }, [page, cancel, stepUp]);
+
   const onward = () => {
-    void signIn(level ?? rememberedLevel(storage), withoutMark(location));
+    void signIn(level ?? rememberedLevel(storage), page);
   };
-  const state = isRequired ? 'required' : isMarked ? 'failed' : null;
+  const state = isRequired ? 'required' : (mark?.kind ?? null);
+  const words = {
+    required: { title: t('stepUp.title'), body: t('stepUp.body') },
+    failed: { title: t('stepUp.failedTitle'), body: t('stepUp.failedBody') },
+    wait: {
+      title: t('stepUp.waitTitle'),
+      body: t('stepUp.waitBody', { count: mark?.kind === 'wait' ? mark.minutes : 1 }),
+    },
+  }[state ?? 'required'];
 
   return (
     <Dialog
@@ -46,21 +65,21 @@ export function StepUpPrompt() {
       key={state ?? 'closed'}
       isOpen={state !== null}
       onClose={close}
-      title={t(state === 'failed' ? 'stepUp.failedTitle' : 'stepUp.title')}
-      description={t(state === 'failed' ? 'stepUp.failedBody' : 'stepUp.body')}
+      title={words.title}
+      description={words.body}
       footer={
         <>
           <Button variant="ghost" onClick={close}>
-            {t(state === 'failed' ? 'stepUp.close' : 'stepUp.later')}
+            {t(isRequired ? 'stepUp.later' : 'stepUp.close')}
           </Button>
           <Button data-autofocus isLoading={isLeaving} onClick={onward}>
-            {t(state === 'failed' ? 'stepUp.again' : 'stepUp.continue')}
+            {t(isRequired ? 'stepUp.continue' : 'stepUp.again')}
           </Button>
         </>
       }
     >
       {problem && (
-        <p role="alert" className="text-danger">
+        <p role="alert" className="text-critical">
           {t(`stepUp.${problem}`)}
         </p>
       )}

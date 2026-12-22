@@ -69,4 +69,19 @@ describe('a session taken over by its successor', () => {
 
     expect(await h.sessions.hashForProviderSession(old.record.iss, 'kc-1')).toBe(next.hash);
   });
+
+  it('reports each eviction once when two sign-ins arrive at the cap together', async () => {
+    const h = buildFlowHarness({ maxSessionsPerIdentity: 2 });
+    const first = await signedIn(h);
+    h.clock.nowMs += 1_000;
+    await signedIn(h);
+
+    const evicted = await Promise.all(
+      ['third', 'fourth'].map((name) => h.sessions.create({ ...first.record }, sessionHash(name))),
+    );
+
+    const all = evicted.flat();
+    expect(all).toContain(first.hash);
+    expect(new Set(all).size).toBe(all.length);
+  });
 });

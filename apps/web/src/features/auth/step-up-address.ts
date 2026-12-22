@@ -1,18 +1,35 @@
 import type { StepUpLevel } from './step-up-requests';
 import { sanitizeReturnTo } from './return-to';
 
-/** The mark the server adds to the page a failed step-up goes back to. */
+/** What the server adds to the page a step-up goes back to when it did not happen. */
 const MARK = 'step_up';
+const RETRY_IN = 'retry_in';
 const LEVEL_KEY = 'pm.stepUpLevel';
+/** The limits behind a wait are a minute long; anything far from that did not come from us. */
+const LONGEST_WAIT_MINUTES = 60;
 
-export function hasFailedMark(location: string): boolean {
-  return new URL(location, 'http://x.invalid').searchParams.get(MARK) === 'failed';
+export type StepUpMark =
+  { readonly kind: 'failed' } | { readonly kind: 'wait'; readonly minutes: number };
+
+/** The minutes named by `retry_in`: a whole number within reason, otherwise one. */
+export function minutesToWait(search: URLSearchParams): number {
+  const minutes = Number(search.get(RETRY_IN));
+  return Number.isInteger(minutes) && minutes >= 1 && minutes <= LONGEST_WAIT_MINUTES ? minutes : 1;
 }
 
-/** The page itself, as a place to come back to: without the mark of an earlier failure. */
+export function markOf(location: string): StepUpMark | null {
+  const search = new URL(location, 'http://x.invalid').searchParams;
+  if (search.get(MARK) === 'failed') return { kind: 'failed' };
+  return search.get(MARK) === 'wait' ? { kind: 'wait', minutes: minutesToWait(search) } : null;
+}
+
+/** The page itself, as a place to come back to: without what an earlier attempt left on it. */
 export function withoutMark(location: string): string {
   const url = new URL(sanitizeReturnTo(location), 'http://x.invalid');
-  url.searchParams.delete(MARK);
+  if (url.searchParams.has(MARK)) {
+    url.searchParams.delete(MARK);
+    url.searchParams.delete(RETRY_IN);
+  }
   return `${url.pathname}${url.search}${url.hash}`;
 }
 

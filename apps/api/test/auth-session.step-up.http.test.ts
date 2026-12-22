@@ -128,3 +128,46 @@ describe('a step-up that fails over HTTP', () => {
     expect(browser.jar.get(SESSION_COOKIE)).toBe(session);
   });
 });
+
+const NAVIGATION = { 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'document' };
+
+describe('a refused page navigation', () => {
+  it('goes back to the page with the minutes to wait, not to raw JSON', async () => {
+    const s = await startAuthApp();
+    const browser = await signedInLongAgo(s);
+    const start = () =>
+      browser.request('GET', '/api/auth/step-up?acr=pm-password&return_to=/sign', NAVIGATION);
+    for (let i = 0; i < 3; i += 1) await start();
+
+    const fourth = await start();
+
+    expect(fourth.statusCode, fourth.body).toBe(302);
+    expect(fourth.headers.location).toBe('/sign?step_up=wait&retry_in=1');
+  });
+
+  it('goes back to the page marked as failed when the session is gone', async () => {
+    const s = await startAuthApp();
+
+    const response = await new Browser(s).request(
+      'GET',
+      '/api/auth/step-up?acr=pm-password&return_to=/sign',
+      NAVIGATION,
+    );
+
+    expect(response.statusCode, response.body).toBe(302);
+    expect(response.headers.location).toBe('/sign?step_up=failed');
+  });
+
+  it('lands on the sign-in failure page from the sign-in route', async () => {
+    const s = await startAuthApp();
+    const browser = await signedInLongAgo(s);
+    const start = () => browser.request('GET', '/api/auth/login', NAVIGATION);
+    let response = await start();
+    for (let i = 0; i < 6 && response.headers.location?.includes('openid-connect'); i += 1) {
+      response = await start();
+    }
+
+    expect(response.statusCode, response.body).toBe(302);
+    expect(response.headers.location).toBe('/login-failed?code=RATE_LIMITED&retry_in=1');
+  });
+});

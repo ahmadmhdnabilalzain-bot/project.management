@@ -88,6 +88,14 @@ const screens: readonly {
       await expect(page.getByRole('dialog')).toBeVisible();
     },
   },
+  {
+    name: 'step-up-wait',
+    open: async (page) => {
+      await fakeServer(page, { signedIn: true });
+      await page.goto(`/projects/${PROJECT.projectId}?step_up=wait&retry_in=2`);
+      await expect(page.getByRole('dialog')).toBeVisible();
+    },
+  },
 ];
 
 /**

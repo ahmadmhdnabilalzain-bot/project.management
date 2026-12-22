@@ -31,6 +31,10 @@ for the design and the "Not in this slice" list below for what is missing.
 - **Redirected to `/login-failed?code=...`.** The code names the step that failed
   (see `LOGIN_FAILED_CODES` in `@pm/contracts`). The log line `Login callback failed`
   carries the internal reason, never shown to the browser.
+- **A sign-in or step-up link is refused** (429, or a busy or failing store). A page navigation
+  is redirected into the app, never left on JSON: `/login-failed?code=...` for sign-in, and for
+  step-up its page with `step_up=wait&retry_in=<minutes>` or `step_up=failed`. The log line
+  `Sign-in navigation refused` carries the error. Other callers get the problem response.
 - **`IDENTITY_NOT_LINKED`.** The signed-in person has no identity row or no tenant.
   Tenants are linked only when an invitation is accepted (ADR-0005 Amendment 1).
 - **A device was signed out unexpectedly.** The browser's next request returns
@@ -69,7 +73,8 @@ web app says why and then navigates to `GET /api/auth/step-up?acr=&return_to=`
 credentials again (`max_age=0`), and the callback raises the session only when it is the same
 person, at least at the level asked, authenticated after the step-up started, and the old
 session still lives. Otherwise it changes nothing and redirects to the page it started from
-with `step_up=failed`.
+with `step_up=failed`. A step-up that is refused before it starts returns there too, with
+`step_up=wait&retry_in=<minutes>` when waiting will help (`auth-navigation.ts`).
 After the take-over nothing is allowed to keep the new cookie from the browser; a session being
 stepped up is not evicted by the cap.
 The new session keeps the old one's start and end.

@@ -15,6 +15,7 @@ import {
   type SessionResponse,
 } from '@pm/contracts';
 import type { FastifyReply, FastifyRequest } from 'fastify';
+import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { z } from 'zod';
 import { Public } from '../../platform/authz/public.decorator.js';
 import { RequestValidationError } from '../../platform/errors/request-validation.error.js';
@@ -29,6 +30,7 @@ import {
   sessionCookie,
   transactionCookie,
 } from './domain/cookies.js';
+import { refusedSignInLocation, refusedStepUpLocation } from './auth-navigation.js';
 import { sidHashPrefix } from './domain/ids.js';
 import { stepUpFailedLocation } from './domain/return-to.js';
 import { deviceLabelFrom, type SessionRecord } from './domain/session-record.js';
@@ -73,6 +75,7 @@ export class AuthController {
     @Inject(RateLimiter) private readonly limiter: RateLimiter,
     @Inject(AuthRequestChecks) private readonly checks: AuthRequestChecks,
     @Inject(AuthAuditService) private readonly audit: AuthAuditService,
+    @InjectPinoLogger(AuthController.name) private readonly logger: PinoLogger,
   ) {}
 
   @Public()
@@ -84,25 +87,27 @@ export class AuthController {
     const caller = this.checks.callerOf(request);
     // Before the limiter: another site's images or frames must not use up this address's limit.
     await this.requireNavigation(request, caller);
-    const cookies = parseCookieHeader(request.headers.cookie);
-    await this.checks.limit('login', caller, request, cookies.get(SESSION_COOKIE), reply);
-    const query = loginQuery.safeParse(request.query);
-    const start = await this.guardBusy(
-      () =>
-        this.flow.start(
-          {
-            returnTo: query.success ? query.data.return_to : undefined,
-            transactionCookieCount: countTransactionCookies(cookies),
-            currentSessionId: cookies.get(SESSION_COOKIE),
-          },
-          caller,
-        ),
-      reply,
-    );
-    noStore(reply);
-    void reply
-      .header('set-cookie', transactionCookie(start.txCookie.name, start.txCookie.value))
-      .redirect(start.redirectUrl, 302);
+    await this.orBackToApp(request, reply, refusedSignInLocation, async () => {
+      const cookies = parseCookieHeader(request.headers.cookie);
+      await this.checks.limit('login', caller, request, cookies.get(SESSION_COOKIE), reply);
+      const query = loginQuery.safeParse(request.query);
+      const start = await this.guardBusy(
+        () =>
+          this.flow.start(
+            {
+              returnTo: query.success ? query.data.return_to : undefined,
+              transactionCookieCount: countTransactionCookies(cookies),
+              currentSessionId: cookies.get(SESSION_COOKIE),
+            },
+            caller,
+          ),
+        reply,
+      );
+      noStore(reply);
+      void reply
+        .header('set-cookie', transactionCookie(start.txCookie.name, start.txCookie.value))
+        .redirect(start.redirectUrl, 302);
+    });
   }
 
   @Public()
@@ -113,30 +118,37 @@ export class AuthController {
   ): Promise<void> {
     const caller = this.checks.callerOf(request);
     await this.requireNavigation(request, caller);
-    const cookies = parseCookieHeader(request.headers.cookie);
-    const sid = cookies.get(SESSION_COOKIE);
-    await this.checks.limit('stepUp', caller, request, sid, reply);
-    const query = stepUpQuery.safeParse(request.query);
-    if (!query.success) {
-      throw new RequestValidationError([{ path: 'acr', message: 'Unknown authentication level.' }]);
-    }
-    const session = await this.access.requireActive(sid, caller);
-    const start = await this.guardBusy(
-      () =>
-        this.flow.start(
-          {
-            returnTo: query.data.return_to,
-            transactionCookieCount: countTransactionCookies(cookies),
-            stepUp: { acr: query.data.acr, session },
-          },
-          caller,
-        ),
-      reply,
-    );
-    noStore(reply);
-    void reply
-      .header('set-cookie', transactionCookie(start.txCookie.name, start.txCookie.value))
-      .redirect(start.redirectUrl, 302);
+    const asked = stepUpQuery.safeParse(request.query);
+    const back = (error: unknown) =>
+      refusedStepUpLocation(error, asked.success ? asked.data.return_to : undefined);
+    await this.orBackToApp(request, reply, back, async () => {
+      const cookies = parseCookieHeader(request.headers.cookie);
+      const sid = cookies.get(SESSION_COOKIE);
+      await this.checks.limit('stepUp', caller, request, sid, reply);
+      const query = stepUpQuery.safeParse(request.query);
+      if (!query.success) {
+        throw new RequestValidationError([
+          { path: 'acr', message: 'Unknown authentication level.' },
+        ]);
+      }
+      const session = await this.access.requireActive(sid, caller);
+      const start = await this.guardBusy(
+        () =>
+          this.flow.start(
+            {
+              returnTo: query.data.return_to,
+              transactionCookieCount: countTransactionCookies(cookies),
+              stepUp: { acr: query.data.acr, session },
+            },
+            caller,
+          ),
+        reply,
+      );
+      noStore(reply);
+      void reply
+        .header('set-cookie', transactionCookie(start.txCookie.name, start.txCookie.value))
+        .redirect(start.redirectUrl, 302);
+    });
   }
 
   @Public()
@@ -312,6 +324,28 @@ export class AuthController {
         detail: { reason: 'not-a-navigation' },
       });
       throw new CsrfRejectedError('not-a-navigation');
+    }
+  }
+
+  /**
+   * A page navigation that is refused goes back into the app, which explains it: a person is never
+   * left on a page of JSON. Other callers get the problem response as usual.
+   */
+  private async orBackToApp(
+    request: FastifyRequest,
+    reply: FastifyReply,
+    locationFor: (error: unknown) => string,
+    start: () => Promise<void>,
+  ): Promise<void> {
+    try {
+      await start();
+    } catch (error) {
+      // A frame or an image is refused as before: it is not a person looking at a page.
+      const isPage = headerValue(request.headers['sec-fetch-mode']) === 'navigate';
+      if (!isPage || error instanceof CsrfRejectedError) throw error;
+      this.logger.warn({ err: error, requestId: request.id }, 'Sign-in navigation refused');
+      noStore(reply);
+      void reply.redirect(locationFor(error), 302);
     }
   }
 

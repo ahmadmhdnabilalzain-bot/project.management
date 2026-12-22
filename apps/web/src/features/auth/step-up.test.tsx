@@ -92,12 +92,17 @@ describe('an action that needs a fresh sign-in', () => {
       // A weaker refusal that arrives after it does not lower what is asked.
       void app.stepUp.request(stepUpError({ acr: 'pm-password' }));
     });
+    sessionStorage.removeItem('pm.stepUpLevel');
 
     expect(await screen.findAllByRole('dialog')).toHaveLength(1);
     await userEvent.click(screen.getByRole('button', { name: 'Continue to sign-in' }));
 
     await waitFor(() => {
       expect(app.assign).toHaveBeenCalledWith('/api/auth/step-up?acr=pm-mfa&return_to=%2Fstatus');
+    });
+    // So that "Sign in again" asks for the same after a failure.
+    await waitFor(() => {
+      expect(sessionStorage.getItem('pm.stepUpLevel')).toBe('pm-mfa');
     });
   });
 
@@ -167,6 +172,7 @@ describe('an action that needs a fresh sign-in', () => {
         `/api/auth/step-up?acr=pm-password&return_to=${encodeURIComponent('/status?tab=1#top')}`,
       );
     });
+    expect(app.router.state.location.href).toBe('/status?tab=1#top');
   });
 
   it('holds_the_refused_call_until_the_prompt_is_put_off_so_no_screen_shows_an_error', async () => {
@@ -234,6 +240,141 @@ describe('an action that needs a fresh sign-in', () => {
   });
 });
 
+/** Holds every session answer until the test gives it. */
+function slowSession(app: Awaited<ReturnType<typeof renderApp>>) {
+  const answers: { ok: () => void; refuse: (error: Error) => void }[] = [];
+  const call = app.api.client.call.bind(app.api.client);
+  vi.spyOn(app.api.client, 'call').mockImplementation((route, options) =>
+    route.operationId === sessionRoute.operationId
+      ? new Promise((resolve, reject) => {
+          answers.push({
+            ok: () => {
+              resolve({ status: 200, data: { authenticated: true } });
+            },
+            refuse: reject,
+          });
+        })
+      : call(route, options),
+  );
+  return answers;
+}
+
+const offline = () =>
+  new ApiError({ code: 'API_NETWORK_ERROR', operation: 'getSession', message: 'Offline.' });
+
+describe('a sign-in still under way when the prompt is closed', () => {
+  const ways = [
+    ['Not now', '/status', () => userEvent.click(screen.getByRole('button', { name: 'Not now' }))],
+    ['the X', '/status', () => userEvent.click(screen.getByRole('button', { name: 'Close' }))],
+    ['Escape', '/status', () => cancel(screen.getByRole('dialog'))],
+    [
+      'Close',
+      '/status?step_up=failed',
+      () => userEvent.click(screen.getByText('Close', { selector: 'button' })),
+    ],
+  ] as const;
+
+  it.each(ways)('never_leaves_the_page_after_%s', async (_name, path, close) => {
+    const app = await renderApp({ path });
+    const answers = slowSession(app);
+    if (!path.includes('step_up')) act(() => void app.stepUp.request(stepUpError()));
+    await userEvent.click(
+      await screen.findByRole('button', { name: /Continue to sign-in|Sign in again/ }),
+    );
+
+    await act(async () => {
+      await close();
+    });
+    await act(async () => {
+      answers[0]?.ok();
+      await Promise.resolve();
+    });
+
+    expect(app.assign).not.toHaveBeenCalled();
+  });
+
+  it('says_nothing_in_a_newer_prompt_and_does_not_leave_for_the_older_one', async () => {
+    const app = await renderApp({ path: '/status' });
+    const answers = slowSession(app);
+    act(() => void app.stepUp.request(stepUpError()));
+    await userEvent.click(await screen.findByRole('button', { name: 'Continue to sign-in' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Not now' }));
+    act(() => void app.stepUp.request(stepUpError()));
+    const onward = await screen.findByRole('button', { name: 'Continue to sign-in' });
+    expect(onward).not.toHaveAttribute('aria-disabled');
+
+    await act(async () => {
+      answers[0]?.refuse(offline());
+      await Promise.resolve();
+    });
+
+    expect(within(screen.getByRole('dialog')).queryByRole('alert')).not.toBeInTheDocument();
+    expect(app.assign).not.toHaveBeenCalled();
+  });
+
+  it('forgets_what_went_wrong_once_the_prompt_is_closed', async () => {
+    const app = await renderApp({ path: '/status' });
+    const answers = slowSession(app);
+    act(() => void app.stepUp.request(stepUpError()));
+    await userEvent.click(await screen.findByRole('button', { name: 'Continue to sign-in' }));
+    await act(async () => {
+      answers[0]?.refuse(offline());
+      await Promise.resolve();
+    });
+    expect(await within(screen.getByRole('dialog')).findByRole('alert')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Not now' }));
+    act(() => void app.stepUp.request(stepUpError()));
+
+    await screen.findByRole('dialog');
+    expect(within(screen.getByRole('dialog')).queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('takes_a_refused_session_check_for_a_session_that_ended', async () => {
+    const app = await renderApp({ path: '/status' });
+    const answers = slowSession(app);
+    act(() => void app.stepUp.request(stepUpError()));
+    await userEvent.click(await screen.findByRole('button', { name: 'Continue to sign-in' }));
+
+    await act(async () => {
+      answers[0]?.refuse(
+        new ApiError({
+          code: 'SESSION_EXPIRED',
+          status: 401,
+          operation: 'getSession',
+          message: 'Refused.',
+        }),
+      );
+      await Promise.resolve();
+    });
+
+    expect(app.assign).toHaveBeenCalledWith('/api/auth/login?return_to=%2Fstatus');
+  });
+});
+
+describe('moving within the app while the prompt is up', () => {
+  it.each(['back', 'a link'])('puts_the_prompt_off_on_%s', async (how) => {
+    const app = await renderApp({ path: '/status' });
+    await act(async () => {
+      await app.router.navigate({ to: '/' });
+    });
+    const settled = vi.fn();
+    act(() => void app.stepUp.request(stepUpError()).then(settled));
+    await screen.findByRole('dialog');
+
+    await act(async () => {
+      if (how === 'back') app.router.history.back();
+      else await app.router.navigate({ to: '/status' });
+    });
+
+    await waitFor(() => {
+      expect(dialogs()).toHaveLength(0);
+    });
+    expect(settled).toHaveBeenCalled();
+    expect(app.assign).not.toHaveBeenCalled();
+  });
+});
+
 describe('a step-up that failed', () => {
   it('says_nothing_changed_on_the_page_it_came_back_to', async () => {
     const { router } = await renderApp({ path: '/status?tab=1&step_up=failed#top' });
@@ -262,6 +403,33 @@ describe('a step-up that failed', () => {
     await waitFor(() => {
       expect(assign).toHaveBeenCalledWith('/api/auth/step-up?acr=pm-mfa&return_to=%2Fstatus');
     });
+  });
+
+  it('says_how_long_to_wait_when_the_server_asked_for_that', async () => {
+    const { router } = await renderApp({ path: '/status?step_up=wait&retry_in=2' });
+
+    const dialog = await screen.findByRole('dialog', { name: 'Please wait a moment' });
+    expect(dialog).toHaveAccessibleDescription(/minutes to wait: 2\./i);
+    await userEvent.click(screen.getByText('Close', { selector: 'button' }));
+
+    expect(router.state.location.href).toBe('/status');
+  });
+
+  it.each(['', '&retry_in=-3', '&retry_in=abc', '&retry_in=100000'])(
+    'never_prints_what_the_address_says_about_the_wait%s',
+    async (query) => {
+      await renderApp({ path: `/status?step_up=wait${query}` });
+
+      expect(await screen.findByRole('dialog')).toHaveAccessibleDescription(
+        /minutes to wait: 1\./i,
+      );
+    },
+  );
+
+  it('says_how_long_on_the_sign_in_failure_page_too', async () => {
+    await renderApp({ path: '/login-failed?code=RATE_LIMITED&retry_in=3', user: null });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/minutes to wait: 3\./i);
   });
 
   it('opens_only_for_the_failed_mark', async () => {

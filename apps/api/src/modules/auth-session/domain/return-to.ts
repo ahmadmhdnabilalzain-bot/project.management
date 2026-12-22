@@ -25,11 +25,25 @@ export function safeReturnTo(value: string | undefined): string {
   return encoded.length > MAX_RETURN_TO_LENGTH ? '/' : encoded;
 }
 
-/** The page a failed step-up goes back to, marked so that the app can say what happened. */
-export function stepUpFailedLocation(returnTo: string): string {
+function marked(returnTo: string, marks: Record<string, string>): string {
   const url = new URL(returnTo, 'http://x.invalid');
   // Resolving `.` and `..` can leave a path that starts `//`, so it is checked again.
   const path = safeReturnTo(url.pathname);
-  url.searchParams.set('step_up', 'failed');
+  for (const [name, value] of Object.entries(marks)) url.searchParams.set(name, value);
   return `${path}${url.search}${url.hash}`;
+}
+
+/** The page a failed step-up goes back to, marked so that the app can say what happened. */
+export function stepUpFailedLocation(returnTo: string): string {
+  return marked(returnTo, { step_up: 'failed' });
+}
+
+/** The same page, for a step-up that may be tried again after `minutes`. */
+export function stepUpWaitLocation(returnTo: string, minutes: number): string {
+  return marked(returnTo, { step_up: 'wait', retry_in: String(minutes) });
+}
+
+/** The sign-in failure page, keyed by an allow-listed code and never by the provider's words. */
+export function loginRefusedLocation(code: string, minutes: number | null): string {
+  return `/login-failed?code=${code}${minutes === null ? '' : `&retry_in=${String(minutes)}`}`;
 }

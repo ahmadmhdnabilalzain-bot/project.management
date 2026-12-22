@@ -391,10 +391,14 @@ export class SessionService {
       return [];
     }
     const evicted = counted.filter((entry) => !steppingUp.has(entry.hash)).slice(0, excess);
+    const ended: string[] = [];
     for (const entry of evicted) {
+      // Sign-ins that arrive together pick the same session; only the one that removes it says so.
+      if ((await this.store.getAndDelete(storeKeys.session(entry.hash))) === null) continue;
       await this.revoke(entry.hash, entry.record, 'cap_exceeded');
+      ended.push(entry.hash);
     }
-    return evicted.map((entry) => entry.hash);
+    return ended;
   }
 
   private async touch(hash: string, raw: string, record: SessionRecord): Promise<SessionRecord> {

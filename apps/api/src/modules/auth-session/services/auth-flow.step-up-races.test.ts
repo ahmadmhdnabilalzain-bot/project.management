@@ -395,3 +395,82 @@ describe('a take-over that cannot tell what happened', () => {
     expect(await h.sessions.successorsOf(session.hash)).toEqual([]);
   });
 });
+
+/** The person's session starts acting for another company, as a switch in another tab would. */
+const switchCompany = (h: FlowHarness, session: Session) =>
+  h.sessions.amend(session.hash, (current) => ({ ...current, activeTenantId: randomUUID() }));
+
+describe('a company account that changes under a step-up', () => {
+  it('fails it and keeps the old session when the change came before the take-over', async () => {
+    const h = buildFlowHarness();
+    const session = await signedIn(h);
+    const start = await startStepUp(h, session);
+    duringAuditAppend(h, () => switchCompany(h, session));
+
+    const result = await finish(h, start, { sid: 'kc-1' });
+
+    expect(result).toMatchObject({ ok: false });
+    expect((await live(h, session)).map((entry) => entry.hash)).toEqual([session.hash]);
+  });
+
+  it('fails it when the change came in the middle of the take-over', async () => {
+    const h = buildFlowHarness();
+    const session = await signedIn(h);
+    const start = await startStepUp(h, session);
+    const takeOver = h.sessions.takeOver.bind(h.sessions);
+    vi.spyOn(h.sessions, 'takeOver').mockImplementationOnce(async (replaces, same) => {
+      await switchCompany(h, session);
+      return takeOver(replaces, same);
+    });
+
+    const result = await finish(h, start, { sid: 'kc-1' });
+
+    expect(result).toMatchObject({ ok: false });
+    expect(await live(h, session)).toHaveLength(0);
+  });
+});
+
+describe('a store that fails around the raise', () => {
+  it('still hands out the raised session when the clean-up after it fails', async () => {
+    const h = buildFlowHarness();
+    const session = await signedIn(h);
+    const start = await startStepUp(h, session);
+    vi.spyOn(h.sessions, 'providerSessionStillUsed').mockRejectedValueOnce(new Error('store down'));
+
+    const result = await finish(h, start, { sid: 'kc-2' });
+
+    expect(result).toMatchObject({ ok: true });
+    expect(h.logs.map((entry) => entry.message)).toContain('Clean-up after a step-up failed');
+  });
+
+  it('removes the successor it wrote when the store fails right after', async () => {
+    const h = buildFlowHarness();
+    const session = await signedIn(h);
+    const start = await startStepUp(h, session);
+    const create = h.sessions.createSuccessor.bind(h.sessions);
+    vi.spyOn(h.sessions, 'createSuccessor').mockImplementationOnce(async (...args) => {
+      await create(...args);
+      throw new Error('store down');
+    });
+
+    const result = await finish(h, start, { sid: 'kc-1' });
+
+    expect(result).toMatchObject({ ok: false });
+    expect((await live(h, session)).map((entry) => entry.hash)).toEqual([session.hash]);
+  });
+
+  it('says so in the log when that successor cannot be removed either', async () => {
+    const h = buildFlowHarness();
+    const session = await signedIn(h);
+    const start = await startStepUp(h, session);
+    vi.spyOn(h.sessions, 'createSuccessor').mockRejectedValueOnce(new Error('store down'));
+    vi.spyOn(h.sessions, 'destroy').mockRejectedValueOnce(new Error('store still down'));
+
+    const result = await finish(h, start, { sid: 'kc-1' });
+
+    expect(result).toMatchObject({ ok: false });
+    expect(h.logs.map((entry) => entry.message)).toContain(
+      'An unused successor session could not be removed',
+    );
+  });
+});
