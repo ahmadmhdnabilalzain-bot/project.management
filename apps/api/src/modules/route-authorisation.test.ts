@@ -143,8 +143,13 @@ describe('route authorisation', () => {
  * appears here, after checking that its family in `stage-gate.ts` is right, or needs no gate.
  */
 const STAGE_GATED_ROUTES: readonly string[] = [
-  // Blockers are site records.
+  // Blockers are site records: raising one and every step of its life cycle.
+  'BlockerController.acknowledge',
+  'BlockerController.confirm',
+  'BlockerController.escalate',
   'BlockerController.raise',
+  'BlockerController.reopen',
+  'BlockerController.resolve',
   // Progress is a site record: from construction, or from early works.
   'ProgressController.record',
   'ProgressController.verify',

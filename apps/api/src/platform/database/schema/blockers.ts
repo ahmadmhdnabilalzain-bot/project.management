@@ -75,6 +75,8 @@ export const blockers = pgTable(
     lang: text('lang'),
     locationId: uuid('location_id'),
     wbsNodeId: uuid('wbs_node_id'),
+    /** `null` concerns every discipline at the location. */
+    discipline: text('discipline'),
     scheduleActivityId: uuid('schedule_activity_id'),
     impactLevel: text('impact_level').notNull(),
     crewIdleCount: integer('crew_idle_count'),
@@ -201,6 +203,10 @@ export const blockers = pgTable(
     check(
       'blockers_place_present',
       sql`${table.locationId} is not null or ${table.wbsNodeId} is not null`,
+    ),
+    check(
+      'blockers_discipline_valid',
+      sql`${table.discipline} is null or ${table.discipline} ~ '^[A-Za-z0-9_-]{1,32}$'`,
     ),
     check('blockers_impact_valid', inList(table.impactLevel, BLOCKER_IMPACT_VALUES)),
     check(
