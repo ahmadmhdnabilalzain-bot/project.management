@@ -39,10 +39,6 @@ services:
     autoDeployTrigger: 'off'
     envVars:
       # Build-time values (Render passes them to `docker build` as ARGs). Public by nature.
-      - key: VITE_OIDC_AUTHORITY
-        sync: false # https://<auth host>/realms/pm-demo
-      - key: VITE_OIDC_CLIENT_ID
-        value: pm-web
       - key: VITE_API_BASE_PATH
         value: /api
       - key: VITE_DEPLOYMENT_PROFILE
@@ -209,6 +205,8 @@ services:
       - key: KC_BOOTSTRAP_ADMIN_PASSWORD
         generateValue: true
       # Used by the realm import: https://<web host>, no trailing slash.
+      - key: DEMO_OIDC_CLIENT_SECRET
+        sync: false # the same value as OIDC_CLIENT_SECRET on pm-demo-api
       - key: DEMO_WEB_ORIGIN
         sync: false
       - key: DEMO_PASSWORD_DEVELOPER
