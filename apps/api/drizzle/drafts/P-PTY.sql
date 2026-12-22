@@ -104,6 +104,9 @@ ALTER TABLE "project_members" ADD CONSTRAINT "project_members_participant_is_use
 -- check of the same rule, on every device enrolment and state change and every credential write made
 -- by the runtime role. The acting organisation is `app.party_org_id`; without it the write is
 -- refused. Ingest only advances `last_seq` and is not checked: a device authenticates, not an organisation.
+-- Suspending and revoking work whatever the employer's participation status, so a suspended or removed
+-- subcontractor's devices can still be stopped; everything else needs the employer to be active.
+ALTER TABLE "attendance_ingest" ADD COLUMN "employer_inactive" boolean DEFAULT false NOT NULL;--> statement-breakpoint
 CREATE FUNCTION "attendance_device_acting_organisation"() RETURNS trigger
   LANGUAGE plpgsql
   SET search_path = pg_catalog, public
@@ -111,6 +114,7 @@ AS $$
 DECLARE
   acting uuid := nullif(current_setting('app.party_org_id', true), '')::uuid;
   device record;
+  stops boolean;
 BEGIN
   IF current_user <> 'pm_app' THEN
     RETURN NEW;
@@ -122,8 +126,10 @@ BEGIN
       RETURN NEW;
     END IF;
     device := NEW;
+    stops := TG_OP = 'UPDATE' AND NEW.status IN ('suspended', 'revoked');
   ELSE
     SELECT * INTO device FROM attendance_devices WHERE tenant_id = NEW.tenant_id AND id = NEW.device_id;
+    stops := TG_OP = 'UPDATE' AND NEW.state = 'revoked';
   END IF;
   IF acting = device.owner_org_id THEN
     RETURN NEW;
@@ -137,8 +143,8 @@ BEGIN
      AND EXISTS (
        SELECT 1 FROM participants AS employer
        WHERE employer.tenant_id = device.tenant_id AND employer.project_id = device.project_id
-         AND employer.organisation_id = device.owner_org_id
-         AND employer.status = 'active' AND employer.deleted_at IS NULL)
+         AND employer.organisation_id = device.owner_org_id AND employer.access_mode = 'record_only'
+         AND (stops OR (employer.status = 'active' AND employer.deleted_at IS NULL)))
      AND NOT EXISTS (
        SELECT 1 FROM participants AS employer
        WHERE employer.tenant_id = device.tenant_id AND employer.project_id = device.project_id
@@ -154,4 +160,51 @@ $$;--> statement-breakpoint
 CREATE TRIGGER "attendance_devices_acting_organisation" BEFORE INSERT OR UPDATE ON "attendance_devices"
   FOR EACH ROW EXECUTE FUNCTION "attendance_device_acting_organisation"();--> statement-breakpoint
 CREATE TRIGGER "attendance_device_credentials_acting_organisation" BEFORE INSERT OR UPDATE ON "attendance_device_credentials"
-  FOR EACH ROW EXECUTE FUNCTION "attendance_device_acting_organisation"();
+  FOR EACH ROW EXECUTE FUNCTION "attendance_device_acting_organisation"();--> statement-breakpoint
+-- A record-only organisation (none of its party types takes a login) holds no membership. The services
+-- check it with the organisation row locked; these triggers are the backstop for every other writer.
+CREATE FUNCTION "organisation_is_record_only"(types text[]) RETURNS boolean
+  LANGUAGE sql IMMUTABLE
+  SET search_path = pg_catalog, public
+AS $$
+  SELECT types <@ ARRAY['nominated_subcontractor', 'domestic_subcontractor', 'supplier', 'manpower_agency',
+    'authority', 'master_developer', 'fm_operator']::text[]
+$$;--> statement-breakpoint
+CREATE FUNCTION "membership_needs_login_organisation"() RETURNS trigger
+  LANGUAGE plpgsql
+  SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  types text[];
+BEGIN
+  IF NEW.deleted_at IS NULL THEN
+    -- FOR SHARE: a concurrent change of the party types is waited for, then read as committed.
+    SELECT party_types INTO types FROM organisations
+      WHERE tenant_id = NEW.tenant_id AND id = NEW.organisation_id FOR SHARE;
+    IF organisation_is_record_only(types) THEN
+      RAISE EXCEPTION 'a record-only organisation has no users'
+        USING ERRCODE = 'check_violation', CONSTRAINT = 'memberships_organisation_takes_logins';
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$;--> statement-breakpoint
+CREATE TRIGGER "memberships_organisation_takes_logins" BEFORE INSERT OR UPDATE ON "memberships"
+  FOR EACH ROW EXECUTE FUNCTION "membership_needs_login_organisation"();--> statement-breakpoint
+CREATE FUNCTION "organisation_record_only_has_no_members"() RETURNS trigger
+  LANGUAGE plpgsql
+  SET search_path = pg_catalog, public
+AS $$
+BEGIN
+  IF organisation_is_record_only(NEW.party_types) AND EXISTS (
+    SELECT 1 FROM memberships
+    WHERE tenant_id = NEW.tenant_id AND organisation_id = NEW.id AND deleted_at IS NULL)
+  THEN
+    RAISE EXCEPTION 'an organisation with users cannot become record-only'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'organisations_record_only_has_no_members';
+  END IF;
+  RETURN NEW;
+END;
+$$;--> statement-breakpoint
+CREATE TRIGGER "organisations_record_only_has_no_members" BEFORE UPDATE OF "party_types" ON "organisations"
+  FOR EACH ROW EXECUTE FUNCTION "organisation_record_only_has_no_members"();

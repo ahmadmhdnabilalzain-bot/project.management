@@ -26,6 +26,7 @@ import {
   assertCanSuspend,
   enrolFingerprint,
   hasNobodyToManage,
+  isActiveOnProject,
   overseenOrgIds,
 } from './device-rules.js';
 
@@ -82,8 +83,11 @@ export class AttendanceDeviceService {
             'This project has no main contractor, so no organisation can manage devices for another.',
           );
         }
+        const mayEnrolFor =
+          overseenOrgIds(parties, caller.orgId).has(ownerOrgId) &&
+          isActiveOnProject(parties, ownerOrgId);
         if (
-          (forAnother && !overseenOrgIds(parties, caller.orgId).has(ownerOrgId)) ||
+          (forAnother && !mayEnrolFor) ||
           !(await this.repository.organisationExists(tx, ownerOrgId))
         ) {
           throw new AttendanceDeviceError(
@@ -154,6 +158,7 @@ export class AttendanceDeviceService {
       check: (device) => {
         assertCanApprove(device, caller.userId);
       },
+      needsActiveEmployer: true,
       changes: (now) => ({ status: 'active', approvedBy: caller.userId, approvedAt: now }),
     });
   }
@@ -311,6 +316,8 @@ export class AttendanceDeviceService {
     action: string,
     step: {
       readonly check: (device: AttendanceDevice) => void;
+      /** Another organisation's device may only be stopped while that employer is not active. */
+      readonly needsActiveEmployer?: boolean;
       readonly changes: (now: Date) => DeviceChanges;
       readonly afterUpdate?: ((tx: TenantTransaction, now: Date) => Promise<void>) | undefined;
     },
@@ -322,6 +329,16 @@ export class AttendanceDeviceService {
         // Before state and version, so a hidden device reveals neither.
         await this.assertMayChange(tx, caller, device);
         step.check(device);
+        if (
+          step.needsActiveEmployer === true &&
+          device.ownerOrgId !== caller.orgId &&
+          !device.ownerActive
+        ) {
+          throw new AttendanceDeviceError(
+            DEVICE_ERROR_REASONS.stateInvalid,
+            "The device's employer is not active on this project: it can only be suspended or revoked.",
+          );
+        }
         const now = this.clock.now();
         const next = await this.repository.updateDevice(
           tx,

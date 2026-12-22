@@ -204,7 +204,7 @@ describe('UserService.addMembership', () => {
   it('requires the organisation to exist', async () => {
     const { service } = setup(
       { findUserById: () => Promise.resolve(userFixture()) },
-      { findById: () => Promise.resolve(undefined) },
+      { findByIdLocked: () => Promise.resolve(undefined) },
     );
 
     await expect(service.addMembership(context, input)).rejects.toMatchObject({
@@ -218,7 +218,7 @@ describe('UserService.addMembership', () => {
     const { service } = setup(
       { findUserById: () => Promise.resolve(userFixture()), insertMembership },
       {
-        findById: () =>
+        findByIdLocked: () =>
           Promise.resolve(organisationFixture({ partyTypes: ['domestic_subcontractor'] })),
       },
     );
@@ -237,7 +237,7 @@ describe('UserService.addMembership', () => {
           findUserById: () => Promise.resolve(userFixture()),
           insertMembership: () => Promise.reject(foreignKeyViolation(constraint)),
         },
-        { findById: () => Promise.resolve(organisationFixture()) },
+        { findByIdLocked: () => Promise.resolve(organisationFixture()) },
       );
 
       await expect(service.addMembership(context, input)).rejects.toMatchObject({
@@ -254,7 +254,7 @@ describe('UserService.addMembership', () => {
         findUserById: () => Promise.resolve(userFixture()),
         insertMembership: () => Promise.reject(other),
       },
-      { findById: () => Promise.resolve(organisationFixture()) },
+      { findByIdLocked: () => Promise.resolve(organisationFixture()) },
     );
 
     await expect(service.addMembership(context, input)).rejects.toBe(other);
@@ -266,7 +266,7 @@ describe('UserService.addMembership', () => {
       .mockResolvedValue({ id: ID_1, userId: ID_2, organisationId: ID_1 });
     const { service } = setup(
       { findUserById: () => Promise.resolve(userFixture()), insertMembership },
-      { findById: () => Promise.resolve(organisationFixture()) },
+      { findByIdLocked: () => Promise.resolve(organisationFixture()) },
     );
 
     await service.addMembership(context, { ...input, jobTitle: 'Site Engineer' });
@@ -289,7 +289,7 @@ describe('UserService.addMembership', () => {
         insertMembership: () =>
           Promise.reject(uniqueViolation('memberships_user_organisation_unique')),
       },
-      { findById: () => Promise.resolve(organisationFixture()) },
+      { findByIdLocked: () => Promise.resolve(organisationFixture()) },
     );
 
     await expect(service.addMembership(context, input)).rejects.toMatchObject({

@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { sql } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   AttendanceDeviceError,
   DeviceAuthenticationError,
@@ -132,8 +132,12 @@ interface TestDevice {
   readonly secret: Buffer;
 }
 
-async function activeDevice(kind: 'turnstile' | 'card_reader' = 'turnstile'): Promise<TestDevice> {
+async function activeDevice(
+  kind: 'turnstile' | 'card_reader' = 'turnstile',
+  ownerOrganisationId = ORG_A,
+): Promise<TestDevice> {
   const enrolled = await devices.enrol(ENROL_A, PROJECT_A1, {
+    ownerOrganisationId,
     clientId: clientId(),
     name: 'Gate turnstile',
     kind,
@@ -400,7 +404,14 @@ describe("a record-only organisation's devices and the database", () => {
   const OTHER = 'a7a7a7a7-7a7a-47a7-87a7-a7a7a7a7a7a7';
   let device: string;
 
+  const UNLISTED = 'a4a4a4a4-4a4a-44a4-84a4-a4a4a4a4a4a4';
+
   beforeAll(async () => {
+    await fixture.adminExec(
+      `insert into organisations (id, tenant_id, legal_name_en, party_types)
+       values ($1, $2, 'Org A not on the project', '{domestic_subcontractor}')`,
+      [UNLISTED, TENANT_A],
+    );
     await fixture.adminExec(
       `insert into organisations (id, tenant_id, legal_name_en, party_types)
        values ($1, $2, 'Org A enabling', '{enabling_contractor}')`,
@@ -469,6 +480,165 @@ describe("a record-only organisation's devices and the database", () => {
         [PROJECT_A1, ORG_A],
       );
     }
+  });
+
+  const rawAs = (partyOrgId: string, statement: ReturnType<typeof sql>) =>
+    database.withScope({ tenantId: TENANT_A, projectId: PROJECT_A1, partyOrgId }, (tx) =>
+      tx.execute(statement),
+    );
+  const REFUSED = 'the acting organisation may not manage this device';
+
+  /** A pending device its owner enrolled for itself, whatever the owner's place on the project. */
+  const ownDeviceOf = async (orgId: string): Promise<string> => {
+    const enrolled = await devices.enrol(enroller(TENANT_A, ACTOR, orgId), PROJECT_A1, {
+      clientId: clientId(),
+      name: 'Own device',
+      kind: 'turnstile',
+      locationId: locationA,
+      ...ENROL_BASE,
+    });
+    return enrolled.device.id;
+  };
+
+  const suspendDevice = (id: string) => sql`update attendance_devices set status = 'suspended',
+    suspended_by = ${APPROVER_A}, suspended_at = now(), suspend_reason = 'other' where id = ${id}`;
+
+  it('refuses the main contractor of another project', async () => {
+    const elsewhere = 'a8a8a8a8-8a8a-48a8-88a8-a8a8a8a8a8a8';
+    await fixture.adminExec(
+      `insert into organisations (id, tenant_id, legal_name_en, party_types)
+       values ($1, $2, 'Org A main elsewhere', '{main_contractor}')`,
+      [elsewhere, TENANT_A],
+    );
+    await fixture.adminExec(
+      `insert into participants (tenant_id, project_id, organisation_id, party_type, access_mode, status)
+       values ($1, $2, $3, 'main_contractor', 'user', 'active')`,
+      [TENANT_A, PROJECT_A2, elsewhere],
+    );
+
+    await expect(failureMessage(rawAs(elsewhere, suspendDevice(device)))).resolves.toBe(REFUSED);
+    await fixture.adminExec(`delete from participants where organisation_id = $1`, [elsewhere]);
+  });
+
+  it.each([
+    ['an employer that does not take part in the project', UNLISTED],
+    ['an employer with its own login', OTHER],
+  ])('refuses the main contractor for %s', async (_name, owner) => {
+    const theirs = await ownDeviceOf(owner);
+
+    await expect(failureMessage(rawAs(ORG_A, suspendDevice(theirs)))).resolves.toBe(REFUSED);
+  });
+
+  it('guards the credential and the insert, not only the device update', async () => {
+    await expect(
+      failureMessage(
+        rawAs(
+          OTHER,
+          sql`update attendance_device_credentials set state = 'revoked', revoked_at = now()
+              where device_id = ${device}`,
+        ),
+      ),
+    ).resolves.toBe(REFUSED);
+    await expect(
+      failureMessage(
+        rawAs(
+          OTHER,
+          sql`insert into attendance_devices (tenant_id, project_id, location_id, kind, mode,
+                credential_class, name, owner_org_id, client_id, enrol_fingerprint, enrolled_by)
+              select tenant_id, project_id, location_id, kind, mode, credential_class, 'Planted',
+                owner_org_id, gen_random_uuid(), enrol_fingerprint, enrolled_by
+              from attendance_devices where id = ${device}`,
+        ),
+      ),
+    ).resolves.toBe(REFUSED);
+  });
+
+  describe.each(['suspended', 'removed'])('when the record-only employer is %s', (status) => {
+    let pending: string;
+    let live: TestDevice;
+
+    const setEmployer = (value: string) =>
+      fixture.adminExec(
+        `update participants set status = $1 where project_id = $2 and organisation_id = $3`,
+        [value, PROJECT_A1, ORG_A_SUB],
+      );
+
+    beforeEach(async () => {
+      live = await activeDevice('turnstile', ORG_A_SUB);
+      const enrolled = await devices.enrol(ENROL_A, PROJECT_A1, {
+        ownerOrganisationId: ORG_A_SUB,
+        clientId: clientId(),
+        name: 'Waiting',
+        kind: 'turnstile',
+        locationId: locationA,
+        ...ENROL_BASE,
+      });
+      pending = enrolled.device.id;
+      await setEmployer(status);
+    });
+
+    afterEach(async () => {
+      await setEmployer('active');
+    });
+
+    it('lets the main contractor see, suspend and revoke its devices, secret included', async () => {
+      await expect(devices.view(APPROVE_A, PROJECT_A1, live.id, ANY)).resolves.toMatchObject({
+        ownerActive: false,
+      });
+      const listed = await devices.list(APPROVE_A, PROJECT_A1, { limit: 100 }, ANY);
+      expect(listed.items.map((item) => item.id)).toContain(live.id);
+
+      await devices.suspend(APPROVE_A, PROJECT_A1, live.id, 2, 'other');
+      await expect(
+        devices.revoke(APPROVE_A, PROJECT_A1, live.id, 3, 'stolen'),
+      ).resolves.toMatchObject({ status: 'revoked' });
+      expect(
+        await count(
+          'attendance_device_credentials',
+          `device_id = '${live.id}' and state = 'active'`,
+        ),
+      ).toBe(0);
+    });
+
+    it('refuses to enrol or approve, in the service and in the database', async () => {
+      await expect(devices.approve(APPROVE_A, PROJECT_A1, pending, 1)).rejects.toMatchObject({
+        status: 422,
+      });
+      await expect(
+        failureMessage(
+          rawAs(
+            ORG_A,
+            sql`update attendance_devices set status = 'active', approved_by = ${APPROVER_A},
+                approved_at = now() where id = ${pending}`,
+          ),
+        ),
+      ).resolves.toBe(REFUSED);
+      await expect(
+        devices.enrol(ENROL_A, PROJECT_A1, {
+          ownerOrganisationId: ORG_A_SUB,
+          clientId: clientId(),
+          name: 'New',
+          kind: 'turnstile',
+          locationId: locationA,
+          ...ENROL_BASE,
+        }),
+      ).rejects.toMatchObject({ status: 422 });
+    });
+
+    it('keeps the punches as evidence, flagged and audited', async () => {
+      const response = await send(signed(live, batch([event(1), event(2)])));
+
+      expect(response.results.map((result) => result.status)).toEqual(['accepted', 'accepted']);
+      expect(
+        await count('attendance_ingest', `device_id = '${live.id}' and employer_inactive`),
+      ).toBe(2);
+      expect(
+        await count(
+          'audit_event',
+          `record_id = '${live.id}' and action = 'attendance_ingest.employer_inactive'`,
+        ),
+      ).toBe(1);
+    });
   });
 
   it("keeps a manpower agency's workers on the main contractor's devices: the agency owns none", async () => {

@@ -254,6 +254,10 @@ describe('party catalogue v2', () => {
       ...source.matchAll(/^\s+"([a-z_]+)": \("([a-z]+)", "([a-z]+)", "(user|record)", "R\d"\),$/gm),
     ];
     expect(rows.length).toBeGreaterThan(10);
+    expect(
+      rows.map(([, type]) => type),
+      'the checker dropped escrow_bank: remove its exemption below',
+    ).toContain('escrow_bank');
     for (const [, type, cls, tier, mode] of rows) {
       // L-055 removed `escrow_bank`. The seed checker and the seed still carry it until the seed owner
       // drops it, so it is the one type the checker may have and the catalogue may not.

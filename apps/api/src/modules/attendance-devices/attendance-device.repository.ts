@@ -1,5 +1,5 @@
 import type { AccessMode, PartyType } from '@pm/contracts';
-import { and, desc, eq, inArray, lt, or, sql } from 'drizzle-orm';
+import { and, desc, eq, getTableColumns, inArray, lt, or, sql } from 'drizzle-orm';
 import {
   attendanceDeviceCredentials,
   attendanceDevices,
@@ -73,6 +73,8 @@ export interface AuthRecord {
   readonly deviceId: string;
   readonly status: DeviceStatus;
   readonly credentialClass: CredentialClass;
+  /** The owning organisation has an active participation on the project. */
+  readonly ownerActive: boolean;
   /** Null for a registered device with no active credential (never issued one, or retired). */
   readonly credential: {
     readonly id: string;
@@ -98,6 +100,8 @@ export interface NewIngestEvent {
   readonly skewSeconds: number;
   readonly skewFlagged: boolean;
   readonly quarantined: boolean;
+  /** Stored as evidence although the device's employer was not active on the project. */
+  readonly employerInactive: boolean;
 }
 
 export type DeviceInsert =
@@ -117,7 +121,7 @@ export abstract class AttendanceDeviceRepository {
    * row is in a project this transaction cannot see.
    */
   abstract insertDevice(tx: TenantTransaction, device: NewDevice): Promise<DeviceInsert>;
-  /** The active participants of the project. */
+  /** Every participation on the project, in any status. */
   abstract projectParties(tx: TenantTransaction, projectId: string): Promise<ProjectParty[]>;
   /** Retires the device's active credential (a lost, stolen or compromised device). */
   abstract revokeActiveCredential(
@@ -162,7 +166,7 @@ export abstract class AttendanceDeviceRepository {
   abstract insertIngestEvent(tx: TenantTransaction, event: NewIngestEvent): Promise<boolean>;
 }
 
-type DeviceRow = typeof attendanceDevices.$inferSelect;
+type DeviceRow = typeof attendanceDevices.$inferSelect & { readonly ownerActive: boolean };
 
 function toDevice(row: DeviceRow): AttendanceDevice {
   return {
@@ -177,6 +181,7 @@ function toDevice(row: DeviceRow): AttendanceDevice {
     isSimulated: row.isSimulated,
     name: row.name,
     ownerOrgId: row.ownerOrgId,
+    ownerActive: row.ownerActive,
     clientId: row.clientId,
     enrolFingerprint: row.enrolFingerprint,
     enrolledBy: row.enrolledBy,
@@ -191,6 +196,14 @@ function toDevice(row: DeviceRow): AttendanceDevice {
     updatedAt: row.updatedAt,
   };
 }
+
+/** Whether the device's owner is active on its project. Qualified by hand: it correlates a subquery. */
+const OWNER_ACTIVE = sql<boolean>`exists (select 1 from participants p
+  where p.tenant_id = attendance_devices.tenant_id and p.project_id = attendance_devices.project_id
+    and p.organisation_id = attendance_devices.owner_org_id
+    and p.status = 'active' and p.deleted_at is null)`;
+
+const DEVICE_COLUMNS = { ...getTableColumns(attendanceDevices), ownerActive: OWNER_ACTIVE };
 
 export class DrizzleAttendanceDeviceRepository extends AttendanceDeviceRepository {
   async projectExists(tx: TenantTransaction, projectId: string): Promise<boolean> {
@@ -225,12 +238,12 @@ export class DrizzleAttendanceDeviceRepository extends AttendanceDeviceRepositor
       .insert(attendanceDevices)
       .values(device)
       .onConflictDoNothing({ target: [attendanceDevices.tenantId, attendanceDevices.clientId] })
-      .returning();
+      .returning(DEVICE_COLUMNS);
     if (created !== undefined) {
       return { device: toDevice(created), inserted: true };
     }
     const [existing] = await tx
-      .select()
+      .select(DEVICE_COLUMNS)
       .from(attendanceDevices)
       .where(
         and(
@@ -248,15 +261,10 @@ export class DrizzleAttendanceDeviceRepository extends AttendanceDeviceRepositor
         organisationId: participants.organisationId,
         partyType: participants.partyType,
         accessMode: participants.accessMode,
+        active: sql<boolean>`${participants.status} = 'active' and ${participants.deletedAt} is null`,
       })
       .from(participants)
-      .where(
-        and(
-          eq(participants.projectId, projectId),
-          eq(participants.status, 'active'),
-          sql`${participants.deletedAt} is null`,
-        ),
-      );
+      .where(eq(participants.projectId, projectId));
     // The CHECK on the column keeps it to the catalogue.
     return rows.map((row) => ({
       ...row,
@@ -283,7 +291,7 @@ export class DrizzleAttendanceDeviceRepository extends AttendanceDeviceRepositor
     deviceId: string,
   ): Promise<AttendanceDevice | null> {
     const [row] = await tx
-      .select()
+      .select(DEVICE_COLUMNS)
       .from(attendanceDevices)
       .where(and(eq(attendanceDevices.id, deviceId), eq(attendanceDevices.projectId, projectId)));
     return row === undefined ? null : toDevice(row);
@@ -314,7 +322,7 @@ export class DrizzleAttendanceDeviceRepository extends AttendanceDeviceRepositor
       }
     }
     const rows = await tx
-      .select()
+      .select(DEVICE_COLUMNS)
       .from(attendanceDevices)
       .where(and(...conditions))
       .orderBy(desc(attendanceDevices.createdAt), desc(attendanceDevices.id))
@@ -342,7 +350,7 @@ export class DrizzleAttendanceDeviceRepository extends AttendanceDeviceRepositor
           eq(attendanceDevices.rowVersion, expectedRowVersion),
         ),
       )
-      .returning();
+      .returning(DEVICE_COLUMNS);
     return row === undefined ? null : toDevice(row);
   }
 
@@ -366,6 +374,7 @@ export class DrizzleAttendanceDeviceRepository extends AttendanceDeviceRepositor
         deviceId: attendanceDevices.id,
         status: attendanceDevices.status,
         credentialClass: attendanceDevices.credentialClass,
+        ownerActive: OWNER_ACTIVE,
         credentialId: attendanceDeviceCredentials.id,
         sealedSecret: attendanceDeviceCredentials.sealedSecret,
         sealingKeyId: attendanceDeviceCredentials.sealingKeyId,

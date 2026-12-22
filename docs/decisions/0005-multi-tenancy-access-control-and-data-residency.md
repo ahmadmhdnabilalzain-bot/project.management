@@ -1077,3 +1077,9 @@ GRANT EXECUTE ON FUNCTION remove_contract_party(uuid, uuid, text) TO pm_app;
 - **Context:** in L-059 the owner decided that clients never share an installation.
 - **Decision:** production has one tenant per installation. The tenant column, its keys and its policies stay as they are, because party scope, contract visibility and private rows are built on them. The identity discovery across tenants in Amendment 1 is not extended further.
 - **Consequences:** row-level security now mainly separates the companies on one client's projects. That separation keeps its full test obligations. The physical separation of installations protects clients from each other.
+
+### Amendment 6: who manages a record-only employer's attendance devices (2026-12-22)
+
+A record-only organisation has no login, so the project's active main contractor manages its devices (RULINGS section 14). It enrols and approves them only while the employer's participation is active. It sees, suspends and revokes them, the credential included, in every participation status, so a suspended or removed subcontractor's devices can be stopped. Punches from a device whose employer is not active are stored as evidence and flagged `employer_inactive`. A record-only organisation holds no membership: the services refuse it and database triggers back them.
+
+**Known limit until P-CON-1.** Participants do not yet name who appointed them, so a second main contractor on the same project can manage the first one's subcontractor devices. P-CON-1 ties a subcontractor to its appointer and narrows this in the policy and in the trigger `attendance_device_acting_organisation`.

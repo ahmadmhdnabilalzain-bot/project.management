@@ -134,11 +134,21 @@ describe('parseIfMatch', () => {
 
 describe('oversight of subcontractor devices', () => {
   const parties: ProjectParty[] = [
-    { organisationId: 'main', partyType: 'main_contractor', accessMode: 'user' },
-    { organisationId: 'sub', partyType: 'domestic_subcontractor', accessMode: 'record_only' },
-    { organisationId: 'both', partyType: 'domestic_subcontractor', accessMode: 'record_only' },
-    { organisationId: 'both', partyType: 'main_contractor', accessMode: 'user' },
-    { organisationId: 'developer', partyType: 'developer', accessMode: 'user' },
+    { organisationId: 'main', partyType: 'main_contractor', accessMode: 'user', active: true },
+    {
+      organisationId: 'sub',
+      partyType: 'domestic_subcontractor',
+      accessMode: 'record_only',
+      active: true,
+    },
+    {
+      organisationId: 'both',
+      partyType: 'domestic_subcontractor',
+      accessMode: 'record_only',
+      active: true,
+    },
+    { organisationId: 'both', partyType: 'main_contractor', accessMode: 'user', active: true },
+    { organisationId: 'developer', partyType: 'developer', accessMode: 'user', active: true },
   ];
 
   it("gives the project's contractor its subcontractors, and no other organisation", () => {
@@ -148,8 +158,13 @@ describe('oversight of subcontractor devices', () => {
   it('covers a record-only party of any tier, and none that logs in', () => {
     const more: ProjectParty[] = [
       ...parties,
-      { organisationId: 'hire', partyType: 'manpower_agency', accessMode: 'record_only' },
-      { organisationId: 'pmc', partyType: 'pmc', accessMode: 'user' },
+      {
+        organisationId: 'hire',
+        partyType: 'manpower_agency',
+        accessMode: 'record_only',
+        active: true,
+      },
+      { organisationId: 'pmc', partyType: 'pmc', accessMode: 'user', active: true },
     ];
 
     expect([...overseenOrgIds(more, 'main')]).toEqual(['sub', 'hire']);
@@ -158,7 +173,12 @@ describe('oversight of subcontractor devices', () => {
   it('gives an enabling contractor nothing to oversee', () => {
     const withEnabling: ProjectParty[] = [
       ...parties,
-      { organisationId: 'enabling', partyType: 'enabling_contractor', accessMode: 'user' },
+      {
+        organisationId: 'enabling',
+        partyType: 'enabling_contractor',
+        accessMode: 'user',
+        active: true,
+      },
     ];
 
     expect([...overseenOrgIds(withEnabling, 'enabling')]).toEqual([]);

@@ -111,9 +111,19 @@ beforeEach(() => {
   repository.locations.add(LOCATION);
   for (const org of [MAIN, SUB, OTHER_SUB, OUTSIDER]) repository.organisations.add(org);
   repository.parties = [
-    { organisationId: MAIN, partyType: 'main_contractor', accessMode: 'user' },
-    { organisationId: SUB, partyType: 'domestic_subcontractor', accessMode: 'record_only' },
-    { organisationId: OTHER_SUB, partyType: 'domestic_subcontractor', accessMode: 'record_only' },
+    { organisationId: MAIN, partyType: 'main_contractor', accessMode: 'user', active: true },
+    {
+      organisationId: SUB,
+      partyType: 'domestic_subcontractor',
+      accessMode: 'record_only',
+      active: true,
+    },
+    {
+      organisationId: OTHER_SUB,
+      partyType: 'domestic_subcontractor',
+      accessMode: 'record_only',
+      active: true,
+    },
   ];
 });
 

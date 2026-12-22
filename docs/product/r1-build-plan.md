@@ -20,7 +20,7 @@ This section overrides anything below that disagrees with it.
   - `authority_inspections` belongs to the authority design (AA-4), and quality S4 reads it through the module's port;
   - `project_person` belongs to staff documents SD-4;
   - the shared AI tables belong to the project assistant AS-0, and AI hints AIH-1 adds only its own tables.
-- **P-CON is designed** in `docs/design/contracts-minimal.md`, with the rulings in RULINGS §6. It splits into P-CON-1 (schema, policies, definers, role, fitness, ports, test fixtures) and P-CON-2 (routes, `contract_date_entries` and `ContractDates`, events, seeder). P-CON-1 merges after #134 and replaces its provisional `contract_party` (design §7).
+- **P-CON is designed** in `docs/design/contracts-minimal.md`, with the rulings in RULINGS §6. It splits into P-CON-1 (schema, policies, definers, role, fitness, ports, test fixtures) and P-CON-2 (routes, `contract_date_entries` and `ContractDates`, events, seeder). P-CON-1 merges after #134 and replaces its provisional `contract_party` (design §7). P-CON-1 also ties each subcontractor to its appointer, so only that main contractor manages a record-only subcontractor's attendance devices: narrow `overseenOrgIds` and the trigger `attendance_device_acting_organisation` (ADR-0005, last amendment).
 - **New slice P-PTY.** The party catalogue v2 (L-038, spec 01) is designed but not built: `main` still has the five old party types and no `party_class`. P-PTY lands the migration, enums and fitness. It blocks P-CON-1 and every slice that checks a party class.
 - **Seed slot clashes** are fixed by seed wave 1 (gap A), which renumbers the files.
 

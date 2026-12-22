@@ -83,6 +83,7 @@ export class InMemoryAttendanceRepository extends AttendanceDeviceRepository {
       locationId: input.locationId,
       kind: input.kind,
       status: 'pending',
+      ownerActive: true,
       mode: input.mode,
       credentialClass: input.credentialClass,
       lastSeq: 0,
@@ -196,6 +197,7 @@ export class InMemoryAttendanceRepository extends AttendanceDeviceRepository {
       deviceId,
       status: device.status,
       credentialClass: device.credentialClass,
+      ownerActive: device.ownerActive,
       credential:
         credential === undefined
           ? null

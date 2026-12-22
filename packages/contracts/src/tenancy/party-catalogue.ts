@@ -237,6 +237,11 @@ export function isAccessModeAllowed(type: PartyType, mode: AccessMode): boolean 
   return (PARTY_TYPE_CATALOGUE[type].accessModes as readonly AccessMode[]).includes(mode);
 }
 
+/** True when none of an organisation's party types takes a login: it has no users. */
+export function isRecordOnlyOrganisation(partyTypes: readonly PartyType[]): boolean {
+  return !partyTypes.some((type) => isAccessModeAllowed(type, 'user'));
+}
+
 /**
  * The v1 ids and where each one goes (spec 01 §3.7, R-55). The ids `consultant`,
  * `contractor` and `subcontractor` became class ids, and `developer` and

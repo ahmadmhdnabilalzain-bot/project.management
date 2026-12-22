@@ -3,7 +3,7 @@ import {
   createMembershipSchema,
   createUserSchema,
   invitationTokenSchema,
-  isAccessModeAllowed,
+  isRecordOnlyOrganisation,
   linkIdentitySchema,
   type Membership,
   type User,
@@ -196,11 +196,16 @@ export class UserService {
         if ((await this.users.findUserById(tx, fields.userId)) === undefined) {
           throw referenceInvalid('user');
         }
-        const organisation = await this.organisations.findById(tx, fields.organisationId);
+        // FOR SHARE: the organisation cannot become record-only before this membership commits.
+        const organisation = await this.organisations.findByIdLocked(
+          tx,
+          fields.organisationId,
+          'share',
+        );
         if (organisation === undefined) {
           throw referenceInvalid('organisation');
         }
-        if (!organisation.partyTypes.some((type) => isAccessModeAllowed(type, 'user'))) {
+        if (isRecordOnlyOrganisation(organisation.partyTypes)) {
           throw new TenancyRuleError(
             TENANCY_RULES.recordOnlyParticipant,
             'A record-only party has no users.',

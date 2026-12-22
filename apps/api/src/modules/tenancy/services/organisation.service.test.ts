@@ -23,7 +23,13 @@ function setup(repository: Parameters<typeof createStub<OrganisationRepository>>
   const { logger, info } = createFakeLogger();
   const service = new OrganisationService(
     database,
-    createStub<OrganisationRepository>({ lockHierarchy: () => Promise.resolve(), ...repository }),
+    createStub<OrganisationRepository>({
+      lockHierarchy: () => Promise.resolve(),
+      hasMemberships: () => Promise.resolve(false),
+      // The locked read sees what the plain read sees.
+      ...(repository.findById === undefined ? {} : { findByIdLocked: repository.findById }),
+      ...repository,
+    }),
     logger,
   );
   return { service, tenants, info };
@@ -128,6 +134,20 @@ describe('OrganisationService.update', () => {
     });
 
     await expect(service.update(context, ID_1, update)).resolves.toBe(updated);
+  });
+
+  it('refuses to make an organisation record-only while it has users', async () => {
+    const save = vi.fn();
+    const { service } = setup({
+      findById: () => Promise.resolve(organisationFixture()),
+      hasMemberships: () => Promise.resolve(true),
+      update: save,
+    });
+
+    await expect(
+      service.update(context, ID_1, { ...update, partyTypes: ['domestic_subcontractor'] }),
+    ).rejects.toMatchObject({ rule: 'RECORD_ONLY_PARTICIPANT' });
+    expect(save).not.toHaveBeenCalled();
   });
 
   it('rejects a stale version with STALE_VERSION and status 409 (R-5)', async () => {
