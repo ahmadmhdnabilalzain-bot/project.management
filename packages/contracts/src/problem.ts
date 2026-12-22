@@ -31,6 +31,7 @@ export const PROBLEM_CODES = {
    * record-only) has no users, so nobody can be seated for it and no record can be shared with it.
    */
   recordOnlyParticipant: 'RECORD_ONLY_PARTICIPANT',
+  /** 422: the outcome needs a reason, and decision comments are not stored yet. */
   decisionCommentUnavailable: 'DECISION_COMMENT_UNAVAILABLE',
   /** 422: a `clientId` was repeated with a different body (docs/api/conventions.md §4.5). */
   clientIdReused: 'CLIENT_ID_REUSED',
