@@ -54,7 +54,7 @@ provisional_material_samples:
       spec_section: '22 40 00'
       boq_item_ref: 'B-22.4.2'
       responsible_company: 'mep-palmcool'
-      submitted_by: 'u-tomas'
+      submitted_by: 'u-priya'
       status: 'approved'
       submitted_day: -46
       reviewer_company: 'mepc-cobalt-grove'
@@ -87,7 +87,7 @@ provisional_material_samples:
       spec_section: '26 51 00'
       boq_item_ref: 'B-26.5.4'
       responsible_company: 'mep-palmcool'
-      submitted_by: 'u-tomas'
+      submitted_by: 'u-priya'
       status: 'approved'
       submitted_day: -38
       reviewer_company: 'mepc-cobalt-grove'
@@ -120,7 +120,7 @@ provisional_material_samples:
       spec_section: '22 40 00'
       boq_item_ref: 'B-22.4.3'
       responsible_company: 'mep-palmcool'
-      submitted_by: 'u-tomas'
+      submitted_by: 'u-priya'
       status: 'in_review'
       submitted_day: -3
       reviewer_company: 'mepc-cobalt-grove'

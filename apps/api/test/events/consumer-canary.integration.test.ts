@@ -46,6 +46,7 @@ describe('what a failed job may contain (ET-17, canary)', () => {
   it('delivers through the real relay and BullMQ, and stores no handler detail in Valkey', async () => {
     const consumer = defineConsumer({
       name: 'alpha.canary',
+      module: 'workflow',
       subscribes: ['workflow.closed.v1'],
       ordering: 'none',
       runAs: { systemCapability: 'test.apply' },

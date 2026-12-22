@@ -37,5 +37,8 @@ export async function createApp(config: AppConfig): Promise<NestFastifyApplicati
   app.enableShutdownHooks();
   await checkRuntimeRole(app, config);
   await configureHttpApp(app, config);
+  app
+    .get(Logger)
+    .log({ modulesDisabled: config.moduleSwitches.disabled }, 'module switches applied');
   return app;
 }
