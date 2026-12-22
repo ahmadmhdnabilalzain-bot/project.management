@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useApiClient } from '../api/api-client-context';
 import { ErrorState, Skeleton } from '../components/ui';
 import { describeError, logger } from '../observability/logger';
-import { NotFoundPage } from '../routes/not-found-page';
+import { ModuleOffPage } from '../routes/module-off-page';
 
 export const disabledModulesQueryKey = ['disabled-modules'] as const;
 
@@ -69,12 +69,12 @@ export function ModuleSwitchGate({ children }: { readonly children: ReactNode })
   );
 }
 
-/** The page of the matched route, or "not found" when its module is switched off. */
+/** The page of the matched route, or an explanation when its module is switched off. */
 export function ModuleRouteGuard({ children }: { readonly children: ReactNode }) {
   const isEnabled = useIsModuleEnabled();
   const isOff = useMatches({
     select: (matches) =>
       matches.some(({ staticData }) => staticData.moduleId && !isEnabled(staticData.moduleId)),
   });
-  return isOff ? <NotFoundPage /> : children;
+  return isOff ? <ModuleOffPage /> : children;
 }

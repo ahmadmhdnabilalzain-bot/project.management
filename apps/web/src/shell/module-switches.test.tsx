@@ -13,7 +13,7 @@ describe('module switches in the shell', () => {
     await renderApp({ path: '/status', disabledModules: ['health'] });
 
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Page not found' }),
+      await screen.findByRole('heading', { level: 1, name: 'Not part of this installation' }),
     ).toBeInTheDocument();
     expect(
       within(navigation()).queryByRole('link', { name: 'System status' }),
@@ -29,11 +29,19 @@ describe('module switches in the shell', () => {
     });
 
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Page not found' }),
+      await screen.findByRole('heading', { level: 1, name: 'Not part of this installation' }),
     ).toBeInTheDocument();
     expect(within(navigation()).queryByRole('link', { name: 'Quality' })).not.toBeInTheDocument();
     expect(
       within(navigation()).getByRole('link', { name: 'Document control' }),
+    ).toBeInTheDocument();
+  });
+
+  it('still calls an unknown address "not found"', async () => {
+    await renderApp({ path: '/no-such-page', disabledModules: ['health'] });
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Page not found' }),
     ).toBeInTheDocument();
   });
 
