@@ -70,12 +70,12 @@ async function databaseAt0011(candidates: readonly { organisationId: string }[],
       `insert into workflow_instance (id, tenant_id, project_id, record_type, record_id, template_key, template_version,
          cycle, status, submitter_id, submitter_organisation_id, facts_public, plan, extra_constraints, deemed_provision,
          row_version, previous_instance_id)
-       values ($1, $2, $3, 'submittal', $4, 'wf.backfill', 1, $8, 'open', $5, $6, '{}', '{}', '[]', false, 1, $7)`,
+       values ($1, $2, $3, 'submittal', $4, 'wf.backfill', 3, $8, 'open', $5, $6, '{}', '{}', '[]', false, 1, $7)`,
       [id, tenant, project, record, submitter, ORG, previous, previous === null ? 1 : cycle],
     );
   await admin.query(
     `insert into workflow_template_version (tenant_id, template_key, version, definition, definition_hash)
-     values ($1, 'wf.backfill', 1, '{}', repeat('a', 64))`,
+     values ($1, 'wf.backfill', 3, '{}', repeat('a', 64))`,
     [tenant],
   );
   await instance(first, AUTHOR, null);
@@ -119,6 +119,14 @@ describe('migration 0014 on existing rows', () => {
         `select actor_organisation_id from workflow_decision`,
       );
       expect(decisions.rows).toEqual([{ actor_organisation_id: ORG }]);
+      // Migration 0046: a step takes the version its instance runs.
+      const steps = await database.admin.query(
+        `select template_version,
+                (select relforcerowsecurity from pg_class where relname = 'workflow_step') as forced,
+                (select tgenabled from pg_trigger where tgname = 'workflow_step_parent_open') as guard
+           from workflow_step`,
+      );
+      expect(steps.rows).toEqual([{ template_version: 3, forced: true, guard: 'O' }]);
       // The window the backfill opened is shut again.
       const guards = await database.admin.query(
         `select (select bool_and(relforcerowsecurity) from pg_class
