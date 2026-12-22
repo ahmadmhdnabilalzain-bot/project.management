@@ -90,7 +90,6 @@ export async function fireTimer(
       id: decisionId,
       stepId: step.id,
       stepKey: step.key,
-      prepared: step.stageIndex === 0,
       cycle: state.cycle,
       actorId: null,
       actorOrganisationId: null,

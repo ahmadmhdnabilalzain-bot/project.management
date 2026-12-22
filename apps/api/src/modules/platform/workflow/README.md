@@ -176,7 +176,7 @@ Only `onClosed` is required. Every `onStepOpened` is followed by exactly one `on
 
 ## Maker-checker across restarts
 
-`resolveActorRef` reads the decisions of every cycle of the instance and `prior_actors`: who submitted the instances before it and who decided their steps. A rule that names a step of the first stage also bars everyone who prepared an earlier cycle and everyone who submitted or prepared an earlier instance, whatever that template called the step. A published version may not drop or rename a key that an earlier version's `actorNot` names. Candidates are stored unfiltered; the rule is applied when a step opens (no eligible person: `unassignable`) and when someone decides (`422`).
+`resolveActorRef` reads the decisions of every cycle of the instance and `prior_actors`: who submitted the instances before it (no step key) and who decided their steps. A rule names people by step key, and the keys that an `actorNot` names are permanent. A rule that names a first-stage step also bars whoever submitted an earlier cycle or instance; a template cannot say which other first-stage steps prepare, so their deciders count only under the named key. Candidates are stored unfiltered; the rule is applied when a step opens (no eligible person: `unassignable`) and when someone decides (`422`).
 
 ## Decisions and their log
 

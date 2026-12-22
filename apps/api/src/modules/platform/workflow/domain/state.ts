@@ -42,8 +42,6 @@ export interface DecisionState {
   readonly id: string;
   readonly stepId: string;
   readonly stepKey: string;
-  /** Whether the step was in the first stage, so that its decider made the record. */
-  readonly prepared: boolean;
   readonly cycle: number;
   readonly actorId: string | null;
   /** The organisation the actor decided for; null with a null actor. */
@@ -75,11 +73,9 @@ export interface ExtraConstraint {
 
 /** A person who acted in an earlier instance of the record. */
 export interface ActorOfStep {
-  /** The step they decided, or null for having started or submitted the instance. */
+  /** The step they decided, or null for having submitted the instance. */
   readonly stepKey: string | null;
   readonly actorId: string;
-  /** Whether that made them a maker of the record: they submitted it or decided its first stage. */
-  readonly prepared: boolean;
 }
 
 export interface WorkflowState {

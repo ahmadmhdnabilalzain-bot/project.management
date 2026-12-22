@@ -105,15 +105,18 @@ export function resolveActorRef(state: WorkflowState, ref: string): readonly str
     return state.submitterIds;
   }
   const key = ACTOR_OF_STEP.exec(ref)?.[1];
-  // A rule about the preparing step also covers whoever made an earlier instance or cycle, whatever
-  // that template called its steps.
+  // A rule about the preparing step also bars whoever submitted an earlier instance or cycle,
+  // whatever that template called the step. A template cannot say which other steps prepare, so
+  // their deciders count only under the step's own name.
   const preparing = state.steps.some((step) => step.key === key && step.stageIndex === 0);
-  return [
-    ...state.priorActors.filter((prior) => prior.stepKey === key || (preparing && prior.prepared)),
-    ...state.decisions.filter(
-      (decision) => decision.stepKey === key || (preparing && decision.prepared),
+  const submittedBefore = preparing && state.cycle > 1 ? state.submitterIds : [];
+  const named = [
+    ...state.priorActors.filter(
+      (prior) => prior.stepKey === key || (preparing && prior.stepKey === null),
     ),
+    ...state.decisions.filter((decision) => decision.stepKey === key),
   ].flatMap((entry) => (entry.actorId === null ? [] : [entry.actorId]));
+  return [...submittedBefore, ...named];
 }
 
 /** The maker-checker references that apply to a step: the template's plus the module's extra ones. */

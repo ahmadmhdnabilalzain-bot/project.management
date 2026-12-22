@@ -335,8 +335,8 @@ describe('maker-checker after a withdrawal and a restart', () => {
     );
 
     expect(opened.state.priorActors).toEqual([
-      { stepKey: 'prepare', actorId: actor.reviewer.userId, prepared: true },
-      { stepKey: null, actorId: actor.author.userId, prepared: true },
+      { stepKey: 'prepare', actorId: actor.reviewer.userId },
+      { stepKey: null, actorId: actor.author.userId },
     ]);
     expect(stepByKey(opened.state, 'review').status).toBe('unassignable');
     harness.candidates.clear();
@@ -374,13 +374,55 @@ describe('a chain of three instances', () => {
     expect(third.state.priorActors).toContainEqual({
       stepKey: 'prepare',
       actorId: actor.reviewer.userId,
-      prepared: true,
     });
     const versions = await postgres.adminPool.query<{ template_version: number }>(
       `select distinct template_version from workflow_step where instance_id = $1`,
       [third.state.id],
     );
     expect(versions.rows).toEqual([{ template_version: 2 }]);
+    harness.candidates.clear();
+  });
+});
+
+describe('a new version that renames the preparing step between two cycles', () => {
+  it('still bars the submitter from checking, on the loaded instance', async () => {
+    const templateKey = 'wf.closure.renamed';
+    await publishTemplate(harness, templateKey, definition(serial(step('draft'), step('review'))));
+    const recordId = randomUUID();
+    harness.candidates.set('draft', [actor.reviewer]);
+    harness.candidates.set('prepare', [actor.reviewer]);
+    harness.candidates.set('review', [actor.reviewer2]);
+    const drafted = await approve(await start(recordId, { templateKey }), 'draft');
+    const returned = await inScope(harness, actor.reviewer2, (tx) =>
+      harness.engine.decide(tx, {
+        actor: actor.reviewer2,
+        instanceId: drafted.state.id,
+        stepId: stepByKey(drafted.state, 'review').id,
+        outcome: 'rejected',
+        hasText: true,
+      }),
+    );
+    await publishTemplate(
+      harness,
+      templateKey,
+      definition(
+        serial(
+          step('prepare'),
+          step('review', { constraints: { actorNot: ['step:prepare.actor'] } }),
+        ),
+      ),
+    );
+    harness.candidates.set('review', [actor.author]);
+    const resubmitted = await inScope(harness, actor.author, (tx) =>
+      harness.engine.resubmit(tx, {
+        actor: actor.author,
+        instanceId: returned.state.id,
+        factsPublic: {},
+      }),
+    );
+    const prepared = await approve(resubmitted, 'prepare');
+
+    expect(stepByKey(prepared.state, 'review').status).toBe('unassignable');
     harness.candidates.clear();
   });
 });

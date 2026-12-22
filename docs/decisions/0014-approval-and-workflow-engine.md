@@ -523,10 +523,10 @@ All pages were read on 2026-12-07.
 ## Amendment 8 (2026-12-22): hook contract after review
 
 - **Step keys are permanent** once an `actorNot` names them: publishing a version that drops or renames one is refused.
-- **The preparing step stands for the makers.** A rule naming a first-stage step also bars whoever decided the first stage of an earlier cycle, or submitted or decided the first stage of an earlier instance, under any step name. `prior_actors` entries carry `prepared`, and a submitter's entry has no step key.
+- **A submitter is always a maker.** A rule naming a first-stage step also bars whoever submitted an earlier cycle or instance, under any step name. A template cannot say whether a first-stage step prepares or reviews, so other deciders count only under the step key the rule names, which is permanent. A preparing step that no rule named before it was renamed is therefore not followed.
 - **A hook may not call the engine**, so that each step is told as opened and then ended once.
 - **A hook learns its cause** (a person, or the system and the company whose scope is bound), and `onStepCancelled` learns whether the step ever opened.
 - **A failing hook** is wrapped with its site and logged once as `WORKFLOW_HOOK_FAILED`.
-- **A switched-off record module** does not register and is not required; its record type answers `MODULE_DISABLED`. A module that stays loaded still hides the step from a caller who may not see it.
+- **A switched-off record module** does not register and is not required; its record type answers `MODULE_DISABLED`. The decision route says so, and logs it, before it looks for the record.
 - **A public route cannot also require a permission.** The start-up check refuses it.
 - **The stage gate applies to decisions** (RULINGS §21). After the policy allows, the decision route asks the same stage check as the guard, so a caller who may not decide learns nothing about the stage. Timers are not gated.

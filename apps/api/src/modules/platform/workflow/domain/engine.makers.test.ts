@@ -236,7 +236,7 @@ describe('maker-checker across a new instance of the record', () => {
   async function reviewOpen(): Promise<WorkflowState> {
     const started = await start(prepared, {
       ...people,
-      input: { priorActors: [{ stepKey: 'prepare', actorId: 'earlier', prepared: false }] },
+      input: { priorActors: [{ stepKey: 'prepare', actorId: 'earlier' }] },
     });
     return (await decide(started.state, prepared, 'prepare', { actorId: 'preparer' }, people))
       .state;
@@ -256,46 +256,49 @@ describe('maker-checker across a new instance of the record', () => {
   it('remembers earlier actors in the instance that follows', async () => {
     const state = await reviewOpen();
 
-    expect(state.priorActors).toEqual([
-      { stepKey: 'prepare', actorId: 'earlier', prepared: false },
-    ]);
+    expect(state.priorActors).toEqual([{ stepKey: 'prepare', actorId: 'earlier' }]);
   });
 });
 
-describe('whoever made an earlier instance', () => {
-  const two = definition(
-    serial(step('prepare'), step('review', { constraints: { actorNot: ['step:prepare.actor'] } })),
-  );
-  const openReview = async (prepared: boolean) => {
+describe('a rule about the preparing step, and people it does not name', () => {
+  const rule = (ref: string) => ({ constraints: { actorNot: [ref] } });
+  const reviewed = definition([
+    group('all', step('civil'), step('mep')),
+    { step: step('final', rule('step:civil.actor')) },
+  ]);
+
+  it('leaves the other reviewer of a first stage free to take the last step', async () => {
+    const options = { candidates: { civil: ['civil'], mep: ['mep'], final: ['mep'] } };
+    const opened = await start(reviewed, options);
+    const civil = await decide(opened.state, reviewed, 'civil', { actorId: 'civil' }, options);
+    const both = await decide(civil.state, reviewed, 'mep', { actorId: 'mep' }, options);
+
+    expect(stepOf(both.state, 'final').status).toBe('open');
+  });
+
+  const two = definition(serial(step('prepare'), step('review', rule('step:prepare.actor'))));
+  const openReview = async (stepKey: string | null) => {
     const options = { candidates: { prepare: ['preparer'], review: ['earlier'] } };
     const before = await start(two, {
       ...options,
-      input: { priorActors: [{ stepKey: 'draft', actorId: 'earlier', prepared }] },
+      input: { priorActors: [{ stepKey, actorId: 'earlier' }] },
     });
     const after = await decide(before.state, two, 'prepare', { actorId: 'preparer' }, options);
     return stepOf(after.state, 'review').status;
   };
 
-  it('is barred by a rule about the preparing step, whatever the earlier template called it', async () => {
-    await expect(openReview(true)).resolves.toBe('unassignable');
+  it('bars whoever submitted an earlier instance, whatever its steps were called', async () => {
+    await expect(openReview(null)).resolves.toBe('unassignable');
   });
 
-  it('is not barred for a later step of that instance under another name', async () => {
-    await expect(openReview(false)).resolves.toBe('open');
+  it('does not take a decider of another step of an earlier instance for a preparer', async () => {
+    await expect(openReview('draft')).resolves.toBe('open');
   });
-});
 
-describe('a resubmission on a version that renames the preparing step', () => {
-  it('still bars whoever prepared the earlier cycle from checking it', async () => {
+  it('bars whoever submitted an earlier cycle, after a new version renames the step', async () => {
     const drafted = definition(serial(step('draft'), step('review')));
-    const renamed = definition(
-      serial(
-        step('prepare'),
-        step('review', { constraints: { actorNot: ['step:prepare.actor'] } }),
-      ),
-    );
-    const options: TestDepsOptions = {
-      candidates: { draft: ['maker'], prepare: ['preparer'], review: ['maker'] },
+    const options = {
+      candidates: { draft: ['maker'], prepare: ['preparer'], review: ['author'] },
     };
     const first = await start(drafted, options);
     const made = await decide(first.state, drafted, 'draft', { actorId: 'maker' }, options);
@@ -303,23 +306,17 @@ describe('a resubmission on a version that renames the preparing step', () => {
       made.state,
       drafted,
       'review',
-      { actorId: 'maker', outcome: 'rejected' },
-      options,
+      { actorId: 'author', outcome: 'rejected' },
+      { candidates: { review: ['author'] } },
     );
     const second = await resubmitWorkflow(
       returned.state,
-      renamed,
+      two,
       input({ templateVersion: 2 }),
       makeDeps(options),
     );
 
-    const prepared = await decide(
-      second.state,
-      renamed,
-      'prepare',
-      { actorId: 'preparer' },
-      options,
-    );
+    const prepared = await decide(second.state, two, 'prepare', { actorId: 'preparer' }, options);
 
     expect(stepOf(prepared.state, 'review').status).toBe('unassignable');
   });

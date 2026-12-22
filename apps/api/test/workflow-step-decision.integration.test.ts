@@ -255,20 +255,22 @@ describe('deciding a step', () => {
   });
 
   // The door `workflow-decision` of record-doors.ts: the service asks `isRecordTypeEnabled`.
-  it('refuses a record of a switched-off module, and says nothing to who may not see it', async () => {
+  // The module is not loaded, so nobody can be asked whether the caller may read its record.
+  it('refuses a record of a switched-off module before looking for it, and logs the refusal', async () => {
     const open = await openStep();
     switchedOff.add('submittal');
+    logged.length = 0;
     try {
       await expect(approve(open.id, { rowVersion: open.rowVersion })).rejects.toMatchObject({
         status: 404,
         code: 'MODULE_DISABLED',
       });
-      await expect(
-        approve(open.id, { principal: principalWith(null), rowVersion: open.rowVersion }),
-      ).rejects.toMatchObject({ status: 404, code: 'NOT_FOUND' });
     } finally {
       switchedOff.clear();
     }
+    expect(logged.map(([fields]) => fields)).toEqual([
+      expect.objectContaining({ resourceId: open.id, effect: 'deny', reason: 'MODULE_DISABLED' }),
+    ]);
   });
 
   it('logs every decision, allow and deny, with its reason and no record data', async () => {
@@ -411,6 +413,24 @@ describe('the stage gate on a decision', () => {
     expect(logged.map(([fields]) => fields)).toContainEqual(
       expect.objectContaining({ effect: 'deny', reason: 'STAGE_GATE_CLOSED', stage: 'tender' }),
     );
+  });
+
+  it('refuses before a stored answer would be replayed', async () => {
+    const open = await openStep('wf.maker');
+    stage = 'appointment';
+
+    await expect(
+      inScope(harness, actor.reviewer, (tx) =>
+        service.assertMayDecide(tx, {
+          principal: principalWith('resident_engineer'),
+          actor: actor.reviewer,
+          projectId: IDS.projectA1,
+          stepId: open.id,
+          outcome: 'approved',
+          expectedStepRowVersion: open.rowVersion,
+        }),
+      ),
+    ).rejects.toMatchObject({ code: 'STAGE_GATE_CLOSED' });
   });
 
   it('records a decision of a family that is never gated', async () => {

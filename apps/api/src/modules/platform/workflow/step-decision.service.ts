@@ -106,6 +106,11 @@ export class StepDecisionService {
     ref: InstanceRef,
     state: WorkflowState,
   ): Promise<void> {
+    // Before the module is looked up: a switched-off module is not loaded and cannot be asked.
+    if (!this.dependencies.switches.isRecordTypeEnabled(state.recordType)) {
+      this.logRefusal(request, 'MODULE_DISABLED');
+      throw new ModuleDisabledError();
+    }
     const module = this.dependencies.modules.forRecordType(state.recordType);
     const record = { type: state.recordType, id: state.recordId };
     try {
@@ -154,16 +159,8 @@ export class StepDecisionService {
       visibility: decision.visibility,
       reason: decision.reason,
     };
-    const { logger, switches } = this.dependencies;
+    const { logger } = this.dependencies;
     const hidden = decision.effect !== 'allow' && decision.visibility === 'hidden';
-    // Only a caller who may know of the record learns that its module is off.
-    if (!hidden && !switches.isRecordTypeEnabled(state.recordType)) {
-      logger.info(
-        { ...fields, effect: 'deny', reason: 'MODULE_DISABLED' },
-        'Authorization decision',
-      );
-      throw new ModuleDisabledError();
-    }
     logger[decision.effect === 'allow' ? 'debug' : 'info'](fields, 'Authorization decision');
     if (decision.effect !== 'allow') {
       throw hidden ? notFound() : forbidden();

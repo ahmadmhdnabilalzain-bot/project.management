@@ -127,7 +127,6 @@ export async function decideStep(
     id: decisionId,
     stepId: step.id,
     stepKey: step.key,
-    prepared: step.stageIndex === 0,
     cycle: state.cycle,
     actorId: input.actorId,
     actorOrganisationId: input.actorOrganisationId,

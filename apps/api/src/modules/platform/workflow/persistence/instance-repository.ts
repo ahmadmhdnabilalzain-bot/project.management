@@ -146,27 +146,24 @@ export class InstanceRepository {
   async actorsOf(tx: TenantTransaction, ref: InstanceRef): Promise<readonly ActorOfStep[]> {
     const family = TABLE_FAMILIES[ref.key.recordClass];
     const result = await tx.execute<Row>(sql`
-      select prior ->> 'stepKey' as step_key, prior ->> 'actorId' as actor_id,
-             (prior ->> 'prepared')::boolean as prepared
+      select prior ->> 'stepKey' as step_key, prior ->> 'actorId' as actor_id
         from ${sql.identifier(family.instance)} as instance,
              jsonb_array_elements(instance.prior_actors) as prior
        where instance.id = ${ref.id}
       union
-      select null, submitter, true
+      select null, submitter
         from ${sql.identifier(family.instance)} as instance,
              jsonb_array_elements_text(instance.submitter_ids) as submitter
        where instance.id = ${ref.id}
       union
-      select decision.step_key, decision.actor_id::text, step.stage_index = 0
-        from ${sql.identifier(family.decision)} as decision
-        join ${sql.identifier(family.step)} as step on step.id = decision.step_id
-       where decision.instance_id = ${ref.id} and decision.actor_id is not null
-      order by step_key, actor_id, prepared
+      select step_key, actor_id::text
+        from ${sql.identifier(family.decision)}
+       where instance_id = ${ref.id} and actor_id is not null
+      order by step_key, actor_id
     `);
     return result.rows.map((row) => ({
       stepKey: row['step_key'] as string | null,
       actorId: row['actor_id'] as string,
-      prepared: row['prepared'] as boolean,
     }));
   }
 
@@ -262,11 +259,8 @@ export class InstanceRepository {
           ).rows;
     const decisionRows = (
       await tx.execute<Row>(sql`
-        select decision.*, step.stage_index = 0 as prepared
-          from ${sql.identifier(family.decision)} as decision
-          join ${sql.identifier(family.step)} as step on step.id = decision.step_id
-         where decision.instance_id = ${ref.id}
-         order by decision.decided_at, decision.id
+        select * from ${sql.identifier(family.decision)}
+         where instance_id = ${ref.id} order by decided_at, id
       `)
     ).rows;
     return {
