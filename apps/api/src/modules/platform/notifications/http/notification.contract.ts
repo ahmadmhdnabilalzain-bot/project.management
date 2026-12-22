@@ -1,9 +1,6 @@
 import { defineRoute, PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '@pm/contracts';
 import { z } from 'zod';
 
-// TODO(P3-contracts): move into `@pm/contracts` (and `ALL_ROUTES`) with the other module
-// contracts, so these routes appear in the published OpenAPI document.
-
 export const DEFAULT_PAGE_LIMIT = 50;
 export const MAX_PAGE_LIMIT = 200;
 
