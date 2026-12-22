@@ -1,3 +1,5 @@
+import type { LogoutTokenClaims } from '../domain/logout-token.js';
+
 /** Injection token for the OIDC client port. */
 export const OIDC_CLIENT = 'AUTH_SESSION_OIDC_CLIENT';
 
@@ -23,6 +25,17 @@ export class TokenExchangeError extends Error {
   constructor(message: string, options?: { readonly cause?: unknown }) {
     super(message, options);
     this.name = 'TokenExchangeError';
+  }
+}
+
+/** A back-channel logout token failed validation. `reason` is for logs and audit only. */
+export class LogoutTokenInvalidError extends Error {
+  constructor(
+    readonly reason: string,
+    options?: { readonly cause?: unknown },
+  ) {
+    super(`Logout token invalid: ${reason}`, options);
+    this.name = 'LogoutTokenInvalidError';
   }
 }
 
@@ -65,6 +78,8 @@ export interface OidcClient {
   refresh(refreshToken: string): Promise<TokenRefreshResult>;
   /** Verifies signature, issuer, audience, expiry and nonce; returns the identity claims. */
   verifyIdToken(idToken: string, expected: { readonly nonce: string }): Promise<IdentityClaims>;
+  /** Verifies a back-channel logout token; throws `LogoutTokenInvalidError`. */
+  verifyLogoutToken(logoutToken: string): Promise<LogoutTokenClaims>;
   /** The one place that calls the Keycloak logout endpoint (ADR-0011 D6 caveat). Never throws. */
   endIdpSession(refreshToken: string): Promise<IdpLogoutResult>;
 }

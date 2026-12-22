@@ -6,6 +6,7 @@ import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { PRINCIPAL_SOURCE } from '../../platform/authz/index.js';
 import { Database } from '../../platform/database/database.js';
 import { AccountController } from './account.controller.js';
+import { BackchannelLogoutController } from './backchannel-logout.controller.js';
 import { AuthController } from './auth.controller.js';
 import { AuthRequestChecks } from './auth-request-checks.js';
 import { AUTH_CONFIG } from './auth-session.tokens.js';
@@ -25,6 +26,7 @@ import { SESSION_STORE, type SessionStore } from './ports/session-store.port.js'
 import { ParticipationRepository } from './repositories/participation.repository.js';
 import { IdentityRepository } from './repositories/identity.repository.js';
 import { SessionKeyRepository } from './repositories/session-key.repository.js';
+import { BackchannelLogoutService } from './services/backchannel-logout.service.js';
 import { AuthAuditService } from './services/auth-audit.service.js';
 import { AuthFlowService } from './services/auth-flow.service.js';
 import { DataKeyService } from './services/data-key.service.js';
@@ -55,7 +57,7 @@ export class AuthSessionModule implements OnApplicationShutdown {
       // `PolicyGuard` lives in `AuthzModule` and asks this module who is calling.
       global: true,
       exports: [PRINCIPAL_SOURCE],
-      controllers: [AuthController, AccountController],
+      controllers: [AuthController, AccountController, BackchannelLogoutController],
       providers: [
         { provide: AUTH_CONFIG, useValue: auth },
         {
@@ -224,6 +226,27 @@ export class AuthSessionModule implements OnApplicationShutdown {
               refreshed: (result) => {
                 logger.info({ result }, 'Session revalidated against the identity provider');
               },
+              log: logger,
+            });
+          },
+        },
+        {
+          provide: BackchannelLogoutService,
+          inject: [SESSION_STORE, SessionService, OIDC_CLIENT, AuthAuditService, PinoLogger],
+          useFactory: (
+            store: SessionStore,
+            sessions: SessionService,
+            oidc: OidcClient,
+            audit: AuthAuditService,
+            logger: PinoLogger,
+          ) => {
+            logger.setContext('BackchannelLogout');
+            return new BackchannelLogoutService({
+              store,
+              sessions,
+              oidc,
+              audit,
+              issuer: auth.oidc.issuer,
               log: logger,
             });
           },

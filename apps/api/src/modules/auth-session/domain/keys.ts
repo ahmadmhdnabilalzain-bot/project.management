@@ -19,6 +19,8 @@ export const storeKeys = {
   refreshLock: (sessionHash: string): string => `pm:lock:${sessionHash}`,
   /** Set for a few seconds after a failed refresh, so a provider that is down is not hammered. */
   refreshBackOff: (sessionHash: string): string => `pm:refail:${sessionHash}`,
+  /** A logout token already acted on (ADR-0011 D6). */
+  logoutTokenSeen: (jti: string): string => `pm:jti:${sha256Hex(jti)}`,
   pendingLoginsGlobal: 'pm:tx:pending',
   pendingLoginsFor: (ipHash: string): string => `pm:tx:pending:ip:${ipHash}`,
   rateWindow: (endpoint: string, scope: 'ip' | 'client', id: string, windowIndex: number): string =>

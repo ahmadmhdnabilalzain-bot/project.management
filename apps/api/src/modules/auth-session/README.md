@@ -40,10 +40,21 @@ for the design and the "Not in this slice" list below for what is missing.
   event name in `event`. They carry `sidHash` (8 hex characters), `ipHash` and
   `requestId`, never tokens, cookies, codes or state.
 
+## Staying in step with the identity provider
+
+- **Refresh** (`services/session-revalidation.service.ts`). 30 seconds before the access token expires,
+  one request refreshes it and the others wait. `invalid_grant` ends the session. An unreachable
+  provider is tolerated until the token expires, then every session route answers 503
+  `IDENTITY_PROVIDER_UNAVAILABLE`; the session is kept. Look for the audit event `auth.refresh.failure`.
+- **Back-channel logout** (`POST /api/auth/backchannel-logout`). In the realm, on the API's client, set
+  the back-channel logout URL to the API's **internal** address with that path, and turn "Backchannel
+  logout session required" on. The web edge answers 404 for it. With the Helm chart, set
+  `networkPolicy.identityProviderFrom` so the provider can reach the API pods. A refusal is logged
+  with its reason and audited as `auth.backchannel.rejected`.
+
 ## Not in this slice
 
-Token refresh and its failure audit,
-step-up, back-channel logout, the credential-change events endpoint, stream
+Step-up, the credential-change events endpoint, stream
 binding, and the web app swap. The device-revoke endpoints check only the age of
 the last sign-in, not the ACR level, until step-up lands.
 

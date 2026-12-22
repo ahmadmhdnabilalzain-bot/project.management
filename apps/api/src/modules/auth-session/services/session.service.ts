@@ -174,13 +174,23 @@ export class SessionService {
 
   /** Ends a session for a reason other than the user's own logout, leaving a note so their browser learns why. */
   async revoke(hash: string, record: SessionRecord, reason: RevokeReason): Promise<void> {
-    await this.destroy(hash, record);
-    await this.store.put(storeKeys.revoked(hash), reason, record.absoluteExpiresAt);
+    await this.endHere(hash, record, reason);
     // Here first, so it has ended whatever the provider does. A provider session that another of
     // our sessions still uses is left alone.
     if (!(await this.providerSessionStillUsed(record))) {
       await this.endAtProvider(hash, record);
     }
+  }
+
+  /** `revoke` without calling the provider, for a session the provider itself has ended. */
+  async endHere(hash: string, record: SessionRecord, reason: RevokeReason): Promise<void> {
+    await this.destroy(hash, record);
+    await this.store.put(storeKeys.revoked(hash), reason, record.absoluteExpiresAt);
+  }
+
+  /** The session our provider-session index names, if any. */
+  hashForProviderSession(issuer: string, sid: string): Promise<string | null> {
+    return this.store.get(storeKeys.kcSession(issuer, sid));
   }
 
   /**
@@ -195,7 +205,7 @@ export class SessionService {
   }
 
   /** Every live session of the record's identity, oldest first. Index entries with no record are dropped. */
-  async listFor(record: SessionRecord): Promise<DeviceEntry[]> {
+  async listFor(record: Pick<SessionRecord, 'iss' | 'sub'>): Promise<DeviceEntry[]> {
     const indexKey = storeKeys.userSessions(record.iss, record.sub);
     const members = await this.store.setMembers(indexKey);
     const entries: DeviceEntry[] = [];

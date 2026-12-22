@@ -1,11 +1,13 @@
 import type { Jwk } from '../domain/jwt.js';
 import { z } from 'zod';
+import { type LogoutTokenClaims, verifyLogoutToken } from '../domain/logout-token.js';
 import { JwtVerificationError, verifyRs256Jwt } from '../domain/jwt.js';
 import {
   type IdentityClaims,
   type IdpLogoutResult,
   type TokenRefreshResult,
   IdTokenInvalidError,
+  LogoutTokenInvalidError,
   type OidcClient,
   TokenExchangeError,
 } from '../ports/oidc-client.port.js';
@@ -33,6 +35,11 @@ const tokenResponseSchema = z.object({
 });
 const refreshResponseSchema = tokenResponseSchema.omit({ id_token: true });
 const jwksSchema = z.object({ keys: z.array(z.record(z.string(), z.unknown())) });
+
+/** Anything that is not a failed check happened while getting the keys. */
+function reasonOf(error: unknown): string {
+  return error instanceof JwtVerificationError ? error.reason : 'keys-unavailable';
+}
 
 type FetchLike = typeof fetch;
 export interface KeycloakOidcDeps {
@@ -161,24 +168,10 @@ export class KeycloakOidcClient implements OidcClient {
   }
 
   async verifyIdToken(idToken: string, expected: { nonce: string }): Promise<IdentityClaims> {
-    const attempt = (keys: Jwk[]) =>
-      verifyRs256Jwt(idToken, keys, {
-        issuer: this.config.issuer,
-        audience: this.config.clientId,
-        nowMs: this.now(),
-        leewaySeconds: this.config.clockLeewaySeconds,
-        nonce: expected.nonce,
-      });
     try {
-      let claims;
-      try {
-        claims = attempt(await this.keys(false));
-      } catch (error) {
-        if (!(error instanceof JwtVerificationError) || error.reason !== 'unknown-key') {
-          throw error;
-        }
-        claims = attempt(await this.keys(true));
-      }
+      const claims = await this.withKeys((keys) =>
+        verifyRs256Jwt(idToken, keys, { ...this.expectations(), nonce: expected.nonce }),
+      );
       return {
         iss: claims.iss,
         sub: claims.sub,
@@ -189,10 +182,38 @@ export class KeycloakOidcClient implements OidcClient {
         authTimeSeconds: claims.auth_time ?? 0,
       };
     } catch (error) {
-      if (error instanceof JwtVerificationError) {
-        throw new IdTokenInvalidError(error.reason, { cause: error });
+      throw new IdTokenInvalidError(reasonOf(error), { cause: error });
+    }
+  }
+
+  async verifyLogoutToken(logoutToken: string): Promise<LogoutTokenClaims> {
+    try {
+      return await this.withKeys((keys) =>
+        verifyLogoutToken(logoutToken, keys, this.expectations()),
+      );
+    } catch (error) {
+      throw new LogoutTokenInvalidError(reasonOf(error), { cause: error });
+    }
+  }
+
+  private expectations() {
+    return {
+      issuer: this.config.issuer,
+      audience: this.config.clientId,
+      nowMs: this.now(),
+      leewaySeconds: this.config.clockLeewaySeconds,
+    };
+  }
+
+  /** Runs a check against the cached keys, fetching them again once for a key it does not know. */
+  private async withKeys<T>(check: (keys: Jwk[]) => T): Promise<T> {
+    try {
+      return check(await this.keys(false));
+    } catch (error) {
+      if (!(error instanceof JwtVerificationError) || error.reason !== 'unknown-key') {
+        throw error;
       }
-      throw new IdTokenInvalidError('keys-unavailable', { cause: error });
+      return check(await this.keys(true));
     }
   }
 

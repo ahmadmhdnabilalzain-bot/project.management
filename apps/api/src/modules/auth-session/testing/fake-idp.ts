@@ -31,6 +31,8 @@ interface IssuedCode {
 export class FakeIdp {
   readonly refreshTokens = new Map<string, string>();
   readonly endedRefreshTokens: string[] = [];
+  /** The provider session of each sign-in, in order. */
+  readonly issuedSids: string[] = [];
   /** Requests received, in order, for assertions. */
   readonly requests: { url: string; body: URLSearchParams | null }[] = [];
   failTokenEndpoint = false;
@@ -178,6 +180,7 @@ export class FakeIdp {
       ) {
         return Promise.resolve(json({ error: 'invalid_grant' }, 400));
       }
+      this.issuedSids.push(issued.sid);
       const refreshToken = `rt-${randomUUID()}`;
       this.refreshTokens.set(refreshToken, issued.sub);
       return Promise.resolve(

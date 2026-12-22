@@ -16,6 +16,8 @@ export const AUTH_EVENTS = [
   'auth.suspended.read',
   'auth.organisation.chosen',
   'auth.refresh.failure',
+  'auth.backchannel.accepted',
+  'auth.backchannel.rejected',
 ] as const;
 export type AuthEventName = (typeof AUTH_EVENTS)[number];
 
@@ -25,6 +27,7 @@ export const UNAUTHENTICATED_EVENTS: ReadonlySet<AuthEventName> = new Set([
   'auth.login.failure',
   'auth.csrf.rejected',
   'auth.rate_limited',
+  'auth.backchannel.rejected',
 ]);
 
 interface AuthAuditEventFields {

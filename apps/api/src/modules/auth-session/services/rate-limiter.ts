@@ -26,6 +26,8 @@ export const AUTH_LIMITS = {
   // The web reads these on every page change.
   projects: { perIp: 3_000, perClient: 60 },
   organisation: { perIp: 300, perClient: 10 },
+  // Called by the identity provider only; there is no session to count.
+  backchannel: { perIp: 60, perClient: null },
 } as const satisfies Record<string, EndpointLimit>;
 export type LimitedEndpoint = keyof typeof AUTH_LIMITS;
 

@@ -73,6 +73,10 @@ spec:
         - podSelector:
             matchLabels:
               {{- include "pm.selectorLabels" (dict "root" . "component" "web") | nindent 14 }}
+        {{- with $np.identityProviderFrom }}
+        # Back-channel logout: the identity provider calls the API directly (ADR-0011 D6).
+        - {{ toYaml . | nindent 10 | trim }}
+        {{- end }}
       ports:
         - port: {{ .Values.api.port }}
           protocol: TCP

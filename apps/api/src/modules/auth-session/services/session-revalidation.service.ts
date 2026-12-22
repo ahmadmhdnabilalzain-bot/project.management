@@ -165,9 +165,13 @@ export class SessionRevalidationService {
     return this.current(hash);
   }
 
+  /**
+   * Only a token that can never be read again ends the session. A key store or database that fails
+   * just now throws through: the session is kept and the next request tries again.
+   */
   private async refreshTokenOf(hash: string, record: SessionRecord): Promise<string> {
+    const key = await this.deps.dataKeys.keyFor(record.refreshTokenEnc.kid);
     try {
-      const key = await this.deps.dataKeys.keyFor(record.refreshTokenEnc.kid);
       if (key === undefined) {
         throw new Error('data key missing');
       }

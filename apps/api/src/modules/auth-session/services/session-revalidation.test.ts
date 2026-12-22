@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { sessionHash } from '../domain/ids.js';
 import { buildFlowHarness, signIn, type FlowHarness } from '../testing/flow-harness.js';
 import { IdentityProviderUnavailableError, SessionExpiredError } from './auth-errors.js';
@@ -179,5 +179,40 @@ describe('session revalidation (ADR-0011 D5)', () => {
     // The token the provider just issued is not left alive.
     const [issued] = [...h.idp.refreshTokens.keys()];
     expect(h.idp.endedRefreshTokens).toContain(issued);
+  });
+
+  it('keeps the session when the key for its token cannot be fetched just now', async () => {
+    const { h, service } = setup();
+    const session = await signedIn(h);
+    later(h, 270);
+    const keyFor = vi.spyOn(h.dataKeys, 'keyFor').mockRejectedValue(new Error('key store down'));
+
+    await expect(service().revalidate(session, caller)).rejects.toThrow('key store down');
+
+    expect(await h.sessions.find(session.hash)).not.toBeNull();
+    keyFor.mockRestore();
+    expect((await service().revalidate(session, caller)).rev).toBe(1);
+  });
+
+  it.each([
+    [
+      'its key is gone',
+      (h: FlowHarness) => vi.spyOn(h.dataKeys, 'keyFor').mockResolvedValue(undefined),
+    ],
+    [
+      'it does not decrypt',
+      (h: FlowHarness) => vi.spyOn(h.dataKeys, 'keyFor').mockResolvedValue(Buffer.alloc(32, 1)),
+    ],
+  ])('ends a session whose refresh token is unreadable because %s', async (_name, breakKey) => {
+    const { h, service } = setup();
+    const session = await signedIn(h);
+    later(h, 270);
+    breakKey(h);
+
+    await expect(service().revalidate(session, caller)).rejects.toMatchObject({
+      reason: 'key_missing',
+    });
+
+    expect(await h.sessions.find(session.hash)).toBeNull();
   });
 });
