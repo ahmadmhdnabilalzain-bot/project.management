@@ -20,6 +20,13 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
 $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION "public"."grt_caller_may_write"() FROM PUBLIC;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION "public"."grt_caller_may_write"() TO "pm_app";--> statement-breakpoint
+-- Each changed table is altered so that the schema snapshot check knows this draft changes it.
+ALTER TABLE "grt_workflow_instance" ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "grt_workflow_step" ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "grt_workflow_decision" ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
 CREATE POLICY "grt_writer_insert" ON "grt_workflow_instance" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ((select public.grt_caller_may_write()));
 --> statement-breakpoint
 CREATE POLICY "grt_writer_update" ON "grt_workflow_instance" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING (true) WITH CHECK ((select public.grt_caller_may_write()));

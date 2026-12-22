@@ -18,16 +18,18 @@ const sources = readdirSync(SRC, { recursive: true, encoding: 'utf8' })
 
 const filesMatching = (pattern: RegExp): string[] =>
   sources
-    .filter(({ file, text }) => file !== HELPER && pattern.test(text))
+    .filter(({ text }) => pattern.test(text))
     .map(({ file }) => file)
     .sort();
 
 describe('who may write GRT rows for the system', () => {
-  it('only the timer sweeper marks its transactions', () => {
-    expect(filesMatching(/markSystemWriter\(/)).toEqual(ALLOWED);
+  // Any other mention, a `set_config` or a `SET LOCAL` alike, is a second way to switch it on.
+  it('names the setting in the helper only', () => {
+    expect(filesMatching(/app\.system_writer/)).toEqual([HELPER]);
   });
 
-  it('nobody sets the setting by hand', () => {
-    expect(filesMatching(/set_config\([^)]*app\.system_writer/)).toEqual([]);
+  // Matching the import, not the call, also catches an alias and a re-export.
+  it('lets only the timer sweeper import the helper', () => {
+    expect(filesMatching(/(?:from|import\()\s*'[^']*\/system-writer(?:\.js)?'/)).toEqual(ALLOWED);
   });
 });

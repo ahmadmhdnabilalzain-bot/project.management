@@ -14,7 +14,6 @@ export {
   grtRestrictiveUsing,
   grtWritePolicies,
 } from './grt-table.js';
-export { markSystemWriter } from './system-writer.js';
 export {
   RECORD_GRANT_REASONS,
   RecordGrantError,
