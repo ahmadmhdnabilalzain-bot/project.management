@@ -29,9 +29,13 @@ export {
   CloseIcon,
   HomeIcon,
   InboxIcon,
+  MinusIcon,
+  PlusIcon,
   MenuIcon,
+  MoreIcon,
   PersonIcon,
   PulseIcon,
+  SheetIcon,
   type IconComponent,
   type IconProps,
 } from './icons';
@@ -41,3 +45,5 @@ export { Skeleton } from './skeleton';
 export { TextField, type TextFieldProps } from './text-field';
 export { useDismissible, type Dismissible } from './use-dismissible';
 export { Wordmark } from './wordmark';
+export { PHONE_QUERY, useMediaQuery } from './use-media-query';
+export { Toolbar, type ToolbarProps } from './toolbar';

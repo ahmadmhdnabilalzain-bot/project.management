@@ -131,14 +131,16 @@ sequenceDiagram
 
     U->>S: POST /v1/projects/{projectId}/signatures/challenges (record, If-Match rowVersion, intent code, context)
     S->>P: may this user sign here? (decision permission and signature:create)
+    opt auth_time older than 5 minutes or acr too low
+        S-->>U: 401 STEP_UP_REQUIRED, before anything is shown to sign
+        U->>K: step-up (ADR-0011), same sub
+        K-->>U: new session with fresh auth_time and acr
+        U->>S: POST the challenge again (a challenge belongs to the session that asked)
+    end
     S->>M: load(recordRef, expectedVersion, actor)
     M-->>S: snapshot, attachment manifest, version, fully visible
     S->>S: build statement, compute subject digest, store challenge (5 minute TTL)
     S-->>U: challenge id, subject digest, intent text (EN, AR), requirements
-    opt auth_time older than 5 minutes or acr too low
-        U->>K: step-up (ADR-0011), same sub
-        K-->>U: session with fresh auth_time and acr
-    end
     U->>S: POST /v1/projects/{projectId}/signatures (challengeId, mark) with Idempotency-Key
     S->>M: load again, compare version and digest
     S->>S: check challenge, session binding, auth freshness, level, visibility
@@ -558,7 +560,7 @@ Evidence tables are **append-only**: the application role has `INSERT` and `SELE
 - **Columns cannot contradict the seal.** Every readable event column is held by a CHECK of its own to the field of the statement or envelope that says it (`domain/sealed-columns.ts`, one list for the database and the verifier); the signed subject and the kept snapshot are held to the statement by triggers. The row ids and `challenge_id` are in neither document.
 - **Verification.** `verifyStored` (`domain/verify-stored.ts`) checks a signature from its rows. Another holder of the record verifies statement, envelope, seal and chain, and the result says `PRIVATE_DETAILS_NOT_SHOWN` without lowering the verdict.
 - **Private half.** `prv_signature_detail` (class PRV, the signer's company, one row per event, written in the same transaction) holds the signed snapshot bytes, the session hash, channel, application and device facts, the address, geolocation and the sealed signer snapshot. Only the signer's company can also verify the columns and the snapshot. A company removed from the project keeps reading its own private rows: they are what its own people signed.
-- **Writers.** A company writes a challenge or an event only in its own name, and marks only its own signature as superseded, by a later one of its own that still stands. `signed_at` strictly increases along the chain of a record and stays within five minutes behind and five seconds ahead of the database clock. A challenge is read and consumed only by the company that asked, once, before it expires, and it lasts ten minutes at most. An event's predecessor exists before the event is written.
+- **Writers.** A company writes a challenge or an event only in its own name, and marks only its own signature as superseded, by a later one of its own that still stands. The commit service chooses `signed_at`, checks that the sign-in event it names is in the tenant's audit chain, and answers a chain conflict with `409 STALE_VERSION`. `signed_at` strictly increases along the chain of a record and stays within five minutes behind and five seconds ahead of the database clock. A challenge is read and consumed only by the company that asked, once, before it expires, and it lasts ten minutes at most. An event's predecessor exists before the event is written.
 - **Readers.** Screens read a signature through one closed list of columns (`signature-read.repository.ts`).
 - **Reset.** Evidence refuses `TRUNCATE`, so a demo is reset by recreating its database and seeding it again.
 

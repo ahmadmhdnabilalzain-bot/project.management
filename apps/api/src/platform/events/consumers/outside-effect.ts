@@ -12,6 +12,11 @@ const DEFAULT_MAX_EXPIRED_LEASES = 3;
 /** The longest delay a Node timer can hold. */
 const MAX_DURATION_MS = 2 ** 31 - 1;
 
+/** The company whose rights a job's transactions have. */
+export interface DeliveryParty {
+  readonly partyOrgId: string;
+}
+
 export interface JobContext {
   readonly tx: TenantTransaction;
   readonly event: ConsumedEvent;
@@ -44,6 +49,12 @@ export interface RecordContext<TResult> extends JobContext {
  * consumer of any input and result sit in one registry.
  */
 export interface OutsideEffect<TInput, TResult> {
+  /**
+   * For jobs on rows protected by grants: every transaction of a delivery is bound to this
+   * company, so the job reads and writes what that company may and nothing else. Read from the
+   * verified event; each subscribed event must be `projectBound`.
+   */
+  actingAs?(event: ConsumedEvent): DeliveryParty;
   /** Which job the event is about. The producer writes the job in the event's own transaction. */
   jobId(event: ConsumedEvent): string;
   /** A short transaction that reads what the effect needs. No network calls. */
@@ -99,8 +110,17 @@ export function defineOutsideEffectConsumer<TInput, TResult>(
         `than its effect timeout of ${String(spec.timeoutMs)} ms.`,
     );
   }
+  const declared = declareSubscriber(spec, options);
+  if (
+    spec.actingAs !== undefined &&
+    !declared.subscribes.every((type) => declared.projectBound.includes(type))
+  ) {
+    throw new Error(
+      `Consumer "${spec.name}" acts for a company, so every event it subscribes to must be projectBound.`,
+    );
+  }
   return Object.freeze({
-    ...declareSubscriber(spec, options),
+    ...declared,
     kind: 'outside-effect',
     maxExpiredLeases,
     needsSecondConnection: false,

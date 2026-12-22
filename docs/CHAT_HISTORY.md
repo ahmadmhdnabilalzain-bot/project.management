@@ -224,6 +224,20 @@ This page and the detailed handover are the answer.
 - The test run on GitHub had outgrown its 20 minutes. It now runs in four parallel parts; no test was
   removed.
 
+**20:50 to 21:13, the leader** (the owner sleeps and has not written)
+
+- The batch of five is on main at 20:52. The test run takes about 8 minutes instead of up to 19.
+- Told the owner the rules set for contract dates: one approved claim moves the date once, a
+  correction never drops approved days, and a contractor never grants itself time.
+- Told the owner the privacy rules for attendance: names go to the company responsible for the worker
+  and to the contractor whose gate was used. The client and the consultants see numbers only, and
+  those follow every 15 minutes, so that nobody can watch one person arrive.
+- Built one piece itself: who may move a project to its next stage. A security check raised a doubt
+  about it; there was no gap, and a test now guards it.
+- Gave the first part of the subcontract tenders to a worker. The client and the consultants cannot
+  see that such a tender exists.
+- The site checklists wait: their worker was refused a machine.
+
 ## Arabic wording that needs a native reader
 
 - "Superseded": the drafts say ملغاة and "ملغى بإصدار أحدث"; the proposal is مُستبدلة.

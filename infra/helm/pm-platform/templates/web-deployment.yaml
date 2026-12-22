@@ -54,6 +54,8 @@ spec:
               value: {{ .Values.web.port | quote }}
             - name: API_UPSTREAM
               value: {{ printf "http://%s-api:%v" (include "pm.fullname" .) .Values.api.port | quote }}
+            - name: STORAGE_PUBLIC_ORIGIN
+              value: {{ .Values.objectStorage.publicOrigin | quote }}
           startupProbe:
             httpGet:
               path: /healthz

@@ -35,9 +35,7 @@ describe('module switches in the shell', () => {
       await screen.findByRole('heading', { level: 1, name: 'Not part of this installation' }),
     ).toBeInTheDocument();
     expect(within(navigation()).queryByRole('link', { name: 'Quality' })).not.toBeInTheDocument();
-    expect(
-      await within(navigation()).findByRole('link', { name: 'Document control' }),
-    ).toBeInTheDocument();
+    expect(await within(navigation()).findByRole('link', { name: 'Drawings' })).toBeInTheDocument();
   });
 
   it('still calls an unknown address "not found"', async () => {

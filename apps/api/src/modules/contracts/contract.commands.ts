@@ -5,11 +5,13 @@
  */
 import {
   addContractPartyRoute,
+  type AppendContractDate,
+  appendContractDateRoute,
   type ContractParty,
   createContractRoute,
   type CreateContract,
 } from '@pm/contracts';
-import { formatRowVersionEtag } from '../../platform/concurrency/index.js';
+import { formatRowVersionEtag, parseIfMatch } from '../../platform/concurrency/index.js';
 import type { RequestScope } from '../../platform/database/scope-transaction.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import {
@@ -19,7 +21,9 @@ import {
   parseIdempotencyKey,
   type StoredResponse,
 } from '../../platform/idempotency/index.js';
+import { servedPath } from '../../platform/http/api-prefix.js';
 import type { ContractCaller } from './contract-caller.js';
+import type { ContractDates } from './contract-dates.service.js';
 import type { ContractDecisions } from './contract-decisions.js';
 import { atCommit } from './contract-errors.js';
 import type { ContractMoneyService } from './contract-money.service.js';
@@ -44,6 +48,7 @@ export class ContractCommands {
     private readonly money: ContractMoneyService,
     private readonly idempotency: Pick<IdempotencyService, 'execute'>,
     private readonly decisions: Pick<ContractDecisions, 'require'>,
+    private readonly dates: ContractDates,
   ) {}
 
   create(command: ContractCommand, body: CreateContract): Promise<ContractCommandResult> {
@@ -72,6 +77,22 @@ export class ContractCommands {
       const contractUrl = contractPath(command.caller.projectId, contractId);
       const location = `${contractUrl}/parties/${body.participantId}/roles/${body.role}`;
       return { body, rowVersion, location };
+    });
+  }
+
+  appendDate(
+    command: ContractCommand,
+    contractId: string,
+    body: AppendContractDate,
+  ): Promise<ContractCommandResult> {
+    this.decisions.require(command.caller, 'contract:edit', contractId);
+    const route = { template: appendContractDateRoute.path, params: { contractId }, body };
+    const ifMatch = (): number => parseIfMatch(command.headers['if-match']);
+    return this.run(command, route, async (tx) => {
+      const { caller } = command;
+      const { dates, rowVersion } = await this.dates.append(tx, caller, contractId, body, ifMatch);
+      const location = `${contractPath(caller.projectId, contractId)}/dates`;
+      return { body: dates, rowVersion, location };
     });
   }
 
@@ -119,4 +140,4 @@ interface Created {
 }
 
 const contractPath = (projectId: string, contractId: string): string =>
-  `/api/v1/projects/${projectId}/contracts/${contractId}`;
+  servedPath(`/v1/projects/${projectId}/contracts/${contractId}`);

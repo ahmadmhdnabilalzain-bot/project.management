@@ -8,6 +8,8 @@ import type { AttachmentCaller, RecordReference } from './attachment.model.js';
 export abstract class AttachmentAccessPolicy {
   /** Whether files of this record type live in the grant-protected table. */
   abstract isGrantProtected(recordType: string): boolean;
+  /** False when the record's own module serves the files of this type. */
+  abstract allowsGeneralDownload(recordType: string): boolean;
   /** May the caller attach a file to this record (and does the record exist for them)? */
   abstract canAttach(caller: AttachmentCaller, record: RecordReference): Promise<boolean>;
   /** May the caller see this attachment? `false` is reported as 404, so ids cannot be probed (D-04). */

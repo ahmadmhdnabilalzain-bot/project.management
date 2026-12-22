@@ -15,7 +15,7 @@ export interface SealedColumns {
 }
 
 export interface SealedChannel {
-  readonly channel: string;
+  readonly channel: ChannelFields['channel'];
   readonly appVersion: string;
   readonly clientPlatformClass: string;
   readonly browserFamily: string;
@@ -42,7 +42,7 @@ export function storedColumnBytes(
 /** The fields under the envelope's `channelSha256`; `hashChannelFields` validates them. */
 export function channelFieldsOf(row: SealedChannel): ChannelFields {
   return {
-    channel: row.channel as ChannelFields['channel'],
+    channel: row.channel,
     appVersion: row.appVersion,
     clientPlatformClass: row.clientPlatformClass,
     userAgentClass: { browserFamily: row.browserFamily, osFamily: row.osFamily },
