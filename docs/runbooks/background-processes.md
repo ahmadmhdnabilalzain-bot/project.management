@@ -81,12 +81,14 @@ are written again within a minute.
 | `attachments.orphan-sweep` | 1 hour | 10 min | Removes upload objects older than 24 hours that nothing refers to |
 
 Each run logs one line, `job run finished`, with `job`, `outcome`, `durationMs` and the job's
-counts, and records `pm.jobs.run.duration`. Alert on a job with no `succeeded` run in three
-intervals.
+counts, and records `pm.jobs.run.duration`. Alert A-16 (ADR-0018 O8): a scheduled job with no
+`succeeded` run for three times its period, so 3 hours for the orphan sweep. The rule files do not
+exist yet (ADR-0018 slice 8); until then, set this rule up in the client's alerting. A job that is
+switched off records nothing and must be left out.
 
 | `outcome` | Meaning |
 | --- | --- |
-| `succeeded` | Done. `complete: 0` means it stopped part way and the next run goes on from there. |
+| `succeeded` | Done. `complete: 0` means it stopped part way; the next run goes on from there, and its counts include this one's. |
 | `failed` | `cause` names the error class. It runs again at the next interval; consumers are not affected. |
 | `timed_out` | Over its time limit and abandoned. Find what hangs: the store or the database. |
 | `skipped` | The abandoned run is still going in this process. Restart the worker if it stays. |
@@ -101,8 +103,12 @@ A job missing from `jobs` in the `worker started` line has a `job not scheduled`
 `ATTACHMENT_ORPHAN_SWEEP` (Helm: `worker.orphanSweep`) is `dry-run` by default: it counts
 (`wouldDelete`) and removes nothing.
 
-- **Before `delete`:** read a full pass of dry-run counts (`complete: 1`). A worker pointed at the
-  wrong database sees every file as an orphan.
+- The counts are those of the whole pass so far, over as many runs as it takes. **Before
+  `delete`:** read the line with `complete: 1` and `dryRun: 1`. Changing the mode drops the saved
+  place, so the first delete pass starts at the first file.
+- It judges only files of a tenant in its database. Others are left and counted as
+  `unknownTenant`: above 0 means the database or the bucket is not the other's. A database with no
+  tenant stops the pass with `OrphanSweepRefusedError`, deleting nothing.
 - **After restoring the database from a backup: set `dry-run` or `off` before the worker starts.**
   Files stored after the restore point have no row any more, and `delete` would remove them once
   they are 24 hours old. Turn it back on only after each object under `t/` written after the
@@ -135,6 +141,10 @@ Run it without `--execute` first and read `eligible`. `tooOld` (over 33 days, wh
 accepts) and `quarantined` rows are not sent. Each tenant's audit log gets one
 `events.republish.<reason>.<consumer>` event before anything is sent for it.
 
+**The time window is not readable in the audit log.** It has no column for such values: the window
+and the counts are stored as a hash only. They are readable on the `republish started` log line
+(`since`, `until`, `reason`). Keep the command's output with the change record.
+
 **Kubernetes and OpenShift.** A one-off Job, rendered from the values of the running release with
 the chart of the same version:
 
@@ -149,11 +159,14 @@ kubectl logs -n <namespace> -f job/<name printed by kubectl create>
 
 To send, add `--set republish.execute=true --set republish.reason=consumer-added`.
 
-**Compose.** Run it in the image and settings of your `relay` service, adding the `pm_app` login
-(`DATABASE_URL`, exported in your shell from the secret store, never typed on the command line):
+**Compose.** The Compose files in this repository run the dependencies only, not the application,
+so run the API image of the running release with the relay's environment file. Add the `pm_app`
+login (`DATABASE_URL`, exported in your shell from the secret store, never typed on the command
+line):
 
 ```bash
-docker compose run --rm --no-deps -e DATABASE_URL relay \
+docker run --rm --env-file <relay environment file> -e DATABASE_URL \
+  --network <network of the database and Valkey> <API image of the release> \
   node dist/processes/republish.js --consumer notifications.planner --since 2027-01-31T08:00:00Z
 ```
 
