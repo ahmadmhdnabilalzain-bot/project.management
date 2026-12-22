@@ -46,12 +46,12 @@ beforeAll(async () => {
   );
   await adminPool.query(
     `insert into organisations (id, tenant_id, legal_name_en, party_types) values
-       ($1, $3, 'Main contractor', '{contractor}'), ($2, $3, 'Consultant', '{consultant}')`,
+       ($1, $3, 'Main contractor', '{main_contractor}'), ($2, $3, 'Consultant', '{lead_consultant}')`,
     [CONTRACTOR, CONSULTANT, TENANT],
   );
   await adminPool.query(
-    `insert into participants (tenant_id, project_id, organisation_id, party_type, status) values
-       ($1, $2, $3, 'contractor', 'active'), ($1, $2, $4, 'consultant', 'active')`,
+    `insert into participants (tenant_id, project_id, organisation_id, party_type, access_mode, status) values
+       ($1, $2, $3, 'main_contractor', 'user', 'active'), ($1, $2, $4, 'lead_consultant', 'user', 'active')`,
     [TENANT, PROJECT, CONTRACTOR, CONSULTANT],
   );
   const config = testConfig();

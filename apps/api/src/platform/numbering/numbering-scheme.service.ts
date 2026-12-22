@@ -196,7 +196,7 @@ export class NumberingSchemeService {
         and(
           eq(participants.projectId, projectId),
           eq(participants.organisationId, caller.orgId),
-          eq(participants.partyType, 'contractor'),
+          eq(participants.partyType, 'main_contractor'),
           eq(participants.status, 'active'),
           isNull(participants.deletedAt),
         ),
