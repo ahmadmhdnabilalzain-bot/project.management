@@ -79,5 +79,17 @@ for (const el of all('[data-go]')) {
   });
 }
 
+// A field the server refused is announced as invalid, not only coloured.
+for (const el of all('[data-invalid-in]'))
+  if (el.dataset.invalidIn === state) el.setAttribute('aria-invalid', 'true');
+
+// The comment button disappears once its field is open, so the field takes the focus.
+for (const details of all('.item-comment')) {
+  // On the click, not on load: a field that starts open must not scroll the page to itself.
+  details.querySelector('summary').addEventListener('click', () => {
+    requestAnimationFrame(() => details.querySelector('textarea').focus());
+  });
+}
+
 // After the decision nothing is editable, so no comment is shown as being worked on.
 if (state === 'stamped') for (const el of all('.comment')) el.classList.remove('active');

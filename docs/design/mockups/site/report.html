@@ -258,7 +258,12 @@ Read from the site weather station at 07:00.</textarea></label
                       </td>
                     </tr>
                     <tr>
-                      <td><span data-ar="عمال عموميون">General labour</span></td>
+                      <td>
+                        <span data-ar="عمال عموميون">General labour</span
+                        ><small class="from" data-state="offline" data-ar="بانتظار الرفع"
+                          >waiting to upload</small
+                        >
+                      </td>
                       <td class="n">
                         <input
                           type="number"
@@ -638,7 +643,13 @@ Read from the site weather station at 07:00.</textarea></label
                       ><input type="number" inputmode="decimal" value="4.2" /></label
                     ><label
                       ><span data-ar="نسبة التقدم المضافة (%)">Progress added (%)</span
-                      ><input type="number" inputmode="decimal" min="0" max="100" value="12"
+                      ><input
+                        type="number"
+                        inputmode="decimal"
+                        min="0"
+                        max="100"
+                        value="12"
+                        data-invalid-in="gate"
                     /></label>
                   </div>
                   <p
@@ -735,7 +746,7 @@ Read from the site weather station at 07:00.</textarea></label
                         </g>
                       </svg>
                       <figcaption
-                        data-state="default weather partly gate stopped"
+                        data-state="default weather partly gate copied"
                         data-ar="داخل الموقع · &#x2066;11:48&#x2069;"
                       >
                         On site · 11:48
@@ -923,8 +934,18 @@ Read from the site weather station at 07:00.</textarea></label
                           <path d="M70 -10v54" class="rebar" />
                         </g>
                       </svg>
-                      <figcaption data-ar="داخل الموقع · &#x2066;10:57&#x2069;">
+                      <figcaption
+                        data-state="default weather partly gate copied"
+                        data-ar="داخل الموقع · &#x2066;10:57&#x2069;"
+                      >
                         On site · 10:57
+                      </figcaption>
+                      <figcaption
+                        class="flag"
+                        data-state="offline"
+                        data-ar="بانتظار الرفع · وقت الجهاز &#x2066;10:57&#x2069;"
+                      >
+                        Waiting to upload · device time 10:57
                       </figcaption>
                     </figure>
                     <button type="button" class="add">

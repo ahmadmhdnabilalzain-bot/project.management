@@ -2,6 +2,7 @@
 import html
 import pathlib
 import re
+import subprocess
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / 'shared'))
@@ -72,8 +73,9 @@ ncr = words(page('ncr.html'))
 expect(f'due {fmt(plan_due)}' in ncr, 'ncr: plan due date')
 expect(('Due today' in ncr) == (plan_due == data.TODAY), 'ncr: "Due today" badge')
 
-STATES = {'default', 'offline', 'copied', 'photo', 'filled', 'result', 'answered', 'review', 'review-back', 'weather', 'partly', 'gate', 'stopped', 'countersign', 'countersign-return'}
+STATES = {'default', 'offline', 'copied', 'photo', 'filled', 'result', 'answered', 'review', 'review-back', 'weather', 'partly', 'gate', 'stopped', 'countersign', 'countersign-sign', 'countersign-return'}
 # Rules of the module designs that the screens must show.
+entry_page = page('report.html')
 entry = words(page('report.html'))
 expect('Manual weather' in entry and data.WEATHER['reason'][0] in entry, 'weather: manual entry without its flag or reason')
 expect('Why work was limited or stopped (required)' in entry and data.STOP_REASON[0] in page('report.html'), 'site status: no stop reason')
@@ -83,10 +85,28 @@ for phrase in ('Return as incomplete', 'Why not applicable (required)', 'Action 
     expect(phrase in inspection, f'inspection: missing {phrase}')
 expect(words(page('ncr.html')).count('isposition') >= 2, 'ncr: disposition not on both sides')
 
+# The offline queue counts exactly what the screen marks as not sent.
+counts = [int(queued.split()[0]) for queued, _ in data.OFFLINE_QUEUE]
+marked = [entry_page.count('waiting to upload</small>'), entry_page.count('Waiting to upload · device time')]
+expect(counts == marked == [1, len(data.PENDING_PHOTOS)], f'offline: queue says {counts}, screen marks {marked}')
+
+# Every photo of the entry view keeps a caption in every state.
+for figure in re.findall(r'<figure>.*?</figure>', entry_page, re.S):
+    states = ' '.join(re.findall(r'<figcaption[^>]*data-state="([^"]*)"', figure)).split()
+    expect(not states or {'default', 'offline', 'copied'} <= set(states), f'photo caption only in {states}')
+
+# The inspector's comment sits on an item answered "No", never on a "Yes".
+expect(data.FINDING_ANSWER == 'no' and data.CHECKLIST[data.FINDING_ITEM][2] != data.FINDING_ANSWER, 'inspection: finding')
+expect(data.FINDING_ACTION[0] in words(page('inspection.html')), 'inspection: the finding has no action')
+
 # A state the script does not know would hide its block on every screen.
 for file in pathlib.Path(__file__).parent.glob('*.html'):
     used = {s for value in re.findall(r'data-state="([^"]*)"', file.read_text(encoding='utf-8')) for s in value.split()}
     expect(used <= STATES, f'{file.name}: unknown state {used - STATES}')
 
-print('\n'.join(errors) or 'check: counts, visibility, notice and dates agree')
+# Layout in a real browser: nothing wider than its card or the page, both directions and sizes.
+layout = subprocess.run(['node', pathlib.Path(__file__).with_name('layout.cjs')], capture_output=True, text=True)
+expect(layout.returncode == 0, f'layout:\n{layout.stdout}{layout.stderr}')
+
+print('\n'.join(errors) or 'check: counts, visibility, notice, dates and layout agree')
 sys.exit(1 if errors else 0)

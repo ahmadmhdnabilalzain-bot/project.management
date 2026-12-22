@@ -12,6 +12,7 @@
 .main-col,
 .side-col {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   min-width: 0;
 }
@@ -101,6 +102,14 @@ tfoot td {
   gap: 8px 20px;
   align-items: start;
 }
+.companies > table {
+  width: 100%;
+  min-width: 0;
+}
+.companies th,
+.companies td {
+  white-space: normal;
+}
 .side-col .companies {
   grid-template-columns: minmax(0, 1fr);
 }
@@ -146,12 +155,31 @@ tfoot td {
 .site-status:has(input[data-stop]:checked) .stop-reason {
   display: grid !important;
 }
+/* The answer, what the other side said, and the comment button share one row. */
+.answer-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+.answer-row .segmented {
+  flex: 1 1 280px;
+  max-width: 432px;
+}
+.said {
+  flex: 1 1 120px;
+}
 .item-comment summary {
   list-style: none;
   cursor: pointer;
-  margin-inline-start: -8px;
 }
 .item-comment summary::-webkit-details-marker {
+  display: none;
+}
+.item-comment[open] {
+  flex: 1 0 100%;
+}
+.item-comment[open] summary {
   display: none;
 }
 .item-comment textarea {
@@ -203,6 +231,10 @@ tfoot td {
 }
 .measures input {
   width: 140px;
+  color: var(--text);
+}
+input[aria-invalid='true'] {
+  border: 2px solid var(--bad);
 }
 .refusal {
   color: var(--bad);
@@ -277,6 +309,10 @@ tfoot td {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+/* Room for the close button's focus ring above the photo. */
+.dialog.photo header {
+  margin-bottom: 8px;
 }
 .dialog.photo h2,
 .dialog.photo p {
@@ -567,19 +603,18 @@ button:disabled {
     border: 0;
     background: transparent;
   }
-  /* A decision that opens fields is too tall to float over the record it decides. */
-  .actionbar:has(
-    :is(
-      [data-choice='comments'],
-      [data-choice='reject'],
-      [data-choice='return'],
-      [data-choice='back']
-    ):checked
-  ) {
-    position: static;
-    border-width: 1px;
-    border-radius: 12px;
-    box-shadow: none;
+  /* A decision that opens fields stays a bottom sheet and scrolls inside itself. */
+  .actionbar {
+    max-height: min(60vh, 500px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .actionbar > button {
+    position: sticky;
+    bottom: 0;
+    box-shadow:
+      0 12px 0 var(--surface),
+      0 -10px 10px -2px var(--surface);
   }
   .actionbar .choices {
     display: grid;
@@ -603,8 +638,21 @@ button:disabled {
   .site main {
     padding-bottom: 150px;
   }
-  .site main:has(> div:not([hidden]) .choices) {
+  .site main:has(div[data-state]:not([hidden]) .actionbar .choices) {
     padding-bottom: 230px;
+  }
+  .site
+    main:has(
+      div[data-state]:not([hidden])
+        .actionbar
+        :is(
+          [data-choice='comments'],
+          [data-choice='reject'],
+          [data-choice='return'],
+          [data-choice='back']
+        ):checked
+    ) {
+    padding-bottom: calc(min(60vh, 500px) + 16px);
   }
   .site table {
     display: table !important;

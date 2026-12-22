@@ -466,6 +466,52 @@
                 </button>
               </div>
             </div>
+            <div data-state="countersign-sign">
+              <div class="panel actionbar">
+                <fieldset class="choices">
+                  <legend data-ar="مراجعتكم">Your review</legend>
+                  <label
+                    ><input
+                      type="radio"
+                      name="sign-countersign-sign"
+                      data-choice="sign"
+                      checked
+                    /><span data-ar="توقيع مقابل">Counter-sign</span></label
+                  ><label
+                    ><input type="radio" name="sign-countersign-sign" data-choice="back" /><span
+                      data-ar="إعادة"
+                      >Return</span
+                    ></label
+                  >
+                </fieldset>
+                <p
+                  class="muted when-sign"
+                  data-ar="التوقيع المقابل يثبت أن التقرير سجل صادق، ولا يعني الموافقة على أي مطالبة."
+                >
+                  Counter-signing records that the report is a fair record. It is not agreement to
+                  any claim.
+                </p>
+                <label class="field when-back"
+                  ><span data-ar="سبب الإعادة (مطلوب)">Reason for returning (required)</span
+                  ><textarea rows="3" required data-ar=""></textarea></label
+                ><button
+                  type="button"
+                  class="primary when-none"
+                  disabled
+                  data-ar="اختاروا التوقيع أو الإعادة"
+                >
+                  Choose counter-sign or return</button
+                ><button type="button" class="primary when-sign" data-ar="التوقيع المقابل">
+                  Sign and counter-sign</button
+                ><button
+                  type="button"
+                  class="primary when-back"
+                  data-ar="التوقيع والإعادة إلى النور"
+                >
+                  Sign and return to Al Noor
+                </button>
+              </div>
+            </div>
             <div data-state="countersign-return">
               <div class="panel actionbar">
                 <fieldset class="choices">
@@ -677,7 +723,7 @@ The steel fixer count does not match the gate count. Please check.</textarea></l
           >
         </p>
         <div class="row">
-          <button type="button" class="act">
+          <button type="button" class="act" disabled>
             <svg
               class="icon"
               viewBox="0 0 20 20"

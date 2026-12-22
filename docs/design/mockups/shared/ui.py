@@ -38,7 +38,7 @@ ICONS = {
     'compare': 'M3 4h6v12H3zM11 4h6v12h-6z', 'minus': 'M5 10h10', 'plus': 'M5 10h10M10 5v10', 'fit': 'M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4',
     'prev': 'M12 5l-5 5 5 5', 'next': 'M8 5l5 5-5 5',
     'copy': 'M7 7h10v10H7zM13 7V3H3v10h4', 'check': 'M4 10l4 4 8-8', 'remove': 'M4 6h12M8 6V4h4v2M6 6l1 11h6l1-11',
-    'close': 'M5 5l10 10M15 5L5 15', 'menu': 'M3 5h14M3 10h14M3 15h14',
+    'close': 'M5 5l10 10M15 5L5 15', 'menu': 'M3 5h14M3 10h14M3 15h14', 'comment': 'M3 4h14v10H9l-4 3v-3H3z',
     'report': 'M5 3h10v14H5zM8 7h4M8 10h4M8 13h3', 'inspect': 'M9 3a6 6 0 1 0 .01 0M13.500 13.500L17 17M6.500 9l2 2 3.500-4',
     'ncr': 'M10 3l8 14H2zM10 8v4M10 14.500v.01',
 }

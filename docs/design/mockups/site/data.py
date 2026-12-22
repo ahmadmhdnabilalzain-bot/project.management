@@ -55,6 +55,9 @@ SUBMIT_DUE = '18:00'
 # Deadlines in working days follow the tenant calendar, whose default weekend is Saturday and Sunday.
 PREVIOUS = [(date(2026, 12, 21), 95, 'submitted'), (date(2026, 12, 19), 64, 'countersigned'), (date(2026, 12, 18), 92, 'countersigned'),
             (date(2026, 12, 17), 96, 'locked'), (date(2026, 12, 16), 90, 'locked')]
+# What the offline report has not sent yet. The queue lines must count exactly what is marked.
+PENDING_PHOTOS = [(0, 2), (2, 0)]  # (work line, photo)
+PENDING_COUNT = (MAIN, 'General labour')
 OFFLINE_QUEUE = [('1 labour count', 'عدد عمالة واحد'), ('2 photos', 'صورتان')]
 
 # Inspection request
@@ -72,6 +75,12 @@ CHECKLIST = [
     ('Formwork level, clean and oiled', 'القوالب مستوية ونظيفة ومدهونة', 'yes', '', ''),
     ('Post-tension ducts checked', 'فحص مجاري الشد اللاحق', 'na', 'This slab has no post-tensioning', 'لا يوجد شد لاحق في هذه البلاطة'),
 ]
+
+# The consultant's one finding: a minor item, so the point can be released with an action (design 04).
+FINDING_ITEM = 4  # index in CHECKLIST
+FINDING_ANSWER = 'no'
+FINDING_COMMENT = ('Offcuts and tie wire left in the formwork near grid B.', 'قصاصات حديد وسلك ربط داخل القوالب قرب المحور B.')
+FINDING_ACTION = ('Clear the offcuts and tie wire at grid B before the pour.', 'أزيلوا القصاصات وسلك الربط عند المحور B قبل الصب.')
 
 # Non-conformance report
 NCR = 'NCR-MT-0012'

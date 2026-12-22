@@ -59,7 +59,7 @@ def thumb(scene, en, ar, view=0, taken='10:24', opens=False, flag=''):
     if flag == 'outside':
         stamp = t(f'Outside site area · {taken}', f'خارج حدود الموقع · {taken}', 'figcaption', 'class="flag"')
     elif flag == 'pending':
-        stamp = (t(f'On site · {taken}', f'داخل الموقع · {taken}', 'figcaption', f'data-state="{EDITING} stopped"') +
+        stamp = (t(f'On site · {taken}', f'داخل الموقع · {taken}', 'figcaption', f'data-state="{EDITING} copied"') +
                  t(f'Waiting to upload · device time {taken}', f'بانتظار الرفع · وقت الجهاز {taken}', 'figcaption', 'class="flag" data-state="offline"'))
     drawing = f'<svg viewBox="0 0 80 60" role="img" {label(en, ar)}><rect width="80" height="60" class="ground"/><g transform="{VIEWS[view]}">{scenes[scene]}</g></svg>'
     if opens:
@@ -94,6 +94,8 @@ def company_table(key, mode):
             cell = f'<span data-count="{key}">{value}</span>'
         else:
             cell = f'<input type="number" inputmode="numeric" min="0" value="{value}" {attr}="{key}" {label(en, ar)}>'
+        if mode == 'edit' and (key, en) == data.PENDING_COUNT:
+            name += t('waiting to upload', 'بانتظار الرفع', 'small', 'class="from" data-state="offline"')
         if mode == 'copied':
             name += t('from yesterday', 'من الأمس', 'small', 'class="from"')
             extra = f'<td class="confirm"><button type="button" class="icon-button" {label(f"Confirm {en}", f"تأكيد {ar}")}>{icon("check")}</button></td>'
@@ -126,12 +128,13 @@ def equipment_table(editable=False):
 # States of the entry view in which the draft is being edited normally.
 EDITING = 'default weather partly gate'
 # (work line, photo) to the flag the server or the queue puts on it.
-PHOTO_FLAGS = {(1, 1): 'outside', (0, 2): 'pending'}
+PHOTO_FLAGS = {(1, 1): 'outside'} | {photo: 'pending' for photo in data.PENDING_PHOTOS}
 
 def measures(i, en, ar):
     qty, unit, unit_ar, pct = data.QUANTITIES[i]
+    invalid = 'data-invalid-in="gate"' if i == 0 else ''
     out = (f'<div class="measures"><label>{t(f"Quantity ({unit})", f"الكمية ({unit_ar})")}<input type="number" inputmode="decimal" value="{qty}"></label>'
-           f'<label>{t("Progress added (%)", "نسبة التقدم المضافة (%)")}<input type="number" inputmode="decimal" min="0" max="100" value="{pct}"></label></div>')
+           f'<label>{t("Progress added (%)", "نسبة التقدم المضافة (%)")}<input type="number" inputmode="decimal" min="0" max="100" value="{pct}" {invalid}></label></div>')
     if i == 0:
         out += t(f'Not saved: hold point {data.WIR} is not released. The consultant must release it before progress is recorded.',
                  f'لم يُحفظ: لم تُحرَّر نقطة الإيقاف {data.WIR}. على الاستشاري تحريرها قبل تسجيل التقدم.', 'p', 'class="refusal" role="alert" data-state="gate"')
@@ -140,9 +143,11 @@ def measures(i, en, ar):
 def work_list(entry):
     """The entry view can add photos; the read view can open them."""
     out = ''
-    for scene, (location, en, ar, times) in zip(('rebar', 'blocks', 'pipes'), data.WORK):
-        line = len(out and out.split('<li>')) - 1 if out else 0
-        shots = ''.join(thumb(scene, en, ar, i, taken, opens=not entry, flag=PHOTO_FLAGS.get((line, i), '') if entry or PHOTO_FLAGS.get((line, i)) != 'pending' else '') for i, taken in enumerate(times))
+    for line, (scene, (location, en, ar, times)) in enumerate(zip(('rebar', 'blocks', 'pipes'), data.WORK)):
+        flags = [PHOTO_FLAGS.get((line, i), '') for i in range(len(times))]
+        if not entry:  # The upload queue belongs to the phone that holds it.
+            flags = ['' if flag == 'pending' else flag for flag in flags]
+        shots = ''.join(thumb(scene, en, ar, i, taken, opens=not entry, flag=flags[i]) for i, taken in enumerate(times))
         add = f'<button type="button" class="add">{icon("plus")}{t("Add photo", "إضافة صورة")}</button>' if entry else ''
         out += f'<li><div class="line"><span class="badge">{b(location)}</span>{t(en, ar, "strong")}</div>{measures(line, en, ar) if entry else ""}<div class="photos {"" if entry else "large"}">{shots}{add}</div></li>'
     return f'<ul class="work">{out}</ul>'
@@ -235,7 +240,7 @@ page('report.html', 'Daily report', 'report', report_body)
 # ---------- the same report as the client and the consultant see it ----------
 def countersign(state, chosen):
     """Only the consultant's resident engineer gets this; the client reads the report without it."""
-    why = ('The steel fixer count does not match the gate count. Please check.', 'عدد حدادي التسليح لا يطابق عدد البوابة. يرجى التحقق.') if chosen else ('', '')
+    why = ('The steel fixer count does not match the gate count. Please check.', 'عدد حدادي التسليح لا يطابق عدد البوابة. يرجى التحقق.') if chosen == 'back' else ('', '')
     return '<div data-state="' + state + '">' + bar(
         choices(f'sign-{state}', 'Your review', 'مراجعتكم', [('sign', 'Counter-sign', 'توقيع مقابل'), ('back', 'Return', 'إعادة')], chosen),
         t('Counter-signing records that the report is a fair record. It is not agreement to any claim.', 'التوقيع المقابل يثبت أن التقرير سجل صادق، ولا يعني الموافقة على أي مطالبة.', 'p', 'class="muted when-sign"'),
@@ -260,6 +265,7 @@ client_body = f'''{head(*report_title, report_ref, badge('Submitted', 'مُرس�
 </div>
 <aside class="side-col">
 {countersign('countersign', '')}
+{countersign('countersign-sign', 'sign')}
 {countersign('countersign-return', 'back')}
 {card('Labour', 'العمالة', manpower('read') + t('Counts only. Names and documents stay with the employer.', 'أعداد فقط. الأسماء والوثائق تبقى لدى جهة العمل.', 'p', 'class="muted"'))}
 {card('Equipment', 'المعدات', equipment_table())}
@@ -272,7 +278,7 @@ photo_dialog = f'''<div class="scrim" data-state="photo"><div class="dialog phot
 <header>{t(work_en, work_ar, "h2", 'id="photo-title"')}<button type="button" class="icon-button" data-go="default" {label("Close", "إغلاق")}>{icon("close")}</button></header>
 {big_photo}
 <p class="muted">{b(location)} · {company_name(data.MAIN)} · {when(data.TODAY)}</p>
-<div class="row">{act("Previous", "السابقة", "prev")}{t(f"1 of {len(work_times)}", f"1 من {len(work_times)}", "span", 'class="muted"')}<button type="button" class="act">{t("Next", "التالية")}{icon("next")}</button></div>
+<div class="row">{act("Previous", "السابقة", "prev", "disabled")}{t(f"1 of {len(work_times)}", f"1 من {len(work_times)}", "span", 'class="muted"')}<button type="button" class="act">{t("Next", "التالية")}{icon("next")}</button></div>
 </div></div>'''
 page('report-client.html', 'Daily report, client view', 'report', client_body, photo_dialog)
 
@@ -282,17 +288,19 @@ ANSWERS = [('yes', 'Yes', 'نعم'), ('no', 'No', 'لا'), ('na', 'N/A', 'لا �
 def checklist(role, filled):
     out = ''
     for i, (en, ar, answer, note_en, note_ar) in enumerate(data.CHECKLIST):
-        options = ''.join(f'<label><input type="radio" name="{role}-{int(filled)}-{i}" {"checked" if filled and key == answer else ""} {"data-na" if key == "na" else ""}>{t(e, a)}</label>' for key, e, a in ANSWERS)
+        finding = role == 'inspector' and i == data.FINDING_ITEM
+        chosen = data.FINDING_ANSWER if finding else answer
+        options = ''.join(f'<label><input type="radio" name="{role}-{int(filled)}-{i}" {"checked" if filled and key == chosen else ""} {"data-na" if key == "na" else ""}>{t(e, a)}</label>' for key, e, a in ANSWERS)
         value = f' value="{note_en}" data-ar-value="{note_ar}"' if filled and note_en else ''
-        extra = f'<label class="field na-reason">{t("Why not applicable (required)", "سبب عدم الانطباق (مطلوب)")}<input type="text" required{value}></label>'
+        row, reason_field = f'<div class="segmented">{options}</div>', f'<label class="field na-reason">{t("Why not applicable (required)", "سبب عدم الانطباق (مطلوب)")}<input type="text" required{value}></label>'
         if role == 'inspector':
             said = next((e, a) for key, e, a in ANSWERS if key == answer)
             line = (f'Contractor: {said[0]}' + (f'. {note_en}' if note_en else ''), f'المقاول: {said[1]}' + (f'. {note_ar}' if note_ar else ''))
-            typed = ('Spacers missing at two points near grid B.', 'كراسي الغطاء ناقصة في نقطتين قرب المحور B.') if filled and i == 2 else ('', '')
-            extra = (t(*line, 'p', 'class="muted"') + extra
-                     + f'<details class="item-comment" {"open" if typed[0] else ""}><summary class="act">{icon("plus")}{t("Comment", "ملاحظة")}</summary>'
-                     + f'<textarea rows="2" {label("Comment", "ملاحظة")} data-ar="{typed[1]}">{typed[0]}</textarea></details>')
-        out += f'<li><fieldset><legend>{t(en, ar)}</legend><div class="segmented">{options}</div></fieldset>{extra}</li>'
+            typed = data.FINDING_COMMENT if filled and finding else ('', '')
+            row += (t(*line, 'span', 'class="muted said"')
+                    + f'<details class="item-comment" {"open" if typed[0] else ""}><summary class="icon-button" {label(f"Comment on: {en}", f"ملاحظة على: {ar}")}>{icon("comment")}</summary>'
+                    + f'<textarea rows="2" {label("Comment", "ملاحظة")} data-ar="{typed[1]}">{typed[0]}</textarea></details>')
+        out += f'<li><fieldset><legend>{t(en, ar)}</legend><div class="answer-row">{row}</div></fieldset>{reason_field}</li>'
     return f'<ol class="checklist">{out}</ol>'
 
 def progress(done):
@@ -325,7 +333,7 @@ RESULTS = [('approve', 'Approved', 'معتمد'), ('comments', 'Approved with co
            ('return', 'Return as incomplete', 'إعادة لعدم الاكتمال')]
 
 def comment_actions(filled):
-    text = ('Add two cover spacers at grid B before the pour.', 'أضيفوا كرسيَّي غطاء عند المحور B قبل الصب.') if filled else ('', '')
+    text = data.FINDING_ACTION if filled else ('', '')
     due = (fmt(data.WIR_SLOT), fmt_ar(data.WIR_SLOT)) if filled else ('', '')
     owners = ''.join(t(e, a, 'option') for e, a in [('Al Noor, site engineer', 'النور، مهندس الموقع'), ('Al Noor, QA/QC manager', 'النور، مدير الجودة')])
     return (f'<div class="when-comment action-item">{reason("", "Action (required)", "الإجراء (مطلوب)", *text)}'
