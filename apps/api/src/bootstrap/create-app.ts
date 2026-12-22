@@ -20,9 +20,10 @@ async function checkRuntimeRole(app: NestFastifyApplication, config: AppConfig):
       await app.close();
       throw error;
     }
-    app
-      .get(Logger)
-      .warn({ err: error }, 'DEPLOYMENT_PROFILE=local: this database login is refused elsewhere');
+    app.get(Logger).warn({
+      message: 'DEPLOYMENT_PROFILE=local: this database login is refused elsewhere',
+      err: error,
+    });
   }
 }
 
@@ -53,17 +54,21 @@ export async function createApp(
     AppModule.register(config),
     createFastifyAdapter(config),
     // Nest declares its options as a class but only reads fields from it.
+    // On a failed start Nest would print its buffered lines itself, as plain text with no
+    // installation stamp, and exit. Instead the error is rethrown to `main`, which writes the one
+    // stamped line, and the buffer is flushed here, once the application's logger is in place.
     // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment
-    { bufferLogs: true },
+    { bufferLogs: true, abortOnError: false, autoFlushLogs: false },
   );
   app.useLogger(app.get(Logger));
+  app.flushLogs();
   app.enableShutdownHooks();
   await checkRuntimeRole(app, config);
   await checkInstallation(app, config);
   await configureHttpApp(app, config);
   app
     .get(Logger)
-    .log({ modulesDisabled: config.moduleSwitches.disabled }, 'module switches applied');
+    .log({ message: 'module switches applied', modulesDisabled: config.moduleSwitches.disabled });
   // Part of building the app, so that no entry point can serve without it. Fastify takes no more
   // hooks once it listens.
   watchAppInstallation(app, config, installationWatch);

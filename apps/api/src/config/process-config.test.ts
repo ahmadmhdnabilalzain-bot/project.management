@@ -1,13 +1,25 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
+import { scrubString } from '../platform/redaction/sensitive-data.js';
 import { ConfigValidationError } from './load-config.js';
-import { loadRelayConfig, loadWorkerConfig } from './process-config.js';
+import {
+  loadRelayConfig,
+  loadSweeperConfig,
+  loadSweeperConfigFromProcess,
+  loadWorkerConfig,
+} from './process-config.js';
+import { TEST_INSTALLATION } from '../../test/support/installation-identity.js';
 
 const RELAY_URL = 'postgres://pm_relay:r3lay-pass@db:5432/pm';
 const APP_URL = 'postgres://pm_app:app-pass@db:5432/pm';
-const BASE = { NODE_ENV: 'production', DEPLOYMENT_PROFILE: 'production', TELEMETRY_MODE: 'off' };
+const BASE = {
+  NODE_ENV: 'production',
+  DEPLOYMENT_PROFILE: 'production',
+  ...TEST_INSTALLATION,
+  TELEMETRY_MODE: 'off',
+};
 const RELAY_ENV = {
   ...BASE,
   VALKEY_URL: 'redis://valkey:6379',
@@ -250,5 +262,89 @@ describe('logins a process must not be handed', () => {
     };
 
     expect(() => loadRelayConfig(env)).not.toThrow();
+  });
+});
+
+describe('the abandoned-upload sweeper', () => {
+  const URL_OK = 'postgres://pm_attachment_sweeper:generated@db:5432/pm';
+  const env = { ...BASE, ATTACHMENT_SWEEPER_DATABASE_URL: URL_OK };
+
+  it('registers its password for the log before the configuration is checked', () => {
+    const password = 'sweeper-only-pw@1';
+    vi.stubEnv(
+      'ATTACHMENT_SWEEPER_DATABASE_URL',
+      `postgres://pm_attachment_sweeper:${encodeURIComponent(password)}@db:5432/pm`,
+    );
+    vi.stubEnv('ATTACHMENT_SWEEPER_BATCH_SIZE', '0');
+
+    expect(() => loadSweeperConfigFromProcess()).toThrow(ConfigValidationError);
+
+    expect(scrubString(`a ${password} b`)).toBe('a [redacted] b');
+    vi.unstubAllEnvs();
+  });
+
+  it('refuses a password too short to be kept out of the log', () => {
+    const url = 'postgres://pm_attachment_sweeper:abc@db:5432/pm';
+
+    expect(
+      problems(() => loadSweeperConfig({ ...env, ATTACHMENT_SWEEPER_DATABASE_URL: url })),
+    ).toEqual(['ATTACHMENT_SWEEPER_DATABASE_URL']);
+  });
+
+  it('needs only its own login: no API database, no object storage', () => {
+    expect(loadSweeperConfig(env)).toMatchObject({
+      database: { url: URL_OK },
+      pendingMaxAgeSeconds: 86_400,
+      batchSize: 100,
+    });
+  });
+
+  it('knows which installation it is, for its log lines (L-059)', () => {
+    expect(loadSweeperConfig(env)).toMatchObject({
+      client: TEST_INSTALLATION.CLIENT_NAME,
+      version: TEST_INSTALLATION.APP_VERSION,
+      commit: TEST_INSTALLATION.APP_COMMIT,
+    });
+  });
+
+  it.each(['CLIENT_NAME', 'APP_VERSION', 'APP_COMMIT'])('needs %s in production', (variable) => {
+    expect(problems(() => loadSweeperConfig({ ...env, [variable]: undefined }))).toEqual([
+      variable,
+    ]);
+  });
+
+  it('reads its tuning', () => {
+    expect(
+      loadSweeperConfig({
+        ...env,
+        ATTACHMENT_SWEEPER_BATCH_SIZE: '25',
+        ATTACHMENT_PENDING_MAX_AGE_SECONDS: '3600',
+      }),
+    ).toMatchObject({ pendingMaxAgeSeconds: 3600, batchSize: 25 });
+  });
+
+  it.each([
+    ['ATTACHMENT_PENDING_MAX_AGE_SECONDS', '599'],
+    ['ATTACHMENT_SWEEPER_BATCH_SIZE', '0'],
+    ['ATTACHMENT_SWEEPER_BATCH_SIZE', '1001'],
+    ['ATTACHMENT_SWEEPER_DATABASE_URL', 'mysql://x'],
+  ])('rejects %s=%j', (variable, value) => {
+    expect(problems(() => loadSweeperConfig({ ...env, [variable]: value }))).toContain(variable);
+  });
+
+  it('requires its login', () => {
+    expect(problems(() => loadSweeperConfig(BASE))).toEqual(['ATTACHMENT_SWEEPER_DATABASE_URL']);
+  });
+
+  it.each([
+    ['the migration owner', 'postgres://pm_migrator:real-password@db:5432/pm'],
+    [
+      'a development password',
+      'postgres://pm_attachment_sweeper:pm_attachment_sweeper_dev@db:5432/pm',
+    ],
+  ])('refuses %s in production', (_name, url) => {
+    expect(
+      problems(() => loadSweeperConfig({ ...env, ATTACHMENT_SWEEPER_DATABASE_URL: url })),
+    ).toEqual(['ATTACHMENT_SWEEPER_DATABASE_URL']);
   });
 });

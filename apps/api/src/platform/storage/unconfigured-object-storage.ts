@@ -36,6 +36,9 @@ export class UnconfiguredObjectStorage extends ObjectStorage {
   digest(): Promise<never> {
     return Promise.reject(new StorageNotConfiguredError());
   }
+  readBytes(): Promise<never> {
+    return Promise.reject(new StorageNotConfiguredError());
+  }
   delete(): Promise<never> {
     return Promise.reject(new StorageNotConfiguredError());
   }

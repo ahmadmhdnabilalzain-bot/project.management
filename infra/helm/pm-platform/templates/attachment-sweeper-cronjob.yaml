@@ -1,0 +1,88 @@
+{{- include "pm.validate" . -}}
+# Closes uploads that were started and never confirmed (ADR-0007): marks their rows `deleted`.
+# It never touches object storage; the orphan sweep removes objects. It connects as its OWN database
+# role, pm_attachment_sweeper (no BYPASSRLS, column-level grants on one table), and receives no
+# other secret. Exit code 1 means some row failed; the next schedule retries it.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "pm.fullname" . }}-attachment-sweeper
+  labels:
+    {{- include "pm.labels" . | nindent 4 }}
+    app.kubernetes.io/component: attachment-sweeper
+spec:
+  schedule: {{ .Values.attachmentSweeper.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: {{ .Values.attachmentSweeper.successfulJobsHistoryLimit }}
+  failedJobsHistoryLimit: {{ .Values.attachmentSweeper.failedJobsHistoryLimit }}
+  jobTemplate:
+    spec:
+      backoffLimit: {{ .Values.attachmentSweeper.backoffLimit }}
+      activeDeadlineSeconds: {{ .Values.attachmentSweeper.activeDeadlineSeconds }}
+      ttlSecondsAfterFinished: {{ .Values.attachmentSweeper.ttlSecondsAfterFinished }}
+      template:
+        metadata:
+          labels:
+            {{- include "pm.labels" . | nindent 12 }}
+            app.kubernetes.io/component: attachment-sweeper
+          {{- with .Values.attachmentSweeper.podAnnotations }}
+          annotations:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+        spec:
+          restartPolicy: Never
+          serviceAccountName: {{ include "pm.serviceAccountName" . }}
+          automountServiceAccountToken: false
+          {{- with .Values.image.pullSecrets }}
+          imagePullSecrets:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          securityContext:
+            {{- include "pm.podSecurityContext" . | nindent 12 }}
+          containers:
+            - name: attachment-sweeper
+              image: {{ include "pm.image" (dict "root" . "image" .Values.image.api) | quote }}
+              imagePullPolicy: {{ .Values.image.pullPolicy }}
+              command: ["node", "dist/modules/attachments/cli/sweep-attachments.js"]
+              securityContext:
+                {{- include "pm.containerSecurityContext" . | nindent 16 }}
+              env:
+                - name: NODE_ENV
+                  value: production
+                - name: DEPLOYMENT_PROFILE
+                  value: production
+                # APP_VERSION and APP_COMMIT are baked into the image: do not set them here.
+                - name: CLIENT_NAME
+                  value: {{ .Values.config.clientName | quote }}
+                - name: LOG_LEVEL
+                  value: {{ .Values.config.logLevel | quote }}
+                - name: ATTACHMENT_PENDING_MAX_AGE_SECONDS
+                  value: {{ .Values.attachmentSweeper.pendingMaxAgeSeconds | quote }}
+                - name: ATTACHMENT_SWEEPER_BATCH_SIZE
+                  value: {{ .Values.attachmentSweeper.batchSize | quote }}
+                - name: ATTACHMENT_SWEEPER_DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ .Values.database.attachmentSweeper.secretRef.name }}
+                      key: {{ .Values.database.attachmentSweeper.secretRef.key }}
+              resources:
+                {{- toYaml .Values.attachmentSweeper.resources | nindent 16 }}
+              volumeMounts:
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: tmp
+              emptyDir:
+                sizeLimit: 64Mi
+          {{- with .Values.attachmentSweeper.nodeSelector }}
+          nodeSelector:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.attachmentSweeper.tolerations }}
+          tolerations:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.attachmentSweeper.affinity }}
+          affinity:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}

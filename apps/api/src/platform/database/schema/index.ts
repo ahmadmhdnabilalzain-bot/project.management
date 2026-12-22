@@ -1,4 +1,9 @@
-export { ATTACHMENT_STATUSES, type AttachmentStatus, attachments } from './attachments.js';
+export {
+  ATTACHMENT_STATUSES,
+  ATTACHMENT_SWEEPER_ROLE,
+  type AttachmentStatus,
+  attachments,
+} from './attachments.js';
 export { auditEvents } from './audit-events.js';
 export {
   ATTENDANCE_DIRECTIONS,
@@ -57,3 +62,8 @@ export {
   contractParty,
   contractPartyAuthority,
 } from '../../../modules/contracts/persistence/schema.js';
+export {
+  documentRequirements,
+  documentTypes,
+  staffRoles,
+} from '../../../modules/staff-documents/staff-documents.schema.js';
