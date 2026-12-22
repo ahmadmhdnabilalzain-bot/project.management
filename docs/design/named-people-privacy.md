@@ -40,8 +40,8 @@ Attendance events keep two grantees (the device owner and the employer). The dat
 must refuse the wrong grantee when the grant is written: a trigger on
 `record_party_grant` rejects a named-person record type for a grantee whose participant
 class is developer or consultant. It runs with the writer's rights and is not a definer.
-It lands with the first named record type (M10-2a), after the grant writer (#158). Until
-then no such record type or writer exists.
+The grant writer exists (#158); the trigger lands with the first named record type
+(M10-2a). Until then there is no such record type.
 
 ## 4. Counts without rows
 
