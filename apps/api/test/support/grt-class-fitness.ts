@@ -89,6 +89,10 @@ export const GRT_SATELLITE_TABLES: ReadonlySet<string> = new Set([
   'public.grt_workflow_step',
   'public.grt_workflow_decision',
   'public.grt_workflow_timer',
+  'public.grt_signature_challenge',
+  'public.grt_signed_subject',
+  'public.grt_signature_event',
+  'public.grt_signature_supersession',
 ]);
 
 /** A satellite predicate must tie the caller's grant to the row's own record. */

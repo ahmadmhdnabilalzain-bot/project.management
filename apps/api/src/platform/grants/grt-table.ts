@@ -135,3 +135,38 @@ export function grtDeclarationSql(tableName: string, recordType: string): string
     `SELECT public.grt_declare_table('${tableName}'::regclass, '${recordType}');`,
   ].join('\n--> statement-breakpoint\n');
 }
+
+/** The columns of a row that belongs to a record of any type and names it itself. */
+export interface GrtSatelliteColumns {
+  readonly tenantId: AnyPgColumn;
+  readonly projectId: AnyPgColumn;
+  readonly recordType: AnyPgColumn;
+  readonly recordId: AnyPgColumn;
+}
+
+/**
+ * The policies of a GRT satellite table: each row names the record it belongs to, of whatever
+ * type, and is visible and writable to the organisations holding a grant on that record. A table
+ * using them is listed in `GRT_SATELLITE_TABLES` of the fitness tests.
+ */
+export function grtSatellitePolicies(table: GrtSatelliteColumns): PgPolicy[] {
+  const scope = sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`;
+  const granted = sql`exists (select 1 from record_party_grant g where g.tenant_id = ${table.tenantId} and g.record_type = ${table.recordType} and g.record_id = ${table.recordId} and g.org_id = ${currentPartyOrgId})`;
+  return [
+    pgPolicy(GRT_POLICY_NAMES.scope, {
+      as: 'permissive',
+      for: 'all',
+      to: APP_ROLE,
+      using: scope,
+      withCheck: scope,
+    }),
+    pgPolicy(GRT_POLICY_NAMES.restrictive, {
+      as: 'restrictive',
+      for: 'all',
+      to: APP_ROLE,
+      using: granted,
+      withCheck: granted,
+    }),
+    ...grtWritePolicies(),
+  ];
+}
