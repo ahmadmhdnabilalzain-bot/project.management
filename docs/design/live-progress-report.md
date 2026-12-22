@@ -718,7 +718,7 @@ Every route sits under `/v1/projects/{projectId}` (ruling R5). JSON field names 
 
 | Method and path | Purpose | Permission (scope) |
 | --- | --- | --- |
-| `GET /progress/overview?asOf=` | Live overall and package values: planned, claimed, certified, SV, band, forecast, countdown | `progress:view` (A1, A2) |
+| `GET /progress/overview?asOf=` | Live overall and package values: planned, claimed, certified, SV, band, forecast, countdown. `asOf` runs from 2000-01-01 to today (Asia/Dubai); a later date is 400, since nothing is certified in the future. A planned value for a future date is read from the series `GET /progress/s-curve`, built on the plan of M04-3a, never from this route | `progress:view` (A1, A2). A contractor other than the main contractor gets no whole-project view (spec 01 3.4) |
 | `GET /progress/nodes?parentId=&cursor=` | Tree page with weights and values | `progress:view` (A1, A2, A3, A4) |
 | `POST /progress/entries` | Record a claim for a leaf | `progress:edit` (A1, A2, A3, A4) |
 | `POST /progress/entries/{id}/verifications` | Accept, adjust or reject | `progress:verify` (A1, A4) |

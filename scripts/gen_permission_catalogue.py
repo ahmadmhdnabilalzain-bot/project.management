@@ -99,7 +99,7 @@ class Role:
     abac: list[str]
     permissions: set[str] = field(default_factory=set)
     sources: dict[str, str] = field(default_factory=dict)  # permission -> spec section
-    conditions: dict[str, list[str]] = field(default_factory=dict)  # per-string A5/A9/PRESENTER
+    conditions: dict[str, list[str]] = field(default_factory=dict)  # per-string A2/A2_OUTSIDE_MAIN/A5/A9/PRESENTER
     same_as: str | None = None
     abbreviation: str | None = None
     line: int = 0  # of the role row in the spec, for error messages
@@ -340,7 +340,10 @@ def per_string_conditions(text: str) -> dict[str, list[str]]:
         # "A5-style" describes the presenter rule in words; it is not an A5 condition.
         if re.search(r"\bA5\b(?!-style)", window):
             conditions.append("A5")
-        if re.search(r"\bA2\b", window):
+        # "A2 outside the main contractor" leaves the main contractor the whole project.
+        if re.search(r"\bA2 outside the main contractor\b", window):
+            conditions.append("A2_OUTSIDE_MAIN")
+        elif re.search(r"\bA2\b", window):
             conditions.append("A2")
         if "presenter_id" in window:
             conditions.append("PRESENTER")

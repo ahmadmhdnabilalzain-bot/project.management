@@ -7,6 +7,7 @@ import {
   type ProblemDetails,
   problemTypeUri,
 } from '@pm/contracts';
+import { isStatementTimeout } from '../database/transaction-runner.js';
 import { DomainError } from '../errors/domain-error.js';
 import { RequestValidationError } from '../errors/request-validation.error.js';
 
@@ -275,6 +276,10 @@ export function mapExceptionToProblem(exception: unknown, context: ProblemContex
   const clientStatus = clientStatusOf(exception);
   if (clientStatus !== undefined) {
     return clientProblem(clientStatus, stringProperty(exception, 'code'), context);
+  }
+  // A statement that ran out of time is worth retrying, unlike a defect. The filter logs it.
+  if (isStatementTimeout(exception)) {
+    return build(PROBLEM_CODES.serviceUnavailable, 503, GENERIC_SERVER_DETAIL, context);
   }
   return build(PROBLEM_CODES.internalError, 500, GENERIC_SERVER_DETAIL, context);
 }
