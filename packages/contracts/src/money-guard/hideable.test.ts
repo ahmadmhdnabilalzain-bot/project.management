@@ -13,9 +13,17 @@ describe('hideable', () => {
     expect(hideable('a[\\]\\[ ]b')).toBe(`a${MARK}?[\\]\\[ ]${MARK}?b`);
   });
 
-  it('stays linear on a source of unclosed brackets', () => {
+  it('throws on an unclosed class instead of splitting it', () => {
+    expect(() => hideable('a[bc')).toThrow(SyntaxError);
+    expect(() => hideable('a[bc\\]')).toThrow(SyntaxError);
+  });
+
+  it.each([
+    ['unclosed brackets', '['.repeat(100_000)],
+    ['escaped brackets after an open one', `[${'\\['.repeat(100_000)}`],
+  ])('stays linear on %s', (_label, source) => {
     const started = performance.now();
-    hideable('['.repeat(100_000));
+    expect(() => hideable(source)).toThrow(SyntaxError);
     expect(performance.now() - started).toBeLessThan(500);
   });
 });
