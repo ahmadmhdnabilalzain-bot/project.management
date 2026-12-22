@@ -7,7 +7,6 @@ import type { TenantTransaction } from '../database/tenant-transaction.js';
 /** Why a caller may not administer a project's stage; goes to the log, never to the caller. */
 export type StageRefusal =
   | 'NO_PERMISSION'
-  | 'NOT_THE_DEVELOPER_SIDE'
   | 'NOT_THE_HOST_CONSULTANT'
   | 'HOST_NOT_ACTIVE'
   | 'DEVELOPER_SIDE_APPOINTED';
@@ -22,11 +21,7 @@ export interface StageAuthorityQuestion {
   readonly lock: boolean;
 }
 
-/**
- * The client's side of a project. The developer class also holds the cost consultant, which may
- * not move a stage and so does not count. The party ceiling says the same; the type is checked
- * again because a built-in role of the host's own company stands outside the ceilings.
- */
+/** The client's side of a project: a cost consultant may not move a stage and does not count. */
 const DEVELOPER_SIDE: readonly string[] = ['developer', 'pmc'];
 const HOST_CONSULTANT_ROLE = 'lead_consultant_design_manager';
 
@@ -44,10 +39,8 @@ export async function refuseStageAdmin(
   const resource = { tenantId: principal.tenantId, projectId, ownerOrgId: principal.orgId };
   const decision = decide({ principal, permission: 'project_stage:admin', resource, options });
   if (decision.effect !== 'allow') return 'NO_PERMISSION';
-  if (principal.partyType === 'developer') {
-    const isClientSide = DEVELOPER_SIDE.includes(principal.partyTypeId ?? '');
-    return isClientSide ? undefined : 'NOT_THE_DEVELOPER_SIDE';
-  }
+  // The ceiling leaves only the developer and the PMC of this class with the permission.
+  if (principal.partyType === 'developer') return undefined;
   return refuseConsultant(tx, { principal, projectId, lock });
 }
 

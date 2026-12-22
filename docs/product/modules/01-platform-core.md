@@ -646,7 +646,7 @@ A **party class** is the ceiling column in 3.4.1. A **party type** is the specif
 | `nominated_subcontractor` | execution | `subcontractor` | none | `specialism`: `mep`, `facade`, `fit_out`, `civil`, `other` |
 | `domestic_subcontractor` | execution | `subcontractor` | none. Default type of the class | `specialism`: as above |
 | `supplier` | execution | `supplier` | none. Default type of the class. Tier proposed (not in the owner's table) | |
-| `manpower_agency` | execution | `supplier` | limited to `document`, `correspondence`, `ball_in_court`, `report` and view-only `project_stage`. Tier proposed | |
+| `manpower_agency` | execution | `supplier` | limited to `document`, `correspondence`, `ball_in_court`, `report`. Tier proposed | |
 | `testing_lab` | verification | `verifier` | limited to `document`, `correspondence`, `ball_in_court`, `report` and view-only `project_stage`. Uploads only for the requests assigned to it (A2, A6) | |
 | `tpi_agency` | verification | `verifier` | removes `snag:create`. Uploads only for the requests assigned to it (A2, A6) | |
 | `commissioning_agent` | verification | `verifier` | none. Default type of the class. Tier proposed (not in the owner's table) | |
