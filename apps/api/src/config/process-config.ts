@@ -35,6 +35,7 @@ import {
 } from './client-folder-config.js';
 import { moduleSwitchEnvShape } from './module-switch-config.js';
 import { checkTelemetryEnv, telemetryEnvShape, toTelemetryConfig } from './telemetry-config.js';
+import { toDocumentStorage } from './worker-document-storage.js';
 import {
   checkWorkerStorage,
   toWorkerStorage,
@@ -181,7 +182,11 @@ const workerSchema = z.object(workerShape).superRefine((env, context) => {
   checkLogin(env, 'DATABASE_URL', env.DATABASE_URL, context);
   checkWorkerStorage(
     env,
-    { strict: isStrict(env), production: effectiveProfile(env) === 'production' },
+    {
+      strict: isStrict(env),
+      production: effectiveProfile(env) === 'production',
+      documentsOff: env.MODULES_DISABLED.includes('document-control'),
+    },
     context,
   );
 });
@@ -228,6 +233,8 @@ export interface WorkerConfig extends ProcessConfig {
   readonly verifyKeys: readonly { readonly keyId: string; readonly publicKey: string }[];
   /** For the storage jobs; `null` when none is configured. */
   readonly storage: ObjectStorageConfig | null;
+  /** For the document jobs; `null` when their module is off, or locally with none set. */
+  readonly documentStorage: ObjectStorageConfig | null;
   readonly orphanSweep: SweepMode;
   /** Set only with `--with-relay` (demo). */
   readonly relay: RelayConfig | null;
@@ -327,11 +334,17 @@ export function loadWorkerConfig(
 ): WorkerConfig {
   checkRelayBoundary(environment, withRelay);
   const env = parse(workerSchema, environment);
+  const base = toProcess(environment, env, env.DATABASE_URL, env.EVENTS_WORKER_HEALTH_PORT);
   return {
-    ...toProcess(environment, env, env.DATABASE_URL, env.EVENTS_WORKER_HEALTH_PORT),
+    ...base,
     serviceName: 'worker',
     verifyKeys: env.EVENTS_VERIFY_PUBLIC_KEYS,
     storage: toWorkerStorage(env),
+    documentStorage: toDocumentStorage(env, {
+      strict: isStrict(env),
+      production: effectiveProfile(env) === 'production',
+      enabled: base.moduleSwitches.isEnabled('document-control'),
+    }),
     orphanSweep: env.ATTACHMENT_ORPHAN_SWEEP,
     // One demo process holds both logins: the relay's loader must not see the worker's.
     relay: withRelay ? loadRelayConfig({ ...environment, DATABASE_URL: undefined }) : null,

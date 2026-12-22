@@ -26,6 +26,9 @@ export const workerStorageEnvShape = {
   S3_ACCESS_KEY_ID: optionalText,
   S3_SECRET_ACCESS_KEY: optionalText,
   S3_FORCE_PATH_STYLE: z.enum(['true', 'false']).default('false'),
+  /** The document jobs' own identity (`worker-document-storage.ts`). */
+  S3_DOCUMENT_ACCESS_KEY_ID: optionalText,
+  S3_DOCUMENT_SECRET_ACCESS_KEY: optionalText,
   /** Declared only to be refused: they sign client uploads. */
   S3_UPLOAD_ACCESS_KEY_ID: optionalText,
   S3_UPLOAD_SECRET_ACCESS_KEY: optionalText,
@@ -37,13 +40,29 @@ const REQUIRED = ['S3_REGION', 'S3_BUCKET', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCES
 
 export function checkWorkerStorage(
   env: WorkerStorageEnv,
-  { strict, production }: { readonly strict: boolean; readonly production: boolean },
+  {
+    strict,
+    production,
+    documentsOff,
+  }: {
+    readonly strict: boolean;
+    readonly production: boolean;
+    /** Whether `MODULES_DISABLED` switches the document jobs' module off. */
+    readonly documentsOff: boolean;
+  },
   context: z.core.$RefinementCtx,
 ): void {
   const refuse = (variable: string, message: string): void => {
     context.addIssue({ code: 'custom', path: [variable], message });
   };
-  const some = env.S3_ENDPOINT !== undefined || REQUIRED.some((key) => env[key] !== undefined);
+  const sweepKeys = env.S3_ACCESS_KEY_ID !== undefined || env.S3_SECRET_ACCESS_KEY !== undefined;
+  const shared =
+    env.S3_ENDPOINT !== undefined || env.S3_REGION !== undefined || env.S3_BUCKET !== undefined;
+  const documentKeys =
+    env.S3_DOCUMENT_ACCESS_KEY_ID !== undefined || env.S3_DOCUMENT_SECRET_ACCESS_KEY !== undefined;
+  // The endpoint, region and bucket alone may be there for the document jobs.
+  const forDocuments = documentKeys || (env.ATTACHMENT_ORPHAN_SWEEP === 'off' && !documentsOff);
+  const some = sweepKeys || (shared && !forDocuments);
   if (some || (strict && env.ATTACHMENT_ORPHAN_SWEEP !== 'off')) {
     REQUIRED.filter((key) => env[key] === undefined).forEach((key) => {
       refuse(key, 'is required by the orphan sweep (or set ATTACHMENT_ORPHAN_SWEEP=off)');
