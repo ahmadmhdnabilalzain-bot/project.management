@@ -37,6 +37,7 @@ export function toDecision(row: Row): DecisionState {
     id: row['id'] as string,
     stepId: row['step_id'] as string,
     stepKey: row['step_key'] as string,
+    prepared: row['prepared'] as boolean,
     cycle: asNumber(row['cycle']),
     actorId: row['actor_id'] as string | null,
     actorOrganisationId: row['actor_organisation_id'] as string | null,

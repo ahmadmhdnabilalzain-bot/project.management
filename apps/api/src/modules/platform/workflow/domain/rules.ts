@@ -105,12 +105,14 @@ export function resolveActorRef(state: WorkflowState, ref: string): readonly str
     return state.submitterIds;
   }
   const key = ACTOR_OF_STEP.exec(ref)?.[1];
-  // A rule about the preparing step also covers whoever made an earlier instance, whatever that
-  // instance's template called its steps.
+  // A rule about the preparing step also covers whoever made an earlier instance or cycle, whatever
+  // that template called its steps.
   const preparing = state.steps.some((step) => step.key === key && step.stageIndex === 0);
   return [
     ...state.priorActors.filter((prior) => prior.stepKey === key || (preparing && prior.prepared)),
-    ...state.decisions.filter((decision) => decision.stepKey === key),
+    ...state.decisions.filter(
+      (decision) => decision.stepKey === key || (preparing && decision.prepared),
+    ),
   ].flatMap((entry) => (entry.actorId === null ? [] : [entry.actorId]));
 }
 

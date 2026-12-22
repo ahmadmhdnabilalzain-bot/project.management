@@ -262,8 +262,11 @@ export class InstanceRepository {
           ).rows;
     const decisionRows = (
       await tx.execute<Row>(sql`
-        select * from ${sql.identifier(family.decision)}
-         where instance_id = ${ref.id} order by decided_at, id
+        select decision.*, step.stage_index = 0 as prepared
+          from ${sql.identifier(family.decision)} as decision
+          join ${sql.identifier(family.step)} as step on step.id = decision.step_id
+         where decision.instance_id = ${ref.id}
+         order by decision.decided_at, decision.id
       `)
     ).rows;
     return {

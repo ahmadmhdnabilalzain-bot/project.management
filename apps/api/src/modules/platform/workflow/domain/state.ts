@@ -42,6 +42,8 @@ export interface DecisionState {
   readonly id: string;
   readonly stepId: string;
   readonly stepKey: string;
+  /** Whether the step was in the first stage, so that its decider made the record. */
+  readonly prepared: boolean;
   readonly cycle: number;
   readonly actorId: string | null;
   /** The organisation the actor decided for; null with a null actor. */

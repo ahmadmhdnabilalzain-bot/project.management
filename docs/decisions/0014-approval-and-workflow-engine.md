@@ -523,7 +523,7 @@ All pages were read on 2026-12-07.
 ## Amendment 8 (2026-12-22): hook contract after review
 
 - **Step keys are permanent** once an `actorNot` names them: publishing a version that drops or renames one is refused.
-- **The preparing step stands for the makers.** A rule naming a first-stage step also bars whoever submitted or decided the first stage of an earlier instance, under any step name. `prior_actors` entries carry `prepared`, and a submitter's entry has no step key.
+- **The preparing step stands for the makers.** A rule naming a first-stage step also bars whoever decided the first stage of an earlier cycle, or submitted or decided the first stage of an earlier instance, under any step name. `prior_actors` entries carry `prepared`, and a submitter's entry has no step key.
 - **A hook may not call the engine**, so that each step is told as opened and then ended once.
 - **A hook learns its cause** (a person, or the system and the company whose scope is bound), and `onStepCancelled` learns whether the step ever opened.
 - **A failing hook** is wrapped with its site and logged once as `WORKFLOW_HOOK_FAILED`.

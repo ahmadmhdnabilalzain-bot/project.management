@@ -29,9 +29,7 @@ async function start(disabled: string, extra: Type<unknown>[] = []): Promise<Wor
     .overrideProvider(WORKFLOW_RECORD_TYPES)
     .useValue(['submittal'])
     .compile();
-  const app = moduleRef.createNestApplication(createFastifyAdapter(config), {
-    abortOnError: false,
-  });
+  const app = moduleRef.createNestApplication(createFastifyAdapter(config));
   closers.push(() => app.close());
   await app.init();
   return app.get(WorkflowRegistry);

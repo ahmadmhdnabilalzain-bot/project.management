@@ -284,3 +284,43 @@ describe('whoever made an earlier instance', () => {
     await expect(openReview(false)).resolves.toBe('open');
   });
 });
+
+describe('a resubmission on a version that renames the preparing step', () => {
+  it('still bars whoever prepared the earlier cycle from checking it', async () => {
+    const drafted = definition(serial(step('draft'), step('review')));
+    const renamed = definition(
+      serial(
+        step('prepare'),
+        step('review', { constraints: { actorNot: ['step:prepare.actor'] } }),
+      ),
+    );
+    const options: TestDepsOptions = {
+      candidates: { draft: ['maker'], prepare: ['preparer'], review: ['maker'] },
+    };
+    const first = await start(drafted, options);
+    const made = await decide(first.state, drafted, 'draft', { actorId: 'maker' }, options);
+    const returned = await decide(
+      made.state,
+      drafted,
+      'review',
+      { actorId: 'maker', outcome: 'rejected' },
+      options,
+    );
+    const second = await resubmitWorkflow(
+      returned.state,
+      renamed,
+      input({ templateVersion: 2 }),
+      makeDeps(options),
+    );
+
+    const prepared = await decide(
+      second.state,
+      renamed,
+      'prepare',
+      { actorId: 'preparer' },
+      options,
+    );
+
+    expect(stepOf(prepared.state, 'review').status).toBe('unassignable');
+  });
+});

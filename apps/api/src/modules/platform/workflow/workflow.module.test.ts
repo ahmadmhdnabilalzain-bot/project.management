@@ -38,7 +38,7 @@ describe('a record type declared and left without a module', () => {
     const module = new WorkflowModule(new WorkflowRegistry(['submittal'], () => true), verifier, {
       info: () => undefined,
       warn: () => undefined,
-    } as unknown as PinoLogger);
+    });
 
     expect(() => {
       module.onApplicationBootstrap();
