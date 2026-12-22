@@ -191,15 +191,18 @@ describe('the running footer and the table header', () => {
   });
 
   it('are_required_on_every_page', () => {
-    const found = onPages([[500, 'ع']], [[500, 'ع']]);
-    const footerOnce = {
-      ...found,
+    const footed: PdfContent = {
+      ...content(''),
+      pageCount: 2,
       pages: [
-        [...found.pages[0]!, { y: 23, text: footerText(sample.footer, 1, 2) }],
-        found.pages[1]!,
+        [
+          { y: 500, text: 'ع' },
+          { y: 23, text: footerText(sample.footer, 1, 2) },
+        ],
+        [{ y: 500, text: 'ع' }],
       ],
     };
-    expect(defectsOf(page('<p>ع ع</p>'), footerOnce, { footers: false })).toEqual([
+    expect(defectsOf(page('<p>ع ع</p>'), footed, { footers: false })).toEqual([
       { kind: 'text_lost', field: 'footer' },
     ]);
   });
