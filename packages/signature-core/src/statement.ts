@@ -95,9 +95,9 @@ const stampSchema = z.strictObject({
   documentVersionId: lowercaseUuid,
   sourceSha256: sha256HexString,
   outcomeSemantic: keyToken.exactOptional(),
-  outcomeLetter: z
+  outcomeCode: z
     .string()
-    .regex(/^[A-Z]$/, 'one uppercase letter')
+    .regex(/^[A-Z0-9]{1,3}$/, '1 to 3 capitals or digits')
     .exactOptional(),
 });
 
