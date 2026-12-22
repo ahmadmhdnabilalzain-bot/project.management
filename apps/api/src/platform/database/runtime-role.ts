@@ -29,7 +29,11 @@ const RUNTIME_ROLE_QUERY = `
     exists (
       select 1 from logins l, pg_roles r
       where r.rolname in ('pm_timer', 'pm_workflow_definer') and pg_has_role(l.name, r.oid, 'MEMBER')
-    ) as is_workflow_role
+    ) as is_workflow_role,
+    exists (
+      select 1 from logins l, pg_roles r
+      where r.rolname = 'pm_identity' and pg_has_role(l.name, r.oid, 'MEMBER')
+    ) as is_identity_role
 `;
 
 interface RuntimeRoleRow {
@@ -38,6 +42,7 @@ interface RuntimeRoleRow {
   owns_application_tables: boolean;
   is_event_relay: boolean;
   is_workflow_role: boolean;
+  is_identity_role: boolean;
 }
 
 const REFUSED: Readonly<Record<keyof RuntimeRoleRow, string>> = {
@@ -46,6 +51,7 @@ const REFUSED: Readonly<Record<keyof RuntimeRoleRow, string>> = {
   owns_application_tables: 'owns application tables or is a member of their owner',
   is_event_relay: 'is the event relay role or a member of it',
   is_workflow_role: 'is a workflow engine role (timer or definer) or a member of one',
+  is_identity_role: 'is the identity lookup role or a member of it',
 };
 
 /** The login is one row-level security does not fully bind. The message never holds the URL. */

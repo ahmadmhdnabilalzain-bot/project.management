@@ -63,6 +63,13 @@ const TITLES: Readonly<Record<ProblemCode, string>> = {
   [PROBLEM_CODES.unsupportedMediaType]: 'Unsupported Media Type',
   [PROBLEM_CODES.internalError]: 'Internal Server Error',
   [PROBLEM_CODES.serviceUnavailable]: 'Service Unavailable',
+  [PROBLEM_CODES.sessionExpired]: 'Session Expired',
+  [PROBLEM_CODES.sessionRevoked]: 'Session Revoked',
+  [PROBLEM_CODES.stepUpRequired]: 'Step-up Required',
+  [PROBLEM_CODES.csrfRejected]: 'CSRF Rejected',
+  [PROBLEM_CODES.sessionStoreUnavailable]: 'Session Store Unavailable',
+  [PROBLEM_CODES.sessionKeyUnavailable]: 'Session Key Unavailable',
+  [PROBLEM_CODES.loginBusy]: 'Login Busy',
 };
 
 const GENERIC_SERVER_DETAIL =

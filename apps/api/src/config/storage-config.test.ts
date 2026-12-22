@@ -1,3 +1,4 @@
+import { authTestEnvironment } from './auth-test-environment.js';
 import { describe, expect, it } from 'vitest';
 import { ConfigValidationError, loadConfig } from './index.js';
 
@@ -7,6 +8,7 @@ const storage = {
   S3_BUCKET: 'pm-files',
   S3_ACCESS_KEY_ID: 'test-key-id',
   S3_SECRET_ACCESS_KEY: 'test-secret-value',
+  ...authTestEnvironment,
 };
 
 describe('storage and attachment configuration', () => {

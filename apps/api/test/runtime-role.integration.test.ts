@@ -1,7 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/bootstrap/create-app.js';
 import { loadConfig } from '../src/config/index.js';
-import { type PostgresFixture, startPostgres } from './support/infrastructure.js';
+import { authTestEnvironment } from '../src/config/auth-test-environment.js';
+import {
+  type PostgresFixture,
+  type ValkeyFixture,
+  startPostgres,
+  startValkey,
+} from './support/infrastructure.js';
 
 /**
  * Row-level security protects nothing from a login that may bypass it. Outside the `local`
@@ -9,6 +15,8 @@ import { type PostgresFixture, startPostgres } from './support/infrastructure.js
  */
 
 let postgres: PostgresFixture;
+/** Outside `local` the browser-session module is mandatory and checks its store at startup. */
+let sessionValkey: ValkeyFixture;
 
 /** Logins that must be refused, each with the SQL that makes it. Test-only throwaway password. */
 const ROLES = {
@@ -28,6 +36,8 @@ const ROLES = {
   // Each of these roles has policies of its own that reach past one request's scope.
   t_timer_member: ['create role t_timer_member login in role pm_app, pm_timer'],
   t_definer_member: ['create role t_definer_member login in role pm_app, pm_workflow_definer'],
+  // Its policy reads every identity row, of every tenant's people.
+  t_identity_member: ['create role t_identity_member login in role pm_app, pm_identity'],
   t_super_member: [
     'create role t_super_group nologin superuser',
     'create role t_super_member login in role t_super_group',
@@ -44,7 +54,7 @@ const HTTP_OK = 200;
 const HTTP_UNAVAILABLE = 503;
 
 beforeAll(async () => {
-  postgres = await startPostgres();
+  [postgres, sessionValkey] = await Promise.all([startPostgres(), startValkey()]);
   const setup = [
     ...Object.entries(ROLES).flatMap(([role, statements]) => [
       ...statements,
@@ -61,7 +71,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await postgres.stop();
+  await Promise.all([postgres.stop(), sessionValkey.stop()]);
 });
 
 const urlAs = (role: string): string => {
@@ -83,6 +93,9 @@ const boot = (databaseUrl: string, profile: 'local' | 'demo') =>
       S3_BUCKET: 'pm-files',
       S3_ACCESS_KEY_ID: 'test-key-id',
       S3_SECRET_ACCESS_KEY: 'test-secret-value',
+      ...authTestEnvironment,
+      SESSION_KEY_PROVIDER: 'local',
+      SESSION_VALKEY_URL: sessionValkey.url,
     }),
   );
 

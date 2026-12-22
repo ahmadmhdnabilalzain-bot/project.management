@@ -1,3 +1,4 @@
+import { authTestEnvironment } from './auth-test-environment.js';
 import { describe, expect, it } from 'vitest';
 import { ConfigValidationError, loadConfig } from './load-config.js';
 
@@ -7,6 +8,8 @@ const storageEnvironment = {
   S3_BUCKET: 'pm-files',
   S3_ACCESS_KEY_ID: 'test-key-id',
   S3_SECRET_ACCESS_KEY: 'test-secret-value',
+  // The browser-session settings are mandatory outside `local` too (ADR-0011).
+  ...authTestEnvironment,
 } as const;
 
 function captureError(environment: Record<string, string | undefined>): ConfigValidationError {
@@ -27,6 +30,7 @@ describe('DEPLOYMENT_PROFILE in production', () => {
     NODE_ENV: 'production',
     TELEMETRY_MODE: 'off',
     ...storageEnvironment,
+    ...authTestEnvironment,
   } as const;
 
   it('refuses to start when NODE_ENV=production and the profile is not set', () => {
@@ -100,6 +104,7 @@ describe('SECURITY_LOG_CLIENT_IP', () => {
     S3_BUCKET: 'pm',
     S3_ACCESS_KEY_ID: 'k',
     S3_SECRET_ACCESS_KEY: 's',
+    ...authTestEnvironment,
   };
 
   it('defaults to true in production and false in local and demo', () => {

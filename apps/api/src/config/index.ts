@@ -1,5 +1,6 @@
 export type {
   AppConfig,
+  AuthConfig,
   AttachmentConfig,
   DeploymentProfile,
   ObjectStorageConfig,
