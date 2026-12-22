@@ -31,6 +31,7 @@ export {
   VERIFICATION_STATUSES,
   type VerificationStatus,
 } from './progress-ledger.js';
+export * from './progress-plan.js';
 export {
   PROGRESS_METHODS,
   type ProgressMethod,

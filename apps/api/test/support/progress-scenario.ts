@@ -51,7 +51,7 @@ export const PEOPLE = {
   manager: principal(2, ORG.main, 'contractor', 'project_manager', {}),
   resident: principal(3, ORG.consultant, 'consultant', 'resident_engineer'),
   secondResident: principal(4, ORG.consultant, 'consultant', 'resident_engineer'),
-  client: principal(5, ORG.client, 'developer', 'developer_representative'),
+  client: principal(5, ORG.client, 'developer', 'developer_representative', {}),
   secondEngineer: principal(6, ORG.second, 'contractor', 'site_engineer'),
 } as const;
 export type Person = keyof typeof PEOPLE;
@@ -84,6 +84,12 @@ export const LEAVES = {
 export const BARE_NODE = node(9);
 
 export async function seedProgressScenario(admin: pg.Pool): Promise<void> {
+  await seedProgressParties(admin);
+  await seedNodes(admin);
+}
+
+/** The tenant, people, project, participants and plot, without any WBS. */
+export async function seedProgressParties(admin: pg.Pool): Promise<void> {
   await admin.query(`insert into tenants (id, name) values ($1, 'Tenant A'), ($2, 'Tenant B')`, [
     TENANT,
     OTHER_TENANT,
@@ -117,29 +123,38 @@ export async function seedProgressScenario(admin: pg.Pool): Promise<void> {
      values ($1, $2, $3, 'plot', 'PLOT', 'Plot', '/PLOT', 0, $4, $4)`,
     [LOCATION, TENANT, PROJECT, PEOPLE.manager.userId],
   );
-  await seedNodes(admin);
+}
+
+/** One WBS node of the project, as the superuser. */
+export function insertNode(
+  admin: pg.Pool,
+  node: { id: string; parentId: string | null; type: string; code: string; sortOrder?: number },
+): Promise<unknown> {
+  const { id, parentId, type, code, sortOrder = 0 } = node;
+  return admin.query(
+    `insert into wbs_nodes
+       (id, tenant_id, project_id, parent_id, node_type, code, name_en, path, depth, sort_order,
+        created_by, updated_by)
+     values ($1, $2, $3, $4, $5, $6, $6, $7, $8, $9, $10, $10)`,
+    [
+      id,
+      TENANT,
+      PROJECT,
+      parentId,
+      type,
+      code,
+      parentId === null ? `/${code}` : `/ROOT/${code}`,
+      parentId === null ? 0 : 1,
+      sortOrder,
+      PEOPLE.manager.userId,
+    ],
+  );
 }
 
 async function seedNodes(admin: pg.Pool): Promise<void> {
   const author = PEOPLE.manager.userId;
-  const insert = (id: string, parent: string | null, type: string, code: string) =>
-    admin.query(
-      `insert into wbs_nodes
-         (id, tenant_id, project_id, parent_id, node_type, code, name_en, path, depth,
-          created_by, updated_by)
-       values ($1, $2, $3, $4, $5, $6, $6, $7, $8, $9, $9)`,
-      [
-        id,
-        TENANT,
-        PROJECT,
-        parent,
-        type,
-        code,
-        parent === null ? `/${code}` : `/ROOT/${code}`,
-        parent === null ? 0 : 1,
-        author,
-      ],
-    );
+  const insert = (id: string, parentId: string | null, type: string, code: string) =>
+    insertNode(admin, { id, parentId, type, code });
   await insert(ROOT_NODE, null, 'project', 'ROOT');
   await insert(BARE_NODE, ROOT_NODE, 'package', 'BARE');
   for (const leaf of Object.values(LEAVES)) {

@@ -31,14 +31,23 @@ export type ScopeLoader = (
   target: { readonly wbsNodeId: string } | { readonly entryId: string },
 ) => Promise<LoadedScope>;
 
+export type LeavesLoader = (
+  principal: Principal,
+  projectId: string,
+) => Promise<{ readonly participates: boolean; readonly leaves: readonly LeafScope[] }>;
+
 let loadScope: ScopeLoader | undefined;
+let loadLeaves: LeavesLoader | undefined;
 
 /**
  * `@RequirePermission` resolvers are plain functions, so the module hands the loader over once at
  * start-up. Until then every route resolves to "not found" (fail closed).
  */
-export function setScopeLoader(loader: ScopeLoader | undefined): void {
-  loadScope = loader;
+export function setScopeLoaders(
+  loaders: { readonly scope: ScopeLoader; readonly leaves: LeavesLoader } | undefined,
+): void {
+  loadScope = loaders?.scope;
+  loadLeaves = loaders?.leaves;
 }
 
 const uuid = z.uuid();
@@ -95,6 +104,34 @@ export const entryPathResource: ResourceResolver = async (request) => {
   return leafResource(target.principal, target.projectId, scope.leaf);
 };
 
+/** `…/progress/overview`: a project-wide figure, so roles limited to a discipline or area fail. */
+export const overviewResource: ResourceResolver = async (request) => {
+  const target = targetOf(request);
+  if (target === undefined) return undefined;
+  const scope = await target.load({ wbsNodeId: NO_NODE });
+  if (!scope.participates) return undefined;
+  return { tenantId: target.principal.tenantId, projectId: target.projectId };
+};
+
+/**
+ * `…/progress/nodes`: open to anyone who may see at least one leaf. The service then filters the
+ * page leaf by leaf, so the guard only needs one leaf the caller can see.
+ */
+export const nodeListResource: ResourceResolver = async (request) => {
+  const target = targetOf(request);
+  if (target === undefined) return undefined;
+  const scope = await target.loadLeaves();
+  if (!scope.participates) return undefined;
+  const seen = scope.leaves
+    .map((leaf) => leafResource(target.principal, target.projectId, leaf))
+    .find(
+      (resource) =>
+        decide({ principal: target.principal, permission: 'progress:view', resource }).effect ===
+        'allow',
+    );
+  return seen ?? { tenantId: target.principal.tenantId, projectId: target.projectId };
+};
+
 /** The nil uuid: used to check participation when the body names no usable node. */
 const NO_NODE = '00000000-0000-0000-0000-000000000000';
 
@@ -102,11 +139,14 @@ function targetOf(request: PrincipalRequest) {
   const principal = getRequestPrincipal(request);
   const { projectId } = request.params as { readonly projectId?: string };
   const parsed = uuid.safeParse(projectId);
-  if (principal === undefined || !parsed.success || loadScope === undefined) return undefined;
+  if (principal === undefined || !parsed.success) return undefined;
+  if (loadScope === undefined || loadLeaves === undefined) return undefined;
   const loader = loadScope;
+  const leavesLoader = loadLeaves;
   return {
     principal,
     projectId: parsed.data,
     load: (target: Parameters<ScopeLoader>[2]) => loader(principal, parsed.data, target),
+    loadLeaves: () => leavesLoader(principal, parsed.data),
   };
 }

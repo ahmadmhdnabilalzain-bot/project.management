@@ -3,6 +3,8 @@ import {
   recordProgressEntryRoute,
   type RouteContract,
   verifyProgressEntryRoute,
+  getProgressOverviewRoute,
+  listProgressNodesRoute,
 } from '@pm/contracts';
 import {
   completeAttachmentRoute,
@@ -54,4 +56,6 @@ export const API_ROUTES: readonly RouteContract[] = [
   markAllReadRoute,
   recordProgressEntryRoute,
   verifyProgressEntryRoute,
+  getProgressOverviewRoute,
+  listProgressNodesRoute,
 ];

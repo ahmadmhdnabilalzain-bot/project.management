@@ -67,3 +67,60 @@ export const progressVerificationSchema = z.object({
   rowVersion: z.number().int().min(1),
 });
 export type ProgressVerification = z.infer<typeof progressVerificationSchema>;
+
+const bp = z.number().int().min(0).max(BP_FULL).nullable();
+
+/**
+ * The figures of a node, certified first: it is the headline, claimed is the contractor's own
+ * statement. `null` means not available, never zero.
+ */
+export const progressFiguresSchema = z.object({
+  certifiedBp: bp,
+  claimedBp: bp,
+  plannedBp: bp,
+  /** Certified minus planned, in basis points of the whole. Negative is behind. */
+  svPoints: z.number().int().min(-BP_FULL).max(BP_FULL).nullable(),
+  adherenceBp: z.number().int().min(0).nullable(),
+  band: z.enum(['on_track', 'at_risk', 'late']).nullable(),
+});
+export type ProgressFigures = z.infer<typeof progressFiguresSchema>;
+
+const nodeName = { wbsNodeId: z.uuid(), code: z.string(), name: z.string() };
+
+export const progressOverviewSchema = z.object({
+  asOf: z.iso.date(),
+  ...progressFiguresSchema.shape,
+  weightSetVersion: z.number().int().min(1).nullable(),
+  baselineVersion: z.number().int().min(1).nullable(),
+  packages: z.array(z.object({ ...nodeName, ...progressFiguresSchema.shape })),
+});
+export type ProgressOverview = z.infer<typeof progressOverviewSchema>;
+
+export const progressNodeSchema = z.object({
+  ...nodeName,
+  hasChildren: z.boolean(),
+  weightBp: bp,
+  ...progressFiguresSchema.shape,
+  /** The claim a decision would be made on. */
+  claimedEntryId: z.uuid().nullable(),
+  /** The leaf's version: send it in `If-Match` with that decision. */
+  rowVersion: z.number().int().min(1).nullable(),
+});
+
+export const progressNodePageSchema = z.object({
+  items: z.array(progressNodeSchema),
+  nextCursor: z.string().nullable(),
+});
+export type ProgressNodePage = z.infer<typeof progressNodePageSchema>;
+
+export const progressOverviewQuerySchema = z.strictObject({
+  asOf: z.iso.date().optional(),
+});
+export type ProgressOverviewQuery = z.infer<typeof progressOverviewQuerySchema>;
+
+export const progressNodesQuerySchema = z.strictObject({
+  parentId: z.uuid().optional(),
+  cursor: z.string().max(400).optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+});
+export type ProgressNodesQuery = z.infer<typeof progressNodesQuerySchema>;

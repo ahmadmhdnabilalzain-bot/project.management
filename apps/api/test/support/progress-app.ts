@@ -18,11 +18,11 @@ export const BASE = `/api/v1/projects/${PROJECT}/progress/entries`;
  * database with the migration's policies and triggers. Only sign-in and the hold-point gate are
  * doubles.
  */
-export async function startProgressApp() {
+export async function startProgressApp(seed = seedProgressScenario) {
   const postgres = await startWorkflowPostgres();
   const database = postgres.createAppDatabase(6);
   const gate = { check: vi.fn<ProgressGate['check']>(() => Promise.resolve()) };
-  await seedProgressScenario(postgres.adminPool);
+  await seed(postgres.adminPool);
   const config = testConfig();
   const moduleRef = await Test.createTestingModule({ imports: [AppModule.register(config)] })
     .overrideProvider(Database)
@@ -107,8 +107,18 @@ export async function startProgressApp() {
 
   const count = (table: string) => scalar<number>(`select count(*)::int as value from ${table}`);
 
+  function get(person: Person, path: string) {
+    return app.inject({
+      method: 'GET',
+      url: `/api/v1/projects/${PROJECT}/progress/${path}`,
+      headers: { 'x-test-person': person },
+    });
+  }
+
   return {
     postgres,
+    database,
+    get,
     app,
     gate,
     stop,
