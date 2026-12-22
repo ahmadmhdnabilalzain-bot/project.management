@@ -125,13 +125,14 @@ BEGIN
 		RAISE EXCEPTION 'grant_step_reviewer_access: not an open step of this record' USING ERRCODE = 'GR016';
 	END IF;
 	-- Anyone can file a part of their own under a record they cannot see and be its originator. So a
-	-- part is passed on only by a company that holds the record under review too.
+	-- part is passed on only by a company that holds the record under review too. The answer is the
+	-- one for any step that is not open, so it tells nothing about the step either.
 	IF NOT (p_record_type = v_step.record_type AND p_record_id = v_step.record_id) AND NOT EXISTS (
 		SELECT 1 FROM public.record_party_grant g
 		WHERE g.tenant_id = v_tenant AND g.project_id = v_project
 			AND g.record_type = v_step.record_type AND g.record_id = v_step.record_id AND g.org_id = v_caller
 	) THEN
-		RAISE EXCEPTION 'grant_step_reviewer_access: record not found' USING ERRCODE = 'GR004';
+		RAISE EXCEPTION 'grant_step_reviewer_access: not an open step of this record' USING ERRCODE = 'GR016';
 	END IF;
 	-- The originator, or a company that really decided an earlier stage of this cycle. Being one of a
 	-- step's candidates is not deciding, and a sibling step is not an earlier one.
