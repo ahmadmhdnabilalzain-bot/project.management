@@ -1,13 +1,9 @@
 import type { SessionResponse } from '@pm/contracts';
+import { StepUpRequiredError } from '../../../platform/authz/step-up.js';
 import { activeOrganisation } from '../domain/organisation.js';
 import type { SessionRecord } from '../domain/session-record.js';
 import type { StoredProfile } from '../repositories/participation.repository.js';
-import {
-  NotSignedInError,
-  RecentSignInRequiredError,
-  SessionExpiredError,
-  SessionRevokedError,
-} from './auth-errors.js';
+import { NotSignedInError, SessionExpiredError, SessionRevokedError } from './auth-errors.js';
 import type { RemovedUserSessions } from './removed-user-sessions.js';
 import type { AuthAuditService } from './auth-audit.service.js';
 import type { CallerContext } from './auth-flow.service.js';
@@ -122,7 +118,10 @@ export class SessionAccessService {
   /** Sensitive actions need a sign-in no older than the configured age (ADR-0011 D12). */
   requireRecentSignIn(session: ActiveSession): void {
     if (this.now() - session.record.authTime > this.stepUpMaxAgeSeconds * 1000) {
-      throw new RecentSignInRequiredError(this.stepUpMaxAgeSeconds);
+      throw new StepUpRequiredError({
+        minAcr: 'pm-password',
+        maxAgeSeconds: this.stepUpMaxAgeSeconds,
+      });
     }
   }
 

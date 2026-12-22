@@ -38,15 +38,21 @@ describe('KeycloakOidcClient against a real Keycloak', () => {
     expect(seconds).toBeLessThanOrEqual(300);
   };
 
-  async function signIn() {
+  async function signIn(
+    options: {
+      browser?: { authorize(url: string): Promise<string> };
+      reauthenticate?: { acr: string };
+    } = {},
+  ) {
     const verifier = randomBytes(32).toString('base64url');
     const nonce = randomUUID();
-    const code = await provider().authorize(
+    const code = await (options.browser ?? provider()).authorize(
       client.authorizationUrl({
         state: randomUUID(),
         nonce,
         codeChallenge: createHash('sha256').update(verifier).digest('base64url'),
         redirectUri: REDIRECT_URI,
+        reauthenticate: options.reauthenticate,
       }),
     );
     const tokens = await client.exchangeCode({
@@ -64,6 +70,35 @@ describe('KeycloakOidcClient against a real Keycloak', () => {
     expect(claims.sid).not.toBeNull();
     expect(Math.abs(claims.authTimeSeconds - Date.now() / 1000)).toBeLessThan(60);
     fiveMinutes(expiresInSeconds);
+  });
+
+  it('authenticates again for a step-up, on the same session, and names the level', async () => {
+    const browser = provider().browser();
+    const first = await signIn({ browser });
+    expect(first.claims.acr).toBe('pm-password');
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
+
+    const stepped = await signIn({ browser, reauthenticate: { acr: 'pm-password' } });
+
+    expect(stepped.claims.acr).toBe('pm-password');
+    expect(stepped.claims.authTimeSeconds).toBeGreaterThan(first.claims.authTimeSeconds);
+    expect(stepped.claims.sid).toBe(first.claims.sid);
+  });
+
+  // No second factor is set up, so the higher level is not granted: the callback must compare.
+  it('does not claim a level the user did not reach', async () => {
+    const { claims } = await signIn({ reauthenticate: { acr: 'pm-mfa' } });
+
+    expect(claims.acr).not.toBe('pm-mfa');
+  });
+
+  it('keeps the old refresh token working after a sign-in on the same session is exchanged', async () => {
+    const browser = provider().browser();
+    const first = await signIn({ browser });
+
+    await signIn({ browser, reauthenticate: { acr: 'pm-password' } });
+
+    expect((await client.refresh(first.refreshToken)).kind).toBe('ok');
   });
 
   it('rotates the refresh token and refuses a spent one', async () => {

@@ -499,7 +499,7 @@ Decided by the leader and the P-ENG2 worker. It settles what D1 leaves open.
 
 - **Maker-checker holds across a restart.** An instance that follows another records who decided which step before it (`prior_actors`, fixed at the start). A `step:<key>.actor` rule reads them with its own decisions, so withdrawing a record and starting again frees nobody. A step left with no eligible person is `unassignable`.
 - **A repeat is judged as the step was.** Each step row keeps the template version of its cycle. A replay of a stored answer asks for the permission of that version, so a later, stricter template cannot refuse it.
-- **Route markers.** A route its service authorises carries no other marker (public, permission, own data, takes a copy). The API does not start otherwise, and the guard refuses such a route.
+- **Route markers.** A route its service authorises carries no other marker (public, permission, own data, takes a copy, step-up). The API does not start otherwise, and the guard refuses such a route.
 
 ## Sources
 

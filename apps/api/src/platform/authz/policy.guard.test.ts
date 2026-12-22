@@ -12,6 +12,7 @@ import type { ActorContext } from '../../modules/tenancy/domain/actor-context.js
 import { switchesWithOff } from '../../../test/support/module-switches.js';
 import { MODULE_SWITCHES } from '../modules/module-switches.token.js';
 import { AuthorisedInService } from './authorised-in-service.decorator.js';
+import { ACTIVE_MEMBERSHIP } from './active-membership.js';
 import { RequireOwnData } from './require-own-data.decorator.js';
 import { AuthzModule } from './authz.module.js';
 import { PolicyGuard } from './policy.guard.js';
@@ -19,6 +20,7 @@ import { PROJECT_STAGE_READER, type ProjectStageReader } from './project-stage-r
 import { PRINCIPAL_SOURCE, type PrincipalSource } from './principal-source.js';
 import { Public } from './public.decorator.js';
 import { RequirePermission, TakesACopy } from './require-permission.decorator.js';
+import { RequireStepUp, STEP_UP_CHECK, type StepUpCheck, StepUpRequiredError } from './step-up.js';
 import { getRequestActor, type PrincipalRequest } from './request-principal.js';
 
 const TENANT = 't1';
@@ -63,6 +65,13 @@ class RfiController {
     return { actor: getRequestActor(request) };
   }
 
+  @Get(':id/sign')
+  @RequirePermission('rfi:view', resolveRfi)
+  @RequireStepUp({ minAcr: 'pm-password', maxAgeSeconds: 300 })
+  sign(): { ok: true } {
+    return { ok: true };
+  }
+
   @Get(':id/in-service')
   @AuthorisedInService()
   inService(@Req() request: PrincipalRequest): { actor: ActorContext | undefined } {
@@ -96,6 +105,13 @@ class RfiController {
     return { ok: true };
   }
 
+  @Get(':id/in-service-and-step-up')
+  @AuthorisedInService()
+  @RequireStepUp({ minAcr: 'pm-password', maxAgeSeconds: 300 })
+  inServiceAndStepUp(): { ok: true } {
+    return { ok: true };
+  }
+
   @Get(':id/in-service-and-own-data')
   @AuthorisedInService()
   @RequireOwnData('notification:view')
@@ -109,7 +125,18 @@ class RfiController {
   }
 }
 
-@Module({ controllers: [RfiController], providers: [PolicyGuard] })
+@Controller('mine')
+@UseGuards(PolicyGuard)
+class OwnDataController {
+  @Get('sign')
+  @RequireOwnData('notification:view')
+  @RequireStepUp({ minAcr: 'pm-password', maxAgeSeconds: 300 })
+  sign(): { ok: true } {
+    return { ok: true };
+  }
+}
+
+@Module({ controllers: [RfiController, OwnDataController], providers: [PolicyGuard] })
 class TestModule {}
 
 const auditor: Principal = {
@@ -132,12 +159,15 @@ async function start(
   principal: Principal | undefined,
   disabled: readonly string[] = [],
   stages?: ProjectStageReader,
+  stepUp?: StepUpCheck,
 ) {
   const switches = switchesWithOff(...disabled);
   const moduleRef = await Test.createTestingModule({ imports: [TestModule] })
     .useMocker((token) => {
       if (token === MODULE_SWITCHES) return switches;
       if (token === PROJECT_STAGE_READER) return stages;
+      if (token === STEP_UP_CHECK) return stepUp;
+      if (token === ACTIVE_MEMBERSHIP) return { isActive: () => Promise.resolve(true) };
       return token === getLoggerToken(PolicyGuard.name) ? logs : undefined;
     })
     .compile();
@@ -182,6 +212,7 @@ describe('PolicyGuard over HTTP', () => {
     'in-service-and-own-data',
     'in-service-and-public',
     'in-service-and-copy',
+    'in-service-and-step-up',
   ])('refuses a route that names two ways to authorise (%s)', async (route) => {
     const server = await start(auditor);
     const response = await server.inject({ method: 'GET', url: `/rfis/rfi-1/${route}` });
@@ -519,5 +550,60 @@ describe('a suspended party taking a copy of something', () => {
     recordSuspendedRead.mockRejectedValueOnce(new Error('audit down'));
 
     expect((await get('/documents/rfi-1/download', true)).statusCode).toBeGreaterThanOrEqual(500);
+  });
+});
+
+describe('a route that needs a step-up', () => {
+  const level = { minAcr: 'pm-password', maxAgeSeconds: 300 } as const;
+
+  it('asks the check on a route of the caller’s own data too', async () => {
+    const require = vi.fn().mockRejectedValue(new StepUpRequiredError(level));
+    const server = await start(auditor, [], undefined, { require });
+
+    const response = await server.inject({ method: 'GET', url: '/mine/sign' });
+
+    expect(response.statusCode).toBe(HTTP.unauthorized);
+    expect(require).toHaveBeenCalledWith(expect.anything(), level);
+  });
+
+  it('asks the check for that level, after the permission decision', async () => {
+    const require = vi.fn().mockResolvedValue({});
+    const server = await start(auditor, [], undefined, { require });
+
+    const response = await server.inject({ method: 'GET', url: '/rfis/rfi-1/sign' });
+
+    expect(response.statusCode).toBe(HTTP.ok);
+    expect(require).toHaveBeenCalledWith(expect.anything(), level);
+  });
+
+  it('answers 401 with the level and age wanted', async () => {
+    const require = vi.fn().mockRejectedValue(new StepUpRequiredError(level));
+    const server = await start(auditor, [], undefined, { require });
+
+    const response = await server.inject({ method: 'GET', url: '/rfis/rfi-1/sign' });
+
+    expect(response.statusCode).toBe(HTTP.unauthorized);
+    expect(response.json()).toMatchObject({
+      code: 'STEP_UP_REQUIRED',
+      params: { acr: 'pm-password', maxAge: 300 },
+    });
+  });
+
+  it('tells a caller who may not see the record nothing about step-up', async () => {
+    const require = vi.fn().mockRejectedValue(new StepUpRequiredError(level));
+    const server = await start(auditor, [], undefined, { require });
+
+    const response = await server.inject({ method: 'GET', url: '/rfis/rfi-other-project/sign' });
+
+    expect(response.statusCode).toBe(HTTP.notFound);
+    expect(require).not.toHaveBeenCalled();
+  });
+
+  it('refuses when nothing can check it', async () => {
+    const server = await start(auditor);
+
+    const response = await server.inject({ method: 'GET', url: '/rfis/rfi-1/sign' });
+
+    expect(response.statusCode).toBe(HTTP.forbidden);
   });
 });

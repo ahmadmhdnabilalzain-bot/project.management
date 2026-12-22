@@ -4,7 +4,7 @@ import { type DynamicModule, Inject, Module, type OnApplicationShutdown } from '
 import { PinoLogger } from 'nestjs-pino';
 import type { AuthConfig } from '../../config/index.js';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
-import { PRINCIPAL_SOURCE } from '../../platform/authz/index.js';
+import { PRINCIPAL_SOURCE, STEP_UP_CHECK } from '../../platform/authz/index.js';
 import { Database } from '../../platform/database/database.js';
 import { AccountController } from './account.controller.js';
 import { BackchannelLogoutController } from './backchannel-logout.controller.js';
@@ -34,6 +34,7 @@ import { DataKeyService } from './services/data-key.service.js';
 import { RateLimiter } from './services/rate-limiter.js';
 import { RemovedUserSessions } from './services/removed-user-sessions.js';
 import { SessionAccessService } from './services/session-access.service.js';
+import { StepUpService } from './services/step-up.service.js';
 import { SessionPrincipalSource } from './services/session-principal-source.js';
 import { SessionProjectService } from './services/session-project.service.js';
 import { SessionRevalidationService } from './services/session-revalidation.service.js';
@@ -57,7 +58,7 @@ export class AuthSessionModule implements OnApplicationShutdown {
       module: AuthSessionModule,
       // `PolicyGuard` lives in `AuthzModule` and asks this module who is calling.
       global: true,
-      exports: [PRINCIPAL_SOURCE],
+      exports: [PRINCIPAL_SOURCE, STEP_UP_CHECK],
       controllers: [AuthController, AccountController, BackchannelLogoutController],
       providers: [
         { provide: AUTH_CONFIG, useValue: auth },
@@ -275,6 +276,12 @@ export class AuthSessionModule implements OnApplicationShutdown {
               removed,
               revalidation,
             ),
+        },
+        {
+          provide: STEP_UP_CHECK,
+          inject: [SessionAccessService, AuthAuditService],
+          useFactory: (access: SessionAccessService, audit: AuthAuditService) =>
+            new StepUpService({ access, audit, ipPepper: auth.ipPepper }),
         },
         {
           provide: PRINCIPAL_SOURCE,

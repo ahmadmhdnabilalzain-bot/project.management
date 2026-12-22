@@ -114,8 +114,11 @@ export class BackchannelLogoutService {
     );
     const indexed = await sessions.hashForProviderSession(issuer, sid);
     const record = indexed === null ? null : await sessions.find(indexed);
-    if (indexed !== null && record !== null) {
-      named.set(indexed, { hash: indexed, record });
+    if (indexed !== null) {
+      // A step-up may have just taken the named session over: its successor is what to end.
+      const found =
+        record === null ? await sessions.successorsOf(indexed) : [{ hash: indexed, record }];
+      for (const entry of found) named.set(entry.hash, entry);
     }
     return [...named.values()];
   }
