@@ -1,10 +1,16 @@
+import { createModuleSwitches } from '@pm/contracts';
 import { workflowClosedV1, type EventEnvelope } from '@pm/contracts';
 import { describe, expect, it } from 'vitest';
 import { signEnvelope, type EnvelopeFields } from '../envelope.js';
 import { EVENT_ERROR_CODES, EventError } from '../errors.js';
 import { EVENT_METRICS, InMemoryEventMetrics } from '../observability/ports.js';
 import { InMemoryEventKeys } from '../testing/in-memory-key-port.js';
-import { createConsumerRegistry, defineConsumer, type ConsumerSpec } from './define-consumer.js';
+import {
+  assertNoWorkForDisabledModules,
+  createConsumerRegistry,
+  defineConsumer,
+  type ConsumerSpec,
+} from './define-consumer.js';
 import { classifyFailure, sanitiseFailure } from './error-sanitiser.js';
 import { runConsumerDelivery, type ConsumerRuntime } from './run-consumer.js';
 
@@ -14,6 +20,7 @@ const CANARY = 'CANARY-PAYLOAD-VALUE';
 
 const spec = (overrides: Partial<ConsumerSpec> = {}): ConsumerSpec => ({
   name: 'document-control.submittal-outcome',
+  module: 'workflow',
   subscribes: ['workflow.closed.v1'],
   ordering: 'none',
   runAs: { systemCapability: 'submittal.apply_workflow_outcome' },
@@ -39,6 +46,24 @@ describe('defineConsumer', () => {
     ['fractional attempts', { maxAttempts: 1.5 }],
   ])('refuses %s', (_label, overrides) => {
     expect(() => defineConsumer(spec(overrides))).toThrow();
+  });
+
+  it('refuses a consumer that names no product module', () => {
+    expect(() => defineConsumer(spec({ module: 'nope' as never }))).toThrow(
+      /no known product module/,
+    );
+  });
+
+  it('refuses to start while a module that owns a consumer is switched off', () => {
+    const consumer = defineConsumer(spec({ module: 'quality' }));
+    const off = createModuleSwitches({ name: 'test', disabledModules: () => ['quality'] });
+    const on = createModuleSwitches({ name: 'test', disabledModules: () => ['attendance'] });
+    expect(() => {
+      assertNoWorkForDisabledModules([consumer], off);
+    }).toThrow(new RegExp(`"quality" cannot be switched off: consumer "${consumer.name}"`));
+    expect(() => {
+      assertNoWorkForDisabledModules([consumer], on);
+    }).not.toThrow();
   });
 
   it('refuses an ordering mode that is not built, even from untyped callers', () => {

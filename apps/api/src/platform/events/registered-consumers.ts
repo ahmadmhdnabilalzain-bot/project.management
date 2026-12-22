@@ -1,3 +1,4 @@
+import type { ModuleSwitches } from '@pm/contracts';
 import { notificationConsumers } from '../../modules/platform/notifications/registration.js';
 import type { ConsumerDefinition } from './consumers/define-consumer.js';
 import type { EventLogger } from './observability/ports.js';
@@ -7,6 +8,9 @@ import type { EventLogger } from './observability/ports.js';
  * cannot disagree about who receives an event. A module adds its consumers here. An event that
  * no consumer subscribes to is marked published with no receiver (ADR-0013 D2).
  */
-export function registeredConsumers(logger: EventLogger): readonly ConsumerDefinition[] {
-  return [...notificationConsumers(logger)];
+export function registeredConsumers(
+  logger: EventLogger,
+  switches: ModuleSwitches,
+): readonly ConsumerDefinition[] {
+  return [...notificationConsumers(logger, switches)];
 }

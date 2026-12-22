@@ -1,10 +1,8 @@
-import { Body, Controller, HttpCode, Inject, Param, Query, Req, Res } from '@nestjs/common';
+import { Body, Controller, HttpCode, Inject, Param, Query, Res } from '@nestjs/common';
 import { PROBLEM_CODES } from '@pm/contracts';
-import type { FastifyReply, FastifyRequest } from 'fastify';
-import {
-  getRequestPrincipal,
-  type RequestPrincipal,
-} from '../../../../platform/authz/request-principal.js';
+import type { FastifyReply } from 'fastify';
+import { CurrentPrincipal } from '../../../../platform/authz/current-principal.decorator.js';
+import type { RequestPrincipal } from '../../../../platform/authz/request-principal.js';
 import { RequireOwnData } from '../../../../platform/authz/require-own-data.decorator.js';
 import { DomainError } from '../../../../platform/errors/domain-error.js';
 import { Route } from '../../../../platform/http/route.decorator.js';
@@ -27,15 +25,6 @@ import {
   unreadCountRoute,
 } from './notification.contract.js';
 
-function principalOf(request: FastifyRequest): RequestPrincipal {
-  const principal = getRequestPrincipal(request);
-  if (principal === undefined) {
-    // The guard answers 401 first; this only protects against a route wired without it.
-    throw new DomainError(PROBLEM_CODES.unauthorized, 401, 'Authentication is required.');
-  }
-  return principal;
-}
-
 const toResponse = (item: FeedItem): NotificationResponse => ({
   ...item,
   reasons: [...item.reasons],
@@ -54,39 +43,41 @@ export class NotificationController {
   @Route(listNotificationsRoute)
   @RequireOwnData('notification:view')
   async list(
-    @Req() request: FastifyRequest,
+    @CurrentPrincipal() principal: RequestPrincipal,
     @Res({ passthrough: true }) reply: FastifyReply,
     @Query(new ZodValidationPipe(listNotificationsQuerySchema)) query: ListNotificationsQuery,
   ): Promise<NotificationListResponse> {
     const { limit, cursor } = query;
     const before = cursor === undefined ? undefined : decodeFeedCursor(cursor);
-    const viewer = await this.feed.viewerFor(principalOf(request));
+    const viewer = await this.feed.viewerFor(principal);
     const page = await this.feed.list(viewer, {
       limit,
       ...(before === undefined ? {} : { before }),
     });
     const nextCursor = page.nextBefore === null ? null : encodeFeedCursor(page.nextBefore);
     if (nextCursor !== null) {
-      const path = request.url.split('?')[0] ?? '';
-      reply.header('link', `<${path}?limit=${String(limit)}&cursor=${nextCursor}>; rel="next"`);
+      reply.header(
+        'link',
+        `<${listNotificationsRoute.path}?limit=${String(limit)}&cursor=${nextCursor}>; rel="next"`,
+      );
     }
     return { data: page.items.map(toResponse), page: { limit, nextCursor } };
   }
 
   @Route(unreadCountRoute)
   @RequireOwnData('notification:view')
-  async unreadCount(@Req() request: FastifyRequest): Promise<UnreadCountResponse> {
-    return this.feed.unreadCount(await this.feed.viewerFor(principalOf(request)));
+  async unreadCount(@CurrentPrincipal() principal: RequestPrincipal): Promise<UnreadCountResponse> {
+    return this.feed.unreadCount(await this.feed.viewerFor(principal));
   }
 
   @Route(markReadRoute)
   @RequireOwnData('notification:view')
   @HttpCode(204)
   async markRead(
-    @Req() request: FastifyRequest,
+    @CurrentPrincipal() principal: RequestPrincipal,
     @Param('notificationId', new ZodValidationPipe(notificationIdSchema)) id: string,
   ): Promise<void> {
-    if (!(await this.feed.markRead(await this.feed.viewerFor(principalOf(request)), id))) {
+    if (!(await this.feed.markRead(await this.feed.viewerFor(principal), id))) {
       throw new DomainError(PROBLEM_CODES.notFound, 404, 'The requested resource was not found.');
     }
   }
@@ -95,9 +86,9 @@ export class NotificationController {
   @RequireOwnData('notification:view')
   @HttpCode(204)
   async markAllRead(
-    @Req() request: FastifyRequest,
+    @CurrentPrincipal() principal: RequestPrincipal,
     @Body(new ZodValidationPipe(readAllRequestSchema)) body: ReadAllRequest,
   ): Promise<void> {
-    await this.feed.markAllRead(await this.feed.viewerFor(principalOf(request)), body.upToSeq);
+    await this.feed.markAllRead(await this.feed.viewerFor(principal), body.upToSeq);
   }
 }

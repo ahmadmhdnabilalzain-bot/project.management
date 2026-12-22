@@ -1,3 +1,4 @@
+import type { ModuleSwitches } from '@pm/contracts';
 import type { EventLogger } from '../../../../platform/events/observability/ports.js';
 import type { NotificationType, NotificationTypeRegistry } from '../domain/notification-type.js';
 import type { StoredNotification } from '../persistence/feed.repository.js';
@@ -17,9 +18,13 @@ export interface FeedItem {
   readonly readAt: Date | null;
 }
 
+/** ADR-0015 D1: a `describe` port is asked about at most this many records at once. */
+const DESCRIBE_BATCH = 100;
+
 export interface PresentDependencies {
   readonly types: NotificationTypeRegistry;
   readonly describers: RecordDescribers;
+  readonly switches: Pick<ModuleSwitches, 'isRecordTypeEnabled'>;
   readonly logger: EventLogger;
 }
 
@@ -64,13 +69,25 @@ async function visibleRecords(
   for (const recordType of new Set(rows.map((row) => row.recordType))) {
     const ofType = rows.filter((row) => row.recordType === recordType);
     const ids = [...new Set(ofType.map((row) => row.recordId))];
-    const answers = await describeRecords(deps, viewer, recordType, ids);
-    for (const id of ids) {
-      const answer = answers.get(id);
-      if (answer) found.set(`${recordType}:${id}`, answer);
+    if (!deps.switches.isRecordTypeEnabled(recordType)) {
+      continue;
+    }
+    for (let from = 0; from < ids.length; from += DESCRIBE_BATCH) {
+      const batch = ids.slice(from, from + DESCRIBE_BATCH);
+      const answers = await describeRecords(deps, viewer, recordType, batch);
+      for (const id of batch) {
+        const answer = answers.get(id);
+        if (answer) found.set(`${recordType}:${id}`, answer);
+      }
     }
   }
   return found;
+}
+
+/** By name, so that a field a port adds to its answer, such as an amount, never leaves (L-062). */
+function presentationOf(answer: RecordPresentation): RecordPresentation {
+  const { typeLabel, reference, projectName, title, status, dueDate, deepLink } = answer;
+  return { typeLabel, reference, projectName, title, status, dueDate, deepLink };
 }
 
 function titleOf(type: NotificationType, locale: 'en' | 'ar', params: unknown): string {
@@ -101,7 +118,7 @@ export async function present(
         class: row.class,
         urgency: row.urgency,
         title: titleOf(type, viewer.locale, row.params),
-        record: { ...record, type: row.recordType, id: row.recordId },
+        record: { ...presentationOf(record), type: row.recordType, id: row.recordId },
         reasons: row.reasons,
         createdAt: row.createdAt,
         readAt: row.readAt,

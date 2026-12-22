@@ -11,6 +11,7 @@ const handlerDelayMs = Number(process.argv[3] ?? 0);
 
 const recorder = defineConsumer({
   name: 'test.recorder',
+  module: 'workflow',
   subscribes: ['workflow.closed.v1'],
   ordering: 'none',
   runAs: { systemCapability: 'test.record' },

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { sql, type SQLWrapper } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
@@ -22,6 +23,8 @@ import { type PostgresFixture, startPostgres } from './support/infrastructure.js
  * The read side (ADR-0015 D5, read time): what the reader may no longer open is neither listed
  * nor counted, whatever was true when the row was written.
  */
+import { feedRows } from '../src/modules/platform/notifications/persistence/feed.repository.js';
+import { switchesWithOff } from './support/module-switches.js';
 const TENANT = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const ORG = 'a1111111-1111-4111-8111-111111111111';
 const USER = 'a3333333-3333-4333-8333-333333333333';
@@ -82,6 +85,7 @@ const feed = () =>
       ['submittal', port('submittal')],
       ['rfi', port('rfi')],
     ]),
+    switches: switchesWithOff(),
     logger,
   });
 
@@ -276,5 +280,26 @@ describe('marking as read', () => {
     await feed().markAllRead(viewer, seen.seq);
     expect(await feed().unreadCount(viewer)).toEqual({ count: 1, capped: false });
     expect(await feed().unreadCount(colleague)).toEqual({ count: 0, capped: false });
+  });
+});
+
+describe('the query plans', () => {
+  it.each([
+    ['the list', 'notification_feed_idx', false],
+    ['the unread batch', 'notification_unread_idx', true],
+  ])('%s reads in index order, without a sort', async (_name, index, unreadOnly) => {
+    await seedMany(2000);
+    await postgres.adminPool.query('analyze notification');
+    const scope = { tenantId: TENANT, partyOrgId: ORG, principalKeys: [`user:${USER}`] };
+    const plan = await database.withScope(scope, async (tx) => {
+      for (const off of ['enable_seqscan', 'enable_bitmapscan', 'enable_sort']) {
+        await tx.execute(sql.raw(`set local ${off} = off`));
+      }
+      const query = feedRows(tx, USER, { limit: 100, unreadOnly }) as unknown as SQLWrapper;
+      const { rows } = await tx.execute(sql`explain (costs off) ${query}`);
+      return rows.map((line) => line['QUERY PLAN']).join('\n');
+    });
+    expect(plan).toContain(index);
+    expect(plan).not.toContain('Sort');
   });
 });

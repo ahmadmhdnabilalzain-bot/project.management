@@ -5,16 +5,46 @@
 import type { Type } from '@nestjs/common';
 import { RouteParamtypes } from '@nestjs/common/enums/route-paramtypes.enum.js';
 import { z, type ZodType } from 'zod';
+import { CurrentPrincipal } from '../../src/platform/authz/current-principal.decorator.js';
 import { OWN_DATA_KEY } from '../../src/platform/authz/require-own-data.decorator.js';
 
-const NAMES_SOMEONE = /user|member|organi[sz]ation|orgid|recipient/i;
+const NAMES_SOMEONE =
+  /user|member|person|people|employee|staff|worker|owner|actor|principal|organi[sz]ation|orgid|recipient/i;
 const INPUT_KINDS = new Set<number>([
   RouteParamtypes.BODY,
   RouteParamtypes.QUERY,
   RouteParamtypes.PARAM,
 ]);
 
+/** Arguments that hand a route the request itself, where anything can be named. */
+const OPAQUE_KINDS: ReadonlyMap<number, string> = new Map([
+  [RouteParamtypes.REQUEST, 'reads the raw request'],
+  [RouteParamtypes.HEADERS, 'reads the headers'],
+  [RouteParamtypes.RAW_BODY, 'reads the raw body'],
+  [RouteParamtypes.SESSION, 'reads the session'],
+  [RouteParamtypes.HOST, 'reads the host'],
+  [RouteParamtypes.FILE, 'takes a file'],
+  [RouteParamtypes.FILES, 'takes files'],
+]);
+
+/** A custom decorator may read anything, so only the one that gives the principal passes. */
+function customDecoratorProblem({ factory }: Argument): string | undefined {
+  const probe = Reflect.getMetadata('__routeArguments__', PrincipalProbe, 'probe') as Record<
+    string,
+    Argument
+  >;
+  const allowed = Object.values(probe)[0]?.factory;
+  return factory === allowed ? undefined : 'reads the request through an unknown decorator';
+}
+
+class PrincipalProbe {
+  probe(@CurrentPrincipal() _principal: unknown): void {
+    return;
+  }
+}
+
 interface Argument {
+  readonly factory?: unknown;
   readonly data?: unknown;
   readonly pipes: readonly object[];
 }
@@ -58,7 +88,15 @@ function violationsOf(controller: Type<unknown>, method: string, handler: object
     Argument
   >;
   for (const [key, argument] of Object.entries(args)) {
-    if (!INPUT_KINDS.has(Number(key.split(':')[0]))) continue;
+    if (key.includes('__customRouteArgs__')) {
+      const problem = customDecoratorProblem(argument);
+      if (problem !== undefined) found.add(problem);
+      continue;
+    }
+    const kind = Number(key.split(':')[0]);
+    const opaque = OPAQUE_KINDS.get(kind);
+    if (opaque !== undefined) found.add(opaque);
+    if (!INPUT_KINDS.has(kind)) continue;
     const names = namesOf(argument);
     if (names === undefined) found.add('input without a schema');
     names?.filter((name) => NAMES_SOMEONE.test(name)).forEach((name) => found.add(`takes ${name}`));

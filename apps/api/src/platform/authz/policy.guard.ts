@@ -6,7 +6,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { PROBLEM_CODES } from '@pm/contracts';
+import { type ModuleSwitches, PROBLEM_CODES } from '@pm/contracts';
 import {
   decide,
   type DecideOptions,
@@ -16,6 +16,8 @@ import {
 } from '@pm/policy';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { DomainError } from '../errors/domain-error.js';
+import { ModuleDisabledError } from '../modules/module-disabled.error.js';
+import { MODULE_SWITCHES } from '../modules/module-switches.token.js';
 import { ACTIVE_MEMBERSHIP, type ActiveMembership } from './active-membership.js';
 import { IS_PUBLIC_KEY } from './public.decorator.js';
 import {
@@ -60,6 +62,7 @@ export class PolicyGuard implements CanActivate {
   constructor(
     @Inject(Reflector) private readonly reflector: Reflector,
     @InjectPinoLogger(PolicyGuard.name) private readonly logger: PinoLogger,
+    @Inject(MODULE_SWITCHES) private readonly switches: ModuleSwitches,
     @Optional() @Inject(AUTHZ_OPTIONS) private readonly options: DecideOptions = {},
     @Optional() @Inject(ACTIVE_MEMBERSHIP) private readonly membership?: ActiveMembership,
   ) {}
@@ -98,6 +101,7 @@ export class PolicyGuard implements CanActivate {
       );
       throw forbidden();
     }
+    this.assertModuleOn(principal, requirement.permission);
     const resource = await requirement.resolve(request);
     if (resource === undefined) {
       this.logger.info(
@@ -142,6 +146,7 @@ export class PolicyGuard implements CanActivate {
     principal: RequestPrincipal,
     permission: OwnDataPermission,
   ): Promise<boolean> {
+    this.assertModuleOn(principal, permission);
     if (this.membership === undefined) {
       this.logger.error({ permission }, 'No membership check is wired for own-data routes');
       throw forbidden();
@@ -154,6 +159,18 @@ export class PolicyGuard implements CanActivate {
     }
     request.actor = toActor(principal);
     return true;
+  }
+
+  /** A core route can still ask for a permission of a module that is off. */
+  private assertModuleOn(principal: RequestPrincipal, permission: string): void {
+    if (this.switches.isResourceEnabled(permission.split(':')[0] ?? '')) {
+      return;
+    }
+    this.logger.info(
+      { principalId: principal.userId, permission, effect: 'deny', reason: 'MODULE_DISABLED' },
+      'Authorization decision',
+    );
+    throw new ModuleDisabledError();
   }
 
   private logDecision(

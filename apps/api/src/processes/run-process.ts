@@ -1,4 +1,5 @@
 /** The body of every background entrypoint: check, start, then wait for SIGTERM. */
+import type { ModuleSwitches } from '@pm/contracts';
 import type { ProcessConfig } from '../config/process-config.js';
 import type { ConsumerDefinition } from '../platform/events/consumers/define-consumer.js';
 import type { EventLogger } from '../platform/events/observability/ports.js';
@@ -18,7 +19,10 @@ import { startRelayProcess } from './relay-process.js';
 import { startWorkerProcess } from './worker-process.js';
 
 /** The consumers log through the process's logger, which exists once the configuration is read. */
-export type BuildConsumers = (logger: EventLogger) => readonly ConsumerDefinition[];
+export type BuildConsumers = (
+  logger: EventLogger,
+  switches: ModuleSwitches,
+) => readonly ConsumerDefinition[];
 
 const WITH_RELAY_FLAG = '--with-relay';
 
@@ -56,7 +60,7 @@ export function runRelay(build: BuildConsumers): void {
   run('relay', async () => {
     const config = loadRelayConfigFromProcess();
     assertTelemetryRegistered(config);
-    const consumers = build(createProcessLogger(config, 'relay'));
+    const consumers = build(createProcessLogger(config, 'relay'), config.moduleSwitches);
     return [config, withTelemetryFlush(await startRelayProcess(config, consumers))];
   });
 }
@@ -66,7 +70,7 @@ export function runWorker(build: BuildConsumers, args: readonly string[]): void 
   run('worker', async () => {
     const config = loadWorkerConfigFromProcess({ withRelay: args.includes(WITH_RELAY_FLAG) });
     assertTelemetryRegistered(config);
-    const consumers = build(createProcessLogger(config, 'worker'));
+    const consumers = build(createProcessLogger(config, 'worker'), config.moduleSwitches);
     if (config.relay === null) {
       return [config, withTelemetryFlush(await startWorkerProcess(config, consumers))];
     }

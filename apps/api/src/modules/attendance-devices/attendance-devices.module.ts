@@ -1,14 +1,10 @@
+import { PRE_AUTH_REQUESTS_PER_ADDRESS_PER_MINUTE } from './ingest-limits.js';
 import { Module, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { Inject } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { type AppConfig, APP_CONFIG } from '../../config/index.js';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
-import {
-  AesGcmSecretSealer,
-  SECRET_SEALER,
-  type SecretSealer,
-  UnconfiguredSecretSealer,
-} from '../../platform/crypto/secret-sealer.js';
+import { SECRET_SEALER, type SecretSealer } from '../../platform/crypto/secret-sealer.js';
 import { Database } from '../../platform/database/database.js';
 import { type Clock, systemClock } from '../../platform/events/clock.js';
 import { AttendanceDeviceController } from './attendance-device.controller.js';
@@ -20,6 +16,7 @@ import { setDeviceLoader } from './attendance-device.resource.js';
 import { AttendanceDeviceService } from './attendance-device.service.js';
 import { AttendanceIngestController } from './attendance-ingest.controller.js';
 import { AttendanceIngestService } from './attendance-ingest.service.js';
+import { attendanceSecretSealer } from './attendance-secret-sealer.js';
 import { FixedWindowRateLimiter } from './replay-guards.js';
 
 const CLOCK = Symbol('ATTENDANCE_CLOCK');
@@ -29,7 +26,6 @@ const AUDIT_EVENTS_PER_DEVICE_PER_MINUTE = 10;
 const SUPPRESSED_AUDIT_REPORT_MS = 30_000;
 /** Unauthenticated requests allowed per (address, claimed device) and per address a minute, before any database work. */
 const PRE_AUTH_REQUESTS_PER_MINUTE = 600;
-const PRE_AUTH_REQUESTS_PER_ADDRESS_PER_MINUTE = 1_200;
 
 /**
  * Device attendance, slice 1 (ADR-0010, L-053): the device registry with two-person activation,
@@ -41,22 +37,7 @@ const PRE_AUTH_REQUESTS_PER_ADDRESS_PER_MINUTE = 1_200;
   controllers: [AttendanceDeviceController, AttendanceIngestController],
   providers: [
     { provide: CLOCK, useValue: systemClock },
-    {
-      provide: SECRET_SEALER,
-      inject: [APP_CONFIG],
-      useFactory: (config: AppConfig): SecretSealer =>
-        config.attendance.sealingKey === null
-          ? new UnconfiguredSecretSealer()
-          : new AesGcmSecretSealer(
-              new Map([
-                [
-                  config.attendance.sealingKey.id,
-                  Buffer.from(config.attendance.sealingKey.material, 'base64'),
-                ],
-              ]),
-              config.attendance.sealingKey.id,
-            ),
-    },
+    attendanceSecretSealer,
     {
       provide: AttendanceDeviceRepository,
       useFactory: () => new DrizzleAttendanceDeviceRepository(),

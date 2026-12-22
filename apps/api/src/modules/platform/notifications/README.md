@@ -35,13 +35,15 @@ registered by the owning module; no port means nobody). Build the ports with
 An event for a type it does not know is counted (`no_describer`) and logged by type only. Two types for one person make one row, of
 the stronger class. If `describe` fails, the delivery fails and is retried.
 
-The worker registers `notificationPlanner({ types, describers, metrics })` once a module supplies a
-describer. A `describe` port opens its own transaction, so the pool must hold at least twice the
-planner's concurrency.
+The worker runs the planner from `registration.ts`, which also gives the feed its types and ports.
+A `describe` port opens its own transaction while a delivery holds one, so the worker refuses to
+start with a pool that the planner's deliveries could fill (`assertPoolFits`).
+
+A record type of a switched-off module is neither planned (`module_off`) nor listed or counted.
 
 ## How the feed reads
 
-Every answer asks `describe` again, once per record type and page. A record the reader may no
+Every answer asks `describe` again, per record type, at most 100 records a call. A record the reader may no
 longer open, or a port that fails, leaves the entry out of the list and of the count. A page can
 therefore be short. The count stops at 99 (`capped`) and reads at most 500 unread rows; past
 that it is a lower bound.
@@ -57,7 +59,7 @@ both, the database returns nothing.
 
 | Symptom | Cause and fix |
 | --- | --- |
-| No notification arrives | Read `notification_suppressed_total` by `reason`: `no_describer`, `authz_denied`, `muted` or `inactive_recipient`. With no count, the step has no open work item. |
+| No notification arrives | Read `notification_suppressed_total` by `reason`: `no_describer`, `module_off`, `authz_denied`, `muted` or `inactive_recipient`. With no count, the step has no open work item. |
 | Start-up fails with `Notification type "..."` | The message names the rule that the declaration breaks. |
 | A recipient sees an empty feed | The scope lacks `partyOrgId` or the `user:` key, or the person now acts for another organisation than the row was made for. |
 | Permission denied on update | Only `read_at` may change. |

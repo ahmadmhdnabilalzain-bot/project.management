@@ -8,6 +8,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createStub } from '../../../test/support/create-stub.js';
 import { ProblemDetailsFilter } from '../http/problem-details.filter.js';
 import { ACTIVE_MEMBERSHIP, type ActiveMembership } from './active-membership.js';
+import { switchesWithOff } from '../../../test/support/module-switches.js';
+import { MODULE_SWITCHES } from '../modules/module-switches.token.js';
 import { PolicyGuard } from './policy.guard.js';
 import { RequireOwnData } from './require-own-data.decorator.js';
 import type { PrincipalRequest } from './request-principal.js';
@@ -38,10 +40,18 @@ afterEach(async () => {
   Object.values(logs).forEach((fn) => fn.mockClear());
 });
 
-async function call(principal: Principal | undefined, membership?: ActiveMembership) {
+async function call(
+  principal: Principal | undefined,
+  membership?: ActiveMembership,
+  switches = switchesWithOff(),
+) {
   @Module({
     controllers: [MineController],
-    providers: [PolicyGuard, { provide: ACTIVE_MEMBERSHIP, useValue: membership }],
+    providers: [
+      PolicyGuard,
+      { provide: ACTIVE_MEMBERSHIP, useValue: membership },
+      { provide: MODULE_SWITCHES, useValue: switches },
+    ],
   })
   class TestModule {}
   const moduleRef = await Test.createTestingModule({ imports: [TestModule] })
@@ -96,6 +106,16 @@ describe('@RequireOwnData over HTTP', () => {
       },
       'Authorization decision',
     );
+  });
+
+  it('answers MODULE_DISABLED when the module of the permission is off', async () => {
+    const off = {
+      ...switchesWithOff(),
+      isResourceEnabled: (name: string) => name !== 'notification',
+    };
+    const response = await call(member, active, off);
+    expect(response.statusCode).toBe(404);
+    expect(response.json()).toMatchObject({ code: 'MODULE_DISABLED' });
   });
 
   it('refuses when membership cannot be checked', async () => {

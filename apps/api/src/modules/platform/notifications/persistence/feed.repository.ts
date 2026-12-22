@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull, lt, lte, sql } from 'drizzle-orm';
+import { and, eq, isNull, lt, lte, sql } from 'drizzle-orm';
 import type { TenantTransaction } from '../../../../platform/database/tenant-transaction.js';
 import { users } from '../../../../platform/database/schema/users.js';
 import type { NotificationLocale } from '../domain/notification-class.js';
@@ -16,18 +16,21 @@ export function feedRows(
   recipientUserId: string,
   page: { readonly limit: number; readonly before?: number; readonly unreadOnly?: boolean },
 ): Promise<StoredNotification[]> {
-  return tx
-    .select()
-    .from(notifications)
-    .where(
-      and(
-        eq(notifications.recipientUserId, recipientUserId),
-        page.before === undefined ? undefined : lt(notifications.seq, page.before),
-        page.unreadOnly ? isNull(notifications.readAt) : undefined,
-      ),
-    )
-    .orderBy(desc(notifications.seq))
-    .limit(page.limit);
+  return (
+    tx
+      .select()
+      .from(notifications)
+      .where(
+        and(
+          eq(notifications.recipientUserId, recipientUserId),
+          page.before === undefined ? undefined : lt(notifications.seq, page.before),
+          page.unreadOnly ? isNull(notifications.readAt) : undefined,
+        ),
+      )
+      // `nulls last` is how the feed indexes are built: a bare DESC would sort every row instead.
+      .orderBy(sql`${notifications.seq} desc nulls last`)
+      .limit(page.limit)
+  );
 }
 
 export async function findRow(

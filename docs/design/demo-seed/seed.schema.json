@@ -11,6 +11,7 @@
     "milestones",
     "companies",
     "personas",
+    "demo_stories",
     "documents",
     "submittals",
     "rfis",
@@ -238,6 +239,43 @@
       },
       "minItems": 1
     },
+    "demo_stories": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "$ref": "#/$defs/text"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "persona": {
+                  "$ref": "#/$defs/id"
+                },
+                "permission": {
+                  "type": "string"
+                },
+                "does": {
+                  "$ref": "#/$defs/text"
+                }
+              },
+              "required": ["persona", "permission", "does"],
+              "additionalProperties": false
+            },
+            "minItems": 1
+          }
+        },
+        "required": ["id", "title", "steps"],
+        "additionalProperties": false
+      },
+      "minItems": 1
+    },
     "personas": {
       "type": "array",
       "items": {
@@ -257,6 +295,13 @@
           },
           "email": {
             "$ref": "#/$defs/email"
+          },
+          "extra_roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
           }
         },
         "required": ["id", "company", "role", "name", "email"],
@@ -907,6 +952,7 @@
                 "$ref": "#/$defs/person_name"
               },
               "persona": {
+                "description": "The login that sits in this position, or null: a named person with no login (L-061). The roster slice (M11-4a) links a position to its person record.",
                 "$ref": "#/$defs/id_or_null"
               },
               "reports_to": {
@@ -3625,7 +3671,7 @@
                       "turnstile_replay",
                       "skewed_kiosk",
                       "headcounts_only",
-                      "foreman_own_company",
+                      "one_subcontractor",
                       "daily_report_prefill",
                       "revoke_device"
                     ]
@@ -3749,7 +3795,6 @@
         "developer",
         "pmc",
         "cost_consultant",
-        "escrow_bank",
         "lead_consultant",
         "mep_consultant",
         "design_subconsultant",
@@ -3786,8 +3831,6 @@
         "inspector",
         "lead_consultant_design_manager",
         "consultant_document_controller",
-        "subcontractor_pm",
-        "subcontractor_foreman",
         "cost_consultant_lead",
         "cost_consultant_qs",
         "design_engineer"

@@ -6,6 +6,8 @@ import { getLoggerToken, type PinoLogger } from 'nestjs-pino';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createStub } from '../../../../../test/support/create-stub.js';
 import { ACTIVE_MEMBERSHIP } from '../../../../platform/authz/active-membership.js';
+import { switchesWithOff } from '../../../../../test/support/module-switches.js';
+import { MODULE_SWITCHES } from '../../../../platform/modules/module-switches.token.js';
 import { PolicyGuard } from '../../../../platform/authz/policy.guard.js';
 import type { PrincipalRequest } from '../../../../platform/authz/request-principal.js';
 import { ProblemDetailsFilter } from '../../../../platform/http/problem-details.filter.js';
@@ -66,6 +68,7 @@ async function server() {
     providers: [
       PolicyGuard,
       { provide: NotificationFeed, useValue: feed },
+      { provide: MODULE_SWITCHES, useValue: switchesWithOff() },
       { provide: ACTIVE_MEMBERSHIP, useValue: { isActive: () => Promise.resolve(true) } },
     ],
   })
