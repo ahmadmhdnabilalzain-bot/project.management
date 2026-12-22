@@ -19,6 +19,12 @@ allowBuilds:
 ignoredOptionalDependencies:
   - '@napi-rs/canvas'
 
+# The canvas is a dev dependency of the API's tests only, under another name; it is not hoisted,
+# so nothing else finds it.
+hoistPattern:
+  - '*'
+  - '!@napi-rs/canvas'
+
 # Transitive security fixes where no parent release exists yet. Scoped
 # `parent>child` so each override is dropped (and is easy to find) when the
 # parent ships its own fix. Remove an entry once `pnpm audit` is clean without it.
@@ -33,6 +39,9 @@ overrides:
   # configs through @esbuild-kit, which pins esbuild 0.18: GHSA-67mh-4wv8-2f99
   # (fixed in 0.25.0). Use the 0.25.12 drizzle-kit already depends on. Dev only.
   '@esbuild-kit/core-utils>esbuild': 0.25.12
+  # The API's pixel tests install a canvas (below). jsdom would use it too, and the web tests'
+  # accessibility checks would then see differently from one install to another.
+  'jsdom>@napi-rs/canvas': '-'
 
 permissions:
   '@tanstack/react-router':
