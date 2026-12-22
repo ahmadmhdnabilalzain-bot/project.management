@@ -16,6 +16,20 @@ import {
   revokeDeviceRoute,
   suspendDeviceRoute,
 } from './modules/attendance-devices/attendance-device.contract.js';
+import {
+  createDefinitionRoute,
+  getDefinitionRoute,
+  getDraftRoute,
+  lintDraftRoute,
+  listDefinitionsRoute,
+  publishDraftRoute,
+  saveDraftRoute,
+} from './modules/forms/form-definition.contract.js';
+import {
+  getVersionRoute,
+  retireVersionRoute,
+  revokeVersionRoute,
+} from './modules/forms/form-version.contract.js';
 
 import {
   listNotificationsRoute,
@@ -47,4 +61,14 @@ export const API_ROUTES: readonly RouteContract[] = [
   unreadCountRoute,
   markReadRoute,
   markAllReadRoute,
+  listDefinitionsRoute,
+  createDefinitionRoute,
+  getDefinitionRoute,
+  getDraftRoute,
+  saveDraftRoute,
+  lintDraftRoute,
+  publishDraftRoute,
+  getVersionRoute,
+  retireVersionRoute,
+  revokeVersionRoute,
 ];
