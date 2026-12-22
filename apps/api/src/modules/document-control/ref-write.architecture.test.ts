@@ -7,15 +7,7 @@ import { findRefWrites } from '../../../test/support/ref-write.rule.js';
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url));
 
 /** The only files that may write a `ref`. A slice that stores a number adds its file here. */
-const ALLOWED = new Set([
-  'document-control.numbering.ts',
-  // Declares the column; it writes nothing.
-  'register/drawings.schema.ts',
-  // Stores the number NumberingService allocated, and copies it into the response.
-  'register/drawing.service.ts',
-  // Describes the response field.
-  'register/drawing.contract.ts',
-]);
+const ALLOWED = new Set(['document-control.numbering.ts']);
 
 function sourceFiles(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {

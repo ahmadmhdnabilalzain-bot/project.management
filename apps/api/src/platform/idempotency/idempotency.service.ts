@@ -41,11 +41,6 @@ export interface IdempotentRequest {
    * bound); without it the transaction is a plain `withTenant` one.
    */
   readonly projectId?: string;
-  /**
-   * The acting organisation of the authenticated principal, when the work writes records with
-   * grants (class GRT). Only together with `projectId`; never a value from the request.
-   */
-  readonly partyOrgId?: string;
   readonly key: string;
   /** From `fingerprintRequest`. */
   readonly fingerprint: string;
@@ -110,11 +105,7 @@ export class IdempotencyService {
       return request.projectId === undefined
         ? await this.database.withTenant(request.tenantId, inTransaction)
         : await this.database.withScope(
-            {
-              tenantId: request.tenantId,
-              projectId: request.projectId,
-              ...(request.partyOrgId === undefined ? {} : { partyOrgId: request.partyOrgId }),
-            },
+            { tenantId: request.tenantId, projectId: request.projectId },
             inTransaction,
           );
     } catch (error) {

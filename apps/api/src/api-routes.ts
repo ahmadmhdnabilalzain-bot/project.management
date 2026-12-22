@@ -1,4 +1,9 @@
-import { ALL_ROUTES, type RouteContract } from '@pm/contracts';
+import {
+  ALL_ROUTES,
+  recordProgressEntryRoute,
+  type RouteContract,
+  verifyProgressEntryRoute,
+} from '@pm/contracts';
 import {
   completeAttachmentRoute,
   createAttachmentRoute,
@@ -17,16 +22,6 @@ import {
 } from './modules/attendance-devices/attendance-device.contract.js';
 
 import {
-  createDrawingRoute,
-  createRevisionRoute,
-  getDrawingRoute,
-  listDrawingsRoute,
-  publishRevisionRoute,
-  shareRevisionRoute,
-  withdrawRevisionRoute,
-  withdrawToWipRoute,
-} from './modules/document-control/register/drawing.contract.js';
-import {
   listNotificationsRoute,
   markAllReadRoute,
   markReadRoute,
@@ -39,14 +34,6 @@ import {
  */
 export const API_ROUTES: readonly RouteContract[] = [
   ...ALL_ROUTES,
-  createDrawingRoute,
-  listDrawingsRoute,
-  getDrawingRoute,
-  createRevisionRoute,
-  shareRevisionRoute,
-  withdrawToWipRoute,
-  publishRevisionRoute,
-  withdrawRevisionRoute,
   createAttachmentRoute,
   completeAttachmentRoute,
   getAttachmentRoute,
@@ -63,4 +50,6 @@ export const API_ROUTES: readonly RouteContract[] = [
   unreadCountRoute,
   markReadRoute,
   markAllReadRoute,
+  recordProgressEntryRoute,
+  verifyProgressEntryRoute,
 ];

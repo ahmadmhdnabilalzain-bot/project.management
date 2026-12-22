@@ -25,11 +25,12 @@ const WITH_SCOPE_CALLERS = [
   // storage key). No party binding: the parent record's permissions decide who reaches a file.
   'modules/attachments/attachment.repository.ts',
   'modules/authority-approvals/refresh-requirements.job.ts',
-  // Drawings: tenant and project of the route and the organisation of the principal.
-  'modules/document-control/register/drawing.service.ts',
   // One person's feed: binds the principal's organisation and own user key (see below).
   'modules/platform/notifications/feed/notification-feed.ts',
   'modules/platform/workflow/timer-sweeper.ts',
+  // Progress: tenant and project of the route, no party binding (its tables are project scoped).
+  // Reads the caller's participation and the leaf's attributes for the route guard.
+  'modules/progress/progress.scope-loader.ts',
   // An event consumer: tenant and project of the verified envelope. No user, so no party binding.
   'platform/events/consumers/run-consumer.ts',
   // The key row commits with the business row of a project table, under the tenant and project of
@@ -43,12 +44,6 @@ const WITH_SCOPE_CALLERS = [
 const PARTY_BINDING_FILES = [
   'modules/auth-session/domain/participation.ts', // the factory
   'platform/database/scope-transaction.ts',
-  // Gives the idempotency service the principal's organisation, never one from the request.
-  'modules/document-control/register/drawing.controller.ts',
-  // Binds the organisation of the principal, never one from the request.
-  'modules/document-control/register/drawing.service.ts',
-  // Passes on the principal's organisation its caller gave it.
-  'platform/idempotency/idempotency.service.ts',
   // Binds the organisation of the principal the factory built, never one from the request.
   'modules/attendance-devices/attendance-device.service.ts',
   // Binds the organisation and user of the authenticated principal, nothing from the request.

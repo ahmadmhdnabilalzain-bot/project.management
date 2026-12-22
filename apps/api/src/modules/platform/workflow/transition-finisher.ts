@@ -15,6 +15,8 @@ export interface FinishInput {
   readonly transition: Transition;
   readonly actor: EventActor;
   readonly action: string;
+  /** How long after its due moment the timer behind this transition fired. */
+  readonly lateBySeconds?: number | undefined;
 }
 
 /**
@@ -31,7 +33,13 @@ export class TransitionFinisher {
 
   async finish(tx: TenantTransaction, input: FinishInput): Promise<void> {
     const { state, effects } = input.transition;
-    await this.effects.apply(tx, { key: input.key, after: state, effects, actor: input.actor });
+    await this.effects.apply(tx, {
+      key: input.key,
+      after: state,
+      effects,
+      actor: input.actor,
+      lateBySeconds: input.lateBySeconds,
+    });
     if (effects.some((effect) => effect.type === 'closed') && state.closeOutcome !== null) {
       const result = await input.module.onClosed(tx, {
         record: { type: state.recordType, id: state.recordId },
@@ -54,7 +62,10 @@ export class TransitionFinisher {
       recordType: 'workflow_instance',
       recordId: state.id,
       before: input.before === null ? undefined : summary(input.before),
-      after: summary(state),
+      after:
+        input.lateBySeconds === undefined
+          ? summary(state)
+          : { ...summary(state), lateBySeconds: input.lateBySeconds },
     });
   }
 }

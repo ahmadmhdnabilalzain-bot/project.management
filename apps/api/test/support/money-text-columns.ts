@@ -14,6 +14,11 @@ export type TextColumnDeclaration =
 
 /** Keyed `table.column`. */
 export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclaration>> = {
+  'progress_entry.correction_reason': {
+    guardedBy: 'recordProgressEntrySchema.correctionReason',
+  },
+  'progress_verification.comment': { guardedBy: 'verifyProgressEntrySchema.comment' },
+  'progress_verification.status': { notFreeText: 'A closed list (CHECK constraint).' },
   'attachments.declared_content_type': { notFreeText: 'one of the configured allowed types' },
   'attachments.original_filename': { guardedBy: 'createUploadSchema.filename (moneyFreeText)' },
   'attachments.record_type': { notFreeText: 'a registered record type key' },
@@ -36,22 +41,6 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'workflow_timer_attempt.last_error_code': {
     notFreeText: 'One of a closed list, written by the engine.',
   },
-  'drawings.discipline_code': { guardedBy: 'createDrawingRequestSchema.disciplineCode' },
-  'drawings.drawing_type': { notFreeText: 'A closed list (CHECK constraint).' },
-  'drawings.phase': { guardedBy: 'createDrawingRequestSchema.phase' },
-  'drawings.ref': {
-    notFreeText: 'Issued by NumberingService; the database refuses any other value.',
-  },
-  'drawings.revision_phase': { notFreeText: 'A closed list (CHECK constraint).' },
-  'drawings.status': { notFreeText: 'A closed list (CHECK constraint).' },
-  'drawings.title_ar': { guardedBy: 'createDrawingRequestSchema.titleAr' },
-  'drawings.title_en': { guardedBy: 'createDrawingRequestSchema.titleEn' },
-  'drawing_revisions.archive_reason': { notFreeText: 'A closed list (CHECK constraint).' },
-  'drawing_revisions.code': { notFreeText: 'Generated from the revision sequence.' },
-  'drawing_revisions.container': { notFreeText: 'A closed list (CHECK constraint).' },
-  'drawing_revisions.file_sha256': { notFreeText: 'Copied from the stored attachment.' },
-  'drawing_revisions.reason_for_issue': { guardedBy: 'createRevisionRequestSchema.reasonForIssue' },
-  'drawing_revisions.status_code': { guardedBy: 'createRevisionRequestSchema.statusCode' },
 };
 
 /**
