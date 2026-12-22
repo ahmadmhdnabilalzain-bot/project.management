@@ -2,6 +2,7 @@ import { Writable } from 'node:stream';
 import { pino } from 'pino';
 import { describe, expect, it } from 'vitest';
 import { ConfigValidationError } from '../../../config/load-config.js';
+import { CRYPTO_ERROR_REASONS, CryptoError } from '../../crypto/crypto.errors.js';
 import { logFailure } from './log-failure.js';
 
 const FAKE_CONNECTION_STRING = 'postgres://app_user:hunter2pass@db.internal.example:5432/pm';
@@ -55,5 +56,19 @@ describe('logFailure', () => {
 
     expect(lines.join('')).not.toContain('hunter2pass');
     expect(lines.join('')).toContain('UnknownError');
+  });
+
+  it('gives the reason of a crypto refusal and nothing else of it', () => {
+    const { logger, lines } = captureLogger();
+    const error = new CryptoError(CRYPTO_ERROR_REASONS.recoveryNotNeeded, 'key material here', {
+      cause: new Error(FAKE_CONNECTION_STRING),
+    });
+
+    logFailure(logger, error, 'keys-escrow-recover could not finish');
+
+    const output = lines.join('');
+    expect(output).toContain('"errorReason":"RECOVERY_NOT_NEEDED"');
+    expect(output).not.toContain('key material here');
+    expect(output).not.toContain('hunter2pass');
   });
 });

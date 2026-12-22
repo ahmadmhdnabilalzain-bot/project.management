@@ -234,3 +234,29 @@ describe('createApiClient', () => {
     expect(error).toMatchObject({ code: API_CLIENT_ERROR.timeout });
   });
 });
+
+describe('createApiClient when an action needs a step-up', () => {
+  const asked = {
+    ...problem(401, 'STEP_UP_REQUIRED'),
+    params: { acr: 'pm-password', maxAge: 300 },
+  };
+
+  it('says so, and does not treat the session as lost', async () => {
+    const onUnauthorized = vi.fn();
+    const onStepUpRequired = vi.fn();
+    const client = createApiClient({
+      baseUrl: '/api',
+      onUnauthorized,
+      onStepUpRequired,
+      fetchFn: vi.fn<typeof fetch>().mockResolvedValue(json(401, asked)),
+      log: silentLog,
+    });
+
+    await expect(client.call(listProjectsRoute)).rejects.toBeInstanceOf(ApiError);
+
+    expect(onStepUpRequired).toHaveBeenCalledWith(
+      expect.objectContaining({ code: 'STEP_UP_REQUIRED' }),
+    );
+    expect(onUnauthorized).not.toHaveBeenCalled();
+  });
+});

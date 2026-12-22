@@ -12,6 +12,12 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     reason:
       'L-059: the NOLOGIN owner of the installation functions counts every tenant, which no tenant predicate can do. Its functions return no id and no name. Mutation-tested in installation.integration.test.ts.',
   },
+  'public.person_data_key.prv_owner_org': {
+    roles: ['pm_app'],
+    command: 'ALL',
+    reason:
+      'L61-PEOPLE: a RESTRICTIVE policy that ANDs with tenant_isolation; a key is visible only to the organisation that holds the person. No OR. Mutation-tested in person-data-key-holder.integration.test.ts.',
+  },
   'public.record_party_grant.grant_definer_select': {
     roles: ['pm_grant_definer'],
     command: 'SELECT',
@@ -59,6 +65,18 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     command: 'UPDATE',
     reason:
       'ADR-0007 slice 2: the sweeper may only move a pending upload to deleted (WITH CHECK status = deleted); its UPDATE grant covers status, updated_at and row_version only.',
+  },
+  'public.grt_attachments.sweeper_select': {
+    roles: ['pm_attachment_sweeper'],
+    command: 'SELECT',
+    reason:
+      'RULINGS section 6: the same sweeper reads pending uploads of grant-protected files, bookkeeping columns only, never a filename or content type.',
+  },
+  'public.grt_attachments.sweeper_update': {
+    roles: ['pm_attachment_sweeper'],
+    command: 'UPDATE',
+    reason:
+      'RULINGS section 6: the sweeper may only move a pending upload of a grant-protected file to deleted.',
   },
   'public.outbox_event.relay_update': {
     roles: ['pm_relay'],
