@@ -46,7 +46,7 @@ function sourceFor(roleKeys: string[]) {
         ip: '203.0.113.1',
         id: 'r',
       } as unknown as PrincipalRequest,
-      { ownData: false },
+      { ownData: false, company: false },
     );
   return { call, warn };
 }

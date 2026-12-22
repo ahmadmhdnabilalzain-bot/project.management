@@ -92,6 +92,7 @@ const TITLES: Readonly<Record<ProblemCode, string>> = {
   [PROBLEM_CODES.sessionExpired]: 'Session Expired',
   [PROBLEM_CODES.sessionRevoked]: 'Session Revoked',
   [PROBLEM_CODES.stepUpRequired]: 'Step-up Required',
+  [PROBLEM_CODES.companyNotChosen]: 'Company Not Chosen',
   [PROBLEM_CODES.csrfRejected]: 'CSRF Rejected',
   [PROBLEM_CODES.sessionStoreUnavailable]: 'Session Store Unavailable',
   [PROBLEM_CODES.identityProviderUnavailable]: 'Identity Provider Unavailable',

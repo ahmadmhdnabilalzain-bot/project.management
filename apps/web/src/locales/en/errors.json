@@ -72,6 +72,7 @@
     "SERVICE_UNAVAILABLE": "The service is not available right now. Try again shortly.",
     "SESSION_EXPIRED": "Your session ended. Sign in again.",
     "SESSION_REVOKED": "You were signed out on this device.",
+    "COMPANY_NOT_CHOSEN": "Choose which company you are working for.",
     "STEP_UP_REQUIRED": "Confirm your identity to continue.",
     "CSRF_REJECTED": "The request was blocked for safety. Reload the page and try again.",
     "SESSION_STORE_UNAVAILABLE": "Sign-in is not available right now. Try again shortly.",

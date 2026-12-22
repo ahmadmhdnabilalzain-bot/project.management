@@ -56,25 +56,28 @@ function principals(seat: CompanySeat): Principal[] {
   }));
 }
 
-/** Allowed only when it is allowed for every party type of the company; no type means no. */
+/**
+ * Allowed only when it is allowed for every party type of the company; no type means no. A record
+ * of a project is never the company's to decide: there the seat alone counts, so no role is held.
+ */
 export function decideCompany(
   seat: CompanySeat,
   permission: Permission,
   resource: ResourceContext,
 ): Decision {
-  const decisions = principals(seat).map((principal) =>
+  const ofProject = resource.projectId !== undefined;
+  const decisions = principals(ofProject ? { ...seat, roles: [] } : seat).map((principal) =>
     decide({ principal, permission, resource }),
   );
   const refused = decisions.find((decision) => decision.effect !== 'allow');
-  return (
-    refused ??
-    decisions[0] ?? {
-      effect: 'deny',
-      visibility: 'hidden',
-      reason: ReasonCode.NoGrant,
-      maskedFields: [],
-    }
-  );
+  const decision = refused ?? decisions[0];
+  if (decision === undefined) {
+    return { effect: 'deny', visibility: 'hidden', reason: ReasonCode.NoGrant, maskedFields: [] };
+  }
+  // The same 404 as a record that does not exist, whatever the policy would tell a seat.
+  return ofProject
+    ? { ...decision, effect: 'deny', visibility: 'hidden', reason: ReasonCode.OutOfScope }
+    : decision;
 }
 
 /** For showing or hiding company screens. Never an authorisation. */

@@ -91,5 +91,5 @@ export function seatsOn(run: Run, tenantId: string) {
     return organisationId;
   };
 
-  return { seat, alsoSeat, secondCompany };
+  return { organisation, seat, alsoSeat, secondCompany };
 }

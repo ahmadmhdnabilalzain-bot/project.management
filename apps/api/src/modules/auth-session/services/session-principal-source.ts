@@ -1,12 +1,17 @@
 import { PROBLEM_CODES } from '@pm/contracts';
 import type { PartyType } from '@pm/policy';
 import { z } from 'zod';
-import type { PrincipalRequest, PrincipalSource } from '../../../platform/authz/index.js';
+import type {
+  PrincipalRequest,
+  PrincipalSource,
+  RouteKind,
+} from '../../../platform/authz/index.js';
 import type { Database } from '../../../platform/database/database.js';
 import { DomainError } from '../../../platform/errors/domain-error.js';
 import { parseCookieHeader, SESSION_COOKIE } from '../domain/cookies.js';
 import { checkCsrf } from '../domain/csrf.js';
 import { ipHashOf } from '../domain/ids.js';
+import { companySeatFor } from '../domain/company.js';
 import { activeOrganisation } from '../domain/organisation.js';
 import { principalFor, type SeatPrincipal } from '../domain/participation.js';
 import type { IdentityRepository } from '../repositories/identity.repository.js';
@@ -63,10 +68,7 @@ export class SessionPrincipalSource implements PrincipalSource {
     },
   ) {}
 
-  async authenticate(
-    request: PrincipalRequest,
-    { ownData }: { readonly ownData: boolean },
-  ): Promise<void> {
+  async authenticate(request: PrincipalRequest, { ownData, company }: RouteKind): Promise<void> {
     // The bearer path is not built. It must never fall through to the cookie (D8).
     if (request.headers.authorization !== undefined) {
       throw new NotSignedInError();
@@ -78,8 +80,14 @@ export class SessionPrincipalSource implements PrincipalSource {
     const caller = { ipHash: ipHashOf(request.ip, this.deps.ipPepper), requestId: request.id };
     await this.requireCsrf(request, caller);
     const session = await this.deps.access.requireActive(sessionId, caller);
+    if (company) {
+      await this.actForCompany(request, session, caller);
+      return;
+    }
     if (ownData) {
-      request.principal = await this.ownPrincipal(session, caller);
+      const own = await this.ownPrincipal(session, caller);
+      if (own.orgId === null) throw forbidden('Choose a company first.');
+      request.principal = { ...own, orgId: own.orgId };
       return;
     }
     const seat = await this.seatOf(session, request, caller);
@@ -144,6 +152,34 @@ export class SessionPrincipalSource implements PrincipalSource {
   }
 
   /**
+   * For a company route: the chosen company and the roles held in it. An `organisationId` in the
+   * path must be that company; another one answers as if it did not exist.
+   */
+  private async actForCompany(
+    request: PrincipalRequest,
+    session: ActiveSession,
+    caller: CallerContext,
+  ): Promise<void> {
+    const own = await this.ownPrincipal(session, caller);
+    const { tenantId, userId, orgId } = own;
+    if (orgId === null) {
+      throw new DomainError(PROBLEM_CODES.companyNotChosen, 409, 'Choose a company first.');
+    }
+    const { organisationId } = request.params as { organisationId?: string };
+    if (organisationId !== undefined && organisationId !== orgId) {
+      throw notFound();
+    }
+    const grant = await readInTenant(this.deps.database, tenantId, (tx) =>
+      this.deps.participations.findCompanyGrant(tx, userId, orgId),
+    );
+    if (grant === null) {
+      throw notFound();
+    }
+    request.principal = { ...own, orgId };
+    request.company = companySeatFor({ tenantId, userId, organisationId: orgId }, grant);
+  }
+
+  /**
    * For a route over the caller's own data: no project, so no seat and no role. It can permit
    * nothing but what membership itself grants, which the guard checks on every request.
    */
@@ -164,9 +200,6 @@ export class SessionPrincipalSource implements PrincipalSource {
       return this.deps.removed.end(session, tenantId, caller);
     }
     const { userId, orgId } = found;
-    if (orgId === null) {
-      throw forbidden('Choose a company first.');
-    }
     // A seat that gives no access says nothing about suspension.
     const giving = found.seats.filter(
       (seat) =>

@@ -72,6 +72,12 @@ import {
 } from './platform/project-stages/project-stage.contract.js';
 
 /**
+ * The routes that name no project and act for the chosen company (`@CompanyRoute`), one by one.
+ * `route-authorisation.test.ts` compares this list with the controllers, both ways.
+ */
+export const COMPANY_ROUTES: readonly RouteContract[] = [];
+
+/**
  * Every route the API serves, for the OpenAPI document. `api-routes.test.ts` compares this list
  * with the routes the controllers register, both ways, so a new route cannot go undescribed.
  */

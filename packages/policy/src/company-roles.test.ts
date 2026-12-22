@@ -58,6 +58,20 @@ describe('company roles (RULINGS 15)', () => {
     expect(decideCompany(seat(), 'organisation:edit', own).effect).toBe('allow');
   });
 
+  // A project is decided by the seat alone, whatever else the resource says.
+  it.each(COMPANY_ROLE_IDS)('gives %s nothing on a record of a project', (role) => {
+    const holder = seat({ hostTenant: true, roles: [role] });
+    const ofProject = resource({ ownerOrgId: ORG });
+
+    for (const permission of heldCompanyPermissions(holder)) {
+      expect(decideCompany(holder, permission, ofProject)).toMatchObject({
+        effect: 'deny',
+        visibility: 'hidden',
+      });
+    }
+    expect(heldCompanyPermissions(holder)).not.toEqual([]);
+  });
+
   it('never reaches another company', () => {
     const other = resource({ projectId: undefined, ownerOrgId: 'org-other' });
 

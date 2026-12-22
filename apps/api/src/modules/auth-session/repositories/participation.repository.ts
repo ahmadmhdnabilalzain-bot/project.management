@@ -4,6 +4,7 @@ import { notOnlyOnRecord } from '../../../platform/authz/index.js';
 import { findLocationPaths } from '../../../platform/database/location-paths.js';
 import {
   memberships,
+  organisationMemberRoles,
   organisations,
   participants,
   projectMemberRoles,
@@ -11,6 +12,7 @@ import {
   projects,
   users,
 } from '../../../platform/database/schema/index.js';
+import { RECORD_ONLY_TYPES } from '../../../platform/database/schema/tenancy-enums.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { Participation } from '../domain/participation.js';
 import { locationIdsOf } from '../domain/role-conditions.js';
@@ -59,6 +61,13 @@ export interface StoredProfile {
   readonly displayName: string;
   readonly locale: string;
   readonly organisations: readonly { readonly organisationId: string; readonly name: string }[];
+}
+
+export interface StoredCompanyGrant {
+  readonly tenantOwned: boolean;
+  /** The company's own party types that can sign in. */
+  readonly partyTypes: readonly string[];
+  readonly roleKeys: readonly string[];
 }
 
 /** Reads the caller's seat under row-level security. Run inside `withTenant`. */
@@ -129,6 +138,43 @@ export class ParticipationRepository {
       .from(projects)
       .where(eq(projects.id, projectId));
     return row ?? null;
+  }
+
+  /** What a member holds in one company: its mark, its party types with a login, the roles. */
+  async findCompanyGrant(
+    tx: TenantTransaction,
+    userId: string,
+    organisationId: string,
+  ): Promise<StoredCompanyGrant | null> {
+    const rows = await tx
+      .select({
+        tenantOwned: organisations.tenantOwned,
+        partyTypes: organisations.partyTypes,
+        roleKey: organisationMemberRoles.roleKey,
+      })
+      .from(memberships)
+      .innerJoin(
+        organisations,
+        and(eq(organisations.id, memberships.organisationId), isNull(organisations.deletedAt)),
+      )
+      .leftJoin(organisationMemberRoles, eq(organisationMemberRoles.membershipId, memberships.id))
+      .where(
+        and(
+          eq(memberships.userId, userId),
+          eq(memberships.organisationId, organisationId),
+          eq(memberships.status, 'active'),
+          isNull(memberships.deletedAt),
+          notOnlyOnRecord,
+        ),
+      );
+    const [first] = rows;
+    if (first === undefined) return null;
+    const recordOnly: readonly string[] = RECORD_ONLY_TYPES;
+    return {
+      tenantOwned: first.tenantOwned,
+      partyTypes: first.partyTypes.filter((type) => !recordOnly.includes(type)),
+      roleKeys: rows.flatMap((row) => (row.roleKey === null ? [] : [row.roleKey])),
+    };
   }
 
   /** The user's own name, language and active company memberships, or `null` once removed. */
