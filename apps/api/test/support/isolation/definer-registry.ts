@@ -53,6 +53,13 @@ export const DEFINER_REGISTRY: readonly DefinerEntry[] = [
       "ADR-0014 D7: closes the work items of a step, within the transaction's tenant and project only.",
   },
   {
+    signature: 'pm_grants.revoke_grants_of_removed_party()',
+    owner: 'pm_grant_definer',
+    callers: ['pm_migrator'],
+    reason:
+      'Trigger on participants: revokes the grants of an organisation whose last appointment on a project ended, whoever made the change.',
+  },
+  {
     signature: 'pm_grants.grant_record_access(text, uuid, uuid, text)',
     owner: 'pm_grant_definer',
     // pm_migrator is a member of the owner, so that later migrations can change the function.

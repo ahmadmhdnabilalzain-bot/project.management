@@ -163,11 +163,27 @@ describe('a new revision after a closed approval', () => {
         publishedBy: IDS.userAuthor,
       }),
     );
+    // The other tenant has its own organisation and participation: nothing of tenant A acts there.
+    const foreignAuthor = {
+      ...actor.author,
+      organisationId: randomUUID(),
+      participantId: randomUUID(),
+    };
+    await postgres.adminPool.query(
+      `insert into organisations (id, tenant_id, legal_name_en, party_types)
+       values ($1, $2, 'Other contractor', '{main_contractor}')`,
+      [foreignAuthor.organisationId, IDS.tenantB],
+    );
+    await postgres.adminPool.query(
+      `insert into participants (id, tenant_id, project_id, organisation_id, party_type, status)
+       values ($1, $2, $3, $4, 'main_contractor', 'active')`,
+      [foreignAuthor.participantId, IDS.tenantB, IDS.projectB1, foreignAuthor.organisationId],
+    );
     const foreign = await harness.database.withScope(
-      scopeFor(actor.author, IDS.projectB1, IDS.tenantB),
+      scopeFor(foreignAuthor, IDS.projectB1, IDS.tenantB),
       (tx) =>
         harness.engine.submit(tx, {
-          actor: actor.author,
+          actor: foreignAuthor,
           record: { type: 'submittal', id: foreignId },
           templateKey: TEMPLATE,
           factsPublic: {},

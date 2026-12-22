@@ -1,6 +1,6 @@
 # Party hand-over
 
-Status: designed, not built. It is built with the first module that uses record grants. Until then no
+Status: rule 6 is built in the database (a trigger on `participants`); the rest is designed, not built. It is built with the first module that uses record grants. Until then no
 record depends on a grant, so removing a participant strands nothing.
 
 ## Problem

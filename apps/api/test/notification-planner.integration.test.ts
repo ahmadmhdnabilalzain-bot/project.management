@@ -131,7 +131,8 @@ beforeAll(async () => {
   await seedWorld(postgres);
   const { adminPool } = postgres;
   await adminPool.query(
-    `insert into organisations (id, tenant_id, legal_name_en, party_types) values ($1, $2, 'Consultant', '{supervision_consultant}')`,
+    `insert into organisations (id, tenant_id, legal_name_en, party_types) values ($1, $2, 'Consultant', '{supervision_consultant}')
+     on conflict (id) do update set legal_name_en = excluded.legal_name_en, party_types = excluded.party_types`,
     [IDS.orgConsultant, IDS.tenantA],
   );
   await adminPool.query(

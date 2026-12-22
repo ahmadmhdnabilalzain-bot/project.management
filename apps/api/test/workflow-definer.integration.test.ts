@@ -52,6 +52,60 @@ const openItem = (
   sql`select ${sql.identifier(OPEN)}(${recordClass}, ${randomUUID()}::uuid, ${stepId}::uuid, 'review', 'submittal', ${randomUUID()}::uuid, ${contractId}::uuid, ${owner.org}::uuid, ${owner.user}::uuid, null)`;
 
 describe('the work-item functions', () => {
+  // The organisation still takes part through another appointment, so only the contract check refuses.
+  it('refuse a CON item once the appointment on the contract has ended', async () => {
+    await joinContract(postgres, IDS.participantConsultant);
+    const open = () =>
+      harness.database.withScope(scopeFor(actor.reviewer), (tx) =>
+        tx.execute(openItem('con', IDS.contract)),
+      );
+    await expect(open()).resolves.toBeDefined();
+    await admin(
+      `insert into participants (tenant_id, project_id, organisation_id, party_type, status)
+       values ($1, $2, $3, 'supervision_consultant', 'active')`,
+      [IDS.tenantA, IDS.projectA1, IDS.orgConsultant],
+    );
+    const setStatus = (value: string) =>
+      admin(`update participants set status = $1 where id = $2`, [
+        value,
+        IDS.participantConsultant,
+      ]);
+    await setStatus('removed');
+    try {
+      await expect(open()).rejects.toHaveProperty(
+        'cause.message',
+        expect.stringMatching(/not a party to the contract/),
+      );
+    } finally {
+      await setStatus('active');
+    }
+  });
+
+  it.each(['suspended', 'removed'])(
+    'refuse to open or close for an organisation that is %s',
+    async (status) => {
+      const setStatus = (value: string) =>
+        admin(`update participants set status = $1 where organisation_id = $2`, [
+          value,
+          IDS.orgConsultant,
+        ]);
+      const attempt = (statement: ReturnType<typeof openItem>) =>
+        harness.database.withScope(scopeFor(actor.reviewer), (tx) => tx.execute(statement));
+      await setStatus(status);
+      try {
+        for (const statement of [
+          openItem('wsh', null),
+          sql`select ${sql.identifier(CLOSE)}(${randomUUID()}::uuid, 'closed')`,
+        ]) {
+          await expect(attempt(statement)).rejects.toMatchObject({ cause: { code: '42501' } });
+        }
+      } finally {
+        await setStatus('active');
+      }
+      await expect(attempt(openItem('wsh', null))).resolves.toBeDefined();
+    },
+  );
+
   it('are owned by the dedicated NOLOGIN role, pin their search_path, and run as the definer', async () => {
     const rows = await admin<{
       proname: string;
