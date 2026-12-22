@@ -162,7 +162,7 @@
                   <dd><span data-ar="النور للمقاولات">Al Noor Contracting</span></dd>
                   <dt data-ar="يؤخر العمل">Delays work</dt>
                   <dd><span data-ar="نعم، نحو &#x2066;3&#x2069; أيام">Yes, about 3 days</span></dd>
-                  <dt data-ar="الخصم على المسؤول">Back-charge</dt>
+                  <dt data-ar="الخصم على الجهة المسؤولة">Back-charge</dt>
                   <dd><span data-ar="لم يُقرَّر بعد">Not decided yet</span></dd>
                 </dl>
               </section>
@@ -351,18 +351,224 @@ Place columns in layers of 500 mm. A supervisor signs the vibration record for e
                   <dd><span data-ar="النور للمقاولات">Al Noor Contracting</span></dd>
                   <dt data-ar="يؤخر العمل">Delays work</dt>
                   <dd><span data-ar="نعم، نحو &#x2066;3&#x2069; أيام">Yes, about 3 days</span></dd>
-                  <dt data-ar="الخصم على المسؤول">Back-charge</dt>
+                  <dt data-ar="الخصم على الجهة المسؤولة">Back-charge</dt>
                   <dd><span data-ar="لم يُقرَّر بعد">Not decided yet</span></dd>
                 </dl>
               </section>
             </div>
             <aside class="side-col">
               <div class="panel actionbar">
-                <label class="field"
-                  ><span data-ar="السبب عند الإعادة">Reason, if you send it back</span
-                  ><input type="text" /></label
-                ><button type="button" class="primary" data-ar="قبول">Accept</button
-                ><button type="button" data-ar="إعادة">Send back</button>
+                <fieldset class="choices">
+                  <legend data-ar="قراركم">Your decision</legend>
+                  <label
+                    ><input type="radio" name="decision-review" data-choice="accept" /><span
+                      data-ar="قبول"
+                      >Accept</span
+                    ></label
+                  ><label
+                    ><input type="radio" name="decision-review" data-choice="back" /><span
+                      data-ar="إعادة"
+                      >Send back</span
+                    ></label
+                  >
+                </fieldset>
+                <label class="field when-back"
+                  ><span data-ar="سبب الإعادة (مطلوب)">Reason for sending back (required)</span
+                  ><textarea rows="3" required data-ar=""></textarea></label
+                ><button
+                  type="button"
+                  class="primary when-none"
+                  disabled
+                  data-ar="اختاروا القبول أو الإعادة"
+                >
+                  Choose accept or send back</button
+                ><button type="button" class="primary when-accept" data-ar="قبول">Accept</button
+                ><button type="button" class="primary when-back" data-ar="إعادة إلى النور">
+                  Send back to Al Noor
+                </button>
+              </div>
+            </aside>
+          </div>
+        </div>
+        <div data-state="review-back">
+          <div class="head">
+            <h1 data-ar="تعشيش في العمود &#x2066;C4&#x2069;">Column C4 honeycombing</h1>
+            <span class="badge"><bdi>NCR-MT-0012</bdi></span
+            ><span class="badge bad" data-ar="جسيمة">Major</span
+            ><span class="badge info" data-ar="بانتظاركم">Waiting for you</span>
+          </div>
+          <ol class="steps">
+            <li class="done">
+              <strong data-ar="الإصدار">Issued</strong
+              ><small data-ar="أطلس · &#x2066;16&#x2069; ديسمبر &#x2066;2026&#x2069;"
+                >Atlas · 16 Dec 2026</small
+              >
+            </li>
+            <li class="done">
+              <strong data-ar="الإقرار">Acknowledged</strong
+              ><small data-ar="النور · &#x2066;17&#x2069; ديسمبر &#x2066;2026&#x2069;"
+                >Al Noor · 17 Dec 2026</small
+              >
+            </li>
+            <li class="done">
+              <strong data-ar="السبب والإجراء">Cause and action</strong
+              ><small data-ar="النور · أُرسل &#x2066;22&#x2069; ديسمبر &#x2066;2026&#x2069;"
+                >Al Noor · sent 22 Dec 2026</small
+              >
+            </li>
+            <li class="current" aria-current="step">
+              <strong data-ar="القبول">Accepted</strong><small data-ar="أطلس">Atlas</small>
+            </li>
+            <li class="">
+              <strong data-ar="المعالجة وإعادة الفحص">Fixed and re-inspected</strong
+              ><small data-ar="يُغلق التقرير">closes the report</small>
+            </li>
+          </ol>
+          <div class="columns">
+            <div class="main-col">
+              <section class="panel card">
+                <header>
+                  <h2 data-ar="السبب والإجراء المقترحان">Proposed cause and action</h2>
+                </header>
+                <dl class="facts">
+                  <dt data-ar="السبب">Cause</dt>
+                  <dd><span data-ar="جودة التنفيذ">Workmanship</span></dd>
+                  <dt data-ar="السبب الجذري">Root cause</dt>
+                  <dd>
+                    <span data-ar="صُبّت الخرسانة على دفعة واحدة ولم تُهزّ بما يكفي عند القاعدة."
+                      >Concrete placed in one lift and not vibrated enough at the base.</span
+                    >
+                  </dd>
+                  <dt data-ar="الإجراء التصحيحي">Corrective action</dt>
+                  <dd>
+                    <span
+                      data-ar="إزالة الخرسانة المفككة، وتطبيق مونة الإصلاح المعتمدة، ومعالجتها &#x2066;7&#x2069; أيام."
+                      >Break out loose concrete, apply repair mortar from the approved submittal,
+                      cure for 7 days.</span
+                    >
+                  </dd>
+                  <dt data-ar="الإجراء الوقائي">Preventive action</dt>
+                  <dd>
+                    <span
+                      data-ar="صب الأعمدة على طبقات بسمك &#x2066;500&#x2069; مم، ويوقّع المشرف سجل الهزّ لكل صبة."
+                      >Place columns in layers of 500 mm. A supervisor signs the vibration record
+                      for each pour.</span
+                    >
+                  </dd>
+                  <dt data-ar="الإنجاز قبل">Finish by</dt>
+                  <dd>
+                    <span class="date" data-ar="&#x2066;27&#x2069; ديسمبر &#x2066;2026&#x2069;"
+                      >27 Dec 2026</span
+                    >
+                  </dd>
+                </dl>
+              </section>
+              <section class="panel card">
+                <header><h2 data-ar="الملاحظة">Finding</h2></header>
+                <p
+                  data-ar="تعشيش في الخرسانة وظهور حديد التسليح أسفل العمود &#x2066;C4&#x2069; بعد فك القوالب."
+                >
+                  Honeycombing and exposed bars at the base of column C4 after the formwork was
+                  struck.
+                </p>
+                <div class="photos">
+                  <figure>
+                    <svg
+                      viewBox="0 0 80 60"
+                      role="img"
+                      aria-label="Column base"
+                      data-ar-label="قاعدة العمود"
+                    >
+                      <rect width="80" height="60" class="ground" />
+                      <g transform="">
+                        <rect x="24" y="-10" width="34" height="62" class="block" />
+                        <path d="M-10 52h100v20h-100z" class="slab" />
+                        <circle cx="29" cy="46" r="4" class="void" />
+                        <circle cx="36" cy="49" r="3" class="void" />
+                        <circle cx="43" cy="44" r="2.5" class="void" />
+                        <circle cx="50" cy="48" r="4" class="void" />
+                        <circle cx="33" cy="39" r="2" class="void" />
+                        <circle cx="54" cy="41" r="2.5" class="void" />
+                      </g>
+                    </svg>
+                    <figcaption data-ar="داخل الموقع · &#x2066;10:24&#x2069;">
+                      On site · 10:24
+                    </figcaption>
+                  </figure>
+                  <figure>
+                    <svg
+                      viewBox="0 0 80 60"
+                      role="img"
+                      aria-label="Exposed bars"
+                      data-ar-label="الحديد الظاهر"
+                    >
+                      <rect width="80" height="60" class="ground" />
+                      <g transform="">
+                        <rect x="-10" y="-10" width="100" height="80" class="block" />
+                        <path d="M8 58L20 30 58 22 74 50 60 70z" class="void" />
+                        <path d="M26 18v48M40 18v48M54 18v48M16 46h54" class="rebar" />
+                      </g>
+                    </svg>
+                    <figcaption data-ar="داخل الموقع · &#x2066;10:26&#x2069;">
+                      On site · 10:26
+                    </figcaption>
+                  </figure>
+                </div>
+                <dl class="facts">
+                  <dt data-ar="الموقع">Where</dt>
+                  <dd>
+                    <span data-ar="الطابق الخامس، العمود &#x2066;C4&#x2069;"
+                      >Level 5, column C4</span
+                    >
+                  </dd>
+                  <dt data-ar="رصدها">Found by</dt>
+                  <dd><span data-ar="أطلس للاستشارات">Atlas Consultants</span></dd>
+                  <dt data-ar="الجهة المسؤولة">Responsible</dt>
+                  <dd><span data-ar="النور للمقاولات">Al Noor Contracting</span></dd>
+                  <dt data-ar="يؤخر العمل">Delays work</dt>
+                  <dd><span data-ar="نعم، نحو &#x2066;3&#x2069; أيام">Yes, about 3 days</span></dd>
+                  <dt data-ar="الخصم على الجهة المسؤولة">Back-charge</dt>
+                  <dd><span data-ar="لم يُقرَّر بعد">Not decided yet</span></dd>
+                </dl>
+              </section>
+            </div>
+            <aside class="side-col">
+              <div class="panel actionbar">
+                <fieldset class="choices">
+                  <legend data-ar="قراركم">Your decision</legend>
+                  <label
+                    ><input type="radio" name="decision-review-back" data-choice="accept" /><span
+                      data-ar="قبول"
+                      >Accept</span
+                    ></label
+                  ><label
+                    ><input
+                      type="radio"
+                      name="decision-review-back"
+                      data-choice="back"
+                      checked
+                    /><span data-ar="إعادة">Send back</span></label
+                  >
+                </fieldset>
+                <label class="field when-back"
+                  ><span data-ar="سبب الإعادة (مطلوب)">Reason for sending back (required)</span
+                  ><textarea
+                    rows="3"
+                    required
+                    data-ar="لا تذكر الطريقة من يفحص السطح قبل وضع المونة."
+                  >
+The method does not say who checks the surface before the mortar is applied.</textarea></label
+                ><button
+                  type="button"
+                  class="primary when-none"
+                  disabled
+                  data-ar="اختاروا القبول أو الإعادة"
+                >
+                  Choose accept or send back</button
+                ><button type="button" class="primary when-accept" data-ar="قبول">Accept</button
+                ><button type="button" class="primary when-back" data-ar="إعادة إلى النور">
+                  Send back to Al Noor
+                </button>
               </div>
             </aside>
           </div>

@@ -61,7 +61,7 @@
         <div class="head">
           <h1 data-ar="التقرير اليومي">Daily report</h1>
           <span class="badge"><bdi>DSR-MT-20261222-ALNOOR</bdi></span
-          ><span class="badge" data-state="default offline" data-ar="مسودة">Draft</span
+          ><span class="badge" data-state="default offline copied" data-ar="مسودة">Draft</span
           ><span class="badge warn" data-state="offline" data-ar="غير متصل">Offline</span>
         </div>
         <p class="sub">
@@ -108,7 +108,11 @@
             <section class="panel card">
               <header>
                 <h2 data-ar="الطقس">Weather</h2>
-                <button type="button" class="quiet" data-ar="تغيير">Change</button>
+                <button type="button" class="act">
+                  <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+                    <path d="M4 16l1-4 8-8 3 3-8 8zM11.500 5.500l3 3" /></svg
+                  ><span data-ar="تغيير">Change</span>
+                </button>
               </header>
               <dl class="facts">
                 <dt data-ar="درجة الحرارة">Temperature</dt>
@@ -126,146 +130,403 @@
                 From the weather service. Changing it needs a reason.
               </p>
             </section>
-            <section class="panel card">
+            <section class="panel card" data-state="default offline">
               <header>
-                <h2 data-ar="العمالة حسب الشركة والمهنة">Labour by company and trade</h2>
-                <button type="button" class="quiet" data-ar="نسخ من الأمس">
-                  Copy from yesterday
+                <h2 data-ar="العمالة">Labour</h2>
+                <button type="button" class="act" data-go="copied">
+                  <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+                    <path d="M7 7h10v10H7zM13 7V3H3v10h4" /></svg
+                  ><span data-ar="نسخ أمس">Copy yesterday</span>
                 </button>
               </header>
-              <table class="counts-table">
-                <tbody data-company="main">
-                  <tr class="group-row">
-                    <th scope="rowgroup">
-                      <span data-ar="النور للمقاولات">Al Noor Contracting</span>
-                    </th>
-                    <td class="n" data-subtotal="main">30</td>
-                  </tr>
-                  <tr>
-                    <td><span data-ar="الإشراف الموقعي">Site supervision</span></td>
-                    <td class="n">
-                      <input
-                        type="number"
-                        inputmode="numeric"
-                        min="0"
-                        value="6"
-                        data-count="main"
-                        aria-label="Site supervision"
-                        data-ar-label="الإشراف الموقعي"
-                      />
-                    </td>
-                  </tr>
-                  <tr>
-                    <td><span data-ar="عمال عموميون">General labour</span></td>
-                    <td class="n">
-                      <input
-                        type="number"
-                        inputmode="numeric"
-                        min="0"
-                        value="24"
-                        data-count="main"
-                        aria-label="General labour"
-                        data-ar-label="عمال عموميون"
-                      />
-                    </td>
-                  </tr>
-                </tbody>
-                <tbody data-company="civil">
-                  <tr class="group-row">
-                    <th scope="rowgroup"><span data-ar="الخليج للقوالب">Gulf Formwork</span></th>
-                    <td class="n" data-subtotal="civil">49</td>
-                  </tr>
-                  <tr>
-                    <td><span data-ar="نجارون">Carpenters</span></td>
-                    <td class="n">
-                      <input
-                        type="number"
-                        inputmode="numeric"
-                        min="0"
-                        value="18"
-                        data-count="civil"
-                        aria-label="Carpenters"
-                        data-ar-label="نجارون"
-                      />
-                    </td>
-                  </tr>
-                  <tr>
-                    <td><span data-ar="حدادو تسليح">Steel fixers</span></td>
-                    <td class="n">
-                      <input
-                        type="number"
-                        inputmode="numeric"
-                        min="0"
-                        value="22"
-                        data-count="civil"
-                        aria-label="Steel fixers"
-                        data-ar-label="حدادو تسليح"
-                      />
-                    </td>
-                  </tr>
-                  <tr>
-                    <td><span data-ar="طاقم صب الخرسانة">Concrete crew</span></td>
-                    <td class="n">
-                      <input
-                        type="number"
-                        inputmode="numeric"
-                        min="0"
-                        value="9"
-                        data-count="civil"
-                        aria-label="Concrete crew"
-                        data-ar-label="طاقم صب الخرسانة"
-                      />
-                    </td>
-                  </tr>
-                </tbody>
-                <tbody data-company="mep">
-                  <tr class="group-row">
-                    <th scope="rowgroup">
-                      <span data-ar="الصحراء للأعمال الكهروميكانيكية">Desert MEP</span>
-                    </th>
-                    <td class="n" data-subtotal="mep">18</td>
-                  </tr>
-                  <tr>
-                    <td><span data-ar="كهربائيون">Electricians</span></td>
-                    <td class="n">
-                      <input
-                        type="number"
-                        inputmode="numeric"
-                        min="0"
-                        value="11"
-                        data-count="mep"
-                        aria-label="Electricians"
-                        data-ar-label="كهربائيون"
-                      />
-                    </td>
-                  </tr>
-                  <tr>
-                    <td><span data-ar="سبّاكون">Plumbers</span></td>
-                    <td class="n">
-                      <input
-                        type="number"
-                        inputmode="numeric"
-                        min="0"
-                        value="7"
-                        data-count="mep"
-                        aria-label="Plumbers"
-                        data-ar-label="سبّاكون"
-                      />
-                    </td>
-                  </tr>
-                </tbody>
-                <tfoot>
-                  <tr>
-                    <th scope="row" data-ar="الإجمالي في الموقع">Total on site</th>
-                    <td class="n" data-total>97</td>
-                  </tr>
-                </tfoot>
-              </table>
+              <div class="companies edit">
+                <table class="counts-table" data-company="main">
+                  <tbody>
+                    <tr class="group-row">
+                      <th scope="rowgroup">
+                        <span data-ar="النور للمقاولات">Al Noor Contracting</span>
+                      </th>
+                      <td class="n"><span data-subtotal="main">30</span></td>
+                    </tr>
+                    <tr>
+                      <td><span data-ar="الإشراف الموقعي">Site supervision</span></td>
+                      <td class="n">
+                        <input
+                          type="number"
+                          inputmode="numeric"
+                          min="0"
+                          value="6"
+                          data-count="main"
+                          aria-label="Site supervision"
+                          data-ar-label="الإشراف الموقعي"
+                        />
+                      </td>
+                    </tr>
+                    <tr>
+                      <td><span data-ar="عمال عموميون">General labour</span></td>
+                      <td class="n">
+                        <input
+                          type="number"
+                          inputmode="numeric"
+                          min="0"
+                          value="24"
+                          data-count="main"
+                          aria-label="General labour"
+                          data-ar-label="عمال عموميون"
+                        />
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+                <table class="counts-table" data-company="civil">
+                  <tbody>
+                    <tr class="group-row">
+                      <th scope="rowgroup"><span data-ar="الخليج للقوالب">Gulf Formwork</span></th>
+                      <td class="n"><span data-subtotal="civil">49</span></td>
+                    </tr>
+                    <tr>
+                      <td><span data-ar="نجارون">Carpenters</span></td>
+                      <td class="n">
+                        <input
+                          type="number"
+                          inputmode="numeric"
+                          min="0"
+                          value="18"
+                          data-count="civil"
+                          aria-label="Carpenters"
+                          data-ar-label="نجارون"
+                        />
+                      </td>
+                    </tr>
+                    <tr>
+                      <td><span data-ar="حدادو تسليح">Steel fixers</span></td>
+                      <td class="n">
+                        <input
+                          type="number"
+                          inputmode="numeric"
+                          min="0"
+                          value="22"
+                          data-count="civil"
+                          aria-label="Steel fixers"
+                          data-ar-label="حدادو تسليح"
+                        />
+                      </td>
+                    </tr>
+                    <tr>
+                      <td><span data-ar="طاقم صب الخرسانة">Concrete crew</span></td>
+                      <td class="n">
+                        <input
+                          type="number"
+                          inputmode="numeric"
+                          min="0"
+                          value="9"
+                          data-count="civil"
+                          aria-label="Concrete crew"
+                          data-ar-label="طاقم صب الخرسانة"
+                        />
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+                <table class="counts-table" data-company="mep">
+                  <tbody>
+                    <tr class="group-row">
+                      <th scope="rowgroup">
+                        <span data-ar="الصحراء للأعمال الكهروميكانيكية">Desert MEP</span>
+                      </th>
+                      <td class="n"><span data-subtotal="mep">18</span></td>
+                    </tr>
+                    <tr>
+                      <td><span data-ar="كهربائيون">Electricians</span></td>
+                      <td class="n">
+                        <input
+                          type="number"
+                          inputmode="numeric"
+                          min="0"
+                          value="11"
+                          data-count="mep"
+                          aria-label="Electricians"
+                          data-ar-label="كهربائيون"
+                        />
+                      </td>
+                    </tr>
+                    <tr>
+                      <td><span data-ar="سبّاكون">Plumbers</span></td>
+                      <td class="n">
+                        <input
+                          type="number"
+                          inputmode="numeric"
+                          min="0"
+                          value="7"
+                          data-count="mep"
+                          aria-label="Plumbers"
+                          data-ar-label="سبّاكون"
+                        />
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <p class="total">
+                <span data-ar="الإجمالي في الموقع">Total on site</span
+                ><strong data-total>97</strong>
+              </p>
+            </section>
+            <section class="panel card" data-state="copied">
+              <header>
+                <h2 data-ar="العمالة">Labour</h2>
+                <button type="button" class="act" data-go="default">
+                  <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+                    <path d="M4 10l4 4 8-8" /></svg
+                  ><span data-ar="تأكيد الكل">Confirm all</span>
+                </button>
+              </header>
+              <div class="companies copied">
+                <table class="counts-table" data-company="main">
+                  <tbody>
+                    <tr class="group-row">
+                      <th scope="rowgroup">
+                        <span data-ar="النور للمقاولات">Al Noor Contracting</span>
+                      </th>
+                      <td class="n" colspan="2"><span data-copied-subtotal="main">29</span></td>
+                    </tr>
+                    <tr>
+                      <td>
+                        <span data-ar="الإشراف الموقعي">Site supervision</span
+                        ><small class="from" data-ar="من الأمس">from yesterday</small>
+                      </td>
+                      <td class="n">
+                        <input
+                          type="number"
+                          inputmode="numeric"
+                          min="0"
+                          value="6"
+                          data-copied="main"
+                          aria-label="Site supervision"
+                          data-ar-label="الإشراف الموقعي"
+                        />
+                      </td>
+                      <td class="confirm">
+                        <button
+                          type="button"
+                          class="icon-button"
+                          aria-label="Confirm Site supervision"
+                          data-ar-label="تأكيد الإشراف الموقعي"
+                        >
+                          <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+                            <path d="M4 10l4 4 8-8" />
+                          </svg>
+                        </button>
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>
+                        <span data-ar="عمال عموميون">General labour</span
+                        ><small class="from" data-ar="من الأمس">from yesterday</small>
+                      </td>
+                      <td class="n">
+                        <input
+                          type="number"
+                          inputmode="numeric"
+                          min="0"
+                          value="23"
+                          data-copied="main"
+                          aria-label="General labour"
+                          data-ar-label="عمال عموميون"
+                        />
+                      </td>
+                      <td class="confirm">
+                        <button
+                          type="button"
+                          class="icon-button"
+                          aria-label="Confirm General labour"
+                          data-ar-label="تأكيد عمال عموميون"
+                        >
+                          <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+                            <path d="M4 10l4 4 8-8" />
+                          </svg>
+                        </button>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+                <table class="counts-table" data-company="civil">
+                  <tbody>
+                    <tr class="group-row">
+                      <th scope="rowgroup"><span data-ar="الخليج للقوالب">Gulf Formwork</span></th>
+                      <td class="n" colspan="2"><span data-copied-subtotal="civil">48</span></td>
+                    </tr>
+                    <tr>
+                      <td>
+                        <span data-ar="نجارون">Carpenters</span
+                        ><small class="from" data-ar="من الأمس">from yesterday</small>
+                      </td>
+                      <td class="n">
+                        <input
+                          type="number"
+                          inputmode="numeric"
+                          min="0"
+                          value="18"
+                          data-copied="civil"
+                          aria-label="Carpenters"
+                          data-ar-label="نجارون"
+                        />
+                      </td>
+                      <td class="confirm">
+                        <button
+                          type="button"
+                          class="icon-button"
+                          aria-label="Confirm Carpenters"
+                          data-ar-label="تأكيد نجارون"
+                        >
+                          <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+                            <path d="M4 10l4 4 8-8" />
+                          </svg>
+                        </button>
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>
+                        <span data-ar="حدادو تسليح">Steel fixers</span
+                        ><small class="from" data-ar="من الأمس">from yesterday</small>
+                      </td>
+                      <td class="n">
+                        <input
+                          type="number"
+                          inputmode="numeric"
+                          min="0"
+                          value="22"
+                          data-copied="civil"
+                          aria-label="Steel fixers"
+                          data-ar-label="حدادو تسليح"
+                        />
+                      </td>
+                      <td class="confirm">
+                        <button
+                          type="button"
+                          class="icon-button"
+                          aria-label="Confirm Steel fixers"
+                          data-ar-label="تأكيد حدادو تسليح"
+                        >
+                          <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+                            <path d="M4 10l4 4 8-8" />
+                          </svg>
+                        </button>
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>
+                        <span data-ar="طاقم صب الخرسانة">Concrete crew</span
+                        ><small class="from" data-ar="من الأمس">from yesterday</small>
+                      </td>
+                      <td class="n">
+                        <input
+                          type="number"
+                          inputmode="numeric"
+                          min="0"
+                          value="8"
+                          data-copied="civil"
+                          aria-label="Concrete crew"
+                          data-ar-label="طاقم صب الخرسانة"
+                        />
+                      </td>
+                      <td class="confirm">
+                        <button
+                          type="button"
+                          class="icon-button"
+                          aria-label="Confirm Concrete crew"
+                          data-ar-label="تأكيد طاقم صب الخرسانة"
+                        >
+                          <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+                            <path d="M4 10l4 4 8-8" />
+                          </svg>
+                        </button>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+                <table class="counts-table" data-company="mep">
+                  <tbody>
+                    <tr class="group-row">
+                      <th scope="rowgroup">
+                        <span data-ar="الصحراء للأعمال الكهروميكانيكية">Desert MEP</span>
+                      </th>
+                      <td class="n" colspan="2"><span data-copied-subtotal="mep">18</span></td>
+                    </tr>
+                    <tr>
+                      <td>
+                        <span data-ar="كهربائيون">Electricians</span
+                        ><small class="from" data-ar="من الأمس">from yesterday</small>
+                      </td>
+                      <td class="n">
+                        <input
+                          type="number"
+                          inputmode="numeric"
+                          min="0"
+                          value="11"
+                          data-copied="mep"
+                          aria-label="Electricians"
+                          data-ar-label="كهربائيون"
+                        />
+                      </td>
+                      <td class="confirm">
+                        <button
+                          type="button"
+                          class="icon-button"
+                          aria-label="Confirm Electricians"
+                          data-ar-label="تأكيد كهربائيون"
+                        >
+                          <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+                            <path d="M4 10l4 4 8-8" />
+                          </svg>
+                        </button>
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>
+                        <span data-ar="سبّاكون">Plumbers</span
+                        ><small class="from" data-ar="من الأمس">from yesterday</small>
+                      </td>
+                      <td class="n">
+                        <input
+                          type="number"
+                          inputmode="numeric"
+                          min="0"
+                          value="7"
+                          data-copied="mep"
+                          aria-label="Plumbers"
+                          data-ar-label="سبّاكون"
+                        />
+                      </td>
+                      <td class="confirm">
+                        <button
+                          type="button"
+                          class="icon-button"
+                          aria-label="Confirm Plumbers"
+                          data-ar-label="تأكيد سبّاكون"
+                        >
+                          <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+                            <path d="M4 10l4 4 8-8" />
+                          </svg>
+                        </button>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <p class="total">
+                <span data-ar="الإجمالي في الموقع">Total on site</span
+                ><strong data-copied-total>95</strong>
+              </p>
             </section>
             <section class="panel card">
               <header>
                 <h2 data-ar="الأعمال المنجزة والصور">Work done and photos</h2>
-                <button type="button" class="quiet" data-ar="إضافة عمل">Add work</button>
+                <button type="button" class="act">
+                  <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+                    <path d="M5 10h10M10 5v10" /></svg
+                  ><span data-ar="إضافة عمل">Add work</span>
+                </button>
               </header>
               <ul class="work">
                 <li>
@@ -302,8 +563,8 @@
                           <path d="M-10 68h100" class="rebar" />
                         </g>
                       </svg>
-                      <figcaption data-ar="داخل الموقع · &#x2066;09:14&#x2069;">
-                        On site · 09:14
+                      <figcaption data-ar="داخل الموقع · &#x2066;07:52&#x2069;">
+                        On site · 07:52
                       </figcaption>
                     </figure>
                     <figure>
@@ -331,8 +592,8 @@
                           <path d="M-10 68h100" class="rebar" />
                         </g>
                       </svg>
-                      <figcaption data-ar="داخل الموقع · &#x2066;10:31&#x2069;">
-                        On site · 10:31
+                      <figcaption data-ar="داخل الموقع · &#x2066;09:40&#x2069;">
+                        On site · 09:40
                       </figcaption>
                     </figure>
                     <figure>
@@ -364,7 +625,11 @@
                         On site · 11:48
                       </figcaption>
                     </figure>
-                    <button type="button" class="add" data-ar="إضافة صورة">Add photo</button>
+                    <button type="button" class="add">
+                      <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+                        <path d="M5 10h10M10 5v10" /></svg
+                      ><span data-ar="إضافة صورة">Add photo</span>
+                    </button>
                   </div>
                 </li>
                 <li>
@@ -426,8 +691,8 @@
                           <rect x="90" y="60" width="19" height="11" class="block" />
                         </g>
                       </svg>
-                      <figcaption data-ar="داخل الموقع · &#x2066;09:14&#x2069;">
-                        On site · 09:14
+                      <figcaption data-ar="داخل الموقع · &#x2066;08:35&#x2069;">
+                        On site · 08:35
                       </figcaption>
                     </figure>
                     <figure>
@@ -483,11 +748,15 @@
                           <rect x="90" y="60" width="19" height="11" class="block" />
                         </g>
                       </svg>
-                      <figcaption data-ar="داخل الموقع · &#x2066;10:31&#x2069;">
-                        On site · 10:31
+                      <figcaption data-ar="داخل الموقع · &#x2066;14:05&#x2069;">
+                        On site · 14:05
                       </figcaption>
                     </figure>
-                    <button type="button" class="add" data-ar="إضافة صورة">Add photo</button>
+                    <button type="button" class="add">
+                      <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+                        <path d="M5 10h10M10 5v10" /></svg
+                      ><span data-ar="إضافة صورة">Add photo</span>
+                    </button>
                   </div>
                 </li>
                 <li>
@@ -513,44 +782,173 @@
                           <path d="M70 -10v54" class="rebar" />
                         </g>
                       </svg>
-                      <figcaption data-ar="داخل الموقع · &#x2066;09:14&#x2069;">
-                        On site · 09:14
+                      <figcaption data-ar="داخل الموقع · &#x2066;10:57&#x2069;">
+                        On site · 10:57
                       </figcaption>
                     </figure>
-                    <button type="button" class="add" data-ar="إضافة صورة">Add photo</button>
+                    <button type="button" class="add">
+                      <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+                        <path d="M5 10h10M10 5v10" /></svg
+                      ><span data-ar="إضافة صورة">Add photo</span>
+                    </button>
                   </div>
                 </li>
               </ul>
             </section>
             <section class="panel card">
-              <header><h2 data-ar="المعدات">Equipment</h2></header>
-              <table>
+              <header>
+                <h2 data-ar="المعدات">Equipment</h2>
+                <button type="button" class="act">
+                  <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+                    <path d="M5 10h10M10 5v10" /></svg
+                  ><span data-ar="إضافة">Add</span>
+                </button>
+              </header>
+              <table class="equipment">
                 <thead>
                   <tr>
                     <th scope="col" class="" data-ar="المعدات">Equipment</th>
                     <th scope="col" class="n" data-ar="عاملة">Working</th>
                     <th scope="col" class="n" data-ar="ساعات">Hours</th>
                     <th scope="col" class="n" data-ar="متوقفة">Idle</th>
+                    <td></td>
                   </tr>
                 </thead>
                 <tbody>
                   <tr>
                     <td><span data-ar="رافعة برجية">Tower crane</span></td>
-                    <td class="n">1</td>
-                    <td class="n">9</td>
-                    <td class="n">0</td>
+                    <td class="n">
+                      <input
+                        type="number"
+                        inputmode="numeric"
+                        min="0"
+                        value="1"
+                        aria-label="Tower crane: Working"
+                        data-ar-label="رافعة برجية: عاملة"
+                      />
+                    </td>
+                    <td class="n">
+                      <input
+                        type="number"
+                        inputmode="numeric"
+                        min="0"
+                        value="9"
+                        aria-label="Tower crane: Hours"
+                        data-ar-label="رافعة برجية: ساعات"
+                      />
+                    </td>
+                    <td class="n">
+                      <input
+                        type="number"
+                        inputmode="numeric"
+                        min="0"
+                        value="0"
+                        aria-label="Tower crane: Idle"
+                        data-ar-label="رافعة برجية: متوقفة"
+                      />
+                    </td>
+                    <td class="confirm">
+                      <button
+                        type="button"
+                        class="icon-button"
+                        aria-label="Remove Tower crane"
+                        data-ar-label="حذف رافعة برجية"
+                      >
+                        <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+                          <path d="M4 6h12M8 6V4h4v2M6 6l1 11h6l1-11" />
+                        </svg>
+                      </button>
+                    </td>
                   </tr>
                   <tr>
                     <td><span data-ar="مضخة خرسانة">Concrete pump</span></td>
-                    <td class="n">1</td>
-                    <td class="n">4</td>
-                    <td class="n">0</td>
+                    <td class="n">
+                      <input
+                        type="number"
+                        inputmode="numeric"
+                        min="0"
+                        value="1"
+                        aria-label="Concrete pump: Working"
+                        data-ar-label="مضخة خرسانة: عاملة"
+                      />
+                    </td>
+                    <td class="n">
+                      <input
+                        type="number"
+                        inputmode="numeric"
+                        min="0"
+                        value="4"
+                        aria-label="Concrete pump: Hours"
+                        data-ar-label="مضخة خرسانة: ساعات"
+                      />
+                    </td>
+                    <td class="n">
+                      <input
+                        type="number"
+                        inputmode="numeric"
+                        min="0"
+                        value="0"
+                        aria-label="Concrete pump: Idle"
+                        data-ar-label="مضخة خرسانة: متوقفة"
+                      />
+                    </td>
+                    <td class="confirm">
+                      <button
+                        type="button"
+                        class="icon-button"
+                        aria-label="Remove Concrete pump"
+                        data-ar-label="حذف مضخة خرسانة"
+                      >
+                        <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+                          <path d="M4 6h12M8 6V4h4v2M6 6l1 11h6l1-11" />
+                        </svg>
+                      </button>
+                    </td>
                   </tr>
                   <tr>
                     <td><span data-ar="رافعة تلسكوبية">Telehandler</span></td>
-                    <td class="n">2</td>
-                    <td class="n">7</td>
-                    <td class="n">1</td>
+                    <td class="n">
+                      <input
+                        type="number"
+                        inputmode="numeric"
+                        min="0"
+                        value="2"
+                        aria-label="Telehandler: Working"
+                        data-ar-label="رافعة تلسكوبية: عاملة"
+                      />
+                    </td>
+                    <td class="n">
+                      <input
+                        type="number"
+                        inputmode="numeric"
+                        min="0"
+                        value="7"
+                        aria-label="Telehandler: Hours"
+                        data-ar-label="رافعة تلسكوبية: ساعات"
+                      />
+                    </td>
+                    <td class="n">
+                      <input
+                        type="number"
+                        inputmode="numeric"
+                        min="0"
+                        value="1"
+                        aria-label="Telehandler: Idle"
+                        data-ar-label="رافعة تلسكوبية: متوقفة"
+                      />
+                    </td>
+                    <td class="confirm">
+                      <button
+                        type="button"
+                        class="icon-button"
+                        aria-label="Remove Telehandler"
+                        data-ar-label="حذف رافعة تلسكوبية"
+                      >
+                        <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+                          <path d="M4 6h12M8 6V4h4v2M6 6l1 11h6l1-11" />
+                        </svg>
+                      </button>
+                    </td>
                   </tr>
                 </tbody>
               </table>
@@ -558,7 +956,11 @@
             <section class="panel card">
               <header>
                 <h2 data-ar="التأخيرات والمعوقات">Delays and hindrances</h2>
-                <button type="button" class="quiet" data-ar="إضافة">Add</button>
+                <button type="button" class="act">
+                  <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+                    <path d="M5 10h10M10 5v10" /></svg
+                  ><span data-ar="إضافة">Add</span>
+                </button>
               </header>
               <ul class="plain">
                 <li>
@@ -572,7 +974,11 @@
             <section class="panel card">
               <header>
                 <h2 data-ar="الزوار">Visitors</h2>
-                <button type="button" class="quiet" data-ar="إضافة">Add</button>
+                <button type="button" class="act">
+                  <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+                    <path d="M5 10h10M10 5v10" /></svg
+                  ><span data-ar="إضافة">Add</span>
+                </button>
               </header>
               <ul class="plain">
                 <li>
@@ -590,9 +996,17 @@
             <div class="panel actionbar">
               <p
                 class="muted"
+                data-state="default offline"
                 data-ar="&#x2066;97&#x2069; في الموقع · &#x2066;3&#x2069; أعمال · الموعد &#x2066;18:00&#x2069;"
               >
                 97 on site · 3 work items · due 18:00
+              </p>
+              <p
+                class="muted"
+                data-state="copied"
+                data-ar="&#x2066;95&#x2069; في الموقع · &#x2066;3&#x2069; أعمال · الموعد &#x2066;18:00&#x2069;"
+              >
+                95 on site · 3 work items · due 18:00
               </p>
               <button type="button" class="primary" data-state="default" data-ar="إرسال التقرير">
                 Submit report</button
@@ -603,7 +1017,15 @@
                 data-state="offline"
                 data-ar="الإرسال يتطلب اتصالًا"
               >
-                Submit needs a connection
+                Submit needs a connection</button
+              ><button
+                type="button"
+                class="primary"
+                disabled
+                data-state="copied"
+                data-ar="أكّدوا الأعداد المنسوخة (&#x2066;7&#x2069;) أولًا"
+              >
+                Confirm 7 copied numbers first
               </button>
             </div>
             <section class="panel card">
@@ -618,11 +1040,19 @@
                   >
                 </li>
                 <li>
+                  <span class="date" data-ar="&#x2066;19&#x2069; ديسمبر &#x2066;2026&#x2069;"
+                    >19 Dec 2026</span
+                  ><span class="muted"
+                    ><span data-ar="&#x2066;64&#x2069; في الموقع">64 on site</span>
+                    <span class="badge ok" data-ar="موقَّع">Countersigned</span></span
+                  >
+                </li>
+                <li>
                   <span class="date" data-ar="&#x2066;18&#x2069; ديسمبر &#x2066;2026&#x2069;"
                     >18 Dec 2026</span
                   ><span class="muted"
                     ><span data-ar="&#x2066;92&#x2069; في الموقع">92 on site</span>
-                    <span class="badge ok" data-ar="موقَّع من الطرف الآخر">Countersigned</span></span
+                    <span class="badge ok" data-ar="موقَّع">Countersigned</span></span
                   >
                 </li>
                 <li>
@@ -641,15 +1071,10 @@
                     <span class="badge" data-ar="مقفل">Locked</span></span
                   >
                 </li>
-                <li>
-                  <span class="date" data-ar="&#x2066;15&#x2069; ديسمبر &#x2066;2026&#x2069;"
-                    >15 Dec 2026</span
-                  ><span class="muted"
-                    ><span data-ar="&#x2066;88&#x2069; في الموقع">88 on site</span>
-                    <span class="badge" data-ar="مقفل">Locked</span></span
-                  >
-                </li>
               </ul>
+              <p class="muted" data-ar="الأحد &#x2066;20&#x2069; ديسمبر: الموقع مغلق.">
+                Sunday 20 Dec: site closed.
+              </p>
             </section>
           </aside>
         </div>

@@ -35,7 +35,17 @@ for name, pattern in (('report.html', r'<input[^>]*?value="(\d+)"[^>]*?data-coun
     shown = re.search(r'data-total[^>]*>\s*(\d+)', text)
     expect(shown and int(shown[1]) == data.total_people(), f'{name}: grand total')
 
-expect(all(day < data.TODAY and day.weekday() < 5 for day, *_ in data.PREVIOUS), 'previous reports: not earlier working days')
+expect(all(day < data.TODAY and day.weekday() != 6 for day, *_ in data.PREVIOUS), 'previous reports: not earlier site days')
+
+# "Copy from yesterday" brings in exactly yesterday's report, all of it marked until confirmed.
+entry = page('report.html')
+copied = [int(n) for n in re.findall(r'<input[^>]*?value="(\d+)"[^>]*?data-copied=', entry, re.S)]
+expect(copied == data.YESTERDAY, f'report: copied numbers {copied}')
+expect(sum(copied) == data.PREVIOUS[0][1], f'report: yesterday sums to {sum(copied)}, its report says {data.PREVIOUS[0][1]}')
+expect(f'Confirm {len(copied)} copied numbers first' in words(entry), 'report: submit does not say what to confirm')
+
+times = [taken for *_, taken_at in data.WORK for taken in taken_at]
+expect(len(times) == len(set(times)), 'photos: two share a capture time')
 
 # RULINGS section 14: the client and consultant see counts, never people.
 client = words(page('report-client.html'))
@@ -60,10 +70,11 @@ ncr = words(page('ncr.html'))
 expect(f'due {fmt(plan_due)}' in ncr, 'ncr: plan due date')
 expect(('Due today' in ncr) == (plan_due == data.TODAY), 'ncr: "Due today" badge')
 
+STATES = {'default', 'offline', 'copied', 'photo', 'filled', 'result', 'answered', 'review', 'review-back'}
 # A state the script does not know would hide its block on every screen.
 for file in pathlib.Path(__file__).parent.glob('*.html'):
     used = {s for value in re.findall(r'data-state="([^"]*)"', file.read_text(encoding='utf-8')) for s in value.split()}
-    expect(used <= {'default', 'offline', 'result', 'review'}, f'{file.name}: unknown state {used - {'default', 'offline', 'result', 'review'}}')
+    expect(used <= STATES, f'{file.name}: unknown state {used - STATES}')
 
 print('\n'.join(errors) or 'check: counts, visibility, notice and dates agree')
 sys.exit(1 if errors else 0)

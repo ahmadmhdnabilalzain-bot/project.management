@@ -29,11 +29,14 @@ EQUIPMENT = [
     ('Telehandler', 'رافعة تلسكوبية', 2, 7, 1),
 ]
 
-# location, activity en, activity ar, photos
+# Yesterday's counts, in MANPOWER order: what "Copy from yesterday" brings in.
+YESTERDAY = [6, 23, 18, 22, 8, 11, 7]
+
+# location, activity en, activity ar, capture times of its photos
 WORK = [
-    ('L06', 'Slab reinforcement, grids A to C', 'تسليح البلاطة، المحاور A إلى C', 3),
-    ('L05', 'Blockwork, toilet core', 'أعمال البلوك، دورات المياه', 2),
-    ('B01', 'Chilled water pipe supports', 'دعامات أنابيب المياه المبرَّدة', 1),
+    ('L06', 'Slab reinforcement, grids A to C', 'تسليح البلاطة، المحاور A إلى C', ('07:52', '09:40', '11:48')),
+    ('L05', 'Blockwork, toilet core', 'أعمال البلوك، دورات المياه', ('08:35', '14:05')),
+    ('B01', 'Chilled water pipe supports', 'دعامات أنابيب المياه المبرَّدة', ('10:57',)),
 ]
 
 WEATHER = {'min': 17, 'max': 27, 'humidity': 58, 'wind': 21}
@@ -43,9 +46,10 @@ VISITORS = [('Atlas Consultants', 'أطلس للاستشارات', 'Slab walk', 
             ('Harbour Developments', 'هاربر للتطوير', 'Progress visit', 'زيارة متابعة', 3)]
 
 SUBMIT_DUE = '18:00'
-# day, people on site, state. Working days only, newest first.
-PREVIOUS = [(date(2026, 12, 21), 95, 'submitted'), (date(2026, 12, 18), 92, 'countersigned'), (date(2026, 12, 17), 96, 'locked'),
-            (date(2026, 12, 16), 90, 'locked'), (date(2026, 12, 15), 88, 'locked')]
+# day, people on site, state. Days the site worked (Saturday included, not Sunday), newest first.
+# Deadlines in working days follow the tenant calendar, whose default weekend is Saturday and Sunday.
+PREVIOUS = [(date(2026, 12, 21), 95, 'submitted'), (date(2026, 12, 19), 64, 'countersigned'), (date(2026, 12, 18), 92, 'countersigned'),
+            (date(2026, 12, 17), 96, 'locked'), (date(2026, 12, 16), 90, 'locked')]
 OFFLINE_QUEUE = [('1 labour count', 'عدد عمالة واحد'), ('2 photos', 'صورتان')]
 
 # Inspection request

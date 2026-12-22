@@ -88,8 +88,120 @@ tfoot td {
 .card th.n {
   padding-inline-start: 14px;
 }
+[hidden] {
+  display: none !important;
+}
 .counts-table {
   border-collapse: collapse;
+}
+/* One narrow table per company, side by side, so a number stays next to its trade. */
+.companies {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 8px 20px;
+  align-items: start;
+}
+.side-col .companies {
+  grid-template-columns: minmax(0, 1fr);
+}
+.total {
+  display: flex;
+  gap: 12px;
+  color: var(--muted);
+}
+.total strong {
+  font-weight: 500;
+  color: var(--text);
+}
+.from {
+  display: block;
+  color: var(--warn);
+}
+.card td.confirm {
+  width: 44px;
+  padding-inline-start: 4px;
+  text-align: end;
+}
+.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent-text);
+}
+.equipment input {
+  width: 56px;
+  text-align: end;
+}
+/* A text button: its text lines up with the content edge, its target stays 44 px. */
+.act {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin-inline-end: -8px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: var(--accent-text);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.card > header:has(.act) {
+  margin-block: -8px 0;
+}
+.when-accept,
+.when-back,
+.when-pass,
+.when-reject,
+.when-comment,
+.when-chosen {
+  display: none !important;
+}
+.actionbar:has([data-choice]:checked) .when-none {
+  display: none !important;
+}
+.actionbar:has([data-choice='accept']:checked) .when-accept,
+.actionbar:has([data-choice='back']:checked) button.when-back,
+.actionbar:has([data-choice='approve']:checked) :is(.when-pass, .when-chosen),
+.actionbar:has([data-choice='comments']:checked) :is(.when-pass, .when-chosen),
+.actionbar:has([data-choice='reject']:checked) :is(.when-reject, .when-chosen) {
+  display: block !important;
+}
+.actionbar:has([data-choice='back']:checked) .field.when-back,
+.actionbar:has([data-choice='comments']:checked) .when-comment,
+.actionbar:has([data-choice='reject']:checked) .when-comment {
+  display: grid !important;
+}
+.actionbar .field {
+  margin-top: 0;
+}
+.dialog.photo {
+  width: min(880px, 100%);
+}
+.dialog.photo header,
+.dialog.photo .row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.dialog.photo h2,
+.dialog.photo p {
+  margin: 8px 0;
+}
+.dialog.photo figure {
+  margin: 0;
+}
+.dialog.photo figure svg {
+  max-height: calc(100vh - 230px);
+  display: block;
+  width: 100%;
+  border-radius: 8px;
 }
 .counts-table td:first-child,
 .counts-table th:first-child {
@@ -138,9 +250,20 @@ ol.checklist {
 }
 .photos figure {
   margin: 0;
-  width: 112px;
+  width: 184px;
 }
-.photos svg {
+.photos.large figure {
+  width: 248px;
+}
+.open-photo {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+}
+.photos figure svg {
   display: block;
   width: 100%;
   border-radius: 8px;
@@ -150,8 +273,12 @@ ol.checklist {
   color: var(--muted);
 }
 .photos .add {
-  width: 112px;
-  min-height: 84px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 184px;
+  min-height: 138px;
   border-style: dashed;
   color: var(--muted);
 }
@@ -335,9 +462,18 @@ button:disabled {
     border-width: 1px 0 0;
     box-shadow: 0 -4px 16px rgb(0 0 0 / 0.15);
   }
+  .photos figure,
+  .photos.large figure,
+  .photos .add {
+    width: calc(50% - 4px);
+  }
+  .photos .add {
+    min-height: 84px;
+  }
   .actionbar .choices {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
     gap: 6px;
   }
   .actionbar .choices label {
@@ -347,8 +483,7 @@ button:disabled {
     text-align: center;
     padding: 0 4px;
   }
-  .actionbar .choices legend,
-  .actionbar .choices + p {
+  .actionbar .choices legend {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -357,6 +492,16 @@ button:disabled {
   }
   .site main {
     padding-bottom: 150px;
+  }
+  .site main:has(> div:not([hidden]) .choices) {
+    padding-bottom: 210px;
+  }
+  .site
+    main:has(
+      > div:not([hidden])
+        :is([data-choice='comments'], [data-choice='reject'], [data-choice='back']):checked
+    ) {
+    padding-bottom: 320px;
   }
   .site table {
     display: table !important;

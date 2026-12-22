@@ -65,9 +65,18 @@ if (matchMedia('(max-width: 767px)').matches) {
 }
 
 // An open dialog takes the focus and the page behind it leaves the tab order.
-if (state === 'stamp') {
+const dialog = document.querySelector('.scrim:not([hidden]) .dialog');
+if (dialog) {
   for (const el of all('.top, .shell')) el.inert = true;
-  document.querySelector('.dialog .primary').focus();
+  (dialog.querySelector('.primary') ?? dialog.querySelector('button')).focus();
+}
+
+// A control that opens or closes a state of the same screen, keeping language and theme.
+for (const el of all('[data-go]')) {
+  el.addEventListener('click', () => {
+    params.set('state', el.dataset.go);
+    location.search = params.toString();
+  });
 }
 
 // After the decision nothing is editable, so no comment is shown as being worked on.
