@@ -305,4 +305,3 @@ Highest first. A row is read only while it is active, its package and zone exist
 3. Between rows still level, the deeper zone wins; "the whole project" is the shallowest.
 
 The database keeps one live row for a kind, a trade or package, and a zone. A raise names one trade and one chain of packages and zones, so two stored rows never rank level. `BLOCKER_HOLDER_AMBIGUOUS` is therefore kept as a guard only, and nothing the API writes can produce it.
-
