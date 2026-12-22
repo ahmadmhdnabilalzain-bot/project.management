@@ -140,6 +140,10 @@ export class RosterService {
     ifMatch: number,
     { toDate }: EndPersonRequest,
   ): Promise<RosterEntry> {
+    // Ending takes the person out of the counts at once, so the day cannot lie ahead.
+    if (toDate > dubaiDateOf(new Date())) {
+      throw new RosterError(ROSTER_ERROR_REASONS.endInFuture);
+    }
     await this.requireOpen(tx, projectId, projectPersonId, ifMatch);
     const entry = await this.apply(tx, caller, projectId, projectPersonId, ifMatch, {
       status: 'ended',

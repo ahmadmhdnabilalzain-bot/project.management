@@ -1,3 +1,4 @@
+import type { ResourceContext } from '@pm/policy';
 import type { WorkflowRecordClass } from '@pm/contracts';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type {
@@ -52,6 +53,13 @@ export interface ClosedResult {
 }
 
 /**
+ * What the policy needs to know about a record. `confidential` is required, so that a module cannot
+ * forget that only the people on `accessList` may see, and so decide, a confidential record.
+ */
+export type RecordPolicyAttributes = Required<Pick<ResourceContext, 'confidential'>> &
+  Partial<Pick<ResourceContext, 'accessList' | 'ownerOrgId' | 'discipline' | 'locationPath'>>;
+
+/**
  * What a record module (the first is document control, spec 02) gives the engine. One port per
  * record type, registered with the `ModuleRegistry`. The engine never reads a module's tables.
  */
@@ -66,6 +74,8 @@ export interface WorkflowModulePort {
   classify(tx: TenantTransaction, record: RecordRef): Promise<RecordClassification>;
   /** Fails with NOT_FOUND (not FORBIDDEN) when the caller may not read the record. */
   assertCanRead(tx: TenantTransaction, record: RecordRef, actor: ActorContext): Promise<void>;
+  /** The record's attributes the policy reads to authorise a decision. */
+  policyResource(tx: TenantTransaction, record: RecordRef): Promise<RecordPolicyAttributes>;
   /**
    * Runs in the SAME transaction when the instance closes, so the record's own status and the
    * workflow close together or not at all. A throw rolls back the whole decision.

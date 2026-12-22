@@ -48,6 +48,7 @@
     "STEP_NOT_OPEN": "This step is not open.",
     "OUTCOME_NOT_ALLOWED": "That decision is not allowed at this step.",
     "SIGNATURE_REQUIRED": "A signature is required.",
+    "DECISION_COMMENT_UNAVAILABLE": "This decision needs a reason, which cannot be recorded yet. Choose another outcome.",
     "RECALL_NOT_ALLOWED": "This can no longer be recalled.",
     "TEMPLATE_INVALID": "The workflow template is not valid.",
     "NO_APPLICABLE_STEP": "No step of the workflow applies here.",
@@ -70,6 +71,7 @@
     "STEP_UP_REQUIRED": "Confirm your identity to continue.",
     "CSRF_REJECTED": "The request was blocked for safety. Reload the page and try again.",
     "SESSION_STORE_UNAVAILABLE": "Sign-in is not available right now. Try again shortly.",
+    "IDENTITY_PROVIDER_UNAVAILABLE": "The sign-in service is not available right now. Try again shortly.",
     "SESSION_KEY_UNAVAILABLE": "Sign-in is not available right now. Try again shortly.",
     "LOGIN_BUSY": "Too many sign-ins are waiting. Try again in a minute.",
     "PROGRESS_NODE_NOT_LEAF": "Progress is recorded on the lowest items only. Choose one of the items under this one.",
@@ -79,6 +81,8 @@
     "PROGRESS_CLAIM_BELOW_CERTIFIED": "This is less than what was last certified. Give the reason for the correction.",
     "PROGRESS_CLAIM_SUPERSEDED": "A later correction replaced this claim, so it can only be rejected.",
     "PROGRESS_VERIFICATION_COMMENT_REQUIRED": "Add a comment to explain why the claim is adjusted or rejected.",
-    "PROGRESS_HOLD_POINT_BLOCKED": "A hold point has not been released yet."
+    "PROGRESS_HOLD_POINT_BLOCKED": "A hold point has not been released yet.",
+    "STAGE_GATE_CLOSED": "This cannot be done at the stage the project is at now.",
+    "STAGE_TRANSITION_BLOCKED": "The project cannot move to that stage from where it is now."
   }
 }

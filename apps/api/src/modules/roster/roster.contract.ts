@@ -174,7 +174,9 @@ export const endPersonRoute = defineRoute({
     200: { description: 'The ended assignment.', schema: rosterEntrySchema },
     404: problem('No such assignment among your organisation’s people.'),
     409: problem('STALE_VERSION.'),
-    422: problem('The assignment has already ended, or the last day is before the first.'),
+    422: problem(
+      'The assignment has already ended, or the last day is before the first or after today.',
+    ),
     428: problem('PRECONDITION_REQUIRED: send If-Match.'),
   },
 });

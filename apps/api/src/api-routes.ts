@@ -47,6 +47,11 @@ import {
   listTradesRoute,
 } from './modules/roster/roster.contract.js';
 import { headcountRoute } from './modules/attendance-headcount/headcount.contract.js';
+import {
+  getStageRoute,
+  markEarlyWorksRoute,
+  openStageRoute,
+} from './platform/project-stages/project-stage.contract.js';
 
 /**
  * Every route the API serves, for the OpenAPI document. `api-routes.test.ts` compares this list
@@ -87,4 +92,7 @@ export const API_ROUTES: readonly RouteContract[] = [
   headcountRoute,
   recordProgressEntryRoute,
   verifyProgressEntryRoute,
+  getStageRoute,
+  openStageRoute,
+  markEarlyWorksRoute,
 ];

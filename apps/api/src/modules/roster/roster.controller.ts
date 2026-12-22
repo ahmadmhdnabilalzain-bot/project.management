@@ -39,7 +39,7 @@ import {
   type RosterEntry,
 } from './roster.contract.js';
 import { rosterResource } from './roster.resource.js';
-import { RosterService } from './roster.service.js';
+import { RosterService, rosterScope } from './roster.service.js';
 
 const projectPipe = new ZodValidationPipe(projectIdParamSchema);
 
@@ -169,15 +169,15 @@ export class RosterController {
         tenantId: principal.tenantId,
         userId: principal.userId,
         key,
-        // The acting organisation is part of the request: the same key for another company differs.
+        // The service adds the acting organisation: the same key for another company differs.
         fingerprint: fingerprintRequest({
           method: 'POST',
           routeTemplate: command.routeTemplate,
-          pathParams: { ...command.pathParams, projectId, organisationId: principal.orgId },
+          pathParams: { ...command.pathParams, projectId },
           body: request.body,
         }),
         projectId,
-        partyOrgId: principal.orgId,
+        scope: rosterScope(principal, projectId),
       },
       async (tx) => {
         const entry = await work(tx);

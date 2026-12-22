@@ -367,6 +367,44 @@ describe('the roster HTTP API', () => {
     expect(bodyOf(planned)).toMatchObject({ status: 'active' });
   });
 
+  it('refuses a last day that has not come yet', async () => {
+    const entry = await added(contractor);
+
+    const ahead = await as(hrOfficer).end(entry.id, '"1"', '2099-01-01');
+
+    expect([ahead.statusCode, codeOf(ahead)]).toEqual([422, 'VALIDATION_FAILED']);
+    expect((await as(hrOfficer).end(entry.id, '"1"')).statusCode).toBe(200);
+  });
+
+  it('lets worker:view alone neither add nor change', async () => {
+    const entry = await added(contractor);
+    const reader = await principalOf('hr_supervisor', 'contractor', contractor.orgId);
+
+    const list = await as(reader).get(`/api/v1/projects/${fixture.projectIds.main}/people`);
+    const add = await as(reader).add(person());
+    const change = await as(reader).change(entry.id, { tradeCode: 'plumber' }, '"1"');
+
+    expect([list.statusCode, add.statusCode, change.statusCode]).toEqual([200, 403, 403]);
+  });
+
+  it('keeps one company’s key from ever answering another, and replays to its own', async () => {
+    const other = await principalOf('timekeeper_hr', 'contractor');
+    // The same person, now acting for the other company.
+    const moved: Principal = { ...other, userId: contractor.userId };
+    const key = randomUUID();
+    const body = person('Key Owner');
+
+    const first = await as(contractor).add(body, key);
+    const theirs = await as(moved).add(body, key);
+    const again = await as(contractor).add(body, key);
+
+    expect(first.statusCode, first.body).toBe(201);
+    expect([theirs.statusCode, codeOf(theirs)]).toEqual([422, 'IDEMPOTENCY_KEY_REUSED']);
+    expect(theirs.body).not.toContain((bodyOf(first) as Entry).id);
+    expect(again.headers['idempotent-replayed']).toBe('true');
+    expect(bodyOf(again)).toEqual(bodyOf(first));
+  });
+
   it('lists the trades in use by code, a page at a time, for a holder', async () => {
     const trades = `/api/v1/projects/${fixture.projectIds.main}/trades`;
 

@@ -36,6 +36,14 @@ const WITH_SCOPE_CALLERS = [
   'modules/roster/roster.headcount.ts',
   // The holder's own roster: the principal's organisation on the route's project.
   'modules/roster/roster.service.ts',
+  // The stage gate: tenant and project of a resource `decide` has already allowed, reads only, no
+  // party binding.
+  'platform/authz/project-stage-reader.ts',
+  // Tenant and project of an appointment already read under the tenant, no party binding: a
+  // change of status may meet a stage guard, which writes the project's stage history.
+  'modules/tenancy/services/participant.service.ts',
+  // The project-stage routes: tenant and project of the route the guard allowed, no party binding.
+  'platform/project-stages/project-stage.service.ts',
   // One person's feed: binds the principal's organisation and own user key (see below).
   'modules/platform/notifications/feed/notification-feed.ts',
   'modules/platform/workflow/timer-sweeper.ts',
@@ -50,8 +58,8 @@ const WITH_SCOPE_CALLERS = [
   'modules/site/weather/weather.service.ts',
   // An event consumer: tenant and project of the verified envelope. No user, so no party binding.
   'platform/events/consumers/run-consumer.ts',
-  // The key row commits with the business row of a project table, under the tenant and project of
-  // the already authorised route. No party binding.
+  // Runs the key row and the work in the scope of an already authorised request: the project of
+  // the route, or the full scope its caller hands it, after checking that the tenant matches.
   'platform/idempotency/idempotency.service.ts',
   // Tenant and project of the route, no party binding. Changing and previewing a pattern check
   // first that the caller's organisation is the project's main contractor.
@@ -60,8 +68,6 @@ const WITH_SCOPE_CALLERS = [
 
 const PARTY_BINDING_FILES = [
   'modules/auth-session/domain/participation.ts', // the factory
-  // Passes on the organisation its caller took from the principal; it derives none itself.
-  'platform/idempotency/idempotency.service.ts',
   'platform/database/scope-transaction.ts',
   // Binds the organisation of the principal the factory built, never one from the request.
   'modules/attendance-devices/attendance-device.service.ts',
@@ -75,15 +81,20 @@ const PARTY_BINDING_FILES = [
   'modules/platform/workflow/persistence/row-writers.ts',
   'modules/platform/workflow/persistence/instance-repository.ts',
   'modules/platform/workflow/timer-sweeper.ts',
+  // Reads the organisation and participant of the seat scope the session built, to name the
+  // actor. It binds that scope unchanged: nothing from headers or body.
+  'modules/platform/workflow/step-decision.commands.ts',
+  // Puts the organisation of the scope it is handed into the stored fingerprint, so that a key
+  // answers for one company. It binds the scope unchanged.
+  'platform/idempotency/idempotency.service.ts',
   // Manual weather entries belong to one organisation: these bind the principal's, so the row
   // policies decide which entries it reads and writes. Nothing comes from the request.
   'modules/site/weather/weather-entry.service.ts',
   'modules/site/weather/weather.service.ts',
   // The demo roster: the holder of each demo company, derived from its participant rows.
   'modules/roster/demo-seed.ts',
-  // Both bind the organisation of the authenticated principal, never one from the request: the
-  // controller for the idempotent add, the service for the rest.
-  'modules/roster/roster.controller.ts',
+  // Binds the organisation of the authenticated principal, never one from the request. The
+  // controller hands the same scope to the idempotency service.
   'modules/roster/roster.service.ts',
 ];
 

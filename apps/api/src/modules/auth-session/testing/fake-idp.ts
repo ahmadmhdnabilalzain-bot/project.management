@@ -31,10 +31,19 @@ interface IssuedCode {
 export class FakeIdp {
   readonly refreshTokens = new Map<string, string>();
   readonly endedRefreshTokens: string[] = [];
+  /** The provider session of each sign-in, in order. */
+  readonly issuedSids: string[] = [];
   /** Requests received, in order, for assertions. */
-  readonly requests: { url: string; body: URLSearchParams | null }[] = [];
+  readonly requests: { url: string; body: URLSearchParams | null; redirect?: string }[] = [];
+  /** Called while the logout endpoint is still answering, as Keycloak posts its back-channel call. */
+  onLogout: (() => Promise<unknown>) | null = null;
+  failCertsEndpoint = false;
+  private held: { arrived: () => void; released: Promise<void> } | null = null;
   failTokenEndpoint = false;
   failLogoutWith: 'down' | 'invalid_grant' | null = null;
+  failRefreshWith: 'down' | 'server_error' | null = null;
+  /** How long a refresh call takes, so that a test can overlap two of them. */
+  refreshDelayMs = 0;
   private readonly codes = new Map<string, IssuedCode>();
   private readonly keys = generateKeyPairSync('rsa', { modulusLength: 2048 });
   private readonly kid = randomUUID();
@@ -93,11 +102,73 @@ export class FakeIdp {
     return `${head}.${body}.${signature.toString('base64url')}`;
   }
 
+  /** A back-channel logout token; a claim set to `undefined` in `claims` is left out. */
+  logoutToken(claims: Record<string, unknown> = {}, header: Record<string, unknown> = {}): string {
+    const nowS = Math.floor(this.options.now() / 1000);
+    const head = Buffer.from(
+      JSON.stringify({ alg: 'RS256', kid: this.kid, typ: 'logout+jwt', ...header }),
+    ).toString('base64url');
+    const body = Buffer.from(
+      JSON.stringify({
+        iss: this.options.issuer,
+        aud: this.options.clientId,
+        iat: nowS,
+        exp: nowS + 120,
+        jti: randomUUID(),
+        events: { 'http://schemas.openid.net/event/backchannel-logout': {} },
+        ...claims,
+      }),
+    ).toString('base64url');
+    const signature = sign('RSA-SHA256', Buffer.from(`${head}.${body}`), this.keys.privateKey);
+    return `${head}.${body}.${signature.toString('base64url')}`;
+  }
+
+  /** The provider ends a session on its own: its refresh tokens stop working. */
+  revokeAllRefreshTokens(): void {
+    this.refreshTokens.clear();
+  }
+
+  private async refresh(
+    body: URLSearchParams,
+    json: (value: unknown, status?: number) => Response,
+  ): Promise<Response> {
+    if (this.refreshDelayMs > 0) {
+      await new Promise((resolve) => setTimeout(resolve, this.refreshDelayMs));
+    }
+    if (this.failRefreshWith === 'down') {
+      throw new Error('connection refused');
+    }
+    if (this.failRefreshWith === 'server_error') {
+      return json({ error: 'server_error' }, 503);
+    }
+    const presented = body.get('refresh_token') ?? '';
+    const owner = this.refreshTokens.get(presented);
+    const ended = this.endedRefreshTokens.includes(presented);
+    if (owner === undefined || ended || body.get('client_secret') === null) {
+      return json({ error: 'invalid_grant' }, 400);
+    }
+    // Rotation: the presented token is spent.
+    this.refreshTokens.delete(presented);
+    const next = `rt-${randomUUID()}`;
+    this.refreshTokens.set(next, owner);
+    return json({ refresh_token: next, expires_in: 300, token_type: 'Bearer' });
+  }
+
+  /** Holds the answer of the next refresh: `arrived` resolves once it is made, `release` sends it. */
+  holdRefresh(): { arrived: Promise<void>; release: () => void } {
+    let arrive = (): void => undefined;
+    let release = (): void => undefined;
+    const arrived = new Promise<void>((resolve) => (arrive = resolve));
+    const released = new Promise<void>((resolve) => (release = resolve));
+    this.held = { arrived: arrive, released };
+    return { arrived, release };
+  }
+
   /** Drop-in for `fetch`. */
   readonly fetch = (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
     const body = init?.body instanceof URLSearchParams ? init.body : null;
-    this.requests.push({ url, body });
+    this.requests.push({ url, body, ...(init?.redirect ? { redirect: init.redirect } : {}) });
     const json = (value: unknown, status = 200): Response =>
       new Response(JSON.stringify(value), {
         status,
@@ -105,9 +176,25 @@ export class FakeIdp {
       });
 
     if (url.endsWith('/protocol/openid-connect/certs')) {
-      return Promise.resolve(json({ keys: [this.jwk] }));
+      return this.failCertsEndpoint
+        ? Promise.resolve(json({ error: 'server_error' }, 503))
+        : Promise.resolve(json({ keys: [this.jwk] }));
     }
     if (url.endsWith('/protocol/openid-connect/token')) {
+      if (body?.get('grant_type') === 'refresh_token') {
+        const held = this.held;
+        this.held = null;
+        const answer = this.refresh(body, json);
+        if (held === null) return answer;
+        // The provider has done its part; only its answer is still on the way.
+        return answer
+          .finally(() => undefined)
+          .then(async (response) => {
+            held.arrived();
+            await held.released;
+            return response;
+          });
+      }
       if (this.failTokenEndpoint || body === null) {
         return Promise.resolve(json({ error: 'invalid_grant' }, 400));
       }
@@ -120,6 +207,7 @@ export class FakeIdp {
       ) {
         return Promise.resolve(json({ error: 'invalid_grant' }, 400));
       }
+      this.issuedSids.push(issued.sid);
       const refreshToken = `rt-${randomUUID()}`;
       this.refreshTokens.set(refreshToken, issued.sub);
       return Promise.resolve(
@@ -135,6 +223,7 @@ export class FakeIdp {
                 : { authTime: issued.authTime }),
           }),
           refresh_token: refreshToken,
+          expires_in: 300,
           token_type: 'Bearer',
         }),
       );
@@ -148,7 +237,7 @@ export class FakeIdp {
       }
       const token = body?.get('refresh_token') ?? '';
       this.endedRefreshTokens.push(token);
-      return Promise.resolve(new Response(null, { status: 204 }));
+      return Promise.resolve(this.onLogout?.()).then(() => new Response(null, { status: 204 }));
     }
     return Promise.resolve(json({ error: 'not_found' }, 404));
   };

@@ -9,6 +9,7 @@ export const ROSTER_ERROR_REASONS = {
   notHolder: 'NOT_HOLDER',
   alreadyAssigned: 'ALREADY_ASSIGNED',
   datesInvalid: 'DATES_INVALID',
+  endInFuture: 'END_IN_FUTURE',
   assignmentEnded: 'ASSIGNMENT_ENDED',
   endNeedsOffboard: 'END_NEEDS_OFFBOARD',
   staleVersion: 'STALE_VERSION',
@@ -43,6 +44,11 @@ const PROBLEMS: Readonly<Record<RosterErrorReason, Problem>> = {
     code: PROBLEM_CODES.conflict,
     status: 409,
     detail: 'This person already has an open assignment on the project.',
+  },
+  END_IN_FUTURE: {
+    code: PROBLEM_CODES.validationFailed,
+    status: 422,
+    detail: 'A person cannot have left after today. Set the planned last day by changing instead.',
   },
   DATES_INVALID: {
     code: PROBLEM_CODES.validationFailed,

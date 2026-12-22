@@ -142,6 +142,30 @@ describe('the deployed headcount', () => {
     expect(counts.incomplete).toBe(false);
   });
 
+  it.each<[string, Deployed]>([
+    ['two trades of three and one of four', { rigger: 3, plumber: 3, carpenter: 4 }],
+    ['a trade of exactly four beside one of six', { plumber: 4, mason: 6 }],
+  ])('pools %s', async (_name, cells) => {
+    const { projectId, ids } = await site(cells);
+
+    const counts = await headcount(projectId);
+
+    expect(published(counts, ids[0])).toEqual({ deployed: 10, trades: { other: 10 } });
+  });
+
+  it('does not count a company whose participation is deleted, whatever its status', async () => {
+    const { projectId, ids } = await site({ mason: 5 }, { plumber: 6 });
+    await fixture.postgres.adminPool.query(
+      'update participants set deleted_at = now() where project_id = $1 and organisation_id = $2',
+      [projectId, ids[1]],
+    );
+
+    const counts = await headcount(projectId);
+
+    expect(counts.total).toEqual({ deployed: 5 });
+    expect(published(counts, ids[1])).toBeUndefined();
+  });
+
   it('pools nothing a holder could subtract its own people from', async () => {
     const { projectId } = await site({ mason: 5 }, { mason: 4 }, { plumber: 1 });
 

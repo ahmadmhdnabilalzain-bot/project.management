@@ -25,7 +25,8 @@ Only the list carries names, so that no name is kept in the idempotency store. A
 (`roster.person.added`, `roster.person.changed`, `roster.person.ended`) hold ids, dates and codes. Nothing deletes:
 an assignment is ended, and ending asks for `worker:offboard`. `PATCH` (`worker:edit`) takes no
 `status: ended`, no `toDate` in the past, and nothing that takes someone off the site today:
-back to `planned`, a later `fromDate`, or today as a new last day (`roster.on-site.ts`).
+back to `planned`, a later `fromDate`, or today as a new last day (`roster.on-site.ts`). The end
+route takes no day after today: a planned last day is set by `PATCH`.
 
 The headcount route belongs to the attendance module (`modules/attendance-headcount`), so it is
 off when attendance is off; its data comes from `roster_deployed_headcount()`, which applies the threshold of five in

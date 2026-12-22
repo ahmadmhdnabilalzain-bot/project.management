@@ -103,8 +103,9 @@ route, so a raw read shows no more than the route does.
   small count of another. Record-only companies count with their holder.
 - A project total is the sum of the published rows. When people are left out, the screen
   says so without giving the number.
-- Left open: comparing two days can show that one person arrived in a published cell. It
-  names nobody.
+- Left open: comparing two readings (two days, or before and after a change) can give the
+  exact count of a small company. Accepted without damping (leader, 22 December): it gives a
+  number and never a person.
 
 Worked example:
 
@@ -124,8 +125,8 @@ total is 26, and the screen says some people are not counted.
 ## 6. What this slice enforces now
 
 The roster (M11-4a) created `worker` and `project_person` with the policies of §2; the other
-tables of §1 marked "no" do not exist yet. The grant guard of §3 comes with M10-2a; the counts and their route come
-with the slice that first writes a counted row.
+tables of §1 marked "no" do not exist yet. The grant guard of §3 comes with M10-2a, and so do
+the presence counts. M11-4b added the deployed counts and their route (section 4).
 
 The attendance table with named workers gives no running process
 `SELECT` on a person column; it can insert, and it can compare the stored payload hash.
