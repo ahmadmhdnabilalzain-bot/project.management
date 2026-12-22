@@ -1,6 +1,7 @@
 import { EVENT_CONTRACTS } from '@pm/contracts';
 import { z } from 'zod';
-import type { DescribeRecords, RecipientResolver } from '../ports.js';
+import type { ConsumedEvent } from '../../../../platform/events/consumers/handler.js';
+import type { NotificationContent, RecipientResolver } from '../ports.js';
 import {
   NOTIFICATION_CLASSES,
   NOTIFICATION_LOCALES,
@@ -9,7 +10,12 @@ import {
   type NotificationLocale,
   type NotificationUrgency,
 } from './notification-class.js';
-import { NOTIFICATION_PARAM_KINDS, type NotificationParams } from './notification-params.js';
+import {
+  CATALOGUE_KEY_PATTERN,
+  NOTIFICATION_PARAM_KINDS,
+  type NotificationParam,
+  type NotificationParams,
+} from './notification-params.js';
 
 /** `<spec>.<event>`, lower snake case. It is stored on every row, so it never changes. */
 export const NOTIFICATION_TYPE_KEY_PATTERN = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/;
@@ -28,7 +34,9 @@ export interface NotificationTypeSpec {
   /** The title in every language, with `{param}` placeholders only. */
   readonly messages: Readonly<Record<NotificationLocale, { readonly title: string }>>;
   readonly recipients: RecipientResolver;
-  readonly describe: DescribeRecords;
+  /** Why they are told, stored on the row, for example `assignee`. */
+  readonly reason: string;
+  readonly content: (event: ConsumedEvent) => NotificationContent;
   /** A type that carries money. Refused until `notification_con` exists (R7, R9). */
   readonly commercial?: boolean;
 }
@@ -38,15 +46,27 @@ export type NotificationType = Readonly<Omit<NotificationTypeSpec, 'commercial'>
   readonly paramsSchema: z.ZodObject;
 };
 
+function paramProblem(param: NotificationParam): string | undefined {
+  if (param instanceof z.ZodEnum) {
+    const open = param.options.filter(
+      (key) => typeof key !== 'string' || !CATALOGUE_KEY_PATTERN.test(key),
+    );
+    return open.length === 0 ? undefined : `"${open.join('", "')}" is not a catalogue key`;
+  }
+  return Object.hasOwn(NOTIFICATION_PARAM_KINDS, param) ? undefined : `unknown kind "${param}"`;
+}
+
 function paramsProblems(spec: NotificationTypeSpec): string[] {
-  return Object.entries(spec.params)
-    .filter(([, kind]) => !Object.hasOwn(NOTIFICATION_PARAM_KINDS, kind))
-    .map(([name, kind]) => `${name}: unknown kind "${kind}"`);
+  return Object.entries(spec.params).flatMap(([name, param]) => {
+    const problem = paramProblem(param);
+    return problem === undefined ? [] : [`${name}: ${problem}`];
+  });
 }
 
 function paramsSchemaOf(params: NotificationParams): z.ZodObject {
   const fields = Object.entries(params).map(
-    ([name, kind]) => [name, NOTIFICATION_PARAM_KINDS[kind]] as const,
+    ([name, param]) =>
+      [name, param instanceof z.ZodEnum ? param : NOTIFICATION_PARAM_KINDS[param]] as const,
   );
   return z.strictObject(Object.fromEntries(fields));
 }
