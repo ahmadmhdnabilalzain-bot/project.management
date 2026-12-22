@@ -11,6 +11,39 @@ export const UPLOAD_IDENTITY_KEYS = [
 
 const DEV_DEFAULT_UPLOAD_SECRET = 'minio_upload_dev_password';
 
+/** Set to `true` to run production on a provider where one identity cannot be restricted. */
+export const ACCEPT_UNRESTRICTED_KEY = 'S3_ACCEPT_UNRESTRICTED_UPLOAD_IDENTITY';
+
+/**
+ * Providers whose static access keys cannot be limited to writing under one prefix. Only what is
+ * listed here can be detected: elsewhere the operator must apply the shipped policies.
+ */
+const UNRESTRICTABLE_HOSTS = ['.r2.cloudflarestorage.com'] as const;
+
+interface ProviderEnv {
+  readonly S3_ENDPOINT?: string | undefined;
+  readonly S3_ACCEPT_UNRESTRICTED_UPLOAD_IDENTITY: 'true' | 'false';
+}
+
+export function checkUploadProvider(
+  env: ProviderEnv,
+  production: boolean,
+  context: z.core.$RefinementCtx,
+): void {
+  if (!production || env.S3_ENDPOINT === undefined) {
+    return;
+  }
+  const { hostname } = new URL(env.S3_ENDPOINT);
+  const unrestrictable = UNRESTRICTABLE_HOSTS.some((suffix) => hostname.endsWith(suffix));
+  if (unrestrictable && env.S3_ACCEPT_UNRESTRICTED_UPLOAD_IDENTITY !== 'true') {
+    addIssue(
+      context,
+      ACCEPT_UNRESTRICTED_KEY,
+      'must be "true": this storage provider cannot restrict the upload identity',
+    );
+  }
+}
+
 interface UploadIdentityEnv {
   readonly S3_ACCESS_KEY_ID?: string | undefined;
   readonly S3_SECRET_ACCESS_KEY?: string | undefined;

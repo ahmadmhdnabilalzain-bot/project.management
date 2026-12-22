@@ -24,6 +24,8 @@ const API_VALUES = /api-key-id|api-secret-value/;
 const UPLOAD_SECRET_VARIABLE = /S3_UPLOAD_SECRET_ACCESS_KEY/;
 // Matches "...SECRET_ACCESS_KEY: must not use a local-development default"; rejects "must differ".
 const DEV_DEFAULT_REFUSAL = /S3_UPLOAD_SECRET_ACCESS_KEY: must not use a local-development/;
+// Matches "S3_SECRET_ACCESS_KEY: must not use a local-development default"; rejects "must differ".
+const API_DEV_DEFAULT_REFUSAL = /S3_SECRET_ACCESS_KEY: must not use a local-development/;
 // The development value itself. Matches "got minio_upload_dev_password"; rejects "got ***".
 const DEV_DEFAULT_VALUE = /minio_upload_dev_password/;
 
@@ -70,6 +72,19 @@ describe('the upload storage identity', () => {
     expect(attempt).toThrow(UPLOAD_SECRET_VARIABLE);
   });
 
+  it('refuses the local-development API secret outside local', () => {
+    const attempt = () =>
+      loadConfig({
+        ...base,
+        ...api,
+        ...upload,
+        S3_SECRET_ACCESS_KEY: 'minio_api_dev_password',
+        DEPLOYMENT_PROFILE: 'demo',
+      });
+
+    expect(attempt).toThrow(API_DEV_DEFAULT_REFUSAL);
+  });
+
   it('refuses the local-development upload secret outside local, without echoing it', () => {
     const attempt = () =>
       loadConfig({
@@ -82,5 +97,36 @@ describe('the upload storage identity', () => {
 
     expect(attempt).toThrow(DEV_DEFAULT_REFUSAL);
     expect(attempt).not.toThrow(DEV_DEFAULT_VALUE);
+  });
+});
+
+describe('a provider that cannot restrict the upload identity', () => {
+  const production = {
+    ...base,
+    ...api,
+    ...upload,
+    DEPLOYMENT_PROFILE: 'production',
+    TELEMETRY_MODE: 'off',
+    S3_ENDPOINT: 'https://account.eu.r2.cloudflarestorage.com',
+  };
+
+  it('is refused in the production profile', () => {
+    expect(() => loadConfig(production)).toThrow(/S3_ACCEPT_UNRESTRICTED_UPLOAD_IDENTITY/);
+  });
+
+  it('is accepted when the setting says so', () => {
+    const accepted = { ...production, S3_ACCEPT_UNRESTRICTED_UPLOAD_IDENTITY: 'true' };
+
+    expect(() => loadConfig(accepted)).not.toThrow();
+  });
+
+  it('is accepted in the demo profile, which holds synthetic data only', () => {
+    expect(() => loadConfig({ ...production, DEPLOYMENT_PROFILE: 'demo' })).not.toThrow();
+  });
+
+  it('does not stop production on a provider that can restrict', () => {
+    const minio = { ...production, S3_ENDPOINT: 'https://storage.client.example' };
+
+    expect(() => loadConfig(minio)).not.toThrow();
   });
 });

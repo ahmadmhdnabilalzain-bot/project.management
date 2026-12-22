@@ -26,6 +26,7 @@ import {
   callStorage,
   pendingKeyFor,
   statusChange,
+  assertOwnKey,
 } from './attachment.storage.js';
 import { UploadCompletion } from './attachment.upload-completion.js';
 
@@ -192,6 +193,7 @@ export class AttachmentService {
     if (attachment === undefined || !(await this.policy.canView(caller, attachment))) {
       throw new AttachmentNotFoundError();
     }
+    assertOwnKey(attachment);
     return attachment;
   }
 

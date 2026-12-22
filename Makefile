@@ -21,6 +21,7 @@ install: ## Install dependencies from the lockfile (pnpm, frozen)
 
 dev-up: ## Start the local stack (postgres, valkey, minio, keycloak, mailpit, gotenberg)
 	$(COMPOSE) up -d --wait
+	$(COMPOSE) run --rm minio-setup
 
 dev-down: ## Stop the local stack (data volumes are kept; add `-v` by hand to wipe them)
 	$(COMPOSE) down

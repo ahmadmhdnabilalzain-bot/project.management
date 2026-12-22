@@ -23,7 +23,12 @@ import { failureFields, objectRef } from './attachment.log-fields.js';
 import type { AttachmentRecord } from './attachment.model.js';
 import type { AttachmentRuntime } from './attachment.ports.js';
 import type { AttachmentRepository } from './attachment.repository.js';
-import { type AttachmentLogger, PENDING_PREFIX, statusChange } from './attachment.storage.js';
+import {
+  type AttachmentLogger,
+  PENDING_PREFIX,
+  statusChange,
+  tenantOfKey,
+} from './attachment.storage.js';
 
 const HOUR_MS = 3_600_000;
 /** A provider returns at most this many keys for one listing. */
@@ -36,14 +41,6 @@ export const MIN_SWEEP_AGE_MS = HOUR_MS;
 /** Everything uploads write lives under these, in the order they are swept. */
 const TENANT_PREFIX = 't/';
 const PREFIXES = [PENDING_PREFIX, TENANT_PREFIX] as const;
-
-const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
-/**
- * The three layouts an upload object can have; the first group that matches is the tenant.
- * Matches "pending/<uuid>/<uuid>" and "t/<uuid>/stored/<uuid>"; rejects "t/<uuid>/exports/<uuid>".
- * The `t/<uuid>/pending/` form is what uploads used before pending keys got their own prefix.
- */
-const UPLOAD_KEY = new RegExp(`^(?:pending/(${UUID})|t/(${UUID})/(?:stored|pending))/${UUID}$`);
 
 export interface SweepOptions {
   /** Defaults to true: nothing changes unless a caller says so. */
@@ -141,8 +138,7 @@ async function judge(
   sweep: Sweep,
   object: { readonly key: string; readonly lastModified: Date },
 ): Promise<SweepVerdict> {
-  const match = UPLOAD_KEY.exec(object.key);
-  const tenantId = match?.[1] ?? match?.[2];
+  const tenantId = tenantOfKey(object.key);
   if (tenantId === undefined) {
     return 'unrecognised';
   }

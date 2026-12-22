@@ -5,7 +5,12 @@ import {
   toAttendanceConfig,
 } from './attendance-config.js';
 import { checkTelemetryEnv, telemetryEnvShape, toTelemetryConfig } from './telemetry-config.js';
-import { checkUploadIdentity, type StorageIdentity, uploadIdentity } from './upload-identity.js';
+import {
+  checkUploadIdentity,
+  checkUploadProvider,
+  type StorageIdentity,
+  uploadIdentity,
+} from './upload-identity.js';
 
 const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
 
@@ -100,6 +105,7 @@ const baseEnvSchema = z.object({
   S3_UPLOAD_ACCESS_KEY_ID: optionalText,
   S3_UPLOAD_SECRET_ACCESS_KEY: optionalText,
   S3_FORCE_PATH_STYLE: z.enum(['true', 'false']).default('false'),
+  S3_ACCEPT_UNRESTRICTED_UPLOAD_IDENTITY: z.enum(['true', 'false']).default('false'),
   ATTACHMENT_MAX_SIZE_BYTES: integerVariable(1, 5_368_709_120).default(104_857_600),
   ATTACHMENT_ALLOWED_CONTENT_TYPES: commaSeparatedList.default(() => [
     ...DEFAULT_ATTACHMENT_CONTENT_TYPES.split(','),
@@ -140,7 +146,7 @@ const DEV_DEFAULT_PASSWORDS = new Set([
   'pm_relay_dev',
   'postgres_dev',
 ]);
-const DEV_DEFAULT_STORAGE_SECRETS = new Set(['minio_dev_password']);
+const DEV_DEFAULT_STORAGE_SECRETS = new Set(['minio_dev_password', 'minio_api_dev_password']);
 const MIGRATION_OWNER_ROLE = 'pm_migrator';
 const EVENT_RELAY_ROLE = 'pm_relay';
 
@@ -170,6 +176,7 @@ export const envSchema = baseEnvSchema.superRefine((env, context) => {
   }
   checkTelemetryEnv(env, effectiveProfile(env), context);
   checkUploadIdentity(env, storageRequired, context);
+  checkUploadProvider(env, effectiveProfile(env) === 'production', context);
   const leaseMs = env.EVENTS_RELAY_LEASE_SECONDS * 1_000;
   if (leaseMs < env.EVENTS_RELAY_PUBLISH_TIMEOUT_MS + RELAY_LEASE_MARGIN_MS) {
     context.addIssue({

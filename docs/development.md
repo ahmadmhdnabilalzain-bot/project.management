@@ -453,7 +453,9 @@ message listing **every** problem. Nothing else in the code reads `process.env`.
 | `READINESS_TIMEOUT_MS` | no | `2000` | Upper bound for the `/api/ready` database check, 100 to 30000. A hung database returns 503 within this time. |
 | `DEPLOYMENT_PROFILE` | no | `local` if `NODE_ENV=test`, else `production` (fail closed) | `local`, `demo` or `production`. Logged at startup; `demo` marks a synthetic-data-only deployment. `local` enables dev-only shortcuts (no malware scan), logs a startup warning and is refused with `NODE_ENV=production`, so **set `DEPLOYMENT_PROFILE=local` explicitly for local development**. **With `NODE_ENV=production` the variable must be set explicitly to `demo` or `production`**: unset, `local`, blank or any other value stops startup with an error naming it (the API image bakes in `NODE_ENV=production`, so there is no default to fall back on). |
 | `S3_ENDPOINT` | no | none | `http(s)` endpoint of an S3-compatible store (Cloudflare R2, MinIO). Omit for AWS S3. |
-| `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | together | none | Generic S3 settings, read by the attachments storage adapter. If any `S3_*` variable is set, all four are required; blank means unset. They are also required in every profile except `local` and under `NODE_ENV=production` (startup fails, naming each missing variable). In `local` with none set, attachment uploads and downloads answer `503`. The local MinIO password is refused in production. `S3_REGION=auto` suits R2; AWS and MinIO need the real region (MinIO: `us-east-1`). |
+| `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | together | none | Generic S3 settings, read by the attachments storage adapter. If any `S3_*` variable is set, all four are required; blank means unset. They are also required in every profile except `local` and under `NODE_ENV=production` (startup fails, naming each missing variable). In `local` with none set, attachment uploads and downloads answer `503`. The local MinIO secrets are refused outside `local`. These two keys are the API identity: it reads, copies, lists and deletes. `S3_REGION=auto` suits R2; AWS and MinIO need the real region (MinIO: `us-east-1`). |
+| `S3_UPLOAD_ACCESS_KEY_ID`, `S3_UPLOAD_SECRET_ACCESS_KEY` | outside `local` | API identity (`local` only) | A second identity that only signs uploads; give it `infra/storage/upload-policy.json` and the API identity `infra/storage/api-policy.json`. Set both or neither. Outside `local` both are required and each must differ from the API identity's. |
+| `S3_ACCEPT_UNRESTRICTED_UPLOAD_IDENTITY` | no | `false` | `true` lets the `production` profile run on a store whose access keys cannot be limited to writing under `pending/` (detected for Cloudflare R2 endpoints only). |
 | `S3_FORCE_PATH_STYLE` | no | `false` | `true` or `false`; `true` for MinIO-style path addressing. |
 | `VALKEY_URL` | no | none | Valkey (Redis protocol) URL for the event relay and workers: `redis://` or `rediss://`. |
 | `EVENTS_RELAY_DATABASE_URL` | no | none | Postgres URL for the relay role `pm_relay`. Never `pm_app`: the relay reads and updates outbox rows of every tenant through its own role-targeted policies. |
@@ -494,15 +496,15 @@ an in-memory fake) and `apps/api/src/modules/attachments` (service, controller, 
 
 1. `POST /` with `recordType`, `recordId`, `filename`, `contentType`, `sizeBytes` returns an upload slot: a presigned `PUT` URL and the headers to send with it. The size and type are part of the signature.
 2. The client `PUT`s the bytes straight to storage.
-3. `POST /{id}/complete` with `{"sha256": "<64 lowercase hex of the file>"}`. The server `HEAD`s the object and checks its size and type against the declaration and that it has no `Content-Encoding`. It copies the ETag-pinned object to a new random `stored/` key, with the verified content type as its only metadata, hashes that copy, records `quarantined` and then deletes the pending object. A mismatch sets `rejected` and then deletes the pending object. The call is safe to retry.
+3. `POST /{id}/complete` with `{"sha256": "<64 lowercase hex of the file>"}`. The server `HEAD`s the object and checks its size and type against the declaration and that it has no `Content-Encoding`. One completion of an attachment runs at a time, across replicas: a lease in `completion_lease_until`, which runs out by itself if the process dies. A second call gets `429`, and a large file (over 8 MiB) beyond the per-process cap gets `503`, both with `Retry-After`. It copies the ETag-pinned object to a new random `stored/` key, with the verified content type as its only metadata, hashes that copy, records `quarantined` and then deletes the pending object. A mismatch sets `rejected` and then deletes the pending object. The call is safe to retry.
 4. `GET /{id}/download` returns a presigned `GET` (at most 5 minutes, `Content-Disposition: attachment`, neutral content type) **only when the status is `clean`**. Anything else, and anything the caller may not see, is `404`.
 5. `GET /{id}` returns the metadata and status, so a client can poll.
 
 Status: `pending_upload` to `quarantined` to `clean` or `rejected` to `deleted`. The legal
 transitions live in `attachment-status.ts`; the database also CHECKs the value set.
 
-**Keys** are `t/<tenant_id>/pending/<uuid>` and `t/<tenant_id>/stored/<uuid>`: tenant-prefixed,
-random, no filename and no content hash, so a key is never an existence oracle (threat model
+**Keys** are `pending/<tenant_id>/<uuid>` and `t/<tenant_id>/stored/<uuid>`: they name the
+tenant and are random, with no filename and no content hash, so a key is never an existence oracle (threat model
 D-16). There is no deduplication in this slice.
 
 **Not wired yet (deny by default).** Until `@pm/policy` and the session module land, the module
@@ -518,21 +520,33 @@ binds `DenyAllAttachmentAccessPolicy` and `UnauthenticatedCallerResolver`, so ev
 | `ATTACHMENT_MAX_SIZE_BYTES` | no | `104857600` | Largest accepted file, 1 to 5368709120. |
 | `ATTACHMENT_ALLOWED_CONTENT_TYPES` | no | PDF, JPEG, PNG, WebP, HEIC, text, CSV, Word, Excel | Comma-separated allow-list. SVG and HTML are deliberately absent. |
 | `ATTACHMENT_URL_TTL_SECONDS` | no | `300` | Lifetime of presigned URLs, 10 to 300 (threat model T-18). |
+| `ATTACHMENT_MAX_CONCURRENT_COMPLETIONS` | no | `4` | Files over 8 MiB hashed at once in one process, 1 to 64. |
 
-**Try it against the dev MinIO** (`make dev-up`; create the bucket once with the MinIO console on
-port 9001, or `mc mb`):
+**Orphan sweep.** `sweepOrphanedUploads` (`attachment.orphan-sweep.ts`) removes pending objects
+whose upload was never confirmed and objects no row refers to, once older than 24 hours (never
+less than 1 hour). It is a dry run unless told otherwise, examines 500 objects per call (at most
+1,000), returns a cursor for the next call, logs `Orphan sweep batch finished` and counts
+`pm.attachments.orphan_sweep.objects`. **Nothing schedules it yet**: the worker process adds one
+line, shown in the file. The bucket lifecycle rule (`infra/storage/lifecycle.json`) expires
+`pending/` objects after two days as a second net. Before the first real run against a bucket,
+run it dry and check the counts: an API pointed at the wrong database sees every object as an
+orphan.
+
+**Try it against the dev MinIO.** `make dev-up` creates the bucket `pm-files`, both identities
+with the shipped policies and the lifecycle rule (`infra/storage/minio-setup.sh`):
 
 ```bash
 export DEPLOYMENT_PROFILE=local S3_ENDPOINT=http://localhost:9000 \
   S3_REGION=us-east-1 S3_FORCE_PATH_STYLE=true S3_BUCKET=pm-files \
-  S3_ACCESS_KEY_ID=minio_dev S3_SECRET_ACCESS_KEY=minio_dev_password
+  S3_ACCESS_KEY_ID=pm_api_dev S3_SECRET_ACCESS_KEY=minio_api_dev_password \
+  S3_UPLOAD_ACCESS_KEY_ID=pm_upload_dev S3_UPLOAD_SECRET_ACCESS_KEY=minio_upload_dev_password
 ```
 
 **Implementation notes, slice 1** (decisions and deferrals, so slice 2 starts from facts):
 
-- **Key layout.** ADR-0007 describes content-addressed storage. Slice 1 uses `t/<tenant>/<stage>/<uuid>` instead: a random key carries no content hash, so it is no existence oracle and allows no dedup, inside or across tenants (D-16). `complete` checks the client's SHA-256 against the stored copy and does not persist it; a persisted hash would live in the database, never in the key.
+- **Key layout.** ADR-0007 describes content-addressed storage. Slice 1 uses `pending/<tenant>/<uuid>` and `t/<tenant>/stored/<uuid>` instead (pending keys start with a fixed prefix because bucket policies and lifecycle rules match literal prefixes): a random key carries no content hash, so it is no existence oracle and allows no dedup, inside or across tenants (D-16). `complete` checks the client's SHA-256 against the stored copy and does not persist it; a persisted hash would live in the database, never in the key.
 - **Error mapping.** An attachment id in the URL that is missing or hidden is `404 NOT_FOUND` (D-04). A `recordId` in the request body that the caller cannot attach to is `422 REFERENCE_INVALID`. Each `complete` rule has its own stable 422 code: `UPLOAD_INCOMPLETE`, `UPLOAD_CONTENT_MISMATCH`, `ATTACHMENT_STATE_CHANGED`.
-- **Deferred to slice 2:** the per-tenant data key through the key-management port (D-07); persisting the SHA-256; the `locked/<version_id>` stage for S3 object lock; EXIF stripping (T-19); a sweeper for abandoned `pending_upload` rows and orphaned `pending` and `stored` objects; project scope (a nullable `project_id` with a composite `(tenant_id, project_id)` foreign key, before the policy service lands).
+- **Deferred to slice 2:** the per-tenant data key through the key-management port (D-07); persisting the SHA-256; the `locked/<version_id>` stage for S3 object lock; EXIF stripping (T-19); scheduling the orphan sweep; project scope (a nullable `project_id` with a composite `(tenant_id, project_id)` foreign key, before the policy service lands).
 - **Also deferred.** (R5) Routes move under `/v1/projects/{projectId}` once `project_id` lands in slice 2, before the policy wiring. (R7, L-039) An attachment inherits its parent record's class: one on a CON record lives in a CON sibling table (ruling R9: one class per table, no nullable `contract_id` with a conditional policy) and the policy port checks it. (R2) There is no `rowVersion` or ETag in responses yet; mutating routes take `If-Match` when slice 2 adds client-visible state changes.
 - **Migration follow-ups.** `0001` is renumbered when the API core slice lands. Any foreign key on `uploaded_by` to a tenant-scoped `users` table must be composite `(tenant_id, id)`.
 
@@ -544,7 +558,8 @@ including signature checks) use Testcontainers like the rest of `test:integratio
 **Troubleshooting.**
 
 - `503` with "File storage is not available": local profile with no `S3_*` variables set.
-- `503` with "temporarily unavailable": the provider call failed; the log line carries the SDK error as `cause` and the operation name (`head`, `copy`, ...). Check the endpoint, the path-style flag and the credentials.
+- `429` from `complete`: another completion of the same attachment is running, or died less than a few minutes ago; retry after `Retry-After`.
+- `503` with "temporarily unavailable": the provider call failed; the log line carries the SDK error as `cause` and the operation name (`head`, `copy`, ...). Check the endpoint, the path-style flag, the credentials and that each identity has its policy: a `403` on the client's `PUT` with `AccessDenied` means the upload identity lacks `PutObject` on `pending/`.
 - The client's `PUT` gets `403 SignatureDoesNotMatch`: it must send exactly the returned `content-type` and `content-length`, and not after the URL expired.
 - `complete` answers `422 UPLOAD_CONTENT_MISMATCH` and the attachment is `rejected`: the upload's size, type or SHA-256 differs from what was declared, or it was stored with a content encoding. The log line `Attachment upload rejected` has `reason` `declaration_mismatch` (size, type, encoding) or `content_mismatch` (bytes). Request a new slot. `422 UPLOAD_INCOMPLETE` means nothing reached storage yet (upload, then retry); `422 ATTACHMENT_STATE_CHANGED` means a concurrent request won (re-read and retry).
 - Warnings `Could not delete an unreferenced object` and `Outcome of a status change is unknown; keeping the stored copy` leave an object to clean up. They name it by `objectRef`, the first 12 hex digits of the SHA-256 of its key (`printf %s "$key" | sha256sum | cut -c1-12`), never by the key.

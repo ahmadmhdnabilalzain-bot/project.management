@@ -19,6 +19,34 @@ export const pendingKeyFor = (tenantId: string, id: string): string =>
 
 export const storedKeyFor = (tenantId: string, id: string): string => `t/${tenantId}/stored/${id}`;
 
+const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+/**
+ * The three layouts an upload object can have; the group that matches is the tenant.
+ * Matches "pending/<uuid>/<uuid>" and "t/<uuid>/stored/<uuid>"; rejects "t/<uuid>/exports/<uuid>".
+ * The `t/<uuid>/pending/` form is what uploads used before pending keys got their own prefix.
+ */
+const UPLOAD_KEY = new RegExp(`^(?:pending/(${UUID})|t/(${UUID})/(?:stored|pending))/${UUID}$`);
+
+/** The tenant a key was built for, or `undefined` if uploads do not write keys of that shape. */
+export function tenantOfKey(key: string): string | undefined {
+  const match = UPLOAD_KEY.exec(key);
+  return match?.[1] ?? match?.[2];
+}
+
+/** The row names a key that is not its tenant's: never sign, read or copy it. */
+export class AttachmentKeyMismatchError extends Error {
+  constructor() {
+    super('A storage key does not belong to the tenant of its attachment');
+    this.name = 'AttachmentKeyMismatchError';
+  }
+}
+
+export function assertOwnKey(attachment: { tenantId: string; storageKey: string }): void {
+  if (tenantOfKey(attachment.storageKey) !== attachment.tenantId) {
+    throw new AttachmentKeyMismatchError();
+  }
+}
+
 /** Storage failures become a 503 with the provider error as `cause`; the client never sees it. */
 export async function callStorage<T>(operation: () => Promise<T>): Promise<T> {
   try {
