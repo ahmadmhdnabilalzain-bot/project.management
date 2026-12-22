@@ -253,6 +253,13 @@
       "when": 1796690000024,
       "tag": "0035_removed_parties",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1796690000025,
+      "tag": "0036_project_host_opening",
+      "breakpoints": true
     }
   ]
 }
