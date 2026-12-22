@@ -168,8 +168,10 @@ Fonts are pinned by SHA-256 in the repo, their licence files live next to them i
 | Queued jobs per tenant | 50 |
 | Jobs requested per user per hour (rate limit on the endpoint) | 30 |
 | Rendered pages per tenant per day | 5,000 |
-| Pages per document, output size | 500 pages, 100 MB |
+| Pages per document, output size | 50 pages (amended below), 100 MB |
 | Rows per export | 1,000,000 |
+
+**Amendment (2026-12-22): 50 pages a document, not 500.** Measured with the transmittal sheet on 4 cores, rendering costs about 0.2 s a page on an idle machine and up to 0.85 s on a loaded one, and a padded 200-page sheet passed the 60 s deadline. A template estimates its pages from its data, and the renderer refuses an estimate over the limit before rendering (`DOCGEN_EXPORT_TOO_LARGE`, "Issue it in parts"). The page count of the finished file is checked against the same limit. Raise it only with a measurement on the production host, or with a longer deadline for the template that needs it.
 
 A job over a limit fails fast with `DOCGEN_QUOTA_EXCEEDED` and the limit that was hit. Over the concurrency cap, the job is re-queued with a delay, never dropped.
 
@@ -242,6 +244,14 @@ The audience test in S2 renders every `record` template with the baseline view a
 | `DOCGEN_SCOPE_VIOLATION` | job `failed` | The invariant check found data outside the template's declared class (a defect, pages an engineer) |
 | `DOCGEN_CANCELLED` | job `cancelled` | The requester cancelled |
 | `DOCGEN_GLYPH_MISSING` | warning only | A code point has no glyph in the bundled fonts |
+
+**Amendment (2026-12-22): a missing glyph or lost text fails the render.** This replaces "warning only" for `DOCGEN_GLYPH_MISSING` in the table above, and in D2 the warning and the fall-back to a second font for a character no bundled font has.
+
+- `DOCGEN_GLYPH_MISSING` (job `failed`): a character in the data has no glyph in any bundled font. The error names the field and the code point, never the person's text.
+- `DOCGEN_CONTENT_LOST` (job `failed`): the file the renderer returned lacks text of the page, draws a missing-glyph box, or uses a font the page did not ask for.
+- **Reason:** a warning let a document be issued with text overlapped or absent, drawn from a font that is not ours. An issued record cannot be corrected silently, so none is better than a wrong one.
+- The bundled Noto faces stay as the fallback within our own fonts. The renderer image's fonts are hidden, but for one symbols-only face that Chromium needs to print at all.
+- The renderer has no network access in production, enforced by the network (`docs/design/release-and-client-copies.md` §5).
 
 A failed job is returned by `GET` with `200` and its error code. The statuses above for `failed` describe the job state, not the HTTP status.
 

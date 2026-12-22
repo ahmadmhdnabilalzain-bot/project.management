@@ -178,11 +178,18 @@ const grantExists = (recordType: string, party: string = PARTY) => `exists (
    where g.tenant_id = notes.tenant_id and g.project_id = notes.project_id
      and g.record_type = '${recordType}' and g.record_id = notes.id and g.org_id = ${party})`;
 
+const MAY_WRITE = '(select public.grt_caller_may_write())';
+const writePolicy = {
+  insert: `create policy grt_writer_insert on ${T} as restrictive for insert to pm_app with check (${MAY_WRITE});`,
+  update: `create policy grt_writer_update on ${T} as restrictive for update to pm_app using (true) with check (${MAY_WRITE});`,
+  delete: `create policy grt_writer_delete on ${T} as restrictive for delete to pm_app using (${MAY_WRITE});`,
+};
 const table = `create table ${T} (id uuid primary key, tenant_id uuid not null, project_id uuid not null);
   alter table ${T} enable row level security;
   alter table ${T} force row level security;
   create policy tenant_project_scope on ${T} as permissive for all to pm_app
-    using (${SCOPE}) with check (${SCOPE});`;
+    using (${SCOPE}) with check (${SCOPE});
+  ${Object.values(writePolicy).join('\n  ')}`;
 const restrictive = (using: string, withCheck: string = SCOPE) =>
   `create policy grt_record_grant on ${T} as restrictive for all to pm_app
      using (${using}) with check (${withCheck});`;
@@ -219,6 +226,20 @@ describe('GRT fitness: the rules fire on a bad table', () => {
   it('accepts a correct, declared GRT table (so the probes below fail for their stated reason)', async () => {
     expect(await probe(declared)).toEqual([]);
   });
+
+  it.each(Object.entries(writePolicy))(
+    'refuses a table without the %s write check, and one whose check is true',
+    async (command, policy) => {
+      const name = `grt_writer_${command}`;
+      const missing = await probe(declared.replace(policy, ''));
+      const trivial = await probe(declared.replace(policy, policy.replace(MAY_WRITE, 'true')));
+
+      for (const violations of [missing, trivial]) {
+        expect(rules(violations)).toEqual(['grt-write-policy-missing']);
+        expect(violations[0]?.detail).toContain(name);
+      }
+    },
+  );
 
   it('requires the declaration: the originator trigger, deferred, and the definer policy', async () => {
     const noTrigger = await probe(`${table} ${goodRestrictive} ${definerPolicy}`);

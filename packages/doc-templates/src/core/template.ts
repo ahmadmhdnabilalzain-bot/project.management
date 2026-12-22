@@ -10,7 +10,13 @@ import { BUNDLED_FONTS } from './fonts.js';
 import { createFormatters, type Formatters } from './formats.js';
 import { inspectImage } from './image.js';
 import { type DocumentTheme, type ResolvedTheme, themeSchema } from './theme.js';
-import type { DocumentDigits, DocumentLocale, RenderBundle, TemplateManifest } from './types.js';
+import type {
+  DocumentDigits,
+  DocumentLocale,
+  PageLayout,
+  RenderBundle,
+  TemplateManifest,
+} from './types.js';
 
 export interface RenderContext<Data> {
   readonly data: Data;
@@ -26,6 +32,7 @@ interface TemplateDefinition<Schema extends z.ZodType> {
   readonly manifest: TemplateManifest;
   readonly schema: Schema;
   title(context: RenderContext<z.output<Schema>>): string;
+  layout(context: RenderContext<z.output<Schema>>): PageLayout;
   body(context: RenderContext<z.output<Schema>>): ReactElement;
 }
 
@@ -91,6 +98,8 @@ export function defineTemplate<Schema extends z.ZodType>(
         title: definition.title(context),
         archivalProfile: manifest.archivalProfile,
         indexHtml: toDocument(definition.body(context)),
+        bottomMarginMm: manifest.page.bottomMarginMm,
+        ...definition.layout(context),
         assets: logo && logoName ? [{ name: logoName, bytes: logo }] : [],
         fonts: BUNDLED_FONTS,
         textFields,

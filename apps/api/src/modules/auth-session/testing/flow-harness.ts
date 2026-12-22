@@ -1,3 +1,4 @@
+import { endProviderSession } from '../services/provider-logout.js';
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { AuthConfig } from '../../../config/index.js';
 import type { Database } from '../../../platform/database/database.js';
@@ -104,6 +105,18 @@ export function buildFlowHarness(configOverrides: Partial<AuthConfig> = {}) {
     },
     { fetch: idp.fetch, now },
   );
+  const keyRepository = new MemoryKeyRepository();
+  const dataKeys = new DataKeyService(
+    keyRepository as unknown as SessionKeyRepository,
+    new LocalKeyProvider(config.localKeyEncryptionKey ?? randomBytes(32)),
+  );
+  const logs: { level: string; fields: Record<string, unknown>; message: string }[] = [];
+  const log = {
+    warn: (fields: Record<string, unknown>, message: string) =>
+      logs.push({ level: 'warn', fields, message }),
+    error: (fields: Record<string, unknown>, message: string) =>
+      logs.push({ level: 'error', fields, message }),
+  };
   const sessions = new SessionService(
     store,
     {
@@ -112,15 +125,12 @@ export function buildFlowHarness(configOverrides: Partial<AuthConfig> = {}) {
       maxSessionsPerIdentity: config.maxSessionsPerIdentity,
     },
     now,
-  );
-  const keyRepository = new MemoryKeyRepository();
-  const dataKeys = new DataKeyService(
-    keyRepository as unknown as SessionKeyRepository,
-    new LocalKeyProvider(config.localKeyEncryptionKey ?? randomBytes(32)),
+    async (hash, record) => {
+      await endProviderSession({ dataKeys, oidc, log }, hash, record);
+    },
   );
   const identities = new FakeIdentities();
   const events: AuthAuditEvent[] = [];
-  const logs: { level: string; fields: Record<string, unknown>; message: string }[] = [];
   const audit = new AuthAuditService({ record: (e) => events.push(e) }, store, now);
   const database = {
     withTenant: <T>(_tenant: string, fn: (tx: unknown) => Promise<T>) => fn({}),
@@ -134,10 +144,7 @@ export function buildFlowHarness(configOverrides: Partial<AuthConfig> = {}) {
     database,
     audit,
     config,
-    log: {
-      warn: (fields, message) => logs.push({ level: 'warn', fields, message }),
-      error: (fields, message) => logs.push({ level: 'error', fields, message }),
-    },
+    log,
     now,
   });
   return {

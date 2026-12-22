@@ -37,6 +37,26 @@ describe('session ids', () => {
 });
 
 describe('ipHashOf', () => {
+  const hash = (ip: string) => ipHashOf(ip, 'pepper-one-pepper-one');
+
+  it.each([
+    ['two hosts of one /64', '2001:db8:1:2::1', '2001:db8:1:2:aaaa:bbbb:cccc:dddd'],
+    ['two spellings of one address', '2001:DB8:1:2:0:0:0:1', '2001:db8:1:2::1'],
+    ['a zone id', 'fe80::1%eth0', 'fe80::2'],
+    ['an IPv4-mapped address', '::ffff:203.0.113.9', '203.0.113.9'],
+    ['an IPv4-mapped address in hex', '::ffff:cb00:7109', '203.0.113.9'],
+  ])('counts %s as one caller', (_label, left, right) => {
+    expect(hash(left)).toBe(hash(right));
+  });
+
+  it.each([
+    ['neighbouring /64 networks', '2001:db8:1:2::1', '2001:db8:1:3::1'],
+    ['neighbouring IPv4 addresses', '203.0.113.9', '203.0.113.10'],
+    ['two IPv4-mapped addresses', '::ffff:203.0.113.9', '::ffff:203.0.113.10'],
+  ])('keeps %s apart', (_label, left, right) => {
+    expect(hash(left)).not.toBe(hash(right));
+  });
+
   it('is stable for one pepper, differs across peppers and hides the address', () => {
     const a = ipHashOf('203.0.113.9', 'pepper-one-pepper-one');
 

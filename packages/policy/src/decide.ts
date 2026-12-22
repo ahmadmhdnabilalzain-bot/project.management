@@ -74,13 +74,13 @@ function applicabilityFailure(
   // A3 and A4 fail closed: a role that carries the condition needs a non-empty list.
   // Roles without the condition keep the list as an optional narrowing.
   const disciplines = assignment.disciplines ?? [];
-  if (!wholeSite && (disciplines.length > 0 || role.abac.includes('A3'))) {
+  if (disciplines !== 'all' && !wholeSite && (disciplines.length > 0 || role.abac.includes('A3'))) {
     if (resource.discipline === undefined || !disciplines.includes(resource.discipline)) {
       return ReasonCode.DisciplineMismatch;
     }
   }
   const prefixes = assignment.locationPrefixes ?? [];
-  if (!wholeSite && (prefixes.length > 0 || role.abac.includes('A4'))) {
+  if (prefixes !== 'all' && !wholeSite && (prefixes.length > 0 || role.abac.includes('A4'))) {
     if (!locationOk(prefixes, resource.locationPath)) return ReasonCode.LocationOutOfScope;
   }
   if (
@@ -255,6 +255,10 @@ function maskFields(
   );
 }
 
+/** Fails closed: an action added later is a write until it is named here. */
+const isAllowedWhileSuspended = (action: string): boolean =>
+  isReadLike(action) || action === 'download' || action === 'export';
+
 /**
  * Decides whether the principal may perform the permission on the resource.
  * Pure and deterministic. Order: unknown permission, tenant, explicit deny,
@@ -281,6 +285,9 @@ export function decide(input: DecideInput): Decision {
       !isRead && canSee(principal, permission, resource, provisionalParty) ? 'visible' : 'hidden',
     );
 
+  if (principal.suspended === true && !isAllowedWhileSuspended(split(permission).action)) {
+    return denied(ReasonCode.PartySuspended);
+  }
   if (explicitlyDenied(principal, permission, resource)) return denied(ReasonCode.ExplicitDeny);
 
   const failures = principal.assignments.map((assignment) =>

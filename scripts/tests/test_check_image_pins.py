@@ -16,6 +16,7 @@ VALKEY = "valkey/valkey:9.2.2-alpine@sha256:" + "f" * 64
 HARNESS = "apps/api/test/support/infrastructure.ts"
 NODE = "node:26.15.1-bookworm-slim@sha256:" + "e" * 64
 GOTENBERG = "gotenberg/gotenberg:9.14.0@sha256:" + "f" * 64
+OPENBAO = "openbao/openbao:2.7.4@sha256:" + "a" * 64
 
 
 class ImagePinTest(unittest.TestCase):
@@ -33,6 +34,9 @@ class ImagePinTest(unittest.TestCase):
         self.write("infra/render/auth-edge/Dockerfile", f"ARG CADDY_IMAGE={CADDY}\n")
         self.write(".github/workflows/ci.yml", f"env:\n  CADDY_IMAGE: {CADDY}\n")
         self.write("infra/renderer/compose.yaml", f"services:\n  renderer:\n    image: {GOTENBERG}\n")
+        self.write("infra/key-store/compose.yaml", f"services:\n  key-store:\n    image: {OPENBAO}\n")
+        self.write("infra/helm/pm-platform/values.yaml", f"keyStore:\n  deploy:\n    image: {OPENBAO}\n")
+        self.write("apps/api/test/support/openbao.ts", f"const OPENBAO_IMAGE = '{OPENBAO}';\n")
 
     def write(self, relative: str, text: str) -> None:
         path = self.root / relative
