@@ -15,5 +15,6 @@ export const DEFAULT_RENDER_LIMITS: RenderLimits = {
   queued: 20,
   maxInputBytes: 10 * 1024 * 1024,
   maxOutputBytes: 100 * 1024 * 1024,
-  maxPages: 500,
+  // Measured: up to 0.85 s a page on a loaded machine, within `timeoutMs` with room to queue.
+  maxPages: 50,
 };

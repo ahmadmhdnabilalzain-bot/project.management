@@ -13,7 +13,7 @@ import { PROJECT_CODE_PATTERN } from './record-number.js';
 /** How the next number of a series is to be formed. */
 export interface NumberingPlan {
   readonly projectCode: string;
-  /** Two-digit year in the UAE (Asia/Dubai), for `{YY}`. */
+  /** Four-digit year in the UAE (Asia/Dubai), for `{YYYY}` and `{YY}`. */
   readonly year: string;
   readonly pattern: string;
   readonly sequenceScope: SequenceScope;
@@ -40,7 +40,7 @@ const corrupt = (detail: string): NumberingError =>
 
 /**
  * The project's code and its stored pattern, or the default. RLS hides other tenants' projects.
- * `override` is a pattern being previewed; `at` replaces the database clock for `{YY}`.
+ * `override` is a pattern being previewed; `at` replaces the database clock for the year.
  */
 export async function readNumberingPlan(
   tx: TenantTransaction,
@@ -57,7 +57,7 @@ export async function readNumberingPlan(
     select
       true as project_found,
       p.code,
-      to_char(coalesce(${at}::timestamptz, now()) at time zone 'Asia/Dubai', 'YY') as year,
+      to_char(coalesce(${at}::timestamptz, now()) at time zone 'Asia/Dubai', 'YYYY') as year,
       s.pattern,
       s.sequence_scope,
       s.version
