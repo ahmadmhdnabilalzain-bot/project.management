@@ -24,6 +24,7 @@ describe('PROBLEM_CODES', () => {
     ['projectCodeMissing', 'PROJECT_CODE_MISSING'],
     ['numberingPatternInvalid', 'NUMBERING_PATTERN_INVALID'],
     ['numberingSchemeFrozen', 'NUMBERING_SCHEME_FROZEN'],
+    ['numberingNumberTaken', 'NUMBERING_NUMBER_TAKEN'],
     ['numberingValueMissing', 'NUMBERING_VALUE_MISSING'],
     ['segregationOfDuties', 'SEGREGATION_OF_DUTIES'],
     ['clientIdReused', 'CLIENT_ID_REUSED'],

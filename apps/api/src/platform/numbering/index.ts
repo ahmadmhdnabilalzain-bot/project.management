@@ -13,6 +13,7 @@ export { NumberingModule } from './numbering.module.js';
 export { NumberingService } from './numbering.service.js';
 export {
   type AllocateNumberInput,
+  encodeRecordNumber,
   formatRecordNumber,
   type RecordNumber,
   SERIES_PATTERN,

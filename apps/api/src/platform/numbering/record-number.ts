@@ -50,3 +50,11 @@ export interface RecordNumber {
 export function formatRecordNumber(series: string, projectCode: string, value: number): string {
   return `${series}-${projectCode}-${String(value).padStart(SEQUENCE_MIN_DIGITS, '0')}`;
 }
+
+/**
+ * A record number as one URL path segment or file name. A project's pattern may use `/`, so never
+ * put a number into a path or a file name as it is.
+ */
+export function encodeRecordNumber(formatted: string): string {
+  return encodeURIComponent(formatted);
+}

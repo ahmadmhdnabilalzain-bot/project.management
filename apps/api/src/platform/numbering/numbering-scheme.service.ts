@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
 import type { PinoLogger } from 'nestjs-pino';
 import type { AuditWriter } from '../audit/audit-writer.js';
 import type { Database } from '../database/database.js';
@@ -12,7 +12,7 @@ import {
   scopeKeyOf,
   type SequenceScope,
 } from './number-pattern.js';
-import { NUMBERING_ERROR_REASONS, NumberingError } from './numbering.errors.js';
+import { numberTaken, NUMBERING_ERROR_REASONS, NumberingError } from './numbering.errors.js';
 import { readNumberingPlan } from './numbering-plan.js';
 import type {
   PreviewQuery,
@@ -51,10 +51,10 @@ export class NumberingSchemeService {
   async list(caller: SchemeCaller, projectId: string): Promise<SchemeResponse[]> {
     return this.database.withScope({ tenantId: caller.tenantId, projectId }, async (tx) => {
       const rows = await tx
-        .select()
+        .selectDistinctOn([recordNumberingScheme.series])
         .from(recordNumberingScheme)
         .where(eq(recordNumberingScheme.projectId, projectId))
-        .orderBy(asc(recordNumberingScheme.series));
+        .orderBy(asc(recordNumberingScheme.series), desc(recordNumberingScheme.version));
       const issued = await this.issuedSeries(tx, projectId);
       return rows.map((row) => toResponse(row, issued.has(row.series)));
     });
@@ -64,14 +64,14 @@ export class NumberingSchemeService {
     return this.database.withScope({ tenantId: caller.tenantId, projectId }, async (tx) => {
       const plan = await readNumberingPlan(tx, projectId, series);
       const row = await this.find(tx, projectId, series);
-      const isFrozen = (await this.issuedSeries(tx, projectId)).has(series);
-      if (row !== undefined) return toResponse(row, isFrozen);
+      const isScopeFrozen = (await this.issuedSeries(tx, projectId)).has(series);
+      if (row !== undefined) return toResponse(row, isScopeFrozen);
       return {
         series,
         pattern: plan.pattern,
         sequenceScope: plan.sequenceScope,
         isDefault: true,
-        isFrozen,
+        isScopeFrozen,
         rowVersion: 0,
       };
     });
@@ -91,34 +91,35 @@ export class NumberingSchemeService {
         `The number pattern is not valid: ${parsed.problem}.`,
       );
     }
-    let stored: SchemeRow;
+    let stored: { readonly row: SchemeRow; readonly isScopeFrozen: boolean };
     try {
       stored = await this.database.withScope(
         { tenantId: caller.tenantId, projectId },
         async (tx) => {
           await this.assertMainContractor(tx, caller, projectId);
           await readNumberingPlan(tx, projectId, series);
-          // Taken before the version is read, so two editors and the first issue queue here.
+          // Taken before the version is read, so two editors and an issue queue here.
           await tx.execute(sql`select pm_numbering_lock(${projectId}, ${series})`);
           const before = await this.find(tx, projectId, series);
-          if ((before?.rowVersion ?? 0) !== ifMatch) throw stale();
-          const after = await this.write(tx, caller, projectId, series, input, before);
-          await this.record(tx, caller, after, before);
-          return after;
+          if ((before?.version ?? 0) !== ifMatch) throw stale();
+          const row = await this.append(tx, caller, projectId, series, input, ifMatch + 1);
+          await this.record(tx, caller, row, before);
+          const issued = await this.issuedSeries(tx, projectId);
+          return { row, isScopeFrozen: issued.has(series) };
         },
       );
     } catch (error) {
       if (isCheckViolation(error, FROZEN_CONSTRAINT)) {
         throw new NumberingError(
           NUMBERING_ERROR_REASONS.schemeFrozen,
-          'A number of this series has been issued, so its pattern can no longer change.',
+          'A number of this series has been issued, so its sequence scope can no longer change.',
           { cause: error },
         );
       }
       throw error;
     }
-    this.logger.info({ projectId, series, rowVersion: stored.rowVersion }, 'Number pattern stored');
-    return toResponse(stored, false);
+    this.logger.info({ projectId, series, version: stored.row.version }, 'Number pattern stored');
+    return toResponse(stored.row, stored.isScopeFrozen);
   }
 
   /** The number the next allocation would return. Reads the counter; never moves it. */
@@ -154,6 +155,7 @@ export class NumberingSchemeService {
           'The number pattern needs a code that was not supplied.',
         );
       }
+      if (await this.isIssued(tx, projectId, series, next)) throw numberTaken(next);
       return next;
     });
   }
@@ -197,43 +199,46 @@ export class NumberingSchemeService {
           eq(recordNumberingScheme.projectId, projectId),
           eq(recordNumberingScheme.series, series),
         ),
-      );
+      )
+      .orderBy(desc(recordNumberingScheme.version))
+      .limit(1);
     return row;
   }
 
-  private async write(
+  private async append(
     tx: TenantTransaction,
     caller: SchemeCaller,
     projectId: string,
     series: string,
     input: SetSchemeRequest,
-    before: SchemeRow | undefined,
+    version: number,
   ): Promise<SchemeRow> {
-    const change = {
-      pattern: input.pattern,
-      sequenceScope: input.sequenceScope,
-      updatedBy: caller.userId,
-    };
-    const rows =
-      before === undefined
-        ? await tx
-            .insert(recordNumberingScheme)
-            .values({
-              ...change,
-              tenantId: caller.tenantId,
-              projectId,
-              series,
-              createdBy: caller.userId,
-            })
-            .returning()
-        : await tx
-            .update(recordNumberingScheme)
-            .set({ ...change, rowVersion: before.rowVersion + 1, updatedAt: sql`now()` })
-            .where(eq(recordNumberingScheme.id, before.id))
-            .returning();
-    const [row] = rows;
+    const [row] = await tx
+      .insert(recordNumberingScheme)
+      .values({
+        ...input,
+        version,
+        tenantId: caller.tenantId,
+        projectId,
+        series,
+        createdBy: caller.userId,
+      })
+      .returning();
     if (row === undefined) throw stale();
     return row;
+  }
+
+  private async isIssued(
+    tx: TenantTransaction,
+    projectId: string,
+    series: string,
+    number: string,
+  ): Promise<boolean> {
+    const result = await tx.execute(sql`
+      select 1 from record_number_issue
+      where project_id = ${projectId} and series = ${series} and number = ${number}
+    `);
+    return result.rows.length > 0;
   }
 
   private async issuedSeries(tx: TenantTransaction, projectId: string): Promise<Set<string>> {
@@ -267,7 +272,8 @@ export class NumberingSchemeService {
       series: row.series,
       pattern: row.pattern,
       sequenceScope: row.sequenceScope,
-      rowVersion: row.rowVersion,
+      version: row.version,
+      reason: row.reason,
     });
     await this.audit.record(tx, {
       actorType: 'user',
@@ -281,7 +287,7 @@ export class NumberingSchemeService {
   }
 }
 
-function toResponse(row: SchemeRow, isFrozen: boolean): SchemeResponse {
+function toResponse(row: SchemeRow, isScopeFrozen: boolean): SchemeResponse {
   const sequenceScope: SequenceScope =
     SEQUENCE_SCOPES.find((candidate) => candidate === row.sequenceScope) ?? 'project_type';
   return {
@@ -289,7 +295,7 @@ function toResponse(row: SchemeRow, isFrozen: boolean): SchemeResponse {
     pattern: row.pattern,
     sequenceScope,
     isDefault: false,
-    isFrozen,
-    rowVersion: row.rowVersion,
+    isScopeFrozen,
+    rowVersion: row.version,
   };
 }

@@ -19,6 +19,7 @@ export const PROBLEM_CODES = {
   numberingPatternInvalid: 'NUMBERING_PATTERN_INVALID',
   /** 422: a number of this series has been issued, so its pattern can no longer change. */
   numberingSchemeFrozen: 'NUMBERING_SCHEME_FROZEN',
+  numberingNumberTaken: 'NUMBERING_NUMBER_TAKEN',
   /** 422: the pattern or its scope needs a code (originator, discipline, type, zone) not supplied. */
   numberingValueMissing: 'NUMBERING_VALUE_MISSING',
   /** 422: the same person may not take both parts of a maker-checker pair (device enrol and approve). */

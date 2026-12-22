@@ -17,6 +17,8 @@ export interface NumberingPlan {
   readonly year: string;
   readonly pattern: string;
   readonly sequenceScope: SequenceScope;
+  /** The stored version of the pattern; 0 is the default. */
+  readonly version: number;
   readonly parts: readonly PatternPart[];
 }
 
@@ -26,6 +28,7 @@ interface PlanRow extends Record<string, unknown> {
   readonly year?: string | null;
   readonly pattern?: string | null;
   readonly sequence_scope?: string | null;
+  readonly version?: string | number | null;
 }
 
 const corrupt = (detail: string): NumberingError =>
@@ -51,10 +54,14 @@ export async function readNumberingPlan(
       p.code,
       to_char(now() at time zone 'Asia/Dubai', 'YY') as year,
       s.pattern,
-      s.sequence_scope
+      s.sequence_scope,
+      s.version
     from projects p
-    left join record_numbering_scheme s
-      on s.tenant_id = p.tenant_id and s.project_id = p.id and s.series = ${series}
+    left join lateral (
+      select pattern, sequence_scope, version from record_numbering_scheme
+      where tenant_id = p.tenant_id and project_id = p.id and series = ${series}
+      order by version desc limit 1
+    ) s on true
     where p.id = ${projectId}
   `);
   const row = result.rows[0];
@@ -87,6 +94,7 @@ export async function readNumberingPlan(
     year: row.year ?? '',
     pattern,
     sequenceScope,
+    version: Number(row.version ?? 0),
     parts: parsed.parts,
   };
 }

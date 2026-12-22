@@ -89,7 +89,7 @@ A subcontractor or supplier has no user. This section prevails over any sentence
 
 | Class | Extra predicate | Used here for |
 | --- | --- | --- |
-| TEN | none | Numbering schemes and counters, review code labels, chain settings, authority catalogue extensions |
+| TEN | none | Review code labels, chain settings, authority catalogue extensions |
 | WSH | `project_id = app.project_id` | Drawing register rows, RFIs, pins, permits, BIM links, correspondence (memos), register projections, grants (owned by tenancy) |
 | GRT | WSH predicate plus an `EXISTS` on `record_party_grant` for `app.party_org_id` | Drawing revisions, submittals and their children, markup layers, letters and instructions, transmittals and their children |
 | PRV | WSH predicate plus `owner_org_id = app.party_org_id` | Organisation-private rows: distribution lists, AI hint rows, a party's internal notes on a record, internal stamp configuration |
@@ -120,7 +120,7 @@ Spec §4.2 and R-39: numbers are assigned at issue, unique within scope, never r
 **What this module requires of the service** (the service's design owns the how; these are the acceptance criteria this module tests against it):
 
 1. The allocation runs in the caller's transaction and takes a row lock on the counter for its scope only, so a rollback undoes the number (gap-free, AC-44) and two scopes never block each other.
-2. The scheme is changeable until the first number of that type is issued. After that a change applies only to new numbers and old numbers never change (AC-45). The pattern must contain exactly one `{SEQ:n}`.
+2. A pattern may change at any time; a change applies only to new numbers and old numbers never change (AC-45). After the first number of a series the sequence scope stays and the sequence never restarts. A number that already exists is refused, never skipped. The pattern must contain exactly one `{SEQ:n}`. The numbering tables belong to the platform and are class WSH.
 3. Voiding keeps the number. A number is never reused.
 4. Permission to change a scheme is `drawing:manage_register` (spec §4.2). The catalogue has no `numbering_scheme` resource (CR-6).
 

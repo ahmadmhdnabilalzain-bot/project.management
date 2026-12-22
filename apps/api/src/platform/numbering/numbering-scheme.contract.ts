@@ -14,6 +14,8 @@ const pattern = z.string().min(1).max(MAX_PATTERN_LENGTH);
 export const setSchemeRequestSchema = z.strictObject({
   pattern,
   sequenceScope: z.enum(SEQUENCE_SCOPES).default('project_type'),
+  /** Why the pattern is set or changed; kept with the version. */
+  reason: z.string().trim().min(1).max(500),
 });
 export type SetSchemeRequest = z.infer<typeof setSchemeRequestSchema>;
 
@@ -34,9 +36,9 @@ export const schemeSchema = z.object({
   sequenceScope: z.enum(SEQUENCE_SCOPES),
   /** True while the project has not stored its own pattern. */
   isDefault: z.boolean(),
-  /** True once a number of the series has been issued: the pattern can no longer change. */
-  isFrozen: z.boolean(),
-  /** Send it back in `If-Match`. 0 while nothing is stored. */
+  /** True once a number of the series has been issued: the sequence scope can no longer change. */
+  isScopeFrozen: z.boolean(),
+  /** The pattern version. Send it back in `If-Match`. 0 while nothing is stored. */
   rowVersion: z.number().int(),
 });
 export type SchemeResponse = z.infer<typeof schemeSchema>;
@@ -78,7 +80,7 @@ export const setSchemeRoute = defineRoute({
   operationId: 'setNumberingScheme',
   method: 'put',
   path: `${BASE}/{series}`,
-  summary: 'Set the number pattern of a series, before its first number is issued',
+  summary: 'Set or change the number pattern of a series; it applies to new numbers only',
   tags,
   responses: {
     200: { description: 'The stored pattern.', schema: schemeSchema },
@@ -96,6 +98,6 @@ export const previewSchemeRoute = defineRoute({
   tags,
   responses: {
     200: { description: 'The next number.', schema: previewSchema },
-    422: problem('NUMBERING_PATTERN_INVALID or NUMBERING_VALUE_MISSING.'),
+    422: problem('NUMBERING_PATTERN_INVALID, NUMBERING_VALUE_MISSING or NUMBERING_NUMBER_TAKEN.'),
   },
 });

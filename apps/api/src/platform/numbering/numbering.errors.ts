@@ -14,6 +14,7 @@ export const NUMBERING_ERROR_REASONS = {
   valueMissing: 'VALUE_MISSING',
   patternInvalid: 'PATTERN_INVALID',
   schemeFrozen: 'SCHEME_FROZEN',
+  numberTaken: 'NUMBER_TAKEN',
   staleVersion: 'STALE_VERSION',
   preconditionRequired: 'PRECONDITION_REQUIRED',
   ifMatchInvalid: 'IF_MATCH_INVALID',
@@ -72,6 +73,10 @@ export const NUMBERING_REASON_PROBLEMS: Readonly<
     code: PROBLEM_CODES.numberingSchemeFrozen,
     status: HTTP_UNPROCESSABLE,
   },
+  [NUMBERING_ERROR_REASONS.numberTaken]: {
+    code: PROBLEM_CODES.numberingNumberTaken,
+    status: HTTP_UNPROCESSABLE,
+  },
   [NUMBERING_ERROR_REASONS.staleVersion]: {
     code: PROBLEM_CODES.staleVersion,
     status: HTTP_CONFLICT,
@@ -100,3 +105,10 @@ export class NumberingError extends DomainError {
     super(code, status, message, options);
   }
 }
+
+export const numberTaken = (number: string, cause?: unknown): NumberingError =>
+  new NumberingError(
+    NUMBERING_ERROR_REASONS.numberTaken,
+    `The number ${number} already exists in this project. Change the number pattern.`,
+    { cause },
+  );

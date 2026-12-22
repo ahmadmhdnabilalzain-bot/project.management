@@ -29,6 +29,7 @@ const TITLES: Readonly<Record<ProblemCode, string>> = {
   [PROBLEM_CODES.projectCodeMissing]: 'Project Code Missing',
   [PROBLEM_CODES.numberingPatternInvalid]: 'Numbering Pattern Invalid',
   [PROBLEM_CODES.numberingSchemeFrozen]: 'Numbering Scheme Frozen',
+  [PROBLEM_CODES.numberingNumberTaken]: 'Numbering Number Taken',
   [PROBLEM_CODES.numberingValueMissing]: 'Numbering Value Missing',
   [PROBLEM_CODES.segregationOfDuties]: 'Segregation Of Duties',
   [PROBLEM_CODES.clientIdReused]: 'Client Id Reused',

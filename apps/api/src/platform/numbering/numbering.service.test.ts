@@ -49,12 +49,12 @@ describe('NumberingService.allocateNumber', () => {
     expect(number).toEqual({ value: 42, formatted: 'WIR-DXB123-0042' });
   });
 
-  it('checks the scope first, reads the pattern, then allocates with the project id and series bound, not interpolated', async () => {
+  it('checks the scope first, reads the pattern, then allocates and registers, with the project id and series bound, not interpolated', async () => {
     const { service, tx, execute } = setup({ project_found: true, code: 'DXB123', value: 1 });
 
     await service.allocateNumber(tx, { projectId: PROJECT_ID, series: 'NCR' });
 
-    expect(execute).toHaveBeenCalledTimes(3);
+    expect(execute).toHaveBeenCalledTimes(4);
     const { queryChunks } = execute.mock.calls[2]?.[0] as {
       queryChunks: ({ value: string[] } | string)[];
     };

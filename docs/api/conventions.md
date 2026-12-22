@@ -280,7 +280,8 @@ Field errors: `path` is the dot-separated path in the request (`items.3.quantity
 | `REFERENCE_INVALID` | 422 | A body reference is missing or hidden | Main |
 | `PROJECT_CODE_MISSING` | 422 | The project has no code yet, so its records cannot be numbered (`NumberingService.allocateNumber`) | Main (numbering) |
 | `NUMBERING_PATTERN_INVALID` | 422 | A number pattern is outside the closed grammar (spec 02 §4.2) | Numbering |
-| `NUMBERING_SCHEME_FROZEN` | 422 | A number of the series has been issued, so its pattern cannot change | Numbering |
+| `NUMBERING_NUMBER_TAKEN` | 422 | The pattern would produce a number that already exists; change the pattern | Numbering |
+| `NUMBERING_SCHEME_FROZEN` | 422 | A number of the series has been issued, so its sequence scope cannot change | Numbering |
 | `NUMBERING_VALUE_MISSING` | 422 | The pattern or its sequence scope needs a code that was not supplied | Numbering |
 | `IDEMPOTENCY_KEY_REUSED` | 422 | The key was used with a different request | Proposed |
 | `MANDATORY_CLASS_LOCKED` | 422 | A request tries to disable a locked notification channel | ADR-0015, accepted |

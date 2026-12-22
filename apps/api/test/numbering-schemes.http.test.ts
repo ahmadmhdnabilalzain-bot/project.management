@@ -87,7 +87,7 @@ const put = (series: string, pattern: string, ifMatch?: string) =>
   app.inject({
     method: 'PUT',
     url: `${BASE}/${series}`,
-    payload: { pattern },
+    payload: { pattern, reason: 'project numbering procedure' },
     headers: ifMatch === undefined ? {} : { 'if-match': ifMatch },
   });
 const codeOf = (response: { body: string }) => (JSON.parse(response.body) as { code: string }).code;

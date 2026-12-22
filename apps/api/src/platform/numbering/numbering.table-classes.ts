@@ -4,4 +4,5 @@ import type { AreaTableClasses } from '../database/table-class.js';
 export const tableClasses: AreaTableClasses = {
   record_number_counter: 'WSH',
   record_numbering_scheme: 'WSH',
+  record_number_issue: 'WSH',
 };

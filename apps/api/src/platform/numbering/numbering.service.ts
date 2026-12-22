@@ -1,7 +1,8 @@
 import { sql } from 'drizzle-orm';
 import type { PinoLogger } from 'nestjs-pino';
+import { isUniqueViolation } from '../database/pg-errors.js';
 import type { TenantTransaction } from '../database/tenant-transaction.js';
-import { NUMBERING_ERROR_REASONS, NumberingError } from './numbering.errors.js';
+import { numberTaken, NUMBERING_ERROR_REASONS, NumberingError } from './numbering.errors.js';
 import {
   formatPattern,
   type FormatValues,
@@ -31,8 +32,12 @@ interface AllocationRow extends Record<string, unknown> {
  * - **Serialised per project and series:** a transaction lock (`pm_numbering_lock`) is taken
  *   before the project's pattern is read, so concurrent allocators of one series queue on it and
  *   a pattern change cannot slip in between. Other series and projects do not wait.
- * - **Pattern:** the project's stored pattern and sequence scope, else the default. The database
- *   freezes them at the first number (migration P-NUM).
+ * - **Pattern:** the project's latest stored pattern, else the default. A change applies to new
+ *   numbers only; after the first number the database keeps the sequence scope (migration P-NUM).
+ * - **Unique:** every number goes into `record_number_issue` with the pattern version that made
+ *   it. A pattern that would repeat a number, or hit an imported one, fails the allocation with
+ *   `NUMBER_TAKEN`: nothing is consumed and nothing is skipped. Changing the pattern clears it.
+ * - **A number may contain `/`.** Build URLs and file names with `encodeRecordNumber`.
  * - **No tenant argument:** the tenant comes from the transaction setting `withScope`
  *   binds. The project is read through RLS, so a project of another tenant is not found.
  * - **The transaction must be scoped to the project being numbered.** `record_number_counter`
@@ -101,10 +106,34 @@ export class NumberingService {
       );
     }
     const formatted = format(plan.parts, { ...formatValues, sequence: value });
+    await register(tx, { projectId, series, formatted, value, version: plan.version });
 
     // Identifiers only, never record content (Standards §5).
     this.logger.debug({ series, projectId, value }, 'Record number allocated');
     return { value, formatted };
+  }
+}
+
+async function register(
+  tx: TenantTransaction,
+  issue: {
+    readonly projectId: string;
+    readonly series: string;
+    readonly formatted: string;
+    readonly value: number;
+    readonly version: number;
+  },
+): Promise<void> {
+  try {
+    await tx.execute(sql`
+      insert into record_number_issue
+        (tenant_id, project_id, series, number, sequence_value, scheme_version)
+      select tenant_id, id, ${issue.series}, ${issue.formatted}, ${issue.value}, ${issue.version}
+      from projects where id = ${issue.projectId}
+    `);
+  } catch (error) {
+    if (!isUniqueViolation(error, 'record_number_issue_number_uq')) throw error;
+    throw numberTaken(issue.formatted, error);
   }
 }
 
