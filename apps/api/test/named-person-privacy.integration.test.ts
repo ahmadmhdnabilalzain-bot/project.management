@@ -42,18 +42,12 @@ const violationsAfter = (
   });
 
 describe('a named worker', () => {
-  // The refusal is a column privilege, so it cannot depend on who is asking. The cases say so.
+  // The refusal is a column privilege, so no request setting can change it.
   it.each([
-    'host administrator',
-    'developer',
-    'consultant',
-    'main contractor',
-    'another contractor',
-    'operator with no party',
-  ])('cannot be read by the %s', async (caller) => {
+    ['with a party in scope', ['app.tenant_id', 'app.project_id', 'app.party_org_id']],
+    ['with no party in scope', ['app.tenant_id', 'app.project_id']],
+  ])('cannot be read by the application %s', async (_name, settings) => {
     await rolledBack(async (client) => {
-      const party = caller === 'operator with no party' ? [] : ['app.party_org_id'];
-      const settings = ['app.tenant_id', 'app.project_id', ...party];
       await client.query('select set_config(name, $2, true) from unnest($1::text[]) name', [
         settings,
         randomUUID(),
@@ -85,6 +79,13 @@ describe('the named-person fitness rule', () => {
     'create table roster (worker_id uuid)',
     'create table hr (emirates_id_number text)',
     'create view gate as select worker_ref from attendance_ingest',
+    'create table hr (employee_id uuid)',
+    'create table hr (labourer_id uuid)',
+    'create table hr (worker_name text)',
+    'create table hr (full_name_ar text)',
+    'create table hr (mobile text)',
+    'create table hr (contact_phone_number text)',
+    'create table hr (date_of_birth date)',
   ])('reports an unregistered person column: %s', async (statement) => {
     expect(await violationsAfter([statement])).toEqual([
       expect.objectContaining({ rule: 'unregistered' }),
@@ -95,6 +96,7 @@ describe('the named-person fitness rule', () => {
   const ROSTER = [
     'create table roster (worker_id uuid, owner_org_id uuid)',
     'alter table roster enable row level security',
+    'grant select on roster to pm_app',
   ];
   const HOLDER = "owner_org_id = nullif(current_setting('app.party_org_id', true), '')::uuid";
 
@@ -106,6 +108,14 @@ describe('the named-person fitness rule', () => {
       'a policy for inserts only',
       [`create policy prv_owner_org on roster as restrictive for insert with check (${HOLDER})`],
     ],
+    [
+      'the holder policy widened',
+      [`create policy prv_owner_org on roster as restrictive using (${HOLDER} or true)`],
+    ],
+    [
+      'a holder policy that does not bind the reader',
+      [`create policy prv_owner_org on roster as restrictive to pm_relay using (${HOLDER})`],
+    ],
   ])('reports an owner-only table with %s', async (_name, policy) => {
     expect(await violationsAfter([...ROSTER, ...policy], OWNER_ONLY)).toEqual([
       expect.objectContaining({ table: 'public.roster', rule: 'no-owner-policy' }),
@@ -116,6 +126,14 @@ describe('the named-person fitness rule', () => {
     const policy = `create policy prv_owner_org on roster as restrictive using (${HOLDER})`;
 
     expect(await violationsAfter([...ROSTER, policy], OWNER_ONLY)).toEqual([]);
+  });
+
+  it('reports an exemption whose column is gone', async () => {
+    const found = await violationsAfter(['alter table users drop column mobile']);
+
+    expect(found).toEqual([
+      expect.objectContaining({ table: 'public.users.mobile', rule: 'stale-registration' }),
+    ]);
   });
 
   it('reports a registration whose table has no person column', async () => {

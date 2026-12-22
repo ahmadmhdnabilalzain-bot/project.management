@@ -65,9 +65,10 @@ people.
 | `day`        | The project day counted                                                    |
 | `state`      | `current`, or `updating` while a recount is pending; no old figure then    |
 | `companies`  | One per published employer: `organisationId`, the three counts, `trades`   |
-| `trades`     | Per company: `tradeCode` (`null` for the remainder) and the three counts   |
+| `trades`     | Per company: `tradeCode` (`null` for other trades) and the three counts    |
 | `others`     | The pooled small employers: the three counts, or absent                    |
 | `total`      | The sum of `companies` and `others`                                        |
+| `incomplete` | `true` when people are left out; their number is never given               |
 
 The three counts are on site now, present today and deployed. A consultant or client gets
 *not found* from every route that returns a person.
@@ -77,15 +78,30 @@ The three counts are on site now, present today and deployed. A consultant or cl
 The threshold is five deployed people. It is applied when the rows are written, not by the
 route, so a raw read shows no more than the route does.
 
-- An employer with fewer than five has no row. Small employers are counted together as
-  *Other employers*, written only if that holds at least five.
-- A published employer's total is exact. A trade of fewer than five has no cell of its own:
-  it goes into the remainder, which takes the next smallest trades until it holds five, so
-  no cell can be worked out by subtraction.
-- The project total adds the published rows only. Subtracting therefore cannot recover an
-  unpublished employer.
+- A company with five or more has a row, and its total is exact.
+- Inside it, trades under five go into *other trades*. That pool takes the next smallest
+  trades until it holds five, which is always possible because the company has five or
+  more. No person is lost from the total and no hidden cell can be worked out.
+- Companies under five fold into *other employers* (spec 06 AC-56), shown only if it holds
+  at least five. It has no trades.
+- A project total is the sum of the published rows. When people are left out, the screen
+  says so without giving the number.
 - Left open: comparing two days can show that one person arrived in a published cell. It
   names nobody.
+
+Worked example:
+
+| Company | Deployed by trade                             | Published                    |
+| ------- | --------------------------------------------- | ---------------------------- |
+| A (14)  | masons 7, carpenters 4, steel 2, painters 1   | masons 7, other trades 7     |
+| B (12)  | masons 9, steel 2, painters 1                 | other trades 12              |
+| C (3)   | painters 3                                    | in *other employers*         |
+| D (4)   | steel 4                                       | in *other employers*         |
+
+The screen shows A 14, B 12, *other employers* 7 and a total of 33. In B, the three small
+trades hold only 3, so the pool takes the masons too. Without company D, *other employers*
+would hold 3: it is not shown, the total is 26, and the screen says some people are not
+counted here.
 
 ## 6. What this slice enforces now
 
@@ -101,7 +117,10 @@ The guard is a fitness rule over the real catalogue (`named-person-rules.ts`):
 
 - every column that names a worker belongs to a registered table, views included;
 - an `unreadable` table gives no running role `SELECT` on a person column;
-- an `owner-only` table has `owner_org_id` and the RESTRICTIVE `prv_owner_org` policy.
+- an `owner-only` table has the RESTRICTIVE `prv_owner_org` policy with exactly
+  `owner_org_id = app.party_org_id`, binding every running role that can read it;
+- a column that matches the name pattern and names no worker is exempted by name, with the
+  reason.
 
 So a mistaken grant or a new table without the policy fails CI.
 
