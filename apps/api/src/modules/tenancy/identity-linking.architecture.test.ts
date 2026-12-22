@@ -51,7 +51,7 @@ describe('identity linking', () => {
 
   it('takes the linked identity from a verified sign-in, never from a parameter', () => {
     expect(userServiceSource).toContain(
-      'async acceptInvitation(signIn: VerifiedSignIn, invitationToken: string)',
+      'async acceptInvitation(\n    signIn: VerifiedSignIn,\n    invitationToken: string | InvitationRef,',
     );
     expect(userServiceSource).toContain('this.users.linkIdentity(tx, userId, found.identityId)');
     expect(userServiceSource).toContain('this.users.registerIdentity(tx, found.identityId)');
@@ -69,8 +69,9 @@ describe('identity linking', () => {
     ]);
   });
 
-  it('builds a VerifiedSignIn only in the auth layer', () => {
+  it('builds a VerifiedSignIn only in the auth layer, from a verified ID token', () => {
     expect(filesContaining('createVerifiedSignIn(')).toEqual([
+      join('modules', 'auth-session', 'services', 'auth-flow.service.ts'),
       join('platform', 'auth', 'verified-sign-in.ts'),
     ]);
   });

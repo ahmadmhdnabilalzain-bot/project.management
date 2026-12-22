@@ -248,6 +248,12 @@ export const METRIC_REGISTRY = {
     description: 'Session refreshes against the identity provider, by result',
     attributes: ['pm.refresh.result'],
   },
+  'pm.auth.invitation.refused': {
+    kind: 'counter',
+    unit: '{attempt}',
+    description: 'Invitations refused, by why',
+    attributes: ['pm.invitation.refusal'],
+  },
   'pm.auth.failures': {
     kind: 'counter',
     unit: '{attempt}',

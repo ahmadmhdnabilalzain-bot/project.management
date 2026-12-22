@@ -10,6 +10,15 @@ import {
   type User,
 } from '@pm/contracts';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
+import type {
+  InvitationAcceptance,
+  InvitationPreview,
+  InvitationRef,
+} from '../../../platform/auth/invitation.js';
+import {
+  INVITATION_REFUSALS,
+  type InvitationRefusalReason,
+} from '../../../platform/telemetry/metrics/label-sets.js';
 import type { VerifiedSignIn } from '../../../platform/auth/verified-sign-in.js';
 import { wipe } from '../../../platform/crypto/person-key-material.js';
 import { PersonDataKeys } from '../../../platform/crypto/person-data-keys.js';
@@ -18,7 +27,7 @@ import type { TenantTransaction } from '../../../platform/database/tenant-transa
 import { hashInvitationAddress } from '../domain/invitation-address.js';
 import type { ActorContext } from '../domain/actor-context.js';
 import {
-  invitationInvalid,
+  InvitationRefusedError,
   referenceInvalid,
   TENANCY_RULES,
   TenancyNotFoundError,
@@ -38,6 +47,11 @@ const MEMBERSHIP_UNIQUE = 'memberships_user_organisation_unique';
 /** User or organisation deleted between the existence checks and the insert. */
 const MEMBERSHIP_REFERENCE_FKS = ['memberships_user_fk', 'memberships_organisation_fk'];
 
+/** The reason the database gave, or `no_answer` for one this code does not know. */
+function asRefusalReason(given: string): InvitationRefusalReason {
+  return INVITATION_REFUSALS.find((reason) => reason === given) ?? 'no_answer';
+}
+
 /** What `inviteUser` hands back: the token (shown once) and how long it stays valid. */
 export interface IssuedInvitation {
   readonly token: string;
@@ -46,7 +60,7 @@ export interface IssuedInvitation {
 
 /** Users (people who log in, never labourers: R-20) and their organisation memberships. */
 @Injectable()
-export class UserService {
+export class UserService implements InvitationAcceptance {
   constructor(
     @Inject(Database) private readonly database: Database,
     @Inject(UserRepository) private readonly users: UserRepository,
@@ -122,6 +136,27 @@ export class UserService {
     return { token: issued.token, expiresInSeconds: INVITATION_TTL_SECONDS };
   }
 
+  /** The tenant and the secret's hash of a token. Refuses one that is not shaped like a token. */
+  invitationRef(invitationToken: string): InvitationRef {
+    const parsed = invitationTokenSchema.safeParse(invitationToken);
+    if (!parsed.success) {
+      throw this.refusedInvitation(null, 'malformed_token');
+    }
+    return this.tokens.parse(parsed.data);
+  }
+
+  /** Who invites, so a person sees it before signing in. Changes nothing. */
+  async previewInvitation(invitationToken: string): Promise<InvitationPreview> {
+    const { tenantId, tokenHash } = this.invitationRef(invitationToken);
+    const preview = await this.database.withTenant(tenantId, (tx) =>
+      this.invitations.describeLive(tx, tokenHash),
+    );
+    if (preview === undefined) {
+      throw this.refusedInvitation(tenantId, 'no_live_invitation');
+    }
+    return preview;
+  }
+
   /**
    * The only way an identity gets linked to a user: its holder signs in with the invited, verified
    * address and redeems the invitation. In ONE transaction the identity is created if it is new,
@@ -129,12 +164,12 @@ export class UserService {
    * index, so a failure leaves nothing behind. Every refusal is the same 422, whatever the reason;
    * the reason is logged without the token or the address.
    */
-  async acceptInvitation(signIn: VerifiedSignIn, invitationToken: string): Promise<User> {
-    const parsedToken = invitationTokenSchema.safeParse(invitationToken);
-    if (!parsedToken.success) {
-      throw this.refusedInvitation(null, 'malformed_token');
-    }
-    const { tenantId, tokenHash } = this.tokens.parse(parsedToken.data);
+  async acceptInvitation(
+    signIn: VerifiedSignIn,
+    invitationToken: string | InvitationRef,
+  ): Promise<User> {
+    const { tenantId, tokenHash } =
+      typeof invitationToken === 'string' ? this.invitationRef(invitationToken) : invitationToken;
     const { verifiedAddress } = signIn;
     if (verifiedAddress === null) {
       throw this.refusedInvitation(tenantId, 'no_verified_address');
@@ -162,7 +197,7 @@ export class UserService {
           emailHash,
         });
         if ('refusal' in found) {
-          throw this.refusedInvitation(tenantId, found.refusal);
+          throw this.refusedInvitation(tenantId, asRefusalReason(found.refusal));
         }
         const userId = await this.invitations.consume(tx, tokenHash);
         if (userId === undefined) {
@@ -211,14 +246,14 @@ export class UserService {
   /** One answer for the caller; the reason is for whoever reads the log. */
   private refusedInvitation(
     tenantId: string | null,
-    reason: string,
+    reason: InvitationRefusalReason,
     cause?: unknown,
-  ): TenancyRuleError {
+  ): InvitationRefusedError {
     this.logger.warn(
       { tenantId, reason, ...(cause === undefined ? {} : { err: cause }) },
       'Invitation refused',
     );
-    return invitationInvalid();
+    return new InvitationRefusedError(reason);
   }
 
   /** Removes a user (soft delete), clears its login identity and drops it from the global login index. */

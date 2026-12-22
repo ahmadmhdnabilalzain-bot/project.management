@@ -1,5 +1,12 @@
 import { endProviderSession } from '../services/provider-logout.js';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import type {
+  InvitationAcceptance,
+  InvitationPreview,
+  InvitationRef,
+} from '../../../platform/auth/invitation.js';
+import type { InvitationRefusalReason } from '../../../platform/telemetry/metrics/label-sets.js';
+import type { VerifiedSignIn } from '../../../platform/auth/verified-sign-in.js';
 import type { AuthConfig } from '../../../config/index.js';
 import type { Database } from '../../../platform/database/database.js';
 import { InMemorySessionStore } from '../adapters/in-memory-session-store.js';
@@ -49,6 +56,35 @@ export class FakeIdentities {
       }
     }
     return Promise.resolve(null);
+  }
+}
+
+/** Stand-in for the tenancy side of invitations: it links the identity, or refuses. */
+export class FakeInvitations implements InvitationAcceptance {
+  readonly accepted: { signIn: VerifiedSignIn; invitation: InvitationRef }[] = [];
+  /** Set to make every acceptance refused, with this reason. */
+  refusal: InvitationRefusalReason | null = null;
+  /** Tenants the person already belongs to besides the inviting one. */
+  alsoBelongsTo: string[] = [];
+
+  constructor(private readonly identities: FakeIdentities) {}
+
+  invitationRef(token: string): InvitationRef {
+    const [tenantId = '', secret = ''] = token.split('.');
+    return { tenantId, tokenHash: createHash('sha256').update(secret).digest('hex') };
+  }
+
+  previewInvitation(): Promise<InvitationPreview> {
+    return Promise.resolve({ tenantName: 'Tenant', organisationName: 'Organisation' });
+  }
+
+  acceptInvitation(signIn: VerifiedSignIn, invitation: InvitationRef): Promise<void> {
+    if (this.refusal !== null) {
+      return Promise.reject(Object.assign(new Error('refused'), { refusalReason: this.refusal }));
+    }
+    this.accepted.push({ signIn, invitation });
+    this.identities.link(signIn.subject, [invitation.tenantId, ...this.alsoBelongsTo]);
+    return Promise.resolve();
   }
 }
 
@@ -143,7 +179,9 @@ export function buildFlowHarness(configOverrides: Partial<AuthConfig> = {}) {
   const database = {
     withTenant: <T>(_tenant: string, fn: (tx: unknown) => Promise<T>) => fn({}),
   } as unknown as Database;
+  const invitations = new FakeInvitations(identities);
   const flow = new AuthFlowService({
+    invitations,
     store,
     sessions,
     oidc,
@@ -165,6 +203,7 @@ export function buildFlowHarness(configOverrides: Partial<AuthConfig> = {}) {
     sessions,
     dataKeys,
     identities,
+    invitations,
     events,
     chain,
     chained,

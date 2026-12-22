@@ -36,6 +36,10 @@ const PUBLIC_ROUTES: Readonly<Record<string, string>> = {
     "Raises the caller's own session; requires an active one itself; rate limited.",
   'AuthController.callback':
     'The identity provider returns here; checked against the single-use login transaction.',
+  'InvitationController.preview':
+    'No principal yet: the invitation token is the proof; CSRF and rate limited.',
+  'InvitationController.start':
+    'No principal yet: the invitation token is the proof; CSRF and rate limited.',
   'AuthController.getSession': "Reports the caller's own session; checks the cookie itself.",
   'AuthController.logout': "Ends the caller's own session; checks cookie and CSRF itself.",
   'AuthController.listSessions': "The caller's own sessions only; checks the cookie itself.",

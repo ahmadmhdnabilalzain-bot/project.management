@@ -262,6 +262,40 @@ describe('accepting an invitation', () => {
   });
 });
 
+describe('previewing an invitation', () => {
+  it('names the tenant and the organisation that invite, and uses nothing up', async () => {
+    const person = newPerson();
+    const { token } = await invite(person.address);
+
+    await expect(service().previewInvitation(token)).resolves.toEqual({
+      tenantName: 'Tenant A',
+      organisationName: 'A Contracting',
+    });
+    await expect(service().acceptInvitation(person.signIn, token)).resolves.toBeDefined();
+  });
+
+  it('refuses a used and an unknown token in the same words', async () => {
+    const person = newPerson();
+    const { token } = await invite(person.address);
+    await service().acceptInvitation(person.signIn, token);
+
+    expect(await failureOf(service().previewInvitation(token))).toMatchObject(UNIFORM_REFUSAL);
+    expect(await failureOf(service().previewInvitation('garbage'))).toMatchObject({
+      ...UNIFORM_REFUSAL,
+      refusalReason: 'malformed_token',
+    });
+  });
+
+  it('accepts the reference a login transaction carries, without the token', async () => {
+    const person = newPerson();
+    const { token } = await invite(person.address);
+    const reference = service().invitationRef(token);
+
+    expect(JSON.stringify(reference)).not.toContain(token.slice(token.indexOf('.') + 1));
+    await expect(service().acceptInvitation(person.signIn, reference)).resolves.toBeDefined();
+  });
+});
+
 describe('identity_for_invitation', () => {
   const SIGNATURE = 'identity_for_invitation(text, text, text, text)';
 

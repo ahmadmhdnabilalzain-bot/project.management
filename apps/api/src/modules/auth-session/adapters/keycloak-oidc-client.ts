@@ -78,6 +78,7 @@ export class KeycloakOidcClient implements OidcClient {
     nonce: string;
     codeChallenge: string;
     redirectUri: string;
+    askAddress?: boolean | undefined;
     reauthenticate?: { readonly acr: string } | undefined;
   }): string {
     const url = new URL(this.endpoint('auth'));
@@ -85,7 +86,7 @@ export class KeycloakOidcClient implements OidcClient {
       response_type: 'code',
       client_id: this.config.clientId,
       redirect_uri: input.redirectUri,
-      scope: 'openid',
+      scope: input.askAddress === true ? 'openid email' : 'openid',
       state: input.state,
       nonce: input.nonce,
       code_challenge: input.codeChallenge,
@@ -197,6 +198,7 @@ export class KeycloakOidcClient implements OidcClient {
         // A missing auth_time counts as the epoch (stale), never as `iat` or now: a token that does
         // not say when the user authenticated must not satisfy a recent-sign-in check.
         authTimeSeconds: claims.auth_time ?? 0,
+        verifiedEmail: claims.email_verified === true ? (claims.email ?? null) : null,
       };
     } catch (error) {
       throw new IdTokenInvalidError(reasonOf(error), { cause: error });

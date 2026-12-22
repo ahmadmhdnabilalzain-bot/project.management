@@ -1,5 +1,7 @@
 import { PROBLEM_CODES, type ProblemCode } from '@pm/contracts';
 import { DomainError } from '../../../platform/errors/domain-error.js';
+import type { InvitationRefusal } from '../../../platform/auth/invitation.js';
+import type { InvitationRefusalReason } from '../../../platform/telemetry/metrics/label-sets.js';
 
 /** Stable machine-readable reasons, carried in `rule` so callers can branch without parsing messages. */
 export const TENANCY_RULES = {
@@ -97,9 +99,9 @@ export function referenceInvalid(
 }
 
 /** The invitation token cannot be redeemed. One answer for unknown, used, expired and other-tenant tokens, so a caller learns nothing by probing. */
-export function invitationInvalid(): TenancyRuleError {
-  return new TenancyRuleError(
-    TENANCY_RULES.invitationInvalid,
-    'The invitation is invalid, expired or already used.',
-  );
+/** One answer for the caller; `refusalReason` is for the audit trail, the metric and the log. */
+export class InvitationRefusedError extends TenancyRuleError implements InvitationRefusal {
+  constructor(readonly refusalReason: InvitationRefusalReason) {
+    super(TENANCY_RULES.invitationInvalid, 'The invitation is invalid, expired or already used.');
+  }
 }

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
+import type { InvitationPreview } from '../../../platform/auth/invitation.js';
 import { userInvitations } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 
@@ -65,6 +66,25 @@ export class UserInvitationRepository {
           organisationId: row.organisation_id,
           emailKeyId: row.email_key_id,
         };
+  }
+
+  /** Who invites, or undefined for no live invitation. */
+  async describeLive(
+    tx: TenantTransaction,
+    tokenHash: string,
+  ): Promise<InvitationPreview | undefined> {
+    const result = await tx.execute<{ tenant_name: string; organisation_name: string }>(
+      sql`select t.name as tenant_name, o.legal_name_en as organisation_name
+            from user_invitations i
+            join organisations o on o.tenant_id = i.tenant_id and o.id = i.organisation_id
+            join tenants t on t.id = i.tenant_id
+           where i.token_hash = ${tokenHash} and i.used_at is null and i.revoked_at is null
+             and i.expires_at > now() and o.deleted_at is null`,
+    );
+    const row = result.rows[0];
+    return row === undefined
+      ? undefined
+      : { tenantName: row.tenant_name, organisationName: row.organisation_name };
   }
 
   /** The identity that may redeem this invitation, or why none may (`identity_for_invitation`). */
