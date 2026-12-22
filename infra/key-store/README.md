@@ -6,18 +6,17 @@ the client's own server. The API never sees a master key.
 
 **Losing the store loses the data.** A database backup cannot be decrypted without it.
 
-> **Not yet for real data.** The escrowed key set of ADR-0019 D5.2, the canary and the rotation
-> audit events are not built (RULINGS section 16). Until they are, use synthetic data only.
-
 ## Who holds what
 
 | Item | Holder | Used for |
 | --- | --- | --- |
 | Five unseal shares, any three unseal | Five named people; at least three of the client, at most one of ours (ADR-0019 D5.2) | Every restart, restore, administrator token |
 | Operator password (`pm-operator`) | The client's IT, kept apart from the shares | Starting an administrator token; alone it opens nothing |
+| Five escrow shares, any three open | Custodians as ADR-0019 D5.2: at least three of the client, at most one of ours | Only when the store and its backups are lost |
+| `escrow.key` | The API's host or a Kubernetes Secret | Sealing a second copy of each person data key; it opens nothing |
 | Certificate authority key | The client's IT | Renewing the server certificate |
 | API tokens (two files) | The API's host or Kubernetes Secrets | Using the keys, nothing else |
-| Backup token | The backup job | Taking snapshots, nothing else |
+| Backup token | The key guard | Taking snapshots, nothing else |
 
 Never put a share, a password or a token in git, a ticket or a chat.
 
@@ -163,12 +162,16 @@ kubectl exec -it -n <namespace> "$pod" -- bao status             # expect: Seale
 The share is typed at a hidden prompt, so it stays out of the shell history. An API that starts
 before the store is unsealed is not harmed.
 
+The key guard (section 5) mails the holders while the store is sealed.
+
+**One person may hold more than one share only if the client accepts that in writing.**
+
 ### Automatic unseal, a choice with a price
 
 | Option | After a reboot | Who can read the keys | Verdict |
 | --- | --- | --- | --- |
 | Shares, by hand (default) | Down until three people act | Three holders together | **Default** |
-| Key file on the same server (`seal "static"`) | Starts by itself | Anyone who copies the disk | Only if the client accepts that in writing and the disk is encrypted by something outside the server |
+| Key file on the same server (`seal "static"`) | Starts by itself | Anyone who copies the disk | Only with the client's written acceptance (ADR-0019 Amendment 2) |
 | Another store or a cloud KMS | Starts by itself | Whoever controls that service | A second server or a paid service: not in this product |
 
 For the key file, generate 32 random bytes, mount the file into the store and add to
@@ -204,21 +207,45 @@ line. The OTP alone is worth nothing.
 
 The commands that follow are now the administrator's. When done: `b bao token revoke -self`.
 
-## 5. Backups
+## 5. Backups and alerts
 
 Two backups, **never in the same place or the same account** (ADR-0019 D5): the database's, and the
 store's. Someone who gets the database backups must not get the store's with them.
 
-Daily, and after every key rotation:
+The **key guard** takes the store's snapshot every day, keeps 180 days, and mails the share holders
+when the store is sealed or unreachable, or the newest snapshot is older than 26 hours. It needs the
+`pm-backup` token, the CA certificate and the mail relay, and nothing else.
+
+With Docker Compose, after `provision.sh`:
+
+```sh
+cd /path/to/the/repository/infra/key-store
+export KEY_STORE_TLS_DIR=/etc/pm/key-store-tls
+export PM_API_IMAGE=<the API image of the installed release>
+export KEY_BACKUP_TOKEN_FILE=/etc/pm/backup-token        # readable by uid 1000 only
+export KEY_BACKUP_HOST_DIR=/var/backups/pm-key-store     # writable by uid 1000
+export KEY_ALERT_RECIPIENTS=<addresses, comma-separated>
+export SMTP_HOST=<relay> SMTP_FROM=<sender>              # SMTP_PORT, SMTP_SECURE, SMTP_USERNAME, SMTP_PASSWORD
+docker compose -f guard.compose.yaml run --rm key-guard node dist/platform/key-custody/main.js test-alert
+docker compose -f guard.compose.yaml up -d
+```
+
+With Kubernetes set `keyStore.guard.recipients` and `keyStore.guard.backupTokenSecretRef`, and make
+that Secret: `kubectl create secret generic <name> -n <namespace> --from-file=token=backup-token`.
+Test the mail: `kubectl exec -n <namespace> deploy/<release>-pm-platform-key-guard -- node
+dist/platform/key-custody/main.js test-alert`.
+
+**Every share holder confirms that the test mail arrived before the installation holds real data.**
+
+The guard's volume is on the same server or cluster. **Copy the snapshots off it** with the client's
+own backup tool, to a place that is not the database backups'. A snapshot is encrypted; opening it
+needs three unseal shares. Keep snapshots as long as the oldest database backup that must stay
+readable (ADR-0019 D5.3). One by hand, after a key rotation:
 
 ```sh
 umask 077
 b /openbao/pm/provision.sh snapshot < backup-token > "store-$(date -u +%Y%m%dT%H%M%SZ).snap"
 ```
-
-The command renews the backup token, which otherwise expires after 32 days. Nothing schedules it
-yet: put it in the server's own scheduler. A snapshot is encrypted; opening it needs three shares.
-Keep store snapshots as long as the oldest database backup that must stay readable (ADR-0019 D5.3).
 
 ## 6. Restore: the store first, then the database
 
@@ -267,15 +294,56 @@ Sessions:
 
 ```sh
 b bao write -f transit/keys/pm-session-kek/rotate
-api node dist/modules/auth-session/cli/rotate-session-key.js
+api node dist/modules/auth-session/cli/rotate-session-key.js <tenant uuid>
 ```
 
 Then restart the API (`docker compose restart <api service>`, or
 `kubectl rollout restart deploy/<release>-pm-platform-api`).
 
 Do not trim old versions while a backup may need them (ADR-0019 D5.3). Take a snapshot afterwards.
-These commands do not yet write an audit event of the product's own; the store logs each request to
-its output.
+Both commands write audit events.
+
+## 8. Escrow and canary
+
+The escrow set is the way back to person data when the store **and** its backups are lost. The
+canary proves after any restore that the keys open the database.
+
+**Key ceremony, once, before the API first starts.** On a machine without a network, with the
+custodians present:
+
+```sh
+mkdir ceremony && chmod 700 ceremony
+docker run --rm --network none --user "$(id -u)" -v "$PWD/ceremony:/out" <API image> \
+  node dist/platform/crypto/cli/escrow-ceremony.js /out
+```
+
+Give each custodian one `escrow-share-<n>.txt` on their own medium, then delete the share files.
+Put `escrow.key` where the API reads it, readable by uid 1000 only, and set
+`CRYPTO_ESCROW_KEY_FILE`. With Kubernetes: `kubectl create secret generic <name> -n <namespace>
+--from-file=escrow.key`, and set `keyStore.escrowKeySecretRef.name`. Then delete `ceremony`.
+
+**After the first start**, and after adding the escrow key to an installation that already has data:
+
+```sh
+api node dist/platform/crypto/cli/key-canary.js plant <tenant uuid>
+api node dist/platform/crypto/cli/rewrap-keys.js <tenant uuid>   # adds missing escrow copies
+api node dist/platform/crypto/cli/key-canary.js check <tenant uuid>
+```
+
+Run `check` after every restore and in the yearly drill. It exits with 2 when the keys do not open
+the canary.
+
+**Recovery, only when the store and its snapshots are gone.** Set up a new store (sections 1 to 3),
+give the API new tokens, restore the database, then three custodians' shares go in on standard input:
+
+```sh
+cat share-a share-b share-c | docker compose exec -T <api service> \
+  node dist/platform/crypto/cli/escrow-recover.js <tenant uuid>
+```
+
+It is all or nothing and checks the canary before it commits. Everyone signs in again. Signing keys
+are not in the escrow set: new ones are made (ADR-0019 D5.1 says what their loss costs). Delete the share files, and run a new ceremony afterwards: shares
+that have been brought together are no longer split.
 
 ## Another mount name
 
@@ -292,3 +360,6 @@ too.
 | `KEY_STORE_UNREACHABLE` | Store down, network, or certificate | `docker compose ps`, then the certificate's names and date |
 | `KEY_STORE_DENIED` | Token expired or revoked, or policy older than the release | Issue new tokens; run `setup` |
 | `KEY_STORE_TIMEOUT` | Store overloaded or stalled | Its logs and the server's load |
+| Mail "Key store backup is late" | Guard stopped, backup token expired, volume full | The guard's log: `errorCode` `KEY_STORE_HTTP_403` is the token |
+| `ESCROW_KEY_INVALID` at start | `escrow.key` missing, damaged, or a private key | Put the ceremony's `escrow.key` back |
+| `CANARY_MISSING` | Never planted, or the database is from before it | `key-canary plant` on a new installation only |

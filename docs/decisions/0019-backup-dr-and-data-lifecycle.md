@@ -534,3 +534,46 @@ Accessed 2026-12-07.
 3. Whether an opaque identifier in the erasure ledger is personal data.
 4. Whether a backup that ages out within 35 days (13 weeks for a logical export) satisfies erasure.
 5. Whether erasure that is complete only when the escrow entry is deleted **and** the last backup holding the tenant's wrapped keys has expired (D10.4) meets PDPL, and whether a delayed crypto-shredding of that kind needs a stated end date in the purge record.
+
+## Amendment 2 (2026-12-22): unsealing, escrow copy and key store backups
+
+**Unsealing is by hand, with three of five shares, in Compose and in Kubernetes.** The consequence,
+plainly: **after every restart of the key store the application is down until three shares are
+entered.** A power cut at night keeps it down until three holders act. No data is lost. One person
+may hold more than one share only if the client accepts that in writing: the more shares one person
+holds, the less the threshold protects.
+
+| Way to unseal | After a restart | Protects against a copied disk | Cost |
+| --- | --- | --- | --- |
+| **Shares, by hand (default)** | Down until people act | Yes: the disk alone opens nothing | Three people reachable at any hour |
+| Static key file on the server | Starts by itself | No, unless something outside the server encrypts the disk | Nothing |
+| A second key store (transit seal) | Starts by itself while the second is open | Yes, if it is on another server | A second server, itself unsealed by hand |
+| A provider's key service | Starts by itself | Yes | A paid service outside the installation |
+
+The static key file is offered only with the client's written acceptance. It gives up this: whoever
+copies the server's disk or a backup of the machine holds the key file and the store together, and
+so every key. It also adds a second thing to lose. The last two options are not part of the product.
+
+**Alerts.** A process of the API image (`key-guard`) mails the share holders when the store is
+sealed or unreachable, repeats hourly until it is open, and does the same when the newest snapshot
+is older than 26 hours. The alert cannot unseal anything; it shortens the outage.
+
+**Key store backups.** The same process takes a daily Raft snapshot with a token that can do nothing
+else, keeps 180 days, and writes to its own volume, **never next to the database backups** (D5).
+A snapshot on the same server does not survive the loss of the server: copying it elsewhere is part
+of the client's backup, and D5 still forbids the database backups' location.
+
+**The escrow copy (D5.2) as built.**
+
+- It is stored **on the key's own row**, not as an object in an escrow bucket: written in the same
+  transaction as the key, destroyed with it, and part of the database backup. So an erasure removes
+  it, and a single-server installation needs no extra storage.
+- A copy is RSA-OAEP (4096 bit, SHA-256) with the tenant, person and key id bound in, plus an HMAC
+  tag. Encryption alone would let someone who can write the database plant a key that a recovery
+  would then trust. The tag key comes from the ceremony, is a secret file on the server, travels
+  inside the shares and is never in the database.
+- The private key is generated in a ceremony without a network, split 3 of 5 and never written whole.
+  Custody follows D5.2. The production profile does not start without `escrow.key`.
+- The canary is one row per tenant. Planting and checking are separate commands, so that a check can
+  never pass by planting.
+- Rotation, recovery and canary planting write audit events, with no key material.
