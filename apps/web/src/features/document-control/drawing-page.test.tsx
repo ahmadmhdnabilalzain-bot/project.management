@@ -178,11 +178,29 @@ describe('one drawing', () => {
     warn.mockRestore();
   });
 
-  it('says_once_that_a_newer_published_revision_was_not_given', async () => {
-    await open({ detail: detail({ publishedRevisionWithheld: true }) });
-    const line =
-      'A newer published revision exists that your company has not been given. Ask the consultant for it.';
-    expect(await screen.findAllByText(line)).toHaveLength(1);
+  const WITHHELD =
+    'A newer published revision exists that your company has not been given. Ask the consultant for it.';
+
+  it('says_once_that_a_newer_revision_was_not_given_and_calls_nothing_current', async () => {
+    // As the server answers then: no current revision, and the one given is superseded.
+    const given = revision({ container: 'archived', archiveReason: 'superseded' });
+    await open({
+      detail: detail({
+        currentRevision: null,
+        publishedRevisionWithheld: true,
+        revisions: [given],
+      }),
+    });
+    expect(await screen.findAllByText(WITHHELD)).toHaveLength(1);
+    expect(screen.queryByText(/Current/)).not.toBeInTheDocument();
+  });
+
+  it('does_not_call_a_drawing_unpublished_when_its_revision_was_not_given', async () => {
+    await open({
+      detail: detail({ currentRevision: null, publishedRevisionWithheld: true, revisions: [] }),
+    });
+    expect(await screen.findByText(WITHHELD)).toBeInTheDocument();
+    expect(screen.queryByText('Not published')).not.toBeInTheDocument();
   });
 
   it('offers_no_download_without_the_permission', async () => {

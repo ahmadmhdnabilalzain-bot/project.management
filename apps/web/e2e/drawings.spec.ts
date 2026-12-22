@@ -61,7 +61,16 @@ async function serveDrawings(page: Page, language: 'en' | 'ar' = 'en') {
       }
       // A drawing whose revisions this company was not granted.
       if (url.pathname.endsWith('/withheld')) {
-        return route.fulfill({ json: { ...detail, publishedRevisionWithheld: true } });
+        // As the server answers then: no current revision, and the one given is superseded.
+        const given = detail.revisions.filter((revision) => revision.id === id('0c201'));
+        return route.fulfill({
+          json: {
+            ...detail,
+            currentRevision: null,
+            publishedRevisionWithheld: true,
+            revisions: given,
+          },
+        });
       }
       return route.fulfill({
         json: url.pathname.endsWith('/closed') ? { ...detail, revisions: [] } : detail,

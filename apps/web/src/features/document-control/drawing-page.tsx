@@ -85,7 +85,10 @@ function Drawing({
         subtitle={
           <p className="flex flex-wrap items-center gap-3">
             <bdi className="text-lg font-semibold">{drawing.ref}</bdi>
-            <StateBadge revision={revision} currentCode={current?.code} />
+            {/* With a revision withheld and none to show, "not published" would be untrue. */}
+            {(revision !== undefined || !drawing.publishedRevisionWithheld) && (
+              <StateBadge revision={revision} currentCode={current?.code} />
+            )}
           </p>
         }
         {...(revision === undefined
