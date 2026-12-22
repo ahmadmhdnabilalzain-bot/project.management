@@ -1,4 +1,9 @@
-import { PROBLEM_CONTENT_TYPE, problemDetailsSchema, type RouteContract } from '@pm/contracts';
+import {
+  PROBLEM_CODES,
+  PROBLEM_CONTENT_TYPE,
+  problemDetailsSchema,
+  type RouteContract,
+} from '@pm/contracts';
 import type { z } from 'zod';
 import { describeError, logger, type Logger } from '../observability/logger';
 import { API_CLIENT_ERROR, ApiError } from './errors';
@@ -21,6 +26,8 @@ export interface ApiClientOptions {
    * still fails with the {@link ApiError}.
    */
   readonly onUnauthorized?: (error: ApiError) => void;
+  /** Told when an action needs a fresh sign-in. The session is not lost, so it is not told as one. */
+  readonly onStepUpRequired?: (error: ApiError) => void;
   readonly fetchFn?: typeof fetch;
   readonly timeoutMs?: number;
   /** Creates the per-call timeout signal. Injected so tests control time. */
@@ -78,7 +85,8 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         return await readResponse(route, response, requestId);
       } catch (error) {
         const apiError = error instanceof ApiError ? error : undefined;
-        if (apiError?.status === 401) options.onUnauthorized?.(apiError);
+        if (apiError?.code === PROBLEM_CODES.stepUpRequired) options.onStepUpRequired?.(apiError);
+        else if (apiError?.status === 401) options.onUnauthorized?.(apiError);
         log.warn('API call failed.', {
           operation: route.operationId,
           requestId: apiError?.requestId ?? requestId,

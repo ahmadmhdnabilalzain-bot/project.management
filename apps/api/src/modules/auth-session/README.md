@@ -64,7 +64,8 @@ for the design and the "Not in this slice" list below for what is missing.
 
 A module asks `StepUpCheck` (`platform/authz`), or marks a route `@RequireStepUp(level)`. A
 session that falls short gets `401 STEP_UP_REQUIRED` with `params.acr` and `params.maxAge`; the
-web app then navigates to `GET /api/auth/step-up?acr=&return_to=`. The provider asks for the
+web app says why and then navigates to `GET /api/auth/step-up?acr=&return_to=`
+(`apps/web/src/features/auth/step-up-prompt.tsx`). The provider asks for the
 credentials again (`max_age=0`), and the callback raises the session only when it is the same
 person, at least at the level asked, authenticated after the step-up started, and the old
 session still lives. Otherwise it redirects with `STEP_UP_NOT_SATISFIED` and changes nothing.
