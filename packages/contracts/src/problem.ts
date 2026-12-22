@@ -101,6 +101,8 @@ export const PROBLEM_CODES = {
   outcomeNotAllowed: 'OUTCOME_NOT_ALLOWED',
   /** 422: the step requires a signature event and none was supplied. */
   signatureRequired: 'SIGNATURE_REQUIRED',
+  /** 422: a field of the record being signed is hidden from the signer. */
+  signatureSubjectNotVisible: 'SIGNATURE_SUBJECT_NOT_VISIBLE',
   /** 422: a decision exists, so the record can no longer be recalled. */
   recallNotAllowed: 'RECALL_NOT_ALLOWED',
   /** 422: a workflow template failed publish validation. */

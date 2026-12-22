@@ -9,6 +9,7 @@ import {
   startAuthApp,
   type StartedAuthApp,
 } from './support/auth-session-harness.js';
+import { holdClockDuringEachTest } from './support/hold-clock.js';
 
 afterEach(async () => {
   await closeAuthApps();
@@ -91,15 +92,19 @@ describe('step-up over HTTP', () => {
     expect(response.statusCode).toBe(403);
   });
 
-  it('allows three starts a minute for one session', async () => {
-    const s = await startAuthApp();
-    const browser = await signedInLongAgo(s);
-    const start = () => browser.request('GET', '/api/auth/step-up?acr=pm-password');
+  describe('within one minute', () => {
+    holdClockDuringEachTest();
 
-    const statuses = [];
-    for (let i = 0; i < 4; i += 1) statuses.push((await start()).statusCode);
+    it('allows three starts a minute for one session', async () => {
+      const s = await startAuthApp();
+      const browser = await signedInLongAgo(s);
+      const start = () => browser.request('GET', '/api/auth/step-up?acr=pm-password');
 
-    expect(statuses).toEqual([302, 302, 302, 429]);
+      const statuses = [];
+      for (let i = 0; i < 4; i += 1) statuses.push((await start()).statusCode);
+
+      expect(statuses).toEqual([302, 302, 302, 429]);
+    });
   });
 
   it('provides the check that signing asks', async () => {
