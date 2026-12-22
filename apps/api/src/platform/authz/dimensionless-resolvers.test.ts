@@ -11,6 +11,8 @@ import { describe, expect, it } from 'vitest';
 const MAY_DECLARE: Readonly<Record<string, string>> = {
   'modules/attendance-headcount/headcount.resource.ts':
     'The headcount is a count of the whole project: it has no discipline and no location.',
+  'modules/document-control/register/drawing.resource.ts':
+    'Reading the drawing register: every drawing of the project is listed to everyone on it.',
   'modules/forms/form-template.resource.ts':
     'a form template is a company library document: it belongs to no trade and no area',
   'modules/platform/responsibility/responsibility.resource.ts':

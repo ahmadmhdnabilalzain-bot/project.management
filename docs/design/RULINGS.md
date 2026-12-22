@@ -685,3 +685,24 @@ These were sent in worker messages before the L-056 handover. They are recorded 
 - A correction replaces the date of the entry it names, and the accepted days of later entries are added on top again. A correction of the first entry also replaces the original date.
 - Only the employer side or the engineer of the contract records accepted time, in the database too. The contractor never does.
 - Date events have their own aggregate, `contract_dates`, with the entry number as version.
+
+## 27. Rulings of 2026-12-22, thirteenth round
+
+### Attendance events
+
+- The holder of a worker (`project_person.owner_org_id`) is the originator of an event. The owner of the device is an addressee only when it is neither developer nor consultant. Those two get a grant only for workers they hold themselves.
+- An unresolved reference goes to the device owner, with the reference and the device and never a guess at a person.
+- Presence counts are computed on read, per company and in total, without trade lines. A number that may not be shown is `null`, never zero.
+- A reader sees the live count of its own workers. The numbers of other companies are those of the last full quarter of an hour, and the answer says that time. The definer sets it, never the caller.
+- Nobody co-signs or decides on an event about themselves or one they typed.
+
+### Project stages and subcontract tenders
+
+- `project_stage` has a party ceiling. Only the developer and the PMC, or the lead consultant that hosts the project, administer a stage, and only the client's side reopens one.
+- `tender_package` belongs to the main contractor alone until the owner-run tender widens it. The tenant administrator and the auditor of the client get the same answer as for an unknown id.
+- No audit entry or log line holds the title or the scope label of a tender.
+
+### Contract dates
+
+- A correction names the first date or an accepted extension, never another correction. An extension entered by mistake is corrected to zero days, and never below.
+- A contract is over when its employer or its contractor is removed from the project. A suspension does not end it.

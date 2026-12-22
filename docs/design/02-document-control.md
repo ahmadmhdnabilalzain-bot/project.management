@@ -134,9 +134,11 @@ The pattern routes use `drawing` permissions, so an installation with document c
 
 ### 2.3 Drawings, revisions and the CDE containers
 
-**`drawings`** (class WSH): the register row. Columns: `ref` (the drawing number), `title_en`, `title_ar`, `discipline_id` (reference list owned by spec 01), `drawing_type` (CHECK: `concept`, `schematic`, `detailed_design`, `ifc`, `shop_drawing`, `as_built`), `phase` text, `location_node_id` (LBS, nullable meaning project-wide), `originator_org_id` (the issuing organisation; this is `owner_org_id`), `current_published_revision_id` (nullable, maintained in the publish transaction), `revision_phase` (`preliminary` | `contract`, drives the code series), `status` (`active` | `void`), `submittal_id` (nullable: the shop-drawing submittal that produced it), `bim_link_id` nullable. Unique `(tenant_id, project_id, ref)` per section 2.2, and `(tenant_id, id)` for child FKs. Index `(tenant_id, project_id, discipline_id)`.
+**`drawings`** (class WSH): the register row. Columns: `ref` (the drawing number), `title_en`, `title_ar`, `discipline_code` (the code the role conditions use for discipline, A3; there is no discipline list yet), `drawing_type` (CHECK: `concept`, `schematic`, `detailed_design`, `ifc`, `shop_drawing`, `as_built`), `phase` text, `location_node_id` (LBS, nullable meaning project-wide), `originator_org_id` (the issuing organisation; this is `owner_org_id`), `current_published_revision_id` (nullable, maintained in the publish transaction), `revision_phase` (`preliminary` | `contract`, drives the code series), `status` (`active` | `void`), `submittal_id` (nullable: the shop-drawing submittal that produced it), `bim_link_id` nullable. Unique `(tenant_id, project_id, ref)` per section 2.2, and `(tenant_id, id)` for child FKs. Index `(tenant_id, project_id, discipline_code)`.
 
 The register row exposes only S0 data. The drawing number is allocated when the register entry is created (that is the issue of the number).
+
+**As built (M02-2a).** A revision's file is an attachment of the revision (`attachment_id`), so the revision is created first and the file is added to it while it is work in progress. There is no `document_versions` table. The files of a revision are protected rows (`grt_attachments`): a company sees them only while it holds a grant on the revision. Watermarked and print renditions, imported drawing numbers and the `DrawingCurrency` port come in a second slice; open RFI and pin counts arrive with their tables.
 
 **`drawing_revisions`** (class GRT, `record_type = 'drawing_revision'`): append-only apart from the container and a few state columns.
 
@@ -152,14 +154,14 @@ The register row exposes only S0 data. The drawing number is allocated when the 
 | `supersedes_revision_id` | uuid NULL | The previous Published revision at publish time |
 | `reason_for_issue` | text NOT NULL | R-16 |
 | `source_submittal_revision_id` | uuid NULL | Set for shop-drawing and as-built revisions. Composite FK to `submittal_revisions`. Drives the gate on share and publish |
-| `document_version_id` | uuid | FK to the platform `document_versions` (assumption A-1 in 9.4). The file is never stored here (R-40) |
-| `file_sha256` | text | Copied from the document version at the time of attach, for evidence. Immutable |
+| `attachment_id` | uuid | The attachment that went out, pinned at the share: the newest upload that was not discarded, and only if it passed the scan. The file is never stored here (R-40) |
+| `file_sha256` | text | Copied from the attachment at the share, for evidence. Immutable |
 | `sheet_w_pt`, `sheet_h_pt`, `page_count` | numeric, numeric, integer | From the document metadata after E-04. Used for pin carry-forward (R-33) |
 | `issued_by`, `issued_at` | uuid, timestamptz | Set at publish |
 | `transmittal_id` | uuid NULL | The transmittal that carried the issue (audit rule) |
 | `published_at`, `archived_at` | timestamptz NULL | |
 
-Constraints: partial unique `UNIQUE (tenant_id, drawing_id) WHERE container = 'published'` (never more than one Published revision per drawing, R-17). `CHECK (container <> 'archived' OR archive_reason IS NOT NULL)`. A trigger blocks any UPDATE of `document_version_id`, `file_sha256`, `code`, `seq`, `reason_for_issue` once `container <> 'wip'`, and blocks DELETE for all roles (R-18). Indexes `(tenant_id, drawing_id, seq DESC)`, `(tenant_id, project_id, container)`.
+Constraints: partial unique `UNIQUE (tenant_id, drawing_id) WHERE container = 'published'` (never more than one Published revision per drawing, R-17). `CHECK (container <> 'archived' OR archive_reason IS NOT NULL)`. A trigger blocks any UPDATE of `attachment_id`, `file_sha256`, `code`, `seq`, `reason_for_issue` once `container <> 'wip'`, and blocks DELETE for all roles (R-18). Indexes `(tenant_id, drawing_id, seq DESC)`, `(tenant_id, project_id, container)`.
 
 **Grants and containers.** The grant set follows the container:
 
@@ -640,6 +642,8 @@ States are the `container` values. Transitions:
 
 **Publish transaction** (R-17, AC-12). In one database transaction: lock the `drawings` row; read the current Published revision P; check the new revision N is `shared`; set P to `archived` (`superseded`, `superseded_by_revision_id = N`); set N to `published` (`supersedes_revision_id = P`, `issued_by`, `issued_at`, `published_at`, sheet size from the document metadata); update `drawings.current_published_revision_id`; run the pin carry-forward (section 2.9); widen grants to `copy` for all participant organisations; write two audit events (one per revision); write the outbox event E-09 and E-03 work items for pin owners with `needs_review` and for owners of open items on P (notified: spec §5.2 "Users with open items on the old revision are notified"). The partial unique index is the last line of defence against two concurrent publishes: the second publish waits on the drawing lock and then sees a different current Published revision.
 
+**Until the submittals module answers the gate** a shop or as-built drawing is not published at all (`422 RESUBMISSION_ACTIONS_OPEN`): the register asks one port, `DrawingApproval`, which is closed by default. Every other type is design, registered and published only by an originator of class `consultant`; a designer appointed by a design-and-build contractor is still one (PARTIES.md, Designer appointment). A share or publish grants invited and active companies with a login; a suspended one is passed over. A company that was not given the current revision is told that one exists (`publishedRevisionWithheld`) and nothing about it.
+
 **QR status** (`describe` for target kind `drawing_revision`, R-34 and R-35). Computed from the revision: `published` and it is the current revision means `Current`; `archived` with `archive_reason = superseded` means `Superseded by <code>` with the date; `archived` with `project_closed` means `Archived at project closeout`; `archived` with `withdrawn` means `Withdrawn`. A `wip` or `shared` revision is not a printable target and returns the uniform not-valid response. The adapter is called only after the platform resolver has authenticated the user and the policy service has allowed `qr_code:scan` and `drawing:view` for the drawing (ADR-0010 D2). A denial returns no drawing data. A scan of a superseded revision offers the current revision only if the policy service allows the user to view it.
 
 **Port `DrawingCurrency.status(drawingRef, revision)`** (P-03): implemented as a pure read over `drawing_revisions`, authorised as the caller. Spec 04 calls it. It returns `current`, `superseded`, `withdrawn`, `archived` or `unknown` (a hidden drawing returns `unknown`, never a different answer for hidden and missing).
@@ -968,11 +972,11 @@ Request and response bodies are Zod schemas in `@pm/contracts`. Every response o
 
 | Method and path | Permission | Request, response |
 | --- | --- | --- |
-| `POST /drawings` | `drawing:create` | `{title_en?, title_ar?, disciplineId, drawingType, phase, locationNodeId?, number?}` returns the drawing with its number |
-| `GET /drawings`, `GET /drawings/{id}` | `drawing:view` | Register. Filters: discipline, type, container, location, open RFI or pin count |
-| `POST /drawings/{id}/revisions` | `drawing:create` | `{documentVersionId, reasonForIssue, statusCode?}` returns the revision with its generated code. `DRAWING_NUMBER_TAKEN` only for imported numbers |
+| `POST /drawings` | `drawing:create` | `{titleEn?, titleAr?, disciplineCode, drawingType, phase?, locationNodeId?}` returns the drawing with its number. An imported number comes with the second slice |
+| `GET /drawings`, `GET /drawings/{id}` | `drawing:view` | Register, newest change that every company sees first. Filters: discipline, type, container, words of the number or a title. The detail says whether a published revision exists that the company was not given. `add-revision` is offered only while no revision is open |
+| `POST /drawings/{id}/revisions` | `drawing:create` | `{reasonForIssue, statusCode?}` returns the revision with its generated code. The file follows as an attachment of the revision |
 | `POST /drawings/{id}/revisions/{revId}:share`, `:withdraw-to-wip`, `:publish`, `:withdraw` | `drawing:submit`, `drawing:submit`, `drawing:publish`, `drawing:publish` | `If-Match`. Body `{recipients?, reason?}`. `:publish` runs the publish transaction |
-| `GET /drawings/{id}/revisions/{revId}/file` | `drawing:download` | Signed URL. Archived revisions return the watermarked rendition. Logged |
+| `GET /drawings/{id}/revisions/{revId}/file?disposition=` | `inline` (default): `drawing:view`. `attachment`: `drawing:download`, checked against the drawing's discipline and location | Short-lived signed link carrying that disposition; an inline one lives a minute at most. Opening and saving follow the same states and company rules. A browser that shows a file has it, so the right to download is a rule of work, not a lock. An archived revision answers 404 until the watermarked rendition exists, never the original. The general attachment download refuses these files. Each saved link is a line in the audit chain; an inline one is only logged |
 | `GET /drawings/{id}/revisions/{revId}/print` | `drawing:download` | Controlled print rendition (R-20) |
 | `GET /drawings/{id}/currency` | `drawing:view` | The `DrawingCurrency` read for the UI |
 

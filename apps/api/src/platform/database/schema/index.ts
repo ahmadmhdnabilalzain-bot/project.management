@@ -114,6 +114,10 @@ export {
   staffRoles,
 } from '../../../modules/staff-documents/staff-documents.schema.js';
 export {
+  drawingRevisions,
+  drawings,
+} from '../../../modules/document-control/register/drawings.schema.js';
+export {
   RESPONSIBILITY_KINDS,
   RESPONSIBILITY_STATUSES,
   responsibilityRows,

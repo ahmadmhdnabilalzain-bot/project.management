@@ -84,6 +84,7 @@ export const PRODUCT_MODULES = {
     ],
     recordTypes: [
       'drawing',
+      'drawing_revision',
       'instruction_ai',
       'instruction_ei',
       'letter',
