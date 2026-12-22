@@ -58,3 +58,9 @@ export type WorkflowSystemWithdrawReason = (typeof WORKFLOW_SYSTEM_WITHDRAW_REAS
 
 export const WORKFLOW_TIMER_KINDS = ['reminder', 'breach', 'escalation', 'deemed'] as const;
 export type WorkflowTimerKind = (typeof WORKFLOW_TIMER_KINDS)[number];
+
+/**
+ * The record types that run on the engine. A module adds its type here and registers it with the
+ * `WorkflowRegistry`; the API does not start when one of the two is missing.
+ */
+export const WORKFLOW_ENGINE_RECORD_TYPES: readonly string[] = [];

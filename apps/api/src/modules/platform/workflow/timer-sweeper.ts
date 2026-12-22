@@ -1,3 +1,4 @@
+import { WORKFLOW_HOOK_FAILED, WorkflowHookError } from './hook-error.js';
 import type pg from 'pg';
 import type { RequestScope } from '../../../platform/database/scope-transaction.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
@@ -122,6 +123,10 @@ const SQLSTATE = /^(?:[0-9][0-9A-Z]|F0|HV|P0|XX)[0-9A-Z]{3}$/;
 function errorCodeOf(error: unknown): string {
   if (!(error instanceof Error)) {
     return 'UNKNOWN';
+  }
+  // A module's refusal inside a hook carries its own code; the alert must say it was the hook.
+  if (error instanceof WorkflowHookError) {
+    return WORKFLOW_HOOK_FAILED;
   }
   const coded = [error, error.cause]
     .map((source) => (source as { code?: unknown } | undefined)?.code)
