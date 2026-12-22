@@ -99,7 +99,7 @@ This is a technical design, not a spec. It decides how the L-046 scope is built.
 | `document_check_notes` | PRV | Notes of the automatic check (section 3.6), same owner and visibility as the document |
 | `expiry_item` | PRV | Clock rows for staff and company documents (derived) |
 | `pro_case`, `pro_case_item`, `pro_case_event` | PRV | A company's PRO work |
-| `project_person` | WSH | Who an organisation has on a project (R1 roster). Names, roles and company only. No document data. Reading it needs `worker:view`, which no consultant or client role holds (RULINGS §14) |
+| `project_person` | PRV | Who an organisation has on a project (R1 roster). Names, roles and company only. No document data. Only the organisation that holds the record reads it, by row security (`named-people-privacy.md`) |
 | `person_site_status`, `person_competency_flag`, `person_induction_state` | GRT | A named person's status. Readable only by the organisations granted in `record_party_grant` (section 3.2). Written only by the definer function (section 4) |
 | `org_status_count`, `org_compliance_flag` | WSH | Aggregate counts per employer and status, and company document flags. No named person. Written only by the definer functions |
 | `expiry_item_wsh` | WSH | Clock rows for permits (spec 02) and plant certificates (spec 06), project-visible, no amount |
@@ -235,7 +235,7 @@ For a type with `expiry_source = organisation_licence` (the trade licence) the e
 
 #### `project_person` (the R1 roster)
 
-`id`, `tenant_id`, `project_id`, `employer_org_id`, `subject_kind`, `user_id`, `worker_id` (exactly one), `from_date`, `to_date NULL`, `status` (`planned`, `active`, `ended`), `row_version`. It says "this organisation has this person on this project". For a user it is created from `project_member`. For a worker the employer's HR or the main contractor's timekeeper creates it. Spec 06's R2 `deployment` extends this table (question T-4). It holds no document data and carries a person's identity, role and company only. The table class is WSH, and the policy service decides who reads rows: a caller needs `worker:view`, which no consultant or client role holds (RULINGS §14). The main contractor keeps the masked view of record-only employers. A consultant or client host gets counts by trade and company only. The organisation chart (L-046) is separate and shows only the people placed in its seats. It is not a status and holds no date beyond the assignment dates.
+`id`, `tenant_id`, `project_id`, `owner_org_id` (the organisation that holds the record), `employer_org_id`, `subject_kind`, `user_id`, `worker_id` (exactly one), `from_date`, `to_date NULL`, `status` (`planned`, `active`, `ended`), `row_version`. It says "this organisation has this person on this project". For a user it is created from `project_member`. For a worker the employer's HR or the main contractor's timekeeper creates it. Spec 06's R2 `deployment` extends this table (question T-4). It holds no document data and carries a person's identity, role and company only. The table class is PRV: a RESTRICTIVE `prv_owner_org` policy (`owner_org_id = app.party_org_id`) shows a row only to its holder, and within that organisation a caller also needs `worker:view`. The holder is the employer, or the main contractor for a record-only employer (RULINGS §14). A consultant or client, host or not, gets no row whatever permission it was given, only counts by trade and company (`named-people-privacy.md` §2 to §5). The organisation chart (L-046) is separate and shows only the people placed in its seats. It is not a status and holds no date beyond the assignment dates.
 
 #### `person_induction_state` (GRT)
 
@@ -536,7 +536,7 @@ GRANT EXECUTE ON FUNCTION compliance.refresh_person_site_status(uuid, uuid, bool
 | `staff_role`, `compliance_settings` | TEN | The three refresh functions | None | `FOR SELECT`, tenant predicate |
 | `person_profile_version` | TEN | `refresh_status_counts` | `record_person_profile_change` | `FOR ALL`, tenant predicate |
 | `organisation`, `participant` | TEN, WSH | All three (licence expiry, party type, `contracted_by`, the host participant) | None | `FOR SELECT`, tenant predicate, and the project predicate on `participant` |
-| `project_person` | WSH | `refresh_person_site_status`, `refresh_status_counts` | None | `FOR SELECT`, tenant and project predicates |
+| `project_person` | PRV | `refresh_person_site_status`, `refresh_status_counts` | None | `FOR SELECT`, tenant and project predicates |
 | `person_induction_state` | GRT | `refresh_person_site_status` | `refresh_person_site_status` | `FOR ALL`, tenant and project predicates |
 | `person_site_status`, `person_competency_flag` | GRT | `refresh_person_site_status`, `refresh_status_counts` | `refresh_person_site_status` | `FOR ALL`, tenant and project predicates |
 | `org_compliance_flag` | WSH | `refresh_org_compliance_flags` | `refresh_org_compliance_flags` | `FOR ALL`, tenant and project predicates |
@@ -1309,7 +1309,7 @@ Every handler logs a `requestId`, the module and ids. No log holds a number, a n
 | --- | --- |
 | L-3 | Does the chart need a narrower visibility rule between subcontractors of different main contractors than PARTIES.md gives? This design adds none |
 
-**Open for the roster slice.** A consultant or client host must not be able to read named people or named statuses in the database either. Today the permission alone blocks them: the rows of `project_person` and the host grant on the named status rows still admit the host's database context. The likely shape is no named-row grant to such a host, the counts written and read through a definer function (RULINGS §2 and §3), and `project_person` split or reclassified. This is its own design step before the roster slice. The counts today have no trade dimension, and the roster slice adds it.
+**Decided (leader, 2026-12-22).** The roster is private to the organisation that holds the record (`named-people-privacy.md`). The same document settles how the named status rows refuse a consultant or client grantee (§3), how counts are stored without names (§4) and small counts (§5). The counts today have no trade dimension, and the roster slice adds it.
 
 ### 16.5 Deviations from the brief and from the specs
 
