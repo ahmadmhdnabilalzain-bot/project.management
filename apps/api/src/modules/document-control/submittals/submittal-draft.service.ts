@@ -1,3 +1,8 @@
+import type {
+  CreateSubmittalRequest,
+  ListSubmittalsQuery,
+  UpdateSubmittalRequest,
+} from '@pm/contracts';
 import { randomUUID } from 'node:crypto';
 import type { PinoLogger } from 'nestjs-pino';
 import { z } from 'zod';
@@ -10,14 +15,9 @@ import type { Clock } from '../../../platform/events/clock.js';
 import type { RecordGrantService } from '../../../platform/grants/record-grant.service.js';
 import { checkCommand } from './domain/submittal-state.js';
 import { SUBMITTAL_RECORD_TYPE, SUBMITTAL_REVISION_RECORD_TYPE } from './submittal.schema.js';
-import type {
-  CreateSubmittalRequest,
-  ListSubmittalsQuery,
-  UpdateSubmittalRequest,
-} from './submittal.contract.js';
 import { decodeSubmittalCursor, encodeSubmittalCursor } from './submittal.cursor.js';
 import { SUBMITTAL_ERROR_REASONS, SubmittalError } from './submittal.errors.js';
-import { toSubmittalResponse } from './submittal.mapper.js';
+import { toAuditSnapshot } from './submittal.mapper.js';
 import type { Submittal, SubmittalAccess, SubmittalCaller } from './submittal.model.js';
 import type { RevisionFields, SubmittalRepository } from './submittal.repository.js';
 
@@ -155,7 +155,9 @@ export class SubmittalDraftService {
     access: SubmittalAccess,
     query: ListSubmittalsQuery,
   ): Promise<SubmittalPage> {
-    const { limit, kind, state, cursor } = query;
+    const { limit, cursor } = query;
+    const kind = query['filter[kind]'];
+    const state = query['filter[state]'];
     let after = cursor === undefined ? undefined : decodeSubmittalCursor(cursor);
     return this.inScope(caller, projectId, async (tx) => {
       const items: Submittal[] = [];
@@ -292,9 +294,8 @@ export class SubmittalDraftService {
       action,
       recordType: SUBMITTAL_RECORD_TYPE,
       recordId: after.id,
-      // As the API shows it: plain values only, which the chain can hash canonically.
-      ...(before === null ? {} : { before: toSubmittalResponse(before) }),
-      after: toSubmittalResponse(after),
+      ...(before === null ? {} : { before: toAuditSnapshot(before) }),
+      after: toAuditSnapshot(after),
     });
   }
 }

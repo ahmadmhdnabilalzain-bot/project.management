@@ -195,9 +195,9 @@ describe('submittal drafts', () => {
       disciplineCode: 'MEP',
     });
     const inState = async (caller: SubmittalCaller, state: 'draft' | 'in_review') =>
-      (await drafts.list(caller, IDS.projectA1, everything, { limit: 50, state })).items.map(
-        (item) => item.id,
-      );
+      (
+        await drafts.list(caller, IDS.projectA1, everything, { limit: 50, 'filter[state]': state })
+      ).items.map((item) => item.id);
     expect(await inState(consultant, 'in_review')).toContain(body.id);
     expect(await inState(consultant, 'draft')).not.toContain(body.id);
   });

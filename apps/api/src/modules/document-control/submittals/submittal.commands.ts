@@ -1,3 +1,8 @@
+import {
+  createSubmittalRoute,
+  type CreateSubmittalRequest,
+  type SubmittalDetail,
+} from '@pm/contracts';
 import { formatRowVersionEtag } from '../../../platform/concurrency/index.js';
 import {
   fingerprintRequest,
@@ -5,17 +10,16 @@ import {
   parseIdempotencyKey,
   type IdempotencyService,
 } from '../../../platform/idempotency/index.js';
-import type { CreateSubmittalRequest, SubmittalResponse } from './submittal.contract.js';
 import type { SubmittalDraftService } from './submittal-draft.service.js';
-import { toSubmittalResponse } from './submittal.mapper.js';
+import { toSubmittalDetail } from './submittal.mapper.js';
 import type { SubmittalAccess, SubmittalCaller } from './submittal.model.js';
 
-const ROUTE_TEMPLATE = '/v1/projects/{projectId}/submittals';
+const ROUTE_TEMPLATE = createSubmittalRoute.path;
 
 export interface CreatedSubmittal {
   readonly status: number;
   readonly headers: Readonly<Record<string, string>>;
-  readonly body: SubmittalResponse;
+  readonly body: SubmittalDetail;
 }
 
 /** `POST` create: the draft and its idempotency key commit together. */
@@ -57,14 +61,14 @@ export class SubmittalCommands {
             etag: formatRowVersionEtag(created.rowVersion),
             'content-type': 'application/json',
           },
-          body: toSubmittalResponse(created),
+          body: toSubmittalDetail(created, { caller, access }),
         };
       },
     );
     return {
       status: response.status,
       headers: replayed ? { ...response.headers, 'idempotent-replayed': 'true' } : response.headers,
-      body: response.body as SubmittalResponse,
+      body: response.body as SubmittalDetail,
     };
   }
 }

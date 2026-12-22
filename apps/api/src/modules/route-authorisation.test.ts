@@ -151,6 +151,9 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   // Its permission (`dsr:edit`) is gated, but it writes typed weather only, which the gate exempts
   // by record type. `site-weather-entries.integration.test.ts` writes at `appointment`.
   'SiteController.putEntry',
+  // Submittals are submissions: from award, or from design with early works (tender design 2.2).
+  'SubmittalController.create',
+  'SubmittalController.update',
 ];
 
 describe('the stage gate over the routes', () => {

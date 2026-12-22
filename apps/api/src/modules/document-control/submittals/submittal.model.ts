@@ -8,6 +8,13 @@ export interface SubmittalCaller {
   readonly orgId: string;
 }
 
+export interface SubmittalRevisionRecord {
+  readonly id: string;
+  readonly revisionNo: number;
+  readonly state: SubmittalState;
+  readonly submittedAt: Date | null;
+}
+
 /** A submittal with the latest revision the caller may read. */
 export interface Submittal {
   readonly id: string;
@@ -29,6 +36,9 @@ export interface Submittal {
   readonly locationPath: string | null;
   readonly subcontractorOrgId: string | null;
   readonly ownerOrgId: string;
+  readonly ownerOrgName: string;
+  /** The revisions row security lets this company read, newest first. */
+  readonly revisions: readonly SubmittalRevisionRecord[];
   readonly handlerUserId: string;
   readonly createdBy: string | null;
   readonly rowVersion: number;

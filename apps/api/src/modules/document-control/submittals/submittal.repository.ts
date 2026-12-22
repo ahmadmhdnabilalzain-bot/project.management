@@ -2,6 +2,7 @@ import type { PartyClass } from '@pm/contracts';
 import { and, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import {
   locationNodes,
+  organisations,
   participants,
   submittalRevisions,
   submittals,
@@ -11,7 +12,7 @@ import type { TenantTransaction } from '../../../platform/database/tenant-transa
 import type { SubmittalKind } from './domain/submittal-requirements.js';
 import type { SubmittalState } from './domain/submittal-state.js';
 import type { SubmittalPosition } from './submittal.cursor.js';
-import type { Submittal } from './submittal.model.js';
+import type { Submittal, SubmittalRevisionRecord } from './submittal.model.js';
 
 /** Who can be named as doing the work of a submittal (party catalogue classes). */
 const WORKING_CLASSES: readonly PartyClass[] = ['contractor', 'subcontractor', 'supplier'];
@@ -205,8 +206,10 @@ export class SubmittalRepository {
           updatedAt: latest.updatedAt,
         },
         locationPath: locationNodes.path,
+        ownerOrgName: organisations.legalNameEn,
       })
       .from(submittals)
+      .innerJoin(organisations, eq(organisations.id, submittals.ownerOrgId))
       .innerJoin(latest, eq(latest.submittalId, submittals.id))
       .leftJoin(locationNodes, eq(locationNodes.id, latest.locationNodeId))
       .where(
@@ -218,9 +221,20 @@ export class SubmittalRepository {
       )
       .orderBy(desc(submittals.createdAt), desc(submittals.id))
       .limit(limit);
+    const revisions = await this.revisionsOf(
+      tx,
+      rows.map((row) => row.record.id),
+    );
     return rows.map(
-      ({ record, revision: { id: revisionId, state: stored, ...revision }, locationPath }) => ({
+      ({
+        record,
+        revision: { id: revisionId, state: stored, ...revision },
+        locationPath,
+        ownerOrgName,
+      }) => ({
         ...revision,
+        ownerOrgName,
+        revisions: revisions.get(record.id) ?? [],
         id: record.id,
         projectId: record.projectId,
         ref: record.ref,
@@ -233,6 +247,36 @@ export class SubmittalRepository {
         createdBy: record.createdBy,
         createdAt: record.createdAt,
       }),
+    );
+  }
+
+  /** Every revision of these submittals that row security lets this company read, newest first. */
+  private async revisionsOf(tx: TenantTransaction, submittalIds: readonly string[]) {
+    if (submittalIds.length === 0) return new Map<string, SubmittalRevisionRecord[]>();
+    const rows = await tx
+      .select({
+        id: submittalRevisions.id,
+        submittalId: submittalRevisions.submittalId,
+        revisionNo: submittalRevisions.revisionNo,
+        state: submittalRevisions.state,
+        submittedAt: submittalRevisions.submittedAt,
+      })
+      .from(submittalRevisions)
+      .where(
+        and(
+          inArray(submittalRevisions.submittalId, [...submittalIds]),
+          ne(submittalRevisions.state, 'discarded'),
+        ),
+      )
+      .orderBy(desc(submittalRevisions.revisionNo));
+    return new Map(
+      [...Map.groupBy(rows, (row) => row.submittalId)].map(([id, own]) => [
+        id,
+        own.map(({ submittalId: _, state, ...row }) => ({
+          ...row,
+          state: state as SubmittalState,
+        })),
+      ]),
     );
   }
 

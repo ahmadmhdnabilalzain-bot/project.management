@@ -1,9 +1,7 @@
 /** What each kind needs before it can be submitted (spec 02 R-24, design 02 §2.5.1). */
-export const SUBMITTAL_KINDS = ['mas', 'shop_drawing'] as const;
-export type SubmittalKind = (typeof SUBMITTAL_KINDS)[number];
+import { SUBMITTAL_KINDS, type SubmittalFileRole, type SubmittalKind } from '@pm/contracts';
 
-export const SUBMITTAL_FILE_ROLES = ['primary', 'datasheet', 'compliance_statement'] as const;
-export type SubmittalFileRole = (typeof SUBMITTAL_FILE_ROLES)[number];
+export { SUBMITTAL_KINDS, type SubmittalKind };
 
 export interface SubmittalContent {
   readonly titleEn: string | null;

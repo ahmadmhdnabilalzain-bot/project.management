@@ -1,5 +1,20 @@
 import { Body, Controller, Headers, Inject, Param, Query, Req, Res } from '@nestjs/common';
-import { PROBLEM_CODES } from '@pm/contracts';
+import {
+  createSubmittalRequestSchema,
+  createSubmittalRoute,
+  type CreateSubmittalRequest,
+  getSubmittalRoute,
+  listSubmittalsQuerySchema,
+  listSubmittalsRoute,
+  type ListSubmittalsQuery,
+  PROBLEM_CODES,
+  type SubmittalDetail,
+  type SubmittalListResponse,
+  updateSubmittalRequestSchema,
+  updateSubmittalRoute,
+  type UpdateSubmittalRequest,
+} from '@pm/contracts';
+import { z } from 'zod';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import {
   getRequestPrincipal,
@@ -13,29 +28,13 @@ import { ZodValidationPipe } from '../../../platform/http/zod-validation.pipe.js
 import { IDEMPOTENCY_KEY_HEADER } from '../../../platform/idempotency/index.js';
 import { submittalAccess } from './submittal.access.js';
 import { SubmittalCommands } from './submittal.commands.js';
-import {
-  type CreateSubmittalRequest,
-  createSubmittalRequestSchema,
-  createSubmittalRoute,
-  getSubmittalRoute,
-  type ListSubmittalsQuery,
-  listSubmittalsQuerySchema,
-  listSubmittalsRoute,
-  projectIdParamSchema,
-  submittalIdParamSchema,
-  type SubmittalListResponse,
-  type SubmittalResponse,
-  type UpdateSubmittalRequest,
-  updateSubmittalRequestSchema,
-  updateSubmittalRoute,
-} from './submittal.contract.js';
 import { SubmittalDraftService } from './submittal-draft.service.js';
-import { toSubmittalResponse } from './submittal.mapper.js';
+import { toSubmittalDetail, toSubmittalResponse } from './submittal.mapper.js';
 import type { SubmittalCaller } from './submittal.model.js';
 import { submittalRouteResource } from './submittal.resource.js';
 
-const projectPipe = new ZodValidationPipe(projectIdParamSchema);
-const submittalPipe = new ZodValidationPipe(submittalIdParamSchema);
+const projectPipe = new ZodValidationPipe(z.uuid());
+const submittalPipe = new ZodValidationPipe(z.uuid());
 
 function principalOf(request: FastifyRequest): RequestPrincipal {
   const principal = getRequestPrincipal(request);
@@ -51,7 +50,7 @@ function nextLink(projectId: string, query: ListSubmittalsQuery, cursor: string)
   const params = new URLSearchParams(
     Object.entries({ ...query, cursor }).map(([key, value]) => [key, String(value)]),
   );
-  return `</api/v1/projects/${projectId}/submittals?${params.toString()}>; rel="next"`;
+  return `</api${listSubmittalsRoute.path.replace('{projectId}', projectId)}?${params.toString()}>; rel="next"`;
 }
 
 function contextOf(request: FastifyRequest, projectId: string) {
@@ -79,7 +78,7 @@ export class SubmittalController {
     @Param('projectId', projectPipe) projectId: string,
     @Headers(IDEMPOTENCY_KEY_HEADER) keyHeader: string | undefined,
     @Body(new ZodValidationPipe(createSubmittalRequestSchema)) body: CreateSubmittalRequest,
-  ): Promise<SubmittalResponse> {
+  ): Promise<SubmittalDetail> {
     const created = await this.commands.create({
       ...contextOf(request, projectId),
       projectId,
@@ -104,7 +103,7 @@ export class SubmittalController {
       reply.header('link', nextLink(projectId, query, page.nextCursor));
     }
     return {
-      data: page.items.map(toSubmittalResponse),
+      data: page.items.map((item) => toSubmittalResponse(item, { caller, access })),
       page: { limit: query.limit, nextCursor: page.nextCursor },
     };
   }
@@ -116,11 +115,11 @@ export class SubmittalController {
     @Res({ passthrough: true }) reply: FastifyReply,
     @Param('projectId', projectPipe) projectId: string,
     @Param('submittalId', submittalPipe) submittalId: string,
-  ): Promise<SubmittalResponse> {
+  ): Promise<SubmittalDetail> {
     const { caller, access } = contextOf(request, projectId);
     const submittal = await this.drafts.get(caller, projectId, access, submittalId);
     reply.header('etag', formatRowVersionEtag(submittal.rowVersion));
-    return toSubmittalResponse(submittal);
+    return toSubmittalDetail(submittal, { caller, access });
   }
 
   @Route(updateSubmittalRoute)
@@ -132,7 +131,7 @@ export class SubmittalController {
     @Param('submittalId', submittalPipe) submittalId: string,
     @Headers('if-match') ifMatch: string | undefined,
     @Body(new ZodValidationPipe(updateSubmittalRequestSchema)) body: UpdateSubmittalRequest,
-  ): Promise<SubmittalResponse> {
+  ): Promise<SubmittalDetail> {
     const { caller, access } = contextOf(request, projectId);
     const submittal = await this.drafts.update(
       caller,
@@ -143,6 +142,6 @@ export class SubmittalController {
       body,
     );
     reply.header('etag', formatRowVersionEtag(submittal.rowVersion));
-    return toSubmittalResponse(submittal);
+    return toSubmittalDetail(submittal, { caller, access });
   }
 }

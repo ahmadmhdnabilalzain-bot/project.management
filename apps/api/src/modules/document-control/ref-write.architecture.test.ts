@@ -12,7 +12,6 @@ const ALLOWED = new Set([
   // Declares the column; it holds no logic that could write one.
   'submittals/submittal.schema.ts',
   // These copy the stored value out to the response and never write one.
-  'submittals/submittal.contract.ts',
   'submittals/submittal.mapper.ts',
   'submittals/submittal.repository.ts',
 ]);

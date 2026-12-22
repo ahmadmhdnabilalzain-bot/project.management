@@ -3,32 +3,20 @@
  * (ADR-0014) owns the chain; `stateAfterEngine` is the only place its snapshot becomes a module
  * state, so the stored state cannot drift from the chain.
  */
-import type {
-  WorkflowCloseOutcome,
-  WorkflowDecisionOutcome,
-  WorkflowInstanceStatus,
+import {
+  SUBMITTAL_ACTIONS,
+  SUBMITTAL_STATES,
+  type SubmittalAction,
+  type SubmittalState,
+  type WorkflowCloseOutcome,
+  type WorkflowDecisionOutcome,
+  type WorkflowInstanceStatus,
 } from '@pm/contracts';
 
-export const SUBMITTAL_STATES = [
-  'draft',
-  'submitted',
-  'in_review',
-  'returned',
-  'rejected',
-  'approved',
-  'approved_with_comments',
-  'withdrawn',
-] as const;
-export type SubmittalState = (typeof SUBMITTAL_STATES)[number];
-
-export const SUBMITTAL_COMMANDS = [
-  'edit',
-  'submit',
-  'recall',
-  'withdraw',
-  'startRevision',
-] as const;
-export type SubmittalCommand = (typeof SUBMITTAL_COMMANDS)[number];
+/** The commands of the state machine are the actions the contract offers a caller. */
+export const SUBMITTAL_COMMANDS = SUBMITTAL_ACTIONS;
+export type SubmittalCommand = SubmittalAction;
+export { SUBMITTAL_STATES, type SubmittalState };
 
 /** How the round before the current revision ended; `none` for the first revision. */
 export type PreviousRevision = 'none' | 'returned' | 'rejected' | 'approved';
