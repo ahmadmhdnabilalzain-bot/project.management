@@ -42,7 +42,9 @@
     "provisional_responsibility",
     "provisional_emergency",
     "provisional_document_exchange",
-    "provisional_pre_submission"
+    "provisional_pre_submission",
+    "site_stock",
+    "site_stock_ledger"
   ],
   "additionalProperties": false,
   "properties": {
@@ -700,6 +702,74 @@
           },
           "unit": {
             "$ref": "#/$defs/text"
+          },
+          "package_ref": {
+            "$ref": "#/$defs/ref"
+          },
+          "holder_company": {
+            "$ref": "#/$defs/id"
+          },
+          "delivery_note_no": {
+            "type": ["string", "null"],
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "$ref": "#/$defs/id"
+                },
+                "description": {
+                  "$ref": "#/$defs/text"
+                },
+                "description_ar": {
+                  "$ref": "#/$defs/text"
+                },
+                "uom": {
+                  "$ref": "#/$defs/text"
+                },
+                "expected_qty": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "received_qty": {
+                  "type": ["number", "null"],
+                  "minimum": 0
+                },
+                "submittal": {
+                  "$ref": "#/$defs/id_or_null"
+                },
+                "line_state": {
+                  "enum": [
+                    "expected",
+                    "received",
+                    "awaiting_inspection",
+                    "accepted",
+                    "inspected_unlinked",
+                    "quarantined"
+                  ]
+                },
+                "mir": {
+                  "$ref": "#/$defs/id_or_null"
+                }
+              },
+              "required": [
+                "id",
+                "description",
+                "description_ar",
+                "uom",
+                "expected_qty",
+                "received_qty",
+                "submittal",
+                "line_state",
+                "mir"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 1
           }
         },
         "required": [
@@ -711,7 +781,11 @@
           "received_day",
           "status",
           "quantity",
-          "unit"
+          "unit",
+          "package_ref",
+          "holder_company",
+          "delivery_note_no",
+          "lines"
         ],
         "additionalProperties": false
       },
@@ -4340,6 +4414,112 @@
         "precheck_drafts"
       ],
       "additionalProperties": false
+    },
+    "site_stock": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "holder_company": {
+            "$ref": "#/$defs/id"
+          },
+          "submittal": {
+            "$ref": "#/$defs/id"
+          },
+          "uom": {
+            "$ref": "#/$defs/text"
+          },
+          "on_hand": {
+            "type": "number",
+            "minimum": 0
+          },
+          "awaiting_inspection": {
+            "type": "number",
+            "minimum": 0
+          },
+          "quarantined": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "id",
+          "holder_company",
+          "submittal",
+          "uom",
+          "on_hand",
+          "awaiting_inspection",
+          "quarantined"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1
+    },
+    "site_stock_ledger": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "balance": {
+            "$ref": "#/$defs/id"
+          },
+          "movement_type": {
+            "enum": ["receipt", "issue", "adjustment"]
+          },
+          "qty_delta": {
+            "type": "number"
+          },
+          "day": {
+            "$ref": "#/$defs/day"
+          },
+          "delivery_line": {
+            "$ref": "#/$defs/id_or_null"
+          },
+          "package_ref": {
+            "type": ["string", "null"],
+            "pattern": "^[a-z_]+:[a-z][a-z0-9-]{1,40}$"
+          },
+          "adjustment_kind": {
+            "enum": [
+              "count_correction",
+              "damage_write_off",
+              "returned_to_supplier",
+              "found_stock",
+              "issue_correction",
+              "other",
+              null
+            ]
+          },
+          "reason": {
+            "type": ["string", "null"],
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "actor": {
+            "$ref": "#/$defs/id_or_null"
+          }
+        },
+        "required": [
+          "id",
+          "balance",
+          "movement_type",
+          "qty_delta",
+          "day",
+          "delivery_line",
+          "package_ref",
+          "adjustment_kind",
+          "reason",
+          "actor"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1
     }
   },
   "$defs": {
