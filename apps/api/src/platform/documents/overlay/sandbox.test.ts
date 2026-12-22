@@ -1,25 +1,28 @@
 import { deflateSync } from 'node:zlib';
 import { PDFName } from '@cantoo/pdf-lib';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { buildCompositor } from '../../../../test/support/overlay-build.js';
+import { addStandIn, buildCompositor } from '../../../../test/support/overlay-build.js';
 import { overlayPdf, seenText, sourcePdf } from '../../../../test/support/overlay-fixtures.js';
 import { createOverlayCompositor, type OverlayCompositor } from './sandbox.js';
 
 const MiB = 1024 * 1024;
 let compositor: OverlayCompositor;
+let probes: URL;
 
 beforeAll(async () => {
+  const entry = await buildCompositor('sandbox-test');
+  probes = await addStandIn(entry, standIn('probes'));
   compositor = createOverlayCompositor({
-    entry: await buildCompositor('sandbox-test'),
+    entry,
     limits: { timeoutMs: 20_000, maxMemoryBytes: 400 * MiB },
   });
 });
 
-const fixture = (name: string, timeoutMs = 20_000) =>
-  createOverlayCompositor({
-    entry: new URL(`../../../../test/support/overlay-children/${name}.mjs`, import.meta.url),
-    limits: { timeoutMs, maxMemoryBytes: 400 * MiB },
-  });
+const standIn = (name: string) =>
+  new URL(`../../../../test/support/overlay-children/${name}.mjs`, import.meta.url);
+const run = (entry: URL, timeoutMs = 20_000) =>
+  createOverlayCompositor({ entry, limits: { timeoutMs, maxMemoryBytes: 400 * MiB } });
+const fixture = (name: string, timeoutMs?: number) => run(standIn(name), timeoutMs);
 
 const onePage = async () => (await sourcePdf([{ size: [842, 595] }])).save();
 
@@ -43,11 +46,12 @@ describe('the overlay compositor process', () => {
   });
 
   it('gives the process no file, network, program or environment variable', async () => {
-    await expect(fixture('probes').pageFrames(new Uint8Array())).resolves.toEqual([
+    await expect(run(probes).pageFrames(new Uint8Array())).resolves.toEqual([
       'read: ERR_ACCESS_DENIED',
       'write: ERR_ACCESS_DENIED',
       'run: ERR_ACCESS_DENIED',
       'connect: ERR_ACCESS_DENIED',
+      'thread: ERR_ACCESS_DENIED',
       'environment: 0',
     ]);
   });

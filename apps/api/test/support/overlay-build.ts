@@ -2,13 +2,20 @@
  * Compiles the compositor to JavaScript, so that tests start it with exactly the flags
  * production does. A TypeScript loader would need the rights those flags take away.
  */
-import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { pathToFileURL, fileURLToPath } from 'node:url';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import ts from 'typescript';
 
 const SOURCE = fileURLToPath(new URL('../../src/platform/documents/overlay/', import.meta.url));
 const CACHE = fileURLToPath(new URL('../../node_modules/.cache/', import.meta.url));
+
+/** A stand-in for the child, placed where it can use the compiled compositor. */
+export async function addStandIn(entry: URL, standIn: URL): Promise<URL> {
+  const placed = new URL(basename(fileURLToPath(standIn)), entry);
+  await copyFile(standIn, placed);
+  return placed;
+}
 
 /** The compiled child entry. `name` keeps test files that run side by side apart. */
 export async function buildCompositor(name: string): Promise<URL> {

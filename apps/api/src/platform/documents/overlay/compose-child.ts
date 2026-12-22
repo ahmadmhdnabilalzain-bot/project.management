@@ -1,22 +1,8 @@
 /** Entry of the compositor process: one request, one answer, then it ends. */
-import { Worker } from 'node:worker_threads';
 import { composeOverlay, readPageFrames } from './compose.js';
 import { OverlayError } from './errors.js';
 import type { OverlayRequest, OverlayResponse } from './protocol.js';
-
-/**
- * Kills this process when it grows past the limit. It runs on its own thread, so it still fires
- * while the parser keeps the main thread busy, and it counts buffers that a heap limit does not.
- */
-function watchMemory(maxMemoryBytes: number): void {
-  new Worker(
-    `const { workerData } = require('node:worker_threads');
-     setInterval(() => {
-       if (process.memoryUsage.rss() > workerData) process.kill(process.pid, 'SIGKILL');
-     }, 5);`,
-    { eval: true, workerData: maxMemoryBytes },
-  ).unref();
-}
+import { armWatchdog } from './watchdog.js';
 
 async function answer(request: OverlayRequest): Promise<OverlayResponse> {
   try {
@@ -42,6 +28,8 @@ function reply(response: OverlayResponse): void {
 }
 
 process.once('message', (request: OverlayRequest) => {
-  watchMemory(request.maxMemoryBytes);
-  void answer(request).then(reply);
+  // A failure to arm ends the process before the file is read.
+  void armWatchdog(request.maxMemoryBytes)
+    .then(() => answer(request))
+    .then(reply);
 });

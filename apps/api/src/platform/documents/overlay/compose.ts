@@ -11,6 +11,7 @@ import {
 } from '@cantoo/pdf-lib';
 import { assertDrawableForm, printedAnnotations, type Stamped } from './annotations.js';
 import { OverlayError } from './errors.js';
+import { pageTreeNodes } from './page-tree.js';
 import { sanitize } from './sanitize.js';
 import {
   type Box,
@@ -37,8 +38,10 @@ async function load(bytes: Uint8Array): Promise<PDFDocument> {
       throwOnInvalidObject: true,
       updateMetadata: false,
     });
+    pageTreeNodes(document);
     return document;
   } catch (cause) {
+    if (cause instanceof OverlayError) throw cause;
     throw new OverlayError((await isEncrypted(bytes)) ? 'SOURCE_ENCRYPTED' : 'SOURCE_UNREADABLE', {
       cause,
     });
@@ -145,9 +148,7 @@ async function flattenPages(
   document: PDFDocument,
   overlays: ReadonlyMap<PDFPage, PDFEmbeddedPage>,
 ): Promise<void> {
-  // A page tree may name one page twice; it is drawn once.
-  const pages = new Set(document.getPages());
-  for (const page of pages) {
+  for (const page of document.getPages()) {
     // Read before the drawing is embedded: that step rewrites the page's entries.
     const annotations = printedAnnotations(page, frameOf(page).rotation);
     const overlay = overlays.get(page);

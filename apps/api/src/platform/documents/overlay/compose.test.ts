@@ -1,4 +1,4 @@
-import { PDFDocument, PDFName, PDFNull, PDFNumber } from '@cantoo/pdf-lib';
+import { type PDFDict, PDFDocument, PDFName, PDFNull, PDFNumber } from '@cantoo/pdf-lib';
 import { describe, expect, it } from 'vitest';
 import {
   type Marker,
@@ -116,6 +116,53 @@ describe('laying an overlay over a source PDF', () => {
     const overlay = await overlayPdf([{ width: 10, height: 10 }], MARKERS);
     await expect(composeOverlay({ source, overlay, pageNumbers })).rejects.toMatchObject({
       code: 'PAGE_MISMATCH',
+    });
+  });
+
+  /** A file of two pages whose page tree is then bent. */
+  async function bent(bend: (document: PDFDocument, kid: PDFDict) => void): Promise<Uint8Array> {
+    const document = await sourcePdf([{ size: [842, 595] }, { size: [842, 595] }]);
+    bend(document, document.getPage(1).node);
+    return document.save({ updateFieldAppearances: false });
+  }
+
+  it.each([
+    // A viewer counts each of these as a page, or counts differently, where the library does not.
+    [
+      'a page that does not say it is one',
+      (_: PDFDocument, page: PDFDict) => {
+        page.delete(PDFName.of('Type'));
+      },
+    ],
+    [
+      'a page that also lists pages',
+      (document: PDFDocument, page: PDFDict) => {
+        page.set(PDFName.of('Kids'), document.context.obj([]));
+      },
+    ],
+    [
+      'a page whose parent is not the node that lists it',
+      (document: PDFDocument, page: PDFDict) => {
+        page.set(PDFName.of('Parent'), document.context.register(document.context.obj({})));
+      },
+    ],
+    [
+      'a page listed twice',
+      (document: PDFDocument) => {
+        const tree = document.catalog.Pages();
+        tree.Kids().push(tree.Kids().get(0));
+        tree.set(PDFName.of('Count'), PDFNumber.of(3));
+      },
+    ],
+    [
+      'a page count that is wrong',
+      (document: PDFDocument) => {
+        document.catalog.Pages().set(PDFName.of('Count'), PDFNumber.of(1));
+      },
+    ],
+  ])('refuses %s', async (_name, bend) => {
+    await expect(readPageFrames(await bent(bend))).rejects.toMatchObject({
+      code: 'SOURCE_UNREADABLE',
     });
   });
 

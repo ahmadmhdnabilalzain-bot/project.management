@@ -11,6 +11,7 @@ import {
   PDFRef,
   PDFStream,
 } from '@cantoo/pdf-lib';
+import { pageTreeNodes } from './page-tree.js';
 
 const names = (...keys: string[]) => new Set(keys.map((key) => PDFName.of(key)));
 
@@ -45,19 +46,6 @@ function keepOnly(dict: PDFDict, allowed: ReadonlySet<PDFName>): void {
   for (const key of dict.keys()) if (!allowed.has(key)) dict.delete(key);
 }
 
-/** Every page and every node of the page tree above it. */
-function stripPages(document: PDFDocument): void {
-  const seen = new Set<PDFDict>();
-  for (const page of document.getPages()) {
-    let node: PDFDict | undefined = page.node;
-    while (node !== undefined && !seen.has(node)) {
-      seen.add(node);
-      keepOnly(node, PAGE_KEYS);
-      node = node.lookupMaybe(PDFName.of('Parent'), PDFDict);
-    }
-  }
-}
-
 function childrenOf(object: PDFObject): PDFObject[] {
   if (object instanceof PDFDict) return object.values();
   if (object instanceof PDFArray) return object.asArray();
@@ -89,6 +77,7 @@ function sweep(document: PDFDocument): void {
 /** Call last: every embedded page must already be written into the document. */
 export function sanitize(document: PDFDocument): void {
   keepOnly(document.catalog, CATALOG_KEYS);
-  stripPages(document);
+  // Walked from the top: every list and page a viewer can reach.
+  for (const node of pageTreeNodes(document)) keepOnly(node, PAGE_KEYS);
   sweep(document);
 }

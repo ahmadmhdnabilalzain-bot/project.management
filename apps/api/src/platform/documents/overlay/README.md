@@ -8,10 +8,12 @@ pages of an uploaded PDF. Nothing calls it yet; the flattening job of M02-3a wil
 | `placement.ts`     | Where the overlay goes, for every rotation and crop box. Arithmetic only.                                |
 | `compose.ts`       | Reading and rewriting the PDF, with [`@cantoo/pdf-lib`](https://github.com/cantoo-scribe/pdf-lib) (MIT). |
 | `annotations.ts`   | What the source's annotations look like, as drawings for under the overlay.                              |
+| `page-tree.ts`     | Accepts a page tree only when every reader sees the same pages.                                          |
+| `watchdog.ts`      | The memory limit of the child.                                                                           |
 | `permissions.ts`   | What the child process may reach.                                                                        |
 | `sanitize.ts`      | Removes everything that does not draw a page.                                                            |
 | `sandbox.ts`       | The only entry for callers: one process per file, with limits.                                           |
-| `compose-child.ts` | That process, and its memory watchdog.                                                                   |
+| `compose-child.ts` | That process.                                                                                            |
 | `errors.ts`        | The refusals. A message never quotes the file.                                                           |
 
 ## Using it
@@ -34,7 +36,9 @@ pages of an uploaded PDF. Nothing calls it yet; the flattening job of M02-3a wil
   overlay.
 - An uploaded file is read only in a child process with no environment variables, a deadline
   (30 s) and a resident-memory limit (768 MiB). Node's permission model leaves it nothing but
-  its own code to read: no write, network or program.
+  its own code to read: no write, network or program, and no further thread.
+- A page tree that a viewer could read differently (an untyped or repeated page, wrong counts or
+  parents) is refused.
 - An unreadable or password-protected file is refused. It is never repaired silently.
 
 ## Not covered

@@ -1,7 +1,7 @@
 /**
  * The flags that leave the compositor process nothing but its own code: no other file, no
- * write, no network, no program. The one right it gets is a thread, for its memory watchdog,
- * and a thread has the same restrictions.
+ * write, no network, no program. It may start a thread only for its memory watchdog, and gives
+ * that right up before it reads anything (watchdog.ts).
  */
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
