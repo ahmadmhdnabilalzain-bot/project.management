@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { workflowStepOpenedV1 } from '@pm/contracts';
 import { describe, expect, it } from 'vitest';
 import {
@@ -12,13 +13,14 @@ const spec = (overrides: Partial<NotificationTypeSpec> = {}): NotificationTypeSp
   class: 'assignment',
   urgency: 'normal',
   eventName: workflowStepOpenedV1.type,
-  params: { stepKey: 'catalogue_key' },
+  params: { stepKey: z.enum(['review', 'approve']) },
   messages: {
     en: { title: 'A step is waiting for you: {stepKey}' },
     ar: { title: 'خطوة بانتظارك: {stepKey}' },
   },
   recipients: () => Promise.resolve([]),
-  describe: () => Promise.resolve(new Map()),
+  reason: 'assignee',
+  content: () => ({ record: { type: 'submittal', id: '' }, params: {} }),
   ...overrides,
 });
 
@@ -66,6 +68,18 @@ describe('defineNotificationType', () => {
     expect(() => defineNotificationType(spec({ messages }))).toThrow(new RegExp(locale));
   });
 
+  it('refuses an open catalogue key, and a set holding prose or an amount', () => {
+    for (const param of ['catalogue_key', z.enum(['review', 'AED 1,500,000'])]) {
+      const params = { title: param as never };
+      expect(() => defineNotificationType(spec({ params, messages: plain }))).toThrow(/bad params/);
+    }
+  });
+
+  it('refuses a value outside the closed set of its param', () => {
+    const type = defineNotificationType(spec());
+    expect(() => parseNotificationParams(type, { stepKey: 'aed1500000' })).toThrow(/schema/);
+  });
+
   it('refuses a message that names a value params does not declare', () => {
     const messages = { ...spec().messages, ar: { title: 'المبلغ {amount}' } };
     expect(() => defineNotificationType(spec({ messages }))).toThrow(/amount/);
@@ -75,7 +89,12 @@ describe('defineNotificationType', () => {
 describe('parseNotificationParams', () => {
   const type = defineNotificationType(
     spec({
-      params: { record: 'record_ref', key: 'catalogue_key', on: 'date', count: 'small_count' },
+      params: {
+        record: 'record_ref',
+        key: z.enum(['review', 'consultantReview']),
+        on: 'date',
+        count: 'small_count',
+      },
       messages: plain,
     }),
   );

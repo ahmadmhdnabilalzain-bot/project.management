@@ -34,7 +34,7 @@ The single reference every API module follows. If a module needs to break a rule
 - **Single origin.** The web app and the API share one origin in every environment (ADR-0011).
 - **One path everywhere (leader ruling).** The API serves **every** route under `/api` itself, through the Nest global prefix `api`, with no exclusions. Every hop forwards the path unchanged (the Vite dev proxy, the Caddy edge with `handle /api/*`, the AWS load balancer), so there is nothing to keep in sync. A request without the prefix (`/health`) is `404 NOT_FOUND`. Route contracts in `@pm/contracts` keep paths relative to the OpenAPI `servers` entry `/api`.
 - **Version in the path.** Domain routes are `/api/v1/...` (Standards §9). Examples below drop the `/api` prefix and write `/v1/...`.
-- **Unversioned surfaces.** Operations probes (`/api/health`, `/api/ready`, `/api/openapi.json`) and the browser-only session endpoints (`/api/auth/*`, ADR-0011) are outside `/v1`, but they are under `/api` like everything else. They are not part of the public data contract and may change with their own release notes. Probes keep their own bodies (section 6.7).
+- **Unversioned surfaces.** Operations probes (`/api/health`, `/api/ready`, `/api/openapi.json`), the list of switched-off modules (`/api/modules`) and the browser-only session endpoints (`/api/auth/*`, ADR-0011) are outside `/v1`, but they are under `/api` like everything else. They are not part of the public data contract and may change with their own release notes. Probes keep their own bodies (section 6.7).
 - **The tenant is never in the URL.** The tenant comes from the authenticated principal's active tenant (ADR-0011 D7). The project host, the consultant or the project owner, owns the tenant, and guest organisations act inside it (L-043, per the leader's addendum), so the request context's tenant is the host's tenant for every actor. A request header that names a tenant may only assert it and must match, else `400 TENANT_CONTEXT_MISMATCH` (ADR-0011 D10).
 
 ### 1.2 Naming
@@ -248,6 +248,7 @@ Field errors: `path` is the dot-separated path in the request (`items.3.quantity
 | `IDEMPOTENCY_KEY_REQUIRED` | 400 | A required `Idempotency-Key` is missing | Proposed |
 | `IDEMPOTENCY_KEY_INVALID` | 400 | The key is malformed | Proposed |
 | `TENANT_CONTEXT_MISMATCH` | 400 | A tenant asserted in the request differs from the session's | ADR-0011 |
+| `MODULE_DISABLED` | 404, 503 | This installation has the module switched off (`docs/design/module-switch.md`). 503 with `Retry-After` only for a signed device request, so the device keeps its events. `GET /api/modules` lists the modules that are off | Main |
 | `UNAUTHORIZED` | 401 | No or invalid credentials | Main |
 | `SESSION_EXPIRED` | 401 | The session ended by idle or absolute timeout | ADR-0011 |
 | `SESSION_REVOKED` | 401 | The session was revoked | ADR-0011 |
@@ -314,6 +315,7 @@ Field errors: `path` is the dot-separated path in the request (`items.3.quantity
 | `REVIEW_STAMP_REQUIRED` | 422 | A review decision needs a stamp (forwarding or review) that is missing, stale or bound to another step or decider | Document control (PR #69) |
 | `REVIEW_STAMP_CODE_MISMATCH` | 422 | The review stamp shows another code than the decided outcome | Document control |
 | `PRE_SUBMISSION_CHECK_FAILED` | 422 | A blocking pre-submission rule check failed. Carries `errors[]` with the item codes `TITLE_BLOCK_FIELD_MISSING`, `REVISION_NOT_IN_SCHEME`, `REVISION_UNEXPECTED`, `FILE_NAME_PATTERN_MISMATCH` and `STAMP_NOT_AVAILABLE`, path `checks.<checkKey>.files.<n>.<field>` | Document control |
+| `RECORD_ONLY_PARTICIPANT` | 422 | The participant is record-only (an authority, a master developer, an FM operator, or any party set record-only), so no user can be seated for it | Tenancy (P-PTY) |
 | `SPEC_SECTION_UNKNOWN` | 422 | The specification section number is not in the project's section index | Document control |
 | `TRANSMITTAL_AUTOMATIC_IMMUTABLE` | 422 | An automatic transmittal cannot be edited or voided | Document control |
 | `CLASSIFICATION_LOCKED` | 422 | The classification can no longer be changed in the record's current stage | Document control (PR #69) |
