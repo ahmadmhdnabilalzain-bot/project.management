@@ -1537,6 +1537,12 @@ def check_prov_assistant(doc: dict) -> list[Finding]:
 # ---------------------------------------------------------------------------
 MONEY_TEXT_RE = re.compile(r"AED|\b(?:USD|EUR)\b|\d{5,}")
 OWNER_SIDE_TYPES = {"developer", "pmc"}
+# Who records an NCR cost decision, by the party type of the decider's organisation (design 04 section 6, I).
+NCR_DECIDER_ROLES = {
+    "developer": ("developer_representative",),
+    "pmc": ("developer_representative",),
+    "main_contractor": ("qa_qc_manager", "qa_qc_engineer"),
+}
 MEP_SAMPLE_SYSTEMS = {"plumbing_sanitary", "electrical_lighting", "hvac", "fire_protection"}
 CHAT_LINKS = {"same_org", "contract", "appointment", "supervision", "client_channel"}  # ADR-0020 D4, rule 5
 HINT_CHECKS = {"R1-01", "R1-02", "R1-03", "R1-04", "R1-05", "R1-06", "R1-08"}  # class (a) checks 1 to 6 and 8
@@ -2225,6 +2231,32 @@ def check_prov_chat(doc: dict) -> list[Finding]:
     return out
 
 
+def _ncr_decider_problem(doc: dict, ncr: dict, contract: dict | None, responsible: dict) -> str | None:
+    """Why ``cost_decided_by`` may not record this NCR's cost decision, or None (design 04 sections 2.6 and 3.3a).
+
+    With a contract the decider acts for its employer (``parties[0]``), and on a main contract also
+    for the PMC acting for the developer. With no contract it acts for the appointer of the
+    responsible subcontractor. The role follows the side: developer's representative or QA/QC.
+    """
+    persona = _personas(doc).get(ncr["cost_decided_by"], {})
+    if contract is None:
+        allowed = {responsible.get("appointed_by")} - {None}
+        who = "the organisation that appointed the responsible subcontractor"
+    else:
+        allowed = {contract["parties"][0]}
+        if contract["kind"] == "main_contract":
+            allowed |= {r["company"] for r in contract["contract_roles"] if r["role"] == "pmc"}
+        who = "the contract's employer, or the PMC acting for the developer on a main contract"
+    if persona.get("company") not in allowed:
+        return f"the cost decider belongs to {who}"
+    side = _persona_type(doc, ncr["cost_decided_by"])
+    roles = NCR_DECIDER_ROLES.get(side or "", ())
+    if persona.get("role") not in roles:
+        wanted = " or ".join(roles) if roles else "nobody: this side records no cost decision"
+        return f"the cost decider of a {side} holds the role {wanted}"
+    return None
+
+
 def check_prov_quality(doc: dict) -> list[Finding]:
     """G-24: NCRs on subcontractors' work show every cost state, and the cost rows agree with the NCR flags (design 04 section 2.6)."""
     out: list[Finding] = []
@@ -2239,6 +2271,8 @@ def check_prov_quality(doc: dict) -> list[Finding]:
     for cost in costs:
         by_ncr.setdefault(cost["ncr"], []).append(cost)
     ids = {n["id"] for n in ncrs}
+    # Findings point at a cost row by its place in the whole list, not among its NCR's rows.
+    cost_index = {id(cost): i for i, cost in enumerate(costs)}
     for i, cost in enumerate(costs):
         path = f"{base}.ncr_costs[{i}]"
         if cost["ncr"] not in ids:
@@ -2247,6 +2281,8 @@ def check_prov_quality(doc: dict) -> list[Finding]:
             out.append(Finding("REF", f"{path}.contract", f"{cost['contract']!r} is not an id in contracts"))
         if (cost["backcharge_decision"] == "estimated") != (cost["estimated_cost_aed"] is not None):
             out.append(Finding("PROV-QUALITY", path, "an estimate carries an amount and a no-back-charge decision carries none"))
+        if cost["backcharge_decision"] == "none_required" and cost["no_backcharge_basis"] is None:
+            out.append(Finding("PROV-QUALITY", path, "a no-back-charge decision states its basis (AC-NC-9)"))
         if cost["backcharge_decision"] == "estimated" and cost["no_backcharge_basis"] is not None:
             out.append(Finding("PROV-QUALITY", path, "only a no-back-charge decision has a basis"))
     # A contract lists its employer first and its contractor second.
@@ -2286,9 +2322,9 @@ def check_prov_quality(doc: dict) -> list[Finding]:
         if decided and n["cost_decided_by"] in (n["raised_by"], n["closed_by"]):
             out.append(Finding("PROV-QUALITY", f"{path}.cost_decided_by", "the cost decider is neither the person who raised the NCR nor the one who closed it"))
         if n["cost_decided_by"]:
-            appointer = responsible.get("appointed_by")
-            if not appointer or personas.get(n["cost_decided_by"], {}).get("company") != appointer:
-                out.append(Finding("PROV-QUALITY", f"{path}.cost_decided_by", "the decider belongs to the organisation that appointed the responsible subcontractor"))
+            problem = _ncr_decider_problem(doc, n, contracts.get(n["contract"]), responsible)
+            if problem:
+                out.append(Finding("PROV-QUALITY", f"{path}.cost_decided_by", problem))
         # Contract and cost state agree.
         if n["contract"] is None:
             if on_file:
@@ -2302,17 +2338,22 @@ def check_prov_quality(doc: dict) -> list[Finding]:
                 out.append(Finding("PROV-QUALITY", f"{path}.contract", "the contract is the responsible subcontractor's subcontract, or the responsible contractor's main contract"))
             if n["cost_state"] in ("none", "not_assessed"):
                 out.append(Finding("PROV-QUALITY", f"{path}.cost_state", "an NCR on a contract is pending a decision or decided"))
-        for j, cost in enumerate(own):
+        for cost in own:
+            cost_path = f"{base}.ncr_costs[{cost_index[id(cost)]}]"
             if n["contract"] != cost["contract"]:
-                out.append(Finding("PROV-QUALITY", f"{base}.ncr_costs[{j}].contract", "a cost row is on the contract of its NCR"))
+                out.append(Finding("PROV-QUALITY", f"{cost_path}.contract", f"cost row {cost['id']} is on the contract of its NCR"))
             if cost["contract"] in contracts and n["responsible_company"] not in contracts[cost["contract"]]["parties"]:
-                out.append(Finding("PROV-QUALITY", f"{base}.ncr_costs", "only the parties of the contract may read a cost row"))
+                out.append(Finding("PROV-QUALITY", cost_path, f"cost row {cost['id']}: only the parties of the contract may read a cost row"))
         # Status, dates and the story.
         if personas.get(n["raised_by"], {}).get("company") != n["issuer_company"]:
             out.append(Finding("PROV-QUALITY", f"{path}.raised_by", "the NCR is raised by a person of the issuing company"))
         closed = n["status"] == "closed"
         if closed != (n["closed_day"] is not None) or closed != (n["closed_by"] is not None):
             out.append(Finding("PROV-QUALITY", path, "a closed NCR has a closing day and a closer, and no other NCR has"))
+        if closed and n["closed_by"] == n["raised_by"]:
+            out.append(Finding("PROV-QUALITY", f"{path}.closed_by", "the person who raised the NCR does not close it (close check 3)"))
+        if closed and n["reinspection"] != "passed":
+            out.append(Finding("PROV-QUALITY", f"{path}.reinspection", "an NCR closes only after a passed re-inspection (close check 1)"))
         if closed and n["cost_state"] == "pending_decision":
             out.append(Finding("PROV-QUALITY", f"{path}.status", "close is refused while the cost decision is pending (R-17)"))
         if n["raised_day"] > 0 or n["due_day"] < n["raised_day"] or (n["closed_day"] is not None and not n["raised_day"] <= n["closed_day"] <= 0):

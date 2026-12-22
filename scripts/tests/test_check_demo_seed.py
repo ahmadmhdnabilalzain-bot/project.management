@@ -1318,7 +1318,8 @@ class QualityTests(unittest.TestCase):
         found = run(lambda d: prov_item(d, QUAL, "ncrs", "ncr-301").update(source="inspections:wir-202"))
         self.assertTrue(has(found, "PROV-QUALITY", "G-24 story"))
         found = run(lambda d: prov_item(d, QUAL, "ncrs", "ncr-301").update(status="closed", closed_day=-1, closed_by="u-ibrahim"))
-        self.assertTrue(has(found, "PROV-QUALITY", "G-24 story") or has(found, "PROV-QUALITY", "pending"))
+        self.assertTrue(has(found, "PROV-QUALITY", "G-24 story"))
+        self.assertTrue(has(found, "PROV-QUALITY", "close is refused while the cost decision is pending"))
         found = run(lambda d: prov_item(d, QUAL, "ncrs", "ncr-301").update(reinspection=None))
         self.assertTrue(has(found, "PROV-QUALITY", "G-24 story"))
 
@@ -1375,7 +1376,8 @@ class QualityTests(unittest.TestCase):
 
     def test_d_the_basis_is_on_no_other_ncr(self) -> None:
         found = run(lambda d: prov_item(d, QUAL, "ncrs", "ncr-302").update(no_contract_basis="rejected", no_contract_reason="x"))
-        self.assertTrue(has(found, "PROV-QUALITY", "implies decided") or has(found, "PROV-QUALITY", "no subcontract on file"))
+        self.assertTrue(has(found, "PROV-QUALITY", "implies decided, no cost row and has_cost false"))
+        self.assertTrue(has(found, "PROV-QUALITY", "no subcontract on file"))
         found = run(lambda d: prov_item(d, QUAL, "ncrs", "ncr-304").update(no_contract_basis="rejected", no_contract_reason="x"))
         self.assertTrue(has(found, "PROV-QUALITY", "no subcontract on file"))
         found = run(lambda d: prov_item(d, QUAL, "ncrs", "ncr-301").update(no_contract_reason="A reason without a basis."))
@@ -1396,7 +1398,56 @@ class QualityTests(unittest.TestCase):
 
     def test_the_decider_belongs_to_the_organisation_that_appointed_the_subcontractor(self) -> None:
         found = run(lambda d: prov_item(d, QUAL, "ncrs", "ncr-302").update(cost_decided_by="u-anouk"))
-        self.assertTrue(has(found, "PROV-QUALITY", "appointed the responsible subcontractor"))
+        self.assertTrue(has(found, "PROV-QUALITY", "belongs to the contract's employer"))
+
+    # ncr-302 moved to another contract and responsible party, to reach the other decider paths.
+    @staticmethod
+    def _on_contract(d: dict, contract: str, responsible: str, decider: str) -> None:
+        prov_item(d, QUAL, "ncrs", "ncr-302").update(contract=contract, responsible_company=responsible, cost_decided_by=decider)
+        prov_item(d, QUAL, "ncr_costs", "ncrc-302").update(contract=contract)
+
+    def _decider_findings(self, change) -> list[str]:
+        return [f.message for f in run(change) if f.path.endswith("ncrs[1].cost_decided_by")]
+
+    def test_on_a_main_contract_the_developer_or_its_pmc_decides(self) -> None:
+        for decider in ("u-nadia", "u-mei"):
+            found = self._decider_findings(lambda d: self._on_contract(d, "con-main", "gc-ironbark", decider))
+            self.assertEqual([], found, decider)
+        found = self._decider_findings(lambda d: self._on_contract(d, "con-main", "gc-ironbark", "u-dina"))
+        self.assertIn("belongs to the contract's employer", found[0])
+        found = self._decider_findings(lambda d: self._on_contract(d, "con-main", "gc-ironbark", "u-sami"))
+        self.assertEqual(["the cost decider of a developer holds the role developer_representative"], found)
+
+    def test_on_a_nominated_subcontract_the_employer_decides_not_the_appointer(self) -> None:
+        def employer_qa(d: dict) -> None:
+            by_id(d, "personas", "u-reema")["role"] = "qa_qc_manager"
+            self._on_contract(d, "con-sentinel", "nsc-sentinel-vision", "u-reema")
+        self.assertEqual([], self._decider_findings(employer_qa))
+        found = self._decider_findings(lambda d: self._on_contract(d, "con-sentinel", "nsc-sentinel-vision", "u-nadia"))
+        self.assertIn("belongs to the contract's employer", found[0])
+
+    def test_the_decider_holds_a_role_that_may_decide(self) -> None:
+        for decider in ("u-moussa", "u-faris"):
+            found = self._decider_findings(lambda d: prov_item(d, QUAL, "ncrs", "ncr-302").update(cost_decided_by=decider))
+            self.assertEqual(["the cost decider of a main_contractor holds the role qa_qc_manager or qa_qc_engineer"], found, decider)
+
+    def test_a_cost_row_finding_names_the_row_and_its_place_in_the_list(self) -> None:
+        found = run(lambda d: prov_item(d, QUAL, "ncr_costs", "ncrc-303").update(contract="con-meadowlark"))
+        at = [f for f in found if f.path == "$.provisional_quality.ncr_costs[1].contract"]
+        self.assertEqual(["cost row ncrc-303 is on the contract of its NCR"], [f.message for f in at])
+
+    def test_the_raiser_does_not_close_the_ncr(self) -> None:
+        found = run(lambda d: prov_item(d, QUAL, "ncrs", "ncr-303").update(closed_by="u-salma"))
+        self.assertTrue(has(found, "PROV-QUALITY", "does not close it"))
+
+    def test_a_closed_ncr_has_a_passed_reinspection(self) -> None:
+        for result in (None, "failed"):
+            found = run(lambda d: prov_item(d, QUAL, "ncrs", "ncr-302").update(reinspection=result))
+            self.assertTrue(has(found, "PROV-QUALITY", "only after a passed re-inspection"), result)
+
+    def test_a_no_back_charge_decision_states_its_basis(self) -> None:
+        found = run(lambda d: prov_item(d, QUAL, "ncr_costs", "ncrc-303").update(no_backcharge_basis=None))
+        self.assertTrue(has(found, "PROV-QUALITY", "states its basis"))
 
     def test_an_ncr_names_the_contract_on_file(self) -> None:
         def claim_none(d: dict) -> None:
@@ -1416,7 +1467,8 @@ class QualityTests(unittest.TestCase):
 
     def test_a_cost_row_is_the_contract_parties_alone(self) -> None:
         found = run(lambda d: prov_item(d, QUAL, "ncr_costs", "ncrc-302").update(contract="con-glasswing"))
-        self.assertTrue(has(found, "PROV-QUALITY", "contract of its NCR") or has(found, "PROV-QUALITY", "parties of the contract"))
+        self.assertTrue(has(found, "PROV-QUALITY", "cost row ncrc-302 is on the contract of its NCR"))
+        self.assertTrue(has(found, "PROV-QUALITY", "cost row ncrc-302: only the parties of the contract"))
         found = run(lambda d: prov_item(d, QUAL, "ncr_costs", "ncrc-302").update(visible_to="project"))
         self.assertIn("SCHEMA", rules(found))
 
