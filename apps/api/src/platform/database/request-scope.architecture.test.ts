@@ -25,6 +25,9 @@ const WITH_SCOPE_CALLERS = [
   // The stage gate: tenant and project of a resource `decide` has already allowed, reads only, no
   // party binding.
   'platform/authz/project-stage-reader.ts',
+  // Tenant and project of an appointment already read under the tenant, no party binding: a
+  // change of status may meet a stage guard, which writes the project's stage history.
+  'modules/tenancy/services/participant.service.ts',
   // One person's feed: binds the principal's organisation and own user key (see below).
   'modules/platform/notifications/feed/notification-feed.ts',
   'modules/platform/workflow/timer-sweeper.ts',
