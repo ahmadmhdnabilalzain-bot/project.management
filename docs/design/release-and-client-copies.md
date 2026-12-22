@@ -20,7 +20,7 @@ Status: proposed design, no tooling yet. Sources: L-059, L-060, RULINGS §13, AD
 | `client/code/**`: code for this client only, through the module registry | Yes, last resort |
 | Shared code, master migrations and their journal, CI, checks | **Never.** Fix it in the master and take a release |
 
-- **Client migrations** live in `client/migrations/`, with their own journal and history table, applied after the master's. They may create objects in a `client` schema only, never alter a master object, and pass the same isolation fitness tests. 
+- **Client migrations** live in `client/migrations/`, with their own journal and history table, applied after the master's. They may create objects in a `client` schema only, never alter a master object, and pass the same isolation fitness tests.
 - **Drift check**, a step inside the required `governance` job: every path that differs from the base release tag must be under `client/`. It names each offending file and checks the manifest's base release against the merged tag.
 - This needs settings, theme and labels to be read from `client/`. That is a slice before the first copy.
 
