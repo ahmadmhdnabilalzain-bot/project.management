@@ -428,7 +428,7 @@ For the leader's spec-edit pass. Nothing in the specs was edited by this ADR.
 
 Added with engine slice 1 (PR #134). It adds to D1, D3 and D8 and changes no other decision.
 
-1. **Problem codes.** Four more `422` codes: `PREVIOUS_INSTANCE_REQUIRED` (the record has a closed instance and `start` does not name it), `PREVIOUS_INSTANCE_ALREADY_FOLLOWED` (the named instance already has a successor) `PREVIOUS_INSTANCE_CONTRACT_MISMATCH` (the predecessor belongs to another contract) and `INSTANCE_CLOSED` (a command that needs an instance that is not closed, such as `systemWithdraw`). `PREVIOUS_INSTANCE_NOT_CLOSED` is unchanged.
+1. **Problem codes.** Four more `422` codes: `PREVIOUS_INSTANCE_REQUIRED` (the record has a closed instance and `start` does not name it), `PREVIOUS_INSTANCE_ALREADY_FOLLOWED` (the named instance already has a successor), `PREVIOUS_INSTANCE_CONTRACT_MISMATCH` (the predecessor belongs to another contract) and `INSTANCE_CLOSED` (a command that needs an instance that is not closed, such as `systemWithdraw`). `PREVIOUS_INSTANCE_NOT_CLOSED` is unchanged.
 2. **System-withdrawal reasons.** The closed list of `reasonCode` values is `source_cleared`, `reassigned`, `cancelled` and `voided`.
 3. **One first instance.** A record has at most one instance without a predecessor, at most one instance that is not closed, and each instance has at most one successor. Unique indexes on each instance table enforce all three, so the rule holds within a record class.
 4. **`submitter` on `submit`.** The service's `submit` (the `start` operation of D1) takes an optional `submitter` for when the person acting is not the one the instance is for, for example a reassignment that keeps the raiser as submitter.
