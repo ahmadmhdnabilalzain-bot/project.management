@@ -221,7 +221,7 @@ The audience test in S2 renders every `record` template with the baseline view a
 ### D8. Observability and operations
 
 - **Logs** (structured, no payloads): job id, tenant id, project id, template id and version, format, attempt, per-stage durations, bytes, page count, SHA-256, renderer image digest and the Gotenberg trace id. We send `Gotenberg-Trace` with the job's correlation id and also propagate `traceparent`, both documented request headers, so a failed render is one search in the logs. Never log HTML, data, file names that contain user text, or fonts' text.
-- **Metrics (RED)**: jobs by template and outcome, duration histogram by stage, queue depth, retry counts, renderer 429, 503 and timeouts, quota rejections. **No tenant label on metrics** (cardinality). Tenant breakdowns come from logs and traces. Gotenberg 9's docs list no Prometheus route in the pages reviewed, so we do not depend on one. We measure from the worker, and the render instance's health route (`/health`) feeds readiness (**UNVERIFIED** for 9.12.0, S1 checks).
+- **Metrics (RED)**: jobs by template and outcome, duration histogram by stage, queue depth, retry counts, renderer 429, 503 and timeouts, quota rejections. **No tenant label on metrics** (cardinality). Tenant breakdowns come from logs and traces. Gotenberg 9's docs list no Prometheus route in the pages reviewed, so we do not depend on one. We measure from the worker, and the render instance's health route (`/health`) feeds readiness (**UNVERIFIED** for 9.14.0, S1 checks).
 - **Tracing**: one OpenTelemetry span per stage.
 - **Alerts**: renderer unhealthy, queue age over target, failure rate by template, `DOCGEN_STALLED`, `DOCGEN_PDFA_NONCOMPLIANT` (any occurrence pages an engineer).
 - **Error catalogue.** Stable codes, returned as RFC 9457 problem types. `DOCGEN_*` codes are added to `@pm/contracts`, one stable top-level `422` code per business rule. Access failures use the platform's generic codes.
@@ -346,7 +346,7 @@ All facts below were read from the sources listed on 2026-12-07 unless marked.
 - That Chromium's engine shapes and orders Arabic correctly in our templates. No source was cited, and the S2 golden tests are the evidence.
 - Header and footer rendering with scripts disabled, and fonts in headers (S1).
 - Byte-identical re-rendering (S3).
-- The pinned Gotenberg minor (9.12.0 in the dev stack) behaves as the 9.x docs describe, including `/health`, read-only root file system and OpenShift's arbitrary UID (S1).
+- The pinned Gotenberg minor (9.14.0 in the dev stack) behaves as the 9.x docs describe, including `/health`, read-only root file system and OpenShift's arbitrary UID (S1).
 - Egress control on Render's private services (S1, ADR-0012).
 - ExcelJS right-to-left worksheet view and its memory use under the row cap (S5).
 - Third-party claims in the alternatives table marked UNVERIFIED (JavaScript PDF libraries, WeasyPrint, Typst).
