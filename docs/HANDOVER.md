@@ -47,7 +47,7 @@ History belongs in git and the ledger, not here.
 - Phases 2 and 3 (architecture, platform core) are mostly on main.
 - Phases 4 and 5 (the R1 module build) started with wave 0 and wave 1 of `docs/product/r1-build-plan.md`.
 
-### On main (as of the merge of #213)
+### On main (as of the merge of #154)
 
 - **Specs, upgrades and the sign-off.**
   - Specs 01 to 07 and the v2 party model (`docs/product/PARTIES.md`).
@@ -69,6 +69,7 @@ History belongs in git and the ledger, not here.
 - **Code: web.** The web frame with the MubinFlow theme (#97, #119), the Render and Neon demo and the Helm chart.
 - **Code: `@pm/forms`** (#156), the P-HOT module registry and navigation scopes (#146), the P-MIG draft-migration lane and renumber script (#152), and `@pm/charts` with the widget frame (#153).
 - **Code: safer uploads** (#200, migration 0016): a separate upload identity, an orphan sweep and limits on concurrent completions.
+- **Code: money guard and working calendar** (#154, migration 0017). Every new writable text column is declared in `TEXT_COLUMN_DECLARATIONS`.
 - **Design: releases, client copies and upgrades** (#203).
 - **Demo seed** wave 1 (#144).
 
@@ -119,7 +120,7 @@ History belongs in git and the ledger, not here.
 - A CI rerun reuses the old merge ref. After main moves, the PR must merge main and push.
 - The governance check keeps ADR numbers contiguous.
 - Cloud containers have no Docker, so Testcontainers tests run only in CI. `turbo` cannot spawn, so run package checks one package at a time.
-- Migrations are numbered in merge order, and the journal `when` must strictly increase (RULINGS §7). Main ends at **0016**. A PR keeps its migration in `apps/api/drizzle/drafts/` and gets its number at the merge with `scripts/renumber_migrations`.
+- Migrations are numbered in merge order, and the journal `when` must strictly increase (RULINGS §7). Main ends at **0017**. A PR keeps its migration in `apps/api/drizzle/drafts/` and gets its number at the merge with `scripts/renumber_migrations`.
 
 ### Sessions from the old account (assume unreachable)
 
@@ -153,7 +154,7 @@ No business question is open.
 
 ## Recommendation
 
-1. **Clear the PR queue** in the table below. Each migration takes the next free number when it merges, so whichever approved PR is green first goes first. Fixed orders: #154, #198, #161, #158; then #201, its follow-up, P-NARROW and sign-in 2a-1; #208 before #210; and the timer family before any CON module. After each merge, tell stacked and migration PRs to merge main.
+1. **Clear the PR queue** in the table below. Each migration takes the next free number when it merges, so whichever approved PR is green first goes first. Fixed orders: #198, #161, #158; then #201, its follow-up, P-NARROW and sign-in 2a-1; #208 before #210; and the timer family before any CON module. After each merge, tell stacked and migration PRs to merge main.
 2. **Finish the owner decisions in code.** The designs are done (#186, #193). What is left: the catalogue follow-up (#201 row), the demo seed (#161 row), and the record-only slice L61-RECORD in the build plan. Before the money modules (R2) are planned, ask the owner one question: may the client's own cost consultant see the contract total? Until then no consultant sees it.
 3. **Keep the build moving** (L-054) with the next slices from `docs/product/r1-build-plan.md`:
    - P-CON-1, after #161;
@@ -212,7 +213,7 @@ Status words:
 
 | PR / branch | Slice | Status | What is left |
 | --- | --- | --- | --- |
-| #154 `claude/p3-money-guard-calendar` | Money guard and working calendar, migration **0017** | MERGE, session `session_01VEtrwkW8CNZb6ShXjFguDm` | Approved. One push that merges main, then merge on green. Follow-up PR: more spellings of amounts, a limit on the folded length, conventions 7.8. |
+| Money guard follow-up, then M06-1a weather | More spellings of amounts, a limit on the folded length, conventions 7.8 | building, session `session_01VEtrwkW8CNZb6ShXjFguDm` | On `claude/p3-money-guard-calendar`, restarted from main. |
 | #198 `claude/pa-attendance-ingest`, replaces #122 | Sign-in BFF slice 1, migration **0018** | MERGE, session `session_01VEtrwn466G23Fyoq83k1cS` | Approved at caeb926. After #154: merge main, take the number, raise `MAX_PENDING_LOGIN_TX` if memory allows. Then close #122. Slice 2 is built locally in the order 2a-1, 2a-1b, 2b, 2c-1, 2c-2, 2e-1, 2a-2, 2e-2, 2f. 2a-1 waits for P-NARROW. |
 | #161 `claude/p3-party-catalogue` | Party catalogue v2, migration **0019** | MERGE, session `session_01VEtrwo1qBYCnfUauqx8BGL` | Approved at 2ce20c5. After #198: main, number, three tests. It carries the fix of `PersonDataKeyStore.destroy`. Then the demo seed for record-only companies as its own PR. |
 | #158 `claude/p3-record-grants` | Record grants, migration **0020** | FIX, session `session_01VEtrwjne6wgE2cj7GzE5fS` | The fixes and the read rule for participation states are ready locally (d11dfa3). One push after #161, then a delta security review. Next, same session: write checks for suspended parties, then P-CON-1. |
@@ -228,7 +229,7 @@ Status words:
 | #209 `claude/pc-owner-decisions` | Web design of document control with mock-ups | FIX, session `session_01VEtrwjAzVG6oPJUNyJWEvU` | The document is good. The mock-ups get a second round for the look, then the leader checks them and shows them to the owner. |
 | Attachments slice 2, replaces #123 | View permission of the parent, production needs a scanner, sweeps | ready locally on `claude/pa-uploads`, session `session_01VEtrwjWE8WgNJVdcaLrkL9` | Pushed after #198 and #158 are in main; then close #123. Next, same session: P-SCAN (L-064, RULINGS §15), then remove the local-only `mark-clean` route and give tests a scanner double. |
 | Forms M18-2 and people privacy | Two new sessions | waiting for a cloud place, `session_01VEtrwnXP9pJPt6oRE3sGp4` and `session_01VEtrwnZpFmHhVQ7CAHtEqg` | If they never start, brief new workers from the build plan. |
-| Merged this round | leader | #165, #197, #186, #162, #199, #185, #192, #195, #191, #202, #193, #194, #204, #203, #207, #200, #213 | Done. The old sessions are left for the old account to archive. |
+| Merged this round | leader | #165, #197, #186, #162, #199, #185, #192, #195, #191, #202, #193, #194, #204, #203, #207, #200, #213, #154 | Done. The old sessions are left for the old account to archive. |
 
 ## How to resume
 
