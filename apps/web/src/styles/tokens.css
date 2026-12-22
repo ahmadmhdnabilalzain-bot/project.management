@@ -148,10 +148,10 @@
   --radius-card-lg: 1rem;
   --radius-sheet: 1.25rem;
 
-  /* Type: IBM Plex Sans for Latin, IBM Plex Sans Arabic for Arabic; the browser picks per glyph.
+  /* Type: IBM Plex Sans for Latin, Alexandria for Arabic (L-063); the browser picks per glyph.
    * Six steps plus one display size: caption 12, secondary 13, body 15, headline 17, title 22,
    * large title 28, display 56. */
-  --font-sans: 'IBM Plex Sans', 'IBM Plex Sans Arabic', system-ui, 'Segoe UI', Tahoma, sans-serif;
+  --font-sans: 'IBM Plex Sans', 'Alexandria', system-ui, 'Segoe UI', Tahoma, sans-serif;
   --text-xs: 0.75rem;
   --text-xs--line-height: 1.125rem;
   --text-sm: 0.8125rem;

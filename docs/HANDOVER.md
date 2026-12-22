@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2026-12-21, 23:55 UTC. The leader is `session_01VEtrwmD8H1mTM4H1yxdRJH`. It audited the whole repository, and **batch A**, the ten fix sessions that followed (L-058), is complete and merged. The next round is running: see Active work. Everything you need is in the repository: this page, `docs/LEDGER.md` (L-001 to L-062), `docs/design/RULINGS.md` (§1 to §14), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9.
+**Last updated:** 2026-12-22, 00:05 UTC. The leader is `session_01VEtrwmD8H1mTM4H1yxdRJH`. It audited the whole repository, and **batch A**, the ten fix sessions that followed (L-058), is complete and merged. The next round is running: see Active work. Everything you need is in the repository: this page, `docs/LEDGER.md` (L-001 to L-063), `docs/design/RULINGS.md` (§1 to §14), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9.
 
 This page lets a fresh Claude account resume with no other context. It follows
 SBAR (Situation, Background, Assessment, Recommendation), the handoff format
@@ -22,6 +22,7 @@ History belongs in git and the ledger, not here.
   - no shared server: every client gets its own copy of the master repository and its own installation (L-059, which replaces the shared server in L-055). The master holds every feature, and each copy is private, named after the client and trimmed to fit (L-060);
   - three portals: client, main consultant, main contractor. Subcontractors and labourers have no login (L-061);
   - the client and the consultant do not see the amount of the contractor's payment claims, only their status and delays (L-062);
+  - Alexandria is the Arabic typeface, in the app and in documents, and every bundled font must be free for commercial use (L-063);
   - escrow is out of scope;
   - only a consultant may start a chat with the client side, and the client side may message anyone;
   - where the AI model runs does not matter;
@@ -163,7 +164,7 @@ No business question is open.
    - P-WEB2, after #122;
    - P-ENG2, after #185;
    - P-NTF1 and P-DOC1, both in Active work;
-   - the M02 document-control chain, the critical path to the stamped review demo. The skeleton is on main (#155). Next is M02-2a, after #123, #158 and P-DOC1;
+   - the M02 document-control chain, the critical path to the stamped review demo. The skeleton is on main (#155). Next is P-NUM, then M02-2a, after #123, #158 and P-DOC1;
    - M11-4a roster, then M10-2a. Design first how the database, not only the permission, keeps named people and statuses from a consultant or client host, and the counts route by trade and company (RULINGS §14);
    - the one-tenant startup guard (RULINGS §13);
    - the module on/off switch on the registry, designed before the next module slices (RULINGS §13);
