@@ -17,6 +17,8 @@
     "test:unit": "vitest run --exclude '**/*.integration.test.ts'",
     "test:integration": "vitest run integration",
     "audit:verify": "tsx src/platform/audit/cli/verify-chain.ts",
+    "keys:rewrap": "tsx src/platform/crypto/cli/rewrap-keys.ts",
+    "keys:rotate-session": "tsx src/modules/auth-session/cli/rotate-session-key.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate"
   },

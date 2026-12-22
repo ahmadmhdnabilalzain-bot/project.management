@@ -1,6 +1,6 @@
 import { Inject, Module, type OnModuleInit } from '@nestjs/common';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
-import { type AppConfig, APP_CONFIG } from '../../config/index.js';
+import { APP_CONFIG } from '../../config/index.js';
 import { IdempotencyModule } from '../../platform/idempotency/idempotency.module.js';
 import { ObjectStorage } from '../../platform/storage/index.js';
 import { StorageModule } from '../../platform/storage/storage.module.js';
@@ -13,25 +13,8 @@ import { AttachmentScanService } from './attachment-scan.service.js';
 import { AttachmentService } from './attachment.service.js';
 import { AttachmentTransitions } from './attachment-transitions.js';
 import { ParentRecordAccessPolicy } from './parent-record-access.policy.js';
-import { LocalSignatureScanner } from './scan/local-signature-scanner.js';
-import { ScannerNotConfigured } from './scan/scanner-not-configured.js';
+import { createVirusScanner } from './scan/create-virus-scanner.js';
 import { VirusScanner } from './scan/virus-scanner.js';
-
-/**
- * No real engine adapter exists yet (slice P-SCAN). The signature scanner is an explicit opt-in
- * (the default only in the local profile); anything else refuses to call a file clean. A production
- * profile does not start at all: it would accept uploads that nobody could ever download.
- */
-export function createVirusScanner(config: AppConfig, storage: ObjectStorage): VirusScanner {
-  if (config.deploymentProfile === 'production') {
-    throw new Error(
-      'The production profile needs a real malware scanner, and none is available yet. Attachments cannot start.',
-    );
-  }
-  return config.attachments.scan.engine === 'local-signature'
-    ? new LocalSignatureScanner(storage, config.attachments.maxSizeBytes)
-    : new ScannerNotConfigured();
-}
 
 /**
  * Attachments on the records of the modules that register a type (L-016). Routes sit under

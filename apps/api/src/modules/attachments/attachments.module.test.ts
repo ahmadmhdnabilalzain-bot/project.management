@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { InMemoryObjectStorage } from '../../platform/storage/index.js';
-import { AttachmentsModule, createVirusScanner } from './attachments.module.js';
+import { AttachmentsModule } from './attachments.module.js';
+import { createVirusScanner } from './scan/create-virus-scanner.js';
 import { LocalSignatureScanner } from './scan/local-signature-scanner.js';
 import { ScannerNotConfigured } from './scan/scanner-not-configured.js';
 import { ScriptedScanner, testConfig } from '../../../test/support/attachments-fixtures.js';

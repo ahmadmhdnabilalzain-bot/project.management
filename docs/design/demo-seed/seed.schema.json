@@ -40,7 +40,8 @@
     "provisional_quality",
     "provisional_attendance",
     "provisional_responsibility",
-    "provisional_emergency"
+    "provisional_emergency",
+    "provisional_document_exchange"
   ],
   "additionalProperties": false,
   "properties": {
@@ -3776,6 +3777,164 @@
         }
       },
       "required": ["plan", "public_numbers", "external_contacts", "entries"],
+      "additionalProperties": false
+    },
+    "provisional_document_exchange": {
+      "type": "object",
+      "properties": {
+        "stamps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "company": {
+                "$ref": "#/$defs/id"
+              },
+              "purpose": {
+                "enum": ["submission", "review"]
+              },
+              "status": {
+                "enum": ["draft", "active", "revoked"]
+              },
+              "signatories": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/id"
+                },
+                "minItems": 1
+              },
+              "name_en": {
+                "$ref": "#/$defs/text"
+              },
+              "name_ar": {
+                "$ref": "#/$defs/text"
+              }
+            },
+            "required": ["id", "company", "purpose", "status", "signatories", "name_en", "name_ar"],
+            "additionalProperties": false
+          },
+          "minItems": 1
+        },
+        "stamp_applications": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "stamp": {
+                "$ref": "#/$defs/id"
+              },
+              "submittal": {
+                "$ref": "#/$defs/id"
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "applied_by": {
+                "$ref": "#/$defs/id"
+              },
+              "day": {
+                "$ref": "#/$defs/day"
+              },
+              "outcome_letter": {
+                "enum": ["A", "B", "C", "D", null]
+              },
+              "kind": {
+                "enum": ["submission", "forwarding", "review"]
+              }
+            },
+            "required": [
+              "id",
+              "stamp",
+              "submittal",
+              "revision",
+              "applied_by",
+              "day",
+              "outcome_letter",
+              "kind"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1
+        },
+        "transmittals": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "ref": {
+                "type": "string"
+              },
+              "origin": {
+                "enum": ["automatic", "from_list", "manual"]
+              },
+              "trigger": {
+                "enum": ["submit", "forward", "return", "issue_for_construction", null]
+              },
+              "from_company": {
+                "$ref": "#/$defs/id"
+              },
+              "to_companies": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/id"
+                },
+                "minItems": 1
+              },
+              "purpose": {
+                "enum": ["for_information", "for_approval", "for_construction", "for_record"]
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "record": {
+                      "$ref": "#/$defs/ref"
+                    },
+                    "revision": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["record", "revision"],
+                  "additionalProperties": false
+                },
+                "minItems": 1
+              },
+              "issued_day": {
+                "$ref": "#/$defs/day"
+              },
+              "issued_by": {
+                "$ref": "#/$defs/id_or_null"
+              }
+            },
+            "required": [
+              "id",
+              "ref",
+              "origin",
+              "trigger",
+              "from_company",
+              "to_companies",
+              "purpose",
+              "items",
+              "issued_day",
+              "issued_by"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1
+        }
+      },
+      "required": ["stamps", "stamp_applications", "transmittals"],
       "additionalProperties": false
     },
     "provisional_attendance": {
