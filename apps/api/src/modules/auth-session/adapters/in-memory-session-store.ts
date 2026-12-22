@@ -69,6 +69,21 @@ export class InMemorySessionStore implements SessionStore {
     });
   }
 
+  replaceIfUnchanged(
+    key: string,
+    previous: string,
+    value: string,
+    expireAtMs: number,
+  ): Promise<boolean> {
+    return this.run(() => {
+      if (this.read(key) !== previous) {
+        return false;
+      }
+      this.values.set(key, { value, expireAtMs });
+      return true;
+    });
+  }
+
   delete(keys: readonly string[]): Promise<number> {
     return this.run(() => {
       let removed = 0;
