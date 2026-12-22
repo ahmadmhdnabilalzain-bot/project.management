@@ -23,6 +23,7 @@ const projectEntry: NavEntry = {
   icon: InboxIcon,
   to: '/projects/$projectId/rfis',
   scope: 'project',
+  descriptionKey: 'section.quality',
   order: 100,
 };
 const appEntry: NavEntry = {

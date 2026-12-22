@@ -86,9 +86,8 @@ docker-build-api: ## Build the API container image (context: repo root; tag pm-a
 		--build-arg APP_COMMIT=$${APP_COMMIT:-$$(git rev-parse HEAD)} \
 		-t pm-api:local .
 
-docker-build-web: ## Build the web image (SPA + Caddy edge); set VITE_OIDC_AUTHORITY and VITE_DEPLOYMENT_PROFILE
+docker-build-web: ## Build the web image (SPA + Caddy edge); set VITE_DEPLOYMENT_PROFILE
 	docker build -f apps/web/Dockerfile \
-		--build-arg VITE_OIDC_AUTHORITY=$${VITE_OIDC_AUTHORITY:-http://127.0.0.1:8080/realms/pm-dev} \
 		--build-arg VITE_DEPLOYMENT_PROFILE=$${VITE_DEPLOYMENT_PROFILE:-local} \
 		-t pm-web:local .
 

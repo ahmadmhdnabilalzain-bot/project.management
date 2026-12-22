@@ -1,0 +1,59 @@
+import { PROBLEM_CODES, type ProblemCode, type ProblemParams } from '@pm/contracts';
+import { ProgressError } from '@pm/progress';
+import { DomainError } from '../../platform/errors/domain-error.js';
+
+const FORBIDDEN = 403;
+const UNPROCESSABLE = 422;
+
+/** Reasons the progress commands refuse a request, each with its one problem code. */
+export const PROGRESS_REFUSALS = {
+  referenceInvalid: { code: PROBLEM_CODES.referenceInvalid, status: UNPROCESSABLE },
+  nodeNotLeaf: { code: PROBLEM_CODES.progressNodeNotLeaf, status: UNPROCESSABLE },
+  nodeNotConfigured: { code: PROBLEM_CODES.progressNodeNotConfigured, status: UNPROCESSABLE },
+  stepOrderInvalid: { code: PROBLEM_CODES.progressStepOrderInvalid, status: UNPROCESSABLE },
+  claimBelowCertified: { code: PROBLEM_CODES.progressClaimBelowCertified, status: UNPROCESSABLE },
+  commentRequired: {
+    code: PROBLEM_CODES.progressVerificationCommentRequired,
+    status: UNPROCESSABLE,
+  },
+  holdPointBlocked: { code: PROBLEM_CODES.progressHoldPointBlocked, status: UNPROCESSABLE },
+  claimReplaced: { code: PROBLEM_CODES.progressClaimSuperseded, status: UNPROCESSABLE },
+  ownEntry: { code: PROBLEM_CODES.segregationOfDuties, status: UNPROCESSABLE },
+  readOnlyParty: { code: PROBLEM_CODES.forbidden, status: FORBIDDEN },
+} as const satisfies Record<string, { readonly code: ProblemCode; readonly status: number }>;
+
+export type ProgressRefusal = keyof typeof PROGRESS_REFUSALS;
+
+export class ProgressCommandError extends DomainError {
+  constructor(
+    refusal: ProgressRefusal,
+    message: string,
+    options?: { readonly cause?: unknown; readonly clientParams?: ProblemParams },
+  ) {
+    const { code, status } = PROGRESS_REFUSALS[refusal];
+    super(code, status, message, options);
+  }
+}
+
+/**
+ * The domain errors of `@pm/progress` a caller can cause. Anything else (a broken stored step
+ * configuration, for example) is a server fault and is rethrown unchanged.
+ */
+export function translateProgressError(error: unknown): unknown {
+  if (!(error instanceof ProgressError)) return error;
+  if (error.code === 'PROGRESS_STEP_ORDER_INVALID') {
+    return new ProgressCommandError(
+      'stepOrderInvalid',
+      'A step was ticked before an earlier one.',
+      { cause: error },
+    );
+  }
+  if (error.code === 'PROGRESS_CLAIM_BELOW_CERTIFIED') {
+    return new ProgressCommandError(
+      'claimBelowCertified',
+      'The claim is below the certified value. Give a correction reason.',
+      { cause: error },
+    );
+  }
+  return error;
+}
