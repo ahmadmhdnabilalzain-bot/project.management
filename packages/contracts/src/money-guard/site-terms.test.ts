@@ -34,6 +34,24 @@ const STILL_MONEY = [
   'Cabinet in AED 1 000',
   'Box in AED 5/-',
   'Sum in AED 1',
+  '15,000 in AED box',
+  '5k in AED room',
+  '500 in AED room',
+  '50,000 in AED room rate',
+  '2.5 million in Dh zone',
+  '\u0665 \u0645\u0644\u064a\u0648\u0646 in AED room',
+  '1,500 | AED station',
+  '50,000 in AED\nZone B',
+  'AED-0500000',
+  'AED-05 million',
+  'AED-05 \u0645\u0644\u064a\u0648\u0646',
+  'AED-01 500',
+  "AED-01'500",
+  'AED-01 - 500',
+  '500k/AED/1',
+  'Cost/AED/50',
+  '500 DB/AED/1',
+  'DB/AED/1 \u0645\u0644\u064a\u0648\u0646',
 ];
 
 /** Spellings that passed before. */
@@ -74,6 +92,22 @@ describe('the site meanings of "AED"', () => {
     for (const text of HARMLESS) {
       expect(blankSiteTerms(text)).toHaveLength(text.length);
     }
+  });
+});
+
+describe('a scaled number beside "AEDs"', () => {
+  it.each([
+    '50k AEDs',
+    'AEDs 5 million',
+    'AEDs: 2 bn',
+    '5 \u0645\u0644\u064a\u0648\u0646 AEDs',
+    'AEDs 5 \u0645\u0644\u064a\u0648\u0646',
+  ])('refuses %j', (text) => {
+    expect(scanForMoney(text).clean).toBe(false);
+  });
+
+  it.each(['2 AEDs 30 m apart', 'AEDs 30 m from the gate'])('reads "m" as metres in %j', (text) => {
+    expect(scanForMoney(text)).toEqual({ clean: true });
   });
 });
 

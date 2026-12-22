@@ -3,38 +3,62 @@
  * names one shape in which the letters cannot reasonably be a price. The scanner blanks them
  * before matching. Where both readings are possible there is no rule, and the text is refused.
  */
+import { hideable } from './hideable.js';
+import { MAGNITUDES, type MagnitudeRow } from './magnitudes.js';
 
 /** Things a defibrillator sits in, or a place named after it. */
 const PLACE = '(?:room|station|box|cabinet|zone)s?(?![A-Za-z])';
 
+/** The words that scale a number, from the guard's own table so that the two never differ. */
+const magnitudeWords = (rows: readonly MagnitudeRow[]): string =>
+  rows
+    .map((row) =>
+      row.script === 'latin'
+        ? `${hideable(row.word)}(?![A-Za-z])`
+        : `${hideable(row.word)}(?![\\u0621-\\u064A])`,
+    )
+    .join('|');
+
+const MAGNITUDE = `(?:${magnitudeWords(MAGNITUDES)})`;
+/** Without the lone "m", which after a number on site means metres. */
+const MONEY_MAGNITUDE = `(?:${magnitudeWords(MAGNITUDES.filter((row) => row.word !== 'm'))})`;
+
 /** Not an amount written just before: "500 AED-01" and "5k in AED room" keep their token. */
-const NO_AMOUNT_BEFORE =
-  '(?<!\\d[^A-Za-z\\d]{0,16}(?:(?:k|m|mn|bn|hundred|thousand|million|billion|lakh|lac|crore|in)[^A-Za-z\\d]{0,4}){0,2})';
+const NO_AMOUNT_BEFORE = `(?<!\\d[^A-Za-z\\d]{0,16}(?:(?:${MAGNITUDE}|in)[^A-Za-z\\d]{0,4}){0,2})`;
+
+/**
+ * Not before "in AED room": a number of three digits or more, a grouped or decimal one, or one
+ * with a magnitude word. "Unit 12 in AED room" and "50 m in Dh zone" stay.
+ */
+const NO_PRICE_BEFORE = `(?<!(?:\\d{3}|\\d[.,]\\d{1,3}|\\d ?${MONEY_MAGNITUDE})[ |]{0,4}(?:(?<![A-Za-z])in {0,4})?)`;
+
+/** What may join a number to more digits: "01 500", "01'500", "01-500". */
+const DIGIT_JOINER = "[ '\\u2019\\-\\u2013\\u2014_/]";
 
 /** A label of at most `digits` digits, and nothing after it that would make it an amount. */
 const label = (digits: number): string =>
-  `\\d{1,${String(digits)}}(?![.,]?\\d)(?!\\s?/)(?!\\s\\d)(?!\\s?(?:k|m|mn|bn|hundred|thousand|million|billion|lakh|lac|crore)(?![A-Za-z]))`;
+  `\\d{1,${String(digits)}}(?![.,]?\\d)(?!\\s?/)(?!${DIGIT_JOINER}{1,3}\\d)(?!\\s?${MAGNITUDE})`;
 
 export const SITE_TERM_RULES: readonly { readonly id: string; readonly source: string }[] = [
   {
     // "PTW-AED-0012", "Form AED-01": no price starts with a zero.
     id: 'zero-led-code',
-    source: `(?<![A-Za-z])${NO_AMOUNT_BEFORE}AED(?=-0\\d+(?![.,]?\\d))`,
+    source: `(?<![A-Za-z])${NO_AMOUNT_BEFORE}AED(?=-0${label(3)})`,
   },
   {
-    // "Panel DB/AED/1": a path with a segment on both sides.
+    // "Panel DB/AED/1": the path of a distribution board.
     id: 'slash-path',
-    source: `(?<=[A-Za-z]/)AED(?=/${label(2)})`,
+    source: `(?<=(?<![A-Za-z])${NO_AMOUNT_BEFORE}(?:S?MDB|E?DB|LP|PP|MCC)/)AED(?=/${label(2)})`,
   },
   {
-    // "Unit 12 in AED room", "Block 4 | AED station", "50 m in Dh zone".
+    // "Unit 12 in AED room", "Block 4 | AED station", "50 m in Dh zone", all on one line.
     id: 'place-after',
-    source: `(?<=(?:\\||(?<![A-Za-z])in)\\s{0,4})(?:AED|Dh)(?=\\s${PLACE})`,
+    source: `(?<=(?:\\||(?<![A-Za-z])in) {0,4})${NO_PRICE_BEFORE}(?:AED|Dh)(?= ${PLACE})`,
   },
   {
     // "Cabinet in AED 1": one digit only.
     id: 'place-before',
-    source: `(?<=(?<![A-Za-z])${PLACE}\\sin\\s)AED(?=\\s${label(1)})`,
+    source: `(?<=(?<![A-Za-z])${PLACE} in )AED(?= ${label(1)})`,
   },
 ];
 
