@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ACR_LEVELS } from '../../../platform/authz/step-up.js';
 
 /** The single-use record created at login start (ADR-0011 D1). Secrets here live in the store only. */
 export const loginTransactionSchema = z.object({
@@ -10,6 +11,8 @@ export const loginTransactionSchema = z.object({
   ipHash: z.string(),
   /** Hash of the session this sign-in replaces. */
   replaces: z.string().optional(),
+  /** Set when this sign-in raises the session it replaces: the level asked, and whose it is. */
+  stepUp: z.object({ acr: z.enum(ACR_LEVELS), sub: z.string().min(1) }).optional(),
 });
 export type LoginTransaction = z.infer<typeof loginTransactionSchema>;
 
