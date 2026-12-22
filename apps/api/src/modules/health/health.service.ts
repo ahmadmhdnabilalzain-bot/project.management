@@ -12,6 +12,10 @@ export class HealthService {
 
   async readiness(): Promise<ReadinessResponse> {
     const database = await this.repository.checkDatabase();
-    return { status: database === 'up' ? 'ready' : 'not_ready', checks: { database } };
+    const installation = this.repository.installationStatus();
+    return {
+      status: database === 'up' ? 'ready' : 'not_ready',
+      checks: { database, ...(installation === undefined ? {} : { installation }) },
+    };
   }
 }

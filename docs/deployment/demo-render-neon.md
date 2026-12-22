@@ -278,7 +278,8 @@ creates the `installation` table, which grants to `pm_installation_definer`. Run
   `pm_workflow_definer` owns the engine's work-item functions. Neither can log in, so
   neither has a password.
 - `pm_installation_definer` owns the functions that tell the API whether the database holds
-  none, one or many tenants. It cannot log in, so it has no password.
+  none, one or many tenants. It cannot log in, so it has no password. The demo may hold more than one
+  tenant: the pre-deploy step sets that itself when `DEPLOYMENT_PROFILE` is `demo`.
 - `pm_app` and `pm_relay` have `statement_timeout = 10s` and `idle_in_transaction_session_timeout = 30s`
   set on the **role**; for `pm_app` they cover statements outside `withTenant`. Inside
   `withTenant` the API also sets `statement_timeout` for each transaction (see

@@ -1,7 +1,8 @@
 /** Asks again while a process serves, since a second tenant can appear after it started. */
 import { InstallationRefusedError } from './installation-guard.js';
 
-export const INSTALLATION_CHECK_INTERVAL_MS = 30_000;
+/** The database blocks a second row itself; this only catches a restore or a manual change. */
+export const INSTALLATION_CHECK_INTERVAL_MS = 5 * 60_000;
 
 /** The part of a logger used here; pino and nestjs-pino both satisfy it. */
 export interface InstallationLogger {

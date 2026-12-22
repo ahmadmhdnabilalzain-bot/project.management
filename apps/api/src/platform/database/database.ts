@@ -1,7 +1,7 @@
 import type { OnApplicationShutdown } from '@nestjs/common';
 import type pg from 'pg';
 import { pino } from 'pino';
-import { assertSingleTenantInstallation } from '../installation/index.js';
+import { assertSingleTenantInstallation, InstallationMonitor } from '../installation/index.js';
 import { sanitizeSerializedError } from '../logging/sensitive-data.js';
 import { assertRestrictedRuntimeRole } from './runtime-role.js';
 import { type RequestScope, withScope } from './scope-transaction.js';
@@ -64,10 +64,8 @@ export class Database implements OnApplicationShutdown {
     return assertRestrictedRuntimeRole(this.pool);
   }
 
-  /** Rejects unless the database serves exactly this installation's one tenant (L-059). */
-  assertSingleTenantInstallation(): Promise<void> {
-    return assertSingleTenantInstallation(this.pool);
-  }
+  /** Checks that the database serves exactly this installation's one tenant (L-059). */
+  readonly installation = new InstallationMonitor(() => assertSingleTenantInstallation(this.pool));
 
   /**
    * The readiness probe. Rejects when the database cannot be reached within the pool's timeouts,

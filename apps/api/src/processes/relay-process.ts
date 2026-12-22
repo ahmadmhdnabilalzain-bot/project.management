@@ -16,6 +16,7 @@ import { assertValkeyPolicy } from '../platform/events/relay/valkey.js';
 import { StaticSigningKeys } from '../platform/events/static-key-port.js';
 import {
   assertSingleTenantInstallation,
+  InstallationMonitor,
   isSingleTenantProfile,
 } from '../platform/installation/index.js';
 import { type HealthProbes, startHealthServer } from './health-server.js';
@@ -78,9 +79,13 @@ export async function startRelayProcess(
     ['database', () => pool.end()],
   ] as const;
 
-  const installationCheck = isSingleTenantProfile(config.deploymentProfile)
-    ? () => assertSingleTenantInstallation(pool)
+  const installation = isSingleTenantProfile(config.deploymentProfile)
+    ? new InstallationMonitor(() => assertSingleTenantInstallation(pool))
     : null;
+  const installationCheck = installation?.check ?? null;
+  const installationDetails = installation && {
+    installation: () => (installation.status() === 'down' ? 'down' : 'up'),
+  };
 
   try {
     await assertRestrictedRuntimeRole(pool, 'relay');
@@ -113,6 +118,7 @@ export async function startRelayProcess(
       },
       ...relayHealth.probes.checks,
     },
+    ...(installationDetails && { details: installationDetails }),
   };
   const health = serveHealth
     ? await startHealthServer({

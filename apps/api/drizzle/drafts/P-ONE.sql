@@ -73,16 +73,18 @@ AS $$
   SELECT coalesce((SELECT multiple_tenants_allowed FROM public.installation), true)
 $$;
 --> statement-breakpoint
-CREATE TRIGGER "tenants_single_installation" AFTER INSERT ON "tenants"
+CREATE TRIGGER "tenants_single_installation" AFTER INSERT OR UPDATE OF "id" ON "tenants"
   FOR EACH STATEMENT EXECUTE FUNCTION "installation_refuse_second_tenant"();
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION "installation_refuse_second_tenant"(), "installation_tenant_state"(), "installation_allows_many_tenants"() FROM PUBLIC;
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION "installation_tenant_state"(), "installation_allows_many_tenants"() TO "pm_app", "pm_relay";
 --> statement-breakpoint
-GRANT SELECT ON "tenants" TO "pm_installation_definer";
+-- Counting needs one column: the role can read no name.
+GRANT SELECT ("id") ON "tenants" TO "pm_installation_definer";
 --> statement-breakpoint
-GRANT SELECT, UPDATE ON "installation" TO "pm_installation_definer";
+-- UPDATE of the key column only, for the serialising write: the role cannot opt a database in.
+GRANT SELECT, UPDATE ("singleton") ON "installation" TO "pm_installation_definer";
 --> statement-breakpoint
 -- ALTER FUNCTION ... OWNER TO needs CREATE on the schema for the new owner, so it is granted for
 -- these statements and taken straight back.
@@ -97,3 +99,14 @@ ALTER FUNCTION "installation_allows_many_tenants"() OWNER TO "pm_installation_de
 REVOKE CREATE ON SCHEMA public FROM "pm_installation_definer";
 --> statement-breakpoint
 GRANT USAGE ON SCHEMA public TO "pm_installation_definer";
+--> statement-breakpoint
+-- A database that already holds two tenants is refused here, in words an operator can act on.
+-- The migrator runs the pending migrations in one transaction, so nothing above is kept.
+DO $$
+BEGIN
+  IF public.installation_tenant_state() = 'many' THEN
+    RAISE EXCEPTION 'this database holds more than one tenant, and an installation serves exactly one. Nothing was changed. Keep one tenant per database, then migrate again; a local or demo database can be recreated.'
+      USING ERRCODE = 'restrict_violation', CONSTRAINT = 'installation_single_tenant';
+  END IF;
+END
+$$;

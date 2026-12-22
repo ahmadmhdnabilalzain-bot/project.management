@@ -68,9 +68,13 @@ export async function startWorkerProcess(
     ['database', () => database.onApplicationShutdown()],
   ] as const;
 
-  const installationCheck = isSingleTenantProfile(config.deploymentProfile)
-    ? () => database.assertSingleTenantInstallation()
+  const installation = isSingleTenantProfile(config.deploymentProfile)
+    ? database.installation
     : null;
+  const installationCheck = installation?.check ?? null;
+  const installationDetails = installation && {
+    installation: () => (installation.status() === 'down' ? 'down' : 'up'),
+  };
 
   try {
     await database.assertRestrictedRuntimeRole();
@@ -86,6 +90,7 @@ export async function startWorkerProcess(
     port: config.healthPort,
     timeoutMs: config.readinessTimeoutMs,
     isAlive: companion.isAlive,
+    ...(installationDetails && { details: installationDetails }),
     checks: {
       ...companion.checks,
       database: () => database.assertRestrictedRuntimeRole(),

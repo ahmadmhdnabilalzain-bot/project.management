@@ -50,7 +50,7 @@ export const DEFINER_REGISTRY: readonly DefinerEntry[] = [
     // pm_migrator is a member of the owner, so that later migrations can change the function.
     callers: ['pm_migrator'],
     reason:
-      'L-059: trigger on tenants that refuses a second one; counts every tenant and locks the setting row.',
+      'L-059: trigger on tenants that refuses a second one. It counts every tenant through the policy installation_count (USING true, this role only, column id only) and locks the setting row.',
   },
   {
     signature: 'public.installation_tenant_state()',

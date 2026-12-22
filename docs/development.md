@@ -90,8 +90,8 @@ Tables are classified by the area that owns them, in `<area>.table-classes.ts`, 
 Every client has its own installation (ledger L-059), so a database holds one row in `tenants`.
 
 - **The database enforces it.** A trigger on `tenants` refuses a second row (constraint `installation_single_tenant`). The one-row table `installation` says whether this database takes more. It is `false` unless somebody with the schema owner's rights sets it, and no runtime login can read or change it.
-- **Processes check it.** Outside the `local` and `demo` profiles, the API, the relay and the worker ask at startup and every 30 seconds. On a bad answer they refuse to start, or stop with exit code 1. They learn only `none`, `one` or `many`.
-- **More than one tenant, for local work or a demo only:** run `update installation set multiple_tenants_allowed = true` as `pm_migrator`. The integration tests do this when they set up their database.
+- **Processes check it.** Outside the `local` and `demo` profiles, the API, the relay and the worker ask at startup and every 5 minutes. On a bad answer they refuse to start, or stop with exit code 1. They learn only `none`, `one` or `many`.
+- **More than one tenant, for local work or a demo only:** run `update installation set multiple_tenants_allowed = true` as `pm_migrator`. A demo deployment gets this from `migrate.mjs`, and the integration tests from `applyAllMigrations`.
 - **An existing local database** needs the new role before the migration runs: run `create role pm_installation_definer nologin; grant pm_installation_definer to pm_migrator;` as the Postgres superuser, or recreate the database volume.
 
 | Log code | Meaning | What to do |
@@ -100,7 +100,9 @@ Every client has its own installation (ledger L-059), so a database holds one ro
 | `INSTALLATION_ACCEPTS_MANY_TENANTS` | The database is set to take a second tenant | As the schema owner: `update installation set multiple_tenants_allowed = false` |
 | `INSTALLATION_UNVERIFIED` | The check could not run; the message carries the SQLSTATE | Check that the database is reachable and fully migrated |
 
-While a process serves, `INSTALLATION_UNVERIFIED` is logged and the check runs again; only the first two stop it.
+While a process serves, `INSTALLATION_UNVERIFIED` is logged, the readiness body shows `installation: down` (the status stays `ready`), and the check runs again; only the first two stop it.
+
+The migration that adds the guard refuses a database that already holds two tenants, and changes nothing.
 
 ### Project structure
 

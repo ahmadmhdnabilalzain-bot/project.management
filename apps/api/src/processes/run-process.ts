@@ -19,7 +19,16 @@ import { startWorkerProcess } from './worker-process.js';
 
 const WITH_RELAY_FLAG = '--with-relay';
 
-function run(service: 'relay' | 'worker', start: () => Promise<[ProcessConfig, RunningProcess]>) {
+export interface RunOptions {
+  /** Tests only shorten it; the entry points leave the default. */
+  readonly installationCheckIntervalMs?: number;
+}
+
+function run(
+  service: 'relay' | 'worker',
+  start: () => Promise<[ProcessConfig, RunningProcess]>,
+  { installationCheckIntervalMs }: RunOptions,
+) {
   // Usable before the configuration is read, so that even a refused start logs one JSON line.
   const boot = createProcessLogger({ logLevel: 'info', version: 'unknown' }, service);
   failOnUnhandledRejection(boot);
@@ -34,6 +43,9 @@ function run(service: 'relay' | 'worker', start: () => Promise<[ProcessConfig, R
         watchInstallation({
           check: running.installationCheck,
           logger,
+          ...(installationCheckIntervalMs === undefined
+            ? {}
+            : { intervalMs: installationCheckIntervalMs }),
           onRefused: () => {
             stopAsFailed('INSTALLATION_REFUSED');
           },
@@ -60,17 +72,22 @@ const withTelemetryFlush = (running: RunningProcess): RunningProcess => ({
   },
 });
 
-export function runRelay(consumers: readonly ConsumerDefinition[]): void {
-  run('relay', async () => {
+export function runRelay(consumers: readonly ConsumerDefinition[], options: RunOptions = {}): void {
+  const start = async (): Promise<[ProcessConfig, RunningProcess]> => {
     const config = loadRelayConfigFromProcess();
     assertTelemetryRegistered(config);
     return [config, withTelemetryFlush(await startRelayProcess(config, consumers))];
-  });
+  };
+  run('relay', start, options);
 }
 
 /** `--with-relay` (demo only) runs the relay loop in the same process (ADR-0013 D11). */
-export function runWorker(consumers: readonly ConsumerDefinition[], args: readonly string[]): void {
-  run('worker', async () => {
+export function runWorker(
+  consumers: readonly ConsumerDefinition[],
+  args: readonly string[],
+  options: RunOptions = {},
+): void {
+  const start = async (): Promise<[ProcessConfig, RunningProcess]> => {
     const config = loadWorkerConfigFromProcess({ withRelay: args.includes(WITH_RELAY_FLAG) });
     assertTelemetryRegistered(config);
     if (config.relay === null) {
@@ -94,5 +111,6 @@ export function runWorker(consumers: readonly ConsumerDefinition[], args: readon
         },
       }),
     ];
-  });
+  };
+  run('worker', start, options);
 }

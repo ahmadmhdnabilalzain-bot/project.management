@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { assertSingleTenantInstallation } from '../src/platform/installation/index.js';
 import { allowMultipleTenants } from './support/apply-migrations.js';
 import { type PostgresFixture, startPostgres } from './support/infrastructure.js';
-import { installationDriver, REFUSED } from './support/installation.js';
+import { installationDriver, installationMigration, REFUSED } from './support/installation.js';
 import { settlesWithin } from './support/races.js';
 
 /** One installation, one tenant (L-059): the database refuses a second tenant by itself. */
@@ -106,6 +106,109 @@ describe('the database', () => {
       second.release();
     }
     expect(await tenantCount()).toBe(1);
+  });
+});
+
+describe('the database, by any other way in', () => {
+  const copyTwo = `copy tenants (name) from program 'printf "A\\nB\\n"'`;
+  const rekey = 'update tenants set id = gen_random_uuid()';
+
+  it('refuses two tenants copied into an empty table', async () => {
+    await expect(postgres.adminPool.query(copyTwo)).rejects.toMatchObject({ constraint: REFUSED });
+    expect(await tenantCount()).toBe(0);
+  });
+
+  it('lets the only tenant change its key', async () => {
+    await addTenant('A');
+
+    await expect(postgres.adminPool.query(rekey)).resolves.toMatchObject({ rowCount: 1 });
+  });
+
+  it('refuses a key change while the database holds two tenants', async () => {
+    await addTwoTenants();
+
+    await expect(postgres.adminPool.query(rekey)).rejects.toMatchObject({ constraint: REFUSED });
+  });
+
+  it('counts for an inserter that row-level security lets see no tenant', async () => {
+    await addTenant('A');
+
+    await rolledBack(async (client) => {
+      await client.query('create role probe_inserter nologin');
+      await client.query('grant insert on tenants to probe_inserter');
+      await client.query(
+        'create policy probe_insert on tenants for insert to probe_inserter with check (true)',
+      );
+      await client.query('set local role probe_inserter');
+
+      await expect(addTenant('B', client)).rejects.toMatchObject({ constraint: REFUSED });
+    });
+  });
+
+  it('refuses the schema owner too', async () => {
+    await addTenant('A');
+
+    await rolledBack(async (client) => {
+      await client.query(
+        'create policy probe_insert on tenants for insert to pm_migrator with check (true)',
+      );
+      await client.query('set local role pm_migrator');
+
+      await expect(addTenant('B', client)).rejects.toMatchObject({ constraint: REFUSED });
+    });
+  });
+});
+
+describe('who can opt a database in', () => {
+  it.each(['pm_app', 'pm_relay', 'pm_timer', 'pm_workflow_definer', 'pm_installation_definer'])(
+    'not %s',
+    async (role) => {
+      await rolledBack(async (client) => {
+        await client.query(`set local role ${role}`);
+
+        await expect(
+          client.query('update installation set multiple_tenants_allowed = true'),
+        ).rejects.toMatchObject({ code: '42501' });
+      });
+    },
+  );
+
+  it('the definer role reads the tenant key and no name', async () => {
+    await rolledBack(async (client) => {
+      await client.query('set local role pm_installation_definer');
+      await client.query('select id from tenants');
+
+      await expect(client.query('select name from tenants')).rejects.toMatchObject({
+        code: '42501',
+      });
+    });
+  });
+});
+
+describe('migrating a database that already holds two tenants', () => {
+  const UNDO = [
+    'drop trigger tenants_single_installation on tenants',
+    'drop function installation_refuse_second_tenant(), installation_tenant_state(), installation_allows_many_tenants()',
+    'drop policy installation_count on tenants',
+    'revoke select (id) on tenants from pm_installation_definer',
+    'drop table installation',
+  ];
+
+  it('stops with a message the operator can act on', async () => {
+    await rolledBack(async (client) => {
+      for (const statement of UNDO) await client.query(statement);
+      await client.query("insert into tenants (name) values ('A'), ('B')");
+      await client.query('set local role pm_migrator');
+
+      const migrating = (async () => {
+        for (const statement of installationMigration()) await client.query(statement);
+      })();
+
+      await expect(migrating).rejects.toMatchObject({
+        constraint: REFUSED,
+        message: expect.stringContaining('Keep one tenant per database') as unknown,
+      });
+    });
   });
 });
 

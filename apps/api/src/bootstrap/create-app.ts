@@ -31,7 +31,7 @@ async function checkInstallation(app: NestFastifyApplication, config: AppConfig)
     return;
   }
   try {
-    await app.get(Database).assertSingleTenantInstallation();
+    await app.get(Database).installation.check();
   } catch (error) {
     await app.close();
     throw error;

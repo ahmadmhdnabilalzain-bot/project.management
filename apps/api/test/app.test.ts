@@ -11,6 +11,7 @@ import {
 import { loadConfig } from '../src/config/index.js';
 import { getRequestContext } from '../src/platform/context/request-context.js';
 import { Database } from '../src/platform/database/database.js';
+import { InstallationMonitor } from '../src/platform/installation/index.js';
 
 const baseEnvironment = {
   DATABASE_URL: 'postgres://pm_app:pw@localhost:5432/pm',
@@ -39,6 +40,7 @@ async function startApp(options: {
     TRUST_PROXY_HOPS: String(options.trustProxyHops ?? 0),
   });
   const databaseStub = {
+    installation: new InstallationMonitor(() => Promise.resolve()),
     ping: () =>
       options.databaseUp ? Promise.resolve() : Promise.reject(new Error('connection refused')),
   };

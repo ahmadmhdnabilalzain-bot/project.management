@@ -27,7 +27,7 @@ export function watchAppInstallation(
   const logger = app.get(Logger);
   const database = app.get(Database);
   const watch = watchInstallation({
-    check: () => database.assertSingleTenantInstallation(),
+    check: database.installation.check,
     logger,
     onRefused: () => {
       setTimeout(exit, CLOSE_TIMEOUT_MS, 1).unref();
