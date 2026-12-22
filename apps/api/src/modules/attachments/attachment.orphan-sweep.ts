@@ -78,6 +78,19 @@ export class OrphanSweepRefusedError extends Error {
   }
 }
 
+/** The store said more keys follow and named none, so there is no place to carry on from. */
+export class OrphanSweepListingError extends Error {
+  readonly code = 'ORPHAN_SWEEP_EMPTY_LISTING';
+
+  constructor() {
+    super(
+      'The orphan sweep stopped: the file store returned an empty listing and said it was ' +
+        'truncated. Going on would report the pass as complete or repeat the same request.',
+    );
+    this.name = 'OrphanSweepListingError';
+  }
+}
+
 export type SweepReport = Readonly<Record<SweepVerdict | 'examined', number>> & {
   /** Absent once the last key has been examined. */
   readonly nextCursor: string | undefined;
@@ -125,6 +138,9 @@ export async function sweepOrphanedUploads(
       return finish(dependencies, report, cursor);
     }
     const listing = await dependencies.storage.list({ prefix, startAfter, limit: room });
+    if (listing.truncated && listing.objects.length === 0) {
+      throw new OrphanSweepListingError();
+    }
     for (const object of listing.objects) {
       const verdict = await judge(sweep, object);
       report.examined += 1;
