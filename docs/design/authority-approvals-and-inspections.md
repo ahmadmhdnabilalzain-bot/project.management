@@ -21,7 +21,7 @@ This is a technical design, not a spec. It decides how the owner's approvals-and
 | AA-5 | A requirement has a **stored decision** (`open`, `not_applicable`, `waived`, `withdrawn`, plus an acceptance flag) and a **computed state** (`missing`, `met`, `expired`, `open_actions`, and so on) derived from its evidence (a document, a permit, an inspection or a soil record). The state is never stored on the requirement. A sibling table `stage_gate_status` holds the last computed gate result so that a change is detected and published once | R9: derived rows live in a sibling table. No second source of truth |
 | AA-6 | A requirement can be **waived** only through an ADR-0014 instance (`02.authority_waiver`), with a reason and a developer-side approver. A waiver is shown, never hidden. The gate counts it as met, and the owner's dashboard lists it | L-040: tracked "until it is uploaded or waived with a reason" |
 | AA-7 | An **authority inspection visit** is its own record (`authority_inspections`), not an external-record row of quality. It carries the request, the scheduled date, the visit host, attendees, the result, the uploaded report, comments turned into actions (the R-51 pattern), a re-inspection chain and penalty child records. Class **WSH**: every project member sees it, owner included (L-045). Section 13.2 lists what PR #82 removes from the quality design | One entity, one owner, one visibility rule |
-| AA-8 | **Money.** A late-request, inspection or repeat-inspection fee lives in `authority_charges`, class **PRV**, owned by the paying organisation and read only with `noc:view_fee`. A **fine** is an authority's decision and not contract money: the client side and the main contractor also read its amount, and the consultant does not (L-061, RULINGS §14, section 2.6.4). The WSH penalty row says that a penalty exists, its cause, the party responsible and what it did, and holds no amount | Same pattern as `permit_fees` in design 02 |
+| AA-8 | **Money.** A late-request, inspection or repeat-inspection fee lives in `authority_charges`, class **PRV**, owned by the paying organisation and read only with `noc:view_fee`. A **fine** is an authority's decision and not contract money: its amount lives in `authority_penalty_amounts`, class **GRT**, granted to the client side, the main contractor and a penalised organisation that has a login. The consultant has no grant (L-061, RULINGS §14, section 2.6.4). The WSH penalty row says that a penalty exists, its cause, the party responsible and what it did, and holds no amount | Fees follow `permit_fees` in design 02 |
 | AA-9 | A **casting window** (a structural no-objection that is valid for a stated period) is data: a row created when the result is recorded, with its end computed from the `authority.clock.casting_window` rule and the rule-pack pin stored. An expired window is **never** a reason to refuse recording a pour that has happened. It sets a flag, notifies and raises a constraint. A per-project setting can make a *new pour request* refuse (`CASTING_WINDOW_NOT_OPEN`), default off | A system must record facts. A refusal after the concrete is in the formwork falsifies the record |
 | AA-10 | **Statutory clocks** are rule-pack entries (`authority.clock.*`) and runtime rows (`statutory_clocks`). All date arithmetic goes through P-12 (`Calendar`, `Rules`). A lapsed clock alerts and flags. It never cancels a permit: only the authority does | The platform tracks authority processes; it does not define the law (spec 02 §7) |
 | AA-11 | The **handover gate** is a port, `HandoverGate`, provided by this module. The taking-over request use case (spec 04 R-45, R4 release) calls it next to its own hold-point and snag checks. Section 5.2 is the contract and section 13.2 the exact change in PR #82 | The leader asked for a port that quality calls, so that quality does not read approvals tables |
@@ -98,8 +98,9 @@ Classes are those of ADR-0005 Amendments 2 and 4. Every table is in the registry
 | `statutory_clocks`, `statutory_clock_alerts_sent` | WSH | Time only |
 | `site_certified_items`, `site_item_certificates`, `periodic_inspection_reports` | WSH | |
 | `authority_charges` | PRV | `owner_org_id` is the paying organisation. Restrictive party policy on `app.party_org_id`. Every unique index starts with `tenant_id` and `owner_org_id` (Amendment 2 section 7). Read needs `noc:view_fee` |
+| `authority_penalty_amounts` | GRT | The fine amount only. Grant rows for the client side, the main contractor and a penalised organisation with a login. A record-only party has no grant and no user |
 
-Derived rows are siblings, never extra columns on a different class (R9): `stage_gate_status` derives from the requirement rows, `casting_window_alerts_sent` and `statutory_clock_alerts_sent` derive from their parents, and the money of a penalty is not a column of `authority_penalties` but a PRV row in `authority_charges`. **No WSH table in this module has a `*_minor` or `currency` column.** The money-column fitness rule of Amendment 4 section 4b covers this module, except `authority_charges`, which is PRV and, like `permit_fees` in design 02, needs an allow-list entry with its reason.
+Derived rows are siblings, never extra columns on a different class (R9): `stage_gate_status` derives from the requirement rows, `casting_window_alerts_sent` and `statutory_clock_alerts_sent` derive from their parents, and the money of a fine is not a column of `authority_penalties` but a GRT row in `authority_penalty_amounts`. **No WSH table in this module has a `*_minor` or `currency` column.** The money-column fitness rule of Amendment 4 section 4b covers this module, except `authority_charges` (PRV) and `authority_penalty_amounts` (GRT), which, like `permit_fees` in design 02, each need an allow-list entry with a reason.
 
 ### 2.3 Rule-pack data (ADR-0006)
 
@@ -331,7 +332,7 @@ An authority (municipality, civil defence, the health and safety authority, a ut
 | `requested_at`, `requested_by_user_id` | | Null for an unannounced visit |
 | `scheduled_start`, `scheduled_end` | timestamptz NULL | The exact date and time, when the authority gave one. For an unannounced visit, the time it began |
 | `window_start`, `window_end` | date NULL | The period, when the authority gave only one (L-061). `CHECK`: both or neither, `window_end >= window_start`. A visit with status `scheduled` needs an exact time or a window |
-| `host_org_id`, `host_user_id` | uuid NOT NULL | The organisation and user hosting the visit on our side. `host_org_id` equals `owner_org_id`. Any contractor-side party (the main contractor, or a subcontractor for its package) can visit host |
+| `host_org_id`, `host_user_id` | uuid NOT NULL | The organisation and user hosting the visit on our side. `host_org_id` equals `owner_org_id`. The main contractor hosts, also for a subcontractor's package, and names the subcontractor (L-061) |
 | `status` | text NOT NULL | `requested`, `scheduled`, `held`, `result_recorded`, `cancelled` (section 3.2) |
 | `result` | text NULL | `passed`, `passed_with_comments`, `failed`, `violation_recorded`, `not_held`. Set with `status = result_recorded`. `CHECK ((result IS NULL) = (status <> 'result_recorded'))` |
 | `result_recorded_at`, `result_recorded_by` | | |
@@ -388,11 +389,13 @@ The consultant and the developer see every visit and can **comment** on it (bind
 
 Comments are append-only. **Reading** them is open to every project member under `authority_inspection:view` (A1). **Posting** needs `authority_inspection:comment`, which is **not** in the baseline: it is held by consultant-class roles, developer-class roles and the visit host's project roles. The **visit host may turn a consultant's or a developer's comment into a comment action** (section 2.6.3) with `POST .../comments/{commentId}:convert-to-action`, which sets an owner and a due date and stores `converted_action_id`. A contractor-class user who is not the visit host gets `403 FORBIDDEN` on `POST .../comments`.
 
-#### 2.6.4 `authority_penalties` (class WSH) and `authority_charges` (class PRV)
+#### 2.6.4 `authority_penalties` (class WSH), `authority_penalty_amounts` (class GRT) and `authority_charges` (class PRV)
 
 A penalty is the authority's act after a visit: a violation notice, a fine, a suspension, a stop-work order, a blocked permit or a registry action (Local Order 3 of 1999 Art. 26 and 28, Law 7 of 2025; research section 6.1). The **fact** is site status and every project member sees it, with its cause, the authority and the party responsible. The **amount** lives apart (AA-8).
 
-**Who reads a fine amount (L-061).** The client side, the main contractor and the penalised organisation. The consultant does not. The database enforces this, not the screen. Fees of every other kind stay with the paying organisation alone.
+**Who reads a fine amount (L-061).** The client side, the main contractor and a penalised organisation with a login, by grant. The consultant does not. The database enforces this, not the screen. The main contractor records the amount, also for a record-only subcontractor. Fees of every other kind stay with the paying organisation alone.
+
+`authority_penalty_amounts` (GRT): `penalty_id` (composite foreign key, one row per penalty), `amount_minor bigint CHECK (amount_minor > 0)`, `currency char(3)`, `receipt_no` text NULL, `paid_on` date NULL. The amount is entered by a person from the notice or receipt and is never computed.
 
 `authority_penalties` (WSH):
 
@@ -411,7 +414,7 @@ A penalty is the authority's act after a visit: a violation notice, a fine, a su
 | `notice_document_version_id` | uuid NOT NULL | The notice. Attachment role `authority_notice` |
 | `amount_recorded` | boolean NOT NULL DEFAULT false | True when a PRV charge exists. A flag, like `has_cost` in the blocker design. It lets the consultant's screen say that an amount is recorded without revealing it |
 
-`authority_charges` (PRV): `owner_org_id` (the payer), `charge_kind` (`penalty`, `inspection_fee`, `reinspection_fee`, `late_request_fee`), `inspection_id`, `penalty_id` NULL (both composite foreign keys), `amount_minor bigint CHECK (amount_minor > 0)`, `currency char(3)`, `receipt_no` text NULL, `paid_on` date NULL, `reimbursable` boolean NOT NULL DEFAULT false. `UNIQUE (tenant_id, owner_org_id, receipt_no) WHERE receipt_no IS NOT NULL`. Read and write need `noc:view_fee` plus `noc:edit` for the writer (question T-6 asks for a dedicated permission). The DDA late-request fee and the DDA third-request fee on the same member (AED 2,000, DDA structural inspection page) are charges of kind `late_request_fee` and `reinspection_fee`. The amount is entered by a person from the receipt and is never computed.
+`authority_charges` (PRV): `owner_org_id` (the payer), `charge_kind` (`inspection_fee`, `reinspection_fee`, `late_request_fee`), `inspection_id` (composite foreign key), `amount_minor bigint CHECK (amount_minor > 0)`, `currency char(3)`, `receipt_no` text NULL, `paid_on` date NULL, `reimbursable` boolean NOT NULL DEFAULT false. `UNIQUE (tenant_id, owner_org_id, receipt_no) WHERE receipt_no IS NOT NULL`. Read and write need `noc:view_fee` plus `noc:edit` for the writer (question T-6 asks for a dedicated permission). The DDA late-request fee and the DDA third-request fee on the same member (AED 2,000, DDA structural inspection page) are charges of kind `late_request_fee` and `reinspection_fee`. The amount is entered by a person from the receipt and is never computed.
 
 **Where money can go next.** A penalty that the main contractor passes to a subcontractor is a back-charge in spec 05 (R2). That is a CON row on the subcontract that holds its own amount and a plain `penalty_id` that points at this WSH row. The WSH row never learns that it was back-charged beyond the event the back-charge module publishes. The fitness test (R7) therefore never meets a CON id here.
 
@@ -663,7 +666,7 @@ stateDiagram-v2
 
 | Transition | Who | Permission | ABAC and rule |
 | --- | --- | --- | --- |
-| Create (Requested) | A contractor-side visit host: the main contractor, or a subcontractor for its package | `authority_inspection:create` **(request)**, interim `wir:create` | A1, A2. The inspection type must exist in the project's jurisdiction or be `other`. `requirement_id` is optional |
+| Create (Requested) | The main contractor, naming the subcontractor for its package | `authority_inspection:create` **(request)**, interim `wir:create` | A1, A2. The inspection type must exist in the project's jurisdiction or be `other`. `requirement_id` is optional |
 | Create (Held, unannounced) | Same | Same | `initiator = unannounced`. `scheduled_start` is the time the visit began |
 | Schedule | Visit host | `authority_inspection:edit` **(request)**, interim `wir:edit` | Visit host only until a result is recorded. `scheduled_start` required |
 | Cancel | Visit host | Same | Not after `held`. Reason required |
@@ -675,7 +678,8 @@ stateDiagram-v2
 | Close an action | Visit host | `authority_inspection:close_action` **(request)** | A different user from the one who marked it done (`403 FORBIDDEN`, spec 01 R-54) |
 | Request a re-inspection | Visit host | `authority_inspection:create` | Only when the original result is `failed`, `passed_with_comments` or `violation_recorded` (`422 REINSPECTION_NOT_ALLOWED`). Creates a new row with `original_inspection_id`, `chain_root_id` and `attempt_no + 1` |
 | Record a penalty | Visit host | `authority_inspection:record_result` | Needs a result recorded. The notice file is required |
-| Record a charge (the amount) | The penalised or paying organisation | `noc:view_fee` and `noc:edit` | PRV. Section 2.6.4 |
+| Record a fine amount | The main contractor, or a penalised organisation with a login | `authority_inspection:record_result` and a grant | GRT. Section 2.6.4 |
+| Record a fee | The paying organisation | `noc:view_fee` and `noc:edit` | PRV. Section 2.6.4 |
 | View | Every project member | `authority_inspection:view` **(request, baseline)**, interim `wir:view` | A1 only. No other narrowing (L-045). A caller outside the project gets `404` |
 
 **Result effects.**
@@ -705,7 +709,7 @@ A `failed` or `violation_recorded` chain stays `failed` until a later visit in t
 
 | Command | Who | Permission | Rule |
 | --- | --- | --- | --- |
-| Register an item | The owning contractor or subcontractor | `site_certified_item:create` **(request)** | A1, A2 |
+| Register an item | The main contractor, naming the owning organisation | `site_certified_item:create` **(request)** | A1, A2 |
 | Add a certificate | Same | `site_certified_item:edit` **(request)** | `422 CERTIFICATE_INTERVAL_EXCEEDED`. Registers the watch |
 | Record an alteration | Same | Same | Voids the current certificate and unregisters its watch |
 | File a periodic report | The consultant's resident engineer | `periodic_report:create` **(request)** | A1, A2. `422 PERIODIC_REPORT_PERIOD_OVERLAP`. Starts the next clock |
@@ -869,7 +873,8 @@ All routes sit under `/v1/projects/{projectId}` (R5). JSON is camelCase (R1). A 
 | `POST /authority-inspections/{inspectionId}/actions`, `PATCH /authority-inspection-actions/{actionId}` | `authority_inspection:record_result`, `authority_inspection:action_done` | |
 | `POST /authority-inspection-actions/{actionId}:mark-done`, `:close` | `authority_inspection:action_done`, `authority_inspection:close_action` | `403 FORBIDDEN` when the closer is the one who marked it done |
 | `POST /authority-inspections/{inspectionId}/penalties`, `GET .../penalties` | `authority_inspection:record_result`, `authority_inspection:view` | Never returns an amount |
-| `PUT /authority-penalties/{penaltyId}/charge`, `GET /authority-penalties/{penaltyId}/charge` | `noc:view_fee` + `noc:edit` | PRV. A caller who is not the payer gets `404` |
+| `PUT /authority-penalties/{penaltyId}/amount`, `GET /authority-penalties/{penaltyId}/amount` | `authority_inspection:record_result` to write, `authority_inspection:view` to read, plus a grant | GRT. A caller without a grant, the consultant included, gets `404` |
+| `PUT`, `GET /authority-inspections/{inspectionId}/charges` | `noc:view_fee` + `noc:edit` | PRV fees. A caller who is not the payer gets `404` |
 | `GET /casting-windows`, `POST /casting-windows/{windowId}:record-cast` | `authority_inspection:view`, `authority_inspection:edit` | `castOn` after `validUntil` is recorded with `castAfterWindow: true` and is not refused |
 | `POST /soil-investigations`, `GET`, `GET /{soilInvestigationId}`, `PATCH` | `soil_investigation:*` | `If-Match` on `PATCH` |
 | `POST /soil-investigations/{soilInvestigationId}:record-witness`, `:issue-report`, `:supersede`, `POST .../links` | `soil_investigation:witness`, `soil_investigation:edit` | The three 422 codes of section 2.7 |
@@ -952,7 +957,7 @@ Registered through `registerNotificationType` (ADR-0015) and never sent directly
 
 ### 9.4 Search (ADR-0016)
 
-Indexed: `ref`, the authority reference, `reference_no`, `title`, `inspection_type`, `authority_key`, the comment text of actions. Never indexed: a charge (PRV) and the free text of a penalty. The candidate function reads WSH rows only, so the CON exclusion of the ADR-0016 ruling holds with no special case.
+Indexed: `ref`, the authority reference, `reference_no`, `title`, `inspection_type`, `authority_key`, the comment text of actions. Never indexed: a fine amount (GRT), a charge (PRV) and the free text of a penalty. The candidate function reads WSH rows only, so the CON exclusion of the ADR-0016 ruling holds with no special case.
 
 ### 9.5 Security notes
 
@@ -1017,9 +1022,9 @@ Each criterion is a test in the slice that ships it (section 12). IDs are `AC-AA
 
 ### 10.5 Penalties and money
 
-- **AC-AA-27** Given a violation notice with a recorded fine, when the project's client reads the penalty, then it sees the kind, date, cause, authority, party responsible and amount. When the consultant reads it, then it sees the same without the amount, and `GET .../charge` is `404`. A fee that is not a fine stays readable by its payer only.
+- **AC-AA-27** Given a violation notice with a recorded fine, when the project's client reads the penalty, then it sees the kind, date, cause, authority, party responsible and amount. When the consultant reads it, then it sees the same without the amount, and `GET .../amount` is `404`. A fee that is not a fine stays readable by its payer only.
 - **AC-AA-28** Given the penalty event, the notification, the search index and the audit event, then none contains an amount.
-- **AC-AA-29** Given a migration that adds a `*_minor` or `currency` column to a WSH table of this module, then the fitness test fails the build. `authority_charges` is PRV and is on the money allow-list with its reason.
+- **AC-AA-29** Given a migration that adds a `*_minor` or `currency` column to a WSH table of this module, then the fitness test fails the build. `authority_charges` (PRV) and `authority_penalty_amounts` (GRT) are on the money allow-list with their reasons.
 
 ### 10.6 Soil, certificates and the circulars
 
@@ -1070,7 +1075,7 @@ The demo profile (`DEPLOYMENT_PROFILE=demo`, ADR-0012) loads synthetic data only
 | Before construction | Adjacent-building survey | main contractor | met | day -376 |
 | Before construction | Night work permit | main contractor | met | document with expiry day +5 (shows the expiry alert) |
 | Construction | Tower crane certificate | main contractor | met | `SCI-1`, issued day -60, valid to day +120, watch registered |
-| Completion | Civil defence installation inspection | fire-fighting subcontractor, proxy main contractor | `failed` | `AIN-2` below |
+| Completion | Civil defence installation inspection | main contractor, for the fire-fighting subcontractor | `failed` | `AIN-2` below |
 | Completion | Structural completion approval | main contractor | missing | |
 | Completion | Consultant compliance certificate | lead consultant | missing | |
 | Handover | Building completion certificate | main contractor | missing | |
@@ -1084,7 +1089,7 @@ The demo profile (`DEPLOYMENT_PROFILE=demo`, ADR-0012) loads synthetic data only
 | Ref | Authority (generic) | Type and place | Timeline | Result | Detail |
 | --- | --- | --- | --- | --- | --- |
 | `AIN-1` | Building control authority | Structural inspection before a pour, level 8 slab | Requested day -4 by the main contractor, scheduled and held day -2 | `passed` day -2, report uploaded | An open casting window to day +5 (7 calendar days), alert 48 hours before. Contractor and consultant engineers listed as attendees |
-| `AIN-2` | Civil defence authority | Fire-fighting systems installation inspection, levels 1 to 5 | Requested day -6, held day -4, visit host is the fire-fighting subcontractor | `failed` day -4, report uploaded, three comments | Action 1 (fire subcontractor) done day -2, waiting for the visit host to close. Action 2 (fire subcontractor) open, due day +3. Action 3 (main contractor) open and overdue since day -1, escalated. A violation notice `APN-1` issued to the subcontractor, amount recorded (invented) in `authority_charges`. A re-inspection is **not** seeded: the demo script creates it live |
+| `AIN-2` | Civil defence authority | Fire-fighting systems installation inspection, levels 1 to 5 | Requested day -6, held day -4, visit host is the main contractor, for the fire-fighting subcontractor | `failed` day -4, report uploaded, three comments | Action 1 (assigned to the main contractor, for the fire subcontractor) done day -2, waiting for a second user to close it. Action 2 (same) open, due day +3. Action 3 (main contractor) open and overdue since day -1, escalated. A violation notice `APN-1` issued to the subcontractor, amount recorded (invented) in `authority_penalty_amounts`. A re-inspection is **not** seeded: the demo script creates it live |
 
 **What a visitor sees.** The developer's persona sees both inspections, their reports and comments, the gate board (`permit_application` and `site_start` open, `completion_request` blocked by the failed inspection and two missing items, `handover` blocked by five items), the waived roads approval, and `APN-1` with its cause, party responsible and amount. The developer's and the main contractor's personas also see the amount of a fine (L-061). The consultant's persona sees the penalty without the amount. The main contractor's PRO sees the requirement board with the unassigned banner cleared and uploads the missing completion items. Dates are offsets, every name is fictional, emails are on `example.com`, and there are no real authority names, form numbers or reference formats.
 
@@ -1099,7 +1104,7 @@ A slice is a vertical increment with its own migration (forward-only, expand the
 | AA-3 Gates and ports | The domain state function, `stage_gate_status`, `StageGate`, `HandoverGate`, the waiver template, revision requests, `ApprovalRevision` | same | A truth table over every state and every input of the state function (at least 60 rows). Mutation checks: drop `expired`, treat `waived` as not met, read the stored row instead of recomputing. AC-AA-9 to 11, 14, 35 to 37 |
 | AA-4 Inspections and actions | `authority_inspections`, attendees, actions, the engine template, chain rules | `authority_inspections` | Policy: a consultant cannot create, every member reads, an outsider `404`. State machine: every transition and every refusal. AC-AA-15 to 20 |
 | AA-5 Casting windows and clocks | `casting_windows`, `statutory_clocks`, the jobs, `AuthorityClearance`, the P-04 provider | `authority_clocks` | Date arithmetic at the UAE midnight and a DST-free zone, double run of the job, no entry means no window. AC-AA-21 to 26 |
-| AA-6 Penalties and charges | `authority_penalties`, `authority_charges` (PRV), the events without amounts | `authority_penalties` | RLS tests as a non-payer and a payer, the money fitness test, an assertion that no event, notification, index entry or audit event contains an amount. AC-AA-27 to 29 |
+| AA-6 Penalties and charges | `authority_penalties`, `authority_penalty_amounts` (GRT), `authority_charges` (PRV), the events without amounts | `authority_penalties` | RLS tests as a non-payer and a payer, and as the client, the main contractor and the consultant for a fine amount, the money fitness test, an assertion that no event, notification, index entry or audit event contains an amount. AC-AA-27 to 29 |
 | AA-7 Soil | `soil_investigations`, links, the three checks | `authority_soil` | AC-AA-30, 31 |
 | AA-8 Certified items, periodic reports, site file | The two registers, the watchtower port (a fake until the staff-documents design lands), `periodic_inspection_reports`, the checklist and its export job | `authority_site_records` | AC-AA-32 to 34 |
 | AA-9 Seed and web | The seed file, the register board, the inspection calendar and the readiness screens | none | End-to-end in the demo profile: the visitor script of section 11 |

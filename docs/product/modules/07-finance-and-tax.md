@@ -227,7 +227,7 @@ stateDiagram-v2
 
 `Draft` is reachable only before `Issued` (from the IPC event, from `TaxReview`, or as the start of a replacement invoice). An invoice that has a number never returns to `Draft`.
 
-**Triggers and events.** A draft starts from `ipc.certified` (E-42), which carries the amounts in minor units with `currency`, the VAT-relevant components, the due basis and the rule-pack version, so the payload question raised in an earlier draft of this spec is closed. Drafts for retention release start from `toc.accepted` (E-38, first-half release at taking-over) and `dlc.certified` (E-39, final retention) in R4, and `closeout.readiness_changed` (E-40) feeds the final-account readiness flag. The retention percentages and release points come from the contract terms (`contract.terms_published`, E-41). Spec 07 publishes `tax_invoice.status_changed` (E-64) when an invoice becomes Issued, Delivered, Rejected, Paid or Credited.
+**Triggers and events.** A draft starts from `ipc.certified` (E-42), which carries ids, the stage, the due basis and the rule-pack version and no amount (L-062). Finance reads the figures from the contractor's private row under the contractor's own access. Drafts for retention release start from `toc.accepted` (E-38, first-half release at taking-over) and `dlc.certified` (E-39, final retention) in R4, and `closeout.readiness_changed` (E-40) feeds the final-account readiness flag. The retention percentages and release points come from the contract terms (`contract.terms_published`, E-41) and the escrow retention key `escrow.retention_pct` is owned by spec 05 (07 reads it for retention accounting and does not define it). Spec 07 publishes `tax_invoice.status_changed` (E-64) when an invoice becomes Issued, Delivered, Rejected, Paid or Credited.
 
 | Transition | Role | SLA and notification | Audit writes |
 | --- | --- | --- | --- |
@@ -798,7 +798,7 @@ Finance has no R1 scope (the template heading says "R1 / next release", so this 
 2. Money type: integer minor units with a `Money` value object across API, DB and exports; confirm the decimal places for AED (2) and for foreign currencies with different minor units.
 3. Gap-free numbering per legal entity under concurrency: use a numbering table with row lock inside the issue transaction. Confirm the approach and its performance with RLS (ADR-0005).
 4. Immutable invoice storage: store the locked PDF and its hash through the documents module (ADR-0007), with legal hold interplay and the tax-record retention period (V-16, UNVERIFIED).
-5. ~~Event contract with spec 05~~ **Closed.** The `ipc.certified` payload is fixed in integration map E-42 (amounts as `*_minor` with `currency`, VAT-relevant components, due basis, due date, rule-pack version). Remaining question: event transport and retry semantics belong to the future ADR-0013 and are referenced only.
+5. ~~Event contract with spec 05~~ **Closed.** The `ipc.certified` payload is fixed in integration map E-42 (ids, stage, due basis, due date and rule-pack version, no amount). Remaining question: event transport and retry semantics belong to the future ADR-0013 and are referenced only.
 6. Whether finance sits in its own bounded module (`finance`) with `tax` and `treasury` sub-modules, and whether VAT and CT engines run as separate libraries for testability.
 7. Where the ASP adapter runs (outbound queue with retries and dead-letter, BullMQ per ADR-0004) and how payloads are archived.
 8. Masking in AI context (R-29): enforce in a single data-access layer used by both the API and the AI tool layer.

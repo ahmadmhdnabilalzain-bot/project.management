@@ -480,6 +480,8 @@ Constraints: `CHECK (origin <> 'automatic' OR (trigger IS NOT NULL AND recipient
 
 **The four triggers.** Each runs in the transaction of the hand-off. The module's engine hooks (section 4.4) and the publish transaction call one function, `Transmittals.issueAutomatic(tx, {trigger, from, recipientOrg, subject, step?})`. The function writes the transmittal, items and recipients, allocates the number from `NumberingService` (section 2.2), writes the audit entry and the outbox event, and returns the existing row when `auto_key` already exists (idempotent).
 
+**Same organisation.** When the sender and the recipient are the same organisation, for example the main contractor submitting for a record-only subcontractor (L-061), no transmittal is created and the hand-off record says so.
+
 | Trigger | Fires when | From | Recipient organisation | Items (exactly the versions sent) | Purpose |
 | --- | --- | --- | --- | --- | --- |
 | `submit` | A revision is submitted or resubmitted, in the submit transaction, after the engine has opened the first step and its grants are written | The submitting organisation | The organisation of the first open step. Parallel steps that open together in one transaction and share an organisation give one transmittal | Every file of the revision's file set: the stamped rendition of each primary file (carrying the submission stamp) and the supporting files (`datasheet`, `compliance_statement`, `test_report`, `sample_photo`) | `for_approval` |
