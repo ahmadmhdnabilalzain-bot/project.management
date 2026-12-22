@@ -4,7 +4,7 @@ import { boolean, check, pgTable } from 'drizzle-orm/pg-core';
 /**
  * The one setting row of this installation (L-059): a global table with exactly one row, which the
  * migration writes. No runtime role has a grant on it; the `installation_*` definer functions
- * read and lock it (see the P-ONE migration).
+ * read and lock it (see migration 0024).
  */
 export const installation = pgTable(
   'installation',

@@ -201,7 +201,10 @@ describe('a recheck that cannot run', () => {
         body: { status: 'ready', checks: { installation: status } },
       });
       try {
-        expect(await ready()).toMatchObject(shows('up'));
+        // The relay is unready until its first tick has gone through.
+        await vi.waitFor(async () => {
+          expect(await ready()).toMatchObject(shows('up'));
+        });
         await executeGrant('revoke');
         await expect(running.installationCheck?.()).rejects.toMatchObject({
           code: 'INSTALLATION_UNVERIFIED',
