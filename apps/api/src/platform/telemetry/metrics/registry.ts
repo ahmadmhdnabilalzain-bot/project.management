@@ -7,7 +7,9 @@
  * `label-sets.ts`. A drift test compares this table with the ADR.
  */
 
+import type { Attributes } from '@opentelemetry/api';
 import type { MetricAttributeKey, MetricAttributeValue } from './label-sets.js';
+import { withRouteClass } from './route-class.js';
 
 export * from './label-sets.js';
 
@@ -24,6 +26,10 @@ export interface MetricDefinition {
   readonly boundaries?: readonly number[];
   /** Only this meter may record it; the same name from a library is discarded. */
   readonly meter?: string;
+  /** Works out declared attributes from what a library records. */
+  readonly derive?: (attributes: Attributes) => Attributes;
+  /** Attributes a library adds by design: removed without counting them as dropped. */
+  readonly discards?: readonly string[];
 }
 
 const NO_ATTRIBUTES = [] as const;
@@ -48,6 +54,8 @@ export const METRIC_REGISTRY = {
     ],
     seriesLimit: 5_000,
     boundaries: HTTP_DURATION_BUCKETS,
+    derive: withRouteClass,
+    discards: ['url.scheme', 'network.protocol.version', 'error.type'],
   },
   'db.client.operation.duration': {
     kind: 'histogram',
@@ -75,6 +83,36 @@ export const METRIC_REGISTRY = {
     description: 'Requests waiting for a free connection',
     attributes: ['pm.db.pool.role'],
     meter: DB_POOL_METER,
+  },
+  'nodejs.eventloop.utilization': {
+    kind: 'gauge',
+    unit: '1',
+    description: 'Share of time the event loop is busy',
+    attributes: NO_ATTRIBUTES,
+  },
+  'nodejs.eventloop.delay.p50': {
+    kind: 'gauge',
+    unit: 's',
+    description: 'Median event loop delay',
+    attributes: NO_ATTRIBUTES,
+  },
+  'nodejs.eventloop.delay.p99': {
+    kind: 'gauge',
+    unit: 's',
+    description: '99th percentile event loop delay',
+    attributes: NO_ATTRIBUTES,
+  },
+  'nodejs.eventloop.delay.max': {
+    kind: 'gauge',
+    unit: 's',
+    description: 'Longest event loop delay',
+    attributes: NO_ATTRIBUTES,
+  },
+  'v8js.memory.heap.used': {
+    kind: 'gauge',
+    unit: 'By',
+    description: 'Heap memory in use, per V8 space',
+    attributes: ['v8js.heap.space.name'],
   },
   events_consumer_duration_seconds: {
     kind: 'histogram',

@@ -291,7 +291,8 @@ An instrument is created only through the typed factory with the attributes belo
 | `pm.db.errors` | `pm.db.error.class` | SQLSTATE classes in use, about 20 |
 | `pm.process.fatal` | none | 1 |
 | `pm.telemetry.attributes_dropped`, `pm.telemetry.export_failures`, `pm.telemetry.queue_full` | `pm.telemetry.signal` | 3 |
-| `nodejs.eventloop.*` (runtime instrumentation) | none | 1 each |
+| `nodejs.eventloop.utilization`, `nodejs.eventloop.delay.p50`, `nodejs.eventloop.delay.p99`, `nodejs.eventloop.delay.max` | none | 1 each |
+| `v8js.memory.heap.used` | `v8js.heap.space.name` | about 13 |
 
 #### SLOs for the R1 pilot
 

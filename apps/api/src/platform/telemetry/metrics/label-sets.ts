@@ -107,6 +107,8 @@ export const VALUE_PATTERNS = {
   /** Two-character SQLSTATE class. */
   'pm.db.error.class': /^[0-9A-Z]{2}$/,
   'db.collection.name': /^[a-z_][a-z0-9_]{0,62}$/,
+  /** V8's heap spaces; the set differs between Node versions. */
+  'v8js.heap.space.name': /^[a-z_]{1,40}_space$/,
 } as const satisfies Record<string, RegExp>;
 
 /**
