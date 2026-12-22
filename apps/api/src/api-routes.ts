@@ -1,4 +1,15 @@
 import {
+  addContractPartyRoute,
+  createContractRoute,
+  getContractAuthorityRoute,
+  getContractRoute,
+  getContractValueRoute,
+  listContractPartiesRoute,
+  listContractsRoute,
+  putContractAuthorityRoute,
+  putContractValueRoute,
+  removeContractPartyRoute,
+  updateContractRoute,
   ALL_ROUTES,
   getSiteSettingsRoute,
   getEditableSiteSettingsRoute,
@@ -21,6 +32,8 @@ import {
   recordProgressEntryRoute,
   type RouteContract,
   verifyProgressEntryRoute,
+  getProgressOverviewRoute,
+  listProgressNodesRoute,
 } from '@pm/contracts';
 import {
   completeAttachmentRoute,
@@ -76,12 +89,25 @@ import {
   listPeopleRoute,
   listTradesRoute,
 } from './modules/roster/roster.contract.js';
+import {
+  changeResponsibilityRoute,
+  createResponsibilityRoute,
+  listResponsibilityRoute,
+  resolveResponsibilityRoute,
+  retireResponsibilityRoute,
+} from './modules/platform/responsibility/responsibility.contract.js';
 import { headcountRoute } from './modules/attendance-headcount/headcount.contract.js';
 import {
   getStageRoute,
   markEarlyWorksRoute,
   openStageRoute,
 } from './platform/project-stages/project-stage.contract.js';
+
+/**
+ * The routes that name no project and act for the chosen company (`@CompanyRoute`), one by one.
+ * `route-authorisation.test.ts` compares this list with the controllers, both ways.
+ */
+export const COMPANY_ROUTES: readonly RouteContract[] = [];
 
 /**
  * Every route the API serves, for the OpenAPI document. `api-routes.test.ts` compares this list
@@ -148,9 +174,27 @@ export const API_ROUTES: readonly RouteContract[] = [
   endPersonRoute,
   listTradesRoute,
   headcountRoute,
+  listResponsibilityRoute,
+  resolveResponsibilityRoute,
+  createResponsibilityRoute,
+  changeResponsibilityRoute,
+  retireResponsibilityRoute,
   recordProgressEntryRoute,
   verifyProgressEntryRoute,
+  getProgressOverviewRoute,
+  listProgressNodesRoute,
   getStageRoute,
   openStageRoute,
   markEarlyWorksRoute,
+  listContractsRoute,
+  getContractRoute,
+  listContractPartiesRoute,
+  createContractRoute,
+  updateContractRoute,
+  addContractPartyRoute,
+  removeContractPartyRoute,
+  getContractValueRoute,
+  putContractValueRoute,
+  getContractAuthorityRoute,
+  putContractAuthorityRoute,
 ];

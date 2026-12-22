@@ -2,7 +2,7 @@ import { RequestMethod, type INestApplication } from '@nestjs/common';
 import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants.js';
 import { ModulesContainer } from '@nestjs/core';
 import { IS_PUBLIC_KEY } from '../../src/platform/authz/public.decorator.js';
-import { API_PREFIX } from '../../src/bootstrap/configure-http-app.js';
+import { API_PREFIX } from '../../src/platform/http/api-prefix.js';
 
 export interface UserRoute {
   readonly method: 'POST' | 'PUT' | 'PATCH' | 'DELETE';

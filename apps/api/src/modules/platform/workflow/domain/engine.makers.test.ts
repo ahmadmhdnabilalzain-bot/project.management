@@ -224,3 +224,100 @@ describe('maker-checker naming the actor of an earlier step', () => {
     expect(await refused('third')).toBeNull();
   });
 });
+
+describe('maker-checker across a new instance of the record', () => {
+  const prepared = definition(
+    serial(step('prepare'), step('review', { constraints: { actorNot: ['step:prepare.actor'] } })),
+  );
+  const people: TestDepsOptions = {
+    candidates: { prepare: ['preparer'], review: ['earlier', 'reviewer'] },
+  };
+
+  async function reviewOpen(): Promise<WorkflowState> {
+    const started = await start(prepared, {
+      ...people,
+      input: { priorActors: [{ stepKey: 'prepare', actorId: 'earlier' }] },
+    });
+    return (await decide(started.state, prepared, 'prepare', { actorId: 'preparer' }, people))
+      .state;
+  }
+
+  it('keeps a person who prepared an earlier instance from checking this one', async () => {
+    const state = await reviewOpen();
+
+    await expect(decide(state, prepared, 'review', { actorId: 'earlier' }, people)).rejects.toThrow(
+      'A maker-checker rule forbids you from acting on this step.',
+    );
+    await expect(
+      decide(state, prepared, 'review', { actorId: 'reviewer' }, people),
+    ).resolves.toBeDefined();
+  });
+
+  it('remembers earlier actors in the instance that follows', async () => {
+    const state = await reviewOpen();
+
+    expect(state.priorActors).toEqual([{ stepKey: 'prepare', actorId: 'earlier' }]);
+  });
+});
+
+describe('a rule about the preparing step, and people it does not name', () => {
+  const rule = (ref: string) => ({ constraints: { actorNot: [ref] } });
+  const reviewed = definition([
+    group('all', step('civil'), step('mep')),
+    { step: step('final', rule('step:civil.actor')) },
+  ]);
+
+  it('leaves the other reviewer of a first stage free to take the last step', async () => {
+    const options = { candidates: { civil: ['civil'], mep: ['mep'], final: ['mep'] } };
+    const opened = await start(reviewed, options);
+    const civil = await decide(opened.state, reviewed, 'civil', { actorId: 'civil' }, options);
+    const both = await decide(civil.state, reviewed, 'mep', { actorId: 'mep' }, options);
+
+    expect(stepOf(both.state, 'final').status).toBe('open');
+  });
+
+  const two = definition(serial(step('prepare'), step('review', rule('step:prepare.actor'))));
+  const openReview = async (stepKey: string | null) => {
+    const options = { candidates: { prepare: ['preparer'], review: ['earlier'] } };
+    const before = await start(two, {
+      ...options,
+      input: { priorActors: [{ stepKey, actorId: 'earlier' }] },
+    });
+    const after = await decide(before.state, two, 'prepare', { actorId: 'preparer' }, options);
+    return stepOf(after.state, 'review').status;
+  };
+
+  it('bars whoever submitted an earlier instance, whatever its steps were called', async () => {
+    await expect(openReview(null)).resolves.toBe('unassignable');
+  });
+
+  it('does not take a decider of another step of an earlier instance for a preparer', async () => {
+    await expect(openReview('draft')).resolves.toBe('open');
+  });
+
+  it('bars whoever submitted an earlier cycle, after a new version renames the step', async () => {
+    const drafted = definition(serial(step('draft'), step('review')));
+    const options = {
+      candidates: { draft: ['maker'], prepare: ['preparer'], review: ['author'] },
+    };
+    const first = await start(drafted, options);
+    const made = await decide(first.state, drafted, 'draft', { actorId: 'maker' }, options);
+    const returned = await decide(
+      made.state,
+      drafted,
+      'review',
+      { actorId: 'author', outcome: 'rejected' },
+      { candidates: { review: ['author'] } },
+    );
+    const second = await resubmitWorkflow(
+      returned.state,
+      two,
+      input({ templateVersion: 2 }),
+      makeDeps(options),
+    );
+
+    const prepared = await decide(second.state, two, 'prepare', { actorId: 'preparer' }, options);
+
+    expect(stepOf(prepared.state, 'review').status).toBe('unassignable');
+  });
+});

@@ -427,6 +427,7 @@ export const ROLE_GRANTS: Grants = {
       'po:approve': ['A2'],
       'po:view': ['A2'],
       'pro_case:create': ['A2'],
+      'progress:view': ['A2_OUTSIDE_MAIN'],
       'taxinvoice:create': ['A2'],
       'taxinvoice:view': ['A2'],
       'trn:view': ['A2'],
@@ -1028,6 +1029,7 @@ export const ROLE_GRANTS: Grants = {
     ] as readonly Permission[],
     conditions: {
       'evm:view_cost': ['A2'],
+      'progress:view': ['A2_OUTSIDE_MAIN'],
     },
   },
   quantity_surveyor: {
@@ -4468,6 +4470,8 @@ export const ROLE_GRANTS: Grants = {
       'client_decision:view',
       'code_basis:view',
       'commitment:view',
+      'contract:create',
+      'contract:edit',
       'contract:view',
       'contract:view_value',
       'ct:approve',

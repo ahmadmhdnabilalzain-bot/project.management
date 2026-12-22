@@ -333,6 +333,10 @@ section is current.
   (`PARTICIPANT_TRANSITIONS` has no way out of `removed`), so adding the organisation again makes a new
   appointment, which holds a contract role only once one is given to it.
 
+**Correction (P-CON-2).** On a `consultancy` contract the consultant is the contractor side, and the
+database lets it read its own fee. No route shows a consultant any amount in R1, its own fee included:
+no consultant role holds `contract:view_value`.
+
 ## 11. Disagreements, requests and open questions
 
 ### 11.1 Where other documents disagree with this design

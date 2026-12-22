@@ -55,6 +55,14 @@ export const PROBLEM_CODES = {
   deviceRevoked: 'DEVICE_REVOKED',
   /** A record-only blocking party has no main contractor to act for it (blocker register). */
   blockerProxyRequired: 'BLOCKER_PROXY_REQUIRED',
+  /** 422: a raise names no holder and the responsibility matrix suggests none. */
+  blockerHolderUnresolved: 'BLOCKER_HOLDER_UNRESOLVED',
+  /** 422: the matrix names several companies equally; the raiser must choose. */
+  blockerHolderAmbiguous: 'BLOCKER_HOLDER_AMBIGUOUS',
+  /** 422: an active matrix row already covers this kind, scope and zone. */
+  responsibilityScopeTaken: 'RESPONSIBILITY_SCOPE_TAKEN',
+  /** 422: a retired matrix row cannot be changed or retired again. */
+  responsibilityRowRetired: 'RESPONSIBILITY_ROW_RETIRED',
   /** 401: no or invalid credentials. */
   unauthorized: 'UNAUTHORIZED',
   /**
@@ -103,6 +111,8 @@ export const PROBLEM_CODES = {
   outcomeNotAllowed: 'OUTCOME_NOT_ALLOWED',
   /** 422: the step requires a signature event and none was supplied. */
   signatureRequired: 'SIGNATURE_REQUIRED',
+  /** 422: a field of the record being signed is hidden from the signer. */
+  signatureSubjectNotVisible: 'SIGNATURE_SUBJECT_NOT_VISIBLE',
   /** 422: a decision exists, so the record can no longer be recalled. */
   recallNotAllowed: 'RECALL_NOT_ALLOWED',
   /** 422: a workflow template failed publish validation. */
@@ -152,6 +162,8 @@ export const PROBLEM_CODES = {
   sessionRevoked: 'SESSION_REVOKED',
   /** 401: the action needs a more recent or stronger authentication than the session has (ADR-0011 D5). */
   stepUpRequired: 'STEP_UP_REQUIRED',
+  /** 409: the person belongs to several companies and has not chosen which to act for. */
+  companyNotChosen: 'COMPANY_NOT_CHOSEN',
   /** 403: a cookie-authenticated, state-changing request failed the CSRF checks (ADR-0011 D4). */
   csrfRejected: 'CSRF_REJECTED',
   /** 503: the session store is unreachable or refused a write. Never treated as anonymous (ADR-0011 D2). */

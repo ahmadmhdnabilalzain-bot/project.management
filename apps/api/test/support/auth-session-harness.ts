@@ -1,3 +1,4 @@
+import type { Type } from '@nestjs/common';
 import { SESSION_COOKIE } from '../../src/modules/auth-session/domain/cookies.js';
 import { randomBytes } from 'node:crypto';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
@@ -55,13 +56,17 @@ export async function startAuthApp(
   env: Record<string, string> = {},
   logs?: LogCapture,
   database?: Database,
+  /** Routes of the test's own, behind the same guards as the product's. */
+  extraModules: readonly Type[] = [],
 ) {
   const config = testConfig({ ...AUTH_ENV, ...env });
   const store = new InMemorySessionStore();
   const idp = new FakeIdp({ issuer: ISSUER, clientId: CLIENT_ID, now: () => Date.now() });
   const identities = new FakeIdentities();
   const keyRows: { kid: string; wrappedDek: Buffer; provider: string }[] = [];
-  const builder = Test.createTestingModule({ imports: [AppModule.register(config)] });
+  const builder = Test.createTestingModule({
+    imports: [AppModule.register(config), ...extraModules],
+  });
   if (logs !== undefined) {
     builder
       .overrideProvider(PARAMS_PROVIDER_TOKEN)

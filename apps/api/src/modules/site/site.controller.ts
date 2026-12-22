@@ -89,7 +89,7 @@ export class SiteController {
 
   /**
    * The same settings for whoever may change them: not every holder of `project:edit` also holds
-   * `dsr:view` (the administrator does not), and a change needs the current ETag.
+   * `dsr:view`, and a change needs the current ETag.
    */
   @Route(getEditableSiteSettingsRoute)
   @RequirePermission('project:edit', siteSettingsResource)

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { WorkflowDecisionOutcome } from '@pm/contracts';
-import type { Principal, RoleId } from '@pm/policy';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Principal, ProjectStage, RoleId } from '@pm/policy';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { definition, serial, step } from '../src/modules/platform/workflow/domain/fixtures.js';
 import { InstanceRepository } from '../src/modules/platform/workflow/persistence/instance-repository.js';
 import type { ActorContext } from '../src/modules/platform/workflow/ports.js';
@@ -23,6 +23,8 @@ let harness: Harness;
 let service: StepDecisionService;
 const switchedOff = new Set<string>();
 const logged: unknown[][] = [];
+/** The stage the project is at, as the service reads it. */
+let stage: ProjectStage = 'construction';
 
 beforeAll(async () => {
   postgres = await startWorkflowPostgres();
@@ -34,9 +36,11 @@ beforeAll(async () => {
     templates: harness.templates,
     modules: { forRecordType: () => harness.module },
     switches: { isRecordTypeEnabled: (type) => !switchedOff.has(type) },
+    stageOf: () => Promise.resolve({ stage, earlyWorks: false }),
     logger: {
       debug: (...args: unknown[]) => logged.push(args),
       info: (...args: unknown[]) => logged.push(args),
+      error: (...args: unknown[]) => logged.push(args),
     },
   });
   await publishTemplate(
@@ -46,6 +50,13 @@ beforeAll(async () => {
       serial(
         step('review', { outcomes: [{ outcome: 'approved', permission: 'payment:approve' }] }),
       ),
+    ),
+  );
+  await publishTemplate(
+    harness,
+    'wf.ungated',
+    definition(
+      serial(step('review', { permission: 'approval_step:approve', outcomes: ['approved'] })),
     ),
   );
   await publishTemplate(
@@ -64,6 +75,10 @@ beforeAll(async () => {
       ),
     ),
   );
+});
+
+beforeEach(() => {
+  stage = 'construction';
 });
 
 afterAll(async () => {
@@ -240,20 +255,22 @@ describe('deciding a step', () => {
   });
 
   // The door `workflow-decision` of record-doors.ts: the service asks `isRecordTypeEnabled`.
-  it('refuses a record of a switched-off module, and says nothing to who may not see it', async () => {
+  // The module is not loaded, so nobody can be asked whether the caller may read its record.
+  it('refuses a record of a switched-off module before looking for it, and logs the refusal', async () => {
     const open = await openStep();
     switchedOff.add('submittal');
+    logged.length = 0;
     try {
       await expect(approve(open.id, { rowVersion: open.rowVersion })).rejects.toMatchObject({
         status: 404,
         code: 'MODULE_DISABLED',
       });
-      await expect(
-        approve(open.id, { principal: principalWith(null), rowVersion: open.rowVersion }),
-      ).rejects.toMatchObject({ status: 404, code: 'NOT_FOUND' });
     } finally {
       switchedOff.clear();
     }
+    expect(logged.map(([fields]) => fields)).toEqual([
+      expect.objectContaining({ resourceId: open.id, effect: 'deny', reason: 'MODULE_DISABLED' }),
+    ]);
   });
 
   it('logs every decision, allow and deny, with its reason and no record data', async () => {
@@ -291,5 +308,146 @@ describe('deciding a step', () => {
       status: 'decided',
     });
     harness.module.confidentialFor = null;
+  });
+
+  it('logs a refusal that no policy decision produced', async () => {
+    const open = await openStep();
+    await approve(open.id, { rowVersion: open.rowVersion });
+    logged.length = 0;
+
+    await expect(approve(open.id, { rowVersion: open.rowVersion })).rejects.toMatchObject({
+      status: 409,
+    });
+    const unknown = randomUUID();
+    await expect(approve(unknown)).rejects.toMatchObject({ status: 404 });
+
+    const refusals = logged
+      .map(([fields]) => fields as Record<string, unknown>)
+      .filter((fields) => fields['effect'] === 'deny');
+    expect(refusals).toEqual([
+      expect.objectContaining({ resourceId: open.id, reason: 'STALE_VERSION' }),
+      expect.objectContaining({ resourceId: unknown, reason: 'RESOURCE_NOT_FOUND' }),
+    ]);
+  });
+
+  it('tells a caller who may see the record that its module is off, even without the right', async () => {
+    const open = await openStep();
+    switchedOff.add('submittal');
+    try {
+      // A holder of the role who is not an assignee would otherwise get a plain 403.
+      await expect(
+        approve(open.id, {
+          rowVersion: open.rowVersion,
+          actor: actor.author,
+          principal: { ...principalWith('resident_engineer'), userId: actor.author.userId },
+        }),
+      ).rejects.toMatchObject({ code: 'MODULE_DISABLED' });
+    } finally {
+      switchedOff.clear();
+    }
+  });
+
+  it('judges a repeat by the template version of the step, not by a newer one', async () => {
+    const key = 'wf.versions';
+    const publish = (permission: 'wir:inspect' | 'payment:approve') =>
+      publishTemplate(
+        harness,
+        key,
+        definition(serial(step('review', { permission, outcomes: ['approved', 'rejected'] }))),
+      );
+    await publish('wir:inspect');
+    const open = await openStep(key);
+    const instanceId = await inScope(harness, actor.reviewer, (tx) =>
+      new InstanceRepository().findInstanceIdByStep(tx, IDS.projectA1, open.id),
+    );
+    if (instanceId === null) {
+      throw new Error('no instance');
+    }
+    await inScope(harness, actor.reviewer, (tx) =>
+      harness.engine.decide(tx, {
+        actor: actor.reviewer,
+        instanceId,
+        stepId: open.id,
+        outcome: 'rejected',
+      }),
+    );
+    await publish('payment:approve');
+    await inScope(harness, actor.author, (tx) =>
+      harness.engine.resubmit(tx, { actor: actor.author, instanceId, factsPublic: {} }),
+    );
+
+    await expect(
+      inScope(harness, actor.reviewer, (tx) =>
+        service.assertMayDecide(tx, {
+          principal: principalWith('resident_engineer'),
+          actor: actor.reviewer,
+          projectId: IDS.projectA1,
+          stepId: open.id,
+          outcome: 'rejected',
+          expectedStepRowVersion: 1,
+        }),
+      ),
+    ).resolves.toBe(instanceId);
+  });
+});
+
+describe('the stage gate on a decision', () => {
+  it('records a decision in a stage that allows the record family', async () => {
+    const open = await openStep();
+    stage = 'handover';
+
+    await expect(approve(open.id, { rowVersion: open.rowVersion })).resolves.toMatchObject({
+      status: 'decided',
+    });
+  });
+
+  it('refuses it in a stage that does not, after the caller is known to be allowed', async () => {
+    const open = await openStep();
+    stage = 'tender';
+    logged.length = 0;
+
+    await expect(approve(open.id, { rowVersion: open.rowVersion })).rejects.toMatchObject({
+      code: 'STAGE_GATE_CLOSED',
+      status: 422,
+    });
+    expect(logged.map(([fields]) => fields)).toContainEqual(
+      expect.objectContaining({ effect: 'deny', reason: 'STAGE_GATE_CLOSED', stage: 'tender' }),
+    );
+  });
+
+  it('refuses before a stored answer would be replayed', async () => {
+    const open = await openStep('wf.maker');
+    stage = 'appointment';
+
+    await expect(
+      inScope(harness, actor.reviewer, (tx) =>
+        service.assertMayDecide(tx, {
+          principal: principalWith('resident_engineer'),
+          actor: actor.reviewer,
+          projectId: IDS.projectA1,
+          stepId: open.id,
+          outcome: 'approved',
+          expectedStepRowVersion: open.rowVersion,
+        }),
+      ),
+    ).rejects.toMatchObject({ code: 'STAGE_GATE_CLOSED' });
+  });
+
+  it('records a decision of a family that is never gated', async () => {
+    const open = await openStep('wf.ungated');
+    stage = 'tender';
+
+    await expect(approve(open.id, { rowVersion: open.rowVersion })).resolves.toMatchObject({
+      status: 'decided',
+    });
+  });
+
+  it('says nothing about the stage to who may not know of the record', async () => {
+    const open = await openStep();
+    stage = 'tender';
+
+    await expect(
+      approve(open.id, { rowVersion: open.rowVersion, principal: principalWith(null) }),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND', status: 404 });
   });
 });

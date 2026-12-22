@@ -97,17 +97,26 @@ const ACTOR_OF_STEP = /^step:([a-z][A-Za-z0-9]*)\.actor$/;
 
 /**
  * The users a reference such as `instance.submitter` or `step:prepare.actor` names right now; empty
- * when nobody is named yet. Both read every cycle of the instance, so returning a record and
- * sending it again never frees a maker to check it.
+ * when nobody is named yet. Both read every cycle and every earlier instance of the record, so
+ * returning, withdrawing or restarting never frees a maker to check it.
  */
 export function resolveActorRef(state: WorkflowState, ref: string): readonly string[] {
   if (ref === 'instance.submitter') {
     return state.submitterIds;
   }
   const key = ACTOR_OF_STEP.exec(ref)?.[1];
-  return state.decisions.flatMap((decision) =>
-    decision.stepKey === key && decision.actorId !== null ? [decision.actorId] : [],
-  );
+  // A rule about the preparing step also bars whoever submitted an earlier instance or cycle,
+  // whatever that template called the step. A template cannot say which other steps prepare, so
+  // their deciders count only under the step's own name.
+  const preparing = state.steps.some((step) => step.key === key && step.stageIndex === 0);
+  const submittedBefore = preparing && state.cycle > 1 ? state.submitterIds : [];
+  const named = [
+    ...state.priorActors.filter(
+      (prior) => prior.stepKey === key || (preparing && prior.stepKey === null),
+    ),
+    ...state.decisions.filter((decision) => decision.stepKey === key),
+  ].flatMap((entry) => (entry.actorId === null ? [] : [entry.actorId]));
+  return [...submittedBefore, ...named];
 }
 
 /** The maker-checker references that apply to a step: the template's plus the module's extra ones. */

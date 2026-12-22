@@ -59,8 +59,10 @@ export const PRODUCT_MODULES = {
     resources: ['authority_inspection', 'noc'],
     recordTypes: ['authority_inspection', 'authority_requirement'],
   },
-  // The routes and permission resources of the register arrive with P-CON-2.
-  contracts: core('Parties, their roles and contract-restricted approvals hang on the register.'),
+  contracts: {
+    ...core('Parties, their roles and contract-restricted approvals hang on the register.'),
+    resources: ['contract'],
+  },
   blockers: {
     kind: 'switchable',
     requires: [],
@@ -131,6 +133,10 @@ export const PRODUCT_MODULES = {
     ],
     resources: ['itp', 'mir', 'ncr', 'snag', 'wir'],
     recordTypes: ['capa', 'mir', 'ncr', 'snag', 'wir'],
+  },
+  responsibility: {
+    ...core('A raise is routed to a company through it.'),
+    resources: ['responsibility'],
   },
   roster: {
     ...core('Who works on a project: attendance and staff documents build on it.'),

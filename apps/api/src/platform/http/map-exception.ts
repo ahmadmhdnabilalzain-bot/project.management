@@ -1,10 +1,13 @@
 import { HttpException } from '@nestjs/common';
 import {
+  CONTRACT_PROBLEM_CODES,
+  type ContractProblemCode,
   PROBLEM_CODES,
   type ProblemCode,
   type ProblemDetails,
   problemTypeUri,
 } from '@pm/contracts';
+import { isStatementTimeout } from '../database/transaction-runner.js';
 import { DomainError } from '../errors/domain-error.js';
 import { RequestValidationError } from '../errors/request-validation.error.js';
 
@@ -20,7 +23,25 @@ export interface MappedProblem {
   readonly logLevel: 'error' | 'warn';
 }
 
-const TITLES: Readonly<Record<ProblemCode, string>> = {
+const TITLES: Readonly<Record<ProblemCode | ContractProblemCode, string>> = {
+  [CONTRACT_PROBLEM_CODES.contractRoleInvalid]: 'Contract Role Invalid',
+  [CONTRACT_PROBLEM_CODES.contractRoleFixed]: 'Contract Role Fixed',
+  [CONTRACT_PROBLEM_CODES.contractRoleConflict]: 'Contract Role Conflict',
+  [CONTRACT_PROBLEM_CODES.contractEmployerInvalid]: 'Contract Employer Invalid',
+  [CONTRACT_PROBLEM_CODES.contractPartyClassBarred]: 'Contract Party Not Allowed',
+  [CONTRACT_PROBLEM_CODES.contractPartyClassMismatch]: 'Contract Party Type Mismatch',
+  [CONTRACT_PROBLEM_CODES.contractPartyRecordOnly]: 'Company Has No Login',
+  [CONTRACT_PROBLEM_CODES.contractParentRequired]: 'Parent Contract Required',
+  [CONTRACT_PROBLEM_CODES.contractParentInvalid]: 'Parent Contract Invalid',
+  [CONTRACT_PROBLEM_CODES.contractSubSubcontractUnsupported]: 'Sub-subcontract Not Supported',
+  [CONTRACT_PROBLEM_CODES.contractPartiesRequired]: 'Contract Parties Required',
+  [CONTRACT_PROBLEM_CODES.contractColumnImmutable]: 'Contract Field Fixed',
+  [CONTRACT_PROBLEM_CODES.contractAedAmountMismatch]: 'Dirham Amounts Differ',
+  [CONTRACT_PROBLEM_CODES.contractReferenceTaken]: 'Contract Reference Taken',
+  [CONTRACT_PROBLEM_CODES.contractPartyTaken]: 'Role Already Held',
+  [CONTRACT_PROBLEM_CODES.contractValueNotShown]: 'Contract Value Not Shown',
+  [CONTRACT_PROBLEM_CODES.appointmentHasForeignContractRoles]: 'Appointment Holds Contract Roles',
+
   [PROBLEM_CODES.badRequest]: 'Bad Request',
   [PROBLEM_CODES.validationFailed]: 'Validation Failed',
   [PROBLEM_CODES.idempotencyKeyRequired]: 'Idempotency Key Required',
@@ -36,6 +57,10 @@ const TITLES: Readonly<Record<ProblemCode, string>> = {
   [PROBLEM_CODES.deviceStateInvalid]: 'Device State Invalid',
   [PROBLEM_CODES.deviceRevoked]: 'Device Revoked',
   [PROBLEM_CODES.blockerProxyRequired]: 'Blocker Proxy Required',
+  [PROBLEM_CODES.blockerHolderUnresolved]: 'Blocker Holder Unresolved',
+  [PROBLEM_CODES.blockerHolderAmbiguous]: 'Blocker Holder Ambiguous',
+  [PROBLEM_CODES.responsibilityScopeTaken]: 'Responsibility Scope Taken',
+  [PROBLEM_CODES.responsibilityRowRetired]: 'Responsibility Row Retired',
   [PROBLEM_CODES.rateLimited]: 'Too Many Requests',
   [PROBLEM_CODES.unauthorized]: 'Unauthorized',
   [PROBLEM_CODES.forbidden]: 'Forbidden',
@@ -59,6 +84,7 @@ const TITLES: Readonly<Record<ProblemCode, string>> = {
   [PROBLEM_CODES.stepNotOpen]: 'Step Not Open',
   [PROBLEM_CODES.outcomeNotAllowed]: 'Outcome Not Allowed',
   [PROBLEM_CODES.signatureRequired]: 'Signature Required',
+  [PROBLEM_CODES.signatureSubjectNotVisible]: 'Signature Subject Not Visible',
   [PROBLEM_CODES.recallNotAllowed]: 'Recall Not Allowed',
   [PROBLEM_CODES.templateInvalid]: 'Template Invalid',
   [PROBLEM_CODES.noApplicableStep]: 'No Applicable Step',
@@ -97,6 +123,7 @@ const TITLES: Readonly<Record<ProblemCode, string>> = {
   [PROBLEM_CODES.sessionExpired]: 'Session Expired',
   [PROBLEM_CODES.sessionRevoked]: 'Session Revoked',
   [PROBLEM_CODES.stepUpRequired]: 'Step-up Required',
+  [PROBLEM_CODES.companyNotChosen]: 'Company Not Chosen',
   [PROBLEM_CODES.csrfRejected]: 'CSRF Rejected',
   [PROBLEM_CODES.sessionStoreUnavailable]: 'Session Store Unavailable',
   [PROBLEM_CODES.identityProviderUnavailable]: 'Identity Provider Unavailable',
@@ -254,6 +281,10 @@ export function mapExceptionToProblem(exception: unknown, context: ProblemContex
   const clientStatus = clientStatusOf(exception);
   if (clientStatus !== undefined) {
     return clientProblem(clientStatus, stringProperty(exception, 'code'), context);
+  }
+  // A statement that ran out of time is worth retrying, unlike a defect. The filter logs it.
+  if (isStatementTimeout(exception)) {
+    return build(PROBLEM_CODES.serviceUnavailable, 503, GENERIC_SERVER_DETAIL, context);
   }
   return build(PROBLEM_CODES.internalError, 500, GENERIC_SERVER_DETAIL, context);
 }

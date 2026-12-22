@@ -24,6 +24,7 @@ import {
   type UnreadCountResponse,
   unreadCountRoute,
 } from './notification.contract.js';
+import { nextLink } from '../../../../platform/http/next-link.js';
 
 const toResponse = (item: FeedItem): NotificationResponse => ({
   ...item,
@@ -56,10 +57,7 @@ export class NotificationController {
     });
     const nextCursor = page.nextBefore === null ? null : encodeFeedCursor(page.nextBefore);
     if (nextCursor !== null) {
-      reply.header(
-        'link',
-        `<${listNotificationsRoute.path}?limit=${String(limit)}&cursor=${nextCursor}>; rel="next"`,
-      );
+      reply.header('link', nextLink(listNotificationsRoute.path, { limit, cursor: nextCursor }));
     }
     return { data: page.items.map(toResponse), page: { limit, nextCursor } };
   }

@@ -13,9 +13,11 @@ adds them with the first consumer (document control, `docs/design/02-document-co
 | `persistence/template-repository.ts` | Publishes and loads immutable template versions.                                                                                                                                                                                                                | Yes.                                                                                    |
 | `persistence/work-item-gateway.ts`   | The only way to create and close work items (two SECURITY DEFINER functions).                                                                                                                                                                                   | Yes.                                                                                    |
 | `effects.ts`                         | Turns the core's effects into work items and thin outbox events.                                                                                                                                                                                                | Yes.                                                                                    |
-| `workflow-engine.service.ts`         | The shell: lock, run the core, save, effects, module hook, audit.                                                                                                                                                                                               | Yes.                                                                                    |
+| `workflow-engine.service.ts`         | The shell: lock, run the core, save, effects, module hooks, audit.                                                                                                                                                                                              | Yes.                                                                                    |
+| `record-hooks.ts`                    | Tells the record's module what a transition did.                                                                                                                                                                                                                | Through the module's own code.                                                          |
+| `workflow-registry.ts`               | The record modules the engine knows, checked at start-up.                                                                                                                                                                                                       | No.                                                                                     |
 | `timer-sweeper.ts`                   | Lists due timers as `pm_timer`, then fires each as `pm_app` under the timer's own scope.                                                                                                                                                                        | Yes.                                                                                    |
-| `ports.ts`                           | What a record module gives the engine: `lockRecord`, `classify`, `assertCanRead`, `onClosed`.                                                                                                                                                                   | No.                                                                                     |
+| `ports.ts`                           | What a record module gives the engine: `lockRecord`, `classify`, `assertCanRead`, the hooks.                                                                                                                                                                    | No.                                                                                     |
 
 ## Record classes and tables
 
@@ -134,13 +136,49 @@ code is in the alert. A parked timer of a step that closes is cancelled.
 
 The caller, their organisation and their participant come from the seat the session builds for the route's project, and the transaction runs in that seat's scope.
 
-Three parts are not connected yet. Each refuses with `503 SERVICE_UNAVAILABLE`, the log names it, and the module lists both at start-up. To connect one, override its provider (`workflow.tokens.ts`):
+A decision also passes the project stage gate (`platform/authz/stage-check.ts`, shared with the guard) once the policy has allowed it: `422 STAGE_GATE_CLOSED`.
 
-| Token                         | What it supplies                            | Who connects it                       |
-| ----------------------------- | ------------------------------------------- | ------------------------------------- |
-| `WORKFLOW_MODULE_REGISTRY`    | The record module behind each record type   | The first module that submits records |
-| `WORKFLOW_ASSIGNEE_RESOLVER`  | Who may act on a step when it opens         | The delegation slice                  |
-| `WORKFLOW_SIGNATURE_VERIFIER` | Whether a signature event may sign the step | The signature slice (M03-3a)          |
+## What is not connected yet
+
+| Part               | Until then                                           | Who connects it                       |
+| ------------------ | ---------------------------------------------------- | ------------------------------------- |
+| A record module    | A decision answers `503`, naming the record type     | The first module that submits records |
+| Signature verifier | A decision that carries a signature id answers `503` | The signature slice (M03-3a)          |
+
+The API names what is really missing in one warning at start-up.
+
+## Connecting a record module
+
+No module runs on the engine yet, so a decision answers `503 SERVICE_UNAVAILABLE` and the log names the record type. To connect one:
+
+1. add its record type to `WORKFLOW_ENGINE_RECORD_TYPES` (`@pm/contracts`);
+2. import `WorkflowModule`, inject `WorkflowRegistry` and call `register({ recordType, module, resolver })` in `onModuleInit`. `module` is the `WorkflowModulePort` (the record lock, the policy attributes and the hooks); `resolver` says who may act on a step.
+
+The API does not start when a declared type has no registration, when a type is registered twice, or when an undeclared type is registered. The process that fires timers must build its engine with the same registrations, or the timer path cannot call the hooks.
+
+## Record hooks
+
+`record-hooks.ts` calls them after the work items and events, and before the audit entry, in the transition's own transaction. A throw rolls the whole transition back, a timer's included.
+
+| Order | Hook                               | When                                                                                  |
+| ----- | ---------------------------------- | ------------------------------------------------------------------------------------- |
+| 1     | `onStepDecided`, `onStepCancelled` | A step ended: a decision, a deemed decision, a recall, a withdrawal, a decided group. |
+| 2     | `onReturned`, `onClosed`           | The cycle returned to its author, or the instance closed.                             |
+| 3     | `onStepOpened`, `onUnassignable`   | A step began, or nobody may take it.                                                  |
+
+Only `onClosed` is required. Every `onStepOpened` is followed by exactly one `onStepDecided` or `onStepCancelled` for that step (property P-15). A step the template skips never opened, so it has no hook. An unassignable step has no grant, and may still be cancelled: `onStepCancelled` then says `opened: false`.
+
+- **Who acts.** `context.cause` is a person (user and company) or the system, with the company whose scope is bound. A hook runs in the scope of that cause: the person's request, the timer's own scope, or the scope of the module that withdrew. A system cause never names the reviewer; read `step.candidates`.
+- **No calls back.** The engine refuses any write call made from a hook.
+- **Failure.** `WorkflowHookError` wraps what the hook threw, with the hook, record, instance and step, and keeps the `cause`. A module's own refusal keeps its code and status; anything else is a 500. The engine logs it once (`WORKFLOW_HOOK_FAILED`), and a timer alert carries that code.
+- **Switched off.** A record type whose modules are all off is not required at the start, and any engine call for it answers `MODULE_DISABLED`.
+- **Submitting.** A record module imports `WorkflowModule`, registers on `WorkflowRegistry` in `onModuleInit` and submits through `WorkflowEngineService`.
+
+## Maker-checker across restarts
+
+`resolveActorRef` reads the decisions of every cycle of the instance and `prior_actors`: who submitted the instances before it (no step key) and who decided their steps. A rule names people by step key, and the keys that an `actorNot` names are permanent. A rule that names a first-stage step also bars whoever submitted an earlier cycle or instance; a template cannot say which other first-stage steps prepare, so their deciders count only under the named key. Candidates are stored unfiltered; the rule is applied when a step opens (no eligible person: `unassignable`) and when someone decides (`422`).
+
+## Decisions and their log
 
 Every decision of the service is logged as `Authorization decision`, allow (debug) and deny (info), with the reason and identifiers only. A record of a switched-off module answers `404 MODULE_DISABLED` to a caller who may see it, and `404 NOT_FOUND` to anyone else.
 

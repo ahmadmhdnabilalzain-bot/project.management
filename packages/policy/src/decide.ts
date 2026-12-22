@@ -145,7 +145,11 @@ function evaluate(
   // A9 "own crew": crews do not exist before R2, so it fails closed (spec 01 3.2).
   if (conditions.includes('A9')) return ReasonCode.CrewUnavailable;
   // Per-string A2 limits one permission of a role that otherwise reaches other organisations.
-  if (conditions.includes('A2') && !orgOk(principal, resource, provisionalParty)) {
+  // An unknown party type is not the main contractor, so it is limited too.
+  const ownOnly =
+    conditions.includes('A2') ||
+    (conditions.includes('A2_OUTSIDE_MAIN') && principal.partyTypeId !== 'main_contractor');
+  if (ownOnly && !orgOk(principal, resource, provisionalParty)) {
     return ReasonCode.OrgMismatch;
   }
   if (visibilityOnly) return null;

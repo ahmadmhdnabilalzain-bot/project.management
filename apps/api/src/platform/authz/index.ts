@@ -1,6 +1,7 @@
 export { AuthorisedInService } from './authorised-in-service.decorator.js';
 export { AuthzModule } from './authz.module.js';
 export { ACTIVE_MEMBERSHIP, type ActiveMembership, notOnlyOnRecord } from './active-membership.js';
+export { COMPANY_ROUTE_KEY, CompanyRoute } from './company-route.decorator.js';
 export { OWN_DATA_KEY, RequireOwnData } from './require-own-data.decorator.js';
 export { REFERENCE_KEY, RequireReference } from './require-reference.decorator.js';
 export { Public } from './public.decorator.js';
@@ -32,4 +33,4 @@ export {
   type PrincipalRequest,
   type RequestPrincipal,
 } from './request-principal.js';
-export { PRINCIPAL_SOURCE, type PrincipalSource } from './principal-source.js';
+export { PRINCIPAL_SOURCE, type PrincipalSource, type RouteKind } from './principal-source.js';

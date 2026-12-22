@@ -180,6 +180,29 @@ describe('POST a step decision', () => {
     }
   });
 
+  it('answers a hidden record and an unknown step with the same body', async () => {
+    principal = reviewer;
+    const open = await openStep();
+    const unknown = await post(randomUUID(), 1, { outcome: 'approved' });
+    harness.module.unreadableFor = [reviewer.userId];
+    try {
+      const hidden = await post(open.id, open.rowVersion, { outcome: 'approved' });
+
+      const body = (response: typeof hidden) => {
+        const {
+          requestId: _requestId,
+          instance: _instance,
+          ...rest
+        } = response.json<Record<string, unknown>>();
+        return rest;
+      };
+      expect(hidden.statusCode).toBe(404);
+      expect(body(hidden)).toEqual(body(unknown));
+    } finally {
+      harness.module.unreadableFor = [];
+    }
+  });
+
   it('replays the stored answer after the record came back in a new cycle', async () => {
     principal = reviewer;
     const { instanceId, step: open } = await openInstance('wf.http.two');
