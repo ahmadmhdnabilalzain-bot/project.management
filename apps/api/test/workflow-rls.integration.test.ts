@@ -314,6 +314,28 @@ describe('PRV: a work item is private to its owner organisation', () => {
     expect(await workItemsSeenBy(actor.client)).toBe(0);
   });
 
+  it.each(['removed', 'invited'])(
+    'shows a %s party no CON instance or work item, although it is still on the contract',
+    async (status) => {
+      await postgres.adminPool.query(`update participants set status = $1 where id = $2`, [
+        status,
+        IDS.participantConsultant,
+      ]);
+      try {
+        expect(await instanceIdsSeenBy(actor.reviewer)).not.toContain(instance.con);
+        const items = await harness.database.withScope(scopeFor(actor.reviewer), (tx) =>
+          tx.execute(sql`select 1 from con_work_item`),
+        );
+        expect(items.rows).toEqual([]);
+      } finally {
+        await postgres.adminPool.query(`update participants set status = 'active' where id = $1`, [
+          IDS.participantConsultant,
+        ]);
+      }
+      expect(await instanceIdsSeenBy(actor.reviewer)).toContain(instance.con);
+    },
+  );
+
   it('keeps the CON work item to a contract party that owns it', async () => {
     const own = await harness.database.withScope(scopeFor(actor.reviewer), (tx) =>
       tx.execute<{ n: string }>(sql`select count(*) as n from con_work_item`),

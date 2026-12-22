@@ -310,6 +310,8 @@ section is current.
   reads: the employer and the contractor read the value; every other participant reads zero rows. The
   reader must be `active` or `suspended`, with a login. Opening the value to another role is a change
   of `MONEY_SIDE_ROLES`, one migration and one test.
+- **Removed parties.** A membership row outlives the participation. The CON policies, those of the
+  workflow tables included, also require the participant to be `active` or `suspended` with a login.
 - **Headers.** Every participant of the project reads a header; only its `active` employer edits it.
 - **Sub-subcontracts** are refused (`CONTRACT_SUB_SUBCONTRACT_UNSUPPORTED`): a subcontractor has no
   login (L-061), so nobody could maintain one.

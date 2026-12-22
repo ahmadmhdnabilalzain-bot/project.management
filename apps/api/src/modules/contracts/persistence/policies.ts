@@ -75,14 +75,18 @@ const readsMoney = (table: ContractRow): SQL =>
 export const activeEmployerOf = (row: ContractRow): SQL =>
   sql`${onContract(row, [MONEY_WRITER_ROLE])} and ${callerIsActive(row)}`;
 
-/** CON class policy: a member of the contract, in any role. */
+/** A member who still takes part: a removed or deleted party keeps its row and loses the access. */
+const liveMember = (table: ContractRow): SQL =>
+  sql`${onContract(table)} and ${callerHasStatus(table, ['active', 'suspended'])}`;
+
+/** CON class policy: a live member of the contract, in any role. */
 export const conContractParty = (table: ContractRow) =>
   pgPolicy('con_contract_party', {
     as: 'restrictive',
     for: 'all',
     to: pmApp,
-    using: onContract(table),
-    withCheck: onContract(table),
+    using: liveMember(table),
+    withCheck: liveMember(table),
   });
 
 /**
