@@ -2,10 +2,16 @@
 import { getDocumentProxy, getResolvedPDFJS } from 'unpdf';
 import { rendererUnavailable, tooLarge } from './errors.js';
 
+export interface TextRun {
+  /** Height of the baseline above the foot of the page, in points. */
+  readonly y: number;
+  readonly text: string;
+}
+
 export interface PdfContent {
   readonly pageCount: number;
-  /** Every text run of every page. */
-  readonly text: string;
+  /** The text runs of each page, in the order they are stored. */
+  readonly pages: readonly (readonly TextRun[])[];
   /** PostScript names of the fonts the pages draw with. */
   readonly fonts: readonly string[];
   /** True when a page draws glyph 0, the box a font shows for a character it lacks. */
@@ -40,7 +46,9 @@ async function readPage(page: Page, ops: Record<string, number>) {
     }
   });
   return {
-    text: content.items.map((item) => ('str' in item ? item.str : '')).join(' '),
+    runs: content.items.flatMap((item): TextRun[] =>
+      'str' in item ? [{ y: Number(item.transform[5]), text: item.str }] : [],
+    ),
     fonts: [...fontIds].map((id) => (page.commonObjs.get(id) as { name: string }).name),
     drawsMissingGlyph,
   };
@@ -66,7 +74,7 @@ export const readPdfContent: PdfContentReader = async (pdf, { maxPages, signal }
     }
     return {
       pageCount: document.numPages,
-      text: pages.map((page) => page.text).join(' '),
+      pages: pages.map((page) => page.runs),
       fonts: [...new Set(pages.flatMap((page) => page.fonts))],
       drawsMissingGlyph: pages.some((page) => page.drawsMissingGlyph),
     };

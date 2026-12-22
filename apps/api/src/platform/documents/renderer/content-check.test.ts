@@ -26,7 +26,7 @@ const page = (html: string, textFields: Record<string, string> = {}): RenderBund
 
 const content = (text: string, more: Partial<PdfContent> = {}): PdfContent => ({
   pageCount: 1,
-  text,
+  pages: [[{ y: 500, text }]],
   fonts: ['IBMPlexSans-Regular', 'Alexandria-Bold'],
   drawsMissingGlyph: false,
   ...more,
@@ -88,5 +88,85 @@ describe('fonts of the page', () => {
       { kind: 'font_replaced', font: 'ABCDEF+DejaVuSans' },
       { kind: 'glyph_missing' },
     ]);
+  });
+});
+
+const onPages = (...pages: [y: number, text: string][][]): PdfContent =>
+  content('', {
+    pageCount: pages.length,
+    pages: pages.map((runs) => runs.map(([y, text]) => ({ y, text }))),
+  });
+
+describe('text that the page furniture repeats', () => {
+  it('does_not_let_the_footer_stand_in_for_lost_text', () => {
+    const found = onPages([
+      [500, 'ع'],
+      [23, 'REF'],
+    ]);
+    expect(defectsOf(page('<p>ع REF</p>'), found)).toHaveLength(3);
+  });
+
+  const table = '<table><thead><tr><th>Ti</th><th>No</th></tr></thead></table><p>ع Ti</p>';
+
+  it('does_not_let_a_repeated_table_header_stand_in_for_lost_text', () => {
+    const found = onPages(
+      [
+        [700, 'Ti'],
+        [700, 'No'],
+        [500, 'ع'],
+      ],
+      [
+        [788, 'Ti'],
+        [788, 'No'],
+      ],
+    );
+    expect(defectsOf(page(table), found)).toHaveLength(2);
+  });
+
+  it('accepts_the_header_on_every_page', () => {
+    const found = onPages(
+      [
+        [700, 'Ti'],
+        [700, 'No'],
+        [500, 'ع Ti'],
+      ],
+      [
+        [788, 'Ti'],
+        [788, 'No'],
+      ],
+      [
+        [788, 'Ti'],
+        [788, 'No'],
+      ],
+    );
+    expect(defectsOf(page(table), found)).toEqual([]);
+  });
+});
+
+describe('letters the renderer draws in parts', () => {
+  it.each([
+    ['dotless j under a caron', '\u01F0', '\u0237\u030C'],
+    ['dotless i under a mark', 'i\u030C', '\u0131\u030C'],
+    ['a letter as base and mark', '\u1E96', 'h\u0331'],
+  ])('accepts_%s', (_name, typed, drawn) => {
+    const found = content(`ع ${drawn}`, { fonts: ['IBMPlexSans-Regular', 'Alexandria-Regular'] });
+    expect(defectsOf(page(`<p>ع ${typed}</p>`), found)).toEqual([]);
+  });
+});
+
+describe('what a message says about missing characters', () => {
+  it('cannot_be_read_back_as_a_name', () => {
+    // In field order, the code points of a name would spell it.
+    const defects = Array.from('ZYXWVUTS').map((char) => ({
+      kind: 'glyph_missing' as const,
+      field: 'data.to.contactName',
+      codePoint: `U+00${char.charCodeAt(0).toString(16).toUpperCase()}`,
+    }));
+    const error = new DocumentContentError('DOCGEN_GLYPH_MISSING', defects);
+    expect(error.message).toContain(
+      'glyph_missing data.to.contactName (8 characters: U+0053, U+0054, U+0055, U+0056, U+0057)',
+    );
+    expect(error.message).not.toContain('U+005A');
+    expect(error.logSummary().missing).toEqual(['U+0053', 'U+0054', 'U+0055', 'U+0056', 'U+0057']);
   });
 });

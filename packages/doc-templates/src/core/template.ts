@@ -91,6 +91,7 @@ export function defineTemplate<Schema extends z.ZodType>(
         title: definition.title(context),
         archivalProfile: manifest.archivalProfile,
         indexHtml: toDocument(definition.body(context)),
+        bottomMarginMm: manifest.page.bottomMarginMm,
         assets: logo && logoName ? [{ name: logoName, bytes: logo }] : [],
         fonts: BUNDLED_FONTS,
         textFields,

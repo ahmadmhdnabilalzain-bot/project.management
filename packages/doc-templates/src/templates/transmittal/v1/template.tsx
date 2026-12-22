@@ -3,7 +3,7 @@ import { defineTemplate } from '../../../core/template.js';
 import { TRANSMITTAL_MESSAGES } from './messages.js';
 import { transmittalSchema } from './schema.js';
 import { Facts, Items, Masthead, Parties, Purposes, Signatures } from './sections.js';
-import { transmittalCss } from './styles.js';
+import { BOTTOM_MARGIN_MM, transmittalCss } from './styles.js';
 
 const direction = { en: 'ltr', ar: 'rtl' } as const;
 
@@ -16,7 +16,7 @@ export const transmittalV1 = defineTemplate({
     id: 'transmittal',
     version: 1,
     locales: ['en', 'ar'],
-    page: { size: 'A4', orientation: 'portrait' },
+    page: { size: 'A4', orientation: 'portrait', bottomMarginMm: BOTTOM_MARGIN_MM },
     archivalProfile: 'pdfa-2u',
     audience: 'record',
     commercialScope: 'none',

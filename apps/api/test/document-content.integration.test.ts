@@ -96,3 +96,63 @@ describe('a finished file that does not hold the page', () => {
     expect(error.defects).toContainEqual({ kind: 'glyph_missing' });
   });
 });
+
+/** 150 rows: several pages, so the footer and the table header repeat. */
+const longTransmittal = (locale: DocumentLocale): RenderBundle => {
+  const sample = locale === 'ar' ? SAMPLE_TRANSMITTAL_AR : SAMPLE_TRANSMITTAL_EN;
+  const [first] = sample.items;
+  if (!first) throw new Error('The sample transmittal has no row');
+  const items = Array.from({ length: 150 }, (_, i) => ({
+    ...first,
+    documentNumber: `HGR-DOC-${i + 1}`,
+    ...(i === 70 && { title: 'Site plan details' }),
+  }));
+  const theme = locale === 'ar' ? SAMPLE_THEME_AR : SAMPLE_THEME_EN;
+  return transmittalV1.compose({ data: { ...sample, items }, theme, locale });
+};
+
+const hidden = (bundle: RenderBundle, text: string): RenderBundle => {
+  const indexHtml = bundle.indexHtml.replace(
+    text,
+    `<span style="visibility:hidden">${text}</span>`,
+  );
+  expect(indexHtml).not.toBe(bundle.indexHtml);
+  return { ...bundle, indexHtml };
+};
+
+describe('a document whose footer and table header repeat', () => {
+  it.each(['en', 'ar'] as const)('is_accepted_when_it_holds_all_of_the_%s_page', async (locale) => {
+    const { pageCount } = await rendererFor(fixture).render(requestFor(longTransmittal(locale)));
+    expect(pageCount).toBeGreaterThan(3);
+  });
+
+  it('is_refused_when_one_cell_of_many_rows_is_not_printed', async () => {
+    const error = await refusalOf(hidden(longTransmittal('en'), 'Site plan details'));
+    expect(error.code).toBe('DOCGEN_CONTENT_LOST');
+  });
+
+  it('is_refused_when_the_number_in_the_masthead_is_not_printed', async () => {
+    const bundle = longTransmittal('en');
+    const error = await refusalOf(patched(bundle, '.identity .number bdi{visibility:hidden}'));
+    expect(error.code).toBe('DOCGEN_CONTENT_LOST');
+  });
+});
+
+describe('letters and selectors that people type', () => {
+  it.each(['\u01F0', '\u1E96', '\u2122\uFE0F'])('prints_%s', async (typed) => {
+    await expect(
+      rendererFor(fixture).render(requestFor(withSubject('en', `Slab ${typed} pour`))),
+    ).resolves.toBeDefined();
+  });
+
+  it.each(['\u01E7', 'g\u030C', '\u01F5', '\u1E21'])(
+    'refuses_%s_naming_the_field',
+    async (typed) => {
+      const error = await refusalOf(withSubject('en', `Slab ${typed} pour`));
+      expect(error).toMatchObject({
+        code: 'DOCGEN_GLYPH_MISSING',
+        defects: [{ kind: 'glyph_missing', field: 'data.subject' }],
+      });
+    },
+  );
+});

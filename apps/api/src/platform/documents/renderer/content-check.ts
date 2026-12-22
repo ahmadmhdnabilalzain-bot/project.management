@@ -4,35 +4,14 @@
  */
 import { covers, findGlyphGaps, pageText, type RenderBundle } from '@pm/doc-templates';
 import { DOCUMENT_GENERATION_ERROR_CODES as CODES } from '@pm/contracts';
+import { bodyCharacters } from './body-text.js';
+import { countCharacters } from './character-counts.js';
 import { type ContentDefect, DocumentContentError } from './errors.js';
 import type { LoadedFonts } from './font-store.js';
 import type { PdfContent } from './pdf-content.js';
 
-// Mirrored pairs are swapped in the text of a right-to-left run: each pair counts as one.
-const MIRRORED: Readonly<Record<string, string>> = {
-  ')': '(',
-  ']': '[',
-  '}': '{',
-  '>': '<',
-  '»': '«',
-};
-const UNDRAWN = /[\s\p{C}\p{Default_Ignorable_Code_Point}]/u;
-
 const codePointName = (codePoint: number): string =>
   `U+${codePoint.toString(16).toUpperCase().padStart(4, '0')}`;
-
-/** Folds what a PDF may store differently: contextual Arabic forms, ligatures, CSS capitals. */
-const fold = (text: string): string => text.normalize('NFKC').toUpperCase().normalize('NFKC');
-
-function countCharacters(text: string): Map<string, number> {
-  const counts = new Map<string, number>();
-  for (const raw of fold(text)) {
-    if (UNDRAWN.test(raw)) continue;
-    const char = MIRRORED[raw] ?? raw;
-    counts.set(char, (counts.get(char) ?? 0) + 1);
-  }
-  return counts;
-}
 
 export function assertGlyphs(bundle: RenderBundle, fonts: LoadedFonts): void {
   const defects = findGlyphGaps(bundle.textFields, fonts.coverage).map(
@@ -46,7 +25,7 @@ export function assertGlyphs(bundle: RenderBundle, fonts: LoadedFonts): void {
 }
 
 function lostText(bundle: RenderBundle, content: PdfContent): ContentDefect[] {
-  const found = countCharacters(content.text);
+  const found = bodyCharacters(bundle, content);
   const fields = Object.entries(bundle.textFields).map(
     ([field, value]) => [field, countCharacters(value)] as const,
   );
@@ -74,7 +53,9 @@ function replacedFonts(
   fonts: LoadedFonts,
 ): ContentDefect[] {
   const expected = new Set<string>();
-  for (const char of new Set(pageText(bundle.indexHtml).normalize('NFC'))) {
+  // Both forms: a letter no face has whole is drawn as base and mark, each from its own face.
+  const text = pageText(bundle.indexHtml);
+  for (const char of new Set(text.normalize('NFC') + text.normalize('NFD'))) {
     const at = fonts.coverage.findIndex((font) => covers(font, char.codePointAt(0) ?? 0));
     const file = fonts.files[at];
     if (file) expected.add(familyOf(file.name));

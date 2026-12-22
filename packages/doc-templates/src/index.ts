@@ -27,4 +27,4 @@ export {
   type TransmittalData,
 } from './templates/transmittal/v1/schema.js';
 export { transmittalV1 } from './templates/transmittal/v1/template.js';
-export { pageText } from './core/page-text.js';
+export { pageText, tableHeaderTexts } from './core/page-text.js';

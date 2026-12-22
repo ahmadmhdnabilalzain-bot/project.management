@@ -59,7 +59,7 @@ const reader =
   (found: Partial<PdfContent>): PdfContentReader =>
   async (pdf, limits) => ({
     ...(await readPdfContent(pdf, limits)),
-    text: pageText(bundle.indexHtml),
+    pages: [[{ y: 500, text: pageText(bundle.indexHtml) }]],
     fonts: ['IBMPlexSans-Regular'],
     ...found,
   });
@@ -136,12 +136,12 @@ describe('incomplete content', () => {
       defects: [{ kind: 'glyph_missing', field: 'data.subject', codePoint: 'U+5DE5' }],
     });
     expect(gotenberg.seen).toEqual([]);
-    expect(error.message).toContain('glyph_missing data.subject U+5DE5');
+    expect(error.message).toContain('glyph_missing data.subject (1 character: U+5DE5)');
     expect(error.message + JSON.stringify(warnings)).not.toMatch(/سري|工/);
   });
 
   it('refuses_a_file_that_lacks_text_of_the_page_and_logs_it', async () => {
-    const error = await failureOf(renderer({}, gotenberg.url, { text: '' }).render(request));
+    const error = await failureOf(renderer({}, gotenberg.url, { pages: [] }).render(request));
     expect(error).toMatchObject({ code: 'DOCGEN_CONTENT_LOST' });
     expect(warnings).toEqual([
       expect.objectContaining({ code: 'DOCGEN_CONTENT_LOST', kinds: ['text_lost'], missing: [] }),

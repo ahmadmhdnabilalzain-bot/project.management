@@ -48,6 +48,21 @@ describe('glyph coverage', () => {
     ]);
   });
 
+  it('ignores_variation_selectors_which_draw_nothing', () => {
+    expect(findGlyphGaps({ a: '\u2122\uFE0F \u845B\u{E0100}' }, coverage)).toEqual([
+      { field: 'a', codePoint: 0x845b },
+    ]);
+  });
+
+  it.each([
+    ['precomposed', '\u01E7 \u01F5 \u1E21'],
+    ['typed as letter and mark', 'g\u030C g\u0301 g\u0304'],
+  ])('refuses_a_letter_that_cannot_be_archived_%s', (_name, text) => {
+    expect(findGlyphGaps({ a: text }, coverage).map(({ codePoint }) => codePoint)).toEqual([
+      0x1e7, 0x1f5, 0x1e21,
+    ]);
+  });
+
   it('refuses_a_file_that_is_not_a_font', () => {
     expect(() => readCoverage(new Uint8Array(64))).toThrow('cmap');
   });

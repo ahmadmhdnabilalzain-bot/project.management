@@ -44,13 +44,18 @@ The caller decides what data the bundle holds. Load it under the requester's own
 `defects` name the kind (`glyph_missing`, `text_lost`, `font_replaced`), the input field, the
 code point or the font, and never a person's text. No file is returned, so none can be stored.
 
-The message and the log are narrower: a field sits beside a code point only for a character no
-font has. Read `defects` to show the requester the rest; do not log it.
+The message and the log are narrower: a field sits beside code points only for characters no
+font has, at most five of them, sorted and counted, so that they do not spell the value. Read `defects` to show the requester the rest; do not log it.
 
 - For lost text the fields listed are all those holding the character: the PDF cannot say
   which occurrence is gone.
 - The image's own fonts are hidden but one symbols-only face (`infra/renderer/compose.yaml`), so
   nothing outside the request can draw a letter.
+- The comparison counts characters, leaving out the footer (everything in the bottom margin)
+  and all but one copy of each table header. It checks what the file holds, not what a reader
+  can see: white or covered text passes.
+- `ǧ`, `ǵ` and `ḡ` are refused as unsupported: the fonts draw them in parts that PDF/A cannot
+  hold.
 - A bundled fallback standing in for a face that did not load is a replaced font.
 - No bundled font has the dirham sign (U+20C3). The refusal says to write `AED` in English and
   `درهم` in Arabic.

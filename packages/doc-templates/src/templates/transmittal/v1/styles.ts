@@ -1,12 +1,14 @@
 import { FONT_FACE_CSS, FONT_STACK } from '../../../core/fonts.js';
 
+export const BOTTOM_MARGIN_MM = 18;
+
 /**
  * A4 on a single 4 mm rhythm. Logical properties only, so the same sheet mirrors for Arabic.
  * The accent is a parsed `#rrggbb` value: nothing else from the input reaches the stylesheet.
  */
 export function transmittalCss(accent: string): string {
   return `${FONT_FACE_CSS}
-@page{size:A4 portrait;margin:14mm 14mm 18mm}
+@page{size:A4 portrait;margin:14mm 14mm ${BOTTOM_MARGIN_MM}mm}
 :root{--accent:${accent};--ink:#16212b;--muted:#5b6875;--rule:#c9d1d9;--tint:#f4f6f8}
 *{box-sizing:border-box;margin:0;padding:0}
 html{-webkit-print-color-adjust:exact;print-color-adjust:exact}

@@ -50,8 +50,15 @@ export function readCoverage(font: Uint8Array): Range[] {
   throw new Error('Font has no Unicode cmap of format 4 or 12');
 }
 
-// Line breaks, joiners and direction marks have no glyph of their own.
-const INVISIBLE = /[\n\u200b-\u200f]/u;
+// Line breaks, joiners, direction marks and variation selectors have no glyph of their own.
+const INVISIBLE = /[\n\u200b-\u200f\p{Variation_Selector}]/u;
+
+/**
+ * Letters the fonts can draw in parts but not archive: the drawn glyph has no Unicode value,
+ * and the PDF/A conversion fails without saying why. They are compared composed (NFC), so the
+ * same letter typed as a base and a mark is found too.
+ */
+const UNARCHIVABLE: ReadonlySet<number> = new Set([0x1e7, 0x1f5, 0x1e21]);
 
 export interface GlyphGap {
   /** Path of the field that holds the character. */
@@ -72,10 +79,13 @@ export function findGlyphGaps(
   coverage: readonly (readonly Range[])[],
 ): GlyphGap[] {
   return Object.entries(textFields).flatMap(([field, value]) =>
-    [...new Set(value)]
+    [...new Set(value.normalize('NFC'))]
       .filter((char) => !INVISIBLE.test(char))
       .map((char) => char.codePointAt(0) ?? 0)
-      .filter((codePoint) => !coverage.some((font) => covers(font, codePoint)))
+      .filter(
+        (codePoint) =>
+          UNARCHIVABLE.has(codePoint) || !coverage.some((font) => covers(font, codePoint)),
+      )
       .map((codePoint) => ({ field, codePoint })),
   );
 }

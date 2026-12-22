@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { pageText } from '../src/index.js';
+import { cpuMicrosPerRun } from './cpu-cost.js';
 
 describe('pageText', () => {
   it('keeps_only_what_a_page_draws', () => {
@@ -9,12 +10,17 @@ describe('pageText', () => {
     expect(pageText(html).replace(/\s+/g, ' ').trim()).toBe('AB <C&amp;>');
   });
 
-  // A pattern that rescans the rest of the input for every opening tag takes minutes here.
+  // Four times the input costs about four times as much in one pass, and sixteen times as much
+  // for a pattern that rescans the rest of the input at every opening tag.
   it.each(['<head>', '<style>', '<script>', '<', '<!-- '])(
-    'stays_fast_on_many_unclosed_%s',
+    'grows_linearly_with_many_unclosed_%s',
     (opening) => {
-      expect(pageText(opening.repeat(200_000)).length).toBeGreaterThan(0);
+      const cost = (repeats: number): number => {
+        const html = opening.repeat(repeats);
+        return cpuMicrosPerRun(() => pageText(html));
+      };
+      expect(cost(40_000) / cost(10_000)).toBeLessThan(9);
     },
-    2_000,
+    120_000,
   );
 });

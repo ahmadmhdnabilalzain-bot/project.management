@@ -50,3 +50,12 @@ export function pageText(indexHtml: string): string {
     (entity) => ENTITIES[entity] ?? entity,
   );
 }
+
+/** The text of each table header. The renderer prints it again on every page the table reaches. */
+export function tableHeaderTexts(indexHtml: string): string[] {
+  // Split, not matched: the pieces after the first each start inside a header.
+  return indexHtml
+    .split('<thead>')
+    .slice(1)
+    .map((rest) => pageText(rest.slice(0, rest.indexOf('</thead>'))));
+}
