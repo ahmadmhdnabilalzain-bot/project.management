@@ -847,10 +847,7 @@ def smoke(stack: Stack, images: argparse.Namespace) -> list[str]:
     web = stack.run(
         "web",
         images.web_image,
-        env={
-            "API_UPSTREAM": "http://api:3000",
-            "KEYCLOAK_ORIGIN": "https://auth.smoke.invalid",
-        },
+        env={"API_UPSTREAM": "http://api:3000"},
         options=(*HARDENED, "--publish", "127.0.0.1::10000"),
     )
     stack.wait_healthy(api, 90)

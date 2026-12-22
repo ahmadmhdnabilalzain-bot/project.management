@@ -74,7 +74,6 @@ class WebEdge(unittest.TestCase):
             "--publish", "127.0.0.1::10000",
             "--env", "PORT=10000",
             "--env", "API_UPSTREAM=api.invalid:3000",
-            "--env", "KEYCLOAK_ORIGIN=https://auth.invalid",
             "--volume", f"{CADDYFILE}:/etc/caddy/Caddyfile:ro",
             "--volume", f"{site}:/srv:ro",
             caddy_image(),
