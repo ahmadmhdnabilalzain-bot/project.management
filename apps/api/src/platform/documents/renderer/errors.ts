@@ -19,6 +19,60 @@ export class DocumentRenderError extends Error {
   }
 }
 
+/** One thing wrong with a document's content. It never carries a person's text. */
+export interface ContentDefect {
+  readonly kind: 'glyph_missing' | 'text_lost' | 'font_replaced';
+  /** Path of the input field, when the character comes from one. */
+  readonly field?: string;
+  /** As `U+20C3`. */
+  readonly codePoint?: string;
+  readonly font?: string;
+}
+
+const MAX_DEFECTS = 20;
+
+// Messages reach logs. Beside a field, the code point of lost text would tell a letter of it,
+// so it is named only for a character no font has.
+const describe = ({ kind, field, codePoint, font }: ContentDefect): string =>
+  [kind, field, kind === 'glyph_missing' ? codePoint : undefined, font].filter(Boolean).join(' ');
+
+export class DocumentContentError extends DocumentRenderError {
+  // Private, so that a log serializer copying an error's own properties leaves it out.
+  readonly #defects: readonly ContentDefect[];
+
+  constructor(code: DocumentGenerationErrorCode, defects: readonly ContentDefect[]) {
+    const kept = defects.slice(0, MAX_DEFECTS);
+    const named = [...new Set(kept.map(describe))].join('; ');
+    super(code, `Document content is incomplete: ${named}`);
+    this.name = 'DocumentContentError';
+    this.#defects = kept;
+  }
+
+  /** What is wrong, field by field: for the requester, not for a log. */
+  get defects(): readonly ContentDefect[] {
+    return this.#defects;
+  }
+
+  /**
+   * What a log may hold. A field path beside a code point would tell letters of a person's
+   * text, so code points are logged only for characters no font has, apart from the fields.
+   */
+  logSummary(): { kinds: string[]; fields: string[]; fonts: string[]; missing: string[] } {
+    const unique = (values: readonly (string | undefined)[]): string[] =>
+      [...new Set(values.filter((value) => value !== undefined))].sort();
+    return {
+      kinds: unique(this.defects.map((defect) => defect.kind)),
+      fields: unique(this.defects.map((defect) => defect.field)),
+      fonts: unique(this.defects.map((defect) => defect.font)),
+      missing: unique(
+        this.defects
+          .filter((defect) => defect.kind === 'glyph_missing')
+          .map((defect) => defect.codePoint),
+      ),
+    };
+  }
+}
+
 export const rendererUnavailable = (
   message: string,
   options?: DocumentRenderErrorOptions,

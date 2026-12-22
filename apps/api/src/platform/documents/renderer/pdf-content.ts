@@ -1,0 +1,65 @@
+/** What a PDF the renderer just produced really holds. Parsed properly: a byte search guesses. */
+import { getDocumentProxy, getResolvedPDFJS } from 'unpdf';
+import { rendererUnavailable } from './errors.js';
+
+export interface PdfContent {
+  readonly pageCount: number;
+  /** Every text run of every page. */
+  readonly text: string;
+  /** PostScript names of the fonts the pages draw with. */
+  readonly fonts: readonly string[];
+  /** True when a page draws glyph 0, the box a font shows for a character it lacks. */
+  readonly drawsMissingGlyph: boolean;
+}
+
+export type PdfContentReader = (pdf: Uint8Array) => Promise<PdfContent>;
+
+type Document = Awaited<ReturnType<typeof getDocumentProxy>>;
+type Page = Awaited<ReturnType<Document['getPage']>>;
+
+async function readPage(page: Page, ops: Record<string, number>) {
+  const content = await page.getTextContent();
+  const { fnArray, argsArray } = await page.getOperatorList();
+  const fontIds = new Set<string>();
+  let drawsMissingGlyph = false;
+  fnArray.forEach((fn, i) => {
+    const [first] = (argsArray[i] ?? []) as unknown[];
+    if (fn === ops['setFont']) fontIds.add(String(first));
+    if (fn === ops['showText']) {
+      const glyphs = first as readonly ({ originalCharCode?: number } | number | null)[];
+      drawsMissingGlyph ||= glyphs.some(
+        (glyph) => typeof glyph === 'object' && glyph?.originalCharCode === 0,
+      );
+    }
+  });
+  return {
+    text: content.items.map((item) => ('str' in item ? item.str : '')).join(' '),
+    fonts: [...fontIds].map((id) => (page.commonObjs.get(id) as { name: string }).name),
+    drawsMissingGlyph,
+  };
+}
+
+export const readPdfContent: PdfContentReader = async (pdf) => {
+  const { OPS } = await getResolvedPDFJS();
+  // The parser takes ownership of the buffer it is given, so it gets a copy. Without the
+  // extra properties its font objects carry no name.
+  const document = await getDocumentProxy(Uint8Array.from(pdf), {
+    fontExtraProperties: true,
+  }).catch((cause: unknown) => {
+    throw rendererUnavailable('The rendered file cannot be read as a PDF', { cause });
+  });
+  try {
+    const pages = [];
+    for (let number = 1; number <= document.numPages; number += 1) {
+      pages.push(await readPage(await document.getPage(number), OPS));
+    }
+    return {
+      pageCount: document.numPages,
+      text: pages.map((page) => page.text).join(' '),
+      fonts: [...new Set(pages.flatMap((page) => page.fonts))],
+      drawsMissingGlyph: pages.some((page) => page.drawsMissingGlyph),
+    };
+  } finally {
+    await document.loadingTask.destroy();
+  }
+};

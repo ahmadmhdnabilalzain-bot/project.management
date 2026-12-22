@@ -1,13 +1,14 @@
 /** The adapter against a scripted HTTP server: every answer maps to one typed outcome. */
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { transmittalV1 } from '@pm/doc-templates';
+import { pageText, transmittalV1 } from '@pm/doc-templates';
 import { SAMPLE_THEME_EN, SAMPLE_TRANSMITTAL_EN } from '@pm/doc-templates/fixtures';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { DocumentRenderError } from './errors.js';
 import { GotenbergRenderer } from './gotenberg-renderer.js';
 import type { RenderLimits } from './limits.js';
 import type { RenderRequest } from './document-renderer.js';
+import { type PdfContent, type PdfContentReader, readPdfContent } from './pdf-content.js';
 
 const bundle = transmittalV1.compose({
   data: SAMPLE_TRANSMITTAL_EN,
@@ -82,8 +83,23 @@ beforeEach(() => {
   warnings.length = 0;
 });
 
-const renderer = (limits: Partial<RenderLimits> = {}, url: URL = baseUrl): GotenbergRenderer =>
+/** The stand-in file holds no text: its pages are really counted, the rest is what the page says. */
+const reader =
+  (found: Partial<PdfContent>): PdfContentReader =>
+  async (pdf) => ({
+    ...(await readPdfContent(pdf)),
+    text: pageText(bundle.indexHtml),
+    fonts: ['IBMPlexSans-Regular'],
+    ...found,
+  });
+
+const renderer = (
+  limits: Partial<RenderLimits> = {},
+  url: URL = baseUrl,
+  found: Partial<PdfContent> = {},
+): GotenbergRenderer =>
   new GotenbergRenderer({
+    readContent: reader(found),
     baseUrl: url,
     username: 'renderer',
     password: 'test-only',
@@ -131,14 +147,38 @@ describe('a successful render', () => {
     expect(seen).toHaveLength(1);
     expect(seen[0]?.body).not.toContain('remediate');
   });
+});
 
-  it('warns_about_a_missing_glyph_by_field_name_only', async () => {
-    const withGap = { ...bundle, textFields: { 'data.subject': '工地' } };
-    await renderer().render({ ...request, bundle: withGap });
+describe('incomplete content', () => {
+  it('refuses_a_character_no_font_has_before_calling_the_renderer', async () => {
+    const withGap = { ...bundle, textFields: { 'data.subject': 'سري 工' } };
+    const error = await failureOf(renderer().render({ ...request, bundle: withGap }));
+    expect(error).toMatchObject({
+      code: 'DOCGEN_GLYPH_MISSING',
+      retryable: false,
+      defects: [{ kind: 'glyph_missing', field: 'data.subject', codePoint: 'U+5DE5' }],
+    });
+    expect(seen).toEqual([]);
+    expect(error.message).toContain('glyph_missing data.subject U+5DE5');
+    expect(error.message + JSON.stringify(warnings)).not.toMatch(/سري|工/);
+  });
+
+  it('refuses_a_file_that_lacks_text_of_the_page_and_logs_it', async () => {
+    const error = await failureOf(renderer({}, baseUrl, { text: '' }).render(request));
+    expect(error).toMatchObject({ code: 'DOCGEN_CONTENT_LOST' });
     expect(warnings).toEqual([
-      expect.objectContaining({ code: 'DOCGEN_GLYPH_MISSING', fields: ['data.subject'] }),
+      expect.objectContaining({ code: 'DOCGEN_CONTENT_LOST', kinds: ['text_lost'], missing: [] }),
     ]);
-    expect(JSON.stringify(warnings)).not.toContain('工地');
+    // The typed error keeps the detail; its message and the log do not.
+    expect(error).toHaveProperty(
+      'defects',
+      expect.arrayContaining([
+        expect.objectContaining({ kind: 'text_lost', field: 'data.subject' }),
+      ]),
+    );
+    expect(error.message).toContain('text_lost data.subject');
+    expect(error.message + JSON.stringify(error)).not.toContain('U+');
+    expect(JSON.stringify(warnings)).not.toContain('U+');
   });
 });
 

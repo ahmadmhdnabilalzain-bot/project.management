@@ -5,17 +5,22 @@
  */
 import { createHash } from 'node:crypto';
 import { DOCUMENT_GENERATION_ERROR_CODES as CODES } from '@pm/contracts';
-import { findGlyphGaps } from '@pm/doc-templates';
+import { assertContentComplete, assertGlyphs } from './content-check.js';
 import {
   DocumentRenderer,
   type RenderedDocument,
   type RenderRequest,
 } from './document-renderer.js';
-import { DocumentRenderError, rendererUnavailable, tooLarge } from './errors.js';
+import {
+  DocumentContentError,
+  DocumentRenderError,
+  rendererUnavailable,
+  tooLarge,
+} from './errors.js';
 import { type LoadedFonts, loadFonts } from './font-store.js';
 import { type GotenbergConnection, type GotenbergResponse, postForm } from './gotenberg-client.js';
 import { DEFAULT_RENDER_LIMITS, type RenderLimits } from './limits.js';
-import { countPages } from './page-count.js';
+import { type PdfContentReader, readPdfContent } from './pdf-content.js';
 import { RenderSlots } from './render-slots.js';
 import { assertAdmissible } from './request-guard.js';
 
@@ -33,6 +38,8 @@ export interface GotenbergRendererOptions {
   readonly limits?: Partial<RenderLimits>;
   /** Where the pinned font files are. */
   readonly fontDirectory?: URL;
+  /** Replaced in tests whose stand-in file holds no text. */
+  readonly readContent?: PdfContentReader;
 }
 
 const ARCHIVAL_PROFILE = 'PDF/A-2u';
@@ -147,6 +154,7 @@ export class GotenbergRenderer extends DocumentRenderer {
     this.options.logger.warn(
       {
         code: known?.code,
+        ...(failure instanceof DocumentContentError ? failure.logSummary() : {}),
         retryable: known?.retryable,
         errorName: failure instanceof Error ? failure.name : typeof failure,
         correlationId: request.correlationId,
@@ -177,7 +185,7 @@ export class GotenbergRenderer extends DocumentRenderer {
   private async convert(request: RenderRequest, signal: AbortSignal): Promise<RenderedDocument> {
     const { bundle, correlationId } = request;
     const fonts = await this.loadedFonts();
-    this.warnAboutMissingGlyphs(request, fonts);
+    assertGlyphs(bundle, fonts);
     const response = await postForm(this.connection, {
       route: 'forms/chromium/convert/html',
       form: conversionForm(request, fonts),
@@ -188,10 +196,12 @@ export class GotenbergRenderer extends DocumentRenderer {
       assertRemediated(response);
       await this.validate(response.body, correlationId, signal);
     }
-    const pageCount = await countPages(response.body);
+    const content = await (this.options.readContent ?? readPdfContent)(response.body);
+    const { pageCount } = content;
     if (pageCount > this.limits.maxPages) {
       throw tooLarge(`Document has ${pageCount} pages, more than ${this.limits.maxPages}`);
     }
+    assertContentComplete(bundle, content, fonts);
     return {
       pdf: response.body,
       sha256: createHash('sha256').update(response.body).digest('hex'),
@@ -226,17 +236,5 @@ export class GotenbergRenderer extends DocumentRenderer {
       throw rendererUnavailable('The bundled fonts cannot be loaded', { cause });
     });
     return this.fonts;
-  }
-
-  private warnAboutMissingGlyphs(
-    { bundle, correlationId }: RenderRequest,
-    fonts: LoadedFonts,
-  ): void {
-    const fields = findGlyphGaps(bundle.textFields, fonts.coverage);
-    if (fields.length === 0) return;
-    this.options.logger.warn(
-      { code: CODES.docgenGlyphMissing, correlationId, template: bundle.template, fields },
-      'text has characters with no glyph in the bundled fonts',
-    );
   }
 }

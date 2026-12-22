@@ -7,6 +7,8 @@ import {
 } from '@pm/doc-templates/fixtures';
 import {
   GotenbergRenderer,
+  type PdfContentReader,
+  readPdfContent,
   type RenderRequest,
 } from '../../src/platform/documents/renderer/index.js';
 import type { RendererFixture } from './renderer.js';
@@ -25,10 +27,23 @@ export const requestFor = (bundle: RenderBundle): RenderRequest => ({
   correlationId: 'integration',
 });
 
-export const rendererFor = (fixture: RendererFixture): GotenbergRenderer =>
+export const rendererFor = (
+  fixture: RendererFixture,
+  readContent?: PdfContentReader,
+): GotenbergRenderer =>
   new GotenbergRenderer({
+    ...(readContent && { readContent }),
     baseUrl: fixture.url,
     username: fixture.username,
     password: fixture.password,
     logger: { info: () => undefined, warn: () => undefined },
   });
+
+/**
+ * For a test that draws with a font the check would refuse: the reader reports no fonts, and
+ * the rest of the content check still applies.
+ */
+export const anyFont: PdfContentReader = async (pdf) => ({
+  ...(await readPdfContent(pdf)),
+  fonts: [],
+});

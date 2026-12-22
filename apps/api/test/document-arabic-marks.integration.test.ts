@@ -2,7 +2,7 @@
 import { transmittalV1 } from '@pm/doc-templates';
 import { SAMPLE_THEME_AR, SAMPLE_TRANSMITTAL_AR } from '@pm/doc-templates/fixtures';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { rendererFor, requestFor } from './support/document-samples.js';
+import { anyFont, rendererFor, requestFor } from './support/document-samples.js';
 import { inspectPdf } from './support/pdf-inspect.js';
 import { type RendererFixture, startRenderer } from './support/renderer.js';
 
@@ -35,7 +35,9 @@ describe('arabic vowel marks', () => {
     });
     const indexHtml = bundle.indexHtml.replace('</style>', `${css}</style>`);
     // An archival render passes only when veraPDF calls the file PDF/A-2u.
-    const { pdf } = await rendererFor(fixture).render(requestFor({ ...bundle, indexHtml }));
+    const { pdf } = await rendererFor(fixture, css ? anyFont : undefined).render(
+      requestFor({ ...bundle, indexHtml }),
+    );
     const pages = await inspectPdf(pdf);
     const text = pages.flatMap((page) => page.items.map((item) => item.text)).join('');
     expect([...familiesOf(pages)].join()).toContain(font);
@@ -61,7 +63,9 @@ describe('arabic vowel marks', () => {
       locale: 'ar',
     });
     const indexHtml = bundle.indexHtml.replace('</style>', `${css}</style>`);
-    const { pdf } = await rendererFor(fixture).render(requestFor({ ...bundle, indexHtml }));
+    const { pdf } = await rendererFor(fixture, css ? anyFont : undefined).render(
+      requestFor({ ...bundle, indexHtml }),
+    );
     const pages = await inspectPdf(pdf);
     const text = pages.flatMap((page) => page.items.map((item) => item.text)).join('');
     expect([...familiesOf(pages)].join()).toMatch(new RegExp(`${font}[^,]*Bold`));

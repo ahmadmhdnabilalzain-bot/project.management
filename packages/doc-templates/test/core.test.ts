@@ -42,7 +42,10 @@ describe('glyph coverage', () => {
   });
 
   it('names_the_field_that_has_an_uncovered_character_and_never_the_value', () => {
-    expect(findGlyphGaps({ ok: 'slab', bad: 'site 工地' }, coverage)).toEqual(['bad']);
+    expect(findGlyphGaps({ ok: 'slab', bad: 'site 工地工' }, coverage)).toEqual([
+      { field: 'bad', codePoint: 0x5de5 },
+      { field: 'bad', codePoint: 0x5730 },
+    ]);
   });
 
   it('refuses_a_file_that_is_not_a_font', () => {
