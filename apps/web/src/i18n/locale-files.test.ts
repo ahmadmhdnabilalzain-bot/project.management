@@ -39,7 +39,7 @@ describe('locale file discovery', () => {
   });
 
   it('bundles_only_the_shell_namespaces_eagerly_in_both_languages', () => {
-    expect(NAMESPACES).toEqual(['auth', 'common', 'shell', 'ui']);
+    expect(NAMESPACES).toEqual(['auth', 'common', 'errors', 'shell', 'ui']);
     expect(Object.keys(resources.ar).sort()).toEqual([...NAMESPACES]);
   });
 

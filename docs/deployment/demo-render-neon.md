@@ -39,7 +39,7 @@ browser --https--> pm-demo-auth       Caddy: allows only /realms/* (not /realms/
                        v
                    Neon: database keycloak
 
-pm-demo-api --S3 API--> Cloudflare R2 bucket (config only; attachments are not built yet)
+pm-demo-api --S3 API--> Cloudflare R2 bucket (attachments: presigned upload and download)
 ```
 
 | Resource | Render type | Plan | Source |
@@ -149,8 +149,8 @@ as the public services (`pm-demo-keycloak` is private and needs no free address)
 Before creating anything, check that both public names are free. If either is not,
 rename the services consistently in `render.yaml` and use the same names below. After
 creating the services, confirm the real addresses in the Dashboard: if one has a
-suffix, correct the four values that contain it (`VITE_OIDC_AUTHORITY`,
-`KEYCLOAK_ORIGIN`, `KC_HOSTNAME`, `DEMO_WEB_ORIGIN`) and redeploy the services that
+suffix, correct the values that contain it (`OIDC_ISSUER_URL`,
+`PUBLIC_ORIGIN`, `KEYCLOAK_ORIGIN`, `KC_HOSTNAME`, `DEMO_WEB_ORIGIN`) and redeploy the services that
 use them.
 
 In the rest of this document:
@@ -237,6 +237,7 @@ output or in a shell history of the command line. The owner role's password in
 export PM_MIGRATOR_PASSWORD="$(openssl rand -hex 24)"
 export PM_APP_PASSWORD="$(openssl rand -hex 24)"
 export PM_RELAY_PASSWORD="$(openssl rand -hex 24)"
+export PM_ATTACHMENT_SWEEPER_PASSWORD="$(openssl rand -hex 24)"
 export KEYCLOAK_DB_PASSWORD="$(openssl rand -hex 24)"
 
 # Direct (non-pooled) host and the PROJECT OWNER role, from the Neon Console "Connect" dialog.
@@ -248,16 +249,17 @@ export PGSSLMODE=require
 PGDATABASE=app psql -v ON_ERROR_STOP=1 -f infra/neon/01-app-roles.sql
 PGDATABASE=keycloak psql -v ON_ERROR_STOP=1 -f infra/neon/02-keycloak-role.sql
 
-unset PGPASSWORD PM_MIGRATOR_PASSWORD PM_APP_PASSWORD PM_RELAY_PASSWORD KEYCLOAK_DB_PASSWORD
+unset PGPASSWORD PM_MIGRATOR_PASSWORD PM_APP_PASSWORD PM_RELAY_PASSWORD PM_ATTACHMENT_SWEEPER_PASSWORD KEYCLOAK_DB_PASSWORD
 ```
 
-Copy the four generated passwords into your password manager before the last line.
+Copy the five generated passwords into your password manager before the last line.
 Each script ends with an `OK:` line. A missing or empty password stops it with a non-zero
 exit code.
 
 **Re-running a script sets the passwords it is given.** On an existing project, do not
 generate new ones with the commands above: export the stored `PM_MIGRATOR_PASSWORD`,
-`PM_APP_PASSWORD` and `PM_RELAY_PASSWORD` (and `KEYCLOAK_DB_PASSWORD`) from your password
+`PM_APP_PASSWORD`, `PM_RELAY_PASSWORD` and `PM_ATTACHMENT_SWEEPER_PASSWORD` (and
+`KEYCLOAK_DB_PASSWORD`) from your password
 manager, or, to rotate
 on purpose, update `DATABASE_URL`, `DATABASE_MIGRATION_URL` and `KC_DB_PASSWORD` in Render
 at the same time and redeploy. A project set up before `pm_relay` was part of the script
@@ -267,7 +269,9 @@ needs it run again before migration `0011_workflow_engine`, which grants to `pm_
 `pm_workflow_definer`, and any project needs it before the notification migration that grants
 to `pm_notification_definer`. A project set up before the one-tenant guard needs it run again
 before the migration that creates the `installation` table, which grants to
-`pm_installation_definer`. These runs need all three stored passwords. Run
+`pm_installation_definer`, and before the `attachments_slice2` migration that grants to
+`pm_attachment_sweeper`: reuse the stored passwords and generate only
+`PM_ATTACHMENT_SWEEPER_PASSWORD`. These runs need all the stored passwords. Run
 `02-keycloak-role.sql` again too, with the stored password: earlier versions left the
 `keycloak` database open to every role for `CONNECT`. What
 `01-app-roles.sql` sets up:
@@ -292,7 +296,8 @@ before the migration that creates the `installation` table, which grants to
   set on the **role**; for `pm_app` they cover statements outside `withTenant`. Inside
   `withTenant` the API also sets `statement_timeout` for each transaction (see
   [Pooled connections](#pooled-connections)).
-- A closing check fails the script if one of the nine roles is a superuser, has
+- `pm_relay` is the event-outbox relay's login (ADR-0013) and `pm_attachment_sweeper` the abandoned-upload sweeper's (ADR-0007; the demo does not run it yet). Both are `NOBYPASSRLS` with no table privileges of their own: migration 0004 grants the relay its outbox access and the `attachments_slice2` migration grants the sweeper column-level access to `attachments` only. They must exist **before** the first deploy, or the pre-deploy migration fails.
+- A closing check fails the script if one of the ten roles is a superuser, has
   `BYPASSRLS`, `CREATEROLE` or `CREATEDB`, belongs to any other role (except `pm_migrator`, a member of `pm_workflow_definer`, `pm_grant_definer`, `pm_identity`, `pm_installation_definer` and `pm_notification_definer`), cannot connect or
   use the schema, or if `pm_migrator` does not own the database.
 - A failed migration logs the SQLSTATE and the server's message (`code`, `cause`); a
@@ -405,12 +410,12 @@ pip install pyyaml jsonschema
 python3 infra/render/validate-blueprint.py
 ```
 
-Expected: `OK: render.yaml is valid (5 resources: ...)`.
+Expected: `OK: render.yaml is valid (6 resources: ...)`.
 
 ### Create the Blueprint
 
 In the Render Dashboard: **New** > **Blueprint**, pick the repository and branch
-`main`, and keep the file path `render.yaml`. Render lists the five resources and
+`main`, and keep the file path `render.yaml`. Render lists the six resources and
 prompts for every `sync: false` value (they are asked only now, at creation).
 
 Auto-deploys are **off** in the Blueprint (`autoDeployTrigger: "off"`). A push to
@@ -423,7 +428,6 @@ Nothing below is stored in the repository.
 
 | Service | Variable | Source |
 | --- | --- | --- |
-| `pm-demo-web` | `VITE_OIDC_AUTHORITY` | `AUTH/realms/pm-demo` |
 | `pm-demo-web` | `KEYCLOAK_ORIGIN` | `AUTH` (no path, no trailing slash) |
 | `pm-demo-api` | `DATABASE_URL` | Step 1, pooled, role `pm_app` |
 | `pm-demo-api` | `DATABASE_MIGRATION_URL` | Step 1, direct, role `pm_migrator` |
@@ -437,6 +441,7 @@ Nothing below is stored in the repository.
 | `pm-demo-keycloak` | `KC_DB_URL` | Step 1, JDBC, direct |
 | `pm-demo-keycloak` | `KC_DB_PASSWORD` | Step 1 |
 | `pm-demo-keycloak` | `DEMO_WEB_ORIGIN` | `WEB` (no trailing slash) |
+| `pm-demo-keycloak` | `DEMO_OIDC_CLIENT_SECRET` | The same value as `OIDC_CLIENT_SECRET` on `pm-demo-api` (`openssl rand -hex 32`) |
 
 Created by Render (`generateValue: true`; read them in the Dashboard under the
 service's **Environment** tab, never commit them): `KC_BOOTSTRAP_ADMIN_PASSWORD`,
@@ -510,17 +515,18 @@ starts:
    covers readiness.
 4. `pm-demo-auth` starts Caddy in front of it; `AUTH/realms/pm-demo` answers once the
    import has finished.
-5. `pm-demo-web` builds the SPA with the Keycloak address baked in, and starts Caddy.
+5. `pm-demo-web` builds the SPA and starts Caddy.
 
 ## Step 4: Keycloak first start and realm import
 
 - The image (`infra/render/keycloak/Dockerfile`) is the official Keycloak
   `26.8.4` image, pinned by digest, built with the PostgreSQL vendor and health
   endpoints, started with `start --optimized --import-realm`.
-- On the first start Keycloak imports `pm-demo-realm.json` (realm `pm-demo`, public
-  PKCE client `pm-web`, four party roles, four demo users). `${NAME}` placeholders in
-  the file are replaced from the container environment: the client's redirect URI comes
-  from `DEMO_WEB_ORIGIN` and each user's password from its `DEMO_PASSWORD_*` variable
+- On the first start Keycloak imports `pm-demo-realm.json` (realm `pm-demo`, confidential
+  client `pm-web` (the API signs in with it), four party roles, four demo users). `${NAME}` placeholders in
+  the file are replaced from the container environment: the client's redirect URI
+  (`WEB/api/auth/callback`) comes from `DEMO_WEB_ORIGIN`, its secret from
+  `DEMO_OIDC_CLIENT_SECRET` and each user's password from its `DEMO_PASSWORD_*` variable
   (Keycloak documents placeholders in realm files, accessed 2026-12-07,
   <https://www.keycloak.org/server/importExport>). No password is in the repository.
 - **An existing realm is never overwritten.** Changing the realm file or a password
@@ -544,10 +550,10 @@ starts:
   open a shell on `pm-demo-keycloak` from the Render Dashboard and use
   `/opt/keycloak/bin/kcadm.sh` against `http://localhost:10000` (UNVERIFIED: the
   Dashboard shell was not tried here).
-- When the browser session model (ADR-0011) lands, the web app signs in through the
-  API as a confidential client with the redirect URI `WEB/api/auth/callback`. The realm
-  file will need a confidential client and, because import skips an existing realm, the
-  demo's Keycloak database must be recreated or the client added in the console.
+- A demo whose realm was imported before the web app moved to server-side sign-in still
+  has the public browser client. Recreate its `keycloak` database (above), or change
+  `pm-web` in the console: confidential, redirect URI `WEB/api/auth/callback`, the same
+  secret as the API.
 
 ## Step 5: Smoke test
 
@@ -651,7 +657,7 @@ In the Render logs of `pm-demo-api`, find one line with `"message":"API started"
 | Keycloak does not start | database unreachable, wrong `KC_DB_URL`, or realm import error | read the Keycloak logs; Neon autosuspend can delay the first connection |
 | Discovery document shows `http://` or an internal host | `KC_HOSTNAME` is not the full `AUTH` URL | set it and redeploy `pm-demo-keycloak` |
 | Sign-in loops or "Invalid redirect URI" | `DEMO_WEB_ORIGIN` differs from the real web address | the realm is already imported: fix it in the Keycloak console, or recreate the `keycloak` database |
-| Sign-in page cannot be reached from the app | `VITE_OIDC_AUTHORITY` wrong (baked at build time) or CSP `KEYCLOAK_ORIGIN` wrong | correct it and redeploy `pm-demo-web` |
+| Sign-in page cannot be reached from the app | `OIDC_ISSUER_URL` wrong on `pm-demo-api` | correct it and redeploy `pm-demo-api` |
 | No demo banner | `VITE_DEPLOYMENT_PROFILE` is not `demo` at build time | set it and redeploy `pm-demo-web` with a fresh build |
 
 ## Rollback

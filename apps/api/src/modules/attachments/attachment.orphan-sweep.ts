@@ -1,6 +1,7 @@
 /**
  * Removes upload objects nothing will ever use (ADR-0007): pending objects whose upload was never
- * completed, and objects no row refers to. One call examines one batch.
+ * completed, objects no row refers to, and infected objects that outlived their scan. One call
+ * examines one batch.
  *
  * Scheduling it is one line in the worker process, keeping the cursor between runs:
  *
@@ -27,7 +28,7 @@ import {
   type AttachmentLogger,
   PENDING_PREFIX,
   statusChange,
-  tenantOfKey,
+  scopeOfKey,
 } from './attachment.storage.js';
 
 const HOUR_MS = 3_600_000;
@@ -138,19 +139,23 @@ async function judge(
   sweep: Sweep,
   object: { readonly key: string; readonly lastModified: Date },
 ): Promise<SweepVerdict> {
-  const tenantId = tenantOfKey(object.key);
-  if (tenantId === undefined) {
+  const scope = scopeOfKey(object.key);
+  if (scope === undefined) {
     return 'unrecognised';
   }
   if (object.lastModified > sweep.cutoff) {
     return 'kept';
   }
   // A failure here ends the batch: "no row" must never be guessed.
-  const row = await sweep.repository.findByStorageKey(tenantId, object.key);
+  const row = await sweep.repository.findByStorageKey(scope, object.key);
   if (row === undefined || row.status === 'rejected' || row.status === 'deleted') {
     // A closed row's stored copy is its record; only what was never checked may go.
     const isRecord = row !== undefined && object.key.includes('/stored/');
     return isRecord ? 'kept' : remove(sweep, object.key);
+  }
+  // Recorded as infected but still stored: the delete at scan time failed.
+  if (row.status === 'infected') {
+    return remove(sweep, object.key);
   }
   if (row.status !== 'pending_upload' || row.createdAt > sweep.cutoff) {
     return 'kept';
@@ -167,6 +172,7 @@ async function closeAbandoned(sweep: Sweep, row: AttachmentRecord): Promise<bool
   const now = sweep.runtime.now();
   const claimed = await sweep.repository.claimCompletion({
     tenantId: row.tenantId,
+    projectId: row.projectId,
     id: row.id,
     expectedRowVersion: row.rowVersion,
     now,

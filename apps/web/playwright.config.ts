@@ -3,10 +3,9 @@ import { defineConfig, devices } from '@playwright/test';
 const isCi = Boolean(process.env['CI']);
 
 /**
- * End-to-end suite against the real dev stack (Keycloak on 127.0.0.1:8080).
- * Runs locally and in CI (`.github/workflows/web-e2e.yml`, job `web-e2e`).
+ * End-to-end suite: the real app in a real browser, over a fake API at the network edge
+ * (`e2e/support.ts`), so it needs no other service.
  *
- *   docker compose -f infra/docker/docker-compose.yml up -d --wait keycloak
  *   pnpm --filter @pm/web e2e
  *
  * No retries, anywhere: a failing test fails the run, so a flaky test is fixed
