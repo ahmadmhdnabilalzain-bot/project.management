@@ -1,5 +1,5 @@
-import { decisionCommentSchema, type WorkflowDecision } from '@pm/contracts';
-import { RequestValidationError } from '../../../platform/errors/request-validation.error.js';
+import { decisionComment } from './decision-comment.js';
+import type { WorkflowDecision } from '@pm/contracts';
 import { randomUUID } from 'node:crypto';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { type Clock, systemClock } from '../../../platform/events/clock.js';
@@ -178,14 +178,9 @@ export class WorkflowEngineService {
     if (comment === undefined) {
       return undefined;
     }
-    const parsed = decisionCommentSchema.safeParse(comment);
-    if (!parsed.success) {
-      throw new RequestValidationError(
-        parsed.error.issues.map((issue) => ({ path: 'comment', message: issue.message })),
-      );
-    }
-    this.options.moneyGuard.check('comment', parsed.data);
-    return parsed.data;
+    const { text } = decisionComment(comment);
+    this.options.moneyGuard.check('comment', text);
+    return text;
   }
 
   async recall(tx: TenantTransaction, command: InstanceCommand): Promise<WorkflowSnapshot> {

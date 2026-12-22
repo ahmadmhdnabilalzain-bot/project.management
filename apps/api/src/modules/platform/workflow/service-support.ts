@@ -1,4 +1,4 @@
-import { sha256Hex } from '../../../platform/audit/canonical-json.js';
+import { decisionComment } from './decision-comment.js';
 import { sql } from 'drizzle-orm';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { EventActor } from '../../../platform/events/outbox.js';
@@ -14,7 +14,7 @@ import type { ActorContext } from './ports.js';
 export function summary(state: WorkflowState): Record<string, unknown> {
   return {
     comments: state.decisions.flatMap(({ id, comment }) =>
-      comment === null ? [] : [{ id, sha256: sha256Hex(comment) }],
+      comment === null ? [] : [{ id, sha256: decisionComment(comment).sha256 }],
     ),
     status: state.status,
     cycle: state.cycle,
