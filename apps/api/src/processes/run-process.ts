@@ -4,8 +4,9 @@ import type { ProcessConfig } from '../config/process-config.js';
 import type { ConsumerDefinition } from '../platform/events/consumers/define-consumer.js';
 import type { EventLogger } from '../platform/events/observability/ports.js';
 import { watchInstallation } from '../platform/installation/index.js';
+import { reportStartupFailure } from '../platform/logging/startup-failure.js';
 import { assertTelemetryRegistered, shutdownTelemetry } from '../platform/telemetry/index.js';
-import { ConfigValidationError } from '../config/index.js';
+import { readInstallationFromProcess } from '../config/client-folder-config.js';
 import {
   loadRelayConfigFromProcess,
   loadWorkerConfigFromProcess,
@@ -37,9 +38,10 @@ function run(
   start: () => Promise<[ProcessConfig, RunningProcess]>,
   { installationCheckIntervalMs }: RunOptions,
 ) {
-  // Usable before the configuration is read, so that even a refused start logs one JSON line.
-  const boot = createProcessLogger({ logLevel: 'info', version: 'unknown' }, service);
-  failOnUnhandledErrors(boot);
+  // Usable before the configuration is read, for a crash outside the startup chain.
+  failOnUnhandledErrors(
+    createProcessLogger({ logLevel: 'info', ...readInstallationFromProcess() }, service),
+  );
   start()
     .then(([config, running]) => {
       const logger = createProcessLogger(config, service);
@@ -61,11 +63,7 @@ function run(
       }
     })
     .catch((error: unknown) => {
-      if (error instanceof ConfigValidationError) {
-        boot.fatal({ code: 'CONFIG_INVALID' }, error.message);
-      } else {
-        boot.fatal({ code: 'STARTUP_FAILED', err: error }, 'startup failed');
-      }
+      reportStartupFailure(service, error);
       process.exit(1);
     });
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { authTestEnvironment } from './auth-test-environment.js';
 import { ConfigValidationError, loadConfig } from './load-config.js';
+import { TEST_INSTALLATION } from '../../test/support/installation-identity.js';
 
 const storage = {
   S3_REGION: 'auto',
@@ -20,6 +21,7 @@ const production = {
   DATABASE_URL: 'postgres://pm_app:S3cure-pw@db.internal:5432/pm',
   NODE_ENV: 'production',
   DEPLOYMENT_PROFILE: 'production',
+  ...TEST_INSTALLATION,
   ...storage,
 } as const;
 

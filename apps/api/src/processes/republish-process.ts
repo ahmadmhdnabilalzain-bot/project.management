@@ -5,7 +5,7 @@
  */
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
-import { ConfigValidationError } from '../config/index.js';
+import { readInstallationFromProcess } from '../config/client-folder-config.js';
 import {
   loadRepublishConfigFromProcess,
   type RepublishConfig,
@@ -27,7 +27,13 @@ import {
   type RepublishRequest,
 } from '../platform/events/republish/republish.js';
 import { StaticSigningKeys } from '../platform/events/static-key-port.js';
-import { connectValkey, createProcessLogger, releaseAll } from './process-runtime.js';
+import { reportStartupFailure } from '../platform/logging/startup-failure.js';
+import {
+  connectValkey,
+  createProcessLogger,
+  failOnUnhandledErrors,
+  releaseAll,
+} from './process-runtime.js';
 import type { BuildConsumers } from './run-process.js';
 
 export const USAGE =
@@ -176,7 +182,11 @@ export async function runRepublish(
   build: BuildConsumers,
   argv: readonly string[],
 ): Promise<number> {
-  const boot = createProcessLogger({ logLevel: 'info', version: 'unknown' }, 'republish');
+  const boot = createProcessLogger(
+    { logLevel: 'info', ...readInstallationFromProcess() },
+    'republish',
+  );
+  failOnUnhandledErrors(boot);
   try {
     const args = parseRepublishArguments(argv);
     await runRepublishCommand(build, loadRepublishConfigFromProcess(), args);
@@ -186,11 +196,7 @@ export async function runRepublish(
       boot.fatal({ code: 'USAGE' }, error.message);
       return 2;
     }
-    if (error instanceof ConfigValidationError) {
-      boot.fatal({ code: 'CONFIG_INVALID' }, error.message);
-    } else {
-      boot.fatal({ code: 'REPUBLISH_FAILED', err: error }, 'republish failed');
-    }
+    reportStartupFailure('republish', error);
     return 1;
   }
 }

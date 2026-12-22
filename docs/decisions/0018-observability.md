@@ -332,6 +332,7 @@ Alerts use multiple-window burn rates [V17]: a page at a burn rate of 14.4 over 
 | A-13 | Any metric with `otel.metric.overflow`; export failures above 0 for 15 minutes; **no telemetry received from a process for 10 minutes** (dead-man) | Ticket; page for the dead-man | `docs/runbooks/telemetry-pipeline.md` |
 | A-14 | Rate-limit rejections or failed sign-ins above 5 times their 7-day baseline for 10 minutes | Ticket to security | `docs/runbooks/auth-abuse.md` |
 | A-15 | Audit-chain verification job has not succeeded for 26 hours (spec 01: verified daily) | Page | `docs/runbooks/audit-chain-verification.md` |
+| A-16 | A recurring job of the worker with no `succeeded` run in `pm.jobs.run.duration` for three times its period (`attachments.orphan-sweep`: 3 hours) | Ticket | `docs/runbooks/background-processes.md` |
 
 ### O9. Correlation
 

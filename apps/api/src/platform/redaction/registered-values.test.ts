@@ -20,11 +20,15 @@ const forms = [
 
 const capture = () => {
   const lines: string[] = [];
-  const logger = createProcessLogger({ logLevel: 'info', version: '1' }, 'relay', {
-    write: (line) => {
-      lines.push(line);
+  const logger = createProcessLogger(
+    { logLevel: 'info', client: 'acme-build', version: '1', commit: 'abcdef1' },
+    'relay',
+    {
+      write: (line) => {
+        lines.push(line);
+      },
     },
-  });
+  );
   return { logger, lines };
 };
 

@@ -3,44 +3,18 @@
  * the process, and a bounded shutdown on SIGTERM.
  */
 import { Redis } from 'ioredis';
-import { type DestinationStream, type Logger, type LoggerOptions, pino } from 'pino';
+import { type DestinationStream, type Logger, pino } from 'pino';
 import type { ProcessConfig } from '../config/process-config.js';
-import { LOG_REDACTED_PATHS } from '../platform/logging/logger-options.js';
-import {
-  sanitizeSerializedError,
-  scrubLogArguments,
-  scrubLogLine,
-  scrubLogObject,
-  scrubValue,
-} from '../platform/logging/sensitive-data.js';
+import type { ServiceName } from '../platform/logging/log-base.js';
+import { processLoggerOptions } from '../platform/logging/process-logger-options.js';
+import { scrubLogObject } from '../platform/logging/sensitive-data.js';
 
 export function createProcessLogger(
-  config: Pick<ProcessConfig, 'logLevel' | 'version'>,
-  service: 'relay' | 'worker' | 'republish',
+  config: Pick<ProcessConfig, 'logLevel' | 'client' | 'version' | 'commit'>,
+  service: ServiceName,
   destination?: DestinationStream,
 ): Logger {
-  const options: LoggerOptions = {
-    level: config.logLevel,
-    messageKey: 'message',
-    hooks: {
-      logMethod(args, method) {
-        method.apply(this, scrubLogArguments(args) as Parameters<typeof method>);
-      },
-      streamWrite: scrubLogLine,
-    },
-    base: { service, version: config.version },
-    timestamp: () => `,"timestamp":"${new Date().toISOString()}"`,
-    formatters: {
-      level: (label) => ({ level: label }),
-      log: scrubLogObject,
-    },
-    redact: { paths: [...LOG_REDACTED_PATHS], censor: '[redacted]' },
-    serializers: {
-      req: scrubValue,
-      res: scrubValue,
-      err: (error: Error) => sanitizeSerializedError(pino.stdSerializers.errWithCause(error)),
-    },
-  };
+  const options = processLoggerOptions(service, config, config.logLevel);
   return scrubChildBindings(destination === undefined ? pino(options) : pino(options, destination));
 }
 

@@ -7,6 +7,9 @@ const BASE = {
   NODE_ENV: 'production',
   DEPLOYMENT_PROFILE: 'production',
   TELEMETRY_MODE: 'off',
+  CLIENT_NAME: 'test-client',
+  APP_VERSION: 'v1.2.3',
+  APP_COMMIT: '0123abc',
   VALKEY_URL: 'redis://valkey:6379',
 };
 const WORKER = {

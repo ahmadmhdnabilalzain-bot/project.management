@@ -3,7 +3,7 @@ import { runWithRequestContext, runWithTenantContext } from '../context/request-
 import { createCapturingLogger } from '../../../test/support/capturing-logger.js';
 
 describe('logger options', () => {
-  it('emits the standard fields: ISO UTC timestamp, level label, service, version and message', () => {
+  it('emits the standard fields: ISO UTC timestamp, level label, service, installation and message', () => {
     const { logger, lastLine } = createCapturingLogger();
 
     logger.info('hello');
@@ -13,6 +13,8 @@ describe('logger options', () => {
       level: 'info',
       service: 'api',
       version: '1.2.3',
+      client: 'acme-build',
+      commit: 'abcdef1',
       message: 'hello',
     });
     expect(line['timestamp']).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
