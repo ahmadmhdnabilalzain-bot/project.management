@@ -1,6 +1,6 @@
 /**
  * Entrypoint of the background-process test: the real relay or worker, with one consumer that
- * records what it handled. Run as a child process:
+ * records what it handled, or with none (`idle-relay`, `idle-worker`). Run as a child process:
  * `tsx test/support/process-entry.ts <role> [handler delay ms] [installation check ms]`.
  */
 import { sql } from 'drizzle-orm';
@@ -23,12 +23,14 @@ const recorder = defineConsumer({
   },
 });
 
+const role = process.argv[2] ?? '';
+const consumers = () => (role.startsWith('idle-') ? [] : [recorder]);
 const checkMs = process.argv[4];
 const options = checkMs === undefined ? {} : { installationCheckIntervalMs: Number(checkMs) };
 
-if (process.argv[2] === 'relay') {
-  runRelay(() => [recorder], options);
+if (role.endsWith('relay')) {
+  runRelay(consumers, options);
 } else {
   // `demo-worker` is the one demo process: the worker with the relay inside it.
-  runWorker(() => [recorder], process.argv[2] === 'demo-worker' ? ['--with-relay'] : [], options);
+  runWorker(consumers, role === 'demo-worker' ? ['--with-relay'] : [], options);
 }

@@ -25,6 +25,27 @@ export const EVENT_JOB_OPTIONS = {
   removeOnFail: { age: 2_592_000, count: 10_000 },
 } as const;
 
+/** Bound on one read, so a Valkey that accepts and never answers cannot hang the relay. */
+export const DEFAULT_READ_TIMEOUT_MS = 5_000;
+
+/**
+ * An ioredis command timeout is not enough: BullMQ waits for a ready connection before it sends
+ * anything, and a silent server never gets that far.
+ */
+async function within<T>(ms: number, read: Promise<T>): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const deadline = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error(`Valkey did not answer within ${String(ms)} ms`));
+    }, ms);
+  });
+  try {
+    return await Promise.race([read, deadline]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** BullMQ publisher and Valkey inspector over one ioredis connection. */
 export class BullmqEventTransport implements EventPublisher, ValkeyInspector {
   private readonly queues = new Map<string, Queue>();
@@ -32,6 +53,7 @@ export class BullmqEventTransport implements EventPublisher, ValkeyInspector {
   constructor(
     private readonly connection: Redis,
     private readonly logger: Pick<EventLogger, 'warn'>,
+    private readonly readTimeoutMs = DEFAULT_READ_TIMEOUT_MS,
   ) {}
 
   private queue(consumer: string): Queue {
@@ -59,14 +81,17 @@ export class BullmqEventTransport implements EventPublisher, ValkeyInspector {
   }
 
   async memoryReport(): Promise<ValkeyMemoryReport> {
-    const info = await this.connection.info('memory');
+    const info = await within(this.readTimeoutMs, this.connection.info('memory'));
     return toMemoryReport(parseInfo(info));
   }
 
   async waitingJobs(consumers: readonly string[]): Promise<Readonly<Record<string, number>>> {
-    const counts = await Promise.all(
-      consumers.map(
-        async (consumer) => [consumer, await this.queue(consumer).getWaitingCount()] as const,
+    const counts = await within(
+      this.readTimeoutMs,
+      Promise.all(
+        consumers.map(
+          async (consumer) => [consumer, await this.queue(consumer).getWaitingCount()] as const,
+        ),
       ),
     );
     return Object.fromEntries(counts);

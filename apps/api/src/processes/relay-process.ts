@@ -24,6 +24,7 @@ import { type HealthProbes, startHealthServer } from './health-server.js';
 import {
   connectValkey,
   createProcessLogger,
+  releaseAfterLoop,
   releaseAll,
   type RunningProcess,
 } from './process-runtime.js';
@@ -141,13 +142,20 @@ export async function startRelayProcess(
   return {
     healthPort: health?.port ?? 0,
     installationCheck,
-    // Beside a worker the database check is the worker's own login, under its own name.
-    probes: { isAlive: probes.isAlive, checks: relayHealth.probes.checks },
+    // Beside a worker, `database` and `valkey` are the worker's. The relay has its own login.
+    probes: {
+      isAlive: probes.isAlive,
+      checks: {
+        relayDatabase: () => assertRestrictedRuntimeRole(pool, 'relay'),
+        ...relayHealth.probes.checks,
+      },
+    },
     stop: () => {
       health?.drain();
       abort.abort();
-      return releaseAll(
-        [['loop', () => loop], ...releaseResources, ['health', () => health?.close()]],
+      return releaseAfterLoop(
+        loop,
+        [...releaseResources, ['health', () => health?.close()]],
         logger,
       );
     },

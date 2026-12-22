@@ -13,7 +13,7 @@ const storage = {
   S3_UPLOAD_SECRET_ACCESS_KEY: 'upload-secret-value',
 } as const;
 
-const base = { DATABASE_URL: 'postgres://pm_app:pw@localhost:5432/pm' } as const;
+const base = { DATABASE_URL: 'postgres://pm_app:pw-fixture@localhost:5432/pm' } as const;
 const local = { ...base, DEPLOYMENT_PROFILE: 'local' } as const;
 const demo = { ...base, ...storage, DEPLOYMENT_PROFILE: 'demo' } as const;
 const production = {

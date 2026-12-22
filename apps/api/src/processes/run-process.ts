@@ -12,7 +12,7 @@ import {
 } from '../config/process-config.js';
 import {
   createProcessLogger,
-  failOnUnhandledRejection,
+  failOnUnhandledErrors,
   type RunningProcess,
   stopOnSignals,
 } from './process-runtime.js';
@@ -39,7 +39,7 @@ function run(
 ) {
   // Usable before the configuration is read, so that even a refused start logs one JSON line.
   const boot = createProcessLogger({ logLevel: 'info', version: 'unknown' }, service);
-  failOnUnhandledRejection(boot);
+  failOnUnhandledErrors(boot);
   start()
     .then(([config, running]) => {
       const logger = createProcessLogger(config, service);

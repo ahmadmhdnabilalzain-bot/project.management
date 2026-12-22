@@ -111,6 +111,9 @@ export async function startWorkerProcess(
     },
     'worker started',
   );
+  if (consumers.length === 0) {
+    logger.info('no consumer is registered: this worker runs none');
+  }
 
   return {
     healthPort: health.port,
