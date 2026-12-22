@@ -304,7 +304,7 @@ These were sent in worker messages before the L-056 handover. They are recorded 
 
 ### A client's copy (`client/`)
 
-- Everything that differs per client without code sits in `client/`: name, logo, theme, labels, modules switched off. The product code never imports from it directly. In the master the folder holds only its README; the governance check for that comes with the follow-up of #211.
+- Everything that differs per client without code sits in `client/`: name, logo, theme, labels, modules switched off. The product code never imports from it directly. In the master the folder holds only its README, and the governance check enforces it.
 - There is one source for "this module is off" (target of #211). Sign-in and other core modules cannot be switched off.
 
 ### Generated documents
