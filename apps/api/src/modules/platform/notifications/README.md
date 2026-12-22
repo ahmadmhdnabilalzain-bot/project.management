@@ -1,8 +1,9 @@
 # Notifications
 
 The in-app notifications of ADR-0015: the type registry, the tables, the planner that writes them
-and the feed that reads them (P-NTF1). The HTTP routes are not here yet, so nothing serves a row,
-and the planner is not registered with a worker yet.
+the feed that reads them and its HTTP routes (P-NTF1). The planner is registered with the worker
+through `registration.ts`, which also gives the feed its types and record sources. No module
+registers a record type yet, so nothing is planned or shown.
 
 ## What is here
 
