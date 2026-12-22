@@ -3,6 +3,7 @@ import { blockerRaisedNotification } from '../src/modules/blockers/blocker.notif
 import { describeBlockers } from '../src/modules/blockers/blocker.describe.js';
 import { createNotificationTypeRegistry } from '../src/modules/platform/notifications/domain/notification-type.js';
 import { notificationPlanner } from '../src/modules/platform/notifications/planner/notification-planner.js';
+import { NotificationFeed } from '../src/modules/platform/notifications/feed/notification-feed.js';
 import { createRecordDescribers } from '../src/modules/platform/notifications/domain/record-describers.js';
 import { runConsumerDelivery } from '../src/platform/events/consumers/run-consumer.js';
 import { InMemoryEventMetrics } from '../src/platform/events/observability/ports.js';
@@ -107,6 +108,31 @@ describe('who hears of a raised blocker', () => {
     await deliver(blockerId);
 
     expect(await told(blockerId)).toEqual([lead]);
+  });
+
+  it('shows the delivered notice in the feed and counts it as unread', async () => {
+    const blocking = await f.company('enabling_contractor');
+    const lead = await person(blocking, 'project_manager');
+    const blockerId = await raise(blocking);
+    await deliver(blockerId);
+    const logger = recordingLogger();
+    const feed = new NotificationFeed({
+      database: f.db.database,
+      types: createNotificationTypeRegistry([blockerRaisedNotification(logger)]),
+      describers: new Map([['blocker', describeBlockers(f.db.database, logger)]]),
+      switches: switchesWithOff(),
+      logger,
+    });
+    const viewer = await feed.viewerFor({
+      tenantId: TENANT_A,
+      userId: lead,
+      orgId: blocking.orgId,
+    });
+
+    const page = await feed.list(viewer, { limit: 10 });
+
+    expect(page.items.map((item) => item.record.id)).toEqual([blockerId]);
+    expect(await feed.unreadCount(viewer)).toEqual({ count: 1, capped: false });
   });
 
   it('tells the organisation that acts for a record-only company', async () => {

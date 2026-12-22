@@ -10,7 +10,7 @@ import {
   provisionBlockerFixture,
 } from './support/blocker-fixture.js';
 import { seatPerson, type SeatRole } from './support/blocker-people.js';
-import { PROJECT_A1, TENANT_A } from './support/project-structure-fixture.js';
+import { createNode, ctxA, PROJECT_A1, TENANT_A } from './support/project-structure-fixture.js';
 
 /** Every guard on who hears of a blocker and who is shown one, each on its own. */
 let f: BlockerFixture;
@@ -32,7 +32,12 @@ async function raise(blocking: Company, overrides: Record<string, unknown> = {},
 }
 
 /** The resolver as the delivery runs it: bound to the event's tenant and project. */
-async function recipients(blockerId: string, blocking: Company, proxy: Company | null = null) {
+async function recipients(
+  blockerId: string,
+  blocking: Company,
+  proxy: Company | null = null,
+  resolve = blockingPeople(recordingLogger()),
+) {
   const event = {
     envelope: { tenantId: TENANT_A, projectId: PROJECT_A1 },
     payload: {
@@ -49,7 +54,7 @@ async function recipients(blockerId: string, blocking: Company, proxy: Company |
   );
   const payload = rows.rows[0]?.payload ?? event.payload;
   const told = await f.db.database.withScope({ tenantId: TENANT_A, projectId: PROJECT_A1 }, (tx) =>
-    blockingPeople(recordingLogger())({
+    resolve({
       tx,
       event: { envelope: event.envelope, payload } as never,
     }),
@@ -74,6 +79,38 @@ describe('who hears, guard by guard', () => {
     const blockerId = await raise(blocking, { discipline: 'MEP' });
 
     expect(await recipients(blockerId, blocking)).toEqual([here, atTower].sort());
+  });
+
+  it('still tells a place-limited role about a blocker on a removed location', async () => {
+    const blocking = await f.company('enabling_contractor');
+    const atTower = await seatPerson(f, blocking, actsWithin({ locations: [f.towerA] }));
+    const building = await createNode(f.db.locations, ctxA, PROJECT_A1, f.towerA, 'building', 'B8');
+    const blockerId = await raise(blocking, { locationId: building.id });
+
+    await f.db.adminExec(`update location_nodes set deleted_at = now() where id = $1`, [
+      building.id,
+    ]);
+
+    expect(await recipients(blockerId, blocking)).toEqual([atTower]);
+  });
+
+  it('reports a role it cannot apply for every person and on every read', async () => {
+    const blocking = await f.company('enabling_contractor');
+    const unusable = actsWithin({ somethingUnknown: true });
+    const people = [
+      await seatPerson(f, blocking, unusable),
+      await seatPerson(f, blocking, unusable),
+    ];
+    const blockerId = await raise(blocking);
+    const warn = vi.fn();
+    const resolve = blockingPeople({ warn });
+    const read = () => recipients(blockerId, blocking, null, resolve);
+
+    await read();
+    await read();
+
+    const reported = warn.mock.calls.map(([fields]) => (fields as { userId: string }).userId);
+    expect(reported.sort()).toEqual([...people, ...people].sort());
   });
 
   it('leaves out the seats of a suspended company', async () => {

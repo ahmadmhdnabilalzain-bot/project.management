@@ -14,19 +14,16 @@ export type SeatReader = (
 /**
  * What a person may do on a project, read as a request of theirs would read it: the same seat,
  * roles and conditions, through the same mapping. `null` when the seat gives no access. A role
- * that cannot be applied is reported once per reader, as the request path reports it.
+ * that cannot be applied is reported on every read, as the request path reports it.
  */
 export function seatReader(logger: Pick<EventLogger, 'warn'>): SeatReader {
   const participations = new ParticipationRepository();
-  const reported = new Set<string>();
   return async (tx, { tenantId, userId, projectId }) => {
     const held = await participations.loadParticipation(tx, tenantId, userId, projectId);
     const seat = held === null ? null : principalFor(held);
-    const roleKeys = (seat?.ignoredRoles ?? []).filter((key) => !reported.has(key));
-    if (roleKeys.length > 0) {
-      for (const key of roleKeys) reported.add(key);
+    if (seat !== null && seat.ignoredRoles.length > 0) {
       logger.warn(
-        { roleKeys, tenantId, projectId },
+        { roleKeys: seat.ignoredRoles, tenantId, projectId, userId },
         'Roles ignored: unknown key or conditions that cannot be applied',
       );
     }
