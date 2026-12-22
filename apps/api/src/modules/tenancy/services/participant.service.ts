@@ -21,6 +21,7 @@ import { OrganisationRepository } from '../repositories/organisation.repository.
 import { isForeignKeyViolation, isUniqueViolation } from '../../../platform/database/pg-errors.js';
 import { ParticipantRepository } from '../repositories/participant.repository.js';
 import { parseInput } from './parse-input.js';
+import { assertAppointmentCanEnd } from '../../contracts/index.js';
 
 const PARTICIPANT_UNIQUE = 'participants_project_organisation_party_live_unique';
 /** Raised by the database trigger that keeps one code per organisation and project. */
@@ -154,6 +155,13 @@ export class ParticipantService {
       };
       if (!(from as readonly string[]).includes(current.status)) {
         return refuse();
+      }
+      if (to === 'removed') {
+        await assertAppointmentCanEnd(tx, {
+          projectId,
+          participantId: id,
+          actorUserId: context.actorUserId,
+        });
       }
       const row = await this.participants.transition(
         tx,

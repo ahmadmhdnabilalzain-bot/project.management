@@ -37,6 +37,24 @@ export const contractForbidden = (cause?: unknown): ContractError =>
 export const contractNotFound = (): ContractError =>
   new ContractError(PROBLEM_CODES.notFound, HTTP_NOT_FOUND, 'Contract not found.');
 
+export const staleContract = (): ContractError =>
+  new ContractError(
+    PROBLEM_CODES.staleVersion,
+    HTTP_CONFLICT,
+    'The contract has changed. Read it again and retry.',
+  );
+
+/** For a caller who sees the header: says nothing about whether a value was entered. */
+export const contractValueNotShown = (): ContractError =>
+  new ContractError(
+    CONTRACT_PROBLEM_CODES.contractValueNotShown,
+    HTTP_FORBIDDEN,
+    'The value of this contract is not shown to you or your company.',
+  );
+
+export const contractValueNotEntered = (): ContractError =>
+  new ContractError(PROBLEM_CODES.notFound, HTTP_NOT_FOUND, 'No value has been entered.');
+
 export const staleContractValue = (): ContractError =>
   new ContractError(
     PROBLEM_CODES.staleVersion,
@@ -55,6 +73,9 @@ const HINT_CODES: ReadonlySet<string> = new Set(Object.values(CONTRACT_PROBLEM_C
 
 const CONSTRAINT_CODES: Readonly<Record<string, ContractProblemCode>> = {
   contract_commercial_aed_match: CONTRACT_PROBLEM_CODES.contractAedAmountMismatch,
+  contract_reference_uq: CONTRACT_PROBLEM_CODES.contractReferenceTaken,
+  contract_party_pk: CONTRACT_PROBLEM_CODES.contractPartyTaken,
+  contract_party_contracting_uq: CONTRACT_PROBLEM_CODES.contractRoleConflict,
 };
 
 interface PostgresFields {
@@ -73,8 +94,8 @@ function redactedCause(fields: PostgresFields): Error {
   return new Error(`sqlstate ${String(fields.code)} constraint ${String(fields.constraint)}`);
 }
 
-/** The typed refusal `error` stands for, or `null` when it is not one and must keep propagating. */
-export function toContractError(error: unknown): ContractError | null {
+/** The refusal a contract hint or constraint names, or `null`. */
+function namedRefusal(error: unknown): ContractError | null {
   const fields = postgresFields(error);
   const hint = typeof fields.hint === 'string' ? fields.hint : '';
   const constraint = typeof fields.constraint === 'string' ? fields.constraint : '';
@@ -87,9 +108,6 @@ export function toContractError(error: unknown): ContractError | null {
       redactedCause(fields),
     );
   }
-  if (fields.code === '42501') {
-    return contractForbidden(redactedCause(fields));
-  }
   if (fields.code === '23503' && hint === PROBLEM_CODES.referenceInvalid) {
     return new ContractError(
       PROBLEM_CODES.referenceInvalid,
@@ -99,6 +117,32 @@ export function toContractError(error: unknown): ContractError | null {
     );
   }
   return null;
+}
+
+/**
+ * The typed refusal `error` stands for, or `null` when it is not one and must keep propagating. A
+ * statement row security refuses (`42501`) is the caller's `403`.
+ */
+export function toContractError(error: unknown): ContractError | null {
+  const fields = postgresFields(error);
+  return (
+    namedRefusal(error) ??
+    (fields.code === '42501' ? contractForbidden(redactedCause(fields)) : null)
+  );
+}
+
+/**
+ * Runs a whole transaction, so that a refusal raised at COMMIT (a deferred constraint) is answered
+ * like one raised in a statement. Only a named refusal is ours: anything else at this point, a
+ * `42501` included, is a fault of the service and passes through to a `500`.
+ */
+export async function atCommit<T>(transaction: () => Promise<T>): Promise<T> {
+  try {
+    return await transaction();
+  } catch (error) {
+    if (error instanceof DomainError) throw error;
+    throw namedRefusal(error) ?? error;
+  }
 }
 
 /**

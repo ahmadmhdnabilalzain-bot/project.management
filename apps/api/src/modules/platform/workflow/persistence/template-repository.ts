@@ -1,8 +1,10 @@
+import { missingPermanentKeys } from '../domain/permanent-keys.js';
 import { sql } from 'drizzle-orm';
 import type { TenantTransaction } from '../../../../platform/database/tenant-transaction.js';
 import {
   definitionHash,
   type PermissionCatalogue,
+  templateInvalid,
   validateDefinition,
   type WorkflowDefinition,
 } from '../domain/index.js';
@@ -44,11 +46,19 @@ export class TemplateRepository {
     await tx.execute(
       sql`select pg_advisory_xact_lock(hashtextextended(${`workflow.template:${input.templateKey}`}, 0))`,
     );
-    const latest = await tx.execute<Row>(sql`
-      select coalesce(max(version), 0) as version from workflow_template_version
+    const earlier = await tx.execute<Row>(sql`
+      select version, definition from workflow_template_version
        where tenant_id = ${input.tenantId} and template_key = ${input.templateKey}
+       order by version
     `);
-    const version = Number(latest.rows[0]?.['version'] ?? 0) + 1;
+    const issues = missingPermanentKeys(
+      earlier.rows.map((row) => definitionSchema.parse(row['definition'])),
+      definition,
+    );
+    if (issues.length > 0) {
+      throw templateInvalid(issues);
+    }
+    const version = Number(earlier.rows.at(-1)?.['version'] ?? 0) + 1;
     await insertRow(tx, 'workflow_template_version', {
       tenant_id: input.tenantId,
       template_key: input.templateKey,

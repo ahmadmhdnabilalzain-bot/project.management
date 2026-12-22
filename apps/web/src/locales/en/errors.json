@@ -56,6 +56,7 @@
     "STEP_NOT_OPEN": "This step is not open.",
     "OUTCOME_NOT_ALLOWED": "That decision is not allowed at this step.",
     "SIGNATURE_REQUIRED": "A signature is required.",
+    "SIGNATURE_SUBJECT_NOT_VISIBLE": "Part of this record is hidden from you, so you cannot sign it.",
     "DECISION_COMMENT_UNAVAILABLE": "This decision needs a reason, which cannot be recorded yet. Choose another outcome.",
     "RECALL_NOT_ALLOWED": "This can no longer be recalled.",
     "TEMPLATE_INVALID": "The workflow template is not valid.",
@@ -91,6 +92,23 @@
     "PROGRESS_VERIFICATION_COMMENT_REQUIRED": "Add a comment to explain why the claim is adjusted or rejected.",
     "PROGRESS_HOLD_POINT_BLOCKED": "A hold point has not been released yet.",
     "STAGE_GATE_CLOSED": "This cannot be done at the stage the project is at now.",
-    "STAGE_TRANSITION_BLOCKED": "The project cannot move to that stage from where it is now."
+    "STAGE_TRANSITION_BLOCKED": "The project cannot move to that stage from where it is now.",
+    "CONTRACT_ROLE_INVALID": "This role cannot be given on a contract this way.",
+    "CONTRACT_ROLE_FIXED": "The employer and the contractor are set when the contract is created and cannot change.",
+    "CONTRACT_ROLE_CONFLICT": "One company cannot be both the employer and the contractor of a contract.",
+    "CONTRACT_EMPLOYER_INVALID": "This company cannot be the employer under that parent contract.",
+    "CONTRACT_PARTY_CLASS_BARRED": "This kind of company cannot be on this contract.",
+    "CONTRACT_PARTY_CLASS_MISMATCH": "The company type does not fit its role in this kind of contract.",
+    "CONTRACT_PARTY_RECORD_ONLY": "A company without a login can only be the contractor.",
+    "CONTRACT_PARENT_REQUIRED": "A subcontract or supply contract needs a parent contract.",
+    "CONTRACT_PARENT_INVALID": "The parent contract cannot hold this kind of contract.",
+    "CONTRACT_SUB_SUBCONTRACT_UNSUPPORTED": "A contract under a subcontract is not supported.",
+    "CONTRACT_PARTIES_REQUIRED": "A contract needs an employer and a contractor.",
+    "CONTRACT_COLUMN_IMMUTABLE": "This detail of a contract cannot be changed.",
+    "CONTRACT_AED_AMOUNT_MISMATCH": "For a contract in dirhams the two amounts must be the same.",
+    "CONTRACT_REFERENCE_TAKEN": "Another contract of this project already has this reference.",
+    "CONTRACT_PARTY_TAKEN": "This company already holds that role on the contract.",
+    "CONTRACT_VALUE_NOT_SHOWN": "The value of this contract is not shown to you or your company.",
+    "APPOINTMENT_HAS_FOREIGN_CONTRACT_ROLES": "This company still has a role on another employer's contract. Suspend it instead to close its access at once."
   }
 }

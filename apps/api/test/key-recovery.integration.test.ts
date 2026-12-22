@@ -225,10 +225,10 @@ describe('a key that cannot be recovered', () => {
       lost: 1,
     });
     for (const read of [
-      firstKey(after, HOLDER_A, PERSON_1),
-      holders.run(HOLDER_A, (tx) => after.keys.byKeyId(tx, damaged.keyId, PERSON_1)),
+      () => firstKey(after, HOLDER_A, PERSON_1),
+      () => holders.run(HOLDER_A, (tx) => after.keys.byKeyId(tx, damaged.keyId, PERSON_1)),
     ]) {
-      await expect(read).rejects.toMatchObject({ reason: CRYPTO_ERROR_REASONS.dataKeyLost });
+      await expect(read()).rejects.toMatchObject({ reason: CRYPTO_ERROR_REASONS.dataKeyLost });
     }
     const { rows } = await postgres.adminPool.query(
       `select a.action, a.record_id, k.lost_reason, k.wrapped_key is not null as kept
@@ -315,8 +315,9 @@ describe('a key that cannot be recovered', () => {
         ? Promise.reject(sealed())
         : unwrap(wrapped, context),
     );
-    for (const attempt of [mark(on(port), key.keyId), proveHeld(on(port))]) {
-      const error: unknown = await attempt.then(
+    // One after the other: a second one started early could reject before anyone listens to it.
+    for (const attempt of [() => mark(on(port), key.keyId), () => proveHeld(on(port))]) {
+      const error: unknown = await attempt().then(
         () => undefined,
         (reason: unknown) => reason,
       );

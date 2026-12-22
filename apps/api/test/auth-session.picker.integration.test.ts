@@ -12,6 +12,7 @@ import {
   startAuthApp,
   type StartedAuthApp,
 } from './support/auth-session-harness.js';
+import { holdClockDuringEachTest } from './support/hold-clock.js';
 import { type MigratedPostgres, startMigratedPostgres } from './support/migrated-postgres.js';
 import { type Person, seatsOn } from './support/seats.js';
 
@@ -464,14 +465,18 @@ describe('the three routes of the picker', () => {
     expect(response.headers['cache-control']).toBe('no-store');
   });
 
-  it.each(routes)('limit how often one client asks for %s', async (_label, ask) => {
-    const browser = await signedIn(await people.seat(TOWER));
-    let status = 0;
-    for (let call = 0; call < 61 && status !== 429; call += 1) {
-      status = (await ask(browser)).statusCode;
-    }
+  describe('within one minute', () => {
+    holdClockDuringEachTest();
 
-    expect(status).toBe(429);
+    it.each(routes)('limit how often one client asks for %s', async (_label, ask) => {
+      const browser = await signedIn(await people.seat(TOWER));
+      let status = 0;
+      for (let call = 0; call < 61 && status !== 429; call += 1) {
+        status = (await ask(browser)).statusCode;
+      }
+
+      expect(status).toBe(429);
+    });
   });
 
   it('writes a choice of company into the tenant’s audit chain', async () => {
