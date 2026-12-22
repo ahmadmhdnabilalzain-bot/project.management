@@ -78,9 +78,6 @@ export class StructureNodeCommands {
     readonly body: unknown;
   }): Promise<CommandResponse> {
     const key = parseIdempotencyKey(request.headers[IDEMPOTENCY_KEY_HEADER], 'required');
-    if (key === undefined) {
-      throw new Error('A required idempotency key is never undefined.');
-    }
     const input: CreateNodeInput = parseInput(createNodeInputSchema, request.body);
     const result = await this.idempotency.execute(
       {

@@ -1,0 +1,171 @@
+import { randomUUID } from 'node:crypto';
+import type { NestFastifyApplication } from '@nestjs/platform-fastify';
+import { Test } from '@nestjs/testing';
+import type { RoleId } from '@pm/policy';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { AppModule } from '../../src/app.module.js';
+import { configureHttpApp, createFastifyAdapter } from '../../src/bootstrap/configure-http-app.js';
+import { SESSION_KEY_PROVIDER } from '../../src/modules/auth-session/ports/session-key-provider.port.js';
+import { SESSION_STORE } from '../../src/modules/auth-session/ports/session-store.port.js';
+import { InMemorySessionStore } from '../../src/modules/auth-session/adapters/in-memory-session-store.js';
+import type { PrincipalRequest } from '../../src/platform/authz/request-principal.js';
+import { KEY_STORE } from '../../src/platform/crypto/key-store/key-store.js';
+import { Database } from '../../src/platform/database/database.js';
+import { IDS, startGrantsFixture, type GrantsFixture } from '../grants/grants-fixture.js';
+import { principalFor, testConfig } from '../support/attachments-fixtures.js';
+
+// The drawing routes through the real application: guard, pipes, idempotency and row security.
+
+let fixture: GrantsFixture;
+let app: NestFastifyApplication;
+
+beforeAll(async () => {
+  fixture = await startGrantsFixture({ poolMax: 3 });
+  await fixture.postgres.adminPool.query(
+    `insert into users (id, tenant_id, display_name) values ($1, $2, 'Document controller')`,
+    [IDS.user, IDS.tenantA],
+  );
+  const config = testConfig();
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule.register(config)] })
+    .overrideProvider(SESSION_STORE)
+    .useValue(new InMemorySessionStore())
+    .overrideProvider(KEY_STORE)
+    .useValue({ sessions: null, personData: null })
+    .overrideProvider(SESSION_KEY_PROVIDER)
+    .useValue({})
+    .overrideProvider(Database)
+    // The fixture closes the pool; closing the application must not close it a second time.
+    .useValue(
+      Object.assign(Object.create(fixture.database) as Database, {
+        onApplicationShutdown: () => Promise.resolve(),
+      }),
+    )
+    .compile();
+  app = moduleRef.createNestApplication<NestFastifyApplication>(createFastifyAdapter(config));
+  await configureHttpApp(app, config);
+  app
+    .getHttpAdapter()
+    .getInstance()
+    .addHook('onRequest', (request, _reply, done) => {
+      const [role, orgId] = String(request.headers['x-test-principal']).split('|');
+      const principal = principalFor(role as RoleId, {
+        tenantId: IDS.tenantA,
+        projectId: IDS.projectA1,
+        userId: IDS.user,
+        orgId: orgId ?? '',
+      });
+      // The helper builds contractors; a consultant role needs a consultant party.
+      (request as PrincipalRequest).principal = String(role).startsWith('consultant_')
+        ? { ...principal, partyType: 'consultant', partyTypeId: 'lead_consultant' }
+        : principal;
+      done();
+    });
+  await app.init();
+  await app.getHttpAdapter().getInstance().ready();
+});
+
+afterAll(async () => {
+  await app.close();
+  await fixture.stop();
+});
+
+const base = `/api/v1/projects/${IDS.projectA1}/drawings`;
+const controller = `contractor_document_controller|${IDS.contractor}`;
+const reviewer = `consultant_document_controller|${IDS.consultant}`;
+
+/** A key is a quoted string (conventions section 4). */
+const newKey = () => `"${randomUUID()}"`;
+
+const call = (
+  method: 'GET' | 'POST',
+  url: string,
+  who: string,
+  body?: object,
+  headers: Record<string, string> = {},
+) =>
+  app.inject({
+    method,
+    url,
+    headers: {
+      'x-test-principal': who,
+      ...(method === 'POST' ? { 'idempotency-key': newKey() } : {}),
+      ...headers,
+    },
+    ...(body === undefined ? {} : { payload: body }),
+  });
+
+const drawing = { titleEn: 'Ground floor plan', disciplineCode: 'ARC', drawingType: 'ifc' };
+
+describe('the drawing routes', () => {
+  it('take a drawing from the register to published, and the consultant follows it', async () => {
+    const created = await call('POST', base, controller, drawing);
+    expect(created.statusCode, created.body).toBe(201);
+    const { id } = created.json<{ id: string }>();
+
+    const revision = await call('POST', `${base}/${id}/revisions`, controller, {
+      reasonForIssue: 'First issue',
+    });
+    expect(revision.statusCode, revision.body).toBe(201);
+    const at = `${base}/${id}/revisions/${revision.json<{ id: string }>().id}`;
+
+    const shared = await call(
+      'POST',
+      `${at}/share`,
+      controller,
+      { recipientOrgIds: [IDS.consultant] },
+      { 'if-match': '"1"' },
+    );
+    expect(shared.statusCode, shared.body).toBe(200);
+    expect(shared.headers['etag']).toBe('"2"');
+
+    const published = await call('POST', `${at}/publish`, controller, undefined, {
+      'if-match': '"2"',
+    });
+    expect(published.statusCode, published.body).toBe(200);
+
+    const seen = await call('GET', `${base}/${id}`, reviewer);
+    expect(seen.json()).toMatchObject({
+      currentRevision: { code: 'P01' },
+      revisions: [{ code: 'P01', container: 'published', actions: [] }],
+    });
+    const listed = await call('GET', `${base}?limit=200&q=Ground`, reviewer);
+    expect(listed.json<{ items: unknown[] }>().items).toHaveLength(1);
+  });
+
+  it('give a repeated create the first answer instead of a second drawing', async () => {
+    const key = { 'idempotency-key': newKey() };
+    const body = { ...drawing, titleEn: 'Once only' };
+
+    const first = await call('POST', base, controller, body, key);
+    const again = await call('POST', base, controller, body, key);
+
+    expect(again.json()).toEqual(first.json());
+    expect(again.headers['idempotent-replayed']).toBe('true');
+    const listed = await call('GET', `${base}?q=Once`, controller);
+    expect(listed.json<{ items: unknown[] }>().items).toHaveLength(1);
+  });
+
+  it('refuse a command without a key or without the version read', async () => {
+    const { id } = (await call('POST', base, controller, drawing)).json<{ id: string }>();
+    const revision = await call('POST', `${base}/${id}/revisions`, controller, {
+      reasonForIssue: 'First issue',
+    });
+    const at = `${base}/${id}/revisions/${revision.json<{ id: string }>().id}`;
+    const body = { recipientOrgIds: [IDS.consultant] };
+
+    expect((await call('POST', `${at}/share`, controller, body)).statusCode).toBe(428);
+    const keyless = await app.inject({
+      method: 'POST',
+      url: base,
+      headers: { 'x-test-principal': controller },
+      payload: drawing,
+    });
+    expect(keyless.json()).toMatchObject({ code: 'IDEMPOTENCY_KEY_REQUIRED' });
+  });
+
+  it('refuse a role that may only look', async () => {
+    const response = await call('POST', base, `contractor_foreman|${IDS.contractor}`, drawing);
+
+    expect(response.statusCode).toBeGreaterThanOrEqual(403);
+  });
+});

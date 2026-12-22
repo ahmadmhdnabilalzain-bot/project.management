@@ -149,6 +149,25 @@ describe('a revision', () => {
     expect((await service.get(consultant, at.drawing.id)).revisions).toEqual([]);
   });
 
+  it('taken back leaves no grant behind, not even for a company removed meanwhile', async () => {
+    const at = await withRevision();
+    const shared = await move(contractor, at, 'share', { recipientOrgIds: [IDS.client] });
+    const setClient = (status: string) =>
+      fixture.postgres.adminPool.query(
+        `update participants set status = $1 where project_id = $2 and organisation_id = $3`,
+        [status, IDS.projectA1, IDS.client],
+      );
+
+    await setClient('removed');
+    try {
+      await move(contractor, { ...at, revision: shared }, 'withdraw-to-wip');
+    } finally {
+      await setClient('active');
+    }
+
+    expect((await service.get(as(IDS.client), at.drawing.id)).revisions).toEqual([]);
+  });
+
   it('cannot be shared with nobody, or with a company outside the project', async () => {
     const at = await withRevision();
 
