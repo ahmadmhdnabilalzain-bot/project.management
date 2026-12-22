@@ -6,7 +6,13 @@ export const DEV_USERNAME = 'dev.user';
 export const DEV_PASSWORD = 'dev-only-password';
 export const DEV_DISPLAY_NAME = 'Dev User';
 
-export async function signIn(page: Page): Promise<void> {
+/** The web e2e run has no API: answer the module switches the shell waits for. */
+export async function switchModulesOff(page: Page, disabled: readonly string[] = []) {
+  await page.route('**/api/modules', (route) => route.fulfill({ json: { disabled } }));
+}
+
+export async function signIn(page: Page, disabled: readonly string[] = []): Promise<void> {
+  await switchModulesOff(page, disabled);
   await page.goto('/');
   // An anonymous visit is redirected to the Keycloak login page.
   await expect(page).toHaveURL(/127\.0\.0\.1:8080\/realms\/pm-dev\//);
