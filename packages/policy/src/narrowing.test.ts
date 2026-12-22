@@ -19,11 +19,6 @@ describe('party classes are data (L-038)', () => {
     expect([...PARTY_CLASS_IDS].sort()).toEqual(Object.keys(PARTY_CEILINGS).sort());
   });
 
-  it('the shipped narrowing table is empty, so a party type changes nothing', async () => {
-    const { PARTY_TYPE_NARROWING } = await import('./party-narrowing.js');
-    expect(Object.keys(PARTY_TYPE_NARROWING)).toEqual([]);
-  });
-
   it('a principal without a party type id is judged by its class alone', async () => {
     const p = principal([assignment('site_engineer')], 'contractor');
     expect((await run(p, 'rfi:view')).effect).toBe('allow');

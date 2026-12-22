@@ -1,14 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { decide } from './decide.js';
-import { exceedsPartyCeiling } from './decision-rules.js';
 import { assignment, principal, resource } from './fixtures.js';
 import type { Permission } from './generated/catalogue.js';
 import { ROLE_GRANTS, ROLE_IDS } from './generated/role-grants.js';
-import { type PartyType, ReasonCode } from './model.js';
+import { ReasonCode } from './model.js';
 import {
   PARTY_TYPE_CLASSES,
   PARTY_TYPE_EXCLUSIONS,
+  PARTY_TYPE_NARROWING,
   UNNARROWED_PARTY_TYPES,
 } from './party-narrowing.js';
 
@@ -88,17 +88,23 @@ describe('party types the spec narrows', () => {
       /^\| `([a-z_]+)` \| (?:ownership|consultancy|execution|verification)[^|]*\| `[a-z]+` \| ([^|]+)\|/gm,
     ),
   ].map((row) => ({ id: row[1] ?? '', narrowing: row[2] ?? '' }));
+  const spec = new Map(rows.map((row) => [row.id, row.narrowing]));
   const narrowed = rows.filter((row) => !row.narrowing.startsWith('none')).map((row) => row.id);
 
-  it('lists as unnarrowed exactly the types the spec marks "none"', () => {
-    const none = rows.filter((row) => row.narrowing.startsWith('none')).map((row) => row.id);
-    expect([...UNNARROWED_PARTY_TYPES].sort()).toEqual(none.sort());
-    expect(narrowed).toContain('supervision_consultant');
+  // A class with no login keeps nothing even where the spec says "none" (L-061).
+  it('lists as unnarrowed only types the spec marks "none"', () => {
+    for (const id of UNNARROWED_PARTY_TYPES) expect(spec.get(id), id).toMatch(/^none/);
+    expect([...UNNARROWED_PARTY_TYPES].sort()).toEqual([
+      'commissioning_agent',
+      'developer',
+      'lead_consultant',
+      'main_contractor',
+      'mep_consultant',
+      'pmc',
+    ]);
   });
 
-  it.each(narrowed)('%s gets nothing under a ceiling until its narrowing is encoded', (id) => {
-    const party = PARTY_TYPE_CLASSES[id] as PartyType;
-    const p = principal([assignment('site_engineer')], party, { partyTypeId: id });
-    expect(exceedsPartyCeiling(p, ROLE_GRANTS.site_engineer, 'rfi:view')).toBe(true);
+  it.each(narrowed)('%s has a narrowing entry', (id) => {
+    expect(Object.keys(PARTY_TYPE_NARROWING)).toContain(id);
   });
 });
