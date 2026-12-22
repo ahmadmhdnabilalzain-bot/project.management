@@ -40,7 +40,8 @@ export function blockingPeople(logger: Pick<EventLogger, 'warn'>) {
     for (const userId of await repository.seatedUsers(tx, projectId, organisationId)) {
       if (userId === raiser) continue;
       const seat = await seatOf(tx, { tenantId, userId, projectId });
-      if (seat === null || seat.principal.suspended === true) continue;
+      // A suspended company is refused `blocker:edit` below, by the policy.
+      if (seat === null) continue;
       if (seat.principal.orgId !== organisationId) continue;
       const viewer = { principal: seat.principal, projectId };
       if (may(viewer, 'blocker:edit', { locationPath, discipline: blocker.discipline })) {
