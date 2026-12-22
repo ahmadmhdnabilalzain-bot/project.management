@@ -3,6 +3,7 @@ import { tableClasses as attendanceDevices } from '../../modules/attendance-devi
 import { tableClasses as authorityApprovals } from '../../modules/authority-approvals/authority-approvals.table-classes.js';
 import { tableClasses as blockers } from '../../modules/blockers/blockers.table-classes.js';
 import { tableClasses as calendar } from '../calendar/calendar.table-classes.js';
+import { tableClasses as contracts } from '../../modules/contracts/contracts.table-classes.js';
 import { tableClasses as documentControl } from '../../modules/document-control/document-control.table-classes.js';
 import { tableClasses as forms } from '../../modules/forms/forms.table-classes.js';
 import { tableClasses as notifications } from '../../modules/platform/notifications/notifications.table-classes.js';
@@ -64,6 +65,7 @@ export const TABLE_CLASS_AREAS: readonly TableClassArea[] = [
   { area: 'authority-approvals', tableClasses: authorityApprovals },
   { area: 'blockers', tableClasses: blockers },
   { area: 'calendar', tableClasses: calendar },
+  { area: 'contracts', tableClasses: contracts },
   { area: 'crypto', tableClasses: crypto },
   { area: 'document-control', tableClasses: documentControl },
   { area: 'forms', tableClasses: forms },

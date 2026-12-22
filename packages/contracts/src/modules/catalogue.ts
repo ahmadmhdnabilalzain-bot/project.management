@@ -59,6 +59,8 @@ export const PRODUCT_MODULES = {
     resources: ['authority_inspection', 'noc'],
     recordTypes: ['authority_inspection', 'authority_requirement'],
   },
+  // The routes and permission resources of the register arrive with P-CON-2.
+  contracts: core('Parties, their roles and contract-restricted approvals hang on the register.'),
   blockers: {
     kind: 'switchable',
     requires: [],
