@@ -22,10 +22,36 @@ export interface GrantFitnessViolation {
  */
 export const GRANT_DEFINER_PRIVILEGES: Readonly<Record<string, readonly string[]>> = {
   'public.record_party_grant': ['DELETE', 'INSERT', 'SELECT'],
+  'public.grt_workflow_decision': [
+    'SELECT(actor_organisation_id)',
+    'SELECT(project_id)',
+    'SELECT(step_id)',
+    'SELECT(tenant_id)',
+  ],
+  'public.grt_workflow_instance': [
+    'SELECT(cycle)',
+    'SELECT(id)',
+    'SELECT(project_id)',
+    'SELECT(status)',
+    'SELECT(tenant_id)',
+  ],
+  'public.grt_workflow_step': [
+    'SELECT(candidates)',
+    'SELECT(cycle)',
+    'SELECT(id)',
+    'SELECT(instance_id)',
+    'SELECT(project_id)',
+    'SELECT(record_id)',
+    'SELECT(record_type)',
+    'SELECT(stage_index)',
+    'SELECT(status)',
+    'SELECT(tenant_id)',
+  ],
   'public.participants': [
     'SELECT(deleted_at)',
     'SELECT(organisation_id)',
     'SELECT(access_mode)',
+    'SELECT(id)',
     'SELECT(project_id)',
     'SELECT(status)',
     'SELECT(tenant_id)',
@@ -96,10 +122,28 @@ export async function findGrantRoleViolations(
     set.add(row.privilege);
     actual.set(row.qualified_name, set);
   }
+  const parents = await pool.query<{ qualified_name: string; parent_column: string }>(
+    `select n.nspname || '.' || c.relname as qualified_name,
+            split_part(encode(t.tgargs, 'escape'), chr(92) || '000', 2) as parent_column
+       from pg_trigger t
+       join pg_class c on c.oid = t.tgrelid
+       join pg_namespace n on n.oid = c.relnamespace
+      where t.tgname = 'grt_record_parent' and not t.tgisinternal`,
+  );
+  const parentColumns = new Map(
+    parents.rows.map((row) => [row.qualified_name, `SELECT(${row.parent_column})`]),
+  );
   for (const [table, privileges] of actual) {
-    // A declared GRT table: column-level SELECT on exactly id, tenant_id and project_id.
+    // A declared GRT table: column-level SELECT on exactly id, tenant_id and project_id, and the
+    // parent column where the record type is a part of another.
+    const parentColumn = parentColumns.get(table);
     const allowed = new Set(
-      expected[table] ?? ['SELECT(id)', 'SELECT(project_id)', 'SELECT(tenant_id)'],
+      expected[table] ?? [
+        'SELECT(id)',
+        'SELECT(project_id)',
+        'SELECT(tenant_id)',
+        ...(parentColumn === undefined ? [] : [parentColumn]),
+      ],
     );
     const extra = [...privileges].filter((privilege) => !allowed.has(privilege));
     const missing =

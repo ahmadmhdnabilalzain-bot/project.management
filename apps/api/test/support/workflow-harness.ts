@@ -230,6 +230,25 @@ export async function seedWorld(postgres: WorkflowPostgres): Promise<void> {
     `insert into projects (id, tenant_id, name) values ($1, $4, 'A1'), ($2, $4, 'A2'), ($3, $5, 'B1')`,
     [IDS.projectA1, IDS.projectA2, IDS.projectB1, IDS.tenantA, IDS.tenantB],
   );
+  // The actors take part in both projects of tenant A as active parties with a login, as every caller does in
+  // production. The work-item functions and the class policies check it.
+  for (const who of [actor.author, actor.reviewer, actor.client]) {
+    await adminPool.query(
+      `insert into organisations (id, tenant_id, legal_name_en, party_types)
+       values ($1, $2, 'Workflow test organisation', '{main_contractor}') on conflict (id) do nothing`,
+      [who.organisationId, IDS.tenantA],
+    );
+    await adminPool.query(
+      `insert into participants (id, tenant_id, project_id, organisation_id, party_type, status)
+       values ($1, $2, $3, $4, 'main_contractor', 'active')`,
+      [who.participantId, IDS.tenantA, IDS.projectA1, who.organisationId],
+    );
+    await adminPool.query(
+      `insert into participants (tenant_id, project_id, organisation_id, party_type, status)
+       values ($1, $2, $3, 'main_contractor', 'active')`,
+      [IDS.tenantA, IDS.projectA2, who.organisationId],
+    );
+  }
 }
 
 /**

@@ -1,3 +1,4 @@
+import type { Principal } from '@pm/policy';
 import { describe, expect, it, vi } from 'vitest';
 import { createStub } from '../../../test/support/create-stub.js';
 import type { Database } from '../database/database.js';
@@ -10,7 +11,8 @@ import type { ProjectStages } from './project-stages.js';
  */
 describe('ProjectStageService idempotency fingerprint', () => {
   const body = { evidence: { kind: 'contract', id: 'c1' } };
-  const command = { caller: { tenantId: 't', userId: 'u' }, projectId: 'p1', key: 'k', body };
+  const caller = createStub<Principal>({ tenantId: 't', userId: 'u' });
+  const command = { caller, projectId: 'p1', key: 'k', body };
 
   async function fingerprintOf(run: (service: ProjectStageService) => Promise<unknown>) {
     const execute = vi.fn<IdempotencyService['execute']>().mockResolvedValue({
@@ -18,7 +20,12 @@ describe('ProjectStageService idempotency fingerprint', () => {
       replayed: false,
     });
     await run(
-      new ProjectStageService(createStub<Database>({}), { execute }, createStub<ProjectStages>({})),
+      new ProjectStageService(
+        createStub<Database>({}),
+        { execute },
+        createStub<ProjectStages>({}),
+        { info: vi.fn() },
+      ),
     );
     return execute.mock.calls[0]?.[0].fingerprint;
   }

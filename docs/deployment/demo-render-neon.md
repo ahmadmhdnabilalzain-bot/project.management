@@ -554,6 +554,14 @@ starts:
   Dashboard shell was not tried here).
 - A demo whose realm was imported before the web app moved to server-side sign-in still
   has the public browser client. Recreate its `keycloak` database (above).
+- A realm imported before step-up names no authentication levels, so a step-up there is
+  always refused. Recreating the `keycloak` database fixes it; to keep the realm, sign in with
+  `kcadm.sh` as below and run:
+
+  ```bash
+  $K update realms/pm-demo -s 'attributes."acr.loa.map"="{\"pm-password\":1,\"pm-mfa\":2}"'
+  ```
+
 - A realm imported before sign-in began to follow the identity provider needs rotating refresh
   tokens and the back-channel logout address. Recreating the `keycloak` database does it. To
   keep the realm, run this in the shell above (`<api host:port>` is `DEMO_API_HOSTPORT`; the
@@ -561,13 +569,14 @@ starts:
 
   ```bash
   K=/opt/keycloak/bin/kcadm.sh
-  $K config credentials --server http://localhost:10000 --realm master \
-    --user demo-admin --password "$KC_BOOTSTRAP_ADMIN_PASSWORD"
+  KC_CLI_PASSWORD="$KC_BOOTSTRAP_ADMIN_PASSWORD" $K config credentials \
+    --server http://localhost:10000 --realm master --user demo-admin
   $K update realms/pm-demo -s revokeRefreshToken=true -s refreshTokenMaxReuse=0
   ID=$($K get clients -r pm-demo -q clientId=pm-web --fields id --format csv --noquotes)
   $K update "clients/$ID" -r pm-demo \
     -s 'attributes."backchannel.logout.url"=http://<api host:port>/api/auth/backchannel-logout' \
     -s 'attributes."backchannel.logout.session.required"=true'
+  rm /opt/keycloak/.keycloak/kcadm.config
   ```
 
 ## Step 5: Smoke test

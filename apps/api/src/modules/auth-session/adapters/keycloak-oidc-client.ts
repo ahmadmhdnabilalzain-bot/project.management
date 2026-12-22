@@ -78,6 +78,7 @@ export class KeycloakOidcClient implements OidcClient {
     nonce: string;
     codeChallenge: string;
     redirectUri: string;
+    reauthenticate?: { readonly acr: string } | undefined;
   }): string {
     const url = new URL(this.endpoint('auth'));
     url.search = new URLSearchParams({
@@ -89,6 +90,10 @@ export class KeycloakOidcClient implements OidcClient {
       nonce: input.nonce,
       code_challenge: input.codeChallenge,
       code_challenge_method: 'S256',
+      // `max_age=0`: the provider asks for the credentials again, so `auth_time` is new.
+      ...(input.reauthenticate === undefined
+        ? {}
+        : { max_age: '0', acr_values: input.reauthenticate.acr }),
     }).toString();
     return url.toString();
   }
@@ -188,6 +193,7 @@ export class KeycloakOidcClient implements OidcClient {
         sub: claims.sub,
         sid: claims.sid ?? null,
         acr: claims.acr ?? '0',
+        amr: claims.amr ?? [],
         // A missing auth_time counts as the epoch (stale), never as `iat` or now: a token that does
         // not say when the user authenticated must not satisfy a recent-sign-in check.
         authTimeSeconds: claims.auth_time ?? 0,

@@ -74,6 +74,93 @@ export function grtWritePolicies(): PgPolicy[] {
   ];
 }
 
+/** `grt_definer_scope`: lets the grant functions read a row by tenant and project only. */
+export function grtDefinerPolicy(table: Omit<GrtTableColumns, 'id'>): PgPolicy {
+  return pgPolicy(GRT_POLICY_NAMES.definer, {
+    as: 'permissive',
+    for: 'select',
+    to: GRANT_DEFINER_ROLE,
+    using: sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`,
+  });
+}
+
+/** The columns a part of a GRT record has: its own keys and the id of the record it belongs to. */
+export interface GrtChildColumns extends GrtTableColumns {
+  readonly parentId: AnyPgColumn;
+}
+
+/**
+ * The policies of a table whose rows are parts of one GRT record (design 02 D-2): visible and
+ * writable to the organisations holding a grant on the parent, with no grant of its own. Insert
+ * the parent and its originator grant before the first part.
+ *
+ *     pgTable('lines', {...}, (t) => [
+ *       ...grtChildPolicies({ ...t, parentId: t.noteId }, 'note'),
+ *     ]).enableRLS()
+ *
+ * The migration adds a foreign key (tenant_id, project_id, parent) to the parent's
+ * (tenant_id, project_id, id) and declares the table (`grtChildDeclarationSql`).
+ */
+export function grtChildPolicies(table: GrtChildColumns, parentType: string): PgPolicy[] {
+  const scope = sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`;
+  const granted = grtRestrictiveUsing({ ...table, id: table.parentId }, parentType);
+  return [
+    pgPolicy(GRT_POLICY_NAMES.scope, {
+      as: 'permissive',
+      for: 'all',
+      to: APP_ROLE,
+      using: scope,
+      withCheck: scope,
+    }),
+    pgPolicy(GRT_POLICY_NAMES.restrictive, {
+      as: 'restrictive',
+      for: 'all',
+      to: APP_ROLE,
+      using: granted,
+      withCheck: granted,
+    }),
+    ...grtWritePolicies(),
+  ];
+}
+
+/** A table or column name that goes into migration SQL. */
+function assertIdentifier(name: string): void {
+  if (!/^[a-z][a-z0-9_]*$/.test(name)) {
+    throw new RangeError(`"${name}" is not a valid identifier.`);
+  }
+}
+
+/** The migration statements that finish a part table of the record type `parentType`. */
+export function grtChildDeclarationSql(
+  tableName: string,
+  parentType: string,
+  parentColumn: string,
+): string {
+  assertRecordType(parentType);
+  assertIdentifier(tableName);
+  assertIdentifier(parentColumn);
+  return [
+    `ALTER TABLE "${tableName}" FORCE ROW LEVEL SECURITY;`,
+    `SELECT public.grt_declare_child_table('${tableName}'::regclass, '${parentType}', '${parentColumn}');`,
+  ].join('\n--> statement-breakpoint\n');
+}
+
+/**
+ * The migration statement saying that records of `recordType` are parts of a `parentType` record
+ * (a revision of a submittal). Both are declared first. The approval of the parent may then show
+ * the part to the company of an open step.
+ */
+export function grtRecordParentSql(
+  recordType: string,
+  parentType: string,
+  parentColumn: string,
+): string {
+  assertRecordType(recordType);
+  assertRecordType(parentType);
+  assertIdentifier(parentColumn);
+  return `SELECT public.grt_declare_record_parent('${recordType}', '${parentType}', '${parentColumn}');`;
+}
+
 /**
  * The policies every GRT record table carries, so no module writes GRT policy SQL by hand:
  *
@@ -109,12 +196,7 @@ export function grtPolicies(table: GrtTableColumns, recordType: string): PgPolic
       using: grtRestrictiveUsing(table, recordType),
       withCheck: scope,
     }),
-    pgPolicy(GRT_POLICY_NAMES.definer, {
-      as: 'permissive',
-      for: 'select',
-      to: GRANT_DEFINER_ROLE,
-      using: scope,
-    }),
+    grtDefinerPolicy(table),
     ...grtWritePolicies(),
   ];
 }
@@ -127,9 +209,7 @@ export function grtPolicies(table: GrtTableColumns, recordType: string): PgPolic
  */
 export function grtDeclarationSql(tableName: string, recordType: string): string {
   assertRecordType(recordType);
-  if (!/^[a-z][a-z0-9_]*$/.test(tableName)) {
-    throw new RangeError(`"${tableName}" is not a valid table name.`);
-  }
+  assertIdentifier(tableName);
   return [
     `ALTER TABLE "${tableName}" FORCE ROW LEVEL SECURITY;`,
     `SELECT public.grt_declare_table('${tableName}'::regclass, '${recordType}');`,
