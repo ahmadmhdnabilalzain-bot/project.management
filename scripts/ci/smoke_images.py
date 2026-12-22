@@ -454,6 +454,7 @@ def smoke(stack: Stack, images: argparse.Namespace) -> list[str]:
         "migrator",
         "app",
         "relay",
+        "sweeper",
         "keycloak_db",
         "keycloak_admin",
         "demo_user",
@@ -510,6 +511,7 @@ def smoke(stack: Stack, images: argparse.Namespace) -> list[str]:
             "PM_MIGRATOR_PASSWORD": password["migrator"],
             "PM_APP_PASSWORD": password["app"],
             "PM_RELAY_PASSWORD": password["relay"],
+            "PM_ATTACHMENT_SWEEPER_PASSWORD": password["sweeper"],
         },
     )
     run_role_script(

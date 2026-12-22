@@ -129,7 +129,7 @@ describe('attachments HTTP API: who may attach and see', () => {
 });
 
 describe('attachments HTTP API: Idempotency-Key on create (platform store, #107)', () => {
-  const KEY = '"0f8fad5b-d9cb-469f-a165-70867728950e"';
+  const SAME_REQUEST = '"create-retried"';
   const withKey = (key: string, payload: unknown = BODY) => ({
     method: 'POST' as const,
     url: base(),
@@ -140,8 +140,8 @@ describe('attachments HTTP API: Idempotency-Key on create (platform store, #107)
   it('replays the first answer for a retried key: one slot, same id, flagged as a replay', async () => {
     const running = await start();
 
-    const first = await running.app.inject(withKey(KEY));
-    const second = await running.app.inject(withKey(KEY));
+    const first = await running.app.inject(withKey(SAME_REQUEST));
+    const second = await running.app.inject(withKey(SAME_REQUEST));
 
     expect(first.statusCode).toBe(201);
     expect(second.statusCode).toBe(201);
@@ -155,9 +155,9 @@ describe('attachments HTTP API: Idempotency-Key on create (platform store, #107)
 
   it('refuses the same key with a different body as IDEMPOTENCY_KEY_REUSED and issues no second slot', async () => {
     const running = await start();
-    await running.app.inject(withKey(KEY));
+    await running.app.inject(withKey(SAME_REQUEST));
 
-    const reused = await running.app.inject(withKey(KEY, { ...BODY, sizeBytes: 4096 }));
+    const reused = await running.app.inject(withKey(SAME_REQUEST, { ...BODY, sizeBytes: 4096 }));
 
     expect(reused.statusCode).toBe(422);
     expect(reused.json<{ code: string }>().code).toBe('IDEMPOTENCY_KEY_REUSED');
@@ -167,9 +167,9 @@ describe('attachments HTTP API: Idempotency-Key on create (platform store, #107)
     const running = await start();
 
     const rejected = await running.app.inject(
-      withKey(KEY, { ...BODY, contentType: 'image/svg+xml' }),
+      withKey(SAME_REQUEST, { ...BODY, contentType: 'image/svg+xml' }),
     );
-    const retried = await running.app.inject(withKey(KEY));
+    const retried = await running.app.inject(withKey(SAME_REQUEST));
 
     expect(rejected.statusCode).toBe(415);
     expect(retried.statusCode).toBe(201);
