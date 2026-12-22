@@ -1,12 +1,18 @@
 /**
- * Visual golden pages (ADR-0017 D5): what the sample transmittal looks like, pixel by pixel, on
+ * Visual golden pages (ADR-0017 D5): what each sample document looks like, pixel by pixel, on
  * the pinned renderer. To change one on purpose: `UPDATE_GOLDENS=1 pnpm exec vitest run
  * document-visual`, look at the new image, and say in the PR why it changed.
  */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { transmittalV1 } from '@pm/doc-templates';
+import { type RenderBundle, reviewSheetV1, transmittalV1 } from '@pm/doc-templates';
 import { SAMPLE_THEME_EN, SAMPLE_TRANSMITTAL_EN } from '@pm/doc-templates/fixtures';
+import {
+  SAMPLE_REVIEW_SHEET_AR,
+  SAMPLE_REVIEW_SHEET_EN,
+  SAMPLE_REVIEW_THEME_AR,
+  SAMPLE_REVIEW_THEME_EN,
+} from '@pm/doc-templates/fixtures/review-sheet';
 import pixelmatch from 'pixelmatch';
 import { PNG } from 'pngjs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -51,17 +57,27 @@ describe('visual goldens', () => {
     locale: 'en',
   });
 
-  it.each([
-    ['en', sampleBundle('en')],
-    ['ar', sampleBundle('ar')],
-    ['en.long-number', longNumber],
-  ])(
-    'keeps_the_transmittal_page_in_%s',
+  const reviewSheets = [
+    { data: SAMPLE_REVIEW_SHEET_EN, theme: SAMPLE_REVIEW_THEME_EN, locale: 'en' },
+    { data: SAMPLE_REVIEW_SHEET_AR, theme: SAMPLE_REVIEW_THEME_AR, locale: 'ar' },
+  ] as const;
+
+  const pages: (readonly [string, RenderBundle])[] = [
+    ['transmittal-v1.en', sampleBundle('en')],
+    ['transmittal-v1.ar', sampleBundle('ar')],
+    ['transmittal-v1.en.long-number', longNumber],
+    ...reviewSheets.map(
+      (request) => [`review-sheet-v1.${request.locale}`, reviewSheetV1.compose(request)] as const,
+    ),
+  ];
+
+  it.each(pages)(
+    'keeps_the_page_of_%s',
     async (name, bundle) => {
       const { pdf } = await rendererFor(fixture).render(requestFor(bundle));
       // Decoded first: only a well-formed image is ever written to disk.
       const found = PNG.sync.read(await rasterise(pdf));
-      const golden = `${GOLDENS}transmittal-v1.${name}.png`;
+      const golden = `${GOLDENS}${name}.png`;
       if (process.env['UPDATE_GOLDENS'] === '1') {
         await mkdir(GOLDENS, { recursive: true });
         await writeFile(golden, PNG.sync.write(found));

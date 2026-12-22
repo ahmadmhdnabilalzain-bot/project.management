@@ -4,6 +4,7 @@ import { withNamespace } from '../i18n/lazy-namespace';
 import arProjects from '../locales/ar/projects.json';
 import enProjects from '../locales/en/projects.json';
 import type { Project } from './projects';
+import { SelectedMark } from './selected-mark';
 
 export interface ProjectSwitcherPanelProps {
   readonly projects: readonly Project[];
@@ -48,8 +49,11 @@ function Panel({ projects, selectedId, onSelect, isLoading, error }: ProjectSwit
                   onSelect(project.id);
                 }}
               >
-                <span>{project.name}</span>
-                {project.code && <span className="text-xs text-text-muted">{project.code}</span>}
+                <bdi className="min-w-0">{project.name}</bdi>
+                <span className="flex shrink-0 items-center gap-2">
+                  {project.code && <span className="text-xs text-text-muted">{project.code}</span>}
+                  <SelectedMark isSelected={project.id === selectedId} />
+                </span>
               </button>
             </li>
           ))}

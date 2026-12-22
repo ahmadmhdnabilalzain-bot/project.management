@@ -67,8 +67,8 @@ describe('one completion of an attachment at a time', () => {
 
     expect(second).toMatchObject({ status: 429, code: 'RATE_LIMITED', retryAfterSeconds: 10 });
     expect(copy).not.toHaveBeenCalled();
-    expect((await first).status).toBe('quarantined');
-    expect((await complete(context, attachment)).status).toBe('quarantined');
+    expect((await first).status).toBe('clean');
+    expect((await complete(context, attachment)).status).toBe('clean');
   });
 
   it('frees the attachment at once when a completion fails', async () => {
@@ -77,7 +77,7 @@ describe('one completion of an attachment at a time', () => {
     vi.spyOn(context.memory, 'digest').mockRejectedValueOnce(new Error('broken'));
     await expect(complete(context, attachment)).rejects.toThrow('broken');
 
-    expect((await complete(context, attachment)).status).toBe('quarantined');
+    expect((await complete(context, attachment)).status).toBe('clean');
   });
 
   it('takes over from a process that died holding the lease, once it has run out', async () => {
@@ -91,7 +91,7 @@ describe('one completion of an attachment at a time', () => {
 
     runtime.offsetMs = AN_HOUR_MS;
 
-    expect((await complete(context, attachment)).status).toBe('quarantined');
+    expect((await complete(context, attachment)).status).toBe('clean');
   });
 
   it('does not let an attempt that outlived its lease record its copy', async () => {
@@ -115,7 +115,7 @@ describe('one completion of an attachment at a time', () => {
     const attachment = await uploadedFile(context);
     vi.spyOn(context.repository, 'releaseCompletion').mockRejectedValueOnce(new Error('db gone'));
 
-    expect((await complete(context, attachment)).status).toBe('quarantined');
+    expect((await complete(context, attachment)).status).toBe('clean');
     expect(context.logger.warn).toHaveBeenCalledWith(
       expect.objectContaining({ attachmentId: attachment.id }),
       'Could not release a completion lease; it will run out by itself',
@@ -144,7 +144,7 @@ describe('the cap on large files being hashed in one process', () => {
     });
     expect(context.repository.rows.get(waiting.id)).toMatchObject({ rowVersion: 1 });
     await first;
-    expect((await complete(context, waiting)).status).toBe('quarantined');
+    expect((await complete(context, waiting)).status).toBe('clean');
   });
 
   it('does not count small files', async () => {
@@ -155,7 +155,7 @@ describe('the cap on large files being hashed in one process', () => {
     const first = complete(context, large);
     await held.hashing;
 
-    expect((await complete(context, small)).status).toBe('quarantined');
+    expect((await complete(context, small)).status).toBe('clean');
 
     held.release();
     await first;
@@ -168,6 +168,6 @@ describe('the cap on large files being hashed in one process', () => {
     vi.spyOn(context.memory, 'digest').mockRejectedValueOnce(new Error('broken'));
     await expect(complete(context, failing)).rejects.toThrow('broken');
 
-    expect((await complete(context, next)).status).toBe('quarantined');
+    expect((await complete(context, next)).status).toBe('clean');
   });
 });

@@ -15,14 +15,16 @@ import { type FeedPage, NotificationFeed } from '../feed/notification-feed.js';
 import { NotificationController } from './notification.controller.js';
 
 const ID = '0b8f6f3e-7a43-4c57-9f0a-2a3d0f1c9a11';
+const ORG = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
+const OTHER_ORG = '9b2e6a52-1f43-4b0e-9a7e-3c2d5f8a1b44';
 const member: Principal = {
   userId: 'user-1',
   tenantId: 'tenant-1',
-  orgId: 'org-1',
+  orgId: ORG,
   partyType: 'consultant',
   assignments: [],
 };
-const viewer = { tenantId: 'tenant-1', userId: 'user-1', organisationId: 'org-1', locale: 'ar' };
+const viewer = { tenantId: 'tenant-1', userId: 'user-1', organisationId: ORG, locale: 'ar' };
 const item = {
   id: ID,
   seq: 7,
@@ -155,19 +157,37 @@ describe('notification routes', () => {
   it('marks everything shown as read with 204', async () => {
     const response = await (
       await server()
-    ).inject({ method: 'POST', url: `${BASE}/read-all`, payload: { upToSeq: 7 } });
+    ).inject({
+      method: 'POST',
+      url: `${BASE}/read-all`,
+      payload: { upToSeq: 7, organisationId: ORG },
+    });
     expect(response.statusCode).toBe(204);
     expect(feed.markAllRead).toHaveBeenCalledWith(viewer, 7);
   });
 
-  it.each([{}, { upToSeq: -1 }, { upToSeq: 7, userId: 'x' }])(
-    'refuses the read-all body %o',
-    async (payload) => {
-      const response = await (
-        await server()
-      ).inject({ method: 'POST', url: `${BASE}/read-all`, payload });
-      expect(response.statusCode).toBe(400);
-      expect(feed.markAllRead).not.toHaveBeenCalled();
-    },
-  );
+  it('answers 409 to a screen made for another company, and marks nothing', async () => {
+    const response = await (
+      await server()
+    ).inject({
+      method: 'POST',
+      url: `${BASE}/read-all`,
+      payload: { upToSeq: 7, organisationId: OTHER_ORG },
+    });
+    expect(response.statusCode).toBe(409);
+    expect(feed.markAllRead).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    {},
+    { upToSeq: 7 },
+    { upToSeq: -1, organisationId: ORG },
+    { upToSeq: 7, organisationId: ORG, userId: 'x' },
+  ])('refuses the read-all body %o', async (payload) => {
+    const response = await (
+      await server()
+    ).inject({ method: 'POST', url: `${BASE}/read-all`, payload });
+    expect(response.statusCode).toBe(400);
+    expect(feed.markAllRead).not.toHaveBeenCalled();
+  });
 });

@@ -1,11 +1,14 @@
 import type { SessionResponse } from '@pm/contracts';
+import { activeOrganisation } from '../domain/organisation.js';
 import type { SessionRecord } from '../domain/session-record.js';
+import type { StoredProfile } from '../repositories/participation.repository.js';
 import {
   NotSignedInError,
   RecentSignInRequiredError,
   SessionExpiredError,
   SessionRevokedError,
 } from './auth-errors.js';
+import type { RemovedUserSessions } from './removed-user-sessions.js';
 import type { AuthAuditService } from './auth-audit.service.js';
 import type { CallerContext } from './auth-flow.service.js';
 import type { SessionService } from './session.service.js';
@@ -15,6 +18,11 @@ export interface ActiveSession {
   readonly record: SessionRecord;
 }
 
+export interface ProfileReader {
+  /** `null` once the user row is gone. */
+  find(tenantId: string, userId: string): Promise<StoredProfile | null>;
+}
+
 /** What the session cookie means for one request: the single place cookie state becomes an outcome. */
 export class SessionAccessService {
   constructor(
@@ -22,6 +30,8 @@ export class SessionAccessService {
     private readonly audit: AuthAuditService,
     private readonly stepUpMaxAgeSeconds: number,
     private readonly idleSeconds: number,
+    private readonly profiles: ProfileReader,
+    private readonly removed: RemovedUserSessions,
     private readonly now: () => number = () => Date.now(),
   ) {}
 
@@ -41,12 +51,14 @@ export class SessionAccessService {
         throw new SessionExpiredError(resolved.limit);
       case 'active': {
         const { record } = resolved;
+        const profile = await this.profileOf(resolved, caller);
         return {
           authenticated: true,
           user: {
             identityId: record.identityId,
             activeTenantId: record.activeTenantId,
             userId: record.userId,
+            ...profile,
           },
           idleExpiresAt: new Date(
             Math.min(record.absoluteExpiresAt, record.lastSeenAt + this.idleSeconds * 1000),
@@ -79,6 +91,23 @@ export class SessionAccessService {
       case 'active':
         return { hash: resolved.hash, record: resolved.record };
     }
+  }
+
+  private async profileOf(session: ActiveSession, caller: CallerContext) {
+    const { activeTenantId: tenantId, userId } = session.record;
+    if (tenantId === null || userId === null) {
+      return { displayName: null, locale: null, organisations: [], organisationId: null };
+    }
+    const profile = await this.profiles.find(tenantId, userId);
+    if (profile === null) {
+      return this.removed.end(session, tenantId, caller);
+    }
+    return {
+      displayName: profile.displayName,
+      locale: profile.locale,
+      organisations: [...profile.organisations],
+      organisationId: activeOrganisation(session.record, profile),
+    };
   }
 
   /** Sensitive actions need a sign-in no older than the configured age (ADR-0011 D12). */

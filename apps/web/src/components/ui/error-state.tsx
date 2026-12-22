@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../api/errors';
+import { problemTextKey } from '../../api/problem-text';
 import { Button } from './button';
 import { cx } from './class-names';
 import { Heading, SECTION_HEADING_LEVEL, type HeadingLevel } from './heading';
@@ -12,8 +13,8 @@ export interface ErrorStateProps {
   /** Body; defaults to a generic, safe message. */
   readonly description?: string;
   /**
-   * The failure. For an {@link ApiError} the RFC 9457 `title` and the request id are shown.
-   * Nothing else about the error is rendered: messages, causes and stacks stay in the logs.
+   * The failure. For an {@link ApiError} the words for its problem code (in the reader's
+   * language) and the request id are shown. Nothing else about the error is rendered: messages, causes and stacks stay in the logs.
    */
   readonly error?: unknown;
   /** Overrides the id taken from `error`. */
@@ -35,8 +36,8 @@ export function ErrorState({
   className,
   children,
 }: ErrorStateProps) {
-  const { t } = useTranslation('common');
-  const problemTitle = error instanceof ApiError ? error.problem?.title : undefined;
+  const { t } = useTranslation(['common', 'errors']);
+  const textKey = problemTextKey(error);
   const reference = correlationId ?? (error instanceof ApiError ? error.requestId : undefined);
 
   return (
@@ -54,7 +55,7 @@ export function ErrorState({
         {title ?? t('error.title')}
       </Heading>
       <p>{description ?? t('error.body')}</p>
-      {problemTitle && <p className="text-sm">{problemTitle}</p>}
+      {textKey && <p className="text-sm">{t(textKey, { ns: 'errors' })}</p>}
       {reference && (
         <p className="text-sm text-text-muted">{t('error.reference', { requestId: reference })}</p>
       )}

@@ -10,7 +10,7 @@ import { RouteError } from './route-error-page';
 import { RoutePending } from './route-pending';
 
 describe('RouteError (error boundary of a route inside the frame)', () => {
-  it('shows_the_error_state_with_the_problem_title_and_reference_and_retries', async () => {
+  it('shows_the_error_state_with_the_words_for_the_code_and_reference_and_retries', async () => {
     const reset = vi.fn();
     const error = new ApiError({
       code: 'INTERNAL_ERROR',
@@ -31,7 +31,8 @@ describe('RouteError (error boundary of a route inside the frame)', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: 'Something went wrong' }),
     ).toBeInTheDocument();
-    expect(alert).toHaveTextContent('The service is busy');
+    expect(alert).toHaveTextContent('Something failed on our side.');
+    expect(alert).not.toHaveTextContent('The service is busy');
     expect(alert).toHaveTextContent('Reference: req-5');
     expect(alert).not.toHaveTextContent('stack and internals');
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));

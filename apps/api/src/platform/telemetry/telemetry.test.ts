@@ -78,11 +78,13 @@ describe('head sampler (ADR-0018 O4)', () => {
 });
 
 describe('resource', () => {
-  it('names the service from the role and carries version, instance and profile', () => {
+  it('names the service from the role and carries client, version, commit, instance and profile', () => {
     const resource = buildResource(off, 'instance-1');
     expect(resource.attributes).toMatchObject({
       'service.name': 'api',
       'service.version': off.version,
+      'vcs.ref.head.revision': off.commit,
+      'pm.client': off.client,
       'service.instance.id': 'instance-1',
       'deployment.environment.name': 'local',
     });

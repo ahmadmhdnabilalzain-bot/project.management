@@ -21,6 +21,8 @@ export const STRUCTURE_ERROR_REASONS = {
   cycle: 'CYCLE',
   depthExceeded: 'DEPTH_EXCEEDED',
   hasChildren: 'HAS_CHILDREN',
+  /** The parent has progress entries, so it cannot get children (raised by a database trigger). */
+  hasProgressEntries: 'HAS_PROGRESS_ENTRIES',
 } as const;
 
 export type StructureErrorReason =
@@ -63,6 +65,10 @@ export const REASON_PROBLEMS: Readonly<
     status: HTTP_UNPROCESSABLE,
   },
   [STRUCTURE_ERROR_REASONS.hasChildren]: { code: PROBLEM_CODES.conflict, status: HTTP_CONFLICT },
+  [STRUCTURE_ERROR_REASONS.hasProgressEntries]: {
+    code: PROBLEM_CODES.progressNodeHasEntries,
+    status: HTTP_UNPROCESSABLE,
+  },
 };
 
 export class ProjectStructureError extends DomainError {

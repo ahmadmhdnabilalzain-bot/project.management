@@ -15,6 +15,8 @@ export type ListNotificationsQuery = z.infer<typeof listNotificationsQuerySchema
 export const readAllRequestSchema = z.strictObject({
   /** The `seq` of the newest entry the client has shown. */
   upToSeq: z.int().min(1),
+  /** The company the screen was showing. Another one by now is answered 409. */
+  organisationId: z.uuid(),
 });
 export type ReadAllRequest = z.infer<typeof readAllRequestSchema>;
 
@@ -93,5 +95,12 @@ export const markAllReadRoute = defineRoute({
   path: `${BASE}/read-all`,
   summary: 'Mark every notification up to the newest one shown as read (idempotent)',
   tags,
-  responses: { 204: noContent },
+  responses: {
+    204: noContent,
+    409: {
+      description: 'The person now acts for another company than the screen was made for.',
+      schema: problemDetailsSchema,
+      contentType: PROBLEM_CONTENT_TYPE,
+    },
+  },
 });

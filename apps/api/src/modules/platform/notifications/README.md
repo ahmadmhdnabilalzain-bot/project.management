@@ -53,8 +53,9 @@ that it is a lower bound.
 A row about a project is listed, counted and marked only while the reader's organisation reads that
 project: `active` or `suspended`, with a user login (RULINGS §15). An invited, removed or
 soft-deleted participation hides the rows; they come back, still unread, if it becomes active.
-Rows without a project are not affected. A suspended organisation may still mark its own rows,
-because a read mark is the person's own and not a project write.
+Rows without a project are not affected. A suspended organisation reads its rows and marks none:
+every write answers 403 (RULINGS §15). "Mark all read" names the company the screen showed, and
+answers 409 when the person acts for another one by then.
 
 Preferences and settings are read with the tenant alone, and written only by their own person.
 

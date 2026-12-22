@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { TEST_INSTALLATION } from '../../test/support/installation-identity.js';
 import { authTestEnvironment } from './auth-test-environment.js';
 import { loadConfig } from './index.js';
 
 const base = {
   DATABASE_URL: 'postgres://pm_app:pw-fixture@localhost:5432/pm',
   NODE_ENV: 'test',
+  ...TEST_INSTALLATION,
   // The browser-session settings are mandatory outside `local` too (ADR-0011).
   ...authTestEnvironment,
 } as const;

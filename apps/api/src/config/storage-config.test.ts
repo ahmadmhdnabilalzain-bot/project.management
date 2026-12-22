@@ -1,6 +1,7 @@
 import { authTestEnvironment } from './auth-test-environment.js';
 import { describe, expect, it } from 'vitest';
 import { ConfigValidationError, loadConfig } from './index.js';
+import { TEST_INSTALLATION } from '../../test/support/installation-identity.js';
 
 const base = {
   DATABASE_URL: 'postgres://pm_app:pw-fixture@localhost:5432/pm',
@@ -64,7 +65,12 @@ describe('storage and attachment configuration', () => {
   );
 
   it('refuses NODE_ENV=production without storage, and without an explicit profile', () => {
-    const production = { ...base, NODE_ENV: 'production', TELEMETRY_MODE: 'off' } as const;
+    const production = {
+      ...base,
+      NODE_ENV: 'production',
+      ...TEST_INSTALLATION,
+      TELEMETRY_MODE: 'off',
+    } as const;
 
     expect(() => loadConfig({ ...production, DEPLOYMENT_PROFILE: 'production' })).toThrow(
       /S3_BUCKET/,
@@ -82,7 +88,9 @@ describe('storage and attachment configuration', () => {
     const unset = { DATABASE_URL: base.DATABASE_URL, TELEMETRY_MODE: 'off' };
 
     expect(() => loadConfig(unset)).toThrow(/S3_BUCKET/);
-    expect(loadConfig({ ...unset, ...storage }).deploymentProfile).toBe('production');
+    expect(loadConfig({ ...unset, ...storage, ...TEST_INSTALLATION }).deploymentProfile).toBe(
+      'production',
+    );
   });
 
   it('defaults to the local profile only under NODE_ENV=test', () => {
@@ -102,7 +110,13 @@ describe('storage and attachment configuration', () => {
 
   it('refuses the local profile in production', () => {
     expect(() =>
-      loadConfig({ ...base, ...storage, NODE_ENV: 'production', DEPLOYMENT_PROFILE: 'local' }),
+      loadConfig({
+        ...base,
+        ...storage,
+        NODE_ENV: 'production',
+        ...TEST_INSTALLATION,
+        DEPLOYMENT_PROFILE: 'local',
+      }),
     ).toThrow(/DEPLOYMENT_PROFILE: must not be "local"/);
   });
 
@@ -112,6 +126,7 @@ describe('storage and attachment configuration', () => {
         ...base,
         ...storage,
         NODE_ENV: 'production',
+        ...TEST_INSTALLATION,
         S3_SECRET_ACCESS_KEY: 'minio_dev_password',
       });
 
@@ -141,5 +156,102 @@ describe('storage and attachment configuration', () => {
     expect(() => loadConfig({ ...base, ATTACHMENT_ALLOWED_CONTENT_TYPES: ' , ' })).toThrow(
       /ATTACHMENT_ALLOWED_CONTENT_TYPES/,
     );
+  });
+
+  describe('malware scanner selection (fail closed)', () => {
+    const scannerOf = (environment: Record<string, string>) =>
+      loadConfig({ ...base, ...environment }).attachments.scan.engine;
+
+    it('defaults to the signature scanner only in the local profile', () => {
+      expect(scannerOf({ DEPLOYMENT_PROFILE: 'local' })).toBe('local-signature');
+      expect(scannerOf({})).toBe('local-signature'); // NODE_ENV=test is the local profile
+    });
+
+    it.each(['demo', 'production'])(
+      'defaults to no scanner (every upload stays unserved) in the %s profile',
+      (profile) => {
+        const environment = {
+          ...storage,
+          ...TEST_INSTALLATION,
+          DEPLOYMENT_PROFILE: profile,
+          TELEMETRY_MODE: 'off',
+        };
+        expect(scannerOf(environment)).toBe('none');
+      },
+    );
+
+    it('lets the demo profile opt in to the signature scanner explicitly', () => {
+      expect(
+        scannerOf({
+          ...storage,
+          DEPLOYMENT_PROFILE: 'demo',
+          ATTACHMENT_SCANNER: 'local-signature',
+        }),
+      ).toBe('local-signature');
+    });
+
+    it('refuses the signature scanner in production, explicit or not', () => {
+      const attempt = () =>
+        loadConfig({
+          ...base,
+          ...storage,
+          NODE_ENV: 'production',
+          DEPLOYMENT_PROFILE: 'production',
+          ATTACHMENT_SCANNER: 'local-signature',
+        });
+
+      expect(attempt).toThrow(/ATTACHMENT_SCANNER: must not be "local-signature" in production/);
+    });
+
+    it('refuses the signature scanner when NODE_ENV=production names no profile', () => {
+      expect(() =>
+        loadConfig({
+          ...base,
+          ...storage,
+          NODE_ENV: 'production',
+          ATTACHMENT_SCANNER: 'local-signature',
+        }),
+      ).toThrow(/ATTACHMENT_SCANNER: must not be "local-signature" in production/);
+    });
+
+    it('refuses an unknown profile rather than guessing a lenient one', () => {
+      expect(() =>
+        loadConfig({
+          ...base,
+          ...storage,
+          DEPLOYMENT_PROFILE: 'staging',
+          ATTACHMENT_SCANNER: 'local-signature',
+        }),
+      ).toThrow(/DEPLOYMENT_PROFILE/);
+    });
+
+    it('rejects an unknown scanner name', () => {
+      expect(() => loadConfig({ ...base, ATTACHMENT_SCANNER: 'clamav' })).toThrow(
+        /ATTACHMENT_SCANNER/,
+      );
+    });
+  });
+
+  describe('scan settings', () => {
+    it('applies the documented defaults', () => {
+      expect(loadConfig(base).attachments).toMatchObject({
+        scan: { maxAttempts: 3 },
+      });
+    });
+
+    it.each([
+      ['ATTACHMENT_SCAN_MAX_ATTEMPTS', '0'],
+      ['ATTACHMENT_SCAN_MAX_ATTEMPTS', '11'],
+    ])('rejects %s=%j', (variable, value) => {
+      expect(() => loadConfig({ ...base, [variable]: value })).toThrow(new RegExp(variable));
+    });
+
+    // One limit: a file the API accepts is a file the bound scanner can judge.
+    it('refuses to start when uploads may be larger than the signature scanner reads', () => {
+      expect(() => loadConfig({ ...base, ATTACHMENT_MAX_SIZE_BYTES: '104857601' })).toThrow(
+        /ATTACHMENT_MAX_SIZE_BYTES: .*local-signature/,
+      );
+      expect(() => loadConfig({ ...base, ATTACHMENT_MAX_SIZE_BYTES: '104857600' })).not.toThrow();
+    });
   });
 });

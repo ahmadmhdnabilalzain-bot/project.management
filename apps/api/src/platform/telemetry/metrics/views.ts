@@ -32,10 +32,11 @@ function attributesProcessor(
 export function buildMetricViews(
   onDropped: OnMetricAttributesDropped = () => undefined,
 ): ViewOptions[] {
-  return (Object.keys(METRIC_REGISTRY) as MetricName[]).map((name) => {
+  const registered = (Object.keys(METRIC_REGISTRY) as MetricName[]).map((name): ViewOptions => {
     const definition = METRIC_REGISTRY[name];
     return {
       instrumentName: name,
+      ...('meter' in definition ? { meterName: definition.meter } : {}),
       attributesProcessors: [attributesProcessor(name, onDropped)],
       aggregationCardinalityLimit: 'seriesLimit' in definition ? definition.seriesLimit : 2_000,
       ...('boundaries' in definition
@@ -48,4 +49,12 @@ export function buildMetricViews(
         : {}),
     };
   });
+  return [...registered, PG_POOL_COUNTERS_DISCARDED];
 }
+
+/** The pg instrumentation's pool counters, which `db-pool-metrics.ts` replaces (see there). */
+const PG_POOL_COUNTERS_DISCARDED: ViewOptions = {
+  meterName: '@opentelemetry/instrumentation-pg',
+  instrumentName: 'db.client.connection.*',
+  aggregation: { type: AggregationType.DROP },
+};

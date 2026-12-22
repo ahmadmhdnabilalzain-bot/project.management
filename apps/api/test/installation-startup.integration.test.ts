@@ -14,12 +14,18 @@ import {
   startValkey,
   type ValkeyFixture,
 } from './support/infrastructure.js';
+import { TEST_INSTALLATION } from './support/installation-identity.js';
 import { installationDriver } from './support/installation.js';
 
 /**
  * Every process outside `local` and `demo` refuses a database that holds, or would take, two
  * tenants (L-059): at startup, and while it serves.
  */
+
+vi.mock(
+  '../src/modules/attachments/scan/create-virus-scanner.js',
+  () => import('./support/scanner-factory-stub.js'),
+);
 
 const PASSWORD = 'throwaway-test-only';
 const { privateKey, publicKey } = generateKeyPairSync('ed25519', {
@@ -70,6 +76,7 @@ const relayConfig = (profile: Profile) =>
   loadRelayConfig({
     NODE_ENV: 'test',
     DEPLOYMENT_PROFILE: profile,
+    ...TEST_INSTALLATION,
     TELEMETRY_MODE: 'off',
     LOG_LEVEL: 'silent',
     VALKEY_URL: valkey.url,
@@ -85,6 +92,7 @@ const workerConfig = (profile: Profile) => {
     {
       NODE_ENV: 'test',
       DEPLOYMENT_PROFILE: profile,
+      ...TEST_INSTALLATION,
       TELEMETRY_MODE: 'off',
       LOG_LEVEL: 'silent',
       VALKEY_URL: valkey.url,
@@ -258,7 +266,7 @@ describe('a second tenant appearing while a process serves', () => {
     expect(fatal).toHaveBeenCalledWith(
       expect.objectContaining({
         code: `INSTALLATION_${code}`,
-        msg: expect.stringContaining(message) as unknown,
+        message: expect.stringContaining(message) as unknown,
       }),
     );
   });
@@ -274,6 +282,7 @@ describe('a second tenant appearing while a process serves', () => {
           PATH: process.env['PATH'] ?? '',
           NODE_ENV: 'test',
           DEPLOYMENT_PROFILE: 'production',
+          ...TEST_INSTALLATION,
           TELEMETRY_MODE: 'off',
           HOST: '127.0.0.1',
           VALKEY_URL: valkey.url,

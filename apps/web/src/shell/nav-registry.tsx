@@ -8,7 +8,7 @@ import type { ParseKeys } from 'i18next';
  * layout: it exports `navEntry` from `features/<name>/nav-entry.ts` and `app/navigation.ts`
  * picks it up. Keep that file free of page imports so the page stays in its lazy chunk.
  */
-export interface NavEntry {
+interface NavEntryBase {
   /** Unique and stable, e.g. `rfis`. */
   readonly id: string;
   /** The product module of the page: switched off, the entry is not shown. */
@@ -27,14 +27,25 @@ export interface NavEntry {
   readonly order: number;
   /** Match the route exactly for the current-page marker (needed for `/`). */
   readonly isExact?: boolean;
-  /**
-   * `'app'` for a page outside any project (`/`, `/status`). `'project'` for a page under
-   * `/projects/$projectId/`: write `to` with the literal `$projectId` (for example
-   * `/projects/$projectId/rfis`). The side navigation fills in the project the URL names and
-   * shows a project entry only while the user is inside a project.
-   */
-  readonly scope: 'app' | 'project';
 }
+
+/**
+ * `'app'` is a page outside any project (`/`, `/status`). `'project'` is a page under
+ * `/projects/$projectId/`: write `to` with the literal `$projectId` (for example
+ * `/projects/$projectId/rfis`). The navigation fills in the project the URL names and shows a
+ * project entry only while the user is inside a project.
+ */
+export type NavEntry = NavEntryBase &
+  (
+    | {
+        readonly scope: 'app';
+      }
+    | {
+        readonly scope: 'project';
+        /** One line saying what the section is for, shown on the project's front page. */
+        readonly descriptionKey: ParseKeys<'shell'>;
+      }
+  );
 
 /** Sort slots: home first, feature modules in between, system pages last. */
 export const NAV_ORDER = { home: 0, module: 100, system: 1000 } as const;

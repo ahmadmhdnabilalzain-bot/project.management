@@ -1,11 +1,22 @@
 import { describe, expect, it, vi } from 'vitest';
-import { REQUEST, setup, uploaded } from '../../../test/support/attachment-service-context.js';
+import {
+  REQUEST,
+  setup,
+  uploaded,
+  uploadedAndConfirmed,
+} from '../../../test/support/attachment-service-context.js';
 import {
   callerA1,
-  UPLOADED_SHA256,
+  callerFor,
+  PROJECT_1,
+  PROJECT_2,
+  principalFor,
+  RECORD_ID,
+  RECORD_TYPE,
   TENANT_A,
   TENANT_B,
   USER_2,
+  UPLOADED_SHA256,
 } from '../../../test/support/attachments-fixtures.js';
 import { createStub } from '../../../test/support/create-stub.js';
 import { type ObjectStorage, ObjectStorageError } from '../../platform/storage/index.js';
@@ -21,20 +32,25 @@ import {
 } from './attachment.errors.js';
 
 describe('requestUpload', () => {
-  it('stores a pending attachment under a random tenant-prefixed key with no filename or hash', async () => {
+  it('stores a pending attachment in the callers project, under a random key with no filename or hash', async () => {
     const context = setup();
 
     const { attachment, upload } = await context.service.requestUpload(callerA1, REQUEST);
 
     expect(attachment).toMatchObject({
       tenantId: TENANT_A,
+      projectId: PROJECT_1,
+      recordType: RECORD_TYPE,
+      recordId: RECORD_ID,
       status: 'pending_upload',
       originalFilename: 'Site plan.pdf',
       declaredContentType: 'application/pdf',
       sizeBytes: 2048,
       rowVersion: 1,
+      scanAttempts: 0,
+      scannedAt: null,
     });
-    expect(attachment.storageKey).toBe(`pending/${TENANT_A}/${attachment.id}`);
+    expect(attachment.storageKey).toBe(`pending/${TENANT_A}/${PROJECT_1}/${attachment.id}`);
     expect(attachment.storageKey).not.toMatch(/plan|pdf/i);
     expect(upload).toMatchObject({
       method: 'PUT',
@@ -90,6 +106,7 @@ describe('requestUpload', () => {
   it('refuses when the policy does not let the caller attach to the record', async () => {
     const context = setup();
     context.policy.canAttachResult = false;
+    context.policy.canViewResult = false;
 
     await expect(context.service.requestUpload(callerA1, REQUEST)).rejects.toBeInstanceOf(
       AttachmentRecordInvalidError,
@@ -119,19 +136,17 @@ describe('requestUpload', () => {
 });
 
 describe('completeUpload', () => {
-  it('moves a matching upload to quarantine, copies it to the stored key and drops the pending object', async () => {
+  it('copies a matching upload to the stored key, drops the pending object and, once scanned clean, serves it', async () => {
     const context = setup();
-    const attachment = await uploaded(context);
-    context.memory.simulateUpload(attachment.storageKey, 2048, 'application/pdf');
 
-    const result = await context.service.completeUpload(callerA1, attachment.id, UPLOADED_SHA256);
+    const result = await uploadedAndConfirmed(context);
 
-    expect(result.status).toBe('quarantined');
-    // A new random key, never derived from the attachment, so no later attempt can reach it.
-    expect(result.storageKey).toMatch(new RegExp(`^t/${TENANT_A}/stored/[0-9a-f-]{36}$`));
-    expect(result.storageKey).not.toContain(attachment.id);
-    expect(result.rowVersion).toBe(3); // claimed, then recorded
+    expect(result.status).toBe('clean');
+    // Each attempt copies to its own new key, so the name is not the attachment's id.
+    expect(result.storageKey).toMatch(new RegExp(`^t/${TENANT_A}/${PROJECT_1}/stored/`));
+    expect(result.scannedAt).toEqual(new Date('2026-12-07T10:00:00.000Z'));
     expect(context.memory.keys()).toEqual([result.storageKey]);
+    expect(context.scanner.calls).toEqual([{ key: result.storageKey, sizeBytes: 2048 }]);
   });
 
   it('asks the client to retry when nothing was uploaded yet, and stays pending', async () => {
@@ -142,6 +157,7 @@ describe('completeUpload', () => {
       context.service.completeUpload(callerA1, attachment.id, UPLOADED_SHA256),
     ).rejects.toBeInstanceOf(AttachmentUploadIncompleteError);
     expect(context.repository.rows.get(attachment.id)?.status).toBe('pending_upload');
+    expect(context.scanner.calls).toEqual([]);
   });
 
   it.each([
@@ -159,6 +175,7 @@ describe('completeUpload', () => {
 
     expect(context.repository.rows.get(attachment.id)?.status).toBe('rejected');
     expect(context.memory.keys()).toEqual([]);
+    expect(context.scanner.calls).toEqual([]);
   });
 
   it('rejects when the object is replaced between inspection and copy', async () => {
@@ -168,7 +185,8 @@ describe('completeUpload', () => {
     const realHead = context.memory.head.bind(context.memory);
     vi.spyOn(context.memory, 'head').mockImplementationOnce(async (key) => {
       const inspected = await realHead(key);
-      context.memory.simulateUpload(key, new Uint8Array(2048).fill(1), 'application/pdf'); // swapped
+      // A swap: other bytes of the same size and type, with a fresh etag.
+      context.memory.simulateUpload(key, new Uint8Array(2048).fill(1), 'application/pdf');
       return inspected;
     });
 
@@ -180,27 +198,23 @@ describe('completeUpload', () => {
     expect(context.memory.keys()).toEqual([]);
   });
 
-  it('is idempotent once the upload was confirmed', async () => {
+  it('is idempotent once the file has a verdict: it is returned as it stands, not scanned again', async () => {
     const context = setup();
-    const attachment = await uploaded(context);
-    context.memory.simulateUpload(attachment.storageKey, 2048, 'application/pdf');
-    const first = await context.service.completeUpload(callerA1, attachment.id, UPLOADED_SHA256);
+    const first = await uploadedAndConfirmed(context);
 
-    const second = await context.service.completeUpload(callerA1, attachment.id, UPLOADED_SHA256);
+    const second = await context.service.completeUpload(callerA1, first.id, UPLOADED_SHA256);
 
     expect(second).toEqual(first);
+    expect(context.scanner.calls).toHaveLength(1);
   });
 
   it('answers 404 to anyone but the uploader', async () => {
     const context = setup();
     const attachment = await uploaded(context);
+    const other = callerFor(principalFor('site_engineer', { userId: USER_2 }));
 
     await expect(
-      context.service.completeUpload(
-        { tenantId: TENANT_A, userId: USER_2 },
-        attachment.id,
-        UPLOADED_SHA256,
-      ),
+      context.service.completeUpload(other, attachment.id, UPLOADED_SHA256),
     ).rejects.toBeInstanceOf(AttachmentNotFoundError);
   });
 
@@ -216,17 +230,20 @@ describe('completeUpload', () => {
   });
 });
 
-describe('visibility', () => {
-  it('reports an attachment from another tenant as not found', async () => {
+describe('visibility (tenant, project and parent record)', () => {
+  it.each([
+    ['another tenant', callerFor(principalFor('site_engineer', { tenantId: TENANT_B }))],
+    ['another project of the same tenant', callerFor(principalFor('site_engineer'), PROJECT_2)],
+  ])('reports an attachment from %s as not found', async (_label, caller) => {
     const context = setup();
     const attachment = await uploaded(context);
 
-    await expect(
-      context.service.getAttachment({ tenantId: TENANT_B, userId: USER_2 }, attachment.id),
-    ).rejects.toBeInstanceOf(AttachmentNotFoundError);
+    await expect(context.service.getAttachment(caller, attachment.id)).rejects.toBeInstanceOf(
+      AttachmentNotFoundError,
+    );
   });
 
-  it('reports an attachment the policy hides exactly like a missing one', async () => {
+  it('reports an attachment whose parent record the policy hides exactly like a missing one', async () => {
     const context = setup();
     const attachment = await uploaded(context);
     context.policy.canViewResult = false;
