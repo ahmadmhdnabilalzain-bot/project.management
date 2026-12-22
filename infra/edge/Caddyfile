@@ -12,9 +12,6 @@
 # Runtime configuration (environment variables, read when Caddy starts):
 #   PORT            listen port; Render sets 10000
 #   API_UPSTREAM    private API address with scheme, e.g. http://pm-demo-api:3000
-#   KEYCLOAK_ORIGIN public origin of the auth edge (pm-demo-auth), e.g.
-#                   https://pm-demo-auth.onrender.com (allowed in the CSP so the SPA may
-#                   talk to the OIDC endpoints; Keycloak itself is a private service)
 #
 # Client address: the chain is browser -> Render load balancer -> this Caddy -> API.
 # Render's docs say a web service is "not directly reachable via the public internet",
@@ -83,7 +80,7 @@
 			Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
 			Cross-Origin-Opener-Policy "same-origin"
 			# Scripts only from this origin; the SPA talks to itself (/api) and to Keycloak.
-			Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' {$KEYCLOAK_ORIGIN}; form-action 'self' {$KEYCLOAK_ORIGIN}; base-uri 'self'; frame-ancestors 'none'"
+			Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'self'; frame-ancestors 'none'"
 		}
 
 		root * /srv
