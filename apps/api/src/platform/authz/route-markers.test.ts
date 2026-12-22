@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { AuthorisedInService } from './authorised-in-service.decorator.js';
 import { CompanyRoute } from './company-route.decorator.js';
 import { Public } from './public.decorator.js';
+import { RequireOwnData } from './require-own-data.decorator.js';
 import { RequireReference } from './require-reference.decorator.js';
 import { RequirePermission, TakesACopy } from './require-permission.decorator.js';
 import { conflictingRouteMarkers } from './route-markers.js';
@@ -59,6 +60,26 @@ class ClassLevel {
   }
 }
 
+class PublicWithOther {
+  @Public()
+  @RequireReference('document_type:view')
+  reference(): string {
+    return 'reference';
+  }
+
+  @Public()
+  @RequireOwnData('notification:view')
+  ownData(): string {
+    return 'ownData';
+  }
+
+  @Public()
+  @CompanyRoute()
+  company(): string {
+    return 'company';
+  }
+}
+
 class PublicWithPermission {
   @Public()
   @RequirePermission('project:view', () => null as never)
@@ -105,6 +126,18 @@ describe('markers on the class and on public routes', () => {
   ])('refuses a public route that also needs a permission', (owner, name) => {
     expect(conflictingRouteMarkers(methodOf(owner, name), owner)).toBe(
       'A public route also carries a permission.',
+    );
+  });
+});
+
+describe('a public route with a marker the guard would never read', () => {
+  it.each([
+    ['reference', 'a reference permission'],
+    ['ownData', 'an own-data permission'],
+    ['company', 'a company marker'],
+  ])('%s is refused: it also carries %s', (name, other) => {
+    expect(conflictingRouteMarkers(methodOf(PublicWithOther, name), PublicWithOther)).toBe(
+      `A public route also carries ${other}.`,
     );
   });
 });

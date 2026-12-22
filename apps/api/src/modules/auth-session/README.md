@@ -131,6 +131,13 @@ with the membership or the seat on every request and never taken from the token 
 Anything but `true` is a guest. It is not `participants.is_host`, which marks per project that a
 consultant hosts it. It is a flag, not a role: a company role still adds nothing on a project route.
 
+## Reference reads
+
+A route marked `@RequireReference` (reads only) names no project. Its principal carries the company
+roles of the acting company, and `request.referenceSeats` one principal for each live seat of that
+company, so a role counts with the party type of its own seat. This is safe because these lists hold
+no project or company data: the only question is whether the person holds the permission anywhere.
+
 ## Routes over the caller's own data
 
 A route marked `@RequireOwnData` names no project. Its principal carries the chosen company and no

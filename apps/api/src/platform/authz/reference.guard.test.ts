@@ -109,13 +109,14 @@ describe('@RequireReference over HTTP', () => {
     expect((await app.inject({ method: 'GET', url: '/v1/things' })).statusCode).toBe(200);
   });
 
-  it('signs in without a project, as own data does', async () => {
+  it('signs in without a project, as a reference read', async () => {
     authenticate.mockClear();
     await app.inject({ method: 'GET', url: '/v1/things' });
 
     expect(authenticate).toHaveBeenCalledWith(expect.anything(), {
-      ownData: true,
+      ownData: false,
       company: false,
+      reference: true,
     });
   });
 

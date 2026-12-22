@@ -15,6 +15,7 @@ import {
   decideReference,
   type OwnDataPermission,
   type Permission,
+  type Principal,
   type ReferencePermission,
   type ResourceContext,
   decideCompany,
@@ -108,10 +109,10 @@ export class PolicyGuard implements CanActivate {
     );
     const company =
       this.reflector.get<boolean | undefined>(COMPANY_ROUTE_KEY, context.getHandler()) === true;
-    // A reference read names no project either, so it signs in like own data: a company, no roles.
     await this.source?.authenticate(request, {
-      ownData: requirement === undefined && (ownData !== undefined || reference !== undefined),
+      ownData: requirement === undefined && ownData !== undefined,
       company,
+      reference: requirement === undefined && ownData === undefined && reference !== undefined,
     });
     const principal = getRequestPrincipal(request);
     if (principal === undefined) {
@@ -241,6 +242,7 @@ export class PolicyGuard implements CanActivate {
       principal: RequestPrincipal;
       permission: P;
       activeMember: boolean;
+      seats?: readonly Principal[] | undefined;
     }) => Decision,
   ): Promise<boolean> {
     this.assertModuleOn(principal, permission);
@@ -249,7 +251,7 @@ export class PolicyGuard implements CanActivate {
       throw forbidden();
     }
     const activeMember = await this.membership.isActive(principal);
-    const decision = judge({ principal, permission, activeMember });
+    const decision = judge({ principal, permission, activeMember, seats: request.referenceSeats });
     this.logDecision(principal, permission, decision);
     if (decision.effect !== 'allow') {
       throw forbidden();

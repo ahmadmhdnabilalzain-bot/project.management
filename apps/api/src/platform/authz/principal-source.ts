@@ -8,6 +8,8 @@ export interface RouteKind {
   readonly ownData: boolean;
   /** Declared with `@CompanyRoute`: the source also sets `request.company`. */
   readonly company: boolean;
+  /** A shared reference list: the source also gives the roles that may open it. */
+  readonly reference: boolean;
 }
 
 /**
@@ -18,8 +20,8 @@ export interface PrincipalSource {
   /**
    * Sets `request.principal` for a signed-in caller, and `request.scope` on a project route, or
    * throws the 401, 403 or 404 that answers the request. A request with no credentials is left
-   * without a principal. `ownData` marks a route that names no project (the caller's own data or a
-   * shared reference list): its principal holds no role, only the company the person acts for.
+   * without a principal. `ownData` marks a route over the caller's own data: its principal holds no
+   * role, only the company the person acts for. For `reference`, see `RouteKind`.
    */
   authenticate(request: PrincipalRequest, route: RouteKind): Promise<void>;
 

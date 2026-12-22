@@ -1,5 +1,5 @@
 import { PROBLEM_CODES } from '@pm/contracts';
-import type { PartyType } from '@pm/policy';
+import { companyRolesFor, type PartyType } from '@pm/policy';
 import { z } from 'zod';
 import type {
   PrincipalRequest,
@@ -68,7 +68,8 @@ export class SessionPrincipalSource implements PrincipalSource {
     },
   ) {}
 
-  async authenticate(request: PrincipalRequest, { ownData, company }: RouteKind): Promise<void> {
+  async authenticate(request: PrincipalRequest, route: RouteKind): Promise<void> {
+    const { ownData, company, reference } = route;
     // The bearer path is not built. It must never fall through to the cookie (D8).
     if (request.headers.authorization !== undefined) {
       throw new NotSignedInError();
@@ -82,6 +83,10 @@ export class SessionPrincipalSource implements PrincipalSource {
     const session = await this.deps.access.requireActive(sessionId, caller);
     if (company) {
       await this.actForCompany(request, session, caller);
+      return;
+    }
+    if (reference) {
+      await this.actForReference(request, session, caller);
       return;
     }
     if (ownData) {
@@ -180,6 +185,39 @@ export class SessionPrincipalSource implements PrincipalSource {
     }
     request.principal = { ...own, orgId, ...(grant.tenantOwned ? { hostTenant: true } : {}) };
     request.company = companySeatFor({ tenantId, userId, organisationId: orgId }, grant);
+  }
+
+  /**
+   * For a shared reference list (`@RequireReference`, reads only): the acting company's roles,
+   * and each live seat of that company as a principal of its own. This widens nothing: these
+   * lists hold no project or company data, and `decideReference` reads them for one question,
+   * whether the person holds the permission anywhere, with an explicit deny winning.
+   */
+  private async actForReference(
+    request: PrincipalRequest,
+    session: ActiveSession,
+    caller: CallerContext,
+  ): Promise<void> {
+    const { companies: _count, ...own } = await this.ownPrincipal(session, caller);
+    const { tenantId, userId, orgId } = own;
+    if (orgId === null) throw forbidden('Choose a company first.');
+    const found = await readInTenant(this.deps.database, tenantId, async (tx) => ({
+      grant: await this.deps.participations.findCompanyGrant(tx, userId, orgId),
+      seats: await this.deps.participations.listParticipations(tx, tenantId, userId, orgId),
+    }));
+    const seats = found.seats.flatMap((seat) => principalFor(seat) ?? []);
+    this.reportIgnoredRoles(seats.flatMap((seat) => seat.ignoredRoles));
+    const hostTenant = found.grant?.tenantOwned === true;
+    request.principal = {
+      ...own,
+      orgId,
+      ...(hostTenant ? { hostTenant } : {}),
+      assignments: companyRolesFor(hostTenant, found.grant?.roleKeys ?? []).map((roleId) => ({
+        roleId,
+        scope: { level: 'tenant' as const },
+      })),
+    };
+    request.referenceSeats = seats.map((seat) => seat.principal);
   }
 
   /**

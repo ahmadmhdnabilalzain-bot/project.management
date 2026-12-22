@@ -22,6 +22,13 @@ const OTHER_MARKERS = [
   [STEP_UP_KEY, 'a step-up'],
 ] as const;
 
+const UNSEEN_ON_PUBLIC: ReadonlySet<string> = new Set([
+  REQUIRE_PERMISSION_KEY,
+  OWN_DATA_KEY,
+  REFERENCE_KEY,
+  COMPANY_ROUTE_KEY,
+]);
+
 const carries = (key: string, handler: object, controller: object): boolean =>
   Reflect.getMetadata(key, handler) !== undefined ||
   Reflect.getMetadata(key, controller) !== undefined;
@@ -37,11 +44,9 @@ export function conflictingRouteMarkers(handler: object, controller: object): st
       : `A route its service authorises also carries ${others.join(', ')}.`;
   }
   // A public route is let through before any permission is looked at.
-  if (
-    carries(IS_PUBLIC_KEY, handler, controller) &&
-    carries(REQUIRE_PERMISSION_KEY, handler, controller)
-  ) {
-    return 'A public route also carries a permission.';
-  }
-  return null;
+  if (!carries(IS_PUBLIC_KEY, handler, controller)) return null;
+  const ignored = OTHER_MARKERS.filter(
+    ([key]) => UNSEEN_ON_PUBLIC.has(key) && carries(key, handler, controller),
+  ).map(([, name]) => name);
+  return ignored.length === 0 ? null : `A public route also carries ${ignored.join(', ')}.`;
 }

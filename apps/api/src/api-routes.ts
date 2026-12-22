@@ -107,7 +107,15 @@ import {
  * The routes that name no project and act for the chosen company (`@CompanyRoute`), one by one.
  * `route-authorisation.test.ts` compares this list with the controllers, both ways.
  */
-export const COMPANY_ROUTES: readonly RouteContract[] = [];
+export const COMPANY_ROUTES: readonly RouteContract[] = [
+  createDocumentTypeRoute,
+  patchDocumentTypeRoute,
+  createRequirementRoute,
+  patchRequirementRoute,
+  deleteRequirementRoute,
+  getSettingsRoute,
+  putSettingsRoute,
+];
 
 /**
  * Every route the API serves, for the OpenAPI document. `api-routes.test.ts` compares this list

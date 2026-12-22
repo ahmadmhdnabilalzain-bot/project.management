@@ -92,13 +92,7 @@ export class ParticipationRepository {
     if (seat === undefined) {
       return null;
     }
-    const roles = await tx
-      .select({
-        roleKey: projectMemberRoles.roleKey,
-        abacConditions: projectMemberRoles.abacConditions,
-      })
-      .from(projectMemberRoles)
-      .where(eq(projectMemberRoles.projectMemberId, seat.memberId));
+    const roles = await this.findRoles(tx, seat.memberId);
     const {
       memberId: _memberId,
       projectName: _projectName,
@@ -127,6 +121,34 @@ export class ParticipationRepository {
     return seatQuery(tx, userId, eq(participants.organisationId, organisationId)).limit(
       MAX_SESSION_PROJECTS + 1,
     );
+  }
+
+  /** Every seat of the user for one company, each with its roles, ready for the factory. */
+  async listParticipations(
+    tx: TenantTransaction,
+    tenantId: string,
+    userId: string,
+    organisationId: string,
+  ): Promise<Participation[]> {
+    const seats = await this.listSeats(tx, userId, organisationId);
+    const found: Participation[] = [];
+    for (const { memberId, projectName: _name, projectCode: _code, ...seat } of seats) {
+      const roles = await this.findRoles(tx, memberId);
+      const ids = locationIdsOf(roles);
+      const locationPaths = await this.findLocationPaths(tx, seat.projectId, ids);
+      found.push({ tenantId, userId, ...seat, roles, locationPaths });
+    }
+    return found;
+  }
+
+  private findRoles(tx: TenantTransaction, memberId: string) {
+    return tx
+      .select({
+        roleKey: projectMemberRoles.roleKey,
+        abacConditions: projectMemberRoles.abacConditions,
+      })
+      .from(projectMemberRoles)
+      .where(eq(projectMemberRoles.projectMemberId, memberId));
   }
 
   /** What a header names a project by. */
