@@ -178,6 +178,13 @@ describe('one drawing', () => {
     warn.mockRestore();
   });
 
+  it('says_once_that_a_newer_published_revision_was_not_given', async () => {
+    await open({ detail: detail({ publishedRevisionWithheld: true }) });
+    const line =
+      'A newer published revision exists that your company has not been given. Ask the consultant for it.';
+    expect(await screen.findAllByText(line)).toHaveLength(1);
+  });
+
   it('offers_no_download_without_the_permission', async () => {
     await open({ detail: detail(), permissions: ['drawing:view'] });
     await screen.findByRole('heading', { level: 1 });

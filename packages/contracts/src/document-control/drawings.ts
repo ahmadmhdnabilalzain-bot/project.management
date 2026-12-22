@@ -98,9 +98,21 @@ export type ListDrawingsQuery = z.infer<typeof listDrawingsQuerySchema>;
 
 /** The drawing with the revisions the caller's company may see, newest first. */
 export const drawingDetailSchema = drawingSchema.extend({
+  /** A published revision exists that your company has not been given; nothing else is said of it. */
+  publishedRevisionWithheld: z.boolean(),
   revisions: z.array(drawingRevisionSchema),
 });
 export type DrawingDetail = z.infer<typeof drawingDetailSchema>;
+
+/**
+ * `inline`, the default, opens the file on screen and needs `drawing:view`; `attachment` saves it
+ * and needs `drawing:download` within the drawing's discipline and area. A browser that shows a
+ * file has it: the right to download is a rule of work, not a lock.
+ */
+export const drawingFileQuerySchema = z.strictObject({
+  disposition: z.enum(['inline', 'attachment']).default('inline'),
+});
+export type DrawingFileQuery = z.infer<typeof drawingFileQuerySchema>;
 
 /** A short-lived link to the file of one revision. */
 export const drawingFileSchema = z.object({
@@ -153,15 +165,13 @@ export const getDrawingRoute = defineRoute({
 });
 
 /**
- * Not served yet: planned with the attach step of the register (M02-2a).
+ * The query is {@link drawingFileQuerySchema}. For a superseded revision this never returns the
+ * original file: only its watermarked copy, and until that copy can be made, a refusal (404). The
+ * viewer shows whatever this returns, and an unmarked superseded sheet looks like a valid one.
  *
- * For a superseded revision this must never return the original file: only its watermarked copy,
- * and until that copy can be made, a refusal (404). The viewer shows whatever this returns, and an
- * unmarked superseded sheet looks like a valid one.
- *
- * The link's response carries `Content-Disposition: attachment`: following it saves the file and
- * never opens it as a page. The viewer reads the same link with `fetch`, which the header does not
- * affect, so the storage must answer ranges and expose `Content-Range` and `ETag`.
+ * The signed link carries the disposition, and an inline one lives a minute at most: a viewer asks
+ * again when it has expired. The viewer reads the link with `fetch`, so the storage must answer
+ * ranges and expose `Content-Range` and `ETag`.
  */
 export const getDrawingRevisionFileRoute = defineRoute({
   operationId: 'getDrawingRevisionFile',
@@ -169,5 +179,13 @@ export const getDrawingRevisionFileRoute = defineRoute({
   path: `${BASE}/{drawingId}/revisions/{revisionId}/file`,
   summary: 'A short-lived link to the file of a revision',
   tags,
-  responses: { 200: { description: 'The link.', schema: drawingFileSchema }, 404: hidden },
+  responses: {
+    200: { description: 'The link.', schema: drawingFileSchema },
+    403: {
+      description: 'You may open this file on screen, not save it (`FORBIDDEN`).',
+      schema: problemDetailsSchema,
+      contentType: PROBLEM_CONTENT_TYPE,
+    },
+    404: hidden,
+  },
 });

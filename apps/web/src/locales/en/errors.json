@@ -12,6 +12,7 @@
     "503": "The service is not available right now. Try again shortly."
   },
   "code": {
+    "RESUBMISSION_ACTIONS_OPEN": "This cannot be published yet. A shop or as-built drawing needs its approval first, and open comments must be closed.",
     "BAD_REQUEST": "The request could not be read.",
     "VALIDATION_FAILED": "Some values are not accepted. Check them and try again.",
     "IDEMPOTENCY_KEY_REQUIRED": "This request could not be sent safely. Reload the page and try again.",

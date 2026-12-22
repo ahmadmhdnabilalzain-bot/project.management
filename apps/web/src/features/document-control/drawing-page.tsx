@@ -65,11 +65,13 @@ function Drawing({
   const originator = drawing.originatorName;
   const closedMessage = askedIsClosed
     ? t('drawing.askedNotOpen', { originator })
-    : current && !canOpenCurrent
-      ? t('drawing.currentNotOpen', { code: current.code, originator })
-      : drawing.revisions.length === 0
-        ? t('drawing.noRevisions', { originator })
-        : undefined;
+    : drawing.publishedRevisionWithheld
+      ? t('drawing.publishedWithheld')
+      : current && !canOpenCurrent
+        ? t('drawing.currentNotOpen', { code: current.code, originator })
+        : drawing.revisions.length === 0
+          ? t('drawing.noRevisions', { originator })
+          : undefined;
   const title = text.title(drawing);
   useDocumentTitle(title);
 

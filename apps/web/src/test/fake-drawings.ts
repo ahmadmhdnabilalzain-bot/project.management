@@ -79,7 +79,12 @@ export const SECOND = drawing({
 });
 
 export function detail(changes: Partial<DrawingDetail> = {}): DrawingDetail {
-  return { ...drawing(), revisions: [revision(), SUPERSEDED], ...changes };
+  return {
+    ...drawing(),
+    publishedRevisionWithheld: false,
+    revisions: [revision(), SUPERSEDED],
+    ...changes,
+  };
 }
 
 export interface FakeDrawings {

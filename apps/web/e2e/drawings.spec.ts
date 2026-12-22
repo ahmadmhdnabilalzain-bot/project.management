@@ -60,6 +60,9 @@ async function serveDrawings(page: Page, language: 'en' | 'ar' = 'en') {
         return route.fulfill({ json: { data: ROWS, page: { limit: 50, nextCursor: null } } });
       }
       // A drawing whose revisions this company was not granted.
+      if (url.pathname.endsWith('/withheld')) {
+        return route.fulfill({ json: { ...detail, publishedRevisionWithheld: true } });
+      }
       return route.fulfill({
         json: url.pathname.endsWith('/closed') ? { ...detail, revisions: [] } : detail,
       });
@@ -159,6 +162,7 @@ const screens = [
     ready: 'C01',
   },
   { name: 'closed', path: `${register}/drawings/closed`, ready: 'Drawings|المخططات' },
+  { name: 'withheld', path: `${register}/drawings/withheld`, ready: 'C01' },
 ] as const;
 
 const widths = [

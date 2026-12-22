@@ -64,6 +64,7 @@
     "details": "Details",
     "phase": "Phase",
     "currentNotOpen": "Revision {{code}} is not open to your company. Ask {{originator}} for it.",
+    "publishedWithheld": "A newer published revision exists that your company has not been given. Ask the consultant for it.",
     "askedNotOpen": "The revision you asked for is not open to your company. Ask {{originator}} for it.",
     "downloadRefused": "This file is not available to your company or your role.",
     "wip": "In progress, only your company",

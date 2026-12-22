@@ -4,6 +4,7 @@ import {
   listDrawingsRoute,
   type DrawingDetail,
   type DrawingFile,
+  type DrawingFileQuery,
   type DrawingPage,
 } from '@pm/contracts';
 import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query';
@@ -17,8 +18,8 @@ import { MIN_SEARCH_LENGTH, type RegisterFilters } from './register-filters';
  * How the server is to hand over a revision's file. `inline` needs `drawing:view`, so whoever may
  * open the register may read a sheet; `attachment` saves it and needs `drawing:download`.
  */
-const VIEW = { disposition: 'inline' } as const;
-const DOWNLOAD = { disposition: 'attachment' } as const;
+const VIEW = { disposition: 'inline' } as const satisfies DrawingFileQuery;
+const DOWNLOAD = { disposition: 'attachment' } as const satisfies DrawingFileQuery;
 
 /** Under the project's key, so it is dropped with the project's own answers. */
 const drawingsKey = (scope: ProjectScope, projectId: string) =>
