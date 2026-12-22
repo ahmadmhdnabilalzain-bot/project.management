@@ -1,6 +1,6 @@
-import { SetMetadata } from '@nestjs/common';
+import { IS_PUBLIC_KEY, markUnlessContradicted } from './public-or-step-up.js';
 
-export const IS_PUBLIC_KEY = 'authz:public';
+export { IS_PUBLIC_KEY };
 
 /**
  * Opts one route handler out of authentication and authorisation. Only for routes
@@ -9,4 +9,4 @@ export const IS_PUBLIC_KEY = 'authz:public';
  * handler added to the controller later. Every other route is refused unless it
  * carries `@RequirePermission`.
  */
-export const Public = (): MethodDecorator => SetMetadata(IS_PUBLIC_KEY, true);
+export const Public = (): MethodDecorator => markUnlessContradicted(IS_PUBLIC_KEY, true);
