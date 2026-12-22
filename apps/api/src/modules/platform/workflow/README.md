@@ -136,6 +136,8 @@ code is in the alert. A parked timer of a step that closes is cancelled.
 
 The caller, their organisation and their participant come from the seat the session builds for the route's project, and the transaction runs in that seat's scope.
 
+A decision also passes the project stage gate (`platform/authz/stage-check.ts`, shared with the guard) once the policy has allowed it: `422 STAGE_GATE_CLOSED`.
+
 ## What is not connected yet
 
 | Part               | Until then                                           | Who connects it                       |

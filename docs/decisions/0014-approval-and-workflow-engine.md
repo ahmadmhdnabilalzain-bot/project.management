@@ -529,3 +529,4 @@ All pages were read on 2026-12-07.
 - **A failing hook** is wrapped with its site and logged once as `WORKFLOW_HOOK_FAILED`.
 - **A switched-off record module** does not register and is not required; its record type answers `MODULE_DISABLED`. A module that stays loaded still hides the step from a caller who may not see it.
 - **A public route cannot also require a permission.** The start-up check refuses it.
+- **The stage gate applies to decisions** (RULINGS §21). After the policy allows, the decision route asks the same stage check as the guard, so a caller who may not decide learns nothing about the stage. Timers are not gated.

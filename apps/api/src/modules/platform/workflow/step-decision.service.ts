@@ -1,3 +1,6 @@
+import { forbidden, notFound } from '../../../platform/authz/authz-errors.js';
+import type { readProjectStage } from '../../../platform/authz/project-stage-reader.js';
+import { assertStageAllows } from '../../../platform/authz/stage-check.js';
 import { type ModuleSwitches, PROBLEM_CODES } from '@pm/contracts';
 import { decide, type Permission, type Principal } from '@pm/policy';
 import type { PinoLogger } from 'nestjs-pino';
@@ -41,13 +44,10 @@ export interface StepDecisionDependencies {
   readonly templates: TemplateRepository;
   readonly modules: ModuleRegistry;
   readonly switches: Pick<ModuleSwitches, 'isRecordTypeEnabled'>;
-  readonly logger: Pick<PinoLogger, 'debug' | 'info'>;
+  /** The stage of a project, read in the transaction of the decision. */
+  readonly stageOf: typeof readProjectStage;
+  readonly logger: Pick<PinoLogger, 'debug' | 'info' | 'error'>;
 }
-
-const notFound = (): DomainError =>
-  new DomainError(PROBLEM_CODES.notFound, 404, 'The requested resource was not found.');
-const forbidden = (): DomainError =>
-  new DomainError(PROBLEM_CODES.forbidden, 403, 'You are not permitted to perform this action.');
 
 /**
  * A person's decision on one step (ADR-0014 D1, D6). The step names the permission, so the policy
@@ -168,6 +168,15 @@ export class StepDecisionService {
     if (decision.effect !== 'allow') {
       throw hidden ? notFound() : forbidden();
     }
+    // Only now: a caller who may not decide learns nothing about the stage.
+    await assertStageAllows({
+      principalId: request.principal.userId,
+      permission,
+      resource: { projectId: state.projectId, resourceType: state.recordType },
+      readStage: (projectId) =>
+        this.dependencies.stageOf(tx, { tenantId: state.tenantId, projectId }),
+      logger,
+    });
   }
 
   /** A refusal that no policy decision produced, in the same shape as one that did. */

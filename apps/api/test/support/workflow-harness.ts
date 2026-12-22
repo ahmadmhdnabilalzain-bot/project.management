@@ -255,6 +255,16 @@ export async function seedWorld(postgres: WorkflowPostgres): Promise<void> {
     `insert into projects (id, tenant_id, name) values ($1, $4, 'A1'), ($2, $4, 'A2'), ($3, $5, 'B1')`,
     [IDS.projectA1, IDS.projectA2, IDS.projectB1, IDS.tenantA, IDS.tenantB],
   );
+  // A decision on a stage gated record needs work to be under way.
+  await adminPool.query(
+    `insert into project_stage_transitions
+       (tenant_id, project_id, from_stage, to_stage, reason_code, reason, evidence_kind,
+        evidence_id)
+     select tenant_id, id, 'appointment', 'construction', 'opening', 'Work under way', 'contract',
+       gen_random_uuid()
+       from projects where id in ($1, $2)`,
+    [IDS.projectA1, IDS.projectA2],
+  );
   // The actors take part in both projects of tenant A as active parties with a login, as every caller does in
   // production. The work-item functions and the class policies check it.
   for (const who of [actor.author, actor.reviewer, actor.client]) {

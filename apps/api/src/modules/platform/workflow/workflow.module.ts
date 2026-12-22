@@ -1,3 +1,4 @@
+import { readProjectStage } from '../../../platform/authz/project-stage-reader.js';
 import { type ModuleSwitches, WORKFLOW_ENGINE_RECORD_TYPES } from '@pm/contracts';
 import { Inject, Module, type OnApplicationBootstrap } from '@nestjs/common';
 import { MODULE_SWITCHES } from '../../../platform/modules/module-switches.token.js';
@@ -100,6 +101,7 @@ const LOG_CONTEXT = 'Workflow';
           templates: new TemplateRepository(),
           modules,
           switches,
+          stageOf: readProjectStage,
           logger,
         });
         return new StepDecisionCommands(decisions, idempotency, logger);

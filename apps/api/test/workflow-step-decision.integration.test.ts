@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { WorkflowDecisionOutcome } from '@pm/contracts';
-import type { Principal, RoleId } from '@pm/policy';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Principal, ProjectStage, RoleId } from '@pm/policy';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { definition, serial, step } from '../src/modules/platform/workflow/domain/fixtures.js';
 import { InstanceRepository } from '../src/modules/platform/workflow/persistence/instance-repository.js';
 import type { ActorContext } from '../src/modules/platform/workflow/ports.js';
@@ -23,6 +23,8 @@ let harness: Harness;
 let service: StepDecisionService;
 const switchedOff = new Set<string>();
 const logged: unknown[][] = [];
+/** The stage the project is at, as the service reads it. */
+let stage: ProjectStage = 'construction';
 
 beforeAll(async () => {
   postgres = await startWorkflowPostgres();
@@ -34,9 +36,11 @@ beforeAll(async () => {
     templates: harness.templates,
     modules: { forRecordType: () => harness.module },
     switches: { isRecordTypeEnabled: (type) => !switchedOff.has(type) },
+    stageOf: () => Promise.resolve({ stage, earlyWorks: false }),
     logger: {
       debug: (...args: unknown[]) => logged.push(args),
       info: (...args: unknown[]) => logged.push(args),
+      error: (...args: unknown[]) => logged.push(args),
     },
   });
   await publishTemplate(
@@ -46,6 +50,13 @@ beforeAll(async () => {
       serial(
         step('review', { outcomes: [{ outcome: 'approved', permission: 'payment:approve' }] }),
       ),
+    ),
+  );
+  await publishTemplate(
+    harness,
+    'wf.ungated',
+    definition(
+      serial(step('review', { permission: 'approval_step:approve', outcomes: ['approved'] })),
     ),
   );
   await publishTemplate(
@@ -64,6 +75,10 @@ beforeAll(async () => {
       ),
     ),
   );
+});
+
+beforeEach(() => {
+  stage = 'construction';
 });
 
 afterAll(async () => {
@@ -371,5 +386,48 @@ describe('deciding a step', () => {
         }),
       ),
     ).resolves.toBe(instanceId);
+  });
+});
+
+describe('the stage gate on a decision', () => {
+  it('records a decision in a stage that allows the record family', async () => {
+    const open = await openStep();
+    stage = 'handover';
+
+    await expect(approve(open.id, { rowVersion: open.rowVersion })).resolves.toMatchObject({
+      status: 'decided',
+    });
+  });
+
+  it('refuses it in a stage that does not, after the caller is known to be allowed', async () => {
+    const open = await openStep();
+    stage = 'tender';
+    logged.length = 0;
+
+    await expect(approve(open.id, { rowVersion: open.rowVersion })).rejects.toMatchObject({
+      code: 'STAGE_GATE_CLOSED',
+      status: 422,
+    });
+    expect(logged.map(([fields]) => fields)).toContainEqual(
+      expect.objectContaining({ effect: 'deny', reason: 'STAGE_GATE_CLOSED', stage: 'tender' }),
+    );
+  });
+
+  it('records a decision of a family that is never gated', async () => {
+    const open = await openStep('wf.ungated');
+    stage = 'tender';
+
+    await expect(approve(open.id, { rowVersion: open.rowVersion })).resolves.toMatchObject({
+      status: 'decided',
+    });
+  });
+
+  it('says nothing about the stage to who may not know of the record', async () => {
+    const open = await openStep();
+    stage = 'tender';
+
+    await expect(
+      approve(open.id, { rowVersion: open.rowVersion, principal: principalWith(null) }),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND', status: 404 });
   });
 });
