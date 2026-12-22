@@ -30,7 +30,7 @@ Owners delay projects by deciding late. Finish selections, design choices and an
 | Overdue decision raises a blocker with cause `owner`, and resolves it when decided | **R1** | Section 4 |
 | Decisions widget (id requested from PR #76, written `Wdec` below), My Work items, notifications, assistant reads | **R1** | Section 5 |
 | Monday brief as a report kind of the schedule engine, money-free, PDF, in-app first, S0 email | **R1** | Section 7 |
-| Commercial appendix of the brief (main-contract variation amounts, contract parties only) | R1 if ADR-0005 Amendment 4 and the ADR-0017 contract templates are on `main` when slice B5 starts, otherwise R2 | Section 7.8, question Q-CD10 |
+| Commercial appendix of the brief (main-contract variation amounts, contract parties only) | R2, no variation money in R1 (L-062) | Section 7.8, question Q-CD10 |
 | Subcontractor raising a decision directly | Out. The main contractor raises it on the subcontractor's behalf | Section 2.3, rule R-CD-2 |
 | Effect of a late decision applied to a claim for time or money | R2 | A late decision is a recorded fact and never a finding of entitlement (rule R-CD-8). EOT and variation claims stay in PR #83 |
 | Native in-app rendering of the brief from its snapshot | Later | The render snapshot is readable by the worker only (ADR-0017 D7). Question Q-CD5 |

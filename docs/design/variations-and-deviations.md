@@ -858,7 +858,7 @@ Each is added to `PROBLEM_CODES` in `packages/contracts` (Standards section 5). 
 | Widget | Source | Class | Release |
 | --- | --- | --- | --- |
 | W15a Variations (status, cause, time effect, `hasCost`, by responsible party) | `variations` through a status rollup (`rm_status_rollup`, source `variation`) | WSH | **R1** (the catalogue says R2, section 13) |
-| W15b Variation amounts | Per contract, computed at read time under the viewer's participant, over `variation_commercial` | CON | R1 for the main contract (the viewer must be a party) |
+| W15b Variation amounts | Per contract, computed at read time under the viewer's participant, over `variation_commercial` | CON | R2, no variation money in R1 (the viewer must be a party) |
 | W40 Specification deviations (open, by severity and source, decided by the consultant alone, decided by the owner, oldest age) | `deviations` rollup | WSH | **R1**, new |
 | W41 Waiting for the owner | `OwnerApprovals.summary` and the queue | Work items (PRV and CON halves) | **R1**, new |
 | W30 Delay events and EoT claims (time part) | `eot_claims`, `DelayClaimLinks` | WSH | R1. The cost part stays R2 and CON |
