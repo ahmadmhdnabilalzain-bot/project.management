@@ -28,6 +28,7 @@ export const LINT_CODES = {
   expressionNotBoolean: 'FORM_EXPRESSION_NOT_BOOLEAN',
   computedTypeMismatch: 'FORM_COMPUTED_TYPE_MISMATCH',
   computedCycle: 'FORM_COMPUTED_CYCLE',
+  expressionReadsSignature: 'FORM_EXPRESSION_READS_SIGNATURE',
   // Rule 5: bind, audience and facts.
   bindHostUnknown: 'FORM_BIND_HOST_UNKNOWN',
   audiencePartyUnknown: 'FORM_AUDIENCE_PARTY_UNKNOWN',

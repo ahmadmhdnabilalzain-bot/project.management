@@ -12,6 +12,7 @@ Exit status: 0 when every rule passes, 1 when there is any violation.
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import sys
 from dataclasses import dataclass
@@ -52,6 +53,10 @@ ADR_STATUS_RE = re.compile(
 )
 ADR_DATE_RE = re.compile(r"^- \*\*Date:\*\* \d{4}-\d{2}-\d{2}$")
 ADR_TITLE_RE = re.compile(r"^# (\d{4})\. .+$")
+
+# The repository every client copy is made from (L-059, L-060).
+MASTER_REPOSITORY = "ahmadmhdnabilalzain-bot/project.management"
+OS_FILES = {".DS_Store", "Thumbs.db"}
 
 
 @dataclass(frozen=True)
@@ -530,7 +535,58 @@ def check_decisions(root: Path, rel_dir: str = "docs/decisions") -> list[Violati
 # --- orchestration ----------------------------------------------------------
 
 
-def run_all_checks(root: Path, today: date | None = None) -> list[Violation]:
+def check_client_folder(root: Path, repository: str | None) -> list[Violation]:
+    """In the master, ``client/`` holds only its guide: a client's files belong in its copy.
+
+    CI names the repository in ``GITHUB_REPOSITORY``. A manifest does not make the
+    master a copy, and the rule runs on documentation-only changes too.
+    """
+    folder = root / "client"
+    if (repository or "").lower() != MASTER_REPOSITORY or not folder.is_dir():
+        return []
+    return [
+        Violation(
+            f"client/{entry.name}",
+            0,
+            "the master's client folder holds only README.md; "
+            "a client's files belong in that client's private copy",
+        )
+        for entry in sorted(folder.iterdir())
+        if entry.name != "README.md" and entry.name not in OS_FILES
+    ]
+
+
+def check_replay_gate(root: Path) -> list[Violation]:
+    """A consumer needs the command that republishes events, or a release gate that asks for it.
+
+    Without that command, a lost queue loses the consumer's work for good (ADR-0013 D5).
+    """
+    registry = root / "apps/api/src/platform/events/registered-consumers.ts"
+    if not registry.is_file():
+        return []
+    registered = re.search(r"\breturn\s*\[\s*(\])?", registry.read_text(encoding="utf-8"))
+    if registered and registered.group(1):
+        return []
+    if (root / "apps/api/src/processes/republish.ts").is_file():
+        return []
+    release = root / "docs/design/release-and-client-copies.md"
+    if release.is_file() and re.search(
+        r"^\|[^|\n]*republishes events", release.read_text(encoding="utf-8"), re.MULTILINE
+    ):
+        return []
+    return [
+        Violation(
+            "docs/design/release-and-client-copies.md",
+            0,
+            "a consumer is registered: ship apps/api/src/processes/republish.ts, or keep the "
+            "release gate row that asks for the command that republishes events",
+        )
+    ]
+
+
+def run_all_checks(
+    root: Path, today: date | None = None, repository: str | None = None
+) -> list[Violation]:
     """Run every rule and return all violations."""
     return [
         *check_required_files(root),
@@ -539,6 +595,8 @@ def run_all_checks(root: Path, today: date | None = None) -> list[Violation]:
         *check_handover(root, today),
         *check_roadmap(root),
         *check_decisions(root),
+        *check_client_folder(root, repository),
+        *check_replay_gate(root),
     ]
 
 
@@ -548,7 +606,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--root", type=Path, default=default_root, help="repo root")
     args = parser.parse_args(argv)
 
-    violations = run_all_checks(args.root)
+    violations = run_all_checks(args.root, repository=os.environ.get("GITHUB_REPOSITORY"))
     for violation in violations:
         print(violation)
     if violations:

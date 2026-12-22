@@ -5,12 +5,14 @@ import { HomeIcon, PageHeader, PulseIcon } from '../components/ui';
 import { physicalDirectionClasses, seriousViolations } from '../test/axe';
 import { renderApp } from '../test/render-app';
 import { renderUi } from '../test/render-ui';
+import { DisabledModulesProvider } from './module-switches';
 import { createNavRegistry, NavRegistryProvider, NAV_ORDER, type NavEntry } from './nav-registry';
 import { PermissionsProvider } from './permissions';
 import { ProjectSwitcher } from './project-switcher';
 import { SideNav } from './side-nav';
 
 const home: NavEntry = {
+  moduleId: 'health',
   id: 'home',
   labelKey: 'nav.home',
   icon: HomeIcon,
@@ -20,6 +22,7 @@ const home: NavEntry = {
   scope: 'app',
 };
 const status: NavEntry = {
+  moduleId: 'health',
   id: 'status',
   labelKey: 'nav.status',
   icon: PulseIcon,
@@ -58,11 +61,13 @@ describe('SideNav', () => {
 
   function renderNav(can: (permission: string) => boolean) {
     return renderUi(
-      <NavRegistryProvider registry={createNavRegistry([home, protectedEntry])}>
-        <PermissionsProvider can={can}>
-          <SideNav />
-        </PermissionsProvider>
-      </NavRegistryProvider>,
+      <DisabledModulesProvider disabled={[]}>
+        <NavRegistryProvider registry={createNavRegistry([home, protectedEntry])}>
+          <PermissionsProvider can={can}>
+            <SideNav />
+          </PermissionsProvider>
+        </NavRegistryProvider>
+      </DisabledModulesProvider>,
     );
   }
 
@@ -85,9 +90,11 @@ describe('SideNav', () => {
 
   it('denies_by_default_when_no_permission_source_is_provided', async () => {
     await renderUi(
-      <NavRegistryProvider registry={createNavRegistry([home, protectedEntry])}>
-        <SideNav />
-      </NavRegistryProvider>,
+      <DisabledModulesProvider disabled={[]}>
+        <NavRegistryProvider registry={createNavRegistry([home, protectedEntry])}>
+          <SideNav />
+        </NavRegistryProvider>
+      </DisabledModulesProvider>,
     );
     expect(screen.queryByRole('link', { name: 'System status' })).not.toBeInTheDocument();
   });
@@ -135,9 +142,11 @@ describe('SideNav', () => {
 
     it('scrolls_the_row_sideways_instead_of_overflowing_the_page', async () => {
       await renderUi(
-        <NavRegistryProvider registry={createNavRegistry([home, ...many])}>
-          <SideNav />
-        </NavRegistryProvider>,
+        <DisabledModulesProvider disabled={[]}>
+          <NavRegistryProvider registry={createNavRegistry([home, ...many])}>
+            <SideNav />
+          </NavRegistryProvider>
+        </DisabledModulesProvider>,
       );
       const links = within(
         screen.getByRole('navigation', { name: 'Main navigation' }),
@@ -151,9 +160,11 @@ describe('SideNav', () => {
 
     it('scrolls_a_focused_entry_into_view_for_keyboard_users', async () => {
       await renderUi(
-        <NavRegistryProvider registry={createNavRegistry([home, ...many])}>
-          <SideNav />
-        </NavRegistryProvider>,
+        <DisabledModulesProvider disabled={[]}>
+          <NavRegistryProvider registry={createNavRegistry([home, ...many])}>
+            <SideNav />
+          </NavRegistryProvider>
+        </DisabledModulesProvider>,
       );
       const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView');
       scrollIntoView.mockClear();

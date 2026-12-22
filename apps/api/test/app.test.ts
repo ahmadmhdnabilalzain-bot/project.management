@@ -152,12 +152,13 @@ describe('OpenAPI', () => {
   });
 
   it('has a live route for every contract (the document cannot advertise a missing route)', async () => {
-    app = await startApp({ databaseUp: true });
+    app = await startApp({ databaseUp: true, auth: true });
     const fastify = app.getHttpAdapter().getInstance();
 
     for (const route of ALL_ROUTES) {
       const method = route.method.toUpperCase() as 'GET';
-      const url = `/${API_PREFIX}${route.path}`;
+      // OpenAPI writes path parameters as {name}; Fastify registers them as :name.
+      const url = `/${API_PREFIX}${route.path.replaceAll(/\{(\w+)\}/g, ':$1')}`;
       expect(fastify.hasRoute({ method, url }), `${method} ${url}`).toBe(true);
     }
   });

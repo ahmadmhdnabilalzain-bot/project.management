@@ -1,4 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
 import { ConfigValidationError } from './load-config.js';
 import { loadRelayConfig, loadWorkerConfig } from './process-config.js';
 import { TEST_INSTALLATION } from '../../test/support/installation-identity.js';
@@ -36,6 +39,24 @@ const problems = (load: () => unknown): string[] => {
   }
   return [];
 };
+
+describe('the client folder in the relay and the worker', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'client-'));
+  writeFileSync(
+    join(dir, 'modules.json'),
+    JSON.stringify({ schemaVersion: 1, disabled: ['attendance'] }),
+  );
+  afterAll(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it.each([
+    ['relay', () => loadRelayConfig({ ...RELAY_ENV, CLIENT_DIR: dir })],
+    ['worker', () => loadWorkerConfig({ ...WORKER_ENV, CLIENT_DIR: dir }, { withRelay: false })],
+  ])('switches off what CLIENT_DIR lists in the %s', (_process, load) => {
+    expect(load().moduleSwitches.disabled).toEqual(['attendance']);
+  });
+});
 
 describe('relay configuration', () => {
   it('needs no API database, object storage or verify keys', () => {
@@ -87,6 +108,23 @@ describe('relay configuration', () => {
 
     expect(load('4000')).not.toThrow();
     expect(load('4001')).toThrow(/EVENTS_RELAY_LEASE_SECONDS.*EVENTS_RELAY_PUBLISH_TIMEOUT_MS/s);
+  });
+});
+
+describe('a password too short to redact', () => {
+  it.each([
+    ['the relay login', 'EVENTS_RELAY_DATABASE_URL', 'postgres://pm_relay:q79z@db/pm'],
+    ['Valkey', 'VALKEY_URL', 'redis://:q79z@valkey:6379'],
+  ])('is refused for %s in production', (_name, variable, value) => {
+    expect(problems(() => loadRelayConfig({ ...RELAY_ENV, [variable]: value }))).toEqual([
+      variable,
+    ]);
+  });
+
+  it('is refused for the worker login in production', () => {
+    const env = { ...WORKER_ENV, DATABASE_URL: 'postgres://pm_app:q79z@db/pm' };
+
+    expect(problems(() => loadWorkerConfig(env, { withRelay: false }))).toEqual(['DATABASE_URL']);
   });
 });
 
@@ -165,5 +203,58 @@ describe('the deployment profile in a production build', () => {
 
   it.each(loaders)('is never "local" for the %s', (_name, load) => {
     expect(problems(() => load({ DEPLOYMENT_PROFILE: 'local' }))).toContain('DEPLOYMENT_PROFILE');
+  });
+});
+
+describe('logins a process must not be handed', () => {
+  const owner = 'postgres://pm_migrator:x-strong@db:5432/app';
+  const processes = [
+    [
+      'relay',
+      'DATABASE_MIGRATION_URL',
+      (extra: Record<string, string>) =>
+        loadRelayConfig({ ...RELAY_ENV, DEPLOYMENT_PROFILE: 'demo', ...extra }),
+    ],
+    [
+      'relay',
+      'DATABASE_URL',
+      (extra: Record<string, string>) =>
+        loadRelayConfig({ ...RELAY_ENV, DEPLOYMENT_PROFILE: 'demo', ...extra }),
+    ],
+    [
+      'worker',
+      'DATABASE_MIGRATION_URL',
+      (extra: Record<string, string>) =>
+        loadWorkerConfig(
+          { ...WORKER_ENV, DEPLOYMENT_PROFILE: 'demo', ...extra },
+          { withRelay: false },
+        ),
+    ],
+    [
+      'demo worker',
+      'DATABASE_MIGRATION_URL',
+      (extra: Record<string, string>) =>
+        loadWorkerConfig(
+          { ...RELAY_ENV, ...WORKER_ENV, DEPLOYMENT_PROFILE: 'demo', ...extra },
+          { withRelay: true },
+        ),
+    ],
+  ] as const;
+
+  it.each(processes)('the %s refuses %s', (_name, variable, load) => {
+    expect(() => load({})).not.toThrow();
+    expect(problems(() => load({ [variable]: owner }))).toContain(variable);
+  });
+
+  it('are tolerated in the local profile of a source build, as the API does', () => {
+    const env = {
+      ...RELAY_ENV,
+      NODE_ENV: 'development',
+      DEPLOYMENT_PROFILE: 'local',
+      DATABASE_URL: owner,
+      DATABASE_MIGRATION_URL: owner,
+    };
+
+    expect(() => loadRelayConfig(env)).not.toThrow();
   });
 });

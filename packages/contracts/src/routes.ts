@@ -1,39 +1,16 @@
-import type { ZodType } from 'zod';
+import { AUTH_ROUTES } from './auth/index.js';
 import {
   healthDetailsResponseSchema,
   healthResponseSchema,
   readinessResponseSchema,
 } from './health.js';
+import { disabledModulesResponseSchema } from './modules/switches-response.js';
 import { openApiDocumentSchema } from './openapi-document.js';
 import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from './problem.js';
+import { defineRoute, type ResponseContract, type RouteContract } from './route-contract.js';
 
-export type HttpMethod = 'get' | 'post' | 'put' | 'patch' | 'delete';
-
-export interface ResponseContract {
-  readonly description: string;
-  readonly schema: ZodType;
-  /** Defaults to `application/json`. */
-  readonly contentType?: string;
-}
-
-/**
- * One HTTP operation. The API registers the route from this descriptor and the
- * OpenAPI document is generated from the same descriptor, so the two cannot drift.
- */
-export interface RouteContract {
-  readonly operationId: string;
-  readonly method: HttpMethod;
-  /** OpenAPI path template, e.g. `/projects/{projectId}`. */
-  readonly path: string;
-  readonly summary: string;
-  readonly tags: readonly string[];
-  readonly responses: Readonly<Record<number, ResponseContract>>;
-}
-
-/** Identity helper that keeps contracts literal-typed and checked. */
-export function defineRoute<const T extends RouteContract>(route: T): T {
-  return route;
-}
+// Contract files import these from './route-contract.js', never from here: this file imports them.
+export * from './route-contract.js';
 
 const problemResponse = (description: string): ResponseContract => ({
   description,
@@ -89,10 +66,26 @@ export const openApiRoute = defineRoute({
   },
 });
 
-/** Every route the API exposes. Add new contracts here so they appear in the OpenAPI document. */
+export const disabledModulesRoute = defineRoute({
+  operationId: 'getDisabledModules',
+  method: 'get',
+  path: '/modules',
+  summary: 'The switched-off modules of this installation',
+  tags: ['operations'],
+  responses: {
+    200: { description: 'Ids of the modules that are off.', schema: disabledModulesResponseSchema },
+  },
+});
+
+/**
+ * The routes whose contracts live in this package. A module that keeps its contracts in the API
+ * adds them to `apps/api/src/api-routes.ts`, which builds the published document.
+ */
 export const ALL_ROUTES: readonly RouteContract[] = [
   livenessRoute,
   readinessRoute,
   healthDetailsRoute,
   openApiRoute,
+  disabledModulesRoute,
+  ...AUTH_ROUTES,
 ];

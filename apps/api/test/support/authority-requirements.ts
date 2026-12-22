@@ -21,7 +21,7 @@ export async function seedTenantsAndProjects(postgres: MigratedPostgres): Promis
     [PROJECT_A1, PROJECT_A2, PROJECT_B1, TENANT_A, TENANT_B],
   );
   await adminPool.query(
-    `insert into organisations (id, tenant_id, legal_name_en, party_types) values ($1, $3, 'Org A', '{consultant}'), ($2, $4, 'Org B', '{consultant}')`,
+    `insert into organisations (id, tenant_id, legal_name_en, party_types) values ($1, $3, 'Org A', '{lead_consultant}'), ($2, $4, 'Org B', '{lead_consultant}')`,
     [ORG_A, ORG_B, TENANT_A, TENANT_B],
   );
 }

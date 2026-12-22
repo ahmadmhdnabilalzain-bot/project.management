@@ -1,3 +1,4 @@
+import type { DimensionlessType } from './dimensionless.js';
 import type { PartyClassId, Permission } from './generated/catalogue.js';
 import type { RoleId } from './generated/role-grants.js';
 
@@ -11,6 +12,7 @@ export const ReasonCode = {
   OutOfScope: 'OUT_OF_SCOPE',
   PartyRoleMismatch: 'PARTY_ROLE_MISMATCH',
   PartyCeiling: 'PARTY_CEILING',
+  PartyTypeRequired: 'PARTY_TYPE_REQUIRED',
   TenantScopeRequired: 'TENANT_SCOPE_REQUIRED',
   GroupScopeUnsupported: 'GROUP_SCOPE_UNSUPPORTED',
   OperatorPlaneOnly: 'OPERATOR_PLANE_ONLY',
@@ -100,6 +102,13 @@ export interface ResourceContext {
   readonly sharedWithOrgIds?: readonly string[];
   readonly discipline?: string;
   readonly locationPath?: string;
+  /**
+   * `'none'`: set by the resolver of a record type that has no discipline or location by nature.
+   * Honoured only for a `resourceType` on the list `TYPES_WITHOUT_DIMENSIONS`. Never derived from
+   * the two being empty.
+   */
+  readonly dimensions?: 'none';
+  readonly resourceType?: DimensionlessType;
   readonly createdBy?: string;
   /** Toolbox-talk presenter. Needed by permissions carrying the PRESENTER condition. */
   readonly presenterId?: string;

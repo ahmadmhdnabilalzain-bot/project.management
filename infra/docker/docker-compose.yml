@@ -37,6 +37,8 @@ services:
   # Port 6379. Queues, schedules and SLA timers (BullMQ).
   valkey:
     image: valkey/valkey:9.2.2-alpine@sha256:ae04a5023e8dcdcf6aee74542ca38e1e55769bad888e7b2fb99c232b6a63b21a
+    # The relay refuses to start without a memory limit and `noeviction` (ADR-0013 D12).
+    command: ["valkey-server", "--maxmemory", "256mb", "--maxmemory-policy", "noeviction"]
     ports:
       - "127.0.0.1:6379:6379"
     volumes:
@@ -128,17 +130,20 @@ services:
       timeout: 3s
       retries: 20
 
-  # HTTP API on host port 3001 (container 3000), so it does not clash with the API on 3000.
+  # The hardened render instance (ADR-0017): its image and flags are defined once, in
+  # infra/renderer/compose.yaml. HTTP API on host port 3001 (container 3000), so it does not
+  # clash with the API on 3000. Its own network: it has no route to the other services.
   gotenberg:
-    image: gotenberg/gotenberg:9.14.0@sha256:8edd96f0388e01c5f6b1ea84fe53d5f98abcd68a444030260004551f84433cf9
+    extends:
+      file: ../renderer/compose.yaml
+      service: renderer
     ports:
       - "127.0.0.1:3001:3000"
-    healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://localhost:3000/health"]
-      interval: 10s
-      timeout: 5s
-      retries: 12
-      start_period: 10s
+    networks:
+      - renderer
+
+networks:
+  renderer:
 
 volumes:
   postgres_data:

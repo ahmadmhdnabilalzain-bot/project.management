@@ -15,8 +15,8 @@ meetings:
       - 'u-nadia'
       - 'u-tariq'
       - 'u-reema'
-      - 'u-karim'
-      - 'u-lucia'
+      - 'u-dina'
+      - 'u-tomas'
   - id: 'mtg-014'
     number: 'MOM-FC-WPM-014'
     title: 'Weekly progress meeting no. 14'
@@ -32,8 +32,8 @@ meetings:
       - 'u-tariq'
       - 'u-anouk'
       - 'u-reema'
-      - 'u-karim'
-      - 'u-lucia'
+      - 'u-dina'
+      - 'u-tomas'
       - 'u-omar'
   - id: 'mtg-015'
     number: 'MOM-FC-WPM-015'
@@ -50,8 +50,8 @@ meetings:
       - 'u-tariq'
       - 'u-anouk'
       - 'u-reema'
-      - 'u-karim'
-      - 'u-lucia'
+      - 'u-dina'
+      - 'u-tomas'
 actions:
   - id: 'act-101'
     code: 'ACT-FC-101'
@@ -75,7 +75,7 @@ actions:
     code: 'ACT-FC-103'
     title: 'Resubmit the CCTV material submittal after the ceiling clarification'
     origin_meeting: 'mtg-014'
-    owner: 'u-lucia'
+    owner: 'u-tomas'
     due_day: 8
     priority: 'medium'
     status: 'open'
@@ -165,6 +165,30 @@ inspections:
     inspector: 'u-salma'
     scheduled_day: null
     outcome: null
+  - id: 'mir-301'
+    number: 'MIR-FC-301'
+    title: 'Chilled water pipe DN100 delivery'
+    status: 'scheduled'
+    requested_by: 'u-dina'
+    inspector: 'u-salma'
+    scheduled_day: 1
+    outcome: null
+  - id: 'mir-302'
+    number: 'MIR-FC-302'
+    title: 'Apartment door frames delivery'
+    status: 'inspected'
+    requested_by: 'u-dina'
+    inspector: 'u-salma'
+    scheduled_day: -2
+    outcome: 'fail'
+  - id: 'mir-303'
+    number: 'MIR-FC-303'
+    title: 'Reinforcement steel delivery'
+    status: 'closed'
+    requested_by: 'u-dina'
+    inspector: 'u-salma'
+    scheduled_day: -7
+    outcome: 'pass'
 deliveries:
   - id: 'dl-001'
     material: 'Acoustic ceiling tiles, L7 to L9'
@@ -175,6 +199,19 @@ deliveries:
     status: 'received'
     quantity: 1200
     unit: 'm2'
+    package_ref: 'work_packages:wp-ceilings'
+    holder_company: 'dom-meadowlark-ceilings'
+    delivery_note_no: 'DN-CB-1042'
+    lines:
+      - id: 'dln-001'
+        description: 'Acoustic ceiling tiles'
+        description_ar: 'بلاطات أسقف صوتية'
+        uom: 'm2'
+        expected_qty: 1200
+        received_qty: 1200
+        submittal: 'sub-015'
+        line_state: 'received'
+        mir: null
   - id: 'dl-002'
     material: 'Electrical conduit and trunking for ELV'
     supplier_company: 'sup-tidewater-electrical'
@@ -184,6 +221,19 @@ deliveries:
     status: 'late'
     quantity: 3500
     unit: 'm'
+    package_ref: 'work_packages:wp-security-elv'
+    holder_company: 'nsc-sentinel-vision'
+    delivery_note_no: null
+    lines:
+      - id: 'dln-002'
+        description: 'Electrical conduit and trunking for ELV'
+        description_ar: 'مواسير ومجاري كهربائية للأنظمة الخفيفة'
+        uom: 'm'
+        expected_qty: 3500
+        received_qty: null
+        submittal: null
+        line_state: 'expected'
+        mir: null
   - id: 'dl-003'
     material: 'Curtain wall brackets, batch 2'
     supplier_company: 'sup-sandridge-steel'
@@ -193,6 +243,19 @@ deliveries:
     status: 'expected'
     quantity: 860
     unit: 'nos'
+    package_ref: 'work_packages:wp-facade'
+    holder_company: 'gc-ironbark'
+    delivery_note_no: null
+    lines:
+      - id: 'dln-003'
+        description: 'Curtain wall brackets, batch 2'
+        description_ar: 'كتائف الحائط الستائري، الدفعة 2'
+        uom: 'nos'
+        expected_qty: 860
+        received_qty: null
+        submittal: null
+        line_state: 'expected'
+        mir: null
   - id: 'dl-004'
     material: 'Chilled water pipe DN100'
     supplier_company: 'sup-tidewater-electrical'
@@ -202,6 +265,19 @@ deliveries:
     status: 'received'
     quantity: 420
     unit: 'm'
+    package_ref: 'work_packages:wp-mep-first-fix'
+    holder_company: 'mep-palmcool'
+    delivery_note_no: 'DN-TE-2210'
+    lines:
+      - id: 'dln-004'
+        description: 'Chilled water pipe DN100'
+        description_ar: 'أنابيب المياه المبردة قطر 100 مم'
+        uom: 'm'
+        expected_qty: 420
+        received_qty: 420
+        submittal: 'sub-014'
+        line_state: 'awaiting_inspection'
+        mir: 'mir-301'
   - id: 'dl-005'
     material: 'Apartment door frames, L8'
     supplier_company: 'sup-coral-boards'
@@ -211,6 +287,105 @@ deliveries:
     status: 'rejected'
     quantity: 48
     unit: 'nos'
+    package_ref: 'work_packages:wp-finishes'
+    holder_company: 'gc-ironbark'
+    delivery_note_no: 'DN-CB-1057'
+    lines:
+      - id: 'dln-005'
+        description: 'Steel apartment door frames'
+        description_ar: 'إطارات أبواب فولاذية للشقق'
+        uom: 'nos'
+        expected_qty: 48
+        received_qty: 48
+        submittal: 'sub-013'
+        line_state: 'quarantined'
+        mir: 'mir-302'
+  - id: 'dl-006'
+    material: 'Reinforcement steel, grade B500B'
+    supplier_company: 'sup-sandridge-steel'
+    buyer_company: 'gc-ironbark'
+    expected_day: -8
+    received_day: -8
+    status: 'received'
+    quantity: 12000
+    unit: 'kg'
+    package_ref: 'work_packages:wp-superstructure'
+    holder_company: 'gc-ironbark'
+    delivery_note_no: 'DN-SS-0876'
+    lines:
+      - id: 'dln-006'
+        description: 'Reinforcement steel, grade B500B'
+        description_ar: 'حديد تسليح من الرتبة B500B'
+        uom: 'kg'
+        expected_qty: 12000
+        received_qty: 12000
+        submittal: 'sub-012'
+        line_state: 'accepted'
+        mir: 'mir-303'
+
+site_stock:
+  - id: 'bal-001'
+    holder_company: 'gc-ironbark'
+    submittal: 'sub-012'
+    uom: 'kg'
+    on_hand: 9200
+    awaiting_inspection: 0
+    quarantined: 0
+  - id: 'bal-002'
+    holder_company: 'mep-palmcool'
+    submittal: 'sub-014'
+    uom: 'm'
+    on_hand: 0
+    awaiting_inspection: 420
+    quarantined: 0
+  - id: 'bal-003'
+    holder_company: 'gc-ironbark'
+    submittal: 'sub-013'
+    uom: 'nos'
+    on_hand: 0
+    awaiting_inspection: 0
+    quarantined: 48
+site_stock_ledger:
+  - id: 'stl-001'
+    balance: 'bal-001'
+    movement_type: 'receipt'
+    qty_delta: 12000
+    day: -7
+    delivery_line: 'dln-006'
+    package_ref: null
+    adjustment_kind: null
+    reason: null
+    actor: null
+  - id: 'stl-002'
+    balance: 'bal-001'
+    movement_type: 'issue'
+    qty_delta: -2500
+    day: -5
+    delivery_line: null
+    package_ref: 'work_packages:wp-superstructure'
+    adjustment_kind: null
+    reason: null
+    actor: 'u-moussa'
+  - id: 'stl-003'
+    balance: 'bal-001'
+    movement_type: 'issue'
+    qty_delta: -400
+    day: -2
+    delivery_line: null
+    package_ref: 'work_packages:wp-superstructure'
+    adjustment_kind: null
+    reason: null
+    actor: 'u-moussa'
+  - id: 'stl-004'
+    balance: 'bal-001'
+    movement_type: 'adjustment'
+    qty_delta: 100
+    day: -1
+    delivery_line: null
+    package_ref: null
+    adjustment_kind: 'count_correction'
+    reason: 'Recount after the weighbridge ticket'
+    actor: 'u-moussa'
 tasks:
   - id: 'tsk-001'
     title: 'Answer RFI-FC-031 (ceiling height conflict)'
@@ -228,7 +403,7 @@ tasks:
     linked_ref: 'submittals:sub-007'
   - id: 'tsk-003'
     title: 'Close the comment actions on the CCTV submittal'
-    assignee: 'u-lucia'
+    assignee: 'u-tomas'
     due_day: 8
     status: 'open'
     priority: 'medium'
@@ -305,14 +480,14 @@ tasks:
     linked_ref: 'inspections:wir-206'
   - id: 'tsk-014'
     title: 'Confirm CCTV first fix start date with the ceiling team'
-    assignee: 'u-zaid'
+    assignee: 'u-tomas'
     due_day: 3
     status: 'open'
     priority: 'medium'
     linked_ref: 'milestones:ms-mep-first-fix'
   - id: 'tsk-015'
     title: 'Clear the ceiling grid for L7 once the void inspection passes'
-    assignee: 'u-joon'
+    assignee: 'u-dina'
     due_day: 5
     status: 'open'
     priority: 'medium'

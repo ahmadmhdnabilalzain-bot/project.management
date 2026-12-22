@@ -1,13 +1,18 @@
+import { authTestEnvironment } from './auth-test-environment.js';
 import { describe, expect, it } from 'vitest';
 import { ConfigValidationError, loadConfig } from './index.js';
 import { TEST_INSTALLATION } from '../../test/support/installation-identity.js';
 
-const base = { DATABASE_URL: 'postgres://pm_app:pw@localhost:5432/pm', NODE_ENV: 'test' } as const;
+const base = {
+  DATABASE_URL: 'postgres://pm_app:pw-fixture@localhost:5432/pm',
+  NODE_ENV: 'test',
+} as const;
 const storage = {
   S3_REGION: 'auto',
   S3_BUCKET: 'pm-files',
   S3_ACCESS_KEY_ID: 'test-key-id',
   S3_SECRET_ACCESS_KEY: 'test-secret-value',
+  ...authTestEnvironment,
   S3_UPLOAD_ACCESS_KEY_ID: 'upload-key-id',
   S3_UPLOAD_SECRET_ACCESS_KEY: 'upload-secret-value',
 };

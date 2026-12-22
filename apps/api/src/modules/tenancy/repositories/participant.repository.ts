@@ -9,7 +9,13 @@ type ParticipantRow = typeof participants.$inferSelect;
 
 export type ParticipantFields = Pick<
   Participant,
-  'projectId' | 'organisationId' | 'partyType' | 'contractReference'
+  | 'projectId'
+  | 'organisationId'
+  | 'partyType'
+  | 'accessMode'
+  | 'specialism'
+  | 'authorityKind'
+  | 'contractReference'
 >;
 
 export function toParticipant(row: ParticipantRow): Participant {
@@ -19,6 +25,11 @@ export function toParticipant(row: ParticipantRow): Participant {
     projectId: row.projectId,
     organisationId: row.organisationId,
     partyType: row.partyType as Participant['partyType'],
+    partyClass: row.partyClass as Participant['partyClass'],
+    tier: row.tier as Participant['tier'],
+    accessMode: row.accessMode as Participant['accessMode'],
+    specialism: row.specialism as Participant['specialism'],
+    authorityKind: row.authorityKind as Participant['authorityKind'],
     status: row.status as ParticipantStatus,
     invitedBy: row.invitedBy,
     contractReference: row.contractReference,

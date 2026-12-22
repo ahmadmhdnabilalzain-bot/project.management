@@ -49,6 +49,7 @@ pm-demo-api --S3 API--> Cloudflare R2 bucket (config only; attachments are not b
 | `pm-demo-auth` | web service (Docker) | `0.5c-512mb` | `infra/render/auth-edge/Dockerfile`, `infra/edge/Caddyfile.auth` |
 | `pm-demo-keycloak` | private service (Docker) | `1c-2g` | `infra/render/keycloak/Dockerfile`, `infra/docker/keycloak/demo/pm-demo-realm.json` |
 | `pm-demo-valkey` | Key Value | `256mb` | `render.yaml` |
+| `pm-demo-session-valkey` | Key Value (sessions) | `256mb` | `render.yaml` |
 | Neon project | PostgreSQL | see [Cost](#monthly-cost) | `infra/neon/*.sql` |
 
 All Render resources are in `frankfurt`. A region cannot be changed after
@@ -206,11 +207,12 @@ migrations use the direct host because Neon says to (schema migrations and
 
 ### Roles
 
-The role names are `pm_migrator`, `pm_app` and `pm_relay`, not `app_migrator` and
+The role names are `pm_migrator`, `pm_app`, `pm_relay` and `pm_identity`, not `app_migrator` and
 `app_runtime`: the migrations grant to `pm_app` and `pm_relay`, and the API's production
-guard already refuses `pm_migrator` as a runtime role. The script also creates two roles
-that cannot log in, `pm_timer` and `pm_workflow_definer`, for the workflow engine
-(ADR-0014). All five must exist **before the first migration run**; the migrations do not
+guard already refuses `pm_migrator` as a runtime role. The script also creates three roles
+that cannot log in: `pm_timer` and `pm_workflow_definer` for the workflow engine
+(ADR-0014), `pm_identity` for the sign-in lookup (ADR-0005), and `pm_notification_definer` for
+notifications (ADR-0015). All seven must exist **before the first migration run**; the migrations do not
 create them. Using the same names as local
 development and the integration tests keeps one role model (ADR-0005).
 
@@ -260,7 +262,8 @@ at the same time and redeploy. A project set up before `pm_relay` was part of th
 needs `01-app-roles.sql` run again before the next deploy: reuse the two stored passwords
 and generate only `PM_RELAY_PASSWORD`. A project set up before the workflow engine also
 needs it run again before migration `0011_workflow_engine`, which grants to `pm_timer` and
-`pm_workflow_definer`; that run needs all three stored passwords. Run
+`pm_workflow_definer`, and any project needs it before the notification migration that grants
+to `pm_notification_definer`; that run needs all three stored passwords. Run
 `02-keycloak-role.sql` again too, with the stored password: earlier versions left the
 `keycloak` database open to every role for `CONNECT`. What
 `01-app-roles.sql` sets up:
@@ -272,14 +275,17 @@ needs it run again before migration `0011_workflow_engine`, which grants to `pm_
   privileges on the outbox tables only, from the migrations, and has no `BYPASSRLS`. No
   process connects as it yet, so Render needs no variable for it; keep the password.
 - `pm_timer`, for the workflow timer (ADR-0014), may only read timers that are due.
-  `pm_workflow_definer` owns the engine's work-item functions. Neither can log in, so
-  neither has a password.
+  `pm_workflow_definer` owns the engine's work-item functions, and
+  `pm_notification_definer` the planner's mute lookup. None can log in, so none has a password.
+- `pm_identity` is a `NOLOGIN` role that owns the identity lookup function. `pm_migrator` is a
+  member of it so the auth-session migration can hand the function over. Without this role and
+  membership that migration fails. A project set up before it needs `01-app-roles.sql` run again.
 - `pm_app` and `pm_relay` have `statement_timeout = 10s` and `idle_in_transaction_session_timeout = 30s`
   set on the **role**; for `pm_app` they cover statements outside `withTenant`. Inside
   `withTenant` the API also sets `statement_timeout` for each transaction (see
   [Pooled connections](#pooled-connections)).
-- A closing check fails the script if one of the five roles is a superuser, has
-  `BYPASSRLS`, `CREATEROLE` or `CREATEDB`, belongs to any other role (except `pm_migrator`, a member of `pm_workflow_definer`), cannot connect or
+- A closing check fails the script if one of the seven roles is a superuser, has
+  `BYPASSRLS`, `CREATEROLE` or `CREATEDB`, belongs to any other role (except `pm_migrator`, a member of the three definer roles), cannot connect or
   use the schema, or if `pm_migrator` does not own the database.
 - A failed migration logs the SQLSTATE and the server's message (`code`, `cause`); a
   missing role is also named in `missingRole`.
@@ -414,6 +420,10 @@ Nothing below is stored in the repository.
 | `pm-demo-api` | `DATABASE_MIGRATION_URL` | Step 1, direct, role `pm_migrator` |
 | `pm-demo-api` | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_UPLOAD_ACCESS_KEY_ID`, `S3_UPLOAD_SECRET_ACCESS_KEY` | Step 2, all mandatory |
 | `pm-demo-api` | `ATTENDANCE_DEVICE_SECRET_SEALING_KEY` | [Attendance sealing key](#attendance-sealing-key) |
+| `pm-demo-api` | `PUBLIC_ORIGIN` | `WEB` (no path, no trailing slash) |
+| `pm-demo-api` | `OIDC_ISSUER_URL` | `AUTH/realms/pm-demo` |
+| `pm-demo-api` | `OIDC_CLIENT_SECRET` | The `pm-web` client secret in the Keycloak realm |
+| `pm-demo-api` | `SESSION_LOCAL_KEK` | `openssl rand -base64 32`, kept in your password manager |
 | `pm-demo-keycloak` | `KC_HOSTNAME` | `AUTH`, the full URL the browser uses |
 | `pm-demo-keycloak` | `KC_DB_URL` | Step 1, JDBC, direct |
 | `pm-demo-keycloak` | `KC_DB_PASSWORD` | Step 1 |
@@ -422,11 +432,11 @@ Nothing below is stored in the repository.
 Created by Render (`generateValue: true`; read them in the Dashboard under the
 service's **Environment** tab, never commit them): `KC_BOOTSTRAP_ADMIN_PASSWORD`,
 `DEMO_PASSWORD_DEVELOPER`, `DEMO_PASSWORD_CONSULTANT`, `DEMO_PASSWORD_CONTRACTOR`,
-`DEMO_PASSWORD_SUBCONTRACTOR`.
+`DEMO_PASSWORD_SUBCONTRACTOR`, and the API's `AUTH_IP_PEPPER`.
 
 Wired by the Blueprint: `API_UPSTREAM` (private address of the API), `KEYCLOAK_UPSTREAM`
 (private address of Keycloak, for `pm-demo-auth`) and `VALKEY_URL` (connection string of
-`pm-demo-valkey`).
+`pm-demo-valkey`), and `SESSION_VALKEY_URL` (connection string of `pm-demo-session-valkey`, a separate instance).
 
 Fixed in the Blueprint: `NODE_ENV=production`, `DEPLOYMENT_PROFILE=demo`,
 `VITE_DEPLOYMENT_PROFILE=demo`, `TRUST_PROXY_HOPS=1`, `PORT`, `KC_HTTP_PORT`, pool and
@@ -672,21 +682,29 @@ Prices as published on the vendors' pricing pages, in US dollars, accessed
 | `pm-demo-auth` | Render `0.5c-512mb` | 7 |
 | `pm-demo-keycloak` | Render `1c-2g` (Keycloak needs about 1.25 GB) | 25 |
 | `pm-demo-valkey` | Render Key Value `256mb` | 10 |
+| `pm-demo-session-valkey` | Render Key Value `256mb` | 10 |
 | Render workspace | Hobby (1 seat, 500 build minutes, 5 GB bandwidth included) | 0 |
-| **Render total** | | **56** |
+| **Render total** | | **66** |
 | Neon | Free: 100 CU-hours, 1 GB storage per project, autosuspend after 5 minutes (cannot be turned off) | 0 |
 | Cloudflare R2 | free tier: 10 GB-month, 1 M Class A and 10 M Class B operations; egress free | 0 |
-| **Total with Neon Free** | | **about 56** |
+| **Total with Neon Free** | | **about 66** |
 
 If Keycloak's database connections suffer from Neon Free's autosuspend, the paid
 Neon Launch plan is usage-based (compute 0.106 per CU-hour, storage 0.35 per
 GB-month). An estimate, not a quote: one always-on 0.25 CU compute is
 0.25 x 730 h x 0.106, about **19** per month plus well under 1 for storage, so the
-total becomes **about 76**. Render's Pro workspace plan (25 per month) would add to
+total becomes **about 86**. Render's Pro workspace plan (25 per month) would add to
 this only if the first deploy shows that Hobby cannot run private services or
-pre-deploy commands (not stated on the pricing page); that case totals about 101.
+pre-deploy commands (not stated on the pricing page); that case totals about 111.
 Bandwidth beyond the included amounts is 0.15 per GB on Render. For comparison, the
 production estimate in ADR-0009 is a separate, much larger figure.
+
+**Events are not delivered in the demo yet.** The Blueprint runs no relay or
+worker, so event rows wait in PostgreSQL; turning delivery on takes one more Render
+service running `node dist/worker.js --with-relay` (with `DATABASE_MIGRATION_URL`
+unset in its start command, as for the API), which needs the owner's approval
+first and was listed at **7** per month for 512 MB on <https://render.com/pricing>,
+read **2026-12-21**.
 
 To trim cost, `pm-demo-valkey` could use the `free` Key Value plan (25 MB, not
 persistent) while nothing uses queues yet; the Blueprint keeps `256mb` so BullMQ

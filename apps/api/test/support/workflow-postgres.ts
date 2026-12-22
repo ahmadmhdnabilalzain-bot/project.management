@@ -5,14 +5,17 @@ import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import pg from 'pg';
 import { createPool } from '../../src/platform/database/create-pool.js';
 import { Database } from '../../src/platform/database/database.js';
+import { closablePool } from './close-pool.js';
 import { startMigratedPostgres, type MigratedPostgres } from './migrated-postgres.js';
+import { REQUIRED_ROLES } from './database-roles.js';
+import { POSTGRES_INIT_FILES } from './postgres-init-scripts.js';
 
 /**
  * A migrated Postgres for the workflow integration tests, plus a pool that connects as the
  * tick role `pm_timer`. In CI this is the shared Testcontainers harness. On a machine with no
  * Docker, set `PM_LOCAL_PG_SOCKET` (a socket directory) and `PM_LOCAL_PG_PORT` to point at a
  * local PostgreSQL 16 superuser; the harness then rebuilds database `pm_workflow_test` and the
- * three roles from `01-roles.sql` and the migrations, exactly as the container would. Run such a
+ * roles of every `infra/docker/postgres/init` script and the migrations, exactly as the container would. Run such a
  * file alone (`--no-file-parallelism`): the local mode reuses one database name.
  */
 export interface WorkflowPostgres extends MigratedPostgres {
@@ -20,19 +23,9 @@ export interface WorkflowPostgres extends MigratedPostgres {
   readonly timerPool: pg.Pool;
 }
 
-const ROLES_SCRIPT = fileURLToPath(
-  new URL('../../../../infra/docker/postgres/init/01-roles.sql', import.meta.url),
-);
 const MIGRATIONS_FOLDER = fileURLToPath(new URL('../../drizzle', import.meta.url));
 const LOCAL_DATABASE = 'pm_workflow_test';
 const POOL_TIMEOUT_MS = 10_000;
-const ROLE_NAMES = [
-  'pm_app',
-  'pm_migrator',
-  'pm_relay',
-  'pm_timer',
-  'pm_workflow_definer',
-] as const;
 
 export async function startWorkflowPostgres(): Promise<WorkflowPostgres> {
   const socket = process.env['PM_LOCAL_PG_SOCKET'];
@@ -51,19 +44,20 @@ export async function startWorkflowPostgres(): Promise<WorkflowPostgres> {
     password: 'pm_timer_dev',
     max: 2,
   });
+  const closeTimerPool = closablePool(timerPool);
   return {
     ...postgres,
     timerPool,
     async stop() {
-      await timerPool.end();
+      await closeTimerPool();
       await postgres.stop();
     },
   };
 }
 
-/** The roles script minus its psql-only `\gexec` lines, which a plain driver cannot run. */
-function rolesScriptWithoutPsqlMetaCommands(): string {
-  return readFileSync(ROLES_SCRIPT, 'utf8')
+/** An init script minus its psql-only `\gexec` lines, which a plain driver cannot run. */
+function withoutPsqlMetaCommands(script: string): string {
+  return readFileSync(script, 'utf8')
     .split('\n')
     .filter((line) => !line.includes('\\gexec'))
     .join('\n');
@@ -77,14 +71,16 @@ async function startLocal(socket: string, port: number): Promise<WorkflowPostgre
 
   const bootstrap = superuser('postgres');
   await bootstrap.query(`drop database if exists ${LOCAL_DATABASE} with (force)`);
-  for (const role of ROLE_NAMES) {
+  for (const role of REQUIRED_ROLES) {
     await bootstrap.query(`drop role if exists ${role}`);
   }
   await bootstrap.query(`create database ${LOCAL_DATABASE}`);
   await bootstrap.end();
 
   const adminPool = superuser(LOCAL_DATABASE);
-  await adminPool.query(rolesScriptWithoutPsqlMetaCommands());
+  for (const { source } of POSTGRES_INIT_FILES) {
+    await adminPool.query(withoutPsqlMetaCommands(source));
+  }
   // psql's \gexec runs each SELECT's output as SQL; replay the two statements the script generates.
   await adminPool.query(`alter database ${LOCAL_DATABASE} owner to pm_migrator`);
   await adminPool.query(

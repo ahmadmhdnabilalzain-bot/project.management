@@ -1,3 +1,4 @@
+import { authTestEnvironment } from './auth-test-environment.js';
 import { describe, expect, it } from 'vitest';
 import { ConfigValidationError, loadConfig } from './load-config.js';
 import { TEST_INSTALLATION } from '../../test/support/installation-identity.js';
@@ -8,6 +9,8 @@ const storageEnvironment = {
   S3_BUCKET: 'pm-files',
   S3_ACCESS_KEY_ID: 'test-key-id',
   S3_SECRET_ACCESS_KEY: 'test-secret-value',
+  // The browser-session settings are mandatory outside `local` too (ADR-0011).
+  ...authTestEnvironment,
   S3_UPLOAD_ACCESS_KEY_ID: 'upload-key-id',
   S3_UPLOAD_SECRET_ACCESS_KEY: 'upload-secret-value',
 } as const;
@@ -31,6 +34,7 @@ describe('DEPLOYMENT_PROFILE in production', () => {
     ...TEST_INSTALLATION,
     TELEMETRY_MODE: 'off',
     ...storageEnvironment,
+    ...authTestEnvironment,
   } as const;
 
   it('refuses to start when NODE_ENV=production and the profile is not set', () => {
@@ -94,7 +98,7 @@ describe('DEPLOYMENT_PROFILE in production', () => {
 });
 
 describe('SECURITY_LOG_CLIENT_IP', () => {
-  const base = { DATABASE_URL: 'postgres://pm_app:pw@localhost:5432/pm', NODE_ENV: 'test' };
+  const base = { DATABASE_URL: 'postgres://pm_app:pw-fixture@localhost:5432/pm', NODE_ENV: 'test' };
   const production = {
     ...base,
     NODE_ENV: 'production',
@@ -104,9 +108,10 @@ describe('SECURITY_LOG_CLIENT_IP', () => {
     S3_REGION: 'us-east-1',
     S3_BUCKET: 'pm',
     S3_ACCESS_KEY_ID: 'k',
-    S3_SECRET_ACCESS_KEY: 's',
+    S3_SECRET_ACCESS_KEY: 's-fixture',
+    ...authTestEnvironment,
     S3_UPLOAD_ACCESS_KEY_ID: 'u',
-    S3_UPLOAD_SECRET_ACCESS_KEY: 'v',
+    S3_UPLOAD_SECRET_ACCESS_KEY: 'v-fixture',
   };
 
   it('defaults to true in production and false in local and demo', () => {

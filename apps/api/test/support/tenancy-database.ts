@@ -1,4 +1,3 @@
-import { fileURLToPath } from 'node:url';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
@@ -16,13 +15,9 @@ import {
   users,
 } from '../../src/platform/database/schema/index.js';
 import { POSTGRES_IMAGE } from './postgres-image.js';
+import { POSTGRES_INIT_FILES } from './postgres-init-scripts.js';
 import { createPoolShutdownGuard } from './pool-shutdown.js';
 import { applyAllMigrations } from './apply-migrations.js';
-
-/** Keep in sync with infra/docker/docker-compose.yml. */
-const ROLES_SCRIPT = fileURLToPath(
-  new URL('../../../../infra/docker/postgres/init/01-roles.sql', import.meta.url),
-);
 
 export const TENANT_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 export const TENANT_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -118,7 +113,7 @@ async function seedTenant(
     id: f.organisation,
     tenantId,
     legalNameEn: `${label} Contracting`,
-    partyTypes: ['contractor'],
+    partyTypes: ['main_contractor'],
   });
   await admin
     .insert(memberships)
@@ -129,7 +124,7 @@ async function seedTenant(
     tenantId,
     projectId: f.project,
     organisationId: f.organisation,
-    partyType: 'contractor',
+    partyType: 'main_contractor',
     status: 'active',
   });
   await admin.insert(projectMembers).values({
@@ -153,9 +148,7 @@ async function seedTenant(
 export async function startTenancyDatabase(): Promise<TenancyDatabase> {
   const container = await new PostgreSqlContainer(POSTGRES_IMAGE)
     .withDatabase('pm')
-    .withCopyFilesToContainer([
-      { source: ROLES_SCRIPT, target: '/docker-entrypoint-initdb.d/01-roles.sql' },
-    ])
+    .withCopyFilesToContainer([...POSTGRES_INIT_FILES])
     .start();
   const shutdown = createPoolShutdownGuard();
   const ownerPool = shutdown.watch(

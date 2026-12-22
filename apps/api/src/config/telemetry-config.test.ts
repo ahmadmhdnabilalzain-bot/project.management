@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { authTestEnvironment } from './auth-test-environment.js';
 import { ConfigValidationError, loadConfig } from './load-config.js';
 import { TEST_INSTALLATION } from '../../test/support/installation-identity.js';
 
@@ -7,11 +8,13 @@ const storage = {
   S3_BUCKET: 'pm-files',
   S3_ACCESS_KEY_ID: 'test-key-id',
   S3_SECRET_ACCESS_KEY: 'test-secret-value',
+  // The browser-session settings are mandatory outside `local` too (ADR-0011).
+  ...authTestEnvironment,
   S3_UPLOAD_ACCESS_KEY_ID: 'upload-key-id',
   S3_UPLOAD_SECRET_ACCESS_KEY: 'upload-secret-value',
 } as const;
 
-const base = { DATABASE_URL: 'postgres://pm_app:pw@localhost:5432/pm' } as const;
+const base = { DATABASE_URL: 'postgres://pm_app:pw-fixture@localhost:5432/pm' } as const;
 const local = { ...base, DEPLOYMENT_PROFILE: 'local' } as const;
 const demo = { ...base, ...storage, DEPLOYMENT_PROFILE: 'demo' } as const;
 const production = {

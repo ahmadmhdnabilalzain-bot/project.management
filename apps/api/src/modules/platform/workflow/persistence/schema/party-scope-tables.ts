@@ -1,60 +1,21 @@
 import { sql } from 'drizzle-orm';
-import {
-  foreignKey,
-  index,
-  pgPolicy,
-  pgTable,
-  text,
-  timestamp,
-  unique,
-  uuid,
-} from 'drizzle-orm/pg-core';
+import { foreignKey, index, pgPolicy, pgTable, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
 import { currentTenantId } from '../../../../../platform/database/schema/current-tenant.js';
 import { tenantIdColumn } from '../../../../../platform/database/schema/common.js';
 import { projects } from '../../../../../platform/database/schema/projects.js';
 import { currentProjectId, pmWorkflowDefiner, tenantProjectScope } from './scope.js';
 
 /**
- * The two membership tables the GRT and CON class policies read (ADR-0005 Amendments 2 and 4).
+ * The contract membership table the CON class policy reads (ADR-0005 Amendment 4). Its GRT
+ * counterpart, `record_party_grant`, belongs to `platform/grants`.
  *
- * PROVISIONAL (registered as such in the table-class registry). The party catalogue slice owns these tables and the SECURITY DEFINER functions
- * that write them. They are added here, read-only for the runtime role, because the class
- * policies of the workflow tables cannot be created or tested without them. When the catalogue
- * slice lands it replaces this definition (same names, same columns for the policy to read)
- * and adds the writers; no workflow code changes.
+ * PROVISIONAL (registered as such in the table-class registry). The contracts slice owns this table
+ * and the SECURITY DEFINER functions that write it. It is added here, read-only for the runtime
+ * role, because the class policies of the workflow tables cannot be created or tested without it.
  *
- * Both are WSH: readable within the project, so a class policy can look up the caller's own
- * membership. The runtime role has SELECT only; tests and the catalogue's writers insert.
+ * WSH: readable within the project, so a class policy can look up the caller's own membership.
+ * The runtime role has SELECT only; tests and the contracts slice's writers insert.
  */
-
-/** An organisation holds a grant on one record (GRT). */
-export const recordPartyGrant = pgTable(
-  'record_party_grant',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    tenantId: tenantIdColumn(),
-    projectId: uuid('project_id').notNull(),
-    recordType: text('record_type').notNull(),
-    recordId: uuid('record_id').notNull(),
-    partyOrgId: uuid('party_org_id').notNull(),
-    grantedAt: timestamp('granted_at', { withTimezone: true }).notNull().defaultNow(),
-  },
-  (table) => [
-    unique('record_party_grant_uq').on(
-      table.tenantId,
-      table.recordType,
-      table.recordId,
-      table.partyOrgId,
-    ),
-    index('record_party_grant_org_idx').on(table.tenantId, table.partyOrgId),
-    foreignKey({
-      name: 'record_party_grant_project_fk',
-      columns: [table.tenantId, table.projectId],
-      foreignColumns: [projects.tenantId, projects.id],
-    }).onDelete('restrict'),
-    tenantProjectScope(table),
-  ],
-).enableRLS();
 
 /** A participant is a party to one contract (CON). */
 export const contractParty = pgTable(

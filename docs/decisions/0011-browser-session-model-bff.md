@@ -58,6 +58,8 @@ The auth-session module talks to infrastructure only through three ports (Std §
 6. **Time synchronisation (NTP)** on API and Keycloak hosts (D13).
 7. A **key provider** and a **secret source** from the table above.
 
+The `managed` provider is OpenBao transit (ADR-0012 Amendment 1, 2026-12-22); `rotate()` is done by rotating the key in the store and retiring the active data key (`keys:rotate-session`).
+
 **Valkey topology ruling.** Client production uses a **separate Valkey instance for sessions**, with its own memory budget, so queues and sessions cannot starve each other. The demo may share one instance with BullMQ, protected by the caps and rate limits of D11. **On Render the demo must set the Key Value instance's maxmemory policy to `noeviction`**: Render's documentation lists it as a selectable policy ("Don't evict data. Instead, return an error on write operations whenever the instance is out of memory") and recommends it for job queues. Losing demo sessions on a restart is acceptable. Render's documentation says paid Key Value instances have disk-backed persistence (an AOF journal plus snapshot mode exists) and free instances do not, so AOF on the demo is true only on a paid plan; whether the demo uses one is **UNVERIFIED**.
 
 ### D1. The flow and endpoints
@@ -355,7 +357,7 @@ Events with no tenant (a failed login, a CSRF rejection before authentication) h
 
 The limiter itself **fails closed** (`503`) if the store is unreachable, like the session store.
 
-**Global cap on pending login transactions.** `/login` is the one unauthenticated endpoint that writes state, so it is the denial-of-service lever. A sorted set `pm:tx:pending` (members are transaction hashes, scores are expiry times) is trimmed and counted in one atomic script on each start. When the count reaches the cap (proposed default 10,000 globally, 10 per `ipHash`), `/login` returns `503 LOGIN_BUSY` with `Retry-After`, logs at `warn` and alerts.
+**Global cap on pending login transactions.** `/login` is the one unauthenticated endpoint that writes state, so it is the denial-of-service lever. A sorted set `pm:tx:pending` (members are transaction hashes, scores are expiry times) is trimmed and counted in one atomic script on each start. When the count reaches the cap (default 50,000 globally, 10 per `ipHash`; measured at 730 bytes per pending sign-in and 2.3 KB with the longest `return_to`, about 108 MiB at worst on the 256 MB store), `/login` returns `503 LOGIN_BUSY` with `Retry-After`, logs at `warn` and alerts.
 
 **Memory alert.** The session store raises an alert when `used_memory / maxmemory` exceeds **70 %**, and an `error` alert on any rejected write. The demo, which may share an instance with BullMQ, is protected by these caps and limits.
 

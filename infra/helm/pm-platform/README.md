@@ -1,6 +1,6 @@
 # pm-platform Helm chart
 
-Installs the project-management platform on Kubernetes or OpenShift: the API, the web edge and a database-migration hook. It is the client-production packaging from [ADR-0012](../../../docs/decisions/0012-deployment-targets-and-portability.md). AWS stays the reference target; this chart runs anywhere that offers the portable contract.
+Installs the project-management platform on Kubernetes or OpenShift: the API, the web edge, the event relay and worker, and a database-migration hook. It is the client-production packaging from [ADR-0012](../../../docs/decisions/0012-deployment-targets-and-portability.md). AWS stays the reference target; this chart runs anywhere that offers the portable contract.
 
 ## What the chart does not install
 
@@ -8,10 +8,10 @@ Every backing service is **external** and provided by the client. There are no P
 
 | Service | Requirement |
 | --- | --- |
-| PostgreSQL | Version 16 or newer, row-level security, database roles created before the install: see [Database roles](#database-roles) |
+| PostgreSQL | Version 16 or newer, row-level security, database roles created before the install, including the `NOLOGIN` role `pm_identity`: see [Database roles](#database-roles) |
 | Object storage | S3 API with object lock on the bucket |
 | Identity provider | OIDC. A confidential client for the API (the backend-for-frontend). The web image's public client is baked into the image |
-| Valkey | Redis-compatible, `noeviction`, with a password |
+| Valkey | Redis-compatible, `noeviction` with a non-zero `maxmemory` (the relay refuses to start without both), with a password |
 | SMTP | A relay that accepts authenticated submission |
 
 ## Database roles
@@ -22,11 +22,16 @@ Create these before the first install. The migrations grant to them but do not c
 | --- | --- | --- |
 | `pm_migrator` | migration Job | Owns the database and schema `public`; direct connection |
 | `pm_app` | API | `CONNECT` and schema `USAGE`; not an owner; no `SUPERUSER` or `BYPASSRLS` |
-| `pm_relay` | event relay (no workload in this chart yet) | As `pm_app`; table privileges come from the migrations |
+| `pm_relay` | event relay | As `pm_app`; table privileges come from the migrations |
 | `pm_timer` | workflow timer tick (no workload in this chart yet) | Read-only; may stay `NOLOGIN` until the tick runs; no `BYPASSRLS` |
 | `pm_workflow_definer` | owner of the two work-item functions | `NOLOGIN`; `pm_migrator` is a member, so it can hand over ownership |
+| `pm_grant_definer` | owner of the record-grant functions | `NOLOGIN`; `pm_migrator` is a member; owns the schema `pm_grants`, with `USAGE` on it for `pm_app` |
+| `pm_identity` | owner of the identity lookup function | `NOLOGIN`; `pm_migrator` is a member, so it can hand over ownership |
+| `pm_notification_definer` | owner of the function that tells the planner who muted a class | `NOLOGIN`; `pm_migrator` is a member, so it can hand over ownership |
 
 [`infra/neon/01-app-roles.sql`](../../neon/01-app-roles.sql) creates them all with these properties and checks the result. It is written for Neon and uses only standard PostgreSQL 16+: run it with `psql` as an administrator connected to the application database, with `PM_MIGRATOR_PASSWORD`, `PM_APP_PASSWORD` and `PM_RELAY_PASSWORD` in the environment (see the header of the file). A failed migration Job logs the SQLSTATE and the server's message, and names a missing role in `missingRole`.
+
+An existing database gains a new role only when the script is run again. Run it before upgrading to a release that adds one, such as `pm_notification_definer`, or the migration Job fails.
 
 ## Images
 
@@ -37,7 +42,7 @@ Two images, built from the repository root:
 
 Set `image.api.repository` and `image.web.repository`. In production set `image.*.digest` (`sha256:...`); a digest wins over a tag. An empty tag means the chart `appVersion`.
 
-The API image carries its release and commit (build arguments `APP_VERSION` and `APP_COMMIT`), and the chart does not set them. An image built without them refuses to start under this chart, which runs the production profile. Signed-in tenant administrators read them at `GET /api/health/details`.
+The API image carries its release and commit (build arguments `APP_VERSION` and `APP_COMMIT`), and the chart does not set them. An image built without them refuses to start under this chart, which runs the production profile; the relay and the worker run the same image and get the same `CLIENT_NAME`. When the client folder of the images names a client, `config.clientName` must equal its `client.slug`. Signed-in tenant administrators read them at `GET /api/health/details`.
 
 ## Secrets the release needs
 
@@ -45,12 +50,17 @@ Create these in the release namespace before installing. The chart only referenc
 
 | Secret (name is yours) | Keys | Goes to |
 | --- | --- | --- |
-| `database.app.secretRef` | `DATABASE_URL` | API |
+| `database.app.secretRef` | `DATABASE_URL` | API, worker |
+| `database.relay.secretRef` | `EVENTS_RELAY_DATABASE_URL` | relay only |
+| `events.signingKey.secretRef` | `EVENTS_SIGNING_PRIVATE_KEY` | relay only |
 | `database.migrator.secretRef` | `DATABASE_MIGRATION_URL` | migration Job only |
 | `objectStorage.credentialsSecretRef` | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | API |
 | `objectStorage.uploadCredentialsSecretRef` | `S3_UPLOAD_ACCESS_KEY_ID`, `S3_UPLOAD_SECRET_ACCESS_KEY` | API, to sign uploads |
 | `oidc.clientSecretRef` | `OIDC_CLIENT_SECRET` | API |
-| `valkey.urlSecretRef` | `VALKEY_URL` | API |
+| `valkey.urlSecretRef` | `VALKEY_URL` | API, relay, worker |
+| `session.valkeyUrlSecretRef` | `SESSION_VALKEY_URL` (a separate Valkey; `session.valkeyMaxmemoryPolicy` must stay `noeviction`, the schema refuses any other value, and the API checks it at startup) | API |
+| `session.keyEncryptionKeySecretRef` | `SESSION_LOCAL_KEK` (base64 of 32 random bytes) | API |
+| `session.ipPepperSecretRef` | `AUTH_IP_PEPPER` (16 or more characters) | API |
 | `smtp.authSecretRef` | `SMTP_USERNAME`, `SMTP_PASSWORD` | API |
 | `attendance.sealingKey.secretRef` (optional) | `ATTENDANCE_DEVICE_SECRET_SEALING_KEY` | API |
 
@@ -69,13 +79,23 @@ The attendance sealing key is 32 random bytes in base64 (`openssl rand -base64 3
 
 Keep the migrator Secret separate from the runtime one so the API's service account, the namespace's other users and your secret-store policy can never see the schema owner's login. The API refuses to start if `DATABASE_MIGRATION_URL` reaches it, and the migration runner refuses any login other than `pm_migrator` or a pooled endpoint.
 
+Each process removes its own passwords and keys from its logs by value (RULINGS §15). A value shorter than 6 characters cannot be removed that way, so in the production profile a password that short stops the start.
+
+`events.verifyPublicKeys` is not a secret: the worker reads it as a plain value. To create and rotate the signing pair, follow [the background processes runbook](../../../docs/runbooks/background-processes.md).
+
+The image's Docker `HEALTHCHECK` probes the API. Kubernetes ignores it and the chart probes the relay and the worker on their own health ports; a plain Docker host would have to override it for those two.
+
+## Production installs cannot start yet
+
+The API refuses `SESSION_KEY_PROVIDER=local` in the production profile (ADR-0011 provider requirement 4), and the only key provider that exists is `local`. Until the managed key adapter (KMS or Vault Transit port) ships in the next slice of the auth-session module, a production install **cannot start**. This is the intended fail-closed behaviour, not a defect: the chart does not set a provider, so a production release stops at startup with an error that names ADR-0011.
+
 ## Install
 
 ```sh
 helm install pm ./infra/helm/pm-platform -n pm --create-namespace -f my-values.yaml
 ```
 
-`my-values.yaml` must set `config.clientName` (the short name of the client, on every log line), the images, the five external services and the exposure (`ingress` or `route`). The chart validates it against `values.schema.json`: an unknown key, a missing endpoint, a non-`https` issuer or an ingress without a host stops the install with a message. `helm install` without values fails by design.
+`my-values.yaml` must set `config.clientName` (the short name of the client, on every log line), the images, the five external services, `session.publicOrigin` and the exposure (`ingress` or `route`). The chart validates it against `values.schema.json`: an unknown key, a missing endpoint, a non-`https` issuer or an ingress without a host stops the install with a message. `helm install` without values fails by design.
 
 What happens, in order:
 
@@ -101,6 +121,7 @@ What happens, in order:
   ```
 
   For another controller use the label of its namespace (`kubectl get ns --show-labels`), and add `podSelector` next to `namespaceSelector` to narrow it to the controller's pods.
+
 - **Egress to the external services.** The ports follow your values: `database.port`, `valkey.port`, the port of `objectStorage.endpoint` and `oidc.issuerUrl` (443 or 80 unless the URL names one) and `smtp.port`. List the client's subnets in `networkPolicy.egress.externalCidrs`. The chart refuses to render with it empty; `networkPolicy.egress.allowAnyExternalEgress: true` is the explicit opt-in to any address (listed ports only).
 
 ## OpenShift notes

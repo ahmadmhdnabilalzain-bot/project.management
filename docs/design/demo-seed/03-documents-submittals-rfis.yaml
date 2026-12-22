@@ -311,12 +311,54 @@ submittals:
     revision: 0
     comment_actions: []
     resubmission_blocked: false
+  - id: 'sub-013'
+    number: 'SUB-FC-MAS-006'
+    kind: 'MAS'
+    title: 'Apartment door frames, steel'
+    status: 'closed_approved'
+    review_code: 'A'
+    contractor_company: 'gc-ironbark'
+    subcontractor_company: null
+    reviewer_company: 'lead-alder-finch'
+    submitted_day: -18
+    required_on_site_day: -3
+    revision: 0
+    comment_actions: []
+    resubmission_blocked: false
+  - id: 'sub-014'
+    number: 'SUB-FC-MAS-007'
+    kind: 'MAS'
+    title: 'Chilled water pipe DN100'
+    status: 'closed_approved'
+    review_code: 'A'
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: null
+    reviewer_company: 'sup-keystone'
+    submitted_day: -17
+    required_on_site_day: -10
+    revision: 0
+    comment_actions: []
+    resubmission_blocked: false
+  - id: 'sub-015'
+    number: 'SUB-FC-MAS-010'
+    kind: 'MAS'
+    title: 'Acoustic ceiling tiles'
+    status: 'in_review'
+    review_code: null
+    contractor_company: 'gc-ironbark'
+    subcontractor_company: 'dom-meadowlark-ceilings'
+    reviewer_company: 'lead-alder-finch'
+    submitted_day: -7
+    required_on_site_day: -1
+    revision: 0
+    comment_actions: []
+    resubmission_blocked: false
 rfis:
   - id: 'rfi-001'
     number: 'RFI-FC-031'
     subject: 'Ceiling height conflict with HVAC duct, corridor L7'
     status: 'open'
-    raised_by: 'u-karim'
+    raised_by: 'u-dina'
     addressed_company: 'lead-alder-finch'
     raised_day: -18
     response_due_day: -4
@@ -328,7 +370,7 @@ rfis:
     number: 'RFI-FC-036'
     subject: 'CCTV camera positions in lift lobbies'
     status: 'open'
-    raised_by: 'u-lucia'
+    raised_by: 'u-priya'
     addressed_company: 'lead-alder-finch'
     raised_day: -5
     response_due_day: 2
@@ -340,7 +382,7 @@ rfis:
     number: 'RFI-FC-029'
     subject: 'Fire damper access panel locations'
     status: 'answered'
-    raised_by: 'u-tomas'
+    raised_by: 'u-priya'
     addressed_company: 'lead-alder-finch'
     raised_day: -15
     response_due_day: -8

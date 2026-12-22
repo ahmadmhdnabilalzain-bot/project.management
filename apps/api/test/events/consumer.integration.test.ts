@@ -50,6 +50,7 @@ const logger = {
 const consumerWith = (handler: ConsumerHandler, name = 'alpha.applier'): ConsumerDefinition =>
   defineConsumer({
     name,
+    module: 'workflow',
     subscribes: ['workflow.closed.v1'],
     ordering: 'none',
     runAs: { systemCapability: 'test.apply' },

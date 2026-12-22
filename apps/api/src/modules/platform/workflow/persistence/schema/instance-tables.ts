@@ -159,12 +159,20 @@ const instanceChecks = (prefix: string, table: InstanceColumns) => [
 ];
 
 export const workflowInstance = pgTable('workflow_instance', instanceColumns(), (table) => [
+  unique('workflow_instance_project_uq').on(table.tenantId, table.projectId, table.id),
   unique('workflow_instance_scope_uq').on(table.tenantId, table.id),
   ...instanceChecks('workflow_instance', table),
   tenantProjectScope(table),
 ]).enableRLS();
 
 export const grtWorkflowInstance = pgTable('grt_workflow_instance', instanceColumns(), (table) => [
+  unique('grt_workflow_instance_project_uq').on(
+    table.tenantId,
+    table.projectId,
+    table.id,
+    table.recordType,
+    table.recordId,
+  ),
   unique('grt_workflow_instance_scope_uq').on(
     table.tenantId,
     table.id,
@@ -188,6 +196,12 @@ export const conWorkflowInstance = pgTable(
       .default(sql`'{}'::jsonb`),
   },
   (table) => [
+    unique('con_workflow_instance_project_uq').on(
+      table.tenantId,
+      table.projectId,
+      table.id,
+      table.contractId,
+    ),
     unique('con_workflow_instance_scope_uq').on(table.tenantId, table.id, table.contractId),
     ...instanceChecks('con_workflow_instance', table),
     tenantProjectScope(table),

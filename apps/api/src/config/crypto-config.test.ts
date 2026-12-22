@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
+import { authTestEnvironment } from './auth-test-environment.js';
 import { ConfigValidationError, loadConfig } from './load-config.js';
 import { TEST_INSTALLATION } from '../../test/support/installation-identity.js';
 
@@ -20,6 +21,8 @@ const productionBase = {
   S3_BUCKET: 'pm-files',
   S3_ACCESS_KEY_ID: 'test-key-id',
   S3_SECRET_ACCESS_KEY: 'test-secret-value',
+  // The browser-session settings are mandatory outside `local` too (ADR-0011).
+  ...authTestEnvironment,
   S3_UPLOAD_ACCESS_KEY_ID: 'upload-key-id',
   S3_UPLOAD_SECRET_ACCESS_KEY: 'upload-secret-value',
 } as const;
@@ -50,11 +53,12 @@ describe('key provider configuration', () => {
     (profile) => {
       const config = loadConfig({
         ...base,
+        ...authTestEnvironment,
         DEPLOYMENT_PROFILE: profile,
         S3_REGION: 'auto',
         S3_BUCKET: 'b',
         S3_ACCESS_KEY_ID: 'i',
-        S3_SECRET_ACCESS_KEY: 's',
+        S3_SECRET_ACCESS_KEY: 's-fixture',
         S3_UPLOAD_ACCESS_KEY_ID: 'upload-key-id',
         S3_UPLOAD_SECRET_ACCESS_KEY: 'upload-secret-value',
         CRYPTO_KEY_PROVIDER: 'development',
@@ -78,15 +82,23 @@ describe('key provider configuration', () => {
     expect(issues[0]?.problem).toContain('production profile');
   });
 
+  it('refuses to start in the production profile with no provider', () => {
+    const issues = issuesOf({ ...productionBase, CRYPTO_KEY_PROVIDER: undefined });
+
+    expect(issues.map((issue) => issue.variable)).toEqual(['CRYPTO_KEY_PROVIDER']);
+    expect(issues[0]?.problem).toContain('production profile');
+  });
+
   it('treats an unset DEPLOYMENT_PROFILE outside tests as production, so the development provider is refused there too', () => {
     const issues = issuesOf({
       DATABASE_URL: base.DATABASE_URL,
       NODE_ENV: 'development',
       ...TEST_INSTALLATION,
+      ...authTestEnvironment,
       S3_REGION: 'auto',
       S3_BUCKET: 'b',
       S3_ACCESS_KEY_ID: 'i',
-      S3_SECRET_ACCESS_KEY: 's',
+      S3_SECRET_ACCESS_KEY: 's-fixture',
       S3_UPLOAD_ACCESS_KEY_ID: 'upload-key-id',
       S3_UPLOAD_SECRET_ACCESS_KEY: 'upload-secret-value',
       TELEMETRY_MODE: 'off',

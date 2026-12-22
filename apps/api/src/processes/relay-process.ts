@@ -5,6 +5,7 @@ import { assertRestrictedRuntimeRole } from '../platform/database/runtime-role.j
 import { systemClock } from '../platform/events/clock.js';
 import {
   type ConsumerDefinition,
+  assertNoWorkForDisabledModules,
   createConsumerRegistry,
 } from '../platform/events/consumers/define-consumer.js';
 import { createOtelEventMetrics } from '../platform/events/observability/otel-metrics.js';
@@ -18,6 +19,7 @@ import { type HealthProbes, startHealthServer } from './health-server.js';
 import {
   connectValkey,
   createProcessLogger,
+  releaseAfterLoop,
   releaseAll,
   type RunningProcess,
 } from './process-runtime.js';
@@ -44,6 +46,7 @@ export async function startRelayProcess(
   /** False with `--with-relay`: the worker's routes carry these probes instead. */
   { serveHealth = true }: { readonly serveHealth?: boolean } = {},
 ): Promise<RunningRelay> {
+  assertNoWorkForDisabledModules(consumers, config.moduleSwitches);
   const logger = createProcessLogger(config, 'relay');
   const signingKeys = new StaticSigningKeys(config.signing);
   const pool = createPool(config.database, (error) => {
@@ -113,17 +116,30 @@ export async function startRelayProcess(
         ...probes,
       })
     : undefined;
-  logger.info({ deploymentProfile: config.deploymentProfile }, 'relay started');
+  logger.info(
+    {
+      deploymentProfile: config.deploymentProfile,
+      modulesDisabled: config.moduleSwitches.disabled,
+    },
+    'relay started',
+  );
 
   return {
     healthPort: health?.port ?? 0,
-    // Beside a worker the database check is the worker's own login, under its own name.
-    probes: { isAlive: probes.isAlive, checks: relayHealth.probes.checks },
+    // Beside a worker, `database` and `valkey` are the worker's. The relay has its own login.
+    probes: {
+      isAlive: probes.isAlive,
+      checks: {
+        relayDatabase: () => assertRestrictedRuntimeRole(pool, 'relay'),
+        ...relayHealth.probes.checks,
+      },
+    },
     stop: () => {
       health?.drain();
       abort.abort();
-      return releaseAll(
-        [['loop', () => loop], ...releaseResources, ['health', () => health?.close()]],
+      return releaseAfterLoop(
+        loop,
+        [...releaseResources, ['health', () => health?.close()]],
         logger,
       );
     },

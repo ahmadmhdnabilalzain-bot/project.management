@@ -1,9 +1,16 @@
 import 'reflect-metadata';
 import { Logger } from 'nestjs-pino';
 import { createApp } from './bootstrap/create-app.js';
+import { readInstallationFromProcess } from './config/client-folder-config.js';
 import { loadConfigFromProcess } from './config/index.js';
 import { reportStartupFailure } from './platform/logging/startup-failure.js';
 import { assertTelemetryRegistered, shutdownTelemetry } from './platform/telemetry/index.js';
+import { createProcessLogger, failOnUnhandledErrors } from './processes/process-runtime.js';
+
+// An error outside the startup chain, or after it, still leaves one stamped and redacted line.
+failOnUnhandledErrors(
+  createProcessLogger({ logLevel: 'info', ...readInstallationFromProcess() }, 'api'),
+);
 
 async function main(): Promise<void> {
   // Fail fast: an invalid environment stops the process before anything binds a port.

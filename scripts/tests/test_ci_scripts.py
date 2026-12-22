@@ -169,6 +169,68 @@ class FakeStack:
         pass
 
 
+class SmokeRelayPublishTests(unittest.TestCase):
+    """The smoke run must fail when the shipped relay gets no event out of the outbox."""
+
+    def run_check(self, state: str) -> str:
+        statements: list[str] = []
+
+        def fake_psql(postgres, user, password, database, sql, env=None):
+            statements.append(sql)
+            return state if "SELECT CASE" in sql else ""
+
+        clock = iter(range(0, 10_000, 30))
+        with (
+            mock.patch.object(smoke_images, "psql", fake_psql),
+            mock.patch.object(smoke_images.time, "monotonic", lambda: next(clock)),
+            mock.patch.object(smoke_images.time, "sleep", lambda seconds: None),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            smoke_images.check_relay_publishes("postgres", "pw", lambda: None)
+        return "\n".join(statements)
+
+    def test_a_published_event_passes(self):
+        self.assertIn("INSERT INTO outbox_event", self.run_check("RELAY_PUBLISHED"))
+
+    def test_an_event_that_stays_or_is_quarantined_fails_the_run(self):
+        for state in ("RELAY_PENDING", "RELAY_QUARANTINED"):
+            with self.subTest(state), self.assertRaises(smoke_images.SmokeError):
+                self.run_check(state)
+
+
+class SmokeWorkerConsumeTests(unittest.TestCase):
+    """The smoke run must fail when a relayed event is not consumed by the worker."""
+
+    def run_check(self, rows: str) -> str:
+        statements: list[str] = []
+
+        def fake_psql(postgres, user, password, database, sql, env=None):
+            statements.append(sql)
+            return rows if "FROM inbox_event" in sql else ""
+
+        clock = iter(range(0, 10_000, 30))
+        with (
+            mock.patch.object(smoke_images, "psql", fake_psql),
+            mock.patch.object(smoke_images.time, "monotonic", lambda: next(clock)),
+            mock.patch.object(smoke_images.time, "sleep", lambda seconds: None),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            smoke_images.check_event_is_consumed("postgres", "pw", lambda: None)
+        return "\n".join(statements)
+
+    def test_a_consumed_event_passes(self):
+        self.assertIn("INSERT INTO outbox_event", self.run_check("WORKER_CONSUMED"))
+
+    def test_an_event_without_an_inbox_row_fails_the_run(self):
+        with self.assertRaises(smoke_images.SmokeError):
+            self.run_check("(0 rows)")
+
+    def test_the_mounted_consumer_is_the_one_the_query_looks_for(self):
+        source = smoke_images.SMOKE_CONSUMER.read_text(encoding="utf-8")
+        self.assertIn("name: 'smoke.consumer'", source)
+        self.assertIn("consumer = 'smoke.consumer'", smoke_images.CONSUMED_SQL)
+
+
 class SmokeVerdictTests(unittest.TestCase):
     def run_main(self, ok: bool) -> int:
         def fake_smoke(stack, images):
@@ -188,11 +250,12 @@ class SmokeVerdictTests(unittest.TestCase):
         self.assertEqual(self.run_main(ok=False), 1)
         self.assertEqual(self.run_main(ok=True), 0)
 
-    def check_app(self, missing_status: int) -> list[str]:
+    def check_app(self, missing_status: int, session_status: int = 200) -> list[str]:
         shell = '<div id="root"></div><script src="/assets/a.js"></script>'
         answers = {
             "/api/health": (200, {}, '{"status":"ok"}'),
             "/api/ready": (200, {}, '{"status":"ready","checks":{"database":"up"}}'),
+            "/api/auth/session": (session_status, {}, '{"authenticated":false}'),
             "/": (200, {"content-type": "text/html"}, shell),
             "/projects/deep-link": (200, {"content-type": "text/html"}, shell),
             "/assets/a.js": (200, {}, "js"),
@@ -206,6 +269,28 @@ class SmokeVerdictTests(unittest.TestCase):
     def test_the_app_checks_record_what_is_wrong(self):
         self.assertEqual(self.check_app(missing_status=404), [])
         self.assertEqual(len(self.check_app(missing_status=200)), 1)
+        # An image that serves no browser-session module is a failed run.
+        self.assertEqual(len(self.check_app(missing_status=404, session_status=404)), 1)
+
+    def check_login(self, status: int, location: str) -> list[str]:
+        failures: list[str] = []
+        with mock.patch.object(smoke_images, "redirect_of", lambda url: (status, location)), contextlib.redirect_stdout(io.StringIO()):
+            smoke_images.check_login_redirect("", failures)
+        return failures
+
+    def test_login_must_redirect_to_the_issuer_with_state_nonce_and_pkce(self):
+        endpoint = f"{smoke_images.ISSUER}/protocol/openid-connect/auth"
+        query = "state=s&nonce=n&code_challenge=c&code_challenge_method=S256"
+        self.assertEqual(self.check_login(302, f"{endpoint}?{query}"), [])
+        for status, location in (
+            (200, ""),
+            (302, f"https://other.invalid/auth?{query}"),
+            (302, f"{endpoint}?nonce=n&code_challenge=c&code_challenge_method=S256"),
+            (302, f"{endpoint}?state=s&code_challenge=c&code_challenge_method=S256"),
+            (302, f"{endpoint}?state=s&nonce=n&code_challenge=c&code_challenge_method=plain"),
+        ):
+            with self.subTest(location=location):
+                self.assertEqual(len(self.check_login(status, location)), 1)
 
     def test_an_image_must_declare_a_non_root_user(self):
         for user in ("", "root", "0", "0:0", "root:root", "0:10001", "00"):
@@ -238,17 +323,18 @@ class SmokeVerdictTests(unittest.TestCase):
 
     def test_the_smoke_run_checks_both_database_logins(self):
         images = argparse.Namespace(api_image="a", web_image="w", edge_image="e", keycloak_image="k")
-        stubbed = ("check_image_users", "compose_images", "psql", "run_role_script", "wait_until", "check_app", "check_auth", "check_identity")
+        stubbed = ("check_image_users", "compose_images", "psql", "run_role_script", "wait_until", "check_app", "check_login_redirect", "check_auth", "check_identity")
         with (
             mock.patch.multiple(smoke_images, **{name: mock.DEFAULT for name in stubbed}) as stubs,
-            mock.patch.object(smoke_images, "check_relay_login") as relay,
+            mock.patch.object(smoke_images, "check_event_processes") as processes,
             mock.patch.object(smoke_images, "check_login_is_refused") as refused,
             mock.patch.object(smoke_images, "docker", return_value="0\n"),
             contextlib.redirect_stdout(io.StringIO()),
         ):
             stubs["compose_images"].return_value = {"postgres": "p", "valkey": "v"}
             self.assertEqual(smoke_images.smoke(mock.Mock(), images), [])
-        relay.assert_called_once()
+        processes.assert_called_once()
+        stubs["check_login_redirect"].assert_called_once()
         tried = [(call.args[3]["DATABASE_URL"].split(":")[1], call.args[4]) for call in refused.call_args_list]
         self.assertEqual(
             tried,
@@ -264,7 +350,7 @@ class SmokeVerdictTests(unittest.TestCase):
             mock.patch.object(smoke_images, "docker", return_value=json.dumps(image_env)),
             contextlib.redirect_stdout(io.StringIO()),
         ):
-            smoke_images.check_identity("pm-api:ci", logs, "smoke", failures)
+            smoke_images.check_identity("pm-api:ci", logs, "api", failures)
         return failures
 
     def test_the_smoke_run_requires_version_and_commit_on_every_api_log_line(self):
@@ -279,6 +365,22 @@ class SmokeVerdictTests(unittest.TestCase):
                 self.assertEqual(len(self.identity_failures(env, good + json.dumps(partial))), 1)
         with self.subTest("no log line at all"):
             self.assertEqual(len(self.identity_failures(env, "not json\n")), 1)
+
+    def test_the_smoke_run_checks_the_relay_and_the_worker_by_their_own_names(self):
+        env = ["APP_VERSION=1.2.3", "APP_COMMIT=abcdef1"]
+        line = {"service": "api", "client": "smoke", "version": "1.2.3", "commit": "abcdef1"}
+        for service in ("relay", "worker"):
+            with self.subTest(service=service):
+                failures: list[str] = []
+                with (
+                    mock.patch.object(smoke_images, "docker", return_value=json.dumps(env)),
+                    contextlib.redirect_stdout(io.StringIO()),
+                ):
+                    own = json.dumps({**line, "service": service})
+                    smoke_images.check_identity("pm-api:ci", own, service, failures)
+                    self.assertEqual(failures, [])
+                    smoke_images.check_identity("pm-api:ci", json.dumps(line), service, failures)
+                    self.assertEqual(len(failures), 1)
 
     def test_the_smoke_run_fails_an_image_built_without_a_commit(self):
         env = ["APP_VERSION=1.2.3", "APP_COMMIT="]
@@ -355,6 +457,8 @@ class DevStackScanTests(unittest.TestCase):
         self.assertRegex(triggers["schedule"][0]["cron"], r"^\d+ \d+ \* \* \*$")
         inputs = [
             "infra/docker/docker-compose.yml",
+            # The dev compose file extends it, so the renderer image is pinned there.
+            "infra/renderer/compose.yaml",
             ".github/workflows/images-dev-stack.yml",
             ".github/actions/fetch-tool/**",
             "scripts/ci/fetch_tool.py",
@@ -445,16 +549,17 @@ class RepositoryRuleTests(unittest.TestCase):
         for name, body in targets.items():
             dockerfile = re.search(r'dockerfile\s*=\s*"([^"]+)"', body).group(1)
             stage = None
-            for line in (ROOT / dockerfile).read_text(encoding="utf-8").splitlines():
+            source = (ROOT / dockerfile).read_text(encoding="utf-8").replace("\\\n", " ")
+            for line in source.splitlines():
                 if line.startswith("FROM "):
                     words = line.split()
                     stage = words[-1] if words[-2].upper() == "AS" else None
-                elif re.match(r"RUN .*\b(apk upgrade|apt-get (dist-)?upgrade)\b", line):
+                elif re.match(r"RUN .*\b(apk upgrade|apt-get (dist-)?upgrade|dnf\b.* upgrade)\b", line):
                     upgraded.append(name)
                     with self.subTest(target=name):
                         self.assertIsNotNone(stage, f"{dockerfile}: name the stage that upgrades packages")
                         self.assertIn(f'no-cache-filter = ["{stage}"]', body)
-        self.assertEqual(sorted(upgraded), ["auth-edge", "web"])
+        self.assertEqual(sorted(upgraded), ["auth-edge", "keycloak", "web"])
 
     def test_every_dockerfile_is_built_and_scanned(self):
         bake = (ROOT / "scripts" / "ci" / "docker-bake.hcl").read_text(encoding="utf-8")

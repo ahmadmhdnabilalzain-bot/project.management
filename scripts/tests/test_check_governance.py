@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import io
+import os
 import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
 from datetime import date
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -103,6 +105,43 @@ class ValidTreeTests(TreeTestCase):
         v = self.check({"SECURITY.md": None, "CLAUDE.md": "# no import\n"})
         self.assertViolation(v, "SECURITY.md", "missing")
         self.assertViolation(v, "CLAUDE.md", "@docs/HANDOVER.md")
+
+
+class ClientFolderTests(unittest.TestCase):
+    MASTER = cg.MASTER_REPOSITORY
+
+    def violations(self, names: list[str], repository: str | None) -> list[str]:
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "client"
+            folder.mkdir()
+            for name in names:
+                (folder / name).write_text("x", encoding="utf-8")
+            return [v.path for v in cg.check_client_folder(Path(tmp), repository)]
+
+    def test_the_master_holds_only_the_guide(self) -> None:
+        self.assertEqual(self.violations(["README.md", ".DS_Store"], self.MASTER), [])
+
+    def test_a_manifest_does_not_let_client_files_into_the_master(self) -> None:
+        self.assertEqual(
+            self.violations(["README.md", "manifest.yaml", "settings.json"], self.MASTER),
+            ["client/manifest.yaml", "client/settings.json"],
+        )
+
+    def test_the_repository_name_is_compared_without_case(self) -> None:
+        self.assertEqual(
+            self.violations(["settings.json"], self.MASTER.upper()), ["client/settings.json"]
+        )
+
+    def test_a_client_copy_owns_its_folder(self) -> None:
+        self.assertEqual(self.violations(["settings.json"], "someone/acme"), [])
+        self.assertEqual(self.violations(["settings.json"], None), [])
+
+    def test_the_command_reads_the_repository_from_the_environment(self) -> None:
+        with mock.patch.dict(os.environ, {"GITHUB_REPOSITORY": self.MASTER}):
+            with mock.patch.object(cg, "run_all_checks", return_value=[]) as checks:
+                with redirect_stdout(io.StringIO()):
+                    cg.main([])
+        self.assertEqual(checks.call_args.kwargs["repository"], self.MASTER)
 
 
 class RequiredFilesTests(TreeTestCase):
@@ -313,6 +352,48 @@ class DecisionTests(TreeTestCase):
 
     def test_template_and_readme_ignored(self) -> None:
         self.assertEqual(self.check(), [])
+
+
+CONSUMERS = "apps/api/src/platform/events/registered-consumers.ts"
+RELEASE_DOC = "docs/design/release-and-client-copies.md"
+NO_CONSUMER = "export function registeredConsumers() {\n  return [];\n}\n"
+ONE_CONSUMER = (
+    "export function registeredConsumers(logger) {\n"
+    "  return [...notificationConsumers(logger)];\n}\n"
+)
+GATE = "| Gate | Why |\n| --- | --- |\n| The command that republishes events is shipped | x |\n"
+
+
+class ReplayGateTest(unittest.TestCase):
+    """A consumer may not exist with neither the replay command nor the gate that asks for it."""
+
+    def violations(self, files: dict[str, str]) -> list[str]:
+        with tempfile.TemporaryDirectory() as tmp:
+            build_tree(Path(tmp), files)
+            return [str(v) for v in cg.check_replay_gate(Path(tmp))]
+
+    def test_no_consumer_needs_nothing(self) -> None:
+        self.assertEqual(self.violations({CONSUMERS: NO_CONSUMER}), [])
+
+    def test_consumer_with_neither_fails(self) -> None:
+        found = self.violations({CONSUMERS: ONE_CONSUMER, RELEASE_DOC: "# Release\n"})
+        self.assertEqual(len(found), 1)
+        self.assertIn("republish", found[0])
+
+    def test_gate_row_is_enough(self) -> None:
+        self.assertEqual(self.violations({CONSUMERS: ONE_CONSUMER, RELEASE_DOC: GATE}), [])
+
+    def test_shipped_command_is_enough(self) -> None:
+        command = {"apps/api/src/processes/republish.ts": "export {};\n"}
+        self.assertEqual(self.violations({CONSUMERS: ONE_CONSUMER, **command}), [])
+
+    def test_unreadable_registry_fails_closed(self) -> None:
+        self.assertEqual(len(self.violations({CONSUMERS: "export const x = 1;\n"})), 1)
+
+    def test_prose_mention_is_not_a_gate_row(self) -> None:
+        prose = "The command that republishes events will come.\n"
+        files = {CONSUMERS: ONE_CONSUMER, RELEASE_DOC: prose}
+        self.assertEqual(len(self.violations(files)), 1)
 
 
 if __name__ == "__main__":

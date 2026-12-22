@@ -125,6 +125,22 @@ describe('notification row security', () => {
     expect(await countAs(owner)).toBe(1);
   });
 
+  it.each([
+    ['RETURNING', 'returning id'],
+    ['a conflict target', 'on conflict (tenant_id, recipient_user_id, event_id) do nothing'],
+  ])('refuses the planner an insert with %s', async (_case, clause) => {
+    await expect(
+      database.withScope({ tenantId: IDS.tenant }, (tx) =>
+        tx.execute(sql`
+          insert into notification (tenant_id, owner_org_id, recipient_user_id, event_id, type_key,
+            class, urgency, record_type, record_id, params, reasons, group_key)
+          values (${IDS.tenant}, ${IDS.org}, ${IDS.owner}, ${randomUUID()}, 'workflow.step_assigned',
+            'assignment', 'normal', 'submittal', ${randomUUID()}, '{}', '{assignee}', 'g')
+          ${sql.raw(clause)}`),
+      ),
+    ).rejects.toMatchObject({ cause: { code: '42501' } });
+  });
+
   it.each(strangers)('shows %s nothing and lets them mark nothing', async (_who, scope) => {
     expect(await countAs(scope)).toBe(0);
     expect(await markReadAs(scope)).toBe(0);
@@ -183,11 +199,90 @@ describe('notification preferences and settings', () => {
     });
   });
 
-  it('lets the planner, with only the tenant bound, read a mute', async () => {
-    const found = await database.withScope({ tenantId: IDS.tenant }, (tx) =>
-      tx.select().from(notificationPreferences),
+  it.each([
+    ['a colleague', colleague],
+    ['code that binds no person', { tenantId: IDS.tenant }],
+  ])('shows %s neither the mutes nor the settings', async (_who, scope) => {
+    const found = await database.withScope(scope, async (tx) => [
+      ...(await tx.select().from(notificationPreferences)),
+      ...(await tx.select().from(notificationUserSettings)),
+    ]);
+    expect(found).toEqual([]);
+  });
+
+  it('lets the owner upsert their own preference', async () => {
+    const written = await database.withScope(owner, (tx) =>
+      tx
+        .insert(notificationPreferences)
+        .values({ ...mute, enabled: false })
+        .onConflictDoUpdate({
+          target: [
+            notificationPreferences.tenantId,
+            notificationPreferences.userId,
+            notificationPreferences.class,
+            notificationPreferences.channel,
+          ],
+          set: { enabled: false },
+        })
+        .returning(),
     );
-    expect(found).toHaveLength(1);
+    expect(written).toHaveLength(1);
+  });
+
+  const mutedAmong = (scope: RequestScope, ids: readonly string[]) =>
+    database.withScope(scope, async (tx) => {
+      const { rows } = await tx.execute<{ user_id: string }>(
+        sql`select user_id from notification_muted_recipients(${sql.param(ids)}::uuid[], 'activity', 'in_app') as muted(user_id)`,
+      );
+      return rows.map((row) => row.user_id);
+    });
+
+  it('tells the planner which of the named people muted a class, and no one else', async () => {
+    const planner = { tenantId: IDS.tenant };
+    expect(await mutedAmong(planner, [IDS.owner, IDS.colleague])).toEqual([IDS.owner]);
+    expect(await mutedAmong(planner, [IDS.colleague])).toEqual([]);
+  });
+
+  it('answers nothing where a person is bound, as in every API request', async () => {
+    expect(await mutedAmong(colleague, [IDS.owner])).toEqual([]);
+    expect(await mutedAmong(owner, [IDS.owner])).toEqual([]);
+  });
+
+  it('answers nothing to another tenant, whatever ids it names', async () => {
+    expect(await mutedAmong({ tenantId: IDS.otherTenant }, [IDS.owner])).toEqual([]);
+  });
+
+  it('would leak another tenant without the predicate in its body and its own policy', async () => {
+    const client = await postgres.adminPool.connect();
+    try {
+      await client.query('begin');
+      const { rows } = await client.query<{ body: string }>(
+        `select pg_get_functiondef('notification_muted_recipients(uuid[],text,text)'::regprocedure) as body`,
+      );
+      const original = rows[0]?.body ?? '';
+      const mutated = original.replace(/p\.tenant_id = [^\n]+\n\s+AND /, '');
+      expect(mutated).not.toBe(original);
+      await client.query(mutated);
+      // The definer's own policy is the second lock, so it goes too.
+      await client.query('alter policy definer_read on notification_preference using (true)');
+      await client.query('set local role pm_app');
+      await client.query(`select set_config('app.tenant_id', $1, true)`, [IDS.otherTenant]);
+      const leaked = await client.query(
+        `select * from notification_muted_recipients($1::uuid[], 'activity', 'in_app')`,
+        [[IDS.owner]],
+      );
+      expect(leaked.rows).toHaveLength(1);
+    } finally {
+      await client.query('rollback');
+      client.release();
+    }
+  });
+
+  it('refuses more than 1000 ids', async () => {
+    const ids = Array.from({ length: 1001 }, () => IDS.owner);
+    await expect(mutedAmong({ tenantId: IDS.tenant }, ids)).rejects.toMatchObject({
+      cause: { code: '54000' },
+    });
   });
 
   it('does not let a colleague change them', async () => {
@@ -294,5 +389,45 @@ describe('the unread index', () => {
       await client.query('rollback');
       client.release();
     }
+  });
+});
+
+describe('the grants on the notification tables', () => {
+  it('are exactly these, column by column, for every role but the owner', async () => {
+    const { rows } = await postgres.adminPool.query<{ held: string }>(
+      `select format('%s %s %s %s', r.rolname, c.relname, p.privilege,
+                     string_agg(a.attname, ',' order by a.attname)) as held
+         from pg_class c
+         join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
+         cross join unnest(array['SELECT', 'INSERT', 'UPDATE', 'REFERENCES']) as p(privilege)
+         join pg_roles r on starts_with(r.rolname, 'pm_') and r.rolname <> 'pm_migrator'
+        where c.relname like 'notification%' and c.relkind = 'r'
+          and has_column_privilege(r.oid, c.oid, a.attnum, p.privilege)
+        group by r.rolname, c.relname, p.privilege
+        order by 1`,
+    );
+    const table = await postgres.adminPool.query<{ held: string }>(
+      `select format('%s %s %s', r.rolname, c.relname, p.privilege) as held
+         from pg_class c
+         cross join unnest(array['DELETE', 'TRUNCATE', 'TRIGGER']) as p(privilege)
+         join pg_roles r on starts_with(r.rolname, 'pm_') and r.rolname <> 'pm_migrator'
+        where c.relname like 'notification%' and c.relkind = 'r'
+          and has_table_privilege(r.oid, c.oid, p.privilege)`,
+    );
+    expect(table.rows).toEqual([]);
+    expect(rows.map((row) => row.held)).toMatchInlineSnapshot(`
+      [
+        "pm_app notification INSERT class,created_at,event_id,group_key,id,owner_org_id,params,project_id,read_at,reasons,recipient_user_id,record_id,record_type,seq,tenant_id,type_key,urgency",
+        "pm_app notification SELECT class,created_at,event_id,group_key,id,owner_org_id,params,project_id,read_at,reasons,recipient_user_id,record_id,record_type,seq,tenant_id,type_key,urgency",
+        "pm_app notification UPDATE read_at",
+        "pm_app notification_preference INSERT channel,class,enabled,row_version,tenant_id,user_id",
+        "pm_app notification_preference SELECT channel,class,enabled,row_version,tenant_id,user_id",
+        "pm_app notification_preference UPDATE enabled",
+        "pm_app notification_user_settings INSERT digest_enabled,digest_local_time,digits,quiet_end,quiet_start,row_version,tenant_id,timezone,user_id",
+        "pm_app notification_user_settings SELECT digest_enabled,digest_local_time,digits,quiet_end,quiet_start,row_version,tenant_id,timezone,user_id",
+        "pm_app notification_user_settings UPDATE digest_enabled,digest_local_time,digits,quiet_end,quiet_start,timezone",
+        "pm_notification_definer notification_preference SELECT channel,class,enabled,tenant_id,user_id",
+      ]
+    `);
   });
 });

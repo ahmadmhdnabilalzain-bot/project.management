@@ -6,9 +6,15 @@ Status: proposed design, no tooling yet. Sources: L-059, L-060, RULINGS §13, AD
 
 - **Version.** `vMAJOR.MINOR.PATCH`. MAJOR needs a manual step, MINOR adds features or migrations, PATCH is a fix. One regular release a month; fixes any time.
 - **Cut.** One manual workflow on a green commit builds the four images, then creates the tag and release notes. MAJOR and MINOR come from `main` and open `release/X.Y`. A PATCH is cut from that branch, so it ships no unreleased feature, and the fix is then carried to `main`.
-- **Manifest** (`release.json`): version, commit, image digests, SBOM, first and last migration, `minUpgradeFrom`, `codeRollbackSafe`, new settings.
+- **Manifest** (`release.json`): version, commit, SBOM, first and last migration, `minUpgradeFrom`, `codeRollbackSafe`, new settings. It lists no image digests: each copy builds its own images and records their digests when it deploys them.
 - **Notes** list changes, migrations, settings and hand steps. Tags never move.
 - **Security fixes** are described neutrally in the public master. Details are published only after every copy is patched.
+
+**Release gates.** A release is not cut while one of these is open. Remove a gate only in the PR that closes it.
+
+| Gate | Why |
+| --- | --- |
+| The command that republishes events (ADR-0013 D5) is shipped | The notification planner is the first consumer: without the command, a lost queue loses notifications for good (RULINGS §15) |
 
 ## 2. A client copy
 
@@ -61,7 +67,7 @@ Destructive migrations are first rehearsed on a restored copy of the client's da
 
 - **Secrets** are generated per client at install and kept in that client's server or secret store. The copy's deploy environment holds only credentials for that one client. Nothing is reused. Key escrow follows ADR-0019 D5.
 - **Backups** follow ADR-0019 D2 to D4, both databases, to storage in that client's own account. A restore test runs before go-live and then every quarter; `fleet status` shows its date.
-- **Restore approval.** ADR-0019 D7 asks two people to approve, and a solo founder is one. Proposed replacement: the **client's named contact** is the second approver, in writing, of the target time. If they cannot be reached during an outage, the founder proceeds, the restore record says so, and the client is told within 24 hours.
+- **Restore approval.** ADR-0019 D7 (amended 2026-12-22): the **client's named contact** is the second approver, in writing, of the target time. Only if they cannot be reached does the founder proceed alone; the restore record gives the reason, and the contact is told afterwards, within 24 hours.
 - **Support access:** none standing. Time-limited, approved by the client, logged, then removed (ADR-0012). Health output and every log line carry client, release version and commit.
 - **No client reaches another:** separate repository, server, database, object store, identity provider, keys, registry and credentials. Clients get **images, not source code**, by default (the history holds our ledger and notes); the owner can sell source separately.
 
@@ -79,12 +85,20 @@ Prices, read 2026-12-22: standard Linux 2-core is [$0.006 a minute](https://docs
 | 5 | 750, nothing | 3,750, $22.50, $4.50 |
 | 15 | 2,250, nothing | 5,250, $31.50, $13.50 |
 
-All fit in $50, unless:
+**Dependabot in copies, on top of the table.** At most three grouped PRs a week, about 13 a month; at 25 minutes each that is 325 billed minutes ($1.95) per copy. An upper bound, not measured. Dependabot's own runs are free; the CI on its PRs is not.
+
+| Clients | Master public: copy minutes with Dependabot, charged on Pro | Master private: all minutes with Dependabot, charged on Pro |
+| --- | --- | --- |
+| 1 | 475, nothing | 3,475, $2.85 |
+| 5 | 2,375, nothing | 5,375, $14.25 |
+| 15 | 7,125, $24.75 | 10,125, $42.75 |
+
+The charged amounts stay under $50, unless:
 
 - at **today's build pace** (34 commits to `main` since 2026-12-20) the master were private (over $100 a month), so **it stays public until the build is finished** (L-008);
 - schedules were left on in copies: the daily scan alone is $1.26 a month per repository, about $19 at 15 clients.
 
-**Switch off in copies, without changing a shared file.** Whole workflows are disabled in the repository's GitHub settings: CodeQL, the dev-stack scan, `images-weekly` (the master scans each release). Single jobs in `ci.yml` (`sbom`, `dependency-review`) are skipped by a repository variable; adding that condition is a next slice. The **eight required checks always run**. `dependabot.yml` is shared and can only be disabled by deleting it, so it stays: its PRs are closed unmerged (dependencies arrive with releases), and their cost is not in the table. Set a $50 spending limit with alerts.
+**Switch off in copies, without changing a shared file.** Whole workflows are disabled in the repository's GitHub settings: CodeQL, the dev-stack scan, `images-weekly` (the master scans each release). Single jobs in `ci.yml` (`sbom`, `dependency-review`) are skipped by a repository variable; adding that condition is a next slice. The **eight required checks always run**. `dependabot.yml` is shared and stays: we found no repository setting that turns its version updates off, and the [documented ways](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/secure-your-dependencies/configure-version-updates) edit the file. Its PRs are closed unmerged (dependencies arrive with releases). Set a $50 spending limit with alerts.
 
 ## 7. Making the master private
 
@@ -100,7 +114,6 @@ A step of its own, after the build, with a checklist:
 | Point | Recommendation |
 | --- | --- |
 | Plan for the owner's account | GitHub Pro. No Code Security; keep the free scanners we have (Trivy, gitleaks) |
-| Second approver for a restore (§5) | Adopt the replacement and amend ADR-0019 D7 |
 | Dependabot PRs in copies | Accept them for now; measure on the first copy |
 
 Next slices, before the first copy: settings read from `client/`; job switches by repository variable; `release` workflow; `new-client`, `upgrade`, `deploy` and `fleet status`; drift check; client migration lane; restore test script.

@@ -79,4 +79,19 @@ describe('logger options', () => {
     expect(serialised).not.toContain('hunter2');
     expect(serialised).toContain('[redacted]');
   });
+
+  it('drops the query of a redirect target: a sign-in redirect carries state and nonce', () => {
+    const { logger, lastLine } = createCapturingLogger();
+    const location = 'https://idp.example.test/auth?state=one-time-state&nonce=one-time-nonce#frag';
+
+    logger.info(
+      { res: { statusCode: 302, headersSent: true, getHeaders: () => ({ location }) } },
+      'x',
+    );
+
+    expect(lastLine()).toMatchObject({
+      res: { headers: { location: 'https://idp.example.test/auth' } },
+    });
+    expect(JSON.stringify(lastLine())).not.toContain('one-time');
+  });
 });

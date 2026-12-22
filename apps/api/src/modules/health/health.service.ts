@@ -20,7 +20,14 @@ export class HealthService {
   }
 
   async readiness(): Promise<ReadinessResponse> {
-    const database = await this.repository.checkDatabase();
-    return { status: database === 'up' ? 'ready' : 'not_ready', checks: { database } };
+    const [database, keyStore] = await Promise.all([
+      this.repository.checkDatabase(),
+      this.repository.checkKeyStore(),
+    ]);
+    const ready = database === 'up' && keyStore !== 'down';
+    return {
+      status: ready ? 'ready' : 'not_ready',
+      checks: { database, ...(keyStore === undefined ? {} : { keyStore }) },
+    };
   }
 }

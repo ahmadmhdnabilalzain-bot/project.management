@@ -251,8 +251,11 @@ The numbers are planning defaults to be tuned in the slice 12 load test, not leg
 - `record_type` and `record_id` are required. A row with no record could not be authorised at read time.
 - Commercial types are refused at registration until `notification_con` and the contract-party tables exist. A status notice that carries no amount is not commercial.
 - `notification_inbox` arrives with `notification_con`; until then the feed reads `notification`.
+- Change to D1: `describe` is registered once per **record type**, not per notification type, because one type such as `workflow.step_assigned` spans submittals, RFIs and others. A record type registered for workflow or notifications without a describer fails the start-up check.
 - Change to D1: there is no free `paramsSchema`. A type declares each param with a kind from a closed list (`record_ref`, `catalogue_key`, `date`, `small_count`), so free text, names and amounts cannot be declared.
-- `notification_preference` and `notification_user_settings` are written only by their own person (restrictive INSERT and UPDATE policies, and UPDATE on the choice columns only). Reading them stays tenant-wide, because the planner and the dispatcher bind no user.
+- `notification_preference` and `notification_user_settings` are written only by their own person (restrictive INSERT and UPDATE policies, and UPDATE on the choice columns only). Reading them was at first tenant-wide; the amendment of 2026-12-22 below replaces that.
+- A record type's describer ships no later than the first code that emits an event about that type. An event planned with no describer is dropped as `no_describer` and is not planned again.
+- The unread count asks `describe` like the list does, so an item the reader can no longer see is not counted. It reads at most 500 unread rows, newest first, and returns at most 99 with `capped`. Past 500 rows the number is a lower bound: it can be lower than the truth, never higher.
 
 **Permissions** (spec 01 §3.3 catalogue changes in Required changes): the existing `my_work:read`, `notification_pref:view` and `notification_pref:edit`; new `notification:view` (own feed, in the baseline set every member holds) and `notification_admin:view` and `notification_admin:manage` (delivery failures, suppressions, rebuild, tenant policy). Every route declares its policy; a test fails the build otherwise (ADR-0005).
 
@@ -425,3 +428,10 @@ All pages were read on 2026-12-07. Items marked UNVERIFIED in the text were not 
 - PostgreSQL `SELECT` with `SKIP LOCKED` and row-level locks (as cited in ADR-0014): <https://www.postgresql.org/docs/current/sql-select.html>
 - BullMQ at-least-once delivery, repeatable jobs and stalled jobs (as cited in ADR-0014): <https://docs.bullmq.io/>
 - Repository inputs: spec 01 §3.5, §5.1 to §5.3, R-21, R-26, R-32, AC-27, AC-28; `docs/product/UPGRADES.md` U-03, U-04, U-09; integration map events E-01 to E-03 and gap G-12; threat model TB8, T-02, T-16, T-30, T-32, D-04; ADR-0004, ADR-0005 (and the amendments in PR #42), ADR-0010, ADR-0011 (PR #29), ADR-0014 (PR #43).
+
+### Amendment: who reads preferences and settings (2026-12-22)
+
+- **Context:** reading `notification_preference` and `notification_user_settings` was tenant-wide, so that the planner could read mutes. Any session of the tenant could then read everyone's quiet hours, muted classes and time zone.
+- **Decision:** row security shows a person only their own rows. The planner calls `notification_muted_recipients(user_ids, class, channel)`, owned by the NOLOGIN role `pm_notification_definer` (RULINGS §3). It takes at most 1000 ids, reads the tenant from the transaction, returns only which of those people muted the class, and returns nothing when a person is bound. Quiet hours and digest settings get their own function with the delivery slice.
+- **Change to D1:** a catalogue key param is a `z.enum` of its closed set, not any string of a key's shape.
+- **Remaining limit:** server code that binds only the tenant can still ask who among named ids muted a class. Closing that needs a separate consumer role with its own connection pool in the worker runtime; that is the later way out.

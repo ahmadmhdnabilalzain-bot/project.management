@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { Organisation } from '@pm/contracts';
 import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import { memberships } from '../../../platform/database/schema/memberships.js';
 import { organisations } from '../../../platform/database/schema/index.js';
 import { requireRow } from './require-row.js';
 
@@ -72,6 +73,30 @@ export class OrganisationRepository {
       .from(organisations)
       .where(and(eq(organisations.id, id), isNull(organisations.deletedAt)));
     return row === undefined ? undefined : toOrganisation(row);
+  }
+
+  /** A live organisation, its row locked so its party types cannot change under the caller. */
+  async findByIdLocked(
+    tx: TenantTransaction,
+    id: string,
+    strength: 'share' | 'no key update',
+  ): Promise<Organisation | undefined> {
+    const [row] = await tx
+      .select()
+      .from(organisations)
+      .where(and(eq(organisations.id, id), isNull(organisations.deletedAt)))
+      .for(strength);
+    return row === undefined ? undefined : toOrganisation(row);
+  }
+
+  /** True while any user belongs to the organisation. */
+  async hasMemberships(tx: TenantTransaction, id: string): Promise<boolean> {
+    const rows = await tx
+      .select({ id: memberships.id })
+      .from(memberships)
+      .where(and(eq(memberships.organisationId, id), isNull(memberships.deletedAt)))
+      .limit(1);
+    return rows.length > 0;
   }
 
   async list(tx: TenantTransaction): Promise<Organisation[]> {

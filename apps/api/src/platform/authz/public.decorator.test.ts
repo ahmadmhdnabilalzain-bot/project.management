@@ -8,6 +8,8 @@ import { createStub } from '../../../test/support/create-stub.js';
 import { HealthController } from '../../modules/health/health.controller.js';
 import { OpenApiController } from '../../modules/openapi/openapi.controller.js';
 import { ProblemDetailsFilter } from '../http/problem-details.filter.js';
+import { switchesWithOff } from '../../../test/support/module-switches.js';
+import { MODULE_SWITCHES } from '../modules/module-switches.token.js';
 import { PolicyGuard } from './policy.guard.js';
 import { IS_PUBLIC_KEY, Public } from './public.decorator.js';
 
@@ -84,7 +86,10 @@ describe('a handler added next to a public one', () => {
   it('stays guarded while the public one stays open', async () => {
     const logs = { info: vi.fn(), debug: vi.fn(), error: vi.fn(), warn: vi.fn() };
     const moduleRef = await Test.createTestingModule({ imports: [MixedModule] })
-      .useMocker((token) => (token === getLoggerToken(PolicyGuard.name) ? logs : undefined))
+      .useMocker((token) => {
+        if (token === MODULE_SWITCHES) return switchesWithOff();
+        return token === getLoggerToken(PolicyGuard.name) ? logs : undefined;
+      })
       .compile();
     const started = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
     started.useGlobalFilters(new ProblemDetailsFilter(createStub<PinoLogger>(logs)));
@@ -121,7 +126,10 @@ describe('class-level public metadata set by hand', () => {
   it('does not open the handlers of the controller', async () => {
     const logs = { info: vi.fn(), debug: vi.fn(), error: vi.fn(), warn: vi.fn() };
     const moduleRef = await Test.createTestingModule({ imports: [ClassFlaggedModule] })
-      .useMocker((token) => (token === getLoggerToken(PolicyGuard.name) ? logs : undefined))
+      .useMocker((token) => {
+        if (token === MODULE_SWITCHES) return switchesWithOff();
+        return token === getLoggerToken(PolicyGuard.name) ? logs : undefined;
+      })
       .compile();
     const started = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
     started.useGlobalFilters(new ProblemDetailsFilter(createStub<PinoLogger>(logs)));

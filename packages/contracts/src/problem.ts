@@ -15,8 +15,22 @@ export const PROBLEM_CODES = {
   referenceInvalid: 'REFERENCE_INVALID',
   /** 422: the project has no code yet, so its records cannot be numbered (`NumberingService`). */
   projectCodeMissing: 'PROJECT_CODE_MISSING',
+  /** 422: a number pattern is outside the closed grammar (spec 02 section 4.2). */
+  numberingPatternInvalid: 'NUMBERING_PATTERN_INVALID',
+  /** 422: the pattern could print the same reference as another series of the project. */
+  numberingPatternCollision: 'NUMBERING_PATTERN_COLLISION',
+  /** 422: a number of this series has been issued, so its pattern can no longer change. */
+  numberingSchemeFrozen: 'NUMBERING_SCHEME_FROZEN',
+  numberingNumberTaken: 'NUMBERING_NUMBER_TAKEN',
+  /** 422: the pattern or its scope needs a code (originator, discipline, type, zone) not supplied. */
+  numberingValueMissing: 'NUMBERING_VALUE_MISSING',
   /** 422: the same person may not take both parts of a maker-checker pair (device enrol and approve). */
   segregationOfDuties: 'SEGREGATION_OF_DUTIES',
+  /**
+   * 422: a record-only party (spec 01 R-62, L-061: a subcontractor, supplier, authority or any party set
+   * record-only) has no users, so nobody can be seated for it and no record can be shared with it.
+   */
+  recordOnlyParticipant: 'RECORD_ONLY_PARTICIPANT',
   /** 422: a `clientId` was repeated with a different body (docs/api/conventions.md §4.5). */
   clientIdReused: 'CLIENT_ID_REUSED',
   /** 422: the record's state does not allow this transition (for example approving an active device). */
@@ -32,12 +46,20 @@ export const PROBLEM_CODES = {
    */
   forbidden: 'FORBIDDEN',
   notFound: 'NOT_FOUND',
+  /** 404 (503 for signed device ingest): this installation has the module switched off. */
+  moduleDisabled: 'MODULE_DISABLED',
   /** 422: `complete` was called before the client's upload reached storage. */
   uploadIncomplete: 'UPLOAD_INCOMPLETE',
   /** 422: the uploaded object's size or type differs from its declaration; the attachment is rejected. */
   uploadContentMismatch: 'UPLOAD_CONTENT_MISMATCH',
   /** 422: a concurrent request changed the attachment first; re-read it and retry. */
   attachmentStateChanged: 'ATTACHMENT_STATE_CHANGED',
+  /** 422: the grantee already holds another role on the record; revoke it before granting a different one (`record_party_grant`). */
+  grantRoleConflict: 'GRANT_ROLE_CONFLICT',
+  /** 422: a record always keeps at least one originator, so the last one cannot be revoked (`record_party_grant`). */
+  lastOriginator: 'LAST_ORIGINATOR',
+  /** 422: a free-text field of a WSH, GRT or TND record carries an amount or a price (conventions section 7.8). `params.field` names the field. */
+  moneyInText: 'MONEY_IN_TEXT',
   /** 429: too many requests; `Retry-After` is set. */
   rateLimited: 'RATE_LIMITED',
   /** 409: the request clashes with the current state of the resource (duplicate, illegal transition). */
@@ -83,6 +105,20 @@ export const PROBLEM_CODES = {
   unsupportedMediaType: 'UNSUPPORTED_MEDIA_TYPE',
   internalError: 'INTERNAL_ERROR',
   serviceUnavailable: 'SERVICE_UNAVAILABLE',
+  /** 401: the web session passed its idle or absolute limit (ADR-0011 D5). */
+  sessionExpired: 'SESSION_EXPIRED',
+  /** 401: the session was ended by something other than its own logout, e.g. the device-list cap (ADR-0011 D12). */
+  sessionRevoked: 'SESSION_REVOKED',
+  /** 401: the action needs a more recent or stronger authentication than the session has (ADR-0011 D5). */
+  stepUpRequired: 'STEP_UP_REQUIRED',
+  /** 403: a cookie-authenticated, state-changing request failed the CSRF checks (ADR-0011 D4). */
+  csrfRejected: 'CSRF_REJECTED',
+  /** 503: the session store is unreachable or refused a write. Never treated as anonymous (ADR-0011 D2). */
+  sessionStoreUnavailable: 'SESSION_STORE_UNAVAILABLE',
+  /** 503: the session key provider is unreachable and the data key is not cached (ADR-0011 D2). */
+  sessionKeyUnavailable: 'SESSION_KEY_UNAVAILABLE',
+  /** 503: too many login transactions are pending (ADR-0011 D11). */
+  loginBusy: 'LOGIN_BUSY',
 } as const;
 
 export type ProblemCode = (typeof PROBLEM_CODES)[keyof typeof PROBLEM_CODES];
@@ -103,6 +139,16 @@ export type ProblemFieldError = z.infer<typeof problemFieldErrorSchema>;
  * RFC 9457 Problem Details, served as `application/problem+json`, with the
  * repo's extension members `code`, `requestId` and (for validation) `errors`.
  */
+/**
+ * Machine-readable, rule-specific values (conventions section 3): camelCase keys, scalar values,
+ * never free text, hidden ids or personal data, never localised.
+ */
+export const problemParamsSchema = z.record(
+  z.string(),
+  z.union([z.string(), z.number(), z.boolean()]),
+);
+export type ProblemParams = z.infer<typeof problemParamsSchema>;
+
 export const problemDetailsSchema = z.object({
   type: z.string(),
   title: z.string(),
@@ -112,6 +158,7 @@ export const problemDetailsSchema = z.object({
   code: z.string(),
   requestId: z.string(),
   errors: z.array(problemFieldErrorSchema).optional(),
+  params: problemParamsSchema.optional(),
 });
 export type ProblemDetails = z.infer<typeof problemDetailsSchema>;
 

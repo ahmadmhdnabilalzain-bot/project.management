@@ -14,6 +14,8 @@ export const readinessResponseSchema = z.object({
   status: z.enum(['ready', 'not_ready']),
   checks: z.object({
     database: dependencyStatusSchema,
+    /** Present where a key provider uses the key store: down when unreachable, sealed or refused. */
+    keyStore: dependencyStatusSchema.optional(),
   }),
 });
 export type ReadinessResponse = z.infer<typeof readinessResponseSchema>;

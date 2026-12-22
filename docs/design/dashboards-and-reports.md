@@ -809,12 +809,12 @@ The seed is `docs/design/demo-seed/04-operations.yaml` and `08-provisional-appro
 
 | Add | Fields |
 | --- | --- |
-| Meeting `mtg-016` | Title "CCTV coordination with the ceilings subcontractor", status `scheduled`, scheduled day `+3`, chair `u-lucia`, attendees `u-lucia`, `u-zaid`, `u-karim`, `u-faris`. **`u-ibrahim` is not an attendee.** It shows in Zaid's calendar and not in Ibrahim's. |
+| Meeting `mtg-016` | Title "CCTV coordination with the ceilings subcontractor", status `scheduled`, scheduled day `+3`, chair `u-tomas`, attendees `u-tomas`, `u-dina`, `u-faris`. **`u-ibrahim` is not an attendee.** It shows in Tomas's calendar and not in Ibrahim's. |
 | MIR `mir-301` | Already listed by the deliveries design: scheduled day `+1`, requested by `u-dina`, inspector `u-salma`. |
 | Open tender `tnd-002` | A second tender, "Landscape and external works package", `status: issued`, clarification deadline day `+7`, bid deadline day `+14`, run by `u-sami`. `09-provisional-tender-and-variations.yaml` holds one `tender` object today, so the seed worker adds an `open_tenders` list beside it. Visible only to its runner and invited bidders, so it never appears in Ibrahim's calendar. **Do not add a future authority inspection**: the demo assistant answers "no authority inspection next week" (`10-provisional-assistant.yaml`) and `check_demo_seed.py` tests it. |
 | Checker rules | Every calendar-visible record has a day offset. `mtg-016` has no attendee in the supervision consultant company. Every `wir` with status `scheduled` has a day. |
 
-Demo story: Ibrahim opens the month view. He sees the upcoming meeting `mtg-015` (day `+5`), the WIRs awaiting the resident engineer (`wir-204` day `+2`, `wir-205` day `+6`, and `wir-206`, which has no slot yet and is listed unscheduled) and the MIR `mir-301` (day `+1`), and, going back a week, the failed fire alarm inspection `ai-002`, colour-coded by kind. The closed WIRs appear only in the `visible` view. He does not see `mtg-016` or the landscape tender. He creates his feed URL, and the presenter pastes it into a calendar app. Zaid signs in and sees `mtg-016` and no authority visit or WIR booked by others.
+Demo story: Ibrahim opens the month view. He sees the upcoming meeting `mtg-015` (day `+5`), the WIRs awaiting the resident engineer (`wir-204` day `+2`, `wir-205` day `+6`, and `wir-206`, which has no slot yet and is listed unscheduled) and the MIR `mir-301` (day `+1`), and, going back a week, the failed fire alarm inspection `ai-002`, colour-coded by kind. The closed WIRs appear only in the `visible` view. He does not see `mtg-016` or the landscape tender. He creates his feed URL, and the presenter pastes it into a calendar app. Tomas signs in and sees `mtg-016` and no authority visit or WIR booked by others.
 
 ### 11.9 Open points
 

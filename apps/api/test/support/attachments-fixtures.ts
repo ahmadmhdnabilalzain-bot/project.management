@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { authTestEnvironment } from '../../src/config/auth-test-environment.js';
 import { vi } from 'vitest';
 import { type AppConfig, loadConfig } from '../../src/config/index.js';
 import type {
@@ -34,7 +35,7 @@ export const callerA1: AttachmentCaller = { tenantId: TENANT_A, userId: USER_1 }
 
 export function testConfig(overrides: Record<string, string> = {}): AppConfig {
   return loadConfig({
-    DATABASE_URL: 'postgres://pm_app:pw@localhost:5432/pm',
+    DATABASE_URL: 'postgres://pm_app:pw-fixture@localhost:5432/pm',
     LOG_LEVEL: 'silent',
     NODE_ENV: 'test',
     ...TEST_INSTALLATION,
@@ -43,8 +44,14 @@ export function testConfig(overrides: Record<string, string> = {}): AppConfig {
     S3_BUCKET: 'pm-files',
     S3_ACCESS_KEY_ID: 'test-key-id',
     S3_SECRET_ACCESS_KEY: 'test-secret-value',
+    // Sign-in is mandatory outside the local profile (ADR-0011); the module itself is never started here.
+    ...(overrides['DEPLOYMENT_PROFILE'] !== undefined && overrides['DEPLOYMENT_PROFILE'] !== 'local'
+      ? authTestEnvironment
+      : {}),
     S3_UPLOAD_ACCESS_KEY_ID: 'upload-key-id',
     S3_UPLOAD_SECRET_ACCESS_KEY: 'upload-secret-value',
+    // Some tests boot the whole app and there is no key store: only production requires one.
+    ...(overrides['DEPLOYMENT_PROFILE'] === 'demo' ? { CRYPTO_KEY_PROVIDER: '' } : {}),
     ...overrides,
   });
 }

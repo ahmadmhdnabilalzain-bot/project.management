@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest';
+import { loadConfig } from './load-config.js';
+import { loadRelayConfig } from './process-config.js';
+
+const api = (value: string) => () =>
+  loadConfig({
+    NODE_ENV: 'test',
+    DATABASE_URL: 'postgres://pm_app:pw-fixture@localhost:5432/pm',
+    MODULES_DISABLED: value,
+  });
+
+const relay = (value: string) => () =>
+  loadRelayConfig({
+    NODE_ENV: 'test',
+    VALKEY_URL: 'redis://localhost:6379',
+    EVENTS_RELAY_DATABASE_URL: 'postgres://pm_relay:pw@localhost:5432/pm',
+    EVENTS_SIGNING_KEY_ID: 'k1',
+    EVENTS_SIGNING_PRIVATE_KEY: 'key',
+    MODULES_DISABLED: value,
+  });
+
+describe('MODULES_DISABLED', () => {
+  it.each([
+    ['API', api],
+    ['relay', relay],
+  ])('is read by the %s', (_name, load) => {
+    expect(load('quality, attendance')().moduleSwitches.disabled).toEqual([
+      'attendance',
+      'quality',
+    ]);
+    expect(load('')().moduleSwitches.disabled).toEqual([]);
+  });
+
+  it.each([
+    ['qualty', /MODULES_DISABLED: "qualty" is not a module/],
+    ['tenancy', /MODULES_DISABLED: "tenancy" is a core module/],
+    ['document-control', /MODULES_DISABLED: "quality" requires "document-control"/],
+  ])('stops start-up for "%s", naming the variable and the reason', (value, message) => {
+    expect(api(value)).toThrow(message);
+    expect(relay(value)).toThrow(message);
+  });
+
+  it('is reported with the other configuration problems, not after them', () => {
+    expect(() => loadConfig({ NODE_ENV: 'test', MODULES_DISABLED: 'qualty' })).toThrow(
+      /DATABASE_URL[\s\S]*MODULES_DISABLED|MODULES_DISABLED[\s\S]*DATABASE_URL/,
+    );
+  });
+});

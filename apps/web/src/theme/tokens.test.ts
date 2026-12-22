@@ -1,3 +1,4 @@
+import { channels, contrast, contrastFailures, PAIRS, STATUS_HUES } from '@pm/client-config';
 import { describe, expect, it } from 'vitest';
 import { readBlocks, readThemes, readTokensCss, THEMES, type ThemeName } from './read-tokens';
 
@@ -16,22 +17,6 @@ const of = (theme: ThemeName, name: string): string => {
 };
 
 // --- colour maths ----------------------------------------------------------------------------
-
-const channels = (hex: string): number[] =>
-  [1, 3, 5].map((start) => parseInt(hex.slice(start, start + 2), 16) / 255);
-
-/** WCAG 2.2 relative luminance of an sRGB colour. */
-function luminance(hex: string): number {
-  const [r = 0, g = 0, b = 0] = channels(hex).map((c) =>
-    c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4,
-  );
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
-
-function contrast(a: string, b: string): number {
-  const [hi = 0, lo = 0] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return (hi + 0.05) / (lo + 0.05);
-}
 
 function hsl(hex: string): { h: number; s: number; l: number } {
   const [r = 0, g = 0, b = 0] = channels(hex);
@@ -95,6 +80,9 @@ function distance(a: string, b: string, kind: 'sight' | 'protan' | 'deutan' = 's
   return 100 * Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]);
 }
 
+/** 3:1, the WCAG 2.2 AA ratio for parts of the interface. */
+const UI = 3;
+
 // --- the token groups ------------------------------------------------------------------------
 
 /** The one accent family: a deep green with a little blue in it (hue 150 to 180). */
@@ -129,79 +117,9 @@ const GREYS = [
   'raised',
   'ink',
 ];
-/** Each status keeps to its own part of the colour wheel, so a hue always means one thing. */
-const STATUS_HUES: Record<string, [number, number]> = {
-  positive: [100, 150],
-  attention: [28, 50],
-  critical: [0, 12],
-  info: [205, 220],
-};
-const STATUS = Object.keys(STATUS_HUES);
-const SURFACES = ['canvas', 'surface', 'surface-2'];
-const MENUS = [...SURFACES, 'raised'];
-const TEXT = 4.5;
-const UI = 3;
-
-interface Pair {
-  readonly role: string;
-  readonly fg: string;
-  readonly bg: string;
-  readonly need: number;
-}
-
-const on = (role: string, fg: string, bgs: string[], need: number): Pair[] =>
-  bgs.map((bg) => ({ role, fg, bg, need }));
-
-/** Every text and surface pair the interface uses, by token name. */
-const PAIRS: Pair[] = [
-  ...on('body text', 'text', [...MENUS, 'grey-100', 'grey-200', 'accent-soft'], TEXT),
-  ...on(
-    'muted text (descriptions, meta)',
-    'text-muted',
-    [...MENUS, 'accent-soft', 'grey-200'],
-    TEXT,
-  ),
-  ...on('quiet text, placeholder', 'text-faint', SURFACES, TEXT),
-  ...on('grey 700 text', 'grey-700', [...SURFACES, 'grey-100'], TEXT),
-  ...on('label on an accent fill', 'on-accent', ['accent', 'accent-hover', 'accent-press'], TEXT),
-  ...on(
-    'accent as text (link, selected)',
-    'accent-text',
-    [...MENUS, 'accent-soft', 'accent-tint'],
-    TEXT,
-  ),
-  ...on('body text on the accent tint', 'text', ['accent-tint'], TEXT),
-  ...STATUS.flatMap((status) => [
-    ...on(`${status} word`, status, [...MENUS, `${status}-tint`], TEXT),
-    ...on(`body text on the ${status} tint`, 'text', [`${status}-tint`], TEXT),
-    ...on(`muted text on the ${status} tint`, 'text-muted', [`${status}-tint`], TEXT),
-  ]),
-  ...[1, 2, 3, 4, 5, 6, 7, 8].flatMap((n) => [
-    ...on(`avatar ${String(n)} initials`, `avatar-ink-${String(n)}`, [`avatar-${String(n)}`], TEXT),
-    ...on(`body text on avatar ${String(n)}`, 'text', [`avatar-${String(n)}`], TEXT),
-  ]),
-  ...on('disabled control label', 'disabled-text', ['disabled-bg'], UI),
-  ...on('control border (input, secondary button)', 'border', MENUS, UI),
-  ...on('focus ring', 'focus', MENUS, UI),
-  ...on('accent fill against the page (button, selected)', 'accent', SURFACES, UI),
-  ...[1, 2, 3, 4, 5, 6].flatMap((n) =>
-    on(`chart colour ${String(n)}`, `chart-${String(n)}`, ['surface', 'canvas'], UI),
-  ),
-  ...on('chart axis words', 'chart-axis', ['surface', 'canvas'], TEXT),
-];
-
 describe('tokens.css: contrast (WCAG 2.2 AA)', () => {
-  it.each(THEMES)('every text and surface pair passes in the %s theme', (theme) => {
-    const failing = PAIRS.map((pair) => ({
-      ...pair,
-      ratio: contrast(of(theme, pair.fg), of(theme, pair.bg)),
-    }))
-      .filter((pair) => pair.ratio < pair.need)
-      .map(
-        (pair) =>
-          `${pair.role}: ${pair.fg} on ${pair.bg} is ${pair.ratio.toFixed(2)}:1, needs ${String(pair.need)}`,
-      );
-    expect(failing).toEqual([]);
+  it('every text and surface pair passes in both themes', () => {
+    expect(contrastFailures(themes)).toEqual([]);
   });
 
   it('checks a meaningful number of pairs', () => {

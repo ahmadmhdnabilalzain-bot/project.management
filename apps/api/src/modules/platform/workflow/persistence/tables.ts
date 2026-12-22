@@ -9,6 +9,7 @@ export interface TableFamily {
   readonly instance: string;
   readonly step: string;
   readonly decision: string;
+  readonly timer: string;
   readonly workItem: string;
 }
 
@@ -17,12 +18,14 @@ export const TABLE_FAMILIES: Readonly<Record<WorkflowRecordClass, TableFamily>> 
     instance: 'workflow_instance',
     step: 'workflow_step',
     decision: 'workflow_decision',
+    timer: 'workflow_timer',
     workItem: 'work_item',
   },
   grt: {
     instance: 'grt_workflow_instance',
     step: 'grt_workflow_step',
     decision: 'grt_workflow_decision',
+    timer: 'grt_workflow_timer',
     // A GRT record's items are private to the owner organisation like any other (PRV).
     workItem: 'work_item',
   },
@@ -30,6 +33,7 @@ export const TABLE_FAMILIES: Readonly<Record<WorkflowRecordClass, TableFamily>> 
     instance: 'con_workflow_instance',
     step: 'con_workflow_step',
     decision: 'con_workflow_decision',
+    timer: 'con_workflow_timer',
     workItem: 'con_work_item',
   },
 };
