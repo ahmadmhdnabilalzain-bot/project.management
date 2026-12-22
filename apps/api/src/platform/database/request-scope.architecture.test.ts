@@ -35,7 +35,7 @@ const WITH_SCOPE_CALLERS = [
   'modules/blockers/blockers.module.ts',
   // Both bind the participant scope the session built for the route's project, unchanged.
   'modules/contracts/contract-date.controller.ts',
-      'modules/contracts/contract-money.controller.ts',
+  'modules/contracts/contract-money.controller.ts',
   'modules/contracts/contract.controller.ts',
   // Provisioning of the demo roster: binds the demo project and the holder it derived from the
   // participant rows, never anything from a request.
