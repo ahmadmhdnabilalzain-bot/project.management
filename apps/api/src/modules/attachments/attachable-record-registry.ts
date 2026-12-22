@@ -1,24 +1,56 @@
 import { Injectable } from '@nestjs/common';
 import type { Permission, ResourceContext } from '@pm/policy';
+import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { AttachmentRecordTypeNotRegisteredError } from './attachment.errors.js';
 
 /**
- * The table class of the records a type refers to (ADR-0005 Amendment 2). Only `WSH` is
- * supported: files on GRT, CON and PRV records live in sibling tables that arrive with the
- * class infrastructure (slice 2b), so a module cannot register those classes yet.
+ * The table class of the records a type refers to (ADR-0005 Amendment 2). Files on `WSH` records
+ * live in `attachments`, on `GRT` records in `grt_attachments`. CON and PRV have no sibling table
+ * yet, so a module cannot register those classes.
  */
-export type AttachableRecordClass = 'WSH';
+export type AttachableRecordClass = 'WSH' | 'GRT';
 
 /** Where a record lives: the tenant and project of the request, both resolved by the server. */
 export interface RecordScope {
   readonly tenantId: string;
   readonly projectId: string;
+  /** The caller's company: a resolver of a GRT record binds it, or the record is hidden. */
+  readonly partyOrgId?: string;
 }
 
-export interface AttachableRecordType {
+/** A company asking to add a file to a record, both ids already resolved by the server. */
+export interface FileAdmissionRequest {
+  readonly tenantId: string;
+  readonly projectId: string;
+  readonly recordId: string;
+  /** The acting company, from the authenticated principal. */
+  readonly partyOrgId: string;
+  readonly userId: string;
+}
+
+/** What the parent's module says about adding a file now. */
+export interface FileAdmission {
+  /** The company that owns the record. Any other company is refused unless `guestMayAdd`. */
+  readonly ownerOrgId: string;
+  /** Whether the record still takes files; a submitted revision does not. */
+  readonly open: boolean;
+  /** Set to let the asking company, which does not own the record, add a file. */
+  readonly guestMayAdd?: boolean;
+}
+
+/**
+ * Asked inside the transaction that adds the file, which is bound to the tenant, the project and
+ * the company. It must lock the parent row, so that a submit and an upload cannot pass each other.
+ * `undefined` means there is no such record for this company.
+ */
+export type AdmitFile = (
+  tx: TenantTransaction,
+  request: FileAdmissionRequest,
+) => Promise<FileAdmission | undefined>;
+
+interface AttachableRecordBase {
   /** The `record_type` stored on attachments, for example `rfi`. Lower-case snake case. */
   readonly recordType: string;
-  readonly recordClass: AttachableRecordClass;
   /**
    * The read permission on the parent record, for example `rfi:view`. A file is as private as its
    * record, so viewing or adding one needs this as well as the attachment permission (spec 01 R-17).
@@ -41,6 +73,13 @@ export interface AttachableRecordType {
   ) => Promise<ResourceContext | undefined> | ResourceContext | undefined;
 }
 
+/** A grant-protected type must say whether a record takes files: there is no default "yes". */
+export type AttachableRecordType = AttachableRecordBase &
+  (
+    | { readonly recordClass: 'WSH'; readonly admitFile?: never }
+    | { readonly recordClass: 'GRT'; readonly admitFile: AdmitFile }
+  );
+
 const RECORD_TYPE_PATTERN = /^[a-z][a-z0-9_]{1,62}$/;
 
 /**
@@ -53,19 +92,23 @@ export class AttachableRecordRegistry {
   private readonly entries = new Map<string, AttachableRecordType>();
 
   register(entry: AttachableRecordType): void {
-    if (!RECORD_TYPE_PATTERN.test(entry.recordType)) {
-      throw new AttachmentRecordTypeNotRegisteredError(entry.recordType);
+    const { recordType } = entry;
+    if (!RECORD_TYPE_PATTERN.test(recordType)) {
+      throw new AttachmentRecordTypeNotRegisteredError(recordType);
     }
     // The type check guards compile time; this guards a JavaScript caller or a stale cast.
-    if ((entry.recordClass as string) !== 'WSH') {
+    if (!['WSH', 'GRT'].includes(entry.recordClass)) {
       throw new Error(
-        `Record type "${entry.recordType}" declares class "${entry.recordClass as string}", which attachments do not support yet.`,
+        `Record type "${recordType}" declares class "${entry.recordClass as string}", which attachments do not support yet.`,
       );
     }
-    if (this.entries.has(entry.recordType)) {
-      throw new Error(`Record type "${entry.recordType}" is already registered for attachments.`);
+    if (entry.recordClass === 'GRT' && typeof entry.admitFile !== 'function') {
+      throw new Error(`Record type "${recordType}" is grant-protected and needs admitFile.`);
     }
-    this.entries.set(entry.recordType, entry);
+    if (this.entries.has(recordType)) {
+      throw new Error(`Record type "${recordType}" is already registered for attachments.`);
+    }
+    this.entries.set(recordType, entry);
   }
 
   get(recordType: string): AttachableRecordType | undefined {

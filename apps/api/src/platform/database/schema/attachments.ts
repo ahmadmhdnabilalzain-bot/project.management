@@ -12,7 +12,8 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { currentProjectId } from './current-scope.js';
+import { grtDefinerPolicy, grtWritePolicies } from '../../grants/grt-table.js';
+import { currentPartyOrgId, currentProjectId } from './current-scope.js';
 import { currentTenantId } from './current-tenant.js';
 import { projects } from './projects.js';
 import { tenants } from './tenants.js';
@@ -129,4 +130,124 @@ export const attachments = pgTable(
       withCheck: sql`${table.status} = 'deleted'`,
     }),
   ],
+).enableRLS();
+
+export const ATTACHMENT_ORIGINS = ['uploaded', 'generated'] as const;
+export type AttachmentOrigin = (typeof ATTACHMENT_ORIGINS)[number];
+
+const originList = sql.raw(ATTACHMENT_ORIGINS.map((origin) => `'${origin}'`).join(', '));
+
+/**
+ * Files on records protected by grants (class GRT): the sibling of `attachments` (RULINGS section
+ * 6). A row belongs to one parent record, and a company sees or adds it only while it holds a
+ * grant on that **parent**. The migration adds the guard trigger (what never changes, how the
+ * status moves, who may insert a generated file) and `pm_grants.attachment_status_of_key`.
+ */
+export const grtAttachments = pgTable(
+  'grt_attachments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'restrict' }),
+    projectId: uuid('project_id').notNull(),
+    recordType: text('record_type').notNull(),
+    recordId: uuid('record_id').notNull(),
+    uploadedBy: uuid('uploaded_by').notNull(),
+    /** The company that added the file, from the bound party. Only it changes the row. */
+    uploadedOrgId: uuid('uploaded_org_id').notNull(),
+    origin: text('origin').$type<AttachmentOrigin>().notNull().default('uploaded'),
+    originalFilename: text('original_filename').notNull(),
+    declaredContentType: text('declared_content_type').notNull(),
+    sizeBytes: bigint('size_bytes', { mode: 'number' }).notNull(),
+    status: text('status').$type<AttachmentStatus>().notNull().default('pending_upload'),
+    completionLeaseUntil: timestamp('completion_lease_until', { withTimezone: true }),
+    storageKey: text('storage_key').notNull(),
+    /** Lower-case hex of the stored bytes, set once when they are confirmed. */
+    sha256: text('sha256'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    rowVersion: integer('row_version').notNull().default(1),
+    scanAttempts: integer('scan_attempts').notNull().default(0),
+    scannedAt: timestamp('scanned_at', { withTimezone: true }),
+  },
+  (table) => {
+    const scope = sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`;
+    const granted = sql`${scope} and exists (
+      select 1 from record_party_grant g
+      where g.tenant_id = ${table.tenantId}
+        and g.project_id = ${table.projectId}
+        and g.record_type = ${table.recordType}
+        and g.record_id = ${table.recordId}
+        and g.org_id = ${currentPartyOrgId}
+    )`;
+    return [
+      foreignKey({
+        name: 'grt_attachments_uploader_fk',
+        columns: [table.tenantId, table.uploadedBy],
+        foreignColumns: [users.tenantId, users.id],
+      }).onDelete('restrict'),
+      foreignKey({
+        name: 'grt_attachments_project_fk',
+        columns: [table.tenantId, table.projectId],
+        foreignColumns: [projects.tenantId, projects.id],
+      }).onDelete('restrict'),
+      index('grt_attachments_project_idx').on(table.tenantId, table.projectId, table.status),
+      index('grt_attachments_pending_age_idx')
+        .on(table.createdAt)
+        .where(sql`${table.status} = 'pending_upload'`),
+      index('grt_attachments_record_idx').on(table.tenantId, table.recordType, table.recordId),
+      uniqueIndex('grt_attachments_storage_key_uq').on(table.storageKey),
+      check('grt_attachments_status_valid', sql`${table.status} in (${statusList})`),
+      check('grt_attachments_origin_valid', sql`${table.origin} in (${originList})`),
+      check(
+        'grt_attachments_record_type_format',
+        sql`${table.recordType} ~ '^[a-z][a-z0-9_]{1,62}$'`,
+      ),
+      check(
+        'grt_attachments_filename_length',
+        sql`char_length(${table.originalFilename}) between 1 and 255`,
+      ),
+      check('grt_attachments_sha256_format', sql`${table.sha256} ~ '^[0-9a-f]{64}$'`),
+      // Everything past a confirmed upload has a hash: a stamp binds the file by it.
+      // The orphan sweep knows a protected object by this mark when it cannot read the row.
+      check('grt_attachments_key_marked', sql`${table.storageKey} ~ '/protected-[^/]+$'`),
+      check(
+        'grt_attachments_confirmed_has_sha256',
+        sql`${table.status} not in ('quarantined', 'clean', 'infected', 'scan_failed') or ${table.sha256} is not null`,
+      ),
+      check('grt_attachments_size_positive', sql`${table.sizeBytes} > 0`),
+      check('grt_attachments_row_version_positive', sql`${table.rowVersion} >= 1`),
+      check('grt_attachments_scan_attempts_nonnegative', sql`${table.scanAttempts} >= 0`),
+      pgPolicy('tenant_project_scope', {
+        as: 'permissive',
+        for: 'all',
+        to: 'pm_app',
+        using: scope,
+        withCheck: scope,
+      }),
+      // The class policy. The record type is a column, so a file takes its parent's grant.
+      pgPolicy('grt_record_grant', {
+        as: 'restrictive',
+        for: 'all',
+        to: 'pm_app',
+        using: granted,
+        withCheck: sql`${granted} and ${table.uploadedOrgId} = ${currentPartyOrgId}`,
+      }),
+      ...grtWritePolicies(),
+      pgPolicy('sweeper_select', {
+        for: 'select',
+        to: ATTACHMENT_SWEEPER_ROLE,
+        using: sql`${table.status} in ('pending_upload', 'deleted')`,
+      }),
+      pgPolicy('sweeper_update', {
+        for: 'update',
+        to: ATTACHMENT_SWEEPER_ROLE,
+        using: sql`${table.status} = 'pending_upload'`,
+        withCheck: sql`${table.status} = 'deleted'`,
+      }),
+      // For `pm_grants.attachment_status_of_key` only, which returns one status and no row.
+      grtDefinerPolicy(table),
+    ];
+  },
 ).enableRLS();

@@ -17,6 +17,8 @@ export interface MigratedPostgres {
   readonly adminPool: pg.Pool;
   /** The runtime role `pm_app` (no BYPASSRLS, not the owner), with `poolMax` connections. */
   createAppDatabase(poolMax: number): Database;
+  /** The abandoned-upload sweeper's role (`pm_attachment_sweeper`). */
+  createSweeperDatabase(poolMax: number): Database;
   stop(): Promise<void>;
 }
 
@@ -46,24 +48,28 @@ export async function startMigratedPostgres(): Promise<MigratedPostgres> {
     }),
   );
   const databases: Database[] = [];
+  const databaseFor = (role: string, password: string, poolMax: number): Database => {
+    const database = new Database(
+      createPool(
+        {
+          url: urlFor(role, password),
+          poolMax,
+          connectTimeoutMs: CONNECT_TIMEOUT_MS,
+          statementTimeoutMs: POOL_TIMEOUT_MS,
+        },
+        shutdown.onIdleClientError,
+      ),
+      POOL_TIMEOUT_MS,
+    );
+    databases.push(database);
+    return database;
+  };
+
   return {
     adminPool,
-    createAppDatabase(poolMax) {
-      const database = new Database(
-        createPool(
-          {
-            url: urlFor('pm_app', 'pm_app_dev'),
-            poolMax,
-            connectTimeoutMs: CONNECT_TIMEOUT_MS,
-            statementTimeoutMs: POOL_TIMEOUT_MS,
-          },
-          shutdown.onIdleClientError,
-        ),
-        POOL_TIMEOUT_MS,
-      );
-      databases.push(database);
-      return database;
-    },
+    createAppDatabase: (poolMax) => databaseFor('pm_app', 'pm_app_dev', poolMax),
+    createSweeperDatabase: (poolMax) =>
+      databaseFor('pm_attachment_sweeper', 'pm_attachment_sweeper_dev', poolMax),
     async stop() {
       shutdown.beginShutdown();
       await Promise.all(databases.map((database) => database.onApplicationShutdown()));
