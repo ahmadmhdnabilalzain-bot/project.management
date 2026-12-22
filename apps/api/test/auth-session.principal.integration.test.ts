@@ -107,6 +107,27 @@ describe('a session on a project route', () => {
     expect((await browser.request('GET', devicesOf(PROJECT))).statusCode).toBe(404);
   });
 
+  // The attachment routes name their project, so the guard needs no rule of their own for them.
+  it('reaches the attachment routes of the project of its seat, and of no other', async () => {
+    const browser = await signedIn(await seat());
+    const create = (projectId: string) =>
+      browser.csrfJson('POST', `/api/v1/projects/${projectId}/attachments`, {
+        recordType: 'no_such_record',
+        recordId: randomUUID(),
+        filename: 'drawing.pdf',
+        contentType: 'application/pdf',
+        sizeBytes: 1,
+      });
+
+    const own = await create(PROJECT);
+    const other = await create(OTHER_PROJECT);
+
+    // Past the guard: the answer is the service's, about the record.
+    expect(own.statusCode, own.body).toBe(422);
+    expect(own.json()).toMatchObject({ code: 'REFERENCE_INVALID' });
+    expect(other.statusCode, other.body).toBe(404);
+  });
+
   it('lets a suspended participant read', async () => {
     const person = await seat();
     const browser = await signedIn(person);

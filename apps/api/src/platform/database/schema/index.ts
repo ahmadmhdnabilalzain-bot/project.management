@@ -78,6 +78,14 @@ export {
   notificationUserSettings,
 } from '../../../modules/platform/notifications/persistence/notification.schema.js';
 export {
+  FORM_DEFINITION_ORIGINS,
+  FORM_VERSION_STATUSES,
+  formDefinition,
+  formVersion,
+  formVersionCounter,
+  formVersionDraft,
+} from '../../../modules/forms/persistence/schema/form-templates.schema.js';
+export {
   documentRequirements,
   documentTypes,
   staffRoles,

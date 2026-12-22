@@ -18,6 +18,7 @@ describe('buildOpenApiDocument', () => {
 
   it('emits one path per route contract', () => {
     expect(Object.keys(document.paths).sort()).toEqual([
+      '/auth/backchannel-logout',
       '/auth/callback',
       '/auth/login',
       '/auth/logout',
