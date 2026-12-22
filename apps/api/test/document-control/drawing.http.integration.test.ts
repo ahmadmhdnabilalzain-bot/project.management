@@ -116,7 +116,7 @@ describe('the drawing routes', () => {
       { 'if-match': '"1"' },
     );
     expect(shared.statusCode, shared.body).toBe(200);
-    expect(shared.headers['etag']).toBe('"2"');
+    expect(shared.headers.etag).toBe('"2"');
 
     const published = await call('POST', `${at}/publish`, controller, undefined, {
       'if-match': '"2"',
