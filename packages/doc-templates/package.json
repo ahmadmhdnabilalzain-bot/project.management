@@ -13,6 +13,10 @@
     "./fixtures": {
       "types": "./dist/fixtures/transmittal.d.ts",
       "default": "./dist/fixtures/transmittal.js"
+    },
+    "./fixtures/review-sheet": {
+      "types": "./dist/fixtures/review-sheet.d.ts",
+      "default": "./dist/fixtures/review-sheet.js"
     }
   },
   "files": [
