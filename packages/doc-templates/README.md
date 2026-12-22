@@ -1,0 +1,30 @@
+# @pm/doc-templates
+
+The platform's document templates (ADR-0017): typed input in, a self-contained HTML bundle
+with its fonts out. Pure functions, no network, no database.
+
+## Rules
+
+- Every input passes a strict schema. Unknown keys, control characters, bidirectional
+  overrides and over-long text are refused. Errors name the field, never the value.
+- Text reaches the page only as React text, which escapes it. No `dangerouslySetInnerHTML`,
+  no user value in a `style`, `href` or `src` attribute. Images are PNG or JPEG bytes that are
+  checked and attached as files, never URLs. `test/lint.ts` checks every rendered page.
+- English and Arabic come from the same component: `dir` follows the locale and CSS uses
+  logical properties. Identifiers are isolated so that they read left to right.
+- The footer is printed in its own context, which cannot load the bundled fonts: it names the
+  same families as installed in the renderer image. A test keeps the two identical.
+
+## Add a template
+
+1. `src/templates/<id>/v1/`: `schema.ts`, `messages.ts` (en and ar), `styles.ts`,
+   `template.tsx` using `defineTemplate`.
+2. Fixtures with fictional names in `src/fixtures/`.
+3. Tests: hostile input, HTML goldens per locale, then the render, text and visual tests in
+   `apps/api/test/document-*.integration.test.ts`.
+
+A change that alters how an issued document looks is a new version (`v2`), not an edit.
+
+## Fonts
+
+Noto Sans and Noto Sans Arabic, SIL OFL 1.1: see `fonts/README.md`.

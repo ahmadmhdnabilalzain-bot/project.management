@@ -1,0 +1,55 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charSet="utf-8"/><title>إشعار إرسال مستندات MEC-TR-000148</title><style>@font-face{font-family:'PM Latin';font-weight:400;src:url('NotoSans-Regular.ttf') format('truetype')}
+@font-face{font-family:'PM Latin';font-weight:700;src:url('NotoSans-Bold.ttf') format('truetype')}
+@font-face{font-family:'PM Arabic';font-weight:400;src:url('NotoSansArabic-Regular.ttf') format('truetype')}
+@font-face{font-family:'PM Arabic';font-weight:700;src:url('NotoSansArabic-Bold.ttf') format('truetype')}
+@page{size:A4 portrait;margin:14mm 14mm 18mm}
+:root{--accent:#0b4f6c;--ink:#16212b;--muted:#5b6875;--rule:#c9d1d9;--tint:#f4f6f8}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{font-family:'PM Arabic','PM Latin';font-size:9pt;line-height:1.45;color:var(--ink)}
+bdi,td,dd,p,li,span{overflow-wrap:anywhere}
+.masthead{display:grid;grid-template-columns:1fr auto;gap:8mm;align-items:end;padding-block-end:4mm;border-block-end:2pt solid var(--accent)}
+.brand{display:flex;gap:4mm;align-items:center;min-width:0}
+.brand img{max-width:36mm;max-height:16mm}
+.brand strong{display:block;font-size:12pt}
+.brand span{display:block;color:var(--muted);font-size:8pt}
+.identity{text-align:end}
+.identity h1{font-size:15pt;line-height:1.2;color:var(--accent)}
+.identity .number{font-size:11pt;font-weight:700;margin-block-start:1mm}
+.identity .label{color:var(--muted);font-size:8pt;font-weight:400;margin-inline-end:2mm}
+.parties{display:grid;grid-template-columns:1fr 1fr;gap:6mm;margin-block-start:5mm}
+.party{border:0.6pt solid var(--rule);border-block-start:2pt solid var(--accent);padding:3mm 4mm;min-width:0}
+h2{font-size:7.5pt;font-weight:700;color:var(--muted);text-transform:uppercase;margin-block-end:1.5mm}
+:lang(ar) h2{text-transform:none;font-size:8.5pt}
+.party strong{display:block;font-size:10pt}
+.party span{display:block}
+.facts{display:grid;grid-template-columns:1.4fr 1fr 1fr;margin-block-start:4mm;border-block-start:0.6pt solid var(--rule);border-inline-start:0.6pt solid var(--rule)}
+.facts div{padding:2mm 3mm;border-block-end:0.6pt solid var(--rule);border-inline-end:0.6pt solid var(--rule);min-width:0}
+.facts dt{color:var(--muted);font-size:7.5pt}
+.facts dd{font-weight:700}
+.facts .wide{grid-column:1/-1}
+.purposes{display:flex;flex-wrap:wrap;gap:2mm 6mm;list-style:none;margin-block-start:4mm}
+.purposes li{display:flex;gap:1.5mm;align-items:center}
+.box{display:inline-block;width:3mm;height:3mm;border:0.8pt solid var(--ink)}
+.checked .box{background:var(--accent);border-color:var(--accent)}
+.checked{font-weight:700}
+.purposes li:not(.checked){color:var(--muted)}
+table{width:100%;border-collapse:collapse;table-layout:fixed;margin-block-start:5mm}
+thead{display:table-header-group}
+th{background:var(--accent);color:#fff;font-size:8pt;text-align:start;padding:2mm}
+td{padding:1.8mm 2mm;border-block-end:0.6pt solid var(--rule);vertical-align:top}
+tbody tr{break-inside:avoid}
+tbody tr:nth-child(even){background:var(--tint)}
+.c-index{width:8mm}.c-number{width:42mm}.c-revision{width:13mm}.c-status{width:17mm}.c-copies{width:15mm}
+.center{text-align:center}
+.total{margin-block-start:2mm;text-align:end;color:var(--muted)}
+.total strong{color:var(--ink);margin-inline-start:2mm}
+.remarks{margin-block-start:5mm;break-inside:avoid-page}
+.remarks p{white-space:pre-line;border:0.6pt solid var(--rule);padding:3mm 4mm}
+.signatures{display:grid;grid-template-columns:1fr 1fr;gap:6mm;margin-block-start:7mm;break-inside:avoid}
+.signature{border:0.6pt solid var(--rule);padding:3mm 4mm;min-width:0}
+.signature dl{display:grid;grid-template-columns:22mm 1fr;row-gap:3mm}
+.signature dt{color:var(--muted)}
+.signature dd{border-block-end:0.6pt dotted var(--muted);min-height:5mm}
+.signature dd.sign{min-height:12mm}</style></head><body><header class="masthead"><div class="brand"><div><strong><bdi>ميريديان للاستشارات الهندسية</bdi></strong><span><bdi>الخليج التجاري، دبي</bdi></span><span><bdi>الإمارات العربية المتحدة</bdi></span></div></div><div class="identity"><h1>إشعار إرسال مستندات</h1><p class="number"><span class="label">رقم الإرسال</span><bdi dir="ltr">MEC-TR-000148</bdi></p></div></header><main><div class="parties"><section class="party"><h2>من</h2><strong><bdi>ميريديان للاستشارات الهندسية</bdi></strong><span><bdi>ضبط المستندات</bdi></span></section><section class="party"><h2>إلى</h2><strong><bdi>فالكون ريدج للمقاولات ذ.م.م</bdi></strong><span><bdi>مدير المشروع</bdi></span></section></div><dl class="facts"><div><dt>المشروع</dt><dd><bdi>مساكن بوابة الميناء، قطعة C-14</bdi></dd></div><div><dt>رمز المشروع</dt><dd><bdi dir="ltr">HGR-C14</bdi></dd></div><div><dt>مرجع العقد</dt><dd><bdi dir="ltr">HGR/MC/2025/007</bdi></dd></div><div><dt>تاريخ الإصدار</dt><dd>17 مارس 2026</dd></div><div><dt>الرد مطلوب قبل</dt><dd>31 مارس 2026</dd></div><div><dt>وسيلة الإرسال</dt><dd>منصة المشروع</dd></div><div class="wide"><dt>نسخة إلى</dt><dd><span><bdi>نورث شور للتطوير (المالك)</bdi></span></dd></div><div class="wide"><dt>الموضوع</dt><dd><bdi>الرسومات التنفيذية الإنشائية، طوابق البوديوم P1 إلى P3</bdi></dd></div></dl><h2 style="margin-block-start:5mm;margin-block-end:0">الغرض من الإصدار</h2><ul class="purposes"><li data-purpose="for_approval"><span class="box" aria-hidden="true"></span>الاعتماد</li><li data-purpose="for_review"><span class="box" aria-hidden="true"></span>المراجعة وإبداء الملاحظات</li><li class="checked" data-purpose="for_construction"><span class="box" aria-hidden="true"></span>التنفيذ</li><li data-purpose="for_information"><span class="box" aria-hidden="true"></span>العلم</li><li data-purpose="as_requested"><span class="box" aria-hidden="true"></span>حسب الطلب</li></ul><table><colgroup><col class="c-index"/><col class="c-number"/><col/><col class="c-revision"/><col class="c-status"/><col class="c-copies"/></colgroup><thead><tr><th scope="col">م</th><th scope="col">رقم المستند</th><th scope="col">العنوان</th><th scope="col" class="center">المراجعة</th><th scope="col" class="center">الحالة</th><th scope="col" class="center">النسخ</th></tr></thead><tbody><tr><td>1</td><td><bdi dir="ltr">HGR-FRC-SD-ST-P1-0101</bdi></td><td><bdi>مخطط تسليح بلاطة الطابق P1، المنطقة A</bdi></td><td class="center"><bdi dir="ltr">C</bdi></td><td class="center"><bdi dir="ltr">A</bdi></td><td class="center">1</td></tr><tr><td>2</td><td><bdi dir="ltr">HGR-FRC-SD-ST-P2-0102</bdi></td><td><bdi>مخطط تسليح بلاطة الطابق P2 (Podium slab)، المنطقة A</bdi></td><td class="center"><bdi dir="ltr">B</bdi></td><td class="center"><bdi dir="ltr">B</bdi></td><td class="center">1</td></tr><tr><td>3</td><td><bdi dir="ltr">HGR-FRC-SD-ST-P3-0110</bdi></td><td><bdi>جدول الأعمدة وتفاصيل الوصلات للطابق P3</bdi></td><td class="center"><bdi dir="ltr">A</bdi></td><td class="center"><bdi dir="ltr">B</bdi></td><td class="center">2</td></tr></tbody></table><p class="total">عدد المستندات المرفقة<strong>3</strong></p><section class="remarks"><h2>ملاحظات</h2><p dir="auto">يمكن المباشرة في البنود ذات الحالة B مع مراعاة الملاحظات.
+يعاد التقديم خلال 14 يوماً.</p></section><div class="signatures"><section class="signature"><h2>أصدره</h2><dl><dt>الاسم</dt><dd><bdi>مهندس تجريبي</bdi></dd><dt>المنصب</dt><dd><bdi>المهندس المقيم</bdi></dd><dt>التوقيع</dt><dd class="sign"></dd><dt>التاريخ</dt><dd>17 مارس 2026</dd></dl></section><section class="signature"><h2>استلمه</h2><dl><dt>الاسم</dt><dd><bdi></bdi></dd><dt>المنصب</dt><dd><bdi></bdi></dd><dt>التوقيع</dt><dd class="sign"></dd><dt>التاريخ</dt><dd></dd></dl></section></div></main></body></html>
