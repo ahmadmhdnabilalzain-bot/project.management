@@ -1,4 +1,4 @@
-import type { AttachmentResponse } from './attachment.contract.js';
+import type { AttachmentResponse } from '@pm/contracts';
 import type { AttachmentRecord } from './attachment.model.js';
 
 /** The public shape of an attachment: no tenant, uploader or storage key. */

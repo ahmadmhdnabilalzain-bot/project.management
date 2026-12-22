@@ -1,3 +1,4 @@
+import { ATTACHMENT_ROUTES } from './attachments/index.js';
 import { AUTH_ROUTES } from './auth/index.js';
 import {
   healthDetailsResponseSchema,
@@ -90,4 +91,5 @@ export const ALL_ROUTES: readonly RouteContract[] = [
   disabledModulesRoute,
   ...AUTH_ROUTES,
   ...WORKFLOW_ROUTES,
+  ...ATTACHMENT_ROUTES,
 ];

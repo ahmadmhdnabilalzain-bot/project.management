@@ -1,15 +1,23 @@
-import {
-  defineRoute,
-  moneyFreeText,
-  PROBLEM_CONTENT_TYPE,
-  problemDetailsSchema,
-} from '@pm/contracts';
 import { z } from 'zod';
-import { ATTACHMENT_STATUSES } from '../../platform/database/schema/index.js';
+import { moneyFreeText } from '../money-guard/zod.js';
+import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
+import { defineRoute, type RouteContract } from '../route-contract.js';
 
-// TODO(P3-contracts): move these schemas and routes into `@pm/contracts` (and `ALL_ROUTES`) so
-// they appear in the published OpenAPI document. They live here because this slice may not
-// edit that package.
+/**
+ * Files on a record (ADR-0007): the one contract the API serves and the clients call. The bytes go
+ * straight to and from object storage over the presigned requests returned here.
+ */
+
+export const ATTACHMENT_STATUSES = [
+  'pending_upload',
+  'quarantined',
+  'clean',
+  'infected',
+  'scan_failed',
+  'rejected',
+  'deleted',
+] as const;
+export type AttachmentStatus = (typeof ATTACHMENT_STATUSES)[number];
 
 const RECORD_TYPE_PATTERN = /^[a-z][a-z0-9_]{1,62}$/;
 
@@ -163,3 +171,11 @@ export const downloadAttachmentRoute = defineRoute({
     404: problem('No such attachment, or it is not clean (pending, scanning, infected, failed).'),
   },
 });
+
+export const ATTACHMENT_ROUTES: readonly RouteContract[] = [
+  createAttachmentRoute,
+  listAttachmentsRoute,
+  completeAttachmentRoute,
+  getAttachmentRoute,
+  downloadAttachmentRoute,
+];

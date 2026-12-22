@@ -10,7 +10,6 @@ import {
   Res,
 } from '@nestjs/common';
 import { decodeInstantCursor, encodeInstantCursor } from '../../platform/http/instant-cursor.js';
-import { PROBLEM_CODES } from '@pm/contracts';
 import type { ResourceContext } from '@pm/policy';
 import { RequirePermission } from '../../platform/authz/require-permission.decorator.js';
 import {
@@ -46,7 +45,8 @@ import {
   listAttachmentsRoute,
   projectIdParamSchema,
   type UploadSlotResponse,
-} from './attachment.contract.js';
+  PROBLEM_CODES,
+} from '@pm/contracts';
 import {
   AttachmentCompletionBusyError,
   AttachmentCompletionCapacityError,

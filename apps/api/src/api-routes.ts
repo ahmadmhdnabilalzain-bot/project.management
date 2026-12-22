@@ -42,13 +42,6 @@ import {
   listProgressNodesRoute,
 } from '@pm/contracts';
 import {
-  completeAttachmentRoute,
-  createAttachmentRoute,
-  downloadAttachmentRoute,
-  getAttachmentRoute,
-  listAttachmentsRoute,
-} from './modules/attachments/attachment.contract.js';
-import {
   approveDeviceRoute,
   enrolDeviceRoute,
   getDeviceRoute,
@@ -138,11 +131,6 @@ export const API_ROUTES: readonly RouteContract[] = [
   withdrawToWipRoute,
   publishRevisionRoute,
   withdrawRevisionRoute,
-  createAttachmentRoute,
-  listAttachmentsRoute,
-  completeAttachmentRoute,
-  getAttachmentRoute,
-  downloadAttachmentRoute,
   enrolDeviceRoute,
   listDevicesRoute,
   getDeviceRoute,
