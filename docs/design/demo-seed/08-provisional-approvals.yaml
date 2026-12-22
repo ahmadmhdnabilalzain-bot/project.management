@@ -205,7 +205,7 @@ provisional_approvals:
       title: 'Fire alarm and smoke control, first-fix installation inspection'
       requested_by: 'u-reema'
       attended_by:
-        - 'u-hamid'
+        - 'u-tomas'
         - 'u-ibrahim'
       authority_officer_ref: '999-OFFICER-0042'
       scheduled_day: -4
@@ -216,12 +216,12 @@ provisional_approvals:
       comments:
         - id: 'aic-001'
           text: 'The fire alarm panel is not at the location shown on the approved fire alarm layout'
-          owner: 'u-hamid'
+          owner: 'u-tomas'
           due_day: 6
           status: 'open'
         - id: 'aic-002'
           text: 'Smoke damper access panels are missing in the L7 corridor ceiling'
-          owner: 'u-nuru'
+          owner: 'u-tomas'
           due_day: 8
           status: 'open'
         - id: 'aic-003'
