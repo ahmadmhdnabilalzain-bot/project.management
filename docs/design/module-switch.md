@@ -44,6 +44,11 @@ checklists. Authority approvals only links softly to other modules, so it requir
 `GET /api/modules` is public and returns only the ids that are off. The web app waits for it and
 shows an error with a retry if it fails. It never assumes that everything is on.
 
+**Still to do: require a signed-in user** for `GET /api/modules` and for the answers of
+switched-off routes, so that an outsider cannot learn what a client bought. It needs two things
+first: the API turning a session into a principal (sign-in slice 2a-1), and the web using that
+session instead of its own bearer token. Before both, the requirement would refuse every visitor.
+
 ## Events, schedules and timers
 
 No module owns a consumer or a schedule yet, so nothing is parked. Start-up of the relay and the
