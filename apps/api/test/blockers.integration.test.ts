@@ -173,7 +173,7 @@ describe('raising', () => {
   });
 
   it('keeps one open blocker per source when twenty raises arrive together', async () => {
-    f.sources.register('snag', () => Promise.resolve(true));
+    f.sources.register('snag', () => Promise.resolve({ discipline: null }));
     const source = { kind: 'meeting', refType: 'snag', refId: randomUUID() } as const;
 
     const results = await Promise.all(
@@ -185,7 +185,7 @@ describe('raising', () => {
   });
 
   it('answers a hidden collision exactly like a source that cannot be seen', async () => {
-    f.sources.register('permit', () => Promise.resolve(true));
+    f.sources.register('permit', () => Promise.resolve({ discipline: null }));
     const source = { kind: 'manual', refType: 'permit', refId: randomUUID() } as const;
     const towerUser = [role('project_manager', { locationPrefixes: [f.towerAPath] })];
     // The same key already holds a blocker in a tower this user cannot see.

@@ -23,12 +23,21 @@ export abstract class Blockers {
   ): Promise<readonly string[]>;
 }
 
-/** May the viewer see this source record? Answered by the module that owns the record. */
+/** What the register takes from a source record. */
+export interface SourceRecord {
+  /** The record's discipline code, or `null` when it has none. */
+  readonly discipline: string | null;
+}
+
+/**
+ * The source record as the viewer sees it, or `null` when they may not see it. Answered by the
+ * module that owns the record.
+ */
 export type SourceCheck = (
   tx: TenantTransaction,
   viewer: BlockerViewer,
   recordId: string,
-) => Promise<boolean>;
+) => Promise<SourceRecord | null>;
 
 /**
  * Each module that owns a source record type registers its check at start-up. A type with no
@@ -52,14 +61,14 @@ export class BlockerSources {
     this.checks.set(type, check);
   }
 
-  async canSee(
+  async view(
     tx: TenantTransaction,
     viewer: BlockerViewer,
     type: BlockerSourceType,
     recordId: string,
-  ): Promise<boolean> {
+  ): Promise<SourceRecord | null> {
     // `type` comes from the request: only a registered function is ever called.
     const check = this.checks.get(type);
-    return typeof check === 'function' ? check(tx, viewer, recordId) : false;
+    return typeof check === 'function' ? check(tx, viewer, recordId) : null;
   }
 }
