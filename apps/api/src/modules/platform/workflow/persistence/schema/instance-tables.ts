@@ -25,7 +25,7 @@ import {
 import { inList, tenantIdColumn } from '../../../../../platform/database/schema/common.js';
 import { projects } from '../../../../../platform/database/schema/projects.js';
 import { conClassPolicy, grtClassPolicy, tenantProjectScope } from './scope.js';
-import { grtWritePolicies } from '../../../../../platform/grants/grt-table.js';
+import { grtDefinerPolicy, grtWritePolicies } from '../../../../../platform/grants/grt-table.js';
 import { workflowTemplateVersion } from './template.js';
 
 /**
@@ -183,6 +183,8 @@ export const grtWorkflowInstance = pgTable('grt_workflow_instance', instanceColu
   ...instanceChecks('grt_workflow_instance', table),
   tenantProjectScope(table),
   grtClassPolicy(table),
+  // pm_grants.grant_step_reviewer_access reads the approval and who decided.
+  grtDefinerPolicy(table),
   ...grtWritePolicies(),
 ]).enableRLS();
 
@@ -294,6 +296,8 @@ export const grtWorkflowStep = pgTable(
     ...stepChecks('grt_workflow_step', table),
     tenantProjectScope(table),
     grtClassPolicy(table),
+    // pm_grants.grant_step_reviewer_access reads the open step and its organisation.
+    grtDefinerPolicy(table),
     ...grtWritePolicies(),
   ],
 ).enableRLS();
@@ -390,6 +394,8 @@ export const grtWorkflowDecision = pgTable(
     ...decisionChecks('grt_workflow_decision', table),
     tenantProjectScope(table),
     grtClassPolicy(table),
+    // pm_grants.grant_step_reviewer_access reads the approval and who decided.
+    grtDefinerPolicy(table),
     ...grtWritePolicies(),
   ],
 ).enableRLS();
