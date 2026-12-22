@@ -231,6 +231,7 @@ These were sent in worker messages before the L-056 handover. They are recorded 
   - Client adjustments go first into configuration, templates, rule packs and branding. Code changes for one client go in a separate, named place, so that merges from the master stay clean.
   - A client adjustment that other clients could use moves to the master.
   - Each copy keeps the full CI. Migrations are never renumbered or edited in a client copy. How client-only migrations are numbered is designed before the first client copy is made.
+- **Amendment to "full CI" (2026-12-22, `docs/design/release-and-client-copies.md` §6).** A client copy may switch off checks that are not required: whole workflows in its GitHub settings, and single jobs by a repository variable. No shared file is changed in the copy. The eight required checks always run.
 - **Built to be adjusted (L-060).** The master holds every feature. The usual client requests must need settings, not code:
   - colours and logo come from the theme tokens;
   - labels come from the translation files;
