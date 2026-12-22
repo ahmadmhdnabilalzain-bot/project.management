@@ -170,6 +170,9 @@ describe('the bookkeeping row', () => {
         next_attempt_at: null,
         parked_at: null,
         last_error_code: null,
+        access_lost_at: null,
+        error_attempts: 0,
+        limit_crossed_by: null,
       },
     ]);
     await postgres.adminPool.query(`delete from con_workflow_timer where id = $1`, [timerId]);

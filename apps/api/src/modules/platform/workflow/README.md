@@ -93,9 +93,21 @@ proves it against Postgres (25 decide-versus-recall races, exactly one winner, n
 ## Timers that fail
 
 The tick counts a failed try (an error, or a scope that lost sight of the instance), then waits 1
-minute, doubling up to 1 hour. At 8 tries the timer is parked: **its reminder, breach, escalation or
+minute, doubling up to 1 hour. Lost access and other errors are counted apart (`error_attempts` holds
+the errors; the rest of `attempts` are refusals). At 8 errors the timer is parked: **its reminder, breach, escalation or
 deemed acceptance has not happened.** `TimerAlerts.parked` logs `workflow.timer_parked` as an error;
 wire `loggingTimerAlerts` where the tick is scheduled.
+
+**Lost access never parks a timer** (`NO_ACCESS`). At 8 tries `TimerAlerts.blocked` logs
+`workflow.timer_blocked` once and counts `workflow_timers_blocked_total`; the timer is then tried
+every hour, and fires within an hour of the grant or contract membership returning. If a refusal
+cannot even be written down, the running tick remembers it and still withholds a deemed outcome;
+restarting the tick while the database refuses that write forgets it.
+
+**A late deemed outcome is withheld** when it is more than 24 hours late for any reason, or was held
+back for lost access. The step stays open and overdue with `deemed_withheld_at` set
+(`workflow.deemed_withheld`), and a person decides it. A stalled tick therefore changes outcomes:
+alert on it.
 
 The count lives in `workflow_timer_attempt`, not on the timer, so the timer's own scope can still
 report on it after losing sight of the timer (ADR-0014 Amendment 3). That scope writes only the error
@@ -105,7 +117,7 @@ them, and holds the limits.
 ```sql
 -- as the owner or admin role: what is parked or retrying, and why
 select t.instance_class, t.id, a.tenant_id, a.project_id, a.party_org_id, a.participant_id,
-       t.kind, a.attempts, a.parked_at, a.last_error_code
+       t.kind, a.attempts, a.error_attempts, a.parked_at, a.access_lost_at, a.last_error_code
   from workflow_timer_attempt a
   join workflow_timer_all t
     on t.id = a.timer_id and t.tenant_id = a.tenant_id and t.participant_id = a.participant_id

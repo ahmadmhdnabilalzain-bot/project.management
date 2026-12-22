@@ -87,12 +87,6 @@ Call with a dict: root, component, constraints. */}}
 {{- end }}
 {{- end -}}
 
-{{/* Origin (scheme://host[:port]) of the OIDC issuer, for the web edge's CSP. */}}
-{{- define "pm.oidcOrigin" -}}
-{{- $u := urlParse .Values.oidc.issuerUrl -}}
-{{- printf "%s://%s" $u.scheme $u.host -}}
-{{- end -}}
-
 {{/* Guard: Ingress and Route are alternatives. */}}
 {{- define "pm.validate" -}}
 {{- if and .Values.ingress.enabled .Values.route.enabled -}}
