@@ -86,7 +86,16 @@ spec:
         - port: {{ . }}
           protocol: TCP
         {{- end }}
-    # PostgreSQL, Valkey, S3, the OIDC issuer and SMTP are outside the cluster.
+    {{- if .Values.keyStore.deploy.enabled }}
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- include "pm.selectorLabels" (dict "root" . "component" "key-store") | nindent 14 }}
+      ports:
+        - port: 8200
+          protocol: TCP
+    {{- end }}
+    # PostgreSQL, Valkey, S3, the OIDC issuer, SMTP and an existing key store are outside.
     - to:
         {{- include "pm.externalCidrs" . | nindent 8 }}
       ports:

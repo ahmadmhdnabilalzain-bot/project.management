@@ -17,6 +17,7 @@ import {
   assertNoWorkForDisabledModules,
   createConsumerRegistry,
 } from '../platform/events/consumers/define-consumer.js';
+import { isSingleTenantProfile } from '../platform/installation/index.js';
 import { BullmqEventTransport } from '../platform/events/relay/publisher.js';
 import { OutboxWindowReader } from '../platform/events/republish/outbox-window.js';
 import {
@@ -131,6 +132,10 @@ export async function runRepublishCommand(
   try {
     await assertRestrictedRuntimeRole(relayPool, 'relay');
     await database.assertRestrictedRuntimeRole();
+    // As the relay and the worker: one client per installation (L-059).
+    if (isSingleTenantProfile(config.deploymentProfile)) {
+      await database.installation.check();
+    }
     const report = await republishEvents(
       {
         outbox: new OutboxWindowReader(relayPool),

@@ -34,6 +34,18 @@ describe('record series', () => {
     },
   );
 
+  it.each(['DWG', 'SUB'])(
+    '%s can print the ISO 19650 field order, zone and level included',
+    (series) => {
+      const parsed = parseNumberPattern(
+        '{PROJ}-{ORG}-{ZONE}-{LEVEL}-{TYPE}-{DISC}-{SEQ:4}',
+        'project_type',
+      );
+      expect(unsuppliedTokens(series, parsed.ok ? parsed.parts : [])).toEqual([]);
+      expect(parsed.ok).toBe(true);
+    },
+  );
+
   it.each([
     [
       'the defaults the service applies',

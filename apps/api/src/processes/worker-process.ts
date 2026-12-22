@@ -21,6 +21,7 @@ import { JobScheduler } from '../platform/jobs/job-scheduler.js';
 import { planJobs } from '../platform/jobs/plan-jobs.js';
 import { REGISTERED_JOBS } from '../platform/jobs/registered-jobs.js';
 import { S3ObjectStorage } from '../platform/storage/index.js';
+import { isSingleTenantProfile } from '../platform/installation/index.js';
 import { type HealthProbes, startHealthServer } from './health-server.js';
 import {
   connectValkey,
@@ -99,8 +100,17 @@ export async function startWorkerProcess(
     ['database', () => database.onApplicationShutdown()],
   ] as const;
 
+  const installation = isSingleTenantProfile(config.deploymentProfile)
+    ? database.installation
+    : null;
+  const installationCheck = installation?.check ?? null;
+  const installationDetails = installation && {
+    installation: () => (installation.status() === 'down' ? 'down' : 'up'),
+  };
+
   try {
     await database.assertRestrictedRuntimeRole();
+    await installationCheck?.();
     await workers.start();
     scheduler.start();
   } catch (error) {
@@ -113,6 +123,7 @@ export async function startWorkerProcess(
     port: config.healthPort,
     timeoutMs: config.readinessTimeoutMs,
     isAlive: companion.isAlive,
+    ...(installationDetails && { details: installationDetails }),
     checks: {
       ...companion.checks,
       database: () => database.assertRestrictedRuntimeRole(),
@@ -136,6 +147,7 @@ export async function startWorkerProcess(
 
   return {
     healthPort: health.port,
+    installationCheck,
     drain: () => {
       health.drain();
     },

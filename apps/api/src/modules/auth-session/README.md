@@ -46,3 +46,10 @@ Token refresh and its failure audit, tenant switching and the project picker,
 step-up, back-channel logout, the credential-change events endpoint, stream
 binding, and the web app swap. The device-revoke endpoints check only the age of
 the last sign-in, not the ACR level, until step-up lands.
+
+## The principal of a business route
+
+`services/session-principal-source.ts` answers `PolicyGuard`'s question "who is calling". The rules and
+their reasons are in `docs/design/auth-session-slice-2.md` section 2.1. To debug a refusal, read the
+`Authorization decision` and `SessionPrincipal` log lines of the request id: a 404 before any decision
+means no usable seat, and a role that was left out is named in a warning.

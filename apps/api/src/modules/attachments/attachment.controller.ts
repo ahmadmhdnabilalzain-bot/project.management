@@ -18,6 +18,7 @@ import {
   type PrincipalRequest,
   RequirePermission,
   type ResourceResolver,
+  TakesACopy,
 } from '../../platform/authz/index.js';
 import { DomainError } from '../../platform/errors/domain-error.js';
 import { Route } from '../../platform/http/route.decorator.js';
@@ -211,6 +212,7 @@ export class AttachmentController {
   }
 
   @Route(downloadAttachmentRoute)
+  @TakesACopy()
   @RequirePermission('attachment:view', parentResource('view'))
   async download(
     @Req() request: FastifyRequest,

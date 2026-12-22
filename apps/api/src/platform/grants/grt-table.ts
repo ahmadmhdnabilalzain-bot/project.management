@@ -7,6 +7,7 @@ import {
   GRANT_DEFINER_ROLE,
   GRT_POLICY_NAMES,
   GRT_RECORD_TYPE_PATTERN,
+  GRT_WRITE_POLICY_NAMES,
 } from './grant-roles.js';
 import { recordPartyGrant } from './record-party-grant.schema.js';
 
@@ -47,8 +48,34 @@ export function grtRestrictiveUsing(table: GrtTableColumns, recordType: string):
     )`;
 }
 
+/** Evaluated once per statement, because the sub-select reads no column of the row. */
+const callerMayWrite = sql`(select public.grt_caller_may_write())`;
+
 /**
- * The three policies every GRT table carries, so no module writes GRT policy SQL by hand:
+ * Only an `active` participant with a login, or a system writer, writes GRT rows; a suspended party
+ * keeps reading. UPDATE lets the row be found (`USING true`, so `SELECT ... FOR UPDATE` still works)
+ * and refuses the new row, so the refusal is an error and never a silent "0 rows".
+ */
+export function grtWritePolicies(): PgPolicy[] {
+  const policy = { as: 'restrictive', to: APP_ROLE } as const;
+  return [
+    pgPolicy(GRT_WRITE_POLICY_NAMES.insert, {
+      ...policy,
+      for: 'insert',
+      withCheck: callerMayWrite,
+    }),
+    pgPolicy(GRT_WRITE_POLICY_NAMES.update, {
+      ...policy,
+      for: 'update',
+      using: sql`true`,
+      withCheck: callerMayWrite,
+    }),
+    pgPolicy(GRT_WRITE_POLICY_NAMES.delete, { ...policy, for: 'delete', using: callerMayWrite }),
+  ];
+}
+
+/**
+ * The policies every GRT record table carries, so no module writes GRT policy SQL by hand:
  *
  * 1. `tenant_project_scope`, PERMISSIVE TO pm_app: the tenant and the project (the one permissive
  *    policy of every project-scoped class);
@@ -56,7 +83,8 @@ export function grtRestrictiveUsing(table: GrtTableColumns, recordType: string):
  *    tenant and project only, because the originator grant does not exist when the row is
  *    inserted. The deferred trigger that `grt_declare_table` installs closes that gap at commit;
  * 3. `grt_definer_scope`, PERMISSIVE FOR SELECT TO pm_grant_definer: lets the grant functions
- *    check that a record exists, by tenant and project only and with no grant check.
+ *    check that a record exists, by tenant and project only and with no grant check;
+ * 4. the three write policies of `grtWritePolicies`.
  *
  * Spread the result into the table's extra config and enable row-level security:
  *
@@ -87,6 +115,7 @@ export function grtPolicies(table: GrtTableColumns, recordType: string): PgPolic
       to: GRANT_DEFINER_ROLE,
       using: scope,
     }),
+    ...grtWritePolicies(),
   ];
 }
 

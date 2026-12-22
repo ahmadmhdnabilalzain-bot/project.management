@@ -8,6 +8,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { loadRepublishConfig } from '../src/config/republish-config.js';
 import { runWithRequestContext } from '../src/platform/context/request-context.js';
 import { tenants } from '../src/platform/database/schema/index.js';
+import { InstallationRefusedError } from '../src/platform/installation/installation-guard.js';
 import {
   type ConsumerDefinition,
   defineConsumer,
@@ -271,6 +272,10 @@ describe('republish', () => {
     await expect(runRepublishCommand(() => [added, earlier], config, args)).resolves.toMatchObject({
       sent: 2,
     });
+    // This database holds two tenants, which a client installation must not.
+    await expect(
+      runRepublishCommand(() => [added], { ...config, deploymentProfile: 'production' }, args),
+    ).rejects.toThrow(InstallationRefusedError);
     await expect(
       runRepublishCommand(() => [added], config, { ...args, consumer: 'test.unknown' }),
     ).rejects.toThrow('registered: test.added');
