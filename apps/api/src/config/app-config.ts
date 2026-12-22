@@ -8,7 +8,7 @@ import {
 } from './attendance-config.js';
 import { checkCryptoEnv, cryptoEnvShape, toCryptoConfig } from './crypto-config.js';
 import { checkTelemetryEnv, telemetryEnvShape, toTelemetryConfig } from './telemetry-config.js';
-import { moduleSwitchEnvShape, toModuleSwitches } from './module-switch-config.js';
+import { moduleSwitchEnvShape } from './module-switch-config.js';
 import {
   checkUploadIdentity,
   checkUploadProvider,
@@ -645,7 +645,7 @@ function toAuth(env: Env): AuthConfig | null {
   };
 }
 
-export function toAppConfig(env: Env): Omit<AppConfig, 'clientFolder'> {
+export function toAppConfig(env: Env): Omit<AppConfig, 'clientFolder' | 'moduleSwitches'> {
   const isProduction = env.NODE_ENV === 'production';
   return {
     serviceName: 'api',
@@ -679,7 +679,6 @@ export function toAppConfig(env: Env): Omit<AppConfig, 'clientFolder'> {
       maxConcurrentCompletions: env.ATTACHMENT_MAX_CONCURRENT_COMPLETIONS,
     },
     attendance: toAttendanceConfig(env),
-    moduleSwitches: toModuleSwitches(env),
     events: {
       valkeyUrl: env.VALKEY_URL,
       relayDatabaseUrl: env.EVENTS_RELAY_DATABASE_URL,

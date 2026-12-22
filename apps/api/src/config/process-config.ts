@@ -18,7 +18,8 @@ import {
   LOG_LEVELS,
 } from './app-config.js';
 import { ConfigValidationError } from './load-config.js';
-import { moduleSwitchEnvShape, toModuleSwitches } from './module-switch-config.js';
+import { processModuleSwitches } from './client-folder-config.js';
+import { moduleSwitchEnvShape } from './module-switch-config.js';
 import { checkTelemetryEnv, telemetryEnvShape, toTelemetryConfig } from './telemetry-config.js';
 
 type Environment = Readonly<Record<string, string | undefined>>;
@@ -186,7 +187,12 @@ function parse<Output>(schema: z.ZodType<Output>, environment: Environment): Out
   );
 }
 
-function toProcess(env: CommonEnv, url: string, healthPort: number): ProcessConfig {
+function toProcess(
+  environment: Environment,
+  env: CommonEnv,
+  url: string,
+  healthPort: number,
+): ProcessConfig {
   const profile = effectiveProfile(env);
   return {
     version: env.APP_VERSION,
@@ -195,7 +201,7 @@ function toProcess(env: CommonEnv, url: string, healthPort: number): ProcessConf
     deploymentProfile: profile,
     logLevel: env.LOG_LEVEL,
     telemetry: toTelemetryConfig(env, profile),
-    moduleSwitches: toModuleSwitches(env),
+    moduleSwitches: processModuleSwitches(environment, env.MODULES_DISABLED),
     host: env.HOST,
     healthPort,
     valkeyUrl: env.VALKEY_URL,
@@ -214,7 +220,7 @@ function toProcess(env: CommonEnv, url: string, healthPort: number): ProcessConf
 export function loadRelayConfig(environment: Environment): RelayConfig {
   const env = parse(relaySchema, environment);
   return {
-    ...toProcess(env, env.EVENTS_RELAY_DATABASE_URL, env.EVENTS_RELAY_HEALTH_PORT),
+    ...toProcess(environment, env, env.EVENTS_RELAY_DATABASE_URL, env.EVENTS_RELAY_HEALTH_PORT),
     serviceName: 'relay',
     signing: { keyId: env.EVENTS_SIGNING_KEY_ID, privateKey: env.EVENTS_SIGNING_PRIVATE_KEY },
     relay: {
@@ -261,7 +267,7 @@ export function loadWorkerConfig(
   checkRelayBoundary(environment, withRelay);
   const env = parse(workerSchema, environment);
   return {
-    ...toProcess(env, env.DATABASE_URL, env.EVENTS_WORKER_HEALTH_PORT),
+    ...toProcess(environment, env, env.DATABASE_URL, env.EVENTS_WORKER_HEALTH_PORT),
     serviceName: 'worker',
     verifyKeys: env.EVENTS_VERIFY_PUBLIC_KEYS,
     relay: withRelay ? loadRelayConfig(environment) : null,

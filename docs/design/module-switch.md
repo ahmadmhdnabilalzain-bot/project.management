@@ -8,7 +8,9 @@ off by a setting: its pages and routes go, its work stops, its data stays.
 `MODULES_DISABLED` is a comma-separated deny list, read by the API, the relay and the worker. Give
 every process of one installation the same value. Empty means everything is on, so a new module is
 on until a client turns it off. The source sits behind `ModuleSwitchSource` in `@pm/contracts`, so
-the `client/` folder of the release design can supply it later without touching a reader.
+a client copy can name the same modules in `client/modules.json` instead. There is one list:
+naming modules in both places stops start-up. The API, the relay and the worker resolve it in one
+function (`moduleSwitchesFor`).
 
 `PRODUCT_MODULES` in `@pm/contracts` is the catalogue. Each module is **core** (with the reason) or
 **switchable**, and lists its permission resources, its record types and what it `requires`.
@@ -74,4 +76,5 @@ a permission resource the module does not list, or a page under the wrong module
 
 `MODULE_DISABLED` means the installation has the module off. Check `GET /api/modules`, the
 "module switches applied" log line of the API, and `modulesDisabled` in the relay and worker start
-lines. To switch back on, remove the id from `MODULES_DISABLED` and restart all three.
+lines. To switch back on, remove the id from `MODULES_DISABLED` or `client/modules.json` and restart all
+three.
