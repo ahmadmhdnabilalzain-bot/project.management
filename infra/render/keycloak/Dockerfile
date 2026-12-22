@@ -22,7 +22,7 @@ RUN /opt/keycloak/bin/kc.sh build
 # is never taken from the build cache (scripts/ci/docker-bake.hcl). `rpm -q` prints the version
 # to the build log. Remove the stage when the base image carries sqlite-libs 3.34.1-13.el9_9 or
 # newer (CVE-2026-154739, CVE-2026-154740).
-FROM registry.access.redhat.com/ubi9/ubi:9.9@sha256:35c93b76060e80aa3c44d2581b35e8d8bc1273e49af5fcb26de3ddf0c8d2c61c AS os-fixes
+FROM registry.access.redhat.com/ubi9/ubi:9.9@sha256:a4b526ded4838f37fb5a3dc14ff242e61444b765ca261caf7ce8a40061f476d5 AS os-fixes
 COPY --from=builder / /rootfs/
 # Only one library is copied below, so the build stops if the upgrade touches any other package:
 # the copied package database would then name versions that the image does not have.
