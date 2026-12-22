@@ -14,7 +14,10 @@ path "transit/keys/pm-person-data-kek" {
 # Signing keys live in their own mount and are created on first use, Ed25519 only. "+" matches one
 # path segment, so no sub-path (rotate, config, trim, export) is granted: those are the operator's.
 path "transit-signing/keys/+" {
-  capabilities = ["create", "read", "update"]
+  # No "read": the store answers a write with the key, and a required parameter applies to reads.
+  capabilities = ["create", "update"]
+  # Without a type the store would make an encryption key.
+  required_parameters = ["type"]
   allowed_parameters = {
     "type" = ["ed25519"]
   }

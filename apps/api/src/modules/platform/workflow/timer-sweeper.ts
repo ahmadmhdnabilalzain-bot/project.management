@@ -1,6 +1,7 @@
 import type pg from 'pg';
 import type { RequestScope } from '../../../platform/database/scope-transaction.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import { markSystemWriter } from '../../../platform/grants/system-writer.js';
 import { DUE_TIMERS_SQL } from './persistence/due-timers.js';
 import {
   MAX_TIMER_ATTEMPTS,
@@ -172,12 +173,23 @@ export class TimerSweeper {
     return this.runner.withScope(scope, (tx) => retryParkedTimer(tx, timerId));
   }
 
+  /** The tick acts for the system: what falls due happens even when the party was suspended. */
+  private runAsTimer<T>(
+    scope: RequestScope,
+    fn: (transaction: TenantTransaction) => Promise<T>,
+  ): Promise<T> {
+    return this.runner.withScope(scope, async (tx) => {
+      await markSystemWriter(tx, 'workflow_timer');
+      return fn(tx);
+    });
+  }
+
   private async fire(timer: DueTimer): Promise<SweepResult | FailedSweep> {
     const { timerId, scope } = timer;
     const accessLost = timer.accessLost || this.unrecordedLosses.has(timerId);
     const refusal = { seen: false };
     try {
-      const { outcome, counted } = await this.runner.withScope(scope, async (tx) => {
+      const { outcome, counted } = await this.runAsTimer(scope, async (tx) => {
         const outcome = await this.engine.fireTimer(tx, timerId, {
           accessLost,
           // Another tick may have recorded a loss since this one listed the timer.
@@ -236,7 +248,7 @@ export class TimerSweeper {
     const { timerId, scope } = timer;
     let counted;
     try {
-      counted = await this.runner.withScope(scope, (tx) => this.count(tx, timer, errorCode));
+      counted = await this.runAsTimer(scope, (tx) => this.count(tx, timer, errorCode));
     } catch (error) {
       // Nothing was counted. The pass goes on, and the alert says that the count is not known.
       const { tenantId, projectId } = scope;
