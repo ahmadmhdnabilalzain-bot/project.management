@@ -9,6 +9,8 @@ import { describe, expect, it } from 'vitest';
  * type must also be on `TYPES_WITHOUT_DIMENSIONS` in `@pm/policy`.
  */
 const MAY_DECLARE: Readonly<Record<string, string>> = {
+  'modules/attendance-headcount/headcount.resource.ts':
+    'The headcount is a count of the whole project: it has no discipline and no location.',
   'modules/site/site.resource.ts':
     'site settings and weather, read or typed, belong to the whole project',
 };

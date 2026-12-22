@@ -10,6 +10,8 @@ export type NamedPersonProtection = 'unreadable' | 'owner-only';
 export const NAMED_PERSON_TABLES: Readonly<Record<string, NamedPersonProtection>> = {
   'public.attendance_ingest': 'unreadable',
   'public.person_data_key': 'owner-only',
+  'public.project_person': 'owner-only',
+  'public.worker': 'owner-only',
 };
 
 /**
@@ -56,6 +58,8 @@ const PERSON_COLUMNS = `
       where p.polrelid = c.oid and p.polname = 'prv_owner_org' and not p.polpermissive
         and p.polcmd in ('r', '*')
         and pg_get_expr(p.polqual, p.polrelid) = $3
+        -- Without a WITH CHECK of its own, a FOR ALL policy checks writes with USING.
+        and coalesce(pg_get_expr(p.polwithcheck, p.polrelid), $3) = $3
         and not exists (
           select 1 from unnest(reading.readers) r
           where not (0 = any(p.polroles) or r::regrole = any(p.polroles))
