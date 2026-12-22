@@ -1,5 +1,7 @@
-import { GUARD_TABLE, MAGNITUDES, type GuardRow, type MagnitudeRow } from './guard-table.js';
+import { GUARD_TABLE, type GuardRow } from './guard-table.js';
+import { MAGNITUDES, type MagnitudeRow } from './magnitudes.js';
 import { hideable, MARK } from './hideable.js';
+import { blankSiteTerms } from './site-terms.js';
 import {
   letterFormsIn,
   normaliseForMoneyScan,
@@ -27,6 +29,11 @@ const CLEAN: MoneyScanResult = { clean: true };
  */
 export const MONEY_GUARD_MAX_LENGTH = 10_000;
 const TOO_LONG_RULE = 'MG-LENGTH';
+/**
+ * The longest text after compatibility folding, which can grow one character into eighteen.
+ * Twice the raw limit leaves room for pasted ligatures and bounds the running time.
+ */
+const MAX_FOLDED_LENGTH = 2 * MONEY_GUARD_MAX_LENGTH;
 
 /** Letters that glue onto a Latin token and make it part of another word ("Dhabi", "USDA"). */
 const LATIN_LETTER = '[A-Za-z\\u00C0-\\u024F]';
@@ -64,7 +71,12 @@ const IN_WORD = `(?<![A-Za-z])${hideable(anyCase('in'))}(?![A-Za-z])`;
  */
 function separatorSource(row: GuardRow): string {
   const any = `(?:[${MARKS}${LONG_SIGNS}${CODE_PUNCTUATION}]|${APPROXIMATION})*`;
-  return row.bareDashMatches === false ? `(?:(?:[${MARKS}${LONG_SIGNS}]|\\.(?=\\s))${any})?` : any;
+  // A run of dots ("AED...500"): each dot here has a dot or a space after it, and the last dot
+  // before a digit is read by the tail, so every dot matches one way only.
+  const dotted = `(?:${any}(?:\\.(?=[.\\s]))*)`;
+  return row.bareDashMatches === false
+    ? `(?:(?:[${MARKS}${LONG_SIGNS}]|\\.(?=[.\\s]))(?:\\.(?=[.\\s]))*${dotted})?`
+    : `${dotted}${any}`;
 }
 
 /**
@@ -125,12 +137,14 @@ function compileRow(row: GuardRow, magnitudes: readonly MagnitudeRow[]): RegExp 
   const token = tokenSource(row);
   const magnitude =
     magnitudes.length === 0 ? undefined : `(?:${magnitudes.map(magnitudeSource).join('|')})`;
-  const tokenThenNumber = `${token}${separatorSource(row)}(?:\\.(?=\\d))?${NUMBER}`;
+  const number = row.amount ?? NUMBER;
+  const tokenThenNumber = `${token}${separatorSource(row)}(?:\\.(?=\\d))?${number}`;
   // An opening bracket counts only when it closes round the token: "500 (AED)", not "2 (AED station)".
   const inside = `[ *_"'\`]{0,4}`;
   const closed = `(?:[(\\[{]${inside}${token}${inside}[)\\]}]|${token})`;
   const gap = gapSource(row);
-  const numberThenToken = `(?:(?<![\\d.,])${NUMBER}|\\d)${gap}${magnitude === undefined ? '' : `(?:${magnitude}${gap})?`}${closed}`;
+  const anyDigit = row.amount === undefined ? '|\\d' : '';
+  const numberThenToken = `(?:(?<![\\d.,])${number}${anyDigit})${gap}${magnitude === undefined ? '' : `(?:${magnitude}${gap})?`}${closed}`;
   return new RegExp(`(?:${tokenThenNumber}|${numberThenToken})`, flagsOf(row));
 }
 
@@ -165,15 +179,16 @@ export function createMoneyScanner(
     pattern: compileRow(row, magnitudes),
   }));
   const scanReading = (text: string, normalised: NormalisedText): MoneyScanResult => {
-    if (!/\d/.test(normalised.text)) {
+    const read = blankSiteTerms(normalised.text);
+    if (!/\d/.test(read)) {
       return CLEAN;
     }
     let best: { ruleId: string; index: number; length: number } | undefined;
     for (const { id, token, pattern } of compiled) {
-      if (!token.test(normalised.text)) {
+      if (!token.test(read)) {
         continue;
       }
-      const found = pattern.exec(normalised.text);
+      const found = pattern.exec(read);
       if (found !== null && (best === undefined || found.index < best.index)) {
         best = { ruleId: id, index: found.index, length: found[0].length };
       }
@@ -190,7 +205,7 @@ export function createMoneyScanner(
     return { clean: false, match: { ruleId: best.ruleId, start, end } };
   };
   return (text: string): MoneyScanResult => {
-    if (text.length > MONEY_GUARD_MAX_LENGTH) {
+    if (text.length > MONEY_GUARD_MAX_LENGTH || text.normalize('NFKC').length > MAX_FOLDED_LENGTH) {
       return { clean: false, match: { ruleId: TOO_LONG_RULE, start: 0, end: text.length } };
     }
     for (const readForms of readingsOf(text)) {
