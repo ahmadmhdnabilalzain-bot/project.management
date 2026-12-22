@@ -4,7 +4,6 @@ import {
   createAttachmentRoute,
   downloadAttachmentRoute,
   getAttachmentRoute,
-  markAttachmentCleanRoute,
 } from './modules/attachments/attachment.contract.js';
 import {
   approveDeviceRoute,
@@ -34,7 +33,6 @@ export const API_ROUTES: readonly RouteContract[] = [
   completeAttachmentRoute,
   getAttachmentRoute,
   downloadAttachmentRoute,
-  markAttachmentCleanRoute,
   enrolDeviceRoute,
   listDevicesRoute,
   getDeviceRoute,
