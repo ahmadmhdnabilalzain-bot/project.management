@@ -21,8 +21,11 @@ import { OrganisationRepository } from '../repositories/organisation.repository.
 import { isForeignKeyViolation, isUniqueViolation } from '../../../platform/database/pg-errors.js';
 import { ParticipantRepository } from '../repositories/participant.repository.js';
 import { parseInput } from './parse-input.js';
+import { assertAppointmentCanEnd } from '../../contracts/index.js';
 
 const PARTICIPANT_UNIQUE = 'participants_project_organisation_party_live_unique';
+/** Raised by the database trigger that keeps one code per organisation and project. */
+const SHORT_CODE_UNIQUE = 'participants_short_code_uq';
 /** Project or organisation deleted between the existence checks and the insert. */
 const REFERENCE_FKS = ['participants_project_fk', 'participants_organisation_fk'];
 
@@ -92,6 +95,13 @@ export class ParticipantService {
           { cause: error },
         );
       }
+      if (isUniqueViolation(error, SHORT_CODE_UNIQUE)) {
+        throw new TenancyRuleError(
+          TENANCY_RULES.duplicate,
+          'This short code belongs to another organisation on the project, or this organisation already has another.',
+          { cause: error },
+        );
+      }
       throw error;
     }
   }
@@ -145,6 +155,13 @@ export class ParticipantService {
       };
       if (!(from as readonly string[]).includes(current.status)) {
         return refuse();
+      }
+      if (to === 'removed') {
+        await assertAppointmentCanEnd(tx, {
+          projectId,
+          participantId: id,
+          actorUserId: context.actorUserId,
+        });
       }
       const row = await this.participants.transition(
         tx,

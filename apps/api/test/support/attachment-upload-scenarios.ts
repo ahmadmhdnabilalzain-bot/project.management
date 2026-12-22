@@ -11,6 +11,7 @@ import { AttachmentTransitions } from '../../src/modules/attachments/attachment-
 import { AttachmentService } from '../../src/modules/attachments/attachment.service.js';
 import type { ObjectStorage, PresignedRequest } from '../../src/platform/storage/index.js';
 import {
+  ALL_MODULES_ON,
   callerA1,
   callerFor,
   InMemoryAttachmentRepository,
@@ -43,7 +44,7 @@ export const sha256 = (body: Uint8Array): string => createHash('sha256').update(
 
 function context(backend: UploadBackend) {
   const repository = new InMemoryAttachmentRepository();
-  const logger = { info: vi.fn(), warn: vi.fn() };
+  const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn() };
   const service = new AttachmentService(
     repository,
     backend.storage,
@@ -60,6 +61,7 @@ function context(backend: UploadBackend) {
       logger,
     ),
     logger,
+    ALL_MODULES_ON,
   );
   const slot = async (caller: AttachmentCaller = callerA1) => {
     const issued = await service.requestUpload(caller, {

@@ -8,11 +8,13 @@ const development: CryptoConfig = {
   provider: 'development',
   developmentRootKey: new Uint8Array(32).fill(4),
   developmentRetiredRootKeys: [],
+  escrowKeyFile: null,
 };
 const none: CryptoConfig = {
   provider: null,
   developmentRootKey: null,
   developmentRetiredRootKeys: [],
+  escrowKeyFile: null,
 };
 
 const settings = (
@@ -54,6 +56,7 @@ describe('createKeyPort', () => {
             provider: 'development',
             developmentRootKey: null,
             developmentRetiredRootKeys: [],
+            escrowKeyFile: null,
           }),
         ),
       ),
@@ -89,6 +92,7 @@ describe('createKeyPort', () => {
         provider: 'development',
         developmentRootKey: new Uint8Array(32).fill(9),
         developmentRetiredRootKeys: [new Uint8Array(32).fill(4)],
+        escrowKeyFile: null,
       }),
     );
 

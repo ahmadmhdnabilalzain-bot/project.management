@@ -281,6 +281,23 @@ Field errors: `path` is the dot-separated path in the request (`items.3.quantity
 | `UPLOAD_INCOMPLETE` | 422 | `complete` was called but the object is not in storage | Proposed (ADR-0007 module) |
 | `REFERENCE_INVALID` | 422 | A body reference is missing or hidden | Main |
 | `PROJECT_CODE_MISSING` | 422 | The project has no code yet, so its records cannot be numbered (`NumberingService.allocateNumber`) | Main (numbering) |
+| `CONTRACT_ROLE_INVALID` | 422 | A contract role outside the fixed set, or a delegation for a role that carries none | Contract register (P-CON-1) |
+| `CONTRACT_ROLE_FIXED` | 422 | The employer and contractor are set when the contract is created and never change | Contract register (P-CON-1) |
+| `CONTRACT_ROLE_CONFLICT` | 422 | One participant cannot be both employer and contractor | Contract register (P-CON-1) |
+| `CONTRACT_EMPLOYER_INVALID` | 422 | The employer of a child contract must be its creator or the parent contractor | Contract register (P-CON-1) |
+| `CONTRACT_PARTY_CLASS_BARRED` | 422 | A developer on a child contract, or a consultant on a subcontract or supply contract | Contract register (P-CON-1) |
+| `CONTRACT_PARTY_CLASS_MISMATCH` | 422 | The party class does not fit the contract kind | Contract register (P-CON-1) |
+| `CONTRACT_PARTY_RECORD_ONLY` | 422 | An organisation with no login may only be a contractor (L-061) | Contract register (P-CON-1) |
+| `CONTRACT_PARENT_REQUIRED` | 422 | A subcontract or supply contract needs a parent | Contract register (P-CON-1) |
+| `CONTRACT_PARENT_INVALID` | 422 | The parent kind cannot hold this kind | Contract register (P-CON-1) |
+| `CONTRACT_SUB_SUBCONTRACT_UNSUPPORTED` | 422 | No contract sits under a subcontract in R1 | Contract register (P-CON-1) |
+| `CONTRACT_PARTIES_REQUIRED` | 422 | A contract was committed without an employer and a contractor | Contract register (P-CON-1) |
+| `CONTRACT_COLUMN_IMMUTABLE` | 422 | The identity, kind or creator of a contract cannot change | Contract register (P-CON-1) |
+| `CONTRACT_AED_AMOUNT_MISMATCH` | 422 | An AED contract has two different amounts | Contract register (P-CON-1) |
+| `CONTRACT_REFERENCE_TAKEN` | 422 | The reference is already used on this project | Contract register (P-CON-2) |
+| `CONTRACT_PARTY_TAKEN` | 422 | The participant already holds this role on the contract | Contract register (P-CON-2) |
+| `CONTRACT_VALUE_NOT_SHOWN` | 403 | The caller sees the contract header and not its money; says nothing about whether a value exists | Contract register (P-CON-2) |
+| `APPOINTMENT_HAS_FOREIGN_CONTRACT_ROLES` | 422 | An appointment whose holder has a role on another employer's contract cannot be ended | Contract register (P-CON-2) |
 | `NUMBERING_PATTERN_INVALID` | 422 | A number pattern is outside the closed grammar (spec 02 §4.2) | Numbering |
 | `NUMBERING_PATTERN_COLLISION` | 422 | A number pattern could print the same reference as another series of the project | Numbering |
 | `NUMBERING_NUMBER_TAKEN` | 422 | The pattern would produce a number that already exists; change the pattern | Numbering |

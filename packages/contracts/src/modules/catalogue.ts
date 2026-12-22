@@ -59,6 +59,10 @@ export const PRODUCT_MODULES = {
     resources: ['authority_inspection', 'noc'],
     recordTypes: ['authority_inspection', 'authority_requirement'],
   },
+  contracts: {
+    ...core('Parties, their roles and contract-restricted approvals hang on the register.'),
+    resources: ['contract'],
+  },
   blockers: {
     kind: 'switchable',
     requires: [],
@@ -137,8 +141,14 @@ export const PRODUCT_MODULES = {
   site: {
     kind: 'switchable',
     requires: [],
-    resources: ['dsr'],
-    recordTypes: ['site_project_settings', 'site_weather_entry'],
+    resources: ['dsr', 'meeting'],
+    recordTypes: [
+      'meeting',
+      'meeting_series',
+      'agenda_item',
+      'site_project_settings',
+      'site_weather_entry',
+    ],
   },
   signatures: core('Platform: approvals and stamps are sealed with it.'),
   'staff-documents': {

@@ -3,6 +3,9 @@ export {
   ATTACHMENT_SWEEPER_ROLE,
   type AttachmentStatus,
   attachments,
+  ATTACHMENT_ORIGINS,
+  grtAttachments,
+  type AttachmentOrigin,
 } from './attachments.js';
 export { auditEvents } from './audit-events.js';
 export {
@@ -51,6 +54,7 @@ export { projectStageTransitions } from './project-stage-transitions.js';
 export { projects } from './projects.js';
 export { identity, identityRole } from './identity.js';
 export { siteProjectSettings, siteWeatherEntries, weatherObservations } from './site-weather.js';
+export * from './site-meetings.js';
 export { recordNumberCounter } from './record-number-counter.js';
 export { recordNumberIssue } from './record-number-issue.js';
 export { recordNumberingScheme } from './record-numbering-scheme.js';
@@ -68,8 +72,15 @@ export { userInvitations } from './user-invitations.js';
 export { inboxEvent } from '../../events/inbox.schema.js';
 export { outboxEvent } from '../../events/outbox.schema.js';
 export { idempotencyKey } from '../../idempotency/idempotency-key.schema.js';
-export { personDataKey } from '../../crypto/person-data-key.schema.js';
+export { keyCanary, personDataKey } from '../../crypto/person-data-key.schema.js';
 export { signatureKey } from '../../../modules/signatures/signature-key.schema.js';
+export {
+  grtSignatureChallenge,
+  grtSignatureEvent,
+  grtSignatureSupersession,
+  grtSignedSubject,
+} from '../../../modules/signatures/signature-evidence.schema.js';
+export { prvSignatureDetail } from '../../../modules/signatures/signature-detail.schema.js';
 export { recordPartyGrant } from '../../grants/record-party-grant.schema.js';
 export { blockers, blockerUpdates } from './blockers.js';
 export * from '../../../modules/platform/workflow/persistence/schema/index.js';
@@ -80,6 +91,12 @@ export {
   notificationUserSettings,
 } from '../../../modules/platform/notifications/persistence/notification.schema.js';
 export { projectPeople, trades, workers } from '../../../modules/roster/roster.schema.js';
+export {
+  contract,
+  contractCommercial,
+  contractParty,
+  contractPartyAuthority,
+} from '../../../modules/contracts/persistence/schema.js';
 export {
   FORM_DEFINITION_ORIGINS,
   FORM_VERSION_STATUSES,

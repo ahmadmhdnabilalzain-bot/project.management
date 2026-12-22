@@ -9,6 +9,7 @@ import {
   startAuthApp,
   type StartedAuthApp,
 } from './support/auth-session-harness.js';
+import { holdClockDuringEachTest } from './support/hold-clock.js';
 
 afterEach(async () => {
   await closeAuthApps();
@@ -91,20 +92,87 @@ describe('step-up over HTTP', () => {
     expect(response.statusCode).toBe(403);
   });
 
-  it('allows three starts a minute for one session', async () => {
-    const s = await startAuthApp();
-    const browser = await signedInLongAgo(s);
-    const start = () => browser.request('GET', '/api/auth/step-up?acr=pm-password');
+  describe('within one minute', () => {
+    holdClockDuringEachTest();
 
-    const statuses = [];
-    for (let i = 0; i < 4; i += 1) statuses.push((await start()).statusCode);
+    it('allows three starts a minute for one session', async () => {
+      const s = await startAuthApp();
+      const browser = await signedInLongAgo(s);
+      const start = () => browser.request('GET', '/api/auth/step-up?acr=pm-password');
 
-    expect(statuses).toEqual([302, 302, 302, 429]);
+      const statuses = [];
+      for (let i = 0; i < 4; i += 1) statuses.push((await start()).statusCode);
+
+      expect(statuses).toEqual([302, 302, 302, 429]);
+    });
   });
 
   it('provides the check that signing asks', async () => {
     const s = await startAuthApp();
 
     expect(s.app.get(STEP_UP_CHECK, { strict: false })).toBeInstanceOf(StepUpService);
+  });
+});
+
+describe('a step-up that fails over HTTP', () => {
+  it('goes back to its page with the mark, keeps the session and clears the transaction cookie', async () => {
+    const s = await startAuthApp();
+    const browser = await signedInLongAgo(s);
+    const session = browser.jar.get(SESSION_COOKIE);
+    const start = await browser.request('GET', '/api/auth/step-up?acr=pm-password&return_to=/sign');
+    const state = new URL(String(start.headers.location)).searchParams.get('state') ?? '';
+
+    const back = await browser.request(
+      'GET',
+      `/api/auth/callback?error=access_denied&state=${state}`,
+    );
+
+    expect(back.statusCode).toBe(302);
+    expect(back.headers.location).toBe('/sign?step_up=failed');
+    expect(String(back.headers['set-cookie'])).toMatch(/__Host-pm_tx_[^=]+=;[^,]*Max-Age=0/);
+    expect(browser.jar.get(SESSION_COOKIE)).toBe(session);
+  });
+});
+
+const NAVIGATION = { 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'document' };
+
+describe('a refused page navigation', () => {
+  it('goes back to the page with the minutes to wait, not to raw JSON', async () => {
+    const s = await startAuthApp();
+    const browser = await signedInLongAgo(s);
+    const start = () =>
+      browser.request('GET', '/api/auth/step-up?acr=pm-password&return_to=/sign', NAVIGATION);
+    for (let i = 0; i < 3; i += 1) await start();
+
+    const fourth = await start();
+
+    expect(fourth.statusCode, fourth.body).toBe(302);
+    expect(fourth.headers.location).toBe('/sign?step_up=wait&retry_in=1');
+  });
+
+  it('goes back to the page marked as failed when the session is gone', async () => {
+    const s = await startAuthApp();
+
+    const response = await new Browser(s).request(
+      'GET',
+      '/api/auth/step-up?acr=pm-password&return_to=/sign',
+      NAVIGATION,
+    );
+
+    expect(response.statusCode, response.body).toBe(302);
+    expect(response.headers.location).toBe('/sign?step_up=failed');
+  });
+
+  it('lands on the sign-in failure page from the sign-in route', async () => {
+    const s = await startAuthApp();
+    const browser = await signedInLongAgo(s);
+    const start = () => browser.request('GET', '/api/auth/login', NAVIGATION);
+    let response = await start();
+    for (let i = 0; i < 6 && response.headers.location?.includes('openid-connect'); i += 1) {
+      response = await start();
+    }
+
+    expect(response.statusCode, response.body).toBe(302);
+    expect(response.headers.location).toBe('/login-failed?code=RATE_LIMITED&retry_in=1');
   });
 });

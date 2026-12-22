@@ -66,7 +66,7 @@ let ingest: AttendanceIngestService;
 let locationA: string;
 let locationA2: string;
 let locationB: string;
-const quiet = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+const quiet = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 
 beforeAll(async () => {
   fixture = await provisionProjectStructureFixture(POOL_MAX);

@@ -5,7 +5,9 @@ import {
 } from './attachable-record-registry.js';
 import { AttachmentRecordTypeNotRegisteredError } from './attachment.errors.js';
 
-const entry = (overrides: Partial<AttachableRecordType> = {}): AttachableRecordType => ({
+type WshRecordType = Extract<AttachableRecordType, { recordClass: 'WSH' }>;
+
+const entry = (overrides: Partial<WshRecordType> = {}): WshRecordType => ({
   recordType: 'rfi',
   recordClass: 'WSH',
   parentViewPermission: 'rfi:view',
@@ -47,7 +49,7 @@ describe('AttachableRecordRegistry', () => {
     }).toThrow(/already registered/);
   });
 
-  it.each(['GRT', 'CON', 'PRV', 'TEN'])(
+  it.each(['CON', 'PRV', 'TEN'])(
     'refuses class %s until its sibling table exists (a JavaScript caller can still pass it)',
     (recordClass) => {
       expect(() => {
@@ -57,4 +59,10 @@ describe('AttachableRecordRegistry', () => {
       }).toThrow(/do not support yet/);
     },
   );
+
+  it('refuses a class GRT type that cannot say whether it takes files', () => {
+    expect(() => {
+      new AttachableRecordRegistry().register(entry({ recordClass: 'GRT' as unknown as 'WSH' }));
+    }).toThrow(/admitFile/);
+  });
 });

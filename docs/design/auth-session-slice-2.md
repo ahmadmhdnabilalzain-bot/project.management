@@ -143,6 +143,7 @@ The token is a bearer secret bound to the invited address. It stays single-use a
 Ready in slice 1:
 
 - `GET /auth/login?return_to=` as a navigation, and `/login-failed?code=` with `LOGIN_FAILED_CODES` (the web needs that page).
+- A refused sign-in or step-up navigation is redirected into the app (`/login-failed`, or the page asked from with `step_up=failed` or `step_up=wait&retry_in=`), never answered with JSON.
 - `GET /auth/session`, `POST /auth/logout`, the device list and revoke.
 - On every unsafe request: `X-PM-CSRF: 1`, same origin, cookies sent. No `Authorization` header.
 - `401 SESSION_EXPIRED` or `SESSION_REVOKED` sends the user to sign in. `503` is an error to show, never "signed out".
@@ -192,7 +193,7 @@ export interface SessionAuthentication {
   readonly amr: readonly string[]; // empty when the provider sends none
   readonly issuerClass: 'platform';
   readonly sidHash: string;
-  /** Server-made `detail.eventId` of the `auth.login.success` or `auth.stepup.success` event. */
+  /** Server-made `detail.eventId` of the `auth.login.success` or `auth.stepup.reauthenticated` event. */
   readonly eventId: string;
 }
 

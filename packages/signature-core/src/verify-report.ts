@@ -5,6 +5,7 @@ import type {
   NoteCode,
   StepId,
   UnavailableStep,
+  Withheld,
 } from './verify-types.js';
 
 /** Collects findings so one verification reports every failure, not just the first. */
@@ -22,6 +23,18 @@ export class Report {
     this.findings.push({ code, severity: 'informational', detail });
   }
 
+  /** One finding per reason, however many values it covers. */
+  withheld({ reason }: Withheld): void {
+    const code = reason === 'erased' ? 'PRIVATE_DETAILS_ERASED' : 'PRIVATE_DETAILS_NOT_SHOWN';
+    if (this.findings.some((finding) => finding.code === code)) return;
+    this.informational(
+      code,
+      reason === 'erased'
+        ? 'the private details were erased and can no longer be checked'
+        : 'the private details are readable by the signing company only',
+    );
+  }
+
   note(code: NoteCode): void {
     this.notes.push(code);
   }
@@ -31,8 +44,14 @@ export class Report {
    * why the step could not run. Anything that is not a well-formed lookup is
    * `unavailable`, so a caller's mistake can never pass for a checked step.
    */
-  resolve<T>(step: StepId, lookup: Lookup<T> | undefined): { readonly value: T } | undefined {
+  resolve<T>(
+    step: StepId,
+    lookup: Lookup<T> | Withheld | undefined,
+  ): { readonly value: T } | undefined {
     switch (lookup?.status) {
+      case 'withheld':
+        this.withheld(lookup);
+        return undefined;
       case 'ok':
         if (lookup.value !== undefined) return { value: lookup.value };
         this.#unresolved(step, 'the lookup returned no value');

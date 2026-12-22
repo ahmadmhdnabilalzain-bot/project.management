@@ -64,12 +64,17 @@ export const PROBLEM_CODES = {
   uploadContentMismatch: 'UPLOAD_CONTENT_MISMATCH',
   /** 422: a concurrent request changed the attachment first; re-read it and retry. */
   attachmentStateChanged: 'ATTACHMENT_STATE_CHANGED',
+  attachmentRecordClosed: 'ATTACHMENT_RECORD_CLOSED',
   /** 422: the grantee already holds another role on the record; revoke it before granting a different one (`record_party_grant`). */
   grantRoleConflict: 'GRANT_ROLE_CONFLICT',
   /** 422: a record always keeps at least one originator, so the last one cannot be revoked (`record_party_grant`). */
   lastOriginator: 'LAST_ORIGINATOR',
   /** 422: a free-text field of a WSH, GRT or TND record carries an amount or a price (conventions section 7.8). `params.field` names the field. */
   moneyInText: 'MONEY_IN_TEXT',
+  /** The meeting is not in a state that allows the step. */
+  meetingStateInvalid: 'MEETING_STATE_INVALID',
+  /** A meeting closes only when every invitee has an attendance value. */
+  attendanceIncomplete: 'ATTENDANCE_INCOMPLETE',
   /** 429: too many requests; `Retry-After` is set. */
   rateLimited: 'RATE_LIMITED',
   /** 409: the request clashes with the current state of the resource (duplicate, illegal transition). */
@@ -88,6 +93,8 @@ export const PROBLEM_CODES = {
   outcomeNotAllowed: 'OUTCOME_NOT_ALLOWED',
   /** 422: the step requires a signature event and none was supplied. */
   signatureRequired: 'SIGNATURE_REQUIRED',
+  /** 422: a field of the record being signed is hidden from the signer. */
+  signatureSubjectNotVisible: 'SIGNATURE_SUBJECT_NOT_VISIBLE',
   /** 422: a decision exists, so the record can no longer be recalled. */
   recallNotAllowed: 'RECALL_NOT_ALLOWED',
   /** 422: a workflow template failed publish validation. */

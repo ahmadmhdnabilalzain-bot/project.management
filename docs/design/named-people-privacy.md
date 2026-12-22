@@ -13,7 +13,7 @@ with.
 | Table                                          | Exists | Class                 | Holds                             | Rule                                |
 | ---------------------------------------------- | ------ | --------------------- | --------------------------------- | ----------------------------------- |
 | `attendance_ingest`                            | yes    | WSH                   | worker reference, time, direction | No process reads the person columns |
-| `person_data_key`                              | yes    | TEN                   | opaque subject id, wrapped key    | No name or status. See §6           |
+| `person_data_key`                              | yes    | TEN                   | opaque subject id, wrapped key    | Holder only. See §6                 |
 | `person_record`, `person_document`             | no     | PRV                   | identity and documents            | Holder only                         |
 | `worker`, `project_person`                     | yes    | PRV                   | name, roster                      | Holder only                         |
 | `attendance_event`, `_day`, `_review`          | no     | GRT                   | presence                          | Grant guard, §3                     |
@@ -155,5 +155,7 @@ The guard is a fitness rule over the real catalogue (`named-person-rules.ts`):
 So a mistaken grant or a new table without the policy fails CI.
 
 Not covered: a definer function that returns names (the definer registry and RULINGS §3
-apply), and `person_data_key`, whose subject ids let any party of the installation count
-people without naming them. Giving it a holder belongs to the key store's next change.
+apply).
+
+`person_data_key` is registered too: its subject ids would let any party count people, so
+each key row names the holding organisation (`owner_org_id`, `prv_owner_org`).

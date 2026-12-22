@@ -48,6 +48,7 @@ const ROLES = {
   t_notification_member: [
     'create role t_notification_member login in role pm_app, pm_notification_definer',
   ],
+  t_contract_member: ['create role t_contract_member login in role pm_app, pm_contract_definer'],
   t_roster_member: ['create role t_roster_member login in role pm_app, pm_roster_definer'],
   // Its policy reads every identity row, of every tenant's people.
   t_identity_member: ['create role t_identity_member login in role pm_app, pm_identity'],
@@ -110,6 +111,7 @@ const boot = (databaseUrl: string, profile: 'local' | 'demo') =>
       SESSION_KEY_PROVIDER: 'local',
       // No key store here, and neither profile booted below requires one.
       CRYPTO_KEY_PROVIDER: '',
+      CRYPTO_ESCROW_KEY_FILE: '',
       SESSION_VALKEY_URL: sessionValkey.url,
       S3_UPLOAD_ACCESS_KEY_ID: 'upload-key-id',
       S3_UPLOAD_SECRET_ACCESS_KEY: 'upload-secret-value',

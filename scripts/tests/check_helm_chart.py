@@ -32,7 +32,13 @@ CHART = REPO / "infra" / "helm" / "pm-platform"
 CI_VALUES = CHART / "ci" / "ci-values.yaml"
 KUBERNETES_VERSION = "1.31.0"
 
-KEY_STORE_VOLUMES = ("key-store-ca", "key-store-session", "key-store-data")
+KEY_STORE_VOLUMES = (
+    "key-store-ca",
+    "key-store-session",
+    "key-store-data",
+    "key-store-escrow",
+)
+GUARD_SECRETS = ("key-store-ca", "key-store-backup")
 OWN_KEY_STORE = {"keyStore": {"deploy": {"enabled": True, "tlsSecretName": "ks-tls"}}}
 IN_CI = os.environ.get("CI", "").lower() == "true"
 
@@ -145,9 +151,12 @@ class KeyStore(unittest.TestCase):
     def test_only_the_api_reaches_it_and_it_reaches_nothing(self) -> None:
         policy = self.named("NetworkPolicy", "-key-store")["spec"]
         (rule,) = policy["ingress"]
-        (peer,) = rule["from"]
         self.assertEqual(
-            peer["podSelector"]["matchLabels"]["app.kubernetes.io/component"], "api"
+            [
+                peer["podSelector"]["matchLabels"]["app.kubernetes.io/component"]
+                for peer in rule["from"]
+            ],
+            ["api", "key-guard"],
         )
         self.assertNotIn("egress", policy)
         self.assertEqual(policy["policyTypes"], ["Ingress", "Egress"])
@@ -195,6 +204,35 @@ class KeyStore(unittest.TestCase):
             container["readinessProbe"]["exec"], {"command": ["bao", "status"]}
         )
         self.assertNotIn("tcpSocket", container["readinessProbe"])
+
+    def test_the_guard_backs_it_up_and_holds_nothing_else(self) -> None:
+        (guard,) = [
+            spec
+            for label, spec in pod_specs(self.objs)
+            if label.startswith("Deployment/") and label.endswith("-key-guard")
+        ]
+        env = {e["name"]: e.get("value") for e in guard["containers"][0]["env"]}
+        self.assertEqual(env["KEY_STORE_URL"], "https://rel-pm-platform-key-store:8200")
+        self.assertEqual(env["KEY_ALERT_RECIPIENTS"], "share-holders@example.test")
+        self.assertNotIn("DATABASE_URL", env)
+        mounted = {v["name"] for v in guard["volumes"]}
+        self.assertEqual(
+            mounted, {"backups", "tmp", "key-store-ca", "key-store-backup"}
+        )
+        claim = self.named("PersistentVolumeClaim", "-key-guard")
+        self.assertEqual(
+            claim["metadata"]["annotations"]["helm.sh/resource-policy"], "keep"
+        )
+
+    def test_the_guard_cannot_be_switched_off(self) -> None:
+        result = render({"keyStore": {"guard": {"enabled": False}}}, check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("keyStore.guard.enabled=false is refused", result.stderr)
+
+    def test_the_guard_needs_someone_to_tell(self) -> None:
+        result = render({"keyStore": {"guard": {"recipients": []}}}, check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("share holders", result.stderr)
 
     def test_it_is_reachable_inside_the_cluster_only(self) -> None:
         service = self.named("Service", "-key-store")["spec"]
@@ -621,18 +659,19 @@ class Rendered(unittest.TestCase):
         ):
             # api, web, relay and worker have a Deployment and a budget; only api and web
             # have a Service and an autoscaler.
-            expected = 4 if kind in ("Deployment", "PodDisruptionBudget") else 2
+            # The key guard has a Deployment only: one replica, and a gap harms nothing.
+            expected = {"Deployment": 5, "PodDisruptionBudget": 4}.get(kind, 2)
             self.assertEqual(len([k for k in kinds if k[0] == kind]), expected, kind)
         self.assertEqual(len([k for k in kinds if k[0] == "Job"]), 1)
         self.assertIn("Ingress", {k[0] for k in kinds})
         self.assertEqual(len([k for k in kinds if k[0] == "CronJob"]), 1)
-        # default deny, web, api, relay, worker, sweeper, the republish Job and the migration Job
-        self.assertEqual(len([k for k in kinds if k[0] == "NetworkPolicy"]), 8)
+        # default deny, web, api, relay, worker, key guard, sweeper, the republish and migration Jobs
+        self.assertEqual(len([k for k in kinds if k[0] == "NetworkPolicy"]), 9)
 
     def test_restricted_v2_pod_specs(self) -> None:
         specs = pod_specs(self.objs)
-        # api, web, relay, worker, migration Job, attachment sweeper CronJob
-        self.assertEqual(len(specs), 6)
+        # api, web, relay, worker, key guard, migration Job, attachment sweeper CronJob
+        self.assertEqual(len(specs), 7)
         for label, spec in specs:
             with self.subTest(workload=label):
                 pod_sc = spec.get("securityContext", {})
@@ -657,6 +696,9 @@ class Rendered(unittest.TestCase):
                 allowed = {"tmp": "emptyDir"}
                 if label.startswith("Deployment/") and label.endswith("-api"):
                     allowed |= dict.fromkeys(KEY_STORE_VOLUMES, "secret")
+                if label.endswith("-key-guard"):
+                    allowed |= dict.fromkeys(GUARD_SECRETS, "secret")
+                    allowed["backups"] = "persistentVolumeClaim"
                 for volume in spec.get("volumes", []):
                     self.assertEqual(
                         set(volume) - {"name"}, {allowed[volume["name"]]}, volume
@@ -677,7 +719,9 @@ class Rendered(unittest.TestCase):
                     self.assertTrue(container["resources"]["requests"])
                     self.assertTrue(container["resources"]["limits"])
                     for mount in container.get("volumeMounts", []):
-                        if mount["name"] in KEY_STORE_VOLUMES:
+                        if mount["name"] == "backups":
+                            self.assertEqual(mount["mountPath"], "/backups")
+                        elif mount["name"] in KEY_STORE_VOLUMES + GUARD_SECRETS:
                             self.assertIs(mount["readOnly"], True)
                         else:
                             self.assertEqual(mount["mountPath"], "/tmp")
@@ -700,6 +744,11 @@ class Rendered(unittest.TestCase):
                 continue
             component = obj["metadata"]["labels"]["app.kubernetes.io/component"]
             container = obj["spec"]["template"]["spec"]["containers"][0]
+            if component == "key-guard":  # No listener: its loop's heartbeat file.
+                for probe in ("livenessProbe", "readinessProbe"):
+                    self.assertIn("heartbeat", container[probe]["exec"]["command"][2])
+                self.assertGreater(obj["spec"]["minReadySeconds"], 0)
+                continue
             live, ready = expected[component]
             self.assertEqual(container["livenessProbe"]["httpGet"]["path"], live)
             self.assertEqual(container["readinessProbe"]["httpGet"]["path"], ready)

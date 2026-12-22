@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest';
+import { typedNumber, typedTitle } from './typed-text.js';
+
+const number = typedNumber(60);
+const title = typedTitle(200);
+
+describe('a typed document number', () => {
+  it('is composed, trimmed and single-spaced', () => {
+    expect(number.parse('  Cafe\u0301   7  ')).toBe('Caf\u00e9 7');
+  });
+
+  it.each([
+    ['a NUL', '\u0000'],
+    ['a line break', '\n'],
+    ['a zero-width non-joiner', '\u200c'],
+    ['a direction mark', '\u200f'],
+    ['a no-break space', '\u00a0'],
+    ['a braille blank', '\u2800'],
+    ['a Hangul filler', '\u3164'],
+    ['an unassigned character', '\u0378'],
+  ])('holds no %s', (_name, hidden) => {
+    expect(number.safeParse(`A${hidden}B`).success).toBe(false);
+  });
+});
+
+describe('a typed title', () => {
+  it('keeps Arabic with its joiners and direction marks', () => {
+    const arabic = '\u0645\u06cc\u200c\u0634\u0648\u062f \u200fLot 2';
+    expect(title.parse(arabic)).toBe(arabic);
+  });
+
+  it.each([
+    ['a NUL', '\u0000'],
+    ['a tab', '\t'],
+    ['a line break', '\n'],
+    ['a line separator', '\u2028'],
+    ['a zero-width space', '\u200b'],
+    ['a zero-width joiner', '\u200d'],
+    ['a direction override', '\u202e'],
+    ['a direction isolate', '\u2067'],
+  ])('holds no %s', (_name, hidden) => {
+    expect(title.safeParse(`A${hidden}B`).success).toBe(false);
+  });
+});

@@ -18,6 +18,7 @@ import { AttachmentSweeper } from '../src/modules/attachments/sweeper/attachment
 import { S3ObjectStorage } from '../src/platform/storage/index.js';
 import { type AttachmentsDb, startAttachmentsDb } from './support/attachments-db.js';
 import {
+  ALL_MODULES_ON,
   callerA1,
   callerFor,
   ORG_2,
@@ -53,7 +54,12 @@ beforeAll(async () => {
   storage = new S3ObjectStorage(minio.config);
   const runtime = new SystemAttachmentRuntime();
   const transitions = new AttachmentTransitions(db.repository, runtime);
-  const logger = { info: () => undefined, warn: () => undefined, error: () => undefined };
+  const logger = {
+    debug: () => undefined,
+    info: () => undefined,
+    warn: () => undefined,
+    error: () => undefined,
+  };
   const scans = new AttachmentScanService(
     storage,
     new LocalSignatureScanner(storage, 1_000_000),
@@ -71,6 +77,7 @@ beforeAll(async () => {
     config,
     scans,
     logger,
+    ALL_MODULES_ON,
   );
   sweeper = new AttachmentSweeper(
     new DrizzleAbandonedUploadStore(db.sweeper),

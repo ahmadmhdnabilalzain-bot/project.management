@@ -81,6 +81,7 @@ export function toInstance(
     submitterId: row['submitter_id'] as string,
     submitterOrganisationId: row['submitter_organisation_id'] as string,
     submitterIds: row['submitter_ids'] as readonly string[],
+    priorActors: row['prior_actors'] as WorkflowState['priorActors'],
     factsPublic: row['facts_public'] as WorkflowState['factsPublic'],
     plan: row['plan'] as WorkflowState['plan'],
     extraConstraints: row['extra_constraints'] as WorkflowState['extraConstraints'],

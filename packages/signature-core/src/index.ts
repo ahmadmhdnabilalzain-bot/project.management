@@ -16,6 +16,7 @@ export {
   canonicalStatementBytes,
   hashStatement,
   parseStatement,
+  recordSubjectIssues,
   safeParseStatement,
   statementSchema,
   type Attachment,
@@ -78,6 +79,7 @@ export {
   type UnavailableStep,
   type Verdict,
   type VerificationResult,
+  type Withheld,
   type VerifyInput,
 } from './verify-types.js';
 export {

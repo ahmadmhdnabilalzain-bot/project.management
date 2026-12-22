@@ -33,6 +33,9 @@ const WITH_SCOPE_CALLERS = [
   'modules/blockers/blocker.describe.ts',
   // The path of the location a raise names, for the permission check: tenant and project only.
   'modules/blockers/blockers.module.ts',
+  // Both bind the participant scope the session built for the route's project, unchanged.
+  'modules/contracts/contract-money.controller.ts',
+  'modules/contracts/contract.controller.ts',
   // Provisioning of the demo roster: binds the demo project and the holder it derived from the
   // participant rows, never anything from a request.
   'modules/roster/demo-seed.ts',
@@ -56,12 +59,18 @@ const WITH_SCOPE_CALLERS = [
   'modules/progress/progress.scope-loader.ts',
   // Site: tenant and project of the route. Weather and manual entries add the acting organisation
   // of the authenticated principal (see below); ingest is a system context with no party binding.
+  // Meetings: tenant and project of the route with the principal's organisation; "my meetings"
+  // binds the same for each project where that organisation has a live seat.
+  'modules/site/meetings/meeting.service.ts',
+  'modules/site/meetings/my-meetings.service.ts',
   'modules/site/site-settings.service.ts',
   'modules/site/weather/weather-entry.service.ts',
   'modules/site/weather/weather-ingest.service.ts',
   'modules/site/weather/weather.service.ts',
   // An event consumer: tenant and project of the verified envelope. No user, so no party binding.
   'platform/events/consumers/run-consumer.ts',
+  // Installation-wide key jobs: one scope per holding organisation, never one from a request.
+  'platform/crypto/key-holders.ts',
   // Runs the key row and the work in the scope of an already authorised request: the project of
   // the route, or the full scope its caller hands it, after checking that the tenant matches.
   'platform/idempotency/idempotency.service.ts',
@@ -79,12 +88,29 @@ const PARTY_BINDING_FILES = [
   'modules/blockers/blocker.controller.ts',
   // Binds the organisation and user of the authenticated principal, nothing from the request.
   'modules/platform/notifications/feed/notification-feed.ts',
+  // Names the columns it compares with the setting; binds nothing.
+  'platform/crypto/person-data-keys.ts', // names the setting it demands; binds nothing
+  'platform/crypto/person-key-material.ts', // reads the setting to demand it; binds nothing
+  'platform/crypto/key-holders.ts',
   // The engine's own columns and the scope it is handed; it takes no scope from a caller's input.
   'modules/platform/workflow/service-support.ts',
   'modules/platform/workflow/persistence/schema/timer-tables.ts',
   'modules/platform/workflow/persistence/row-writers.ts',
   'modules/platform/workflow/persistence/instance-repository.ts',
   'modules/platform/workflow/timer-sweeper.ts',
+  // Attachments on grant-protected records: the company is always the authenticated principal's
+  // (`caller.principal.orgId`), passed down and carried on the row; never a request value.
+  'modules/attachments/attachable-record-registry.ts',
+  'modules/attachments/attachment.controller.ts',
+  'modules/attachments/attachment.repository.ts',
+  'modules/attachments/attachment.service.ts',
+  'modules/attachments/parent-record-access.policy.ts',
+  // Puts the principal's organisation into the idempotency scope, never one from the request.
+  'modules/site/meetings/meeting.commands.ts',
+  // Meetings are readable by record grant: these bind the principal's organisation, never one
+  // from the request.
+  'modules/site/meetings/meeting.service.ts',
+  'modules/site/meetings/my-meetings.service.ts',
   // Reads the organisation and participant of the seat scope the session built, to name the
   // actor. It binds that scope unchanged: nothing from headers or body.
   'modules/platform/workflow/step-decision.commands.ts',
@@ -124,6 +150,10 @@ function filesMatching(pattern: RegExp): string[] {
 describe('who may bind a request scope', () => {
   it('only reviewed files open a scoped transaction', () => {
     expect(filesMatching(/\bwithScope(<[^(]*)?\(/)).toEqual([...WITH_SCOPE_CALLERS].sort());
+  });
+
+  it('no file yet binds the writer of generated files: only the worker ever may', () => {
+    expect(filesMatching(/file_generator/)).toEqual([]);
   });
 
   it('only platform/database sets an app.* setting by hand', () => {

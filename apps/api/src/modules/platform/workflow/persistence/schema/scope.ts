@@ -49,12 +49,16 @@ export const grantedToCallerOrganisation = (table: {
 }): SQL =>
   sql`exists (select 1 from record_party_grant g where g.tenant_id = ${table.tenantId} and g.record_type = ${table.recordType} and g.record_id = ${table.recordId} and g.org_id = ${currentPartyOrgId})`;
 
-/** CON: the caller's participant is a member of the contract the row belongs to. */
+/**
+ * CON: the caller's participant is a member of the contract the row belongs to and still takes part
+ * in the project, `active` or `suspended` with a login. A removed, invited or deleted party keeps its
+ * membership row and loses the rows.
+ */
 export const memberOfContract = (table: {
   readonly tenantId: AnyPgColumn;
   readonly contractId: AnyPgColumn;
 }): SQL =>
-  sql`exists (select 1 from contract_party cp where cp.tenant_id = ${table.tenantId} and cp.contract_id = ${table.contractId} and cp.participant_id = ${currentParticipantId})`;
+  sql`exists (select 1 from contract_party cp join participants p on p.tenant_id = cp.tenant_id and p.id = cp.participant_id where cp.tenant_id = ${table.tenantId} and cp.contract_id = ${table.contractId} and cp.participant_id = ${currentParticipantId} and p.status in ('active', 'suspended') and p.access_mode = 'user' and p.deleted_at is null)`;
 
 export const grtClassPolicy = (table: Parameters<typeof grantedToCallerOrganisation>[0]) =>
   pgPolicy('grt_record_grant', {
@@ -71,5 +75,6 @@ export const conClassPolicy = (table: Parameters<typeof memberOfContract>[0]) =>
     for: 'all',
     to: pmApp,
     using: memberOfContract(table),
-    withCheck: memberOfContract(table),
+    // A suspended party reads and takes no new action; a system job still writes for it.
+    withCheck: sql`${memberOfContract(table)} and (select public.con_caller_may_write())`,
   });
