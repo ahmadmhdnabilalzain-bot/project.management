@@ -172,8 +172,31 @@ test('a held-back action goes to sign in again and comes back to the same page',
   await page.getByRole('button', { name: 'Continue to sign-in' }).click();
 
   await expect(page.getByRole('dialog', { name: 'We could not confirm it was you' })).toBeVisible();
-  await page.getByRole('button', { name: 'OK' }).click();
+  await page.getByText('Close', { exact: true }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
   await expect(page).toHaveURL(new RegExp(`/projects/${PROJECT.projectId}$`));
   expect(state.signedIn).toBe(true);
 });
+
+for (const put of ['Escape', 'Not now'] as const) {
+  test(`putting the prompt off with ${put} leaves the person on the account button`, async ({
+    page,
+  }) => {
+    await fakeServer(page, { signedIn: true, companies: [COMPANY, SECOND_COMPANY] });
+    await askForStepUp(page);
+    await page.goto(`/projects/${PROJECT.projectId}`);
+    await takeOtherCompany(page);
+    const dialog = page.getByRole('dialog', { name: 'Confirm it’s you' });
+    await expect(dialog.getByRole('button', { name: 'Continue to sign-in' })).toBeFocused();
+    // The menu that held the action is gone, and nothing says a second thing went wrong.
+    await expect(page.getByText('The company could not be changed')).toBeHidden();
+
+    if (put === 'Escape') await page.keyboard.press('Escape');
+    else await page.getByRole('button', { name: put }).click();
+
+    await expect(dialog).toBeHidden();
+    const account = page.getByRole('button', { name: /Account menu/ });
+    await expect(account).toBeFocused();
+    await expect(account).toHaveAttribute('aria-expanded', 'false');
+  });
+}

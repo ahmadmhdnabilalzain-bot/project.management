@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
+import { storeKeys } from '../domain/keys.js';
 import { sessionHash } from '../domain/ids.js';
 import { buildFlowHarness, type FlowHarness, signIn } from '../testing/flow-harness.js';
 import { caller, finish, signedIn, startStepUp, tenant } from '../testing/step-up-flow.js';
@@ -372,5 +373,25 @@ describe('a step-up that breaks half way', () => {
 
     expect(results.map((result) => result.ok)).toEqual([true, true]);
     expect(revoke).not.toHaveBeenCalled();
+  });
+});
+
+describe('a take-over that cannot tell what happened', () => {
+  it('fails the step-up when the old session went and it was not this request that took it', async () => {
+    const h = buildFlowHarness();
+    const session = await signedIn(h);
+    const start = await startStepUp(h, session);
+    const getAndDelete = h.store.getAndDelete.bind(h.store);
+    vi.spyOn(h.store, 'getAndDelete').mockImplementation(async (key) => {
+      if (key !== storeKeys.session(session.hash)) return getAndDelete(key);
+      // Another request removes the session, and this one is told nothing.
+      await h.store.delete([key]);
+      throw new Error('store down');
+    });
+
+    const result = await finish(h, start, { sid: 'kc-1' });
+
+    expect(result).toMatchObject({ ok: false });
+    expect(await h.sessions.successorsOf(session.hash)).toEqual([]);
   });
 });

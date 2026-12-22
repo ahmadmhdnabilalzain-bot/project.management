@@ -51,19 +51,19 @@ export async function raiseSession(
   if (current === null) return discard('the session has ended');
   if (current.activeTenantId !== tenantId) return discard('the company account changed');
 
-  let taken: SessionRecord | null;
+  let takenOver: Awaited<ReturnType<SessionService['takeOver']>>;
   try {
-    taken = await sessions.takeOver(replaces, replaces.record.kcSid === record.kcSid);
+    takenOver = await sessions.takeOver(replaces, replaces.record.kcSid === record.kcSid);
   } catch (error) {
-    // The old session is still there: nothing has changed, so the step-up simply fails.
-    if ((await sessions.find(replaces.hash)) !== null) {
-      await sessions.destroy(hash, record);
-      throw error;
-    }
-    log.error({ err: error }, 'Clean-up after a session take-over failed');
-    taken = current;
+    // This request did not take the old session, so it hands out no other.
+    await sessions.destroy(hash, record);
+    throw error;
   }
-  if (taken === null) return discard('the session has ended');
+  if (takenOver === null) return discard('the session has ended');
+  const { record: taken, cleanUpFailure } = takenOver;
+  if (cleanUpFailure !== undefined) {
+    log.error({ err: cleanUpFailure }, 'Clean-up after a session take-over failed');
+  }
   if (taken.activeTenantId !== tenantId) return discard('the company account changed');
 
   let kept: SessionRecord | null = record;

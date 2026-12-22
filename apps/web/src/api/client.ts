@@ -26,8 +26,11 @@ export interface ApiClientOptions {
    * still fails with the {@link ApiError}.
    */
   readonly onUnauthorized?: (error: ApiError) => void;
-  /** Told when an action needs a fresh sign-in. The session is not lost, so it is not told as one. */
-  readonly onStepUpRequired?: (error: ApiError) => void;
+  /**
+   * Told when an action needs a fresh sign-in. The session is not lost, so it is not told as one.
+   * The call fails only once the returned promise settles.
+   */
+  readonly onStepUpRequired?: (error: ApiError) => void | Promise<void>;
   readonly fetchFn?: typeof fetch;
   readonly timeoutMs?: number;
   /** Creates the per-call timeout signal. Injected so tests control time. */
@@ -85,14 +88,15 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         return await readResponse(route, response, requestId);
       } catch (error) {
         const apiError = error instanceof ApiError ? error : undefined;
-        if (apiError?.code === PROBLEM_CODES.stepUpRequired) options.onStepUpRequired?.(apiError);
-        else if (apiError?.status === 401) options.onUnauthorized?.(apiError);
+        const needsStepUp = apiError?.code === PROBLEM_CODES.stepUpRequired;
+        if (apiError && !needsStepUp && apiError.status === 401) options.onUnauthorized?.(apiError);
         log.warn('API call failed.', {
           operation: route.operationId,
           requestId: apiError?.requestId ?? requestId,
           durationMs: Math.round(performance.now() - startedAt),
           ...(apiError ? { code: apiError.code, status: apiError.status } : describeError(error)),
         });
+        if (apiError && needsStepUp) await options.onStepUpRequired?.(apiError);
         throw error;
       }
     },

@@ -104,22 +104,27 @@ export class SessionService {
 
   /**
    * Removes the session a successor replaces, in one atomic step, and returns what it held.
-   * `null` when it had already ended: only one caller can ever get it.
+   * `null` when it had already ended: only one caller can ever get it. An error thrown means this
+   * caller did not take it. Once it has, a failure to tidy the indexes is returned, not thrown.
    */
   async takeOver(
     replaces: { readonly hash: string; readonly record: SessionRecord },
     sameProviderSession: boolean,
-  ): Promise<SessionRecord | null> {
+  ): Promise<{ record: SessionRecord; cleanUpFailure?: unknown } | null> {
     if (sameProviderSession) {
       await this.handOnProviderSession(replaces.hash, replaces.record);
     }
     const raw = await this.store.getAndDelete(storeKeys.session(replaces.hash));
     const taken = raw === null ? null : parseSessionRecord(raw);
     if (taken === null) return null;
-    // The index entry of a shared provider session stays: the successor is written over it.
-    if (!sameProviderSession) await this.unindexProviderSession(taken, replaces.hash);
-    await this.store.setRemove(storeKeys.userSessions(taken.iss, taken.sub), replaces.hash);
-    return taken;
+    try {
+      // The index entry of a shared provider session stays: the successor is written over it.
+      if (!sameProviderSession) await this.unindexProviderSession(taken, replaces.hash);
+      await this.store.setRemove(storeKeys.userSessions(taken.iss, taken.sub), replaces.hash);
+    } catch (cleanUpFailure) {
+      return { record: taken, cleanUpFailure };
+    }
+    return { record: taken };
   }
 
   async indexProviderSession(record: SessionRecord, sessionHash: string): Promise<void> {
