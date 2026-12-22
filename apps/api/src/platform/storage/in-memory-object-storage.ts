@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto';
 import {
   type CopyInput,
   type DigestInput,
+  type ListInput,
+  type ObjectListing,
   type ObjectDigest,
   type ObjectHead,
   ObjectChangedError,
@@ -18,6 +20,7 @@ interface StoredObject {
   readonly body: Uint8Array;
   readonly contentType: string | undefined;
   readonly contentEncoding: string | undefined;
+  readonly lastModified: Date;
 }
 
 /** S3 returns the quoted MD5 of the bytes for a single-part object, so identical bytes share it. */
@@ -48,6 +51,7 @@ export class InMemoryObjectStorage extends ObjectStorage {
       body: typeof content === 'number' ? new Uint8Array(content) : Uint8Array.from(content),
       contentType,
       contentEncoding: options.contentEncoding,
+      lastModified: this.now(),
     });
   }
 
@@ -107,6 +111,7 @@ export class InMemoryObjectStorage extends ObjectStorage {
       body: source.body,
       contentType: input.contentType,
       contentEncoding: undefined,
+      lastModified: this.now(),
     });
     return Promise.resolve();
   }
@@ -122,6 +127,18 @@ export class InMemoryObjectStorage extends ObjectStorage {
     return Promise.resolve({
       sizeBytes: found.body.length,
       sha256: createHash('sha256').update(found.body).digest('hex'),
+    });
+  }
+
+  list(input: ListInput): Promise<ObjectListing> {
+    const matching = [...this.objects]
+      .filter(([key]) => key.startsWith(input.prefix) && key > (input.startAfter ?? ''))
+      .sort(([a], [b]) => (a < b ? -1 : 1));
+    return Promise.resolve({
+      objects: matching
+        .slice(0, input.limit)
+        .map(([key, { lastModified }]) => ({ key, lastModified })),
+      truncated: matching.length > input.limit,
     });
   }
 

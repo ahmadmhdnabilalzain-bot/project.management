@@ -12,7 +12,7 @@ beforeAll(async () => {
   minio = await startMinio();
   const { client, config } = minio;
   backend = {
-    storage: new S3ObjectStorage(config),
+    storage: new S3ObjectStorage(minio.unrestricted),
     async put(upload, body, extraHeaders = {}) {
       const response = await fetch(upload.url, {
         method: 'PUT',

@@ -7,6 +7,8 @@ const storage = {
   S3_BUCKET: 'pm-files',
   S3_ACCESS_KEY_ID: 'test-key-id',
   S3_SECRET_ACCESS_KEY: 'test-secret-value',
+  S3_UPLOAD_ACCESS_KEY_ID: 'upload-key-id',
+  S3_UPLOAD_SECRET_ACCESS_KEY: 'upload-secret-value',
 };
 
 describe('storage and attachment configuration', () => {
@@ -36,6 +38,7 @@ describe('storage and attachment configuration', () => {
       forcePathStyle: true,
       accessKeyId: 'test-key-id',
       secretAccessKey: 'test-secret-value',
+      upload: { accessKeyId: 'upload-key-id', secretAccessKey: 'upload-secret-value' },
     });
   });
 
