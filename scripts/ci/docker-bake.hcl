@@ -1,4 +1,4 @@
-# The images we ship, defined once for CI (jobs `images` and `image-scan`) and local use.
+# The images we ship, defined once for CI (job `images`) and local use.
 # Run from the repository root, which is the build context of all four:
 #
 #   docker buildx bake -f scripts/ci/docker-bake.hcl --load

@@ -138,22 +138,27 @@ eight required jobs and are **not required checks yet**; the leader adds them
 once they are stable. Tool versions and checksums are pinned in
 `.github/workflows/ci.yml` and `.github/workflows/codeql.yml`.
 
-| Job                             | Runs on                           | Blocks                                                                                                                                                                                                                                                                                                                           | Run locally                                                                                                                                                           |
-| ------------------------------- | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `dependency-audit` (ci.yml)     | PR, push to `main`                | HIGH or CRITICAL advisories in `pnpm-lock.yaml`. Lower severities are printed, not blocking.                                                                                                                                                                                                                                     | `pnpm audit --audit-level=high`                                                                                                                                       |
-| `dependency-review` (ci.yml)    | PR only                           | New dependencies with a HIGH+ advisory, or an AGPL, GPL or SSPL licence (the code is proprietary, L-021).                                                                                                                                                                                                                        | Not possible: needs GitHub's dependency graph. Check licences with `pnpm licenses list`.                                                                              |
-| `codeql` (codeql.yml)           | PR, push to `main`, weekly        | Alerts from the `security-extended` JavaScript/TypeScript queries. Results also appear under Security, Code scanning.                                                                                                                                                                                                            | Not practical: use the CodeQL CLI only to reproduce one alert.                                                                                                        |
-| `image-scan` (ci.yml)           | PR (code changes), push to `main` | Fixable HIGH or CRITICAL findings in the four images we ship.                                                                                                                                                                                                                                                                    | See [The images we ship](#the-images-we-ship).                                                                                                                        |
-| `sbom` (ci.yml)                 | push to `main`                    | Nothing. Uploads a CycloneDX SBOM (`sbom-cyclonedx`) as a workflow artifact kept 30 days.                                                                                                                                                                                                                                        | `trivy fs --format cyclonedx --output sbom.cdx.json .`                                                                                                                |
-| `image-scan-dev-stack` (ci.yml) | PR, push to `main`                | **Nothing (informational, never a required check).** Scans the third-party dev-stack images in `infra/docker/docker-compose.yml` for fixable HIGH or CRITICAL findings, uploads SARIF to code scanning (one category per image) and writes a per-image count table to the job summary. A pull or scan error still fails the job. | `docker compose -f infra/docker/docker-compose.yml config --images` lists the images; scan each with `trivy image --severity HIGH,CRITICAL --ignore-unfixed <image>`. |
+| Job | Runs on | Blocks | Run locally |
+| --- | --- | --- | --- |
+| `dependency-audit` (ci.yml) | PR, push to `main` | HIGH or CRITICAL advisories in `pnpm-lock.yaml`. Lower severities are printed, not blocking. | `pnpm audit --audit-level=high` |
+| `dependency-review` (ci.yml) | PR only | New dependencies with a HIGH+ advisory, or an AGPL, GPL or SSPL licence (the code is proprietary, L-021). | Not possible: needs GitHub's dependency graph. Check licences with `pnpm licenses list`. |
+| `codeql` (codeql.yml) | PR, push to `main`, weekly | Alerts from the `security-extended` JavaScript/TypeScript queries. Results also appear under Security, Code scanning. | Not practical: use the CodeQL CLI only to reproduce one alert. |
+| `images` (ci.yml) | PR (code changes), push to `main` | Fixable HIGH or CRITICAL findings in the four images we ship. | See [The images we ship](#the-images-we-ship). |
+| `sbom` (ci.yml) | push to `main` | Nothing. Uploads a CycloneDX SBOM (`sbom-cyclonedx`) as a workflow artifact kept 30 days. | `trivy fs --format cyclonedx --output sbom.cdx.json .` |
+| `image-scan-dev-stack` (images-dev-stack.yml) | when the compose file or the scan changes, and daily | **Nothing (informational, never a required check).** Scans the third-party dev-stack images in `infra/docker/docker-compose.yml` for fixable HIGH or CRITICAL findings, uploads SARIF to code scanning (one category per image) and writes a per-image count table to the job summary. A pull or scan error still fails the job. | `docker compose -f infra/docker/docker-compose.yml config --images` lists the images; scan each with `trivy image --severity HIGH,CRITICAL --ignore-unfixed <image>`. |
 
 When a job fails:
 
 - **`dependency-audit`:** run `pnpm why <package>` to find the parent, upgrade it or add an `overrides` entry (`pnpm-workspace.yaml`) in a reviewed PR. Never lower `--audit-level` to get green.
 - **`dependency-review`:** the job summary names the package and licence or advisory. Replace the dependency. A licence exception needs an ADR.
 - **`image-scan-dev-stack`:** it never blocks. Read the job summary and the code-scanning alerts (tool Trivy). Findings clear when Dependabot proposes a rebuilt image digest. Bump the pinned tag and digest deliberately in a reviewed PR.
-- **`image-scan`:** the log names each package, the installed version and the fixed version. Bump the base image (tag and digest) or the dependency. See [Image scanning policy](#image-scanning-policy) for the only allowed exception.
+- **`images` (scan step):** the log names each package, the installed version and the fixed version. Bump the base image (tag and digest) or the dependency. See [Image scanning policy](#image-scanning-policy) for the only allowed exception.
 - **`codeql`:** open the alert under Security, Code scanning. Fix it, or dismiss it with a written reason.
+  A **neutral** `CodeQL` check with "configuration not found" means `main` holds results
+  under a category that the pull request did not upload. The `/language:javascript-typescript`
+  one is left over from the first version of the workflow, which set it explicitly. Delete it
+  once, under Security, Code scanning, Tool status. Moving or renaming an upload leaves the
+  same kind of leftover.
 
 Compose images are pinned by tag **and** `sha256` digest (the multi-arch index
 digest). To bump one, pick the new tag, read its index digest from the registry
@@ -161,6 +166,23 @@ digest). To bump one, pick the new tag, read its index digest from the registry
 `infra/docker/docker-compose.yml`, and let `image-scan-dev-stack` report on it. Dependabot
 (`docker-compose` ecosystem, weekly) proposes these bumps. Trivy's version is
 pinned in the Makefile (`TRIVY_VERSION`) and must match `ci.yml`.
+
+### Tool downloads
+
+gitleaks, actionlint, helm, kubeconform and Trivy come from their release pages, so
+every workflow fetches them through `.github/actions/fetch-tool`
+(`scripts/ci/fetch_tool.py`):
+
+- the SHA-256 pinned in the workflow is checked on every run, cache hit or not;
+- 403, 429, 408, server and network errors and a body shorter than its `Content-Length`
+  are retried (five attempts, waits of 5 to 60 seconds); any other status fails at once,
+  and so does a complete download with the wrong checksum, which is never retried;
+- a cached file with the wrong checksum is reported as a warning and downloaded again;
+- the verified file is cached under tool name, version and checksum. A pull request can
+  only write caches that it alone can read, so it cannot change what `main` restores;
+- `compose-images` (images-dev-stack.yml) fetches Trivy before the matrix scans start, so they find it cached.
+
+To bump a tool, change its `_VERSION` and `_SHA256` together.
 
 `dependency-review` uses the action's `deny-licenses` option, which upstream has
 deprecated for possible removal in a later major release (see
@@ -172,15 +194,14 @@ approved-licence list is decided.
 ### Which CI jobs run on a pull request
 
 Most pull requests change only documents, and CI capacity is limited, so a
-`changes` job (`scripts/ci_changes.py`, in both `ci.yml` and `codeql.yml`) diffs
+`changes` job (`scripts/ci_changes.py`, in `ci.yml`) diffs
 the PR against its base and gates the heavy jobs. No third-party action is used.
 
-| Flag     | True when                                                                                                                                                                                                                                                                                                                                                             | Jobs it gates                                                          |
-| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `code`   | any changed file is not a document: a document is any `*.md`, or an inert asset (`.txt`, `.svg`, `.png`, `.jpg`, `.gif`, `.webp`, `.pdf`, `.csv`) under `docs/`. YAML, JSON and any unknown type under `docs/` count as code, because prettier checks them, and so does every document that code or a test reads (`TEST_READ_DOCS`; a test fails when one is missing) | `lint`, `typecheck`, `test`, `build`, `codeql`, `images`, `image-scan` |
-| `deps`   | a `package.json`, `pnpm-lock.yaml` or `pnpm-workspace.yaml` changed anywhere                                                                                                                                                                                                                                                                                          | `dependency-audit` (also runs when `code` is true)                     |
-| `docker` | anything under `infra/docker/` or `.github/workflows/` changed                                                                                                                                                                                                                                                                                                        | `compose-images`, `image-scan-dev-stack`                               |
-| `helm`   | anything under `infra/helm/`, `scripts/tests/check_helm*`, `.github/workflows/`, or the `Makefile` changed                                                                                                                                                                                                                                                            | `helm-check`                                                           |
+| Flag | True when | Jobs it gates |
+| --- | --- | --- |
+| `code` | any changed file is not a document: a document is any `*.md`, or an inert asset (`.txt`, `.svg`, `.png`, `.jpg`, `.gif`, `.webp`, `.pdf`, `.csv`) under `docs/`. YAML, JSON and any unknown type under `docs/` count as code, because prettier checks them, and so does every document that code or a test reads (`TEST_READ_DOCS`; a test fails when one is missing) | `lint`, `typecheck`, `test`, `build`, `images` (CodeQL filters documents in its own trigger) |
+| `deps` | a `package.json`, `pnpm-lock.yaml` or `pnpm-workspace.yaml` changed anywhere | `dependency-audit` (also runs when `code` is true) |
+| `helm` | anything under `infra/helm/`, `scripts/tests/check_helm*`, `.github/workflows/`, `.github/actions/`, or the `Makefile` changed | `helm-check` |
 
 `markdown-lint`, `governance`, `secret-scan`, `workflow-lint` and
 `dependency-review` always run. Pushes to `main` and scheduled runs set every
@@ -260,8 +281,8 @@ a migration check and the same change in every place above.
 ### Image scanning policy
 
 - `image-scan-dev-stack` covers third-party, dev-only images that we never ship. Their findings clear only when upstream rebuilds and change daily, so the job reports and never blocks. It must not be added to the required checks.
-- `image-scan` covers the images **we build and ship**. It blocks on HIGH or CRITICAL findings that have a fix available (`ignore-unfixed`).
-- An exception is allowed only as an entry in `.trivyignore.yaml` with a `statement` (the reason) and an `expired_at` date at most 30 days out. A bare `.trivyignore` list is not allowed. A vulnerability entry also lists the files it covers in `paths`, literally (no globs), and each id appears once. `scripts/ci/check_trivyignore.py` enforces all of this in `image-scan`, and fails on an expired entry until it is removed.
+- The `images` job scans the images **we build and ship**. It blocks on HIGH or CRITICAL findings that have a fix available (`ignore-unfixed`).
+- An exception is allowed only as an entry in `.trivyignore.yaml` with a `statement` (the reason) and an `expired_at` date at most 30 days out. A bare `.trivyignore` list is not allowed. A vulnerability entry also lists the files it covers in `paths`, literally (no globs), and each id appears once. `scripts/ci/check_trivyignore.py` enforces all of this in the `images` job, and fails on an expired entry until it is removed.
 - Stages that run `apk upgrade` are never taken from the build cache (`no-cache-filter` in `scripts/ci/docker-bake.hcl`), so a newly published Alpine fix arrives with the next build.
 - The `images-weekly` workflow (Mondays, or run it by hand from the Actions tab) builds and scans `main` with the same steps, so that a new CVE shows without a code change.
 - `sbom` shows as _skipped_ on pull requests because it runs only on pushes to `main`: one SBOM per merged commit. Its artifact appears on the `main` run.
@@ -270,8 +291,7 @@ a migration check and the same change in every place above.
 
 `scripts/ci/docker-bake.hcl` is the one list of them: API, web, auth edge and
 Keycloak. The `images` job builds all four from a clean checkout and runs
-`scripts/ci/smoke_images.py`; `image-scan` builds them again (from the cache) and
-runs `scripts/ci/scan_images.sh`. A test fails if a `Dockerfile` under `apps/` or
+`scripts/ci/smoke_images.py`, then `scripts/ci/scan_images.sh`, on the same build. A test fails if a `Dockerfile` under `apps/` or
 `infra/` has no bake target.
 
 The smoke test fails when:
