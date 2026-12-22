@@ -31,4 +31,27 @@ describe('bound values of a failed query', () => {
 
     expect(JSON.stringify(clean(error))).not.toMatch(/north gate|secretplace|first line/);
   });
+
+  it.each([
+    ['a plain error', {}],
+    ['a database error that carries a code', { code: '23514' }],
+  ])('are cut from an inner query that follows the frames of %s', (_case, extra) => {
+    const stack = `Error: outer\n    at here (/a.ts:1:1)\ncaused by: ${failed().stack ?? ''}`;
+
+    const cleaned = JSON.stringify(
+      sanitizeSerializedError({ type: 'Error', message: 'outer', stack, ...extra }),
+    );
+
+    expect(cleaned).not.toMatch(/north gate|secretplace|first line/);
+    expect(cleaned).toContain('at here');
+  });
+
+  it("are cut when pino's err serializer joins the stacks of the causes", () => {
+    const serialized = stdSerializers.err(new Error('outer', { cause: failed() }));
+
+    expect(JSON.stringify(sanitizeSerializedError(serialized))).not.toMatch(
+      /north gate|secretplace|first line/,
+    );
+  });
 });
+

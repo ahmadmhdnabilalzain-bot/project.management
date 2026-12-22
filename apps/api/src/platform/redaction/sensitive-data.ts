@@ -421,7 +421,8 @@ function cleanStack(stack: string, message: string, header: string | undefined):
   if (at === -1) {
     return header ?? withoutParameterValues(stack);
   }
-  const frames = stack.slice(at + message.length);
+  // Behind the frames a joined stack can carry the message of an inner failed query.
+  const frames = withoutParameterValues(stack.slice(at + message.length));
   return header === undefined
     ? `${stack.slice(0, at)}${withoutParameterValues(message)}${frames}`
     : `${header}${frames}`;
