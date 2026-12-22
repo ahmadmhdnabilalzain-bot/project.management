@@ -1,4 +1,3 @@
-import type pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { assertSingleTenantInstallation } from '../src/platform/installation/index.js';
 import { allowMultipleTenants } from './support/apply-migrations.js';
