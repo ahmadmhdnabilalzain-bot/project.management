@@ -1,8 +1,8 @@
 # Notifications
 
-The in-app notifications of ADR-0015: the type registry, the tables and the planner that writes
-them (P-NTF1, parts 1 and 2). The read API (part 3) is not here yet, so nothing serves a row. The
-planner is not registered with a worker yet either.
+The in-app notifications of ADR-0015: the type registry, the tables, the planner that writes them
+and the feed that reads them (P-NTF1). The HTTP routes are not here yet, so nothing serves a row,
+and the planner is not registered with a worker yet.
 
 ## What is here
 
@@ -14,6 +14,7 @@ planner is not registered with a worker yet either.
 | `persistence/notification.schema.ts` | The tables and their row security. |
 | `planner/notification-planner.ts` | The consumer: one event, at most one row per person. |
 | `types/` | The declared types. So far `workflow.step_assigned`. |
+| `feed/notification-feed.ts` | List, unread count, mark one and mark all as read. |
 
 ## Rules a type must keep
 
@@ -33,6 +34,13 @@ the stronger class. If `describe` fails, the delivery fails and is retried.
 The worker registers `notificationPlanner({ types, describers, metrics })` once a module supplies a
 describer. A `describe` port opens its own transaction, so the pool must hold at least twice the
 planner's concurrency.
+
+## How the feed reads
+
+Every answer asks `describe` again, once per record type and page. A record the reader may no
+longer open, or a port that fails, leaves the entry out of the list and of the count. A page can
+therefore be short. The count stops at 99 (`capped`) and reads at most 500 unread rows; past
+that it is a lower bound.
 
 ## Who can see a row
 
