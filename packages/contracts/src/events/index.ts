@@ -5,6 +5,7 @@ import type { EventContract } from './contract.js';
 import { documentCanonicalCopyRequestedV1 } from './documents/document-canonical-copy-requested.v1.js';
 import { contractCommercialChangedV1 } from './contract/contract-commercial-changed.v1.js';
 import { contractCreatedV1 } from './contract/contract-created.v1.js';
+import { contractDateAdjustedV1 } from './contract/contract-date-adjusted.v1.js';
 import { contractPartyChangedV1 } from './contract/contract-party-changed.v1.js';
 import { progressEntryRecordedV1 } from './progress/progress-entry-recorded.v1.js';
 import { progressNodeCertifiedV1 } from './progress/progress-node-certified.v1.js';
@@ -22,6 +23,7 @@ export * from './contract-rules.js';
 export * from './contract.js';
 export * from './envelope.js';
 export { contractCommercialChangedV1 } from './contract/contract-commercial-changed.v1.js';
+export { contractDateAdjustedV1 } from './contract/contract-date-adjusted.v1.js';
 export { contractCreatedV1 } from './contract/contract-created.v1.js';
 export { contractPartyChangedV1 } from './contract/contract-party-changed.v1.js';
 export {
@@ -50,6 +52,7 @@ export { workflowStepReminderDueV1 } from './workflow/workflow-step-reminder-due
 export const EVENT_CONTRACTS: readonly EventContract[] = [
   contractCommercialChangedV1,
   contractCreatedV1,
+  contractDateAdjustedV1,
   contractPartyChangedV1,
   complianceRequirementChangedV1,
   progressEntryRecordedV1,

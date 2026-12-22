@@ -46,6 +46,13 @@ const TITLES: Readonly<Record<TitledCode, string>> = {
   [CONTRACT_PROBLEM_CODES.contractAedAmountMismatch]: 'Dirham Amounts Differ',
   [CONTRACT_PROBLEM_CODES.contractReferenceTaken]: 'Contract Reference Taken',
   [CONTRACT_PROBLEM_CODES.contractPartyTaken]: 'Role Already Held',
+  [CONTRACT_PROBLEM_CODES.contractDateNotMain]: 'Date Needs A Main Contract',
+  [CONTRACT_PROBLEM_CODES.contractDateNotSet]: 'Completion Date Not Set',
+  [CONTRACT_PROBLEM_CODES.contractDateAlreadySet]: 'Completion Date Already Set',
+  [CONTRACT_PROBLEM_CODES.contractDateCorrectionInvalid]: 'Correction Entry Invalid',
+  [CONTRACT_PROBLEM_CODES.contractDateClaimApplied]: 'Claim Already Applied',
+  [CONTRACT_PROBLEM_CODES.contractDateOutOfRange]: 'Completion Date Out Of Range',
+  [CONTRACT_PROBLEM_CODES.contractTerminated]: 'Contract Is Over',
   [CONTRACT_PROBLEM_CODES.contractValueNotShown]: 'Contract Value Not Shown',
   [CONTRACT_PROBLEM_CODES.appointmentHasForeignContractRoles]: 'Appointment Holds Contract Roles',
 

@@ -67,6 +67,9 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'contract.reference': {
     guardedBy: 'createContractSchema and updateContractSchema (@pm/contracts)',
   },
+  'contract_date_entries.contract_kind': { notFreeText: "always 'main' (CHECK)" },
+  'contract_date_entries.kind': { notFreeText: 'a closed list (CHECK constraint)' },
+  'contract_date_entries.reason': { guardedBy: 'appendContractDateSchema.reason (moneyFreeText)' },
   'contract.title': { guardedBy: 'createContractSchema and updateContractSchema (@pm/contracts)' },
   'project_early_works.evidence_kind': {
     notFreeText:

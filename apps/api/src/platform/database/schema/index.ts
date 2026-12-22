@@ -100,6 +100,7 @@ export {
   contractParty,
   contractPartyAuthority,
 } from '../../../modules/contracts/persistence/schema.js';
+export { contractDateEntries } from '../../../modules/contracts/persistence/date-schema.js';
 export {
   FORM_DEFINITION_ORIGINS,
   FORM_VERSION_STATUSES,
