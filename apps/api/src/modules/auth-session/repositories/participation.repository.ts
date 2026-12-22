@@ -23,6 +23,7 @@ function seatQuery(tx: TenantTransaction, userId: string, only?: SQL) {
         memberId: projectMembers.id,
         projectId: projects.id,
         projectName: projects.name,
+        projectCode: projects.code,
         participantId: participants.id,
         organisationId: participants.organisationId,
         partyType: participants.partyType,
@@ -88,7 +89,12 @@ export class ParticipationRepository {
       })
       .from(projectMemberRoles)
       .where(eq(projectMemberRoles.projectMemberId, seat.memberId));
-    const { memberId: _memberId, projectName: _projectName, ...fields } = seat;
+    const {
+      memberId: _memberId,
+      projectName: _projectName,
+      projectCode: _projectCode,
+      ...fields
+    } = seat;
     return { tenantId, userId, ...fields, roles };
   }
 
@@ -113,12 +119,16 @@ export class ParticipationRepository {
     );
   }
 
-  async findProjectName(tx: TenantTransaction, projectId: string): Promise<string | null> {
+  /** What a header names a project by. */
+  async findProjectLabel(
+    tx: TenantTransaction,
+    projectId: string,
+  ): Promise<{ readonly name: string; readonly code: string | null } | null> {
     const [row] = await tx
-      .select({ name: projects.name })
+      .select({ name: projects.name, code: projects.code })
       .from(projects)
       .where(eq(projects.id, projectId));
-    return row?.name ?? null;
+    return row ?? null;
   }
 
   /** The user's own name, language and active company memberships, or `null` once removed. */
