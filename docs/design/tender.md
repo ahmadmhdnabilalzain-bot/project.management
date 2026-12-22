@@ -73,6 +73,22 @@ Guards:
 
 **Opening move.** A project that joins when work is already under way goes from `appointment` straight to its stage, once, as its first transition, with a reason and an audit event, by whoever may advance stages. Nothing returns to `appointment`, so the database allows it only as the first move.
 
+**Opening after G1.** A project that joins under way must not get stuck because its consultant accepted first. The opening move is also allowed from `design` when the only history row is the G1 move itself (`guard_met`, `appointment` to `design`, evidence of kind `participant`). It goes forward only, once, with a reason. The database guard holds the same rule.
+
+**Consultant host (L-043).** The developer side, meaning the types `developer` and `pmc` and not the cost consultant, opens and marks early works. The stage service checks the type: `project_stage` has no party ceiling row, so the policy alone would let a cost consultant through. Where the host is the lead consultant and no developer on the project has a login, the host's lead consultant does both. All of these must hold, read in the same transaction as the write:
+
+1. The project's host participant (`participant.is_host`, at most one per project, set when the project is created and never changed) has the type `lead_consultant` and is `active`.
+2. The caller acts for that participant's organisation, as `lead_consultant`, with the role `lead_consultant_design_manager`.
+3. No participant of type `developer` or `pmc` on the project has `access_mode = 'user'` and a status other than `removed`. A cost consultant does not count: it cannot open a stage, so counting it would lock the project. Both types always have a login today, so any appointment of one that is not removed counts, invited included.
+
+No other consultant may, and a project without a host mark gives no consultant anything. `reopen` is unchanged.
+
+An MEP consultant host gets nothing here. The permission is held by every lead consultant design manager, so `GET .../stage` also returns `mayOpen` and `mayMarkEarlyWorks`: what this caller's command would change now, from the same function the commands use.
+
+**The host mark.** `participant.is_host` is false by default, allowed only on `developer`, `pmc`, `lead_consultant` and `mep_consultant`, at most once per project, and never changed after the insert, for any role.
+
+**Open.** Nothing sets the mark yet. The project creation slice sets it, and checks that the host's organisation is the installation's own company. Until then the consultant rule grants nothing. A route that adds a participant must never accept `is_host`: only project creation sets it.
+
 A project can go **back** one step only through `POST .../stage/reopen` with a reason, a permission and an audit entry:
 
 - `tender` to `design`, only when **no `main_contract` or `mep_contract` tender is `awarded`** and no tender is `issued` (the owner cancels the open tenders and the consultant revises the design).
