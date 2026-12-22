@@ -5,6 +5,8 @@
 - **Baseline (decided by the leader, spec 01 §7 row 10 and §13 item 4):** OWASP ASVS 5.0.0 Level 2 platform-wide, plus Level 3 for authentication, access control and tenant isolation, session management, audit logging, and approval and signature integrity.
 - **Method:** STRIDE per trust boundary, extended with the multi-tenant and multi-party threats this product has and a single-tenant SaaS does not. The standard asks for this model before implementation (`docs/ENGINEERING_STANDARDS.md` §7 and §14).
 
+**One installation per client (L-059, L-060, RULINGS §13).** Each client has its own server, database, object store, identity service and keys, and an installation holds exactly one tenant: the host. There is no shared server, no operator plane for many clients and no sign-in across installations. Threats that need a second client on the same deployment do not arise in production. The tenant column and its policies stay, so their tests stay. Keeping one company on a project away from another company's restricted data is the isolation that matters and is still blocking. A client that hosts its own database can read all of it, including what the application hides from the client side, and the offer must say so.
+
 ## 0. How to read this document
 
 ### 0.1 Citation conventions

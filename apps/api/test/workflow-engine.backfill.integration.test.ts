@@ -47,17 +47,15 @@ async function databaseAt0011(candidates: readonly { organisationId: string }[],
   });
   const drizzleDir = join(scratch, name);
   cpSync(DRIZZLE_DIR, drizzleDir, { recursive: true });
+  // Drafts are not part of this test, and applyAllMigrations, which runs twice here, replays them.
+  rmSync(join(drizzleDir, 'drafts'), { recursive: true, force: true });
   const journalPath = join(drizzleDir, 'meta', '_journal.json');
   const journal = readFileSync(journalPath, 'utf8');
   const parsed = JSON.parse(journal) as { entries: { idx: number }[] };
   parsed.entries = parsed.entries.filter((entry) => entry.idx <= 11);
   writeFileSync(journalPath, JSON.stringify(parsed));
-  // Drafts come after every numbered migration, so they belong to the second run only.
-  const drafts = join(drizzleDir, 'drafts');
-  rmSync(drafts, { recursive: true });
   await applyAllMigrations(owner, { drizzleDir });
   writeFileSync(journalPath, journal);
-  cpSync(join(DRIZZLE_DIR, 'drafts'), drafts, { recursive: true });
 
   const [tenant, project, record, first, second, step] = Array.from({ length: 6 }, () =>
     randomUUID(),

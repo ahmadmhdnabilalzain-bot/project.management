@@ -13,7 +13,7 @@ import {
   uploadIdentity,
 } from './upload-identity.js';
 
-const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
+export const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
 
 /**
  * Every environment variable the API reads. This schema is the single source
@@ -23,7 +23,7 @@ const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'
  * Integer environment variable. An empty value is invalid rather than silently
  * becoming 0, so a blank template entry fails at startup instead of changing behaviour.
  */
-const integerVariable = (min: number, max: number) =>
+export const integerVariable = (min: number, max: number) =>
   z.preprocess(
     (value) => (value === '' ? Number.NaN : value),
     z.coerce.number().int().min(min).max(max),
@@ -63,7 +63,7 @@ export const DEPLOYMENT_PROFILES = ['local', 'demo', 'production'] as const;
 export type DeploymentProfile = (typeof DEPLOYMENT_PROFILES)[number];
 
 /** An optional variable: unset and blank both mean "not configured", anything else is validated. */
-const blankToUndefined = (value: unknown) =>
+export const blankToUndefined = (value: unknown) =>
   typeof value === 'string' && value.trim() === '' ? undefined : value;
 const optionalText = z.preprocess(blankToUndefined, z.string().min(1).optional());
 
@@ -142,7 +142,7 @@ const S3_REQUIRED_KEYS = [
 ] as const;
 
 /** Credentials shipped in infra/docker for local development; they must never reach production. */
-const DEV_DEFAULT_PASSWORDS = new Set([
+export const DEV_DEFAULT_PASSWORDS = new Set([
   'pm_app_dev',
   'pm_migrator_dev',
   'pm_relay_dev',
@@ -180,33 +180,11 @@ export const envSchema = baseEnvSchema.superRefine((env, context) => {
   checkUploadIdentity(env, storageRequired, context);
   checkUploadProvider(env, effectiveProfile(env) === 'production', context);
   checkCryptoEnv(env, effectiveProfile(env), context);
-  const leaseMs = env.EVENTS_RELAY_LEASE_SECONDS * 1_000;
-  if (leaseMs < env.EVENTS_RELAY_PUBLISH_TIMEOUT_MS + RELAY_LEASE_MARGIN_MS) {
-    context.addIssue({
-      code: 'custom',
-      path: ['EVENTS_RELAY_LEASE_SECONDS'],
-      message: 'must exceed EVENTS_RELAY_PUBLISH_TIMEOUT_MS by at least 5 seconds',
-    });
-  }
+  checkRelayLease(env, context);
   if (env.NODE_ENV !== 'production' && effectiveProfile(env) === 'local') {
     return;
   }
-  if (env.NODE_ENV === 'production' && env.DEPLOYMENT_PROFILE === undefined) {
-    // The image bakes in NODE_ENV=production, so an unset profile must stop startup instead of
-    // quietly picking a default. Only `demo` and `production` are valid here ("local" is refused).
-    const allowed = DEPLOYMENT_PROFILES.filter((profile) => profile !== 'local').join(', ');
-    context.addIssue({
-      code: 'custom',
-      path: ['DEPLOYMENT_PROFILE'],
-      message: `must be set explicitly when NODE_ENV=production (one of: ${allowed}); there is no default in production`,
-    });
-  } else if (env.NODE_ENV === 'production' && env.DEPLOYMENT_PROFILE === 'local') {
-    context.addIssue({
-      code: 'custom',
-      path: ['DEPLOYMENT_PROFILE'],
-      message: 'must not be "local" when NODE_ENV is production',
-    });
-  }
+  checkProductionProfile(env, context);
   if (
     env.S3_SECRET_ACCESS_KEY !== undefined &&
     DEV_DEFAULT_STORAGE_SECRETS.has(env.S3_SECRET_ACCESS_KEY)
@@ -245,13 +223,65 @@ export const envSchema = baseEnvSchema.superRefine((env, context) => {
   }
 });
 
+/**
+ * The image bakes in NODE_ENV=production, so every process must be told its profile: an unset one
+ * must stop startup rather than pick a default, and `local` would turn the guards off.
+ */
+export function checkProductionProfile(
+  env: { readonly NODE_ENV: string; readonly DEPLOYMENT_PROFILE?: DeploymentProfile | undefined },
+  context: z.core.$RefinementCtx,
+): void {
+  if (env.NODE_ENV !== 'production') {
+    return;
+  }
+  if (env.DEPLOYMENT_PROFILE === undefined) {
+    // Only `demo` and `production` are valid here.
+    const allowed = DEPLOYMENT_PROFILES.filter((profile) => profile !== 'local').join(', ');
+    context.addIssue({
+      code: 'custom',
+      path: ['DEPLOYMENT_PROFILE'],
+      message: `must be set explicitly when NODE_ENV=production (one of: ${allowed}); there is no default in production`,
+    });
+  } else if (env.DEPLOYMENT_PROFILE === 'local') {
+    context.addIssue({
+      code: 'custom',
+      path: ['DEPLOYMENT_PROFILE'],
+      message: 'must not be "local" when NODE_ENV is production',
+    });
+  }
+}
+
 /** Time the relay keeps in hand before a lease runs out, beyond the publish timeout (ADR-0013 D2). */
-const RELAY_LEASE_MARGIN_MS = 5_000;
+export const RELAY_LEASE_MARGIN_MS = 5_000;
+/** Time of a lease the claim itself may use before the relay measures what is left. */
+const RELAY_CLAIM_ALLOWANCE_MS = 1_000;
+
+/**
+ * A shorter lease makes the relay drop every batch it claims (`lease_too_short`), so nothing is
+ * ever published. One rule for the API and the relay configuration.
+ */
+export function checkRelayLease(
+  env: {
+    readonly EVENTS_RELAY_LEASE_SECONDS: number;
+    readonly EVENTS_RELAY_PUBLISH_TIMEOUT_MS: number;
+  },
+  context: z.core.$RefinementCtx,
+): void {
+  const needed =
+    env.EVENTS_RELAY_PUBLISH_TIMEOUT_MS + RELAY_LEASE_MARGIN_MS + RELAY_CLAIM_ALLOWANCE_MS;
+  if (env.EVENTS_RELAY_LEASE_SECONDS * 1_000 < needed) {
+    context.addIssue({
+      code: 'custom',
+      path: ['EVENTS_RELAY_LEASE_SECONDS'],
+      message: 'must exceed EVENTS_RELAY_PUBLISH_TIMEOUT_MS by at least 6 seconds',
+    });
+  }
+}
 
 const isRelayLogin = (url: string): boolean =>
   URL.canParse(url) && decodeURIComponent(new URL(url).username) === EVENT_RELAY_ROLE;
 
-function checkProductionConnection(
+export function checkProductionConnection(
   variable: string,
   url: URL,
   context: z.core.$RefinementCtx,
@@ -278,7 +308,9 @@ export type Env = z.infer<typeof envSchema>;
  * The profile in force. Fail closed: only an explicit setting, or the test runner (`NODE_ENV=test`),
  * yields `local`. A deployment that forgets both gets `production` and its stricter rules.
  */
-function effectiveProfile(env: Pick<Env, 'NODE_ENV' | 'DEPLOYMENT_PROFILE'>): DeploymentProfile {
+export function effectiveProfile(
+  env: Pick<Env, 'NODE_ENV' | 'DEPLOYMENT_PROFILE'>,
+): DeploymentProfile {
   return env.DEPLOYMENT_PROFILE ?? (env.NODE_ENV === 'test' ? 'local' : 'production');
 }
 

@@ -9,6 +9,8 @@
 - **Names marked "assumed"** (table, column and function names for code that is not merged yet) are my reading of the leader rulings. Names that exist in PR #78 are used as merged (`user_invitations`, `register_identity_tenant`, `unregister_identity_tenant`, `tenants_for_identity`, `STALE_VERSION`, `INVITATION_INVALID`). The rest are listed in section 17.
 
 > **Narrowed by L-059 (2026-12-21).** Each client has its own installation, with one tenant. The operator plane for many clients and sign-in across several hosts are not built. The first administrator, the organisation directory and guest invitations stay. See `docs/design/RULINGS.md` §13.
+>
+> **Not built:** the operator plane, its realm, routes, console, permissions and break-glass flow (sections 2 to 4, 10.3, 11.1 and slice S7), sign-in across hosts (section 8), and suspension or deletion of one tenant beside others (section 9.1 and 9.2). Export and hand-back of a client's data stay. The first administrator is created by a deployment job, and creating a second tenant is refused. This note prevails over the text below.
 
 ## 1. Summary
 
@@ -453,7 +455,7 @@ The project's party catalogue is **PARTIES.md in PR #62**. (Tender bidders are g
 | `appointedByParticipantId` | Defaults to the inviter's participant. The catalogue's "appointed by" rule must allow it, else `422 PARTY_TYPE_NOT_ALLOWED`. The **host admin may invite any type on behalf of the correct appointer**. Another participant may invite only types it may appoint (for example a main contractor appoints a domestic subcontractor, a lead consultant appoints a design sub-consultant). A nominated subcontractor is nominated by the client and contracted by the main contractor (Amendment 4) |
 | `organisationId` or `organisation{...}` | An existing organisation of this tenant, or the details of a new one |
 | `admin{email, displayName}` | Required for `access_mode = user`. Creates the user row (unlinked) and a `org_admin` invitation |
-| `accessMode` | **Derived from the R1-mode column of PARTIES.md for every type**, never chosen by the caller. At this review that makes `testing_lab`, `tpi_agency`, `master_developer`, `insurer_broker`, `bonding_bank`, `authority` and `escrow_bank` record-only (L-040). A change to a type's mode in PARTIES.md changes this with it. A record-only party gets the organisation and the participant row and **no user and no invitation**. The main contractor's users maintain its records |
+| `accessMode` | **Derived from the R1-mode column of PARTIES.md for every type**, never chosen by the caller. At this review that makes `testing_lab`, `tpi_agency`, `master_developer`, `insurer_broker`, `bonding_bank` and `authority` record-only (L-040). A change to a type's mode in PARTIES.md changes this with it. A record-only party gets the organisation and the participant row and **no user and no invitation**. The main contractor's users maintain its records |
 
 The inviter must hold every permission it delegates (T-03). **No host approval is needed for a main contractor to invite its own subcontractors, suppliers and agencies** (its supply chain, L-039). The host sees the full participant list, can suspend any participant, and every invitation is audited with both identities. The invited organisation lands with the **party-class ceiling only**, narrowed by its type. If the organisation already has an active admin on the project, a second appointment for it needs no new e-mail: the organisation admin confirms it in the app (`participant:accept`).
 

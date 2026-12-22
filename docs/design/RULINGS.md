@@ -101,6 +101,7 @@ Each of these exists once and every module uses it:
 ## 7. Operations and CI
 
 - Migrations are numbered in merge order. A migration's drizzle journal `when` is greater than every earlier entry, because the migrator skips one that is older than the last applied migration. A unit test enforces this. When two migration PRs are open, the second merges main and renumbers before it lands.
+  - **Amendment (2026-12-22):** a PR keeps its migration in the draft lane, `apps/api/drizzle/drafts/<slice-id>.sql`, and `scripts/renumber_migrations` gives it the next free number just before the merge. #162 and #195 landed this way. Nobody renumbers by hand.
 - With `NODE_ENV=production`, `DEPLOYMENT_PROFILE` must be set to `demo` or `production`. An unset profile or `local` stops startup. The demo persona entry exists only under `demo`.
 - Neon roles are created with SQL, never in the console, and a check asserts `rolbypassrls = false`.
 - Gitleaks: the only accepted way to clear a fixed false positive is a `.gitleaksignore` fingerprint pinned to commit, file, rule and line, with a comment saying the commit never reaches main. Path-wide and rule-wide ignores are not allowed.
