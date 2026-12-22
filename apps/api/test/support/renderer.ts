@@ -52,6 +52,35 @@ export interface RendererFixture {
   stop(): Promise<void>;
 }
 
+const LOG_LINES_KEPT = 60;
+
+/**
+ * Testcontainers removes a container that never became healthy, and its log with it. The log
+ * is collected while it starts, so that a failure in CI says why.
+ */
+export async function startKeepingLog(
+  builder: GenericContainer,
+  user: string | undefined,
+): Promise<StartedTestContainer> {
+  const lines: string[] = [];
+  builder.withLogConsumer((stream) => {
+    const keep = (chunk: Buffer | string): void => {
+      lines.push(String(chunk).trimEnd());
+      if (lines.length > LOG_LINES_KEPT) lines.shift();
+    };
+    stream.on('data', keep);
+    stream.on('err', keep);
+  });
+  try {
+    return await builder.start();
+  } catch (error) {
+    const log = lines.join('\n') || '(the container wrote nothing)';
+    throw new Error(`renderer did not start (user ${user ?? 'of the image'}). Its log:\n${log}`, {
+      cause: error,
+    });
+  }
+}
+
 export interface RendererOverrides {
   /** Runs as this `uid:gid`, as OpenShift's restricted profile would. */
   readonly user?: string;
@@ -81,7 +110,7 @@ export async function startRenderer(overrides: RendererOverrides = {}): Promise<
     .withStartupTimeout(120_000)
     .withWaitStrategy(Wait.forHttp('/health', 3000));
   if (overrides.user !== undefined) builder.withUser(overrides.user);
-  const container = await builder.start();
+  const container = await startKeepingLog(builder, overrides.user);
   return {
     url: new URL(`http://${container.getHost()}:${container.getMappedPort(3000)}/`),
     username: environment['GOTENBERG_API_BASIC_AUTH_USERNAME'] ?? '',

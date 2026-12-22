@@ -58,12 +58,27 @@ async function verdictOf(pdf: Uint8Array, name: string): Promise<string> {
   return result.output.trim().split(/\s+/)[0] ?? '';
 }
 
+/** Only what started is stopped, so a failed start reports its own error and leaks nothing. */
+const cleanups: (() => Promise<unknown>)[] = [];
+
 beforeAll(async () => {
-  [fixture, validator] = await Promise.all([
+  const started = await Promise.allSettled([
     // An arbitrary UID in group 0, as OpenShift's restricted profile assigns.
-    startRenderer({ user: '1000680000:0' }),
-    new GenericContainer(VERAPDF_IMAGE).withEntrypoint(['sleep']).withCommand(['600']).start(),
+    startRenderer({ user: '1000680000:0' }).then((renderer) => {
+      cleanups.push(() => renderer.stop());
+      fixture = renderer;
+    }),
+    new GenericContainer(VERAPDF_IMAGE)
+      .withEntrypoint(['sleep'])
+      .withCommand(['600'])
+      .start()
+      .then((container) => {
+        cleanups.push(() => container.stop());
+        validator = container;
+      }),
   ]);
+  const failed = started.find((result) => result.status === 'rejected');
+  if (failed) throw failed.reason;
   const renderer = rendererFor(fixture);
   english = await renderer.render(requestFor(sampleBundle('en')));
   arabic = await renderer.render(requestFor(sampleBundle('ar')));
@@ -73,7 +88,7 @@ beforeAll(async () => {
 }, 600_000);
 
 afterAll(async () => {
-  await Promise.all([fixture.stop(), validator.stop()]);
+  await Promise.all(cleanups.map((stop) => stop()));
 });
 
 describe('archival output', () => {

@@ -37,20 +37,21 @@ beforeAll(async () => {
 }, 600_000);
 
 afterAll(async () => {
-  await fixture.stop();
+  // Unset when the start failed; that error must stay the one reported.
+  await (fixture as RendererFixture | undefined)?.stop();
 });
 
 describe('visual goldens', () => {
   it.each(['en', 'ar'] as const)('keeps_the_transmittal_page_in_%s', async (locale) => {
     const { pdf } = await rendererFor(fixture).render(requestFor(sampleBundle(locale)));
-    const actual = await rasterise(pdf);
+    // Decoded first: only a well-formed image is ever written to disk.
+    const found = PNG.sync.read(await rasterise(pdf));
     const golden = `${GOLDENS}transmittal-v1.${locale}.png`;
     if (process.env['UPDATE_GOLDENS'] === '1') {
       await mkdir(GOLDENS, { recursive: true });
-      await writeFile(golden, actual);
+      await writeFile(golden, PNG.sync.write(found));
     }
     const expected = PNG.sync.read(await readFile(golden));
-    const found = PNG.sync.read(actual);
     expect([found.width, found.height]).toEqual([expected.width, expected.height]);
     const diff = new PNG({ width: expected.width, height: expected.height });
     const different = pixelmatch(
@@ -65,7 +66,7 @@ describe('visual goldens', () => {
     );
     if (different > MAX_DIFFERENT_PIXELS) {
       await mkdir(FAILURES, { recursive: true });
-      await writeFile(`${FAILURES}${locale}.actual.png`, actual);
+      await writeFile(`${FAILURES}${locale}.actual.png`, PNG.sync.write(found));
       await writeFile(`${FAILURES}${locale}.diff.png`, PNG.sync.write(diff));
     }
     expect(different, `see ${FAILURES}`).toBeLessThanOrEqual(MAX_DIFFERENT_PIXELS);

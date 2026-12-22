@@ -16,6 +16,7 @@ let hits: string[] = [];
 let hardened: RendererFixture;
 let open: RendererFixture;
 let outside: string;
+const cleanups: (() => Promise<void>)[] = [];
 
 /**
  * Addresses inside the instance and its cloud. An unhardened instance fails the whole render
@@ -58,14 +59,21 @@ beforeAll(async () => {
   const credentialsOnly = Object.fromEntries(
     Object.entries(environment).filter(([key]) => key.includes('BASIC_AUTH')),
   );
-  [hardened, open] = await Promise.all([
+  const started = await Promise.allSettled([
     startRenderer(),
     startRenderer({ environment: credentialsOnly }),
   ]);
+  for (const result of started) {
+    if (result.status === 'fulfilled') cleanups.push(() => result.value.stop());
+  }
+  const [first, second] = started;
+  if (first.status === 'rejected') throw first.reason;
+  if (second.status === 'rejected') throw second.reason;
+  [hardened, open] = [first.value, second.value];
 }, 600_000);
 
 afterAll(async () => {
-  await Promise.all([hardened.stop(), open.stop()]);
+  await Promise.all(cleanups.map((stop) => stop()));
   listener.close();
 });
 
