@@ -81,7 +81,10 @@ secret-scan: ## Scan git history for secrets with gitleaks (skipped if not insta
 .PHONY: docker-build-api docker-build-web
 
 docker-build-api: ## Build the API container image (context: repo root; tag pm-api:local)
-	docker build -f apps/api/Dockerfile -t pm-api:local .
+	docker build -f apps/api/Dockerfile \
+		--build-arg APP_VERSION=$${APP_VERSION:-0.0.0-dev} \
+		--build-arg APP_COMMIT=$${APP_COMMIT:-$$(git rev-parse HEAD)} \
+		-t pm-api:local .
 
 docker-build-web: ## Build the web image (SPA + Caddy edge); set VITE_OIDC_AUTHORITY and VITE_DEPLOYMENT_PROFILE
 	docker build -f apps/web/Dockerfile \

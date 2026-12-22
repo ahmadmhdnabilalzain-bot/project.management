@@ -1,6 +1,7 @@
 import { authTestEnvironment } from './auth-test-environment.js';
 import { describe, expect, it } from 'vitest';
 import { ConfigValidationError, loadConfig } from './load-config.js';
+import { TEST_INSTALLATION } from '../../test/support/installation-identity.js';
 
 const base = {
   DATABASE_URL: 'postgres://pm_app:pw-fixture@localhost:5432/pm',
@@ -105,6 +106,7 @@ describe('event transport configuration (ADR-0013)', () => {
       ...base,
       NODE_ENV: 'production',
       DEPLOYMENT_PROFILE: 'production',
+      ...TEST_INSTALLATION,
       ...authTestEnvironment,
       TELEMETRY_MODE: 'off',
       // Dummy values: storage is mandatory in production.

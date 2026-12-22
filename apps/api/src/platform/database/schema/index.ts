@@ -52,3 +52,8 @@ export {
   notificationUserSettings,
 } from '../../../modules/platform/notifications/persistence/notification.schema.js';
 export { projectPeople, trades, workers } from '../../../modules/roster/roster.schema.js';
+export {
+  documentRequirements,
+  documentTypes,
+  staffRoles,
+} from '../../../modules/staff-documents/staff-documents.schema.js';
