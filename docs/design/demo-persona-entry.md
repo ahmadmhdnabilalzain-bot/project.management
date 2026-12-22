@@ -1,7 +1,7 @@
 # Demo persona entry and the synthetic demo project
 
 - **Status:** Proposed. Written by a worker session for owner instruction L-041. The leader reviews it, wires the dataset check into `make governance` and CI, and records the decisions in ADR-0012 or an amendment.
-- **Ledger:** L-041 (the demo: type a project name, pick a party, a company and a role, land on a persona dashboard with realistic data), L-031 (demos run on Render and Neon, production per client), L-038 and L-039 (every party has a dashboard, and commercial values follow the contract), L-040 (authorities and the escrow bank are record-only).
+- **Ledger:** L-041 (the demo: type a project name, pick a party, a company and a role, land on a persona dashboard with realistic data), L-031 (demos run on Render and Neon, production per client), L-038 and L-039 (every party has a dashboard, and commercial values follow the contract), L-040 (authorities are record-only).
 - **Reading order:** section 1 is the whole design on one page. Sections 2 to 6 are the screens, the guard, the API, the sandbox and the dataset. Section 7 is the threat analysis, section 8 the tests, section 9 the decisions with alternatives, section 10 open questions.
 - **Files:** the dataset is `docs/design/demo-seed/` (YAML, `seed.schema.json`, `deny-list.txt`). The checker is `scripts/check_demo_seed.py`, with tests in `scripts/tests/test_check_demo_seed.py`.
 
