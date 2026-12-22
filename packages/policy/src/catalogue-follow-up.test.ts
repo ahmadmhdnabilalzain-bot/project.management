@@ -8,13 +8,14 @@ import type { RoleDefinition } from './types.js';
 const holdersOf = (permission: string) =>
   ROLE_IDS.filter((id) => (ROLE_GRANTS[id].permissions as readonly string[]).includes(permission));
 
-describe('removed from the catalogue (L-055, L-057, L-059)', () => {
+describe('removed from the catalogue (L-055, L-057, L-059, L-061)', () => {
   it.each([
     /^(person_document|person_certificate|company_document):verify$/,
     /^operator_(tenant|invitation):/,
     /^operator_access:(request|approve|review)$/,
     /^(sales_contract|buyer_instalment|buyer_handover):/,
     /escrow/,
+    /^plant_timesheet:countersign$/, // L-061: suppliers have no login
   ])('has no permission matching %s', (pattern) => {
     expect(PERMISSIONS.filter((permission) => pattern.test(permission))).toEqual([]);
   });

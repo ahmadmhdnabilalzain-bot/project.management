@@ -299,7 +299,7 @@ Non-standard actions are kept only where the act is distinct in law or in contra
 | `tender_price` | `view`, `edit` | 05 (`tender`) | R1 | S1. Commercial roles only. The technical evaluator never holds it. `edit` is the price normalisation |
 | `tender_award` | `view`, `recommend`, `approve`, `reject` | 05 (`tender`) | R1 | Award recommendation and the employer's decision |
 | `plant_hire` | `view_cost`, `create`, `edit`, `amend`, `confirm`, `reconcile` | 06 (`supply-chain`) | R3 | Hire orders, charges and reconciliation. CON: scoped by contract. The consultant and developer classes hold none (L-039). `plant:hire` stays for the register-side act |
-| `plant_timesheet` | `view`, `create`, `sign`, `countersign`, `dispute`, `correct` | 06 (`supply-chain`) | R2 | Signing is a different duty from editing. `countersign` is the supplier's. Other parties see timesheets only through the aggregate plant board (`plant:view`) |
+| `plant_timesheet` | `view`, `create`, `sign`, `dispute`, `correct` | 06 (`supply-chain`) | R2 | Signing is a different duty from editing. Suppliers have no login (L-061): the hiring organisation records hours, condition and any supplier dispute. Other parties see timesheets only through the aggregate plant board (`plant:view`) |
 | `plant_offhire` | `request`, `confirm` | 06 (`supply-chain`) | R2 | The user site requests, the hirer confirms |
 | `plant_condition` | `create`, `sign` | 06 (`supply-chain`) | R2 | On-hire and off-hire condition reports |
 | `lift_plan` | `view`, `create`, `edit`, `submit`, `approve`, `activate`, `close` | 06 (`supply-chain`) | R2 | Lifting is not a generic permit edit. The author never approves a step (SEGREGATION_OF_DUTIES, ADR-0014) |
@@ -390,7 +390,7 @@ These are the defaults for any member of a participant organisation who holds no
 | `client_decision` | view, create, edit, submit, approve, close | create, edit, submit, close | create, edit, submit, close | none | none | none | none | none | none | A1, A2 |
 | `responsibility` | none | edit | edit | none | none | none | none | none | none | A1, A2 |
 | `plant_hire` | none | none | view_cost, create, edit, amend, confirm, reconcile | view_cost, create, edit, amend, confirm, reconcile | none | none | none | none | none | A1, A2 |
-| `plant_timesheet` | none | none | view, create, sign, dispute, correct | view, create, sign, dispute, correct | view, countersign, dispute | none | none | none | none | A1, A2 |
+| `plant_timesheet` | none | none | view, create, sign, dispute, correct | view, create, sign, dispute, correct | view, dispute | none | none | none | none | A1, A2 |
 | `plant_offhire` | none | none | request, confirm | request, confirm | none | none | none | none | none | A1, A2 |
 | `plant_condition` | none | none | create, sign | create, sign | none | none | none | none | none | A1, A2 |
 | `lift_plan` | none | view | view, create, edit, submit, approve, activate, close | view, create, edit, submit, approve, activate, close | none | none | none | none | none | A1, A2, A4 |

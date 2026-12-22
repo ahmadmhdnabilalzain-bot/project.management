@@ -29,8 +29,6 @@ const UNHELD_ON_PURPOSE: Readonly<Record<string, string>> = {
   // The company PRO role needs the case-grant condition A10, which the engine does not model yet
   // (P-CAT open question 3). Without A10 the role would read every staff document of its organisation.
   'pro_case:process': 'company PRO role waits for condition A10 (staff documents design 9.3)',
-  // Suppliers have no login role template before R3 (spec 01 3.7, spec 06).
-  'plant_timesheet:countersign': 'the hire supplier countersigns. Supplier logins are R3',
 };
 
 const known = new Set<string>(PERMISSIONS);
