@@ -95,7 +95,10 @@ describe('the forms a project uses', () => {
   it('pages by key', async () => {
     await published('resolve.page_a');
     await published('resolve.page_b');
-    interface Page { data: ProjectForm[]; page: { limit: number; nextCursor: string | null } }
+    interface Page {
+      data: ProjectForm[];
+      page: { limit: number; nextCursor: string | null };
+    }
     const response = await send('GET', `${FORMS}?limit=1`);
     const first = body<Page>(response);
     const cursor = first.page.nextCursor ?? '';
