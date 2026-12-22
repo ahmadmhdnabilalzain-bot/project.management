@@ -11,6 +11,8 @@ import { OverlayError, type OverlayErrorCode } from './errors.js';
 
 export interface QpdfOptions {
   readonly maxMemoryBytes: number;
+  /** The rewrite is read into the API process, so it has a bound of its own. */
+  readonly maxOutputBytes?: number;
   readonly timeoutMs: number;
   /** Absolute paths: the process gets no environment, so no search path either. */
   readonly qpdfPath?: string;
@@ -89,6 +91,7 @@ export async function rewriteSource(
   source: Uint8Array,
   {
     maxMemoryBytes,
+    maxOutputBytes = 256 * 1024 * 1024,
     timeoutMs,
     qpdfPath = '/usr/bin/qpdf',
     prlimitPath = '/usr/bin/prlimit',
@@ -103,7 +106,7 @@ export async function rewriteSource(
     await writeFile(join(folder, 'in.pdf'), source);
     const limits = [
       `--as=${String(maxMemoryBytes)}`,
-      `--fsize=${String(maxMemoryBytes)}`,
+      `--fsize=${String(maxOutputBytes)}`,
       `--cpu=${String(Math.ceil(timeoutMs / 1000))}`,
     ];
     const args = [...limits, '--', qpdfPath, ...REWRITE, 'in.pdf', 'out.pdf'];

@@ -2,6 +2,7 @@
 import {
   decodePDFRawStream,
   PDFArray,
+  type PDFContext,
   PDFDict,
   type PDFDocument,
   PDFName,
@@ -24,26 +25,62 @@ function decode(object: PDFObject | undefined): Uint8Array {
   }
 }
 
-/** A form or an appearance has a box; a tiling pattern is of type 1. */
-function isDrawnStream(stream: PDFRawStream): boolean {
-  const pattern = stream.dict.lookup(name('PatternType'));
-  if (pattern === undefined) return stream.dict.has(name('BBox'));
-  return pattern instanceof PDFNumber && pattern.asNumber() === 1;
+/** A form or an appearance has a box; a tiling pattern is of type 1. A mesh shading is data. */
+function saysItIsDrawn({ dict }: PDFRawStream): boolean {
+  if (dict.lookup(name('Subtype')) === name('Form')) return true;
+  const pattern = dict.lookup(name('PatternType'));
+  if (pattern instanceof PDFNumber && pattern.asNumber() === 1) return true;
+  return dict.has(name('BBox')) && !dict.has(name('ShadingType'));
 }
 
-/** The glyphs of a font that draws them itself. */
-function glyphsOf(object: PDFObject): PDFRef[] {
-  if (!(object instanceof PDFDict) || object.get(name('Subtype')) !== name('Type3')) return [];
-  const glyphs = object.lookup(name('CharProcs'), PDFDict).values();
-  return glyphs.filter((glyph) => glyph instanceof PDFRef);
+const isImage = (stream: PDFRawStream) => stream.dict.lookup(name('Subtype')) === name('Image');
+
+/**
+ * The entries under which a viewer finds streams to draw, with how deep they lie: an appearance
+ * may hold one stream for each of its states.
+ */
+const USES = [
+  [name('XObject'), 2],
+  [name('Pattern'), 2],
+  [name('CharProcs'), 2],
+  [name('AP'), 3],
+] as const;
+
+/** The streams at `value`, or in dictionaries down to `depth` under it. */
+function* streamsAt(context: PDFContext, value: PDFObject, depth: number): Generator<PDFRef> {
+  const target = context.lookup(value);
+  if (target instanceof PDFRawStream) {
+    if (value instanceof PDFRef && !isImage(target)) yield value;
+  } else if (target instanceof PDFDict && depth > 1) {
+    for (const item of target.values()) yield* streamsAt(context, item, depth - 1);
+  }
 }
 
-/** Forms, appearances, patterns and glyphs: each runs on the state of what draws it. */
+/** The streams `object` draws with, through itself and the dictionaries written inside it. */
+function* streamsUsedBy(context: PDFContext, object: PDFObject): Generator<PDFRef> {
+  if (object instanceof PDFArray) {
+    for (const item of object.asArray()) yield* streamsUsedBy(context, item);
+    return;
+  }
+  const dict = object instanceof PDFRawStream ? object.dict : object;
+  if (!(dict instanceof PDFDict)) return;
+  for (const [key, depth] of USES) {
+    const value = dict.get(key);
+    if (value !== undefined) yield* streamsAt(context, value, depth);
+  }
+  for (const value of dict.values()) yield* streamsUsedBy(context, value);
+}
+
+/**
+ * Forms, appearances, patterns and glyphs: each runs on the state of what draws it. Taken both
+ * from what a stream says it is and from where it is used, since a viewer goes by the use.
+ */
 function drawnStreams(document: PDFDocument): Set<PDFRef> {
+  const { context } = document;
   const drawn = new Set<PDFRef>();
-  for (const [ref, object] of document.context.enumerateIndirectObjects()) {
-    if (object instanceof PDFRawStream && isDrawnStream(object)) drawn.add(ref);
-    for (const glyph of glyphsOf(object)) drawn.add(glyph);
+  for (const [ref, object] of context.enumerateIndirectObjects()) {
+    if (object instanceof PDFRawStream && !isImage(object) && saysItIsDrawn(object)) drawn.add(ref);
+    for (const used of streamsUsedBy(context, object)) drawn.add(used);
   }
   return drawn;
 }

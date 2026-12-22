@@ -8,6 +8,63 @@ import {
 import { describe, expect, it } from 'vitest';
 import { balanceContent } from './balance.js';
 
+const STRAY = 'Q 0 0 9 9 re f';
+const BOX = { BBox: [0, 0, 9, 9] };
+
+describe('what counts as drawn', () => {
+  /** Where a viewer would find a stream to draw, whatever the stream says of itself. */
+  const uses: readonly [string, (document: PDFDocument) => void][] = [
+    [
+      'a form without a box',
+      (document) => {
+        const form = document.context.stream(STRAY, { Type: 'XObject', Subtype: 'Form' });
+        document.context.register(form);
+      },
+    ],
+    [
+      'a form that also claims to be a shading pattern',
+      (document) => {
+        const entries = { ...BOX, Subtype: 'Form', PatternType: 2 };
+        document.context.register(document.context.stream(STRAY, entries));
+      },
+    ],
+    [
+      'a stream that a page lists as an object to draw',
+      (document) => {
+        const ref = document.context.register(document.context.stream(STRAY));
+        document.addPage().node.newXObject('F', ref);
+      },
+    ],
+    [
+      'a glyph of a font written inside the resources',
+      (document) => {
+        const glyph = document.context.register(document.context.stream(STRAY));
+        const font = { Type: 'Font', CharProcs: { a: glyph } };
+        document
+          .addPage()
+          .node.set(PDFName.of('Resources'), document.context.obj({ Font: { F: font } }));
+      },
+    ],
+  ];
+
+  it.each(uses)('checks %s', async (_name, use) => {
+    const document = await PDFDocument.create();
+    use(document);
+    expect(() => {
+      balanceContent(document);
+    }).toThrow(expect.objectContaining({ code: 'SOURCE_UNSAFE_CONTENT' }));
+  });
+
+  it('leaves the data of an image alone', async () => {
+    const document = await PDFDocument.create();
+    const image = document.context.stream('Q Q ((', { Type: 'XObject', Subtype: 'Image' });
+    document.addPage().node.newXObject('I', document.context.register(image));
+    expect(() => {
+      balanceContent(document);
+    }).not.toThrow();
+  });
+});
+
 describe('closing what a page leaves open', () => {
   it('leaves a stream that another page shares as it was', async () => {
     const document = await PDFDocument.create();

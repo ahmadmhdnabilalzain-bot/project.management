@@ -57,6 +57,17 @@ describe('the qpdf process', () => {
     await expect(rewrite(await standIn('qpdf', script))).rejects.toMatchObject({ code });
   });
 
+  it('may not write a file far larger than the API process should hold', async () => {
+    const huge = await standIn('huge', 'exec /usr/bin/head -c 2000000 /dev/zero > out.pdf');
+    const running = rewriteSource(new Uint8Array([1]), {
+      qpdfPath: huge,
+      maxMemoryBytes: 256 * 2 ** 20,
+      maxOutputBytes: 1_000_000,
+      timeoutMs: 5_000,
+    });
+    await expect(running).rejects.toMatchObject({ code: 'MEMORY_LIMIT' });
+  });
+
   it('says how it ended, without repeating what it printed', async () => {
     const qpdfPath = await standIn('loud', 'echo "text from the file" >&2; exit 7');
     await expect(rewrite(qpdfPath)).rejects.toMatchObject({

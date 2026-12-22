@@ -65,7 +65,11 @@ function endOfLine(bytes: Uint8Array, from: number): number {
 
 /** The operators of a stream. Anything a reader might read another way is refused. */
 function* operators(bytes: Uint8Array): Generator<string> {
-  let brackets = 0;
+  // What closes each array or dictionary that is open, innermost last.
+  const open: string[] = [];
+  const closes = (bracket: string): void => {
+    if (open.pop() !== bracket) throw unsafe();
+  };
   let i = 0;
   while (i < bytes.length) {
     const byte = bytes[i] ?? 0;
@@ -80,11 +84,12 @@ function* operators(bytes: Uint8Array): Generator<string> {
       if (end === -1) throw unsafe();
       i = end + 1;
     } else if (char === '<' || char === '[') {
-      brackets += 1;
+      open.push(char === '<' ? '>>' : ']');
       i += char === '<' ? 2 : 1;
     } else if ((char === '>' && next === 0x3e) || char === ']') {
-      brackets -= 1;
-      i += char === '>' ? 2 : 1;
+      const bracket = char === '>' ? '>>' : ']';
+      closes(bracket);
+      i += bracket.length;
     } else if (DELIMITERS.has(byte)) throw unsafe();
     else {
       const end = endOfRegular(bytes, i);
@@ -95,11 +100,11 @@ function* operators(bytes: Uint8Array): Generator<string> {
         'latin1',
       );
       if (LITERALS.has(word)) continue;
-      if (brackets !== 0 || !OPERATORS.has(word)) throw unsafe();
+      if (open.length > 0 || !OPERATORS.has(word)) throw unsafe();
       yield word;
     }
   }
-  if (brackets !== 0) throw unsafe();
+  if (open.length > 0) throw unsafe();
 }
 
 /**

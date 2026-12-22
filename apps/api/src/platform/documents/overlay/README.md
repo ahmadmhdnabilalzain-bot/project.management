@@ -53,10 +53,10 @@ M02-3a, printed by the renderer of ADR-0017) over it. Nothing calls it yet; the 
 
 The API process starts both, one after the other, so neither needs the right to start the other.
 
-| Process | Environment | Reach                                                        | Limits                                                         |
-| ------- | ----------- | ------------------------------------------------------------ | -------------------------------------------------------------- |
-| qpdf    | empty       | What the API's user can reach: it is not sandboxed further.  | Deadline; address space, file size and CPU seconds (`prlimit`) |
-| Node    | empty       | Node's permission model: its own code to read, nothing else. | Deadline (parent and own thread); resident memory              |
+| Process | Environment | Reach                                                        | Limits                                                              |
+| ------- | ----------- | ------------------------------------------------------------ | ------------------------------------------------------------------- |
+| qpdf    | empty       | What the API's user can reach: it is not sandboxed further.  | Deadline; address space, output of 256 MiB, CPU seconds (`prlimit`) |
+| Node    | empty       | Node's permission model: its own code to read, nothing else. | Deadline (parent and own thread); resident memory                   |
 
 Defaults: 30 s and 768 MiB for each. qpdf works in a new folder under the temporary directory,
 removed afterwards; it needs that directory writable (the chart mounts `/tmp`).
