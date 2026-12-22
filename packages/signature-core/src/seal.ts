@@ -6,8 +6,8 @@ import { SignatureCoreError } from './errors.js';
 import { evidenceDigest, hashEnvelope, type Envelope } from './envelope.js';
 
 /**
- * The server seal (design section 5.2): ES256 over
- * `"pm.signature.v1" || 0x00 || evidenceSha256`, raw 64-byte r||s (never DER).
+ * The server seal (design section 5.2): Ed25519 over
+ * `"pm.signature.v1" || 0x00 || evidenceSha256`, a raw 64-byte signature (RFC 8032).
  * The domain prefix stops a seal being valid in another context under the same key.
  * `evidenceSha256` enters the message as its 32 raw bytes, not as hex text.
  */
@@ -15,23 +15,21 @@ import { evidenceDigest, hashEnvelope, type Envelope } from './envelope.js';
 export const SEAL_DOMAIN = 'pm.signature.v1';
 export const SEAL_SIGNATURE_LENGTH = 64;
 
-export const ecPublicJwkSchema = z.strictObject({
-  kty: z.literal('EC'),
-  crv: z.literal('P-256'),
+/** RFC 8037: an Ed25519 public key as a JWK. `x` is the 32 raw bytes, base64url. */
+export const sealPublicJwkSchema = z.strictObject({
+  kty: z.literal('OKP'),
+  crv: z.literal('Ed25519'),
   x: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
-  y: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
 });
 
-export type EcPublicJwk = z.infer<typeof ecPublicJwkSchema>;
+export type SealPublicJwk = z.infer<typeof sealPublicJwkSchema>;
 
 /**
- * The narrowed view of the ADR-0012 key port that this package needs. The API's
- * `KeyPort` (slice P-KEY) satisfies it. `sign` hashes the message with SHA-256
- * itself, as a KMS ES256 operation does, and returns the raw 64-byte signature.
+ * The narrowed view of the ADR-0012 key port that this package needs. `sign` signs the message
+ * itself (Ed25519 takes no separate digest) and returns the raw 64-byte signature.
  */
 export interface SealKeyPort {
   sign(keyId: string, message: Uint8Array): Promise<Uint8Array>;
-  publicKey(keyId: string): Promise<EcPublicJwk>;
 }
 
 export function sealMessage(evidence: Uint8Array): Uint8Array {
@@ -85,7 +83,7 @@ export function checkSeal(
   evidence: Uint8Array,
   signature: Uint8Array,
 ): SealCheck {
-  const jwk = ecPublicJwkSchema.safeParse(publicKey);
+  const jwk = sealPublicJwkSchema.safeParse(publicKey);
   if (!jwk.success) return { ok: false, reason: 'KEY_MALFORMED' };
   if (signature.length !== SEAL_SIGNATURE_LENGTH)
     return { ok: false, reason: 'SIGNATURE_MALFORMED' };
@@ -93,14 +91,9 @@ export function checkSeal(
   try {
     key = createPublicKey({ key: jwk.data, format: 'jwk' });
   } catch {
-    // A well-formed JWK whose point is not on the curve: the stored key is unusable.
+    // A well-formed JWK that node cannot load: the stored key is unusable.
     return { ok: false, reason: 'KEY_MALFORMED' };
   }
-  const valid = verify(
-    'sha256',
-    sealMessage(evidence),
-    { key, dsaEncoding: 'ieee-p1363' },
-    signature,
-  );
+  const valid = verify(null, sealMessage(evidence), key, signature);
   return valid ? { ok: true } : { ok: false, reason: 'SIGNATURE_MISMATCH' };
 }

@@ -101,13 +101,13 @@ visibility.
 ## Decisions to know before changing anything
 
 - **Bytes are the contract.** `fixtures/golden-vectors.json` pins statement bytes, envelope bytes,
-  hashes, the seal message and a real ES256 signature. A change that alters any byte fails
+  hashes, the seal message and a real Ed25519 signature. A change that alters any byte fails
   `golden.test.ts`. Treat that failure as a breaking change to stored evidence, not as a snapshot to refresh.
 - **Intent texts are versioned data.** `fixtures/intent-texts.lock.json` pins each (code, version) to a
   text hash. To change a text, add a new version; never edit one.
-- **Seal message.** ES256 over the bytes `pm.signature.v1`, a zero byte, then the 32 raw digest bytes
-  of `evidenceSha256` (not its hex text). The port hashes with SHA-256 and returns the raw 64-byte
-  r-then-s form. DER is refused.
+- **Seal message.** Ed25519 over the bytes `pm.signature.v1`, a zero byte, then the 32 raw digest
+  bytes of `evidenceSha256` (not its hex text). The signature is the raw 64 bytes of RFC 8032; any
+  other length is refused. Public keys are OKP JWKs (RFC 8037).
 - **camelCase everywhere**, including the envelope (RULINGS R1). The design text writes the envelope in
   snake_case; the golden vectors fix the camelCase names.
 - **Canonical forms are enforced, not repaired.** Lowercase UUIDs and hex, `YYYY-MM-DDTHH:mm:ss.sssZ`

@@ -15,7 +15,7 @@ export type KeyStatus = 'active' | 'retired' | 'compromised';
 
 export interface StoredKey {
   readonly kid: string;
-  /** The stored public key (a P-256 JWK). Validated by the verifier, not trusted. */
+  /** The stored public key (an Ed25519 JWK). Validated by the verifier, not trusted. */
   readonly publicKey: unknown;
   readonly status: KeyStatus;
   /** Set when the status is `compromised`. */

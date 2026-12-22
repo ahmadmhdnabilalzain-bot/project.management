@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import { request } from 'node:https';
+import { checkSeal, sealMessage } from '@pm/signature-core';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { TransitSessionKeyProvider } from '../src/modules/auth-session/adapters/transit-session-key-provider.js';
 import { CryptoError, type CryptoErrorReason } from '../src/platform/crypto/crypto.errors.js';
@@ -108,6 +109,16 @@ describe('person data keys in the key store', () => {
     const publicKey = await port.publicKey('seal.tenant:epoch-1');
 
     expect(ed25519Verify(publicKey, message, signature)).toBe(true);
+  });
+
+  it('makes a seal that the signature verifier accepts from the stored JWK', async () => {
+    const port = keyPort();
+    const kid = 'seal.3c1e0d5a-0000-4000-8000-000000000001.1';
+    const evidence = randomBytes(32);
+    const signature = await port.sign(kid, sealMessage(evidence));
+    const x = Buffer.from(await port.publicKey(kid)).toString('base64url');
+
+    expect(checkSeal({ kty: 'OKP', crv: 'Ed25519', x }, evidence, signature)).toEqual({ ok: true });
   });
 
   it('cannot rotate or reconfigure a signing key', async () => {

@@ -2,7 +2,7 @@ import { createPrivateKey, generateKeyPairSync, sign, type KeyObject } from 'nod
 
 import { buildEnvelope, hashChannelFields, type Envelope } from './envelope.js';
 import { hmacSha256Hex, sha256Hex } from './hash.js';
-import { sealEnvelope, ecPublicJwkSchema, type EcPublicJwk, type SealKeyPort } from './seal.js';
+import { sealEnvelope, sealPublicJwkSchema, type SealPublicJwk, type SealKeyPort } from './seal.js';
 import {
   buildStatement,
   hashStatement,
@@ -31,12 +31,12 @@ export const KEY_ID = 'seal-test-1';
 
 export class MemoryKeyPort implements SealKeyPort {
   readonly #keys = new Map<string, KeyObject>();
-  readonly #publicKeys = new Map<string, EcPublicJwk>();
+  readonly #publicKeys = new Map<string, SealPublicJwk>();
 
-  addKey(keyId: string): EcPublicJwk {
-    const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+  addKey(keyId: string): SealPublicJwk {
+    const { privateKey, publicKey } = generateKeyPairSync('ed25519');
     this.#keys.set(keyId, createPrivateKey(privateKey.export({ format: 'pem', type: 'pkcs8' })));
-    const jwk = ecPublicJwkSchema.parse(publicKey.export({ format: 'jwk' }));
+    const jwk = sealPublicJwkSchema.parse(publicKey.export({ format: 'jwk' }));
     this.#publicKeys.set(keyId, jwk);
     return jwk;
   }
@@ -44,12 +44,10 @@ export class MemoryKeyPort implements SealKeyPort {
   sign(keyId: string, message: Uint8Array): Promise<Uint8Array> {
     const key = this.#keys.get(keyId);
     if (key === undefined) return Promise.reject(new Error(`unknown test key ${keyId}`));
-    return Promise.resolve(
-      new Uint8Array(sign('sha256', message, { key, dsaEncoding: 'ieee-p1363' })),
-    );
+    return Promise.resolve(new Uint8Array(sign(null, message, key)));
   }
 
-  publicKey(keyId: string): Promise<EcPublicJwk> {
+  publicKey(keyId: string): Promise<SealPublicJwk> {
     const key = this.#publicKeys.get(keyId);
     if (key === undefined) return Promise.reject(new Error(`unknown test key ${keyId}`));
     return Promise.resolve(key);
@@ -143,7 +141,7 @@ export interface Fixture {
   readonly statement: Statement;
   readonly envelope: Envelope;
   readonly port: MemoryKeyPort;
-  readonly publicKey: EcPublicJwk;
+  readonly publicKey: SealPublicJwk;
 }
 
 /** A fully consistent stored signature with every lookup `ok` and passing. */

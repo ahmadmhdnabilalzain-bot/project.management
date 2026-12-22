@@ -12,7 +12,7 @@ import {
 import { SignatureCoreError } from './errors.js';
 import {
   checkSeal,
-  ecPublicJwkSchema,
+  sealPublicJwkSchema,
   sealEnvelope,
   sealMessage,
   SEAL_DOMAIN,
@@ -55,50 +55,46 @@ describe('sealEnvelope and checkSeal', () => {
 
   it('rejects_a_seal_made_without_the_domain_prefix', async () => {
     const { envelope, publicKey } = await makeFixture();
-    const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+    const { privateKey } = generateKeyPairSync('ed25519');
     const { sign } = await import('node:crypto');
-    const bare = new Uint8Array(
-      sign('sha256', evidenceDigest(envelope), { key: privateKey, dsaEncoding: 'ieee-p1363' }),
-    );
+    const bare = new Uint8Array(sign(null, evidenceDigest(envelope), privateKey));
     expect(checkSeal(publicKey, evidenceDigest(envelope), bare).ok).toBe(false);
   });
 
-  it('rejects_a_der_encoded_signature_as_malformed', async () => {
-    const { envelope, publicKey } = await makeFixture();
-    const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
-    const { sign } = await import('node:crypto');
-    const der = new Uint8Array(sign('sha256', sealMessage(evidenceDigest(envelope)), privateKey));
-    expect(checkSeal(publicKey, evidenceDigest(envelope), der)).toEqual({
+  it('rejects_a_signature_that_is_not_64_bytes_as_malformed', async () => {
+    const { envelope, port, publicKey } = await makeFixture();
+    const sealed = await sealEnvelope(port, envelope);
+    const short = sealed.sealSignature.slice(0, 63);
+    expect(checkSeal(publicKey, evidenceDigest(envelope), short)).toEqual({
       ok: false,
       reason: 'SIGNATURE_MALFORMED',
     });
   });
 
-  it('reports_a_malformed_or_off_curve_key_instead_of_throwing', async () => {
+  it('accepts_only_an_ed25519_public_key', async () => {
     const { envelope, port } = await makeFixture();
     const sealed = await sealEnvelope(port, envelope);
     const digest = evidenceDigest(envelope);
-    expect(checkSeal({ kty: 'RSA' }, digest, sealed.sealSignature)).toEqual({
-      ok: false,
-      reason: 'KEY_MALFORMED',
-    });
-    const offCurve = ecPublicJwkSchema.parse({
-      kty: 'EC',
-      crv: 'P-256',
-      x: 'A'.repeat(43),
-      y: 'A'.repeat(43),
-    });
-    expect(checkSeal(offCurve, digest, sealed.sealSignature)).toEqual({
-      ok: false,
-      reason: 'KEY_MALFORMED',
-    });
+    const p256 = generateKeyPairSync('ec', { namedCurve: 'P-256' }).publicKey;
+    for (const key of [{ kty: 'RSA' }, p256.export({ format: 'jwk' }), { kty: 'OKP' }]) {
+      expect(checkSeal(key, digest, sealed.sealSignature)).toEqual({
+        ok: false,
+        reason: 'KEY_MALFORMED',
+      });
+    }
+  });
+
+  it('reports_a_key_of_the_right_shape_that_did_not_sign_as_a_mismatch', async () => {
+    const { envelope, port } = await makeFixture();
+    const sealed = await sealEnvelope(port, envelope);
+    const other = sealPublicJwkSchema.parse({ kty: 'OKP', crv: 'Ed25519', x: 'A'.repeat(43) });
+    expect(checkSeal(other, evidenceDigest(envelope), sealed.sealSignature).ok).toBe(false);
   });
 
   it('wraps_a_key_port_failure_with_the_cause', async () => {
     const { envelope } = await makeFixture();
     const failing: SealKeyPort = {
       sign: () => Promise.reject(new Error('kms down')),
-      publicKey: () => Promise.reject(new Error('kms down')),
     };
     const error = await sealEnvelope(failing, envelope).catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(SignatureCoreError);
@@ -110,7 +106,6 @@ describe('sealEnvelope and checkSeal', () => {
     const { envelope } = await makeFixture();
     const der: SealKeyPort = {
       sign: () => Promise.resolve(new Uint8Array(71)),
-      publicKey: () => Promise.reject(new Error('unused')),
     };
     await expect(sealEnvelope(der, envelope)).rejects.toThrow(/raw 64-byte/);
   });

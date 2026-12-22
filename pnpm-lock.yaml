@@ -288,6 +288,9 @@ importers:
       '@pm/rules':
         specifier: workspace:*
         version: link:../../packages/rules
+      '@pm/signature-core':
+        specifier: workspace:*
+        version: link:../../packages/signature-core
       bullmq:
         specifier: 6.7.10
         version: 6.7.10(ioredis@6.1.1)(pg@8.23.1)
