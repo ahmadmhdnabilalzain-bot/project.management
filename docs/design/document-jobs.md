@@ -1,0 +1,123 @@
+# Document jobs: storing a review sheet
+
+**Status:** proposed, for the leader. **Basis:** ADR-0017 (D3, D6, D7), ADR-0013 (events),
+ADR-0007 (attachments), RULINGS §2 and §17. This note adds only what those leave open. It names
+no new rule where one of them already decides.
+
+## 1. What exists and what does not
+
+| Needed | State on `main` |
+| --- | --- |
+| Renderer port, adapter, `review-sheet` v1 | Built (#196, #256) |
+| Outbox, relay, worker, retries, dead letters | Built |
+| A consumer that may call the network | **Missing**: a handler runs inside its transaction |
+| Somewhere to file a generated PDF on a GRT record | **Missing**: `attachments` is TEN only |
+| Submittals and review actions | **Missing** (M02-4a, M02-5a) |
+| Renderer in Helm | **Missing**: compose only |
+
+## 2. Open points and proposed answers
+
+### 2.1 Rendering outside a transaction
+
+ADR-0017 D6 puts renderer and storage calls outside any transaction. `runConsumerDelivery` opens
+one around the whole handler, and ADR-0013 forbids network calls there.
+
+**Proposal:** a second consumer kind in the event platform, for an effect outside the database:
+
+1. A short transaction claims the job: `queued` or an expired lease becomes `rendering`, with a
+   new lease. No row claimed means another delivery has it or it is finished: acknowledge.
+2. Render and upload with no transaction open.
+3. A short transaction records the file, the hash, `succeeded`, the audit event and
+   `document.generated`, only if the lease is still this delivery's.
+
+The job row gives idempotency, so these consumers write no inbox row. A crash leaves an expired
+lease, which the next delivery takes. Email (P-NTF3) needs the same shape, so it belongs to
+`platform/events`, not to documents.
+
+Rejected: rendering inside the handler (breaks the standard and holds a connection for up to
+60 seconds); a second queue filled by the handler (a network call inside the transaction too).
+
+### 2.2 Who asks for a sheet
+
+A review sheet is not requested by a user: it follows from a recorded review. The module that
+records the review calls a port in the same transaction:
+
+```ts
+documentJobs.request(tx, {
+  template: 'review-sheet',
+  version: 1,
+  subject: { recordType: 'submittal', recordId },
+  cause: reviewActionId, // unique with template and subject: asking twice gives one job
+  locale,
+  data, // parsed by the template's schema here, so bad data fails the review, not the worker
+});
+```
+
+`data` is the render snapshot of D3, taken in the review's own transaction, so a later change to
+the submittal cannot alter the sheet. The caller assembles it under the lowest grantee view (D7)
+and states `review.chain` (RULINGS §17). There is **no `POST` route** for this template. The
+submittal routes return the job's status and, when done, the file.
+
+When a later step of the chain completes, that is a new `cause` and so a new sheet. The earlier
+one stays.
+
+`locale`: one sheet, in the project's document language. Until projects hold that setting, the
+caller passes `en`.
+
+### 2.3 Tables in the first slice
+
+Only what a GRT subject needs, of the seven in D7: `document_job` (PRV) and
+`grt_document_render_snapshot` (GRT). The others arrive with the first template that needs them.
+
+D7 says snapshots are readable by the worker role only. There is no such role: the worker logs
+in as `pm_app`. **Proposal:** no new role yet. The GRT policy limits rows to grantees, who may
+see everything on the sheet anyway, no route returns a snapshot, and an architecture test keeps
+the table inside the jobs module. **This departs from D7, so the leader decides.**
+
+### 2.4 Filing the PDF
+
+D7 files a GRT record's output through an attachments `grt_` sibling, never the TEN table, and
+RULINGS already requires that sibling before any GRT module attaches files. It does not exist yet.
+**Proposal for a generated file:** the sibling holds the parent record, storage key, size, SHA-256
+and `origin = generated`, and the job inserts it only in the finishing transaction.
+
+`grtRestrictiveUsing` matches a grant on the row's own `id`. The sibling must match on the
+parent's `record_id`, so the helper needs that column as a parameter, with its mutation test.
+
+A generated file is **not** virus-scanned (the open point of ADR-0017's follow-ups): our renderer
+makes it from parsed text and a validated PNG, and the renderer refuses anything that is not
+PDF/A.
+
+### 2.5 Failure, limits and the signature
+
+- `DocumentRenderError.retryable` decides retry or `failed`. The job keeps the code. A content
+  error keeps its field and code point, never the text (ADR-0017 D8 amendment).
+- A sweeper for stuck jobs joins the scheduler of the background services.
+- The per-tenant quotas of D6 are left out: an installation has one tenant, and these jobs follow
+  one per review. The page limit stays.
+- Until M03-5a the signature place prints empty. Then the request moves from the review to its
+  last signature (D3).
+
+### 2.6 Deployment
+
+The worker alone needs the renderer's address and credentials. Helm needs the renderer as a
+workload with no egress, reachable only from the worker. No release ships this job without it.
+
+## 3. Slices
+
+| # | Slice | Owns | Proof |
+| --- | --- | --- | --- |
+| J1 | The outside-effect consumer kind | `platform/events` | Two deliveries, a crash between steps, an expired lease |
+| J2 | Job and snapshot tables, request port | `platform/documents/jobs` | Cross-company and non-grantee tests; asking twice |
+| J3 | Generated files on GRT records | `modules/attachments` | Grant match on the parent; no update; mutation test |
+| J4 | Render consumer, worker settings | `platform/documents/jobs` | Real renderer: queued to a stored file with its hash |
+| J5 | Renderer in Helm | `infra/helm` | Chart checks: no egress, worker only |
+
+J1 to J3 and J5 do not depend on each other. J4 needs J1 to J3. M02-5a then calls the port and
+adds the download to the submittal routes, with the end-to-end test of the demo story.
+
+## 4. For the leader to decide
+
+1. §2.1: add the consumer kind to the event platform, and who owns it with P-NTF3.
+2. §2.3: no worker role for now, against D7's wording.
+3. §2.4: whether the ruled attachments sibling is this job's slice J3 or already another's.
