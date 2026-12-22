@@ -1,3 +1,4 @@
+import { CRYPTO_ERROR_REASONS, CryptoError } from './crypto.errors.js';
 import type { KeyHolders } from './key-holders.js';
 import type { PersonKeyUpkeep } from './person-key-upkeep.js';
 import { wrappingKeyIdOf } from './transit-key-port.js';
@@ -48,7 +49,10 @@ async function rewrapHolderVersion(
         keys.subjectsWrappedBy(tx, wrappingKeyId, BATCH),
       );
       if (still.some((subject) => batch.subjects.includes(subject))) {
-        throw new Error(`Keys under ${wrappingKeyId} did not move; stopping.`);
+        throw new CryptoError(
+          CRYPTO_ERROR_REASONS.storageInvariant,
+          `Keys under ${wrappingKeyId} did not move; stopping.`,
+        );
       }
     }
   }

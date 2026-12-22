@@ -12,6 +12,8 @@ export const lostKeyInput = z.object({
   keyId: z.uuid(),
   /** Why, for the next operator. Never a name. */
   reason: z.string().trim().min(1).max(LOST_REASON_MAX),
+  /** No newer snapshot holds the master key version of this key, for example after a recovery. */
+  versionGone: z.boolean().default(false),
 });
 
 /**
@@ -28,13 +30,14 @@ export async function markKeyLost(
 ): Promise<boolean> {
   await requireOwnStore(holders, canary);
   return inHolderOfKey(holders, async (tx) => {
-    if (!(await keys.markLost(tx, input.keyId, input.reason))) return false;
+    const { keyId, reason, versionGone } = input;
+    if (!(await keys.markLost(tx, keyId, reason, { versionGone }))) return false;
     await audit.record(tx, {
       actorType: 'system',
       action: KEY_AUDIT_ACTIONS.keyMarkedLost,
       recordType: 'person_data_key',
       recordId: input.keyId,
-      after: { reason: input.reason },
+      after: { reason, versionGone },
     });
     return true;
   });
@@ -68,7 +71,7 @@ async function requireOwnStore(
   } catch (error) {
     if (!(error instanceof CryptoError) || !KEY_DOES_NOT_OPEN.has(error.reason)) throw error;
     throw new CryptoError(
-      CRYPTO_ERROR_REASONS.unwrapFailed,
+      CRYPTO_ERROR_REASONS.canaryDoesNotOpen,
       'The key canary does not open under this key store, so it may be the wrong store: nothing is marked.',
       { cause: error },
     );

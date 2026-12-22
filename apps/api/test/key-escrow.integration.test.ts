@@ -1,6 +1,6 @@
 import { execFile, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
@@ -81,6 +81,30 @@ function recover(
   });
 }
 
+/** No wrapped key, stored or escrowed, appears in what a command printed. */
+async function expectNoKeyBytes(output: string): Promise<void> {
+  const { rows } = await postgres.adminPool.query<{ wrapped: Buffer; escrow: Buffer }>(
+    'select wrapped_key as wrapped, escrow_wrapped_key as escrow from person_data_key',
+  );
+  expect(rows.length).toBeGreaterThan(0);
+  for (const value of rows.flatMap((row) => [row.wrapped, row.escrow])) {
+    for (const encoding of ['utf8', 'hex', 'base64'] as const) {
+      expect(output).not.toContain(value.toString(encoding).slice(0, 40));
+    }
+  }
+}
+
+async function expectRefusal(refused: Promise<unknown>, reason: string): Promise<void> {
+  const failure = (await refused.then(
+    () => ({ code: 0, stdout: '' }),
+    (error: unknown) => error,
+  )) as { code: number; stdout: string };
+  expect(failure.code).toBe(2);
+  expect(failure.stdout).toContain(`"errorReason":"${reason}"`);
+  expect(failure.stdout).not.toContain('not-a-token-value');
+  await expectNoKeyBytes(failure.stdout);
+}
+
 const share = (index: number) =>
   readFile(path.join(directory, `escrow-share-${String(index)}.txt`), 'utf8');
 
@@ -148,15 +172,31 @@ describe('escrow and canary', () => {
       'keys.escrow_recovery_finished',
     ]);
 
+    // A refusal says why, and says nothing else.
+    const badToken = path.join(directory, 'bad-token');
+    await writeFile(badToken, 'not-a-token-value');
+    for (const [name, args] of [
+      ['key-canary', ['check', TENANT]],
+      ['rewrap-keys', [TENANT]],
+    ] as const) {
+      const options = { env: { ...environment(), DATA_KEY_STORE_TOKEN_FILE: badToken } };
+      const refused = run(process.execPath, ['--import', 'tsx', script(name), ...args], options);
+      await expectRefusal(refused, 'KEY_STORE_DENIED');
+    }
+
     // What an operator may type afterwards, against a store that now works.
     const again = await recover(`${await share(1)}${await share(2)}${await share(3)}`, into);
     expect(again.code).toBe(2);
+    expect(again.stdout).toContain('"errorReason":"RECOVERY_NOT_NEEDED"');
+    await expectNoKeyBytes(again.stdout);
+    const unnamed = await recover(`${await share(1)}${await share(2)}${await share(3)}`, []);
+    expect(unnamed.stdout).toContain('"errorReason":"RECOVERY_NOT_NEEDED"');
     const { rows: keys } = await postgres.adminPool.query<{ key_id: string }>(
       'select key_id from person_data_key where subject_id = $1',
       [PERSON],
     );
-    await expect(
-      command('mark-key-lost', [TENANT, keys[0]?.key_id ?? '', 'not really']),
-    ).rejects.toMatchObject({ code: 2 });
+    const keyId = keys[0]?.key_id ?? '';
+    await expectRefusal(command('mark-key-lost', [TENANT, keyId, 'not really']), 'KEY_OPENS');
+    await expectRefusal(command('unmark-key-lost', [TENANT, keyId]), 'DATA_KEY_NOT_FOUND');
   });
 });

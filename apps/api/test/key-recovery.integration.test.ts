@@ -204,10 +204,11 @@ const sealed = () => new CryptoError(CRYPTO_ERROR_REASONS.keyStoreSealed, 'seale
 const proveHeld = (services: ReturnType<typeof on>) => proveHeldKeys(holders, services.keys);
 
 const audit = new AuditWriter();
-const mark = (services: ReturnType<typeof on>, keyId: string) =>
+const mark = (services: ReturnType<typeof on>, keyId: string, versionGone = true) =>
   markKeyLost(holders, services.keys, services.canary, audit, {
     keyId,
     reason: 'escrow copy damaged',
+    versionGone,
   });
 
 describe('a key that cannot be recovered', () => {
@@ -265,6 +266,26 @@ describe('a key that cannot be recovered', () => {
     const healthy = await firstKey(services, HOLDER_A, PERSON_1);
 
     await expect(mark(services, healthy.keyId)).rejects.toThrow('not lost');
+  });
+
+  it('is not marked when the store lacks its master key version', async () => {
+    const older = on(new DevelopmentKeyPort(ROOT_1));
+    await plant(older);
+    const newer = await firstKey(on(new DevelopmentKeyPort(ROOT_2, [ROOT_1])), HOLDER_A, PERSON_1);
+
+    await expect(mark(older, newer.keyId, false)).rejects.toMatchObject({
+      reason: CRYPTO_ERROR_REASONS.wrappingKeyNotInStore,
+    });
+  });
+
+  it('is not marked by the store itself: the condition on the wrapped bytes', async () => {
+    const services = on(new DevelopmentKeyPort(ROOT_1));
+    const { keyId } = await firstKey(services, HOLDER_A, PERSON_1);
+    const store = new DrizzlePersonDataKeyStore();
+
+    await expect(
+      holders.run(HOLDER_A, (tx) => store.markLost(tx, keyId, 'stale', new Uint8Array([1]))),
+    ).resolves.toBe(false);
   });
 
   it('is not marked when the store is the wrong one', async () => {

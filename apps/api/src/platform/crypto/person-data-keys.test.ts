@@ -39,6 +39,33 @@ async function reasonOf(action: Promise<unknown>): Promise<string> {
 }
 
 describe('PersonDataKeys', () => {
+  it('asks before it wraps a new key, and stores nothing when refused', async () => {
+    const { store, keyPort, tx } = setup();
+    const refusal = new CryptoError(CRYPTO_ERROR_REASONS.keyStoreNotProven, 'not yet');
+    const keys = new PersonKeyUpkeep(
+      keyPort,
+      store,
+      { info: vi.fn(), debug: vi.fn() },
+      {
+        beforeNewKey: () => {
+          throw refusal;
+        },
+      },
+    );
+    const wrap = vi.spyOn(keyPort, 'wrapDataKey');
+
+    await expect(keys.forSubject(tx, PERSON_A)).rejects.toBe(refusal);
+    expect(wrap).not.toHaveBeenCalled();
+    expect(store.rows).toHaveLength(0);
+  });
+
+  it('does not mark a key whose bytes changed since they were read', async () => {
+    const { keys, store, tx } = setup();
+    const { keyId } = await keys.forSubject(tx, PERSON_A);
+
+    await expect(store.markLost(tx, keyId, 'damaged', new Uint8Array([1]))).resolves.toBe(false);
+  });
+
   it('creates a key lazily on first use and returns the same key afterwards', async () => {
     const { keys, store, tx } = setup();
     expect(store.rows).toHaveLength(0);

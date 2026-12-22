@@ -111,10 +111,15 @@ export class InMemoryPersonDataKeyStore implements PersonDataKeyStore {
     _tx: TenantTransaction,
     keyId: string,
     _reason: string,
-    _wrapped: Uint8Array,
+    wrapped: Uint8Array,
   ): Promise<boolean> {
     const index = this.rows.findIndex(
-      (row) => row.keyId === keyId && row.destroyedAt === null && row.lostAt === null,
+      (row) =>
+        row.keyId === keyId &&
+        row.destroyedAt === null &&
+        row.lostAt === null &&
+        row.wrapped !== null &&
+        Buffer.from(row.wrapped.bytes).equals(wrapped),
     );
     const row = this.rows[index];
     if (row === undefined) {

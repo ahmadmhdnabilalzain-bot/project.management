@@ -34,6 +34,16 @@ export const CRYPTO_ERROR_REASONS = {
   recoveryNotNeeded: 'RECOVERY_NOT_NEEDED',
   /** A recovery would move keys into a store the operator did not name. */
   recoveryNotConfirmed: 'RECOVERY_NOT_CONFIRMED',
+  /** The canary does not open: it may be the wrong store, so nothing is marked. */
+  canaryDoesNotOpen: 'CANARY_DOES_NOT_OPEN',
+  /** Asked to mark as lost a key that opens. */
+  keyOpens: 'KEY_OPENS',
+  /** Asked to remove the lost mark of a key that still does not open. */
+  keyStillUnreadable: 'KEY_DOES_NOT_OPEN',
+  /** The store lacks the master key version that wrapped the key: it may be an older snapshot. */
+  wrappingKeyNotInStore: 'WRAPPING_KEY_NOT_IN_STORE',
+  /** A recovery left keys behind; their ids are logged. */
+  keysLeftBehind: 'KEYS_LEFT_BEHIND',
   /** The store has not yet been proven to open this installation's data: no new key is wrapped. */
   keyStoreNotProven: 'KEY_STORE_NOT_PROVEN',
   /** A value names the data key of another person: refused, since that person's erasure would not cover it. */

@@ -158,14 +158,25 @@ export class PersonKeyUpkeep extends PersonDataKeys {
    * opens. Returns false when the holder has no such live, unmarked key. The caller first proves
    * that this is the installation's store (`markKeyLost`) and writes the audit event.
    */
-  async markLost(tx: TenantTransaction, keyId: string, reason: string): Promise<boolean> {
+  async markLost(
+    tx: TenantTransaction,
+    keyId: string,
+    reason: string,
+    { versionGone = false }: { readonly versionGone?: boolean } = {},
+  ): Promise<boolean> {
     const tenantId = await boundScope(tx);
     const stored = await this.store.findByKeyId(tx, keyId);
     if (!stored?.wrapped || stored.lostAt !== null) return false;
     if (await this.opens(stored, tenantId)) {
       throw new CryptoError(
-        CRYPTO_ERROR_REASONS.storageInvariant,
+        CRYPTO_ERROR_REASONS.keyOpens,
         `Data key ${keyId} opens under this key store, so it is not lost.`,
+      );
+    }
+    if (!versionGone && !(await this.keyPort.holdsWrappingKey(stored.wrapped.wrappingKeyId))) {
+      throw new CryptoError(
+        CRYPTO_ERROR_REASONS.wrappingKeyNotInStore,
+        `This store does not have ${stored.wrapped.wrappingKeyId}: restore a newer snapshot.`,
       );
     }
     return this.store.markLost(tx, keyId, reason, stored.wrapped.bytes);
@@ -181,7 +192,7 @@ export class PersonKeyUpkeep extends PersonDataKeys {
     if (!stored?.wrapped || stored.lostAt === null) return false;
     if (!(await this.opens(stored, tenantId))) {
       throw new CryptoError(
-        CRYPTO_ERROR_REASONS.storageInvariant,
+        CRYPTO_ERROR_REASONS.keyStillUnreadable,
         `Data key ${keyId} does not open under this key store, so the mark stays.`,
       );
     }

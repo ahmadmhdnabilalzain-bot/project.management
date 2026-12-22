@@ -1,5 +1,6 @@
 import { text } from 'node:stream/consumers';
 import { parseArgs } from 'node:util';
+import { CRYPTO_ERROR_REASONS, CryptoError } from '../crypto.errors.js';
 import { combineEscrowShares } from '../escrow-shares.js';
 import { recoverFromEscrow } from '../escrow-recovery.js';
 import { KEY_AUDIT_ACTIONS, recordKeyEvent } from '../key-events.js';
@@ -36,7 +37,10 @@ runKeyCli('keys-escrow-recover', USAGE, process.argv[2], async (cli) => {
   const { recovered, alreadyOpen, lost, left } = found;
   if (left.length > 0) {
     cli.logger.error({ recovered, left: left.length, keyIds: left }, 'Keys were left behind');
-    throw new Error(`${String(left.length)} keys could not be recovered; their ids are logged.`);
+    throw new CryptoError(
+      CRYPTO_ERROR_REASONS.keysLeftBehind,
+      `${String(left.length)} keys could not be recovered; their ids are logged.`,
+    );
   }
   await record(KEY_AUDIT_ACTIONS.recoveryFinished);
   cli.logger.info(

@@ -2,6 +2,7 @@ import { CANARY_HOLDER } from '../key-canary.js';
 import { KEY_AUDIT_ACTIONS, recordKeyEvent } from '../key-events.js';
 import { proveKeys } from '../prove-keys.js';
 import { runKeyCli } from './key-cli.js';
+import { UsageError } from './usage-error.js';
 
 /**
  * `node dist/platform/crypto/cli/key-canary.js plant|check <tenant-uuid>`.
@@ -24,7 +25,7 @@ runKeyCli('key-canary', usage, tenant, async (cli) => {
     return;
   }
   if (verb !== 'check') {
-    throw new Error(`Usage: ${usage}`);
+    throw new UsageError(usage);
   }
   const { wrappingKeys, lost } = await proveKeys(cli.holders, cli.keys, cli.canary);
   cli.logger.info(

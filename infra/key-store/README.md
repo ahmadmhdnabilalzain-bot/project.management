@@ -358,13 +358,13 @@ api node dist/platform/crypto/cli/key-canary.js check <tenant uuid>
 ```
 
 Run `check` after every restore and in the yearly drill. It opens the canary and one person key
-under every master key version in use (it tries several before it gives up on a version), and exits
-with 2 when one does not open. The API does the same at start-up outside `local` and `demo`: it
+under every master key version in use (several of them, and one that fails fails the check), and
+exits with 2 when one does not open. The API does the same at start-up outside `local` and `demo`: it
 refuses a store that cannot open them. With a sealed or silent store, or a refused token, it starts,
 reports not ready, and proves the keys at the first readiness check that reaches the store. Until
 that proof has succeeded once it makes no new person key (503), because Docker Compose still sends
-traffic to a container that is not ready. One sample key that does not open fails the check, however
-many others open; the message counts them and names the key ids.
+traffic to a container that is not ready. The message counts the keys that did not open and names
+their ids. A command that refuses logs `errorReason`, one of the codes in "When something is wrong".
 
 **The tool pod (Kubernetes).** When the API is stopped or refuses to start, run the key commands in
 a pod made from its template, with the same settings and secrets:
@@ -428,7 +428,10 @@ kubectl exec -n <namespace> pm-key-tool -- \
 ```
 
 The command first opens the canary, and marks nothing when it does not: a wrong store opens no key,
-so every key would look lost to it. It also refuses a key that opens, and writes an audit event. A
+so every key would look lost to it. It also refuses a key that opens, and a key whose master key
+version this store does not have (`WRAPPING_KEY_NOT_IN_STORE`): an older snapshot opens the canary
+and lacks the newer versions, so restore a newer one. Only when no newer snapshot exists, which is
+also the case after a recovery, add `--no-newer-snapshot` after the reason. It writes an audit event. A
 lost key stops blocking the start-up proof, which logs how many there are. Its row and wrapped bytes
 stay. Reading that person's data answers `DATA_KEY_LOST`, which is not an erasure.
 
@@ -473,9 +476,15 @@ too.
 | `KEY_STORE_DENIED` (API runs, not ready) | Token expired or revoked, or policy older than the release | Issue new tokens (section 2); run `setup` |
 | `KEY_STORE_TIMEOUT` | Store overloaded or stalled | Its logs and the server's load |
 | Mail "Key store backup is late" | Guard stopped, backup token expired, volume full | The guard's log: `errorCode` `KEY_STORE_HTTP_403` is the token |
+| `UNKNOWN_WRAPPING_KEY`, `UNWRAP_FAILED` from `key-canary check` | The store does not open this database, or a row is damaged | Check the store; restore the rows, or mark them lost |
+| `CANARY_DOES_NOT_OPEN` | `mark-key-lost` is pointed at the wrong store | Point it at the installation's store |
+| `KEY_OPENS` | The key is not lost | Nothing to do |
+| `KEY_DOES_NOT_OPEN` | `unmark-key-lost` for a key that still does not open | Restore its row first |
+| `WRAPPING_KEY_NOT_IN_STORE` | The store is older than a master key rotation | Restore a newer snapshot |
+| `DATA_KEY_NOT_FOUND` | No key with this id is in the state the command needs | Check the id and the tenant |
 | `ESCROW_KEY_INVALID` at start | `escrow.key` missing, damaged, or a private key | Put the ceremony's `escrow.key` back |
 | `KEY_CANARY_FAILED` at API start | The store is not the one that sealed this database, or lost a key version | Point the API at the right store, or restore it (section 6) |
-| Recovery ends with "keys could not be recovered" | An escrow copy is missing or damaged | Restore those rows from another database backup and recover again, or mark them lost (section 8) |
+| `KEYS_LEFT_BEHIND` | An escrow copy is missing or damaged | Restore those rows from another database backup and recover again, or mark them lost (section 8) |
 | `RECOVERY_NOT_NEEDED` | The store already opens this database | Nothing to do; after a partial recovery add `--even-if-canary-opens` |
 | `RECOVERY_NOT_CONFIRMED` | `--into-store` missing or not this store | Check which store `KEY_STORE_URL` names, then pass its Cluster ID |
 | `KEY_STORE_NOT_PROVEN` (503 on new person data) | No proof has succeeded since the API started | Unseal the store or issue new tokens; the next readiness check proves it |

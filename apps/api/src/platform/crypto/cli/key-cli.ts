@@ -15,6 +15,7 @@ import { createKeyStore } from '../key-store/key-store.js';
 import type { TransitClient } from '../key-store/transit-client.js';
 import { DrizzlePersonDataKeyStore } from '../person-data-key-store.js';
 import { PersonKeyUpkeep } from '../person-key-upkeep.js';
+import { UsageError } from './usage-error.js';
 
 /** What every key command needs: the runtime role, the key store and one tenant. */
 export interface KeyCli {
@@ -43,7 +44,7 @@ export function runKeyCli(
   const run = async (): Promise<void> => {
     const tenant = z.uuid().safeParse(tenantArgument);
     if (!tenant.success) {
-      throw new Error(`Usage: ${usage}`);
+      throw new UsageError(usage);
     }
     const config = loadConfigFromProcess();
     const client = createKeyStore(config.keyStore).personData;
@@ -79,6 +80,7 @@ export function runKeyCli(
     }
   };
   run().catch((error: unknown) => {
+    if (error instanceof UsageError) logger.error({ usage: error.usage }, 'Wrong arguments');
     logFailure(logger, error, `${name} could not finish`);
     process.exitCode = EXIT_ERROR;
   });
