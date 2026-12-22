@@ -285,6 +285,9 @@ importers:
       '@pm/policy':
         specifier: workspace:*
         version: link:../../packages/policy
+      '@pm/progress':
+        specifier: workspace:*
+        version: link:../../packages/progress
       '@pm/rules':
         specifier: workspace:*
         version: link:../../packages/rules

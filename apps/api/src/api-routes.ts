@@ -1,4 +1,9 @@
-import { ALL_ROUTES, type RouteContract } from '@pm/contracts';
+import {
+  ALL_ROUTES,
+  recordProgressEntryRoute,
+  type RouteContract,
+  verifyProgressEntryRoute,
+} from '@pm/contracts';
 import {
   completeAttachmentRoute,
   createAttachmentRoute,
@@ -36,4 +41,6 @@ export const API_ROUTES: readonly RouteContract[] = [
   revokeDeviceRoute,
   ingestRoute,
   quarantineIngestRoute,
+  recordProgressEntryRoute,
+  verifyProgressEntryRoute,
 ];

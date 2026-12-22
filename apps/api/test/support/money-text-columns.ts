@@ -14,6 +14,11 @@ export type TextColumnDeclaration =
 
 /** Keyed `table.column`. */
 export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclaration>> = {
+  'progress_entry.correction_reason': {
+    guardedBy: 'recordProgressEntrySchema.correctionReason',
+  },
+  'progress_verification.comment': { guardedBy: 'verifyProgressEntrySchema.comment' },
+  'progress_verification.status': { notFreeText: 'A closed list (CHECK constraint).' },
   'record_number_counter.scope_key': {
     notFreeText: 'Built by the numbering service from validated codes.',
   },

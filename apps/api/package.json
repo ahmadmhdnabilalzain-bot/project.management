@@ -47,6 +47,7 @@
     "@pm/contracts": "workspace:*",
     "@pm/doc-templates": "workspace:*",
     "@pm/policy": "workspace:*",
+    "@pm/progress": "workspace:*",
     "@pm/rules": "workspace:*",
     "bullmq": "6.7.10",
     "drizzle-orm": "0.45.4",

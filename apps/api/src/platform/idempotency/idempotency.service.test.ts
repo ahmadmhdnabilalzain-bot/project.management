@@ -40,6 +40,20 @@ beforeEach(() => {
 });
 
 describe('IdempotencyService.execute', () => {
+  it('binds the project scope for a command on a project table, and only then', async () => {
+    const database = fakeDatabaseOver(store);
+    const scoped = new IdempotencyService(database, logger, store, DEFAULT_IDEMPOTENCY_OPTIONS);
+    const projectId = '33333333-3333-4333-8333-333333333333';
+
+    await scoped.execute(REQUEST, () => Promise.resolve(CREATED));
+    expect(database.scopes).toEqual([]);
+
+    await scoped.execute({ ...REQUEST, key: 'p'.repeat(12), projectId }, () =>
+      Promise.resolve(CREATED),
+    );
+    expect(database.scopes).toEqual([{ tenantId: REQUEST.tenantId, projectId }]);
+  });
+
   it('runs the work once for a first use and stores the 2xx response with allow-listed headers only', async () => {
     const work = vi.fn(() => Promise.resolve(CREATED));
 

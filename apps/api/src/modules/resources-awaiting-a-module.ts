@@ -127,7 +127,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   position
   pour
   pro_case
-  progress
   progress_report
   project
   project_stage

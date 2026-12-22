@@ -35,6 +35,8 @@ export interface IdempotentRequest {
   readonly tenantId: string;
   /** The tenant-scoped `users.id` of the session's active tenant, never the global identity id. */
   readonly userId: string;
+  /** Set for a command on a project table (class WSH and the like): binds `app.project_id`. */
+  readonly projectId?: string;
   readonly key: string;
   /** From `fingerprintRequest`. */
   readonly fingerprint: string;
@@ -61,7 +63,7 @@ export interface IdempotencyResult {
 @Injectable()
 export class IdempotencyService {
   constructor(
-    @Inject(Database) private readonly database: Pick<Database, 'withTenant'>,
+    @Inject(Database) private readonly database: Pick<Database, 'withTenant' | 'withScope'>,
     @InjectPinoLogger(IdempotencyService.name)
     private readonly logger: Pick<PinoLogger, 'info' | 'warn'>,
     @Optional()
@@ -85,7 +87,7 @@ export class IdempotencyService {
     // A lock wait inside `work` belongs to the business change and keeps its own error.
     const progress: { phase: 'claim' | 'work' } = { phase: 'claim' };
     try {
-      return await this.database.withTenant(request.tenantId, async (tx) => {
+      return await this.inScope(request, async (tx) => {
         const replay = await this.claim(tx, scope, request.fingerprint);
         progress.phase = 'work';
         if (replay !== null) {
@@ -103,6 +105,16 @@ export class IdempotencyService {
       }
       throw error;
     }
+  }
+
+  private inScope<T>(
+    request: IdempotentRequest,
+    run: (tx: TenantTransaction) => Promise<T>,
+  ): Promise<T> {
+    const { tenantId, projectId } = request;
+    return projectId === undefined
+      ? this.database.withTenant(tenantId, run)
+      : this.database.withScope({ tenantId, projectId }, run);
   }
 
   /** Returns the stored response to replay, or `null` when this request owns the key and must run. */

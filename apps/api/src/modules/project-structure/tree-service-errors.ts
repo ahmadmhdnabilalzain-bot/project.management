@@ -1,6 +1,10 @@
 import type { TreeKind } from '@pm/contracts';
 import type { ZodType } from 'zod';
-import { isForeignKeyViolation, isUniqueViolation } from '../../platform/database/pg-errors.js';
+import {
+  isCheckViolation,
+  isForeignKeyViolation,
+  isUniqueViolation,
+} from '../../platform/database/pg-errors.js';
 import { ProjectStructureError, STRUCTURE_ERROR_REASONS } from './project-structure.errors.js';
 
 const TABLE_NAME_BY_KIND = { wbs: 'wbs_nodes', location: 'location_nodes' } as const;
@@ -28,6 +32,13 @@ export function translateIntegrityError(
     return new ProjectStructureError(
       STRUCTURE_ERROR_REASONS.rootExists,
       'The project already has a WBS root.',
+      { cause: error },
+    );
+  }
+  if (kind === 'wbs' && isCheckViolation(error, 'progress_node_has_entries')) {
+    return new ProjectStructureError(
+      STRUCTURE_ERROR_REASONS.hasProgressEntries,
+      'This node has progress entries, so it cannot get children.',
       { cause: error },
     );
   }

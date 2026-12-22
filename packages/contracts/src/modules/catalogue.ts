@@ -89,6 +89,12 @@ export const PRODUCT_MODULES = {
   'module-switches': core('Tells the web which modules are off.'),
   notifications: core('Platform: every module notifies through it.'),
   openapi: core('The published description of the API.'),
+  progress: {
+    kind: 'switchable',
+    requires: [],
+    resources: ['progress'],
+    recordTypes: ['progress_entry', 'progress_verification'],
+  },
   'project-structure': {
     ...core('Locations and work breakdown that records hang on.'),
     recordTypes: ['project'],
