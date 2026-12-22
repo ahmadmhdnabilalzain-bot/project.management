@@ -10,6 +10,8 @@ This is a technical design, not a spec. It decides how plant and equipment hire 
 
 L-042 ("no rentals") answered a question about residents and occupants, so it means property rentals. L-047 names equipment rental, for example cranes, and the blueprint already holds it (BP-10.3). This design treats plant hire as in scope. The ledger interpretation that records this reading is the leader's to write.
 
+**Record-only subcontractors (L-061, RULINGS §14).** Subcontractors and suppliers have no user. Wherever this document has a subcontractor or supplier, or one of their roles or personas, sign in, act, read or be notified, the main contractor does it instead and names that organisation on the record. Nothing is sent to it. This paragraph prevails over the text below.
+
 ## 0. Decisions in one page
 
 | # | Decision | Why |
