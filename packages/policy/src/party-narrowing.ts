@@ -129,7 +129,8 @@ export const PARTY_TYPE_RULES: Readonly<Record<string, PartyTypeRule>> = {
   fm_operator: NONE,
 };
 
-function keeps(rule: PartyTypeRule, permission: Permission): boolean {
+/** Whether a rule keeps a permission of the class ceiling. `viewOnly` means the action `view` alone. */
+export function ruleKeeps(rule: PartyTypeRule, permission: string): boolean {
   if (rule.keep === 'all') return true;
   if (rule.keep === 'none') return false;
   if (rule.keep === 'except') return !rule.removes.includes(permission);
@@ -161,7 +162,7 @@ export const PARTY_TYPE_NARROWING: Readonly<Record<string, PartyTypeNarrowing>> 
       .filter(([, rule]) => rule.keep !== 'all')
       .map(([type, rule]) => {
         const partyClass = classOf(type);
-        const permissions = PARTY_CEILINGS[partyClass].filter((p) => keeps(rule, p));
+        const permissions = PARTY_CEILINGS[partyClass].filter((p) => ruleKeeps(rule, p));
         return [type, { class: partyClass, permissions }];
       }),
   );
