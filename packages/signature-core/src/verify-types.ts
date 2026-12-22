@@ -15,9 +15,14 @@ export type KeyStatus = 'active' | 'retired' | 'compromised';
 
 export interface StoredKey {
   readonly kid: string;
-  /** The stored public key (a P-256 JWK). Validated by the verifier, not trusted. */
+  /** The stored public key (an Ed25519 JWK). Validated by the verifier, not trusted. */
   readonly publicKey: unknown;
   readonly status: KeyStatus;
+  /**
+   * When the key stopped sealing: always set when the status is `retired`, and kept when a retired
+   * key is later marked compromised.
+   */
+  readonly retiredAt: string | null;
   /** Set when the status is `compromised`. */
   readonly compromisedAt: string | null;
 }
@@ -95,6 +100,7 @@ export const FINDING_CODES = [
   'COLUMN_HMAC_MISMATCH',
   'KEY_UNKNOWN',
   'KEY_STATUS_UNKNOWN',
+  'KEY_RETIRED',
   'SEAL_INVALID',
   'KEY_COMPROMISED',
   'CHAIN_BROKEN',

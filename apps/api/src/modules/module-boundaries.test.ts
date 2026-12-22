@@ -44,6 +44,15 @@ function crossImports(files: readonly string[], read: (file: string) => string):
 const describedAs = (id: string): ProductModule | undefined =>
   Object.hasOwn(PRODUCT_MODULES, id) ? PRODUCT_MODULES[id as ProductModuleId] : undefined;
 
+/** What a module's routes may ask for: its own resources, core ones, and those it requires. */
+function mayAskFor(id: ProductModuleId): string[] {
+  const own: ProductModule = PRODUCT_MODULES[id];
+  const required = own.kind === 'switchable' ? own.requires.map(({ module }) => module) : [];
+  return Object.entries(PRODUCT_MODULES)
+    .filter(([other, { kind }]) => other === id || kind === 'core' || required.includes(other))
+    .flatMap(([, { resources }]) => resources);
+}
+
 function undeclaredImports(pairs: readonly string[][]): string[] {
   return pairs.flatMap(([from = '', to = '']) => {
     const importer = describedAs(from);
@@ -112,12 +121,19 @@ describe('module boundaries', () => {
           const requirement = Reflect.getMetadata(REQUIRE_PERMISSION_KEY, handler) as
             { permission: string } | undefined;
           const resource = requirement?.permission.split(':')[0];
-          const owned: readonly string[] = PRODUCT_MODULES[id].resources;
-          return resource === undefined || owned.includes(resource) ? [] : [`${id}: ${resource}`];
+          return resource === undefined || mayAskFor(id).includes(resource)
+            ? []
+            : [`${id}: ${resource}`];
         });
       }),
     );
     expect(missing).toEqual([]);
+  });
+
+  it('lets a module ask a core permission, never one of a module it does not require', () => {
+    expect(mayAskFor('site')).toContain('project');
+    expect(mayAskFor('site')).not.toContain('ncr');
+    expect(mayAskFor('quality')).toContain('drawing');
   });
 
   it('lists the record types a switchable module writes', () => {

@@ -173,3 +173,35 @@ Three questions decide it, and none is answered in a design:
 1. Which roles may be held at organisation level, and which of them only by the host organisation (`tenant_admin`)?
 2. Which party type narrows such an action? A company has a type per project appointment, and the policy refuses a principal without one.
 3. When is the principal marked as the host tenant? Today none is.
+
+## 8. What signing takes from sign-in (port, built in 2e-2)
+
+A module never reads the session or a token. It declares what it needs and gets back the facts for its evidence. The port lives in `platform/authz`; the auth-session module provides it.
+
+```ts
+/** What an action demands of the sign-in behind it (ADR-0011 D5). */
+export interface AuthenticationLevel {
+  readonly minAcr: 'pm-password' | 'pm-mfa';
+  readonly maxAgeSeconds: number; // signing: 300, configurable per template
+}
+
+/** What the server session knows. Every value comes from a validated ID token, none from the request. */
+export interface SessionAuthentication {
+  readonly authTime: Date;
+  readonly acr: string;
+  readonly amr: readonly string[]; // empty when the provider sends none
+  readonly issuerClass: 'platform';
+  readonly sidHash: string;
+  /** Request id of the `auth.login.success` or `auth.stepup.success` event that set `authTime`. */
+  readonly eventRequestId: string;
+}
+
+export interface StepUpCheck {
+  /** Returns the facts, or throws `401 STEP_UP_REQUIRED` with `acr` and `maxAge`. Fails closed. */
+  require(request: PrincipalRequest, level: AuthenticationLevel): Promise<SessionAuthentication>;
+}
+```
+
+- A route may also carry `@RequireStepUp(level)`. The guard runs it after the permission decision, so a caller who may not act learns nothing about step-up.
+- The service call is for a level that depends on the record, such as a signature template. Call it inside the request that writes, and store what it returns with the evidence.
+- A bearer caller and a request without a session are refused. The server never replays the refused request.

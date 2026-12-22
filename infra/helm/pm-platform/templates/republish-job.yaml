@@ -1,5 +1,5 @@
 {{- /*
-The republish command (ADR-0013 Amendment 2) as a one-off Job. Never part of a release: it renders
+The republish command (ADR-0013 Amendment 3) as a one-off Job. Never part of a release: it renders
 only when an operator names a consumer, and is created with
   helm template <release> <chart> -f <values> --set republish.consumer=... \
     --show-only templates/republish-job.yaml | kubectl create -f -

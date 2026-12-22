@@ -1,5 +1,5 @@
 /**
- * Configuration of the republish command (ADR-0013 Amendment 2). It runs once, by an operator, with
+ * Configuration of the republish command (ADR-0013 Amendment 3). It runs once, by an operator, with
  * what the relay holds (login, signing key, Valkey) and the application's login for the audit log.
  * No long-running process holds both logins.
  */

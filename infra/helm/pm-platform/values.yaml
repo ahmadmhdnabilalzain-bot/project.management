@@ -299,7 +299,7 @@ relay:
     maxUnavailable: 1
 
 # -- Runs the event consumers.
-# The republish command (ADR-0013 Amendment 2), a one-off Job an operator creates by hand:
+# The republish command (ADR-0013 Amendment 3), a one-off Job an operator creates by hand:
 # `helm template ... --set republish.consumer=... --show-only templates/republish-job.yaml |
 # kubectl create -f -` (runbook "Republish past events"). Leave `consumer` empty otherwise.
 republish:
@@ -457,6 +457,9 @@ networkPolicy:
     namespaceSelector:
       matchLabels:
         network.openshift.io/policy-group: ingress
+  # -- The identity provider, when its calls arrive from inside the cluster: a namespaceSelector,
+  # podSelector or ipBlock allowed to reach the API pods for back-channel logout. Empty: none.
+  identityProviderFrom: {}
   # -- Ports of the cluster DNS service (53 on most clusters, 5353 on OpenShift).
   dnsPorts: [53, 5353]
   egress:

@@ -32,6 +32,7 @@ const TITLES: Readonly<Record<ProblemCode, string>> = {
   [PROBLEM_CODES.clientIdReused]: 'Client Id Reused',
   [PROBLEM_CODES.deviceStateInvalid]: 'Device State Invalid',
   [PROBLEM_CODES.deviceRevoked]: 'Device Revoked',
+  [PROBLEM_CODES.blockerProxyRequired]: 'Blocker Proxy Required',
   [PROBLEM_CODES.rateLimited]: 'Too Many Requests',
   [PROBLEM_CODES.unauthorized]: 'Unauthorized',
   [PROBLEM_CODES.forbidden]: 'Forbidden',
@@ -86,6 +87,7 @@ const TITLES: Readonly<Record<ProblemCode, string>> = {
   [PROBLEM_CODES.stepUpRequired]: 'Step-up Required',
   [PROBLEM_CODES.csrfRejected]: 'CSRF Rejected',
   [PROBLEM_CODES.sessionStoreUnavailable]: 'Session Store Unavailable',
+  [PROBLEM_CODES.identityProviderUnavailable]: 'Identity Provider Unavailable',
   [PROBLEM_CODES.sessionKeyUnavailable]: 'Session Key Unavailable',
   [PROBLEM_CODES.loginBusy]: 'Login Busy',
 };

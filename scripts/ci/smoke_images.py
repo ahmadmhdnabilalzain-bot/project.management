@@ -835,6 +835,7 @@ def smoke(stack: Stack, images: argparse.Namespace) -> list[str]:
             "KC_BOOTSTRAP_ADMIN_USERNAME": "smoke-admin",
             "KC_BOOTSTRAP_ADMIN_PASSWORD": password["keycloak_admin"],
             "DEMO_WEB_ORIGIN": "https://web.smoke.invalid",
+            "DEMO_API_HOSTPORT": "api.smoke.invalid:3000",
             "DEMO_OIDC_CLIENT_SECRET": password["oidc_client"],
             "DEMO_PASSWORD_DEVELOPER": password["demo_user"],
             "DEMO_PASSWORD_CONSULTANT": password["demo_user"],

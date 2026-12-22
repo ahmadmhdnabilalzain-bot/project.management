@@ -291,6 +291,7 @@ export class InstanceRepository {
             decided_at: step.decidedAt,
             reminders_fired: step.remindersFired,
             breach_level: step.breachLevel,
+            deemed_withheld_at: step.deemedWithheldAt,
             row_version: step.rowVersion,
             updated_at: at,
           },
