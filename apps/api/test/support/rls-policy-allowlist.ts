@@ -36,6 +36,12 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     reason:
       'Leader ruling section 3: grant_record_access and revoke_record_access check the participation of the caller and of the grantee. SELECT on six columns, tenant and project only.',
   },
+  'public.participants.workflow_definer_scope': {
+    roles: ['pm_workflow_definer'],
+    command: 'SELECT',
+    reason:
+      'Leader ruling section 3: the work-item functions check the participation behind a contract appointment. SELECT only, tenant and project.',
+  },
   'public.outbox_event.relay_select': {
     roles: ['pm_relay'],
     command: 'SELECT',

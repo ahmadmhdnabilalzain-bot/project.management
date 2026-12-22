@@ -28,7 +28,11 @@ afterAll(async () => {
 });
 
 /** An older database: one live and one removed party, holding grants on one note. */
-async function older(name: string, grants: readonly (readonly [string, string])[]) {
+async function older(
+  name: string,
+  grants: readonly (readonly [string, string])[],
+  left = "status = 'removed'",
+) {
   const scratch = mkdtempSync(join(tmpdir(), 'grtx-'));
   const database = await databaseUpTo(postgres, scratch, name, LAST_NUMBERED);
   opened.push(database);
@@ -38,19 +42,24 @@ async function older(name: string, grants: readonly (readonly [string, string])[
     PROJECT,
     TENANT,
   ]);
-  for (const [org, status] of [
-    [LIVE, 'active'],
-    [GONE, 'removed'],
-  ]) {
+  for (const org of [LIVE, GONE]) {
     await admin.query(
       `insert into organisations (id, tenant_id, legal_name_en, party_types) values ($1, $2, 'O', '{main_contractor}')`,
       [org, TENANT],
     );
-    await admin.query(
-      `insert into participants (tenant_id, project_id, organisation_id, party_type, status) values ($1, $2, $3, 'main_contractor', $4)`,
-      [TENANT, PROJECT, org, status],
-    );
+    await admin
+      .query(
+        `insert into participants (tenant_id, project_id, organisation_id, party_type, status) values ($1, $2, $3, 'main_contractor', 'active')`,
+        [TENANT, PROJECT, org],
+      )
+      .catch(async () => {
+        await admin.query(
+          `insert into participants (tenant_id, project_id, organisation_id, party_type, status) values ($1, $2, $3, 'supervision_consultant', 'active')`,
+          [TENANT, PROJECT, org],
+        );
+      });
   }
+  await admin.query(`update participants set ${left} where organisation_id = $1`, [GONE]);
   for (const [org, role] of grants) {
     await admin.query(
       `insert into record_party_grant (tenant_id, project_id, record_type, record_id, org_id, grant_role, granted_by_org_id)
@@ -76,6 +85,22 @@ describe('upgrading a database with removed parties', () => {
     ]);
     await database.finish();
     await expect(holders(database)).resolves.toEqual([LIVE]);
+  });
+
+  it.each([
+    ['soft-deleted', 'grtx_deleted', 'deleted_at = now()', [LIVE]],
+    ['only invited, never removed', 'grtx_invited', "status = 'invited'", [LIVE, GONE]],
+  ])('treats a party that is %s', async (_name, db, left, kept) => {
+    const database = await older(
+      db,
+      [
+        [LIVE, 'originator'],
+        [GONE, 'reviewer'],
+      ],
+      left,
+    );
+    await database.finish();
+    await expect(holders(database)).resolves.toEqual(kept);
   });
 
   it('aborts, changing nothing, when a removed party is the only originator', async () => {

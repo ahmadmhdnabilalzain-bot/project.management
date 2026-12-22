@@ -35,6 +35,7 @@ const TITLES: Readonly<Record<ProblemCode, string>> = {
   [PROBLEM_CODES.rateLimited]: 'Too Many Requests',
   [PROBLEM_CODES.unauthorized]: 'Unauthorized',
   [PROBLEM_CODES.forbidden]: 'Forbidden',
+  [PROBLEM_CODES.noAccess]: 'No Access',
   [PROBLEM_CODES.notFound]: 'Not Found',
   [PROBLEM_CODES.moduleDisabled]: 'Module Disabled',
   [PROBLEM_CODES.moneyInText]: 'Money In Text',

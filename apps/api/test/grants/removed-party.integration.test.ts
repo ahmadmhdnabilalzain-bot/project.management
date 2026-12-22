@@ -6,7 +6,8 @@ import { sql } from 'drizzle-orm';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { IDS, newId, startGrantsFixture, type GrantsFixture } from './grants-fixture.js';
-import { grantHelpers } from './grants-helpers.js';
+import { grantHelpers, grantSql } from './grants-helpers.js';
+import { SAMPLE_RECORD_TYPE } from './sample-grt-table.js';
 
 let fixture: GrantsFixture;
 
@@ -43,6 +44,90 @@ async function sharedNote(): Promise<string> {
   await grantHelpers(fixture).grantAs(IDS.contractor, note, IDS.consultant, 'reviewer');
   return note;
 }
+
+/** Drops the grants of records a test is done with: a sole originator would block later removals. */
+const forget = (notes: readonly string[]) =>
+  fixture.postgres.adminPool.query(`delete from record_party_grant where record_id = any($1)`, [
+    notes,
+  ]);
+
+/** An extra appointment on A1, for one test. */
+async function appointed(org: string, partyType: string, status: string, login = 'user') {
+  const { rows } = await fixture.postgres.adminPool.query<{ id: string }>(
+    `insert into participants (tenant_id, project_id, organisation_id, party_type, status, access_mode)
+     values ($1, $2, $3, $4, $5, $6) returning id`,
+    [IDS.tenantA, IDS.projectA1, org, partyType, status, login],
+  );
+  return () =>
+    fixture.postgres.adminPool.query(`delete from participants where id = $1`, [rows[0]?.id]);
+}
+
+describe('which remaining appointment keeps the grants', () => {
+  it.each([
+    ['an invited', 'supervision_consultant', 'invited', 'user', false],
+    ['a record-only', 'domestic_subcontractor', 'active', 'record_only', false],
+    ['a suspended', 'supervision_consultant', 'suspended', 'user', true],
+  ])('%s one: %s', async (_name, partyType, status, login, keeps) => {
+    await fixture.postgres.adminPool.query(
+      `delete from participants where organisation_id = $1 and party_type = 'supervision_consultant'`,
+      [IDS.consultant],
+    );
+    const note = await sharedNote();
+    const drop = await appointed(IDS.consultant, partyType, status, login);
+    try {
+      await change("status = 'removed'");
+      await expect(grantHelpers(fixture).grantRows(note)).resolves.toHaveLength(keeps ? 2 : 1);
+    } finally {
+      await drop();
+      await change("status = 'active'");
+    }
+  });
+
+  it('takes nothing from an invited party when its appointment is only edited', async () => {
+    const note = await sharedNote();
+    await change("status = 'invited'");
+    await change('updated_at = now()');
+    await expect(grantHelpers(fixture).grantRows(note)).resolves.toHaveLength(2);
+    await change("status = 'active'");
+  });
+
+  it.each([
+    ['a holder that is not an originator', 'reviewer'],
+    ['an originator that only holds an invitation', 'originator'],
+  ])('refuses the removal of the sole originator beside %s', async (_name, role) => {
+    const note = newId();
+    await fixture.createNote(IDS.consultant, note);
+    await grantHelpers(fixture).grantAs(IDS.consultant, note, IDS.client, role);
+    const setClient = (status: string) =>
+      fixture.postgres.adminPool.query(
+        `update participants set status = $1 where project_id = $2 and organisation_id = $3`,
+        [status, IDS.projectA1, IDS.client],
+      );
+    if (role === 'originator') {
+      await setClient('invited');
+    }
+    try {
+      await expect(change("status = 'removed'")).rejects.toMatchObject({ code: 'GR015' });
+    } finally {
+      await setClient('active');
+      await forget([note]);
+    }
+  });
+
+  it('leaves the grants of the organisation on its other projects', async () => {
+    const note = newId();
+    const onA2 = { projectId: IDS.projectA2 };
+    await fixture.createNote(IDS.contractor, note, onA2);
+    await fixture.asParty(
+      IDS.contractor,
+      (tx) => tx.execute(grantSql(note, IDS.consultant, 'reviewer')),
+      onA2,
+    );
+    await change("status = 'removed'");
+    await expect(grantHelpers(fixture).grantRows(note)).resolves.toHaveLength(2);
+    await change("status = 'active'");
+  });
+});
 
 describe('an organisation that leaves a project', () => {
   it.each([
@@ -231,6 +316,95 @@ describe('removal and a concurrent change', () => {
       await expect(fixture.visibleNotes(IDS.consultant)).resolves.toContain(note);
     },
   );
+
+  /** A transaction of its own, acting as `org`; a lock it cannot get fails after two seconds. */
+  const transaction = async (org: string) => {
+    const client = await fixture.postgres.adminPool.connect();
+    await client.query('begin');
+    await client.query(`set local lock_timeout = '2s'`);
+    await client.query(
+      `select set_config('app.tenant_id', $1, true), set_config('app.project_id', $2, true), set_config('app.party_org_id', $3, true)`,
+      [IDS.tenantA, IDS.projectA1, org],
+    );
+    return client;
+  };
+  const grantOn = (client: pg.PoolClient, record: string, org: string) =>
+    client.query(`select pm_grants.grant_record_access($1, $2, $3, 'copy')`, [
+      SAMPLE_RECORD_TYPE,
+      record,
+      org,
+    ]);
+
+  // Contractor to Y, consultant to X, contractor to X, consultant to Y: a lock per
+  // organisation made the third wait and the fourth a deadlock.
+  it('lets grants on different records run side by side', async () => {
+    const drops = [
+      await appointed(IDS.outsider, 'supervision_consultant', 'active'),
+      await appointed(IDS.removed, 'supervision_consultant', 'active'),
+    ];
+    const notes = [newId(), newId(), newId(), newId()] as const;
+    for (const [index, note] of notes.entries()) {
+      await fixture.createNote(index % 2 === 0 ? IDS.contractor : IDS.consultant, note);
+    }
+    try {
+      const first = await transaction(IDS.contractor);
+      const second = await transaction(IDS.consultant);
+      try {
+        await grantOn(first, notes[0], IDS.removed);
+        await grantOn(second, notes[1], IDS.outsider);
+        await grantOn(first, notes[2], IDS.outsider);
+        await grantOn(second, notes[3], IDS.removed);
+        await first.query('commit');
+        await second.query('commit');
+      } finally {
+        for (const client of [first, second]) {
+          await client.query('rollback');
+          client.release();
+        }
+      }
+      // Read before the appointments are dropped, which revokes what they were granted.
+      for (const note of notes) {
+        await expect(grantHelpers(fixture).grantRows(note)).resolves.toHaveLength(2);
+      }
+    } finally {
+      await forget(notes);
+      await Promise.all(drops.map((drop) => drop()));
+    }
+  });
+
+  it('removes a grant made while the removal was waiting for it', async () => {
+    const note = newId();
+    await fixture.createNote(IDS.contractor, note);
+    await overlapping(
+      async (client) => {
+        await client.query(
+          `select set_config('app.tenant_id', $1, true), set_config('app.project_id', $2, true), set_config('app.party_org_id', $3, true)`,
+          [IDS.tenantA, IDS.projectA1, IDS.contractor],
+        );
+        await grantOn(client, note, IDS.consultant);
+      },
+      () => change("status = 'removed'"),
+    );
+    await expect(grantHelpers(fixture).grantRows(note)).resolves.toEqual([
+      `${IDS.contractor}:originator`,
+    ]);
+    await change("status = 'active'");
+  });
+
+  it('removes a party with 25,000 grants', async () => {
+    await fixture.postgres.adminPool.query(
+      `insert into record_party_grant (tenant_id, project_id, record_type, record_id, org_id, grant_role, granted_by_org_id)
+       select $1, $2, $5, gen_random_uuid(), $3, 'reviewer', $4 from generate_series(1, 25000)`,
+      [IDS.tenantA, IDS.projectA1, IDS.consultant, IDS.contractor, SAMPLE_RECORD_TYPE],
+    );
+    await change("status = 'removed'");
+    const { rows } = await fixture.postgres.adminPool.query(
+      `select count(*)::int as held from record_party_grant where project_id = $1 and org_id = $2`,
+      [IDS.projectA1, IDS.consultant],
+    );
+    expect(rows).toEqual([{ held: 0 }]);
+    await change("status = 'active'");
+  });
 
   it('makes a grant to the leaving organisation wait, and then refuses it', async () => {
     const note = newId();

@@ -1,17 +1,20 @@
+import { PROBLEM_CODES } from '@pm/contracts';
 import { sql } from 'drizzle-orm';
+import { DomainError } from '../../../../platform/errors/domain-error.js';
 import type { TenantTransaction } from '../../../../platform/database/tenant-transaction.js';
 import type { ClassKey } from './tables.js';
 
 /** SQLSTATE of the work-item functions: the caller's appointment on the contract no longer counts. */
 const NO_ACCESS_STATE = 'WF001';
+const HTTP_FORBIDDEN = 403;
 
 /** The timer's queue stores `code`, so a tick that loses access is told apart from a fault. */
-export class WorkItemAccessError extends Error {
-  readonly code = 'NO_ACCESS';
-
-  constructor(stepId: string, options: ErrorOptions) {
-    super(`no access to the work item of step ${stepId}`, options);
-    this.name = 'WorkItemAccessError';
+export class WorkItemAccessError extends DomainError {
+  constructor(
+    readonly stepId: string,
+    options: { readonly cause: unknown },
+  ) {
+    super(PROBLEM_CODES.noAccess, HTTP_FORBIDDEN, 'You can no longer act on this step.', options);
   }
 }
 

@@ -87,6 +87,38 @@ describe('the work-item functions', () => {
   });
 
   // The organisation stays active through another appointment: only the contract's own one counts.
+  it('tell the tick NO_ACCESS for a contract its party is not on, to open or to close', async () => {
+    await admin(`delete from contract_party where participant_id = $1`, [
+      IDS.participantConsultant,
+    ]);
+    await joinContract(postgres, IDS.participantConsultant);
+    const stepId = randomUUID();
+    await harness.database.withScope(scopeFor(actor.reviewer), (tx) =>
+      tx.execute(openItem('con', IDS.contract, stepId)),
+    );
+    await admin(`delete from contract_party where participant_id = $1`, [
+      IDS.participantConsultant,
+    ]);
+    const asTick = (statement: SQL) =>
+      harness.database.withScope(scopeFor(actor.reviewer), async (tx) => {
+        await markSystemWriter(tx, 'workflow_timer');
+        return tx.execute(statement);
+      });
+    try {
+      for (const statement of [
+        openItem('con', IDS.contract),
+        sql`select ${sql.identifier(CLOSE)}(${stepId}::uuid, 'closed')`,
+      ]) {
+        await expect(asTick(statement)).rejects.toHaveProperty('cause.code', 'WF001');
+      }
+    } finally {
+      await joinContract(postgres, IDS.participantConsultant);
+      await admin(`delete from contract_party where participant_id = $1`, [
+        IDS.participantConsultant,
+      ]);
+    }
+  });
+
   it.each([
     ['suspended', `status = 'suspended'`, false],
     ['removed', `status = 'removed'`, true],
@@ -127,8 +159,13 @@ describe('the work-item functions', () => {
         await expect(run(close)).rejects.toHaveProperty('cause.code', 'WF001');
         // A suspended party's timer still runs; every other state refuses the tick too.
         if (tickRefused) {
+          await expect(run(openItem('con', IDS.contract), true)).rejects.toHaveProperty(
+            'cause.message',
+            noAccess('open'),
+          );
           await expect(run(close, true)).rejects.toHaveProperty('cause.message', noAccess('close'));
         } else {
+          await expect(run(openItem('con', IDS.contract), true)).resolves.toBeDefined();
           await expect(run(close, true)).resolves.toBeDefined();
         }
       } finally {

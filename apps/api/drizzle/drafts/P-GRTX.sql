@@ -19,6 +19,8 @@
 
 GRANT SELECT ("tenant_id", "project_id", "id", "organisation_id", "access_mode", "status", "deleted_at") ON "participants" TO "pm_workflow_definer";--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION "public"."grt_caller_may_write"() TO "pm_workflow_definer";--> statement-breakpoint
+-- RULINGS §3: the work-item functions see the participants of the bound tenant and project only.
+CREATE POLICY "workflow_definer_scope" ON "participants" AS PERMISSIVE FOR SELECT TO "pm_workflow_definer" USING ("participants"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "participants"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
 -- The removal trigger matches the changed row by id, to see whether it still takes part.
 GRANT SELECT ("id") ON "participants" TO "pm_grant_definer";--> statement-breakpoint
 
@@ -140,11 +142,12 @@ DECLARE
 	v_tenant_before text := coalesce(current_setting('app.tenant_id', true), '');
 	v_project_before text := coalesce(current_setting('app.project_id', true), '');
 	v_project record;
-	v_party record;
-	v_record record;
+	v_leaving uuid[];
+	v_gone uuid[];
 BEGIN
 	-- old_rows holds the rows as they were, so a move to another project or organisation counts for
-	-- the place that was left. Projects, organisations and records are each locked in one order.
+	-- the place that was left. An appointment keeps an organisation's grants while it is active or
+	-- suspended and has a login.
 	FOR v_project IN
 		SELECT DISTINCT o.tenant_id, o.project_id FROM old_rows o
 		WHERE o.status <> 'removed' AND o.deleted_at IS NULL
@@ -154,78 +157,54 @@ BEGIN
 		-- with the tenant alone, so both are taken from the row for the length of this function.
 		PERFORM set_config('app.tenant_id', v_project.tenant_id::text, true),
 			set_config('app.project_id', v_project.project_id::text, true);
-		-- A stricter level keeps its old snapshot after the locks and would miss what another
-		-- transaction committed meanwhile. Refused only when a participation is taken away.
-		IF current_setting('transaction_isolation') <> 'read committed' AND EXISTS (
-			SELECT 1 FROM old_rows o
-			WHERE o.tenant_id = v_project.tenant_id AND o.project_id = v_project.project_id
-				AND o.status <> 'removed' AND o.deleted_at IS NULL
-				AND NOT EXISTS (
-					SELECT 1 FROM public.participants p
-					WHERE p.tenant_id = o.tenant_id AND p.project_id = o.project_id
-						AND p.organisation_id = o.organisation_id AND p.id = o.id
-						AND p.status <> 'removed' AND p.deleted_at IS NULL
-				)
-		) THEN
+		-- Organisations that lost an appointment: its row was removed, deleted or moved.
+		SELECT array_agg(DISTINCT o.organisation_id) INTO v_leaving FROM old_rows o
+		WHERE o.tenant_id = v_project.tenant_id AND o.project_id = v_project.project_id
+			AND o.status <> 'removed' AND o.deleted_at IS NULL
+			AND NOT EXISTS (
+				SELECT 1 FROM public.participants p
+				WHERE p.tenant_id = o.tenant_id AND p.id = o.id AND p.project_id = o.project_id
+					AND p.organisation_id = o.organisation_id AND p.status <> 'removed' AND p.deleted_at IS NULL
+			);
+		CONTINUE WHEN v_leaving IS NULL;
+		-- A stricter level keeps its old snapshot after the lock and would miss what another
+		-- transaction committed meanwhile.
+		IF current_setting('transaction_isolation') <> 'read committed' THEN
 			RAISE EXCEPTION 'removing a participant needs a read committed transaction' USING ERRCODE = 'GR013';
 		END IF;
-		-- Two removals of one organisation, or a removal and a grant to it, take turns. Taken before
-		-- looking, so the second one sees what the first one committed.
-		FOR v_party IN
-		SELECT DISTINCT o.organisation_id FROM old_rows o
-		WHERE o.tenant_id = v_project.tenant_id AND o.project_id = v_project.project_id
-			AND o.status <> 'removed' AND o.deleted_at IS NULL
-		ORDER BY o.organisation_id
-		LOOP
-			PERFORM pg_advisory_xact_lock(hashtextextended('pm.grants.org:' || v_project.tenant_id::text || ':' || v_project.project_id::text || ':' || v_party.organisation_id::text, 0));
-		END LOOP;
-		-- The record locks of grant_record_access and revoke_record_access.
-		FOR v_record IN
-			SELECT DISTINCT g.record_type, g.record_id FROM public.record_party_grant g
+		-- One lock for the project, however many records: grant and revoke hold it shared. Taken before
+		-- looking, so this sees what they and another removal committed.
+		PERFORM pg_advisory_xact_lock(hashtextextended('pm.grants.project:' || v_project.tenant_id::text || ':' || v_project.project_id::text, 0));
+		SELECT array_agg(l.organisation_id) INTO v_gone FROM unnest(v_leaving) AS l(organisation_id)
+		WHERE NOT EXISTS (
+			SELECT 1 FROM public.participants p
+			WHERE p.tenant_id = v_project.tenant_id AND p.project_id = v_project.project_id
+				AND p.organisation_id = l.organisation_id
+				AND p.status IN ('active', 'suspended') AND p.access_mode = 'user' AND p.deleted_at IS NULL
+		);
+		IF EXISTS (
+			SELECT 1 FROM public.record_party_grant g
 			WHERE g.tenant_id = v_project.tenant_id AND g.project_id = v_project.project_id
-				AND g.org_id IN (
-					SELECT o.organisation_id FROM old_rows o
-					WHERE o.tenant_id = v_project.tenant_id AND o.project_id = v_project.project_id
-						AND o.status <> 'removed' AND o.deleted_at IS NULL
-						AND NOT EXISTS (
+				AND g.org_id = ANY (v_gone) AND g.grant_role = 'originator'
+				AND NOT EXISTS (
+					SELECT 1 FROM public.record_party_grant other
+					WHERE other.tenant_id = g.tenant_id AND other.project_id = g.project_id
+						AND other.record_type = g.record_type AND other.record_id = g.record_id
+						AND other.grant_role = 'originator'
+						AND EXISTS (
 							SELECT 1 FROM public.participants p
-							WHERE p.tenant_id = o.tenant_id AND p.project_id = o.project_id
-								AND p.organisation_id = o.organisation_id AND p.status <> 'removed' AND p.deleted_at IS NULL
+							WHERE p.tenant_id = other.tenant_id AND p.project_id = other.project_id
+								AND p.organisation_id = other.org_id
+								AND p.status IN ('active', 'suspended') AND p.access_mode = 'user' AND p.deleted_at IS NULL
 						)
 				)
-			ORDER BY g.record_type, g.record_id
-		LOOP
-			PERFORM pg_advisory_xact_lock(hashtextextended('pm.grants:' || v_project.tenant_id::text || ':' || v_record.record_type || ':' || v_record.record_id::text, 0));
-		END LOOP;
-		FOR v_party IN
-		SELECT DISTINCT o.organisation_id FROM old_rows o
-		WHERE o.tenant_id = v_project.tenant_id AND o.project_id = v_project.project_id
-			AND o.status <> 'removed' AND o.deleted_at IS NULL
-		ORDER BY o.organisation_id
-		LOOP
-			CONTINUE WHEN EXISTS (
-				SELECT 1 FROM public.participants p
-				WHERE p.tenant_id = v_project.tenant_id AND p.project_id = v_project.project_id
-					AND p.organisation_id = v_party.organisation_id AND p.status <> 'removed' AND p.deleted_at IS NULL
-			);
-			IF EXISTS (
-				SELECT 1 FROM public.record_party_grant g
-				WHERE g.tenant_id = v_project.tenant_id AND g.project_id = v_project.project_id
-					AND g.org_id = v_party.organisation_id AND g.grant_role = 'originator'
-					AND NOT EXISTS (
-						SELECT 1 FROM public.record_party_grant other
-						WHERE other.tenant_id = g.tenant_id AND other.project_id = g.project_id
-							AND other.record_type = g.record_type AND other.record_id = g.record_id
-							AND other.org_id <> g.org_id AND other.grant_role = 'originator'
-					)
-			) THEN
-				RAISE EXCEPTION 'the organisation is the only originator of a record: hand its records over first'
-					USING ERRCODE = 'GR015';
-			END IF;
-			DELETE FROM public.record_party_grant g
-			WHERE g.tenant_id = v_project.tenant_id AND g.project_id = v_project.project_id
-				AND g.org_id = v_party.organisation_id;
-		END LOOP;
+		) THEN
+			RAISE EXCEPTION 'the organisation is the only originator of a record: hand its records over first'
+				USING ERRCODE = 'GR015';
+		END IF;
+		DELETE FROM public.record_party_grant g
+		WHERE g.tenant_id = v_project.tenant_id AND g.project_id = v_project.project_id
+			AND g.org_id = ANY (v_gone);
 	END LOOP;
 	PERFORM set_config('app.tenant_id', v_tenant_before, true),
 		set_config('app.project_id', v_project_before, true);
@@ -261,9 +240,8 @@ BEGIN
 		OR p_grant_role NOT IN ('originator', 'addressee', 'reviewer', 'copy') THEN
 		RAISE EXCEPTION 'grant_record_access: invalid argument' USING ERRCODE = 'GR002';
 	END IF;
-	-- The caller and the grantee, in one order: a removal of either waits, or is waited for.
-	PERFORM pg_advisory_xact_lock(hashtextextended('pm.grants.org:' || v_tenant::text || ':' || v_project::text || ':' || least(v_caller, p_org_id)::text, 0));
-	PERFORM pg_advisory_xact_lock(hashtextextended('pm.grants.org:' || v_tenant::text || ':' || v_project::text || ':' || greatest(v_caller, p_org_id)::text, 0));
+	-- Grants share the project; only a removal takes it alone, and then this waits for it.
+	PERFORM pg_advisory_xact_lock_shared(hashtextextended('pm.grants.project:' || v_tenant::text || ':' || v_project::text, 0));
 	-- Checked before the record is looked up, so the refusal says nothing about the record.
 	IF NOT EXISTS (
 		SELECT 1 FROM public.participants p
@@ -329,6 +307,67 @@ BEGIN
 	RETURN false;
 END;
 $$;--> statement-breakpoint
+CREATE OR REPLACE FUNCTION "pm_grants"."revoke_record_access"(p_record_type text, p_record_id uuid, p_org_id uuid)
+RETURNS boolean
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+	v_tenant uuid := nullif(current_setting('app.tenant_id', true), '')::uuid;
+	v_project uuid := nullif(current_setting('app.project_id', true), '')::uuid;
+	v_caller uuid := nullif(current_setting('app.party_org_id', true), '')::uuid;
+	v_controls boolean;
+	v_holds boolean;
+	v_originators integer;
+	v_target_role text;
+	v_deleted integer;
+BEGIN
+	IF v_tenant IS NULL OR v_project IS NULL OR v_caller IS NULL THEN
+		RAISE EXCEPTION 'revoke_record_access needs a tenant, project and party scoped transaction' USING ERRCODE = 'GR001';
+	END IF;
+	IF current_setting('transaction_isolation') <> 'read committed' THEN
+		RAISE EXCEPTION 'revoke_record_access needs a read committed transaction' USING ERRCODE = 'GR013';
+	END IF;
+	IF p_record_type IS NULL OR p_record_type !~ '^[a-z][a-z0-9_]{0,62}$' OR p_record_id IS NULL OR p_org_id IS NULL THEN
+		RAISE EXCEPTION 'revoke_record_access: invalid argument' USING ERRCODE = 'GR002';
+	END IF;
+	PERFORM pg_advisory_xact_lock_shared(hashtextextended('pm.grants.project:' || v_tenant::text || ':' || v_project::text, 0));
+	-- Checked before the record is looked up, so the refusal says nothing about the record.
+	IF NOT EXISTS (
+		SELECT 1 FROM public.participants p
+		WHERE p.tenant_id = v_tenant AND p.project_id = v_project AND p.organisation_id = v_caller
+			AND p.status = 'active' AND p.access_mode = 'user' AND p.deleted_at IS NULL
+	) THEN
+		RAISE EXCEPTION 'revoke_record_access: the calling organisation has no active participation with a login' USING ERRCODE = 'GR014';
+	END IF;
+	IF pm_grants.grt_record_table(p_record_type) IS NULL THEN
+		RAISE EXCEPTION 'revoke_record_access: record type % is not a declared GRT table', p_record_type USING ERRCODE = 'GR003';
+	END IF;
+	PERFORM pg_advisory_xact_lock(hashtextextended('pm.grants:' || v_tenant::text || ':' || p_record_type || ':' || p_record_id::text, 0));
+	SELECT
+		coalesce(bool_or(g.org_id = v_caller AND g.grant_role = 'originator'), false),
+		count(*) FILTER (WHERE g.grant_role = 'originator'),
+		max(g.grant_role) FILTER (WHERE g.org_id = p_org_id),
+		coalesce(bool_or(g.org_id = v_caller), false)
+	INTO v_controls, v_originators, v_target_role, v_holds
+	FROM public.record_party_grant g
+	WHERE g.tenant_id = v_tenant AND g.project_id = v_project
+		AND g.record_type = p_record_type AND g.record_id = p_record_id;
+	-- As in grant_record_access: without a grant the record is not found, whether it exists or not.
+	IF NOT v_holds THEN
+		RAISE EXCEPTION 'revoke_record_access: record not found' USING ERRCODE = 'GR004';
+	END IF;
+	IF NOT v_controls THEN
+		RAISE EXCEPTION 'revoke_record_access: the calling organisation does not control the record' USING ERRCODE = 'GR005';
+	END IF;
+	IF v_target_role = 'originator' AND v_originators = 1 THEN
+		RAISE EXCEPTION 'revoke_record_access: the last originator cannot be removed' USING ERRCODE = 'GR008';
+	END IF;
+	DELETE FROM public.record_party_grant g
+	WHERE g.tenant_id = v_tenant AND g.project_id = v_project
+		AND g.record_type = p_record_type AND g.record_id = p_record_id AND g.org_id = p_org_id;
+	GET DIAGNOSTICS v_deleted = ROW_COUNT;
+	RETURN v_deleted = 1;
+END;
+$$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION "pm_grants"."revoke_grants_of_removed_party"() FROM PUBLIC;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION "pm_grants"."revoke_grants_of_removed_party"() TO "pm_migrator";--> statement-breakpoint
 RESET ROLE;--> statement-breakpoint
@@ -339,28 +378,34 @@ DO $$
 BEGIN
 	IF EXISTS (
 		SELECT 1 FROM public.record_party_grant g
-		WHERE g.grant_role = 'originator' AND NOT EXISTS (
-			SELECT 1 FROM public.participants p
-			WHERE p.tenant_id = g.tenant_id AND p.project_id = g.project_id
-				AND p.organisation_id = g.org_id AND p.status <> 'removed' AND p.deleted_at IS NULL
+		WHERE g.grant_role = 'originator' AND (
+			-- Organisations with nothing that keeps grants, and either nothing live or a removal.
+			NOT EXISTS (SELECT 1 FROM public.participants p WHERE p.tenant_id = g.tenant_id AND p.project_id = g.project_id AND p.organisation_id = g.org_id
+				AND p.status IN ('active', 'suspended') AND p.access_mode = 'user' AND p.deleted_at IS NULL)
+			AND (NOT EXISTS (SELECT 1 FROM public.participants p WHERE p.tenant_id = g.tenant_id AND p.project_id = g.project_id AND p.organisation_id = g.org_id
+					AND p.status <> 'removed' AND p.deleted_at IS NULL)
+				OR EXISTS (SELECT 1 FROM public.participants p WHERE p.tenant_id = g.tenant_id AND p.project_id = g.project_id AND p.organisation_id = g.org_id
+					AND (p.status = 'removed' OR p.deleted_at IS NOT NULL)))
 		)
 		AND NOT EXISTS (
 			SELECT 1 FROM public.record_party_grant other
 			WHERE other.tenant_id = g.tenant_id AND other.project_id = g.project_id
 				AND other.record_type = g.record_type AND other.record_id = g.record_id
 				AND other.grant_role = 'originator' AND EXISTS (
-			SELECT 1 FROM public.participants p
-			WHERE p.tenant_id = other.tenant_id AND p.project_id = other.project_id
-				AND p.organisation_id = other.org_id AND p.status <> 'removed' AND p.deleted_at IS NULL
-		)
+					SELECT 1 FROM public.participants p WHERE p.tenant_id = other.tenant_id AND p.project_id = other.project_id AND p.organisation_id = other.org_id
+						AND p.status IN ('active', 'suspended') AND p.access_mode = 'user' AND p.deleted_at IS NULL)
 		)
 	) THEN
 		RAISE EXCEPTION 'P-GRTX: a removed party is the only originator of a record: hand its records over before upgrading';
 	END IF;
-	DELETE FROM public.record_party_grant g WHERE NOT EXISTS (
-			SELECT 1 FROM public.participants p
-			WHERE p.tenant_id = g.tenant_id AND p.project_id = g.project_id
-				AND p.organisation_id = g.org_id AND p.status <> 'removed' AND p.deleted_at IS NULL
+	DELETE FROM public.record_party_grant g WHERE (
+			-- Organisations with nothing that keeps grants, and either nothing live or a removal.
+			NOT EXISTS (SELECT 1 FROM public.participants p WHERE p.tenant_id = g.tenant_id AND p.project_id = g.project_id AND p.organisation_id = g.org_id
+				AND p.status IN ('active', 'suspended') AND p.access_mode = 'user' AND p.deleted_at IS NULL)
+			AND (NOT EXISTS (SELECT 1 FROM public.participants p WHERE p.tenant_id = g.tenant_id AND p.project_id = g.project_id AND p.organisation_id = g.org_id
+					AND p.status <> 'removed' AND p.deleted_at IS NULL)
+				OR EXISTS (SELECT 1 FROM public.participants p WHERE p.tenant_id = g.tenant_id AND p.project_id = g.project_id AND p.organisation_id = g.org_id
+					AND (p.status = 'removed' OR p.deleted_at IS NOT NULL)))
 		);
 END;
 $$;--> statement-breakpoint
