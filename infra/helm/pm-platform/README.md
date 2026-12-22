@@ -37,6 +37,8 @@ Two images, built from the repository root:
 
 Set `image.api.repository` and `image.web.repository`. In production set `image.*.digest` (`sha256:...`); a digest wins over a tag. An empty tag means the chart `appVersion`.
 
+The API image carries its release and commit (build arguments `APP_VERSION` and `APP_COMMIT`), and the chart does not set them. An image built without them refuses to start under this chart, which runs the production profile. Signed-in tenant administrators read them at `GET /api/health/details`.
+
 ## Secrets the release needs
 
 Create these in the release namespace before installing. The chart only references them: `values.yaml` holds names and keys, never values. The key names below are the defaults; each can be changed in values.
@@ -61,7 +63,7 @@ Keep the migrator Secret separate from the runtime one so the API's service acco
 helm install pm ./infra/helm/pm-platform -n pm --create-namespace -f my-values.yaml
 ```
 
-`my-values.yaml` must set the images, the five external services and the exposure (`ingress` or `route`). The chart validates it against `values.schema.json`: an unknown key, a missing endpoint, a non-`https` issuer or an ingress without a host stops the install with a message. `helm install` without values fails by design.
+`my-values.yaml` must set `config.clientName` (the short name of the client, on every log line), the images, the five external services and the exposure (`ingress` or `route`). The chart validates it against `values.schema.json`: an unknown key, a missing endpoint, a non-`https` issuer or an ingress without a host stops the install with a message. `helm install` without values fails by design.
 
 What happens, in order:
 

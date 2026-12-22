@@ -100,6 +100,13 @@ describe('render.yaml configuration of the demo API', () => {
     expect(config.attendance.sealingKey).toMatchObject({ id: 'v1' });
   });
 
+  it('names the installation on every log line', () => {
+    expect(loadConfig(documentedEnvironment())).toMatchObject({
+      client: 'demo',
+      version: '0.0.0-demo',
+    });
+  });
+
   it('removes the migration URL before the API process starts', () => {
     expect(apiService().dockerCommand).toContain('unset DATABASE_MIGRATION_URL');
   });

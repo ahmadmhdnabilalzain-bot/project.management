@@ -188,6 +188,13 @@ class Schema(unittest.TestCase):
         )
         self.assertNotEqual(result.returncode, 0)
 
+    def test_a_client_name_is_required_and_is_a_slug(self) -> None:
+        for bad in ("", "Acme Building"):
+            with self.subTest(client=bad):
+                result = render({"config": {"clientName": bad}}, check=False)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("clientName", result.stderr)
+
     def test_ingress_needs_a_host(self) -> None:
         result = render({"ingress": {"enabled": True, "host": ""}}, check=False)
         self.assertNotEqual(result.returncode, 0)
@@ -401,6 +408,10 @@ class Rendered(unittest.TestCase):
         }
         self.assertEqual(env["DEPLOYMENT_PROFILE"]["value"], "production")
         self.assertEqual(env["NODE_ENV"]["value"], "production")
+        # The client comes from the values; version and commit come from the image alone.
+        self.assertEqual(env["CLIENT_NAME"]["value"], "ci-client")
+        self.assertNotIn("APP_VERSION", env)
+        self.assertNotIn("APP_COMMIT", env)
         # Production has no telemetry default (ADR-0018 O3): the chart sets it explicitly.
         self.assertEqual(env["TELEMETRY_MODE"]["value"], "off")
         self.assertEqual(

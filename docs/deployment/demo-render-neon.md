@@ -419,7 +419,8 @@ Wired by the Blueprint: `API_UPSTREAM` (private address of the API), `KEYCLOAK_U
 
 Fixed in the Blueprint: `NODE_ENV=production`, `DEPLOYMENT_PROFILE=demo`,
 `VITE_DEPLOYMENT_PROFILE=demo`, `TRUST_PROXY_HOPS=1`, `PORT`, `KC_HTTP_PORT`, pool and
-log settings.
+log settings, and `CLIENT_NAME=demo` with `APP_VERSION=0.0.0-demo`. Those two are on every
+API log line; the commit is baked in from Render's `RENDER_GIT_COMMIT`.
 
 How the pieces use these values:
 

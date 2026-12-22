@@ -15,7 +15,7 @@ What it does, in order:
      admin paths do not.
 
 Run it locally after building the images:
-    docker buildx bake -f scripts/ci/docker-bake.hcl --load
+    APP_COMMIT=$(git rev-parse HEAD) docker buildx bake -f scripts/ci/docker-bake.hcl --load
     python3 scripts/ci/smoke_images.py
 
 Every password is generated per run and passed through the environment, never on a
@@ -63,6 +63,8 @@ DB_OWNER = "neondb_owner"
 # What the API says when it refuses a login: by name (app-config.ts) and by catalog (runtime-role.ts).
 OWNER_LOGIN_REFUSAL = "must not use the migration owner role"
 CATALOG_REFUSAL = "Refusing to serve: the database login"
+SMOKE_CLIENT = "smoke"
+COMMIT = re.compile(r"[0-9a-f]{7,40}")
 MISSING_ASSET = "/assets/does-not-exist-0000.js"
 DISCOVERY = "/realms/pm-demo/.well-known/openid-configuration"
 # No proxy: every request goes to a port on this machine.
@@ -231,6 +233,47 @@ def check_app(base: str, failures: list[str]) -> None:
         "a missing /assets file is 404",
         status == 404,
         f"got {status} {headers.get('content-type')} cache-control={headers.get('cache-control')}",
+    )
+
+
+def build_facts(image: str) -> dict[str, str]:
+    """The release and commit baked into an image, as the API's log lines must report them."""
+    env = json.loads(docker("image", "inspect", "--format", "{{json .Config.Env}}", image))
+    baked = dict(entry.split("=", 1) for entry in env)
+    return {"version": baked.get("APP_VERSION", ""), "commit": baked.get("APP_COMMIT", "")}
+
+
+def log_lines(text: str) -> list[dict]:
+    """The JSON log lines of a container; anything else it printed is left out."""
+    lines = []
+    for raw in text.splitlines():
+        try:
+            line = json.loads(raw)
+        except ValueError:
+            continue
+        if isinstance(line, dict):
+            lines.append(line)
+    return lines
+
+
+def check_identity(image: str, logs: str, client: str, failures: list[str]) -> None:
+    facts = build_facts(image)
+    check(
+        failures,
+        "the API image carries a version and a commit",
+        bool(facts["version"]) and bool(COMMIT.fullmatch(facts["commit"])),
+        f"{facts}",
+    )
+    expected = {"service": "api", "client": client, **facts}
+    lines = log_lines(logs)
+    wrong = [
+        line for line in lines if any(line.get(k) != v for k, v in expected.items())
+    ]
+    check(
+        failures,
+        f"every API log line carries {expected}",
+        bool(lines) and not wrong,
+        f"{len(lines)} lines, first wrong: {wrong[:1]}",
     )
 
 
@@ -509,6 +552,7 @@ def smoke(stack: Stack, images: argparse.Namespace) -> list[str]:
     api_env = {
         "NODE_ENV": "production",
         "DEPLOYMENT_PROFILE": "demo",
+        "CLIENT_NAME": SMOKE_CLIENT,
         "TRUST_PROXY_HOPS": "1",
         "DATABASE_URL": f"postgres://pm_app:{password['app']}@postgres:5432/app",
         "VALKEY_URL": "redis://valkey:6379",
@@ -550,6 +594,7 @@ def smoke(stack: Stack, images: argparse.Namespace) -> list[str]:
     stack.wait_healthy(web, 60)
 
     check_app(stack.base_url(web, 10000), failures)
+    check_identity(images.api_image, docker("logs", api), SMOKE_CLIENT, failures)
 
     stack.wait_healthy(keycloak, 240)
     edge = stack.run(

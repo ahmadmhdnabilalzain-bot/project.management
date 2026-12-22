@@ -238,7 +238,7 @@ class SmokeVerdictTests(unittest.TestCase):
 
     def test_the_smoke_run_checks_both_database_logins(self):
         images = argparse.Namespace(api_image="a", web_image="w", edge_image="e", keycloak_image="k")
-        stubbed = ("check_image_users", "compose_images", "psql", "run_role_script", "wait_until", "check_app", "check_auth")
+        stubbed = ("check_image_users", "compose_images", "psql", "run_role_script", "wait_until", "check_app", "check_auth", "check_identity")
         with (
             mock.patch.multiple(smoke_images, **{name: mock.DEFAULT for name in stubbed}) as stubs,
             mock.patch.object(smoke_images, "check_relay_login") as relay,
@@ -257,6 +257,34 @@ class SmokeVerdictTests(unittest.TestCase):
                 ("//smoke_reporting", smoke_images.CATALOG_REFUSAL),
             ],
         )
+
+    def identity_failures(self, image_env: list[str], logs: str) -> list[str]:
+        failures: list[str] = []
+        with (
+            mock.patch.object(smoke_images, "docker", return_value=json.dumps(image_env)),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            smoke_images.check_identity("pm-api:ci", logs, "smoke", failures)
+        return failures
+
+    def test_the_smoke_run_requires_version_and_commit_on_every_api_log_line(self):
+        env = ["NODE_ENV=production", "APP_VERSION=1.2.3", "APP_COMMIT=abcdef1"]
+        line = {"service": "api", "client": "smoke", "version": "1.2.3", "commit": "abcdef1"}
+        good = f"not json\n{json.dumps(line)}\n"
+
+        self.assertEqual(self.identity_failures(env, good), [])
+        for missing in ("client", "version", "commit"):
+            with self.subTest(missing=missing):
+                partial = {k: v for k, v in line.items() if k != missing}
+                self.assertEqual(len(self.identity_failures(env, good + json.dumps(partial))), 1)
+        with self.subTest("no log line at all"):
+            self.assertEqual(len(self.identity_failures(env, "not json\n")), 1)
+
+    def test_the_smoke_run_fails_an_image_built_without_a_commit(self):
+        env = ["APP_VERSION=1.2.3", "APP_COMMIT="]
+        line = {"service": "api", "client": "smoke", "version": "1.2.3", "commit": ""}
+
+        self.assertEqual(len(self.identity_failures(env, json.dumps(line))), 1)
 
     def refusal_failures(self, exit_code: str, output: str) -> list[str]:
         stack = mock.Mock()
@@ -400,6 +428,16 @@ class ToolDownloadTests(unittest.TestCase):
 
 
 class RepositoryRuleTests(unittest.TestCase):
+    def test_both_image_builds_pass_the_commit_into_the_api_image(self):
+        bake = (ROOT / "scripts" / "ci" / "docker-bake.hcl").read_text(encoding="utf-8")
+        self.assertIn("APP_COMMIT  = APP_COMMIT", bake)
+        self.assertIn("APP_VERSION = APP_VERSION", bake)
+        for name in ("ci.yml", "images-weekly.yml"):
+            builds = [step for job in workflow(name)["jobs"].values() for step in job.get("steps", [])
+                      if step.get("uses", "").startswith("docker/bake-action@")]
+            self.assertEqual(len(builds), 1, name)
+            self.assertEqual(builds[0]["env"]["APP_COMMIT"], "${{ github.sha }}", name)
+
     def test_a_stage_that_upgrades_packages_is_never_taken_from_the_cache(self):
         bake = (ROOT / "scripts" / "ci" / "docker-bake.hcl").read_text(encoding="utf-8")
         targets = dict(re.findall(r'^target "([\w-]+)" \{\n(.*?)^\}', bake, re.M | re.S))

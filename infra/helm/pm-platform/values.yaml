@@ -109,6 +109,9 @@ smtp:
 # ----------------------------------------------------------------------------
 
 config:
+  # -- Short name of the client this installation belongs to: lower-case letters, digits and
+  # hyphens. On every log line, so a support call leads to the right copy. REQUIRED.
+  clientName: ""
   # -- API log level.
   logLevel: info
   # -- Proxies between the internet and the API whose X-Forwarded-For entries are

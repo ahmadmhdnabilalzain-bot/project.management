@@ -41,6 +41,15 @@ ENV NODE_ENV=production \
     HOST=0.0.0.0 \
     PORT=3000
 
+# Build facts, stamped on every log line (L-059): the release and the commit this image was built
+# from. They are baked in, not typed at deployment. Without them the image starts in the demo, and
+# refuses to start in the production profile. Render passes RENDER_GIT_COMMIT to its builds.
+ARG APP_VERSION
+ARG APP_COMMIT
+ARG RENDER_GIT_COMMIT
+ENV APP_VERSION=${APP_VERSION} \
+    APP_COMMIT=${APP_COMMIT:-${RENDER_GIT_COMMIT}}
+
 WORKDIR /app
 
 # The process only ever runs `node`. The package managers in the base image are not used at
