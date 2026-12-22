@@ -18,6 +18,7 @@ import {
   ISSUER,
   CLIENT_ID,
 } from '../../src/modules/auth-session/testing/flow-harness.js';
+import { AuditWriter } from '../../src/platform/audit/audit-writer.js';
 import { Database } from '../../src/platform/database/database.js';
 import { createLoggerOptions } from '../../src/platform/logging/logger-options.js';
 import { testConfig } from './attachments-fixtures.js';
@@ -83,6 +84,9 @@ export async function startAuthApp(
     builder
       .overrideProvider(Database)
       .useValue({ withTenant: (_t: string, fn: (tx: unknown) => Promise<unknown>) => fn({}) })
+      // The tenant chain has nowhere to write here; the database tests read the real one.
+      .overrideProvider(AuditWriter)
+      .useValue({ record: () => Promise.resolve({ seq: 1, hash: '' }) })
       .overrideProvider(IdentityRepository)
       .useValue(identities)
       .overrideProvider(SessionKeyRepository)

@@ -77,13 +77,67 @@ export class SessionService {
    * session just written (D12). Returns the hashes it evicted, for auditing.
    */
   async create(record: SessionRecord, sessionHash: string): Promise<string[]> {
-    const expireAt = this.expiresAtMs(record);
-    await this.store.put(storeKeys.session(sessionHash), JSON.stringify(record), expireAt);
-    if (record.kcSid !== null) {
-      await this.store.put(storeKeys.kcSession(record.iss, record.kcSid), sessionHash, expireAt);
+    await this.write(record, sessionHash);
+    await this.indexProviderSession(record, sessionHash);
+    return this.enforceCap(record, [sessionHash]);
+  }
+
+  /**
+   * Stores a session that will take the place of `replaces`, which stays until `takeOver`. From
+   * here on an ending of the old session ends this one too, so that nothing done to the old one is
+   * lost in the change. The provider-session index moves after the take-over.
+   */
+  async createSuccessor(
+    replaces: { readonly hash: string; readonly record: SessionRecord },
+    record: SessionRecord,
+    sessionHash: string,
+  ): Promise<string[]> {
+    await this.write(record, sessionHash);
+    await this.store.setAdd(
+      storeKeys.successors(replaces.hash),
+      sessionHash,
+      replaces.record.absoluteExpiresAt,
+    );
+    return this.enforceCap(record, [sessionHash, replaces.hash]);
+  }
+
+  /**
+   * Removes the session a successor replaces, in one atomic step, and returns what it held.
+   * `null` when it had already ended: only one caller can ever get it.
+   */
+  async takeOver(
+    replaces: { readonly hash: string; readonly record: SessionRecord },
+    sameProviderSession: boolean,
+  ): Promise<SessionRecord | null> {
+    if (sameProviderSession) {
+      await this.handOnProviderSession(replaces.hash, replaces.record);
     }
-    await this.store.setAdd(storeKeys.userSessions(record.iss, record.sub), sessionHash, expireAt);
-    return this.enforceCap(record, sessionHash);
+    const raw = await this.store.getAndDelete(storeKeys.session(replaces.hash));
+    const taken = raw === null ? null : parseSessionRecord(raw);
+    if (taken === null) return null;
+    // The index entry of a shared provider session stays: the successor is written over it.
+    if (!sameProviderSession) await this.unindexProviderSession(taken, replaces.hash);
+    await this.store.setRemove(storeKeys.userSessions(taken.iss, taken.sub), replaces.hash);
+    return taken;
+  }
+
+  async indexProviderSession(record: SessionRecord, sessionHash: string): Promise<void> {
+    if (record.kcSid === null) return;
+    await this.store.put(
+      storeKeys.kcSession(record.iss, record.kcSid),
+      sessionHash,
+      this.expiresAtMs(record),
+    );
+  }
+
+  /** The live sessions written to take the place of this one. */
+  async successorsOf(hash: string): Promise<{ hash: string; record: SessionRecord }[]> {
+    const found: { hash: string; record: SessionRecord }[] = [];
+    for (const successor of await this.store.setMembers(storeKeys.successors(hash))) {
+      const record = await this.find(successor);
+      if (record !== null) found.push({ hash: successor, record });
+    }
+    return found;
   }
 
   async resolve(sessionId: string): Promise<ResolvedSession> {
@@ -172,7 +226,7 @@ export class SessionService {
    * of the old session still under way must not end it.
    */
   async destroyHandingOn(hash: string, record: SessionRecord): Promise<void> {
-    await this.store.put(storeKeys.providerSessionHandedOn(hash), '1', record.absoluteExpiresAt);
+    await this.handOnProviderSession(hash, record);
     await this.destroy(hash, record);
   }
 
@@ -187,11 +241,8 @@ export class SessionService {
 
   /** Removes the record and both index entries. Safe to call twice. */
   async destroy(hash: string, record: SessionRecord): Promise<void> {
-    const keys = [storeKeys.session(hash)];
-    if (record.kcSid !== null) {
-      keys.push(storeKeys.kcSession(record.iss, record.kcSid));
-    }
-    await this.store.delete(keys);
+    await this.store.delete([storeKeys.session(hash)]);
+    await this.unindexProviderSession(record, hash);
     await this.store.setRemove(storeKeys.userSessions(record.iss, record.sub), hash);
   }
 
@@ -209,12 +260,18 @@ export class SessionService {
   async endRefused(hash: string, record: SessionRecord): Promise<void> {
     await this.store.put(storeKeys.revoked(hash), PROVIDER_REFUSED, record.absoluteExpiresAt);
     await this.destroy(hash, record);
+    for (const next of await this.successorsOf(hash)) {
+      await this.endRefused(next.hash, next.record);
+    }
   }
 
   /** `revoke` without calling the provider, for a session the provider itself has ended. */
   async endHere(hash: string, record: SessionRecord, reason: RevokeReason): Promise<void> {
     await this.destroy(hash, record);
     await this.store.put(storeKeys.revoked(hash), reason, record.absoluteExpiresAt);
+    for (const next of await this.successorsOf(hash)) {
+      await this.endHere(next.hash, next.record, reason);
+    }
   }
 
   /** The session our provider-session index names, if any. */
@@ -222,15 +279,22 @@ export class SessionService {
     return this.store.get(storeKeys.kcSession(issuer, sid));
   }
 
+  /** Whether any live session of the identity is on this provider session. */
+  async providerSessionInUse(of: {
+    readonly iss: string;
+    readonly sub: string;
+    readonly kcSid: string;
+  }): Promise<boolean> {
+    return (await this.listFor(of)).some((entry) => entry.record.kcSid === of.kcSid);
+  }
+
   /**
    * Whether another of the person's sessions lives on the same provider session. Ask after the
    * session in question is destroyed: ending the provider session would end those too.
    */
   async providerSessionStillUsed(record: SessionRecord): Promise<boolean> {
-    return (
-      record.kcSid !== null &&
-      (await this.listFor(record)).some((entry) => entry.record.kcSid === record.kcSid)
-    );
+    const { iss, sub, kcSid } = record;
+    return kcSid !== null && (await this.providerSessionInUse({ iss, sub, kcSid }));
   }
 
   /** Every live session of the record's identity, oldest first. Index entries with no record are dropped. */
@@ -280,13 +344,32 @@ export class SessionService {
     return others.length;
   }
 
-  private async enforceCap(record: SessionRecord, newHash: string): Promise<string[]> {
-    const live = await this.listFor(record);
-    const excess = live.length - this.limits.maxSessionsPerIdentity;
+  private async write(record: SessionRecord, sessionHash: string): Promise<void> {
+    const expireAt = this.expiresAtMs(record);
+    await this.store.put(storeKeys.session(sessionHash), JSON.stringify(record), expireAt);
+    await this.store.setAdd(storeKeys.userSessions(record.iss, record.sub), sessionHash, expireAt);
+  }
+
+  private async handOnProviderSession(hash: string, record: SessionRecord): Promise<void> {
+    await this.store.put(storeKeys.providerSessionHandedOn(hash), '1', record.absoluteExpiresAt);
+  }
+
+  /** Only while the entry names this session: another may be on the same provider session. */
+  private async unindexProviderSession(record: SessionRecord, hash: string): Promise<void> {
+    if (record.kcSid === null) return;
+    const key = storeKeys.kcSession(record.iss, record.kcSid);
+    if ((await this.store.get(key)) === hash) await this.store.delete([key]);
+  }
+
+  /** `kept` never counts and is never evicted. */
+  private async enforceCap(record: SessionRecord, kept: readonly string[]): Promise<string[]> {
+    const live = (await this.listFor(record)).filter((entry) => !kept.includes(entry.hash));
+    // One place is for the session just written; a session it replaces holds none.
+    const excess = live.length + 1 - this.limits.maxSessionsPerIdentity;
     if (excess <= 0) {
       return [];
     }
-    const evicted = live.filter((entry) => entry.hash !== newHash).slice(0, excess);
+    const evicted = live.slice(0, excess);
     for (const entry of evicted) {
       await this.revoke(entry.hash, entry.record, 'cap_exceeded');
     }
