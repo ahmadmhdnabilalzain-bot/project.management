@@ -91,6 +91,9 @@ intervals.
 | `timed_out` | Over its time limit and abandoned. Find what hangs: the store or the database. |
 | `skipped` | The abandoned run is still going in this process. Restart the worker if it stays. |
 
+If a worker dies during a run, the job pauses for about a minute, then the interrupted run is
+repeated on another worker.
+
 A job missing from `jobs` in the `worker started` line has a `job not scheduled` line with the reason.
 
 ### The attachment orphan sweep
