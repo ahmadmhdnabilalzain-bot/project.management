@@ -18,6 +18,9 @@ export class StorageNotConfiguredError extends DomainError {
  * not a substitute store: nothing is saved anywhere.
  */
 export class UnconfiguredObjectStorage extends ObjectStorage {
+  list(): Promise<never> {
+    return Promise.reject(new StorageNotConfiguredError());
+  }
   presignPut(): Promise<never> {
     return Promise.reject(new StorageNotConfiguredError());
   }

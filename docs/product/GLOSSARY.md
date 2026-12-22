@@ -216,9 +216,9 @@ These words are used by several specs with different meanings. Section 4 gives t
 | Insurance policy (`insurance_policy`) and claim (`insurance_claim`) | 05 §4 | A project insurance policy and a claim under it | `POL-<project>-<seq>`, `ICL-<policy>-<seq>` | `InsurancePolicy`, `InsuranceClaim` | R2 |
 | Risk (`risk`) | 05 §4 | A register risk with score, owner and contingency | `RSK-<project>-<seq>` | `Risk` | R2 |
 | Dispute matter (`dispute_matter`) | 05 §4 | A claim or dispute with forum, stage and legal hold | `DSP-<project>-<seq>` | `DisputeMatter` | R4 |
-| Sale unit (`sale_unit`) and sale agreement (`sale_agreement`) | 05 §4 | A unit for sale and its sale and purchase agreement | `SPA-<project>-<unit>` | `SaleUnit`, `SalesContract`, SPA, see C-25 | R4 |
-| Buyer instalment (`buyer_instalment`) | 05 §4 | A scheduled buyer payment tied to a date or milestone | `INS-<spa>-<nn>` | `BuyerInstalment` | R4 |
-| Buyer handover (`buyer_handover`) | 05 §4 | Handover of a unit to its buyer | `HND-<spa>` | `BuyerHandover`, see C-24 | R4 |
+| Sale unit (`sale_unit`) and sale agreement (`sale_agreement`) | 05 §4 | A unit for sale and its sale and purchase agreement | `SPA-<project>-<unit>` | `SaleUnit`, `SalesContract`, SPA, see C-25 | Out of scope (L-049) |
+| Buyer instalment (`buyer_instalment`) | 05 §4 | A scheduled buyer payment tied to a date or milestone | `INS-<spa>-<nn>` | `BuyerInstalment` | Out of scope (L-049) |
+| Buyer handover (`buyer_handover`) | 05 §4 | Handover of a unit to its buyer | `HND-<spa>` | `BuyerHandover`, see C-24 | Out of scope (L-049) |
 | JV venture (`jv_venture`) and share (`jv_share`) | 05 §4 | A joint venture and partner shares | `JV-<tenant>-<seq>` | `JvVenture`, `JvShare` | R4 |
 | Cash-flow forecast (`cashflow_forecast`) | 05 §4 | Monthly inflows and outflows by scenario and version | `CFF-<scope>-<ver>` | `CashflowForecast`, `CostForecast` is different (see C-8) | R2 |
 
