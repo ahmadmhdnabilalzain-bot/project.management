@@ -72,7 +72,7 @@ export { userInvitations } from './user-invitations.js';
 export { inboxEvent } from '../../events/inbox.schema.js';
 export { outboxEvent } from '../../events/outbox.schema.js';
 export { idempotencyKey } from '../../idempotency/idempotency-key.schema.js';
-export { personDataKey } from '../../crypto/person-data-key.schema.js';
+export { keyCanary, personDataKey } from '../../crypto/person-data-key.schema.js';
 export { signatureKey } from '../../../modules/signatures/signature-key.schema.js';
 export {
   grtSignatureChallenge,

@@ -1,4 +1,5 @@
 import { createContext, useContext, type ReactNode } from 'react';
+import type { StepUpLevel, StepUpRequests } from './step-up-requests';
 
 /** What sign-in needs from the browser. Injected so that tests never leave the page. */
 export interface AuthPlatform {
@@ -8,6 +9,8 @@ export interface AuthPlatform {
   readonly assign: (url: string) => void;
   /** Remembers that sign-in was just started (see `redirect-guard.ts`). */
   readonly storage: Storage;
+  /** Actions waiting for a fresh sign-in. */
+  readonly stepUp: StepUpRequests;
 }
 
 const AuthPlatformContext = createContext<AuthPlatform | undefined>(undefined);
@@ -31,4 +34,9 @@ export function useAuthPlatform(): AuthPlatform {
 /** Where sign-in starts. The server keeps `returnTo` and brings the browser back there. */
 export function loginUrl(apiBasePath: string, returnTo: string): string {
   return `${apiBasePath}/auth/login?return_to=${encodeURIComponent(returnTo)}`;
+}
+
+/** Where a fresh sign-in for a held-back action starts. */
+export function stepUpUrl(apiBasePath: string, level: StepUpLevel, returnTo: string): string {
+  return `${apiBasePath}/auth/step-up?acr=${level}&return_to=${encodeURIComponent(returnTo)}`;
 }

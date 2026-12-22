@@ -1,5 +1,8 @@
 import { eq, isNull, sql } from 'drizzle-orm';
-import type { AppDatabase } from '../../../platform/database/tenant-transaction.js';
+import type {
+  AppDatabase,
+  TenantTransaction,
+} from '../../../platform/database/tenant-transaction.js';
 import { sessionKey } from '../../../platform/database/schema/index.js';
 
 export interface SessionKeyRow {
@@ -14,7 +17,7 @@ export interface SessionKeyRow {
  * index, so it is safe behind a transaction pooler and when replicas race.
  */
 export class SessionKeyRepository {
-  constructor(private readonly db: AppDatabase) {}
+  constructor(private readonly db: AppDatabase | TenantTransaction) {}
 
   async findActive(): Promise<SessionKeyRow | undefined> {
     const [row] = await this.db

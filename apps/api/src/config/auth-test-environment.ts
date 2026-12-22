@@ -16,6 +16,7 @@ export const authTestEnvironment = {
   KEY_STORE_URL: 'https://key-store.example.test:8200',
   SESSION_KEY_STORE_TOKEN_FILE: '/run/secrets/session-key-token',
   CRYPTO_KEY_PROVIDER: 'transit',
+  CRYPTO_ESCROW_KEY_FILE: '/run/secrets/escrow.key',
   DATA_KEY_STORE_TOKEN_FILE: '/run/secrets/data-key-token',
   SESSION_LOCAL_KEK: randomBytes(32).toString('base64'),
   AUTH_IP_PEPPER: 'config-test-pepper-of-sixteen-chars',

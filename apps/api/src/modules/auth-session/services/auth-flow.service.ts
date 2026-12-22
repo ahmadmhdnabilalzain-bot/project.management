@@ -36,7 +36,7 @@ import { encryptRefreshToken } from './refresh-token-crypto.js';
 import { RateLimitedError } from './rate-limiter.js';
 import type { ActiveSession } from './session-access.service.js';
 import type { SessionService } from './session.service.js';
-import { raiseSession } from './session-raise.js';
+import { raiseSession, type RaiseOutcome } from './session-raise.js';
 import { keptAcrossStepUp, unmetStepUp } from './step-up-rules.js';
 
 /**
@@ -65,7 +65,13 @@ export type CallbackResult =
       readonly sessionId: string;
       readonly txCookieName: string;
     }
-  | { readonly ok: false; readonly code: LoginFailedCode; readonly txCookieName: string | null };
+  | {
+      readonly ok: false;
+      readonly code: LoginFailedCode;
+      readonly txCookieName: string | null;
+      /** Set when what failed was a step-up: the page it started from. */
+      readonly stepUpReturnTo?: string;
+    };
 
 export interface CallerContext {
   readonly ipHash: string;
@@ -239,8 +245,15 @@ export class AuthFlowService {
       if (why !== undefined) {
         this.deps.log.warn({ code, why }, 'Login callback failed');
       }
-      return { ok: false, code, txCookieName: cookieName };
+      return {
+        ok: false,
+        code,
+        txCookieName: cookieName,
+        ...(stepUpReturnTo === null ? {} : { stepUpReturnTo }),
+      };
     };
+    // Set once the transaction is known to be a step-up: its failures go back where it started.
+    let stepUpReturnTo: string | null = null;
 
     const { state, code, error } = input.query;
     if (state === undefined || state === '') {
@@ -270,6 +283,7 @@ export class AuthFlowService {
     if (!tx.success) {
       return fail('LOGIN_TRANSACTION_INVALID', cookieName);
     }
+    if (tx.data.stepUp !== undefined) stepUpReturnTo = tx.data.returnTo;
     if (!timingSafeEqualStrings(state, tx.data.state)) {
       return fail('STATE_MISMATCH', cookieName);
     }
@@ -293,7 +307,11 @@ export class AuthFlowService {
       if (issuedFor === null) return stepUp !== undefined;
       const { iss, sub, kcSid } = issuedFor;
       if (kcSid === null) return false;
-      return this.deps.sessions.providerSessionInUse({ iss, sub, kcSid }).catch(() => true);
+      // The store cannot be asked: a step-up may be on the person's own session, a sign-in is not.
+      return this.deps.sessions.providerSessionInUse({ iss, sub, kcSid }).catch((err: unknown) => {
+        this.deps.log.warn({ err }, 'Could not tell whether a provider session is in use');
+        return stepUp !== undefined;
+      });
     };
     const refuse = async (refusal: LoginFailedCode, why?: string): Promise<CallbackResult> => {
       if (
@@ -308,26 +326,30 @@ export class AuthFlowService {
       }
       return fail(refusal, cookieName, why);
     };
-    const refuseStepUp = async (
-      session: SessionRecord | null,
-      why: string,
-    ): Promise<CallbackResult> => {
-      await this.deps.audit.record({
+    let raised: SessionRecord | null = null;
+    const recordStepUpFailure = (): Promise<void> =>
+      this.deps.audit.record({
         name: 'auth.stepup.failure',
-        tenantId: session?.activeTenantId ?? null,
-        userId: session?.userId ?? null,
-        ...(session === null
+        tenantId: raised?.activeTenantId ?? null,
+        userId: raised?.userId ?? null,
+        ...(raised === null
           ? {}
-          : { iss: session.iss, sub: session.sub, identityId: session.identityId }),
+          : { iss: raised.iss, sub: raised.sub, identityId: raised.identityId }),
         ipHash: caller.ipHash,
         requestId: caller.requestId,
         detail: { code: 'STEP_UP_NOT_SATISFIED' },
       });
+    const refuseStepUp = async (why: string): Promise<CallbackResult> => {
+      await recordStepUpFailure();
       return refuse('STEP_UP_NOT_SATISFIED', why);
+    };
+    /** A step-up that threw ends in a failure entry too, whatever the reason. */
+    const broken = async (refusal: LoginFailedCode, why?: string): Promise<CallbackResult> => {
+      if (stepUp !== undefined) await recordStepUpFailure();
+      return refuse(refusal, why);
     };
 
     try {
-      let raised: SessionRecord | null = null;
       if (stepUp !== undefined && tx.data.replaces !== undefined) {
         raised = await this.deps.sessions.find(tx.data.replaces);
       }
@@ -351,7 +373,7 @@ export class AuthFlowService {
           tenants,
         );
         if (unmet !== null) {
-          return await refuseStepUp(raised, unmet);
+          return await refuseStepUp(unmet);
         }
       }
 
@@ -405,8 +427,8 @@ export class AuthFlowService {
           input.oldSessionId === undefined ? undefined : sessionHash(input.oldSessionId),
         ].filter((old) => old !== undefined),
       );
-      const success: AuthAuditEvent = {
-        name: stepUp === undefined ? 'auth.login.success' : 'auth.stepup.success',
+      const authenticated: AuthAuditEvent = {
+        name: stepUp === undefined ? 'auth.login.success' : 'auth.stepup.reauthenticated',
         sidHash: sidHashPrefix(hash),
         sessionHash: hash,
         eventId,
@@ -420,29 +442,51 @@ export class AuthFlowService {
         detail: { acr: claims.acr, eventId },
       };
 
-      let evicted: readonly string[];
       if (raised !== null && tx.data.replaces !== undefined) {
-        const outcome = await raiseSession(this.deps, {
-          replaces: { hash: tx.data.replaces, record: raised },
-          hash,
-          record,
-          success,
-        });
-        if (!outcome.ok) return await refuseStepUp(raised, outcome.why);
-        evicted = outcome.evicted;
-        replaced.delete(tx.data.replaces);
-        if (
-          raised.kcSid !== claims.sid &&
-          !(await this.deps.sessions.providerSessionStillUsed(raised))
-        ) {
-          await endProviderSession(this.deps, tx.data.replaces, raised);
+        let ended: readonly string[] = [];
+        let outcome: RaiseOutcome;
+        try {
+          outcome = await raiseSession(this.deps, {
+            replaces: { hash: tx.data.replaces, record: raised },
+            hash,
+            record,
+            reauthenticated: authenticated,
+            raised: {
+              name: 'auth.stepup.success',
+              sidHash: sidHashPrefix(hash),
+              identityId: identity,
+              tenantId: seat.activeTenantId,
+              userId: seat.userId,
+              ipHash: caller.ipHash,
+              requestId: caller.requestId,
+              detail: { acr: claims.acr, eventId },
+            },
+            onEvicted: (hashes) => {
+              ended = hashes;
+            },
+          });
+        } finally {
+          await this.auditEvictions(ended, { identity, ...seat }, caller);
         }
-        for (const oldHash of replaced) await this.replaceSession(oldHash, claims.sid);
+        if (!outcome.ok) return await refuseStepUp(outcome.why);
+        replaced.delete(tx.data.replaces);
+        const before = tx.data.replaces;
+        try {
+          if (
+            raised.kcSid !== claims.sid &&
+            !(await this.deps.sessions.providerSessionStillUsed(raised))
+          ) {
+            await endProviderSession(this.deps, before, raised);
+          }
+          for (const oldHash of replaced) await this.replaceSession(oldHash, claims.sid);
+        } catch (failure) {
+          this.deps.log.error({ err: failure }, 'Clean-up after a step-up failed');
+        }
       } else {
         // Replace first: the browser's old session goes before the new one is written (D1 step 7).
         for (const oldHash of replaced) await this.replaceSession(oldHash, claims.sid);
-        evicted = await this.deps.sessions.create(record, hash);
-        const chained = await this.deps.audit.recordEvidence(success);
+        const evicted = await this.deps.sessions.create(record, hash);
+        const chained = await this.deps.audit.recordEvidence(authenticated);
         const tenantId = seat.activeTenantId;
         if (chained && tenantId !== null) {
           await this.deps.sessions.amend(hash, (current) => ({
@@ -450,26 +494,15 @@ export class AuthFlowService {
             authEventTenantId: tenantId,
           }));
         }
-      }
-      for (const evictedHash of evicted) {
-        await this.deps.audit.record({
-          name: 'auth.session.revoked',
-          sidHash: sidHashPrefix(evictedHash),
-          identityId: identity,
-          tenantId: seat.activeTenantId,
-          userId: seat.userId,
-          ipHash: caller.ipHash,
-          requestId: caller.requestId,
-          detail: { reason: 'cap_exceeded' },
-        });
+        await this.auditEvictions(evicted, { identity, ...seat }, caller);
       }
       return { ok: true, redirectTo: tx.data.returnTo, sessionId, txCookieName: cookieName };
     } catch (failure) {
       if (failure instanceof TokenExchangeError) {
-        return refuse('TOKEN_EXCHANGE_FAILED', failure.message);
+        return broken('TOKEN_EXCHANGE_FAILED', failure.message);
       }
       if (failure instanceof IdTokenInvalidError) {
-        return refuse('ID_TOKEN_INVALID', failure.reason);
+        return broken('ID_TOKEN_INVALID', failure.reason);
       }
       if (
         failure instanceof SessionStoreUnavailableError ||
@@ -479,10 +512,29 @@ export class AuthFlowService {
           { err: failure },
           'Session store or key provider unavailable during login',
         );
-        return refuse('SESSION_STORE_UNAVAILABLE');
+        return broken('SESSION_STORE_UNAVAILABLE');
       }
       this.deps.log.error({ err: failure }, 'Unexpected error during login callback');
-      return refuse('LOGIN_FAILED');
+      return broken('LOGIN_FAILED');
+    }
+  }
+
+  private async auditEvictions(
+    evicted: readonly string[],
+    who: { identity: string; activeTenantId: string | null; userId: string | null },
+    caller: CallerContext,
+  ): Promise<void> {
+    for (const hash of evicted) {
+      await this.deps.audit.record({
+        name: 'auth.session.revoked',
+        sidHash: sidHashPrefix(hash),
+        identityId: who.identity,
+        tenantId: who.activeTenantId,
+        userId: who.userId,
+        ipHash: caller.ipHash,
+        requestId: caller.requestId,
+        detail: { reason: 'cap_exceeded' },
+      });
     }
   }
 

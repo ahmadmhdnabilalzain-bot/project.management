@@ -362,6 +362,10 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      # The overlay tests run the same programs as the API image (qpdf) and compare what a second
+      # renderer paints (Poppler).
+      - name: Install PDF tools
+        run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends qpdf poppler-utils
       # Unit tests plus the Testcontainers integration test. GitHub-hosted
       # runners ship Docker, which Testcontainers uses for a real Postgres.
       - name: Unit and integration tests
