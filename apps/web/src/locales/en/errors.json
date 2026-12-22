@@ -80,6 +80,8 @@
     "PROGRESS_CLAIM_BELOW_CERTIFIED": "This is less than what was last certified. Give the reason for the correction.",
     "PROGRESS_CLAIM_SUPERSEDED": "A later correction replaced this claim, so it can only be rejected.",
     "PROGRESS_VERIFICATION_COMMENT_REQUIRED": "Add a comment to explain why the claim is adjusted or rejected.",
-    "PROGRESS_HOLD_POINT_BLOCKED": "A hold point has not been released yet."
+    "PROGRESS_HOLD_POINT_BLOCKED": "A hold point has not been released yet.",
+    "STAGE_GATE_CLOSED": "This cannot be done at the stage the project is at now.",
+    "STAGE_TRANSITION_BLOCKED": "The project cannot move to that stage from where it is now."
   }
 }
