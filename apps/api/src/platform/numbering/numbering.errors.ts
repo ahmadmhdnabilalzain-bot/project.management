@@ -11,12 +11,23 @@ export const NUMBERING_ERROR_REASONS = {
   projectCodeMissing: 'PROJECT_CODE_MISSING',
   storageInvariant: 'STORAGE_INVARIANT',
   scopeMismatch: 'SCOPE_MISMATCH',
+  valueMissing: 'VALUE_MISSING',
+  patternInvalid: 'PATTERN_INVALID',
+  schemeFrozen: 'SCHEME_FROZEN',
+  numberTaken: 'NUMBER_TAKEN',
+  staleVersion: 'STALE_VERSION',
+  preconditionRequired: 'PRECONDITION_REQUIRED',
+  ifMatchInvalid: 'IF_MATCH_INVALID',
+  notMainContractor: 'NOT_MAIN_CONTRACTOR',
 } as const;
 
 export type NumberingErrorReason =
   (typeof NUMBERING_ERROR_REASONS)[keyof typeof NUMBERING_ERROR_REASONS];
 
 const HTTP_BAD_REQUEST = 400;
+const HTTP_FORBIDDEN = 403;
+const HTTP_CONFLICT = 409;
+const HTTP_PRECONDITION_REQUIRED = 428;
 const HTTP_NOT_FOUND = 404;
 const HTTP_UNPROCESSABLE = 422;
 const HTTP_INTERNAL = 500;
@@ -50,6 +61,38 @@ export const NUMBERING_REASON_PROBLEMS: Readonly<
     code: PROBLEM_CODES.internalError,
     status: HTTP_INTERNAL,
   },
+  [NUMBERING_ERROR_REASONS.valueMissing]: {
+    code: PROBLEM_CODES.numberingValueMissing,
+    status: HTTP_UNPROCESSABLE,
+  },
+  [NUMBERING_ERROR_REASONS.patternInvalid]: {
+    code: PROBLEM_CODES.numberingPatternInvalid,
+    status: HTTP_UNPROCESSABLE,
+  },
+  [NUMBERING_ERROR_REASONS.schemeFrozen]: {
+    code: PROBLEM_CODES.numberingSchemeFrozen,
+    status: HTTP_UNPROCESSABLE,
+  },
+  [NUMBERING_ERROR_REASONS.numberTaken]: {
+    code: PROBLEM_CODES.numberingNumberTaken,
+    status: HTTP_UNPROCESSABLE,
+  },
+  [NUMBERING_ERROR_REASONS.staleVersion]: {
+    code: PROBLEM_CODES.staleVersion,
+    status: HTTP_CONFLICT,
+  },
+  [NUMBERING_ERROR_REASONS.preconditionRequired]: {
+    code: PROBLEM_CODES.preconditionRequired,
+    status: HTTP_PRECONDITION_REQUIRED,
+  },
+  [NUMBERING_ERROR_REASONS.ifMatchInvalid]: {
+    code: PROBLEM_CODES.validationFailed,
+    status: HTTP_BAD_REQUEST,
+  },
+  [NUMBERING_ERROR_REASONS.notMainContractor]: {
+    code: PROBLEM_CODES.forbidden,
+    status: HTTP_FORBIDDEN,
+  },
 };
 
 export class NumberingError extends DomainError {
@@ -62,3 +105,10 @@ export class NumberingError extends DomainError {
     super(code, status, message, options);
   }
 }
+
+export const numberTaken = (number: string, cause?: unknown): NumberingError =>
+  new NumberingError(
+    NUMBERING_ERROR_REASONS.numberTaken,
+    `The number ${number} already exists in this project. Change the number pattern.`,
+    { cause },
+  );
