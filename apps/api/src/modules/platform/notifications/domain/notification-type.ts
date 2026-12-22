@@ -1,4 +1,4 @@
-import { EVENT_CONTRACTS, findContractViolations } from '@pm/contracts';
+import { EVENT_CONTRACTS } from '@pm/contracts';
 import { z } from 'zod';
 import type { DescribeRecords, RecipientResolver } from '../ports.js';
 import {
@@ -9,6 +9,7 @@ import {
   type NotificationLocale,
   type NotificationUrgency,
 } from './notification-class.js';
+import { NOTIFICATION_PARAM_KINDS, type NotificationParams } from './notification-params.js';
 
 /** `<spec>.<event>`, lower snake case. It is stored on every row, so it never changes. */
 export const NOTIFICATION_TYPE_KEY_PATTERN = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/;
@@ -22,8 +23,8 @@ export interface NotificationTypeSpec {
   readonly urgency: NotificationUrgency;
   /** The versioned event type the planner reacts to. */
   readonly eventName: string;
-  /** A flat `z.strictObject` of S0 values. */
-  readonly paramsSchema: z.ZodObject;
+  /** What a row stores beside the record reference. */
+  readonly params: NotificationParams;
   /** The title in every language, with `{param}` placeholders only. */
   readonly messages: Readonly<Record<NotificationLocale, { readonly title: string }>>;
   readonly recipients: RecipientResolver;
@@ -32,26 +33,26 @@ export interface NotificationTypeSpec {
   readonly commercial?: boolean;
 }
 
-export type NotificationType = Readonly<Omit<NotificationTypeSpec, 'commercial'>>;
+export type NotificationType = Readonly<Omit<NotificationTypeSpec, 'commercial'>> & {
+  /** Built from `params`. */
+  readonly paramsSchema: z.ZodObject;
+};
 
 function paramsProblems(spec: NotificationTypeSpec): string[] {
-  const violations = findContractViolations({
-    type: spec.eventName,
-    aggregateType: 'notification',
-    payload: spec.paramsSchema,
-  }).map((violation) => `${violation.path || 'params'}: ${violation.rule}`);
-  const fields = Object.entries<z.ZodType>(spec.paramsSchema.shape);
-  const beyondS0 = fields
-    .filter(([, field]) => field.meta()?.['sensitivity'] !== 'S0')
-    .map(([name]) => `${name}: only S0 may be stored`);
-  const nested = fields
-    .filter(([, field]) => JSON.stringify(z.toJSONSchema(field)).includes('"type":"object"'))
-    .map(([name]) => `${name}: nested objects are not allowed`);
-  return [...violations, ...beyondS0, ...nested];
+  return Object.entries(spec.params)
+    .filter(([, kind]) => !Object.hasOwn(NOTIFICATION_PARAM_KINDS, kind))
+    .map(([name, kind]) => `${name}: unknown kind "${kind}"`);
+}
+
+function paramsSchemaOf(params: NotificationParams): z.ZodObject {
+  const fields = Object.entries(params).map(
+    ([name, kind]) => [name, NOTIFICATION_PARAM_KINDS[kind]] as const,
+  );
+  return z.strictObject(Object.fromEntries(fields));
 }
 
 function messageProblems(spec: NotificationTypeSpec): string[] {
-  const declared = new Set(Object.keys(spec.paramsSchema.shape));
+  const declared = new Set(Object.keys(spec.params));
   return NOTIFICATION_LOCALES.flatMap((locale) => {
     const title = spec.messages[locale].title.trim();
     if (title === '') {
@@ -66,8 +67,8 @@ function messageProblems(spec: NotificationTypeSpec): string[] {
 
 /**
  * Declares a notification type (ADR-0015 D1). A bad declaration is a programming error, so it
- * throws at start-up: a bad key, an unknown class, event or urgency, a commercial type, params
- * that could store more than S0, or a missing or unfillable title.
+ * throws at start-up: a bad key, an unknown class, event or urgency, a commercial type, a param
+ * of an unknown kind, or a missing or unfillable title.
  */
 export function defineNotificationType(spec: NotificationTypeSpec): NotificationType {
   const refuse = (reason: string): never => {
@@ -97,7 +98,7 @@ export function defineNotificationType(spec: NotificationTypeSpec): Notification
     refuse(messages.join('; '));
   }
   const { commercial: _commercial, ...type } = spec;
-  return Object.freeze(type);
+  return Object.freeze({ ...type, paramsSchema: paramsSchemaOf(spec.params) });
 }
 
 /** The params of one notification, validated at plan time before they are stored. */

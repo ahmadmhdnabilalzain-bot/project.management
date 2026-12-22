@@ -251,6 +251,8 @@ The numbers are planning defaults to be tuned in the slice 12 load test, not leg
 - `record_type` and `record_id` are required. A row with no record could not be authorised at read time.
 - Commercial types are refused at registration until `notification_con` and the contract-party tables exist. A status notice that carries no amount is not commercial.
 - `notification_inbox` arrives with `notification_con`; until then the feed reads `notification`.
+- Change to D1: there is no free `paramsSchema`. A type declares each param with a kind from a closed list (`record_ref`, `catalogue_key`, `date`, `small_count`), so free text, names and amounts cannot be declared.
+- `notification_preference` and `notification_user_settings` are written only by their own person (restrictive INSERT and UPDATE policies, and UPDATE on the choice columns only). Reading them stays tenant-wide, because the planner and the dispatcher bind no user.
 
 **Permissions** (spec 01 §3.3 catalogue changes in Required changes): the existing `my_work:read`, `notification_pref:view` and `notification_pref:edit`; new `notification:view` (own feed, in the baseline set every member holds) and `notification_admin:view` and `notification_admin:manage` (delivery failures, suppressions, rebuild, tenant policy). Every route declares its policy; a test fails the build otherwise (ADR-0005).
 

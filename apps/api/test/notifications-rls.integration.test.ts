@@ -2,8 +2,13 @@ import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { notifications } from '../src/modules/platform/notifications/persistence/notification.schema.js';
+import {
+  notificationPreferences,
+  notifications,
+  notificationUserSettings,
+} from '../src/modules/platform/notifications/persistence/notification.schema.js';
 import type { RequestScope } from '../src/platform/database/scope-transaction.js';
+import type { TenantTransaction } from '../src/platform/database/tenant-transaction.js';
 import { type MigratedPostgres, startMigratedPostgres } from './support/migrated-postgres.js';
 
 /**
@@ -129,12 +134,18 @@ describe('notification row security', () => {
     expect(await markReadAs(owner)).toBe(1);
   });
 
-  it('lets the application change nothing but read_at', async () => {
+  it.each([
+    ['the recipient', { recipientUserId: IDS.colleague }],
+    ['the record id', { recordId: IDS.colleague }],
+    ['the record type', { recordType: 'rfi' }],
+    ['the params', { params: { note: 'free text' } }],
+  ])('does not let the application change %s', async (_column, change) => {
     await expect(
-      database.withScope(owner, (tx) =>
-        tx.update(notifications).set({ recipientUserId: IDS.colleague }),
-      ),
+      database.withScope(owner, (tx) => tx.update(notifications).set(change)),
     ).rejects.toMatchObject({ cause: { code: '42501' } });
+  });
+
+  it('does not let the application delete a notification', async () => {
     await expect(database.withScope(owner, (tx) => tx.delete(notifications))).rejects.toMatchObject(
       { cause: { code: '42501' } },
     );
@@ -158,5 +169,121 @@ describe('notification row security', () => {
     expect(
       await countWithout(`drop policy ${policy} on notification`, scope ?? owner, markAll),
     ).toBe(1);
+  });
+});
+
+describe('notification preferences and settings', () => {
+  const colleague: RequestScope = { ...owner, principalKeys: [`user:${IDS.colleague}`] };
+  const mute = { tenantId: IDS.tenant, userId: IDS.owner, class: 'activity', channel: 'in_app' };
+
+  beforeAll(async () => {
+    await database.withScope(owner, async (tx) => {
+      await tx.insert(notificationPreferences).values({ ...mute, enabled: false });
+      await tx.insert(notificationUserSettings).values({ tenantId: IDS.tenant, userId: IDS.owner });
+    });
+  });
+
+  it('lets the planner, with only the tenant bound, read a mute', async () => {
+    const found = await database.withScope({ tenantId: IDS.tenant }, (tx) =>
+      tx.select().from(notificationPreferences),
+    );
+    expect(found).toHaveLength(1);
+  });
+
+  it('does not let a colleague change them', async () => {
+    const changed = await database.withScope(colleague, async (tx) => [
+      (await tx.update(notificationPreferences).set({ enabled: true })).rowCount,
+      (await tx.update(notificationUserSettings).set({ digits: 'arab' })).rowCount,
+    ]);
+    expect(changed).toEqual([0, 0]);
+  });
+
+  it('does not let a colleague create them in another name', async () => {
+    await expect(
+      database.withScope(colleague, (tx) =>
+        tx.insert(notificationPreferences).values({ ...mute, channel: 'email', enabled: false }),
+      ),
+    ).rejects.toMatchObject({ cause: { code: '42501' } });
+  });
+
+  it('lets the owner change them, but never whose they are', async () => {
+    const changed = await database.withScope(owner, async (tx) => [
+      (await tx.update(notificationPreferences).set({ enabled: true })).rowCount,
+      (await tx.update(notificationUserSettings).set({ digits: 'arab' })).rowCount,
+    ]);
+    expect(changed).toEqual([1, 1]);
+    for (const change of [
+      (tx: TenantTransaction) => tx.update(notificationPreferences).set({ userId: IDS.colleague }),
+      (tx: TenantTransaction) => tx.update(notificationUserSettings).set({ userId: IDS.colleague }),
+    ]) {
+      await expect(database.withScope(owner, change)).rejects.toMatchObject({
+        cause: { code: '42501' },
+      });
+    }
+  });
+
+  it.each(['notification_preference', 'notification_user_settings'])(
+    'would let a colleague change %s without its update policy',
+    async (table) => {
+      const column = table === 'notification_preference' ? 'enabled = true' : "digits = 'latn'";
+      const change = `update ${table} set ${column}`;
+      expect(await countWithout('select 1', colleague, change)).toBe(0);
+      expect(
+        await countWithout(`drop policy recipient_only_update on ${table}`, colleague, change),
+      ).toBe(1);
+    },
+  );
+
+  it.each([
+    [
+      'notification_preference',
+      `insert into notification_preference (tenant_id, user_id, class, channel, enabled)
+       values ('${IDS.tenant}', '${IDS.owner}', 'outcome', 'email', false)`,
+    ],
+    [
+      'notification_user_settings',
+      `insert into notification_user_settings (tenant_id, user_id)
+       values ('${IDS.tenant}', '${IDS.owner}') on conflict do nothing`,
+    ],
+  ])('holds inserts into %s to the person with a policy', async (table, statement) => {
+    await expect(countWithout('select 1', colleague, statement)).rejects.toMatchObject({
+      code: '42501',
+    });
+    await expect(
+      countWithout(`drop policy recipient_only_insert on ${table}`, colleague, statement),
+    ).resolves.toBeGreaterThanOrEqual(0);
+  });
+
+  it.each(['Mars/Base', '', 'Dubai', '+04:00'])('refuses the time zone "%s"', async (timezone) => {
+    await expect(
+      database.withScope(owner, (tx) => tx.update(notificationUserSettings).set({ timezone })),
+    ).rejects.toMatchObject({ cause: { code: '23514' } });
+  });
+
+  it('accepts a real time zone', async () => {
+    const result = await database.withScope(owner, (tx) =>
+      tx.update(notificationUserSettings).set({ timezone: 'Europe/London' }),
+    );
+    expect(result.rowCount).toBe(1);
+  });
+});
+
+describe('the unread index', () => {
+  it('serves the unread feed of one person', async () => {
+    const client = await postgres.adminPool.connect();
+    try {
+      await client.query('begin');
+      await client.query('set local enable_seqscan = off');
+      const { rows } = await client.query<{ 'QUERY PLAN': string }>(
+        `explain select id from notification
+          where tenant_id = $1 and recipient_user_id = $2 and read_at is null
+          order by seq desc limit 100`,
+        [IDS.tenant, IDS.owner],
+      );
+      expect(rows.map((row) => row['QUERY PLAN']).join()).toContain('notification_unread_idx');
+    } finally {
+      await client.query('rollback');
+      client.release();
+    }
   });
 });
