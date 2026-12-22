@@ -1,0 +1,119 @@
+import { stdSerializers } from 'pino';
+import { describe, expect, it } from 'vitest';
+import { createCapturingLogger } from '../../../test/support/capturing-logger.js';
+import { sanitizeSerializedError, scrubString } from './sensitive-data.js';
+import { scrubAttributes } from './telemetry-attributes.js';
+
+const SECRET = 'S3cr3t-value';
+
+describe('credentials inside a URL', () => {
+  it.each([
+    [
+      `postgres://pm_app:${SECRET}@db.internal:5432/pm`,
+      'postgres://[redacted]@db.internal:5432/pm',
+    ],
+    [
+      `postgresql://pm_app:${SECRET}@db/pm?sslmode=require`,
+      'postgresql://[redacted]@db/pm?sslmode=require',
+    ],
+    [`redis://:${SECRET}@valkey:6379/0`, 'redis://[redacted]@valkey:6379/0'],
+    [`rediss://default:${SECRET}@valkey:6380`, 'rediss://[redacted]@valkey:6380'],
+    [`amqp://guest:${SECRET}@mq:5672/%2f`, 'amqp://[redacted]@mq:5672/%2f'],
+    [`http://admin:${SECRET}@gotenberg:3000/health`, 'http://[redacted]@gotenberg:3000/health'],
+    [`https://${SECRET}@api.example.test/v1`, 'https://[redacted]@api.example.test/v1'],
+    [`s3://AKIAEXAMPLE:${SECRET}@bucket/key`, 's3://[redacted]@bucket/key'],
+    // A user without a password, an encoded password, and a raw `@` inside one.
+    ['redis://default@valkey:6379', 'redis://[redacted]@valkey:6379'],
+    [`redis://u:p%40ss%3A${SECRET}@valkey`, 'redis://[redacted]@valkey'],
+    [`redis://u:p@${SECRET}@valkey`, 'redis://[redacted]@valkey'],
+  ])('are removed from %s', (text, expected) => {
+    expect(scrubString(`connect ${text} failed`)).toBe(`connect ${expected} failed`);
+  });
+
+  it('are removed from every URL in one string', () => {
+    const scrubbed = scrubString(
+      `primary=redis://:${SECRET}@a:6379,replica=redis://:${SECRET}@b:6379 "postgres://u:${SECRET}@c/d"`,
+    );
+
+    expect(scrubbed).not.toContain(SECRET);
+    expect(scrubbed.match(/\[redacted\]@/g)).toHaveLength(3);
+  });
+
+  it.each([
+    'https://api.example.test/v1/users/a@b',
+    'https://api.example.test?to=someone@example.test',
+    'https://api.example.test#@anchor',
+    'mail someone@example.test about redis://valkey:6379',
+  ])('leaves %s alone', (text) => {
+    expect(scrubString(text)).toBe(text);
+  });
+
+  it('are removed from an error, its stack, its causes and its aggregated errors', () => {
+    const url = `redis://:${SECRET}@valkey:6379`;
+    const error = new Error(`outer ${url}`, {
+      cause: new AggregateError([new Error(`each ${url}`)], `inner ${url}`),
+    });
+
+    const serialized = JSON.stringify(sanitizeSerializedError(stdSerializers.errWithCause(error)));
+
+    expect(serialized).toContain('each redis://[redacted]@valkey:6379');
+    expect(serialized).not.toContain(SECRET);
+  });
+
+  it('are removed from the API logger: message, field and error', () => {
+    const { logger, lastLine } = createCapturingLogger();
+    const url = `postgres://pm_app:${SECRET}@db/pm`;
+
+    logger.warn({ target: url, err: new Error(url) }, `could not reach ${url}`);
+
+    const line = JSON.stringify(lastLine());
+    expect(line).toContain('postgres://[redacted]@db/pm');
+    expect(line).not.toContain(SECRET);
+  });
+
+  it.each([
+    ['the error alone', (error: Error) => [error]],
+    ['the error under err', (error: Error) => [{ err: error }]],
+  ])('are removed when pino takes the message from %s', (_name, args) => {
+    const { logger, lastLine } = createCapturingLogger();
+    const [first] = args(new Error(`refused redis://:${SECRET}@valkey`));
+
+    logger.error(first);
+
+    expect(JSON.stringify(lastLine())).not.toContain(SECRET);
+  });
+
+  it('a database value copied into the message is removed with it', () => {
+    const { logger, lastLine } = createCapturingLogger();
+
+    logger.error(Object.assign(new Error(`invalid input syntax: "${SECRET}"`), { code: '22P02' }));
+
+    expect(lastLine()['message']).toBe('Database error 22P02');
+    expect(JSON.stringify(lastLine())).not.toContain(SECRET);
+  });
+
+  it('are removed from span attributes', () => {
+    const attributes = scrubAttributes({ 'error.type': `redis://:${SECRET}@valkey/0` });
+    expect(attributes).toEqual({ 'error.type': 'redis://[redacted]@valkey/0' });
+
+    expect(JSON.stringify(attributes)).not.toContain(SECRET);
+  });
+
+  it('stays linear on hostile long input', () => {
+    const hostile = [
+      'a'.repeat(200_000),
+      `redis://${'a'.repeat(200_000)}`,
+      `redis://${'@'.repeat(200_000)} x`,
+      '://'.repeat(70_000),
+      '://a'.repeat(50_000),
+      `${'a.'.repeat(100_000)}://`,
+    ];
+    const started = performance.now();
+
+    for (const text of hostile) {
+      scrubString(text);
+    }
+
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+});

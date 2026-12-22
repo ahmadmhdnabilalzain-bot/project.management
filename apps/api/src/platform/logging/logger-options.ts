@@ -7,9 +7,8 @@ import { resolveRequestId } from '../http/request-id.js';
 import {
   SENSITIVE_FIELD_SERIALIZERS,
   sanitizeSerializedError,
+  scrubLogArguments,
   scrubLogObject,
-  scrubString,
-  scrubValue,
 } from './sensitive-data.js';
 
 /** Paths never written to logs, whatever a caller passes (Standards §5: redact at the logger). */
@@ -54,15 +53,7 @@ export function createLoggerOptions(config: AppConfig): Options {
       // argument stays as is when it is an object (the merging object, scrubbed by `formatters.log`)
       // or an Error (pino serializes it with the `err` serializer).
       logMethod(args, method) {
-        method.apply(
-          this,
-          args.map((arg, index) => {
-            if (typeof arg === 'string') {
-              return scrubString(arg);
-            }
-            return index > 0 && typeof arg === 'object' && arg !== null ? scrubValue(arg) : arg;
-          }) as Parameters<typeof method>,
-        );
+        method.apply(this, scrubLogArguments(args) as Parameters<typeof method>);
       },
     },
     redact: { paths: [...LOG_REDACTED_PATHS], censor: '[redacted]' },

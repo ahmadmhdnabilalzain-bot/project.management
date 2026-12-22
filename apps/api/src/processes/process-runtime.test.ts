@@ -44,6 +44,23 @@ describe('stopping on a signal', () => {
   });
 });
 
+describe('the process logger', () => {
+  it('scrubs a message string and a message taken from an error', () => {
+    const lines: string[] = [];
+    const logger = createProcessLogger({ logLevel: 'info', version: 'test' }, 'worker', {
+      write: (line: string) => {
+        lines.push(line);
+      },
+    });
+
+    logger.warn('lost redis://:hunter2@valkey');
+    logger.error({ err: new Error('refused redis://:hunter2@valkey') });
+
+    expect(lines).toHaveLength(2);
+    expect(lines.join('')).not.toContain('hunter2');
+  });
+});
+
 describe('an unhandled rejection', () => {
   it('is logged as one redacted JSON line and ends the process with 1', () => {
     const lines: string[] = [];

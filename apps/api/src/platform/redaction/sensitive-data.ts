@@ -156,8 +156,18 @@ const PRESIGNED_PARAMETER = new RegExp(
   'gim',
 );
 
+/**
+ * The user and password of `scheme://user:password@host`: connection URLs (PostgreSQL, Valkey,
+ * AMQP, S3, HTTP) reach logs through client libraries' error messages. The lookbehind starts a
+ * match only after `://`, and the userinfo cannot pass a `/`, so matching stays linear on long
+ * input. A password holding a raw `/`, `?` or `#` makes the URL invalid and is not recognised.
+ */
+const URL_USERINFO = /(?<=:\/\/)[^\s/?#"'<>`\\]*@/g;
+
 export function scrubString(value: string): string {
-  return value.replaceAll(PRESIGNED_PARAMETER, `$1${REDACTED}`);
+  return value
+    .replaceAll(PRESIGNED_PARAMETER, `$1${REDACTED}`)
+    .replaceAll(URL_USERINFO, `${REDACTED}@`);
 }
 
 const MAX_DEPTH = 8;
@@ -224,6 +234,39 @@ export function scrubValue(value: unknown): unknown {
 /** Deep-copies a log object with S3/S4 fields blanked and presigned-URL parameters stripped. */
 export function scrubLogObject(object: Record<string, unknown>): Record<string, unknown> {
   return scrubRecord(object, 0, new WeakSet<object>([object]));
+}
+
+/** The error pino would take the message from, when the caller passed no message of their own. */
+function errorWithoutMessage(args: readonly unknown[]): Error | undefined {
+  const [first] = args;
+  if (args.length !== 1 || typeof first !== 'object' || first === null) {
+    return undefined;
+  }
+  if (first instanceof Error) {
+    return first;
+  }
+  const { err, msg } = first as { readonly err?: unknown; readonly msg?: unknown };
+  return msg === undefined && err instanceof Error ? err : undefined;
+}
+
+/**
+ * The arguments of one log call, scrubbed. For pino's `logMethod` hook: message and
+ * interpolation strings, objects after the first (the first goes through `formatters.log`), and
+ * the message pino would otherwise copy raw from an error.
+ */
+export function scrubLogArguments(args: readonly unknown[]): unknown[] {
+  const scrubbed = args.map((arg, index) => {
+    if (typeof arg === 'string') {
+      return scrubString(arg);
+    }
+    return index > 0 && typeof arg === 'object' && arg !== null ? scrubValue(arg) : arg;
+  });
+  const error = errorWithoutMessage(args);
+  if (error !== undefined) {
+    const serialized = sanitizeSerializedError(stdSerializers.errWithCause(error));
+    scrubbed.push((serialized as { readonly message?: string }).message ?? '');
+  }
+  return scrubbed;
 }
 
 /**

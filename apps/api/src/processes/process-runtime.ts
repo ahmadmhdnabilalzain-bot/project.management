@@ -5,25 +5,11 @@
 import { Redis } from 'ioredis';
 import { type DestinationStream, type Logger, type LoggerOptions, pino } from 'pino';
 import type { ProcessConfig } from '../config/process-config.js';
-import { sanitizeSerializedError, scrubLogObject } from '../platform/logging/sensitive-data.js';
-
-/** `scheme://user:password@host`: the shared redactor does not cover credentials inside a URL. */
-const URL_CREDENTIALS = /([a-z][a-z0-9+.-]*:\/\/)[^\s/@"']*@/gi;
-
-function withoutUrlCredentials(value: unknown): unknown {
-  if (typeof value === 'string') {
-    return value.replace(URL_CREDENTIALS, '$1[redacted]@');
-  }
-  if (Array.isArray(value)) {
-    return value.map(withoutUrlCredentials);
-  }
-  if (typeof value === 'object' && value !== null) {
-    return Object.fromEntries(
-      Object.entries(value).map(([key, entry]) => [key, withoutUrlCredentials(entry)]),
-    );
-  }
-  return value;
-}
+import {
+  sanitizeSerializedError,
+  scrubLogArguments,
+  scrubLogObject,
+} from '../platform/logging/sensitive-data.js';
 
 export function createProcessLogger(
   config: Pick<ProcessConfig, 'logLevel' | 'version'>,
@@ -33,6 +19,11 @@ export function createProcessLogger(
   const options: LoggerOptions = {
     level: config.logLevel,
     messageKey: 'message',
+    hooks: {
+      logMethod(args, method) {
+        method.apply(this, scrubLogArguments(args) as Parameters<typeof method>);
+      },
+    },
     base: { service, version: config.version },
     timestamp: () => `,"timestamp":"${new Date().toISOString()}"`,
     formatters: {
@@ -40,8 +31,7 @@ export function createProcessLogger(
       log: scrubLogObject,
     },
     serializers: {
-      err: (error: Error) =>
-        withoutUrlCredentials(sanitizeSerializedError(pino.stdSerializers.errWithCause(error))),
+      err: (error: Error) => sanitizeSerializedError(pino.stdSerializers.errWithCause(error)),
     },
   };
   return destination === undefined ? pino(options) : pino(options, destination);
