@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { DEFAULT_SUBMITTAL_CHAIN } from '../../src/modules/document-control/submittals/domain/review-chain.js';
+import { SubmittalReviewRepository } from '../../src/modules/document-control/submittals/submittal-review.repository.js';
 import { SubmittalReviewersRepository } from '../../src/modules/document-control/submittals/submittal-reviewers.repository.js';
 import { SubmittalSubmitService } from '../../src/modules/document-control/submittals/submittal-submit.service.js';
 import type {
@@ -19,6 +20,7 @@ import {
 } from '../../src/modules/platform/workflow/index.js';
 import { everyDayCalendar } from '../../src/modules/platform/workflow/domain/testing.js';
 import { AuditWriter } from '../../src/platform/audit/audit-writer.js';
+import { MoneyGuard } from '../../src/platform/money-guard/index.js';
 import { Outbox } from '../../src/platform/events/outbox.js';
 import { NumberingService } from '../../src/platform/numbering/numbering.service.js';
 import { type GrantsFixture, IDS, startGrantsFixture } from '../grants/grants-fixture.js';
@@ -53,6 +55,7 @@ export const everything: SubmittalAccess = {
   mayCreate: () => true,
   mayEdit: () => true,
   maySubmit: () => true,
+  mayDecide: () => true,
 };
 
 export let fixture: GrantsFixture;
@@ -126,7 +129,11 @@ export async function startSubmitFixture(): Promise<void> {
     }),
   );
   const reviewers = new SubmittalReviewersRepository();
-  const workflow = new SubmittalWorkflow(fixture.grants, reviewers);
+  const workflow = new SubmittalWorkflow(
+    fixture.grants,
+    reviewers,
+    new SubmittalReviewRepository(),
+  );
   const registry = new WorkflowRegistry(['submittal'], () => true);
   registry.register({ recordType: 'submittal', module: workflow, resolver: workflow });
   engine = new WorkflowEngineService({
@@ -141,6 +148,7 @@ export async function startSubmitFixture(): Promise<void> {
     logger: silent,
     clock: { now: () => new Date() },
     newId: randomUUID,
+    moneyGuard: new MoneyGuard({ warn: () => undefined }),
   });
   service = new SubmittalSubmitService({
     repository: new SubmittalRepository(),

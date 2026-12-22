@@ -6,13 +6,22 @@ import {
   type SubmittalResponse,
   type SubmittalState,
 } from '@pm/contracts';
+import { reviewStepsFor } from './domain/review-view.js';
 import { workMayProceed } from './domain/submittal-state.js';
 import type { Submittal, SubmittalAccess, SubmittalCaller } from './submittal.model.js';
 
 /** Who the response is for: some fields and every action depend on it. */
 export interface SubmittalViewer {
-  readonly caller: Pick<SubmittalCaller, 'orgId'>;
-  readonly access: Pick<SubmittalAccess, 'mayEdit' | 'maySubmit'>;
+  readonly caller: Pick<SubmittalCaller, 'orgId' | 'userId'>;
+  readonly access: Pick<SubmittalAccess, 'mayEdit' | 'maySubmit' | 'mayDecide'>;
+}
+
+function reviewOf(submittal: Submittal, { caller, access }: SubmittalViewer) {
+  return reviewStepsFor(
+    submittal.reviewSteps,
+    { ...caller, may: (permission) => access.mayDecide(submittal, permission) },
+    submittal,
+  );
 }
 
 const OUTCOME_OF_STATE: Readonly<Partial<Record<SubmittalState, SubmittalOutcome>>> = {
@@ -65,8 +74,7 @@ export function toSubmittalResponse(
     ownerOrganisationId: submittal.ownerOrgId,
     ownerOrganisationName: submittal.ownerOrgName,
     handlerUserId: submittal.ownerOrgId === viewer.caller.orgId ? submittal.handlerUserId : null,
-    // No chain can be started yet, so no submittal has a review step.
-    reviewSteps: [],
+    reviewSteps: reviewOf(submittal, viewer).map(({ comment: _detailOnly, ...step }) => step),
     actions: actionsOf(submittal, viewer),
     rowVersion: submittal.rowVersion,
     createdAt: submittal.createdAt.toISOString(),
@@ -77,6 +85,7 @@ export function toSubmittalResponse(
 export function toSubmittalDetail(submittal: Submittal, viewer: SubmittalViewer): SubmittalDetail {
   return {
     ...toSubmittalResponse(submittal, viewer),
+    reviewSteps: reviewOf(submittal, viewer),
     files: [...submittal.files],
     revisions: submittal.revisions.map((revision) => ({
       id: revision.id,
@@ -96,6 +105,8 @@ export function toAuditSnapshot(submittal: Submittal) {
     revisions: _revisions,
     ownerOrgName: _name,
     locationPath: _path,
+    // Read from the engine, which keeps its own trail; a comment is free text and stays there.
+    reviewSteps: _review,
     ...stored
   } = submittal;
   return { ...stored, createdAt: createdAt.toISOString(), updatedAt: updatedAt.toISOString() };

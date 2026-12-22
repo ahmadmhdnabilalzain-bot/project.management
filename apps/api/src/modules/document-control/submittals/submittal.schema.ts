@@ -210,6 +210,52 @@ export const submittalRevisions = pgTable(
  * What each uploaded file of a revision is. A part of the revision: whoever reads the revision reads
  * it. The migration's trigger ties the file to the revision and freezes the row with it.
  */
+/**
+ * Which company each opened step of a review waits for, and the code letter it gave. Status, times
+ * and outcome stay on the engine's row (design 02 §2.4.1).
+ */
+export const submittalReviewSteps = pgTable(
+  'submittal_review_steps',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'restrict' }),
+    projectId: uuid('project_id').notNull(),
+    submittalRevisionId: uuid('submittal_revision_id').notNull(),
+    /** The engine's step, by id alone: its table depends on the record class. */
+    workflowStepId: uuid('workflow_step_id').notNull(),
+    stepKey: text('step_key').notNull(),
+    stageIndex: integer('stage_index').notNull(),
+    organisationId: uuid('organisation_id').notNull(),
+    codeLetter: text('code_letter'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('submittal_review_steps_step_uq').on(table.tenantId, table.workflowStepId),
+    index('submittal_review_steps_revision_idx').on(table.tenantId, table.submittalRevisionId),
+    foreignKey({
+      name: 'submittal_review_steps_revision_fk',
+      columns: [table.tenantId, table.projectId, table.submittalRevisionId],
+      foreignColumns: [
+        submittalRevisions.tenantId,
+        submittalRevisions.projectId,
+        submittalRevisions.id,
+      ],
+    }),
+    foreignKey({
+      name: 'submittal_review_steps_organisation_fk',
+      columns: [table.tenantId, table.organisationId],
+      foreignColumns: [organisations.tenantId, organisations.id],
+    }),
+    check('submittal_review_steps_code_valid', sql`${table.codeLetter} ~ '^[A-Z0-9]{1,3}$'`),
+    ...grtChildPolicies(
+      { ...table, parentId: table.submittalRevisionId },
+      SUBMITTAL_REVISION_RECORD_TYPE,
+    ),
+  ],
+).enableRLS();
+
 export const submittalFiles = pgTable(
   'submittal_files',
   {

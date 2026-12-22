@@ -65,6 +65,14 @@ describe('submittalAccess', () => {
 
     expect(submittalAccess(controller, PROJECT).mayEdit(record())).toBe(false);
   });
+
+  it('lets a consultant reviewer decide on the contractor’s record, with the review right only', () => {
+    const access = submittalAccess(reviewer, PROJECT);
+
+    expect(access.mayDecide(record(), 'submittal:review')).toBe(true);
+    expect(access.mayDecide(record(), 'submittal:check')).toBe(false);
+    expect(submittalAccess(engineer, PROJECT).mayDecide(record(), 'submittal:review')).toBe(false);
+  });
 });
 
 describe('submittalRouteResource', () => {

@@ -32,6 +32,8 @@ const submittal = (change: Partial<Submittal> = {}): Submittal => ({
   files: [],
   handlerUserId: ID,
   createdBy: ID,
+  contributorIds: [],
+  reviewSteps: [],
   rowVersion: 1,
   createdAt: AT,
   updatedAt: AT,
@@ -39,8 +41,8 @@ const submittal = (change: Partial<Submittal> = {}): Submittal => ({
 });
 
 const viewer = (orgId: string, mayEdit: boolean, maySubmit = false) => ({
-  caller: { orgId },
-  access: { mayEdit: () => mayEdit, maySubmit: () => maySubmit },
+  caller: { orgId, userId: ID },
+  access: { mayEdit: () => mayEdit, maySubmit: () => maySubmit, mayDecide: () => false },
 });
 
 describe('toSubmittalDetail', () => {

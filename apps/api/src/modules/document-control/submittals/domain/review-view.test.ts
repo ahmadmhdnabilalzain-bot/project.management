@@ -1,0 +1,111 @@
+import { describe, expect, it } from 'vitest';
+import { reviewStepsFor, type ReviewStepRecord, type ReviewViewer } from './review-view.js';
+
+const CONTRACTOR = '0c000000-0000-4000-8000-000000000001';
+const CONSULTANT = '0c000000-0000-4000-8000-000000000002';
+const CLIENT = '0c000000-0000-4000-8000-000000000003';
+const REVIEWER = '0c000000-0000-4000-8000-00000000000a';
+const PERMISSION = 'submittal:review';
+
+const step = (change: Partial<ReviewStepRecord> = {}): ReviewStepRecord => ({
+  stepId: '0c000000-0000-4000-8000-0000000000f1',
+  instanceId: '0c000000-0000-4000-8000-0000000000f2',
+  stepKey: 'consultantReview',
+  stageIndex: 1,
+  status: 'decided',
+  organisationId: CONSULTANT,
+  organisationName: 'Consultant',
+  outcome: 'revise_and_resubmit',
+  codeLetter: 'C',
+  openedAt: new Date('2026-12-01T08:00:00Z'),
+  dueAt: null,
+  decidedAt: new Date('2026-12-02T08:00:00Z'),
+  rowVersion: 2,
+  candidateUserIds: [REVIEWER],
+  submitterIds: [],
+  outcomePermissions: new Map([
+    ['approved', PERMISSION],
+    ['rejected', PERMISSION],
+  ]),
+  comment: 'Resubmit with a test report.',
+  ...change,
+});
+
+const viewer = (orgId: string, change: Partial<ReviewViewer> = {}): ReviewViewer => ({
+  orgId,
+  userId: REVIEWER,
+  may: () => true,
+  ...change,
+});
+
+const resultOf = (seen: ReturnType<typeof reviewStepsFor>) =>
+  seen.map(({ outcome, outcomeCode, comment }) => ({ outcome, outcomeCode, comment }));
+const HIDDEN = [{ outcome: null, outcomeCode: null, comment: null }];
+const SHOWN = [
+  { outcome: 'revise_and_resubmit', outcomeCode: 'C', comment: 'Resubmit with a test report.' },
+];
+
+describe('reviewStepsFor', () => {
+  it.each([CONTRACTOR, CLIENT])(
+    'hides an outcome from company %s while the round is open, but not the wait',
+    (orgId) => {
+      const seen = reviewStepsFor([step()], viewer(orgId), {
+        state: 'in_review',
+        contributorIds: [],
+      });
+
+      expect(resultOf(seen)).toEqual(HIDDEN);
+      expect(seen[0]).toMatchObject({
+        organisationName: 'Consultant',
+        openedAt: '2026-12-01T08:00:00.000Z',
+        status: 'decided',
+      });
+    },
+  );
+
+  it('shows the deciding company its own outcome at once', () => {
+    const round = { state: 'in_review', contributorIds: [] } as const;
+
+    expect(resultOf(reviewStepsFor([step()], viewer(CONSULTANT), round))).toEqual(SHOWN);
+  });
+
+  it.each(['returned', 'rejected', 'approved', 'approved_with_comments', 'withdrawn'] as const)(
+    'shows everybody the outcome once the submittal is %s',
+    (state) => {
+      const seen = reviewStepsFor([step()], viewer(CLIENT), { state, contributorIds: [] });
+
+      expect(resultOf(seen)).toEqual(SHOWN);
+    },
+  );
+
+  it('never shows the contractor’s internal check outside the contractor', () => {
+    const check = step({ stepKey: 'contractorCheck', organisationId: CONTRACTOR });
+    const round = { state: 'returned', contributorIds: [] } as const;
+
+    expect(resultOf(reviewStepsFor([check], viewer(CONSULTANT), round))).toEqual(HIDDEN);
+    expect(resultOf(reviewStepsFor([check], viewer(CONTRACTOR), round))).toEqual(SHOWN);
+  });
+
+  const open = step({ status: 'open', outcome: null, codeLetter: null, decidedAt: null });
+  const round = { state: 'in_review', contributorIds: [] } as const;
+
+  it('offers the allowed outcomes to a candidate, and says which need a comment', () => {
+    const [seen] = reviewStepsFor([open], viewer(CONSULTANT), round);
+
+    expect(seen?.choices).toEqual([
+      { outcome: 'approved', outcomeCode: 'A', commentRequired: false },
+      { outcome: 'rejected', outcomeCode: 'D', commentRequired: true },
+    ]);
+  });
+
+  it.each([
+    ['another company', open, viewer(CONTRACTOR), round],
+    ['someone not asked', open, viewer(CONSULTANT, { userId: CLIENT }), round],
+    ['someone without the right', open, viewer(CONSULTANT, { may: () => false }), round],
+    ['its sender', { ...open, submitterIds: [REVIEWER] }, viewer(CONSULTANT), round],
+    ['who prepared it', open, viewer(CONSULTANT), { ...round, contributorIds: [REVIEWER] }],
+    ['anybody once decided', step(), viewer(CONSULTANT), round],
+  ])('offers nothing to %s', (_, record, who, at) => {
+    expect(reviewStepsFor([record], who, at)[0]?.choices).toEqual([]);
+  });
+});

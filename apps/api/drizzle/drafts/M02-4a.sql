@@ -314,4 +314,62 @@ END;
 $$;--> statement-breakpoint
 CREATE TRIGGER "submittal_files_count_uploader" AFTER INSERT ON "submittal_files"
 	FOR EACH ROW EXECUTE FUNCTION "submittal_file_counts_its_uploader"();--> statement-breakpoint
-GRANT SELECT, INSERT, UPDATE, DELETE ON "submittal_files" TO "pm_app";
+GRANT SELECT, INSERT, UPDATE, DELETE ON "submittal_files" TO "pm_app";--> statement-breakpoint
+-- Which company each opened step of a review waits for, and the code letter it gave. Status, times
+-- and outcome stay on the engine's row.
+CREATE TABLE "submittal_review_steps" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"tenant_id" uuid NOT NULL,
+	"project_id" uuid NOT NULL,
+	"submittal_revision_id" uuid NOT NULL,
+	"workflow_step_id" uuid NOT NULL,
+	"step_key" text NOT NULL,
+	"stage_index" integer NOT NULL,
+	"organisation_id" uuid NOT NULL,
+	"code_letter" text,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "submittal_review_steps_code_valid" CHECK ("submittal_review_steps"."code_letter" ~ '^[A-Z0-9]{1,3}$')
+);--> statement-breakpoint
+ALTER TABLE "submittal_review_steps" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "submittal_review_steps" ADD CONSTRAINT "submittal_review_steps_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "submittal_review_steps" ADD CONSTRAINT "submittal_review_steps_revision_fk" FOREIGN KEY ("tenant_id","project_id","submittal_revision_id") REFERENCES "public"."submittal_revisions"("tenant_id","project_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "submittal_review_steps" ADD CONSTRAINT "submittal_review_steps_organisation_fk" FOREIGN KEY ("tenant_id","organisation_id") REFERENCES "public"."organisations"("tenant_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+CREATE UNIQUE INDEX "submittal_review_steps_step_uq" ON "submittal_review_steps" USING btree ("tenant_id","workflow_step_id");--> statement-breakpoint
+CREATE INDEX "submittal_review_steps_revision_idx" ON "submittal_review_steps" USING btree ("tenant_id","submittal_revision_id");--> statement-breakpoint
+CREATE POLICY "tenant_project_scope" ON "submittal_review_steps" AS PERMISSIVE FOR ALL TO "pm_app" USING ("submittal_review_steps"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "submittal_review_steps"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("submittal_review_steps"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "submittal_review_steps"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
+CREATE POLICY "grt_record_grant" ON "submittal_review_steps" AS RESTRICTIVE FOR ALL TO "pm_app" USING ("submittal_review_steps"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "submittal_review_steps"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid
+    and exists (
+      select 1 from "record_party_grant"
+      where "record_party_grant"."tenant_id" = "submittal_review_steps"."tenant_id"
+        and "record_party_grant"."project_id" = "submittal_review_steps"."project_id"
+        and "record_party_grant"."record_type" = 'submittal_revision'
+        and "record_party_grant"."record_id" = "submittal_review_steps"."submittal_revision_id"
+        and "record_party_grant"."org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid
+    )) WITH CHECK ("submittal_review_steps"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "submittal_review_steps"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid
+    and exists (
+      select 1 from "record_party_grant"
+      where "record_party_grant"."tenant_id" = "submittal_review_steps"."tenant_id"
+        and "record_party_grant"."project_id" = "submittal_review_steps"."project_id"
+        and "record_party_grant"."record_type" = 'submittal_revision'
+        and "record_party_grant"."record_id" = "submittal_review_steps"."submittal_revision_id"
+        and "record_party_grant"."org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid
+    ));--> statement-breakpoint
+CREATE POLICY "grt_writer_insert" ON "submittal_review_steps" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ((select public.grt_caller_may_write()));--> statement-breakpoint
+CREATE POLICY "grt_writer_update" ON "submittal_review_steps" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING (true) WITH CHECK ((select public.grt_caller_may_write()));--> statement-breakpoint
+CREATE POLICY "grt_writer_delete" ON "submittal_review_steps" AS RESTRICTIVE FOR DELETE TO "pm_app" USING ((select public.grt_caller_may_write()));--> statement-breakpoint
+ALTER TABLE "submittal_review_steps" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+SELECT public.grt_declare_child_table('submittal_review_steps'::regclass, 'submittal_revision', 'submittal_revision_id');--> statement-breakpoint
+-- A step is recorded once; afterwards only its letter is filled in, once.
+CREATE FUNCTION "submittal_review_step_is_evidence"() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+	IF OLD.code_letter IS NOT NULL
+		OR to_jsonb(NEW) - 'code_letter' IS DISTINCT FROM to_jsonb(OLD) - 'code_letter' THEN
+		RAISE EXCEPTION 'a recorded review step cannot change' USING ERRCODE = 'check_violation';
+	END IF;
+	RETURN NEW;
+END;
+$$;--> statement-breakpoint
+CREATE TRIGGER "submittal_review_steps_evidence" BEFORE UPDATE ON "submittal_review_steps"
+	FOR EACH ROW EXECUTE FUNCTION "submittal_review_step_is_evidence"();--> statement-breakpoint
+GRANT SELECT, INSERT, UPDATE ON "submittal_review_steps" TO "pm_app";

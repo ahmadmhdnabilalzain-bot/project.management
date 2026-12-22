@@ -27,6 +27,9 @@ export const isReviewStepKey = (key: string): key is ReviewStepKey =>
   Object.hasOwn(REVIEW_STEPS, key);
 
 /** The default template a project starts with. A published version is never edited. */
+/** Steps whose outcome never leaves the company that decides them. */
+export const INTERNAL_STEP_KEYS: ReadonlySet<string> = new Set(['contractorCheck']);
+
 export const DEFAULT_SUBMITTAL_CHAIN = {
   stages: [
     {

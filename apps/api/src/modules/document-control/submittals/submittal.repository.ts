@@ -11,6 +11,7 @@ import {
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { SubmittalKind } from './domain/submittal-requirements.js';
 import type { SubmittalState } from './domain/submittal-state.js';
+import { SubmittalReviewRepository, waitingOnCompany } from './submittal-review.repository.js';
 import { SubmittalFileRepository } from './submittal-file.repository.js';
 import type { SubmittalPosition } from './submittal.cursor.js';
 import type { Submittal, SubmittalRevisionRecord } from './submittal.model.js';
@@ -51,6 +52,8 @@ export interface RegisterCriteria {
   readonly disciplineCodes?: readonly string[] | undefined;
   /** Part of the reference or of either title. */
   readonly search?: string | undefined;
+  /** A company with an open review step. */
+  readonly waitingOn?: string | undefined;
 }
 
 export interface RegisterFilter extends RegisterCriteria {
@@ -72,7 +75,10 @@ export interface RegisterPage {
  * each company to the records and revisions it holds a grant on.
  */
 export class SubmittalRepository {
-  constructor(private readonly files = new SubmittalFileRepository()) {}
+  constructor(
+    private readonly files = new SubmittalFileRepository(),
+    private readonly reviews = new SubmittalReviewRepository(),
+  ) {}
 
   async locationPath(tx: TenantTransaction, projectId: string, id: string): Promise<string | null> {
     const [node] = await tx
@@ -198,7 +204,7 @@ export class SubmittalRepository {
       .where(ne(submittalRevisions.state, 'discarded'))
       .orderBy(submittalRevisions.submittalId, desc(submittalRevisions.revisionNo))
       .as('latest');
-    const { kinds, states, disciplineCodes, search } = criteria;
+    const { kinds, states, disciplineCodes, search, waitingOn } = criteria;
     const pattern = search === undefined ? undefined : literally(search);
     const rows = await tx
       .select({
@@ -217,6 +223,7 @@ export class SubmittalRepository {
           locationNodeId: latest.locationNodeId,
           subcontractorOrgId: latest.subcontractorOrgId,
           rowVersion: latest.rowVersion,
+          contributorIds: latest.contributorIds,
           updatedAt: latest.updatedAt,
         },
         locationPath: locationNodes.path,
@@ -232,6 +239,7 @@ export class SubmittalRepository {
           kinds && inArray(submittals.kind, [...kinds]),
           states && inArray(latest.state, [...states]),
           disciplineCodes && inArray(latest.disciplineCode, [...disciplineCodes]),
+          waitingOn === undefined ? undefined : waitingOnCompany(latest.id, waitingOn),
           pattern === undefined
             ? undefined
             : or(
@@ -248,6 +256,10 @@ export class SubmittalRepository {
       tx,
       rows.map((row) => row.record.id),
     );
+    const rounds = await this.reviews.roundsOf(
+      tx,
+      rows.map((row) => row.revision.id),
+    );
     const files = await this.files.filesOf(
       tx,
       rows.map((row) => row.revision.id),
@@ -263,6 +275,7 @@ export class SubmittalRepository {
         ownerOrgName,
         revisions: revisions.get(record.id) ?? [],
         files: files.get(revisionId) ?? [],
+        reviewSteps: rounds.get(revisionId) ?? [],
         id: record.id,
         projectId: record.projectId,
         ref: record.ref,

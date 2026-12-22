@@ -177,6 +177,7 @@ describe('what each file of a revision is', () => {
       new AuditWriter(),
       { now: () => new Date() },
       { info: () => undefined },
+      { decisionsOf: () => Promise.resolve([]) },
     );
     const service = new SubmittalFileService(drafts, repository);
     const caller = { tenantId: IDS.tenantA, userId: HANDLER, orgId: IDS.contractor };
@@ -185,6 +186,7 @@ describe('what each file of a revision is', () => {
       mayCreate: () => true,
       mayEdit: () => true,
       maySubmit: () => true,
+      mayDecide: () => true,
     };
     const target = { id: rows[0]?.submittal_id ?? '', attachmentId: file, version: 1 };
     const name = (version: number, role: SubmittalFileRole) =>

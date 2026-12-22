@@ -28,6 +28,7 @@ import { submittalRevisionFiles } from './submittals/submittal-attachments.js';
 import { SubmittalDraftService } from './submittals/submittal-draft.service.js';
 import { SubmittalFileRepository } from './submittals/submittal-file.repository.js';
 import { SubmittalFileService } from './submittals/submittal-file.service.js';
+import { SubmittalReviewRepository } from './submittals/submittal-review.repository.js';
 import { SubmittalReviewersRepository } from './submittals/submittal-reviewers.repository.js';
 import { SubmittalSubmitService } from './submittals/submittal-submit.service.js';
 import { SubmittalCommands } from './submittals/submittal.commands.js';
@@ -72,7 +73,15 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
     { provide: SubmittalRepository, useFactory: () => new SubmittalRepository() },
     {
       provide: SubmittalDraftService,
-      inject: [Database, SubmittalRepository, RecordGrantService, AuditWriter, CLOCK, PinoLogger],
+      inject: [
+        Database,
+        SubmittalRepository,
+        RecordGrantService,
+        AuditWriter,
+        CLOCK,
+        PinoLogger,
+        WorkflowEngineService,
+      ],
       useFactory: (
         database: Database,
         repository: SubmittalRepository,
@@ -80,9 +89,18 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
         audit: AuditWriter,
         clock: Clock,
         logger: PinoLogger,
+        engine: WorkflowEngineService,
       ): SubmittalDraftService => {
         logger.setContext(SubmittalDraftService.name);
-        return new SubmittalDraftService(database, repository, grants, audit, clock, logger);
+        return new SubmittalDraftService(
+          database,
+          repository,
+          grants,
+          audit,
+          clock,
+          logger,
+          engine,
+        );
       },
     },
     {
@@ -96,7 +114,7 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
       provide: SubmittalWorkflow,
       inject: [RecordGrantService, SubmittalReviewersRepository],
       useFactory: (grants: RecordGrantService, reviewers: SubmittalReviewersRepository) =>
-        new SubmittalWorkflow(grants, reviewers),
+        new SubmittalWorkflow(grants, reviewers, new SubmittalReviewRepository()),
     },
     {
       provide: SubmittalSubmitService,

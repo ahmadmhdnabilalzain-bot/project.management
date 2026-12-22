@@ -46,6 +46,7 @@ beforeAll(async () => {
     new AuditWriter(),
     clock,
     silent,
+    { decisionsOf: () => Promise.resolve([]) },
   );
   commands = new SubmittalCommands(drafts, new IdempotencyService(fixture.database, silent), {
     submitIn: () => Promise.reject(new Error('Drafts are never sent here.')),
@@ -62,6 +63,7 @@ const everything: SubmittalAccess = {
   mayCreate: () => true,
   mayEdit: () => true,
   maySubmit: () => true,
+  mayDecide: () => true,
 };
 const contractor: SubmittalCaller = {
   tenantId: IDS.tenantA,
@@ -268,13 +270,15 @@ describe('submittal drafts', () => {
     await expect(search('Probe hidden')).resolves.toEqual({ items: [], nextCursor: null });
   });
 
-  it('refuses the filter it cannot answer yet instead of ignoring it', async () => {
+  it('answers "waiting on us" with nothing while no chain has started', async () => {
+    await create('Never sent');
+
     await expect(
       drafts.list(contractor, IDS.projectA1, everything, {
         limit: 50,
         'filter[waitingOn]': 'me',
       }),
-    ).rejects.toMatchObject({ status: 400, fieldErrors: [{ path: 'filter[waitingOn]' }] });
+    ).resolves.toEqual({ items: [], nextCursor: null });
   });
 
   it('pages past records with no readable revision, in the middle and at the end', async () => {

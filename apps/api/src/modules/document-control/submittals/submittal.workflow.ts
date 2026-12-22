@@ -1,3 +1,4 @@
+import { DEFAULT_SUBMITTAL_OUTCOME_CODES } from '@pm/contracts';
 import { and, desc, eq, isNull, ne } from 'drizzle-orm';
 import {
   locationNodes,
@@ -20,6 +21,8 @@ import type { AssigneeContext, Candidate, StepDefinition } from '../../platform/
 import { isReviewStepKey, REVIEW_STEPS } from './domain/review-chain.js';
 import type { SubmittalState } from './domain/submittal-state.js';
 import { stateAfterEngine } from './domain/submittal-state.js';
+import { isSubmittalOutcome } from './domain/review-view.js';
+import type { SubmittalReviewRepository } from './submittal-review.repository.js';
 import { notFound, ownWork } from './submittal.errors.js';
 import type { SubmittalReviewersRepository } from './submittal-reviewers.repository.js';
 import { SUBMITTAL_RECORD_TYPE, SUBMITTAL_REVISION_RECORD_TYPE } from './submittal.schema.js';
@@ -33,6 +36,7 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
   constructor(
     private readonly grants: Pick<RecordGrantService, 'grantToOpenStep'>,
     private readonly reviewers: Pick<SubmittalReviewersRepository, 'holders'>,
+    private readonly reviews: Pick<SubmittalReviewRepository, 'stepOpened' | 'stepDecided'>,
   ) {}
 
   /** The first lock of every path: the submittal row. A company that cannot read it gets 404. */
@@ -99,6 +103,18 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
         recordId,
       });
     }
+    // Every candidate of a step belongs to the one company the step is for.
+    const [candidate] = context.step.candidates;
+    if (candidate === undefined) throw new Error(`Step ${context.step.id} opened for nobody.`);
+    await this.reviews.stepOpened(tx, {
+      tenantId: current.tenantId,
+      projectId: current.projectId,
+      revisionId: current.revisionId,
+      stepId: context.step.id,
+      stepKey: context.step.key,
+      stageIndex: context.step.stageIndex,
+      organisationId: candidate.organisationId,
+    });
   }
 
   /**
@@ -106,6 +122,10 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
    * the decision and this check share a transaction, so the refusal undoes it.
    */
   async onStepDecided(tx: TenantTransaction, context: StepHookContext): Promise<void> {
+    const { outcome } = context.step;
+    if (isSubmittalOutcome(outcome)) {
+      await this.reviews.stepDecided(tx, context.step.id, DEFAULT_SUBMITTAL_OUTCOME_CODES[outcome]);
+    }
     if (context.cause.kind !== 'person') return;
     const [revision] = await tx
       .select({ contributorIds: submittalRevisions.contributorIds })
@@ -173,6 +193,8 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
       .select({
         revisionId: submittalRevisions.id,
         ownerOrgId: submittalRevisions.ownerOrgId,
+        tenantId: submittalRevisions.tenantId,
+        projectId: submittalRevisions.projectId,
         disciplineCode: submittalRevisions.disciplineCode,
         locationPath: locationNodes.path,
       })

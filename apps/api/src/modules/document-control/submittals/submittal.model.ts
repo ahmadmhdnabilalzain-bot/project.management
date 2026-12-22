@@ -1,4 +1,5 @@
 import type { SubmittalFile } from '@pm/contracts';
+import type { ReviewStepRecord } from './domain/review-view.js';
 import type { SubmittalKind } from './domain/submittal-requirements.js';
 import type { SubmittalState } from './domain/submittal-state.js';
 
@@ -43,6 +44,10 @@ export interface Submittal {
   /** The files of the revision shown that are named and not deleted. */
   readonly files: readonly SubmittalFile[];
   readonly handlerUserId: string;
+  /** Who prepared the revision shown: they never decide on it. */
+  readonly contributorIds: readonly string[];
+  /** The opened steps of the revision shown. */
+  readonly reviewSteps: readonly ReviewStepRecord[];
   readonly createdBy: string | null;
   readonly rowVersion: number;
   readonly createdAt: Date;
@@ -61,4 +66,6 @@ export interface SubmittalAccess {
   mayCreate(record: SubmittalAttributes): boolean;
   mayEdit(record: SubmittalAttributes): boolean;
   maySubmit(record: SubmittalAttributes): boolean;
+  /** Whether the caller holds the permission one outcome of a step needs. */
+  mayDecide(record: SubmittalAttributes, permission: string): boolean;
 }

@@ -13,6 +13,7 @@ import type { TenantTransaction } from '../../../platform/database/tenant-transa
 import { RequestValidationError } from '../../../platform/errors/request-validation.error.js';
 import type { Clock } from '../../../platform/events/clock.js';
 import type { RecordGrantService } from '../../../platform/grants/record-grant.service.js';
+import type { WorkflowEngineService } from '../../platform/workflow/index.js';
 import { checkCommand } from './domain/submittal-state.js';
 import { SUBMITTAL_RECORD_TYPE, SUBMITTAL_REVISION_RECORD_TYPE } from './submittal.schema.js';
 import { decodeSubmittalCursor, encodeSubmittalCursor } from './submittal.cursor.js';
@@ -23,6 +24,7 @@ import {
   SUBMITTAL_ERROR_REASONS,
   SubmittalError,
 } from './submittal.errors.js';
+import { withDecisionComments } from './submittal-comments.js';
 import { toAuditSnapshot } from './submittal.mapper.js';
 import type { Submittal, SubmittalAccess, SubmittalCaller } from './submittal.model.js';
 import { revisionFields } from './submittal.fields.js';
@@ -44,11 +46,6 @@ const titleRequired = () =>
     ]),
   );
 
-const waitingOnNotServed = () =>
-  new RequestValidationError([
-    { path: 'filter[waitingOn]', message: 'This filter is not available yet.' },
-  ]);
-
 /** The draft a change names, and the version the caller saw. */
 export interface DraftTarget {
   readonly id: string;
@@ -64,6 +61,7 @@ export class SubmittalDraftService {
     private readonly audit: Pick<AuditWriter, 'record'>,
     private readonly clock: Clock,
     private readonly logger: Pick<PinoLogger, 'info'>,
+    private readonly decisions: Pick<WorkflowEngineService, 'decisionsOf'>,
   ) {}
 
   /** Creates the draft inside the caller's scoped transaction (the idempotency one). */
@@ -119,7 +117,9 @@ export class SubmittalDraftService {
     access: SubmittalAccess,
     id: string,
   ): Promise<Submittal> {
-    return this.inScope(caller, projectId, (tx) => this.visible(tx, projectId, access, id));
+    return this.inScope(caller, projectId, async (tx) =>
+      withDecisionComments(tx, this.decisions, await this.visible(tx, projectId, access, id)),
+    );
   }
 
   /**
@@ -133,13 +133,12 @@ export class SubmittalDraftService {
     query: ListSubmittalsQuery,
   ): Promise<SubmittalPage> {
     const { limit, cursor } = query;
-    // Review steps are not stored yet, so this cannot be answered: refused, never ignored.
-    if (query['filter[waitingOn]'] !== undefined) throw waitingOnNotServed();
     const criteria = {
       kinds: query['filter[kind]'],
       states: query['filter[state]'],
       disciplineCodes: query['filter[disciplineCode]'],
       search: query.q,
+      waitingOn: query['filter[waitingOn]'] === 'me' ? caller.orgId : undefined,
     };
     let after = cursor === undefined ? undefined : decodeSubmittalCursor(cursor);
     return this.inScope(caller, projectId, async (tx) => {

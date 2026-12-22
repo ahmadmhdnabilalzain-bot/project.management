@@ -91,6 +91,12 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   },
   'responsibility_rows.status': { notFreeText: 'A closed list (CHECK constraint).' },
   'submittal_files.role': { notFreeText: 'A closed list (CHECK constraint).' },
+  'submittal_review_steps.code_letter': {
+    notFreeText: 'One to three capitals or digits (CHECK constraint).',
+  },
+  'submittal_review_steps.step_key': {
+    notFreeText: 'A step key of the pinned template, written by the engine hook.',
+  },
   'submittal_revisions.country_of_origin': {
     notFreeText: 'Two capital letters (CHECK constraint).',
   },

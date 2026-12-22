@@ -8,6 +8,7 @@ export const tableClasses: AreaTableClasses = {
   drawings: 'WSH',
   drawing_revisions: 'GRT',
   submittal_files: 'GRT',
+  submittal_review_steps: 'GRT',
   submittal_revisions: 'GRT',
   submittals: 'GRT',
 };
