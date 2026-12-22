@@ -1,8 +1,8 @@
 /**
  * Sends past outbox events again to ONE consumer (ADR-0013 D5 and Amendment 3): after Valkey lost
  * its data, or for a consumer a release added. It signs with the relay's key and publishes to the
- * named consumer's queue only. The consumer's inbox drops what it already handled, so running it
- * twice has one effect.
+ * named consumer's queue only. The consumer's inbox, or the job row of a consumer whose effect is
+ * outside the database, drops what it already handled, so running it twice has one effect.
  *
  * Nothing is sent without `execute`, and nothing is sent for a tenant before the run is in that
  * tenant's audit log. The audit log holds no free text, so the reason is one of a closed list.

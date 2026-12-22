@@ -163,6 +163,19 @@ describe('republish', () => {
     ).resolves.toEqual([]);
   });
 
+  it('neither counts nor sends an event of a type the consumer does not subscribe to', async () => {
+    const [other, subscribed] = await emit(2);
+    await harness.fixture.postgres.adminPool.query(
+      "update outbox_event set event_type = 'workflow.opened.v1' where id = $1",
+      [other],
+    );
+
+    await expect(run(false)).resolves.toMatchObject({ eligible: 1, tooOld: 0, quarantined: 0 });
+    await expect(run(true)).resolves.toMatchObject({ eligible: 1, sent: 1 });
+    await expect(harness.transport.jobState(added.name, other ?? '')).resolves.toBe('unknown');
+    await expect(harness.transport.jobState(added.name, subscribed ?? '')).resolves.toBe('waiting');
+  });
+
   it('sends nothing outside the window, too old to be accepted, or quarantined', async () => {
     const [old, held, sent] = await emit(3);
     await harness.fixture.postgres.adminPool.query(
