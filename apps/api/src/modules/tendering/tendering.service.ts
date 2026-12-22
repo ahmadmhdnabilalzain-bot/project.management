@@ -113,7 +113,7 @@ export class TenderService {
       updatedBy: caller.principal.userId,
       updatedAt: this.deps.clock.now(),
     });
-    return this.record(tx, caller, 'tender.draft_changed', id, before);
+    return this.record(tx, caller, 'tender.draft_changed', id, Object.keys(definedOnly(change)));
   }
 
   private async requireTender(
@@ -134,31 +134,27 @@ export class TenderService {
     });
   }
 
-  /** Audits the tender as stored and returns it. Titles are hashed by the chain, never logged. */
+  /**
+   * Audits the write and returns the tender as stored. Titles and scope labels never go into an
+   * audit entry or a log line (design 8.4): the entry names the changed fields only.
+   */
   private async record(
     tx: TenantTransaction,
     { principal, projectId }: TenderCaller,
     action: 'tender.drafted' | 'tender.draft_changed',
     id: string,
-    before?: Tender,
+    changedFields: readonly string[] = [],
   ): Promise<Tender> {
     const tender = await this.deps.repository.findById(tx, projectId, id);
     if (tender === null) throw new Error('A written tender could not be read back.');
-    const audited = ({ kind, status, titleEn, titleAr, scopeLabel }: Tender) => ({
-      kind,
-      status,
-      titleEn,
-      titleAr,
-      scopeLabel,
-    });
+    const { kind, status, rowVersion } = tender;
     await this.deps.audit.record(tx, {
       actorType: 'user',
       actorId: principal.userId,
       action,
       recordType: 'tender',
       recordId: id,
-      ...(before === undefined ? {} : { before: audited(before) }),
-      after: audited(tender),
+      after: { kind, status, rowVersion, changedFields: [...changedFields].sort() },
     });
     this.deps.logger.info({ projectId, tenderId: id, action }, 'Tender draft saved');
     return tender;

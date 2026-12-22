@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { closeAuthApps } from './support/auth-session-harness.js';
+import { Browser, closeAuthApps } from './support/auth-session-harness.js';
 import {
   draft,
   type Member,
@@ -168,7 +168,7 @@ const answer = (response: { statusCode: number; json: () => unknown }) => {
 describe.each(['developer', 'pmc', 'consultant', 'otherContractor'] as const)(
   'the %s, which is not on the tender',
   (key) => {
-    it('gets the 404 of an unknown id on read and on change, and sees no row', async () => {
+    it('gets the 404 of an unknown id on read and on change, and lists nothing', async () => {
       const id = await drafted();
       const outsider = world.members[key];
       const unknown = randomUUID();
@@ -184,10 +184,65 @@ describe.each(['developer', 'pmc', 'consultant', 'otherContractor'] as const)(
       );
 
       const list = await outsider.browser.request('GET', tendersUrl());
-      expect(list.json()).toMatchObject({ data: [] });
+      // Another main contractor may list its own tenders; the rest hold no tender permission.
+      if (key === 'otherContractor') expect(list.json()).toMatchObject({ data: [] });
+      else expect(list.statusCode).toBe(403);
     });
   },
 );
+
+describe.each(['tenant_admin', 'read_only_auditor'])(
+  'the host company’s %s, which is not on the tender',
+  (roleKey) => {
+    it('gets the 404 of an unknown id on read and on change', async () => {
+      const id = await drafted();
+      // The client owns the installation, and its member holds the company role over all of it.
+      const { userId, organisationId, subject } = world.members.developer;
+      await world.run(`update organisations set tenant_owned = true where id = $1`, [
+        organisationId,
+      ]);
+      await world.run(
+        `insert into organisation_member_roles (tenant_id, membership_id, role_key)
+         select tenant_id, id, $3 from memberships where user_id = $1 and organisation_id = $2`,
+        [userId, organisationId, roleKey],
+      );
+      const browser = new Browser(world.app);
+      await browser.signIn(subject);
+      const holder: Member = { ...world.members.developer, browser };
+      const unknown = randomUUID();
+
+      const read = await holder.browser.request('GET', one(id));
+      expect(read.statusCode).toBe(404);
+      expect(answer(read)).toEqual(answer(await holder.browser.request('GET', one(unknown))));
+      const changed = await patch(holder, id, { titleEn: 'Mine' }, '"1"');
+      expect(changed.statusCode).toBe(404);
+      expect(answer(changed)).toEqual(
+        answer(await patch(holder, unknown, { titleEn: 'Mine' }, '"1"')),
+      );
+      expect((await holder.browser.request('GET', tendersUrl())).statusCode).toBe(403);
+    });
+  },
+);
+
+describe('what is kept about a tender', () => {
+  it('puts neither its title nor its scope in a log line or an audit entry', async () => {
+    const words = ['Quartzite cladding', 'Podium levels', 'Basalt screens'] as const;
+    const created = await draft(runner, {
+      ...subcontract(runner, words[0]),
+      scopeLabel: words[1],
+    });
+    const { id } = created.json<{ id: string }>();
+    expect((await patch(runner, id, { titleEn: words[2] }, '"1"')).statusCode).toBe(200);
+
+    const entries = await world.run(
+      `select row_to_json(a)::text as entry from audit_event a where record_id = $1`,
+      [id],
+    );
+    const kept = JSON.stringify(entries) + world.logLines.join('');
+    expect(kept).toContain(id);
+    for (const word of words) expect(kept).not.toContain(word);
+  });
+});
 
 describe('who may draft', () => {
   it.each(['developer', 'pmc', 'consultant'] as const)('refuses the %s', async (key) => {

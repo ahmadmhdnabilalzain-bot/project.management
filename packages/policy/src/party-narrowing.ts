@@ -113,7 +113,16 @@ export const PARTY_TYPE_RULES: Readonly<Record<string, PartyTypeRule>> = {
     'transmittal:void',
     ...NOC_WRITES,
   ),
-  enabling_contractor: except('noc:record_decision', 'noc:close'),
+  enabling_contractor: except(
+    'noc:record_decision',
+    'noc:close',
+    // A subcontract tender is the main contractor's own (L-061).
+    'tender_package:view',
+    'tender_package:create',
+    'tender_package:edit',
+    'tender_package:issue',
+    'tender_package:cancel',
+  ),
   main_contractor: ALL,
   nominated_subcontractor: NONE,
   domestic_subcontractor: NONE,

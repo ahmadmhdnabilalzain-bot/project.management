@@ -34,6 +34,8 @@ export interface TenderWorld {
   readonly fixture: MigratedPostgres;
   readonly database: Database;
   readonly app: StartedAuthApp;
+  /** Every log line the application wrote. */
+  readonly logLines: readonly string[];
   readonly members: Record<CastKey, Member>;
   run<Row extends Record<string, unknown>>(text: string, values?: unknown[]): Promise<Row[]>;
   stop(): Promise<void>;
@@ -85,7 +87,9 @@ export async function provisionTenderWorld(): Promise<TenderWorld> {
   );
 
   const people = seatsOn(run, TENANT);
-  const app = await startAuthApp({}, undefined, database);
+  const logLines: string[] = [];
+  const logs = { write: (line: string) => void logLines.push(line) };
+  const app = await startAuthApp({ LOG_LEVEL: 'debug' }, logs, database);
   const seated: Partial<Record<CastKey, Person>> = {};
   for (const [key, [partyType, roleKey]] of Object.entries(CAST) as [
     CastKey,
@@ -135,6 +139,7 @@ export async function provisionTenderWorld(): Promise<TenderWorld> {
     fixture,
     database,
     app,
+    logLines,
     members: members as Record<CastKey, Member>,
     run,
     stop: () => fixture.stop(),

@@ -34,7 +34,7 @@ afterAll(async () => {
 const as = <T>(
   participantId: string,
   work: (tx: TenantTransaction) => Promise<T>,
-  projectId = PROJECT,
+  projectId: string = PROJECT,
 ): Promise<T> => world.database.withScope({ tenantId: TENANT, projectId, participantId }, work);
 
 const insert = (contractId: string) => (tx: TenantTransaction) =>
@@ -53,7 +53,7 @@ const refusal = async (work: Promise<unknown>): Promise<string> => {
   throw new Error('the database accepted the write');
 };
 
-const visible = async (participantId: string, projectId?: string) =>
+const visible = async (participantId: string, projectId: string = PROJECT) =>
   as(
     participantId,
     async (tx) => {
@@ -122,7 +122,7 @@ describe('who the database shows a tender to', () => {
     const member = async (scope: { tenantId: string; participantId?: string }) =>
       world.database.withScope(
         { projectId: PROJECT, ...scope },
-        async (tx) => (await tx.execute(ask)).rows[0]?.member,
+        async (tx) => (await tx.execute(ask)).rows[0]?.['member'],
       );
 
     expect(await member({ tenantId: TENANT, participantId: runner.participantId })).toBe(true);
@@ -141,7 +141,7 @@ describe('who the database shows a tender to', () => {
     try {
       expect((await visible(outsider))[0]).toBe(1);
     } finally {
-      await world.run(`alter policy tender_membership on tenders using (${policy!.qual})`);
+      await world.run(`alter policy tender_membership on tenders using (${policy?.qual ?? 'false'})`);
     }
     expect((await visible(outsider))[0]).toBe(0);
   });

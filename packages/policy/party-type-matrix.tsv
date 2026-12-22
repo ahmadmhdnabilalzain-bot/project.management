@@ -213,6 +213,11 @@ taxinvoice:create	x	x	-	.	.	.	.	x	x	-	-	.	.	.	.	.	.	.	.	.	.	.
 taxinvoice:issue	x	x	-	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 taxinvoice:review	x	x	-	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 taxinvoice:view	x	x	-	.	.	.	.	x	x	-	-	.	.	.	.	.	.	.	.	.	.	.
+tender_package:cancel	.	.	.	.	.	.	.	-	x	.	.	.	.	.	.	.	.	.	.	.	.	.
+tender_package:create	.	.	.	.	.	.	.	-	x	.	.	.	.	.	.	.	.	.	.	.	.	.
+tender_package:edit	.	.	.	.	.	.	.	-	x	.	.	.	.	.	.	.	.	.	.	.	.	.
+tender_package:issue	.	.	.	.	.	.	.	-	x	.	.	.	.	.	.	.	.	.	.	.	.	.
+tender_package:view	.	.	.	.	.	.	.	-	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 toc:approve	x	x	-	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.
 toc:certify	.	.	.	x	x	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.
 toc:create	.	.	.	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
