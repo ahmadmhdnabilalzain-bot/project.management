@@ -83,6 +83,7 @@ export class StepDecisionCommands {
       projectId,
       stepId,
       outcome: parsed.data.outcome,
+      comment: parsed.data.comment,
       signatureEventId: parsed.data.signatureEventId,
     };
     const expectedVersion = (): number => parseIfMatch(headers['if-match']);

@@ -36,6 +36,10 @@ export const GRT_WRITE_POLICY_NAMES = {
  * The jobs that write GRT rows for the system, not for a person, and so pass the write check
  * whatever the status of the party whose scope they run in. Adding a name is a review decision.
  */
-export const SYSTEM_WRITERS = ['workflow_timer'] as const;
+export const SYSTEM_WRITERS = [
+  'workflow_timer',
+  // Lets the guard of grt_attachments accept a generated file; it passes no party check.
+  'file_generator',
+] as const;
 export type SystemWriter = (typeof SYSTEM_WRITERS)[number];
 export const GRT_TRIGGER_NAME = 'grt_originator_required';

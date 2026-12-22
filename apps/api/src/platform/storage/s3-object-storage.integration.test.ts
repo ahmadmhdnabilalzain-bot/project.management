@@ -149,6 +149,18 @@ describe('S3ObjectStorage against MinIO', () => {
     expect([...(await storage.readBytes('t/x/stored/read', 4))]).toEqual([1, 2, 3, 4]);
   });
 
+  it('stores bytes of its own, over what was there, with the given type', async () => {
+    const key = 't/x/stored/made';
+    const write = (bytes: number[]) =>
+      storage.put({ key, contentType: 'application/pdf', body: new Uint8Array(bytes) });
+
+    await write([1]);
+    await write([2, 3]);
+
+    expect([...(await storage.readBytes(key, 4))]).toEqual([2, 3]);
+    expect(await storage.head(key)).toMatchObject({ contentType: 'application/pdf' });
+  });
+
   it('refuses to read an object larger than the caller allows, without downloading it', async () => {
     await put('t/x/stored/big', new Uint8Array(32));
 

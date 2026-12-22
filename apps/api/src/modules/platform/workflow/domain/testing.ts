@@ -91,6 +91,8 @@ export async function decide(
       actorId: 'reviewer',
       actorOrganisationId: 'org-a',
       outcome: 'approved',
+      // Given with every outcome, so a test of another rule need not say why.
+      comment: 'As noted.',
       ...input,
     },
     makeDeps(options),

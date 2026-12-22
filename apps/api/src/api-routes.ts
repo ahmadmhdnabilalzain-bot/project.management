@@ -7,6 +7,9 @@ import {
   listContractPartiesRoute,
   listContractsRoute,
   putContractAuthorityRoute,
+  getProjectContractDatesRoute,
+  getContractDatesRoute,
+  appendContractDateRoute,
   putContractValueRoute,
   removeContractPartyRoute,
   updateContractRoute,
@@ -217,4 +220,7 @@ export const API_ROUTES: readonly RouteContract[] = [
   putContractValueRoute,
   getContractAuthorityRoute,
   putContractAuthorityRoute,
+  getProjectContractDatesRoute,
+  getContractDatesRoute,
+  appendContractDateRoute,
 ];

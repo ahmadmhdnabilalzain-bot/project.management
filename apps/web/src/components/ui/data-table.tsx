@@ -36,6 +36,10 @@ export interface DataTableProps<Row> {
   readonly loadingRowCount?: number;
   /** Shown when there are no rows. Defaults to a generic message. */
   readonly emptyState?: ReactNode;
+  /** Keeps the first column in view while the others scroll sideways. */
+  readonly hasStickyFirstColumn?: boolean;
+  /** Below the table, inside its frame: a count and a "load more" button, say. */
+  readonly footer?: ReactNode;
 }
 
 const DEFAULT_LOADING_ROWS = 3;
@@ -59,11 +63,15 @@ export function DataTable<Row>({
   isLoading = false,
   loadingRowCount = DEFAULT_LOADING_ROWS,
   emptyState,
+  hasStickyFirstColumn = false,
+  footer,
 }: DataTableProps<Row>) {
   const { t } = useTranslation(['ui', 'common']);
   const captionId = useId();
   const alignClass = (column: DataTableColumn<Row>): string =>
     column.align === 'end' ? 'text-end' : 'text-start';
+  const stickyClass = (index: number, surface: string): string | false =>
+    hasStickyFirstColumn && index === 0 && cx('sticky start-0', surface);
 
   return (
     // A scrollable region must be keyboard-focusable (WCAG 2.1.1), and it is named by the caption.
@@ -82,14 +90,18 @@ export function DataTable<Row>({
         </caption>
         <thead className="bg-surface-2">
           <tr>
-            {columns.map((column) => {
+            {columns.map((column, index) => {
               const direction = sort?.key === column.key ? sort.direction : undefined;
               return (
                 <th
                   key={column.key}
                   scope="col"
                   aria-sort={column.isSortable ? (direction ?? 'none') : undefined}
-                  className={cx('px-3 py-2 font-medium text-text-muted', alignClass(column))}
+                  className={cx(
+                    'px-3 py-2 font-medium text-text-muted',
+                    alignClass(column),
+                    stickyClass(index, 'bg-surface-2'),
+                  )}
                 >
                   {column.isSortable && onSortChange ? (
                     <button
@@ -102,6 +114,12 @@ export function DataTable<Row>({
                       {column.header}
                       <SortIcon direction={direction ?? 'none'} />
                     </button>
+                  ) : direction ? (
+                    // A fixed order: stated, with nothing to press.
+                    <span className="inline-flex items-center gap-1">
+                      {column.header}
+                      <SortIcon direction={direction} />
+                    </span>
                   ) : (
                     column.header
                   )}
@@ -124,8 +142,15 @@ export function DataTable<Row>({
           {!isLoading &&
             rows.map((row) => (
               <tr key={getRowId(row)} className="border-t border-divider">
-                {columns.map((column) => (
-                  <td key={column.key} className={cx('px-3 py-2', alignClass(column))}>
+                {columns.map((column, index) => (
+                  <td
+                    key={column.key}
+                    className={cx(
+                      'px-3 py-2',
+                      alignClass(column),
+                      stickyClass(index, 'bg-surface'),
+                    )}
+                  >
                     {column.cell(row)}
                   </td>
                 ))}
@@ -140,6 +165,7 @@ export function DataTable<Row>({
           )}
         </tbody>
       </table>
+      {footer && <div className="border-t border-divider p-3">{footer}</div>}
       {isLoading && (
         <p role="status" className="sr-only">
           {t('common:loading')}
