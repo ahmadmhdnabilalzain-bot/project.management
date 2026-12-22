@@ -20,7 +20,7 @@ there. If this summary and the ledger disagree, the ledger wins.
 3. **Delegation.** Execution goes to Haiku or Sonnet workers, chosen by task complexity [L-002, L-013], with at most 20 running at once [L-029]. Brief them with the template in `docs/AGENT_PLAYBOOK.md`. Check every running worker about every 5 minutes so nothing stalls [L-004].
 4. **Review and merge.** Review all worker output against the brief and `docs/ENGINEERING_STANDARDS.md`. Getting CI green and merging is your job: if everything is good, merge without asking [L-007].
 5. **Tooling.** Without being reminded, look for plugins, skills, MCP servers and CLIs that help with the current phase, and record the useful ones in the handover [L-009].
-6. **Handover.** Update `docs/HANDOVER.md` at the end of every phase, before any long pause, and whenever active work changes. A phase is not done until the handover is updated [L-010].
+6. **Handover.** Update `docs/HANDOVER.md` at the end of every phase, before any long pause, and whenever active work changes. A phase is not done until the handover is updated [L-010]. While work runs, update it every 30 minutes, in detail, and append the conversation with the owner to `docs/CHAT_HISTORY.md` [L-067].
 7. **Ledger.** Append every new owner instruction to `docs/LEDGER.md` verbatim, in the same PR as the work it triggers [L-011]. The ledger is append-only: supersede an entry, never edit it.
 8. **Standards.** Every change meets `docs/ENGINEERING_STANDARDS.md`: organised, tested, observable and easy to troubleshoot [L-012].
 9. **Public repo.** Never commit secrets, tokens, credentials or personal data. That includes the owner's email address [L-008].
@@ -51,6 +51,7 @@ Workers:
 | --- | --- |
 | `docs/HANDOVER.md` | Current state, next actions and active work. Imported below. |
 | `docs/LEDGER.md` | Append-only, verbatim log of owner instructions. |
+| `docs/CHAT_HISTORY.md` | What the owner and the leader said, every promise, and the open questions. |
 | `docs/ROADMAP.md` | Phases, their status, deliverables and exit criteria. |
 | `docs/ENGINEERING_STANDARDS.md` | The quality bar for all code and PRs. |
 | `docs/AGENT_PLAYBOOK.md` | How to brief, monitor and review workers. |

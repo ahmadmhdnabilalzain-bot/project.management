@@ -5,6 +5,7 @@ import { WORKFLOW_RULES, WorkflowRuleError, WorkflowUsageError } from './errors.
 import { entryFor, createCycleSteps, newRun, openNextStage, type Run } from './stage.js';
 import {
   type CommercialInput,
+  type ActorOfStep,
   type EngineDeps,
   type ExtraConstraint,
   type Mutable,
@@ -31,6 +32,8 @@ export interface StartInput {
   readonly actingId?: string | undefined;
   /** Everyone who submitted the revisions this one follows. */
   readonly priorSubmitterIds?: readonly string[] | undefined;
+  /** Who decided which step in the instances this one follows. */
+  readonly priorActors?: readonly ActorOfStep[] | undefined;
   readonly factsPublic: Readonly<Record<string, Scalar>>;
   readonly commercial?: CommercialInput | undefined;
   readonly extraConstraints?: readonly ExtraConstraint[] | undefined;
@@ -113,6 +116,7 @@ export async function startWorkflow(
     submitterId: input.submitterId,
     submitterOrganisationId: input.submitterOrganisationId,
     submitterIds: makers(input.priorSubmitterIds ?? [], input),
+    priorActors: [...(input.priorActors ?? [])],
     factsPublic: { ...input.factsPublic },
     plan: {},
     extraConstraints: structuredClone([

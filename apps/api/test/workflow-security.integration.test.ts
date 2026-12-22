@@ -216,8 +216,8 @@ describe('integrity constraints', () => {
     );
     await expect(
       postgres.adminPool.query(
-        `insert into con_workflow_step (tenant_id, project_id, instance_id, step_key, stage_index, cycle, contract_id)
-         values ($1, $2, $3, 'other', 9, 1, $4)`,
+        `insert into con_workflow_step (tenant_id, project_id, instance_id, step_key, stage_index, cycle, template_version, contract_id)
+         values ($1, $2, $3, 'other', 9, 1, 1, $4)`,
         [IDS.tenantA, IDS.projectA1, state.id, randomUUID()],
       ),
     ).rejects.toThrow(/con_workflow_step_instance_fk/);
