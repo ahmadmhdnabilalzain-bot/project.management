@@ -6,17 +6,15 @@ import { MODULE_SWITCHES } from '../../../platform/modules/module-switches.token
 import { getLoggerToken, InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import { CalendarService } from '../../../platform/calendar/calendar.service.js';
-import { Outbox } from '../../../platform/events/outbox.js';
 import { IdempotencyModule } from '../../../platform/idempotency/idempotency.module.js';
 import { IdempotencyService } from '../../../platform/idempotency/idempotency.service.js';
+import { createWorkflowEngine } from './create-engine.js';
 import { missingSignatureVerifier } from './missing-ports.js';
 import { InstanceRepository } from './persistence/instance-repository.js';
 import { TemplateRepository } from './persistence/template-repository.js';
 import type { AssigneeResolver, ModuleRegistry, SignatureVerifier } from './ports.js';
-import { WorkItemGateway } from './persistence/work-item-gateway.js';
 import { StepDecisionCommands } from './step-decision.commands.js';
 import { StepDecisionService } from './step-decision.service.js';
-import { tenantCalendarSource } from './tenant-business-calendar.js';
 import { WorkflowDecisionController } from './workflow-decision.controller.js';
 import { WorkflowEngineService } from './workflow-engine.service.js';
 import { WorkflowRegistry } from './workflow-registry.js';
@@ -69,17 +67,13 @@ const LOG_CONTEXT = 'Workflow';
         signatures: SignatureVerifier,
         moneyGuard: MoneyGuard,
       ): WorkflowEngineService =>
-        new WorkflowEngineService({
-          instances: new InstanceRepository(),
-          templates: new TemplateRepository(),
-          workItems: new WorkItemGateway(),
+        createWorkflowEngine({
+          calendars,
+          audit,
+          logger,
           modules,
           resolver,
-          calendars: tenantCalendarSource(calendars),
-          outbox: new Outbox(),
-          audit,
           signatures,
-          logger,
           moneyGuard,
         }),
     },

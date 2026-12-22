@@ -4,6 +4,8 @@
  * interval however many workers there are.
  */
 import type { ProductModuleId } from '@pm/contracts';
+import type pg from 'pg';
+import type { WorkflowRegistry } from '../../modules/platform/workflow/workflow-registry.js';
 import type { ObjectStorage } from '../storage/index.js';
 import type { Database } from '../database/database.js';
 import type { EventLogger } from '../events/observability/ports.js';
@@ -16,12 +18,23 @@ export const JOB_NAME_PATTERN = /^[a-z][a-z0-9]*(-[a-z0-9]+)*(\.[a-z][a-z0-9]*(-
 export const SWEEP_MODES = ['delete', 'dry-run', 'off'] as const;
 export type SweepMode = (typeof SWEEP_MODES)[number];
 
+/** What firing workflow timers needs beyond the worker's own login, or why it cannot. */
+export type TimerResources =
+  | {
+      /** Connects as `pm_timer`: it lists due timers and can do nothing else. */
+      readonly pool: pg.Pool;
+      /** The same record modules as the API's, so a timer can call their hooks. */
+      readonly registry: WorkflowRegistry;
+    }
+  | { readonly unavailable: string };
+
 /** What the worker process offers to a job. */
 export interface JobResources {
   readonly database: Database;
   /** `null` when no object storage is configured (only possible in the `local` profile). */
   readonly storage: ObjectStorage | null;
   readonly orphanSweep: SweepMode;
+  readonly timers: TimerResources;
   readonly logger: EventLogger;
 }
 

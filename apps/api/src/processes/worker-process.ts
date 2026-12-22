@@ -1,8 +1,10 @@
 import { observePool } from '../platform/telemetry/metrics/db-pool-metrics.js';
 import type { WorkerConfig } from '../config/process-config.js';
 import type { DeferredDocumentJobs } from '../platform/documents/jobs/deferred-document-jobs.js';
+import { type BuildWorkflowRegistry, workflowRegistry } from '../modules/workflow-registrations.js';
 import { createPool } from '../platform/database/create-pool.js';
 import { Database } from '../platform/database/database.js';
+import { assertRestrictedRuntimeRole } from '../platform/database/runtime-role.js';
 import { systemClock } from '../platform/events/clock.js';
 import {
   bullmqWorkerFactory,
@@ -19,7 +21,7 @@ import { createOtelEventMetrics } from '../platform/events/observability/otel-me
 import { BullmqEventTransport } from '../platform/events/relay/publisher.js';
 import { assertValkeyPolicy } from '../platform/events/relay/valkey.js';
 import { StaticVerifyKeys } from '../platform/events/static-key-port.js';
-import type { JobDefinition } from '../platform/jobs/define-job.js';
+import type { JobDefinition, TimerResources } from '../platform/jobs/define-job.js';
 import { JobScheduler } from '../platform/jobs/job-scheduler.js';
 import { planJobs } from '../platform/jobs/plan-jobs.js';
 import { REGISTERED_JOBS } from '../platform/jobs/registered-jobs.js';
@@ -43,6 +45,9 @@ async function both(first: Promise<unknown>, second: Promise<unknown>): Promise<
   }
 }
 
+/** The timer job lists with one connection and needs a second only while a failure is counted. */
+const TIMER_POOL_MAX = 2;
+
 export interface RunningWorker extends RunningProcess {
   /** Turns readiness off ahead of the stop, when something else has to stop first. */
   drain(): void;
@@ -54,12 +59,15 @@ export async function startWorkerProcess(
   {
     companion = { isAlive: () => true, checks: {} },
     jobDefinitions = REGISTERED_JOBS,
+    buildWorkflowRegistry = workflowRegistry,
     database: deferred,
     documents,
   }: {
     /** The relay of `--with-relay`, whose health this process's routes report too. */
     readonly companion?: HealthProbes;
     readonly jobDefinitions?: readonly JobDefinition[];
+    /** Tests only register a record module of their own. */
+    readonly buildWorkflowRegistry?: BuildWorkflowRegistry;
     /** Receives this process's database, for consumers built before it existed. */
     readonly database?: { bind(database: Database): void };
     /** Receives the document jobs' storage, when this process has an identity for it. */
@@ -90,10 +98,31 @@ export async function startWorkerProcess(
     inspector,
     logger,
   });
+  const { mode, databaseUrl } = config.workflowTimers;
+  // Built before anything connects with the login, so a missing record module stops the start.
+  const registry =
+    databaseUrl === null ? null : buildWorkflowRegistry(config.moduleSwitches, database, logger);
+  const timerPool =
+    databaseUrl === null
+      ? null
+      : createPool({ ...config.database, url: databaseUrl, poolMax: TIMER_POOL_MAX }, (error) => {
+          logger.error({ err: error }, 'timer database connection error');
+        });
+  if (timerPool !== null) {
+    observePool(timerPool, 'timer');
+  }
+  const timers: TimerResources =
+    timerPool === null || registry === null
+      ? {
+          unavailable:
+            mode === 'off' ? 'WORKFLOW_TIMERS is off' : 'WORKFLOW_TIMER_DATABASE_URL is not set',
+        }
+      : { pool: timerPool, registry };
   const jobs = planJobs(jobDefinitions, config.moduleSwitches, {
     database,
     storage: config.storage === null ? null : new S3ObjectStorage(config.storage),
     orphanSweep: config.orphanSweep,
+    timers,
     logger,
   });
   const scheduler = new JobScheduler({
@@ -118,6 +147,7 @@ export async function startWorkerProcess(
       },
     ],
     ['database', () => database.onApplicationShutdown()],
+    ['timer database', () => timerPool?.end()],
   ] as const;
 
   const installation = isSingleTenantProfile(config.deploymentProfile)
@@ -128,8 +158,12 @@ export async function startWorkerProcess(
     installation: () => (installation.status() === 'down' ? 'down' : 'up'),
   };
 
+  const assertTimerLogin =
+    timerPool === null ? null : () => assertRestrictedRuntimeRole(timerPool, 'timer');
+
   try {
     await database.assertRestrictedRuntimeRole();
+    await assertTimerLogin?.();
     await installationCheck?.();
     await workers.start();
     scheduler.start();
@@ -147,6 +181,7 @@ export async function startWorkerProcess(
     checks: {
       ...companion.checks,
       database: () => database.assertRestrictedRuntimeRole(),
+      ...(assertTimerLogin && { timerDatabase: assertTimerLogin }),
       valkey: async () => {
         assertValkeyPolicy(await inspector.memoryReport());
       },
