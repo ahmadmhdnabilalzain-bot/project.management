@@ -658,6 +658,28 @@ The order does not reach events that were already published. A consumer that mus
 with a catch-up: `republish --since <time> --consumer <name>` (D5), which is not built yet. The
 release that adds the first consumer brings it. The same rule applies to a rollback.
 
+### Amendment 2: consumers whose effect is outside the database (2026-12-22)
+
+D4 gives every consumer one transaction that holds the inbox row and the handler, and the standards
+forbid a network call inside a transaction. A document render or an email therefore needs a second
+consumer kind, `defineOutsideEffectConsumer`. D4 is unchanged for every other consumer.
+
+- **Idempotency is a job row, not an inbox row.** The producer writes the job in the event's own
+  transaction. A delivery claims it under a lease in a short transaction, runs the effect with no
+  transaction or pooled connection, and records the result only while the lease is still its own.
+- **The effect happens at least once.** A crash between the effect and the record repeats it, so the
+  effect gets a stable id to pass on as idempotency key, object key or message id.
+- **A live lease delays the delivery; it is not acknowledged.** BullMQ can redeliver a job while the
+  lease of a dead worker is still live. Acknowledging then would leave the job running for good. The
+  delay spends no attempt.
+- **A job that is not visible is dead-lettered** (`JOB_NOT_FOUND`). The producer committed it with
+  the event, so the cause is a wrong scope or a wrong id.
+- **A failed job is final.** Replaying its event (D5) only acknowledges it. The feature creates a
+  new job.
+
+These consumers appear neither in the inbox nor in its counts. Their outcome metrics, retries and
+dead letters are those of D5 and D9.
+
 ## Sources
 
 Accessed on 2026-12-07.

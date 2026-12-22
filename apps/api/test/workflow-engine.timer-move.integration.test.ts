@@ -183,6 +183,32 @@ describe('moving timers written by an earlier release', () => {
     ]);
   });
 
+  it('releases a timer that an earlier release parked for lost access', async () => {
+    const { database, timer } = await databaseWithInstances(14);
+    const hidden = await timer('grt', {
+      status: 'failed',
+      attempts: 8,
+      last_error_code: 'NO_ACCESS',
+    });
+    const broken = await timer('con', {
+      status: 'failed',
+      attempts: 8,
+      last_error_code: 'TypeError',
+    });
+
+    await database.finish();
+
+    const kept = await rows(
+      database.admin,
+      `select timer_id, parked_at is not null as parked, access_lost_at is not null as lost,
+              error_attempts from workflow_timer_attempt order by parked`,
+    );
+    expect(kept).toEqual([
+      { timer_id: hidden, parked: false, lost: true, error_attempts: 0 },
+      { timer_id: broken, parked: true, lost: false, error_attempts: 8 },
+    ]);
+  });
+
   it.each(['con', 'grt'] as const)(
     'stops, changing nothing, on a %s timer whose instance is unknown',
     async (recordClass) => {

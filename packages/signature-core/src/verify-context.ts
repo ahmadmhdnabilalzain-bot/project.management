@@ -19,15 +19,31 @@ export function checkKeyStatus(
   if (key == null) return;
   switch (key.status) {
     case 'active':
+      return;
     case 'retired':
+      checkRetirement(key.retiredAt, report, out);
       return;
     case 'compromised':
+      if (key.retiredAt != null) checkRetirement(key.retiredAt, report, out);
       checkCompromise(key.compromisedAt, anchor, anchorSkipped, report, out);
       return;
     default: {
       key.status satisfies never;
       report.integrity('KEY_STATUS_UNKNOWN', 'the stored key status is not recognised');
     }
+  }
+}
+
+/** A retired key vouches for what was signed up to its retirement, and nothing later. */
+function checkRetirement(retiredAtText: unknown, report: Report, out: Verified): void {
+  if (out.statement === undefined) return;
+  const retiredAt = utcInstant.safeParse(retiredAtText);
+  if (!retiredAt.success) {
+    report.integrity('KEY_RETIRED', 'the key is retired but has no valid retirement time');
+    return;
+  }
+  if (instantMillis(out.statement.signedAt) > instantMillis(retiredAt.data)) {
+    report.integrity('KEY_RETIRED', 'the signature claims a time after the key was retired');
   }
 }
 

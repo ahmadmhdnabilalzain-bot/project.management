@@ -2,8 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { ConfigError, loadConfig } from './env';
 
 const valid = {
-  VITE_OIDC_AUTHORITY: 'https://id.example.com/realms/pm',
-  VITE_OIDC_CLIENT_ID: 'pm-web',
   VITE_API_BASE_PATH: '/api/',
   VITE_DEPLOYMENT_PROFILE: 'local',
 };
@@ -11,8 +9,6 @@ const valid = {
 describe('loadConfig', () => {
   it('parses_valid_values_and_trims_the_api_base_path', () => {
     expect(loadConfig(valid, { isDevelopment: false })).toEqual({
-      oidcAuthority: 'https://id.example.com/realms/pm',
-      oidcClientId: 'pm-web',
       apiBasePath: '/api',
       deploymentProfile: 'local',
     });
@@ -21,15 +17,7 @@ describe('loadConfig', () => {
   it('fails_fast_in_production_naming_every_missing_key', () => {
     const attempt = () => loadConfig({}, { isDevelopment: false });
     expect(attempt).toThrow(ConfigError);
-    expect(attempt).toThrow(/VITE_OIDC_AUTHORITY/);
-    expect(attempt).toThrow(/VITE_OIDC_CLIENT_ID/);
     expect(attempt).toThrow(/VITE_API_BASE_PATH/);
-  });
-
-  it('rejects_an_authority_that_is_not_a_url', () => {
-    expect(() =>
-      loadConfig({ ...valid, VITE_OIDC_AUTHORITY: 'keycloak' }, { isDevelopment: false }),
-    ).toThrow(/VITE_OIDC_AUTHORITY/);
   });
 
   it('rejects_an_api_base_path_that_is_not_a_path', () => {
@@ -43,8 +31,6 @@ describe('loadConfig', () => {
 
   it('uses_the_local_stack_defaults_in_development_only', () => {
     expect(loadConfig({}, { isDevelopment: true })).toEqual({
-      oidcAuthority: 'http://127.0.0.1:8080/realms/pm-dev',
-      oidcClientId: 'pm-web',
       apiBasePath: '/api',
       deploymentProfile: 'local',
     });
@@ -52,15 +38,15 @@ describe('loadConfig', () => {
 
   it('lets_explicit_values_override_the_development_defaults', () => {
     const config = loadConfig(
-      { VITE_OIDC_CLIENT_ID: 'other', VITE_API_BASE_PATH: '' },
+      { VITE_DEPLOYMENT_PROFILE: 'demo', VITE_API_BASE_PATH: '' },
       { isDevelopment: true },
     );
-    expect(config.oidcClientId).toBe('other');
+    expect(config.deploymentProfile).toBe('demo');
     expect(config.apiBasePath).toBe('/api');
   });
 
   it('still_rejects_invalid_explicit_values_in_development', () => {
-    expect(() => loadConfig({ VITE_OIDC_AUTHORITY: 'nope' }, { isDevelopment: true })).toThrow(
+    expect(() => loadConfig({ VITE_API_BASE_PATH: 'nope' }, { isDevelopment: true })).toThrow(
       ConfigError,
     );
   });

@@ -95,6 +95,12 @@ export const PRODUCT_MODULES = {
     resources: ['notification'],
   },
   openapi: core('The published description of the API.'),
+  progress: {
+    kind: 'switchable',
+    requires: [],
+    resources: ['progress'],
+    recordTypes: ['progress_entry', 'progress_verification'],
+  },
   'project-structure': {
     ...core('Locations and work breakdown that records hang on.'),
     recordTypes: ['project'],
@@ -111,6 +117,7 @@ export const PRODUCT_MODULES = {
     resources: ['itp', 'mir', 'ncr', 'snag', 'wir'],
     recordTypes: ['capa', 'mir', 'ncr', 'snag', 'wir'],
   },
+  signatures: core('Platform: approvals and stamps are sealed with it.'),
   'staff-documents': {
     kind: 'switchable',
     requires: [],

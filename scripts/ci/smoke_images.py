@@ -792,6 +792,7 @@ def smoke(stack: Stack, images: argparse.Namespace) -> list[str]:
             "KC_BOOTSTRAP_ADMIN_USERNAME": "smoke-admin",
             "KC_BOOTSTRAP_ADMIN_PASSWORD": password["keycloak_admin"],
             "DEMO_WEB_ORIGIN": "https://web.smoke.invalid",
+            "DEMO_OIDC_CLIENT_SECRET": password["oidc_client"],
             "DEMO_PASSWORD_DEVELOPER": password["demo_user"],
             "DEMO_PASSWORD_CONSULTANT": password["demo_user"],
             "DEMO_PASSWORD_CONTRACTOR": password["demo_user"],
@@ -846,10 +847,7 @@ def smoke(stack: Stack, images: argparse.Namespace) -> list[str]:
     web = stack.run(
         "web",
         images.web_image,
-        env={
-            "API_UPSTREAM": "http://api:3000",
-            "KEYCLOAK_ORIGIN": "https://auth.smoke.invalid",
-        },
+        env={"API_UPSTREAM": "http://api:3000"},
         options=(*HARDENED, "--publish", "127.0.0.1::10000"),
     )
     stack.wait_healthy(api, 90)
