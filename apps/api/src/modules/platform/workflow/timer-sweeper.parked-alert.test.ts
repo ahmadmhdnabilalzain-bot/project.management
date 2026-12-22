@@ -1,0 +1,55 @@
+import { describe, expect, it, vi } from 'vitest';
+import { createStub } from '../../../../test/support/create-stub.js';
+import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import { type DueTimer, type DueTimerFinder, TimerSweeper } from './timer-sweeper.js';
+import type { WorkflowEngineService } from './workflow-engine.service.js';
+
+const timer: DueTimer = {
+  timerId: 'timer-1',
+  scope: { tenantId: 'tenant-1', projectId: 'project-1' },
+};
+
+/** A sweeper whose timer always fails, with the count stored and then unreadable. */
+function sweeperAt(attemptsBefore: number) {
+  const attemptState = vi
+    .fn()
+    .mockResolvedValueOnce({ attempts: attemptsBefore, parked: false })
+    .mockRejectedValueOnce(Object.assign(new Error('gone'), { code: '57P01' }));
+  const alerts = { failed: vi.fn(), parked: vi.fn() };
+  const tx = createStub<TenantTransaction>({
+    execute: () => Promise.resolve({ rows: [{ timer_id: timer.timerId }] }),
+  });
+  const sweeper = new TimerSweeper(
+    createStub<DueTimerFinder>({ findDue: () => Promise.resolve([timer]), attemptState }),
+    { withScope: (_scope, fn) => fn(tx) },
+    createStub<WorkflowEngineService>({
+      fireTimer: () => Promise.reject(new TypeError('broken')),
+    }),
+    alerts,
+  );
+  return { sweeper, alerts };
+}
+
+describe('the alert when the count is stored but cannot be read back', () => {
+  it('still says parked for the try that reaches the limit', async () => {
+    const { sweeper, alerts } = sweeperAt(7);
+
+    await sweeper.sweep(1);
+
+    expect(alerts.parked).toHaveBeenCalledWith(
+      expect.objectContaining({ timerId: 'timer-1', attempts: 8, errorCode: 'TypeError' }),
+    );
+    expect(alerts.failed).not.toHaveBeenCalled();
+  });
+
+  it('says failed, with the count, below the limit', async () => {
+    const { sweeper, alerts } = sweeperAt(2);
+
+    await sweeper.sweep(1);
+
+    expect(alerts.failed).toHaveBeenCalledWith(
+      expect.objectContaining({ attempts: 3, errorCode: 'TypeError' }),
+    );
+    expect(alerts.parked).not.toHaveBeenCalled();
+  });
+});

@@ -1628,6 +1628,76 @@ class DocumentExchangeTests(unittest.TestCase):
         self.missing("transmittals", 1, "every stamped hand-off")
         self.missing("transmittals", 2, "every stamped hand-off")
 
+class PreSubmissionTests(unittest.TestCase):
+    def broken(self, collection: str, message: str, **change: object) -> None:
+        with self.subTest(message):
+            found = run(lambda d: d["provisional_pre_submission"][collection][0].update(change))
+            self.assertTrue(has(found, "PROV-PRESUBMIT", message))
+
+    def test_a_specification_submittal_names_an_indexed_section(self) -> None:
+        self.broken("specification_submittals", "SPEC_SECTION_UNKNOWN", section_no="99 99 99")
+        self.broken("spec_sections", "unique", section_no="09 51 00")
+
+    def test_numbers_parties_and_preparer(self) -> None:
+        self.broken("specification_submittals", "submittal numbers are unique", number="SUB-FC-MAS-016")
+        self.broken("specification_submittals", "a consultant reviews", reviewer_company="gc-ironbark")
+        self.broken("precheck_drafts", "holds submittal:create", prepared_by="u-anouk")
+
+    def test_the_draft_really_is_blocked(self) -> None:
+        def all_warn(doc: dict) -> None:
+            for row in doc["provisional_pre_submission"]["precheck_settings"]:
+                row["severity"] = "warn"
+
+        self.assertTrue(has(run(all_warn), "PROV-PRESUBMIT", "at least one blocking check"))
+        wrong = [{"check_key": "title_block_present", "result": "fail", "detail_code": "REVISION_UNEXPECTED", "run_kind": "dry_run", "run_day": -1}]
+        self.broken("precheck_drafts", "belongs to another check", results=wrong)
+
+
+class DeliveryTests(unittest.TestCase):
+    def found(self, mutate, message: str) -> None:
+        with self.subTest(message):
+            self.assertTrue(has(run(mutate), "DELIVERY", message), message)
+
+    def line(self, delivery: str, message: str, **change: object) -> None:
+        self.found(lambda d: by_id(d, "deliveries", delivery)["lines"][0].update(change), message)
+
+    def row(self, collection: str, identifier: str, message: str, **change: object) -> None:
+        self.found(lambda d: by_id(d, collection, identifier).update(change), message)
+
+    def test_a_delivery_agrees_with_its_lines(self) -> None:
+        self.row("deliveries", "dl-004", "has its note number", delivery_note_no=None)
+        self.row("deliveries", "dl-004", "sum of its lines", quantity=400)
+        self.line("dl-002", "not yet received", received_qty=1)
+        self.line("dl-001", "unknown submittal", submittal="sub-999")
+        self.line("dl-001", "has no inspection yet", mir="mir-301")
+
+    def test_a_line_state_follows_its_inspection(self) -> None:
+        self.line("dl-006", "nothing is inspected into stock", submittal=None)
+        self.line("dl-005", "material inspection that says so", mir="mir-303")
+        self.line("dl-006", "material inspection that says so", mir="wir-201")
+        self.line("dl-006", "only an approved material", submittal="sub-015")
+        self.row("inspections", "mir-303", "after receipt", scheduled_day=-9)
+
+    def test_a_balance_holds_only_what_the_lines_say(self) -> None:
+        self.row("site_stock", "bal-002", "lines in that state", awaiting_inspection=0)
+        self.row("site_stock", "bal-002", "approved material", submittal="sub-015")
+        self.row("site_stock", "bal-003", "one balance per holder", submittal="sub-012")
+        self.found(lambda d: d["site_stock"].pop(1), "has a balance")
+        self.row("site_stock", "bal-001", "sum of its ledger", on_hand=9100)
+
+    def test_the_ledger_follows_the_rules(self) -> None:
+        self.row("site_stock_ledger", "stl-001", "stock waits", day=-8)
+        self.row("site_stock_ledger", "stl-001", "accepted quantity", qty_delta=11000)
+        self.row("site_stock_ledger", "stl-002", "below zero", qty_delta=-13000)
+        self.row("site_stock_ledger", "stl-002", "not in the future", day=1)
+        self.row("site_stock_ledger", "stl-002", "unknown balance", balance="bal-999")
+        self.row("site_stock_ledger", "stl-002", "holds site_stock:issue", actor="u-dina")
+        self.row("site_stock_ledger", "stl-002", "for a package", package_ref=None)
+        self.row("site_stock_ledger", "stl-004", "a kind and a reason", reason="short")
+        self.found(lambda d: d["site_stock_ledger"].append(dict(d["site_stock_ledger"][0], id="stl-009")), "received once")
+        self.found(lambda d: d["site_stock_ledger"].pop(0), "has its receipt")
+
+
 class ResponsibilityTests(unittest.TestCase):
     def test_rows_must_match_parties_seats_and_packages(self) -> None:
         for change, message in (({"work_package": "wp-nowhere"}, "unknown wp-nowhere"), ({"seat": "pos-gc-pm"}, "is not a seat of")):
