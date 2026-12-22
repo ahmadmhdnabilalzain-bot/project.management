@@ -23,7 +23,7 @@ Create these before the first install. The migrations grant to them but do not c
 | `pm_migrator` | migration Job | Owns the database and schema `public`; direct connection |
 | `pm_app` | API | `CONNECT` and schema `USAGE`; not an owner; no `SUPERUSER` or `BYPASSRLS` |
 | `pm_relay` | event relay | As `pm_app`; table privileges come from the migrations |
-| `pm_timer` | workflow timer tick (no workload in this chart yet) | Read-only; may stay `NOLOGIN` until the tick runs; no `BYPASSRLS` |
+| `pm_timer` | worker, for the workflow timers | A login; read-only on the timer tables; member of no other role; no `BYPASSRLS` |
 | `pm_workflow_definer` | owner of the two work-item functions | `NOLOGIN`; `pm_migrator` is a member, so it can hand over ownership |
 | `pm_installation_definer` | owner of the functions that count tenants | `NOLOGIN`; `pm_migrator` is a member, so it can hand over ownership |
 | `pm_grant_definer` | owner of the record-grant functions | `NOLOGIN`; `pm_migrator` is a member; owns the schema `pm_grants`, with `USAGE` on it for `pm_app` |
@@ -32,7 +32,7 @@ Create these before the first install. The migrations grant to them but do not c
 | `pm_contract_definer` | owner of the functions that write contract parties | `NOLOGIN`; `pm_migrator` is a member, so it can hand over ownership |
 | `pm_roster_definer` | owner of the function that counts the people deployed on a project | `NOLOGIN`; `pm_migrator` is a member, so it can hand over ownership |
 
-[`infra/neon/01-app-roles.sql`](../../neon/01-app-roles.sql) creates them all with these properties and checks the result. It is written for Neon and uses only standard PostgreSQL 16+: run it with `psql` as an administrator connected to the application database, with `PM_MIGRATOR_PASSWORD`, `PM_APP_PASSWORD` and `PM_RELAY_PASSWORD` in the environment (see the header of the file). A failed migration Job logs the SQLSTATE and the server's message, and names a missing role in `missingRole`.
+[`infra/neon/01-app-roles.sql`](../../neon/01-app-roles.sql) creates them all with these properties and checks the result. It is written for Neon and uses only standard PostgreSQL 16+: run it with `psql` as an administrator connected to the application database, with `PM_MIGRATOR_PASSWORD`, `PM_APP_PASSWORD`, `PM_RELAY_PASSWORD`, `PM_ATTACHMENT_SWEEPER_PASSWORD` and `PM_TIMER_PASSWORD` in the environment (see the header of the file). A failed migration Job logs the SQLSTATE and the server's message, and names a missing role in `missingRole`.
 
 An existing database gains a new role only when the script is run again. Run it before upgrading to a release that adds one, such as `pm_roster_definer`, or the migration Job fails.
 
@@ -59,6 +59,7 @@ Create these in the release namespace before installing. The chart only referenc
 | --- | --- | --- |
 | `database.app.secretRef` | `DATABASE_URL` | API, worker |
 | `database.relay.secretRef` | `EVENTS_RELAY_DATABASE_URL` | relay only |
+| `database.timer.secretRef` | `WORKFLOW_TIMER_DATABASE_URL` (login `pm_timer`) | worker only; not needed with `worker.workflowTimers: false` |
 | `events.signingKey.secretRef` | `EVENTS_SIGNING_PRIVATE_KEY` | relay only |
 | `database.migrator.secretRef` | `DATABASE_MIGRATION_URL` | migration Job only |
 | `database.attachmentSweeper.secretRef` | `ATTACHMENT_SWEEPER_DATABASE_URL` | sweeper CronJob only |
@@ -171,6 +172,7 @@ helm rollback pm <revision> -n pm
 - **This chart has never run on a real cluster.** Install it on one, with the key store and the key
   guard, before the first client installation.
 - Each upgrade runs the migration Job first (`pre-upgrade`). If it fails, nothing rolls out and the old version keeps serving.
+- From a release without the workflow timer job: give `pm_timer` a login (run the role script again, or `ALTER ROLE pm_timer LOGIN PASSWORD ...`), create its secret and set `database.timer.secretRef.name`, or set `worker.workflowTimers: false`. Timers already overdue fire in the first runs after the upgrade, 100 a minute.
 - From a release without the recurring jobs: create the third storage identity and set `objectStorage.sweepCredentialsSecretRef.name` before the upgrade ([Object storage identities](#object-storage-identities)), or set `worker.orphanSweep: off`, which needs neither.
 - Migrations are **forward-only**. A rollback returns the Deployments to the older image but does **not** undo the schema. Migrations must therefore stay backward compatible for one release (expand, then contract), and a restore from backup is the only way back across a destructive change.
 - Deployments roll one pod at a time with no capacity loss (`maxUnavailable: 0`). A PodDisruptionBudget keeps one pod of each during node drains.

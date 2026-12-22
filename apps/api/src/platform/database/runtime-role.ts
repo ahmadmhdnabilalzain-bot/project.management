@@ -28,8 +28,16 @@ const RUNTIME_ROLE_QUERY = `
     ) as is_event_relay,
     exists (
       select 1 from logins l, pg_roles r
-      where r.rolname in ('pm_timer', 'pm_workflow_definer') and pg_has_role(l.name, r.oid, 'MEMBER')
-    ) as is_workflow_role,
+      where r.rolname = 'pm_workflow_definer' and pg_has_role(l.name, r.oid, 'MEMBER')
+    ) as is_workflow_definer,
+    exists (
+      select 1 from logins l, pg_roles r
+      where r.rolname = 'pm_timer' and pg_has_role(l.name, r.oid, 'MEMBER')
+    ) as is_workflow_timer,
+    exists (
+      select 1 from logins l, pg_roles r
+      where r.rolname not in (l.name, 'pm_timer') and pg_has_role(l.name, r.oid, 'MEMBER')
+    ) as holds_other_roles,
     exists (
       select 1 from logins l, pg_roles r
       where r.rolname = 'pm_installation_definer' and pg_has_role(l.name, r.oid, 'MEMBER')
@@ -65,7 +73,9 @@ interface RuntimeRoleRow {
   bypasses_row_security: boolean;
   owns_application_tables: boolean;
   is_event_relay: boolean;
-  is_workflow_role: boolean;
+  is_workflow_definer: boolean;
+  is_workflow_timer: boolean;
+  holds_other_roles: boolean;
   is_installation_definer: boolean;
   is_grant_definer: boolean;
   is_notification_role: boolean;
@@ -76,7 +86,7 @@ interface RuntimeRoleRow {
 }
 
 /** Which process is connecting. Each has exactly one kind of login. */
-export type RuntimeLogin = 'app' | 'relay';
+export type RuntimeLogin = 'app' | 'relay' | 'timer';
 
 type Rule = readonly [(row: RuntimeRoleRow) => boolean, string];
 
@@ -85,10 +95,7 @@ const NEVER_ALLOWED: readonly Rule[] = [
   [(row) => row.is_superuser, 'is a superuser or a member of one'],
   [(row) => row.bypasses_row_security, 'has BYPASSRLS or is a member of a role that has it'],
   [(row) => row.owns_application_tables, 'owns application tables or is a member of their owner'],
-  [
-    (row) => row.is_workflow_role,
-    'is a workflow engine role (timer or definer) or a member of one',
-  ],
+  [(row) => row.is_workflow_definer, 'is the workflow definer role or a member of it'],
   [
     (row) => row.is_installation_definer,
     'is the installation definer role, which sees every tenant, or a member of it',
@@ -100,13 +107,22 @@ const NEVER_ALLOWED: readonly Rule[] = [
   [(row) => row.is_roster_definer, 'is the roster definer role or a member of it'],
 ];
 
+/** Only the timer job's own connection may be `pm_timer`. */
+const NOT_THE_TIMER: Rule = [
+  (row) => row.is_workflow_timer,
+  'is the workflow timer role or a member of it',
+];
+
 const LOGINS: Readonly<
   Record<RuntimeLogin, { variable: string; advice: string; rules: readonly Rule[] }>
 > = {
   app: {
     variable: 'DATABASE_URL',
     advice: 'Connect as the restricted runtime role (pm_app).',
-    rules: [[(row) => row.is_event_relay, 'is the event relay role or a member of it']],
+    rules: [
+      NOT_THE_TIMER,
+      [(row) => row.is_event_relay, 'is the event relay role or a member of it'],
+    ],
   },
   relay: {
     variable: 'EVENTS_RELAY_DATABASE_URL',
@@ -114,6 +130,15 @@ const LOGINS: Readonly<
     rules: [
       [(row) => !row.is_event_relay, 'is not the event relay role'],
       [(row) => row.is_app_runtime, 'also holds the runtime role (pm_app)'],
+      NOT_THE_TIMER,
+    ],
+  },
+  timer: {
+    variable: 'WORKFLOW_TIMER_DATABASE_URL',
+    advice: 'Connect as the workflow timer role (pm_timer).',
+    rules: [
+      [(row) => !row.is_workflow_timer, 'is not the workflow timer role'],
+      [(row) => row.holds_other_roles, 'also holds another role besides pm_timer'],
     ],
   },
 };

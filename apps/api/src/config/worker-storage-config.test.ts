@@ -15,6 +15,7 @@ const BASE = {
 const WORKER = {
   ...BASE,
   DATABASE_URL: 'postgres://pm_app:app-pass@db:5432/pm',
+  WORKFLOW_TIMER_DATABASE_URL: 'postgres://pm_timer:timer-pass@db:5432/pm',
   EVENTS_VERIFY_PUBLIC_KEYS: 'k1:cHVibGlj',
 };
 const STORAGE = {

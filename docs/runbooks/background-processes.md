@@ -26,6 +26,7 @@ one, so a release that cannot publish leaves events waiting in PostgreSQL: roll 
 | --- | --- | --- |
 | `database` | Is PostgreSQL reachable? Did the role of this process change? | The relay accepts only `pm_relay`; neither process may hold a superuser, `BYPASSRLS`, table-owner or engine role. |
 | `valkey` | Reachability, `maxmemory-policy`, `maxmemory` | Restore `noeviction` with a memory limit. Nothing is lost while it is down. |
+| `timerDatabase` | The worker's `WORKFLOW_TIMER_DATABASE_URL` | It accepts only `pm_timer`, with no other role. |
 | `relayDatabase` | With `--with-relay` only: the relay's own login, next to the worker's `database` | As for `database`, for `EVENTS_RELAY_DATABASE_URL`. |
 | `relay` | `relay tick failed`, `lease too short` or `VALKEY_POLICY_INVALID` in the log | No cycle that made progress for 30 seconds: fix the database or Valkey error the log names, then restart if it stays. |
 
@@ -79,10 +80,12 @@ are written again within a minute.
 | Job | Every | Time limit | What it does |
 | --- | --- | --- | --- |
 | `attachments.orphan-sweep` | 1 hour | 10 min | Removes upload objects older than 24 hours that nothing refers to |
+| `workflow.timer-sweep` | 1 minute | 5 min | Fires due reminders, due dates, escalations and deemed outcomes |
 
 Each run logs one line, `job run finished`, with `job`, `outcome`, `durationMs` and the job's
 counts, and records `pm.jobs.run.duration`. Alert A-16 (ADR-0018 O8): a scheduled job with no
-`succeeded` run for three times its period, so 3 hours for the orphan sweep. The rule files do not
+`succeeded` run for three times its period, so 3 hours for the orphan sweep and 3 minutes for
+the workflow timers. The rule files do not
 exist yet (ADR-0018 slice 8); until then, set this rule up in the client's alerting. A job that is
 switched off records nothing and must be left out.
 
@@ -120,12 +123,39 @@ A job missing from `jobs` in the `worker started` line has a `job not scheduled`
   own bucket, or set `off`.
 - Its storage identity (`infra/storage/sweep-policy.json`) may list and delete, never read or write.
 
+### The workflow timers
+
+The worker logs in a second time, as `pm_timer` (`WORKFLOW_TIMER_DATABASE_URL`; Helm:
+`database.timer.secretRef`). That login only lists the timers that are due. Each one then fires as
+`pm_app`, under the access of the organisation whose step it is. Outside `local` the worker refuses
+to start without the login, unless `WORKFLOW_TIMERS=off` (Helm: `worker.workflowTimers: false`).
+
+A run fires at most 100 timers, one after the other. Its line counts `fired`, `deemedWithheld`,
+`noAccess`, `busy` and `failed`. `more: 1` means the batch was full: after an outage the backlog is
+worked off at 100 a minute. `more: 1` on every run for an hour means the job does not keep up.
+
+| Log line (`event`) | Meaning | Do |
+| --- | --- | --- |
+| `workflow.timer_failed` | A try failed. It is tried again later, up to 8 times. | Nothing, unless it repeats; `errorCode` says what failed. |
+| `workflow.timer_parked` | **The deadline action did not happen** and is not tried again (`workflow_timers_parked_total`). | Fix the cause, then put the timer back: "Timers that fail" in the [workflow README](../../apps/api/src/modules/platform/workflow/README.md). |
+| `workflow.timer_blocked` | The company cannot see the record any more (`workflow_timers_blocked_total`). Tried hourly. | As above: fix the grant or contract membership. |
+| `workflow.deemed_withheld` | A deemed outcome came too late to be granted. | A person decides the step. |
+
+The lines carry the timer, tenant and project ids only.
+
+**After restoring the database from a backup: set `WORKFLOW_TIMERS=off` before the worker starts.**
+The restored database still holds as pending every timer that fell due after the restore point,
+also those that had already fired. Once the side effects of the lost range have been reconciled
+(ADR-0019 D7 step 8), switch the timers on. Every overdue timer then fires; a deemed outcome more
+than 24 hours late is withheld, not granted. A copy of a production database (a rehearsed restore,
+staging) also needs `off`, unless it may act on its own deadlines.
+
 ### What the worker does not run, and why
 
-The abandoned-upload sweeper logs in as `pm_attachment_sweeper`, which reads pending uploads of
-every tenant, so it stays its own CronJob. The worker runs handlers of every module; giving it
-that login would give each of them that reach. The same holds for the workflow timer tick and
-`pm_timer`. A job belongs here only when the worker's own login and storage identity are enough.
+The abandoned-upload sweeper logs in as `pm_attachment_sweeper`, which may change pending uploads
+of every tenant, so it stays its own CronJob. The worker runs handlers of every module; giving it
+that login would give each of them that reach. A job belongs here only when what it adds to the
+worker reaches no further than the job needs: `pm_timer` only reads ids and times of due timers.
 
 ## A record hook fails
 

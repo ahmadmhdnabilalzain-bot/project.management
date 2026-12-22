@@ -147,6 +147,8 @@ const baseEnvSchema = z.object({
   VALKEY_URL: z.url({ protocol: /^rediss?$/ }).optional(),
   /** Connection of the relay's own database role (`pm_relay`), separate from the API's (T-35). */
   EVENTS_RELAY_DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }).optional(),
+  /** Declared only to be refused: the login of the worker's timer job. */
+  WORKFLOW_TIMER_DATABASE_URL: z.string().optional(),
   EVENTS_RELAY_BATCH_SIZE: integerVariable(1, 1_000).default(200),
   EVENTS_RELAY_LEASE_SECONDS: integerVariable(10, 300).default(30),
   EVENTS_RELAY_POLL_INTERVAL_MS: integerVariable(50, 10_000).default(500),
@@ -311,6 +313,14 @@ export const envSchema = baseEnvSchema.superRefine((env, context) => {
   // reported under its variable name, and parsing it here would throw instead.
   if (URL.canParse(env.DATABASE_URL)) {
     checkProductionConnection('DATABASE_URL', new URL(env.DATABASE_URL), context);
+  }
+  if (env.WORKFLOW_TIMER_DATABASE_URL !== undefined) {
+    context.addIssue({
+      code: 'custom',
+      path: ['WORKFLOW_TIMER_DATABASE_URL'],
+      message:
+        'must be unset when the API runs outside the local profile (only the worker holds it)',
+    });
   }
   if (env.EVENTS_RELAY_DATABASE_URL !== undefined && URL.canParse(env.EVENTS_RELAY_DATABASE_URL)) {
     context.addIssue({

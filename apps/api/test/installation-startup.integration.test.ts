@@ -98,8 +98,9 @@ const workerConfig = (profile: Profile) => {
       VALKEY_URL: valkey.url,
       DATABASE_URL: urlAs('pm_app'),
       EVENTS_WORKER_HEALTH_PORT: '0',
-      // No store here: the sweep has its own tests.
+      // No store and no timers here: both have their own tests.
       ATTACHMENT_ORPHAN_SWEEP: 'off',
+      WORKFLOW_TIMERS: 'off',
       EVENTS_VERIFY_PUBLIC_KEYS: `k1:${publicKey.toString('base64')}`,
       HOST: '127.0.0.1',
     },

@@ -560,6 +560,19 @@ REPUBLISH_DRY_RUN = (
 )
 
 
+def check_timer_job(stack: Stack, name: str, failures: list[str]) -> None:
+    """The worker's timer job ran, which it does only after listing due timers as pm_timer."""
+
+    def ran() -> bool:
+        return any(
+            line.get("job") == "workflow.timer-sweep" and line.get("outcome") == "succeeded"
+            for line in log_lines(docker("logs", name))
+        )
+
+    wait_until("the worker's timer job to run", ran, 90, lambda: stack.assert_running(name))
+    check(failures, "the worker fires workflow timers with its own login", ran(), "no run")
+
+
 def check_republish_dry_run(
     stack: Stack, image: str, env: dict[str, str], failures: list[str]
 ) -> None:
@@ -602,6 +615,9 @@ def check_event_processes(
             WORKER_HEALTH_PORT,
             {
                 "DATABASE_URL": f"postgres://pm_app:{password['app']}@postgres:5432/app",
+                "WORKFLOW_TIMER_DATABASE_URL": (
+                    f"postgres://pm_timer:{password['timer']}@postgres:5432/app"
+                ),
                 "EVENTS_VERIFY_PUBLIC_KEYS": f"smoke:{public_key}",
                 # The worker's recurring jobs need a store; nothing listens at this one, so the
                 # orphan sweep fails and the worker must carry on.
@@ -654,6 +670,8 @@ def check_event_processes(
                 password["superuser"],
                 lambda: stack.assert_running(running[1]),
             )
+        else:
+            check_timer_job(stack, running[1], failures)
         stop(running)
         check_identity(image, docker("logs", running[1]), entrypoint, failures)
 
@@ -732,6 +750,7 @@ def smoke(stack: Stack, images: argparse.Namespace) -> list[str]:
         "app",
         "relay",
         "sweeper",
+        "timer",
         "keycloak_db",
         "keycloak_admin",
         "demo_user",
@@ -795,6 +814,7 @@ def smoke(stack: Stack, images: argparse.Namespace) -> list[str]:
             "PM_APP_PASSWORD": password["app"],
             "PM_RELAY_PASSWORD": password["relay"],
             "PM_ATTACHMENT_SWEEPER_PASSWORD": password["sweeper"],
+            "PM_TIMER_PASSWORD": password["timer"],
         },
     )
     run_role_script(
