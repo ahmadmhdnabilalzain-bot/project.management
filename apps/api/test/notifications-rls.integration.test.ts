@@ -199,11 +199,60 @@ describe('notification preferences and settings', () => {
     });
   });
 
-  it('lets the planner, with only the tenant bound, read a mute', async () => {
-    const found = await database.withScope({ tenantId: IDS.tenant }, (tx) =>
-      tx.select().from(notificationPreferences),
+  it.each([
+    ['a colleague', colleague],
+    ['code that binds no person', { tenantId: IDS.tenant }],
+  ])('shows %s neither the mutes nor the settings', async (_who, scope) => {
+    const found = await database.withScope(scope, async (tx) => [
+      ...(await tx.select().from(notificationPreferences)),
+      ...(await tx.select().from(notificationUserSettings)),
+    ]);
+    expect(found).toEqual([]);
+  });
+
+  it('lets the owner upsert their own preference', async () => {
+    const written = await database.withScope(owner, (tx) =>
+      tx
+        .insert(notificationPreferences)
+        .values({ ...mute, enabled: false })
+        .onConflictDoUpdate({
+          target: [
+            notificationPreferences.tenantId,
+            notificationPreferences.userId,
+            notificationPreferences.class,
+            notificationPreferences.channel,
+          ],
+          set: { enabled: false },
+        })
+        .returning(),
     );
-    expect(found).toHaveLength(1);
+    expect(written).toHaveLength(1);
+  });
+
+  const mutedAmong = (scope: RequestScope, ids: readonly string[]) =>
+    database.withScope(scope, async (tx) => {
+      const { rows } = await tx.execute<{ user_id: string }>(
+        sql`select user_id from notification_muted_recipients(${sql.param(ids)}::uuid[], 'activity', 'in_app') as muted(user_id)`,
+      );
+      return rows.map((row) => row.user_id);
+    });
+
+  it('tells the planner which of the named people muted a class, and no one else', async () => {
+    const planner = { tenantId: IDS.tenant };
+    expect(await mutedAmong(planner, [IDS.owner, IDS.colleague])).toEqual([IDS.owner]);
+    expect(await mutedAmong(planner, [IDS.colleague])).toEqual([]);
+  });
+
+  it('answers nothing where a person is bound, as in every API request', async () => {
+    expect(await mutedAmong(colleague, [IDS.owner])).toEqual([]);
+    expect(await mutedAmong(owner, [IDS.owner])).toEqual([]);
+  });
+
+  it('refuses more than 1000 ids', async () => {
+    const ids = Array.from({ length: 1001 }, () => IDS.owner);
+    await expect(mutedAmong({ tenantId: IDS.tenant }, ids)).rejects.toMatchObject({
+      cause: { code: '54000' },
+    });
   });
 
   it('does not let a colleague change them', async () => {
@@ -237,6 +286,15 @@ describe('notification preferences and settings', () => {
       });
     }
   });
+
+  it.each([{ class: 'outcome' }, { channel: 'email' }])(
+    'does not let even the owner rewrite a preference into %o',
+    async (change) => {
+      await expect(
+        database.withScope(owner, (tx) => tx.update(notificationPreferences).set(change)),
+      ).rejects.toMatchObject({ cause: { code: '42501' } });
+    },
+  );
 
   it.each(['notification_preference', 'notification_user_settings'])(
     'would let a colleague change %s without its update policy',

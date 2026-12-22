@@ -58,6 +58,11 @@ describe('validateDefinition', () => {
     expect(issuesOf(definition(serial(own)), { catalogue }).join()).toContain('"submittal:reject"');
   });
 
+  it('refuses stepUp until the engine enforces a fresh sign-in', () => {
+    const asking = definition(serial(step('approve', { stepUp: true })));
+    expect(issuesOf(asking).join()).toContain('stepUp is not enforced yet');
+  });
+
   it('rejects nOfM larger than the group and an outcomeRank that misses an outcome', () => {
     const group = {
       group: {

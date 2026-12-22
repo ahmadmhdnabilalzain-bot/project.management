@@ -54,7 +54,7 @@ describe('what a failed job may contain (ET-17, canary)', () => {
       },
     });
     const registry = createConsumerRegistry([consumer]);
-    const transport = new BullmqEventTransport(fixture.connection);
+    const transport = new BullmqEventTransport(fixture.connection, { warn: () => undefined });
     const relay = new EventRelay({
       settings: RELAY_SETTINGS,
       store: new PgRelayStore(fixture.relayPool),

@@ -83,7 +83,13 @@ describe('decision checks and their order', () => {
       decideStep(
         state,
         chain,
-        { stepId: target.id, actorId: 'reviewer', outcome: 'approved', signatureEventId: 'sig-9' },
+        {
+          stepId: target.id,
+          actorId: 'reviewer',
+          actorOrganisationId: 'org-a',
+          outcome: 'approved',
+          signatureEventId: 'sig-9',
+        },
         deps,
       ),
     ).rejects.toThrow('signature refused');
@@ -108,6 +114,7 @@ describe('decision checks and their order', () => {
         {
           stepId: stepOf(state, 'only').id,
           actorId: 'reviewer',
+          actorOrganisationId: 'org-a',
           outcome: 'approved',
           signatureEventId: 'sig-1',
         },
@@ -124,7 +131,12 @@ describe('decision checks and their order', () => {
       decideStep(
         { ...decided.state, steps: state.steps },
         one,
-        { stepId: stepOf(state, 'only').id, actorId: 'reviewer', outcome: 'approved' },
+        {
+          stepId: stepOf(state, 'only').id,
+          actorId: 'reviewer',
+          actorOrganisationId: 'org-a',
+          outcome: 'approved',
+        },
         makeDeps(),
       ),
     ).rejects.toMatchObject({ code: 'STEP_NOT_OPEN' });

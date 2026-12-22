@@ -161,6 +161,12 @@ export const notificationPreferences = pgTable(
       foreignColumns: [users.tenantId, users.id],
     }).onDelete('cascade'),
     tenantPolicy(table),
+    pgPolicy('recipient_only', {
+      as: 'restrictive',
+      for: 'select',
+      to: pmApp,
+      using: isRecipient(table.userId),
+    }),
     pgPolicy('recipient_only_insert', {
       as: 'restrictive',
       for: 'insert',
@@ -203,6 +209,12 @@ export const notificationUserSettings = pgTable(
       foreignColumns: [users.tenantId, users.id],
     }).onDelete('cascade'),
     tenantPolicy(table),
+    pgPolicy('recipient_only', {
+      as: 'restrictive',
+      for: 'select',
+      to: pmApp,
+      using: isRecipient(table.userId),
+    }),
     pgPolicy('recipient_only_insert', {
       as: 'restrictive',
       for: 'insert',

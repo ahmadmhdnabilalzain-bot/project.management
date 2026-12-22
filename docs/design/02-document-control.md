@@ -54,6 +54,14 @@ Cross-cutting R1 items: configurable numbering (spec §4.2), attachments on ever
 | Migration import from Aconex, Procore, Excel | §10 | R2 (U-12) |
 | Occupant defect QR | §13.1 item 9 | Pending owner decision, not this module |
 
+### 1.3 Record-only subcontractors (L-061, RULINGS §14)
+
+A subcontractor or supplier has no user. This section prevails over any sentence below that has a subcontractor acting or reading.
+
+- The main contractor creates and submits. `subcontractor_org_id` names the originator, and `facts.has_subcontractor` still adds the `contractor_review` step, now the main contractor's own check of what it entered before forwarding (permission `submittal:check`).
+- The subcontractor's stamp is part of the uploaded file. The forwarding stamp is the main contractor's.
+- Routing starts from the submitting contractor. No step, grant, notification or My Work item targets a subcontractor.
+
 ## 2. Data model
 
 ### 2.1 Conventions
@@ -378,9 +386,9 @@ A specification section goes through the same review chain, comments, actions an
 | `latestLetter`, `openActionCount` | The latest code letter and the open comment actions of that submittal |
 | `relatedCount` | Submittals of the other kinds that carry the section (MAS, samples), counted for the caller |
 
-The counts and the status come from the caller's grants, so a section's register row never reveals a submittal the caller cannot see: a subcontractor sees only its own. `GET /spec-sections/{id}/submittals` lists the submittals of one section, and `GET /submittals?specSectionId=` filters the submittal register the same way.
+The counts and the status come from the caller's grants, so a section's register row never reveals a submittal the caller cannot see: only the submittals the caller may see are counted. `GET /spec-sections/{id}/submittals` lists the submittals of one section, and `GET /submittals?specSectionId=` filters the submittal register the same way.
 
-**Named tests.** (1) A specification section goes through submit, a consultant code C with a comment, the gate blocking the resubmission, the action closed and accepted, and a resubmission that passes. (2) A section not in the index is refused with `SPEC_SECTION_UNKNOWN`. (3) The register shows each section with its count and status, and a section with no submittal shows `not_submitted`. (4) A subcontractor's register row counts only its own submittals.
+**Named tests.** (1) A specification section goes through submit, a consultant code C with a comment, the gate blocking the resubmission, the action closed and accepted, and a resubmission that passes. (2) A section not in the index is refused with `SPEC_SECTION_UNKNOWN`. (3) The register shows each section with its count and status, and a section with no submittal shows `not_submitted`. (4) A register row counts only the submittals its reader may see.
 
 #### 2.5.2 What the register shows
 
@@ -472,6 +480,8 @@ Constraints: `CHECK (origin <> 'automatic' OR (trigger IS NOT NULL AND recipient
 
 **The four triggers.** Each runs in the transaction of the hand-off. The module's engine hooks (section 4.4) and the publish transaction call one function, `Transmittals.issueAutomatic(tx, {trigger, from, recipientOrg, subject, step?})`. The function writes the transmittal, items and recipients, allocates the number from `NumberingService` (section 2.2), writes the audit entry and the outbox event, and returns the existing row when `auto_key` already exists (idempotent).
 
+**Same organisation.** When the sender and the recipient are the same organisation, for example the main contractor submitting for a record-only subcontractor (L-061), no transmittal is created and the hand-off record says so.
+
 | Trigger | Fires when | From | Recipient organisation | Items (exactly the versions sent) | Purpose |
 | --- | --- | --- | --- | --- | --- |
 | `submit` | A revision is submitted or resubmitted, in the submit transaction, after the engine has opened the first step and its grants are written | The submitting organisation | The organisation of the first open step. Parallel steps that open together in one transaction and share an organisation give one transmittal | Every file of the revision's file set: the stamped rendition of each primary file (carrying the submission stamp) and the supporting files (`datasheet`, `compliance_statement`, `test_report`, `sample_photo`) | `for_approval` |
@@ -506,7 +516,7 @@ Constraints: `CHECK (origin <> 'automatic' OR (trigger IS NOT NULL AND recipient
 
 **`transmittal_items`** (GRT child; an item whose file version is a `boq_priced` file, with its version id and hash, is a row of `transmittal_items_con` instead, R9): `transmittal_id`, `record_type`, `record_id`, `document_version_id`, `revision_ref` text, `file_sha256`. Insert-only. Rows are written only while the transmittal is `draft` or in the transaction that creates an automatic one, and a trigger blocks any change after issue. Each item records exactly the version sent (AC-40). An item that is a drawing revision must be `published` or `shared` at the time of issue.
 
-**`transmittal_recipients`**: `transmittal_id`, `participant_id`, `org_id` (NULL for an external email-only recipient), `email_hash` and an encrypted `email_enc` for external recipients (S3 treatment per ADR-0005 field encryption, kept out of logs), `kind` (`to`, `cc`), `sent_at`, `delivered_at`, `first_viewed_at`, `acknowledged_at`, `acknowledged_by`, `signature_event_id`. Participants, not organisations, are the recipients (PARTIES section 6), so a second participant of one organisation is addressed separately. Authorities and a record-only escrow bank are recipient-only participants that never log in, so they receive external links. The receipt columns are server timestamps, write-once.
+**`transmittal_recipients`**: `transmittal_id`, `participant_id`, `org_id` (NULL for an external email-only recipient), `email_hash` and an encrypted `email_enc` for external recipients (S3 treatment per ADR-0005 field encryption, kept out of logs), `kind` (`to`, `cc`), `sent_at`, `delivered_at`, `first_viewed_at`, `acknowledged_at`, `acknowledged_by`, `signature_event_id`. Participants, not organisations, are the recipients (PARTIES section 6), so a second participant of one organisation is addressed separately. Authorities are recipient-only participants that never log in, so they receive external links. The receipt columns are server timestamps, write-once.
 
 **`distribution_lists`** (class PRV, owner is the creating organisation) and **`distribution_list_members`**: `participant_id` or an external contact, `doc_types` text[], `disciplines` uuid[] (A3), `purpose_default`. The `issue_for_construction` trigger reads the lists to find its recipient organisations. For an ad hoc send beyond the automatic transmittals, the document controller can build a transmittal from a list in one action (`POST .../transmittals:from-list`, `origin = 'from_list'`). The list itself is not content shared with other organisations.
 
@@ -566,7 +576,7 @@ Authority-approved drawings are authority documents whose files come from the pe
 
 #### 2.13.2 Review against the baseline
 
-When a contractor submits a shop drawing, directly or through a subcontractor, the consultant compares it with the approved baseline. The same applies to specifications and material submittals.
+When a contractor submits a shop drawing, its own or a subcontractor's, the consultant compares it with the approved baseline. The same applies to specifications and material submittals.
 
 **`submittal_baseline_links`** (GRT child of `submittal`; a link to a priced tender BOQ item lives in `submittal_baseline_links_con`, which references `baseline_set_items_con`): `submittal_revision_id`, `baseline_set_item_id`, `relation` (`develops`, `supersedes`, `references`), `note`. Composite FK to `baseline_set_items`. A revision of kind `shop_drawing`, `drawing` or `specification` needs at least one link with `relation = 'develops'` at submit when the project setting `baseline_link_required` is true (the default for those kinds), else `422 BASELINE_LINK_REQUIRED`. A `mas` links to the specification clause it answers (`spec_section` plus a baseline item of kind `specification`). Only frozen sets can be linked.
 
@@ -578,16 +588,16 @@ When a contractor submits a shop drawing, directly or through a subcontractor, t
 
 #### 2.13.3 Routing from discipline and contract structure
 
-Projects can have two consultants and two contractors. MEP submissions go to the MEP consultant, and civil and architectural ones to the main consultant. The MEP contractor's chain runs subcontractor, then MEP contractor, then MEP consultant. Routing comes from the discipline and the contract structure and **never from hard-coded parties**.
+Projects can have two consultants and two contractors. MEP submissions go to the MEP consultant, and civil and architectural ones to the main consultant. The MEP contractor's chain runs MEP contractor (entering for its subcontractor), then MEP consultant. Routing comes from the discipline and the contract structure and **never from hard-coded parties**.
 
 **Resolution function** `resolveReviewRoute(projectId, disciplineId, submittingParticipantId)` returns the ordered participants of the chain, evaluated at submit and stored in `facts` and in `submittal_review_steps`:
 
-1. **Contractor side.** Start from the submitting participant and walk up its appointment chain (`appointed_by_participant_id`, PARTIES §2) to the nearest participant of class `contractor` whose discipline scope covers the discipline. Every participant between is a step only if the chain setting asks for it (default: the contractor step only). A subcontractor of the MEP contractor therefore routes to the MEP contractor, and a subcontractor of the main contractor routes to the main contractor.
+1. **Contractor side.** Start from the submitting participant and walk up its appointment chain (`appointed_by_participant_id`, PARTIES §2) to the nearest participant of class `contractor` whose discipline scope covers the discipline. Every participant between is a step only if the chain setting asks for it (default: the contractor step only). A document naming a subcontractor of the MEP contractor is therefore checked by the MEP contractor, and one naming a subcontractor of the main contractor by the main contractor.
 2. **Consultant side.** The consultant participant with discipline scope covering the discipline and the matching appointment: the design sub-consultant (`specialism = mep`) or supervision consultant appointed for the discipline, otherwise the lead consultant. The scope is `participant_discipline_scopes` (spec 01 participant discipline lists, A3), and an explicit override is a **`review_routing_rules`** row (class TEN, project scoped: `discipline_id`, `contractor_participant_id` NULL, `consultant_participant_id`, `priority`, `active`) set by the project admin with `drawing:manage_register` (CR-6).
 3. **Optional steps** (PMC, client) follow the chain settings (section 2.4.6) and resolve to the participants of those types.
 4. **Failure.** No consultant participant found is `422 ROUTE_UNRESOLVED`. Two equally specific candidates without an override is `422 ROUTE_AMBIGUOUS`. Both name the discipline and never silently fall back to another party.
 
-Named test (DC-3b): a project with two consultants and two contractors. Seed MEP and civil disciplines and a subcontractor under each contractor. Assert that an MEP subcontractor submission routes subcontractor, MEP contractor, MEP consultant, a civil submission routes to the main contractor and main consultant, a rule override changes the route, and an unresolvable discipline returns `ROUTE_UNRESOLVED`.
+Named test (DC-3b): a project with two consultants and two contractors. Seed MEP and civil disciplines and a subcontractor under each contractor. Assert that an MEP submission naming a subcontractor routes MEP contractor, MEP consultant, a civil submission routes to the main contractor and main consultant, a rule override changes the route, and an unresolvable discipline returns `ROUTE_UNRESOLVED`.
 
 #### 2.13.4 Authority approvals as documents
 
@@ -785,7 +795,7 @@ stateDiagram-v2
 
 | Transition | Who and permission | ABAC | Guards | Effects |
 | --- | --- | --- | --- | --- |
-| create, edit draft | Contractor or subcontractor site engineer: `rfi:create`, `rfi:edit` | A1, A2, A3, A4, A5 | Draft only | |
+| create, edit draft | Contractor site engineer: `rfi:create`, `rfi:edit` | A1, A2, A3, A4, A5 | Draft only | |
 | issue | Raiser: `rfi:submit` | A1, A2, A3 | Subject, question, discipline, addressee, due date (R-29). Critical path needs the blocked activity or description and the blocked-from date (R-30). Due date derives from SLA and may be shortened, not extended | Number allocated. Engine `start` of `02.rfi`. Grants: addressee. E-03 item for the addressee |
 | answer | Addressee reviewer: `rfi:respond` | A1, A2 (addressed org), A3, A6 | Step `answer` open. Answer text present | Engine decision `approved` (answer recorded), which opens `accept`. Sets cost and time flags. Publishes E-12 `rfi.answered.v1` |
 | clarification | Addressee reviewer: `rfi:respond` | as above | Once per cycle (`clarification_used = false`) | Engine outcome `request_clarification` (not a decision): the step stays open, the ball moves to the raiser, `pause_on` pauses the clock with the remaining time stored. State `clarification_requested` |

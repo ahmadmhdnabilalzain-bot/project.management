@@ -177,7 +177,7 @@ describe('notification planner', () => {
       class: 'assignment',
       record_type: 'submittal',
       record_id: recordId,
-      params: { stepKey: 'review' },
+      params: {},
       reasons: ['assignee'],
       group_key: `submittal:${recordId}`,
     });

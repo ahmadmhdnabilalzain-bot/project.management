@@ -1,9 +1,9 @@
 # 07. Finance, VAT and corporate tax
 
 - **Spec owner:** worker session (Sonnet)
-- **Blueprint coverage:** §12 (12.1 Construction accounting and cost control, 12.2 UAE VAT and corporate tax, 12.3 Multi-currency and treasury) of `docs/product/source/uae-construction-pm-module-blueprint.md`. Touches §11 (IPCs, subcontract payments), §9.2 (customs), §16 (escrow, owned by spec 05) and §17.3 (ERP, owned by spec 01) only where they feed or consume finance data.
+- **Blueprint coverage:** §12 (12.1 Construction accounting and cost control, 12.2 UAE VAT and corporate tax, 12.3 Multi-currency and treasury) of `docs/product/source/uae-construction-pm-module-blueprint.md`. Touches §11 (IPCs, subcontract payments), §9.2 (customs), §16 (escrow is out of scope, L-055; owned by spec 05) and §17.3 (ERP, owned by spec 01) only where they feed or consume finance data.
 - **Upgrades covered:** U-24 (cash-flow forecasting, inputs and PDC data), U-26 (joint-venture shares, hooks only), U-14 (signatures on financial approvals), U-10 and U-13 (finance dashboards and API). This spec owns no new upgrade.
-- **Ledger:** L-020 (multi-tenant SaaS), L-023 (all parties first-class), L-026 (RBAC plus ABAC), L-016 (attachments everywhere), L-014 (blueprint is scope)
+- **Ledger:** L-020 (multi-tenant SaaS), L-023 (all parties first-class), L-026 (RBAC plus ABAC), L-016 (attachments everywhere), L-014 (blueprint is scope), L-061 (no subcontractor users), L-062 (no payment claim amounts for the client or the consultant)
 - **Status:** Draft
 
 > **Tax and accounting disclaimer.** This spec is an engineering input, not tax or accounting advice. Every item marked **[TAX REVIEW]** must be reviewed by a UAE-licensed tax adviser (VAT, corporate tax, transfer pricing) or by the customer's auditor (IFRS 15, IAS 21, IAS 37) before it ships. Anything marked **UNVERIFIED** could not be confirmed against an official source on 2026-12-07 and must not be implemented as a hard rule until it is.
@@ -15,9 +15,9 @@ Finance in this product is **project-centric**. It is not a replacement for the 
 | Party | Outcome | Measure |
 | --- | --- | --- |
 | **Main contractor** | Knows margin and cash position per project before month-end; issues a compliant VAT tax invoice for every certified IPC without re-keying | Budget, committed, actual and cost-to-complete visible per cost code within 1 business day of the transaction; 100% of certified IPCs have a tax invoice draft within 1 minute of certification; zero tax invoices issued later than 14 days after the date of supply |
-| **Subcontractor** | Sees what is certified, retained, back-charged, due and paid; its payment application and VAT invoice are validated before the main contractor rejects them | Rejection rate for invoices failing mandatory VAT particulars under 2% after the first 3 months; payment status visible without phoning the QS |
-| **Consultant / PMC** | Certifies IPC values on a page that already shows retention, advance recovery, back-charges and VAT-exclusive amounts | No arithmetic corrections on certificates; certification SLA clock visible |
-| **Developer / client** | Sees certified value, retention held, payments made and due, and PDCs issued, against contract and approved budget; recovers input VAT with valid tax invoices | Payment due dates and late-payment exposure visible per IPC; 100% of contractor invoices carry a verified TRN |
+| **Subcontractor** | No user (L-061). The main contractor validates and enters its payment applications and VAT invoices | Rejection rate for invoices failing mandatory VAT particulars under 2% after the first 3 months |
+| **Consultant / PMC** | Confirms the certification step of a payment claim and sees its stage, due date and days late, never its amount (L-062) | Certification SLA clock visible |
+| **Developer / client** | Sees payment claim status (never amounts, L-062), and works with its own books: budget, its own PDCs and input VAT on invoices it receives outside claims | Payment due dates and days late visible per claim |
 | **Finance team (any party)** | Closes the project period faster; revenue (IFRS 15), WIP and over/under billing are computed from project data, not rebuilt in Excel | WIP schedule generated in under 5 minutes per period; ERP journal batch balances by currency on first export |
 
 Out of scope for this spec and named here so nobody assumes otherwise: statutory financial statements, the corporate general ledger, fixed assets, payroll accounting (WPS is spec 06), bank statement reconciliation, VAT return filing through EmaraTax (the engine prepares the figures, the user files), corporate tax return filing, and hedge accounting.
@@ -51,62 +51,63 @@ Requirement IDs follow `docs/product/README.md`: `BP-12.2.1a` is the first neste
 | Base currency AED, rate tables, foreign-currency transactions (USD, EUR, GBP, CNY, SAR) | BP-12.3.1 | **R2** (rate tables, foreign-currency subcontracts and POs captured in original currency), **R4** (FX gain and loss) | AED rate is data, not a constant |
 | Realised and unrealised FX gain and loss, period revaluation | BP-12.3.1 | **R4** | **[TAX REVIEW]** and auditor review |
 | PDC register with maturity forecasting | BP-12.3.2 | **R2** | Issued and received PDCs, bank profiles, forecast feeds U-24 |
-| PDC lifecycle events (deposit, clear, bounce, replace), bank clearance calendar | BP-12.3.2 | **R2** (core), **R4** (bank-file import, escrow link) | |
+| PDC lifecycle events (deposit, clear, bounce, replace), bank clearance calendar | BP-12.3.2 | **R2** (core), **R4** (bank-file import) | |
 | Cash-flow forecast inputs (IPC certification and payment dates, PDC maturities, subcontract payment terms) | U-24 | **R2** | Owned by spec 05, supplied by this spec |
 | ERP posting interface: canonical journal batch, mapping tables, idempotent export, acknowledgement | BP-17.3.1 (consumer of §12) | **R2** (generic CSV and JSON), **R4** (SAP, Oracle Fusion, Dynamics 365, Odoo connectors) | Blueprint 17.3.1 is owned by spec 01. Finance defines the journal contract |
 | Native general ledger | VISION non-goal | **Decision gate in R4** | Options analysed in section 13. Default is no native GL |
 | JV partner share in cost and revenue | U-26 | **R4** | Model carries `jv_share` hooks from R2; no logic |
-| Developer escrow drawdown and unit-sale collections | BP-16.0.1 (spec 05) | Not in this spec | Finance supplies PDC and payment records only |
+| Developer escrow drawdown and unit-sale collections | BP-16.0.1 (spec 05) | Out of scope | Escrow (L-055) and unit sales (L-049) |
 
 ## 3. Users, roles and permissions
 
-Authorisation follows ADR-0005: the role grants actions (`resource:action`), attribute conditions narrow scope, and **all fields in this module are high-sensitivity**. A subcontractor, consultant or developer never sees a contractor's internal budget, cost, margin, EAC or rates unless the contractor explicitly shares a report with them. Deny by default.
+Authorisation follows ADR-0005: the role grants actions (`resource:action`), attribute conditions narrow scope, and **all fields in this module are high-sensitivity**. A consultant or developer never sees a contractor's internal budget, cost, margin, EAC or rates unless the contractor explicitly shares a report with them. Deny by default.
 
 ### 3.1 Roles by party
 
 | Party | Roles (templates, tenants can customise) |
 | --- | --- |
-| Developer / client | Finance Manager, Project Director (read and approve payment certificates), Tax Officer |
-| Consultant / PMC | Quantity Surveyor (certifies), Resident Engineer (read certificate values only) |
+| Developer / client | Finance Manager, Project Director (read claim status and confirm payment steps, never amounts), Tax Officer |
+| Consultant / PMC | Quantity Surveyor (confirms claim steps), Resident Engineer (read claim status only) |
 | Main contractor | CFO / Finance Manager, Project Accountant, Cost Controller, Commercial Manager / QS, Project Manager, Tax Officer, Treasury Officer |
-| Subcontractor | Commercial / QS, Accounts Officer |
 
 ### 3.2 Action matrix
 
-The Resident Engineer is a read-only role here: they see certified, VAT-exclusive IPC values and nothing else in finance. The Cost Controller has no `margin:view` by default (they see cost, commitment and CTC through `forecast:view` and `forecast:submit`, but rates and margin stay masked until a tenant grants it). R-28 is enforced through `vatpolicy:configure`: until a user with that permission records the tenant's retention VAT mode, no invoice with retention can be submitted.
+**Tax invoices and claim amounts (L-062).** A tax invoice shows the claim amount, so `taxinvoice` records are read by the issuing organisation only. An invoice the contractor issues for a claim reaches the client outside the product, or as an entry the client's finance staff make in their own books. The product never shows the contractor's row to another party, and no consultant role holds a `taxinvoice` permission.
+
+The Resident Engineer is a read-only role here: they see payment claim status and nothing else in finance. The Cost Controller has no `margin:view` by default (they see cost, commitment and CTC through `forecast:view` and `forecast:submit`, but rates and margin stay masked until a tenant grants it). No developer or consultant role reads a contractor's claim amount or the tax invoice raised for it (L-062, spec 05 section 5.0). There is no subcontractor column: subcontractors have no user (L-061).
 
 Legend: **C** create, **V** view, **E** edit, **S** submit, **R** review, **A** approve, **X** export, **—** no access. A letter in brackets is a narrowing condition: (own) own organisation's records only, (cert) certified and shared values only, (proj) only assigned projects, (sub) only the subcontractor's own packages.
 
-| Action (permission) | Developer Finance | Developer Director | Consultant QS | Consultant Resident Engineer | Contractor Finance | Contractor Accountant | Contractor Cost Controller | Contractor QS / PM | Subcontractor |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Cost codes and budget (`budget:view`, `budget:edit`, `budget:approve`) | V (own) | V (own) | — | — | V, A | V | V, E, S | V (proj) | — |
-| Committed cost and actuals (`commitment:view`, `actual:view`) | V (own) | V (own) | — | — | V | V, E | V | V (proj) | V (sub, own contract value and certified amounts only) |
-| Forecast and CTC (`forecast:view`, `forecast:submit`, `forecast:approve`) | — | — | — | — | V, A | V | V, S | V, S (proj) | — |
-| Revenue recognition run (`revenue:run`, `revenue:approve`) | V (own, own books) | — | — | — | R, A | C | V | — | — |
-| WIP and over/under billing (`wip:view`) | — | — | — | — | V | V | V | V (proj) | — |
-| Tax invoice (`taxinvoice:create`, `taxinvoice:issue`, `taxinvoice:cancel`) | C, A for own invoices | — | — | — | A | C, E | — | C (proj, from certified IPC) | C (sub, own invoices to main contractor) |
-| Tax invoice view (`taxinvoice:view`) | V (cert, received) | V (cert, received) | V (cert) | V (cert) | V | V | — | V (proj) | V (sub, own and received) |
-| Vendor invoice and input VAT (`vendorinvoice:capture`, `vendorinvoice:approve`) | C, A | — | — | — | A | C, E | — | R (proj) | — |
-| TRN registry (`trn:view`, `trn:verify`, `trn:override`) | V, verify | V | — | — | V, verify | verify | — | V | V (own) |
-| VAT ledger and return worksheet (`vat:view`, `vatreturn:prepare`, `vatreturn:approve`) | V, prepare | — | — | — | V, A | prepare | — | — | — |
-| Reverse charge (`rcm:review`, `rcm:approve`) | R, A | — | — | — | A | R | — | — | — |
-| Corporate tax tags and schedule (`ct:tag`, `ct:approve`) | C, A | — | — | — | A | C | tag (proj) | — | — |
-| Transfer pricing register (`tp:view`, `tp:manage`) | V, manage | — | — | — | manage | V | — | — | — |
-| FX rates and revaluation (`fx:manage`, `fx:revalue`, `fx:approve`) | manage | — | — | — | A | revalue | — | — | — |
-| PDC register (`pdc:view`, `pdc:create`, `pdc:edit`) | C, E (issued, own) | V (own) | — | — | C, E | C, E | — | V (proj) | V (sub, PDCs issued to it), C (PDCs it issues) |
-| Journal batch (`journal:review`, `journal:approve`, `journal:export`) | R, A, X | — | — | — | A, X | R, X | — | — | — |
-| ERP connector and account mapping (`erp:configure`) | configure | — | — | — | configure | — | — | — | — |
-| Period close and lock (`period:close`, `period:reopen`) | A | — | — | — | A | C | — | — | — |
-| Margin, EAC, CTC and rates (`margin:view`), high-sensitivity | V (own books only) | — | — | — | V | — | V | — | — |
-| Over-commitment override (`budget:override`) | — | — | — | — | A (reason required) | — | — | — | — |
-| Early PDC deposit (`pdc:early_deposit`) | A (reason required, own PDCs) | — | — | — | A (reason required) | — | — | — | — |
-| Finance policy settings: retention VAT mode, rejection path, TRN re-check months (`vatpolicy:configure`) | configure | — | — | — | configure (after TAX REVIEW sign-off recorded) | — | — | — | — |
+| Action (permission) | Developer Finance | Developer Director | Consultant QS | Consultant Resident Engineer | Contractor Finance | Contractor Accountant | Contractor Cost Controller | Contractor QS / PM |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Cost codes and budget (`budget:view`, `budget:edit`, `budget:approve`) | V (own) | V (own) | — | — | V, A | V | V, E, S | V (proj) |
+| Committed cost and actuals (`commitment:view`, `actual:view`) | V (own) | V (own) | — | — | V | V, E | V | V (proj) |
+| Forecast and CTC (`forecast:view`, `forecast:submit`, `forecast:approve`) | — | — | — | — | V, A | V | V, S | V, S (proj) |
+| Revenue recognition run (`revenue:run`, `revenue:approve`) | V (own, own books) | — | — | — | R, A | C | V | — |
+| WIP and over/under billing (`wip:view`) | — | — | — | — | V | V | V | V (proj) |
+| Tax invoice (`taxinvoice:create`, `taxinvoice:issue`, `taxinvoice:cancel`) | C, A for own invoices | — | — | — | A | C, E | — | C (proj, from certified IPC) |
+| Tax invoice view (`taxinvoice:view`) | — | — | — | — | V | V | — | V (proj) |
+| Vendor invoice and input VAT (`vendorinvoice:capture`, `vendorinvoice:approve`) | C, A | — | — | — | A | C, E | — | R (proj) |
+| TRN registry (`trn:view`, `trn:verify`, `trn:override`) | V, verify | V | — | — | V, verify | verify | — | V |
+| VAT ledger and return worksheet (`vat:view`, `vatreturn:prepare`, `vatreturn:approve`) | V, prepare | — | — | — | V, A | prepare | — | — |
+| Reverse charge (`rcm:review`, `rcm:approve`) | R, A | — | — | — | A | R | — | — |
+| Corporate tax tags and schedule (`ct:tag`, `ct:approve`) | C, A | — | — | — | A | C | tag (proj) | — |
+| Transfer pricing register (`tp:view`, `tp:manage`) | V, manage | — | — | — | manage | V | — | — |
+| FX rates and revaluation (`fx:manage`, `fx:revalue`, `fx:approve`) | manage | — | — | — | A | revalue | — | — |
+| PDC register (`pdc:view`, `pdc:create`, `pdc:edit`) | C, E (issued, own) | V (own) | — | — | C, E | C, E | — | V (proj) |
+| Journal batch (`journal:review`, `journal:approve`, `journal:export`) | R, A, X | — | — | — | A, X | R, X | — | — |
+| ERP connector and account mapping (`erp:configure`) | configure | — | — | — | configure | — | — | — |
+| Period close and lock (`period:close`, `period:reopen`) | A | — | — | — | A | C | — | — |
+| Margin, EAC, CTC and rates (`margin:view`), high-sensitivity | V (own books only) | — | — | — | V | — | V | — |
+| Over-commitment override (`budget:override`) | — | — | — | — | A (reason required) | — | — | — |
+| Early PDC deposit (`pdc:early_deposit`) | A (reason required, own PDCs) | — | — | — | A (reason required) | — | — | — |
+| Finance policy settings: retention VAT mode, rejection path, TRN re-check months (`vatpolicy:configure`) | configure | — | — | — | configure (after TAX REVIEW sign-off recorded) | — | — | — |
 
 ### 3.3 Scope and attribute rules
 
 - **Organisation-scoped (legal entity, not project):** VAT registration and TRN, VAT periods, VAT return worksheet, corporate tax tags and schedule, transfer pricing register, FX rate tables, revaluation, ERP connector, account mapping, tax invoice numbering sequence, period close.
 - **Project-scoped:** cost codes, budget, commitments, actuals, forecast, revenue contract and WIP, tax invoices and credit notes (they belong to the project and the legal entity), PDCs, vendor invoices.
-- **ABAC conditions used:** project membership; party and organisation; subcontract package (subcontractor sees only its own packages); legal entity (a user may be limited to one TRN); workflow state (the approver acts only on items assigned to them); amount band (for example, journal approval above a tenant limit needs a second approver); sensitivity (margin, EAC and rates are hidden unless `margin:view`).
+- **ABAC conditions used:** project membership; party and organisation; subcontract package (the main contractor's users are narrowed to their packages); legal entity (a user may be limited to one TRN); workflow state (the approver acts only on items assigned to them); amount band (for example, journal approval above a tenant limit needs a second approver); sensitivity (margin, EAC and rates are hidden unless `margin:view`).
 - **Segregation of duties (enforced, not advisory):** the user who creates a tax invoice cannot approve its cancellation; the user who prepares a journal batch cannot approve it; the user who verifies a TRN override cannot be the one who captured the vendor invoice.
 - **Field-level masking:** unit rates, margin, EAC and CTC are masked for any role without `margin:view`. Masking applies in exports, API responses and AI context (ADR-0008).
 - **No labourer access** (L-026). Labour cost reaches finance only as aggregated cost transactions from spec 06.
@@ -158,7 +159,7 @@ Conventions applied here (glossary C-21, C-23, C-32, C-33):
 | `tp_transaction` | `counterparty_org_id` (related party), `type` (plant hire, labour supply, management charge, other), `amount_minor`, `currency`, `pricing_method`, evidence, `arms_length_conclusion`, `period` | `TP-<LE>-<yyyy>-<seq>` |
 | `fx_rate` | `currency_pair`, `rate`, `source`, `valid_from`, `valid_to`, `rate_type` (`BOOKING`, `PERIOD_END`, `VAT`) | system |
 | `fx_revaluation` | `period`, monetary item set, `closing_rate`, `unrealised_minor`, `reversal_flag`, `workflow_instance_id` | `FXR-<LE>-<yyyymm>` |
-| `payment` (**owned by this spec**, see 5.3 and glossary gap G-08) | `direction` (`RECEIPT`, `PAYMENT`), `record_ref` (an IPC, `sub_payment`, `vendor_invoice`, `buyer_instalment`, `escrow_drawdown` or `po`), `amount_minor`, `currency`, `value_date`, `method`, `pdc_id` (optional), `bank_reference` | `PMT-<project>-<seq>` (proposed, glossary row needed) |
+| `payment` (**owned by this spec**, see 5.3 and glossary gap G-08) | `direction` (`RECEIPT`, `PAYMENT`), `record_ref` (an IPC, `sub_payment`, `vendor_invoice`, `buyer_instalment`, or `po`), `amount_minor`, `currency`, `value_date`, `method`, `pdc_id` (optional), `bank_reference` | `PMT-<project>-<seq>` (proposed, glossary row needed) |
 | `pdc` | `direction` (`ISSUED`, `RECEIVED`), `cheque_no`, `bank`, `account`, `payer_org_id`, `payee_org_id`, `amount_minor`, `currency`, `cheque_date`, `maturity_date`, `record_ref` (IPC, `sub_payment`, invoice), `status`, `expected_clearing_date`, `bounce_reason` | `PDC-<project>-<seq>` |
 | `pdc_event` | `pdc_id`, `event_type`, `event_date`, `actor_id`, `note`, attachment | append-only |
 | `bank_profile` | `bank`, `clearing_lag_days`, `cutoff_time`, `calendar_ref` (a 01 `calendar` of kind `banking`) | per tenant |
@@ -226,7 +227,7 @@ stateDiagram-v2
 
 `Draft` is reachable only before `Issued` (from the IPC event, from `TaxReview`, or as the start of a replacement invoice). An invoice that has a number never returns to `Draft`.
 
-**Triggers and events.** A draft starts from `ipc.certified` (E-42), which carries the amounts in minor units with `currency`, the VAT-relevant components, the due basis and the rule-pack version, so the payload question raised in an earlier draft of this spec is closed. Drafts for retention release start from `toc.accepted` (E-38, first-half release at taking-over) and `dlc.certified` (E-39, final retention) in R4, and `closeout.readiness_changed` (E-40) feeds the final-account readiness flag. The retention percentages and release points come from the contract terms (`contract.terms_published`, E-41) and the escrow retention key `escrow.retention_pct` is owned by spec 05 (07 reads it for retention accounting and does not define it). Spec 07 publishes `tax_invoice.status_changed` (E-64) when an invoice becomes Issued, Delivered, Rejected, Paid or Credited.
+**Triggers and events.** A draft starts from `ipc.certified` (E-42), which carries ids, the stage, the due basis and the rule-pack version and no amount (L-062). Finance reads the figures from the contractor's private row under the contractor's own access. Drafts for retention release start from `toc.accepted` (E-38, first-half release at taking-over) and `dlc.certified` (E-39, final retention) in R4, and `closeout.readiness_changed` (E-40) feeds the final-account readiness flag. The retention percentages and release points come from the contract terms (`contract.terms_published`, E-41) and the escrow retention key `escrow.retention_pct` is owned by spec 05 (07 reads it for retention accounting and does not define it). Spec 07 publishes `tax_invoice.status_changed` (E-64) when an invoice becomes Issued, Delivered, Rejected, Paid or Credited.
 
 | Transition | Role | SLA and notification | Audit writes |
 | --- | --- | --- | --- |
@@ -243,7 +244,7 @@ stateDiagram-v2
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Received: Captured by Accountant or submitted by subcontractor
+    [*] --> Received: Captured by the contractor's accountant
     Received --> TrnCheck: Validate format and status (system)
     TrnCheck --> Blocked: TRN invalid or unverified past threshold
     Blocked --> TrnCheck: Tax Officer verifies or overrides with reason
@@ -438,7 +439,7 @@ Further verified constraints (Art. 59): a simplified invoice is allowed only whe
 
 ### 7.6 What stays in code versus data
 
-Statutory values (5%, 14 days, AED 10,000, 50%, AED 375,000, 9%, e-invoicing dates, TP thresholds, peg) live in rule packs with effective dates. Contractual defaults (retention percentage, advance recovery, payment terms) are tenant data. The escrow retention key `escrow.retention_pct` is owned by spec 05, and spec 07 only reads it for retention accounting. Formulas live in code and are covered by golden-vector tests per rule-pack version (ADR-0006).
+Statutory values (5%, 14 days, AED 10,000, 50%, AED 375,000, 9%, e-invoicing dates, TP thresholds, peg) live in rule packs with effective dates. Contractual defaults (retention percentage, advance recovery, payment terms) are tenant data.
 
 ### 7.7 Items that need professional review before go-live
 
@@ -535,16 +536,16 @@ WIP schedule columns: contract, original price, approved variations, TP, EAC, co
 | # | Journey | Party | Steps | Screens |
 | --- | --- | --- | --- | --- |
 | J-1 | Issue a tax invoice from a certified IPC | Contractor Accountant, Finance Manager | IPC certified (spec 05) → draft invoice appears in My Work → accountant checks lines, retention and advance treatment, recipient TRN → submits → finance manager approves with signature → number assigned → PDF (EN and AR) and e-invoice sent → status tracked | Invoice workbench, invoice preview (bilingual), approval dialog |
-| J-2 | Subcontractor submits payment application with VAT invoice | Subcontractor, Main contractor QS and Accountant | Application → invoice captured with TRN → TRN check → certification → accrual → payment or PDC | Subcontractor portal: application, invoice upload, status timeline |
+| J-2 | Record a subcontractor's payment application with VAT invoice | Main contractor QS and Accountant | Application received outside the product → entered with invoice and TRN → TRN check → certification → accrual → payment or PDC | Application entry, invoice upload, status timeline |
 | J-3 | Cost review | Cost Controller | Pick project and cut-off → table of budget, committed, actual, CTC, EAC by cost code → drill to commitments and actuals → edit CTC with basis note → submit | Cost report, forecast editor, drill-through |
 | J-4 | Month-end close | Accountant, Finance Manager | Run revenue and WIP → review exceptions → approve → export journal → ERP acknowledges → lock period | Close checklist, WIP schedule, journal batch preview |
 | J-5 | Register and track a PDC | Treasury Officer | Create PDC (photo of cheque via camera) → link to invoice or certificate → system forecasts clearing → alerts → update status | PDC register, maturity calendar, cash-flow chart |
 | J-6 | Prepare VAT period | Tax Officer | Open period → review output, input, reverse charge, adjustments → resolve exceptions (missing TRN, late invoices) → export worksheet → file in EmaraTax outside | VAT dashboard, exceptions list, worksheet |
 | J-7 | Verify a TRN | Tax Officer, Accountant | Open party tax profile → open FTA verification in a new tab → upload result screenshot → set status and date → system schedules re-check | Party tax profile |
-| J-8 | Developer payment view | Developer Finance Manager | Select contract → certified amounts, retention, due dates, late-payment exposure, PDCs issued → approve payment release | Payment overview, PDC register (issued) |
-| J-9 | Consultant certification view | Consultant QS | IPC page shows values, VAT-exclusive totals, deductions and attachments → certify | IPC certificate (spec 05) with finance panel |
+| J-8 | Developer payment view | Developer Finance Manager | Select contract → claim stage, due date, days late, holder → confirm payment approval (no amount, L-062) | Payment claim status |
+| J-9 | Consultant certification view | Consultant QS | Claim status page shows period, stage and holder, no amount → confirm certification or return | Payment claim status (spec 05 section 5.0) |
 
-**Mobile and field.** Finance is desk-first. Field needs: capture a PDC (camera with edge detection), capture a supplier invoice or delivery note from site, approve small items from the My Work inbox, view payment status from the subcontractor portal on a phone. Offline: capture of PDC and invoice photos queues in R2 native apps and syncs later. Tax invoices are never issued offline.
+**Mobile and field.** Finance is desk-first. Field needs: capture a PDC (camera with edge detection), capture a supplier invoice or delivery note from site, approve small items from the My Work inbox, view payment claim status on a phone. Offline: capture of PDC and invoice photos queues in R2 native apps and syncs later. Tax invoices are never issued offline.
 
 ## 9. Reports, dashboards and outputs
 
@@ -554,15 +555,15 @@ WIP schedule columns: contract, original price, approved variations, TP, EAC, co
 | Commitment register | Contractor, Developer (own) | Open and closed commitments, pending changes | Project, vendor, cost code | Excel |
 | Forecast and variance trend | Finance | EAC movement by month, drivers | Project, version | PDF, Excel |
 | WIP and over/under-billing schedule | Contractor Finance, auditors | Columns in 7.9 | Entity, project, period | PDF, Excel; EN primary, AR on request |
-| IPC and payment tracker | All parties (scoped) | Certified, invoiced, retention, advance, due, paid, late days | Project, party, status | PDF, Excel |
-| Tax invoice register | Tax Officer, Developer, Subcontractor (own) | Numbers, dates, TRNs, VAT, e-invoice status, 14-day breaches | Entity, period, status | Excel; bilingual invoice PDF |
+| IPC and payment tracker | Contractor (with amounts); client side and consultant (status, dates, days late only, L-062) | Certified, invoiced, retention, advance, due, paid, late days | Project, party, status | PDF, Excel |
+| Tax invoice register | Tax Officer (of the issuing or receiving organisation, never for a contractor's claim invoice on the client side) | Numbers, dates, TRNs, VAT, e-invoice status, 14-day breaches | Entity, period, status | Excel; bilingual invoice PDF |
 | VAT worksheet | Tax Officer | Output, input, RCM, adjustments by period and entity with drill to source. The official return layout (VAT201) was not verified, so the worksheet is labelled "supporting schedule" | Entity, tax period | Excel, PDF |
 | TRN exceptions | Tax Officer | Invoices with invalid, unverified or expired TRNs | Entity, supplier | Excel |
 | Reverse charge register | Tax Officer | Customs and service entries with evidence status | Entity, period | Excel |
 | Disallowed expense schedule | CT adviser | Tagged items, treatment, amount, reason | Entity, financial year | Excel |
 | Transfer pricing register and threshold monitor | TP adviser | Related-party transactions, rolling revenue against AED 200 million | Entity, year | Excel |
 | FX exposure and revaluation | Treasury | Open foreign-currency items, realised, unrealised | Entity, currency, period | Excel |
-| PDC register and maturity forecast | Treasury, Developer, Subcontractor (own) | Held and issued, maturity buckets, bank clearing forecast, bounced | Project, bank, direction, date range | Excel, PDF; feeds U-24 |
+| PDC register and maturity forecast | Treasury, Developer (own) | Held and issued, maturity buckets, bank clearing forecast, bounced | Project, bank, direction, date range | Excel, PDF; feeds U-24 |
 | Journal batch and ERP reconciliation | Finance | Batch totals by currency, acknowledgements, failures | Entity, period, system | Excel |
 | Finance dashboard | Role-based (U-10) | Cash position, margin trend, overdue IPCs, VAT breaches, upcoming PDCs | Project, entity | Interactive; PDF snapshot |
 
@@ -610,7 +611,6 @@ Spec 07 has no solid dependency on specs 05 and 06. It reacts to these events an
 | `eot.applied` (E-45) | 05 | Contract modification on the `revenue_contract` | R2 |
 | `backcharge.applied` (E-46) | 05 | Reduces the taxable amount only where the commercial rule says so **[TAX REVIEW]** | R2 |
 | `subcontract.changed` (E-47) | 05 | `commitment` from subcontracts | R2 |
-| `escrow_drawdown.released` (E-49) | 05 | Receipt record and escrow link | R4 |
 | `attendance_day.locked` (E-51) | 06 | Labour cost, aggregated, no worker names | R3 |
 | `payroll_run.approved` (E-52) | 06 | `actual_cost` of source type `PAYROLL` and a journal | R3 |
 | `po.status_changed` (E-53) | 06 | `commitment` from POs | R3 |
@@ -659,7 +659,7 @@ Finance has no R1 scope (the template heading says "R1 / next release", so this 
 
 #### AC-1 Tax invoice from certified IPC (BP-12.2.1a)
 
-- Given an IPC with measured work 1,000,000, a contractor legal entity with a valid TRN, and a recipient registrant with a TRN, when the consultant certifies the IPC, then a draft tax invoice exists within 1 minute with all Art. 59(1) particulars populated and the date-of-supply calculation inputs stored.
+- Given an IPC with measured work 1,000,000, a contractor legal entity with a valid TRN, and a recipient registrant with a TRN, when the consultant has confirmed certification and the contractor records the certified figures, then a draft tax invoice exists within 1 minute with all Art. 59(1) particulars populated and the date-of-supply calculation inputs stored.
 - Given the tenant has not chosen a retention VAT mode, when the accountant submits the first invoice for an IPC with retention, then submission is refused with the message "Choose retention VAT treatment in finance settings" (R-28).
 - Given the date of supply is 1 March and the invoice is not issued by 15 March, then a breach flag appears on 16 March and Finance Manager and Tax Officer are notified (R-16).
 - Given the date of supply differs from the issue date, then the printed invoice shows both dates (R-15).
@@ -694,7 +694,7 @@ Finance has no R1 scope (the template heading says "R1 / next release", so this 
 - Given a PDC with maturity Thursday 16 July and a bank clearing lag of 1 day, then expected clearing is Friday 17 July (R-23). With the lag 2 days and weekend Saturday-Sunday, then it is Monday 20 July (calendar from rule pack).
 - Given a PDC of status Held with a cheque date in the future, when a user tries to mark it Deposited, then it is blocked without `pdc:early_deposit` and a reason (R-22).
 - Given a PDC is marked Bounced, then the Finance Manager and commercial owner are notified immediately and the linked invoice shows an unpaid amount.
-- Given PDCs issued to a subcontractor, then the subcontractor sees only its own PDCs (ABAC sub).
+- Given PDCs issued to a subcontractor, then only the issuing organisation's permitted users see them, and no subcontractor has a user (L-061).
 - Given held and issued PDCs, then the cash-flow forecast input lists inflows and outflows by expected clearing date.
 
 #### AC-7 Journal export, generic (BP-17.3.1 consumer)
@@ -787,7 +787,7 @@ Finance has no R1 scope (the template heading says "R1 / next release", so this 
 2. Are customers mostly above or below AED 50 million revenue? Entities at or above must implement e-invoicing from 1 January 2027, which is within weeks of this draft (today is 2026-12-07). Which ASPs do pilot customers use or prefer?
 3. Does the product need its own ASP accreditation, or is integrating with customers' ASPs enough? Recommendation: integrate only.
 4. Which tax adviser or audit firm will review the **[TAX REVIEW]** items, and who owns rule-pack verification (ADR-0006)?
-5. Should the developer side (escrow, sales collections, VAT on sales of units and exempt supplies, partial input recovery) be covered in this spec or in spec 05 (§16)? This spec assumes spec 05 owns it and finance supplies payment and PDC data only.
+5. Should the developer side (sales collections, VAT on sales of units and exempt supplies, partial input recovery) be covered in this spec or in spec 05 (§16)? This spec assumes spec 05 owns it and finance supplies payment and PDC data only.
 6. Do customers want retention tracked as contract asset or receivable by default, and is VAT on retention invoiced at certification or release (V-6, R-28)?
 7. Are joint-venture projects (U-26) needed before R4 for pilot customers?
 8. Is the government-style progress report (L-025) expected to carry payment or cost data? If so, the finance dashboard needs a sharing rule that never reveals contractor margin.
@@ -798,7 +798,7 @@ Finance has no R1 scope (the template heading says "R1 / next release", so this 
 2. Money type: integer minor units with a `Money` value object across API, DB and exports; confirm the decimal places for AED (2) and for foreign currencies with different minor units.
 3. Gap-free numbering per legal entity under concurrency: use a numbering table with row lock inside the issue transaction. Confirm the approach and its performance with RLS (ADR-0005).
 4. Immutable invoice storage: store the locked PDF and its hash through the documents module (ADR-0007), with legal hold interplay and the tax-record retention period (V-16, UNVERIFIED).
-5. ~~Event contract with spec 05~~ **Closed.** The `ipc.certified` payload is fixed in integration map E-42 (amounts as `*_minor` with `currency`, VAT-relevant components, due basis, due date, rule-pack version). Remaining question: event transport and retry semantics belong to the future ADR-0013 and are referenced only.
+5. ~~Event contract with spec 05~~ **Closed.** The `ipc.certified` payload is fixed in integration map E-42 (ids, stage, due basis, due date and rule-pack version, no amount). Remaining question: event transport and retry semantics belong to the future ADR-0013 and are referenced only.
 6. Whether finance sits in its own bounded module (`finance`) with `tax` and `treasury` sub-modules, and whether VAT and CT engines run as separate libraries for testability.
 7. Where the ASP adapter runs (outbound queue with retries and dead-letter, BullMQ per ADR-0004) and how payloads are archived.
 8. Masking in AI context (R-29): enforce in a single data-access layer used by both the API and the AI tool layer.

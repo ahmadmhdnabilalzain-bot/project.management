@@ -10,7 +10,9 @@
 - **Ledger:** L-050 is the source. It is quoted below, and it is not on `main` until PR #86 merges. L-039 (money follows the contract, site status follows the project), L-041, L-045, L-016 and L-026 apply.
 - **Owner instruction L-050 (verbatim, 2026-12-07):** "Even samples on site, whether for tiles, for plumbing or anything, usually there are samples submitted for every subcontractor. Their pictures need to be attached, the approved ones, and even the submitted ones. Whatever submissions are received will be uploaded. Depending on which party is responsible, they upload it, and the references remain there. Once approved, whatever is approved will show for the client on his side of the app. Later he may go randomly and check on site, and find a different material fixed. So he should be able to know such details."
 - **Leader rulings applied (2026-12-07):** R1 camelCase JSON, snake_case columns. R2 `row_version` in `If-Match`, `rowVersion` and an `ETag` in responses, `409 STALE_VERSION`. R3 409 only for `STALE_VERSION`, `STEP_NOT_OPEN` and `IDEMPOTENCY_IN_PROGRESS`, every other rule is 422 with its own code. R4 a missing or hidden id in the path or a scoping query is `404 NOT_FOUND`, in the body `422 REFERENCE_INVALID`, authorisation failures `403 FORBIDDEN`. R5 routes under `/v1/projects/{projectId}`. R6 one platform idempotency store. R7 CON-derived data is CON, and WSH and GRT rows carry no amounts and no CON ids. R8 shared pieces only. R9 one class per table, derived rows in a sibling table, no `OR` in policies. No temporary fallbacks (CLAUDE.md).
-- **Not covered:** UI layouts (section 7.6 lists the screens), the signature and stamp format (signatures design), the engine internals (ADR-0014), a machine comparison of photos, supplier logins (R3).
+- **Not covered:** UI layouts (section 7.6 lists the screens), the signature and stamp format (signatures design), the engine internals (ADR-0014), a machine comparison of photos, and supplier logins, which no release has (L-061).
+
+**Record-only subcontractors (L-061, RULINGS §14).** Subcontractors and suppliers have no user. Wherever this document has a subcontractor or supplier, or one of their roles or personas, sign in, act, read or be notified, the main contractor does it instead and names that organisation on the record. Nothing is sent to it. This paragraph prevails over the text below.
 
 ## 0. Decisions in one page
 
@@ -51,7 +53,6 @@
 | Publishing datasheets and test certificates | Open question OQ-S1. A supplier document can carry a price (R7) |
 | A priced sample (unit rate, quotation) | Never in this module. A rate belongs to a contract record (spec 05, R2) |
 | Linking `boq_item_ref` to a BOQ item id | R2, with spec 05. R1 stores the code as text |
-| Supplier login and a supplier uploading its own samples | R3 |
 | Offline capture of a check on a walk | R2 |
 | Drawing pins on a check | Deferred. R1 locates a check by LBS node and a note |
 | A project setting that makes a sample-linked MIR mandatory for a category | OQ-S3 |
@@ -111,7 +112,7 @@ No CON and no PRV table, so no policy has an `OR`. **A WSH row never has a forei
 | --- | --- | --- |
 | `material_name_en`, `material_name_ar` | text | At least one non-blank (CHECK) |
 | `manufacturer`, `model_ref` | text NOT NULL | The brand and the model, series or finish code |
-| `colour_finish`, `supplier_name`, `country_of_origin` | text NULL | `supplier_name` is text in R1 because `supplier` is a later party (R3) |
+| `colour_finish`, `supplier_name`, `country_of_origin` | text NULL | `supplier_name` is text in R1 because suppliers are records kept by the main contractor, with no users (L-061) |
 | `boq_item_ref` | text NULL | The BOQ item **code**, for example "B-5.3.2". Never a rate or an amount. R2 adds `boq_item_id` |
 | `test_certificate_expected` | boolean NOT NULL DEFAULT false | The submitter says the specification asks for one. A missing certificate is a reviewer comment, not a hard stop |
 | `photos_price_free_confirmed` | boolean NOT NULL | The submitter confirms that no photo shows a price. Must be true at submit (section 7.1) |

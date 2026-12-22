@@ -60,7 +60,11 @@ async function plan(deps: PlannerDependencies, { tx, event }: HandlerContext): P
   }
   const userIds = [...new Set(candidates.map((candidate) => candidate.recipient.userId))];
   const locales = await activeUserLocales(tx, userIds);
-  const muted = await mutedInApp(tx, userIds);
+  const muted = await mutedInApp(
+    tx,
+    userIds,
+    candidates.map((candidate) => candidate.type.class),
+  );
   const suppressed = (reason: Suppression) =>
     deps.metrics?.increment(PLANNER_METRICS.suppressed, { reason });
   const unknownTypes = new Set<string>();

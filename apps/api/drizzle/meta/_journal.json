@@ -92,6 +92,27 @@
       "when": 1796690000001,
       "tag": "0012_authority_requirements",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796690000002,
+      "tag": "0013_person_data_key",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796690000003,
+      "tag": "0014_workflow_makers",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1796690000004,
+      "tag": "0015_notification",
+      "breakpoints": true
     }
   ]
 }

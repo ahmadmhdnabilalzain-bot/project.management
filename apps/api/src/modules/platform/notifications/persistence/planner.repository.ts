@@ -1,8 +1,8 @@
-import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { and, inArray, isNull, sql } from 'drizzle-orm';
 import { users } from '../../../../platform/database/schema/users.js';
 import type { TenantTransaction } from '../../../../platform/database/tenant-transaction.js';
 import type { NotificationLocale } from '../domain/notification-class.js';
-import { notificationPreferences, notifications } from './notification.schema.js';
+import { notifications } from './notification.schema.js';
 
 export type NewNotification = typeof notifications.$inferInsert;
 
@@ -18,22 +18,26 @@ export async function activeUserLocales(
   return new Map(found.map(({ id, locale }) => [id, locale === 'ar' ? 'ar' : 'en']));
 }
 
-/** `<userId>:<class>` for every class a user turned off in-app. */
+/** The most ids `notification_muted_recipients` accepts in one call. */
+const MUTED_BATCH = 1000;
+
+/** `<userId>:<class>` for every one of these classes a named user turned off in-app. */
 export async function mutedInApp(
   tx: TenantTransaction,
   userIds: readonly string[],
+  classes: Iterable<string>,
 ): Promise<ReadonlySet<string>> {
-  const found = await tx
-    .select({ userId: notificationPreferences.userId, class: notificationPreferences.class })
-    .from(notificationPreferences)
-    .where(
-      and(
-        inArray(notificationPreferences.userId, [...userIds]),
-        eq(notificationPreferences.channel, 'in_app'),
-        eq(notificationPreferences.enabled, false),
-      ),
-    );
-  return new Set(found.map((row) => `${row.userId}:${row.class}`));
+  const muted = new Set<string>();
+  for (const notificationClass of new Set(classes)) {
+    for (let start = 0; start < userIds.length; start += MUTED_BATCH) {
+      const ids = sql.param(userIds.slice(start, start + MUTED_BATCH));
+      const { rows } = await tx.execute<{ user_id: string }>(
+        sql`select user_id from notification_muted_recipients(${ids}::uuid[], ${notificationClass}, 'in_app') as muted(user_id)`,
+      );
+      rows.forEach((row) => muted.add(`${row.user_id}:${notificationClass}`));
+    }
+  }
+  return muted;
 }
 
 /**

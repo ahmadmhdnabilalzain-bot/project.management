@@ -4,20 +4,25 @@
 
 The single operating system for a UAE construction project. Everyone on the
 project works in it: the investor (owner and developer), consultants
-and contractors. Subcontractors and labourers are on record and have no login
-(L-061). It covers the project from tender to
+and contractors. Subcontractors, suppliers and labourers are on record and have
+no login (L-061, RULINGS §14). The product has three portals: client side,
+consultant and main contractor. It covers the project from tender to
 handover, so no site needs another tool (L-016). The scope ends at handover
 (L-042). The year after handover is decided per customer (L-049).
 
 ## Who it serves
 
 All parties work on the **same project record** and each sees what their role
-permits (L-023):
+permits (L-023). Each signs in to one of the three portals: they pick their
+party and enter their user name and password, and the account, not the pick,
+decides their rights (L-061). The client and the consultant never see the amount
+of a contractor's payment claim, only its stage, due date, delay and holder
+(L-062). Subcontractor money is visible to the main contractor alone.
 
 | Party | Typical roles | What they do in the product |
 | --- | --- | --- |
-| **Investor (owner and developer)** | Development manager, project director, finance | The owner and the developer are one party type, the investor (L-045). Approve or reject what is raised to them, watch progress against the handover date, issues, delays and who causes them, deviations, variations and inspection results, and accept handover. May appoint a main and an MEP consultant, and a main and an MEP contractor, directly |
-| **Consultant / PMC** | Main and MEP consultants, resident engineer, inspectors, document controller, QS | Run the design and the tender, compare bids and recommend the award, review and approve submittals, answer RFIs, inspect (WIR/MIR), issue NCRs and instructions, decide deviations, certify IPCs and progress |
+| **Investor (owner and developer)** | Development manager, project director, finance | The owner and the developer are one party type, the investor (L-045). Approve or reject what is raised to them, watch progress against the handover date, issues, delays and who causes them, deviations, variations and inspection results, payment claim status, fines, active labour on site and meeting minutes, and accept handover. May appoint a main and an MEP consultant, and a main and an MEP contractor, directly |
+| **Consultant / PMC** | Main and MEP consultants, resident engineer, inspectors, document controller, QS | Run the design and the tender, compare bids and recommend the award, review and approve submittals, answer RFIs, inspect (WIR/MIR), issue NCRs and instructions, decide deviations, certify progress, confirm the steps of payment claims (never amounts, L-062) |
 | **Bidders (tender stage)** | Invited contractors | Limited guests during tender: receive the tender package, ask clarifications, submit sealed bids. They never see each other's bids (L-049) |
 | **Main / EPC contractor** (and MEP contractor) | PM, site engineers, planners, QA/QC, HSE, QS, storekeepers, HR/timekeepers | Execute and record: submit, report daily, manage labour, procurement, plant, cost and claims |
 | **Subcontractors and suppliers** | None in the product | Record only, no login (L-061). The main contractor enters and submits their WIRs, drawings, labour lists and documents, and names them on each record |
@@ -53,11 +58,11 @@ designed for phones.
 
 | Release | Theme | Scope (module specs in `modules/`) |
 | --- | --- | --- |
-| **R1** | Collaborate & control the site | Platform core (01): organisations, multi-party projects, roles, attachments, approval engine, notifications, audit, search, bilingual UI, dashboards. **Tender stage** (L-049): issue to bidders, sealed bids, comparison, award. Document control and approvals (02): CDE and drawing register, submittals, RFIs, instructions and correspondence, transmittals, NOC/authority tracker. Site operations (03, 04): daily site reports, **live site progress report in government formats** (L-025), **weekly site meetings** (L-024), QA/QC (ITP, WIR, MIR, NCR), HSE core and **incidents**, snagging. **Variation, specification deviation and extension-of-time records** (L-045; their valuation is R2). **Staff and company documents with expiry alerts, the share-with-PRO hand-off and the project organisation chart** (L-046). A staff document is private to the employing organisation, and other parties see only a status. **Material samples as submittals** with photos as submitted and as approved, shown to the client once approved, with a mismatch found on site raised as a deviation or an NCR (L-050). **AI assistant widget on every screen** for every party, and review hints: class (a) in R1, class (b) in R1 if its accuracy gate passes, classes (c) and (d) in R2 or later (L-048, L-049). Investor and consultant monitoring dashboards, and the demo entry (demo profile only). |
+| **R1** | Collaborate & control the site | Platform core (01): organisations, multi-party projects, roles, attachments, approval engine, notifications, audit, search, bilingual UI, dashboards, the three portals and party-first sign-in (L-061). **Tender stage** (L-049): issue to bidders, sealed bids, comparison, award. Document control and approvals (02): CDE and drawing register, submittals, RFIs, instructions and correspondence, transmittals, NOC/authority tracker. Site operations (03, 04): daily site reports, **live site progress report in government formats** (L-025), **weekly site meetings** (L-024), QA/QC (ITP, WIR, MIR, NCR), HSE core and **incidents**, snagging. **Variation, specification deviation and extension-of-time records** (L-045; their valuation is R2). **Payment claim status tracker** (stage, due date, days late, holder; L-061, L-062). **Authority visit windows and fines** (L-061). **Staff and company documents with expiry alerts, the share-with-PRO hand-off and the project organisation chart** (L-046). A staff document is private to the employing organisation, and other parties see only a status. **Material samples as submittals** with photos as submitted and as approved, shown to the client once approved, with a mismatch found on site raised as a deviation or an NCR (L-050). **AI assistant widget on every screen** for every party, and review hints: class (a) in R1, class (b) in R1 if its accuracy gate passes, classes (c) and (d) in R2 or later (L-048, L-049). Investor and consultant monitoring dashboards, and the demo entry (demo profile only). |
 | **R2** | Plan, measure & get paid | Scheduling (P6/MSP import, baselines, lookahead, EVM), BOQ and estimation, contracts, IPCs, valuation of variations and EOT claims, subcontracts and back-charges, bonds and insurance, risk register, native mobile apps (offline-first) |
 | **R3** | Resources & supply chain | Workforce compliance, attendance and productivity, payroll and WPS, procurement, imports and customs, inventory, concrete, plant and fleet, camps and transport |
-| **R4** | Finance, compliance & handover | Project accounting and cost control, VAT and corporate-tax engine, multi-currency, PDC register, sustainability (Al Sa'fat, Estidama), T&C, handover and its document pack, warranty documents as part of the handover pack (no alerts after handover, L-042, L-049), disputes vault, developer escrow, ERP integrations |
-| **R5** | Deeper AI | Drawing and BOQ reading, submittal-versus-spec checks, letter and report drafting, deeper questions over project data (L-017). The assistant widget and the first review hints arrive earlier (L-048). Production use of AI on a client's records needs owner question k answered yes. The demo runs it on synthetic data |
+| **R4** | Finance, compliance & handover | Project accounting and cost control, VAT and corporate-tax engine, multi-currency, PDC register, sustainability (Al Sa'fat, Estidama), T&C, handover and its document pack, warranty documents as part of the handover pack (no alerts after handover, L-042, L-049), disputes vault, ERP integrations |
+| **R5** | Deeper AI | Drawing and BOQ reading, submittal-versus-spec checks, letter and report drafting, deeper questions over project data (L-017). The assistant widget and the first review hints arrive earlier (L-048). The demo runs it on synthetic data |
 
 **Scope notes.**
 
@@ -67,7 +72,7 @@ designed for phones.
 
 ## Assumptions to validate with the owner
 
-- The progress-report "government standard" (L-025) means the formats used by RERA/DLD (escrow progress certification), DM/DDA and DMT. The field-operations spec will verify which apply and in what format. A template from the owner would settle it.
+- The progress-report "government standard" (L-025) means the formats used by RERA/DLD (escrow is out of scope, L-055), DM/DDA and DMT. The field-operations spec will verify which apply and in what format. A template from the owner would settle it.
 - R1 pilots in Dubai first, and other emirates' rule packs follow. The model supports every emirate from day one.
 - Customers expect their data to stay in the UAE (UAE PDPL, Federal Decree-Law No. 45 of 2021, and government-client contract terms). See ADR-0005.
 

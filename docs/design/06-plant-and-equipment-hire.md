@@ -10,6 +10,8 @@ This is a technical design, not a spec. It decides how plant and equipment hire 
 
 L-042 ("no rentals") answered a question about residents and occupants, so it means property rentals. L-047 names equipment rental, for example cranes, and the blueprint already holds it (BP-10.3). This design treats plant hire as in scope. The ledger interpretation that records this reading is the leader's to write.
 
+**Record-only subcontractors (L-061, RULINGS §14).** Subcontractors and suppliers have no user. Wherever this document has a subcontractor or supplier, or one of their roles or personas, sign in, act, read or be notified, the main contractor does it instead and names that organisation on the record. Nothing is sent to it. This paragraph prevails over the text below.
+
 ## 0. Decisions in one page
 
 | # | Decision | Why |
@@ -33,7 +35,7 @@ L-042 ("no rentals") answered a question about residents and occupants, so it me
 
 | Capability | Source | Release | Design section |
 | --- | --- | --- | --- |
-| Plant register: owned and hired plant per project, type, capacity, identification, supplier (record-only or guest) | BP-10.3.1, spec 06 §4.3 | R2 | 2.4 |
+| Plant register: owned and hired plant per project, type, capacity, identification, supplier (record-only) | BP-10.3.1, spec 06 §4.3 | R2 | 2.4 |
 | Third-party certificates for cranes, hoists, rigging, scaffolds, pressure vessels and the operator's competency, verified, expiry alerts, expired certificate blocks use | BP-10.3.2, R-36, U-21 | R2 | 2.5, 3.3 |
 | Hire lifecycle facts without money: requisition, on-hire with inspection and photos, daily timesheets signed by the user site, breakdown and stand-down, off-hire request and collection | U-75 | R2 | 2.6 to 2.10, 3 |
 | Hire order, rates, hire charge, accrual, adjustments, invoice reconciliation against timesheets | BP-10.3.1, R-43, G-02, U-75 | R3 | 2.11 to 2.14 |
@@ -116,7 +118,7 @@ CREATE INDEX hire_orders_contract_idx ON hire_orders (tenant_id, contract_id);
 
 #### The contract that a hire order belongs to
 
-`hire_orders.contract_id` names the **supplier agreement of the hiring organisation**: a contract header of kind `plant_hire` (class WSH, no amounts, spec 05) with this participant as `hirer`. Its parties in `contract_party` are the hiring organisation's participant and, only when the supplier is a guest with its own participant row, the supplier. A record-only supplier has no participant and is not a party. Consequences, tested in S9:
+`hire_orders.contract_id` names the **supplier agreement of the hiring organisation**: a contract header of kind `plant_hire` (class WSH, no amounts, spec 05) with this participant as `hirer`. Its parties in `contract_party` are the hiring organisation's participant only. A supplier is record-only (L-061, RULINGS §14): it has no participant and is not a party. Consequences, tested in S9:
 
 - A subcontractor that hires a crane from a supplier is the only contract party. The **main contractor does not see that order**, because it is not a party to the sub's supplier agreement. It sees the machine (WSH) and its status.
 - The main contractor sees the orders it signed itself.
@@ -131,7 +133,7 @@ The WSH tables are visible to everyone on the project with `plant:view`, except 
 | --- | --- |
 | Asset identity, category, capacity, status, location, `expected_release_on`, certificate status and `valid_to` | Every project member with `plant:view`, the client side and consultant included (spec 06 §1: the consultant sees plant certification) |
 | Idle days, utilisation percentage (hours worked over hours available) | Same. These are time, not money |
-| Timesheet rows (operator label, hours, meters, activity) and breakdown rows | The owning organisation, the hirer, the user organisation, the supplier when it is a guest and only for its own plant, and the main contractor and HSE for coordination. The client and consultant see only the aggregate utilisation, except for a lifting machine (next row). This is the decision taken for B-1 |
+| Timesheet rows (operator label, hours, meters, activity) and breakdown rows | The owning organisation, the hirer, the user organisation, and the main contractor and HSE for coordination. The client and consultant see only the aggregate utilisation, except for a lifting machine (next row). This is the decision taken for B-1 |
 | Condition reports | The same set as timesheets. For a lifting machine, timesheets, breakdowns and condition reports are also visible to the safety-visibility parties (section 2.2, V-1 policy) |
 | Lift plans and weather holds | Every project member with `ptw:view`, because a lift affects the work of others and a hold stops it |
 | A caller outside the predicate | Gets `404 NOT_FOUND`, never `403` |
@@ -310,7 +312,7 @@ Constraints: `UNIQUE (tenant_id, project_id, id)`; `UNIQUE (tenant_id, ref)`; `U
 | `fuel_level_pct` | smallint NULL | `CHECK (fuel_level_pct BETWEEN 0 AND 100)` |
 | `overall_condition` | text NOT NULL | `good`, `fair`, `damaged` |
 | `inspector_user_id` | uuid NOT NULL | The user site's inspector |
-| `user_signed_at`, `supplier_signed_at` | timestamptz NULL | Signature rows are spec 02 digital signatures (U-14). The supplier signs only when it is a guest. Otherwise the supplier's driver signature is a photo attachment |
+| `user_signed_at` | timestamptz NULL | Signature rows are spec 02 digital signatures (U-14). A supplier never signs in the system (L-061): its driver's signature is a photo attachment |
 | `status` | text NOT NULL | `draft`, `signed`, `disputed` |
 | envelope | | Photos are attachments, at least four for `on_hire` and `off_hire` |
 
@@ -336,16 +338,15 @@ Rules: an `off_hire` report compares item by item with the latest `on_hire` repo
 | `location_node_id` | uuid NOT NULL | Where it worked |
 | `activity` | text NOT NULL | What it did. The operator's language, `language char(2)` |
 | `lift_plan_id` | uuid NULL | Set when the day included a planned lift |
-| `status` | text NOT NULL | `draft`, `signed`, `countersigned`, `disputed`, `locked` |
+| `status` | text NOT NULL | `draft`, `signed`, `disputed`, `locked` |
 | `signed_by`, `signed_at` | uuid NULL, timestamptz NULL | The user site. Section 3.2 |
-| `countersigned_by`, `countersigned_at` | uuid NULL, timestamptz NULL | The supplier, when a guest |
 | `locked_at` | timestamptz NULL | Set by the lock job after the lock window (`plant.timesheet.lock_hours`, default 72, UNVERIFIED as a business value) |
 | envelope | | |
 
 Constraints and indexes:
 
 - `UNIQUE (tenant_id, project_id, asset_id, work_date) WHERE deleted_at IS NULL`: one timesheet per machine per day.
-- `CHECK (status NOT IN ('signed','countersigned','locked') OR signed_by IS NOT NULL)`.
+- `CHECK (status NOT IN ('signed','locked') OR signed_by IS NOT NULL)`.
 - A `locked` row is immutable (trigger). A correction after the lock is a new `plant_timesheet_corrections` row (class WSH, append-only, `timesheet_id`, `field`, `old_value`, `new_value`, `reason`, `corrected_by`), signed the same way. In R3 a correction after the period was reconciled raises **no** CON row. The hirer-side party proposes a `hire_adjustments` row from the WSH correction row in its own transaction (section 2.2.1). The correction row itself holds no amount.
 - Indexes: `(tenant_id, project_id, asset_id, work_date DESC)`; `(tenant_id, project_id, work_date, status)`; `(tenant_id, project_id, status) WHERE status = 'draft'` for the unsigned queue.
 
@@ -581,7 +582,7 @@ stateDiagram-v2
 4. A `Blocked` machine cannot be given `hours_worked > 0` (`PLANT_CERTIFICATE_REQUIRED`). It may be given `standby_hours` so the idle record stays true.
 5. Signing needs `plant_timesheet` action sign and a user-organisation match (A2). The signer cannot be the person named as `operator_label` when that person is a user (`SEGREGATION_OF_DUTIES`, owned by ADR-0014, R-54).
 5a. A timesheet with `hours_worked > 0` for a lifting, MEWP or forklift category needs an operator whose competency passes `Competency.check` for that machine class on `work_date` (declared mode in R2 needs a `valid_to`). Otherwise `OPERATOR_COMPETENCY_REQUIRED`, with `params.reason` and no identity number.
-6. Countersign by a guest supplier is optional. A supplier dispute moves the row to `disputed` with a reason and blocks the lock until resolved.
+6. There is no supplier countersignature: suppliers have no users (L-061). When a supplier disputes a row, the hiring organisation records it: the row moves to `disputed` with a reason, which blocks the lock until resolved.
 7. After `locked_at`, only a signed correction row may change a value (2.8).
 8. Signing sets `last_used_on` when `hours_worked > 0` and publishes the outbox message. In R3 `plant_charge_writer` writes the charge afterwards (section 2.2.1). The signer's transaction writes no CON row.
 
@@ -708,7 +709,7 @@ The state handler for each record runs in the engine's transaction (ADR-0014 D1)
 - Base path `/v1/projects/{projectId}/...` for every route, including engine decisions (R5), resource-oriented, `camelCase` JSON, RFC 9457 Problem Details with `code` and `requestId`. Contracts are defined in `packages/contracts` (`defineRoute`). Paths below omit the prefix. Every route declares its `resource:action`.
 - Lists use keyset pagination (`cursor`, `limit` up to 100) with allow-listed filters and sorts.
 - `Idempotency-Key` is required on every state-changing `POST` (`docs/api/conventions.md` §4, R6). Scope is `(tenant_id, user_id, key)`. A different fingerprint is `422 IDEMPOTENCY_KEY_REUSED`. A concurrent duplicate is `409 IDEMPOTENCY_IN_PROGRESS`.
-- `PATCH`, `PUT` and `DELETE` of a versioned record need `If-Match`, **and so does every state-changing action route on an existing record** (`verify`, `reject`, `sign`, `countersign`, `submit`, `confirm`, `collect`, `activate`, `close`, `approve`, `resolve`, `clear`). Creating routes (`POST` of a new record) need only `Idempotency-Key`. Missing is `428 PRECONDITION_REQUIRED`, stale is `409 STALE_VERSION`. Responses carry `rowVersion` and an `ETag` (R2).
+- `PATCH`, `PUT` and `DELETE` of a versioned record need `If-Match`, **and so does every state-changing action route on an existing record** (`verify`, `reject`, `sign`, `submit`, `confirm`, `collect`, `activate`, `close`, `approve`, `resolve`, `clear`). Creating routes (`POST` of a new record) need only `Idempotency-Key`. Missing is `428 PRECONDITION_REQUIRED`, stale is `409 STALE_VERSION`. Responses carry `rowVersion` and an `ETag` (R2).
 - Errors follow R3 and R4. A path id that is missing or hidden is `404 NOT_FOUND`, the same body in both cases. So is an id in a **query string that scopes a read** (`GET /plant-timesheets?assetId=`, `GET /hire-orders?assetId=`). A body id that is missing or hidden is `422 REFERENCE_INVALID`. Forbidden is `403 FORBIDDEN`. Schema failure is `400 VALIDATION_FAILED`. `409` is only `STALE_VERSION`, `STEP_NOT_OPEN` and `IDEMPOTENCY_IN_PROGRESS`. Every other rule is `422` with its own code (section 5.3).
 - CON routes return `404 NOT_FOUND` to a caller who is not a contract party, never `403`, so the existence of an order is not revealed (the same rule as the NCR cost route in `docs/design/04-quality.md`).
 - Logging is structured JSON with `requestId`, `tenantId`, `userId`, `projectId`, record id and rule key. Never narratives, names or amounts. Metrics: RED per route, a counter per rejected rule code, a gauge of assets by status, a gauge of timesheets in `draft` older than a day, and a histogram of idle-job duration.
@@ -733,7 +734,7 @@ Interim permissions are those that exist in spec 01 §3.3 today. Section 9.3 lis
 | `POST /hire-orders/{id}/mark-on-hire`, `/mark-off-hired` (R3) | resource plant hire, action edit; `plant:hire` (interim) | 200 | `NOT_FOUND` (not a contract party), `ON_HIRE_REPORT_REQUIRED`, `OFFHIRE_REPORT_REQUIRED` |
 | `POST /plant-assets/{id}/on-hire` | `plant:hire` | 200 | `PLANT_CERTIFICATE_REQUIRED`, `ON_HIRE_REPORT_REQUIRED`, `PLANT_ALREADY_ON_HIRE` |
 | `GET /plant-timesheets`, `POST /plant-timesheets`, `GET .../{id}`, `PATCH .../{id}` | `plant:view`, `plant:edit` (interim) | 200, 201 | `TIMESHEET_EXISTS`, `TIMESHEET_OUTSIDE_HIRE_PERIOD`, `METER_READING_REGRESSION`, `TIMESHEET_LOCKED`, `PLANT_CERTIFICATE_REQUIRED`, `STALE_VERSION` |
-| `POST /plant-timesheets/{id}/sign`, `/countersign`, `/dispute`, `/resolve` | resource plant timesheet, actions sign, countersign, dispute | 200 | `SEGREGATION_OF_DUTIES`, `TIMESHEET_LOCKED`, `TIMESHEET_DISPUTE_REASON_REQUIRED` |
+| `POST /plant-timesheets/{id}/sign`, `/dispute`, `/resolve` | resource plant timesheet, actions sign, dispute | 200 | `SEGREGATION_OF_DUTIES`, `TIMESHEET_LOCKED`, `TIMESHEET_DISPUTE_REASON_REQUIRED` |
 | `POST /plant-timesheets/{id}/corrections` | resource plant timesheet, action correct | 201 | `TIMESHEET_NOT_LOCKED`, `VALIDATION_FAILED` |
 | `GET /plant-breakdowns`, `POST /plant-breakdowns`, `POST .../{id}/resolve` | `plant:view`, `plant:edit` (interim) | 200, 201 | `OPEN_BREAKDOWN_EXISTS`, `REFERENCE_INVALID` |
 | `POST /plant-assets/{id}/offhire-requests`, `POST /plant-offhire-requests/{id}/confirm`, `/schedule`, `/collect`, `/cancel` | resource plant off-hire, actions request, confirm; `plant:hire` (interim) | 200, 201 | `OFFHIRE_REQUEST_EXISTS`, `OFFHIRE_NOTICE_NOT_MET`, `OFFHIRE_OPEN_TIMESHEETS`, `OFFHIRE_REPORT_REQUIRED` |
@@ -838,7 +839,7 @@ Every record takes attachments through the platform. Required ones: the certific
 
 ### 7.2 Audit (R-37)
 
-Audited: register, certificate verify and reject, move, on-hire, off-hire confirm and collect, timesheet sign, countersign, dispute, lock and correction, breakdown report and resolve, lift plan submit, approve, reject, activate and close, weather rule change, hold raise and clear, and in R3 every hire order, amendment, adjustment, accrual post, reconciliation approve. Both denial kinds (`403`, and a CON `404` for a non-party) write an audit event. The audit log holds identifiers and hashes, never a rate or a name.
+Audited: register, certificate verify and reject, move, on-hire, off-hire confirm and collect, timesheet sign, dispute, lock and correction, breakdown report and resolve, lift plan submit, approve, reject, activate and close, weather rule change, hold raise and clear, and in R3 every hire order, amendment, adjustment, accrual post, reconciliation approve. Both denial kinds (`403`, and a CON `404` for a non-party) write an audit event. The audit log holds identifiers and hashes, never a rate or a name.
 
 ### 7.3 My Work and notifications (ADR-0015)
 
@@ -891,7 +892,7 @@ Each slice is one PR within the size limit, with its own migration (expand then 
 | --- | --- |
 | B-1 | Timesheet hours and breakdowns are time, not money, so this design shows them to the owning, hiring and using organisations and to the main contractor, and shows the client and consultant only utilisation. Is that right, or should the client see every timesheet? |
 | B-2 | Critical lifts: the design has the user organisation's appointed person and the main contractor's HSE manager approve. Should the consultant also review a critical lift plan, or only be informed? |
-| B-3 | Should a hire supplier ever log in (confirm hours, sign the condition report)? The design supports it as a guest in R3 and works without it. |
+| B-3 | Should a hire supplier ever log in? Closed: no, in any release (L-061, RULINGS §14). The hiring organisation records hours and condition reports |
 | B-4 | The idle threshold defaults to 3 working days. Is that the right default for your projects? It is configurable per project and per category. |
 | B-5 | When the main contractor's own crane serves a subcontractor, is that cost back-charged to the subcontractor in the app? That is spec 05 back-charges (G-24) and is not designed here. |
 | B-6 | Does the main contractor see a subcontractor's own hire orders? The design says no: a subcontractor's supplier agreement is private to the subcontractor. |
@@ -916,7 +917,7 @@ Each slice is one PR within the size limit, with its own migration (expand then 
 | # | Resource and actions | Why | Interim use |
 | --- | --- | --- | --- |
 | A | Resource plant hire: view_cost, create, edit, amend, confirm, reconcile | The CON side. `plant:hire` is too broad and carries no cost-view split | `plant:hire` |
-| B | Resource plant timesheet: view, create, sign, countersign, dispute, correct | Signing is a different duty from editing, and the supplier countersigns | `plant:view`, `plant:edit` |
+| B | Resource plant timesheet: view, create, sign, dispute, correct | Signing is a different duty from editing | `plant:view`, `plant:edit` |
 | C | Resource plant off-hire: request, confirm | The user site requests, the hirer confirms | `plant:hire` |
 | D | Resource lift plan: view, create, edit, submit, approve, activate, close | Lifting is not a generic permit edit | `ptw:view`, `ptw:create`, `ptw:edit` |
 | E | Resource weather rule: view, manage. Resource weather observation: create. Resource weather hold: view, clear | Weather limits are safety data | `ptw:suspend` for clear |

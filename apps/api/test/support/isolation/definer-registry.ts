@@ -52,4 +52,12 @@ export const DEFINER_REGISTRY: readonly DefinerEntry[] = [
     reason:
       "ADR-0015 D5: the notification planner reads who holds an open step, within the transaction's tenant and project; ids only.",
   },
+  {
+    signature: 'public.notification_muted_recipients(uuid[], text, text)',
+    owner: 'pm_notification_definer',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_app', 'pm_migrator'],
+    reason:
+      "ADR-0015 D8: the planner learns which of the named people muted a class, within the transaction's tenant; ids only, and nothing where a person is bound.",
+  },
 ];
