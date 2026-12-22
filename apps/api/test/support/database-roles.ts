@@ -8,6 +8,7 @@ export const LOGIN_ROLES = ['pm_app', 'pm_migrator', 'pm_relay'] as const;
 export const NO_LOGIN_ROLES = [
   'pm_timer',
   'pm_workflow_definer',
+  'pm_grant_definer',
   'pm_identity',
   'pm_installation_definer',
   'pm_notification_definer',

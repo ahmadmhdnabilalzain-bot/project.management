@@ -1,3 +1,4 @@
+import { KEY_PORT } from '../src/platform/crypto/crypto.tokens.js';
 import { Test } from '@nestjs/testing';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { ALL_ROUTES, problemDetailsSchema, readinessResponseSchema } from '@pm/contracts';
@@ -8,6 +9,7 @@ import {
   configureHttpApp,
   createFastifyAdapter,
 } from '../src/bootstrap/configure-http-app.js';
+import { KEY_STORE } from '../src/platform/crypto/key-store/key-store.js';
 import { loadConfig } from '../src/config/index.js';
 import { getRequestContext } from '../src/platform/context/request-context.js';
 import { InMemorySessionStore } from '../src/modules/auth-session/adapters/in-memory-session-store.js';
@@ -48,9 +50,17 @@ async function startApp(options: {
   const config = loadConfig({
     ...baseEnvironment,
     ...(options.auth === true || options.nodeEnv === 'production' ? authEnvironment : {}),
-    // The local key provider is refused in production; no managed adapter exists, so the provider
-    // token is overridden below.
-    ...(options.nodeEnv === 'production' ? { SESSION_KEY_PROVIDER: 'managed' } : {}),
+    // The local key provider is refused in production; there is no key store here, so the store and
+    // the provider are overridden below.
+    ...(options.nodeEnv === 'production'
+      ? {
+          SESSION_KEY_PROVIDER: 'managed',
+          KEY_STORE_URL: 'https://unused:8200',
+          SESSION_KEY_STORE_TOKEN_FILE: '/unused',
+          CRYPTO_KEY_PROVIDER: 'transit',
+          DATA_KEY_STORE_TOKEN_FILE: '/unused-data',
+        }
+      : {}),
     NODE_ENV: options.nodeEnv ?? 'test',
     // Production refuses to start without an explicit profile (see app-config.ts).
     ...(options.nodeEnv === 'production'
@@ -71,6 +81,10 @@ async function startApp(options: {
       .overrideProvider(SESSION_STORE)
       .useValue(new InMemorySessionStore())
       .overrideProvider(SESSION_KEY_PROVIDER)
+      .useValue({})
+      .overrideProvider(KEY_STORE)
+      .useValue({ sessions: null, personData: null })
+      .overrideProvider(KEY_PORT)
       .useValue({});
   }
   const moduleRef = await builder.compile();

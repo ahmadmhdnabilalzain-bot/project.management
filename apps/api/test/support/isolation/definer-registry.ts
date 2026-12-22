@@ -75,6 +75,22 @@ export const DEFINER_REGISTRY: readonly DefinerEntry[] = [
     reason: 'L-059 startup guard: says whether the database would accept a second tenant.',
   },
   {
+    signature: 'pm_grants.grant_record_access(text, uuid, uuid, text)',
+    owner: 'pm_grant_definer',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_app', 'pm_migrator'],
+    reason:
+      'ADR-0005 Amendment 2 section 4: writes a record grant after checking scope, record, caller authority and that the grantee participates with a login.',
+  },
+  {
+    signature: 'pm_grants.revoke_record_access(text, uuid, uuid)',
+    owner: 'pm_grant_definer',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_app', 'pm_migrator'],
+    reason:
+      'ADR-0005 Amendment 2 section 4: removes a record grant after checking scope and caller authority, and keeps at least one originator.',
+  },
+  {
     signature: 'public.workflow_step_assignees(uuid)',
     owner: 'pm_workflow_definer',
     // pm_migrator is a member of the owner, so that later migrations can change the function.

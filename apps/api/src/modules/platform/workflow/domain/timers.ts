@@ -44,11 +44,10 @@ export function scheduleTimers(
   }
 }
 
-/** A step stopped being open: its pending timers must not fire, and a parked one needs no retry. */
+/** A step stopped being open: its pending timers must not fire. */
 export function cancelTimers(state: MutableState, stepId: string): void {
   for (const timer of state.timers) {
-    const live = timer.status === 'pending' || timer.status === 'failed';
-    if (timer.stepId === stepId && live) {
+    if (timer.stepId === stepId && timer.status === 'pending') {
       timer.status = 'cancelled';
     }
   }

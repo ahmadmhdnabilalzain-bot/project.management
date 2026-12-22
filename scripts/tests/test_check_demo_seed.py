@@ -396,6 +396,12 @@ class RuleTests(unittest.TestCase):
                 found = run(lambda d, r=extra: by_id(d, "personas", "u-nadia").update(extra_roles=[r]))
                 self.assertTrue(has(found, "PARTY", f"role '{extra}' is not allowed"))
 
+    def test_party_keeps_the_tender_runner_role_to_consultants(self) -> None:
+        for persona in ("u-faris", "u-tariq"):  # main contractor, PMC (developer class)
+            with self.subTest(persona):
+                found = run(lambda d, p=persona: by_id(d, "personas", p).update(extra_roles=["tender_runner"]))
+                self.assertTrue(has(found, "PARTY", "role 'tender_runner' is not allowed"))
+
     def test_script_checks_the_permission_of_every_scripted_observer(self) -> None:
         found = run(lambda d: d["provisional_attendance"]["scenario"]["steps"][5].update(observer="u-tomas"))
         self.assertTrue(has(found, "SCRIPT", "u-tomas does not hold attendance_event:view"))
@@ -403,7 +409,7 @@ class RuleTests(unittest.TestCase):
     def test_money_rejects_a_claim_amount_written_with_a_scale(self) -> None:
         amount = next(p["amount_aed"] for p in DOC["payments"] if p["amount_aed"] == 6600000)
         self.assertEqual(6600000, amount)
-        for text in ("AED 6.6 million", "6.6 million dirhams", "AED 6.6m", "Dh 6600k", "6600 thousand", "6.60 mn"):
+        for text in ("AED 6.6 million", "6.6 million dirhams", "AED 6.6m", "Dh 6600k", "6600 thousand", "6.60 mn", "AED 6,600k", "6,600 thousand"):
             with self.subTest(text):
                 found = run(lambda d, s=text: d["rfis"][0].update(subject=f"Claim of {s}"))
                 self.assertTrue(has(found, "MONEY", "payment claim amount"))
@@ -1559,6 +1565,204 @@ class QualityTests(unittest.TestCase):
         self.assertTrue(has(found, "REF", "source"))
         found = run(lambda d: prov_item(d, QUAL, "ncrs", "ncr-302").update(closed_by="u-nobody"))
         self.assertTrue(has(found, "REF", "closed_by"))
+
+
+class DocumentExchangeTests(unittest.TestCase):
+    def broken(self, collection: str, index: int, message: str, **change: object) -> None:
+        with self.subTest(message):
+            found = run(lambda d: d["provisional_document_exchange"][collection][index].update(change))
+            self.assertTrue(has(found, "PROV-EXCHANGE", message), message)
+
+    def missing(self, collection: str, index: int, message: str) -> None:
+        found = run(lambda d: d["provisional_document_exchange"][collection].pop(index))
+        self.assertTrue(has(found, "PROV-EXCHANGE", message), message)
+
+    def test_a_stamp_belongs_to_its_company_and_signatories(self) -> None:
+        self.broken("stamps", 0, "holds stamp:apply", signatories=["u-anouk"])
+        self.broken("stamps", 0, "company with users", company="nsc-sentinel-vision")
+        self.broken("stamps", 2, "one active stamp", purpose="submission")
+        self.broken("stamp_applications", 0, "a signatory applies", applied_by="u-anouk")
+        self.broken("stamp_applications", 0, "needs submittal:submit", applied_by="u-anouk")
+        self.broken("stamp_applications", 1, "the review stamp of the contractor company", stamp="stp-002")
+
+    def test_a_stamp_agrees_with_its_submittal(self) -> None:
+        self.broken("stamp_applications", 2, "carries the review code", outcome_letter="A")
+        self.broken("stamp_applications", 1, "forward outcome", outcome_letter="C")
+        self.broken("stamp_applications", 0, "day of submission", day=-12)
+        self.broken("stamp_applications", 0, "submittal's revision", revision=0)
+        self.broken("stamp_applications", 2, "after the submission", day=-14)
+        self.broken("stamp_applications", 2, "not in the future", day=1)
+
+    def test_a_subcontracted_submittal_needs_both_contractor_stamps(self) -> None:
+        self.missing("stamp_applications", 1, "needs a forwarding stamp")
+        self.broken("stamp_applications", 1, "the review comes after the forward", day=-11)
+
+    def test_a_transmittal_number_is_well_formed_unique_and_dated_in_order(self) -> None:
+        self.broken("transmittals", 0, "unique TMT", ref="TM-1")
+        self.broken("transmittals", 1, "unique TMT", ref="TMT-FC-0001")
+        self.broken("transmittals", 0, "numbers follow the issue date", ref="TMT-FC-0009")
+
+    def test_a_transmittal_goes_between_companies_with_users(self) -> None:
+        self.broken("transmittals", 1, "no transmittal to its own sender", to_companies=["mep-palmcool"])
+        self.broken("transmittals", 3, "not a company with users", to_companies=["nsc-sentinel-vision"])
+
+    def test_an_automatic_transmittal_has_one_trigger_and_recipient(self) -> None:
+        self.broken("transmittals", 1, "automatic transmittal for one trigger", issued_by="u-priya")
+        self.broken("transmittals", 1, "automatic transmittal for one trigger", to_companies=["lead-alder-finch", "gc-ironbark"])
+        self.broken("transmittals", 3, "with no trigger", trigger="submit")
+        self.broken("transmittals", 3, "transmittal:send", issued_by="u-anouk")
+
+    def test_a_transmittal_agrees_with_what_it_carries(self) -> None:
+        self.broken("transmittals", 0, "another revision", items=[{"record": "documents:doc-arc-rcp-210", "revision": "C"}])
+        self.broken("transmittals", 0, "published drawing", items=[{"record": "documents:doc-elv-cctv-301", "revision": "B"}])
+        self.broken("transmittals", 0, "its owner issues it", from_company="mep-palmcool")
+        self.broken("transmittals", 0, "was not yet issued", issued_day=-30)
+        self.broken("transmittals", 0, "is for_construction", purpose="for_record")
+        self.broken("transmittals", 1, "another revision", items=[{"record": "submittals:sub-007", "revision": "0"}])
+        self.broken("transmittals", 1, "between the submitting company and the reviewer", to_companies=["gc-ironbark"])
+        self.broken("transmittals", 1, "a forward is for_approval", purpose="for_record")
+        self.broken("transmittals", 2, "a return is for_information", purpose="for_record")
+        self.broken("transmittals", 2, "day of the review stamp", issued_day=-8)
+
+    def test_every_stamped_hand_off_has_its_transmittal(self) -> None:
+        self.missing("transmittals", 1, "every stamped hand-off")
+        self.missing("transmittals", 2, "every stamped hand-off")
+
+class PreSubmissionTests(unittest.TestCase):
+    def broken(self, collection: str, message: str, **change: object) -> None:
+        with self.subTest(message):
+            found = run(lambda d: d["provisional_pre_submission"][collection][0].update(change))
+            self.assertTrue(has(found, "PROV-PRESUBMIT", message))
+
+    def test_a_specification_submittal_names_an_indexed_section(self) -> None:
+        self.broken("specification_submittals", "SPEC_SECTION_UNKNOWN", section_no="99 99 99")
+        self.broken("spec_sections", "unique", section_no="09 51 00")
+
+    def test_numbers_parties_and_preparer(self) -> None:
+        self.broken("specification_submittals", "submittal numbers are unique", number="SUB-FC-MAS-016")
+        self.broken("specification_submittals", "a consultant reviews", reviewer_company="gc-ironbark")
+        self.broken("precheck_drafts", "holds submittal:create", prepared_by="u-anouk")
+
+    def test_the_draft_really_is_blocked(self) -> None:
+        def all_warn(doc: dict) -> None:
+            for row in doc["provisional_pre_submission"]["precheck_settings"]:
+                row["severity"] = "warn"
+
+        self.assertTrue(has(run(all_warn), "PROV-PRESUBMIT", "at least one blocking check"))
+        wrong = [{"check_key": "title_block_present", "result": "fail", "detail_code": "REVISION_UNEXPECTED", "run_kind": "dry_run", "run_day": -1}]
+        self.broken("precheck_drafts", "belongs to another check", results=wrong)
+
+
+class DeliveryTests(unittest.TestCase):
+    def found(self, mutate, message: str) -> None:
+        with self.subTest(message):
+            self.assertTrue(has(run(mutate), "DELIVERY", message), message)
+
+    def line(self, delivery: str, message: str, **change: object) -> None:
+        self.found(lambda d: by_id(d, "deliveries", delivery)["lines"][0].update(change), message)
+
+    def row(self, collection: str, identifier: str, message: str, **change: object) -> None:
+        self.found(lambda d: by_id(d, collection, identifier).update(change), message)
+
+    def test_a_delivery_agrees_with_its_lines(self) -> None:
+        self.row("deliveries", "dl-004", "has its note number", delivery_note_no=None)
+        self.row("deliveries", "dl-004", "sum of its lines", quantity=400)
+        self.line("dl-002", "not yet received", received_qty=1)
+        self.line("dl-001", "unknown submittal", submittal="sub-999")
+        self.line("dl-001", "has no inspection yet", mir="mir-301")
+
+    def test_a_line_state_follows_its_inspection(self) -> None:
+        self.line("dl-006", "nothing is inspected into stock", submittal=None)
+        self.line("dl-005", "material inspection that says so", mir="mir-303")
+        self.line("dl-006", "material inspection that says so", mir="wir-201")
+        self.line("dl-006", "only an approved material", submittal="sub-015")
+        self.row("inspections", "mir-303", "after receipt", scheduled_day=-9)
+
+    def test_a_balance_holds_only_what_the_lines_say(self) -> None:
+        self.row("site_stock", "bal-002", "lines in that state", awaiting_inspection=0)
+        self.row("site_stock", "bal-002", "approved material", submittal="sub-015")
+        self.row("site_stock", "bal-003", "one balance per holder", submittal="sub-012")
+        self.found(lambda d: d["site_stock"].pop(1), "has a balance")
+        self.row("site_stock", "bal-001", "sum of its ledger", on_hand=9100)
+
+    def test_the_ledger_follows_the_rules(self) -> None:
+        self.row("site_stock_ledger", "stl-001", "stock waits", day=-8)
+        self.row("site_stock_ledger", "stl-001", "accepted quantity", qty_delta=11000)
+        self.row("site_stock_ledger", "stl-002", "below zero", qty_delta=-13000)
+        self.row("site_stock_ledger", "stl-002", "not in the future", day=1)
+        self.row("site_stock_ledger", "stl-002", "unknown balance", balance="bal-999")
+        self.row("site_stock_ledger", "stl-002", "holds site_stock:issue", actor="u-dina")
+        self.row("site_stock_ledger", "stl-002", "for a package", package_ref=None)
+        self.row("site_stock_ledger", "stl-004", "a kind and a reason", reason="short")
+        self.found(lambda d: d["site_stock_ledger"].append(dict(d["site_stock_ledger"][0], id="stl-009")), "received once")
+        self.found(lambda d: d["site_stock_ledger"].pop(0), "has its receipt")
+
+
+class ResponsibilityTests(unittest.TestCase):
+    def test_rows_must_match_parties_seats_and_packages(self) -> None:
+        for change, message in (({"work_package": "wp-nowhere"}, "unknown wp-nowhere"), ({"seat": "pos-gc-pm"}, "is not a seat of")):
+            with self.subTest(message):
+                found = run(lambda d, c=change: d["provisional_responsibility"]["rows"][0].update(c))
+                self.assertTrue(has(found, "PROV-RESPONSIBILITY", message))
+
+    def test_one_active_row_per_scope(self) -> None:
+        found = run(lambda d: d["provisional_responsibility"]["rows"][-1].update(status="active", seat="pos-meadowlark-ceilings-pm"))
+        self.assertTrue(has(found, "PROV-RESPONSIBILITY", "one active row"))
+
+    def test_a_seeded_blocker_agrees_with_the_matrix(self) -> None:
+        found = run(lambda d: by_id(d, "blockers", "blk-001").update(blocking_company="mep-palmcool"))
+        self.assertTrue(has(found, "PROV-RESPONSIBILITY", "the matrix gives wp-ceilings"))
+
+
+class EmergencyTests(unittest.TestCase):
+    def entry(self, d: dict, kind: str) -> dict:
+        return next(e for e in d["provisional_emergency"]["entries"] if e["entry_kind"] == kind)
+
+    def test_no_number_in_the_seed_can_ring(self) -> None:
+        for number in ("+971 50 123 4567", "+971501234567", "00971 4 123 4567", "+971 00 123"):
+            with self.subTest(number):
+                found = run(lambda d, n=number: self.entry(d, "position").update(phone=n))
+                self.assertTrue(has(found, "PROV-EMERGENCY", "+971 00 000 NNNN"))
+        found = run(lambda d: d["rfis"][0].update(subject="Call +971 50 123 4567"))
+        self.assertTrue(has(found, "PROV-EMERGENCY", "could ring"))
+        ringing = ("050 123 4567", "04 123 4567", "0501234567", "+971 (50) 123 4567", "00 971 50 123 4567", "+971.50.123.4567",
+                   "+971 (0) 50 123 4567", "971 50 123 4567", "Gate 12 050-123-4567", "\u0660\u0665\u0660 123 4567", "+44 20 7946 0958")
+        for number in ringing:
+            with self.subTest(number):
+                found = run(lambda d, n=number: d["rfis"][0].update(subject=f"Call {n}"))
+                self.assertTrue(has(found, "PROV-EMERGENCY", "could ring"))
+
+    def test_the_guard_leaves_ordinary_numbers_alone(self) -> None:
+        for text in ("Call 997", "+971 00 000 0101", "AED 6,600,000", "Ref 999-PRM-0005", "Levels 07 to 09", "Issued 2026-12-07"):
+            with self.subTest(text):
+                found = run(lambda d, s=text: d["rfis"][0].update(subject=s))
+                self.assertFalse(has(found, "PROV-EMERGENCY", "could ring"))
+
+    def test_the_employer_of_a_named_contact_is_a_company(self) -> None:
+        found = run(lambda d: self.entry(d, "named_contact").update(employer="nope"))
+        self.assertTrue(has(found, "PROV-EMERGENCY", "not a company"))
+
+    def test_every_poster_text_has_its_arabic(self) -> None:
+        found = run(lambda d: self.entry(d, "position").pop("role_label_ar"))
+        self.assertTrue(has(found, "PROV-EMERGENCY", "come together"))
+
+    def test_an_entry_carries_exactly_the_fields_of_its_kind(self) -> None:
+        found = run(lambda d: self.entry(d, "external").update(phone="+971 00 000 0999"))
+        self.assertTrue(has(found, "PROV-EMERGENCY", "has exactly"))
+
+    def test_the_lists_and_the_public_numbers_are_complete(self) -> None:
+        def drop_list(d: dict) -> None:
+            section = d["provisional_emergency"]
+            section["entries"] = [e for e in section["entries"] if e["emergency_kind"] != "security"]
+        self.assertTrue(has(run(drop_list), "PROV-EMERGENCY", "each of the lists"))
+        found = run(lambda d: d["provisional_emergency"]["public_numbers"][0].update(phone="112"))
+        self.assertTrue(has(found, "PROV-EMERGENCY", "police 999"))
+        found = run(lambda d: self.entry(d, "position").update(position="pos-mep-pm"))
+        self.assertTrue(has(found, "PROV-EMERGENCY", "main contractor"))
+
+    def test_a_named_contact_is_a_person_of_their_own(self) -> None:
+        found = run(lambda d: self.entry(d, "named_contact").update(contact_name="Faris Delacroix"))
+        self.assertTrue(has(found, "UNIQUE", "already used"))
 
 
 class AttendanceTests(unittest.TestCase):

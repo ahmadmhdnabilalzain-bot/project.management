@@ -266,20 +266,20 @@ describe.each(FAMILIES)('the children of a closed %s instance', (recordClass, pr
       ),
     ).toBe(`${prefix}workflow_decision_parent_open`);
     const stepId = stepByKey(closed.state, 'approve').id;
-    expect(
-      await refusedBy(
-        asApp(sql`
-          insert into workflow_timer (tenant_id, project_id, instance_class, instance_id, step_id, kind, fire_at, party_org_id, participant_id)
-          values (${IDS.tenantA}, ${IDS.projectA1}, ${recordClass}, ${id}, ${stepId}, 'breach', now(), ${IDS.orgConsultant}, ${IDS.participantConsultant})`),
-      ),
-    ).toBe('workflow_timer_parent_open');
-    expect(
-      await refusedBy(
-        asApp(sql`
-          insert into workflow_timer (tenant_id, project_id, instance_class, instance_id, step_id, kind, fire_at, party_org_id, participant_id)
-          values (${IDS.tenantA}, ${IDS.projectA1}, ${recordClass}, ${randomUUID()}, ${stepId}, 'breach', now(), ${IDS.orgConsultant}, ${IDS.participantConsultant})`),
-      ),
-    ).toBe('workflow_timer_parent_open');
+    // A timer repeats its instance's class key, exactly as steps and decisions do.
+    const classValues =
+      recordClass === 'grt'
+        ? sql`, 'submittal', ${closed.state.recordId}`
+        : recordClass === 'con'
+          ? sql`, ${IDS.contract}`
+          : sql``;
+    const addTimer = (instanceId: string) =>
+      asApp(sql`
+        insert into ${sql.identifier(`${prefix}workflow_timer`)} (tenant_id, project_id, instance_id, step_id, kind, fire_at, party_org_id, participant_id${extraKey})
+        values (${IDS.tenantA}, ${IDS.projectA1}, ${instanceId}, ${stepId}, 'escalation', now(), ${IDS.orgConsultant}, ${IDS.participantConsultant}${classValues})`);
+    expect(await refusedBy(addTimer(id))).toBe(`${prefix}workflow_timer_parent_open`);
+    // An instance that does not exist is refused by the foreign key, before the trigger.
+    expect(await refusedBy(addTimer(randomUUID()))).toBe(`${prefix}workflow_timer_instance_fk`);
   });
 });
 

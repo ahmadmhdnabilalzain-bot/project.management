@@ -1,0 +1,298 @@
+{
+  "notFuture": {
+    "today": "2026-12-22",
+    "latestInstant": "2026-12-22T10:05:00.000Z"
+  },
+  "definitions": {
+    "inspection": {
+      "schema": 1,
+      "key": "vectors.inspection",
+      "title": {
+        "en": "Vectors",
+        "ar": "نص"
+      },
+      "kind": "checklist",
+      "bind": {
+        "mode": "standalone"
+      },
+      "audience": {
+        "parties": ["contractor"]
+      },
+      "sections": [
+        {
+          "key": "main",
+          "title": {
+            "en": "Main",
+            "ar": "نص"
+          },
+          "fields": [
+            {
+              "key": "cover",
+              "type": "check",
+              "label": {
+                "en": "cover",
+                "ar": "نص"
+              },
+              "required": true,
+              "note": "required_on_fail"
+            },
+            {
+              "key": "reason",
+              "type": "text",
+              "label": {
+                "en": "reason",
+                "ar": "نص"
+              },
+              "visibleWhen": "cover == 'no'"
+            },
+            {
+              "key": "laps",
+              "type": "computed",
+              "label": {
+                "en": "laps",
+                "ar": "نص"
+              },
+              "result": "number",
+              "expr": "sum(rows.lap)"
+            }
+          ],
+          "rules": [
+            {
+              "expr": "laps <= 100",
+              "message": {
+                "en": "Too much",
+                "ar": "نص"
+              }
+            }
+          ]
+        },
+        {
+          "key": "rows",
+          "title": {
+            "en": "Rows",
+            "ar": "نص"
+          },
+          "repeat": {
+            "min": 0,
+            "max": 3
+          },
+          "fields": [
+            {
+              "key": "lap",
+              "type": "number",
+              "label": {
+                "en": "lap",
+                "ar": "نص"
+              },
+              "scale": 1
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "cases": [
+    {
+      "name": "an empty draft computes the empty total",
+      "definition": "inspection",
+      "mode": "draft",
+      "values": {},
+      "expect": {
+        "values": {
+          "laps": "0"
+        },
+        "issues": []
+      }
+    },
+    {
+      "name": "an empty submit lacks the required check",
+      "definition": "inspection",
+      "mode": "submit",
+      "values": {},
+      "expect": {
+        "values": {
+          "laps": "0"
+        },
+        "issues": [
+          {
+            "code": "FIELD_REQUIRED",
+            "path": ["values", "cover"]
+          }
+        ]
+      }
+    },
+    {
+      "name": "a passed check with one lap submits",
+      "definition": "inspection",
+      "mode": "submit",
+      "values": {
+        "cover": {
+          "value": "yes"
+        },
+        "rows": [
+          {
+            "rowId": "00000000-0000-4000-8000-000000000001",
+            "lap": "10.5"
+          }
+        ]
+      },
+      "expect": {
+        "values": {
+          "cover": {
+            "value": "yes"
+          },
+          "rows": [
+            {
+              "rowId": "00000000-0000-4000-8000-000000000001",
+              "lap": "10.5"
+            }
+          ],
+          "laps": "10.5"
+        },
+        "issues": []
+      }
+    },
+    {
+      "name": "a client total is replaced",
+      "definition": "inspection",
+      "mode": "draft",
+      "values": {
+        "laps": "999",
+        "rows": [
+          {
+            "rowId": "00000000-0000-4000-8000-000000000001",
+            "lap": "10.5"
+          }
+        ]
+      },
+      "expect": {
+        "values": {
+          "rows": [
+            {
+              "rowId": "00000000-0000-4000-8000-000000000001",
+              "lap": "10.5"
+            }
+          ],
+          "laps": "10.5"
+        },
+        "issues": []
+      }
+    },
+    {
+      "name": "a failed check needs its note",
+      "definition": "inspection",
+      "mode": "submit",
+      "values": {
+        "cover": {
+          "value": "no"
+        }
+      },
+      "expect": {
+        "values": {
+          "cover": {
+            "value": "no"
+          },
+          "laps": "0"
+        },
+        "issues": [
+          {
+            "code": "FIELD_NOTE_REQUIRED",
+            "path": ["values", "cover"]
+          }
+        ]
+      }
+    },
+    {
+      "name": "a hidden reason is an error and is left out",
+      "definition": "inspection",
+      "mode": "draft",
+      "values": {
+        "cover": {
+          "value": "yes"
+        },
+        "reason": "x"
+      },
+      "expect": {
+        "values": {
+          "cover": {
+            "value": "yes"
+          },
+          "laps": "0"
+        },
+        "issues": [
+          {
+            "code": "FIELD_HIDDEN",
+            "path": ["values", "reason"]
+          }
+        ]
+      }
+    },
+    {
+      "name": "a rule fails over the total",
+      "definition": "inspection",
+      "mode": "draft",
+      "values": {
+        "rows": [
+          {
+            "rowId": "00000000-0000-4000-8000-000000000001",
+            "lap": "100.5"
+          }
+        ]
+      },
+      "expect": {
+        "values": {
+          "rows": [
+            {
+              "rowId": "00000000-0000-4000-8000-000000000001",
+              "lap": "100.5"
+            }
+          ],
+          "laps": "100.5"
+        },
+        "issues": [
+          {
+            "code": "RULE_FAILED",
+            "path": ["values", "main"]
+          }
+        ]
+      }
+    },
+    {
+      "name": "an invalid row value counts as unanswered",
+      "definition": "inspection",
+      "mode": "draft",
+      "values": {
+        "rows": [
+          {
+            "rowId": "00000000-0000-4000-8000-000000000001",
+            "lap": "1.25"
+          }
+        ]
+      },
+      "expect": {
+        "values": {
+          "rows": [
+            {
+              "rowId": "00000000-0000-4000-8000-000000000001"
+            }
+          ],
+          "laps": "0"
+        },
+        "issues": [
+          {
+            "code": "FIELD_SCALE",
+            "path": ["values", "rows", "00000000-0000-4000-8000-000000000001", "lap"]
+          }
+        ]
+      }
+    }
+  ],
+  "canonicalisation": {
+    "input": {
+      "numbers": [333333333.3333333, 1e30, 4.5, 0.002, 1e-27],
+      "string": "€$\u000f\nA'B\"\\\\\"/",
+      "literals": [null, true, false]
+    },
+    "canonical": "{\"literals\":[null,true,false],\"numbers\":[333333333.3333333,1e+30,4.5,0.002,1e-27],\"string\":\"€$\\u000f\\nA'B\\\"\\\\\\\\\\\"/\"}"
+  }
+}

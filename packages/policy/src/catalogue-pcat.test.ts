@@ -1,6 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { scopeMarkFailure } from './decision-rules.js';
-import { assignment } from './fixtures.js';
 import {
   BASELINE_PERMISSIONS,
   PARTY_CEILINGS,
@@ -10,7 +8,6 @@ import {
   type Permission,
 } from './generated/catalogue.js';
 import { ROLE_GRANTS, ROLE_IDS, type RoleId } from './generated/role-grants.js';
-import { ReasonCode } from './model.js';
 
 const holders = (permission: Permission): RoleId[] =>
   ROLE_IDS.filter((id) => (ROLE_GRANTS[id].permissions as readonly string[]).includes(permission));
@@ -32,42 +29,10 @@ describe('permission catalogue, P-CAT landing', () => {
     }
   });
 
-  describe('operator plane (O)', () => {
-    const operatorStrings = PERMISSIONS.filter((p) => PERMISSION_SCOPES[p] === 'operator_plane');
-
-    it('marks exactly the operator-plane strings of the tenant onboarding design', () => {
-      expect([...operatorStrings].sort()).toEqual([
-        'operator_access:approve',
-        'operator_access:request',
-        'operator_access:review',
-        'operator_invitation:reissue',
-        'operator_tenant:offboard',
-        'operator_tenant:provision',
-        'operator_tenant:suspend',
-        'operator_tenant:view',
-      ]);
-    });
-
-    it('is in no party ceiling', () => {
-      for (const list of Object.values(PARTY_CEILINGS)) {
-        for (const permission of operatorStrings) {
-          expect(list).not.toContain(permission);
-        }
-      }
-    });
-
-    it.each(['tenant', 'project'] as const)(
-      'fails closed on a %s-scope assignment, whatever a custom role holds',
-      (level) => {
-        const a = assignment(
-          'tenant_admin',
-          level === 'tenant' ? { scope: { level: 'tenant' } } : {},
-        );
-        for (const permission of operatorStrings) {
-          expect(scopeMarkFailure(a, permission), permission).toBe(ReasonCode.OperatorPlaneOnly);
-        }
-      },
-    );
+  // L-059: one installation per client, so the catalogue has no operator plane. The engine still
+  // refuses an (O) mark, so a row that came back would fail closed until it is designed.
+  it('has no operator-plane (O) string', () => {
+    expect(PERMISSIONS.filter((p) => PERMISSION_SCOPES[p] === 'operator_plane')).toEqual([]);
   });
 
   describe('money and person visibility (L-039, RULINGS R7)', () => {

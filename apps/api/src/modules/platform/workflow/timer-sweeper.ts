@@ -1,7 +1,13 @@
 import type pg from 'pg';
 import type { RequestScope } from '../../../platform/database/scope-transaction.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
-import { recordTimerFailure, retryParkedTimer } from './persistence/timer-attempts.js';
+import { DUE_TIMERS_SQL } from './persistence/due-timers.js';
+import {
+  MAX_TIMER_ATTEMPTS,
+  recordTimerFailure,
+  retryParkedTimer,
+} from './persistence/timer-attempts.js';
+import { TIMER_ERROR_CODES, type TimerErrorCode } from './persistence/timer-error-codes.js';
 import type { TimerAlerts } from './timer-alerts.js';
 import type { TimerOutcome, WorkflowEngineService } from './workflow-engine.service.js';
 
@@ -13,10 +19,10 @@ export interface DueTimer {
 
 /**
  * Finds due timers across tenants with the dedicated read-only role `pm_timer` (ADR-0014 D4). The
- * pool must connect as that role: its single policy on `workflow_timer` shows only pending timers
- * whose time has come, and the role holds no privilege on any other table, so a bug in the tick
- * cannot read or change anything else. It only LISTS; every change is made later as `pm_app`
- * under the timer's own scope.
+ * pool must connect as that role: it sees only pending timers whose time has come and the retry
+ * bookkeeping, and holds no privilege on any other table, so a bug in the tick cannot read or
+ * change anything else. It only LISTS; every change is made later as `pm_app` under the timer's
+ * own scope. Two ticks may list the same timer: the engine's record lock lets one of them fire it.
  */
 export class DueTimerFinder {
   constructor(private readonly timerPool: pg.Pool) {}
@@ -31,15 +37,7 @@ export class DueTimerFinder {
       project_id: string;
       party_org_id: string;
       participant_id: string;
-    }>(
-      `select id, tenant_id, project_id, party_org_id, participant_id
-         from workflow_timer
-        where status = 'pending' and fire_at <= now()
-          and (next_attempt_at is null or next_attempt_at <= now())
-        order by coalesce(next_attempt_at, fire_at), fire_at, id
-        limit $1`,
-      [limit],
-    );
+    }>(DUE_TIMERS_SQL, [limit]);
     return result.rows.map((row) => ({
       timerId: row.id,
       scope: {
@@ -50,6 +48,25 @@ export class DueTimerFinder {
       },
     }));
   }
+
+  /** What the database counted for a timer. Only `pm_timer` can read it. */
+  async attemptState({ timerId, scope }: DueTimer): Promise<AttemptState> {
+    const result = await this.timerPool.query<AttemptState>(
+      `select attempts, parked_at is not null as parked from workflow_timer_attempt
+        where tenant_id = $1 and participant_id = $2 and timer_id = $3`,
+      [scope.tenantId, scope.participantId, timerId],
+    );
+    const [state] = result.rows;
+    if (state === undefined) {
+      throw new Error('A counted timer has no bookkeeping row.');
+    }
+    return state;
+  }
+}
+
+export interface AttemptState {
+  readonly attempts: number;
+  readonly parked: boolean;
 }
 
 export interface ScopedRunner {
@@ -66,11 +83,12 @@ export interface FailedSweep {
   readonly error: unknown;
 }
 
-/** The outcomes that leave a due timer unfired for a reason time alone will not cure. */
 const NO_ACCESS = 'NO_ACCESS';
 const CODE = /^[A-Z0-9_]{1,64}$/;
+/** The standard classes start with a digit; PL/pgSQL, internal and wrapper errors do not. */
+const SQLSTATE = /^(?:[0-9][0-9A-Z]|F0|HV|P0|XX)[0-9A-Z]{3}$/;
 
-/** A short code for the row and the alert. Messages can carry data, so they never leave the result. */
+/** A short code for the alert. Messages can carry data, so they never leave the result. */
 function errorCodeOf(error: unknown): string {
   if (!(error instanceof Error)) {
     return 'UNKNOWN';
@@ -81,12 +99,19 @@ function errorCodeOf(error: unknown): string {
   return coded ?? error.name;
 }
 
+/** The alert's code, narrowed to the closed list the timer's row may hold. */
+function storedCodeOf(code: string): TimerErrorCode {
+  if (SQLSTATE.test(code)) {
+    return 'DATABASE_ERROR';
+  }
+  return TIMER_ERROR_CODES.find((known) => known === code) ?? 'UNEXPECTED';
+}
+
 /**
  * One pass of the tick: list the due timers, then fire each in its own transaction under its own
  * scope, so one bad timer never blocks the rest and a rolled-back timer stays pending. A failure is
  * then counted in a transaction of its own and the timer waits longer before each new try, so failing
- * timers do not hold up others on later passes either; after the limit it is parked as `failed` and
- * alerted. A failure is returned in the result list, never swallowed.
+ * timers do not hold up others on later passes either; after the limit it is parked and alerted. A failure is returned in the result list, never swallowed.
  */
 export class TimerSweeper {
   constructor(
@@ -122,23 +147,35 @@ export class TimerSweeper {
     return this.runner.withScope(scope, (tx) => retryParkedTimer(tx, timerId));
   }
 
-  private async defer({ timerId, scope }: DueTimer, errorCode: string): Promise<void> {
+  private async defer(timer: DueTimer, errorCode: string): Promise<void> {
+    const { timerId, scope } = timer;
     const about = { timerId, tenantId: scope.tenantId, projectId: scope.projectId };
-    let recorded;
+    let before;
+    let state;
     try {
-      recorded = await this.runner.withScope(scope, (tx) =>
-        recordTimerFailure(tx, timerId, errorCode),
+      // Read first: the application may not read the count in the transaction that adds to it.
+      before = await this.finder.attemptState(timer);
+      const counted = await this.runner.withScope(scope, (tx) =>
+        recordTimerFailure(tx, timerId, storedCodeOf(errorCode)),
       );
+      if (!counted) {
+        return;
+      }
     } catch (error) {
-      // The pass goes on: the timer stays as it was and the alert says nothing was counted.
+      // Nothing was counted. The pass goes on, and the alert says that the count is not known.
       this.alerts.failed({ ...about, attempts: null, errorCode: errorCodeOf(error) });
       return;
     }
-    if (recorded === null) {
-      return;
+    try {
+      state = await this.finder.attemptState(timer);
+    } catch {
+      // The count is stored, so the alert must still go out, a parked one above all: it is raised
+      // once. What the count now is follows from what it was.
+      const attempts = before.attempts + 1;
+      state = { attempts, parked: attempts >= MAX_TIMER_ATTEMPTS };
     }
-    const alert = { ...about, attempts: recorded.attempts, errorCode };
-    if (recorded.parked) {
+    const alert = { ...about, attempts: state.attempts, errorCode };
+    if (state.parked) {
       this.alerts.parked(alert);
     } else {
       this.alerts.failed(alert);

@@ -209,11 +209,12 @@ migrations use the direct host because Neon says to (schema migrations and
 
 The role names are `pm_migrator`, `pm_app`, `pm_relay` and `pm_identity`, not `app_migrator` and
 `app_runtime`: the migrations grant to `pm_app` and `pm_relay`, and the API's production
-guard already refuses `pm_migrator` as a runtime role. The script also creates five roles
+guard already refuses `pm_migrator` as a runtime role. The script also creates six roles
 that cannot log in: `pm_timer` and `pm_workflow_definer` for the workflow engine
 (ADR-0014), `pm_identity` for the sign-in lookup (ADR-0005), `pm_installation_definer`,
-which owns the functions that count tenants, and `pm_notification_definer` for notifications
-(ADR-0015). All eight must exist **before the first migration run**; the migrations do not
+which owns the functions that count tenants, `pm_grant_definer` for record grants (ADR-0005),
+and `pm_notification_definer` for notifications
+(ADR-0015). All nine must exist **before the first migration run**; the migrations do not
 create them. Using the same names as local
 development and the integration tests keeps one role model (ADR-0005).
 
@@ -283,6 +284,7 @@ before the migration that creates the `installation` table, which grants to
 - `pm_installation_definer` owns the functions that tell the API whether the database holds
   none, one or many tenants. It cannot log in, so it has no password. The demo may hold more than one
   tenant: the pre-deploy step sets that itself when `DEPLOYMENT_PROFILE` is `demo`.
+- `pm_grant_definer` owns the record-grant functions and their schema `pm_grants`. It cannot log in.
 - `pm_identity` is a `NOLOGIN` role that owns the identity lookup function. `pm_migrator` is a
   member of it so the auth-session migration can hand the function over. Without this role and
   membership that migration fails. A project set up before it needs `01-app-roles.sql` run again.
@@ -290,8 +292,8 @@ before the migration that creates the `installation` table, which grants to
   set on the **role**; for `pm_app` they cover statements outside `withTenant`. Inside
   `withTenant` the API also sets `statement_timeout` for each transaction (see
   [Pooled connections](#pooled-connections)).
-- A closing check fails the script if one of the eight roles is a superuser, has
-  `BYPASSRLS`, `CREATEROLE` or `CREATEDB`, belongs to any other role (except `pm_migrator`, a member of `pm_workflow_definer`, `pm_identity`, `pm_installation_definer` and `pm_notification_definer`), cannot connect or
+- A closing check fails the script if one of the nine roles is a superuser, has
+  `BYPASSRLS`, `CREATEROLE` or `CREATEDB`, belongs to any other role (except `pm_migrator`, a member of `pm_workflow_definer`, `pm_grant_definer`, `pm_identity`, `pm_installation_definer` and `pm_notification_definer`), cannot connect or
   use the schema, or if `pm_migrator` does not own the database.
 - A failed migration logs the SQLSTATE and the server's message (`code`, `cause`); a
   missing role is also named in `missingRole`.

@@ -1,3 +1,4 @@
+import { hasNoDimensions } from './dimensionless.js';
 import { SEPARATION_OF_DUTIES_PERMISSIONS, type Permission } from './generated/catalogue.js';
 import {
   type DecideInput,
@@ -13,6 +14,7 @@ import {
   KNOWN,
   READ_ACTIONS,
   exceedsPartyCeiling,
+  lacksRequiredPartyType,
   grants,
   isReadLike,
   locationOk,
@@ -44,10 +46,17 @@ const SOD = new Set<string>(SEPARATION_OF_DUTIES_PERMISSIONS);
 const EDIT_ACTIONS = new Set(['edit', 'delete']);
 
 /**
+ * Resources only their owning organisation may touch, whatever a role says. A tax invoice shows the
+ * claim amount and is addressed to the client, so being its assignee must not open it (RULINGS 14).
+ */
+const OWNER_ONLY_RESOURCES: ReadonlySet<string> = new Set(['taxinvoice']);
+
+/**
  * The conditions that decide whether an assignment applies to this record at
  * all: scope, party role, organisation (A2), discipline (A3), location (A4) and
  * confidentiality (A8). Shared by every caller, so clearances and workflow
- * assignees are judged exactly like any other action.
+ * assignees are judged exactly like any other action. `wholeSite` is true only for
+ * a declared record type without dimensions, which skips A3 and A4 alone.
  */
 function applicabilityFailure(
   principal: Principal,
@@ -55,6 +64,7 @@ function applicabilityFailure(
   role: RoleDefinition,
   resource: ResourceContext,
   provisionalParty: boolean,
+  wholeSite: boolean,
 ): Failure | null {
   if (!scopeApplies(assignment, resource)) return ReasonCode.OutOfScope;
   if (!partyOk(role, principal)) return ReasonCode.PartyRoleMismatch;
@@ -64,13 +74,13 @@ function applicabilityFailure(
   // A3 and A4 fail closed: a role that carries the condition needs a non-empty list.
   // Roles without the condition keep the list as an optional narrowing.
   const disciplines = assignment.disciplines ?? [];
-  if (disciplines.length > 0 || role.abac.includes('A3')) {
+  if (!wholeSite && (disciplines.length > 0 || role.abac.includes('A3'))) {
     if (resource.discipline === undefined || !disciplines.includes(resource.discipline)) {
       return ReasonCode.DisciplineMismatch;
     }
   }
   const prefixes = assignment.locationPrefixes ?? [];
-  if (prefixes.length > 0 || role.abac.includes('A4')) {
+  if (!wholeSite && (prefixes.length > 0 || role.abac.includes('A4'))) {
     if (!locationOk(prefixes, resource.locationPath)) return ReasonCode.LocationOutOfScope;
   }
   if (
@@ -94,7 +104,7 @@ function holdsRoleHere(
     return (
       role !== undefined &&
       a.roleId === roleId &&
-      applicabilityFailure(principal, a, role, resource, provisionalParty) === null
+      applicabilityFailure(principal, a, role, resource, provisionalParty, false) === null
     );
   });
 }
@@ -114,6 +124,7 @@ function evaluate(
 ): Failure | null {
   const role = roleOf(assignment);
   if (role === undefined || !grants(assignment, permission)) return ReasonCode.NoGrant;
+  if (lacksRequiredPartyType(principal, role, permission)) return ReasonCode.PartyTypeRequired;
   if (exceedsPartyCeiling(principal, role, permission)) return ReasonCode.PartyCeiling;
   const markFailure = scopeMarkFailure(assignment, permission);
   if (markFailure !== null) return markFailure;
@@ -123,8 +134,12 @@ function evaluate(
     role,
     resource,
     provisionalParty,
+    hasNoDimensions(resource, permission),
   );
   if (inapplicable !== null) return inapplicable;
+  if (OWNER_ONLY_RESOURCES.has(split(permission).resource)) {
+    if (resource.ownerOrgId !== principal.orgId) return ReasonCode.OrgMismatch;
+  }
   const conditions = role.conditions[permission] ?? [];
   // A9 "own crew": crews do not exist before R2, so it fails closed (spec 01 3.2).
   if (conditions.includes('A9')) return ReasonCode.CrewUnavailable;

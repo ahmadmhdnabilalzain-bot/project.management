@@ -1,5 +1,10 @@
 """The one source of the demo figures. gen.py and sheet.py render it; check.py verifies the pages."""
+import pathlib
+import sys
 from datetime import date, timedelta
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / 'shared'))
+from ui import fmt  # noqa: E402,F401  (re-exported for gen.py and check.py)
 
 TODAY = date(2026, 12, 22)
 
@@ -13,10 +18,6 @@ def d(s):
     """'10-12' -> 10 December 2026."""
     day, month = s.split('-')
     return date(2026, int(month), int(day))
-
-def fmt(day):
-    """8 Dec 2026: the app's en-AE medium style."""
-    return f'{day.day} {day:%b %Y}'
 
 def due(since, allowed):
     return since + timedelta(days=allowed)
