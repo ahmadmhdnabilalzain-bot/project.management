@@ -1,10 +1,11 @@
-import { Worker, type Job } from 'bullmq';
+import { DelayedError, Worker, type Job } from 'bullmq';
 import type { Redis } from 'ioredis';
 import { EVENT_ERROR_CODES } from '../errors.js';
 import type { EventLogger } from '../observability/ports.js';
 import { queueNameFor } from '../subscriptions.js';
 import { assertValkeyPolicy, type ValkeyInspector } from '../relay/valkey.js';
 import type { ConsumerDefinition, ConsumerRegistry } from './define-consumer.js';
+import { DeliveryDeferred } from './effect-failure.js';
 import { errorClassName } from './error-sanitiser.js';
 import {
   createBackoffStrategy,
@@ -46,11 +47,26 @@ export type QueueWorkerFactory = (
 /** The production factory: a BullMQ worker over one shared connection (`maxRetriesPerRequest: null`). */
 export function bullmqWorkerFactory(connection: Redis): QueueWorkerFactory {
   return (queueName, processor, options) =>
-    new Worker(queueName, (job: Job) => processor(job), {
-      connection,
-      concurrency: options.concurrency,
-      settings: { backoffStrategy: options.backoffStrategy },
-    });
+    new Worker(
+      queueName,
+      async (job: Job, token?: string) => {
+        try {
+          await processor(job);
+        } catch (error) {
+          if (!(error instanceof DeliveryDeferred)) {
+            throw error;
+          }
+          // BullMQ counts no attempt for a `DelayedError`, and emits no `failed`.
+          await job.moveToDelayed(Date.now() + error.delayMs, token);
+          throw new DelayedError();
+        }
+      },
+      {
+        connection,
+        concurrency: options.concurrency,
+        settings: { backoffStrategy: options.backoffStrategy },
+      },
+    );
 }
 
 export interface ConsumerWorkersDependencies {
