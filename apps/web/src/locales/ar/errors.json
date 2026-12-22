@@ -48,6 +48,7 @@
     "STEP_NOT_OPEN": "هذه الخطوة غير مفتوحة.",
     "OUTCOME_NOT_ALLOWED": "هذا القرار غير مسموح في هذه الخطوة.",
     "SIGNATURE_REQUIRED": "التوقيع مطلوب.",
+    "SIGNATURE_SUBJECT_NOT_VISIBLE": "جزء من هذا السجل محجوب عنك، لذا لا يمكنك التوقيع عليه.",
     "RECALL_NOT_ALLOWED": "لم يعد ممكنًا استرجاع هذا.",
     "TEMPLATE_INVALID": "قالب سير العمل غير صالح.",
     "NO_APPLICABLE_STEP": "لا تنطبق هنا أي خطوة من سير العمل.",
