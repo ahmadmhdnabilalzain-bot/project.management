@@ -7,6 +7,7 @@ import {
   DEMO_DRAWINGS,
   seedDemoDrawings,
 } from '../src/modules/document-control/register/demo-seed.js';
+import { closedDrawingApproval } from '../src/modules/document-control/register/drawing-approval.js';
 import { DrawingService } from '../src/modules/document-control/register/drawing.service.js';
 import { AuditWriter } from '../src/platform/audit/audit-writer.js';
 import { grtAttachments } from '../src/platform/database/schema/index.js';
@@ -53,6 +54,7 @@ beforeAll(async () => {
     new RecordGrantService(new AuditWriter()),
     new AuditWriter(),
     new RecordFileLinks(new InMemoryObjectStorage(), 60),
+    closedDrawingApproval,
   );
   await fixture.postgres.adminPool.query(
     `insert into users (id, tenant_id, display_name) values ($1, $2, 'Demo') on conflict do nothing`,

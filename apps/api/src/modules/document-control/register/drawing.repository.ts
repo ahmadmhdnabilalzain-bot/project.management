@@ -38,6 +38,10 @@ const drawingWithOriginator = {
     statusCode: drawingRevisions.statusCode,
     publishedAt: drawingRevisions.publishedAt,
   },
+  /** A revision in work or out for review; the originator holds them all. */
+  hasOpenRevision: sql<boolean>`exists (select 1 from drawing_revisions o
+    where o.tenant_id = ${drawings.tenantId} and o.drawing_id = ${drawings.id}
+      and o.container in ('wip', 'shared'))`,
 };
 
 /** `%`, `_` and `\` typed by a person are text, not wildcards. */
@@ -211,7 +215,30 @@ export async function takesPart(
   return rows.length > 0;
 }
 
-/** The companies of the project that have a login: only they can be granted a record. */
+/** The company's kinds of participation on the project that are active. */
+export async function activePartyTypes(
+  tx: TenantTransaction,
+  projectId: string,
+  orgId: string,
+): Promise<string[]> {
+  const rows = await tx
+    .select({ partyType: participants.partyType })
+    .from(participants)
+    .where(
+      and(
+        eq(participants.projectId, projectId),
+        eq(participants.organisationId, orgId),
+        eq(participants.status, 'active'),
+        sql`${participants.deletedAt} is null`,
+      ),
+    );
+  return rows.map((row) => row.partyType);
+}
+
+/**
+ * The companies a record can be granted to: invited or active, with a login. A suspended company is
+ * not one of them, so it never holds up a share or a publish.
+ */
 export async function companiesWithLogin(
   tx: TenantTransaction,
   projectId: string,
@@ -223,7 +250,7 @@ export async function companiesWithLogin(
       and(
         eq(participants.projectId, projectId),
         eq(participants.accessMode, 'user'),
-        sql`${participants.status} in ('active', 'suspended')`,
+        sql`${participants.status} in ('invited', 'active')`,
         sql`${participants.deletedAt} is null`,
       ),
     );

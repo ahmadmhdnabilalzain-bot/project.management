@@ -1,4 +1,4 @@
-import { PROBLEM_CODES } from '@pm/contracts';
+import { DOCUMENT_CONTROL_PROBLEM_CODES, PROBLEM_CODES, type ProblemCode } from '@pm/contracts';
 import { DomainError } from '../../../platform/errors/domain-error.js';
 
 /** 404 for a missing row and for one the caller may not see or act on: the two look the same. */
@@ -24,6 +24,21 @@ export const revisionStateInvalid = (): DomainError =>
     PROBLEM_CODES.revisionStateInvalid,
     422,
     'The revision cannot be moved that way from where it is now.',
+  );
+
+export const approvalRequired = (): DomainError =>
+  new DomainError(
+    // A module code is a `code` of the problem body like a shared one (ruling R3).
+    DOCUMENT_CONTROL_PROBLEM_CODES.resubmissionActionsOpen as ProblemCode,
+    422,
+    'This drawing needs an approved submittal with no open actions before it is published.',
+  );
+
+export const designByConsultantOnly = (): DomainError =>
+  new DomainError(
+    PROBLEM_CODES.forbidden,
+    403,
+    'Only a consultant of this project registers and publishes design drawings.',
   );
 
 export const locationUnknown = (): DomainError =>

@@ -75,6 +75,15 @@ const moveTo = (id: string, container: string) =>
     tx.execute(sql`update drawing_revisions set container = ${container} where id = ${id}`),
   );
 
+/** Along the legal moves, one at a time. */
+async function publish(id: string): Promise<void> {
+  await moveTo(id, 'shared');
+  await moveTo(id, 'published');
+}
+
+const change = (statement: ReturnType<typeof sql>) =>
+  fixture.asParty(IDS.contractor, (tx) => tx.execute(statement));
+
 describe('the number of a drawing', () => {
   it('is only one that NumberingService issued on the project', async () => {
     await expect(
@@ -144,7 +153,7 @@ describe('a revision that left work in progress', () => {
 
   it('never goes back once published, and nothing moves it once archived', async () => {
     const revision = await createRevision(await createDrawing());
-    await moveTo(revision, 'published');
+    await publish(revision);
 
     await expect(moveTo(revision, 'wip')).rejects.toMatchObject(sqlState('DC005'));
     await fixture.asParty(IDS.contractor, (tx) =>
@@ -170,9 +179,83 @@ describe('a revision that left work in progress', () => {
   it('is the only published one of its drawing', async () => {
     const drawing = await createDrawing();
     const [first, second] = [await createRevision(drawing, 1), await createRevision(drawing, 2)];
-    await moveTo(first, 'published');
+    await publish(first);
+    await moveTo(second, 'shared');
 
     await expect(moveTo(second, 'published')).rejects.toMatchObject(sqlState('23505'));
+  });
+});
+
+describe('the moves of a revision', () => {
+  it.each([
+    ['wip', 'published'],
+    ['wip', 'archived'],
+    ['shared', 'archived'],
+  ])('never go from %s straight to %s', async (from, to) => {
+    const revision = await createRevision(await createDrawing());
+    if (from !== 'wip') await moveTo(revision, from);
+
+    await expect(
+      change(sql`update drawing_revisions set container = ${to},
+        archive_reason = ${to === 'archived' ? 'withdrawn' : null} where id = ${revision}`),
+    ).rejects.toMatchObject(sqlState('DC005'));
+  });
+
+  it('start in work in progress', async () => {
+    const drawing = await createDrawing();
+
+    await expect(
+      change(sql`insert into drawing_revisions (id, tenant_id, project_id, drawing_id, owner_org_id,
+          seq, code, reason_for_issue, container)
+        values (${newId()}, ${IDS.tenantA}, ${IDS.projectA1}, ${drawing}, ${IDS.contractor}, 1, 'P01',
+          'First issue', 'published')`),
+    ).rejects.toMatchObject(sqlState('DC005'));
+  });
+});
+
+describe('a published revision', () => {
+  it.each([
+    ['status_code', sql`'IFC'`],
+    ['deleted_at', sql`now()`],
+    ['published_at', sql`now()`],
+    ['issued_by', sql`gen_random_uuid()`],
+  ])('keeps its %s', async (column, value) => {
+    const revision = await createRevision(await createDrawing());
+    await publish(revision);
+
+    await expect(
+      change(
+        sql`update drawing_revisions set ${sql.identifier(column)} = ${value} where id = ${revision}`,
+      ),
+    ).rejects.toMatchObject(sqlState('DC003'));
+  });
+
+  it('is named as current only by its own drawing', async () => {
+    const revision = await createRevision(await createDrawing());
+    await publish(revision);
+    const other = await createDrawing();
+
+    await expect(
+      change(
+        sql`update drawings set current_published_revision_id = ${revision} where id = ${other}`,
+      ),
+    ).rejects.toMatchObject(sqlState('23503'));
+  });
+});
+
+describe('the originator', () => {
+  it('of a drawing never changes', async () => {
+    const drawing = await createDrawing();
+
+    await expect(
+      change(sql`update drawings set owner_org_id = ${IDS.consultant} where id = ${drawing}`),
+    ).rejects.toMatchObject(sqlState('DC006'));
+  });
+
+  it('of a revision is that of its drawing', async () => {
+    const drawing = await createDrawing(IDS.consultant);
+
+    await expect(createRevision(drawing)).rejects.toMatchObject(sqlState('23503'));
   });
 });
 

@@ -98,6 +98,8 @@ export type ListDrawingsQuery = z.infer<typeof listDrawingsQuerySchema>;
 
 /** The drawing with the revisions the caller's company may see, newest first. */
 export const drawingDetailSchema = drawingSchema.extend({
+  /** A published revision exists that your company has not been given; nothing else is said of it. */
+  publishedRevisionWithheld: z.boolean(),
   revisions: z.array(drawingRevisionSchema),
 });
 export type DrawingDetail = z.infer<typeof drawingDetailSchema>;

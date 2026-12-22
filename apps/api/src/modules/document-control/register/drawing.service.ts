@@ -1,4 +1,4 @@
-import type { ResourceContext } from '@pm/policy';
+import { PARTY_TYPE_CLASSES, type ResourceContext } from '@pm/policy';
 import { randomUUID } from 'node:crypto';
 import type {
   Drawing,
@@ -18,12 +18,21 @@ import type { NumberingService } from '../../../platform/numbering/numbering.ser
 import { isViewable } from '../../attachments/attachment-filename.js';
 import type { LinkDisposition, RecordFileLinks } from '../../attachments/record-file-links.js';
 import { findRecordFiles, type RecordFile } from '../../attachments/record-files.js';
+import type { DrawingApproval } from './drawing-approval.js';
 import { revisionContext } from './drawing.resource.js';
 import { seriesOf } from '../document-control.numbering.js';
 import { decodeDrawingCursor, encodeDrawingCursor } from './drawing-cursor.js';
-import { mayMove, revisionCode, revisionFile, type RevisionAction } from './drawing-rules.js';
+import {
+  mayMove,
+  needsApproval,
+  revisionCode,
+  revisionFile,
+  type RevisionAction,
+} from './drawing-rules.js';
 import type { CreateDrawingRequest, CreateRevisionRequest } from './drawing.contract.js';
 import {
+  approvalRequired,
+  designByConsultantOnly,
   locationUnknown,
   notFound,
   referenceInvalid,
@@ -77,6 +86,7 @@ export class DrawingService {
     private readonly grants: RecordGrantService,
     private readonly audit: AuditWriter,
     private readonly links: RecordFileLinks,
+    private readonly approval: DrawingApproval,
   ) {}
 
   async create(
@@ -85,6 +95,7 @@ export class DrawingService {
     tx?: TenantTransaction,
   ): Promise<Drawing> {
     return this.inProject(caller, tx, async (scoped) => {
+      if (!needsApproval(body.drawingType)) await this.requireConsultant(scoped, caller);
       const { locationNodeId } = body;
       if (locationNodeId !== undefined) {
         const known = await findLocationPaths(scoped, caller.projectId, [locationNodeId]);
@@ -146,6 +157,9 @@ export class DrawingService {
       const revisions = await repository.listRevisions(tx, drawingId);
       return {
         ...this.drawingOf(drawing, caller),
+        // Under row security a current revision the company was not given reads as none.
+        publishedRevisionWithheld:
+          drawing.drawing.currentPublishedRevisionId !== null && drawing.current === null,
         revisions: revisions.map((row) => toRevisionView(row, caller.orgId)),
       };
     });
@@ -302,7 +316,7 @@ export class DrawingService {
           await repository.updateRevision(tx, revisionId, { container }, caller.userId);
           break;
         case 'publish':
-          await this.publish(tx, caller, revision, revisions, others, now);
+          await this.publish(tx, caller, drawing.drawingType, revision, revisions, others, now);
           break;
         case 'withdraw':
           await repository.updateRevision(
@@ -370,12 +384,14 @@ export class DrawingService {
   private async publish(
     tx: TenantTransaction,
     caller: DrawingCaller,
+    drawingType: DrawingType,
     revision: RevisionRow,
     revisions: readonly RevisionRow[],
     others: readonly string[],
     now: Date,
   ): Promise<void> {
     await this.requireStillClean(tx, revision);
+    await this.requireMayPublish(tx, caller, drawingType, revision);
     const previous = revisions.find((row) => row.container === 'published');
     if (previous !== undefined) {
       await repository.updateRevision(
@@ -401,6 +417,28 @@ export class DrawingService {
     const held = await repository.holders(tx, DRAWING_REVISION_RECORD_TYPE, revision.id);
     for (const orgId of others.filter((id) => !held.includes(id))) {
       await this.grant(tx, caller, revision.id, orgId, 'copy');
+    }
+  }
+
+  private async requireMayPublish(
+    tx: TenantTransaction,
+    caller: DrawingCaller,
+    drawingType: DrawingType,
+    revision: RevisionRow,
+  ): Promise<void> {
+    if (!needsApproval(drawingType)) return this.requireConsultant(tx, caller);
+    const approved = await this.approval.isApproved(tx, {
+      projectId: caller.projectId,
+      drawingId: revision.drawingId,
+      revisionId: revision.id,
+    });
+    if (!approved) throw approvalRequired();
+  }
+
+  private async requireConsultant(tx: TenantTransaction, caller: DrawingCaller): Promise<void> {
+    const types = await repository.activePartyTypes(tx, caller.projectId, caller.orgId);
+    if (!types.some((type) => PARTY_TYPE_CLASSES[type] === 'consultant')) {
+      throw designByConsultantOnly();
     }
   }
 
@@ -472,7 +510,7 @@ export class DrawingService {
           : { ...row.current, publishedAt: row.current.publishedAt?.toISOString() ?? null },
       rowVersion: drawing.version,
       updatedAt: drawing.updatedAt.toISOString(),
-      actions: drawing.ownerOrgId === caller.orgId ? ['add-revision'] : [],
+      actions: drawing.ownerOrgId === caller.orgId && !row.hasOpenRevision ? ['add-revision'] : [],
     };
   }
 

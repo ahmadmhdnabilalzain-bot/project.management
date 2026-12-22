@@ -15,6 +15,7 @@ import { InMemoryObjectStorage, ObjectStorage } from '../../src/platform/storage
 import { IDS, startGrantsFixture, type GrantsFixture } from '../grants/grants-fixture.js';
 import { principalFor, testConfig } from '../support/attachments-fixtures.js';
 import { storeDrawingFile } from '../support/drawing-files.js';
+import { DRAWING_APPROVAL } from '../../src/modules/document-control/register/drawing-approval.js';
 
 // The drawing routes through the real application: guard, pipes, idempotency and row security.
 
@@ -44,6 +45,9 @@ beforeAll(async () => {
     .useValue({ sessions: null, personData: null })
     .overrideProvider(SESSION_KEY_PROVIDER)
     .useValue({})
+    .overrideProvider(DRAWING_APPROVAL)
+    // The submittals module will answer; here every shop drawing counts as approved.
+    .useValue({ isApproved: () => Promise.resolve(true) })
     .overrideProvider(ObjectStorage)
     .useValue(new InMemoryObjectStorage())
     .overrideProvider(Database)
@@ -124,7 +128,11 @@ const stored = (revisionId: string) =>
     revisionId,
   });
 
-const drawing = { titleEn: 'Ground floor plan', disciplineCode: 'ARC', drawingType: 'ifc' };
+const drawing = {
+  titleEn: 'Ground floor plan',
+  disciplineCode: 'ARC',
+  drawingType: 'shop_drawing',
+};
 
 describe('the drawing routes', () => {
   it('take a drawing from the register to published, and the consultant follows it', async () => {

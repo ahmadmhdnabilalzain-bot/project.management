@@ -18,6 +18,8 @@ import { createCapturingLogger } from '../support/capturing-logger.js';
 
 let fixture: GrantsFixture;
 let service: DrawingService;
+/** Stands in for the submittals module, which will answer from the approved submittal. */
+let approved = true;
 
 beforeAll(async () => {
   fixture = await startGrantsFixture({ poolMax: 2 });
@@ -28,6 +30,7 @@ beforeAll(async () => {
     new RecordGrantService(new AuditWriter()),
     new AuditWriter(),
     new RecordFileLinks(new InMemoryObjectStorage(), 60),
+    { isApproved: () => Promise.resolve(approved) },
   );
 });
 
@@ -45,7 +48,7 @@ const contractor = as(IDS.contractor);
 const consultant = as(IDS.consultant);
 
 const newDrawing = (titleEn = 'Ground floor plan') =>
-  service.create(contractor, { titleEn, disciplineCode: 'ARC', drawingType: 'ifc' });
+  service.create(contractor, { titleEn, disciplineCode: 'ARC', drawingType: 'shop_drawing' });
 
 const store = (revisionId: string, status?: StoredAs) =>
   storeDrawingFile(fixture.postgres.adminPool, { ...contractor, revisionId }, status);
@@ -319,5 +322,147 @@ describe('the file of a revision', () => {
       code: 'REVISION_FILE_NOT_READY',
       status: 422,
     });
+  });
+});
+
+const setParticipant = (orgId: string, column: 'status' | 'party_type', value: string) =>
+  fixture.postgres.adminPool.query(
+    `update participants set ${column} = $3 where project_id = $1 and organisation_id = $2`,
+    [IDS.projectA1, orgId, value],
+  );
+const share = (at: Parameters<typeof move>[1]) =>
+  move(contractor, at, 'share', { recipientOrgIds: [IDS.consultant] });
+
+describe('a suspended company', () => {
+  it('stops neither a share nor a publish, and can be given neither', async () => {
+    await setParticipant(IDS.client, 'status', 'suspended');
+    try {
+      const at = await withRevision();
+      await expect(
+        move(contractor, at, 'share', { recipientOrgIds: [IDS.client] }),
+      ).rejects.toMatchObject({ status: 422 });
+
+      const shared = await share(at);
+      const published = await move(contractor, { ...at, revision: shared }, 'publish');
+
+      expect(published.container).toBe('published');
+      const clients = await service.get(as(IDS.client), at.drawing.id);
+      expect(clients.revisions).toEqual([]);
+    } finally {
+      await setParticipant(IDS.client, 'status', 'active');
+    }
+  });
+});
+
+describe('a company that was not given the published revision', () => {
+  it('is told that there is one, and nothing about it', async () => {
+    const at = await withRevision();
+    const shared = await share(at);
+    const before = await service.get(as(IDS.client), at.drawing.id);
+    await setParticipant(IDS.client, 'status', 'suspended');
+    try {
+      await move(contractor, { ...at, revision: shared }, 'publish');
+    } finally {
+      await setParticipant(IDS.client, 'status', 'active');
+    }
+
+    const late = await service.get(as(IDS.client), at.drawing.id);
+    const holder = await service.get(consultant, at.drawing.id);
+
+    expect(before.publishedRevisionWithheld).toBe(false);
+    expect(late).toMatchObject({
+      publishedRevisionWithheld: true,
+      revisions: [],
+      currentRevision: null,
+    });
+    expect(holder.publishedRevisionWithheld).toBe(false);
+  });
+});
+
+describe('a shop or as-built drawing', () => {
+  it.each(['shop_drawing', 'as_built'] as const)(
+    'is not published without an approval (%s)',
+    async (drawingType) => {
+      const drawing = await service.create(contractor, {
+        titleEn: 'Fixing detail',
+        disciplineCode: 'ARC',
+        drawingType,
+      });
+      const revision = await service.createRevision(contractor, drawing.id, {
+        reasonForIssue: 'First issue',
+      });
+      await store(revision.id);
+      const shared = await share({ drawing, revision });
+      approved = false;
+      try {
+        await expect(
+          move(contractor, { drawing, revision: shared }, 'publish'),
+        ).rejects.toMatchObject({ code: 'RESUBMISSION_ACTIONS_OPEN', status: 422 });
+      } finally {
+        approved = true;
+      }
+    },
+  );
+});
+
+describe('a design drawing', () => {
+  const design = (caller: ReturnType<typeof as>) =>
+    service.create(caller, { titleEn: 'Section', disciplineCode: 'ARC', drawingType: 'ifc' });
+
+  it('is not registered by a contractor', async () => {
+    await expect(design(contractor)).rejects.toMatchObject({ code: 'FORBIDDEN', status: 403 });
+  });
+
+  it('is published by the consultant without any submittal, and by nobody who no longer is one', async () => {
+    const drawing = await design(consultant);
+    const revision = await service.createRevision(consultant, drawing.id, {
+      reasonForIssue: 'First issue',
+    });
+    await storeDrawingFile(fixture.postgres.adminPool, { ...consultant, revisionId: revision.id });
+    const shared = await move(consultant, { drawing, revision }, 'share', {
+      recipientOrgIds: [IDS.contractor],
+    });
+    approved = false;
+    try {
+      await setParticipant(IDS.consultant, 'party_type', 'pmc');
+      await expect(
+        move(consultant, { drawing, revision: shared }, 'publish'),
+      ).rejects.toMatchObject({ status: 403 });
+      await setParticipant(IDS.consultant, 'party_type', 'lead_consultant');
+
+      const published = await move(consultant, { drawing, revision: shared }, 'publish');
+
+      expect(published.container).toBe('published');
+    } finally {
+      approved = true;
+      await setParticipant(IDS.consultant, 'party_type', 'lead_consultant');
+    }
+  });
+});
+
+describe('the originator of a drawing', () => {
+  it('is offered another revision only when none is open', async () => {
+    const at = await withRevision();
+    expect((await service.get(contractor, at.drawing.id)).actions).toEqual([]);
+
+    const shared = await share(at);
+    await move(contractor, { ...at, revision: shared }, 'publish');
+
+    expect((await service.get(contractor, at.drawing.id)).actions).toEqual(['add-revision']);
+  });
+});
+
+describe('the pinned file of a published revision', () => {
+  it('is not linked once it is no longer clean', async () => {
+    const at = await withRevision();
+    const shared = await share(at);
+    await move(contractor, { ...at, revision: shared }, 'publish');
+    const file = () =>
+      service.file(contractor, at.drawing.id, at.revision.id, 'inline', () => false);
+    await expect(file()).resolves.toMatchObject({ filename: 'sheet.pdf' });
+
+    await setFileStatus(fixture.postgres.adminPool, at.fileId, 'deleted');
+
+    await expect(file()).rejects.toMatchObject({ status: 404 });
   });
 });

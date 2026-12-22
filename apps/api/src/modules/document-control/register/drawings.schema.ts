@@ -11,6 +11,7 @@ import {
   unique,
   uniqueIndex,
   uuid,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 import {
   actorColumns,
@@ -29,6 +30,17 @@ export const DRAWING_REVISION_RECORD_TYPE = 'drawing_revision';
 
 export const DRAWING_STATUSES = ['active', 'void'] as const;
 export const ARCHIVE_REASONS = ['superseded', 'project_closed', 'withdrawn'] as const;
+
+/**
+ * The key the current revision is found by. The return type is written out because the two tables
+ * refer to each other, which their inferred types cannot.
+ */
+const currentRevisionKey = (): [AnyPgColumn, AnyPgColumn, AnyPgColumn, AnyPgColumn] => [
+  drawingRevisions.tenantId,
+  drawingRevisions.projectId,
+  drawingRevisions.drawingId,
+  drawingRevisions.id,
+];
 
 /**
  * The register row (design 02 §2.3): class WSH, so every company on the project sees that the
@@ -62,6 +74,18 @@ export const drawings = pgTable(
     const scope = sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`;
     return [
       unique('drawings_tenant_project_id_uq').on(table.tenantId, table.projectId, table.id),
+      // Ties every revision to the originator of its drawing.
+      unique('drawings_originator_uq').on(
+        table.tenantId,
+        table.projectId,
+        table.id,
+        table.ownerOrgId,
+      ),
+      foreignKey({
+        name: 'drawings_current_revision_fk',
+        columns: [table.tenantId, table.projectId, table.id, table.currentPublishedRevisionId],
+        foreignColumns: currentRevisionKey(),
+      }).onDelete('restrict'),
       uniqueIndex('drawings_ref_uq').on(table.tenantId, table.projectId, table.ref),
       index('drawings_discipline_idx').on(table.tenantId, table.projectId, table.disciplineCode),
       foreignKey({
@@ -120,14 +144,20 @@ export const drawingRevisions = pgTable(
   (table) => [
     unique('drawing_revisions_seq_uq').on(table.tenantId, table.drawingId, table.seq),
     unique('drawing_revisions_code_uq').on(table.tenantId, table.drawingId, table.code),
+    unique('drawing_revisions_drawing_id_uq').on(
+      table.tenantId,
+      table.projectId,
+      table.drawingId,
+      table.id,
+    ),
     uniqueIndex('drawing_revisions_one_published_uq')
       .on(table.tenantId, table.drawingId)
       .where(sql`${table.container} = 'published'`),
     index('drawing_revisions_container_idx').on(table.tenantId, table.projectId, table.container),
     foreignKey({
       name: 'drawing_revisions_drawing_fk',
-      columns: [table.tenantId, table.projectId, table.drawingId],
-      foreignColumns: [drawings.tenantId, drawings.projectId, drawings.id],
+      columns: [table.tenantId, table.projectId, table.drawingId, table.ownerOrgId],
+      foreignColumns: [drawings.tenantId, drawings.projectId, drawings.id, drawings.ownerOrgId],
     }).onDelete('restrict'),
     check('drawing_revisions_container_valid', inList(table.container, CONTAINERS)),
     check('drawing_revisions_seq_positive', sql`${table.seq} > 0`),

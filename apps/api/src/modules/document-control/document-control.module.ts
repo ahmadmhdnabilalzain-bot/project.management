@@ -10,6 +10,11 @@ import { RecordFileLinks } from '../attachments/record-file-links.js';
 import { drawingRevisionAttachments } from './register/drawing.attachments.js';
 import { DrawingController } from './register/drawing.controller.js';
 import { setDrawingResourceDatabase } from './register/drawing.resource.js';
+import {
+  closedDrawingApproval,
+  DRAWING_APPROVAL,
+  type DrawingApproval,
+} from './register/drawing-approval.js';
 import { DrawingService } from './register/drawing.service.js';
 
 /**
@@ -20,15 +25,26 @@ import { DrawingService } from './register/drawing.service.js';
   imports: [AttachmentsModule, IdempotencyModule],
   controllers: [DrawingController],
   providers: [
+    // Replaced by the submittals module once it can show an approval.
+    { provide: DRAWING_APPROVAL, useValue: closedDrawingApproval },
     {
       provide: DrawingService,
-      inject: [Database, NumberingService, AuditWriter, RecordFileLinks],
+      inject: [Database, NumberingService, AuditWriter, RecordFileLinks, DRAWING_APPROVAL],
       useFactory: (
         database: Database,
         numbering: NumberingService,
         audit: AuditWriter,
         links: RecordFileLinks,
-      ) => new DrawingService(database, numbering, new RecordGrantService(audit), audit, links),
+        approval: DrawingApproval,
+      ) =>
+        new DrawingService(
+          database,
+          numbering,
+          new RecordGrantService(audit),
+          audit,
+          links,
+          approval,
+        ),
     },
   ],
 })
