@@ -9,8 +9,10 @@ const isCi = Boolean(process.env['CI']);
  *   pnpm --filter @pm/web e2e
  *
  * No retries, anywhere: a failing test fails the run, so a flaky test is fixed
- * instead of hidden. CI differences: an HTML report, screenshots on failure, and a
- * fresh dev server instead of reusing one that is already running.
+ * instead of hidden. CI differences: an HTML report and screenshots on failure.
+ *
+ * A run starts its own dev server, so that it never tests another checkout's. To reuse the one
+ * you already have running, say so: `E2E_REUSE_SERVER=1`.
  */
 export default defineConfig({
   testDir: './e2e',
@@ -28,7 +30,7 @@ export default defineConfig({
   webServer: {
     command: 'pnpm dev',
     url: 'http://127.0.0.1:5173',
-    reuseExistingServer: !isCi,
+    reuseExistingServer: !isCi && process.env['E2E_REUSE_SERVER'] === '1',
     timeout: 60_000,
   },
 });

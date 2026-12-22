@@ -92,33 +92,39 @@ export class SessionService {
     record: SessionRecord,
     sessionHash: string,
   ): Promise<string[]> {
-    await this.write(record, sessionHash);
+    // Marked before it is written, so that it is never seen as one more session of the person.
     await this.store.setAdd(
       storeKeys.successors(replaces.hash),
       sessionHash,
       replaces.record.absoluteExpiresAt,
     );
-    return this.enforceCap(record, [sessionHash, replaces.hash]);
+    await this.write(record, sessionHash);
+    return this.enforceCap(record, [replaces.hash]);
   }
 
   /**
    * Removes the session a successor replaces, in one atomic step, and returns what it held.
-   * `null` when it had already ended: only one caller can ever get it.
+   * `null` when it had already ended: only one caller can ever get it. An error thrown means this
+   * caller did not take it. Once it has, a failure to tidy the indexes is returned, not thrown.
    */
   async takeOver(
     replaces: { readonly hash: string; readonly record: SessionRecord },
     sameProviderSession: boolean,
-  ): Promise<SessionRecord | null> {
+  ): Promise<{ record: SessionRecord; cleanUpFailure?: unknown } | null> {
     if (sameProviderSession) {
       await this.handOnProviderSession(replaces.hash, replaces.record);
     }
     const raw = await this.store.getAndDelete(storeKeys.session(replaces.hash));
     const taken = raw === null ? null : parseSessionRecord(raw);
     if (taken === null) return null;
-    // The index entry of a shared provider session stays: the successor is written over it.
-    if (!sameProviderSession) await this.unindexProviderSession(taken, replaces.hash);
-    await this.store.setRemove(storeKeys.userSessions(taken.iss, taken.sub), replaces.hash);
-    return taken;
+    try {
+      // The index entry of a shared provider session stays: the successor is written over it.
+      if (!sameProviderSession) await this.unindexProviderSession(taken, replaces.hash);
+      await this.store.setRemove(storeKeys.userSessions(taken.iss, taken.sub), replaces.hash);
+    } catch (cleanUpFailure) {
+      return { record: taken, cleanUpFailure };
+    }
+    return { record: taken };
   }
 
   async indexProviderSession(record: SessionRecord, sessionHash: string): Promise<void> {
@@ -361,19 +367,38 @@ export class SessionService {
     if ((await this.store.get(key)) === hash) await this.store.delete([key]);
   }
 
-  /** `kept` never counts and is never evicted. */
+  /**
+   * `kept` never counts and is never evicted. A session being stepped up and its successor are one
+   * session of the person, and neither is evicted.
+   */
   private async enforceCap(record: SessionRecord, kept: readonly string[]): Promise<string[]> {
-    const live = (await this.listFor(record)).filter((entry) => !kept.includes(entry.hash));
+    const live = await this.listFor(record);
+    const successors = new Set<string>();
+    const steppingUp = new Set<string>();
+    // `kept` too: a session already taken over is no longer listed, and its successors are.
+    for (const hash of new Set([...live.map((entry) => entry.hash), ...kept])) {
+      for (const next of await this.successorsOf(hash)) {
+        successors.add(next.hash);
+        steppingUp.add(hash);
+      }
+    }
+    const counted = live.filter(
+      (entry) => !kept.includes(entry.hash) && !successors.has(entry.hash),
+    );
     // One place is for the session just written; a session it replaces holds none.
-    const excess = live.length + 1 - this.limits.maxSessionsPerIdentity;
+    const excess = counted.length + 1 - this.limits.maxSessionsPerIdentity;
     if (excess <= 0) {
       return [];
     }
-    const evicted = live.slice(0, excess);
+    const evicted = counted.filter((entry) => !steppingUp.has(entry.hash)).slice(0, excess);
+    const ended: string[] = [];
     for (const entry of evicted) {
+      // Sign-ins that arrive together pick the same session; only the one that removes it says so.
+      if ((await this.store.getAndDelete(storeKeys.session(entry.hash))) === null) continue;
       await this.revoke(entry.hash, entry.record, 'cap_exceeded');
+      ended.push(entry.hash);
     }
-    return evicted.map((entry) => entry.hash);
+    return ended;
   }
 
   private async touch(hash: string, raw: string, record: SessionRecord): Promise<SessionRecord> {

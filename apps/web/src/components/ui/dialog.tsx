@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { DIALOG_OPENING } from './dialog-events';
 import { CloseIcon } from './icons';
 import { IconButton } from './icon-button';
 
@@ -11,8 +12,16 @@ export interface DialogProps {
   readonly title: string;
   readonly description?: string;
   readonly children?: ReactNode;
-  /** Buttons for the dialog's actions, laid out at the inline end. */
+  /**
+   * Buttons for the dialog's actions, the main one last: at the inline end, or stacked at full
+   * width with the main one on top on a narrow screen. `data-autofocus` marks where focus starts.
+   */
   readonly footer?: ReactNode;
+  /**
+   * `false` while closing could not stop what is under way: no close button, and Escape and the
+   * backdrop do nothing. Say in the dialog what is happening, and give a way out if it stalls.
+   */
+  readonly isDismissible?: boolean;
 }
 
 const FOCUSABLE =
@@ -23,7 +32,15 @@ const FOCUSABLE =
  * focus trap) and gives Escape, and `aria-modal` semantics. We add what it does not guarantee:
  * focus moves into the dialog, and returns to the opener when it closes.
  */
-export function Dialog({ isOpen, onClose, title, description, children, footer }: DialogProps) {
+export function Dialog({
+  isOpen,
+  onClose,
+  title,
+  description,
+  children,
+  footer,
+  isDismissible = true,
+}: DialogProps) {
   const { t } = useTranslation('ui');
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -32,9 +49,12 @@ export function Dialog({ isOpen, onClose, title, description, children, footer }
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog || !isOpen) return;
+    document.dispatchEvent(new CustomEvent(DIALOG_OPENING, { detail: dialog }));
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     dialog.showModal();
-    if (!dialog.contains(document.activeElement)) {
+    const wanted = dialog.querySelector<HTMLElement>('[data-autofocus]');
+    if (wanted) wanted.focus();
+    else if (!dialog.contains(document.activeElement)) {
       dialog.querySelector<HTMLElement>(FOCUSABLE)?.focus();
     }
     return () => {
@@ -52,10 +72,15 @@ export function Dialog({ isOpen, onClose, title, description, children, footer }
       onCancel={(event) => {
         // Keep `isOpen` the single source of truth instead of letting the browser close it.
         event.preventDefault();
-        onClose();
+        if (isDismissible) onClose();
+      }}
+      // A browser closes the dialog on a repeated Escape without asking: put it back.
+      onClose={() => {
+        const dialog = dialogRef.current;
+        if (!isDismissible && isOpen && dialog && !dialog.open) dialog.showModal();
       }}
       onClick={(event) => {
-        if (event.target === dialogRef.current) onClose();
+        if (isDismissible && event.target === dialogRef.current) onClose();
       }}
     >
       {isOpen && (
@@ -64,7 +89,15 @@ export function Dialog({ isOpen, onClose, title, description, children, footer }
             <h2 id={titleId} className="text-xl">
               {title}
             </h2>
-            <IconButton label={t('close')} icon={<CloseIcon />} onClick={onClose} />
+            {/* Pulled into the margin, so that the 44 px target centres on the title's first line. */}
+            {isDismissible && (
+              <IconButton
+                label={t('close')}
+                icon={<CloseIcon />}
+                onClick={onClose}
+                className="-my-2 -me-2 shrink-0"
+              />
+            )}
           </div>
           {description && (
             <p id={descriptionId} className="text-text-muted">
@@ -72,7 +105,11 @@ export function Dialog({ isOpen, onClose, title, description, children, footer }
             </p>
           )}
           {children}
-          {footer && <div className="flex flex-wrap justify-end gap-2">{footer}</div>}
+          {footer && (
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
+              {footer}
+            </div>
+          )}
         </div>
       )}
     </dialog>

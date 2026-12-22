@@ -28,7 +28,7 @@ export interface SessionAuthentication {
   readonly issuerClass: 'platform';
   readonly sidHash: string;
   /**
-   * `detail.eventId` of the `auth.login.success` or `auth.stepup.success` event that set
+   * `detail.eventId` of the `auth.login.success` or `auth.stepup.reauthenticated` event that set
    * `authTime`. Made by the server: a request id can be chosen by the caller.
    */
   readonly eventId: string;

@@ -60,6 +60,12 @@ RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack 
       /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
       /usr/local/bin/yarn /usr/local/bin/yarnpkg
 
+# qpdf reads an uploaded PDF once, the way viewers do, before anything is drawn on it
+# (src/platform/documents/overlay). `prlimit`, which bounds it, is in the base image.
+RUN apt-get update \
+    && apt-get install --yes --no-install-recommends qpdf \
+    && rm -rf /var/lib/apt/lists/*
+
 # Root-owned and read-only to the process: the `node` user (uid 1000, from the
 # base image) can read and execute the code but cannot change it.
 COPY --from=build /out/node_modules ./node_modules
