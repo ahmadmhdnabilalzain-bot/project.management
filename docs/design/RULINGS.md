@@ -24,7 +24,7 @@ rulings that sit between the two.
 - **R9.** Each table has one class. A row derived from a CON record never lives in a WSH, GRT, PRV or TEN table with a nullable `contract_id` and a conditional policy. It goes in a sibling table with `contract_id NOT NULL`, the CON restrictive policy and the parent's other policies. Readers that need both use a `security_invoker` UNION ALL view. The same holds for GRT: a module whose subjects span classes uses a base WSH table with `grt_` and `con_` siblings.
 - Policy shape: one PERMISSIVE `tenant_project_scope TO pm_app` policy, plus RESTRICTIVE class policies that are explicitly `TO pm_app`. Policies never use OR, and there is one policy per command where commands differ. The participant comes from `app.participant_id`, never from a read of the participant table.
 - The `app.*` request settings (`app.tenant_id`, `app.party_org_id`, `app.participant_id`, `app.principal_keys` and the others) are set once per transaction by the API core request context. Modules never set them.
-- Global tables are exactly five: the tenant registry, `identity`, `identity_tenant`, the project host index and `break_glass_approval` (ADR-0019).
+- Global tables are exactly five: the tenant registry, `identity`, `identity_tenant`, the project host index and `break_glass_approval` (ADR-0019). Amendment 2026-12-22: a sixth, `installation`, arrives with the one-tenant guard (§13). It holds one row that says whether more than one tenant is allowed; it names no tenant.
 - Subcontract money (CON) never reaches the consultant or the client, but subcontractor delays do (L-039). Only the employer side of a contract adds or removes contract parties. The `contract` header is WSH and holds no amounts. A nominated subcontractor's money stays hidden until the owner answers question m.
 - CON writes happen only inside a transaction of a contract-party actor, or through a registered job role with a fitness entry and mutation tests.
 - Project hierarchy subtree queries use `starts_with`, never `LIKE`.
@@ -38,6 +38,7 @@ rulings that sit between the two.
 - Every SECURITY DEFINER function pins `search_path`, revokes EXECUTE from PUBLIC, takes no tenant argument (it reads the transaction's tenant), is listed in the fitness registry and has mutation tests.
 - A definer is owned by a dedicated NOLOGIN role. Each table it reads or writes carries a policy `TO <that role>` with only the tenant predicate, plus the project predicate where the table has one, read from transaction settings. The role holds only the grants it needs. `pm_app` gets EXECUTE only. The pattern is ADR-0016 condition h.
 - Routine retention purges use a registered retention job role, never break-glass.
+- Amendment 2026-12-22: `pm_installation_definer` owns the three functions of the one-tenant guard (#214), the trigger on the tenant registry included. They take no tenant argument. They run before a tenant is bound, so the role alone has a policy `USING (true)` on the tenant registry, and each function is listed in the fitness registry with that reason.
 
 ## 4. API contract
 
@@ -254,3 +255,39 @@ These were sent in worker messages before the L-056 handover. They are recorded 
 - **Fines.** A fine is visible to the client with its cause, the authority, the party responsible and the amount, because it is an authority's decision and not contract money. The consultant sees the same without the amount.
 - **Labour.** The client and the consultant see counts by trade and company. They hold a counts-only permission, never `man_hours:view`. ID, passport and permit data stay with the employer (L-046), or with the main contractor when the employer is record-only, and are seen by role.
 - **Release order.** R1 stays first, because it is what is sold in the demo. HR with payroll and accounting keep their place after R1 as complete modules. Any item the owner names in L-061 that R1 lacks gets at least a light version in R1.
+
+## 15. Rulings of 2026-12-22
+
+### Parties and access
+
+- **State of a participation.** `active` reads and writes as its roles allow. `suspended` and `ended` read only, and a write answers 403. `nominated`, `invited`, `removed` and soft-deleted participations and record-only organisations see nothing. An invited organisation accepts through its invitation link, never through a route of the project. `nominated` and `ended` (spec 01 §5.5) are not in the schema yet: the slice that adds them extends the policy and its tests in the same change. The project then answers the same 404 as a project that does not exist. The database enforces the reading side with a RESTRICTIVE policy on `record_party_grant`. Granting and revoking needs an `active` caller, and the grantee is `invited` or `active`.
+- **Principal keys for roles** have the form `role:<participant uuid>:<role_key>`. There is no roles table.
+- **Conditions on a role assignment** are stored as `{disciplines: "all" | [codes], locations: "all" | [LBS paths]}` and validated when the role is assigned.
+- **Party type on the principal.** A permission that a type ceiling covers is refused when the type is missing, unknown or not narrowed yet. The narrowing only takes away from the ceiling of the class. It is encoded from spec 01 §3.7, and a case the spec leaves open is refused.
+- **Merge order** for this family: party catalogue, record grants, permission catalogue, its follow-up, the narrowing, then the principal builder of sign-in.
+
+### Timers and automatic decisions
+
+- A deemed decision is withheld when its timer fires more than 24 hours late, whatever the reason, and always when the timer was refused for lost access. The step stays open and overdue, both sides see why, and a person decides. Up to 24 hours late it is granted, with the original due date and `late_by_seconds` on the record.
+- A timer that is refused for lost access is never parked for good. After 8 tries it raises an alert and is tried every hour. It is cancelled when its step closes. For this one cause it supersedes "after 8 tries it is parked as `failed`" in ADR-0014 Amendment 2.6; the timer follow-up amends the ADR. Other errors still park.
+
+### Document numbers
+
+- A reference is unique in a project across all series, regardless of case. Setting a pattern that can produce the text of another series is refused.
+- Different sequence scopes of one series never block each other.
+
+### Uploads and the virus scanner (L-064)
+
+- Every file is scanned before anyone can download it. Production does not start without a scanner. While the scanner is down, uploads wait as "being checked".
+- The scanner is ClamAV in its own container on the installation's own server: no database or storage login, a hard memory limit, and outbound access to its signature source only. It stays a separate, unmodified program (GPL-2.0).
+- The limits per file type of spec 01 stay, but nothing larger than the scanner can scan is accepted: the ceiling of 5 GB falls to the scanner's own limit of about 2 GB. The slice proves by measurement that a 1 GB video and a 2 GB model are scanned within the memory limit. The process refuses to start when an upload limit is above the scan limit. A password-protected file is refused with its own message.
+- Content of a sealed tender bid never reaches the scanner's disk or log in clear text. How sealed files are scanned is settled in the tender slice.
+- Opening a file needs the permission to view the record it belongs to. Adding one needs that and the module's own write permission.
+
+### Processes, logs and images
+
+- One scheduler runs every periodic job. Modules deliver a service with a run-once method and register it there.
+- Relay and worker refuse any database login other than their own. A smoke test of a process proves its effect, not only that it answers.
+- One module redacts URL passwords in logs, the one of #208. The keys that identify the installation on a log line are reserved.
+- When a vendor image lacks a published package fix, our Dockerfile upgrades that one package in an uncached stage. An exception in `.trivyignore.yaml` is only for findings without a fix.
+- A PR merges when every check has finished, not only the required ones. A red check that comes from `main` is fixed on `main` first.
