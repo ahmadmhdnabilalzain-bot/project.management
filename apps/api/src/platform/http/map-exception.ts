@@ -2,6 +2,7 @@ import { HttpException } from '@nestjs/common';
 import {
   CONTRACT_PROBLEM_CODES,
   type ContractProblemCode,
+  DOCUMENT_CONTROL_PROBLEM_CODES,
   PROBLEM_CODES,
   type ProblemCode,
   type ProblemDetails,
@@ -23,7 +24,13 @@ export interface MappedProblem {
   readonly logLevel: 'error' | 'warn';
 }
 
-const TITLES: Readonly<Record<ProblemCode | ContractProblemCode, string>> = {
+/** A module code gets its title with the slice that first raises it. */
+type TitledCode =
+  | ProblemCode
+  | ContractProblemCode
+  | (typeof DOCUMENT_CONTROL_PROBLEM_CODES)['resubmissionActionsOpen'];
+
+const TITLES: Readonly<Record<TitledCode, string>> = {
   [CONTRACT_PROBLEM_CODES.contractRoleInvalid]: 'Contract Role Invalid',
   [CONTRACT_PROBLEM_CODES.contractRoleFixed]: 'Contract Role Fixed',
   [CONTRACT_PROBLEM_CODES.contractRoleConflict]: 'Contract Role Conflict',
@@ -77,6 +84,11 @@ const TITLES: Readonly<Record<ProblemCode | ContractProblemCode, string>> = {
   [PROBLEM_CODES.grantRoleConflict]: 'Grant role conflict',
   [PROBLEM_CODES.lastOriginator]: 'Last originator',
   [PROBLEM_CODES.conflict]: 'Conflict',
+  [PROBLEM_CODES.revisionInUse]: 'Revision In Use',
+  [PROBLEM_CODES.revisionFileRequired]: 'Revision File Required',
+  [DOCUMENT_CONTROL_PROBLEM_CODES.resubmissionActionsOpen]: 'Approval Required',
+  [PROBLEM_CODES.revisionFileNotReady]: 'Revision File Not Ready',
+  [PROBLEM_CODES.revisionStateInvalid]: 'Revision State Invalid',
   [PROBLEM_CODES.staleVersion]: 'Stale Version',
   [PROBLEM_CODES.idempotencyInProgress]: 'Idempotency Request In Progress',
   [PROBLEM_CODES.idempotencyKeyReused]: 'Idempotency Key Reused',

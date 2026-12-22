@@ -214,6 +214,13 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   'BlockerController.raise',
   'BlockerController.reopen',
   'BlockerController.resolve',
+  // Drawings are design work: registering and every move, from the design stage.
+  'DrawingController.create',
+  'DrawingController.createRevision',
+  'DrawingController.publish',
+  'DrawingController.share',
+  'DrawingController.withdraw',
+  'DrawingController.withdrawToWip',
   // Progress is a site record: from construction, or from early works.
   'ProgressController.record',
   'ProgressController.verify',

@@ -234,6 +234,22 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'weather_observations.time_zone': {
     notFreeText: 'A closed list the table check enforces.',
   },
+  'drawings.discipline_code': { guardedBy: 'createDrawingRequestSchema.disciplineCode' },
+  'drawings.drawing_type': { notFreeText: 'A closed list (CHECK constraint).' },
+  'drawings.phase': { guardedBy: 'createDrawingRequestSchema.phase' },
+  'drawings.ref': {
+    notFreeText: 'Issued by NumberingService; the database refuses any other value.',
+  },
+  'drawings.revision_phase': { notFreeText: 'A closed list (CHECK constraint).' },
+  'drawings.status': { notFreeText: 'A closed list (CHECK constraint).' },
+  'drawings.title_ar': { guardedBy: 'createDrawingRequestSchema.titleAr' },
+  'drawings.title_en': { guardedBy: 'createDrawingRequestSchema.titleEn' },
+  'drawing_revisions.archive_reason': { notFreeText: 'A closed list (CHECK constraint).' },
+  'drawing_revisions.code': { notFreeText: 'Generated from the revision sequence.' },
+  'drawing_revisions.container': { notFreeText: 'A closed list (CHECK constraint).' },
+  'drawing_revisions.file_sha256': { notFreeText: 'Copied from the stored attachment.' },
+  'drawing_revisions.reason_for_issue': { guardedBy: 'createRevisionRequestSchema.reasonForIssue' },
+  'drawing_revisions.status_code': { guardedBy: 'createRevisionRequestSchema.statusCode' },
 };
 
 /**

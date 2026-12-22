@@ -238,6 +238,7 @@ export class AttachmentService {
   /** A short-lived link to a clean file. Anything not clean (including infected) is reported as not found. */
   async requestDownload(caller: AttachmentCaller, id: string): Promise<DownloadLink> {
     const attachment = await this.requireVisible(caller, id);
+    this.requireGeneralDownload(caller, attachment);
     if (!isDownloadable(attachment.status)) {
       throw new AttachmentNotFoundError();
     }
@@ -252,6 +253,23 @@ export class AttachmentService {
     );
     this.logger.info({ attachmentId: id }, 'Attachment download link issued');
     return { filename: attachment.originalFilename, download };
+  }
+
+  /** Some records serve their own files; the caller may see this one, so the answer is 403. */
+  private requireGeneralDownload(caller: AttachmentCaller, attachment: AttachmentRecord): void {
+    if (this.policy.allowsGeneralDownload(attachment.recordType)) return;
+    const decision: Decision = {
+      caller,
+      permission: 'attachment:view',
+      record: attachment,
+      resourceId: attachment.id,
+    };
+    this.logDecision(decision, 'deny', ReasonCode.NoGrant, 'visible');
+    throw new DomainError(
+      PROBLEM_CODES.forbidden,
+      403,
+      'Download this file from the record it belongs to.',
+    );
   }
 
   /**
