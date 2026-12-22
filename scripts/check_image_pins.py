@@ -15,6 +15,8 @@ a tag can move, and these images are deployed.
   * Caddy:    apps/web/Dockerfile, infra/render/auth-edge/Dockerfile,
               .github/workflows/ci.yml (job images)
   * Gotenberg: infra/renderer/compose.yaml
+  * OpenBao:   infra/key-store/compose.yaml, the chart's values.yaml,
+               apps/api/test/support/openbao.ts
 
 A pin of any of them in another Dockerfile (also Dockerfile.*), compose file,
 chart, workflow or API test file is refused, with or without a registry prefix,
@@ -53,6 +55,14 @@ IMAGES = {
     "caddy": (
         "caddy",
         ("apps/web/Dockerfile", "infra/render/auth-edge/Dockerfile", ".github/workflows/ci.yml"),
+    ),
+    "openbao": (
+        "openbao/openbao",
+        (
+            "infra/key-store/compose.yaml",
+            "infra/helm/pm-platform/values.yaml",
+            "apps/api/test/support/openbao.ts",
+        ),
     ),
     # One definition only: the dev stack extends it and the tests start what it says.
     "gotenberg": ("gotenberg/gotenberg", ("infra/renderer/compose.yaml",)),
