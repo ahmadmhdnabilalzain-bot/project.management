@@ -25,6 +25,7 @@ import {
 import { inList, tenantIdColumn } from '../../../../../platform/database/schema/common.js';
 import { projects } from '../../../../../platform/database/schema/projects.js';
 import { conClassPolicy, grtClassPolicy, tenantProjectScope } from './scope.js';
+import { grtWritePolicies } from '../../../../../platform/grants/grt-table.js';
 import { workflowTemplateVersion } from './template.js';
 
 /**
@@ -182,6 +183,7 @@ export const grtWorkflowInstance = pgTable('grt_workflow_instance', instanceColu
   ...instanceChecks('grt_workflow_instance', table),
   tenantProjectScope(table),
   grtClassPolicy(table),
+  ...grtWritePolicies(),
 ]).enableRLS();
 
 export const conWorkflowInstance = pgTable(
@@ -290,6 +292,7 @@ export const grtWorkflowStep = pgTable(
     ...stepChecks('grt_workflow_step', table),
     tenantProjectScope(table),
     grtClassPolicy(table),
+    ...grtWritePolicies(),
   ],
 ).enableRLS();
 
@@ -385,6 +388,7 @@ export const grtWorkflowDecision = pgTable(
     ...decisionChecks('grt_workflow_decision', table),
     tenantProjectScope(table),
     grtClassPolicy(table),
+    ...grtWritePolicies(),
   ],
 ).enableRLS();
 
