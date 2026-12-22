@@ -64,10 +64,27 @@ defaults.
 | minio     | 9000 (S3), 9001 (console) | S3-compatible object storage                                       |
 | keycloak  | 8080                      | Identity provider, dev mode (admin user `admin`)                   |
 | mailpit   | 1025 (SMTP), 8025 (UI)    | Catches outgoing mail                                              |
-| gotenberg | 3001                      | HTML/Office to PDF conversion                                      |
+| gotenberg | 3001                      | HTML to PDF/A (ADR-0017); `renderer` / `renderer_dev_only`         |
 
 `make dev-down` stops the stack and keeps the data volumes. To wipe all local
 data, run `docker compose -f infra/docker/docker-compose.yml down -v`.
+
+## Generated documents
+
+The renderer of ADR-0017 is Gotenberg, hardened so that a page can load only the files sent
+with it. Its image and flags live in `infra/renderer/compose.yaml`; `make dev-up` runs it and
+the integration tests start exactly that definition. It does not convert Office files (its
+LibreOffice routes are off).
+
+| To | Do |
+| --- | --- |
+| Add or change a template | `packages/doc-templates/README.md` |
+| Render from a module | `apps/api/src/platform/documents/renderer/README.md` |
+| See why a render failed | The job's `DOCGEN_*` code; search the renderer's log for the correlation id (`Gotenberg-Trace`) |
+
+Any deployment that adds the renderer (no Helm chart or `render.yaml` runs it yet) takes its
+flags from that file, `HOME` included. Under an assigned user ID, as on OpenShift-like hosts,
+`HOME` is otherwise `/`, and Chromium can abort at start when the root filesystem is read-only.
 
 ## Database model
 
