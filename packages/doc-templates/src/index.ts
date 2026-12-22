@@ -29,5 +29,13 @@ export {
   type TransmittalData,
 } from './templates/transmittal/v1/schema.js';
 export { transmittalV1 } from './templates/transmittal/v1/template.js';
+export { REVIEW_CODES, type ReviewCode } from './core/review-codes.js';
+export {
+  MAX_COMMENTS,
+  MAX_REVIEWED_DOCUMENTS,
+  type ReviewSheetData,
+  SUBMITTAL_KINDS,
+} from './templates/review-sheet/v1/schema.js';
+export { reviewSheetV1 } from './templates/review-sheet/v1/template.js';
 export { footerText, pageFurnitureCss } from './core/page-furniture.js';
 export { pageText, tableHeaderTexts } from './core/page-text.js';

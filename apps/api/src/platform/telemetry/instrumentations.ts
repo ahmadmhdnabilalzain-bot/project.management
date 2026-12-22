@@ -2,13 +2,14 @@ import { FastifyOtelInstrumentation } from '@fastify/otel';
 import type { Instrumentation } from '@opentelemetry/instrumentation';
 import { HttpInstrumentation } from '@opentelemetry/instrumentation-http';
 import { PgInstrumentation } from '@opentelemetry/instrumentation-pg';
+import { RuntimeNodeInstrumentation } from '@opentelemetry/instrumentation-runtime-node';
 import { UndiciInstrumentation } from '@opentelemetry/instrumentation-undici';
 
 /**
  * Paths that are never traced or counted (ADR-0018 O4): the probes, under both the names in the
  * ADR and the ones the API serves until the rename in slice 5.
  */
-const PROBE_PATH = /^(?:\/api)?\/(?:healthz|readyz|startupz|health|ready)(?:\/|$)/;
+const PROBE_PATH = /^(?:\/api)?\/(?:healthz|readyz|startupz|health|ready)\/?$/;
 
 export function isProbePath(url: string | undefined): boolean {
   if (url === undefined) {
@@ -44,6 +45,8 @@ export function buildInstrumentations(): Instrumentation[] {
       requireParentSpan: true,
     }),
     new UndiciInstrumentation({ requireParentforSpans: true }),
+    // Event loop and heap (ADR-0018 O8). The metric registry decides which of them leave.
+    new RuntimeNodeInstrumentation(),
   ];
 }
 
