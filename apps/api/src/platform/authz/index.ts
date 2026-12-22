@@ -3,6 +3,17 @@ export { AuthzModule } from './authz.module.js';
 export { ACTIVE_MEMBERSHIP, type ActiveMembership, notOnlyOnRecord } from './active-membership.js';
 export { OWN_DATA_KEY, RequireOwnData } from './require-own-data.decorator.js';
 export { Public } from './public.decorator.js';
+export {
+  ACR_LEVELS,
+  type AcrLevel,
+  acrSatisfies,
+  type AuthenticationLevel,
+  RequireStepUp,
+  type SessionAuthentication,
+  STEP_UP_CHECK,
+  type StepUpCheck,
+  StepUpRequiredError,
+} from './step-up.js';
 export { AUTHZ_OPTIONS, PolicyGuard } from './policy.guard.js';
 export {
   REQUIRE_PERMISSION_KEY,

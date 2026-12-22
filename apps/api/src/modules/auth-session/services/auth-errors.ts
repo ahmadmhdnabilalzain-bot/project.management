@@ -38,13 +38,6 @@ export class CsrfRejectedError extends DomainError {
   }
 }
 
-/** The action needs a more recent sign-in (ADR-0011 D12). */
-export class RecentSignInRequiredError extends DomainError {
-  constructor(readonly maxAgeSeconds: number) {
-    super(PROBLEM_CODES.stepUpRequired, 401, 'Sign in again to confirm this action.');
-  }
-}
-
 export class SessionNotFoundError extends DomainError {
   constructor() {
     super(PROBLEM_CODES.notFound, 404, 'The requested resource was not found.');

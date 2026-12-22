@@ -14,6 +14,7 @@
   "supportedLocales": ["en", "ar"],
   "defaultLocale": "en",
   "accessTokenLifespan": 300,
+  "attributes": { "acr.loa.map": "{\"pm-password\":1,\"pm-mfa\":2}" },
   "revokeRefreshToken": true,
   "refreshTokenMaxReuse": 0,
   "ssoSessionIdleTimeout": 3600,
