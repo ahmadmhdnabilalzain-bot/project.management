@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { cpSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -47,16 +47,14 @@ async function databaseAt0011(candidates: readonly { organisationId: string }[],
   });
   const drizzleDir = join(scratch, name);
   cpSync(DRIZZLE_DIR, drizzleDir, { recursive: true });
+  // Drafts are not part of this test, and applyAllMigrations, which runs twice here, replays them.
+  rmSync(join(drizzleDir, 'drafts'), { recursive: true, force: true });
   const journalPath = join(drizzleDir, 'meta', '_journal.json');
   const journal = readFileSync(journalPath, 'utf8');
   const parsed = JSON.parse(journal) as { entries: { idx: number }[] };
   parsed.entries = parsed.entries.filter((entry) => entry.idx <= 11);
   writeFileSync(journalPath, JSON.stringify(parsed));
-  // A draft comes after every numbered migration, so a database stopped at 0011 has none.
-  const drafts = join(drizzleDir, 'drafts');
-  renameSync(drafts, `${drafts}.later`);
   await applyAllMigrations(owner, { drizzleDir });
-  renameSync(`${drafts}.later`, drafts);
   writeFileSync(journalPath, journal);
 
   const [tenant, project, record, first, second, step] = Array.from({ length: 6 }, () =>

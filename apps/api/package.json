@@ -7,6 +7,8 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "start": "node --import ./dist/platform/telemetry/register.js dist/main.js",
+    "start:relay": "node --import ./dist/platform/telemetry/register-relay.js dist/relay.js",
+    "start:worker": "node --import ./dist/platform/telemetry/register-worker.js dist/worker.js",
     "dev": "tsx watch src/main.ts",
     "lint": "eslint .",
     "typecheck": "tsc -p tsconfig.json --noEmit",

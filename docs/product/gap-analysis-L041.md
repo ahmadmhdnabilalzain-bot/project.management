@@ -73,10 +73,11 @@ L-042 leaves in scope.
 
 **Who can log in in R1** (leader ruling): `developer`, `pmc`, `cost_consultant`
 (PQS), `lead_consultant` and `supervision_consultant`, invited
-`design_subconsultant` firms, `enabling_contractor`, `main_contractor`, and
-`nominated_subcontractor` and `domestic_subcontractor`. The testing lab (4.12)
+`design_subconsultant` firms, `enabling_contractor` and `main_contractor`. The testing lab (4.12)
 and TPI agency are record-only in R1, with login from R2. Authorities are
-record-only (L-040). Suppliers and manpower agencies log in from R3.
+record-only (L-040). Subcontractors,
+suppliers and manpower agencies have no users in any release (L-061, RULINGS §14,
+which replaces the earlier ruling on their logins).
 
 ### 4.1 Subcontractor PM (CCTV and security) — `nominated_subcontractor` or `domestic_subcontractor`, specialism `other`, tier Execution
 

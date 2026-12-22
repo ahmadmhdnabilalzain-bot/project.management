@@ -38,7 +38,7 @@ export class RuntimeHarness {
   async start(): Promise<void> {
     this.keys.rotateTo('k1');
     this.fixture = await startEventsFixture();
-    this.transport = new BullmqEventTransport(this.fixture.connection);
+    this.transport = new BullmqEventTransport(this.fixture.connection, { warn: () => undefined });
   }
 
   async stop(): Promise<void> {
