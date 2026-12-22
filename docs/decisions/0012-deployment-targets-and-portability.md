@@ -177,7 +177,7 @@ A client installation needs a managed key adapter before it can start. Nothing p
 - **Rotation.** Rotate the key in the store; old versions stay readable. Signing keys are in their own mount, `transit-signing`, and only the operator rotates them. Person keys: `keys:rewrap <tenant>`. Session keys: `keys:rotate-session`, then restart the API. An erased person has no wrapped key, so no rotation brings one back.
 - **Erasure and backups.** A database backup taken before an erasure still holds the wrapped key until it expires (ADR-0019 D10.4). A retired key version is kept until the retention of ADR-0019 D5.3 has passed. Only then, and after a rewrap, may `min_decryption_version` be raised and older versions trimmed, which makes wrapped keys in expired backups unreadable.
 
-Packaging, unsealing after a restart, and backup follow in the deployment slice. The store has its own backup, kept apart from the database backups and restored before the database, with the escrow of ADR-0019 D5; a database backup alone cannot be decrypted. The session key is not part of what must be recovered: after a restore everyone signs in again.
+Packaging is in `infra/key-store/` (Compose, provisioning, runbook) and the Helm chart's optional `keyStore.deploy`. The store is unsealed by hand with three of five shares after a restart; keeping an unseal key on the same server is an opt-in the client accepts in writing. The store has its own backup, kept apart from the database backups and restored before the database, with the escrow of ADR-0019 D5; a database backup alone cannot be decrypted. The session key is not part of what must be recovered: after a restore everyone signs in again.
 
 Outstanding before the first client installation:
 
