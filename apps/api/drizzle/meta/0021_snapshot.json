@@ -1,5 +1,5 @@
 {
-  "id": "cf23812f-b4c9-4385-ad29-984fd4fcac96",
+  "id": "a17fed7e-eec3-40db-b1b4-0ca7c09e0bdd",
   "prevId": "0c11e48e-9af1-42db-b42a-3501834ccb1d",
   "version": "7",
   "dialect": "postgresql",
@@ -17,12 +17,6 @@
         },
         "tenant_id": {
           "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "project_id": {
-          "name": "project_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
@@ -102,19 +96,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": 1
-        },
-        "scan_attempts": {
-          "name": "scan_attempts",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "scanned_at": {
-          "name": "scanned_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
@@ -129,49 +110,6 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "attachments_project_idx": {
-          "name": "attachments_project_idx",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "project_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "status",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "attachments_pending_age_idx": {
-          "name": "attachments_pending_age_idx",
-          "columns": [
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"attachments\".\"status\" = 'pending_upload'",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -247,60 +185,26 @@
           ],
           "onDelete": "restrict",
           "onUpdate": "no action"
-        },
-        "attachments_project_fk": {
-          "name": "attachments_project_fk",
-          "tableFrom": "attachments",
-          "tableTo": "projects",
-          "columnsFrom": [
-            "tenant_id",
-            "project_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {
-        "tenant_project_scope": {
-          "name": "tenant_project_scope",
+        "tenant_isolation": {
+          "name": "tenant_isolation",
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "pm_app"
+            "public"
           ],
-          "using": "\"attachments\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid and \"attachments\".\"project_id\" = nullif(current_setting('app.project_id', true), '')::uuid",
-          "withCheck": "\"attachments\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid and \"attachments\".\"project_id\" = nullif(current_setting('app.project_id', true), '')::uuid"
-        },
-        "sweeper_select": {
-          "name": "sweeper_select",
-          "as": "PERMISSIVE",
-          "for": "SELECT",
-          "to": [
-            "pm_attachment_sweeper"
-          ],
-          "using": "\"attachments\".\"status\" in ('pending_upload', 'deleted')"
-        },
-        "sweeper_update": {
-          "name": "sweeper_update",
-          "as": "PERMISSIVE",
-          "for": "UPDATE",
-          "to": [
-            "pm_attachment_sweeper"
-          ],
-          "using": "\"attachments\".\"status\" = 'pending_upload'",
-          "withCheck": "\"attachments\".\"status\" = 'deleted'"
+          "using": "\"attachments\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid",
+          "withCheck": "\"attachments\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid"
         }
       },
       "checkConstraints": {
         "attachments_status_valid": {
           "name": "attachments_status_valid",
-          "value": "\"attachments\".\"status\" in ('pending_upload', 'quarantined', 'clean', 'infected', 'scan_failed', 'rejected', 'deleted')"
+          "value": "\"attachments\".\"status\" in ('pending_upload', 'quarantined', 'clean', 'rejected', 'deleted')"
         },
         "attachments_record_type_format": {
           "name": "attachments_record_type_format",
@@ -317,10 +221,6 @@
         "attachments_row_version_positive": {
           "name": "attachments_row_version_positive",
           "value": "\"attachments\".\"row_version\" >= 1"
-        },
-        "attachments_scan_attempts_nonnegative": {
-          "name": "attachments_scan_attempts_nonnegative",
-          "value": "\"attachments\".\"scan_attempts\" >= 0"
         }
       },
       "isRLSEnabled": true
@@ -5453,6 +5353,228 @@
       },
       "isRLSEnabled": true
     },
+    "public.record_party_grant": {
+      "name": "record_party_grant",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "record_type": {
+          "name": "record_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "record_id": {
+          "name": "record_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "grant_role": {
+          "name": "grant_role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "granted_by_org_id": {
+          "name": "granted_by_org_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "granted_at": {
+          "name": "granted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "record_party_grant_org_idx": {
+          "name": "record_party_grant_org_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "record_type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "record_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "record_party_grant_tenant_id_tenants_id_fk": {
+          "name": "record_party_grant_tenant_id_tenants_id_fk",
+          "tableFrom": "record_party_grant",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "record_party_grant_project_fk": {
+          "name": "record_party_grant_project_fk",
+          "tableFrom": "record_party_grant",
+          "tableTo": "projects",
+          "columnsFrom": [
+            "tenant_id",
+            "project_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "record_party_grant_org_fk": {
+          "name": "record_party_grant_org_fk",
+          "tableFrom": "record_party_grant",
+          "tableTo": "organisations",
+          "columnsFrom": [
+            "tenant_id",
+            "org_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "record_party_grant_granted_by_org_fk": {
+          "name": "record_party_grant_granted_by_org_fk",
+          "tableFrom": "record_party_grant",
+          "tableTo": "organisations",
+          "columnsFrom": [
+            "tenant_id",
+            "granted_by_org_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "record_party_grant_pk": {
+          "name": "record_party_grant_pk",
+          "columns": [
+            "tenant_id",
+            "project_id",
+            "record_type",
+            "record_id",
+            "org_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {
+        "tenant_project_scope": {
+          "name": "tenant_project_scope",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "pm_app"
+          ],
+          "using": "\"record_party_grant\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid and \"record_party_grant\".\"project_id\" = nullif(current_setting('app.project_id', true), '')::uuid",
+          "withCheck": "\"record_party_grant\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid and \"record_party_grant\".\"project_id\" = nullif(current_setting('app.project_id', true), '')::uuid"
+        },
+        "grant_live_reader": {
+          "name": "grant_live_reader",
+          "as": "RESTRICTIVE",
+          "for": "SELECT",
+          "to": [
+            "pm_app"
+          ],
+          "using": "exists (select 1 from participants p where p.tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid and p.project_id = nullif(current_setting('app.project_id', true), '')::uuid and p.organisation_id = nullif(current_setting('app.party_org_id', true), '')::uuid and p.status in ('active', 'suspended') and p.access_mode = 'user' and p.deleted_at is null)"
+        },
+        "grant_definer_select": {
+          "name": "grant_definer_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "pm_grant_definer"
+          ],
+          "using": "\"record_party_grant\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid and \"record_party_grant\".\"project_id\" = nullif(current_setting('app.project_id', true), '')::uuid"
+        },
+        "grant_definer_insert": {
+          "name": "grant_definer_insert",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "pm_grant_definer"
+          ],
+          "withCheck": "\"record_party_grant\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid and \"record_party_grant\".\"project_id\" = nullif(current_setting('app.project_id', true), '')::uuid"
+        },
+        "grant_definer_delete": {
+          "name": "grant_definer_delete",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "pm_grant_definer"
+          ],
+          "using": "\"record_party_grant\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid and \"record_party_grant\".\"project_id\" = nullif(current_setting('app.project_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "record_party_grant_role_valid": {
+          "name": "record_party_grant_role_valid",
+          "value": "\"record_party_grant\".\"grant_role\" in ('originator', 'addressee', 'reviewer', 'copy')"
+        },
+        "record_party_grant_record_type_valid": {
+          "name": "record_party_grant_record_type_valid",
+          "value": "\"record_party_grant\".\"record_type\" ~ '^[a-z][a-z0-9_]{0,62}$'"
+        }
+      },
+      "isRLSEnabled": true
+    },
     "public.session_key": {
       "name": "session_key",
       "schema": "",
@@ -7937,8 +8059,8 @@
           "to": [
             "pm_app"
           ],
-          "using": "exists (select 1 from record_party_grant g where g.tenant_id = \"grt_workflow_decision\".\"tenant_id\" and g.record_type = \"grt_workflow_decision\".\"record_type\" and g.record_id = \"grt_workflow_decision\".\"record_id\" and g.party_org_id = nullif(current_setting('app.party_org_id', true), '')::uuid)",
-          "withCheck": "exists (select 1 from record_party_grant g where g.tenant_id = \"grt_workflow_decision\".\"tenant_id\" and g.record_type = \"grt_workflow_decision\".\"record_type\" and g.record_id = \"grt_workflow_decision\".\"record_id\" and g.party_org_id = nullif(current_setting('app.party_org_id', true), '')::uuid)"
+          "using": "exists (select 1 from record_party_grant g where g.tenant_id = \"grt_workflow_decision\".\"tenant_id\" and g.record_type = \"grt_workflow_decision\".\"record_type\" and g.record_id = \"grt_workflow_decision\".\"record_id\" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid)",
+          "withCheck": "exists (select 1 from record_party_grant g where g.tenant_id = \"grt_workflow_decision\".\"tenant_id\" and g.record_type = \"grt_workflow_decision\".\"record_type\" and g.record_id = \"grt_workflow_decision\".\"record_id\" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid)"
         }
       },
       "checkConstraints": {
@@ -8336,8 +8458,8 @@
           "to": [
             "pm_app"
           ],
-          "using": "exists (select 1 from record_party_grant g where g.tenant_id = \"grt_workflow_instance\".\"tenant_id\" and g.record_type = \"grt_workflow_instance\".\"record_type\" and g.record_id = \"grt_workflow_instance\".\"record_id\" and g.party_org_id = nullif(current_setting('app.party_org_id', true), '')::uuid)",
-          "withCheck": "exists (select 1 from record_party_grant g where g.tenant_id = \"grt_workflow_instance\".\"tenant_id\" and g.record_type = \"grt_workflow_instance\".\"record_type\" and g.record_id = \"grt_workflow_instance\".\"record_id\" and g.party_org_id = nullif(current_setting('app.party_org_id', true), '')::uuid)"
+          "using": "exists (select 1 from record_party_grant g where g.tenant_id = \"grt_workflow_instance\".\"tenant_id\" and g.record_type = \"grt_workflow_instance\".\"record_type\" and g.record_id = \"grt_workflow_instance\".\"record_id\" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid)",
+          "withCheck": "exists (select 1 from record_party_grant g where g.tenant_id = \"grt_workflow_instance\".\"tenant_id\" and g.record_type = \"grt_workflow_instance\".\"record_type\" and g.record_id = \"grt_workflow_instance\".\"record_id\" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid)"
         }
       },
       "checkConstraints": {
@@ -8625,8 +8747,8 @@
           "to": [
             "pm_app"
           ],
-          "using": "exists (select 1 from record_party_grant g where g.tenant_id = \"grt_workflow_step\".\"tenant_id\" and g.record_type = \"grt_workflow_step\".\"record_type\" and g.record_id = \"grt_workflow_step\".\"record_id\" and g.party_org_id = nullif(current_setting('app.party_org_id', true), '')::uuid)",
-          "withCheck": "exists (select 1 from record_party_grant g where g.tenant_id = \"grt_workflow_step\".\"tenant_id\" and g.record_type = \"grt_workflow_step\".\"record_type\" and g.record_id = \"grt_workflow_step\".\"record_id\" and g.party_org_id = nullif(current_setting('app.party_org_id', true), '')::uuid)"
+          "using": "exists (select 1 from record_party_grant g where g.tenant_id = \"grt_workflow_step\".\"tenant_id\" and g.record_type = \"grt_workflow_step\".\"record_type\" and g.record_id = \"grt_workflow_step\".\"record_id\" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid)",
+          "withCheck": "exists (select 1 from record_party_grant g where g.tenant_id = \"grt_workflow_step\".\"tenant_id\" and g.record_type = \"grt_workflow_step\".\"record_type\" and g.record_id = \"grt_workflow_step\".\"record_id\" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid)"
         }
       },
       "checkConstraints": {
@@ -8655,136 +8777,6 @@
           "value": "\"grt_workflow_step\".\"row_version\" >= 1"
         }
       },
-      "isRLSEnabled": true
-    },
-    "public.record_party_grant": {
-      "name": "record_party_grant",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "project_id": {
-          "name": "project_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "record_type": {
-          "name": "record_type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "record_id": {
-          "name": "record_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "party_org_id": {
-          "name": "party_org_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "granted_at": {
-          "name": "granted_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "record_party_grant_org_idx": {
-          "name": "record_party_grant_org_idx",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "party_org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "record_party_grant_tenant_id_tenants_id_fk": {
-          "name": "record_party_grant_tenant_id_tenants_id_fk",
-          "tableFrom": "record_party_grant",
-          "tableTo": "tenants",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "record_party_grant_project_fk": {
-          "name": "record_party_grant_project_fk",
-          "tableFrom": "record_party_grant",
-          "tableTo": "projects",
-          "columnsFrom": [
-            "tenant_id",
-            "project_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "record_party_grant_uq": {
-          "name": "record_party_grant_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "record_type",
-            "record_id",
-            "party_org_id"
-          ]
-        }
-      },
-      "policies": {
-        "tenant_project_scope": {
-          "name": "tenant_project_scope",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "pm_app"
-          ],
-          "using": "\"record_party_grant\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid and \"record_party_grant\".\"project_id\" = nullif(current_setting('app.project_id', true), '')::uuid",
-          "withCheck": "\"record_party_grant\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid and \"record_party_grant\".\"project_id\" = nullif(current_setting('app.project_id', true), '')::uuid"
-        }
-      },
-      "checkConstraints": {},
       "isRLSEnabled": true
     },
     "public.work_item": {

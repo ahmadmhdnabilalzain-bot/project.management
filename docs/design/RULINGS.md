@@ -320,3 +320,32 @@ These were sent in worker messages before the L-056 handover. They are recorded 
 
 - Production refuses to start without a managed key store, and that rule is never loosened. One adapter speaks the Vault Transit API and works with the freely licensed OpenBao on the client's own server, for sessions and person data, with separate keys and policies. AWS KMS comes later behind the same port. This supersedes the order "AWS KMS first" in ADR-0012, because each client has its own server (L-059) and nothing paid may be needed.
 - The key store has its own backup, kept apart from the database backups and restored before the database, with the escrow of ADR-0019 D5. The session key is not backed up: after a restore everyone signs in again.
+
+## 16. Rulings of 2026-12-22, second round
+
+### Parties and access
+
+- Removing a party revokes all its record grants and ends its reach into contract-class (CON) rows, workflow rows included. The policies check the participant's status; a membership row alone is not enough. A party that comes back starts without old grants.
+- Before the payment claim module ships, a party reads grant rows only for records it holds a grant on. Record IDs of another main contractor's claims are not visible.
+- Only the timer sweep may write for a party that is not active, through `markSystemWriter`. Each further system writer is added by name, with a reason and a test.
+- A route whose permission depends on the record's own step uses `@AuthorisedInService`. Each such route is listed with the place that decides, and has a refusal test.
+- "No discipline or location" is declared in one place, the list of #223: type, permissions and reason. A resolver that uses it still sets the owning organisation.
+- The roster of named people is private to the organisation that holds the record. For a record-only employer that is the main contractor (section 14).
+
+### Sign-in
+
+- When ending the session at the identity provider fails, the retry entry lives encrypted in the session store and expires with the provider's session. Refresh tokens are never stored in the database.
+
+### Events and notifications
+
+- A record type's describer ships no later than the first event that names it.
+- The feed copies named fields from a describer's answer. It never passes on an unknown field.
+
+### Files and scanning
+
+- Scans of large files run in the worker, not in the request, before the first client goes live. By default one large scan runs at a time.
+- A migration that renames a policy cannot use the draft lane, because the generator asks a question. It is numbered in its own branch and generated again when its turn comes.
+
+### Key store, before the first client holds real data
+
+- The escrow-wrapped key set and the canary row of ADR-0019 D5.2 exist, a restore has been tested in the right order, and rotation commands write audit events.

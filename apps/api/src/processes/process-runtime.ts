@@ -27,7 +27,7 @@ function withoutUrlCredentials(value: unknown): unknown {
 
 export function createProcessLogger(
   config: Pick<ProcessConfig, 'logLevel' | 'version'>,
-  service: 'relay' | 'worker',
+  service: 'relay' | 'worker' | 'attachment-sweeper',
   destination?: DestinationStream,
 ): Logger {
   const options: LoggerOptions = {

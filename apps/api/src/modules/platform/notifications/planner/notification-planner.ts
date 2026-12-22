@@ -143,6 +143,7 @@ async function plan(deps: PlannerDependencies, { tx, event }: HandlerContext): P
 export function notificationPlanner(deps: PlannerDependencies): ConsumerDefinition {
   return defineConsumer({
     name: PLANNER_CONSUMER_NAME,
+    module: 'notifications',
     subscribes: deps.types.eventTypes,
     projectBound: deps.types.eventTypes,
     ordering: 'none',

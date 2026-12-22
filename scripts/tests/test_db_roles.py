@@ -4,7 +4,7 @@ Migrations name roles that infrastructure creates (`GRANT ... TO "pm_relay"`, `C
 TO "pm_attachment_sweeper"`). If a role is missing, the first pre-deploy migration fails in the
 demo (Neon) or in a client's cluster. This test reads the migrations and fails when a `pm_*` role
 they mention is not created by `infra/neon/01-app-roles.sql` and by the local-dev
-`infra/docker/postgres/init/01-roles.sql`, so a new job role cannot be forgotten again.
+scripts in `infra/docker/postgres/init/`, so a new job role cannot be forgotten again.
 """
 
 from __future__ import annotations
@@ -14,9 +14,11 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-MIGRATIONS = sorted((ROOT / "apps" / "api" / "drizzle").glob("*.sql"))
+DRIZZLE = ROOT / "apps" / "api" / "drizzle"
+# A draft grants to roles exactly as a numbered migration does, so it is checked the same way.
+MIGRATIONS = sorted([*DRIZZLE.glob("*.sql"), *DRIZZLE.glob("drafts/*.sql")])
 NEON_SCRIPT = ROOT / "infra" / "neon" / "01-app-roles.sql"
-LOCAL_SCRIPT = ROOT / "infra" / "docker" / "postgres" / "init" / "01-roles.sql"
+LOCAL_SCRIPTS = sorted((ROOT / "infra" / "docker" / "postgres" / "init").glob("*.sql"))
 
 # `GRANT ... TO "pm_x"`, `REVOKE ... FROM pm_x`, `CREATE POLICY ... TO "pm_x"`, `ALTER POLICY ... TO pm_x`.
 ROLE_REFERENCE = re.compile(r"""\b(?:TO|FROM)\s+"?(pm_[a-z0-9_]+)"?""", re.IGNORECASE)
@@ -56,13 +58,13 @@ class DatabaseRolesAreProvisioned(unittest.TestCase):
                 )
 
     def test_every_granted_role_is_created_by_the_local_script(self) -> None:
-        created = roles_created_by(LOCAL_SCRIPT)
+        created = set().union(*map(roles_created_by, LOCAL_SCRIPTS))
         for role, files in sorted(roles_in_migrations().items()):
             with self.subTest(role=role):
                 self.assertIn(
                     role,
                     created,
-                    f"{role} is used in {sorted(files)} but infra/docker/postgres/init/01-roles.sql does not create it",
+                    f"{role} is used in {sorted(files)} but no script in infra/docker/postgres/init/ creates it",
                 )
 
     def test_the_demo_script_creates_job_roles_without_bypassrls(self) -> None:

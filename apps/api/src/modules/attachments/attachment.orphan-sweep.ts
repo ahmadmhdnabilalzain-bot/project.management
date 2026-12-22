@@ -1,6 +1,7 @@
 /**
  * Removes upload objects nothing will ever use (ADR-0007): pending objects whose upload was never
- * completed, and objects no row refers to. One call examines one batch.
+ * completed, objects no row refers to, and infected objects that outlived their scan. One call
+ * examines one batch.
  *
  * Scheduling it is one line in the worker process, keeping the cursor between runs:
  *
@@ -151,6 +152,10 @@ async function judge(
     // A closed row's stored copy is its record; only what was never checked may go.
     const isRecord = row !== undefined && object.key.includes('/stored/');
     return isRecord ? 'kept' : remove(sweep, object.key);
+  }
+  // Recorded as infected but still stored: the delete at scan time failed.
+  if (row.status === 'infected') {
+    return remove(sweep, object.key);
   }
   if (row.status !== 'pending_upload' || row.createdAt > sweep.cutoff) {
     return 'kept';

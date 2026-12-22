@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import { MONEY_GUARD_MAX_LENGTH, scanForMoney } from './scan.js';
+import { MONEY_GUARD_MAX_LENGTH, scanForMoney, TOO_LONG_RULE } from './scan.js';
 
 /** The stable problem code of the guard (docs/api/conventions.md section 6.3). */
 export const MONEY_IN_TEXT = 'MONEY_IN_TEXT' as const;
@@ -12,6 +12,8 @@ export const MONEY_GUARD_ISSUE_MARKER = 'moneyGuard' as const;
 
 export const MONEY_IN_TEXT_MESSAGE =
   'This text appears to contain an amount or a price. Put the amount on a contract record and tick "has cost". If AED means a defibrillator, write "defibrillator".';
+
+export const TEXT_TOO_LONG_MESSAGE = 'This text is too long. Please shorten it.';
 
 /**
  * Applies the money guard to a free-text string field of a WSH, GRT or TND record:
@@ -38,7 +40,11 @@ export function moneyFreeText<S extends z.ZodString>(schema: S): S {
       return; // Already refused by the schema's own maximum.
     }
     const result = scanForMoney(value);
-    if (!result.clean) {
+    if (!result.clean && result.match.ruleId === TOO_LONG_RULE) {
+      // Within the schema's maximum, but over it once compatibility characters are unfolded.
+      // No marker: the writer is told the text is too long, not that it holds an amount.
+      context.addIssue({ code: 'custom', message: TEXT_TOO_LONG_MESSAGE });
+    } else if (!result.clean) {
       context.addIssue({
         code: 'custom',
         message: MONEY_IN_TEXT_MESSAGE,

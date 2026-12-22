@@ -16,6 +16,9 @@ export interface ScanInput {
   readonly sizeBytes: number;
 }
 
+/** Reasons that say nothing about the file: the scanner or the storage could not be used. */
+const OUTAGE_REASONS: ReadonlySet<string> = new Set(['no_scanner_configured', 'read_failed']);
+
 /** The scanner could not reach a verdict. The file stays unserved and may be scanned again. */
 export class ScanFailedError extends Error {
   /** A short machine-readable reason for logs: `too_large`, `read_failed`, `no_scanner_configured`, ... */
@@ -25,6 +28,11 @@ export class ScanFailedError extends Error {
     super(`The scan did not reach a verdict (${reason}).`, options);
     this.name = 'ScanFailedError';
     this.reason = reason;
+  }
+
+  /** True when the upload should wait for the scanner, not spend one of its attempts (RULINGS §15). */
+  get isOutage(): boolean {
+    return OUTAGE_REASONS.has(this.reason);
   }
 }
 

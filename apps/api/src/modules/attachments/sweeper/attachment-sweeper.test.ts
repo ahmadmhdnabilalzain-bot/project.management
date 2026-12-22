@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   FixedRuntime,
-  testConfig,
   TENANT_A,
   PROJECT_1,
 } from '../../../../test/support/attachments-fixtures.js';
+import { loadSweeperConfig } from '../../../config/process-config.js';
 import { type AbandonedUpload, AbandonedUploadStore } from './abandoned-upload.store.js';
 import { AttachmentSweeper } from './attachment-sweeper.js';
 
@@ -45,8 +45,12 @@ const upload = (n: number): AbandonedUpload => ({
 function setup(rows: AbandonedUpload[], env: Record<string, string> = {}) {
   const store = new FakeStore(rows);
   const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
-  const config = testConfig(env);
-  const sweeper = new AttachmentSweeper(store, new FixedRuntime(), config.attachments, logger);
+  const config = loadSweeperConfig({
+    ATTACHMENT_SWEEPER_DATABASE_URL: 'postgres://pm_attachment_sweeper:pw@localhost:5432/pm',
+    NODE_ENV: 'test',
+    ...env,
+  });
+  const sweeper = new AttachmentSweeper(store, new FixedRuntime(), config, logger);
   return { store, logger, sweeper };
 }
 

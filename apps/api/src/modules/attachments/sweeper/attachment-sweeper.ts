@@ -1,5 +1,5 @@
 import type { PinoLogger } from 'nestjs-pino';
-import type { AttachmentConfig } from '../../../config/index.js';
+import type { SweeperConfig } from '../../../config/process-config.js';
 import type { AttachmentRuntime } from '../attachment.ports.js';
 import { type AbandonedUploadStore } from './abandoned-upload.store.js';
 
@@ -29,14 +29,14 @@ export class AttachmentSweeper {
   constructor(
     private readonly store: AbandonedUploadStore,
     private readonly runtime: AttachmentRuntime,
-    private readonly config: AttachmentConfig,
+    private readonly config: Pick<SweeperConfig, 'pendingMaxAgeSeconds' | 'batchSize'>,
     private readonly logger: SweeperLogger,
   ) {}
 
   async sweepOnce(): Promise<SweepResult> {
     const now = this.runtime.now();
     const cutoff = new Date(now.getTime() - this.config.pendingMaxAgeSeconds * 1000);
-    const abandoned = await this.store.findAbandoned(cutoff, now, this.config.sweeper.batchSize);
+    const abandoned = await this.store.findAbandoned(cutoff, now, this.config.batchSize);
     let deleted = 0;
     let skipped = 0;
     let failed = 0;

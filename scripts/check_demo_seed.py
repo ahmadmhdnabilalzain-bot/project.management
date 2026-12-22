@@ -30,6 +30,8 @@ Rules (each finding carries its rule id, so tests can pin each one):
             project host (L-043) is a developer or consultant with a host persona
   STORY     the template tells the agreed story (progress, submittals, RFIs,
             meetings, inspections, deliveries, milestones, blockers)
+  SCRIPT    every demo story (DS-1 to DS-17) names who clicks, and that persona's roles hold
+            the permission of every step (spec 01)
   MONEY     subcontract and supply money is visible only to its two parties (L-039)
   IDENT     no realistic identifier: no Emirates ID pattern, no long digit runs, and every
             document, approval and officer number starts with 999-
@@ -56,6 +58,8 @@ recomputes what its design computes, so the story cannot drift from the data:
   PROV-HINTS         planted-defect sheets: the hints are recomputed from the sheet metadata (AI review hints)
   PROV-CHAT          the demo-only reach rule, a record thread and a channel (U-42)
   PROV-QUALITY       four NCRs in every cost state, and cost rows that agree with the NCR flags (G-24)
+  PROV-RESPONSIBILITY who holds each work package, and that seeded blockers agree with it (U-39)
+  PROV-EMERGENCY      the five call lists and the demo phone rule, so that no seeded number can ring anyone (U-86)
   PROV-ATTENDANCE    the devices, the scripted workday and the headcounts from the 40 workers (Item 36)
 """
 
@@ -71,6 +75,8 @@ from fractions import Fraction
 from pathlib import Path
 from typing import Any
 
+import demo_access
+
 DEFAULT_DIR = Path(__file__).resolve().parent.parent / "docs" / "design" / "demo-seed"
 SCHEMA_FILE = "seed.schema.json"
 DENY_FILE = "deny-list.txt"
@@ -85,17 +91,16 @@ PARTY_CATALOGUE: dict[str, tuple[str, str, str, str]] = {
     "developer": ("developer", "ownership", "user", "R1"),
     "pmc": ("developer", "ownership", "user", "R1"),
     "cost_consultant": ("developer", "ownership", "user", "R1"),
-    "escrow_bank": ("financier", "ownership", "record", "R1"),
     "lead_consultant": ("consultant", "consultancy", "user", "R1"),
     "mep_consultant": ("consultant", "consultancy", "user", "R1"),
     "design_subconsultant": ("consultant", "consultancy", "user", "R1"),
     "supervision_consultant": ("consultant", "consultancy", "user", "R1"),
     "enabling_contractor": ("contractor", "execution", "user", "R2"),
     "main_contractor": ("contractor", "execution", "user", "R1"),
-    "nominated_subcontractor": ("subcontractor", "execution", "user", "R1"),
-    "domestic_subcontractor": ("subcontractor", "execution", "user", "R1"),
-    "supplier": ("supplier", "execution", "user", "R3"),
-    "manpower_agency": ("supplier", "execution", "user", "R3"),
+    "nominated_subcontractor": ("subcontractor", "execution", "record", "R1"),
+    "domestic_subcontractor": ("subcontractor", "execution", "record", "R1"),
+    "supplier": ("supplier", "execution", "record", "R3"),
+    "manpower_agency": ("supplier", "execution", "record", "R3"),
     "testing_lab": ("verifier", "verification", "record", "R1"),
     "tpi_agency": ("verifier", "verification", "user", "R2"),
     "commissioning_agent": ("verifier", "verification", "user", "R3"),
@@ -110,13 +115,12 @@ R1_TYPES = {t for t, meta in PARTY_CATALOGUE.items() if meta[3] == "R1"}
 # read-only auditor are deliberately absent: a demo persona never gets an
 # administrator role (no step-up exists in the demo).
 _CONSULTANT = ("lead_consultant", "mep_consultant", "design_subconsultant", "supervision_consultant")
-_SUBS = ("nominated_subcontractor", "domestic_subcontractor")
 ROLE_TYPES: dict[str, tuple[str, ...]] = {
     "project_director": ("developer", "pmc"),
     "developer_representative": ("developer", "pmc"),
     "project_manager": ("main_contractor",),
-    "site_engineer": ("main_contractor", *_SUBS),
-    "foreman": ("main_contractor", *_SUBS),
+    "site_engineer": ("main_contractor",),
+    "foreman": ("main_contractor",),
     "planner": ("main_contractor",),
     "quantity_surveyor": ("main_contractor",),
     "qa_qc_engineer": ("main_contractor",),
@@ -129,11 +133,17 @@ ROLE_TYPES: dict[str, tuple[str, ...]] = {
     "inspector": ("supervision_consultant",),
     "lead_consultant_design_manager": ("lead_consultant",),
     "consultant_document_controller": _CONSULTANT,
-    "subcontractor_pm": _SUBS,
-    "subcontractor_foreman": _SUBS,
     "cost_consultant_lead": ("cost_consultant",),  # proposed
     "cost_consultant_qs": ("cost_consultant",),  # proposed
     "design_engineer": ("design_subconsultant", "lead_consultant", "mep_consultant"),  # proposed
+}
+
+# Roles a persona may hold beside its site role (spec 01 section 3.4.3), by party type.
+EXTRA_ROLE_TYPES: dict[str, tuple[str, ...]] = {
+    **ROLE_TYPES,
+    "tender_employer_representative": ("developer", "pmc"),
+    # The policy catalogue grants this to the consultant class only; a PMC is in the developer class.
+    "tender_runner": tuple(kind for kind, meta in PARTY_CATALOGUE.items() if meta[0] == "consultant"),
 }
 
 PERSONAS_PER_USER_COMPANY = (2, 4)
@@ -811,6 +821,10 @@ def check_party(doc: dict) -> list[Finding]:
         if company["party_type"] not in allowed:
             out.append(Finding("PARTY", f"$.personas[{i}].role", (
                 f"role {persona['role']!r} is not allowed for party type {company['party_type']!r}")))
+        for j, extra in enumerate(persona.get("extra_roles", [])):
+            if company["party_type"] not in EXTRA_ROLE_TYPES.get(extra, ()):
+                out.append(Finding("PARTY", f"$.personas[{i}].extra_roles[{j}]", (
+                    f"role {extra!r} is not allowed for party type {company['party_type']!r}")))
         if company["access_mode"] == "record":
             out.append(Finding("PARTY", f"$.personas[{i}].company", "a record-only company cannot have personas"))
     out += _check_host(doc, companies)
@@ -819,6 +833,53 @@ def check_party(doc: dict) -> list[Finding]:
         if company["access_mode"] == "user" and not low <= personas_of[company["id"]] <= high:
             out.append(Finding("PARTY", f"$.companies.{company['id']}", (
                 f"a user company needs {low} to {high} personas, has {personas_of[company['id']]}")))
+    return out
+
+
+DEMO_STORY_IDS = tuple(f"DS-{number}" for number in range(1, 18))  # r1-build-plan section 6
+
+
+# What an observer of a scripted attendance step must be allowed to do, by step kind.
+OBSERVER_PERMISSIONS = {
+    "supervisor_views": "attendance_event:view",
+    "headcounts_only": "attendance_headcount:view",
+    "one_subcontractor": "attendance_event:view",
+    "daily_report_prefill": "dsr:view",
+    "revoke_device": "attendance_device:approve",
+}
+
+
+def check_script(doc: dict) -> list[Finding]:
+    """Every demo story and scripted observer names who clicks, and that persona's roles permit it."""
+    grants, baseline, catalogue = demo_access.role_grants()
+    out: list[Finding] = []
+    held: dict[str, set[str]] = {}
+    for persona in _items(doc, "personas"):
+        for role in persona.get("extra_roles", []):
+            if role not in grants:
+                out.append(Finding("SCRIPT", f"$.personas.{persona['id']}.extra_roles", f"{role} is not a role in spec 01"))
+        roles = [persona["role"], *persona.get("extra_roles", [])]
+        held[persona["id"]] = set(baseline).union(*(grants.get(role, frozenset()) for role in roles))
+    stories = [story["id"] for story in doc.get("demo_stories", [])]
+    if sorted(stories) != sorted(DEMO_STORY_IDS):
+        out.append(Finding("SCRIPT", "$.demo_stories", "has each of DS-1 to DS-17 exactly once"))
+    for story in doc.get("demo_stories", []):
+        for index, step in enumerate(story["steps"]):
+            path = f"$.demo_stories.{story['id']}.steps[{index}]"
+            persona, permission = step["persona"], step["permission"]
+            if persona not in held:
+                out.append(Finding("SCRIPT", path, f"names the unknown persona {persona}"))
+            elif permission not in catalogue:
+                out.append(Finding("SCRIPT", path, f"names {permission}, which is not in the permission catalogue"))
+            elif permission not in held[persona]:
+                out.append(Finding("SCRIPT", path, f"{persona} does not hold {permission}"))
+    steps = doc.get("provisional_attendance", {}).get("scenario", {}).get("steps", [])
+    for index, step in enumerate(steps):
+        permission = OBSERVER_PERMISSIONS.get(step["kind"])
+        persona = step["observer"]
+        if permission and persona in held and permission not in held[persona]:
+            out.append(Finding("SCRIPT", f"$.provisional_attendance.scenario.steps[{index}].observer",
+                               f"{persona} does not hold {permission}"))
     return out
 
 
@@ -921,7 +982,7 @@ def check_money(doc: dict) -> list[Finding]:
     out = []
     companies = {c["id"]: c for c in _items(doc, "companies")}
     restricted = {"nominated_subcontract", "domestic_subcontract", "supply_order"}
-    guarded_types = {"pmc", "cost_consultant", "lead_consultant", "design_subconsultant", "supervision_consultant", "developer", "escrow_bank", "authority"}
+    guarded_types = {"pmc", "cost_consultant", "lead_consultant", "design_subconsultant", "supervision_consultant", "developer", "authority"}
     for i, contract in enumerate(_items(doc, "contracts")):
         parties = set(contract["parties"])
         if contract["kind"] in restricted:
@@ -937,7 +998,40 @@ def check_money(doc: dict) -> list[Finding]:
             types = {companies.get(p, {}).get("party_type") for p in parties}
             if types != {"developer", "main_contractor"}:
                 out.append(Finding("MONEY", f"$.contracts[{i}].parties", "the main contract is between the developer and the main contractor"))
+    return out + _check_claim_amounts(doc)
+
+
+# "6.6 million", "AED 640k" or "Dh 4.3m". A bare m or k needs a currency before it, so that metres do not match.
+_NUMBER = r"(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?"  # 6600, 6,600 or 6.6
+SCALED_AMOUNT = re.compile(
+    rf"(?:(?:AED|Dhs?)\.?\s*(?P<short>{_NUMBER})\s?(?P<letter>[mk])(?![\w.]?\w)"
+    rf"|(?<![\d.,])(?P<number>{_NUMBER})\s*(?P<word>million|mn|thousand)\b)",
+    re.IGNORECASE,
+)
+SCALES = {"m": 1_000_000, "mn": 1_000_000, "million": 1_000_000, "k": 1_000, "thousand": 1_000}
+
+
+def _scaled_amounts(text: str) -> list[tuple[float, float]]:
+    """(value, half of the last written digit) for every amount written with a scale."""
+    out = []
+    for match in SCALED_AMOUNT.finditer(text):
+        number = (match["short"] or match["number"]).replace(",", "")
+        scale = SCALES[(match["letter"] or match["word"]).lower()]
+        decimals = len(number.partition(".")[2])
+        out.append((float(number) * scale, 0.5 * scale / 10 ** decimals))
     return out
+
+
+def _check_claim_amounts(doc: dict) -> list[Finding]:
+    """L-062: only the contractor that raised a claim sees its amount, so no story text repeats one."""
+    amounts = {p["amount_aed"] for p in _items(doc, "payments") if p["amount_aed"]}
+    forms = {form for amount in amounts for form in (str(amount), f"{amount:,}")}
+    return [
+        Finding("MONEY", path, "repeats a payment claim amount, which only the contractor that raised it may see")
+        for path, text in _walk_strings(doc)
+        if any(re.search(rf"(?<![\d,]){re.escape(form)}(?![\d,])", text) for form in forms)
+        or any(abs(amount - value) < half for value, half in _scaled_amounts(text) for amount in amounts)
+    ]
 
 
 # ---------------------------------------------------------------------------
@@ -945,6 +1039,131 @@ def check_money(doc: dict) -> list[Finding]:
 # ---------------------------------------------------------------------------
 def _prov(doc: dict, key: str) -> dict:
     return doc.get(key) or {}
+
+
+def check_responsibility(doc: dict) -> list[Finding]:
+    """U-39: rows point at real packages, parties and seats, and the seeded blockers agree with them."""
+    base = "$.provisional_responsibility"
+    section = _prov(doc, "provisional_responsibility")
+    if not section:
+        return [Finding("PROV-RESPONSIBILITY", base, "the demo needs the responsibility rows")]
+    out: list[Finding] = []
+    packages = {p["id"] for p in _items(doc, "work_packages")}
+    companies = {c["id"] for c in _items(doc, "companies")}
+    seats = {p["id"]: p["company"] for p in _prov(doc, "provisional_organisation").get("positions", [])}
+    holders: dict[tuple[str, str], str] = {}
+    for i, row in enumerate(section["rows"]):
+        path = f"{base}.rows[{i}]"
+        for field, known in (("work_package", packages), ("organisation", companies)):
+            if row[field] not in known:
+                out.append(Finding("PROV-RESPONSIBILITY", f"{path}.{field}", f"unknown {row[field]}"))
+        if row["seat"] is not None and seats.get(row["seat"]) != row["organisation"]:
+            out.append(Finding("PROV-RESPONSIBILITY", f"{path}.seat", f"{row['seat']} is not a seat of {row['organisation']}"))
+        if row["status"] != "active":
+            continue
+        scope = (row["kind"], row["work_package"])
+        if scope in holders:
+            out.append(Finding("PROV-RESPONSIBILITY", path, "one active row per kind and work package"))
+        holders[scope] = row["organisation"]
+    for i, blocker in enumerate(_items(doc, "blockers")):
+        collection, _, target = blocker["blocking_ref"].partition(":")
+        holder = holders.get(("blocker_holder", target)) if collection == "work_packages" else None
+        if holder and blocker["blocking_company"] != holder:
+            out.append(Finding("PROV-RESPONSIBILITY", f"$.blockers[{i}].blocking_company", f"the matrix gives {target} to {holder}"))
+    return out
+
+
+EMERGENCY_KINDS = ("fire", "injury", "collapse", "utility_strike", "security")
+UAE_PUBLIC_NUMBERS = {"uae_police": "999", "uae_ambulance": "998", "uae_civil_defence": "997"}
+FICTIONAL_PHONE_RE = re.compile(r"\+971 00 000 \d{4}")
+# A run of digits with any of the usual separators, in any script (\d and \s are Unicode-aware).
+PHONE_RUN_RE = re.compile(r"\+?\(?\d[\d\s().\-\u2010-\u2015/]{5,}\d")
+DIGIT_GROUP_RE = re.compile(r"(?<!\d)(?=\+|\d)")
+
+
+def _could_ring(text: str) -> bool:
+    """True when text holds anything that could be dialled, other than the fictional +971 00 form.
+
+    Separators are dropped and every digit group is tried as a start, so a number after a room or gate number is seen.
+    """
+    for run in PHONE_RUN_RE.findall(unicodedata.normalize("NFKC", text)):
+        for start in DIGIT_GROUP_RE.finditer(run):
+            part = run[start.start():]
+            digits = "".join(str(unicodedata.digit(c)) for c in part if c.isdigit())
+            if part.startswith("+") or digits.startswith("00"):
+                national = digits if part.startswith("+") else digits[2:]
+                if len(national) >= 8 and not national.startswith("97100"):
+                    return True
+            elif re.fullmatch(r"971[1-9]\d{7,}|0[2-79]\d{7,}", digits):
+                return True
+    return False
+
+
+def check_emergency(doc: dict) -> list[Finding]:
+    """U-86: the five call lists, and no number in the seed that could ring a real person."""
+    base = "$.provisional_emergency"
+    out: list[Finding] = [
+        Finding("PROV-EMERGENCY", path, "a number that could ring; use +971 00 000 NNNN")
+        for path, text in _walk_strings(doc)
+        if _could_ring(text)
+    ]
+    section = _prov(doc, "provisional_emergency")
+    if not section:
+        return [*out, Finding("PROV-EMERGENCY", base, "the demo needs the emergency contact tree")]
+
+    def bad(path: str, message: str) -> None:
+        out.append(Finding("PROV-EMERGENCY", f"{base}.{path}", message))
+
+    public = {row["code"]: row["phone"] for row in section["public_numbers"]}
+    if public != UAE_PUBLIC_NUMBERS or len(section["public_numbers"]) != len(UAE_PUBLIC_NUMBERS):
+        bad("public_numbers", "the public numbers are police 999, ambulance 998 and civil defence 997, once each")
+    externals = {row["id"]: row for row in section["external_contacts"]}
+    for i, row in enumerate(section["external_contacts"]):
+        path = f"external_contacts[{i}]"
+        if ("public_number_code" in row) == ("phone" in row):
+            bad(path, "has either a public number code or its own phone")
+        elif "public_number_code" in row and row["public_number_code"] not in UAE_PUBLIC_NUMBERS:
+            bad(path, "names an unknown public number")
+        elif "phone" in row:
+            if not FICTIONAL_PHONE_RE.fullmatch(row["phone"]):
+                bad(f"{path}.phone", "must have the form +971 00 000 NNNN")
+            if "verification" not in row:
+                bad(path, "a phone needs a verification state")
+        if row.get("verification") == "verified" and not ("source_url" in row and "source_checked_on" in row):
+            bad(path, "a verified number needs its source and check day")
+    seats = {p["id"]: p["company"] for p in _prov(doc, "provisional_organisation").get("positions", [])}
+    companies = {c["id"] for c in _items(doc, "companies")}
+    bilingual = [("plan", section["plan"]), *((f"external_contacts[{i}]", row) for i, row in enumerate(section["external_contacts"])),
+                 *((f"entries[{i}]", row) for i, row in enumerate(section["entries"]))]
+    for path, row in bilingual:  # the poster is printed in both languages
+        for field in ("site_address", "site_gate_note", "label", "address", "role_label", "instruction"):
+            if (field in row) != (f"{field}_ar" in row):
+                bad(path, f"{field} and {field}_ar come together")
+    needed = {"position": {"role_label", "position", "phone", "phone_basis"},
+              "named_contact": {"role_label", "employer", "contact_name", "phone", "phone_basis"},
+              "external": {"external"}}
+    kind_fields = set().union(*needed.values())
+    orders: set[tuple[str, int]] = set()
+    for i, entry in enumerate(section["entries"]):
+        path = f"entries[{i}]"
+        if kind_fields & entry.keys() != needed[entry["entry_kind"]]:
+            bad(path, f"a {entry['entry_kind']} entry has exactly {sorted(needed[entry['entry_kind']])}")
+            continue
+        if "phone" in entry and not FICTIONAL_PHONE_RE.fullmatch(entry["phone"]):
+            bad(f"{path}.phone", "must have the form +971 00 000 NNNN")
+        if "employer" in entry and entry["employer"] not in companies:
+            bad(f"{path}.employer", "is not a company of the seed")
+        if "external" in entry and entry["external"] not in externals:
+            bad(f"{path}.external", "unknown external contact")
+        if "position" in entry and seats.get(entry["position"]) != "gc-ironbark":
+            bad(f"{path}.position", "must be a seat of the main contractor")
+        order = (entry["emergency_kind"], entry["call_order"])
+        if order in orders:
+            bad(f"{path}.call_order", "is unique within a list")
+        orders.add(order)
+    if {kind for kind, _ in orders} != set(EMERGENCY_KINDS):
+        bad("entries", f"has each of the lists {', '.join(EMERGENCY_KINDS)}")
+    return out
 
 
 def _provisional_collection(doc: dict, name: str) -> list[dict] | None:
@@ -1121,6 +1340,8 @@ def check_prov_names(doc: dict) -> list[Finding]:
     org = _prov(doc, "provisional_organisation")
     people += [(f"$.provisional_organisation.positions[{i}].person", p["person"]) for i, p in enumerate(org.get("positions", [])) if not p["persona"]]
     people += [(f"$.provisional_organisation.workers[{i}].person", w["person"]) for i, w in enumerate(org.get("workers", []))]
+    entries = _prov(doc, "provisional_emergency").get("entries", [])
+    people += [(f"$.provisional_emergency.entries[{i}].contact_name", e["contact_name"]) for i, e in enumerate(entries) if "contact_name" in e]
     for path, name in people:
         key = "".join(_tokens(fold(name)))
         if key in seen:
@@ -1144,7 +1365,8 @@ def check_prov_org(doc: dict) -> list[Finding]:
     for i, pos in enumerate(positions):
         path = f"$.provisional_organisation.positions[{i}]"
         company = companies.get(pos["company"])
-        if company and company["access_mode"] != "user":
+        # The main contractor keeps the positions of its record-only subcontractors (L-061).
+        if company and company["access_mode"] != "user" and company["party_type"] not in SUBCONTRACTOR_TYPES:
             out.append(Finding("PROV-ORG", f"{path}.company", "a record-only company has no organisation chart"))
         if pos["persona"]:
             persona = personas.get(pos["persona"])
@@ -1176,7 +1398,7 @@ def check_prov_org(doc: dict) -> list[Finding]:
             out.append(Finding("PROV-ORG", f"$.companies.{cid}", f"needs exactly one top position, has {roots.get(cid, 0)}"))
     for i, worker in enumerate(workers):
         company = companies.get(worker["company"])
-        if company and (company["access_mode"] != "user" or company["party_type"] not in CONTRACTOR_TYPES):
+        if company and company["party_type"] not in CONTRACTOR_TYPES:
             out.append(Finding("PROV-ORG", f"$.provisional_organisation.workers[{i}].company", "workers belong to a contractor or subcontractor"))
     return out
 
@@ -1227,7 +1449,7 @@ def check_prov_docs(doc: dict) -> list[Finding]:
     out += _check_spread(staff, "$.provisional_staff_documents.staff_documents")
     out += _check_spread(firm, "$.provisional_staff_documents.company_documents")
     for cid, company in companies.items():
-        if company["access_mode"] == "user" and company["party_type"] not in ("escrow_bank", "authority"):
+        if company["access_mode"] == "user" and company["party_type"] != "authority":
             if not any(d["company"] == cid and d["type"] == "O-TRADE" for d in firm):
                 out.append(Finding("PROV-DOCS", f"$.companies.{cid}", "every user company has a trade licence record"))
     docs_by_id = {d["id"]: d for d in staff}
@@ -1555,7 +1777,7 @@ CLOSEOUT_CATEGORIES = {
 }  # docs/design/handover-and-taking-over.md section 2.4
 ATTENDANCE_STEP_ORDER = (
     "morning_punch_in", "supervisor_views", "turnstile_replay", "skewed_kiosk",
-    "headcounts_only", "foreman_own_company", "daily_report_prefill", "revoke_device",
+    "headcounts_only", "one_subcontractor", "daily_report_prefill", "revoke_device",
 )  # docs/design/06-site-attendance.md section 13.2
 
 
@@ -2416,14 +2638,14 @@ def check_prov_attendance(doc: dict) -> list[Finding]:
         step = by_kind.get(kind)
         if step and devices.get(step["device"], {}).get("behaviour") != behaviour:
             out.append(Finding("PROV-ATTENDANCE", f"{base}.scenario.steps", f"step {kind} uses a device that behaves {behaviour}"))
-    for kind, party_class in (("headcounts_only", "developer"), ("foreman_own_company", "subcontractor")):
+    for kind, party_class in (("headcounts_only", "developer"), ("one_subcontractor", "contractor")):
         step = by_kind.get(kind)
         persona_type = _persona_type(doc, step["observer"]) if step else None
         if step and PARTY_CATALOGUE.get(persona_type or "", ("",))[0] != party_class:
             out.append(Finding("PROV-ATTENDANCE", f"{base}.scenario.steps", f"step {kind} is watched by a {party_class} persona"))
-    foreman = by_kind.get("foreman_own_company")
-    if foreman and personas.get(foreman["observer"], {}).get("company") not in employers:
-        out.append(Finding("PROV-ATTENDANCE", f"{base}.scenario.steps", "the foreman's company has workers to see"))
+    own = by_kind.get("one_subcontractor")
+    if own and personas.get(own["observer"], {}).get("company") not in employers:
+        out.append(Finding("PROV-ATTENDANCE", f"{base}.scenario.steps", "the observer's company has workers to see"))
     counts = {"gc-ironbark": 0, "mep-palmcool": 0}
     others = 0
     for w in workers:
@@ -2442,7 +2664,8 @@ WAVE1_RULES = (check_prov_programme, check_prov_approved_sets, check_prov_handov
 
 
 PROVISIONAL_RULES = (check_prov_names, check_prov_org, check_prov_docs, check_prov_approvals, check_prov_tender,
-                     check_prov_variations, check_prov_assistant, *WAVE1_RULES)
+                     check_prov_variations, check_prov_assistant, *WAVE1_RULES,
+                     check_responsibility, check_emergency)
 
 
 def check_seed(doc: dict, schema: dict, deny_names: list[str]) -> list[Finding]:
@@ -2454,10 +2677,17 @@ def check_seed(doc: dict, schema: dict, deny_names: list[str]) -> list[Finding]:
     findings += check_unique(doc) + check_refs(doc) + check_prov_refs(doc) + check_wave1_refs(doc) + check_ident(doc)
     if any(f.rule in ("UNIQUE", "REF") for f in findings):
         return findings
-    findings += check_party(doc) + check_reference_set(doc) + check_story(doc) + check_money(doc)
+    findings += check_party(doc) + check_reference_set(doc) + check_story(doc) + check_script(doc) + check_money(doc)
     for rule in PROVISIONAL_RULES:
         findings += rule(doc)
     return findings
+
+
+# Printed on success so that a pass is never read as proof that a story works.
+NOT_MODELLED = (
+    "NOTE: the demo-story check reads role grants only. Attribute conditions (A1 to A8) and record scope "
+    "are not modelled; each story's end-to-end test covers them."
+)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -2480,6 +2710,7 @@ def main(argv: list[str] | None = None) -> int:
     counts = ", ".join(f"{len(doc[c])} {c}" for c in ("companies", "personas", "submittals", "rfis", "tasks", "blockers"))
     counts += f", {len(doc['provisional_organisation']['positions'])} positions, {len(doc['provisional_staff_documents']['staff_documents'])} staff documents"
     print(f"OK: demo seed in {args.dir} passes every rule ({counts})")
+    print(NOT_MODELLED)
     return 0
 
 

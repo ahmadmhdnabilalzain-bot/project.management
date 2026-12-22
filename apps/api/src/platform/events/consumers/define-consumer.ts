@@ -1,4 +1,11 @@
-import { EVENT_CONTRACTS, type EventContract } from '@pm/contracts';
+import {
+  EVENT_CONTRACTS,
+  type EventContract,
+  ModuleSwitchError,
+  type ModuleSwitches,
+  PRODUCT_MODULES,
+  type ProductModuleId,
+} from '@pm/contracts';
 import { createSubscriptionLookup, type SubscriptionLookup } from '../subscriptions.js';
 import {
   assertScopeAllowsSubscriptions,
@@ -22,6 +29,8 @@ export type ConsumerRunAs =
 
 export interface ConsumerSpec {
   readonly name: string;
+  /** The product module that owns the handler; a switched-off one refuses to start the processes. */
+  readonly module: ProductModuleId;
   /** Exact event types, no wildcards. */
   readonly subscribes: readonly string[];
   /**
@@ -79,6 +88,9 @@ export function defineConsumer(
   if (!CONSUMER_NAME_PATTERN.test(spec.name)) {
     throw new Error(`Consumer name "${spec.name}" must look like "module.kebab-name".`);
   }
+  if (!Object.hasOwn(PRODUCT_MODULES, spec.module)) {
+    throw new Error(`Consumer "${spec.name}" declares no known product module.`);
+  }
   if (spec.subscribes.length === 0) {
     throw new Error(`Consumer "${spec.name}" subscribes to nothing.`);
   }
@@ -129,6 +141,26 @@ export function defineConsumer(
     maxAttempts,
     needsSecondConnection,
   });
+}
+
+/**
+ * No consumer has a behaviour for "my module is off" yet, so the relay and the worker refuse to
+ * start rather than drop or pile up its events (design `module-switch.md`, open question).
+ */
+export function assertNoWorkForDisabledModules(
+  consumers: readonly ConsumerDefinition[],
+  switches: ModuleSwitches,
+): void {
+  const problems = consumers
+    .filter((consumer) => !switches.isEnabled(consumer.module))
+    .map(
+      (consumer) =>
+        `"${consumer.module}" cannot be switched off: consumer "${consumer.name}" has no ` +
+        'off-behaviour for its events (docs/design/module-switch.md)',
+    );
+  if (problems.length > 0) {
+    throw new ModuleSwitchError(problems);
+  }
 }
 
 export interface ConsumerRegistry {

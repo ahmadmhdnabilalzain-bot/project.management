@@ -46,7 +46,6 @@ pm-demo-api --S3 API--> Cloudflare R2 bucket (attachments: presigned upload and 
 | --- | --- | --- | --- |
 | `pm-demo-web` | web service (Docker) | `0.5c-512mb` | `apps/web/Dockerfile`, `infra/edge/Caddyfile` |
 | `pm-demo-api` | private service (Docker) | `0.5c-512mb` | `apps/api/Dockerfile`, `infra/render/migrate.mjs` |
-| `pm-demo-attachment-sweeper` | cron job (Docker) | `starter` | `apps/api/Dockerfile`, `apps/api/src/modules/attachments/sweeper/main.ts` |
 | `pm-demo-auth` | web service (Docker) | `0.5c-512mb` | `infra/render/auth-edge/Dockerfile`, `infra/edge/Caddyfile.auth` |
 | `pm-demo-keycloak` | private service (Docker) | `1c-2g` | `infra/render/keycloak/Dockerfile`, `infra/docker/keycloak/demo/pm-demo-realm.json` |
 | `pm-demo-valkey` | Key Value | `256mb` | `render.yaml` |
@@ -289,7 +288,7 @@ to `pm_notification_definer`, and before the `attachments_slice2` migration that
   set on the **role**; for `pm_app` they cover statements outside `withTenant`. Inside
   `withTenant` the API also sets `statement_timeout` for each transaction (see
   [Pooled connections](#pooled-connections)).
-- `pm_relay` is the event-outbox relay's login (ADR-0013) and `pm_attachment_sweeper` the abandoned-upload cron job's (ADR-0007). Both are `NOBYPASSRLS` with no table privileges of their own: migration 0004 grants the relay its outbox access and the `attachments_slice2` migration grants the sweeper column-level access to `attachments` only. They must exist **before** the first deploy, or the pre-deploy migration fails.
+- `pm_relay` is the event-outbox relay's login (ADR-0013) and `pm_attachment_sweeper` the abandoned-upload sweeper's (ADR-0007; the demo does not run it yet). Both are `NOBYPASSRLS` with no table privileges of their own: migration 0004 grants the relay its outbox access and the `attachments_slice2` migration grants the sweeper column-level access to `attachments` only. They must exist **before** the first deploy, or the pre-deploy migration fails.
 - A closing check fails the script if one of the eight roles is a superuser, has
   `BYPASSRLS`, `CREATEROLE` or `CREATEDB`, belongs to any other role (except `pm_migrator`, a member of the three definer roles), cannot connect or
   use the schema, or if `pm_migrator` does not own the database.
@@ -319,7 +318,6 @@ that work grants them, which is out of scope here.
 | --- | --- |
 | `DATABASE_URL` | `postgresql://pm_app:<PM_APP_PASSWORD>@ep-<name>-<id>-pooler.eu-central-1.aws.neon.tech/app?sslmode=require` |
 | `DATABASE_MIGRATION_URL` | `postgresql://pm_migrator:<PM_MIGRATOR_PASSWORD>@ep-<name>-<id>.eu-central-1.aws.neon.tech/app?sslmode=require` |
-| `ATTACHMENT_SWEEPER_DATABASE_URL` | `postgresql://pm_attachment_sweeper:<PM_ATTACHMENT_SWEEPER_PASSWORD>@ep-<name>-<id>-pooler.eu-central-1.aws.neon.tech/app?sslmode=require` |
 | `KC_DB_URL` | `jdbc:postgresql://ep-<name>-<id>.eu-central-1.aws.neon.tech/keycloak?sslmode=require` |
 | `KC_DB_PASSWORD` | `<KEYCLOAK_DB_PASSWORD>` |
 
@@ -403,12 +401,12 @@ pip install pyyaml jsonschema
 python3 infra/render/validate-blueprint.py
 ```
 
-Expected: `OK: render.yaml is valid (5 resources: ...)`.
+Expected: `OK: render.yaml is valid (6 resources: ...)`.
 
 ### Create the Blueprint
 
 In the Render Dashboard: **New** > **Blueprint**, pick the repository and branch
-`main`, and keep the file path `render.yaml`. Render lists the five resources and
+`main`, and keep the file path `render.yaml`. Render lists the six resources and
 prompts for every `sync: false` value (they are asked only now, at creation).
 
 Auto-deploys are **off** in the Blueprint (`autoDeployTrigger: "off"`). A push to
@@ -427,9 +425,6 @@ Nothing below is stored in the repository.
 | `pm-demo-api` | `DATABASE_MIGRATION_URL` | Step 1, direct, role `pm_migrator` |
 | `pm-demo-api` | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_UPLOAD_ACCESS_KEY_ID`, `S3_UPLOAD_SECRET_ACCESS_KEY` | Step 2, all mandatory |
 | `pm-demo-api` | `ATTENDANCE_DEVICE_SECRET_SEALING_KEY` | [Attendance sealing key](#attendance-sealing-key) |
-| `pm-demo-attachment-sweeper` | `DATABASE_URL` | Step 1, pooled, role `pm_app` (the loader requires it; the job does not use it) |
-| `pm-demo-attachment-sweeper` | `ATTACHMENT_SWEEPER_DATABASE_URL` | Step 1, pooled, role `pm_attachment_sweeper` |
-| `pm-demo-attachment-sweeper` | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_UPLOAD_ACCESS_KEY_ID`, `S3_UPLOAD_SECRET_ACCESS_KEY` | Step 2, same values as the API |
 | `pm-demo-api` | `PUBLIC_ORIGIN` | `WEB` (no path, no trailing slash) |
 | `pm-demo-api` | `OIDC_ISSUER_URL` | `AUTH/realms/pm-demo` |
 | `pm-demo-api` | `OIDC_CLIENT_SECRET` | The `pm-web` client secret in the Keycloak realm |
@@ -688,7 +683,6 @@ Prices as published on the vendors' pricing pages, in US dollars, accessed
 | --- | --- | --- |
 | `pm-demo-web` | Render `0.5c-512mb` | 7 |
 | `pm-demo-api` | Render `0.5c-512mb` (private services have no free plan) | 7 |
-| `pm-demo-attachment-sweeper` | Render cron job `starter` (billed per run minute; check Render's pricing page, the job runs a few seconds every 30 minutes) | under 1 (unverified) |
 | `pm-demo-auth` | Render `0.5c-512mb` | 7 |
 | `pm-demo-keycloak` | Render `1c-2g` (Keycloak needs about 1.25 GB) | 25 |
 | `pm-demo-valkey` | Render Key Value `256mb` | 10 |

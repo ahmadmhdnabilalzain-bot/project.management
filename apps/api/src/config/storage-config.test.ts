@@ -209,82 +209,26 @@ describe('storage and attachment configuration', () => {
     });
   });
 
-  describe('sweeper and scan settings', () => {
+  describe('scan settings', () => {
     it('applies the documented defaults', () => {
       expect(loadConfig(base).attachments).toMatchObject({
-        pendingMaxAgeSeconds: 86_400,
-        sweeper: { databaseUrl: undefined, batchSize: 100 },
-        scan: { maxAttempts: 3, maxBytes: 20_971_520 },
+        scan: { maxAttempts: 3 },
       });
-    });
-
-    it('reads the sweeper connection and tuning from the environment', () => {
-      const config = loadConfig({
-        ...base,
-        ATTACHMENT_SWEEPER_DATABASE_URL: 'postgres://pm_attachment_sweeper:pw@localhost:5432/pm',
-        ATTACHMENT_SWEEPER_BATCH_SIZE: '25',
-        ATTACHMENT_PENDING_MAX_AGE_SECONDS: '3600',
-        ATTACHMENT_SCAN_MAX_ATTEMPTS: '5',
-        ATTACHMENT_SCAN_MAX_BYTES: '1048576',
-      }).attachments;
-
-      expect(config).toMatchObject({
-        pendingMaxAgeSeconds: 3600,
-        sweeper: { batchSize: 25 },
-        scan: { maxAttempts: 5, maxBytes: 1_048_576 },
-      });
-      expect(config.sweeper.databaseUrl).toBe(
-        'postgres://pm_attachment_sweeper:pw@localhost:5432/pm',
-      );
     });
 
     it.each([
-      ['ATTACHMENT_PENDING_MAX_AGE_SECONDS', '599'],
-      ['ATTACHMENT_SWEEPER_BATCH_SIZE', '0'],
-      ['ATTACHMENT_SWEEPER_BATCH_SIZE', '1001'],
       ['ATTACHMENT_SCAN_MAX_ATTEMPTS', '0'],
       ['ATTACHMENT_SCAN_MAX_ATTEMPTS', '11'],
-      ['ATTACHMENT_SCAN_MAX_BYTES', '0'],
-      ['ATTACHMENT_SWEEPER_DATABASE_URL', 'mysql://x'],
     ])('rejects %s=%j', (variable, value) => {
       expect(() => loadConfig({ ...base, [variable]: value })).toThrow(new RegExp(variable));
     });
 
-    const production = {
-      ...base,
-      ...storage,
-      NODE_ENV: 'production',
-      DEPLOYMENT_PROFILE: 'production',
-      TELEMETRY_MODE: 'off',
-    } as const;
-
-    it('refuses the migration owner and the dev password as the sweeper in production, naming the rule only', () => {
-      const owner = () =>
-        loadConfig({
-          ...production,
-          ATTACHMENT_SWEEPER_DATABASE_URL: 'postgres://pm_migrator:real@db:5432/pm',
-        });
-      const devPassword = () =>
-        loadConfig({
-          ...production,
-          ATTACHMENT_SWEEPER_DATABASE_URL:
-            'postgres://pm_attachment_sweeper:pm_attachment_sweeper_dev@db:5432/pm',
-        });
-
-      expect(owner).toThrow(/ATTACHMENT_SWEEPER_DATABASE_URL: must not use the migration owner/);
-      expect(devPassword).toThrow(
-        /ATTACHMENT_SWEEPER_DATABASE_URL: must not use a local-development default password/,
+    // One limit: a file the API accepts is a file the bound scanner can judge.
+    it('refuses to start when uploads may be larger than the signature scanner reads', () => {
+      expect(() => loadConfig({ ...base, ATTACHMENT_MAX_SIZE_BYTES: '104857601' })).toThrow(
+        /ATTACHMENT_MAX_SIZE_BYTES: .*local-signature/,
       );
-      expect(devPassword).not.toThrow(/pm_attachment_sweeper_dev@/);
-    });
-
-    it('accepts a real sweeper connection in production', () => {
-      expect(() =>
-        loadConfig({
-          ...production,
-          ATTACHMENT_SWEEPER_DATABASE_URL: 'postgres://pm_attachment_sweeper:generated@db:5432/pm',
-        }),
-      ).not.toThrow();
+      expect(() => loadConfig({ ...base, ATTACHMENT_MAX_SIZE_BYTES: '104857600' })).not.toThrow();
     });
   });
 });

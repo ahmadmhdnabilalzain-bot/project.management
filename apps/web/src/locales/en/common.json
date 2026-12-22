@@ -6,6 +6,10 @@
     "body": "The page you asked for does not exist or has moved.",
     "action": "Back to the dashboard"
   },
+  "moduleOff": {
+    "title": "Not part of this installation",
+    "body": "This part of the product is not switched on here."
+  },
   "error": {
     "title": "Something went wrong",
     "body": "The page could not be shown. Try again, and contact support if it keeps happening.",

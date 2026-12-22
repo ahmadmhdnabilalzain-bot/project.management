@@ -1,9 +1,8 @@
 {{- include "pm.validate" . -}}
-# Removes uploads that were started and never confirmed (ADR-0007): deletes the pending object,
-# then marks the row `deleted`. It connects as its OWN database role, pm_attachment_sweeper
-# (no BYPASSRLS, column-level grants on one table), never as the API's role, and it is the only
-# workload that receives that login. Exit code 1 means some row failed; Kubernetes retries it
-# on the next schedule and the sweeper is retry-safe.
+# Closes uploads that were started and never confirmed (ADR-0007): marks their rows `deleted`.
+# It never touches object storage; the orphan sweep removes objects. It connects as its OWN database
+# role, pm_attachment_sweeper (no BYPASSRLS, column-level grants on one table), and receives no
+# other secret. Exit code 1 means some row failed; the next schedule retries it.
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -58,48 +57,11 @@ spec:
                   value: {{ .Values.attachmentSweeper.pendingMaxAgeSeconds | quote }}
                 - name: ATTACHMENT_SWEEPER_BATCH_SIZE
                   value: {{ .Values.attachmentSweeper.batchSize | quote }}
-                # The configuration loader requires the runtime URL; the sweeper does not use it.
-                - name: DATABASE_URL
-                  valueFrom:
-                    secretKeyRef:
-                      name: {{ .Values.database.app.secretRef.name }}
-                      key: {{ .Values.database.app.secretRef.key }}
                 - name: ATTACHMENT_SWEEPER_DATABASE_URL
                   valueFrom:
                     secretKeyRef:
                       name: {{ .Values.database.attachmentSweeper.secretRef.name }}
                       key: {{ .Values.database.attachmentSweeper.secretRef.key }}
-                {{- with .Values.objectStorage.endpoint }}
-                - name: S3_ENDPOINT
-                  value: {{ . | quote }}
-                {{- end }}
-                - name: S3_REGION
-                  value: {{ .Values.objectStorage.region | quote }}
-                - name: S3_BUCKET
-                  value: {{ .Values.objectStorage.bucket | quote }}
-                - name: S3_FORCE_PATH_STYLE
-                  value: {{ .Values.objectStorage.forcePathStyle | quote }}
-                - name: S3_ACCESS_KEY_ID
-                  valueFrom:
-                    secretKeyRef:
-                      name: {{ .Values.objectStorage.credentialsSecretRef.name }}
-                      key: {{ .Values.objectStorage.credentialsSecretRef.accessKeyIdKey }}
-                - name: S3_SECRET_ACCESS_KEY
-                  valueFrom:
-                    secretKeyRef:
-                      name: {{ .Values.objectStorage.credentialsSecretRef.name }}
-                      key: {{ .Values.objectStorage.credentialsSecretRef.secretAccessKeyKey }}
-                # Required by the configuration loader; the sweeper signs no uploads.
-                - name: S3_UPLOAD_ACCESS_KEY_ID
-                  valueFrom:
-                    secretKeyRef:
-                      name: {{ .Values.objectStorage.uploadCredentialsSecretRef.name }}
-                      key: {{ .Values.objectStorage.uploadCredentialsSecretRef.accessKeyIdKey }}
-                - name: S3_UPLOAD_SECRET_ACCESS_KEY
-                  valueFrom:
-                    secretKeyRef:
-                      name: {{ .Values.objectStorage.uploadCredentialsSecretRef.name }}
-                      key: {{ .Values.objectStorage.uploadCredentialsSecretRef.secretAccessKeyKey }}
               resources:
                 {{- toYaml .Values.attachmentSweeper.resources | nindent 16 }}
               volumeMounts:

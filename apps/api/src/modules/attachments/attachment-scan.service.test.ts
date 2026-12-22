@@ -6,7 +6,6 @@ import {
 } from '../../../test/support/attachment-service-context.js';
 import { callerA1, UPLOADED_SHA256 } from '../../../test/support/attachments-fixtures.js';
 import { ObjectStorageError } from '../../platform/storage/index.js';
-import { AttachmentStorageUnavailableError } from './attachment.errors.js';
 
 describe('scanning a confirmed upload', () => {
   it('marks a clean verdict clean, with the time it was reached', async () => {
@@ -18,7 +17,7 @@ describe('scanning a confirmed upload', () => {
     expect(result.scannedAt).not.toBeNull();
   });
 
-  it('removes an infected object before marking the file infected, and logs the signature only to the log', async () => {
+  it('marks an infected file and removes its object, and logs the signature only to the log', async () => {
     const context = setup();
     context.scanner.next = 'infected';
 
@@ -32,19 +31,34 @@ describe('scanning a confirmed upload', () => {
     );
   });
 
-  it('keeps an infected file unserved and quarantined when its object cannot be deleted, so a rescan retries', async () => {
+  it('keeps the infected verdict when the object cannot be deleted, and says so in the log', async () => {
     const context = setup();
     context.scanner.next = 'infected';
     vi.spyOn(context.memory, 'delete')
       .mockResolvedValueOnce() // the pending object, removed at confirmation
       .mockRejectedValueOnce(new ObjectStorageError('delete'));
 
-    await expect(uploadedAndConfirmed(context)).rejects.toBeInstanceOf(
-      AttachmentStorageUnavailableError,
+    const result = await uploadedAndConfirmed(context);
+
+    expect(result.status).toBe('infected');
+    expect(context.logger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ attachmentId: result.id }) as unknown,
+      'Could not remove an infected object; the orphan sweep will',
+    );
+  });
+
+  it('records the infection before it deletes: a failed mark leaves the object to scan again', async () => {
+    const context = setup();
+    context.scanner.next = 'infected';
+    const transition = context.repository.transition.bind(context.repository);
+    vi.spyOn(context.repository, 'transition').mockImplementation((change) =>
+      change.to === 'infected' ? Promise.reject(new Error('database is away')) : transition(change),
     );
 
+    await expect(uploadedAndConfirmed(context)).rejects.toThrow('database is away');
+
     const [row] = [...context.repository.rows.values()];
-    expect(row?.status).toBe('quarantined');
+    expect(context.memory.keys()).toEqual([row?.storageKey]);
   });
 
   it('leaves a file the scanner could not judge as scan_failed, counting the attempt', async () => {
@@ -79,6 +93,24 @@ describe('scanning a confirmed upload', () => {
     expect([first.scanAttempts, second.scanAttempts, third.scanAttempts]).toEqual([1, 2, 2]);
     expect(third.status).toBe('scan_failed');
     expect(context.scanner.calls).toHaveLength(2);
+  });
+
+  it('does not count an outage: the upload waits, and is scanned once the scanner is back', async () => {
+    const context = setup({ env: { ATTACHMENT_SCAN_MAX_ATTEMPTS: '2' } });
+    context.scanner.next = 'outage';
+    const first = await uploadedAndConfirmed(context);
+    const second = await context.service.completeUpload(callerA1, first.id, UPLOADED_SHA256);
+    const third = await context.service.completeUpload(callerA1, first.id, UPLOADED_SHA256);
+
+    context.scanner.next = 'clean';
+    const after = await context.service.completeUpload(callerA1, first.id, UPLOADED_SHA256);
+
+    expect([first, second, third].map((row) => [row.status, row.scanAttempts])).toEqual([
+      ['quarantined', 0],
+      ['quarantined', 0],
+      ['quarantined', 0],
+    ]);
+    expect(after.status).toBe('clean');
   });
 
   it('does not scan a file that already has a verdict, or one that is still pending', async () => {

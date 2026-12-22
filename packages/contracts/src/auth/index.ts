@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
-import type { RouteContract } from '../routes.js';
+import type { RouteContract } from '../route-contract.js';
 
 /**
  * Browser session endpoints (ADR-0011 D1, D12). The API serves them under its

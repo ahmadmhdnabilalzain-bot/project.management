@@ -144,9 +144,10 @@ spec:
         - port: {{ . }}
           protocol: TCP
         {{- end }}
-    # PostgreSQL and the object store, both outside the cluster.
+    # PostgreSQL, outside the cluster.
     - to:
         {{- include "pm.externalCidrs" . | nindent 8 }}
       ports:
-        {{- include "pm.sweeperEgressPorts" . | nindent 8 }}
+        - port: {{ .Values.database.port }}
+          protocol: TCP
 {{- end }}

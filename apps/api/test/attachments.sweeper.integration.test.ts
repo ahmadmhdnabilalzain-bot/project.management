@@ -167,6 +167,39 @@ describe('the abandoned-upload store, as the sweeper role', () => {
     expect(after.rows).toEqual([{ status: 'quarantined' }]);
   });
 
+  it('leaves a row alone when a completion claimed it between the find and the mark', async () => {
+    const row = await db.insert({ createdAt: OLD });
+    const [upload] = (await store.findAbandoned(CUTOFF, NOW, 1000)).filter(
+      (candidate) => candidate.id === row.id,
+    );
+    if (upload === undefined) throw new Error('the abandoned upload should have been found');
+    // A claim keeps the row pending and moves only its version on.
+    await db.postgres.adminPool.query(`update attachments set row_version = 2 where id = $1`, [
+      row.id,
+    ]);
+
+    expect(await store.markDeleted(upload, NOW)).toBe(false);
+
+    const after = await db.postgres.adminPool.query(
+      `select status from attachments where id = $1`,
+      [row.id],
+    );
+    expect(after.rows).toEqual([{ status: 'pending_upload' }]);
+  });
+
+  it('cannot even read a confirmed upload: its policy shows only what it may close', async () => {
+    const clean = await db.insert({ createdAt: OLD, status: 'clean' });
+    const quarantined = await db.insert({ createdAt: OLD, status: 'quarantined' });
+    const pending = await db.insert({ createdAt: OLD });
+
+    const seen = await db.sweeper.client.select({ id: attachments.id }).from(attachments);
+
+    const ids = seen.map((row) => row.id);
+    expect(ids).toContain(pending.id);
+    expect(ids).not.toContain(clean.id);
+    expect(ids).not.toContain(quarantined.id);
+  });
+
   it('cannot touch a row that is not pending, even with the right id and version', async () => {
     const row = await db.insert({ createdAt: OLD, status: 'clean' });
 

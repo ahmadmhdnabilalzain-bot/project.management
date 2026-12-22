@@ -136,4 +136,32 @@ describe('ParentRecordAccessPolicy', () => {
       false,
     );
   });
+
+  // The permission check alone would allow these: only the recheck of the record refuses them.
+  it.each([
+    ['another tenant', { tenantId: TENANT_B, projectId: PROJECT_1 }],
+    ['another project', { tenantId: TENANT_A, projectId: PROJECT_2 }],
+  ])('refuses a record of %s that the registering module returns', async (_name, foreign) => {
+    const registry = new AttachableRecordRegistry();
+    registry.register({
+      recordType: RECORD_TYPE,
+      recordClass: 'WSH',
+      parentViewPermission: 'rfi:view',
+      parentWritePermission: 'rfi:edit',
+      resolve: () => ({
+        ...foreign,
+        id: RECORD_ID,
+        ownerOrgId: ORG_1,
+        discipline: 'GEN',
+        locationPath: '/site/b1',
+      }),
+    });
+    const principal = principalFor('site_engineer', foreign);
+    const caller = { ...callerFor(principal), tenantId: TENANT_A, projectId: PROJECT_1 };
+
+    expect(await new ParentRecordAccessPolicy(registry).canAttach(caller, REFERENCE)).toBe(false);
+    expect(await new ParentRecordAccessPolicy(registry).canView(caller, attachmentOnRfi())).toBe(
+      false,
+    );
+  });
 });

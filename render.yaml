@@ -147,47 +147,9 @@ services:
       # antivirus, and the production profile refuses it at startup.
       - key: ATTACHMENT_SCANNER
         value: local-signature
-
-  # ------------------------------------------------------------ Attachment sweeper
-  # Removes uploads that were started and never confirmed (ADR-0007). Same image as the API, but
-  # its own database role (pm_attachment_sweeper, created by infra/neon/01-app-roles.sql
-  # on the same Neon project) and none of the API's other secrets.
-  - type: cron
-    name: pm-demo-attachment-sweeper
-    runtime: docker
-    region: frankfurt
-    plan: starter
-    schedule: '*/30 * * * *'
-    dockerfilePath: ./apps/api/Dockerfile
-    dockerContext: .
-    dockerCommand: node dist/modules/attachments/sweeper/main.js
-    envVars:
-      - key: NODE_ENV
-        value: production
-      - key: DEPLOYMENT_PROFILE
-        value: demo
-      - key: LOG_LEVEL
-        value: info
-      # The configuration loader requires the runtime URL; the sweeper itself does not use it.
-      - key: DATABASE_URL
-        sync: false
-      - key: ATTACHMENT_SWEEPER_DATABASE_URL
-        sync: false
-      # Required by the configuration loader; the sweeper only deletes, with the first pair.
-      - key: S3_ENDPOINT
-        sync: false
-      - key: S3_REGION
-        sync: false
-      - key: S3_BUCKET
-        sync: false
-      - key: S3_ACCESS_KEY_ID
-        sync: false
-      - key: S3_SECRET_ACCESS_KEY
-        sync: false
-      - key: S3_UPLOAD_ACCESS_KEY_ID
-        sync: false
-      - key: S3_UPLOAD_SECRET_ACCESS_KEY
-        sync: false
+      # The signature scanner reads a whole file into memory: one at a time on a small instance.
+      - key: ATTACHMENT_MAX_CONCURRENT_COMPLETIONS
+        value: '1'
 
   # -------------------------------------------------------------------- Auth edge
   # The only public door to Keycloak (Keycloak reverse-proxy guide: expose /realms/,

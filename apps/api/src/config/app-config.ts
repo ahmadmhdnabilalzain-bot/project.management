@@ -1,4 +1,5 @@
 import type { ClientSettings } from '@pm/client-config';
+import type { ModuleSwitches } from '@pm/contracts';
 import { z } from 'zod';
 import {
   type AttendanceConfig,
@@ -7,6 +8,7 @@ import {
 } from './attendance-config.js';
 import { checkCryptoEnv, cryptoEnvShape, toCryptoConfig } from './crypto-config.js';
 import { checkTelemetryEnv, telemetryEnvShape, toTelemetryConfig } from './telemetry-config.js';
+import { moduleSwitchEnvShape } from './module-switch-config.js';
 import {
   checkUploadIdentity,
   checkUploadProvider,
@@ -118,11 +120,6 @@ const baseEnvSchema = z.object({
   /** Large files hashed at once in one process; each holds memory and a storage connection. */
   ATTACHMENT_MAX_CONCURRENT_COMPLETIONS: integerVariable(1, 64).default(4),
   ...attendanceEnvShape,
-  /** An upload that was never confirmed after this long is abandoned and swept (ADR-0007 slice 2). */
-  ATTACHMENT_PENDING_MAX_AGE_SECONDS: integerVariable(600, 2_592_000).default(86_400),
-  /** Connection of the sweeper's own database role (`pm_attachment_sweeper`), separate from the API's. */
-  ATTACHMENT_SWEEPER_DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }).optional(),
-  ATTACHMENT_SWEEPER_BATCH_SIZE: integerVariable(1, 1_000).default(100),
   /** Scan runs per attachment before it stays `scan_failed` for a person to look at. */
   ATTACHMENT_SCAN_MAX_ATTEMPTS: integerVariable(1, 10).default(3),
   /**
@@ -132,8 +129,7 @@ const baseEnvSchema = z.object({
    * upload is ever served. Unset means `local-signature` in the `local` profile, `none` elsewhere.
    */
   ATTACHMENT_SCANNER: z.enum(['local-signature', 'none']).optional(),
-  /** Largest object the built-in local scanner reads into memory. */
-  ATTACHMENT_SCAN_MAX_BYTES: integerVariable(1, 104_857_600).default(20_971_520),
+  ...moduleSwitchEnvShape,
   // Event transport (ADR-0013). Only the relay and worker processes need these; the API does not.
   VALKEY_URL: z.url({ protocol: /^rediss?$/ }).optional(),
   /** Connection of the relay's own database role (`pm_relay`), separate from the API's (T-35). */
@@ -217,6 +213,26 @@ const DEV_DEFAULT_OIDC_SECRETS = new Set(['pm-web-dev-client-secret']);
 const MIGRATION_OWNER_ROLE = 'pm_migrator';
 const EVENT_RELAY_ROLE = 'pm_relay';
 
+/** The signature scanner reads a whole file into memory, so it cannot take larger ones. */
+const LOCAL_SCANNER_MAX_BYTES = 104_857_600;
+
+/** One upload limit: a file the API accepts is a file the bound scanner can judge. */
+function checkScannerCeiling(
+  env: Parameters<typeof effectiveScanner>[0] & { readonly ATTACHMENT_MAX_SIZE_BYTES: number },
+  context: z.core.$RefinementCtx,
+): void {
+  if (
+    effectiveScanner(env) === 'local-signature' &&
+    env.ATTACHMENT_MAX_SIZE_BYTES > LOCAL_SCANNER_MAX_BYTES
+  ) {
+    context.addIssue({
+      code: 'custom',
+      path: ['ATTACHMENT_MAX_SIZE_BYTES'],
+      message: `must be at most ${String(LOCAL_SCANNER_MAX_BYTES)} with the local-signature scanner`,
+    });
+  }
+}
+
 /**
  * Production guard, in force outside the `local` profile whatever `NODE_ENV` is: the runtime
  * must connect as the restricted application role with a real password. Messages name the rule, never the value, so a bad
@@ -247,6 +263,7 @@ export const envSchema = baseEnvSchema.superRefine((env, context) => {
   checkUploadProvider(env, effectiveProfile(env) === 'production', context);
   checkCryptoEnv(env, effectiveProfile(env), context);
   checkRelayLease(env, context);
+  checkScannerCeiling(env, context);
   if (env.NODE_ENV !== 'production' && effectiveProfile(env) === 'local') {
     return;
   }
@@ -281,7 +298,6 @@ export const envSchema = baseEnvSchema.superRefine((env, context) => {
   const connections: [string, string | undefined][] = [
     ['DATABASE_URL', env.DATABASE_URL],
     ['EVENTS_RELAY_DATABASE_URL', env.EVENTS_RELAY_DATABASE_URL],
-    ['ATTACHMENT_SWEEPER_DATABASE_URL', env.ATTACHMENT_SWEEPER_DATABASE_URL],
   ];
   for (const [variable, value] of connections) {
     // This rule also runs when a field failed its own check. An unreadable URL is already
@@ -521,17 +537,9 @@ export interface AttachmentConfig {
   readonly allowedContentTypes: readonly string[];
   readonly urlTtlSeconds: number;
   readonly maxConcurrentCompletions: number;
-  /** Seconds after which an unconfirmed upload counts as abandoned. */
-  readonly pendingMaxAgeSeconds: number;
-  readonly sweeper: {
-    /** Unset for a process that does not run the sweeper. */
-    readonly databaseUrl: string | undefined;
-    readonly batchSize: number;
-  };
   readonly scan: {
     readonly engine: 'local-signature' | 'none';
     readonly maxAttempts: number;
-    readonly maxBytes: number;
   };
 }
 
@@ -576,6 +584,8 @@ export interface AppConfig {
   readonly attachments: AttachmentConfig;
   /** Device attendance ingest (ADR-0010, L-053). */
   readonly attendance: AttendanceConfig;
+  /** Which modules this installation has off (L-059, L-060). */
+  readonly moduleSwitches: ModuleSwitches;
   /** Event transport settings (ADR-0013). The URLs are unset for a process that does not run the relay or workers. */
   readonly events: {
     readonly valkeyUrl: string | undefined;
@@ -655,15 +665,9 @@ function toAttachments(env: Env): AttachmentConfig {
     allowedContentTypes: env.ATTACHMENT_ALLOWED_CONTENT_TYPES,
     urlTtlSeconds: env.ATTACHMENT_URL_TTL_SECONDS,
     maxConcurrentCompletions: env.ATTACHMENT_MAX_CONCURRENT_COMPLETIONS,
-    pendingMaxAgeSeconds: env.ATTACHMENT_PENDING_MAX_AGE_SECONDS,
-    sweeper: {
-      databaseUrl: env.ATTACHMENT_SWEEPER_DATABASE_URL,
-      batchSize: env.ATTACHMENT_SWEEPER_BATCH_SIZE,
-    },
     scan: {
       engine: effectiveScanner(env),
       maxAttempts: env.ATTACHMENT_SCAN_MAX_ATTEMPTS,
-      maxBytes: env.ATTACHMENT_SCAN_MAX_BYTES,
     },
   };
 }
@@ -705,7 +709,7 @@ function toAuth(env: Env): AuthConfig | null {
   };
 }
 
-export function toAppConfig(env: Env): Omit<AppConfig, 'clientFolder'> {
+export function toAppConfig(env: Env): Omit<AppConfig, 'clientFolder' | 'moduleSwitches'> {
   const isProduction = env.NODE_ENV === 'production';
   return {
     serviceName: 'api',

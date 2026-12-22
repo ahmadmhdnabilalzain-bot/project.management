@@ -227,11 +227,14 @@ export class StubPolicy extends AttachmentAccessPolicy {
 /** A scanner whose verdict the test scripts: clean, infected, or failing. */
 export class ScriptedScanner extends VirusScanner {
   readonly engine = 'scripted';
-  next: 'clean' | 'infected' | 'fail' = 'clean';
+  next: 'clean' | 'infected' | 'fail' | 'outage' = 'clean';
   readonly calls: ScanInput[] = [];
 
   scan(input: ScanInput): Promise<ScanVerdict> {
     this.calls.push(input);
+    if (this.next === 'outage') {
+      return Promise.reject(new ScanFailedError('no_scanner_configured'));
+    }
     if (this.next === 'fail') {
       return Promise.reject(new ScanFailedError('scripted_failure'));
     }

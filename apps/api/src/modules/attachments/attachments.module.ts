@@ -29,7 +29,7 @@ export function createVirusScanner(config: AppConfig, storage: ObjectStorage): V
     );
   }
   return config.attachments.scan.engine === 'local-signature'
-    ? new LocalSignatureScanner(storage, config.attachments.scan.maxBytes)
+    ? new LocalSignatureScanner(storage, config.attachments.maxSizeBytes)
     : new ScannerNotConfigured();
 }
 

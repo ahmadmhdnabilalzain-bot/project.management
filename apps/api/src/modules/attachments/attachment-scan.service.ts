@@ -3,6 +3,7 @@ import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { type AppConfig, APP_CONFIG } from '../../config/index.js';
 import { ObjectStorage } from '../../platform/storage/index.js';
 import { underCompletionLease } from './attachment.completion-admission.js';
+import { failureFields } from './attachment.log-fields.js';
 import type { AttachmentRecord } from './attachment.model.js';
 import { AttachmentRepository } from './attachment.repository.js';
 import { AttachmentRuntime } from './attachment.ports.js';
@@ -16,9 +17,11 @@ type ScanLogger = Pick<PinoLogger, 'info' | 'warn'>;
 /**
  * Runs the malware scan of a confirmed upload and records the verdict (ADR-0007, T-19).
  *
- * Nothing but `clean` is ever served. An `infected` file is deleted from storage, then marked. A
- * scan that cannot decide leaves the file `scan_failed` (unserved); it may be scanned again, up to
- * `ATTACHMENT_SCAN_MAX_ATTEMPTS`, after which it stays failed for a person to look at.
+ * Nothing but `clean` is ever served. An `infected` file is marked, then deleted from storage; if
+ * the delete fails, the orphan sweep removes it. A scan the engine cannot decide leaves the file
+ * `scan_failed` (unserved); it may be scanned again, up to `ATTACHMENT_SCAN_MAX_ATTEMPTS`, after
+ * which it stays failed for a person to look at. An outage of the scanner or the storage costs no
+ * attempt: the file waits as `quarantined`.
  *
  * Today the scan runs inline when the upload is confirmed, because the event consumer runtime that
  * would run it asynchronously is not on main yet. Calling `scan` again for a `scan_failed` file is
@@ -70,11 +73,13 @@ export class AttachmentScanService {
           attachmentId: current.id,
           engine: this.scanner.engine,
           reason: error.reason,
-          attempts: current.scanAttempts + 1,
+          attempts: current.scanAttempts + (error.isOutage ? 0 : 1),
         },
         'Attachment scan reached no verdict',
       );
-      return this.transitions.moveTo(current, 'scan_failed', { countScanAttempt: true });
+      return error.isOutage
+        ? current
+        : this.transitions.moveTo(current, 'scan_failed', { countScanAttempt: true });
     }
 
     if (verdict.outcome === 'clean') {
@@ -87,15 +92,25 @@ export class AttachmentScanService {
       );
       return clean;
     }
-    // Delete first: if it fails the row stays `quarantined` (unserved) and a rescan retries it.
-    await callStorage(() => this.storage.delete(current.storageKey));
+    // Record first: a delete that succeeds before a failed mark would lose the verdict.
     const infected = await this.transitions.moveTo(current, 'infected', {
       scannedAt: this.runtime.now(),
     });
-    this.logger.warn(
-      { attachmentId: infected.id, engine: this.scanner.engine, signature: verdict.signature },
-      'Attachment is infected and was removed',
-    );
+    await this.removeInfected(infected, verdict.signature);
     return infected;
+  }
+
+  private async removeInfected(infected: AttachmentRecord, signature: string): Promise<void> {
+    const fields = { attachmentId: infected.id, engine: this.scanner.engine, signature };
+    try {
+      await callStorage(() => this.storage.delete(infected.storageKey));
+    } catch (error) {
+      this.logger.warn(
+        { ...fields, ...failureFields(error) },
+        'Could not remove an infected object; the orphan sweep will',
+      );
+      return;
+    }
+    this.logger.warn(fields, 'Attachment is infected and was removed');
   }
 }

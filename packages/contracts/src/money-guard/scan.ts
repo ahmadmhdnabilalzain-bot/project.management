@@ -28,7 +28,8 @@ const CLEAN: MoneyScanResult = { clean: true };
  * it would be a way round the guard. Every guarded contract field declares a maximum within it.
  */
 export const MONEY_GUARD_MAX_LENGTH = 10_000;
-const TOO_LONG_RULE = 'MG-LENGTH';
+/** Not an amount: the text is over the length the guard reads, so it is refused unread. */
+export const TOO_LONG_RULE = 'MG-LENGTH';
 /**
  * The longest text after compatibility folding, which can grow one character into eighteen.
  * Twice the raw limit leaves room for pasted ligatures and bounds the running time.

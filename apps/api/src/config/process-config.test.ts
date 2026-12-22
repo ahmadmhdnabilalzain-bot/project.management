@@ -1,6 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
 import { ConfigValidationError } from './load-config.js';
-import { loadRelayConfig, loadWorkerConfig } from './process-config.js';
+import { loadRelayConfig, loadSweeperConfig, loadWorkerConfig } from './process-config.js';
 
 const RELAY_URL = 'postgres://pm_relay:r3lay-pass@db:5432/pm';
 const APP_URL = 'postgres://pm_app:app-pass@db:5432/pm';
@@ -30,6 +33,24 @@ const problems = (load: () => unknown): string[] => {
   }
   return [];
 };
+
+describe('the client folder in the relay and the worker', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'client-'));
+  writeFileSync(
+    join(dir, 'modules.json'),
+    JSON.stringify({ schemaVersion: 1, disabled: ['attendance'] }),
+  );
+  afterAll(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it.each([
+    ['relay', () => loadRelayConfig({ ...RELAY_ENV, CLIENT_DIR: dir })],
+    ['worker', () => loadWorkerConfig({ ...WORKER_ENV, CLIENT_DIR: dir }, { withRelay: false })],
+  ])('switches off what CLIENT_DIR lists in the %s', (_process, load) => {
+    expect(load().moduleSwitches.disabled).toEqual(['attendance']);
+  });
+});
 
 describe('relay configuration', () => {
   it('needs no API database, object storage or verify keys', () => {
@@ -159,5 +180,53 @@ describe('the deployment profile in a production build', () => {
 
   it.each(loaders)('is never "local" for the %s', (_name, load) => {
     expect(problems(() => load({ DEPLOYMENT_PROFILE: 'local' }))).toContain('DEPLOYMENT_PROFILE');
+  });
+});
+
+describe('the abandoned-upload sweeper', () => {
+  const URL_OK = 'postgres://pm_attachment_sweeper:generated@db:5432/pm';
+  const env = { ...BASE, ATTACHMENT_SWEEPER_DATABASE_URL: URL_OK };
+
+  it('needs only its own login: no API database, no object storage', () => {
+    expect(loadSweeperConfig(env)).toMatchObject({
+      database: { url: URL_OK },
+      pendingMaxAgeSeconds: 86_400,
+      batchSize: 100,
+    });
+  });
+
+  it('reads its tuning', () => {
+    expect(
+      loadSweeperConfig({
+        ...env,
+        ATTACHMENT_SWEEPER_BATCH_SIZE: '25',
+        ATTACHMENT_PENDING_MAX_AGE_SECONDS: '3600',
+      }),
+    ).toMatchObject({ pendingMaxAgeSeconds: 3600, batchSize: 25 });
+  });
+
+  it.each([
+    ['ATTACHMENT_PENDING_MAX_AGE_SECONDS', '599'],
+    ['ATTACHMENT_SWEEPER_BATCH_SIZE', '0'],
+    ['ATTACHMENT_SWEEPER_BATCH_SIZE', '1001'],
+    ['ATTACHMENT_SWEEPER_DATABASE_URL', 'mysql://x'],
+  ])('rejects %s=%j', (variable, value) => {
+    expect(problems(() => loadSweeperConfig({ ...env, [variable]: value }))).toContain(variable);
+  });
+
+  it('requires its login', () => {
+    expect(problems(() => loadSweeperConfig(BASE))).toEqual(['ATTACHMENT_SWEEPER_DATABASE_URL']);
+  });
+
+  it.each([
+    ['the migration owner', 'postgres://pm_migrator:real@db:5432/pm'],
+    [
+      'a development password',
+      'postgres://pm_attachment_sweeper:pm_attachment_sweeper_dev@db:5432/pm',
+    ],
+  ])('refuses %s in production', (_name, url) => {
+    expect(
+      problems(() => loadSweeperConfig({ ...env, ATTACHMENT_SWEEPER_DATABASE_URL: url })),
+    ).toEqual(['ATTACHMENT_SWEEPER_DATABASE_URL']);
   });
 });

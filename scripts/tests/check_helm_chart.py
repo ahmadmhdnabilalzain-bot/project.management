@@ -378,6 +378,12 @@ class Rendered(unittest.TestCase):
             if obj["kind"] not in ("Deployment", "Job"):
                 self.assertNotIn(migrator, yaml.safe_dump(obj))
 
+    def test_the_sweeper_holds_its_own_login_and_no_other_secret(self) -> None:
+        (spec,) = [s for label, s in pod_specs(self.objs) if label.startswith("CronJob/")]
+        (container,) = spec["containers"]
+        secrets = [e["name"] for e in container["env"] if "valueFrom" in e]
+        self.assertEqual(secrets, ["ATTACHMENT_SWEEPER_DATABASE_URL"])
+
     def test_only_the_sweeper_cronjob_gets_the_sweeper_secret(self) -> None:
         sweeper = self.values["database"]["attachmentSweeper"]["secretRef"]["name"]
         for label, spec in pod_specs(self.objs):
@@ -629,12 +635,12 @@ class NetworkEgress(unittest.TestCase):
         (job_rule,) = external_rules(policies["migrate"])
         self.assertEqual(egress_ports(job_rule), {("TCP", 6432)})
 
-    def test_sweeper_egress_is_the_database_and_the_object_store_only(self) -> None:
+    def test_sweeper_egress_is_the_database_only(self) -> None:
         policies = policies_by_role(objects(render().stdout))
         (rule,) = external_rules(policies["sweeper"])
         ports = sorted(p["port"] for p in rule["ports"])
-        # CI values: database.port 5432 and an https object store (443).
-        self.assertEqual(ports, [443, 5432])
+        # CI values: database.port 5432. The row sweeper never touches the object store.
+        self.assertEqual(ports, [5432])
         self.assertNotIn("ingress", policies["sweeper"]["spec"])
 
     def test_plain_http_s3_endpoint_uses_port_80(self) -> None:

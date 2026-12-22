@@ -64,16 +64,34 @@ defaults.
 | minio     | 9000 (S3), 9001 (console) | S3-compatible object storage                                       |
 | keycloak  | 8080                      | Identity provider, dev mode (admin user `admin`)                   |
 | mailpit   | 1025 (SMTP), 8025 (UI)    | Catches outgoing mail                                              |
-| gotenberg | 3001                      | HTML/Office to PDF conversion                                      |
+| gotenberg | 3001                      | HTML to PDF/A (ADR-0017); `renderer` / `renderer_dev_only`         |
 
 `make dev-down` stops the stack and keeps the data volumes. To wipe all local
 data, run `docker compose -f infra/docker/docker-compose.yml down -v`.
+
+## Generated documents
+
+The renderer of ADR-0017 is Gotenberg, hardened so that a page can load only the files sent
+with it. Its image and flags live in `infra/renderer/compose.yaml`; `make dev-up` runs it and
+the integration tests start exactly that definition. It does not convert Office files (its
+LibreOffice routes are off).
+
+| To | Do |
+| --- | --- |
+| Add or change a template | `packages/doc-templates/README.md` |
+| Render from a module | `apps/api/src/platform/documents/renderer/README.md` |
+| See why a render failed | The job's `DOCGEN_*` code; search the renderer's log for the correlation id (`Gotenberg-Trace`) |
+
+Any deployment that adds the renderer (no Helm chart or `render.yaml` runs it yet) takes its
+flags from that file, `HOME` included. Under an assigned user ID, as on OpenShift-like hosts,
+`HOME` is otherwise `/`, and Chromium can abort at start when the root filesystem is read-only.
 
 ## Database model
 
 - **`pm_migrator`** owns the schema and runs migrations. It is never used by the running API.
 - **`pm_app`** is the runtime role. It has no `BYPASSRLS`, owns nothing and cannot run DDL, so row-level security always applies to it.
-- Both roles are created by `infra/docker/postgres/init/01-roles.sql`, the same script the integration tests run. A real environment provisions them through infrastructure; the first migration grants privileges to `pm_app` and fails loudly if the role does not exist.
+- **`pm_grant_definer`** is a `NOLOGIN`, `NOBYPASSRLS` role that owns the record-grant functions in the schema `pm_grants` and no table (see Declaring a GRT table). `02-grants.sql` creates it and the schema.
+- The roles are created by the files in `infra/docker/postgres/init/` (`01-roles.sql`, then one file per area such as `02-grants.sql`), the same scripts the integration tests run. A real environment provisions them through infrastructure; the first migration grants privileges to `pm_app` and fails loudly if the role does not exist.
 - Tenant-owned queries go through `Database.withTenant(tenantId, fn)`, which opens a transaction and binds `app.tenant_id` and `statement_timeout` (from `DATABASE_STATEMENT_TIMEOUT_MS`) for that transaction only. A query with no tenant context returns no rows.
 
 ### Request scope and table classes
@@ -84,6 +102,37 @@ Tables are classified by the area that owns them, in `<area>.table-classes.ts`, 
 - **Principal keys** are opaque strings (`[A-Za-z0-9_.:-]`, 1 to 128 characters, at most 64) bound sorted and de-duplicated as one comma-separated value; `currentPrincipalKeys` reads them as a text array.
 - **Registering a table.** Add it to your area's `<area>.table-classes.ts` in the same PR as its migration (see [How a module plugs in](#how-a-module-plugs-in)). The fitness rules in `test/support/table-class-fitness.ts` then check it against the live catalogue: no OR in any policy; restrictive policies `TO pm_app`; the table exists with the columns its class needs (PRV `owner_org_id`, CON `contract_id NOT NULL`); exactly the canonical `tenant_project_scope` policy, and no second PERMISSIVE policy unless it is on the reviewed policy allowlist (a job role with its own mutation tests). Every public table must be registered, global (the reviewed RLS allowlist) or on `UNCLASSIFIED_PENDING` in `test/support/reviewed-table-classes.ts` (`table-unclassified`); that list only shrinks, and `pending-entry-stale` fires for a line whose table is now classified or gone. GRT, PRV and CON tables must also carry the RESTRICTIVE policy named in `CLASS_RESTRICTIVE_POLICY` (`grt_record_grant`, `prv_owner_org`, `con_contract_party`; `class-restrictive-policy-missing`). `test/table-class-fitness.integration.test.ts` proves each rule fires on a bad table and mutates the real `record_number_counter` policy to show the live check notices.
 - **Troubleshooting.** A WSH table that returns no rows is almost always a transaction opened with `withTenant` (or a `withScope` without `projectId`). A failing fitness rule names the table, the rule and the policy.
+
+### Declaring a GRT table
+
+A GRT table holds records that only the organisations granted on them may see (ADR-0005 Amendment 2 section 4): a submittal, a meeting, a document revision. Who is granted is stored in `record_party_grant` (class WSH, readable by every party of the project, writable only by two `SECURITY DEFINER` functions). A module declares a GRT table in three steps and writes no policy SQL by hand.
+
+1. **Schema.** The table needs `id`, `tenant_id` and `project_id` (all `uuid NOT NULL`). Spread `grtPolicies(table, 'record_type')` from `platform/grants` into its extra config and enable row-level security. The record type is lowercase snake_case, at most 63 characters, and is unique across modules. The helper generates the three policies: the PERMISSIVE `tenant_project_scope`, the RESTRICTIVE `grt_record_grant` (the calling organisation must hold a grant on this record), and `grt_definer_scope` (lets the grant functions see the record).
+
+   ```ts
+   export const submittals = pgTable(
+     'submittals',
+     { id: uuid('id').primaryKey(), tenantId: uuid('tenant_id').notNull(), projectId: uuid('project_id').notNull() /* ... */ },
+     (table) => [...grtPolicies(table, 'submittal')],
+   ).enableRLS();
+   ```
+
+2. **Migration.** Generate it with `pnpm --filter @pm/api db:generate`, then add `grtDeclarationSql('submittals', 'submittal')` at the end (it prints `FORCE ROW LEVEL SECURITY` and `SELECT public.grt_declare_table('submittals'::regclass, 'submittal');`) and `GRANT` the table rights to `pm_app` as usual. `grt_declare_table` verifies the table is empty (declare it in the migration that creates it), has the columns, the forced RLS and the three policies, and fails the migration if not. It gives `pm_grant_definer` a column-level `SELECT (id, tenant_id, project_id)` and installs the deferred trigger `grt_originator_required`, which registers the record type and fails a commit when a record has no `originator` grant.
+3. **Registry.** Add the table to `TABLE_CLASSES` as `'GRT'`. The fitness rules then check the declaration, the three policies, and that `grt_record_grant` is not a trivial predicate (`class-restrictive-policy-trivial`).
+
+**Creating a record.** Inside `withScope` for the project and the acting organisation, generate the id in application code, `INSERT` the row **without `RETURNING`**, then call `RecordGrantService.grant(tx, actor, { recordType, recordId, orgId, grantRole: 'originator' })` for the creating organisation. The restrictive policy hides a row from its own inserter until the grant exists, and `RETURNING` reads it back through that policy, so it fails with a row-level-security error. Grant the other parties (`addressee`, `reviewer`, `copy`) in the same transaction. A seed loader does the same.
+
+**What the functions check.** `grant_record_access` takes the tenant, project and calling organisation from the transaction (never from an argument), needs a `READ COMMITTED` transaction and a caller that is itself `active` on the project with a login, and checks that the record exists in this project, that the caller holds the `originator` grant on it (or the record has no grant yet and the caller makes itself the originator), and that the grantee is a participant of the project (`invited` or `active`) that can log in (its participation has `access_mode` `user`; subcontractors and suppliers are record-only, L-061, so grant the main contractor who acts for them). `revoke_record_access` needs the `originator` grant too and never removes the last originator. A caller that holds no grant on a record gets the same "not found" as for a record that does not exist. Both take a per-record advisory lock (which is why a stricter isolation level is refused: its snapshot predates the lock), return whether anything changed, and are called through `RecordGrantService`, which writes the audit event in the same transaction (the functions write none, so `record-grants.architecture.test.ts` fails on any other caller). **Who reads.** The policy `grant_live_reader` on the store lets only an organisation that takes part as `active` or `suspended`, with a login, read a grant, and so any GRT record. `invited` (nobody is seated yet) and `removed` read nothing, and an invited party's grants work from the moment it accepts. A table that looks empty to its grantee: check the participation first.
+
+**When a party leaves**, its records must first be handed over: see [party hand-over](design/party-hand-over.md).
+
+A grant gives read access only: what the party may do with the record is the policy service's decision.
+
+**Removing an organisation (not built yet).** ADR-0005 requires that removing an organisation from a project revokes its grants in the same transaction. No participant-removal operation exists yet; its slice adds one definer function that, inside that transaction, deletes the organisation's grants on the project. Where it is a record's only originator, the function first makes a named successor (a participant with a login, normally the main contractor or the host) the originator, and refuses without one (`GR008`). The remover does not hold the originator grant, so `revoke_record_access` cannot do this.
+
+**GRT satellite tables.** The GRT workflow tables hold rows about another record, so they follow that record's grants and are not declared with `grt_declare_table`. They are listed in `GRT_SATELLITE_TABLES` (`apps/api/test/support/grt-class-fitness.ts`), and the fitness rule checks that each policy ties the caller's grant to the row's `tenant_id`, `record_type` and `record_id`.
+
+**Troubleshooting.** A refusal carries a custom SQLSTATE of class `GR` and the service maps it to a stable problem code: `GR004` record not found or no grant on it (404), `GR005` caller holds a grant but does not control the record (403), `GR014` caller is not `active` on the project with a login (403), `GR006` grantee is not a participant (422 `REFERENCE_INVALID`), `GR007` grantee holds another role (422 `GRANT_ROLE_CONFLICT`), `GR008` last originator (422 `LAST_ORIGINATOR`), `GR012` record-only grantee (422 `RECORD_ONLY_PARTICIPANT`). `GR001`, `GR002`, `GR003`, `GR009` and `GR013` (the transaction is stricter than `READ COMMITTED`) are caller bugs (500): the transaction was not scoped with `withScope` (project and party), an argument was malformed, the record type was never declared, or the record was inserted without an originator grant. A table that returns no rows to its own originator usually has no `grant` call in the inserting transaction, or runs under a scope with no `partyOrgId`. `role "pm_grant_definer" does not exist` or `schema "pm_grants" does not exist` while migrating means the database was created without `02-grants.sql`.
 
 ### Project structure
 
@@ -358,12 +407,18 @@ and the leader numbers it at merge.
 4. Run the tests. The test harness (`applyAllMigrations` in `apps/api/test/support/`) applies every
    numbered migration and then every draft in slice-id order (digits compare as numbers, so
    `M02-4a` runs before `M02-10`). Your branch is green on its own, with no number.
+   A database that a test creates itself is copied from `template1`, where `startPostgres` puts
+   the area schemas of the init scripts (`pm_grants`); without them, migrating it fails.
 
 While a draft waits, the check that the TS schema equals the latest snapshot
 (`schema-snapshot.test.ts`) leaves out the tables the draft creates or alters (`CREATE TABLE` and
 `ALTER TABLE`, RULINGS §11). Every other table must still match, and a draft that names a table the
 TS schema does not define fails the test, naming it. So a slice that changes a table must say so
 with an `ALTER TABLE` or `CREATE TABLE` in its draft.
+The snapshot step also forgets those tables before it runs drizzle-kit, so a draft that renames or
+replaces columns never stops at drizzle-kit's interactive "renamed or created?" prompt.
+If a draft changes only a table's policy (`ALTER POLICY`), name the table with a no-op
+`ALTER TABLE ... ENABLE ROW LEVEL SECURITY` line, as `ALTER POLICY` alone does not mark it as altered.
 
 A branch adds a draft **or** a numbered migration, never both. `drafts/` holds only its
 `README.md` on `main`. `make governance` and CI enforce both, and a draft file whose name is not a
@@ -478,6 +533,7 @@ message listing **every** problem. Nothing else in the code reads `process.env`.
 | `DATABASE_CONNECT_TIMEOUT_MS`                                        | no                  | `5000`                                                                   | Time allowed to obtain a connection, 100 to 60000.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `DATABASE_STATEMENT_TIMEOUT_MS`                                      | no                  | `10000`                                                                  | Server-side limit for one statement, 100 to 300000.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `TRUST_PROXY_HOPS`                                                   | no                  | `0`                                                                      | Reverse proxies whose `X-Forwarded-For` entries are trusted: `0` to `5`. Use `1` behind the ALB and as the start on the Render demo (`2` only if the first-deploy check shows Render's edge address). Anything else is rejected at startup. With `0` the header is ignored for the client address. With `1` or more the network must let only the load balancer reach the API, or a direct client could forge the header.                                                                                                                                                |
+| `MODULES_DISABLED`                                                   | no                  | none                                                                     | Modules switched off, comma-separated, for example `attendance`, the same for API, relay and worker. Or use `client/modules.json`, never both. See `docs/design/module-switch.md`.                                                                                                                                                                                                                                                                                                                                                                                       |
 | `READINESS_TIMEOUT_MS`                                               | no                  | `2000`                                                                   | Upper bound for the `/api/ready` database check, 100 to 30000. A hung database returns 503 within this time.                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `DEPLOYMENT_PROFILE`                                                 | no                  | `local` if `NODE_ENV=test`, else `production` (fail closed)              | `local`, `demo` or `production`. Logged at startup; `demo` marks a synthetic-data-only deployment. `local` enables dev-only shortcuts (no malware scan), logs a startup warning and is refused with `NODE_ENV=production`, so **set `DEPLOYMENT_PROFILE=local` explicitly for local development**. **With `NODE_ENV=production` the variable must be set explicitly to `demo` or `production`**: unset, `local`, blank or any other value stops startup with an error naming it (the API image bakes in `NODE_ENV=production`, so there is no default to fall back on).  |
 | `S3_ENDPOINT`                                                        | no                  | none                                                                     | `http(s)` endpoint of an S3-compatible store (Cloudflare R2, MinIO). Omit for AWS S3.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
@@ -557,19 +613,21 @@ the database also CHECKs the value set. Only `clean` is ever served.
 
 **Scanning.** The scanner is a port (`VirusScanner`). It answers clean or infected, or throws
 `ScanFailedError` when it cannot decide (error, too large): the file then stays `scan_failed`,
-unserved, and is retried up to `ATTACHMENT_SCAN_MAX_ATTEMPTS`. An infected object is deleted
-from storage before the row is marked. The scan runs inline when the upload is confirmed, because
+unserved, and is retried up to `ATTACHMENT_SCAN_MAX_ATTEMPTS`. When the scanner or the storage is
+unavailable the file waits as `quarantined` and no attempt is counted. An infected row is marked
+first, then its object is deleted; if that fails, the orphan sweep removes it. The scan runs inline when the upload is confirmed, because
 the event-consumer runtime that would run it as a job is not on main yet. **No real engine adapter
 exists.** `ATTACHMENT_SCANNER` selects what is bound:
 
-- `local-signature` recognises only the EICAR test string and calls everything else clean. It is **not an antivirus**. It is the default only in the `local` profile; the `demo` profile must opt in explicitly, and `production` refuses it at startup. A startup warning is logged whenever it is active.
+- `local-signature` recognises only the EICAR test string and calls everything else clean. It is **not an antivirus**, and it takes files up to 104857600 bytes. It is the default only in the `local` profile; the `demo` profile must opt in explicitly, and `production` refuses it at startup. A startup warning is logged whenever it is active.
 - `none` binds a scanner that fails every scan, so no upload is ever served. It is the default in `demo` and `production`.
 
 **Sweeper.** A presigned slot that is never confirmed leaves a `pending_upload` row and possibly an
 object. `pnpm --filter @pm/api sweep:attachments` (built: `node dist/modules/attachments/sweeper/main.js`)
 closes rows older than `ATTACHMENT_PENDING_MAX_AGE_SECONDS` (marks them `deleted`) and exits
-non-zero if any row failed. It never touches storage: the orphan sweep removes the objects. Run it as a scheduled job (a
-Kubernetes CronJob, a Render cron job). It connects as its own role, **`pm_attachment_sweeper`**
+non-zero if any row failed. It never touches storage: the orphan sweep removes the objects. The Helm
+chart runs it as a CronJob; the demo does not run it until the worker's scheduler does. It needs
+only its own login and connects as its own role, **`pm_attachment_sweeper`**
 (`ATTACHMENT_SWEEPER_DATABASE_URL`), never as the API: the role is not BYPASSRLS, reads pending
 uploads of every tenant through role-targeted policies (and `deleted` rows, because PostgreSQL
 checks an UPDATE's new row against the SELECT policy), may only set `status`, `updated_at` and
@@ -596,13 +654,12 @@ expired requests a new slot with a new key. No attachment route is a `PATCH`, `P
 
 | Variable                                | Required     | Default                                            | Description                                                                                                                      |
 | --------------------------------------- | ------------ | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `ATTACHMENT_MAX_SIZE_BYTES`             | no           | `104857600`                                        | Largest accepted file, 1 to 5368709120.                                                                                          |
+| `ATTACHMENT_MAX_SIZE_BYTES`             | no           | `104857600`                                        | Largest file, 1 to 5368709120 bytes.                                                                                             |
 | `ATTACHMENT_ALLOWED_CONTENT_TYPES`      | no           | PDF, JPEG, PNG, WebP, HEIC, text, CSV, Word, Excel | Comma-separated allow-list. SVG and HTML are deliberately absent.                                                                |
 | `ATTACHMENT_URL_TTL_SECONDS`            | no           | `300`                                              | Lifetime of presigned URLs, 10 to 300 (threat model T-18).                                                                       |
 | `ATTACHMENT_MAX_CONCURRENT_COMPLETIONS` | no           | `4`                                                | Files over 8 MiB hashed at once in one process, 1 to 64.                                                                         |
 | `ATTACHMENT_SCANNER`                    | no           | `local-signature` in `local`, else `none`          | `local-signature` or `none`. Production refuses `local-signature`.                                                               |
 | `ATTACHMENT_SCAN_MAX_ATTEMPTS`          | no           | `3`                                                | Scan runs per file before it stays `scan_failed`, 1 to 10.                                                                       |
-| `ATTACHMENT_SCAN_MAX_BYTES`             | no           | `20971520`                                         | Largest object the local scanner reads into memory; bigger files fail the scan.                                                  |
 | `ATTACHMENT_PENDING_MAX_AGE_SECONDS`    | no           | `86400`                                            | Age after which an unconfirmed upload is swept, 600 to 2592000.                                                                  |
 | `ATTACHMENT_SWEEPER_DATABASE_URL`       | sweeper only | none                                               | Postgres URL for the role `pm_attachment_sweeper`. Never `pm_app` or `pm_migrator`; refused in production with the dev password. |
 | `ATTACHMENT_SWEEPER_BATCH_SIZE`         | no           | `100`                                              | Uploads handled per run, 1 to 1000.                                                                                              |
@@ -640,7 +697,7 @@ export DEPLOYMENT_PROFILE=local S3_ENDPOINT=http://localhost:9000 \
 - **Key layout.** ADR-0007 describes content-addressed storage. Slice 1 uses `pending/<tenant>/<project>/<uuid>` and `t/<tenant>/<project>/stored/<uuid>` instead (pending keys start with a fixed prefix because bucket policies and lifecycle rules match literal prefixes): a random key carries no content hash, so it is no existence oracle and allows no dedup, inside or across tenants (D-16). `complete` checks the client's SHA-256 against the stored copy and does not persist it; a persisted hash would live in the database, never in the key.
 - **Error mapping.** An attachment id in the URL that is missing or hidden is `404 NOT_FOUND` (D-04). A `recordId` in the request body that the caller cannot attach to is `422 REFERENCE_INVALID`. Each `complete` rule has its own stable 422 code: `UPLOAD_INCOMPLETE`, `UPLOAD_CONTENT_MISMATCH`, `ATTACHMENT_STATE_CHANGED`.
 - **Not built yet.** (1) The sibling tables for GRT, CON and PRV records and the `security_invoker` UNION ALL views (slice 2b): the scope platform now binds `app.party_org_id` and `app.participant_id`, but the grant tables, `contract_party` and the PRV staff tables do not exist in code yet (ADR-0005 Amendments 2 and 4). A filename on a CON record is CON. (2) The per-tenant data key through the key-management port (D-07). (3) The SHA-256 recompute and the `locked/<version_id>` stage for S3 object lock. (4) EXIF stripping (T-19). (5) A real malware engine adapter and running the scan as an outbox-driven job. (6) Previews, text extraction and OCR. (7) An audit event on each infected detection (today it is a warning log with the signature). (8) Persisting the SHA-256. (9) Scheduling the orphan sweep.
-- **Deployment.** `render.yaml` sets `ATTACHMENT_SCANNER=local-signature` for the demo (its profile is `demo`) and runs the sweeper as a cron job; `infra/neon/01-app-roles.sql` creates the `pm_attachment_sweeper` role (it must exist before the migration that grants to it). The Helm chart has the `attachmentSweeper` CronJob, its Secret and its NetworkPolicy. Production needs a real scanner adapter before attachments can be served.
+- **Deployment.** `render.yaml` sets `ATTACHMENT_SCANNER=local-signature` for the demo (its profile is `demo`) and runs no row sweeper yet; `infra/neon/01-app-roles.sql` creates the `pm_attachment_sweeper` role (it must exist before the migration that grants to it). The Helm chart has the `attachmentSweeper` CronJob, its Secret and its NetworkPolicy. Production needs a real scanner adapter before attachments can be served.
 
 **Tests.** Unit tests (service rules, scan service, scanners, state machine, registry, the parent-record
 policy against the real policy service, the sweeper, filename handling, the HTTP surface, presigned URL
@@ -1135,6 +1192,7 @@ The look follows MubinFlow. Full reference: `docs/design/brand-and-theme.md`.
 | Symptom                                                                        | Likely cause and fix                                                                                                                                                                      |
 | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | The API exits at start with `Invalid configuration: ...`                       | An environment variable is missing or invalid. The message names each one; see the table above.                                                                                           |
+| `role "pm_grant_definer" does not exist` while migrating                       | The database was created without `02-grants.sql`. Run it as the superuser (or recreate the dev volume as above).                                                                          |
 | `role "pm_app" does not exist` while migrating                                 | The database was created without the bootstrap script. Run `docker compose -f infra/docker/docker-compose.yml down -v`, then `make dev-up`, or run `01-roles.sql` as the superuser.       |
 | `role "pm_notification_definer" does not exist` while migrating                | An older local database. Wipe it as above, or run that role's statements from `01-roles.sql` as the superuser.                                                                            |
 | `/api/ready` returns 503                                                       | The API cannot reach Postgres. Run `docker compose -f infra/docker/docker-compose.yml ps`, check `DATABASE_URL`, and look for `Readiness check failed` in the logs: it carries the cause. |

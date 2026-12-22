@@ -3,9 +3,11 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
+import { PRODUCT_MODULES, type ProductModuleId } from '@pm/contracts';
 import { afterAll, describe, expect, it } from 'vitest';
-import { findWiringProblems, listModuleClasses } from './registry.check.js';
-import { DYNAMIC_MODULES, MODULES } from './registry.js';
+import { switchesWithOff } from '../../test/support/module-switches.js';
+import { findWiringProblems, listModuleClasses, productModuleIdOfPath } from './registry.check.js';
+import { DYNAMIC_MODULES, MODULES, modulesFor, REGISTRY } from './registry.js';
 
 const MODULES_DIR = dirname(fileURLToPath(import.meta.url));
 const APP_MODULE = readFileSync(join(MODULES_DIR, '..', 'app.module.ts'), 'utf8');
@@ -32,6 +34,34 @@ describe('modules registry', () => {
       }),
       'add the module to MODULES in apps/api/src/modules/registry.ts',
     ).toEqual([]);
+  });
+});
+
+describe('dynamic modules', () => {
+  // They are wired outside `modulesFor`, so the switch cannot reach them.
+  it('are all core', () => {
+    const onDisk = listModuleClasses(MODULES_DIR);
+    for (const name of Object.keys(DYNAMIC_MODULES)) {
+      const id = productModuleIdOfPath(onDisk.get(name) ?? '');
+      expect(PRODUCT_MODULES[id as ProductModuleId].kind, name).toBe('core');
+    }
+  });
+});
+
+describe('modulesFor', () => {
+  const switchable = REGISTRY.filter(({ id }) => PRODUCT_MODULES[id].kind === 'switchable');
+
+  it('wires_every_module_when_nothing_is_off', () => {
+    expect(modulesFor(switchesWithOff())).toEqual([...MODULES]);
+  });
+
+  it('wires_no_switchable_module_when_all_of_them_are_off', () => {
+    const wired = modulesFor(switchesWithOff(...switchable.map(({ id }) => id)));
+
+    expect(switchable.length).toBeGreaterThan(0);
+    for (const { module } of switchable) expect(wired).not.toContain(module);
+    const core = REGISTRY.filter((entry) => !switchable.includes(entry));
+    for (const { module } of core) expect(wired).toContain(module);
   });
 });
 

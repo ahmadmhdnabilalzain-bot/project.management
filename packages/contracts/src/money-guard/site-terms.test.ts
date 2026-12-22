@@ -145,6 +145,12 @@ describe('the exemptions read an amount as the guard does', () => {
   });
 });
 
+describe('an amount written with "/-" or an attached "m"', () => {
+  it.each(['5,000/- in AED room', '5k-in AED room', '5m in AED room'])('refuses %j', (text) => {
+    expect(scanForMoney(text).clean).toBe(false);
+  });
+});
+
 describe('a scaled number beside "AEDs"', () => {
   it.each([
     '50k AEDs',

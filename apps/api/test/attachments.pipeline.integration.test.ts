@@ -75,7 +75,7 @@ beforeAll(async () => {
   sweeper = new AttachmentSweeper(
     new DrizzleAbandonedUploadStore(db.sweeper),
     runtime,
-    config.attachments,
+    { pendingMaxAgeSeconds: 3600, batchSize: 100 },
     logger,
   );
 });
