@@ -41,7 +41,7 @@ function newAttachment(overrides: Partial<NewAttachment> = {}): NewAttachment {
     declaredContentType: 'application/pdf',
     sizeBytes: 2048,
     status: 'pending_upload',
-    storageKey: `t/${overrides.tenantId ?? TENANT_A}/pending/${id}`,
+    storageKey: `pending/${overrides.tenantId ?? TENANT_A}/${id}`,
     createdAt: new Date('2026-12-07T10:00:00.000Z'),
     ...overrides,
   };
@@ -232,7 +232,7 @@ describe('attachments table: state changes', () => {
       declared_content_type: 'application/pdf',
       size_bytes: 10,
       status: 'pending_upload',
-      storage_key: `t/${TENANT_A}/pending/${crypto.randomUUID()}`,
+      storage_key: `pending/${TENANT_A}/${crypto.randomUUID()}`,
       row_version: 1,
       ...patch,
     };
@@ -294,14 +294,20 @@ describe('attachment service against the real database', () => {
     });
     storage.simulateUpload(attachment.storageKey, 2048, 'application/pdf');
 
-    const [first, second] = await Promise.all([
-      service.completeUpload(callerA1, attachment.id, UPLOADED_SHA256),
-      service.completeUpload(callerA1, attachment.id, UPLOADED_SHA256),
-    ]);
+    const complete = () => service.completeUpload(callerA1, attachment.id, UPLOADED_SHA256);
+    // Try the second while the first is still hashing, so the outcome does not depend on timing.
+    const realDigest = storage.digest.bind(storage);
+    let second: unknown;
+    vi.spyOn(storage, 'digest').mockImplementationOnce(async (input) => {
+      second = await complete().catch((error: unknown) => error);
+      return realDigest(input);
+    });
+    const done = await complete();
 
-    expect(first).toEqual(second);
-    expect(first).toMatchObject({ status: 'quarantined', rowVersion: 2 });
-    expect(storage.keys()).toEqual([first.storageKey]);
+    expect(second).toMatchObject({ status: 429 });
+    expect(await complete()).toEqual(done);
+    expect(done).toMatchObject({ status: 'quarantined', rowVersion: 3 });
+    expect(storage.keys()).toEqual([done.storageKey]);
   });
 
   it('runs upload, confirmation and a cross-tenant lookup through row-level security', async () => {

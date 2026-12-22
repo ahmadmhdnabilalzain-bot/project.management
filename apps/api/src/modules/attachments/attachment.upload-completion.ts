@@ -6,6 +6,7 @@ import {
   ObjectTooLargeError,
 } from '../../platform/storage/index.js';
 import { normaliseContentType } from './attachment-filename.js';
+import { digestTimeoutMs, type LeasedAttachment } from './attachment.completion-admission.js';
 import { assertTransition } from './attachment-status.js';
 import {
   AttachmentConcurrentChangeError,
@@ -21,16 +22,11 @@ import {
   type AttachmentLogger,
   callStorage,
   statusChange,
-  STORED_STAGE,
-  storageKeyFor,
+  storedKeyFor,
 } from './attachment.storage.js';
 
 /** How often one request re-inspects a pending object that keeps being replaced under it. */
 const MAX_INSPECTIONS = 3;
-
-/** 30 s of grace plus the time the file takes at a slow 10 MiB/s from storage. */
-const digestTimeoutMs = (sizeBytes: number): number =>
-  30_000 + Math.ceil(sizeBytes / (10 * 1_048_576)) * 1_000;
 
 /**
  * One request to confirm a `pending_upload` attachment whose caller is already authorised.
@@ -48,7 +44,10 @@ export class UploadCompletion {
     private readonly logger: AttachmentLogger,
   ) {}
 
-  async confirm(attachment: AttachmentRecord, sha256: string): Promise<AttachmentRecord> {
+  async confirm(
+    { attachment, leaseUntil }: LeasedAttachment,
+    sha256: string,
+  ): Promise<AttachmentRecord> {
     for (let attempt = 1; attempt <= MAX_INSPECTIONS; attempt += 1) {
       const inspected = await callStorage(() => this.storage.head(attachment.storageKey));
       if (inspected === undefined) {
@@ -62,7 +61,7 @@ export class UploadCompletion {
         return this.reject(attachment, 'declaration_mismatch');
       }
 
-      const storedKey = storageKeyFor(attachment.tenantId, STORED_STAGE, this.runtime.newId());
+      const storedKey = storedKeyFor(attachment.tenantId, this.runtime.newId());
       try {
         await callStorage(() =>
           this.storage.copy({
@@ -84,14 +83,14 @@ export class UploadCompletion {
         await this.discard(attachment.id, storedKey);
         throw error;
       }
-      return this.verifyAndQuarantine(attachment, storedKey, sha256);
+      return this.verifyAndQuarantine({ attachment, leaseUntil }, storedKey, sha256);
     }
     return this.settledElsewhere(attachment, new AttachmentConcurrentChangeError());
   }
 
   /** Checks this attempt's private copy against the uploader's hash and records its key. */
   private async verifyAndQuarantine(
-    attachment: AttachmentRecord,
+    { attachment, leaseUntil }: LeasedAttachment,
     storedKey: string,
     sha256: string,
   ): Promise<AttachmentRecord> {
@@ -107,6 +106,11 @@ export class UploadCompletion {
       return this.reject(attachment, 'content_mismatch');
     }
 
+    // Past the lease another attempt, or the sweep, may act on these objects: record nothing.
+    if (this.runtime.now() >= leaseUntil) {
+      await this.discard(attachment.id, storedKey);
+      return this.settledElsewhere(attachment, new AttachmentConcurrentChangeError());
+    }
     assertTransition(attachment.status, 'quarantined');
     let updated: AttachmentRecord | undefined;
     try {

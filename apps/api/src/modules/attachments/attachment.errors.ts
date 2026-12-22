@@ -90,6 +90,28 @@ export class AttachmentStorageUnavailableError extends DomainError {
   }
 }
 
+/** Another request is confirming this attachment right now. */
+export class AttachmentCompletionBusyError extends DomainError {
+  constructor(readonly retryAfterSeconds: number) {
+    super(
+      PROBLEM_CODES.rateLimited,
+      429,
+      'This file is already being confirmed. Try again shortly.',
+    );
+  }
+}
+
+/** This process is already checking as many large files as it may. */
+export class AttachmentCompletionCapacityError extends DomainError {
+  constructor(readonly retryAfterSeconds: number) {
+    super(
+      PROBLEM_CODES.serviceUnavailable,
+      503,
+      'Too many large files are being checked. Try again shortly.',
+    );
+  }
+}
+
 /** A concurrent change won the race and the request cannot be applied. Safe to retry. */
 export class AttachmentConcurrentChangeError extends DomainError {
   constructor() {
