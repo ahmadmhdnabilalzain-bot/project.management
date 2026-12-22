@@ -94,6 +94,10 @@ export const completeAttachmentRoute = defineRoute({
     422: problem(
       'UPLOAD_INCOMPLETE: nothing was uploaded yet. UPLOAD_CONTENT_MISMATCH: the file did not match its declared size, type or SHA-256, or carried a content encoding, and was rejected. ATTACHMENT_STATE_CHANGED: a concurrent change won; retry.',
     ),
+    429: problem('RATE_LIMITED: this file is already being confirmed; see Retry-After.'),
+    503: problem(
+      'SERVICE_UNAVAILABLE: storage failed, or too many large files are being checked; see Retry-After.',
+    ),
   },
 });
 

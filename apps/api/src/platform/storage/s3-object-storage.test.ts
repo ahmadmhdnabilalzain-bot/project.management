@@ -1,4 +1,5 @@
 import { createServer, type Server, type ServerResponse } from 'node:http';
+import { createServer as createTcpServer, type Socket } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ObjectStorageError } from './object-storage.js';
 import { S3ObjectStorage } from './s3-object-storage.js';
@@ -14,6 +15,7 @@ function storage(forcePathStyle: boolean) {
       forcePathStyle,
       accessKeyId: 'test-key-id',
       secretAccessKey: 'test-secret-value',
+      upload: { accessKeyId: 'upload-key-id', secretAccessKey: 'upload-secret-value' },
     },
     () => NOW,
   );
@@ -21,9 +23,28 @@ function storage(forcePathStyle: boolean) {
 
 /** Presigning is local computation, so the signed URL can be inspected without a provider. */
 describe('S3ObjectStorage presigning', () => {
+  it('signs uploads with the upload identity and downloads with the API identity', async () => {
+    const signer = (url: string) =>
+      new URL(url).searchParams.get('X-Amz-Credential')?.split('/')[0];
+    const put = await storage(true).presignPut({
+      key: 'pending/tenant/abc',
+      contentType: 'application/pdf',
+      sizeBytes: 1,
+      expiresInSeconds: 60,
+    });
+    const get = await storage(true).presignGet({
+      key: 't/tenant/stored/abc',
+      expiresInSeconds: 60,
+      contentDisposition: 'attachment',
+      responseContentType: 'application/octet-stream',
+    });
+
+    expect([signer(put.url), signer(get.url)]).toEqual(['upload-key-id', 'test-key-id']);
+  });
+
   it('signs a PUT for exactly the declared type and length, valid for the requested time', async () => {
     const request = await storage(true).presignPut({
-      key: 't/tenant/pending/abc',
+      key: 'pending/tenant/abc',
       contentType: 'application/pdf',
       sizeBytes: 2048,
       expiresInSeconds: 300,
@@ -36,7 +57,7 @@ describe('S3ObjectStorage presigning', () => {
       'content-length': '2048',
     });
     expect(request.expiresAt).toEqual(new Date('2026-12-07T10:05:00.000Z'));
-    expect(url.pathname).toBe('/pm-files/t/tenant/pending/abc');
+    expect(url.pathname).toBe('/pm-files/pending/tenant/abc');
     expect(url.searchParams.get('X-Amz-Expires')).toBe('300');
     const signedHeaders = url.searchParams.get('X-Amz-SignedHeaders')?.split(';') ?? [];
     expect(signedHeaders).toEqual(
@@ -99,6 +120,7 @@ describe('S3ObjectStorage digest against a misbehaving provider', () => {
       forcePathStyle: true,
       accessKeyId: 'test-key-id',
       secretAccessKey: 'test-secret-value',
+      upload: { accessKeyId: 'upload-key-id', secretAccessKey: 'upload-secret-value' },
     });
   }
 
@@ -115,4 +137,68 @@ describe('S3ObjectStorage digest against a misbehaving provider', () => {
 
     expect(performance.now() - started).toBeLessThan(5_000);
   });
+});
+
+describe('S3ObjectStorage against a provider that accepts and never answers', () => {
+  const stops: (() => Promise<void>)[] = [];
+  afterEach(async () => {
+    await Promise.all(stops.splice(0).map((stop) => stop()));
+  });
+
+  async function silentStorage(): Promise<S3ObjectStorage> {
+    const sockets: Socket[] = [];
+    const server = createTcpServer((socket) => sockets.push(socket));
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    stops.push(
+      () =>
+        new Promise<void>((resolve) => {
+          sockets.forEach((socket) => socket.destroy());
+          server.close(() => {
+            resolve();
+          });
+        }),
+    );
+    const address = server.address();
+    if (address === null || typeof address === 'string') {
+      throw new Error('the test server has no port');
+    }
+    return new S3ObjectStorage(
+      {
+        endpoint: `http://127.0.0.1:${String(address.port)}`,
+        region: 'auto',
+        bucket: 'pm-files',
+        forcePathStyle: true,
+        accessKeyId: 'test-key-id',
+        secretAccessKey: 'test-secret-value',
+        upload: { accessKeyId: 'upload-key-id', secretAccessKey: 'upload-secret-value' },
+      },
+      () => NOW,
+      { socketIdleTimeoutMs: 200 },
+    );
+  }
+
+  it.each([
+    ['head', (target: S3ObjectStorage) => target.head('pending/tenant/abc')],
+    [
+      'copy',
+      (target: S3ObjectStorage) =>
+        target.copy({
+          sourceKey: 'pending/tenant/abc',
+          destinationKey: 't/tenant/stored/abc',
+          expectedSourceEtag: '"etag"',
+          contentType: 'application/pdf',
+        }),
+    ],
+  ])(
+    'gives up on %s instead of holding the caller for ever',
+    async (operation, call) => {
+      const target = await silentStorage();
+
+      await expect(call(target)).rejects.toMatchObject({
+        name: ObjectStorageError.name,
+        operation,
+      });
+    },
+    5_000,
+  );
 });

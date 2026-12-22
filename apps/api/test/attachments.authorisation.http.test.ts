@@ -181,7 +181,8 @@ describe('attachments HTTP API: the parent record decides', () => {
         declaredContentType: 'application/pdf',
         sizeBytes: 1,
         status: 'pending_upload',
-        storageKey: 'k',
+        // A real key shape: a row may only name a key of its own tenant.
+        storageKey: `pending/${TENANT_A}/${id}`,
         createdAt: new Date(0),
       },
       new Date(0),

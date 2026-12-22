@@ -1,4 +1,4 @@
-import { Body, Controller, HttpCode, Inject, Param, Req } from '@nestjs/common';
+import { Body, Controller, HttpCode, Inject, Param, Req, Res } from '@nestjs/common';
 import { PROBLEM_CODES } from '@pm/contracts';
 import {
   decide,
@@ -7,7 +7,11 @@ import {
   ReasonCode,
   type ResourceContext,
 } from '@pm/policy';
-import type { FastifyRequest } from 'fastify';
+import type { FastifyReply, FastifyRequest } from 'fastify';
+import {
+  AttachmentCompletionBusyError,
+  AttachmentCompletionCapacityError,
+} from './attachment.errors.js';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import {
   getRequestPrincipal,
@@ -56,6 +60,21 @@ export type AttachmentParentLoader = (
 ) => Promise<AttachmentParent | undefined>;
 
 const parentLoaders = new Map<string, AttachmentParentLoader>();
+
+/** A refusal that says when to come back also says so in the `Retry-After` header. */
+async function answeringRetryAfter<T>(reply: FastifyReply, work: () => Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch (error) {
+    if (
+      error instanceof AttachmentCompletionBusyError ||
+      error instanceof AttachmentCompletionCapacityError
+    ) {
+      reply.header('retry-after', String(error.retryAfterSeconds));
+    }
+    throw error;
+  }
+}
 
 /**
  * A module that owns records with attachments registers each record type once. A type nobody
@@ -170,9 +189,13 @@ export class AttachmentController {
     @Req() request: FastifyRequest,
     @Param('attachmentId', idPipe) attachmentId: string,
     @Body(new ZodValidationPipe(completeAttachmentRequestSchema)) body: CompleteAttachmentRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<AttachmentResponse> {
+    const caller = this.callers.resolve(request);
     return toAttachmentResponse(
-      await this.service.completeUpload(this.callers.resolve(request), attachmentId, body.sha256),
+      await answeringRetryAfter(reply, () =>
+        this.service.completeUpload(caller, attachmentId, body.sha256),
+      ),
     );
   }
 
