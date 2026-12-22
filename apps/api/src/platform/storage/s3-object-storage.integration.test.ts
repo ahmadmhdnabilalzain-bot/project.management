@@ -32,6 +32,7 @@ beforeAll(async () => {
     forcePathStyle: true,
     accessKeyId,
     secretAccessKey,
+    upload: { accessKeyId, secretAccessKey },
   };
   await new S3Client({
     region: config.region,

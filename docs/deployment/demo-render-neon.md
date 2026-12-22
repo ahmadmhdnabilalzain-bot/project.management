@@ -345,25 +345,36 @@ How the API stays safe through PgBouncer:
 
 **Mandatory, and before Step 3.** The API reads generic S3 settings only; R2 is the demo
 choice. Outside the `local` profile the API refuses to start without a region, a bucket and
-both keys. Render runs the migration before it starts the API, so a deploy without them
+both key pairs. Render runs the migration before it starts the API, so a deploy without them
 migrates the database and then fails.
 
 1. In R2, create a bucket named `pm-demo-attachments`. Leave public access off.
-2. Create an **API token** with **Object Read & Write**, scoped to that bucket
-   (<https://developers.cloudflare.com/r2/api/s3/tokens/>, accessed 2026-12-07). The
-   dashboard shows the Access Key ID and the Secret Access Key **once**; copy both.
-3. Values for the API service:
+2. Create **two API tokens**, each with **Object Read & Write** scoped to that bucket
+   (<https://developers.cloudflare.com/r2/api/tokens/>, accessed 2026-12-22): one for the
+   API, one that only signs uploads. The dashboard shows the Access Key ID and the Secret
+   Access Key **once**; copy both of each.
+
+   **A static R2 token cannot be restricted further.** It is limited to a bucket, not to
+   writing or to a prefix, so the demo has two identities but not the separation that
+   `infra/storage/upload-policy.json` enforces on AWS S3 and MinIO. That is acceptable for
+   synthetic data only: the `production` profile refuses to start on R2 unless
+   `S3_ACCEPT_UNRESTRICTED_UPLOAD_IDENTITY=true`.
+3. In the bucket's **Settings**, add an **object lifecycle rule**: prefix `pending/`, delete
+   objects 2 days after upload (the rule in `infra/storage/lifecycle.json`).
+4. Values for the API service:
 
 | Variable | Value |
 | --- | --- |
 | `S3_ENDPOINT` | `https://<ACCOUNT_ID>.r2.cloudflarestorage.com` (the account id is on the R2 overview page; a bucket created in a jurisdiction needs that jurisdiction's endpoint instead) |
 | `S3_REGION` | `auto` (the value R2 documents for S3 clients; confirm on first use) |
 | `S3_BUCKET` | `pm-demo-attachments` |
-| `S3_ACCESS_KEY_ID` | from the token |
-| `S3_SECRET_ACCESS_KEY` | from the token |
+| `S3_ACCESS_KEY_ID` | from the API token |
+| `S3_SECRET_ACCESS_KEY` | from the API token |
+| `S3_UPLOAD_ACCESS_KEY_ID` | from the upload token |
+| `S3_UPLOAD_SECRET_ACCESS_KEY` | from the upload token |
 
-Set all five. The API refuses to start and names each missing variable (`S3_ENDPOINT` is
-optional only for AWS S3 itself, so R2 needs it). Rotating the token later is a Render environment
+Set all seven. The API refuses to start and names each missing variable (`S3_ENDPOINT` is
+optional only for AWS S3 itself, so R2 needs it). Rotating a token later is a Render environment
 change and a redeploy; no value is stored anywhere else.
 
 ## Step 3: Render
@@ -406,7 +417,7 @@ Nothing below is stored in the repository.
 | `pm-demo-web` | `KEYCLOAK_ORIGIN` | `AUTH` (no path, no trailing slash) |
 | `pm-demo-api` | `DATABASE_URL` | Step 1, pooled, role `pm_app` |
 | `pm-demo-api` | `DATABASE_MIGRATION_URL` | Step 1, direct, role `pm_migrator` |
-| `pm-demo-api` | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | Step 2, all mandatory |
+| `pm-demo-api` | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_UPLOAD_ACCESS_KEY_ID`, `S3_UPLOAD_SECRET_ACCESS_KEY` | Step 2, all mandatory |
 | `pm-demo-api` | `ATTENDANCE_DEVICE_SECRET_SEALING_KEY` | [Attendance sealing key](#attendance-sealing-key) |
 | `pm-demo-keycloak` | `KC_HOSTNAME` | `AUTH`, the full URL the browser uses |
 | `pm-demo-keycloak` | `KC_DB_URL` | Step 1, JDBC, direct |
@@ -640,7 +651,8 @@ In the Render logs of `pm-demo-api`, find one line with `"context":"API started"
   rollback or restore note (docs/development.md, "Migrations"). For a restore use
   Neon's restore and branching features within the plan's history window (check the
   window for your plan in the Neon documentation before relying on it). Demo data is
-  synthetic and can also simply be recreated.
+  synthetic and can also simply be recreated. After a point-in-time restore, keep the orphan
+  sweep off until the restore is reconciled (docs/development.md, "Orphan sweep").
 - **Keycloak realm:** see Step 4; recreate the `keycloak` database to start clean.
 - **Secrets:** rotate a database password by re-running the role script and updating
   the matching Render variable, then redeploy. Rotate an R2 token in Cloudflare and

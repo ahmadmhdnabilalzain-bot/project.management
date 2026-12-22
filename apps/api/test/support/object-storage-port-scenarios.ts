@@ -23,80 +23,110 @@ export function objectStoragePortScenarios(backend: () => UploadBackend): void {
   const hashOf = (body: Uint8Array) => createHash('sha256').update(body).digest('hex');
   const limits = { maxBytes: 1024, timeoutMs: 10_000 };
 
+  describe('list', () => {
+    it('pages through a prefix in key order with modification times', async () => {
+      const before = Date.now() - 60_000;
+      for (const name of ['b', 'a', 'c']) {
+        await put(`pending/list/${name}`, randomBytes(4));
+      }
+
+      const first = await backend().storage.list({ prefix: 'pending/list/', limit: 2 });
+      const rest = await backend().storage.list({
+        prefix: 'pending/list/',
+        startAfter: first.objects[1]?.key,
+        limit: 2,
+      });
+
+      expect(first.objects.map((object) => object.key)).toEqual([
+        'pending/list/a',
+        'pending/list/b',
+      ]);
+      expect([first.truncated, rest.truncated]).toEqual([true, false]);
+      expect(rest.objects.map((object) => object.key)).toEqual(['pending/list/c']);
+      expect(rest.objects[0]?.lastModified.getTime()).toBeGreaterThan(before);
+    });
+  });
+
   describe('digest', () => {
     it('hashes the stored bytes', async () => {
       const body = randomBytes(1024);
-      await put('p/digest', body);
+      await put('pending/p/digest', body);
 
-      expect(await backend().storage.digest({ key: 'p/digest', ...limits })).toEqual({
+      expect(await backend().storage.digest({ key: 'pending/p/digest', ...limits })).toEqual({
         sizeBytes: 1024,
         sha256: hashOf(body),
       });
     });
 
     it('stops at the byte limit', async () => {
-      await put('p/large', randomBytes(1025));
+      await put('pending/p/large', randomBytes(1025));
 
-      await expect(backend().storage.digest({ key: 'p/large', ...limits })).rejects.toBeInstanceOf(
-        ObjectTooLargeError,
-      );
+      await expect(
+        backend().storage.digest({ key: 'pending/p/large', ...limits }),
+      ).rejects.toBeInstanceOf(ObjectTooLargeError);
     });
 
     it('fails on a missing object', async () => {
-      await expect(backend().storage.digest({ key: 'p/none', ...limits })).rejects.toBeInstanceOf(
-        ObjectStorageError,
-      );
+      await expect(
+        backend().storage.digest({ key: 'pending/p/none', ...limits }),
+      ).rejects.toBeInstanceOf(ObjectStorageError);
     });
   });
 
   describe('copy', () => {
     it('keeps only the content type it is given, dropping what the uploader attached', async () => {
-      const etag = await put('p/meta', randomBytes(8), {
+      const etag = await put('pending/p/meta', randomBytes(8), {
         'content-encoding': 'gzip',
         'content-type': 'application/pdf',
       });
-      expect((await backend().storage.head('p/meta'))?.contentEncoding).toBe('gzip');
+      expect((await backend().storage.head('pending/p/meta'))?.contentEncoding).toBe('gzip');
 
       await backend().storage.copy({
-        sourceKey: 'p/meta',
-        destinationKey: 'p/meta-copy',
+        sourceKey: 'pending/p/meta',
+        destinationKey: 't/p/meta-copy',
         expectedSourceEtag: etag,
         contentType: 'image/png',
       });
 
-      expect(await backend().storage.head('p/meta-copy')).toMatchObject({
+      expect(await backend().storage.head('t/p/meta-copy')).toMatchObject({
         contentType: 'image/png',
         contentEncoding: undefined,
       });
     });
 
     it('overwrites an existing destination, so callers must pass a fresh key', async () => {
-      const etag = await put('p/over-source', new Uint8Array(8).fill(1));
-      await put('p/over-target', new Uint8Array(9).fill(2));
+      const etag = await put('pending/p/over-source', new Uint8Array(8).fill(1));
+      await put('pending/p/over-first', new Uint8Array(9).fill(2));
+      await backend().storage.copy({
+        sourceKey: 'pending/p/over-first',
+        destinationKey: 't/p/over-target',
+        expectedSourceEtag: (await backend().storage.head('pending/p/over-first'))?.etag ?? '',
+        contentType: 'application/pdf',
+      });
 
       await backend().storage.copy({
-        sourceKey: 'p/over-source',
-        destinationKey: 'p/over-target',
+        sourceKey: 'pending/p/over-source',
+        destinationKey: 't/p/over-target',
         expectedSourceEtag: etag,
         contentType: 'application/pdf',
       });
 
-      expect((await backend().storage.head('p/over-target'))?.sizeBytes).toBe(8);
+      expect((await backend().storage.head('t/p/over-target'))?.sizeBytes).toBe(8);
     });
 
     it('tells a missing source apart from a changed one', async () => {
       const input = {
-        destinationKey: 'p/out',
+        destinationKey: 't/p/out',
         contentType: 'application/pdf',
-        expectedSourceEtag: await put('p/changed', new Uint8Array(8)),
+        expectedSourceEtag: await put('pending/p/changed', new Uint8Array(8)),
       };
-      await put('p/changed', new Uint8Array(9));
+      await put('pending/p/changed', new Uint8Array(9));
 
       const changed = await backend()
-        .storage.copy({ sourceKey: 'p/changed', ...input })
+        .storage.copy({ sourceKey: 'pending/p/changed', ...input })
         .catch((error: unknown) => error);
       const missing = await backend()
-        .storage.copy({ sourceKey: 'p/never', ...input })
+        .storage.copy({ sourceKey: 'pending/p/never', ...input })
         .catch((error: unknown) => error);
 
       expect(changed).toBeInstanceOf(ObjectChangedError);
