@@ -751,3 +751,16 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
   - The question covered payment claims only. Prices in variations carry no money in R1, so the owner is asked about them when that work is planned. Bids at the tender stage stay visible to the client side and the consultant who runs the tender (L-049).
 - **Enforced in:** `docs/design/RULINGS.md` §14; `docs/HANDOVER.md` (Recommendation 2).
 - **Status:** active
+
+### L-063 — 2026-12-22 — Alexandria is the Arabic typeface, and every font must be free for commercial use
+
+- **Source:** chat, session `session_01VEtrwmD8H1mTM4H1yxdRJH`. The last quote answers the leader's question "Which one do you want: 1, 2 or 3?", where 1 was Alexandria, 2 Almarai and 3 Cairo, shown on the same sample screen.
+- **Verbatim:** "is there a better font for the arabic. i dont like this one"
+- **Verbatim:** "make sure whatever font we use is commercial free"
+- **Verbatim:** "1"
+- **Interpretation:**
+  - Alexandria replaces IBM Plex Sans Arabic in the app. Latin text and digits stay in IBM Plex Sans.
+  - Generated documents use the same typefaces, as the leader told the owner with the options.
+  - Only fonts whose licence allows free commercial use may be bundled, in the app, in documents and in every client's copy. Their licence texts ship with them.
+- **Enforced in:** `apps/web/src/styles/tokens.css`; `apps/web/src/theme/font-licences.test.ts`; `docs/design/brand-and-theme.md`; ADR-0017 D2 (amendment).
+- **Status:** active
