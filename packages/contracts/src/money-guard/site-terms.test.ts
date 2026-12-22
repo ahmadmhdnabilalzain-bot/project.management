@@ -106,6 +106,45 @@ describe('the site meanings of "AED"', () => {
   });
 });
 
+/** An exemption must never let through an amount the guard reads without it. */
+describe('the exemptions read an amount as the guard does', () => {
+  const numbers = ['500', '5,000', '2.5', '5'];
+  const gaps = [' ', ' /- ', '+ ', ' approx. ', ' approx ', ' circa ', ' ** ', '/= '];
+  const magnitudes = [
+    '',
+    'thousand',
+    'million',
+    'hundred thousand',
+    '\u0645\u0644\u064a\u0648\u0646',
+  ];
+  const contexts = ['in AED room', '| AED station', 'AED-05', 'DB/AED/1'];
+  const amounts = numbers.flatMap((number) =>
+    gaps.flatMap((before) =>
+      magnitudes.flatMap((magnitude) =>
+        gaps.map((after) => `${number}${before}${magnitude}${magnitude === '' ? '' : after}`),
+      ),
+    ),
+  );
+
+  /** On purpose: "Unit 12 in AED room" names a place, so a bare small number passes there. */
+  const isLabel = (context: string, amount: string): boolean =>
+    /AED (?:room|station)$/.test(context) &&
+    amount.startsWith('5') &&
+    !/^5(?:00|,)/.test(amount) &&
+    !/thousand|million|\u0645/.test(amount);
+
+  it.each(contexts)('before %j', (context) => {
+    const passed = [...new Set(amounts)].filter(
+      (amount) =>
+        !isLabel(context, amount) &&
+        !scanForMoney(`${amount} AED`).clean &&
+        scanForMoney(`${amount} ${context}`).clean,
+    );
+
+    expect(passed).toEqual([]);
+  });
+});
+
 describe('a scaled number beside "AEDs"', () => {
   it.each([
     '50k AEDs',

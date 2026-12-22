@@ -28,16 +28,20 @@ const MONEY_MAGNITUDE = `(?:${magnitudeWords(MAGNITUDES.filter((row) => row.word
  * not a letter or a digit ("5,000/- ", "50,000+ "), and the words "in", "approx" and "circa".
  */
 const filler = (excluded: string): string =>
-  `(?:[^A-Za-z\\d${excluded}]|(?<![A-Za-z])(?:${hideable('in')}|${hideable('circa')}|${hideable('approx')}\\.?)(?![A-Za-z])){0,16}`;
+  `(?:[^A-Za-z\\d${excluded}]|(?<![A-Za-z])(?:${hideable('in')}|${hideable('circa')}|${hideable('approx')})(?![A-Za-z])){0,16}`;
+
+/** A number's end, then up to three magnitude words, with filler before and after each. */
+const amount = (magnitude: string, least: number, excluded: string): string =>
+  `\\d(?:${filler(excluded)}${magnitude}){${String(least)},3}${filler(excluded)}`;
 
 /** Not an amount written just before: "500 AED-01" and "5k in AED room" keep their token. */
-const NO_AMOUNT_BEFORE = `(?<!\\d(?: ?${MAGNITUDE}){0,3}${filler('')})`;
+const NO_AMOUNT_BEFORE = `(?<!${amount(MAGNITUDE, 0, '')})`;
 
 /**
  * Not before "in AED room": a number of three digits or more, a grouped or decimal one, or one
  * with a magnitude word, on the same line. "Unit 12 in AED room" and "50 m in Dh zone" stay.
  */
-const NO_PRICE_BEFORE = `(?<!(?:\\d{3}|\\d[.,]\\d{1,3}|\\d(?: ?${MONEY_MAGNITUDE}){1,3})${filler('\\n')})`;
+const NO_PRICE_BEFORE = `(?<!(?:(?:\\d{3}|\\d[.,]\\d{1,3})${filler('\\n')}|${amount(MONEY_MAGNITUDE, 1, '\\n')}))`;
 
 /** What may join a number to more digits: "01 500", "01'500", "01-500". */
 const DIGIT_JOINER = "[ '\\u2019\\-\\u2013\\u2014_/]";
