@@ -1,0 +1,78 @@
+# PROVISIONAL: the models belong to docs/design/02-document-control.md sections 2.4.7 and 2.5.1b (U-48a, U-49a), so field
+# names may change. No file, hash or check run is real: the running demo creates them. Arabic titles are drafts for a
+# native reader. The specification section index is loaded by the lead consultant.
+provisional_pre_submission:
+  spec_index_loaded_by: 'lead-alder-finch'
+  spec_sections:
+    - id: 'sps-001'
+      section_no: '07 10 00'
+      title_en: 'Waterproofing'
+      title_ar: 'العزل المائي'
+    - id: 'sps-002'
+      section_no: '09 30 13'
+      title_en: 'Ceramic tiling'
+      title_ar: 'تبليط السيراميك'
+    - id: 'sps-003'
+      section_no: '09 51 00'
+      title_en: 'Acoustical ceilings'
+      title_ar: 'الأسقف الصوتية'
+    - id: 'sps-004'
+      section_no: '22 40 00'
+      title_en: 'Plumbing fixtures'
+      title_ar: 'الأدوات الصحية'
+    - id: 'sps-005'
+      section_no: '26 51 00'
+      title_en: 'Interior lighting'
+      title_ar: 'الإنارة الداخلية'
+  specification_submittals:
+    - id: 'sub-s01'
+      number: 'SUB-FC-SPC-001'
+      section_no: '09 51 00'
+      title: 'Proposed acoustical ceiling specification'
+      status: 'in_review'
+      contractor_company: 'gc-ironbark'
+      reviewer_company: 'lead-alder-finch'
+      submitted_day: -3
+      revision: 0
+  precheck_settings:
+    - check_key: 'title_block_present'
+      severity: 'block'
+      kinds:
+        - 'drawing'
+        - 'shop_drawing'
+    - check_key: 'revision_scheme'
+      severity: 'block'
+      kinds:
+        - 'drawing'
+        - 'shop_drawing'
+    - check_key: 'file_name_convention'
+      severity: 'warn'
+      kinds:
+        - 'drawing'
+        - 'shop_drawing'
+        - 'specification'
+  precheck_drafts:
+    - id: 'sub-s02'
+      number: 'SUB-FC-SD-010'
+      kind: 'shop_drawing'
+      title: 'CCTV camera layout, podium'
+      status: 'draft'
+      contractor_company: 'mep-palmcool'
+      subcontractor_company: 'nsc-sentinel-vision'
+      reviewer_company: 'lead-alder-finch'
+      prepared_by: 'u-priya'
+      revision: 0
+      file_name: 'CCTV-podium-layout.pdf'
+      title_block_missing:
+        - 'revision'
+      results:
+        - check_key: 'title_block_present'
+          result: 'fail'
+          detail_code: 'TITLE_BLOCK_FIELD_MISSING'
+          run_kind: 'dry_run'
+          run_day: -1
+        - check_key: 'revision_scheme'
+          result: 'fail'
+          detail_code: 'REVISION_NOT_IN_SCHEME'
+          run_kind: 'dry_run'
+          run_day: -1
