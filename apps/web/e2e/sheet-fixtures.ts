@@ -1,0 +1,112 @@
+// Small synthetic PDF files of the kinds real drawing sets hold, built in code.
+
+/**
+ * A 64 by 64 picture, black in its top-left and bottom-right quarters. Made with Pillow:
+ * lossless JPEG 2000, and JBIG2 as a page segment and one generic region coded with MMR, which
+ * is Group 4 fax data (ITU-T T.88 §6.2.6).
+ */
+const JPX =
+  '/0//UQApAAAAAABAAAAAQAAAAAAAAAAAAAAAQAAAAEAAAAAAAAAAAAABBwEB/1IADAAAAAEABQQEAAH/XAATQEBI' +
+  'SFBISFBISFBISFBISFD/ZAAlAAFDcmVhdGVkIGJ5IE9wZW5KUEVHIHZlcnNpb24gMi41LjT/kAAKAAAAAAExAAH/' +
+  'k9+AMAf3VdHsf8/AGn4A0PtBQAX8VbD3vwoEYaeM7wluWfXLz8A2fgHQ+0IAFdipfSEQ3V0APSayjxX28GYbIEIn' +
+  'wCaa1Ca/FfwqkOtgGy/PwE5+AlH4BIAhbNh94xb6sqUuk31nGnrf7ch/AMgdAnolVOc9wFMnO5IKOixPJN06tM7t' +
+  '5Sx/z8BqfgOR+ASANfI2/DJWJCo9l7RBsmPHkbbsj+Kb1Iomxkdnan9LlNORI5+rOoVNhY9e7RF7ThMQ/Q0JidYP' +
+  'gv86sujVpy7Lz8CSfgSQ+0EAyDGnimaQBxMVBdIRNcnQYFpacfmxAYe3NiAQyebEAFP5sP9/yDCtXZrYpG0mC6IE' +
+  'IpC7UGBaa2Gc2IHOf5sQLyjzYgKV7mw/yDH7DP/Z';
+const JBIG2 =
+  'AAAAADAAAQAAABMAAABAAAAAQAAAAAAAAAAAAAAAAAAAAScAAQAAAC8AAABAAAAAQAAAAAAAAAAAAAEmoNX/////' +
+  '//////////kbBq//////////wAQAQA==';
+
+/** Every page is this wide and high. */
+const SIDE = 200;
+
+function assemble(objects: readonly Buffer[]): Buffer {
+  const parts: Buffer[] = [Buffer.from('%PDF-1.7\n')];
+  const offsets: number[] = [];
+  let length = parts[0]?.length ?? 0;
+  const add = (part: Buffer) => {
+    parts.push(part);
+    length += part.length;
+  };
+  objects.forEach((body, index) => {
+    offsets.push(length);
+    add(Buffer.from(`${String(index + 1)} 0 obj\n`));
+    add(body);
+    add(Buffer.from('\nendobj\n'));
+  });
+  const table = offsets.map((offset) => `${String(offset).padStart(10, '0')} 00000 n \n`).join('');
+  const size = String(objects.length + 1);
+  add(
+    Buffer.from(
+      `xref\n0 ${size}\n0000000000 65535 f \n${table}trailer\n<< /Size ${size} /Root 1 0 R >>\nstartxref\n${String(length)}\n%%EOF\n`,
+    ),
+  );
+  return Buffer.concat(parts);
+}
+
+const object = (text: string) => Buffer.from(text);
+
+const stream = (dictionary: string, data: Buffer) =>
+  Buffer.concat([
+    Buffer.from(`<< ${dictionary} /Length ${String(data.length)} >>\nstream\n`),
+    data,
+    Buffer.from('\nendstream'),
+  ]);
+
+interface Page {
+  readonly content: Buffer;
+  /** The page's resources; `resource` is the number of the extra object. */
+  readonly resources: (resource: number) => string;
+  readonly resource: Buffer;
+}
+
+function document(pages: readonly Page[]): Buffer {
+  const kids = pages.map((_, i) => `${String(3 + i * 3)} 0 R`).join(' ');
+  return assemble([
+    object('<< /Type /Catalog /Pages 2 0 R >>'),
+    object(`<< /Type /Pages /Kids [${kids}] /Count ${String(pages.length)} >>`),
+    ...pages.flatMap((page, i) => {
+      const first = 3 + i * 3;
+      return [
+        object(
+          `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${String(SIDE)} ${String(SIDE)}] ` +
+            `/Contents ${String(first + 1)} 0 R /Resources ${page.resources(first + 2)} >>`,
+        ),
+        stream('', page.content),
+        page.resource,
+      ];
+    }),
+  ]);
+}
+
+const picture = (filter: string, bits: number, data: string): Page => ({
+  content: Buffer.from(`q ${String(SIDE)} 0 0 ${String(SIDE)} 0 0 cm /Im0 Do Q`),
+  resources: (image) => `<< /XObject << /Im0 ${String(image)} 0 R >> >>`,
+  resource: stream(
+    `/Type /XObject /Subtype /Image /Width 64 /Height 64 /ColorSpace /DeviceGray ` +
+      `/BitsPerComponent ${String(bits)} /Filter /${filter}`,
+    Buffer.from(data, 'base64'),
+  ),
+});
+
+export const jpxSheet = () => document([picture('JPXDecode', 8, JPX)]);
+export const jbig2Sheet = () => document([picture('JBIG2Decode', 1, JBIG2)]);
+
+const glyph = (content: Buffer): Page => ({
+  content,
+  resources: (font) => `<< /Font << /F0 ${String(font)} 0 R >> >>`,
+  resource: object('<< /Type /Font /Subtype /Type1 /BaseFont /ZapfDingbats >>'),
+});
+
+/** A filled circle from a font the file does not embed: it shows only with a substitute font. */
+const CIRCLE = 'BT /F0 200 Tf 20 30 Td (l) Tj ET';
+export const unembeddedFontSheet = () => document([glyph(Buffer.from(CIRCLE))]);
+
+/** Two pages, the second too large to arrive with the first read. */
+export const longSheet = () =>
+  document([
+    glyph(Buffer.from(CIRCLE)),
+    glyph(
+      Buffer.from(`% padding\n${'% 0123456789 0123456789 0123456789\n'.repeat(8000)}${CIRCLE}`),
+    ),
+  ]);
