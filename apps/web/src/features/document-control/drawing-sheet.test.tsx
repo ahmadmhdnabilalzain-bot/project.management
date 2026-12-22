@@ -214,6 +214,39 @@ describe('an open sheet', () => {
     expect(openSheet).toHaveBeenCalledTimes(2);
   });
 
+  it('says_on_the_sheet_that_a_picture_was_left_out_until_another_file_is_opened', async () => {
+    await open(undefined, `${base}?rev=${revision().id}`);
+    await ready();
+    expect(screen.queryByText(/is not complete/)).not.toBeInTheDocument();
+
+    act(() => {
+      hooks.onPictureLeftOut();
+    });
+    expect(screen.getByText(/is not complete/)).toHaveAttribute('role', 'alert');
+    await toNextPage();
+    expect(screen.getByText(/is not complete/)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('link', { name: /^C01/ }));
+    await waitFor(() => {
+      expect(openSheet).toHaveBeenCalledTimes(2);
+    });
+    expect(screen.queryByText(/is not complete/)).not.toBeInTheDocument();
+  });
+
+  it('opens_on_the_published_revision_when_a_newer_one_exists', async () => {
+    const newer = revision({
+      id: '0190c7a1-0000-7000-8000-00000000c203',
+      seq: 3,
+      code: 'C03',
+      container: 'wip',
+    });
+    await open({ detail: detail({ revisions: [newer, revision(), SUPERSEDED] }) });
+    await ready();
+    expect(
+      screen.getByRole('img', { name: 'Sheet of MT-AR-L05-202, revision C02' }),
+    ).toBeInTheDocument();
+  });
+
   it('lists_the_current_revision_first', async () => {
     await open({ detail: detail({ revisions: [SUPERSEDED, revision()] }) });
     await ready();

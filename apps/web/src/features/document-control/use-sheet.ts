@@ -23,6 +23,8 @@ export function useSheet(url: string, renewUrl: () => Promise<string>) {
   const [source, setSource] = useState({ url, attempt: 0 });
   const [sheet, setSheet] = useState<Sheet>();
   const [failure, setFailure] = useState<SheetFailure>();
+  // Stays for the whole file: a page drawn from the library's memory does not warn again.
+  const [isPartial, setPartial] = useState(false);
   const renew = useRef(renewUrl);
   useEffect(() => {
     renew.current = renewUrl;
@@ -39,6 +41,7 @@ export function useSheet(url: string, renewUrl: () => Promise<string>) {
     renew.current().then((next) => {
       setSheet(undefined);
       setFailure(undefined);
+      setPartial(false);
       setSource(({ attempt }) => ({ url: next, attempt: attempt + 1 }));
     }, fail);
   }, [fail]);
@@ -60,6 +63,9 @@ export function useSheet(url: string, renewUrl: () => Promise<string>) {
     const gone = new AbortController();
     openSheet(source.url, {
       signal: gone.signal,
+      onPictureLeftOut: () => {
+        if (!gone.signal.aborted) setPartial(true);
+      },
       renewUrl: () => renew.current(),
       onFailure: (error) => {
         if (!gone.signal.aborted) report(error);
@@ -83,5 +89,5 @@ export function useSheet(url: string, renewUrl: () => Promise<string>) {
     };
   }, [source, report]);
 
-  return { sheet, failure, report, reopen };
+  return { sheet, failure, isPartial, report, reopen };
 }

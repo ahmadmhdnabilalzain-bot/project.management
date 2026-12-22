@@ -1,23 +1,25 @@
 import {
   getDocument,
-  GlobalWorkerOptions,
   PDFDataRangeTransport,
+  PDFWorker,
   version,
   type PageViewport,
   type PDFPageProxy,
 } from 'pdfjs-dist';
-import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+import SheetWorker from './sheet.worker?worker';
+import { isLeftOutReport } from './sheet-dropped';
 import { pageScale, regionRatio, type Region, type Size } from './sheet-geometry';
 import { createSheetSource, type SheetPart, type SheetSource } from './sheet-source';
-
-GlobalWorkerOptions.workerSrc = workerUrl;
 
 /** The first read, and the size of the later ones. */
 export const SHEET_CHUNK = 65_536;
 /** A first read that has not answered by then is not going to. */
 export const FIRST_READ_MS = 30_000;
-/** An A0 scan at 300 dpi is 139 million. A larger picture would exhaust a tablet's memory. */
-export const MAX_IMAGE_PIXELS = 150_000_000;
+/**
+ * The most pixels one picture may have. Sized for a 4 GB site tablet; the measurements are in the
+ * web design of document control. A larger picture is left out, and the page says so.
+ */
+export const MAX_IMAGE_PIXELS = 40_000_000;
 
 /** Served by the `pm-pdfjs-assets` Vite plugin. */
 const assets = (folder: string): string =>
@@ -49,6 +51,8 @@ export interface Sheet {
 }
 
 export interface SheetHooks {
+  /** A picture of this file was left out: too large, or not decodable. */
+  readonly onPictureLeftOut: () => void;
   /** Aborted when nobody waits for the sheet any more. */
   readonly signal: AbortSignal;
   /** A new signed link for the same file. */
@@ -58,8 +62,14 @@ export interface SheetHooks {
 }
 
 /** A transport that reads through our own source, so that an expired link can be renewed. */
-function loadingTask(source: SheetSource, first: SheetPart, fail: (error: unknown) => void) {
+function loadingTask(
+  source: SheetSource,
+  first: SheetPart,
+  worker: PDFWorker,
+  fail: (error: unknown) => void,
+) {
   const shared = {
+    worker,
     maxImageSize: MAX_IMAGE_PIXELS,
     cMapUrl: assets('cmaps'),
     cMapPacked: true,
@@ -113,13 +123,25 @@ export async function openSheet(url: string, hooks: SheetHooks): Promise<Sheet> 
   const failedWhileOpening = new Promise<never>((_, reject) => {
     failOpening = reject;
   });
-  const task = loadingTask(source, first, (error) => {
+  // A worker of this sheet's own, so that what it reports is about this file.
+  const port = new SheetWorker();
+  port.addEventListener('message', (event) => {
+    if (isLeftOutReport(event.data)) hooks.onPictureLeftOut();
+  });
+  const worker = PDFWorker.create({ port });
+  const task = loadingTask(source, first, worker, (error) => {
     if (isOpen) hooks.onFailure(error);
     else failOpening(error);
   });
+  const close = () => {
+    void task.destroy().finally(() => {
+      worker.destroy();
+      port.terminate();
+    });
+  };
   const document = await Promise.race([task.promise, failedWhileOpening]).catch(
     (error: unknown) => {
-      void task.destroy();
+      close();
       throw error;
     },
   );
@@ -191,6 +213,6 @@ export async function openSheet(url: string, hooks: SheetHooks): Promise<Sheet> 
         canvas.height = Math.floor(region.height * ratio);
         return { canvas, viewport, result: region };
       }),
-    destroy: () => void task.destroy(),
+    destroy: close,
   };
 }

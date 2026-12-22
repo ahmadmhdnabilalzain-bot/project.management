@@ -150,6 +150,20 @@ pdf.js 6.5.438 in Chromium 159, one page of A1 size made of random strokes plus 
 
 The library adds about 515 KB gzip (136 KB main, 379 KB worker), loaded only with the viewer. **Decision:** pdf.js for laptops. It is not enough on a phone for dense sheets, and random strokes are kinder than real CAD output (no hatches, images or fills). So the phone gets a server-rendered image of the page first (an ADR-0017 document job), with sharper tiles for the zoomed area; M02-11b measures the demo sheets on a real mid-range phone against a budget of 2 s to first paint.
 
+**Pictures too large for the device.** The viewer draws no picture over 40 million pixels (an A0 scan at 300 dpi is 139 million). It says on the sheet that something is missing and offers the file. Such sheets get a server-made image later, with the same document jobs.
+
+Measured in headless Chromium at 800 x 1280 and a pixel ratio of 2: resident memory of the page and graphics processes, peak while drawing one page-filling picture and zooming to 300%. It is not a measurement on a tablet, which is still to be done.
+
+| Picture | Peak |
+| --- | --- |
+| 0.007 million pixels (the starting point) | 0.50 GB |
+| 10 million, grey | 0.59 GB |
+| 39 million, black and white | 0.93 GB |
+| 39 million, grey | 0.98 GB |
+| 39 million, colour | 1.03 GB |
+
+The limit is for each picture. A page of many pictures can add up to more.
+
 ## 9. Open points
 
 | Id | Point | Answer |

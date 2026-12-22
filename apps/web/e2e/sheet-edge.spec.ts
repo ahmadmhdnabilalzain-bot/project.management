@@ -11,8 +11,8 @@ import {
 import {
   defectiveSheet,
   hairlineSheet,
-  hugePictureSheet,
   jbig2Sheet,
+  oversizedScanSheet,
   jpxSheet,
   longSheet,
   unembeddedFontSheet,
@@ -134,10 +134,18 @@ test('draws a sheet with a small defect all the same', async ({ page }) => {
   await expectInk(page, CIRCLE_DARK, CORNERS);
 });
 
-test('says why a sheet with a picture too large to draw is empty', async ({ page }) => {
-  file = hugePictureSheet();
+test('says that a sheet is not complete when a picture on it is too large', async ({ page }) => {
+  // The box beside the scan is drawn, so nothing but the note tells the reader of the gap.
+  file = oversizedScanSheet();
   await openDrawing(page, edge.origin);
-  await expect(page.getByText('a picture too large to draw here')).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: 'is not complete' })).toBeVisible();
+});
+
+test('says nothing of the kind about a sheet drawn in full', async ({ page }) => {
+  file = jbig2Sheet();
+  await openDrawing(page, edge.origin);
+  await expectInk(page, QUARTERS_DARK, QUARTERS_LIGHT);
+  await expect(page.getByText('is not complete')).toHaveCount(0);
 });
 
 test('renews an expired link and carries on at the same page and zoom', async ({ page }) => {

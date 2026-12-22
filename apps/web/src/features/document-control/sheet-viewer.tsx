@@ -10,11 +10,11 @@ import {
   Skeleton,
   Toolbar,
 } from '../../components/ui';
-import { isBlankCanvas } from './sheet-blank';
 import type { DrawnPage } from './sheet-renderer';
 import { Statement } from './sheet-statement';
 import { useSheet } from './use-sheet';
 import { useSheetDetail } from './use-sheet-detail';
+import { followWidth, type FrameWidth } from './sheet-width';
 
 /** Multiples of "fit the width". */
 const ZOOMS = [1, 1.5, 2, 3, 4] as const;
@@ -33,7 +33,7 @@ interface SheetViewerProps {
 /** One sheet, read only: fit, zoom and pages. Scrolls in both directions when zoomed. */
 export function SheetViewer({ url, label, renewUrl, refusal }: SheetViewerProps) {
   const { t } = useTranslation('document-control');
-  const { sheet, failure, report, reopen } = useSheet(url, renewUrl);
+  const { sheet, failure, isPartial, report, reopen } = useSheet(url, renewUrl);
   const [asked, setPage] = useState(1);
   const [zoom, setZoom] = useState(0);
   // Nothing is announced until the reader changes the page or the zoom.
@@ -43,20 +43,17 @@ export function SheetViewer({ url, label, renewUrl, refusal }: SheetViewerProps)
   const canvas = useRef<HTMLCanvasElement>(null);
   const detail = useRef<HTMLCanvasElement>(null);
   const [drawn, setDrawn] = useState<DrawnPage>();
-  const [isEmpty, setEmpty] = useState(false);
   // A file opened again may have fewer pages.
   const page = sheet ? Math.min(asked, sheet.pageCount) : asked;
 
   useEffect(() => {
     const element = frame.current;
     if (!element || typeof ResizeObserver !== 'function') return undefined;
-    let outer: number | undefined;
+    // The frame's own scrollbar has its place reserved, so these changes come from outside it.
+    let followed: FrameWidth = { width: 0, before: 0, at: 0 };
     const observer = new ResizeObserver(() => {
-      // Only the frame's own size counts. A scrollbar the sheet itself brings or takes away must
-      // not redraw it: narrower, the sheet gets shorter, the scrollbar goes, and so on for ever.
-      if (element.offsetWidth === outer) return;
-      outer = element.offsetWidth;
-      setWidth(element.clientWidth);
+      followed = followWidth(followed, element.clientWidth, performance.now());
+      setWidth(followed.width);
     });
     observer.observe(element);
     return () => {
@@ -70,12 +67,9 @@ export function SheetViewer({ url, label, renewUrl, refusal }: SheetViewerProps)
     let isStale = false;
     const rendering = sheet.render(page, canvas.current, (width || FALLBACK_WIDTH) * scale);
     setDrawn(undefined);
-    const target = canvas.current;
     rendering.done.then(
       (result) => {
-        if (isStale) return;
-        setDrawn(result);
-        setEmpty(result !== undefined && isBlankCanvas(target));
+        if (!isStale) setDrawn(result);
       },
       (error: unknown) => {
         if (!isStale) report(error);
@@ -205,9 +199,12 @@ export function SheetViewer({ url, label, renewUrl, refusal }: SheetViewerProps)
           <span className="sr-only">{t('viewer.loading')}</span>
         </div>
       )}
-      {isEmpty && (
-        <p role="status" className="border-b border-info-line bg-info-tint p-3 text-sm">
-          {t('viewer.blank')}
+      {isPartial && (
+        <p
+          role="alert"
+          className="border-b border-critical-line bg-critical-tint p-3 font-medium text-critical"
+        >
+          {t('viewer.partial')}
         </p>
       )}
       {/* The sheet never mirrors. A scrollable region must be reachable by keyboard. */}
@@ -218,7 +215,10 @@ export function SheetViewer({ url, label, renewUrl, refusal }: SheetViewerProps)
         tabIndex={0}
         dir="ltr"
         onKeyDown={onKeyDown}
-        className="max-h-[70vh] overflow-auto bg-surface-2 [scrollbar-gutter:stable_both-edges]"
+        // A sheet with something left out must not look like a complete one.
+        className={`max-h-[70vh] overflow-auto bg-surface-2 [scrollbar-gutter:stable_both-edges] ${
+          isPartial ? 'border-4 border-dashed border-critical-line' : ''
+        }`}
       >
         <div className="relative mx-auto w-max">
           <canvas ref={canvas} role="img" aria-label={label} className="block bg-surface" />

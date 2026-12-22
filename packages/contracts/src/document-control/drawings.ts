@@ -77,6 +77,12 @@ const anyOf = <T extends z.ZodType<unknown, string>>(value: T) =>
     .transform((joined) => joined.split(','))
     .pipe(z.array(value).min(1).max(50));
 
+/**
+ * A signed cursor holds the sort key values, and a drawing number may be 200 characters of up to
+ * four bytes, in base64url beside the other fields and the signature (API conventions 2.2).
+ */
+export const MAX_CURSOR_LENGTH = 2_000;
+
 /** An unknown parameter is refused, never ignored. */
 export const listDrawingsQuerySchema = z.strictObject({
   'filter[disciplineCode]': anyOf(z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,31}$/)).optional(),
@@ -86,7 +92,7 @@ export const listDrawingsQuerySchema = z.strictObject({
   /** Words of the number or a title. */
   q: z.string().trim().min(2).max(100).optional(),
   limit: z.coerce.number().int().min(1).max(200).default(50),
-  cursor: z.string().min(1).max(400).optional(),
+  cursor: z.string().min(1).max(MAX_CURSOR_LENGTH).optional(),
 });
 export type ListDrawingsQuery = z.infer<typeof listDrawingsQuerySchema>;
 
