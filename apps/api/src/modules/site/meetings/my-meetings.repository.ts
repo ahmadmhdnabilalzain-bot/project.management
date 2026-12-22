@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, inArray, isNull, lte } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, isNull, lte, sql } from 'drizzle-orm';
 import {
   meetingAttendees,
   meetings,
@@ -7,6 +7,7 @@ import {
   projects,
 } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import type { MeetingPosition } from './meeting-cursor.js';
 
 export class MyMeetingsRepository {
   /** The projects where the organisation still has a live seat (RULINGS section 15). */
@@ -37,7 +38,7 @@ export class MyMeetingsRepository {
     tx: TenantTransaction,
     person: { readonly userId: string; readonly organisationId: string },
     window: { readonly from: string; readonly to: string },
-    limit: number,
+    { after, limit }: { readonly after: MeetingPosition | undefined; readonly limit: number },
   ) {
     return tx
       .select({
@@ -59,8 +60,12 @@ export class MyMeetingsRepository {
           eq(meetingAttendees.organisationId, person.organisationId),
           gte(meetings.occurrenceDate, window.from),
           lte(meetings.occurrenceDate, window.to),
+          after === undefined
+            ? undefined
+            : sql`(${meetings.scheduledAt}, ${meetings.id}) > (${after.scheduledAt.toISOString()}::timestamptz, ${after.id}::uuid)`,
         ),
       )
+      .orderBy(asc(meetings.scheduledAt), asc(meetings.id))
       .limit(limit);
   }
 }

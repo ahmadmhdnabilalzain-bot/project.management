@@ -5,11 +5,13 @@ import type { PinoLogger } from 'nestjs-pino';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import { civilDate } from '../../../platform/calendar/index.js';
 import type { Database } from '../../../platform/database/database.js';
+import { isUniqueViolation } from '../../../platform/database/pg-errors.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { assertMayWrite } from '../site-access.js';
+import { MeetingConflictError } from '../site.errors.js';
 import type { SiteSettingsRepository } from '../site-settings.repository.js';
 import { siteDate } from '../weather/weather-days.js';
-import { grantedInvitees, type MeetingGenerator, newNumberingPrefix } from './meeting-generator.js';
+import { type MeetingGenerator, newNumberingPrefix } from './meeting-generator.js';
 import {
   assertProject,
   invalid,
@@ -31,6 +33,9 @@ const peopleOf = (invitees: readonly Invitee[]): readonly string[] =>
 const isMember = (members: ReadonlySet<string>, { organisationId, userId }: Invitee): boolean =>
   userId === null || members.has(`${organisationId} ${userId}`);
 
+const codeTaken = (cause?: unknown) =>
+  new MeetingConflictError('Your organisation already uses this code on this project.', cause);
+
 /** Meeting series and the generation of their meetings (design 03 sections 2.5 and 3.3). */
 export class MeetingSeriesService {
   constructor(
@@ -51,86 +56,93 @@ export class MeetingSeriesService {
   ): Promise<MeetingDetail> {
     const { tenantId, orgId, userId } = principal;
     const scope = { tenantId, projectId, partyOrgId: orgId };
-    const detail = await this.database.withScope(scope, async (tx) => {
-      await assertProject(this.settings, tx, projectId);
-      await assertMayWrite(tx, projectId, orgId);
-      const { timeZone } = await this.settings.find(tx, projectId);
-      if (request.firstDate < siteDate(this.now(), timeZone)) {
-        throw invalid('body.firstDate', 'must not be before today on site');
-      }
-      const participants = await this.meetings.participantsOf(
-        tx,
-        projectId,
-        request.invitees.map((invitee) => invitee.organisationId),
-      );
-      const unknown = request.invitees.findIndex(
-        (invitee) => !participants.has(invitee.organisationId),
-      );
-      if (unknown >= 0) {
-        throw invalid(`body.invitees.${unknown}.organisationId`, 'is not on this project');
-      }
-      const stranger = await this.firstStranger(tx, request.invitees);
-      if (stranger >= 0) {
-        throw invalid(`body.invitees.${stranger}.userId`, 'is not a person of that organisation');
-      }
-      if (await this.meetings.codeTaken(tx, projectId, orgId, request.code)) {
-        throw invalid('body.code', 'is already used by your organisation on this project');
-      }
-      const numberingPrefix = newNumberingPrefix();
-      const number = await this.generator.allocate(tx, projectId, {
-        code: request.code,
-        numberingPrefix,
-        ownerOrgId: orgId,
-      });
-      const id = randomUUID();
-      const { invitees, time, ...fields } = request;
-      await this.meetings.insertSeries(tx, {
-        ...fields,
-        id,
-        numberingPrefix,
-        tenantId,
-        projectId,
-        ownerOrgId: orgId,
-        defaultTime: time,
-        createdBy: userId,
-        updatedBy: userId,
-      });
-      await this.generator.grantRecord(
-        tx,
-        userId,
-        { recordType: 'meeting_series', recordId: id, chairOrgId: orgId },
-        grantedInvitees(invitees, participants, orgId),
-      );
-      await this.meetings.insertInvitees(
-        tx,
-        invitees.map((invitee) => ({
-          ...invitee,
+    const detail = await this.database
+      .withScope(scope, async (tx) => {
+        await assertProject(this.settings, tx, projectId);
+        await assertMayWrite(tx, projectId, orgId);
+        const { timeZone } = await this.settings.find(tx, projectId);
+        if (request.firstDate < siteDate(this.now(), timeZone)) {
+          throw invalid('body.firstDate', 'must not be before today on site');
+        }
+        const participants = await this.meetings.participantsOf(
+          tx,
+          projectId,
+          request.invitees.map((invitee) => invitee.organisationId),
+        );
+        const unknown = request.invitees.findIndex(
+          (invitee) => !participants.has(invitee.organisationId),
+        );
+        if (unknown >= 0) {
+          throw invalid(`body.invitees.${unknown}.organisationId`, 'is not on this project');
+        }
+        const stranger = await this.firstStranger(tx, request.invitees);
+        if (stranger >= 0) {
+          throw invalid(`body.invitees.${stranger}.userId`, 'is not a person of that organisation');
+        }
+        if (await this.meetings.codeTaken(tx, projectId, orgId, request.code)) {
+          throw codeTaken();
+        }
+        const numberingPrefix = newNumberingPrefix();
+        const number = await this.generator.allocate(tx, projectId, {
+          code: request.code,
+          numberingPrefix,
+          ownerOrgId: orgId,
+        });
+        const id = randomUUID();
+        const { invitees, time, ...fields } = request;
+        await this.meetings.insertSeries(tx, {
+          ...fields,
+          id,
+          numberingPrefix,
           tenantId,
           projectId,
           ownerOrgId: orgId,
+          defaultTime: time,
+          createdBy: userId,
+          updatedBy: userId,
+        });
+        // The originator only: the first meeting addresses the series to those it invites.
+        await this.generator.grantRecord(
+          tx,
+          userId,
+          { recordType: 'meeting_series', recordId: id, chairOrgId: orgId },
+          [],
+        );
+        await this.meetings.insertInvitees(
+          tx,
+          invitees.map((invitee) => ({
+            ...invitee,
+            tenantId,
+            projectId,
+            ownerOrgId: orgId,
+            recordId: id,
+          })),
+        );
+        const series = await seriesOf(this.meetings, tx, id);
+        const meetingId = await this.generator.create(
+          tx,
+          userId,
+          series,
+          request.firstDate,
+          number,
+          await this.meetings.invitees(tx, id),
+          participants,
+        );
+        await this.audit.record(tx, {
+          actorType: 'user',
+          actorId: userId,
+          action: 'meeting_series.created',
+          recordType: 'meeting_series',
           recordId: id,
-        })),
-      );
-      const series = await seriesOf(this.meetings, tx, id);
-      const meetingId = await this.generator.create(
-        tx,
-        userId,
-        series,
-        request.firstDate,
-        number,
-        await this.meetings.invitees(tx, id),
-        participants,
-      );
-      await this.audit.record(tx, {
-        actorType: 'user',
-        actorId: userId,
-        action: 'meeting_series.created',
-        recordType: 'meeting_series',
-        recordId: id,
-        after: series,
+          after: series,
+        });
+        return meetingDetail(this.meetings, tx, projectId, meetingId);
+      })
+      .catch((error: unknown) => {
+        // Two requests at once both passed the check above; the database kept one.
+        if (!isUniqueViolation(error, 'meeting_series_code_uq')) throw error;
+        throw codeTaken(error);
       });
-      return meetingDetail(this.meetings, tx, projectId, meetingId);
-    });
     this.logger.info({ projectId, meetingId: detail.meeting.id }, 'Meeting series created');
     return detail;
   }

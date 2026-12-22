@@ -92,6 +92,7 @@ export const participantFixture = (overrides: Partial<Participant> = {}): Partic
   status: 'invited',
   invitedBy: ACTOR,
   contractReference: null,
+  shortCode: 'ICL',
   ...envelope,
   ...overrides,
 });

@@ -1,6 +1,8 @@
 import { and, asc, eq, gte, inArray, isNull, lte, sql } from 'drizzle-orm';
+import type { MeetingPosition } from './meeting-cursor.js';
 import {
   agendaItems,
+  meetingAgendaDrafts,
   meetingAttendees,
   meetings,
   meetingSeries,
@@ -12,7 +14,11 @@ import type { TenantTransaction } from '../../../platform/database/tenant-transa
 
 export type SeriesRow = typeof meetingSeries.$inferSelect;
 export type MeetingRow = typeof meetings.$inferSelect;
-export type AgendaItemRow = typeof agendaItems.$inferSelect;
+export type AgendaDraftRow = typeof meetingAgendaDrafts.$inferSelect;
+export type AgendaItemRow = Pick<
+  AgendaDraftRow,
+  'id' | 'seq' | 'titleEn' | 'titleAr' | 'timeMin' | 'source'
+>;
 export type AttendeeRow = typeof meetingAttendees.$inferSelect;
 export type InviteeRow = typeof meetingSeriesInvitees.$inferSelect;
 
@@ -39,8 +45,8 @@ export class MeetingRepository {
     await tx.insert(meetings).values(values);
   }
 
-  async insertAgendaItem(tx: TenantTransaction, values: typeof agendaItems.$inferInsert) {
-    await tx.insert(agendaItems).values(values);
+  async insertAgendaDraft(tx: TenantTransaction, values: typeof meetingAgendaDrafts.$inferInsert) {
+    await tx.insert(meetingAgendaDrafts).values(values);
   }
 
   async insertInvitees(
@@ -152,7 +158,7 @@ export class MeetingRepository {
     tx: TenantTransaction,
     projectId: string,
     filter: MeetingFilter,
-    limit: number,
+    { after, limit }: { readonly after: MeetingPosition | undefined; readonly limit: number },
   ): Promise<readonly MeetingRow[]> {
     return tx
       .select()
@@ -164,9 +170,12 @@ export class MeetingRepository {
           filter.status === undefined ? undefined : eq(meetings.status, filter.status),
           filter.from === undefined ? undefined : gte(meetings.occurrenceDate, filter.from),
           filter.to === undefined ? undefined : lte(meetings.occurrenceDate, filter.to),
+          after === undefined
+            ? undefined
+            : sql`(${meetings.scheduledAt}, ${meetings.id}) > (${after.scheduledAt.toISOString()}::timestamptz, ${after.id}::uuid)`,
         ),
       )
-      .orderBy(asc(meetings.scheduledAt), asc(meetings.ref))
+      .orderBy(asc(meetings.scheduledAt), asc(meetings.id))
       .limit(limit);
   }
 
@@ -206,12 +215,28 @@ export class MeetingRepository {
       .where(eq(meetings.id, meetingId));
   }
 
+  /** The issued agenda, or for the chair before that, its draft. */
   async agenda(tx: TenantTransaction, meetingId: string): Promise<readonly AgendaItemRow[]> {
-    return tx
+    const issued = await tx
       .select()
       .from(agendaItems)
-      .where(eq(agendaItems.meetingId, meetingId))
+      .where(eq(agendaItems.recordId, meetingId))
       .orderBy(asc(agendaItems.seq));
+    return issued.length > 0 ? issued : this.draftAgenda(tx, meetingId);
+  }
+
+  async draftAgenda(tx: TenantTransaction, meetingId: string): Promise<readonly AgendaDraftRow[]> {
+    return tx
+      .select()
+      .from(meetingAgendaDrafts)
+      .where(eq(meetingAgendaDrafts.meetingId, meetingId))
+      .orderBy(asc(meetingAgendaDrafts.seq));
+  }
+
+  async publishAgenda(tx: TenantTransaction, drafts: readonly AgendaDraftRow[]): Promise<void> {
+    await tx
+      .insert(agendaItems)
+      .values(drafts.map(({ meetingId, ...item }) => ({ ...item, recordId: meetingId })));
   }
 
   async attendees(tx: TenantTransaction, meetingId: string): Promise<readonly AttendeeRow[]> {

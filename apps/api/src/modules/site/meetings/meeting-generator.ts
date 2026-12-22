@@ -1,9 +1,13 @@
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import { type CalendarService, civilDate } from '../../../platform/calendar/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { RecordGrantService } from '../../../platform/grants/index.js';
-import type { NumberingService, RecordNumber } from '../../../platform/numbering/index.js';
+import type {
+  NumberingService,
+  PartyShortCodes,
+  RecordNumber,
+} from '../../../platform/numbering/index.js';
 import type { InviteeRow, MeetingRepository, SeriesRow } from './meeting.repository.js';
 
 /** Asia/Dubai has no daylight saving, so a site time converts with a fixed offset. */
@@ -36,28 +40,21 @@ export const newNumberingPrefix = (): string =>
     .slice(-9)}`;
 
 /**
- * The chair's part of a meeting number: two chairs may use one series code, and a number must
- * name one document. Derived from the organisation id, so it is stable and says nothing a reader
- * of the number cannot already see. To be replaced by a short code once one is stored.
- */
-export const chairTag = (chairOrgId: string): string =>
-  createHash('sha256').update(chairOrgId).digest('hex').slice(0, 6).toUpperCase();
-
-/**
- * `<counter>-<project>-<seq>` from the allocator reads `MOM-<project>-<chair>-<code>-<seq>`
- * (design 03 section 2.6, plus the chair).
+ * `<counter>-<project>-<seq>` from the allocator reads `MOM-<project>-<chair>-<series>-<seq>`
+ * (design 03 section 2.6, plus the chair's short code: two chairs may use one series code).
  */
 export function meetingRef(
   formatted: string,
-  { numberingPrefix, ownerOrgId, code }: Pick<SeriesRow, 'numberingPrefix' | 'ownerOrgId' | 'code'>,
+  { numberingPrefix, code }: Pick<SeriesRow, 'numberingPrefix' | 'code'>,
+  chairCode: string,
 ): string {
   const cut = formatted.lastIndexOf('-');
   const project = formatted.slice(numberingPrefix.length + 1, cut);
-  return `MOM-${project}-${chairTag(ownerOrgId)}-${code}${formatted.slice(cut)}`;
+  return `MOM-${project}-${chairCode}-${code}${formatted.slice(cut)}`;
 }
 
 export interface GrantedRecord {
-  readonly recordType: 'meeting_series' | 'meeting' | 'agenda_item';
+  readonly recordType: 'meeting_series' | 'meeting';
   readonly recordId: string;
   readonly chairOrgId: string;
 }
@@ -70,6 +67,7 @@ export class MeetingGenerator {
     private readonly grants: Pick<RecordGrantService, 'grant'>,
     private readonly audit: Pick<AuditWriter, 'record'>,
     private readonly calendar: Pick<CalendarService, 'forTenant'>,
+    private readonly shortCodes: Pick<PartyShortCodes, 'issue'>,
   ) {}
 
   /** The originator first: until it exists the chair cannot read what it just wrote. */
@@ -94,6 +92,31 @@ export class MeetingGenerator {
   }
 
   /**
+   * A meeting and its series, both: a company that could open the meeting and not read its series
+   * would get an error. Safe to repeat.
+   */
+  async address(
+    tx: TenantTransaction,
+    userId: string,
+    meeting: { readonly id: string; readonly seriesId: string; readonly ownerOrgId: string },
+    addressees: readonly string[],
+  ): Promise<void> {
+    const { id, seriesId, ownerOrgId: chairOrgId } = meeting;
+    await this.grantRecord(
+      tx,
+      userId,
+      { recordType: 'meeting_series', recordId: seriesId, chairOrgId },
+      addressees,
+    );
+    await this.grantRecord(
+      tx,
+      userId,
+      { recordType: 'meeting', recordId: id, chairOrgId },
+      addressees,
+    );
+  }
+
+  /**
    * The next number of one series: gap-free, from the shared allocator. Call it before anything that audits in the same transaction
    * (numbering lock order).
    */
@@ -106,10 +129,11 @@ export class MeetingGenerator {
       projectId,
       series: series.numberingPrefix,
     });
-    return {
-      value: number.value,
-      formatted: meetingRef(number.formatted, series),
-    };
+    const chairCode = await this.shortCodes.issue(tx, {
+      projectId,
+      organisationId: series.ownerOrgId,
+    });
+    return { value: number.value, formatted: meetingRef(number.formatted, series, chairCode) };
   }
 
   async create(
@@ -140,10 +164,10 @@ export class MeetingGenerator {
       createdBy: userId,
       updatedBy: userId,
     });
-    await this.grantRecord(
+    await this.address(
       tx,
       userId,
-      { recordType: 'meeting', recordId: id, chairOrgId: ownerOrgId },
+      { id, seriesId: series.id, ownerOrgId },
       grantedInvitees(invitees, participants, ownerOrgId),
     );
     await this.meetings.insertAttendees(

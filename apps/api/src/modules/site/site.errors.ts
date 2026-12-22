@@ -81,3 +81,11 @@ export class NotChairError extends DomainError {
     super(PROBLEM_CODES.forbidden, 403, 'Only the chair organisation changes this meeting.');
   }
 }
+
+/** Another meeting or series already holds what this one asked for. */
+export class MeetingConflictError extends DomainError {
+  constructor(message: string, cause?: unknown) {
+    super(PROBLEM_CODES.conflict, 409, message);
+    this.cause = cause;
+  }
+}

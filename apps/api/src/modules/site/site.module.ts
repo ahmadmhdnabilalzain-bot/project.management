@@ -10,7 +10,7 @@ import { SiteController } from './site.controller.js';
 import { WeatherEntryRepository } from './weather/weather-entry.repository.js';
 import { CalendarService } from '../../platform/calendar/index.js';
 import { RecordGrantService } from '../../platform/grants/index.js';
-import { NumberingService } from '../../platform/numbering/index.js';
+import { NumberingService, PartyShortCodes } from '../../platform/numbering/index.js';
 import { MeetingController } from './meetings/meeting.controller.js';
 import { MeetingGenerator } from './meetings/meeting-generator.js';
 import { MeetingSeriesService } from './meetings/meeting-series.service.js';
@@ -51,6 +51,7 @@ import { WeatherService } from './weather/weather.service.js';
         RecordGrantService,
         AuditWriter,
         CalendarService,
+        PartyShortCodes,
       ],
       useFactory: (
         repository: MeetingRepository,
@@ -58,7 +59,9 @@ import { WeatherService } from './weather/weather.service.js';
         grants: RecordGrantService,
         audit: AuditWriter,
         calendar: CalendarService,
-      ): MeetingGenerator => new MeetingGenerator(repository, numbering, grants, audit, calendar),
+        shortCodes: PartyShortCodes,
+      ): MeetingGenerator =>
+        new MeetingGenerator(repository, numbering, grants, audit, calendar, shortCodes),
     },
     {
       provide: MeetingSeriesService,

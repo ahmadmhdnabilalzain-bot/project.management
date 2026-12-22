@@ -183,6 +183,9 @@ class RuleTests(unittest.TestCase):
             d["submittals"][6]["comment_actions"][1]["id"] = d["submittals"][6]["comment_actions"][0]["id"]
         self.assertIn("UNIQUE", rules(run(mutate)))
 
+    def test_unique_rejects_a_duplicate_short_code(self) -> None:
+        self.assertIn("UNIQUE", rules(run(lambda d: d["companies"][1].update(short_code=d["companies"][0]["short_code"]))))
+
     def test_unique_rejects_a_duplicate_email(self) -> None:
         self.assertIn("UNIQUE", rules(run(lambda d: d["personas"][1].update(email=d["personas"][0]["email"]))))
 

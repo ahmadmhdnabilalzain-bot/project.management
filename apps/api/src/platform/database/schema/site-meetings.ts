@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  index,
   type AnyPgColumn,
   boolean,
   check,
@@ -158,6 +159,8 @@ export const meetings = pgTable(
       ],
     }).onDelete('restrict'),
     unique('meetings_sequence_uq').on(table.tenantId, table.seriesId, table.sequenceNo),
+    unique('meetings_ref_uq').on(table.tenantId, table.projectId, table.ref),
+    index('meetings_list_idx').on(table.tenantId, table.projectId, table.scheduledAt, table.id),
     unique('meetings_owner_uq').on(table.tenantId, table.projectId, table.id, table.ownerOrgId),
     // Makes the generator safe to repeat.
     uniqueIndex('meetings_occurrence_uq')
@@ -181,41 +184,8 @@ export const meetings = pgTable(
   ],
 ).enableRLS();
 
-export const agendaItems = pgTable(
-  'agenda_items',
-  {
-    id: uuid('id').primaryKey(),
-    tenantId: tenantIdColumn(),
-    projectId: uuid('project_id').notNull(),
-    ownerOrgId: uuid('owner_org_id').notNull(),
-    meetingId: uuid('meeting_id').notNull(),
-    seq: smallint('seq').notNull(),
-    titleEn: text('title_en'),
-    titleAr: text('title_ar'),
-    timeMin: smallint('time_min'),
-    source: text('source').notNull().default('manual'),
-    ...envelope(),
-  },
-  (table) => [
-    foreignKey({
-      name: 'agenda_items_meeting_fk',
-      columns: [table.tenantId, table.projectId, table.meetingId, table.ownerOrgId],
-      foreignColumns: [meetings.tenantId, meetings.projectId, meetings.id, meetings.ownerOrgId],
-    }).onDelete('restrict'),
-    unique('agenda_items_seq_uq').on(table.tenantId, table.meetingId, table.seq),
-    check('agenda_items_source_valid', inList(table.source, ['auto', 'manual', 'carried_forward'])),
-    check('agenda_items_has_title', sql`num_nonnulls(${table.titleEn}, ${table.titleAr}) > 0`),
-    check(
-      'agenda_items_text_length',
-      sql`length(${table.titleEn}) <= ${titleLimit} and length(${table.titleAr}) <= ${titleLimit}`,
-    ),
-    ...grtPolicies(table, 'agenda_item'),
-    ...chairWrites('agenda_items', table.ownerOrgId),
-  ],
-).enableRLS();
-
 /**
- * GRT satellite rows (invitees, attendees): not records of their own, readable by whoever holds
+ * GRT satellite rows (agenda items, invitees, attendees): not records of their own, readable by whoever holds
  * a grant on the record they name, written by the chair organisation only.
  */
 const satellitePolicies = (
@@ -249,6 +219,85 @@ const satellitePolicies = (
     }),
   ];
 };
+
+const agendaColumns = () => ({
+  id: uuid('id').primaryKey(),
+  tenantId: tenantIdColumn(),
+  projectId: uuid('project_id').notNull(),
+  ownerOrgId: uuid('owner_org_id').notNull(),
+  seq: smallint('seq').notNull(),
+  titleEn: text('title_en'),
+  titleAr: text('title_ar'),
+  timeMin: smallint('time_min'),
+  source: text('source').notNull().default('manual'),
+  createdBy: uuid('created_by').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+const agendaChecks = (
+  name: string,
+  table: Record<'source' | 'titleEn' | 'titleAr', AnyPgColumn>,
+) => [
+  check(`${name}_source_valid`, inList(table.source, ['auto', 'manual', 'carried_forward'])),
+  check(`${name}_has_title`, sql`num_nonnulls(${table.titleEn}, ${table.titleAr}) > 0`),
+  check(
+    `${name}_text_length`,
+    sql`length(${table.titleEn}) <= ${titleLimit} and length(${table.titleAr}) <= ${titleLimit}`,
+  ),
+];
+
+/** The agenda being written: the chair's alone, until it is issued. */
+export const meetingAgendaDrafts = pgTable(
+  'meeting_agenda_drafts',
+  { ...agendaColumns(), meetingId: uuid('meeting_id').notNull() },
+  (table) => {
+    const scope = sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`;
+    const own = sql`${table.ownerOrgId} = ${currentPartyOrgId}`;
+    return [
+      foreignKey({
+        name: 'meeting_agenda_drafts_meeting_fk',
+        columns: [table.tenantId, table.projectId, table.meetingId, table.ownerOrgId],
+        foreignColumns: [meetings.tenantId, meetings.projectId, meetings.id, meetings.ownerOrgId],
+      }).onDelete('restrict'),
+      unique('meeting_agenda_drafts_seq_uq').on(table.tenantId, table.meetingId, table.seq),
+      ...agendaChecks('meeting_agenda_drafts', table),
+      pgPolicy('tenant_project_scope', {
+        for: 'all',
+        to: 'pm_app',
+        using: scope,
+        withCheck: scope,
+      }),
+      pgPolicy('prv_owner_org', {
+        as: 'restrictive',
+        for: 'all',
+        to: 'pm_app',
+        using: own,
+        withCheck: own,
+      }),
+    ];
+  },
+).enableRLS();
+
+/** The issued agenda: whoever holds the meeting reads it, a company suspended since included. */
+export const agendaItems = pgTable(
+  'agenda_items',
+  {
+    ...agendaColumns(),
+    recordType: text('record_type').notNull().default('meeting'),
+    recordId: uuid('record_id').notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'agenda_items_meeting_fk',
+      columns: [table.tenantId, table.projectId, table.recordId, table.ownerOrgId],
+      foreignColumns: [meetings.tenantId, meetings.projectId, meetings.id, meetings.ownerOrgId],
+    }).onDelete('restrict'),
+    unique('agenda_items_seq_uq').on(table.tenantId, table.recordId, table.seq),
+    check('agenda_items_record_type', sql`${table.recordType} = 'meeting'`),
+    ...agendaChecks('agenda_items', table),
+    ...satellitePolicies(table, 'agenda_items'),
+  ],
+).enableRLS();
 
 /** A participant of the series, and optionally one of its people. */
 export const meetingSeriesInvitees = pgTable(
@@ -312,6 +361,12 @@ export const meetingAttendees = pgTable(
     recordedAt: timestamp('recorded_at', { withTimezone: true }),
   },
   (table) => [
+    index('meeting_attendees_person_idx').on(
+      table.tenantId,
+      table.projectId,
+      table.organisationId,
+      table.userId,
+    ),
     foreignKey({
       name: 'meeting_attendees_meeting_fk',
       columns: [table.tenantId, table.projectId, table.recordId, table.ownerOrgId],

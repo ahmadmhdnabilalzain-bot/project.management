@@ -21,6 +21,8 @@ import { ParticipantRepository } from '../repositories/participant.repository.js
 import { parseInput } from './parse-input.js';
 
 const PARTICIPANT_UNIQUE = 'participants_project_organisation_party_live_unique';
+/** Raised by the database trigger that keeps one code per organisation and project. */
+const SHORT_CODE_UNIQUE = 'participants_short_code_uq';
 /** Project or organisation deleted between the existence checks and the insert. */
 const REFERENCE_FKS = ['participants_project_fk', 'participants_organisation_fk'];
 
@@ -86,6 +88,13 @@ export class ParticipantService {
         throw new TenancyRuleError(
           TENANCY_RULES.duplicate,
           'This organisation already takes part in the project with this party type.',
+          { cause: error },
+        );
+      }
+      if (isUniqueViolation(error, SHORT_CODE_UNIQUE)) {
+        throw new TenancyRuleError(
+          TENANCY_RULES.duplicate,
+          'This short code belongs to another organisation on the project, or this organisation already has another.',
           { cause: error },
         );
       }

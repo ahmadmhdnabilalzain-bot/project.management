@@ -12,23 +12,24 @@ import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import { type CalendarService, civilDate } from '../../../platform/calendar/index.js';
 import { assertRowVersionMatches } from '../../../platform/concurrency/index.js';
 import type { Database } from '../../../platform/database/database.js';
+import { isUniqueViolation } from '../../../platform/database/pg-errors.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { assertMayWrite, assertTakesPart } from '../site-access.js';
 import type { SiteSettingsRepository } from '../site-settings.repository.js';
 import type { SiteCaller } from '../site-settings.service.js';
 import {
   AttendanceIncompleteError,
+  MeetingConflictError,
   MeetingStateError,
   NotChairError,
   ProjectNotFoundError,
 } from '../site.errors.js';
 import { siteDate } from '../weather/weather-days.js';
 import { grantedInvitees, type MeetingGenerator, siteInstant } from './meeting-generator.js';
+import { decodeMeetingCursor, pageOf } from './meeting-cursor.js';
 import type { MeetingRepository, MeetingRow } from './meeting.repository.js';
 import { assertProject, invalid, type MeetingDetail, meetingDetail } from './meeting-reader.js';
 import type { MeetingSeriesService } from './meeting-series.service.js';
-
-const MAX_LISTED_MEETINGS = 1_000;
 
 interface Command {
   readonly principal: Principal;
@@ -67,15 +68,12 @@ export class MeetingService {
   async list(
     caller: SiteCaller,
     projectId: string,
-    query: ListMeetingsQuery,
-  ): Promise<readonly MeetingRow[]> {
+    { limit, cursor, ...filter }: ListMeetingsQuery,
+  ): Promise<{ readonly items: readonly MeetingRow[]; readonly nextCursor: string | null }> {
+    const page = { after: decodeMeetingCursor(cursor), limit: limit + 1 };
     return this.read(caller, projectId, async (tx) => {
-      const rows = await this.meetings.list(tx, projectId, query, MAX_LISTED_MEETINGS + 1);
-      // Never answer from part of the record.
-      if (rows.length > MAX_LISTED_MEETINGS) {
-        throw new RangeError('Too many meetings for one answer; narrow the period.');
-      }
-      return rows;
+      const rows = await this.meetings.list(tx, projectId, filter, page);
+      return pageOf(rows, limit, ({ scheduledAt, id }) => ({ scheduledAt, id }));
     });
   }
 
@@ -85,10 +83,10 @@ export class MeetingService {
   ): Promise<MeetingDetail> {
     return this.command({ ...command, from: ['scheduled'] }, async (tx, meeting) => {
       const { userId } = command.principal;
-      const agenda = await this.meetings.agenda(tx, meeting.id);
+      const agenda = await this.meetings.draftAgenda(tx, meeting.id);
       const id = randomUUID();
       const { tenantId, projectId, ownerOrgId } = meeting;
-      await this.meetings.insertAgendaItem(tx, {
+      await this.meetings.insertAgendaDraft(tx, {
         ...item,
         id,
         tenantId,
@@ -97,34 +95,32 @@ export class MeetingService {
         meetingId: meeting.id,
         seq: (agenda.at(-1)?.seq ?? 0) + 1,
         createdBy: userId,
-        updatedBy: userId,
       });
-      // Only the chair until the agenda is issued.
-      await this.generator.grantRecord(
-        tx,
-        userId,
-        { recordType: 'agenda_item', recordId: id, chairOrgId: ownerOrgId },
-        [],
-      );
       return { action: 'meeting.agenda_item_added' };
     });
   }
 
+  /**
+   * From here on whoever holds the meeting reads its agenda, a company suspended since included
+   * (RULINGS section 15: suspended reads). Companies invited now are addressed again, so one that
+   * has had its login since the meeting was generated holds it too.
+   */
   async issueAgenda(command: Omit<Command, 'from'>): Promise<MeetingDetail> {
     return this.command({ ...command, from: ['scheduled'] }, async (tx, meeting) => {
-      const agenda = await this.meetings.agenda(tx, meeting.id);
+      const agenda = await this.meetings.draftAgenda(tx, meeting.id);
       if (agenda.length === 0) throw new MeetingStateError('The agenda has no item yet.');
       const { invitees, participants } = await this.series.inviteesOf(tx, meeting);
-      const addressees = grantedInvitees(invitees, participants, meeting.ownerOrgId);
-      for (const item of agenda) {
-        await this.generator.grantRecord(
-          tx,
-          command.principal.userId,
-          { recordType: 'agenda_item', recordId: item.id, chairOrgId: meeting.ownerOrgId },
-          addressees,
-        );
-      }
-      return { action: 'meeting.agenda_issued', values: { status: 'agenda_issued' } };
+      await this.generator.address(
+        tx,
+        command.principal.userId,
+        meeting,
+        grantedInvitees(invitees, participants, meeting.ownerOrgId),
+      );
+      await this.meetings.publishAgenda(tx, agenda);
+      return {
+        action: 'meeting.agenda_issued',
+        values: { status: 'agenda_issued' },
+      };
     });
   }
 
@@ -204,6 +200,9 @@ export class MeetingService {
         audit: { after: { reason } },
         values: { occurrenceDate: date, scheduledAt: siteInstant(date, time), needsMove: false },
       };
+    }).catch((error: unknown) => {
+      if (!isUniqueViolation(error, 'meetings_occurrence_uq')) throw error;
+      throw new MeetingConflictError('The series already has a meeting on that date.', error);
     });
   }
 

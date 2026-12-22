@@ -5,6 +5,7 @@ import {
   index,
   pgTable,
   text,
+  timestamp,
   unique,
   uniqueIndex,
   uuid,
@@ -65,6 +66,13 @@ export const participants = pgTable(
     status: text('status').notNull().default('invited'),
     invitedBy: uuid('invited_by'),
     contractReference: text('contract_reference'),
+    /**
+     * The organisation's code on this project, printed in document numbers. One per organisation,
+     * unique in the project; the database proposes one when none is given ('' is never stored).
+     */
+    shortCode: text('short_code').notNull().default(''),
+    /** Set with the first number that prints the code; from then on the code cannot change. */
+    shortCodeUsedAt: timestamp('short_code_used_at', { withTimezone: true }),
     ...actorColumns(),
     ...envelopeColumns(),
   },
@@ -135,6 +143,7 @@ export const participants = pgTable(
       'participants_contract_reference_not_blank',
       sql`${table.contractReference} is null or length(btrim(${table.contractReference})) > 0`,
     ),
+    check('participants_short_code_shape', sql`${table.shortCode} ~ '^[A-Z0-9]{2,6}$'`),
     check('participants_version_positive', sql`${table.version} >= 1`),
     tenantPolicy(table),
   ],

@@ -123,8 +123,8 @@ export class MeetingController {
     @Param('projectId', idPipe) projectId: string,
     @Query(new ZodValidationPipe(listMeetingsQuerySchema)) query: ListMeetingsQuery,
   ): Promise<MeetingListResponse> {
-    const rows = await this.meetings.list(callerOf(request), projectId, query);
-    return { items: rows.map(toMeeting) };
+    const { items, nextCursor } = await this.meetings.list(callerOf(request), projectId, query);
+    return { items: items.map(toMeeting), nextCursor };
   }
 
   @Route(getMeetingRoute)

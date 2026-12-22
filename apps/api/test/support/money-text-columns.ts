@@ -69,6 +69,7 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'agenda_items.source': { notFreeText: 'A closed list (CHECK constraint).' },
   'meeting_attendees.attendance': { notFreeText: 'A closed list (CHECK constraint).' },
   'meeting_attendees.record_type': { notFreeText: 'A closed list (CHECK constraint).' },
+  'agenda_items.record_type': { notFreeText: 'Always `meeting` (CHECK constraint).' },
   'meeting_series.status': { notFreeText: 'A closed list (CHECK constraint).' },
   'meeting_series.type': { notFreeText: 'A closed list (CHECK constraint).' },
   'meeting_series_invitees.record_type': { notFreeText: 'A closed list (CHECK constraint).' },

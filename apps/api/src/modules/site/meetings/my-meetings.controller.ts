@@ -22,6 +22,6 @@ export class MyMeetingsController {
     @CurrentPrincipal() principal: RequestPrincipal,
     @Query(new ZodValidationPipe(myMeetingsQuerySchema)) query: MyMeetingsQuery,
   ): Promise<MyMeetingsResponse> {
-    return { items: [...(await this.meetings.list(principal, query))] };
+    return this.meetings.list(principal, query);
   }
 }

@@ -17,6 +17,25 @@ const detail = text(MAX_MEETING_TEXT_LENGTH).nullable().default(null);
 const hasTitle = (value: { titleEn: string | null; titleAr: string | null }): boolean =>
   value.titleEn !== null || value.titleAr !== null;
 const TITLE_NEEDED = { error: 'a title in English or Arabic is required', path: ['titleEn'] };
+/** A link people are asked to click: https, and no sign-in name or password inside it. */
+const isPlainHttpsUrl = (value: string): boolean => {
+  if (!value.startsWith('https://') || !URL.canParse(value)) return false;
+  const { username, password } = new URL(value);
+  return username === '' && password === '';
+};
+const link = moneyFreeText(
+  z
+    .string()
+    .trim()
+    .max(MAX_MEETING_TEXT_LENGTH)
+    .refine(isPlainHttpsUrl, 'must be an https address without a user name or password'),
+)
+  .nullable()
+  .default(null);
+const paging = {
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+  cursor: z.string().max(200).optional(),
+};
 const timeOfDay = z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/);
 
 export const inviteeSchema = z.strictObject({
@@ -45,7 +64,7 @@ export const createMeetingSeriesRequestSchema = z
     time: timeOfDay,
     durationMin: z.int().min(5).max(720),
     venueText: detail,
-    onlineLink: detail,
+    onlineLink: link,
     invitees: z
       .array(inviteeSchema)
       .min(1)
@@ -137,9 +156,13 @@ export const listMeetingsQuerySchema = z.strictObject({
   status: z.enum(MEETING_STATUSES).optional(),
   from: z.iso.date().optional(),
   to: z.iso.date().optional(),
+  ...paging,
 });
 export type ListMeetingsQuery = z.infer<typeof listMeetingsQuerySchema>;
-export const meetingListSchema = z.object({ items: z.array(meetingSchema) });
+export const meetingListSchema = z.object({
+  items: z.array(meetingSchema),
+  nextCursor: z.string().nullable(),
+});
 export type MeetingListResponse = z.infer<typeof meetingListSchema>;
 
 const problem = (description: string) => ({
@@ -151,7 +174,9 @@ const NOT_FOUND = problem('No such project or meeting for this caller.');
 const COMMAND_ERRORS = {
   403: problem('Only the chair organisation changes a meeting.'),
   404: NOT_FOUND,
-  409: problem('STALE_VERSION: the meeting changed since it was read.'),
+  409: problem(
+    'STALE_VERSION: the meeting changed since it was read. CONFLICT: the series has a meeting on that date.',
+  ),
   422: problem('MEETING_STATE_INVALID, ATTENDANCE_INCOMPLETE, or MONEY_IN_TEXT.'),
   428: problem('A change needs `If-Match`.'),
 };
@@ -168,6 +193,7 @@ export const createMeetingSeriesRoute = defineRoute({
     201: { description: 'The first meeting.', schema: meetingDetailSchema },
     403: COMMAND_ERRORS[403],
     404: NOT_FOUND,
+    409: problem('CONFLICT: the code is already used by your organisation.'),
     422: problem('MONEY_IN_TEXT.'),
   },
 });
@@ -200,7 +226,7 @@ export const meetingInvitationRoute = defineRoute({
 });
 /** A window of at most a year, so one answer stays bounded. */
 export const myMeetingsQuerySchema = z
-  .strictObject({ from: z.iso.date(), to: z.iso.date() })
+  .strictObject({ from: z.iso.date(), to: z.iso.date(), ...paging })
   .refine(({ from, to }) => to >= from && Date.parse(to) - Date.parse(from) <= 366 * 86_400_000, {
     error: '`to` must be on or after `from` and at most 366 days later',
     path: ['to'],
@@ -220,7 +246,10 @@ export const myMeetingSchema = z.strictObject({
   status: z.enum(MEETING_STATUSES),
 });
 export type MyMeeting = z.infer<typeof myMeetingSchema>;
-export const myMeetingsSchema = z.object({ items: z.array(myMeetingSchema) });
+export const myMeetingsSchema = z.object({
+  items: z.array(myMeetingSchema),
+  nextCursor: z.string().nullable(),
+});
 export type MyMeetingsResponse = z.infer<typeof myMeetingsSchema>;
 
 export const myMeetingsRoute = defineRoute({
