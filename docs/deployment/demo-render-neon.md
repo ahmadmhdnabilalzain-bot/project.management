@@ -442,6 +442,9 @@ Nothing below is stored in the repository.
 | `pm-demo-keycloak` | `DEMO_WEB_ORIGIN` | `WEB` (no trailing slash) |
 | `pm-demo-keycloak` | `DEMO_OIDC_CLIENT_SECRET` | The same value as `OIDC_CLIENT_SECRET` on `pm-demo-api` (`openssl rand -hex 32`) |
 
+`DEMO_API_HOSTPORT` on `pm-demo-keycloak` is filled in by the blueprint: the realm posts
+back-channel logout to the API over the private network.
+
 Created by Render (`generateValue: true`; read them in the Dashboard under the
 service's **Environment** tab, never commit them): `KC_BOOTSTRAP_ADMIN_PASSWORD`,
 `DEMO_PASSWORD_DEVELOPER`, `DEMO_PASSWORD_CONSULTANT`, `DEMO_PASSWORD_CONTRACTOR`,
@@ -553,6 +556,10 @@ starts:
   has the public browser client. Recreate its `keycloak` database (above), or change
   `pm-web` in the console: confidential, redirect URI `WEB/api/auth/callback`, the same
   secret as the API.
+- A realm imported before sign-in began to follow the identity provider needs, in the console:
+  **Realm settings > Tokens > Revoke refresh token** on with 0 reuses, and on `pm-web` the
+  back-channel logout URL `http://<pm-demo-api host:port>/api/auth/backchannel-logout` with
+  "session required". Recreating the `keycloak` database does the same.
 
 ## Step 5: Smoke test
 

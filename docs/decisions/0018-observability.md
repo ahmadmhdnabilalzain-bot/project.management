@@ -287,6 +287,7 @@ An instrument is created only through the typed factory with the attributes belo
 | `pm.tenant.requests`, `pm.tenant.rate_limited` | `pm.tenant.bucket` | 16 |
 | `pm.rate_limit.rejections` | `pm.route.class` | 4 |
 | `pm.auth.failures` | none | 1 |
+| `pm.auth.refresh` (added 2026-12-22 for ADR-0011 D5) | `pm.refresh.result` (`ok`, `invalid_grant`, `unavailable`) | 3 |
 | `pm.attachments.orphan_sweep.objects` | `pm.sweep.outcome` | 3 |
 | `events_valkey_memory_ratio`, `pm.valkey.evicted_keys` | none | 1 each |
 | `pm.db.errors` | `pm.db.error.class` | SQLSTATE classes in use, about 20 |
