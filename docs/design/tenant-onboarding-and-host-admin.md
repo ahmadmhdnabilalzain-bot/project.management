@@ -1,5 +1,7 @@
 # Tenant onboarding and host administration: technical design
 
+**2026-12-22: the operator routes and `operator_*` permissions in this document are stopped (RULINGS section 13, L-059).**
+
 - **Status:** Draft, for leader review. Written by a worker session for the leading session.
 - **Date:** 2026-12-07
 - **Ledger:** L-020 (multi-tenant SaaS), L-023 (all parties), L-026 (RBAC plus ABAC), L-031 (hosting per client), L-038 (each project is a different set of accounts), L-039 (subcontract money hidden), L-040 (authorities are record-only), L-042 (scope ends at handover), L-043 (the host is the consultant or the project owner).
