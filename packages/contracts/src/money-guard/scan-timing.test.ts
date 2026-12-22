@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { HOSTILE_LIMIT_UNITS, costInReferenceUnits } from './cpu-cost.test-support.js';
 import { MONEY_GUARD_MAX_LENGTH, scanForMoney } from './scan.js';
 
 /**
@@ -8,32 +9,11 @@ import { MONEY_GUARD_MAX_LENGTH, scanForMoney } from './scan.js';
 const ALL_TOKENS =
   'AED;USD;EUR;GBP;SAR;QAR;KWD;BHD;OMR;INR;PKR;EGP;Dhs;Dh;dirham;dollar;euro;fils;dinar;riyal;rupee;$;€;£;₹;﷼;⃃;⃁;د.ا;درهم;دولار;يورو;ريال;دينار;جنيه;فلس;روبيه;';
 
-/**
- * A generous bound on the longest text the guard reads, so that a loaded test machine passes
- * while backtracking (seconds or more) still fails. A longer text is refused unread
- * (`scan-review.test.ts`), so this is the whole worst case.
- */
-const LIMIT_MS = 500;
-
 const repeatTo = (unit: string): string =>
   unit.repeat(Math.ceil(MONEY_GUARD_MAX_LENGTH / unit.length)).slice(0, MONEY_GUARD_MAX_LENGTH);
 
-/**
- * The best of three runs: the steady state a running server sees. The first large scan of a new
- * process also pays V8's one-off compilation of the patterns, and a pause of the test machine is
- * not a slow pattern.
- */
-function fastestRun(text: string): number {
-  return Math.min(
-    ...[0, 1, 2].map(() => {
-      const started = performance.now();
-      scanForMoney(text);
-      return performance.now() - started;
-    }),
-  );
-}
-
-describe('running time on hostile input of the maximum length', () => {
+// A longer text is refused unread (`scan-review.test.ts`), so this is the whole worst case.
+describe('cost of hostile input of the maximum length', () => {
   it.each([
     ['separators after one token', `AED${repeatTo('- ~[*_')}x1`],
     ['approx repeated', `AED ${repeatTo('approx.')}x1`],
@@ -76,6 +56,6 @@ describe('running time on hostile input of the maximum length', () => {
   ])('stays within the bound on %s', (_label, text) => {
     const hostile = text.slice(0, MONEY_GUARD_MAX_LENGTH);
     expect(hostile.length).toBeLessThanOrEqual(MONEY_GUARD_MAX_LENGTH);
-    expect(fastestRun(hostile)).toBeLessThan(LIMIT_MS);
+    expect(costInReferenceUnits(() => scanForMoney(hostile))).toBeLessThan(HOSTILE_LIMIT_UNITS);
   });
 });

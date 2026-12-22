@@ -42,6 +42,9 @@ const ROLES = {
   // Each of these roles has policies of its own that reach past one request's scope.
   t_timer_member: ['create role t_timer_member login in role pm_app, pm_timer'],
   t_definer_member: ['create role t_definer_member login in role pm_app, pm_workflow_definer'],
+  t_grant_definer_member: [
+    'create role t_grant_definer_member login in role pm_app, pm_grant_definer',
+  ],
   t_notification_member: [
     'create role t_notification_member login in role pm_app, pm_notification_definer',
   ],
@@ -104,6 +107,8 @@ const boot = (databaseUrl: string, profile: 'local' | 'demo') =>
       S3_SECRET_ACCESS_KEY: 'test-secret-value',
       ...authTestEnvironment,
       SESSION_KEY_PROVIDER: 'local',
+      // No key store here, and neither profile booted below requires one.
+      CRYPTO_KEY_PROVIDER: '',
       SESSION_VALKEY_URL: sessionValkey.url,
       S3_UPLOAD_ACCESS_KEY_ID: 'upload-key-id',
       S3_UPLOAD_SECRET_ACCESS_KEY: 'upload-secret-value',

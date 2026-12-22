@@ -1,5 +1,9 @@
 import { Global, Module } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import { AuditWriter } from '../audit/audit-writer.js';
+import { Database } from '../database/database.js';
+import { NumberingSchemeController } from './numbering-scheme.controller.js';
+import { NumberingSchemeService } from './numbering-scheme.service.js';
 import { NumberingService } from './numbering.service.js';
 
 /**
@@ -12,7 +16,20 @@ import { NumberingService } from './numbering.service.js';
  */
 @Global()
 @Module({
+  controllers: [NumberingSchemeController],
   providers: [
+    {
+      provide: NumberingSchemeService,
+      inject: [Database, AuditWriter, PinoLogger],
+      useFactory: (
+        database: Database,
+        audit: AuditWriter,
+        logger: PinoLogger,
+      ): NumberingSchemeService => {
+        logger.setContext(NumberingSchemeService.name);
+        return new NumberingSchemeService(database, audit, logger);
+      },
+    },
     {
       provide: NumberingService,
       inject: [PinoLogger],

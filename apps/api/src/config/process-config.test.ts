@@ -1,4 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
 import { ConfigValidationError } from './load-config.js';
 import { loadRelayConfig, loadWorkerConfig } from './process-config.js';
 
@@ -30,6 +33,24 @@ const problems = (load: () => unknown): string[] => {
   }
   return [];
 };
+
+describe('the client folder in the relay and the worker', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'client-'));
+  writeFileSync(
+    join(dir, 'modules.json'),
+    JSON.stringify({ schemaVersion: 1, disabled: ['attendance'] }),
+  );
+  afterAll(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it.each([
+    ['relay', () => loadRelayConfig({ ...RELAY_ENV, CLIENT_DIR: dir })],
+    ['worker', () => loadWorkerConfig({ ...WORKER_ENV, CLIENT_DIR: dir }, { withRelay: false })],
+  ])('switches off what CLIENT_DIR lists in the %s', (_process, load) => {
+    expect(load().moduleSwitches.disabled).toEqual(['attendance']);
+  });
+});
 
 describe('relay configuration', () => {
   it('needs no API database, object storage or verify keys', () => {
