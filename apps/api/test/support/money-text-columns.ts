@@ -111,6 +111,55 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'workflow_timer_attempt.last_error_code': {
     notFreeText: 'One of a closed list, written by the engine.',
   },
+  'agenda_items.source': { notFreeText: 'A closed list (CHECK constraint).' },
+  'meeting_attendees.attendance': { notFreeText: 'A closed list (CHECK constraint).' },
+  'meeting_attendees.record_type': { notFreeText: 'A closed list (CHECK constraint).' },
+  'agenda_items.record_type': { notFreeText: 'Always `meeting` (CHECK constraint).' },
+  'meeting_series.status': { notFreeText: 'A closed list (CHECK constraint).' },
+  'meeting_series.type': { notFreeText: 'A closed list (CHECK constraint).' },
+  'meeting_series_invitees.record_type': { notFreeText: 'A closed list (CHECK constraint).' },
+  'meetings.status': { notFreeText: 'A closed list (CHECK constraint).' },
+  'agenda_items.title_en': {
+    guardedBy: 'the meeting request schemas (@pm/contracts), field titleEn',
+  },
+  'agenda_items.title_ar': {
+    guardedBy: 'the meeting request schemas (@pm/contracts), field titleAr',
+  },
+  'meeting_series.title_en': {
+    guardedBy: 'the meeting request schemas (@pm/contracts), field titleEn',
+  },
+  'meeting_series.title_ar': {
+    guardedBy: 'the meeting request schemas (@pm/contracts), field titleAr',
+  },
+  'meeting_series.venue_text': {
+    guardedBy: 'the meeting request schemas (@pm/contracts), field venueText',
+  },
+  'meeting_series.online_link': {
+    guardedBy: 'the meeting request schemas (@pm/contracts), field onlineLink',
+  },
+  'meeting_series.code': {
+    guardedBy: 'the meeting request schemas (@pm/contracts), field code',
+  },
+  'meeting_series.recurrence_rrule': {
+    guardedBy: 'the meeting request schemas (@pm/contracts), field recurrenceRrule',
+  },
+  'meeting_series_invitees.role_label': {
+    guardedBy: 'the meeting request schemas (@pm/contracts), field roleLabel',
+  },
+  'meeting_attendees.role_label': {
+    guardedBy: 'the meeting request schemas (@pm/contracts), field roleLabel',
+  },
+  'meetings.cancel_reason': {
+    guardedBy: 'the meeting request schemas (@pm/contracts), field reason',
+  },
+  'meetings.venue_text': {
+    guardedBy: 'the meeting request schemas (@pm/contracts), field venueText',
+  },
+  'meetings.online_link': {
+    guardedBy: 'the meeting request schemas (@pm/contracts), field onlineLink',
+  },
+  'meeting_series.numbering_prefix': { notFreeText: 'Random counter key made by the server.' },
+  'meetings.ref': { notFreeText: 'Built by the numbering service from the series code.' },
   'site_weather_entries.events': {
     notFreeText: 'A closed list the table check enforces.',
   },

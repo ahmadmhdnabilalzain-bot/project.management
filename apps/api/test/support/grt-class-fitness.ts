@@ -205,6 +205,9 @@ export const GRT_SATELLITE_TABLES: ReadonlySet<string> = new Set([
   'public.grt_signed_subject',
   'public.grt_signature_event',
   'public.grt_signature_supersession',
+  'public.agenda_items',
+  'public.meeting_attendees',
+  'public.meeting_series_invitees',
 ]);
 
 /** A satellite predicate must tie the caller's grant to the row's own record. */

@@ -137,8 +137,14 @@ export const PRODUCT_MODULES = {
   site: {
     kind: 'switchable',
     requires: [],
-    resources: ['dsr'],
-    recordTypes: ['site_project_settings', 'site_weather_entry'],
+    resources: ['dsr', 'meeting'],
+    recordTypes: [
+      'meeting',
+      'meeting_series',
+      'agenda_item',
+      'site_project_settings',
+      'site_weather_entry',
+    ],
   },
   signatures: core('Platform: approvals and stamps are sealed with it.'),
   'staff-documents': {
