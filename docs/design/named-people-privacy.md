@@ -22,10 +22,16 @@ with.
 ## 2. Row security rests on who holds the record
 
 Policies cannot ask "is the caller a consultant": they read the request settings, never the
-participant table (RULINGS §2). Ownership needs no such question. A client or a consultant
-never holds a worker's record, so a RESTRICTIVE `prv_owner_org` policy
-(`owner_org_id = app.party_org_id`) returns them no row, whatever permission they were
-given and whether or not they are the host.
+participant table (RULINGS §2). Ownership needs no such question. Any company with logins,
+a client or a consultant included, may hold its **own** employees: it is their own data.
+None of them ever holds another company's people, so a RESTRICTIVE `prv_owner_org` policy
+(`owner_org_id = app.party_org_id`) returns them no row of the contractor's or a
+subcontractor's workers, whatever permission they were given and whether or not they are
+the host. Nobody else reads theirs either, the main contractor included.
+
+A company that is record-only on one project and has logins on another can be put on the
+first by nobody in R1: it is not record-only for its worker record, and is record-only for
+the assignment. This fails closed, and is accepted.
 
 `owner_org_id` is the organisation that holds the record. The employer is a separate
 column. For a record-only subcontractor the holder is the main contractor, so it reads and

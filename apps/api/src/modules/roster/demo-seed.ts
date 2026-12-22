@@ -1,7 +1,8 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
+import type { Database } from '../../platform/database/database.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { participants } from '../../platform/database/schema/participants.js';
-import { DEMO_WORKERS } from './demo-workers.js';
+import { DEMO_WORKERS, type DemoWorker } from './demo-workers.js';
 import { projectPeople, trades, workers } from './roster.schema.js';
 
 export interface DemoRosterContext {
@@ -16,49 +17,80 @@ export interface DemoRosterContext {
 }
 
 /**
- * Puts the demo workers on the demo project. It runs as the application role inside
- * `withTenant`, and binds each holder's scope, so the same policies and triggers apply as for a
- * user. A holder that already has workers is left alone, so running it again adds nothing.
+ * Puts the demo workers on the demo project. It runs as the application role and opens one scoped
+ * transaction per holder, so the same policies and triggers apply as for a user. A company that
+ * already has workers is left alone, so running it again adds nothing.
  */
 export async function seedDemoRoster(
-  transaction: TenantTransaction,
+  database: Pick<Database, 'withTenant' | 'withScope'>,
   context: DemoRosterContext,
 ): Promise<void> {
   const { tenantId, projectId } = context;
-  const tradeRows = await transaction.select({ id: trades.id, code: trades.code }).from(trades);
-  const tradeIds = new Map(tradeRows.map((row) => [row.code, row.id]));
+  const plan = await database.withTenant(tenantId, (transaction) =>
+    planRoster(transaction, context),
+  );
 
-  for (const [company, employees] of Map.groupBy(DEMO_WORKERS, ([ref]) => ref)) {
-    const employerOrgId = required(context.organisationIds, company, 'organisation');
-    const ownerOrgId = (await isRecordOnly(transaction, projectId, employerOrgId))
+  for (const [partyOrgId, companies] of Map.groupBy(plan.companies, (company) => company.holder)) {
+    await database.withScope({ tenantId, projectId, partyOrgId }, async (transaction) => {
+      for (const company of companies) {
+        await seedCompany(transaction, context, company, plan.tradeIds);
+      }
+    });
+  }
+}
+
+interface Company {
+  readonly reference: string;
+  readonly employerOrgId: string;
+  readonly holder: string;
+  readonly employees: readonly DemoWorker[];
+}
+
+/** Who holds each demo company's people, and the trade ids. Reads tenant-wide reference rows. */
+async function planRoster(
+  transaction: TenantTransaction,
+  context: DemoRosterContext,
+): Promise<{ companies: Company[]; tradeIds: ReadonlyMap<string, string> }> {
+  const tradeRows = await transaction.select({ id: trades.id, code: trades.code }).from(trades);
+  const companies: Company[] = [];
+  for (const [reference, employees] of Map.groupBy(DEMO_WORKERS, ([ref]) => ref)) {
+    const employerOrgId = required(context.organisationIds, reference, 'organisation');
+    const holder = (await isRecordOnly(transaction, context.projectId, employerOrgId))
       ? context.mainContractorOrgId
       : employerOrgId;
-    await transaction.execute(
-      sql`select set_config('app.project_id', ${projectId}, true), set_config('app.party_org_id', ${ownerOrgId}, true)`,
-    );
-    const existing = await transaction
-      .select({ id: workers.id })
-      .from(workers)
-      .where(eq(workers.employerOrgId, employerOrgId))
-      .limit(1);
-    if (existing.length > 0) continue;
+    companies.push({ reference, employerOrgId, holder, employees });
+  }
+  return { companies, tradeIds: new Map(tradeRows.map((row) => [row.code, row.id])) };
+}
 
-    for (const [, tradeCode, fullName] of employees) {
-      const holding = { tenantId, ownerOrgId, employerOrgId };
-      const [worker] = await transaction
-        .insert(workers)
-        .values({ ...holding, fullName, isSynthetic: true })
-        .returning({ id: workers.id });
-      if (worker === undefined) throw new Error(`Demo roster: no worker row for ${company}`);
-      await transaction.insert(projectPeople).values({
-        ...holding,
-        projectId,
-        workerId: worker.id,
-        tradeId: required(tradeIds, tradeCode, 'trade'),
-        fromDate: context.fromDate,
-        status: 'active',
-      });
-    }
+async function seedCompany(
+  transaction: TenantTransaction,
+  context: DemoRosterContext,
+  { reference, employerOrgId, holder, employees }: Company,
+  tradeIds: ReadonlyMap<string, string>,
+): Promise<void> {
+  const existing = await transaction
+    .select({ id: workers.id })
+    .from(workers)
+    .where(eq(workers.employerOrgId, employerOrgId))
+    .limit(1);
+  if (existing.length > 0) return;
+
+  const holding = { tenantId: context.tenantId, ownerOrgId: holder, employerOrgId };
+  for (const [, tradeCode, fullName] of employees) {
+    const [worker] = await transaction
+      .insert(workers)
+      .values({ ...holding, fullName, isSynthetic: true })
+      .returning({ id: workers.id });
+    if (worker === undefined) throw new Error(`Demo roster: no worker row for ${reference}`);
+    await transaction.insert(projectPeople).values({
+      ...holding,
+      projectId: context.projectId,
+      workerId: worker.id,
+      tradeId: required(tradeIds, tradeCode, 'trade'),
+      fromDate: context.fromDate,
+      status: 'active',
+    });
   }
 }
 

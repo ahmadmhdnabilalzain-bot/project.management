@@ -4,7 +4,10 @@ import type { SeedTradeCode } from './trades.js';
  * The 40 synthetic demo workers as `[company, trade, name]`, from
  * `docs/design/demo-seed/06-provisional-organisation.yaml`. A test fails if the two differ.
  */
-export const DEMO_WORKERS: readonly (readonly [string, SeedTradeCode, string])[] = [
+/** Demo company reference, trade, name. */
+export type DemoWorker = readonly [company: string, trade: SeedTradeCode, name: string];
+
+export const DEMO_WORKERS: readonly DemoWorker[] = [
   ['gc-ironbark', 'mason', 'Otto Ibarra'],
   ['gc-ironbark', 'mason', 'Wilhelm Tanaka'],
   ['gc-ironbark', 'carpenter', 'Darius Fischer'],

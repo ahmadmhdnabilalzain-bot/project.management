@@ -99,6 +99,13 @@ LANGUAGE plpgsql SECURITY INVOKER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
 	record_only boolean;
 BEGIN
+	-- Hold the appointments this decision reads until commit: a concurrent change of access mode or
+	-- status waits for this write, and one already under way is waited for and then seen.
+	PERFORM 1 FROM public.participants p
+	WHERE p.tenant_id = NEW.tenant_id
+		AND p.organisation_id IN (NEW.owner_org_id, NEW.employer_org_id)
+	ORDER BY p.id FOR SHARE;
+
 	-- Record-only: the employer is appointed somewhere and none of its appointments has a login.
 	SELECT coalesce(bool_and(p.access_mode = 'record_only'), false) INTO record_only
 	FROM public.participants p
@@ -138,6 +145,12 @@ BEGIN
 		RETURN NEW;
 	END IF;
 
+	-- Held until commit, as in worker_check_holder.
+	PERFORM 1 FROM public.participants p
+	WHERE p.tenant_id = NEW.tenant_id AND p.project_id = NEW.project_id
+		AND p.organisation_id IN (NEW.owner_org_id, NEW.employer_org_id)
+	ORDER BY p.id FOR SHARE;
+
 	-- NULL when the employer has no appointment on this project.
 	SELECT bool_and(p.access_mode = 'record_only') INTO record_only
 	FROM public.participants p
@@ -145,10 +158,11 @@ BEGIN
 		AND p.organisation_id = NEW.employer_org_id
 		AND p.status <> 'removed' AND p.deleted_at IS NULL;
 
-	IF record_only IS FALSE AND NEW.owner_org_id = NEW.employer_org_id THEN
-		RETURN NEW;
-	END IF;
-	IF record_only AND NEW.owner_org_id <> NEW.employer_org_id AND EXISTS (
+	IF NEW.owner_org_id = NEW.employer_org_id THEN
+		IF record_only IS FALSE THEN
+			RETURN NEW;
+		END IF;
+	ELSIF record_only AND EXISTS (
 		SELECT 1 FROM public.participants holder
 		WHERE holder.tenant_id = NEW.tenant_id AND holder.project_id = NEW.project_id
 			AND holder.organisation_id = NEW.owner_org_id AND holder.party_type = 'main_contractor'

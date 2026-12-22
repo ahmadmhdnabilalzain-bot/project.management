@@ -107,15 +107,13 @@ describe('the demo roster', () => {
     );
     const contractor = ids.get('gc-ironbark') ?? '';
     const seed = () =>
-      database.withTenant(TENANT, (transaction) =>
-        seedDemoRoster(transaction, {
-          tenantId: TENANT,
-          projectId: PROJECT,
-          mainContractorOrgId: contractor,
-          organisationIds: ids,
-          fromDate: '2026-01-05',
-        }),
-      );
+      seedDemoRoster(database, {
+        tenantId: TENANT,
+        projectId: PROJECT,
+        mainContractorOrgId: contractor,
+        organisationIds: ids,
+        fromDate: '2026-01-05',
+      });
 
     await seed();
     await seed();

@@ -57,6 +57,8 @@ const PERSON_COLUMNS = `
       where p.polrelid = c.oid and p.polname = 'prv_owner_org' and not p.polpermissive
         and p.polcmd in ('r', '*')
         and pg_get_expr(p.polqual, p.polrelid) = $3
+        -- Without a WITH CHECK of its own, a FOR ALL policy checks writes with USING.
+        and coalesce(pg_get_expr(p.polwithcheck, p.polrelid), $3) = $3
         and not exists (
           select 1 from unnest(reading.readers) r
           where not (0 = any(p.polroles) or r::regrole = any(p.polroles))
