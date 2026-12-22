@@ -47,5 +47,9 @@ export const ANSWER_MESSAGES: Readonly<Record<AnswerCode, BilingualText>> = {
   },
   ROW_ID_DUPLICATE: { en: 'Two rows share one identifier.', ar: 'يوجد صفان بنفس المعرّف.' },
   RULE_FAILED: { en: 'A check on this form failed.', ar: 'لم يتحقق أحد شروط النموذج.' },
+  ISSUES_TRUNCATED: {
+    en: 'Only the first {limit} problems are listed. There are more.',
+    ar: 'تُعرض أول {limit} من المشكلات فقط، وهناك المزيد.',
+  },
   ANSWERS_TOO_LARGE: { en: 'The answers are too large.', ar: 'حجم الإجابات أكبر من المسموح.' },
 };
