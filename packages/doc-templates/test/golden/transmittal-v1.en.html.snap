@@ -21,7 +21,7 @@ bdi,td,dd,p,li,span{overflow-wrap:anywhere}
 .identity{text-align:end;min-width:0}
 .identity h1{font-size:15pt;line-height:1.2;color:var(--accent)}
 .identity .number{font-size:11pt;font-weight:700;margin-block-start:1mm}
-.identity .label{color:var(--muted);font-size:8pt;font-weight:400;margin-inline-end:2mm}
+.identity .label{color:var(--muted);font-size:8pt;font-weight:400;margin-inline-end:2mm;white-space:nowrap}
 .parties{display:grid;grid-template-columns:1fr 1fr;gap:6mm;margin-block-start:5mm}
 .party{border:0.6pt solid var(--rule);border-block-start:2pt solid var(--accent);padding:3mm 4mm;min-width:0}
 h2{font-size:7.5pt;font-weight:700;color:var(--muted);text-transform:uppercase;margin-block-end:1.5mm}

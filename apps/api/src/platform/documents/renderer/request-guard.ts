@@ -6,11 +6,14 @@ import type { RenderLimits } from './limits.js';
 
 const CORRELATION_ID = /^[A-Za-z0-9_-]{1,100}$/;
 
+/** Only such an id is safe to send as a header, to quote in a message or to log. */
+export const isCorrelationId = (value: string): boolean => CORRELATION_ID.test(value);
+
 export function assertAdmissible(
   { bundle, correlationId, signal }: RenderRequest,
   { maxInputBytes }: RenderLimits,
 ): void {
-  if (!CORRELATION_ID.test(correlationId)) {
+  if (!isCorrelationId(correlationId)) {
     throw new DocumentRenderError(CODES.docgenInputInvalid, 'Invalid correlation id');
   }
   const bytes = bundle.assets.reduce(

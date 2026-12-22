@@ -116,6 +116,8 @@ describe('a hostile page on the render instance', () => {
       requestFor({ ...sampleBundle('en'), indexHtml: snoop }),
     );
     // Each request has its own directory, so the file simply is not there.
-    await expect(second).rejects.toThrow('ERR_FILE_NOT_FOUND');
+    await expect(second).rejects.toMatchObject({
+      detail: expect.stringContaining('ERR_FILE_NOT_FOUND') as unknown,
+    });
   });
 });

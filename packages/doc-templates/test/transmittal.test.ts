@@ -131,6 +131,11 @@ describe('transmittal v1 output', () => {
     expect(issuesOf(withData({ items }))).toEqual(['data.items.0.statusCode']);
   });
 
+  it('keeps_the_number_label_on_one_line', () => {
+    const { indexHtml } = transmittalV1.compose(english);
+    expect(indexHtml).toMatch(/\.identity \.label\{[^}]*white-space:nowrap/);
+  });
+
   it('prints_the_footer_at_seven_points_or_more', () => {
     const { indexHtml } = transmittalV1.compose(english);
     const sizes = [...indexHtml.matchAll(/@bottom-[a-z]+\{[^}]*font-size:([0-9.]+)(pt|px)/g)];

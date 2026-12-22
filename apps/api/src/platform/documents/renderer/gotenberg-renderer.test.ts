@@ -1,9 +1,14 @@
 /** The adapter against a scripted HTTP server: every answer maps to one typed outcome. */
-import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { pageText, transmittalV1 } from '@pm/doc-templates';
 import { SAMPLE_THEME_EN, SAMPLE_TRANSMITTAL_EN } from '@pm/doc-templates/fixtures';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  compliant,
+  remediated,
+  respond,
+  type ScriptedGotenberg,
+  startScriptedGotenberg,
+} from '../../../../test/support/scripted-gotenberg.js';
 import { DocumentRenderError } from './errors.js';
 import { GotenbergRenderer } from './gotenberg-renderer.js';
 import type { RenderLimits } from './limits.js';
@@ -31,55 +36,21 @@ const TWO_PAGES = Buffer.from(
     'trailer<</Root 1 0 R>>\n%%EOF\n',
 );
 
-type Handler = (request: IncomingMessage, response: ServerResponse) => void;
-
-const remediated = {
-  'gotenberg-remediation-residual': '0',
-  'gotenberg-remediation-rolled-back': '0',
-};
-
-const respond =
-  (status: number, body: Buffer | string = '', headers: Record<string, string> = {}): Handler =>
-  (_request, response) => {
-    response.writeHead(status, { 'gotenberg-version': '9.14.0', ...headers });
-    response.end(body);
-  };
-
-const compliant = respond(200, JSON.stringify({ 'document.pdf': { compliant: true } }));
-
-let server: Server;
-let baseUrl: URL;
-let convert: Handler;
-let validate: Handler;
-const seen: { url: string; headers: IncomingMessage['headers']; body: string }[] = [];
+let gotenberg: ScriptedGotenberg;
 const warnings: object[] = [];
 
 beforeAll(async () => {
-  server = createServer((incoming, response) => {
-    const chunks: Buffer[] = [];
-    incoming.on('data', (chunk: Buffer) => chunks.push(chunk));
-    incoming.on('end', () => {
-      seen.push({
-        url: incoming.url ?? '',
-        headers: incoming.headers,
-        body: Buffer.concat(chunks).toString('latin1'),
-      });
-      (incoming.url?.endsWith('validate') ? validate : convert)(incoming, response);
-    });
-  });
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  baseUrl = new URL(`http://127.0.0.1:${(server.address() as AddressInfo).port}/`);
+  gotenberg = await startScriptedGotenberg();
 });
 
 afterAll(() => {
-  server.closeAllConnections();
-  server.close();
+  gotenberg.close();
 });
 
 beforeEach(() => {
-  convert = respond(200, TWO_PAGES, remediated);
-  validate = compliant;
-  seen.length = 0;
+  gotenberg.convert = respond(200, TWO_PAGES, remediated);
+  gotenberg.validate = compliant;
+  gotenberg.seen.length = 0;
   warnings.length = 0;
 });
 
@@ -95,7 +66,7 @@ const reader =
 
 const renderer = (
   limits: Partial<RenderLimits> = {},
-  url: URL = baseUrl,
+  url: URL = gotenberg.url,
   found: Partial<PdfContent> = {},
 ): GotenbergRenderer =>
   new GotenbergRenderer({
@@ -126,7 +97,7 @@ describe('a successful render', () => {
 
   it('sends_the_page_the_fonts_the_stages_and_the_trace_with_credentials', async () => {
     await renderer().render(request);
-    const [conversion, validation] = seen;
+    const [conversion, validation] = gotenberg.seen;
     expect(conversion?.url).toBe('/forms/chromium/convert/html');
     expect(conversion?.headers['gotenberg-trace']).toBe('job-1');
     expect(conversion?.headers.authorization).toBe(
@@ -142,10 +113,10 @@ describe('a successful render', () => {
   });
 
   it('neither_remediates_nor_validates_a_plain_export', async () => {
-    convert = respond(200, TWO_PAGES);
+    gotenberg.convert = respond(200, TWO_PAGES);
     await expect(renderer().render(plain)).resolves.toMatchObject({ profile: 'plain' });
-    expect(seen).toHaveLength(1);
-    expect(seen[0]?.body).not.toContain('remediate');
+    expect(gotenberg.seen).toHaveLength(1);
+    expect(gotenberg.seen[0]?.body).not.toContain('remediate');
   });
 });
 
@@ -164,13 +135,13 @@ describe('incomplete content', () => {
       retryable: false,
       defects: [{ kind: 'glyph_missing', field: 'data.subject', codePoint: 'U+5DE5' }],
     });
-    expect(seen).toEqual([]);
+    expect(gotenberg.seen).toEqual([]);
     expect(error.message).toContain('glyph_missing data.subject U+5DE5');
     expect(error.message + JSON.stringify(warnings)).not.toMatch(/سري|工/);
   });
 
   it('refuses_a_file_that_lacks_text_of_the_page_and_logs_it', async () => {
-    const error = await failureOf(renderer({}, baseUrl, { text: '' }).render(request));
+    const error = await failureOf(renderer({}, gotenberg.url, { text: '' }).render(request));
     expect(error).toMatchObject({ code: 'DOCGEN_CONTENT_LOST' });
     expect(warnings).toEqual([
       expect.objectContaining({ code: 'DOCGEN_CONTENT_LOST', kinds: ['text_lost'], missing: [] }),
@@ -190,21 +161,21 @@ describe('incomplete content', () => {
 
 describe('failures', () => {
   it('types_an_answer_that_is_not_a_readable_pdf', async () => {
-    convert = respond(200, 'not a pdf', remediated);
+    gotenberg.convert = respond(200, 'not a pdf', remediated);
     const error = await failureOf(renderer().render(request));
     expect(error).toMatchObject({ code: 'DOCGEN_RENDERER_UNAVAILABLE', retryable: false });
     expect(error.message).toContain('cannot be read');
   });
 
   it('types_a_validator_report_that_is_not_json', async () => {
-    validate = respond(200, '<html>proxy error</html>');
+    gotenberg.validate = respond(200, '<html>proxy error</html>');
     const error = await failureOf(renderer().render(request));
     expect(error).toMatchObject({ code: 'DOCGEN_RENDERER_UNAVAILABLE', retryable: false });
   });
 
   it('types_a_font_that_cannot_be_loaded', async () => {
     const broken = new GotenbergRenderer({
-      baseUrl,
+      baseUrl: gotenberg.url,
       username: 'renderer',
       password: 'test-only',
       fontDirectory: new URL('file:///nonexistent/'),
@@ -216,7 +187,7 @@ describe('failures', () => {
   });
 
   it('logs_a_failure_with_identifiers_and_no_text', async () => {
-    convert = respond(400, `bad page ${SAMPLE_TRANSMITTAL_EN.subject}`);
+    gotenberg.convert = respond(400, `bad page ${SAMPLE_TRANSMITTAL_EN.subject}`);
     await failureOf(renderer().render(request));
     expect(warnings).toEqual([
       expect.objectContaining({ code: 'DOCGEN_INPUT_INVALID', correlationId: 'job-1' }),
@@ -224,8 +195,36 @@ describe('failures', () => {
     expect(JSON.stringify(warnings)).not.toContain(SAMPLE_TRANSMITTAL_EN.subject);
   });
 
+  it.each([
+    ['an_oversize_input', { maxInputBytes: 100 }, undefined, 'DOCGEN_EXPORT_TOO_LARGE'],
+    ['a_cancelled_request', {}, AbortSignal.abort(), 'DOCGEN_CANCELLED'],
+  ])('logs_the_refusal_of_%s', async (_name, limits, signal, code) => {
+    const refused = signal ? { ...request, signal } : request;
+    await failureOf(renderer(limits).render(refused));
+    expect(warnings).toEqual([expect.objectContaining({ code, correlationId: 'job-1' })]);
+  });
+
+  it.each([
+    ['', undefined],
+    ['_and_cancelled', AbortSignal.abort()],
+  ])('logs_an_invalid_correlation_id%s_without_the_id', async (_name, signal) => {
+    const hostile = { ...request, correlationId: 'bad id', ...(signal ? { signal } : {}) };
+    const error = await failureOf(renderer().render(hostile));
+    expect(error.code).toBe('DOCGEN_INPUT_INVALID');
+    expect(warnings).toEqual([expect.objectContaining({ code: 'DOCGEN_INPUT_INVALID' })]);
+    expect(JSON.stringify(warnings) + error.message).not.toContain('bad id');
+  });
+
+  it('keeps_what_the_renderer_said_out_of_the_message', async () => {
+    gotenberg.convert = respond(400, 'near the words Podium slab');
+    const error = await failureOf(renderer().render(request));
+    expect(error.detail).toBe('near the words Podium slab');
+    expect(error.message).not.toContain('Podium');
+    expect(JSON.stringify(error)).not.toContain('Podium');
+  });
+
   it('does_not_read_an_endless_error_body', async () => {
-    convert = (_incoming, response) => {
+    gotenberg.convert = (_incoming, response) => {
       response.writeHead(500);
       const timer = setInterval(() => response.write('x'.repeat(1_000)), 1);
       response.on('close', () => {
@@ -244,7 +243,7 @@ describe('failures', () => {
     [400, 'DOCGEN_INPUT_INVALID', false],
     [413, 'DOCGEN_EXPORT_TOO_LARGE', false],
   ])('maps_status_%i_to_%s', async (status, code, retryable) => {
-    convert = respond(status, 'reason');
+    gotenberg.convert = respond(status, 'reason');
     await expect(failureOf(renderer().render(request))).resolves.toMatchObject({ code, retryable });
   });
 
@@ -257,7 +256,7 @@ describe('failures', () => {
   });
 
   it('never_follows_a_redirect', async () => {
-    convert = respond(302, '', { location: 'http://127.0.0.1:1/' });
+    gotenberg.convert = respond(302, '', { location: 'http://127.0.0.1:1/' });
     await expect(failureOf(renderer().render(request))).resolves.toMatchObject({
       code: 'DOCGEN_RENDERER_UNAVAILABLE',
     });
@@ -268,21 +267,21 @@ describe('failures', () => {
     ['a_rolled_back_fix', { ...remediated, 'gotenberg-remediation-rolled-back': '1' }],
     ['no_remediation_report', {}],
   ])('refuses_%s', async (_name, headers) => {
-    convert = respond(200, TWO_PAGES, headers);
+    gotenberg.convert = respond(200, TWO_PAGES, headers);
     await expect(failureOf(renderer().render(request))).resolves.toMatchObject({
       code: 'DOCGEN_PDFA_NONCOMPLIANT',
     });
   });
 
   it('refuses_a_file_the_validator_rejects', async () => {
-    validate = respond(200, JSON.stringify({ 'document.pdf': { compliant: false } }));
+    gotenberg.validate = respond(200, JSON.stringify({ 'document.pdf': { compliant: false } }));
     await expect(failureOf(renderer().render(request))).resolves.toMatchObject({
       code: 'DOCGEN_PDFA_NONCOMPLIANT',
     });
   });
 
   it('times_out_a_render_that_hangs', async () => {
-    convert = () => undefined;
+    gotenberg.convert = () => undefined;
     await expect(failureOf(renderer({ timeoutMs: 100 }).render(request))).resolves.toMatchObject({
       code: 'DOCGEN_RENDER_TIMEOUT',
       retryable: false,
@@ -290,7 +289,7 @@ describe('failures', () => {
   });
 
   it('reports_a_cancelled_render_as_cancelled', async () => {
-    convert = () => undefined;
+    gotenberg.convert = () => undefined;
     const controller = new AbortController();
     const pending = failureOf(renderer().render({ ...request, signal: controller.signal }));
     controller.abort();
@@ -312,11 +311,11 @@ describe('failures', () => {
     await expect(failureOf(renderer().render(hostile))).resolves.toMatchObject({
       code: 'DOCGEN_INPUT_INVALID',
     });
-    expect(seen).toHaveLength(0);
+    expect(gotenberg.seen).toHaveLength(0);
   });
 
   it('refuses_a_render_when_the_queue_is_full', async () => {
-    convert = () => undefined;
+    gotenberg.convert = () => undefined;
     const busy = renderer({ concurrency: 1, queued: 0, timeoutMs: 200 });
     const first = failureOf(busy.render(request));
     await expect(failureOf(busy.render(request))).resolves.toMatchObject({

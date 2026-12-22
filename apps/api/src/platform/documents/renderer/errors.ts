@@ -3,10 +3,14 @@ import { DOCUMENT_GENERATION_ERROR_CODES, type DocumentGenerationErrorCode } fro
 export interface DocumentRenderErrorOptions extends ErrorOptions {
   /** True only for transient failures a job may retry (ADR-0017 D6). */
   readonly retryable?: boolean;
+  /** What the renderer answered. It can quote the page, so it is kept out of the message. */
+  readonly detail?: string;
 }
 
 export class DocumentRenderError extends Error {
   readonly retryable: boolean;
+  // Private, so that a log serializer copying an error's own properties leaves it out.
+  readonly #detail: string | undefined;
 
   constructor(
     readonly code: DocumentGenerationErrorCode,
@@ -16,6 +20,12 @@ export class DocumentRenderError extends Error {
     super(message, options);
     this.name = 'DocumentRenderError';
     this.retryable = options.retryable ?? false;
+    this.#detail = options.detail;
+  }
+
+  /** For an engineer at a debugger, never for a log. */
+  get detail(): string | undefined {
+    return this.#detail;
   }
 }
 

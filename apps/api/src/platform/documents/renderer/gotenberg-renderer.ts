@@ -17,7 +17,7 @@ import { type GotenbergConnection, type GotenbergResponse, postForm } from './go
 import { DEFAULT_RENDER_LIMITS, type RenderLimits } from './limits.js';
 import { type PdfContentReader, readPdfContent } from './pdf-content.js';
 import { RenderSlots } from './render-slots.js';
-import { assertAdmissible } from './request-guard.js';
+import { assertAdmissible, isCorrelationId } from './request-guard.js';
 
 /** Identifiers only: never HTML, text or field values. */
 export interface RendererLogger {
@@ -117,11 +117,11 @@ export class GotenbergRenderer extends DocumentRenderer {
 
   async render(request: RenderRequest): Promise<RenderedDocument> {
     const { bundle, correlationId } = request;
-    assertAdmissible(request, this.limits);
     const deadline = AbortSignal.timeout(this.limits.timeoutMs);
     const signal = request.signal ? AbortSignal.any([deadline, request.signal]) : deadline;
     const startedAt = performance.now();
     try {
+      assertAdmissible(request, this.limits);
       const result = await this.slots.run(signal, () => this.convert(request, signal));
       this.options.logger.info(
         {
@@ -152,7 +152,7 @@ export class GotenbergRenderer extends DocumentRenderer {
         ...(failure instanceof DocumentContentError ? failure.logSummary() : {}),
         retryable: known?.retryable,
         errorName: failure instanceof Error ? failure.name : typeof failure,
-        correlationId: request.correlationId,
+        ...(isCorrelationId(request.correlationId) ? { correlationId: request.correlationId } : {}),
         template: request.bundle.template,
         durationMs,
       },
@@ -162,6 +162,8 @@ export class GotenbergRenderer extends DocumentRenderer {
 
   private failure(error: unknown, request: RenderRequest, deadline: AbortSignal): unknown {
     const trace = request.correlationId;
+    // Refused before it started, and nothing built here may quote the id.
+    if (!isCorrelationId(trace)) return error;
     if (request.signal?.aborted) {
       return new DocumentRenderError(CODES.docgenCancelled, `Render cancelled (trace ${trace})`, {
         cause: error,

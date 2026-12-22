@@ -27,7 +27,7 @@ export interface GotenbergCall {
 function statusError(status: number, trace: string, detail: string): DocumentRenderError {
   const context = `renderer answered ${status} (trace ${trace})`;
   if (status === 400) {
-    return new DocumentRenderError(CODES.docgenInputInvalid, `${context}: ${detail}`);
+    return new DocumentRenderError(CODES.docgenInputInvalid, context, { detail });
   }
   if (status === 413) return tooLarge(context);
   return rendererUnavailable(context, { retryable: status === 429 || status === 503 });
