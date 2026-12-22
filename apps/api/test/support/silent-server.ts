@@ -14,7 +14,11 @@ export async function startSilentServer(): Promise<{ url: string; close: () => P
     url: `redis://127.0.0.1:${String(port)}`,
     close: () => {
       sockets.forEach((socket) => socket.destroy());
-      return new Promise<void>((resolve) => server.close(() => resolve()));
+      return new Promise<void>((resolve) => {
+        server.close(() => {
+          resolve();
+        });
+      });
     },
   };
 }
