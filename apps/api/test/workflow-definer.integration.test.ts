@@ -89,17 +89,13 @@ describe('the work-item functions', () => {
 
   // The organisation stays active through another appointment: only the contract's own one counts.
   it('tell the tick NO_ACCESS for a contract its party is not on, to open or to close', async () => {
-    await admin(`delete from contract_party where participant_id = $1`, [
-      IDS.participantConsultant,
-    ]);
+    await leaveContract(postgres, IDS.participantConsultant);
     await joinContract(postgres, IDS.participantConsultant);
     const stepId = randomUUID();
     await harness.database.withScope(scopeFor(actor.reviewer), (tx) =>
       tx.execute(openItem('con', IDS.contract, stepId)),
     );
-    await admin(`delete from contract_party where participant_id = $1`, [
-      IDS.participantConsultant,
-    ]);
+    await leaveContract(postgres, IDS.participantConsultant);
     const asTick = (statement: SQL) =>
       harness.database.withScope(scopeFor(actor.reviewer), async (tx) => {
         await markSystemWriter(tx, 'workflow_timer');
@@ -114,9 +110,7 @@ describe('the work-item functions', () => {
       }
     } finally {
       await joinContract(postgres, IDS.participantConsultant);
-      await admin(`delete from contract_party where participant_id = $1`, [
-        IDS.participantConsultant,
-      ]);
+      await leaveContract(postgres, IDS.participantConsultant);
     }
   });
 
@@ -128,9 +122,7 @@ describe('the work-item functions', () => {
   ])(
     'name the item when the appointment on the contract is %s',
     async (_name, change, tickRefused) => {
-      await admin(`delete from contract_party where participant_id = $1`, [
-        IDS.participantConsultant,
-      ]);
+      await leaveContract(postgres, IDS.participantConsultant);
       await joinContract(postgres, IDS.participantConsultant);
       const run = (statement: SQL, asTick = false) =>
         harness.database.withScope(scopeFor(actor.reviewer), async (tx) => {
