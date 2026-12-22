@@ -24,7 +24,9 @@ async function standIn(name: string, script: string): Promise<string> {
 
 const LIMITS = { maxMemoryBytes: 256 * 2 ** 20, timeoutMs: 1_000 };
 const rewrite = (qpdfPath: string, options: Partial<QpdfOptions> = {}) =>
-  withRewrite(new Uint8Array([1]), { ...LIMITS, qpdfPath, ...options }, (out) => readFile(out));
+  withRewrite(new Uint8Array([1]), { ...LIMITS, qpdfPath, ...options }, ({ rewritten }) =>
+    readFile(rewritten),
+  );
 
 describe('the qpdf process', () => {
   it('is given no environment variable', async () => {

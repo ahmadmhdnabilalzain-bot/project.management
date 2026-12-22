@@ -393,8 +393,6 @@ const ERROR_FIELD_ALLOWLIST: ReadonlySet<string> = new Set([
  */
 const VALUE_BEARING_SQLSTATE = /^2[23][0-9A-Z]{3}$/;
 
-const FRAME_MARKER = '\n    at ';
-
 /** `Database error 22P02 (table "workers", column "passport")`: the code plus identifiers, never a value. */
 function valueFreeMessage(fields: Record<string, unknown>, code: string): string {
   const identifiers = (['constraint', 'table', 'column'] as const).flatMap((key) => {
@@ -404,33 +402,30 @@ function valueFreeMessage(fields: Record<string, unknown>, code: string): string
   return `Database error ${code}${identifiers.length > 0 ? ` (${identifiers.join(', ')})` : ''}`;
 }
 
-/** Replaces the first line(s) of a stack, which repeat the message, and keeps only the frames. */
-function stackWithMessage(stack: string, header: string): string {
-  const firstFrame = stack.indexOf(FRAME_MARKER);
-  return firstFrame === -1 ? header : `${header}${stack.slice(firstFrame)}`;
+/**
+ * Drizzle appends `params: <values>` to its message. A value can look like anything, also like a
+ * stack frame, so everything after the marker is cut.
+ */
+function withoutParameterValues(text: string): string {
+  const start = text.indexOf('\nparams:');
+  return start === -1 ? text : `${text.slice(0, start)}\nparams: ${REDACTED}`;
 }
 
 /**
- * Drizzle appends `params: <values>` to its message, and the stack repeats it. Every
- * occurrence is cut up to the next stack frame. (A bound value that itself contains a
- * newline followed by `    at ` would leave the remainder of that value visible; the
- * values are request data the caller already holds, and the allowlist drops `params`.)
+ * A stack repeats its message ahead of the frames. The frames are what follows the message, known
+ * from the message itself and never from the look of a line. `header` replaces the message of a
+ * value-bearing database error. A stack without its message loses everything from the values on.
  */
-function withoutParameterValues(text: string): string {
-  let result = '';
-  let cursor = 0;
-  for (;;) {
-    const start = text.indexOf('\nparams:', cursor);
-    if (start === -1) {
-      return result + text.slice(cursor);
-    }
-    result += `${text.slice(cursor, start)}\nparams: ${REDACTED}`;
-    const nextFrame = text.indexOf(FRAME_MARKER, start);
-    if (nextFrame === -1) {
-      return result;
-    }
-    cursor = nextFrame;
+function cleanStack(stack: string, message: string, header: string | undefined): string {
+  const at = message === '' ? -1 : stack.indexOf(message);
+  if (at === -1) {
+    return header ?? withoutParameterValues(stack);
   }
+  // Behind the frames a joined stack can carry the message of an inner failed query.
+  const frames = withoutParameterValues(stack.slice(at + message.length));
+  return header === undefined
+    ? `${stack.slice(0, at)}${withoutParameterValues(message)}${frames}`
+    : `${header}${frames}`;
 }
 
 /**
@@ -468,7 +463,8 @@ export function sanitizeSerializedError(
       // walk would skip it): sanitise it as an error, not as a plain object.
       result[key] = value.map((item: unknown) => sanitizeSerializedError(item, depth + 1, seen));
     } else if (typeof value === 'string') {
-      result[key] = scrubString(sanitizeErrorText(key, value, safeMessage, type));
+      const message = typeof fields['message'] === 'string' ? fields['message'] : '';
+      result[key] = scrubString(sanitizeErrorText(key, value, { safeMessage, type, message }));
     } else {
       result[key] = scrub(value, depth + 1, seen);
     }
@@ -479,16 +475,19 @@ export function sanitizeSerializedError(
 function sanitizeErrorText(
   key: string,
   value: string,
-  valueFree: string | undefined,
-  type: string,
+  error: {
+    readonly safeMessage: string | undefined;
+    readonly type: string;
+    readonly message: string;
+  },
 ): string {
+  const { safeMessage, type, message } = error;
   if (key === 'message') {
-    return valueFree ?? withoutParameterValues(value);
+    return safeMessage ?? withoutParameterValues(value);
   }
   if (key === 'stack') {
-    return valueFree === undefined
-      ? withoutParameterValues(value)
-      : stackWithMessage(value, `${type}: ${valueFree}`);
+    const header = safeMessage === undefined ? undefined : `${type}: ${safeMessage}`;
+    return cleanStack(value, message, header);
   }
   return key === 'query' ? withoutParameterValues(value) : value;
 }

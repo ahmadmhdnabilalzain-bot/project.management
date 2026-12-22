@@ -706,3 +706,23 @@ These were sent in worker messages before the L-056 handover. They are recorded 
 
 - A correction names the first date or an accepted extension, never another correction. An extension entered by mistake is corrected to zero days, and never below.
 - A contract is over when its employer or its contractor is removed from the project. A suspension does not end it.
+
+## 28. Rulings from the fourteenth review round
+
+### First administrator and logins
+
+- An operator never links a login. The holder of the login accepts an invitation, and the subject comes from the verified token (ADR-0011 D7).
+- An invitation for the first administrator lives 72 hours, any other 7 days. Issuing it again ends the earlier one. A wrong, expired or used invitation gets one and the same answer. The link carries its token in the fragment, so that no server log holds it.
+- Demo logins are the one exception, by a command. The database refuses it unless the installation was marked a demo when it was created, and nothing sets that mark later.
+
+### Baseline programme
+
+- The baseline, the weights and the plan of a project have no owning company of their own. Their resolver names the main contractor's participant organisation, so that the existing own-company condition refuses every other contractor. A project without a main contractor gets a clear refusal.
+- The programme is imported as CSV only in the first release.
+
+### Keys and lists
+
+- No new key per installation where one can be derived: a list cursor is signed with a key derived by HKDF, under a fixed and versioned label, from a key the process already holds. After a rotation an open list starts again.
+- A route that hands out a file link carries `@TakesACopy()`.
+- A refused write answers 403 when the caller may read the record, on a company route as well. Visibility comes from the same decision as the read.
+- `@Public` stands alone: with any other route marker the start is refused.

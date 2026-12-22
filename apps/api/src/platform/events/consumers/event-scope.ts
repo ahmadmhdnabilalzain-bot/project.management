@@ -33,6 +33,7 @@ export type ConsumerScope = 'project' | 'contract_party';
  */
 export const EVENT_SCOPE_CLASSES: Readonly<Record<string, EventScopeClass>> = {
   'contract.created.v1': 'WSH',
+  'contract_date.adjusted.v1': 'WSH',
   'contract.party_changed.v1': 'WSH',
   'contract_commercial.changed.v1': 'CON',
   // Tenant-wide reference data: ids of a matrix row, no project.
@@ -42,6 +43,7 @@ export const EVENT_SCOPE_CLASSES: Readonly<Record<string, EventScopeClass>> = {
   'blocker.raised.v1': 'WSH',
   'blocker.status_changed.v1': 'WSH',
   'weather.observed.v1': 'WSH',
+  'document.canonical_copy_requested.v1': 'GRT',
   'workflow.closed.v1': 'WSH',
   // Workflow events are emitted for WSH and GRT instances only. The engine emits nothing for a CON
   // instance in slice 1 (R9), so no workflow event type is CON until slice 2 adds `.con` types.

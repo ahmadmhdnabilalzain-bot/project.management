@@ -45,8 +45,8 @@ export const PROBLEM_CODES = {
    * record-only) has no users, so nobody can be seated for it and no record can be shared with it.
    */
   recordOnlyParticipant: 'RECORD_ONLY_PARTICIPANT',
-  /** 422: the outcome needs a reason, and decision comments are not stored yet. */
-  decisionCommentUnavailable: 'DECISION_COMMENT_UNAVAILABLE',
+  /** 422: the outcome may not be recorded without a comment that says why. */
+  decisionCommentRequired: 'DECISION_COMMENT_REQUIRED',
   /** 422: a `clientId` was repeated with a different body (docs/api/conventions.md §4.5). */
   clientIdReused: 'CLIENT_ID_REUSED',
   /** 422: the record's state does not allow this transition (for example approving an active device). */
@@ -121,6 +121,12 @@ export const PROBLEM_CODES = {
   signatureRequired: 'SIGNATURE_REQUIRED',
   /** 422: a field of the record being signed is hidden from the signer. */
   signatureSubjectNotVisible: 'SIGNATURE_SUBJECT_NOT_VISIBLE',
+  /** 422: the signing challenge is older than five minutes. */
+  signatureChallengeExpired: 'SIGNATURE_CHALLENGE_EXPIRED',
+  /** 422: the signing challenge was already used. */
+  signatureChallengeUsed: 'SIGNATURE_CHALLENGE_USED',
+  /** 503: the key store cannot seal, so nothing was recorded. */
+  signatureKeyUnavailable: 'SIGNATURE_KEY_UNAVAILABLE',
   /** 422: a decision exists, so the record can no longer be recalled. */
   recallNotAllowed: 'RECALL_NOT_ALLOWED',
   /** 422: a workflow template failed publish validation. */

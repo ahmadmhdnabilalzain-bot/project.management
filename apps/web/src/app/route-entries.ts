@@ -3,7 +3,8 @@ import { createRoute, type AnyRoute, type LazyRoute } from '@tanstack/react-rout
 import { ProjectHomePage, ProjectLayout } from './project-layout';
 
 /**
- * One feature's route, declared in `features/<name>/route-entry.ts` as `export const routeEntry`.
+ * One screen of a feature, declared in `features/<name>/route-entry.ts` as `export const routeEntry`
+ * (a list when the feature has several).
  * A feature adds that file (and its lazy route file) and never edits `router.tsx`.
  *
  * - `scope: 'project'` mounts the route under the project group `/projects/$projectId/`, so
@@ -33,11 +34,14 @@ export const PROJECT_GROUP_PATH = '/projects/$projectId';
 
 /** Every `features/<name>/route-entry.ts`, discovered at build time, sorted by id. */
 export function discoverRouteEntries(): readonly RouteEntry[] {
-  const modules = import.meta.glob<RouteEntry>('../features/*/route-entry.ts', {
-    eager: true,
-    import: 'routeEntry',
-  });
-  return Object.values(modules).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const modules = import.meta.glob<RouteEntry | readonly RouteEntry[]>(
+    '../features/*/route-entry.ts',
+    { eager: true, import: 'routeEntry' },
+  );
+  // A feature with several screens exports a list.
+  return Object.values(modules)
+    .flat()
+    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
 
 function assertValid(entries: readonly RouteEntry[]): void {

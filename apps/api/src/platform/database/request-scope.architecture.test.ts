@@ -34,6 +34,7 @@ const WITH_SCOPE_CALLERS = [
   // The path of the location a raise names, for the permission check: tenant and project only.
   'modules/blockers/blockers.module.ts',
   // Both bind the participant scope the session built for the route's project, unchanged.
+  'modules/contracts/contract-date.controller.ts',
   'modules/contracts/contract-money.controller.ts',
   'modules/contracts/contract.controller.ts',
   // Provisioning of the demo roster: binds the demo project and the holder it derived from the
@@ -152,6 +153,10 @@ const PARTY_BINDING_FILES = [
   'modules/document-control/register/drawing.resource.ts',
   // The demo drawings: the holder of each sheet, derived from the participant rows.
   'modules/document-control/register/demo-seed.ts',
+  // A job on rows protected by grants acts as the company its signed event names.
+  'platform/events/consumers/outside-effect.ts',
+  // Acts as the company of its signed event, to copy a file that company added.
+  'platform/documents/jobs/canonical-copy.consumer.ts',
 ];
 
 /**
@@ -178,8 +183,12 @@ describe('who may bind a request scope', () => {
     expect(filesMatching(/\bwithScope(<[^(]*)?\(/)).toEqual([...WITH_SCOPE_CALLERS].sort());
   });
 
-  it('no file yet binds the writer of generated files: only the worker ever may', () => {
-    expect(filesMatching(/file_generator/)).toEqual([]);
+  // The list of writers, and the worker's job that files a generated file.
+  it('only reviewed files name the writer of generated files', () => {
+    expect(filesMatching(/file_generator/)).toEqual([
+      'platform/documents/jobs/canonical-copy.consumer.ts',
+      'platform/grants/grant-roles.ts',
+    ]);
   });
 
   it('only platform/database sets an app.* setting by hand', () => {

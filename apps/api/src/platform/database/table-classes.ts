@@ -7,6 +7,7 @@ import { tableClasses as calendar } from '../calendar/calendar.table-classes.js'
 import { tableClasses as contracts } from '../../modules/contracts/contracts.table-classes.js';
 import { tableClasses as tendering } from '../../modules/tendering/tendering.table-classes.js';
 import { tableClasses as documentControl } from '../../modules/document-control/document-control.table-classes.js';
+import { tableClasses as documentJobs } from '../documents/jobs/documents-jobs.table-classes.js';
 import { tableClasses as forms } from '../../modules/forms/forms.table-classes.js';
 import { tableClasses as notifications } from '../../modules/platform/notifications/notifications.table-classes.js';
 import { tableClasses as signatures } from '../../modules/signatures/signatures.table-classes.js';
@@ -72,6 +73,7 @@ export const TABLE_CLASS_AREAS: readonly TableClassArea[] = [
   { area: 'contracts', tableClasses: contracts },
   { area: 'crypto', tableClasses: crypto },
   { area: 'document-control', tableClasses: documentControl },
+  { area: 'document-jobs', tableClasses: documentJobs },
   { area: 'forms', tableClasses: forms },
   { area: 'grants', tableClasses: grants },
   { area: 'notifications', tableClasses: notifications },

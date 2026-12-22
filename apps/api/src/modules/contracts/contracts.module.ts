@@ -9,6 +9,8 @@ import { IdempotencyModule } from '../../platform/idempotency/idempotency.module
 import { IdempotencyService } from '../../platform/idempotency/index.js';
 import { MoneyGuard } from '../../platform/money-guard/index.js';
 import { NumberingService } from '../../platform/numbering/index.js';
+import { ContractDateController } from './contract-date.controller.js';
+import { ContractDates } from './contract-dates.service.js';
 import { ContractMoneyController } from './contract-money.controller.js';
 import { ContractMoneyService } from './contract-money.service.js';
 import { ContractDecisions } from './contract-decisions.js';
@@ -20,7 +22,7 @@ import { ContractController } from './contract.controller.js';
 /** The contract register (design `docs/design/contracts-minimal.md`, slice P-CON-2). */
 @Module({
   imports: [IdempotencyModule],
-  controllers: [ContractController, ContractMoneyController],
+  controllers: [ContractController, ContractMoneyController, ContractDateController],
   providers: [
     {
       provide: ContractRecords,
@@ -56,19 +58,30 @@ import { ContractController } from './contract.controller.js';
       ) => new ContractMoneyService({ register, records, decisions }),
     },
     {
+      provide: ContractDates,
+      inject: [ContractRegisterService, MoneyGuard, ContractRecords],
+      useFactory: (
+        register: ContractRegisterService,
+        moneyGuard: MoneyGuard,
+        records: ContractRecords,
+      ) => new ContractDates({ register, moneyGuard, records }),
+    },
+    {
       provide: ContractCommands,
       inject: [
         ContractRegisterService,
         ContractMoneyService,
         IdempotencyService,
         ContractDecisions,
+        ContractDates,
       ],
       useFactory: (
         register: ContractRegisterService,
         money: ContractMoneyService,
         idempotency: IdempotencyService,
         decisions: ContractDecisions,
-      ) => new ContractCommands(register, money, idempotency, decisions),
+        dates: ContractDates,
+      ) => new ContractCommands(register, money, idempotency, decisions, dates),
     },
   ],
 })
