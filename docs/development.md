@@ -986,6 +986,7 @@ as the event.
 - **A live lease is not acknowledged.** A delivery that meets one is delayed until the lease can have run out, without spending an attempt. Acknowledging it would strand the job when the holder has died.
 - **Failures.** Throw `EffectFailure`, or any error with a constant `code` and a boolean `retryable`. A transient one returns the job to `queued` and retries with backoff; a permanent one, or the last attempt, ends it `failed`. The row and the log keep the code, never a message. Both end in the failed set.
 - **A lease that ran out `maxExpiredLeases` times** (default 3) ends the job `failed` with `LEASE_EXPIRED`, without running the effect again.
+- **A job that is not visible is an error** (`JOB_NOT_FOUND`, dead-lettered): check the job id and that the consumer's scope (`projectBound`) lets it see the row.
 - **A `failed` job is final.** Requeueing its event from the dead-letter queue only acknowledges it; the feature must create a new job. An event in the failed set whose job is still `queued` or `running` (a stall, or the database was down) does resume on requeue.
 - **The job table** has the columns of `leasedJobColumns()`, a check on `status`, its scope columns and row security, and grants `pm_app` SELECT and UPDATE. `createTableJobStore(table)` implements the port.
 

@@ -15,6 +15,7 @@ import type { OutsideEffectConsumerDefinition } from './outside-effect.js';
 /** Added to a deferral so the lease has really run out when the delivery returns. */
 const DEFERRAL_MARGIN_MS = 250;
 const LEASE_EXPIRED = 'LEASE_EXPIRED';
+const JOB_NOT_FOUND = 'JOB_NOT_FOUND';
 const EFFECT_TIMEOUT = 'EFFECT_TIMEOUT';
 
 export interface OutsideEffectDelivery {
@@ -65,6 +66,10 @@ async function claim(
       return true;
     case 'finished':
       return false;
+    case 'missing':
+      // The producer writes the job with its event, so this is a wrong scope or a wrong id.
+      // Acknowledging it would drop the work without a trace.
+      throw new EffectDeliveryError(EVENT_ERROR_CODES.handlerNonRetryable, JOB_NOT_FOUND);
     case 'held':
       throw new DeliveryDeferred(claimed.retryInMs + DEFERRAL_MARGIN_MS);
     case 'exhausted':
