@@ -215,6 +215,30 @@ describe('sweeping orphaned uploads', () => {
     expect(memory.keys()).toEqual([]);
   });
 
+  it('pages past objects it keeps until the cursor is empty', async () => {
+    const { put, sweep, memory } = world();
+    const ids = ['1', '2', '3', '4', '5'].map((n) => `${UUID.slice(0, -1)}${n}`);
+    const keys = ids.map((id, n) =>
+      n < 3 ? `pending/${TENANT_A}/${id}` : `t/${TENANT_A}/stored/${id}`,
+    );
+    keys.forEach(put);
+    const limit = 2;
+
+    let examined = 0;
+    let cursor: string | undefined;
+    let calls = 0;
+    do {
+      // Too young to remove, so nothing leaves the listing and only the cursor makes progress.
+      const report = await sweep({ dryRun: false, limit, cursor }, JUST_UNDER_A_DAY_H);
+      examined += report.kept;
+      cursor = report.nextCursor;
+      calls += 1;
+    } while (cursor !== undefined && calls < keys.length);
+
+    expect({ examined, cursor }).toEqual({ examined: keys.length, cursor: undefined });
+    expect(memory.keys()).toHaveLength(keys.length);
+  });
+
   it('refuses a minimum age a completion could outlast', async () => {
     const { sweep } = world();
 
