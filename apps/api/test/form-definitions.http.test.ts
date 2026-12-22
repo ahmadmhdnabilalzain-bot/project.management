@@ -20,6 +20,7 @@ import {
 } from './support/forms-http.js';
 
 // Form definitions, drafts and publishing over HTTP.
+const scope = { level: 'tenant' } as const;
 beforeAll(startFormsApi);
 afterAll(stopFormsApi);
 
@@ -177,6 +178,19 @@ describe('publishing', () => {
     expect([own.statusCode, codeOf(own)]).toEqual([422, 'SEGREGATION_OF_DUTIES']);
     expect(other.statusCode).toBe(201);
     expect(codeOf(unflagged)).toBe('SEGREGATION_OF_DUTIES');
+  });
+
+  it('refuses the last editor under another role too', async () => {
+    const id = await create('safety.other_role', { critical: true });
+    const sameUser = {
+      ...author,
+      partyType: 'consultant',
+      partyTypeId: 'lead_consultant',
+      assignments: [{ roleId: 'consultant_document_controller', scope }],
+    } as const;
+    const response = await publish(id, '"1"', sameUser);
+
+    expect([response.statusCode, codeOf(response)]).toEqual([422, 'SEGREGATION_OF_DUTIES']);
   });
 });
 

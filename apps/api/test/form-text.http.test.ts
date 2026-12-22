@@ -78,3 +78,32 @@ describe('an idempotency key and the acting company', () => {
     expect([other.statusCode, codeOf(other)]).toEqual([422, 'IDEMPOTENCY_KEY_REUSED']);
   });
 });
+
+describe('money hidden in the shape of a document', () => {
+  const save = async (key: string, extra: Record<string, unknown>) => {
+    const id = await create(key);
+    return send('PUT', `${DEFINITIONS}/${id}/draft`, {
+      ifMatch: '"1"',
+      payload: { document: definition(key, extra) },
+    });
+  };
+
+  it('is found when another value has the same dotted path', async () => {
+    const response = await save('quality.collision', { 'a.b': PRICED, a: { b: 'ok' } });
+
+    expect([response.statusCode, codeOf(response)]).toEqual([422, 'MONEY_IN_TEXT']);
+  });
+
+  it('is found in a property name, and the refusal does not repeat it', async () => {
+    const response = await save('quality.name', { extra: { [PRICED]: true } });
+
+    expect([response.statusCode, codeOf(response)]).toEqual([422, 'MONEY_IN_TEXT']);
+    expect(fieldOf(response)).toBe('document.extra');
+  });
+
+  it('refuses a very long property name', async () => {
+    const response = await save('quality.longname', { ['n'.repeat(129)]: true });
+
+    expect([response.statusCode, codeOf(response)]).toEqual([400, 'VALIDATION_FAILED']);
+  });
+});

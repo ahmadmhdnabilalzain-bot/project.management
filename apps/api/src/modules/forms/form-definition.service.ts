@@ -22,14 +22,14 @@ import { formNotFound, keyTaken } from './form-template.errors.js';
 import { toDefinition, toDraft, toVersionSummary } from './form-template.mapper.js';
 import type { Actor, DefinitionRow, FormTemplateRepository } from './form-template.repository.js';
 import { earlierDefinitions } from './published-definitions.js';
-import { templateTexts } from './template-text.js';
+import { assertNoMoney } from './template-text.js';
 
 /** Definitions and their drafts: create, list, read, edit and check. */
 export class FormDefinitionService {
   constructor(
     private readonly database: Pick<Database, 'withTenant'>,
     private readonly repository: FormTemplateRepository,
-    private readonly moneyGuard: Pick<MoneyGuard, 'checkAll'>,
+    private readonly moneyGuard: Pick<MoneyGuard, 'scan' | 'check'>,
     private readonly audit: Pick<AuditWriter, 'record'>,
     private readonly logger: Pick<PinoLogger, 'info'>,
   ) {}
@@ -138,7 +138,7 @@ export class FormDefinitionService {
   /** What every write of a draft passes before anything is stored. */
   private acceptDraft(input: Readonly<Record<string, unknown>>): DraftDocument {
     const document = parseDraftDocument(input);
-    this.moneyGuard.checkAll(templateTexts(document));
+    assertNoMoney(this.moneyGuard, document);
     return document;
   }
 

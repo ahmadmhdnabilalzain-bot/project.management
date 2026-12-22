@@ -5,7 +5,7 @@ import {
   type PrincipalRequest,
   type ResourceResolver,
 } from '../../platform/authz/index.js';
-import { maySee, type TemplateOwner } from './template-access.js';
+import { maySee, type TemplateOwner, viewerOf } from './template-access.js';
 
 /** Which record a route names. */
 export type TemplateRef = { readonly definitionId: string } | { readonly versionId: string };
@@ -47,8 +47,7 @@ function ownedBy(param: 'definitionId' | 'versionId'): ResourceResolver {
     if (!z.uuid().safeParse(id).success) return formTemplateResource(request);
     const ref = { [param]: id } as unknown as TemplateRef;
     const owner = await loadOwner(principal.tenantId, ref);
-    const viewer = { orgId: principal.orgId, isHost: principal.hostTenant === true };
-    return owner === undefined || !maySee(viewer, owner)
+    return owner === undefined || !maySee(viewerOf(principal), owner)
       ? undefined
       : { tenantId: principal.tenantId, ownerOrgId: owner.ownerOrgId };
   };

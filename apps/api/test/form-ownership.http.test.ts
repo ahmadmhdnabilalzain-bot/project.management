@@ -6,6 +6,7 @@ import {
   codeOf,
   consultant,
   CONSULTANT_ORG,
+  count,
   definition,
   DEFINITIONS,
   guestAsAdmin,
@@ -204,5 +205,17 @@ describe("a guest's create", () => {
     // The request has no such property; inside the document it is only text the draft keeps.
     expect([beside.statusCode, codeOf(beside)]).toEqual([400, 'VALIDATION_FAILED']);
     expect(body<Definition>(inside)).toMatchObject({ ownerIsHost: false, ownerOrgId: ORG });
+  });
+});
+
+describe('the host flag of a template', () => {
+  it('cannot be silently false: without it the host administrator is refused', async () => {
+    const response = await send('POST', DEFINITIONS, {
+      as: { ...hostAdmin, hostTenant: false },
+      payload: { document: definition('flag.missing') },
+    });
+
+    expect(response.statusCode).toBe(404);
+    expect(await count(`form_definition where key = 'flag.missing'`)).toBe(0);
   });
 });

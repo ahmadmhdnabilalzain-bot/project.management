@@ -13,6 +13,8 @@ export type DraftDocument = Readonly<Record<string, unknown>> & {
 
 /** The DSL nests six levels (sections, fields, options, label); the rest is headroom. */
 export const MAX_DOCUMENT_DEPTH = 16;
+/** Bounds the paths a refusal names. The DSL's own names and keys are far shorter. */
+export const MAX_NAME_LENGTH = 128;
 const PROTOTYPE_KEYS: ReadonlySet<string> = new Set(['__proto__', 'constructor', 'prototype']);
 export const KEY_PATTERN = /^[a-z][a-z0-9_.]{0,63}$/;
 const KIND_PATTERN = /^[a-z][a-z0-9_]{0,63}$/;
@@ -76,6 +78,9 @@ function assertSafeTree(root: unknown): void {
     for (const [name, child] of Object.entries(value)) {
       if (PROTOTYPE_KEYS.has(name) || !storable(name)) {
         throw refuse('document', 'A property name is not allowed.');
+      }
+      if (name.length > MAX_NAME_LENGTH) {
+        throw refuse('document', `Names hold at most ${String(MAX_NAME_LENGTH)} characters.`);
       }
       pending.push({ value: child, depth: depth + 1 });
     }
