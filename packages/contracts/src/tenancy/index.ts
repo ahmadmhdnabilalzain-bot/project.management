@@ -59,24 +59,21 @@ export const roleKeySchema = z
   .string()
   .regex(/^[a-z][a-z0-9_]*$/, 'Use lower-case letters, digits and underscores.');
 
-/** Bounds on `abacConditions`: they are evaluated on every request, so they stay small. */
-export const ABAC_CONDITIONS_MAX_KEYS = 32;
-export const ABAC_CONDITIONS_MAX_BYTES = 4096;
+/** Bound on each list: conditions are evaluated on every request, so they stay small. */
+export const ABAC_LIST_MAX = 64;
+
+const abacListOrAll = <T extends z.ZodType>(item: T) =>
+  z.union([z.literal('all'), z.array(item).min(1).max(ABAC_LIST_MAX)]);
 
 /**
- * ABAC conditions (spec 01 §3.2): a JSON object whose codes (A1 to A8) the
- * policy service interprets. At most 32 keys and 4 KiB serialised (UTF-8).
+ * The stored conditions of a role (spec 01 §3.2): disciplines (A3) and locations (A4), each
+ * `"all"` or a list. Locations are location node ids, because a node's path changes when it is
+ * moved or renamed. An empty list is refused: it would read as no restriction.
  */
-export const abacConditionsSchema = z
-  .record(z.string(), z.json())
-  .refine((conditions) => Object.keys(conditions).length <= ABAC_CONDITIONS_MAX_KEYS, {
-    error: `Use at most ${String(ABAC_CONDITIONS_MAX_KEYS)} conditions.`,
-  })
-  .refine(
-    (conditions) =>
-      new TextEncoder().encode(JSON.stringify(conditions)).length <= ABAC_CONDITIONS_MAX_BYTES,
-    { error: `Conditions must serialise to at most ${String(ABAC_CONDITIONS_MAX_BYTES)} bytes.` },
-  );
+export const abacConditionsSchema = z.strictObject({
+  disciplines: abacListOrAll(z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,31}$/)).optional(),
+  locations: abacListOrAll(z.uuid()).optional(),
+});
 export type AbacConditions = z.infer<typeof abacConditionsSchema>;
 
 const envelopeShape = {

@@ -48,6 +48,9 @@ export class SessionService {
     private readonly store: SessionStore,
     private readonly limits: SessionLimits,
     private readonly now: () => number = () => Date.now(),
+    /** Ends the provider session of a revoked session. Must not throw. */
+    private readonly endAtProvider: (hash: string, record: SessionRecord) => Promise<void> = () =>
+      Promise.resolve(),
   ) {}
 
   /** The store expires a session at the earlier of its idle and absolute deadlines. */
@@ -94,6 +97,12 @@ export class SessionService {
     return { kind: 'active', hash, record: await this.touch(hash, record) };
   }
 
+  /** The stored record behind a session hash, without touching or expiry-checking it. */
+  async find(hash: string): Promise<SessionRecord | null> {
+    const raw = await this.store.get(storeKeys.session(hash));
+    return raw === null ? null : parseSessionRecord(raw);
+  }
+
   /** Loads a session by its cookie value without touching or expiry-checking it (logout, replacement). */
   async peek(sessionId: string): Promise<{ hash: string; record: SessionRecord } | null> {
     const hash = hashOf(sessionId);
@@ -116,9 +125,25 @@ export class SessionService {
   async revoke(hash: string, record: SessionRecord, reason: RevokeReason): Promise<void> {
     await this.destroy(hash, record);
     await this.store.put(storeKeys.revoked(hash), reason, record.absoluteExpiresAt);
+    // Here first, so it has ended whatever the provider does. A provider session that another of
+    // our sessions still uses is left alone.
+    if (!(await this.providerSessionStillUsed(record))) {
+      await this.endAtProvider(hash, record);
+    }
   }
 
   /** Every live session of the record's identity, oldest first. Index entries with no record are dropped. */
+  /**
+   * Whether another of the person's sessions lives on the same provider session. Ask after the
+   * session in question is destroyed: ending the provider session would end those too.
+   */
+  async providerSessionStillUsed(record: SessionRecord): Promise<boolean> {
+    return (
+      record.kcSid !== null &&
+      (await this.listFor(record)).some((entry) => entry.record.kcSid === record.kcSid)
+    );
+  }
+
   async listFor(record: SessionRecord): Promise<DeviceEntry[]> {
     const indexKey = storeKeys.userSessions(record.iss, record.sub);
     const members = await this.store.setMembers(indexKey);

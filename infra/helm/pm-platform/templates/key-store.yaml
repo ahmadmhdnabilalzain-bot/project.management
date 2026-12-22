@@ -1,0 +1,186 @@
+{{- if .Values.keyStore.deploy.enabled }}
+{{- $deploy := .Values.keyStore.deploy }}
+# The key store as an own component (ADR-0012 Amendment 1). The pod starts SEALED: it has to be
+# initialised once and unsealed after every restart (infra/key-store/README.md).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "pm.fullname" . }}-key-store
+  labels:
+    {{- include "pm.labels" . | nindent 4 }}
+    app.kubernetes.io/component: key-store
+data:
+  openbao.hcl: |
+    {{- include "pm.keyStoreFile" (dict "root" . "name" "openbao.hcl") | nindent 4 }}
+  provision.sh: |
+    {{- include "pm.keyStoreFile" (dict "root" . "name" "provision.sh") | nindent 4 }}
+  {{- range $name := list "pm-sessions" "pm-person-data" "pm-backup" "pm-operator" }}
+  {{ $name }}.hcl: |
+    {{- include "pm.keyStoreFile" (dict "root" $ "name" (printf "policies/%s.hcl" $name)) | nindent 4 }}
+  {{- end }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ include "pm.fullname" . }}-key-store
+  labels:
+    {{- include "pm.labels" . | nindent 4 }}
+    app.kubernetes.io/component: key-store
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "pm.fullname" . }}-key-store
+  labels:
+    {{- include "pm.labels" . | nindent 4 }}
+    app.kubernetes.io/component: key-store
+spec:
+  type: ClusterIP
+  # A sealed store is not ready, and the API must still reach it to report exactly that.
+  publishNotReadyAddresses: true
+  selector:
+    {{- include "pm.selectorLabels" (dict "root" . "component" "key-store") | nindent 4 }}
+  ports:
+    - name: https
+      port: 8200
+      targetPort: https
+      protocol: TCP
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "pm.fullname" . }}-key-store
+  labels:
+    {{- include "pm.labels" . | nindent 4 }}
+    app.kubernetes.io/component: key-store
+spec:
+  # One node on purpose: one installation, one server.
+  replicas: 1
+  serviceName: {{ include "pm.fullname" . }}-key-store
+  # An upgrade restarts the pod only when someone deletes it, so that it never seals unattended.
+  updateStrategy:
+    type: OnDelete
+  selector:
+    matchLabels:
+      {{- include "pm.selectorLabels" (dict "root" . "component" "key-store") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "pm.labels" . | nindent 8 }}
+        app.kubernetes.io/component: key-store
+    spec:
+      serviceAccountName: {{ include "pm.fullname" . }}-key-store
+      automountServiceAccountToken: false
+      securityContext:
+        {{- include "pm.podSecurityContext" . | nindent 8 }}
+        {{- with $deploy.podSecurityContext }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      containers:
+        - name: key-store
+          image: {{ $deploy.image | quote }}
+          args: ["server"]
+          securityContext:
+            {{- include "pm.containerSecurityContext" . | nindent 12 }}
+          env:
+            # In memory: `bao login` keeps the administrator token here.
+            - name: HOME
+              value: /tmp
+            - name: SKIP_CHOWN
+              value: "1"
+            - name: BAO_ADDR
+              value: https://127.0.0.1:8200
+            - name: BAO_CACERT
+              value: /openbao/tls/ca.crt
+          ports:
+            - name: https
+              containerPort: 8200
+              protocol: TCP
+          # Liveness is the listener only: restarting a sealed store would seal it again.
+          livenessProbe:
+            tcpSocket:
+              port: https
+            periodSeconds: 15
+          readinessProbe:
+            exec:
+              command: ["bao", "status"]
+            periodSeconds: 10
+            timeoutSeconds: 5
+          resources:
+            {{- toYaml $deploy.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /openbao/file
+            - name: files
+              mountPath: /openbao/config/openbao.hcl
+              subPath: openbao.hcl
+              readOnly: true
+            - name: files
+              mountPath: /openbao/pm
+              readOnly: true
+            - name: tls
+              mountPath: /openbao/tls
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: files
+          configMap:
+            name: {{ include "pm.fullname" . }}-key-store
+            items:
+              - key: openbao.hcl
+                path: openbao.hcl
+              - key: provision.sh
+                path: provision.sh
+                mode: 0555
+              {{- range $name := list "pm-sessions" "pm-person-data" "pm-backup" "pm-operator" }}
+              - key: {{ $name }}.hcl
+                path: policies/{{ $name }}.hcl
+              {{- end }}
+        - name: tls
+          secret:
+            secretName: {{ required "keyStore.deploy.tlsSecretName is required with keyStore.deploy.enabled" $deploy.tlsSecretName }}
+            defaultMode: 0444
+        # HOME is here, so the administrator token of `bao login` must not reach the node's disk.
+        - name: tmp
+          emptyDir:
+            medium: Memory
+            sizeLimit: 64Mi
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        {{- with $deploy.storage.storageClassName }}
+        storageClassName: {{ . | quote }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ $deploy.storage.size | quote }}
+{{- if .Values.networkPolicy.enabled }}
+---
+# Only the API reaches the store, and the store reaches nothing.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "pm.fullname" . }}-key-store
+  labels:
+    {{- include "pm.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "pm.selectorLabels" (dict "root" . "component" "key-store") | nindent 6 }}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "pm.selectorLabels" (dict "root" . "component" "api") | nindent 14 }}
+      ports:
+        - port: 8200
+          protocol: TCP
+{{- end }}
+{{- end }}

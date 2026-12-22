@@ -570,21 +570,21 @@ describe('the main contractor check', () => {
   });
 });
 
-describe('{YY} is the year in the project time zone (Asia/Dubai)', () => {
+describe('{YY} and {YYYY} are the year in the project time zone (Asia/Dubai)', () => {
   it.each([
     ['2026-12-31T19:59:00Z', '26'],
     ['2026-12-31T22:00:00Z', '27'],
-  ])('at %s it prints %s', async (instant, year) => {
+  ])('at %s it prints %s and the full year', async (instant, year) => {
     const clocked = new NumberingService({ debug: () => undefined }, () => new Date(instant));
     const series = `Y${year}`;
-    await set(series, `${series}-{YY}-{SEQ:2}`, 0, 'project_type', REFERENCES);
+    await set(series, `${series}-{YY}-{YYYY}-{SEQ:2}`, 0, 'project_type', REFERENCES);
 
     const { formatted } = await inProject<{ formatted: string }>(
       (tx) => clocked.allocateNumber(tx, { projectId: REFERENCES, series }),
       REFERENCES,
     );
 
-    expect(formatted).toBe(`${series}-${year}-01`);
+    expect(formatted).toBe(`${series}-${year}-20${year}-01`);
   });
 });
 
