@@ -8,6 +8,7 @@ import {
 import { Outbox } from '../../src/platform/events/outbox.js';
 import { IDS, newId, startGrantsFixture, type GrantsFixture } from '../grants/grants-fixture.js';
 import { SAMPLE_RECORD_TYPE } from '../grants/sample-grt-table.js';
+import { sqlStateOf } from './sql-state.js';
 
 // The job table of canonical copies and the call that asks for one, against the real database.
 
@@ -135,5 +136,75 @@ describe('asking for a canonical copy', () => {
         ),
       ),
     ).rejects.toThrow();
+  });
+});
+
+/** A job written by hand, so that one thing about it can be wrong. */
+const write = (request: CanonicalCopyRequest, as: string, status = 'queued') =>
+  fixture.asParty(as, (tx) =>
+    tx.execute(sql`
+      insert into grt_document_jobs (id, status, tenant_id, project_id, record_type, record_id,
+        attachment_id, requested_org_id, source_sha256)
+      values (${newId()}, ${status}, ${IDS.tenantA}, ${request.projectId}, ${request.recordType},
+        ${request.recordId}, ${request.attachmentId}, ${request.orgId}, ${request.sourceSha256})`),
+  );
+
+describe('the guard of a new job', () => {
+  it('accepts the row as the request writes it', async () => {
+    const request = await cleanPdf();
+
+    expect(await sqlStateOf(write(request, IDS.contractor))).toBe('accepted');
+  });
+
+  it('refuses a job that starts anywhere but in the queue', async () => {
+    const request = await cleanPdf();
+
+    expect(await sqlStateOf(write(request, IDS.contractor, 'running'))).toBe('DJ001');
+  });
+
+  it('refuses a file of another record that the company holds too', async () => {
+    const request = await cleanPdf();
+    const other = (await cleanPdf()).recordId;
+
+    expect(await sqlStateOf(write({ ...request, recordId: other }, IDS.contractor))).toBe('DJ001');
+  });
+
+  it('refuses a job for another company that holds the record', async () => {
+    const request = await cleanPdf();
+    await fixture.asParty(IDS.contractor, (tx) =>
+      fixture.grants.grant(
+        tx,
+        { userId: IDS.user },
+        {
+          recordType: SAMPLE_RECORD_TYPE,
+          recordId: request.recordId,
+          orgId: IDS.consultant,
+          grantRole: 'reviewer',
+        },
+      ),
+    );
+
+    const theirs = { ...request, orgId: IDS.consultant };
+
+    expect(await sqlStateOf(write(theirs, IDS.consultant))).toBe('DJ001');
+  });
+
+  it('refuses a file that the worker itself made', async () => {
+    const request = await cleanPdf();
+    const made = newId();
+    await fixture.asParty(IDS.contractor, async (tx) => {
+      await tx.execute(sql`select set_config('app.system_writer', 'file_generator', true)`);
+      await tx.execute(sql`
+        insert into grt_attachments (id, tenant_id, project_id, record_type, record_id, uploaded_by,
+          uploaded_org_id, origin, status, original_filename, declared_content_type, size_bytes,
+          sha256, storage_key)
+        values (${made}, ${IDS.tenantA}, ${request.projectId}, ${request.recordType},
+          ${request.recordId}, ${IDS.user}, ${IDS.contractor}, 'generated', 'clean', 'copy.pdf',
+          'application/pdf', 10, ${SHA}, ${`t/${IDS.tenantA}/${request.projectId}/stored/protected-${made}`})`);
+    });
+
+    const again = { ...request, attachmentId: made };
+
+    expect(await sqlStateOf(write(again, IDS.contractor))).toBe('DJ001');
   });
 });

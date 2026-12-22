@@ -10,6 +10,7 @@ M02-3a, printed by the renderer of ADR-0017) over it. Nothing calls it yet; the 
 | ------------------- | ---------------------------------------------------------------------------------------- |
 | `sandbox.ts`        | The only entry for callers: one set of processes per file, with limits.                  |
 | `qpdf.ts`           | The first reading of an upload, by [qpdf](https://qpdf.sourceforge.io/) (Apache-2.0).    |
+| `upload-objects.ts` | The upload's objects, each read where qpdf's cross-reference says it is.                 |
 | `absent-objects.ts` | Refuses an upload whose pages refer to an object the file does not hold.                 |
 | `workspace.ts`      | The temporary folder of a rewrite, and the sweep of abandoned ones.                      |
 | `compose-child.ts`  | The Node process that does everything else.                                              |
@@ -52,9 +53,12 @@ M02-3a, printed by the renderer of ADR-0017) over it. Nothing calls it yet; the 
 - qpdf does not repair: a file it could only read in part is refused. The one warning that loses
   nothing (a page listed twice) passes.
 - The overlay is drawn on the displayed page: after rotation, inside the crop box.
-- The overlay is drawn last, outside the source's drawing. Printable annotations and filled form
-  fields become part of the page drawing (hidden, no-view and non-printing ones are dropped, as are
-  links and pop-ups); the drawing sits in a form of its own.
+- The overlay is drawn last, outside the source's drawing. The copy shows what a viewer shows on
+  the screen: every annotation and filled field that is not hidden or barred from viewing becomes
+  part of the page drawing, marked for printing or not; the drawing sits in a form of its own.
+  `omittedMarks` counts what is left out: a mark only for printing, a mark not for printing with
+  nothing to draw it, a link border without an appearance. Links that show nothing and pop-ups are
+  dropped without a count.
 - Every content stream that a page reaches is checked: what is data is told by the key it is used
   under, never by what the stream says of itself. Open states are closed; a stream that restores
   what it never saved, and a stream under a key that is not known, are refused. The crafted cases
@@ -66,7 +70,7 @@ M02-3a, printed by the renderer of ADR-0017) over it. Nothing calls it yet; the 
   for printing, and combined rules (`OCMD`) are worked out. Screen and paper show the same.
 - No annotation, form, action, script, attachment or bookmark is left, their bytes included, and
   no alternate picture or link to another file (`Alternates`, `OPI`, `Ref`).
-- A file whose look cannot be kept is refused: a printable annotation or filled field without an
+- A file whose look cannot be kept is refused: an annotation or filled field marked for printing without an
   appearance, a form that asks the viewer to draw it, or an XFA form.
 
 ## Processes

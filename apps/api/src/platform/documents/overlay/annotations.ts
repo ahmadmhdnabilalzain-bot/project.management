@@ -1,6 +1,6 @@
 /**
- * What the annotations of a page look like on paper, as forms to draw under the overlay. Only
- * what prints is kept; a viewer would otherwise draw an annotation above every stamp.
+ * What the annotations of a page look like on the screen, as forms to draw under the overlay. A
+ * viewer would otherwise draw an annotation above every stamp.
  */
 import {
   PDFArray,
@@ -8,6 +8,7 @@ import {
   PDFDict,
   type PDFDocument,
   PDFName,
+  PDFNull,
   PDFNumber,
   type PDFPage,
   type PDFRawStream,
@@ -24,8 +25,6 @@ import {
 } from './placement.js';
 
 const FLAG = { hidden: 2, print: 4, noRotate: 16, noView: 32 } as const;
-/** A link's border and a note's pop-up window are the viewer's, not part of the sheet. */
-const WITHOUT_A_LOOK = new Set(['Link', 'Popup']);
 const MAX_FIELD_DEPTH = 32;
 
 export interface Stamped {
@@ -78,13 +77,29 @@ function normalAppearance(annotation: PDFDict, subtype: string): PDFRef | undefi
   throw unflattenable();
 }
 
-function printedOne(annotation: PDFDict, rotation: Rotation): Stamped | undefined {
-  const flags = annotation.lookupMaybe(name('F'), PDFNumber)?.asNumber() ?? 0;
-  if ((flags & FLAG.print) === 0 || (flags & (FLAG.hidden | FLAG.noView)) !== 0) return undefined;
-  const subtype = annotation.lookup(name('Subtype'), PDFName).decodeText();
+/** A mark that a viewer may show and the copy does not: to be counted. */
+const OMITTED = 'omitted';
+type Outcome = Stamped | typeof OMITTED | undefined;
+
+/** A link draws its own border only when it has a colour and the border a width. */
+function showsBorder(link: PDFDict): boolean {
+  const colour = link.lookupMaybe(name('C'), PDFArray);
+  if (colour === undefined || colour.size() === 0) return false;
+  const style = link.lookupMaybe(name('BS'), PDFDict)?.lookupMaybe(name('W'), PDFNumber);
+  const width = style?.asNumber() ?? numbers(link, 'Border', 3)?.[2] ?? 1;
+  return width > 0;
+}
+
+/** The appearance placed on the page; `undefined` when it shows nothing there. */
+function placed(
+  annotation: PDFDict,
+  subtype: string,
+  flags: number,
+  rotation: Rotation,
+): Stamped | undefined {
   const rect = numbers(annotation, 'Rect', 4) as Corners | undefined;
   if (rect === undefined) throw unflattenable();
-  if (WITHOUT_A_LOOK.has(subtype) || rect[0] === rect[2] || rect[1] === rect[3]) return undefined;
+  if (rect[0] === rect[2] || rect[1] === rect[3]) return undefined;
 
   const form = normalAppearance(annotation, subtype);
   if (form === undefined) return undefined;
@@ -113,11 +128,44 @@ function printedOne(annotation: PDFDict, rotation: Rotation): Stamped | undefine
   };
 }
 
-/** The printed annotations of a page, in the order a viewer paints them. */
-export function printedAnnotations(page: PDFPage, rotation: Rotation): Stamped[] {
+function shownOne(annotation: PDFDict, rotation: Rotation): Outcome {
+  const flags = annotation.lookupMaybe(name('F'), PDFNumber)?.asNumber() ?? 0;
+  const printable = (flags & FLAG.print) !== 0;
+  if ((flags & FLAG.hidden) !== 0) return undefined;
+  // Only for printing: on no screen, so not on the copy.
+  if ((flags & FLAG.noView) !== 0) return printable ? OMITTED : undefined;
+  const subtype = annotation.lookup(name('Subtype'), PDFName).decodeText();
+  // A pop-up window is the viewer's, not part of the sheet.
+  if (subtype === 'Popup') return undefined;
+  // A link without a drawing is a way elsewhere; only a border of its own would show.
+  if (subtype === 'Link' && !annotation.has(name('AP'))) {
+    return showsBorder(annotation) ? OMITTED : undefined;
+  }
+  try {
+    return placed(annotation, subtype, flags, rotation);
+  } catch (error) {
+    // What is meant for paper must not be lost; what only a screen may draw is counted.
+    if (!printable && error instanceof OverlayError) return OMITTED;
+    throw error;
+  }
+}
+
+/** The annotations of a page in the order a viewer paints them, and how many are left out. */
+export function shownAnnotations(
+  page: PDFPage,
+  rotation: Rotation,
+): { readonly shown: Stamped[]; readonly omitted: number } {
   const annotations = page.node.Annots();
-  if (annotations === undefined) return [];
-  return Array.from({ length: annotations.size() }, (_, i) =>
-    printedOne(annotations.lookup(i, PDFDict), rotation),
-  ).filter((stamped): stamped is Stamped => stamped !== undefined);
+  const shown: Stamped[] = [];
+  let omitted = 0;
+  for (let i = 0; i < (annotations?.size() ?? 0); i += 1) {
+    const entry = annotations?.lookup(i);
+    // An empty place in the list.
+    if (entry === undefined || entry === PDFNull) continue;
+    if (!(entry instanceof PDFDict)) throw unflattenable();
+    const outcome = shownOne(entry, rotation);
+    if (outcome === OMITTED) omitted += 1;
+    else if (outcome !== undefined) shown.push(outcome);
+  }
+  return { shown, omitted };
 }

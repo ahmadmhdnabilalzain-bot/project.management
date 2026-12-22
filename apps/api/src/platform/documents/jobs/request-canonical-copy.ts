@@ -22,6 +22,7 @@ export interface CanonicalCopyState {
   readonly status: JobStatus;
   readonly failureCode: string | null;
   readonly hiddenLayers: number | null;
+  readonly omittedMarks: number | null;
   readonly resultAttachmentId: string | null;
   readonly resultSha256: string | null;
 }
@@ -80,6 +81,7 @@ export async function readCanonicalCopy(
       status: grtDocumentJobs.status,
       failureCode: grtDocumentJobs.failureCode,
       hiddenLayers: grtDocumentJobs.hiddenLayers,
+      omittedMarks: grtDocumentJobs.omittedMarks,
       resultAttachmentId: grtDocumentJobs.resultAttachmentId,
       resultSha256: grtDocumentJobs.resultSha256,
     })

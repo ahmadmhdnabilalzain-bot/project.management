@@ -131,7 +131,7 @@ async function qpdf(
 export interface Rewrite {
   readonly rewritten: string;
   readonly upload: string;
-  /** The objects of the upload that its cross-reference holds as live, as qpdf reads it. */
+  /** The upload's live objects and its trailer, as qpdf reads its cross-reference. */
   readonly xref: string;
 }
 
@@ -148,7 +148,12 @@ export async function withRewrite<Result>(
     // A file, not a pipe: the size limit applies to it.
     const listing = await open(join(folder, 'xref.txt'), 'w');
     try {
-      await qpdf(folder, ['--suppress-recovery', '--show-xref', 'in.pdf'], options, listing.fd);
+      await qpdf(
+        folder,
+        ['--suppress-recovery', '--show-xref', '--show-object=trailer', 'in.pdf'],
+        options,
+        listing.fd,
+      );
     } finally {
       await listing.close();
     }

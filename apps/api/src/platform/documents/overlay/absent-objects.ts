@@ -3,73 +3,106 @@
  * a mark that is gone. qpdf's rewrite drops such a reference without a word, and some versions do
  * so before anything can list it, so the upload itself is read here, in the sandboxed process.
  */
-import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRef, PDFStream } from '@cantoo/pdf-lib';
+import { PDFArray, PDFDict, PDFName, PDFRef, PDFStream } from '@cantoo/pdf-lib';
 import { OverlayError } from './errors.js';
+import { type UploadObjects, uploadObjects } from './upload-objects.js';
 
-/** Where the object stands: a page tree node, an annotation, or anything else. */
-type Kind = 'page' | 'annotation' | 'other';
+/** Where a value stands, which says what of it is drawn. */
+type Kind = 'page' | 'annotation' | 'appearance' | 'other';
+type Found = readonly [unknown, Kind];
 
+const names = (...keys: string[]) => new Set(keys.map((key) => PDFName.of(key)));
 /** Ways from a page or an annotation to what is not drawn. A dead one loses nothing. */
-const NOT_DRAWN = ['Parent', 'P', 'Dest', 'A', 'AA', 'B', 'Popup', 'IRT', 'PieceInfo', 'Metadata']
-  .concat('Thumb')
-  .map((key) => PDFName.of(key));
+const NAVIGATION = names(
+  ...['Parent', 'P', 'Dest', 'A', 'AA', 'B', 'Popup', 'IRT', 'PieceInfo', 'Metadata', 'Thumb'],
+);
+/** What a drawing says about itself. */
+const ABOUT_A_STREAM = names('Metadata', 'PieceInfo');
+/** How a mark looks while it is pressed or pointed at: never on the sheet. */
+const OTHER_LOOKS = names('D', 'R');
+/** Says which operators a page uses; readers ignore it. */
+const PROC_SET = PDFName.of('ProcSet');
 const ANNOTS = PDFName.of('Annots');
+const APPEARANCE = PDFName.of('AP');
+const KIDS = PDFName.of('Kids');
 
-function entriesOf(value: unknown, kind: Kind): [unknown, Kind][] {
-  if (value instanceof PDFArray) return value.asArray().map((entry) => [entry, kind]);
-  const dict = value instanceof PDFStream ? value.dict : value;
-  if (!(dict instanceof PDFDict)) return [];
+const holds = (value: unknown): boolean =>
+  value instanceof PDFRef ||
+  value instanceof PDFArray ||
+  value instanceof PDFDict ||
+  value instanceof PDFStream;
+
+function childKind(key: PDFName, parent: Kind): Kind {
+  if (key === ANNOTS) return 'annotation';
+  if (parent === 'page' && key === KIDS) return 'page';
+  if (parent === 'annotation' && key === APPEARANCE) return 'appearance';
+  return 'other';
+}
+
+/** Whether an entry of a dictionary leads to something that is drawn. */
+function drawn(key: PDFName, kind: Kind, stream: boolean): boolean {
+  if (key === PROC_SET || (stream && ABOUT_A_STREAM.has(key))) return false;
+  if (kind === 'appearance') return !OTHER_LOOKS.has(key);
   // Only there: a resource may well be named `A` or `P`.
-  const skipped = kind === 'other' ? [] : NOT_DRAWN;
-  return dict
-    .entries()
-    .filter(([key]) => !skipped.includes(key))
-    .map(([key, entry]) => {
-      if (key === ANNOTS) return [entry, 'annotation'];
-      if (kind === 'page' && key === PDFName.of('Kids')) return [entry, 'page'];
-      return [entry, 'other'];
-    });
+  return kind === 'other' || !NAVIGATION.has(key);
 }
 
-/** The lines of `qpdf --show-xref` begin with `number/generation:`. */
-function liveObjects(xref: string): Set<string> {
-  return new Set(Array.from(xref.matchAll(/^(\d+)\/(\d+):/gm), ([, n, g]) => `${n} ${g}`));
+/** Puts on `open` what a value leads to: references and containers, and nothing else. */
+function follow(value: unknown, kind: Kind, open: Found[]): void {
+  if (value instanceof PDFArray) {
+    // Not copied: a file may hold an array of millions of numbers.
+    for (let i = 0; i < value.size(); i += 1) {
+      const entry = value.get(i);
+      if (holds(entry)) open.push([entry, kind]);
+    }
+    return;
+  }
+  const stream = value instanceof PDFStream;
+  const dict = value instanceof PDFStream ? value.dict : value;
+  if (!(dict instanceof PDFDict)) return;
+  for (const [key, entry] of dict.entries()) {
+    if (holds(entry) && drawn(key, kind, stream)) open.push([entry, childKind(key, kind)]);
+  }
 }
 
-function absentUnder(document: PDFDocument, live: ReadonlySet<string>): boolean {
+async function absentUnder(objects: UploadObjects): Promise<boolean> {
+  const { root } = objects;
+  const catalog = root instanceof PDFRef ? await objects.get(root) : root;
+  if (!(catalog instanceof PDFDict)) throw new Error('the file has no catalog');
   // One object may be reached in two ways that follow different keys.
-  const seen = { page: new Set<PDFRef>(), annotation: new Set<PDFRef>(), other: new Set<PDFRef>() };
-  const open: [unknown, Kind][] = [[document.catalog.get(PDFName.of('Pages')), 'page']];
+  const seen: Record<Kind, Set<PDFRef>> = {
+    page: new Set(),
+    annotation: new Set(),
+    appearance: new Set(),
+    other: new Set(),
+  };
+  const open: Found[] = [[catalog.get(PDFName.of('Pages')), 'page']];
   for (let next = open.pop(); next !== undefined; next = open.pop()) {
     const [entry, kind] = next;
     let value = entry;
     if (entry instanceof PDFRef) {
       if (seen[kind].has(entry)) continue;
       seen[kind].add(entry);
-      value = document.context.lookup(entry);
-      // Its bytes may still be there after a later save deleted it.
-      const deleted = !live.has(`${String(entry.objectNumber)} ${String(entry.generationNumber)}`);
-      if (value === undefined || deleted) return true;
+      value = await objects.get(entry);
+      if (value === undefined) return true;
     }
-    for (const child of entriesOf(value, kind)) open.push(child);
+    follow(value, kind, open);
   }
   return false;
 }
 
-export async function assertNothingAbsent(upload: Uint8Array, xref: string): Promise<void> {
-  let protectedFile: boolean;
+/** `listing` is what qpdf says of the upload's cross-reference and trailer. */
+export async function assertNothingAbsent(upload: Buffer, listing: string): Promise<void> {
+  let encrypted: boolean;
   let absent: boolean;
   try {
-    const document = await PDFDocument.load(upload, {
-      ignoreEncryption: true,
-      updateMetadata: false,
-    });
-    protectedFile = document.isEncrypted;
-    absent = !protectedFile && absentUnder(document, liveObjects(xref));
+    const objects = uploadObjects(upload, listing);
+    encrypted = objects.encrypted;
+    absent = !encrypted && (await absentUnder(objects));
   } catch (cause) {
     throw new OverlayError('SOURCE_UNREADABLE', { cause });
   }
-  if (protectedFile) throw new OverlayError('SOURCE_ENCRYPTED');
+  if (encrypted) throw new OverlayError('SOURCE_ENCRYPTED');
   if (absent) {
     const cause = new Error('a page refers to an object that the file does not hold');
     throw new OverlayError('SOURCE_DAMAGED', { cause });

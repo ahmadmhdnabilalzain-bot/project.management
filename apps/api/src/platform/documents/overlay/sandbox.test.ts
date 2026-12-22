@@ -1,4 +1,4 @@
-import { fork } from 'node:child_process';
+import { execFileSync, fork } from 'node:child_process';
 import { mkdtemp, stat, utimes, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
@@ -124,7 +124,10 @@ describe('the overlay compositor process', () => {
     const rewritten = join(await mkdtemp(join(tmpdir(), 'overlay-bound-')), 'in.pdf');
     await writeFile(rewritten, await onePage());
     const xref = join(dirname(rewritten), 'xref.txt');
-    await writeFile(xref, '1/0:\n2/0:\n3/0:\n4/0:\n5/0:\n6/0:\n');
+    await writeFile(
+      xref,
+      execFileSync('qpdf', ['--show-xref', '--show-object=trailer', rewritten]),
+    );
     const child = fork(fileURLToPath(entry), {
       env: {},
       execArgv: permissionFlags(entry, [rewritten, xref]),

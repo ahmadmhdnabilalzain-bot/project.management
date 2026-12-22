@@ -43,6 +43,8 @@ export const grtDocumentJobs = pgTable(
     resultSha256: text('result_sha256'),
     /** Layers of the source that were off, so the reviewer can be told. */
     hiddenLayers: integer('hidden_layers'),
+    /** Marks a viewer may show that the copy does not, for the same reason. */
+    omittedMarks: integer('omitted_marks'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => {

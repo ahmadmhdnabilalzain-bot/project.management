@@ -1,7 +1,9 @@
 /** A drawing never leaves anything out in silence (RULINGS §22): a part that is gone is refused. */
+import { PDFDocument, PDFName, PDFRef } from '@cantoo/pdf-lib';
 import { deflateSync } from 'node:zlib';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
+  appended,
   type Objects,
   onePage,
   rawPdf,
@@ -109,6 +111,64 @@ describe('a part that a later save deleted', () => {
   });
 });
 
+/** A second definition of an object, written after the end where nothing points at it. */
+const afterTheEnd = (objects: Objects, n: number, body: string) =>
+  appended(rawPdf(objects), n, body);
+
+const DEAD_PAGE = '<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]/Resources<<>>/Contents 99 0 R>>';
+const SOUND_PAGE = '<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]/Resources<<>>/Contents 4 0 R>>';
+
+describe('an object that is defined twice', () => {
+  it('is read where the cross-reference points, so a later copy hides nothing', async () => {
+    const source = afterTheEnd(page('/Contents 99 0 R'), 3, SOUND_PAGE);
+
+    await expect(harness.compositor.canonicalize(source)).rejects.toMatchObject({
+      code: 'SOURCE_DAMAGED',
+    });
+  });
+
+  it('is read where the cross-reference points, so a later copy spoils nothing', async () => {
+    const source = afterTheEnd(page('/Resources<<>>/Contents 4 0 R'), 3, DEAD_PAGE);
+
+    await expect(harness.compositor.canonicalize(source)).resolves.toMatchObject({
+      hiddenLayers: 0,
+    });
+  });
+
+  it('is the newer one after an ordinary incremental save', async () => {
+    const before = rawPdf(page('/Resources<<>>/Contents 99 0 R'));
+    const previous = /startxref\n(\d+)\n%%EOF\n$/.exec(before.toString('latin1'))?.[1] ?? '';
+    const saved = appended(before, 3, SOUND_PAGE);
+    const at = before.length;
+    const update =
+      `xref\n3 1\n${String(at).padStart(10, '0')} 00000 n \n` +
+      `trailer\n<</Size 5/Root 1 0 R/Prev ${previous}>>\nstartxref\n${String(saved.length)}\n%%EOF\n`;
+
+    await expect(
+      harness.compositor.canonicalize(Buffer.concat([saved, Buffer.from(update)])),
+    ).resolves.toMatchObject({ hiddenLayers: 0 });
+  });
+
+  it('is found in a file with bytes before its header', async () => {
+    const source = Buffer.concat([Buffer.from('junk\n'), rawPdf(onePage(SQUARE))]);
+
+    await expect(harness.compositor.canonicalize(source)).resolves.toMatchObject({
+      hiddenLayers: 0,
+    });
+  });
+});
+
+describe('a part that is gone from a file with compressed objects', () => {
+  it('is refused', async () => {
+    const document = await PDFDocument.create();
+    document.addPage([200, 200]).node.set(PDFName.of('Contents'), PDFRef.of(999));
+
+    await expect(
+      harness.compositor.canonicalize(await document.save({ useObjectStreams: true })),
+    ).rejects.toMatchObject({ code: 'SOURCE_DAMAGED' });
+  });
+});
+
 describe('what only looks like a missing part', () => {
   it.each<[string, Objects]>([
     ['a blank page', page('/Resources<<>>')],
@@ -118,6 +178,16 @@ describe('what only looks like a missing part', () => {
     ],
     ['an empty field with no appearance', annotated('/Subtype/Widget/FT/Tx')],
     ['a link to a place that is gone', annotated('/Subtype/Link/Dest 99 0 R/A 98 0 R/P 97 0 R')],
+    [
+      'what a drawing says about itself',
+      page('/Resources<</XObject<</F 5 0 R>>/ProcSet 97 0 R>>/Contents 4 0 R', {
+        5: stream('', `${FORM}/Metadata 99 0 R/PieceInfo 98 0 R`),
+      }),
+    ],
+    [
+      'the look of a mark while it is pressed or pointed at',
+      annotated('/Subtype/Square/AP<</N 5 0 R/D 99 0 R/R 98 0 R>>', MARK),
+    ],
   ])('is accepted: %s', async (_what, objects) => {
     await expect(canonicalize(objects)).resolves.toMatchObject({ hiddenLayers: 0 });
   });

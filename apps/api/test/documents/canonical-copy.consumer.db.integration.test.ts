@@ -22,6 +22,7 @@ import { InMemoryEventKeys } from '../../src/platform/events/testing/in-memory-k
 import { InMemoryObjectStorage } from '../../src/platform/storage/index.js';
 import { IDS, newId, startGrantsFixture, type GrantsFixture } from '../grants/grants-fixture.js';
 import { SAMPLE_RECORD_TYPE } from '../grants/sample-grt-table.js';
+import { sqlStateOf } from './sql-state.js';
 
 // The worker's job: read the stored upload, make its canonical copy, file it on the same record.
 // The compositor is a stand-in here; its own tests run the real one.
@@ -37,7 +38,7 @@ const logged: string[] = [];
 const log = (fields: unknown, message: string) => {
   logged.push(JSON.stringify({ fields, message }));
 };
-let compose: () => Promise<{ canonical: Uint8Array; hiddenLayers: number }>;
+let compose: () => Promise<{ canonical: Uint8Array; hiddenLayers: number; omittedMarks: number }>;
 let fixture: GrantsFixture;
 
 beforeAll(async () => {
@@ -60,7 +61,7 @@ const dependencies: CanonicalCopyDependencies = {
 
 /** A scanned upload of the contractor, its bytes stored, and its copy asked for. */
 async function requested(stored: Uint8Array = SOURCE) {
-  compose = () => Promise.resolve({ canonical: COPY, hiddenLayers: 2 });
+  compose = () => Promise.resolve({ canonical: COPY, hiddenLayers: 2, omittedMarks: 0 });
   const recordId = newId();
   const attachmentId = newId();
   await fixture.createNote(IDS.contractor, recordId);
@@ -192,8 +193,45 @@ describe('the canonical copy job', () => {
       status: 'queued',
       failureCode: 'INTERRUPTED',
     });
-    compose = () => Promise.resolve({ canonical: COPY, hiddenLayers: 0 });
+    compose = () => Promise.resolve({ canonical: COPY, hiddenLayers: 0, omittedMarks: 0 });
     expect(await deliver(job)).toBe('applied');
+  });
+
+  it('leaves the job to be retried when the processing died', async () => {
+    const job = await requested();
+    compose = () => Promise.reject(new OverlayError('FAILED'));
+
+    await expect(deliver(job)).rejects.toThrow();
+
+    expect(await stateOf(job.attachmentId)).toMatchObject({
+      status: 'queued',
+      failureCode: 'FAILED',
+    });
+  });
+
+  it('does nothing with an upload that was deleted before the job ran', async () => {
+    const job = await requested();
+    await fixture.asParty(IDS.contractor, (tx) =>
+      tx.execute(sql`update grt_attachments set status = 'deleted' where id = ${job.attachmentId}`),
+    );
+
+    await expect(deliver(job)).rejects.toThrow();
+
+    const state = await fixture.postgres.adminPool.query(
+      `select status, failure_code from grt_document_jobs where id = $1`,
+      [job.jobId],
+    );
+    expect(state.rows).toEqual([{ status: 'failed', failure_code: 'SOURCE_GONE' }]);
+    expect(storage.read(job.copyKey)).toBeUndefined();
+  });
+
+  it('keeps the count of marks that the copy leaves out', async () => {
+    const job = await requested();
+    compose = () => Promise.resolve({ canonical: COPY, hiddenLayers: 0, omittedMarks: 3 });
+
+    await deliver(job);
+
+    expect(await stateOf(job.attachmentId)).toMatchObject({ omittedMarks: 3 });
   });
 
   it('refuses bytes that are not the ones that were scanned', async () => {
@@ -205,5 +243,51 @@ describe('the canonical copy job', () => {
       status: 'failed',
       failureCode: 'SOURCE_CHANGED',
     });
+  });
+});
+
+const asContractor = (statement: ReturnType<typeof sql>) =>
+  sqlStateOf(fixture.asParty(IDS.contractor, (tx) => tx.execute(statement)));
+
+describe('the guard of a result', () => {
+  it('never lets a recorded result change', async () => {
+    const job = await requested();
+    await deliver(job);
+
+    for (const change of [
+      sql`result_sha256 = ${sha(SOURCE)}`,
+      sql`result_attachment_id = null, result_sha256 = null`,
+      sql`hidden_layers = 0`,
+      sql`omitted_marks = 9`,
+    ]) {
+      const statement = sql`update grt_document_jobs set ${change} where id = ${job.jobId}`;
+      expect(await asContractor(statement)).toBe('DJ002');
+    }
+  });
+
+  it('takes no copy but the one made for this job', async () => {
+    const other = await requested();
+    await deliver(other);
+    const job = await requested();
+
+    const borrowed = sql`update grt_document_jobs set status = 'succeeded',
+      result_attachment_id = ${other.jobId}, result_sha256 = ${sha(COPY)} where id = ${job.jobId}`;
+    const upload = sql`update grt_document_jobs set status = 'succeeded',
+      result_attachment_id = ${job.attachmentId}, result_sha256 = ${sha(SOURCE)}
+      where id = ${job.jobId}`;
+    const hashOnly = sql`update grt_document_jobs set result_sha256 = ${sha(COPY)}
+      where id = ${job.jobId}`;
+
+    for (const statement of [borrowed, upload, hashOnly]) {
+      expect(await asContractor(statement)).toBe('DJ003');
+    }
+  });
+
+  it('never says that a job succeeded without its copy', async () => {
+    const job = await requested();
+
+    const empty = sql`update grt_document_jobs set status = 'succeeded' where id = ${job.jobId}`;
+
+    expect(await asContractor(empty)).toBe('DJ004');
   });
 });
