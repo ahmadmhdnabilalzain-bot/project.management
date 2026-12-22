@@ -18,6 +18,12 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     reason:
       'ADR-0013 D2: the relay role pm_relay leases and marks rows; its UPDATE grant covers the five lease and publication columns only.',
   },
+  'public.identity.identity_lookup': {
+    roles: ['pm_identity'],
+    command: 'SELECT',
+    reason:
+      'ADR-0011 D7 and ADR-0005 Amendment 1: an identity is global (one person, many tenants), so the table has no tenant column. Only the NOLOGIN definer role pm_identity, which owns the function identity_for_subject, is granted any access; pm_app has none.',
+  },
   'public.grt_workflow_instance.grt_record_grant': {
     roles: ['pm_app'],
     command: 'ALL',
@@ -114,28 +120,46 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     reason:
       'ADR-0015 D8 as amended: notification is class TEN so one feed can span projects; this RESTRICTIVE policy holds reads and updates to the recipient. No OR. Mutation-tested in notifications-rls.integration.test.ts.',
   },
+  'public.notification_preference.definer_read': {
+    roles: ['pm_notification_definer'],
+    command: 'SELECT',
+    reason:
+      'RULINGS §3: the NOLOGIN owner of notification_muted_recipients reads only the transaction tenant; it cannot connect and holds SELECT on five columns. Mutation-tested in notifications-rls.integration.test.ts.',
+  },
+  'public.notification_preference.recipient_only': {
+    roles: ['pm_app'],
+    command: 'SELECT',
+    reason:
+      'ADR-0015 D8 as amended: a person alone reads their own choices; this RESTRICTIVE policy holds reads to them. No OR. Mutation-tested in notifications-rls.integration.test.ts.',
+  },
   'public.notification_preference.recipient_only_insert': {
     roles: ['pm_app'],
     command: 'INSERT',
     reason:
-      'ADR-0015 D8 as amended: a person alone writes their own choices; this RESTRICTIVE policy holds the write to the recipient. No OR. Reading stays tenant-wide for the planner. Mutation-tested in notifications-rls.integration.test.ts.',
+      'ADR-0015 D8 as amended: a person alone writes their own choices; this RESTRICTIVE policy holds the write to the recipient. No OR. The planner reads mutes through notification_muted_recipients. Mutation-tested in notifications-rls.integration.test.ts.',
   },
   'public.notification_preference.recipient_only_update': {
     roles: ['pm_app'],
     command: 'UPDATE',
     reason:
-      'ADR-0015 D8 as amended: a person alone writes their own choices; this RESTRICTIVE policy holds the write to the recipient. No OR. Reading stays tenant-wide for the planner. Mutation-tested in notifications-rls.integration.test.ts.',
+      'ADR-0015 D8 as amended: a person alone writes their own choices; this RESTRICTIVE policy holds the write to the recipient. No OR. The planner reads mutes through notification_muted_recipients. Mutation-tested in notifications-rls.integration.test.ts.',
+  },
+  'public.notification_user_settings.recipient_only': {
+    roles: ['pm_app'],
+    command: 'SELECT',
+    reason:
+      'ADR-0015 D8 as amended: a person alone reads their own choices; this RESTRICTIVE policy holds reads to them. No OR. Mutation-tested in notifications-rls.integration.test.ts.',
   },
   'public.notification_user_settings.recipient_only_insert': {
     roles: ['pm_app'],
     command: 'INSERT',
     reason:
-      'ADR-0015 D8 as amended: a person alone writes their own choices; this RESTRICTIVE policy holds the write to the recipient. No OR. Reading stays tenant-wide for the planner. Mutation-tested in notifications-rls.integration.test.ts.',
+      'ADR-0015 D8 as amended: a person alone writes their own choices; this RESTRICTIVE policy holds the write to the recipient. No OR. The planner reads mutes through notification_muted_recipients. Mutation-tested in notifications-rls.integration.test.ts.',
   },
   'public.notification_user_settings.recipient_only_update': {
     roles: ['pm_app'],
     command: 'UPDATE',
     reason:
-      'ADR-0015 D8 as amended: a person alone writes their own choices; this RESTRICTIVE policy holds the write to the recipient. No OR. Reading stays tenant-wide for the planner. Mutation-tested in notifications-rls.integration.test.ts.',
+      'ADR-0015 D8 as amended: a person alone writes their own choices; this RESTRICTIVE policy holds the write to the recipient. No OR. The planner reads mutes through notification_muted_recipients. Mutation-tested in notifications-rls.integration.test.ts.',
   },
 };

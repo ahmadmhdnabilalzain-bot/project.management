@@ -1,0 +1,57 @@
+/** Injection token for the OIDC client port. */
+export const OIDC_CLIENT = 'AUTH_SESSION_OIDC_CLIENT';
+
+export interface IdentityClaims {
+  readonly iss: string;
+  readonly sub: string;
+  readonly sid: string | null;
+  readonly acr: string;
+  /** Seconds since the epoch; 0 (stale) when the provider omits `auth_time`. */
+  readonly authTimeSeconds: number;
+}
+
+export type IdpLogoutResult = 'ended' | 'failed' | 'already_ended';
+
+/** The provider answered, but not with a usable token response. */
+export class TokenExchangeError extends Error {
+  constructor(message: string, options?: { readonly cause?: unknown }) {
+    super(message, options);
+    this.name = 'TokenExchangeError';
+  }
+}
+
+/** The ID token failed validation (ADR-0011 D1 step 4). `reason` is for logs only. */
+export class IdTokenInvalidError extends Error {
+  constructor(
+    readonly reason: string,
+    options?: { readonly cause?: unknown },
+  ) {
+    super(`ID token invalid: ${reason}`, options);
+    this.name = 'IdTokenInvalidError';
+  }
+}
+
+/**
+ * The browser-session module's view of the identity provider (Keycloak today): the
+ * authorization-code flow with PKCE as a confidential client, and the server-to-server
+ * logout of ADR-0011 D6. Endpoints and keys are pinned in configuration, never read
+ * from a token or discovered from a response.
+ */
+export interface OidcClient {
+  authorizationUrl(input: {
+    readonly state: string;
+    readonly nonce: string;
+    readonly codeChallenge: string;
+    readonly redirectUri: string;
+  }): string;
+  /** One attempt, explicit timeout, no retry: authorization codes are single use. */
+  exchangeCode(input: {
+    readonly code: string;
+    readonly codeVerifier: string;
+    readonly redirectUri: string;
+  }): Promise<{ readonly idToken: string; readonly refreshToken: string }>;
+  /** Verifies signature, issuer, audience, expiry and nonce; returns the identity claims. */
+  verifyIdToken(idToken: string, expected: { readonly nonce: string }): Promise<IdentityClaims>;
+  /** The one place that calls the Keycloak logout endpoint (ADR-0011 D6 caveat). Never throws. */
+  endIdpSession(refreshToken: string): Promise<IdpLogoutResult>;
+}

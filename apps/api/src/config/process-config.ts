@@ -4,6 +4,7 @@
  * `pm_relay` login, the worker the verify keys and the `pm_app` login. Messages name the variable
  * and the rule, never the value.
  */
+import type { ModuleSwitches } from '@pm/contracts';
 import { z } from 'zod';
 import {
   blankToUndefined,
@@ -17,6 +18,8 @@ import {
   LOG_LEVELS,
 } from './app-config.js';
 import { ConfigValidationError } from './load-config.js';
+import { processModuleSwitches } from './client-folder-config.js';
+import { moduleSwitchEnvShape } from './module-switch-config.js';
 import { checkTelemetryEnv, telemetryEnvShape, toTelemetryConfig } from './telemetry-config.js';
 
 type Environment = Readonly<Record<string, string | undefined>>;
@@ -41,6 +44,7 @@ const commonShape = {
   SHUTDOWN_TIMEOUT_MS: integerVariable(1_000, 300_000).default(25_000),
   EVENTS_VALKEY_POLICY_CHECK_INTERVAL_MS: integerVariable(1_000, 3_600_000).default(300_000),
   ...telemetryEnvShape,
+  ...moduleSwitchEnvShape,
 };
 
 const relayShape = {
@@ -154,6 +158,8 @@ export interface ProcessConfig {
   readonly deploymentProfile: DeploymentProfile;
   readonly logLevel: CommonEnv['LOG_LEVEL'];
   readonly telemetry: ReturnType<typeof toTelemetryConfig>;
+  /** The same setting the API reads: a process must not do an off module's work. */
+  readonly moduleSwitches: ModuleSwitches;
   readonly host: string;
   readonly healthPort: number;
   readonly valkeyUrl: string;
@@ -204,7 +210,12 @@ function parse<Output>(schema: z.ZodType<Output>, environment: Environment): Out
   );
 }
 
-function toProcess(env: CommonEnv, url: string, healthPort: number): ProcessConfig {
+function toProcess(
+  environment: Environment,
+  env: CommonEnv,
+  url: string,
+  healthPort: number,
+): ProcessConfig {
   const profile = effectiveProfile(env);
   return {
     version: env.APP_VERSION,
@@ -213,6 +224,7 @@ function toProcess(env: CommonEnv, url: string, healthPort: number): ProcessConf
     deploymentProfile: profile,
     logLevel: env.LOG_LEVEL,
     telemetry: toTelemetryConfig(env, profile),
+    moduleSwitches: processModuleSwitches(environment, env.MODULES_DISABLED),
     host: env.HOST,
     healthPort,
     valkeyUrl: env.VALKEY_URL,
@@ -231,7 +243,7 @@ function toProcess(env: CommonEnv, url: string, healthPort: number): ProcessConf
 export function loadRelayConfig(environment: Environment): RelayConfig {
   const env = parse(relaySchema, environment);
   return {
-    ...toProcess(env, env.EVENTS_RELAY_DATABASE_URL, env.EVENTS_RELAY_HEALTH_PORT),
+    ...toProcess(environment, env, env.EVENTS_RELAY_DATABASE_URL, env.EVENTS_RELAY_HEALTH_PORT),
     serviceName: 'relay',
     signing: { keyId: env.EVENTS_SIGNING_KEY_ID, privateKey: env.EVENTS_SIGNING_PRIVATE_KEY },
     relay: {
@@ -278,7 +290,7 @@ export function loadWorkerConfig(
   checkRelayBoundary(environment, withRelay);
   const env = parse(workerSchema, environment);
   return {
-    ...toProcess(env, env.DATABASE_URL, env.EVENTS_WORKER_HEALTH_PORT),
+    ...toProcess(environment, env, env.DATABASE_URL, env.EVENTS_WORKER_HEALTH_PORT),
     serviceName: 'worker',
     verifyKeys: env.EVENTS_VERIFY_PUBLIC_KEYS,
     // One demo process holds both logins: the relay's loader must not see the worker's.

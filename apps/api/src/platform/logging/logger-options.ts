@@ -1,4 +1,4 @@
-import type { IncomingMessage } from 'node:http';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { pino } from 'pino';
 import type { Options } from 'pino-http';
 import type { AppConfig } from '../../config/index.js';
@@ -26,6 +26,36 @@ export const LOG_REDACTED_PATHS = [
 export const SECURITY_STREAM = 'security';
 
 const PROBE_PATHS = new Set(['/api/health', '/api/ready']);
+
+interface LoggedResponse {
+  readonly statusCode?: number | null;
+  readonly headers?: Readonly<Record<string, unknown>> | undefined;
+}
+
+/**
+ * A redirect target's query and fragment are not logged, as a request's query is not: they carry
+ * one-time sign-in values (`state`, `nonce`) and, on a download redirect, a signature.
+ */
+function withoutRedirectQuery(response: LoggedResponse): LoggedResponse {
+  const location = response.headers?.['location'];
+  if (typeof location !== 'string') {
+    return response;
+  }
+  return {
+    ...response,
+    headers: { ...response.headers, location: location.split(/[?#]/)[0] },
+  };
+}
+
+/**
+ * The `res` serializer. pino-http hands over the response already in its standard form; a plain
+ * logger hands over the raw one. Serializing the standard form again would drop its headers.
+ */
+function serializeResponse(response: ServerResponse | LoggedResponse): LoggedResponse {
+  return withoutRedirectQuery(
+    'getHeaders' in response ? pino.stdSerializers.res(response) : response,
+  );
+}
 
 /**
  * Structured JSON logging (Standards §5): one object per line with an ISO-8601
@@ -83,7 +113,7 @@ export function createLoggerOptions(config: AppConfig): Options {
         method: request.method,
         url: request.url?.split('?')[0],
       }),
-      res: pino.stdSerializers.res,
+      res: serializeResponse,
     },
     autoLogging: { ignore: (request: IncomingMessage) => PROBE_PATHS.has(request.url ?? '') },
     customLogLevel: (

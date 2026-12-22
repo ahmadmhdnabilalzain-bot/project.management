@@ -154,7 +154,7 @@ describe('error semantics: path ids are 404, body ids are 422', () => {
         participantsOn(serial).invite(contextA, {
           projectId: missing,
           organisationId: A.organisation,
-          partyType: 'contractor',
+          partyType: 'main_contractor',
         }),
     ],
     [
@@ -163,7 +163,7 @@ describe('error semantics: path ids are 404, body ids are 422', () => {
         participantsOn(serial).invite(contextA, {
           projectId: A.project,
           organisationId: missing,
-          partyType: 'contractor',
+          partyType: 'main_contractor',
         }),
     ],
     [

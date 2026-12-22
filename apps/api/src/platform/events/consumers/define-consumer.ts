@@ -1,4 +1,11 @@
-import { EVENT_CONTRACTS, type EventContract } from '@pm/contracts';
+import {
+  EVENT_CONTRACTS,
+  type EventContract,
+  ModuleSwitchError,
+  type ModuleSwitches,
+  PRODUCT_MODULES,
+  type ProductModuleId,
+} from '@pm/contracts';
 import { createSubscriptionLookup, type SubscriptionLookup } from '../subscriptions.js';
 import {
   assertScopeAllowsSubscriptions,
@@ -22,6 +29,8 @@ export type ConsumerRunAs =
 
 export interface ConsumerSpec {
   readonly name: string;
+  /** The product module that owns the handler; a switched-off one refuses to start the processes. */
+  readonly module: ProductModuleId;
   /** Exact event types, no wildcards. */
   readonly subscribes: readonly string[];
   /**
@@ -36,7 +45,18 @@ export interface ConsumerSpec {
    * subscription guard today: no party binding or `runAs` party exists yet (see `ConsumerScope`).
    */
   readonly scope?: ConsumerScope;
+  /**
+   * Event types whose handler runs inside the event's project (`app.project_id`, taken from the
+   * signed envelope only), for a handler that reads project-scoped tables. Each must also be in
+   * `subscribes`, and an event that names no project then fails. Defaults to none.
+   */
+  readonly projectBound?: readonly string[];
   readonly concurrency?: number;
+  /**
+   * The handler calls code that opens its own transaction while the delivery holds one. The
+   * worker then needs a pool those deliveries cannot fill (see `assertPoolFits`).
+   */
+  readonly needsSecondConnection?: boolean;
   /** Deliveries per event, 1 to {@link MAX_DELIVERY_ATTEMPTS}: the relay stamps the ceiling on every job. */
   readonly maxAttempts?: number;
   readonly handler: ConsumerHandler;
@@ -68,6 +88,9 @@ export function defineConsumer(
   if (!CONSUMER_NAME_PATTERN.test(spec.name)) {
     throw new Error(`Consumer name "${spec.name}" must look like "module.kebab-name".`);
   }
+  if (!Object.hasOwn(PRODUCT_MODULES, spec.module)) {
+    throw new Error(`Consumer "${spec.name}" declares no known product module.`);
+  }
   if (spec.subscribes.length === 0) {
     throw new Error(`Consumer "${spec.name}" subscribes to nothing.`);
   }
@@ -81,6 +104,12 @@ export function defineConsumer(
       );
     }
   });
+  const projectBound = spec.projectBound ?? [];
+  if (projectBound.some((eventType) => !spec.subscribes.includes(eventType))) {
+    throw new Error(
+      `Consumer "${spec.name}" has a projectBound event type that it does not subscribe to.`,
+    );
+  }
   const ordering: string = spec.ordering;
   if (ordering !== 'none') {
     throw new Error(
@@ -103,7 +132,35 @@ export function defineConsumer(
   }
   // Only a fully valid declaration becomes a valid metric label (ADR-0018 O8).
   recordConsumerName(spec.name);
-  return Object.freeze({ ...spec, scope, concurrency, maxAttempts });
+  const needsSecondConnection = spec.needsSecondConnection ?? false;
+  return Object.freeze({
+    ...spec,
+    scope,
+    projectBound,
+    concurrency,
+    maxAttempts,
+    needsSecondConnection,
+  });
+}
+
+/**
+ * No consumer has a behaviour for "my module is off" yet, so the relay and the worker refuse to
+ * start rather than drop or pile up its events (design `module-switch.md`, open question).
+ */
+export function assertNoWorkForDisabledModules(
+  consumers: readonly ConsumerDefinition[],
+  switches: ModuleSwitches,
+): void {
+  const problems = consumers
+    .filter((consumer) => !switches.isEnabled(consumer.module))
+    .map(
+      (consumer) =>
+        `"${consumer.module}" cannot be switched off: consumer "${consumer.name}" has no ` +
+        'off-behaviour for its events (docs/design/module-switch.md)',
+    );
+  if (problems.length > 0) {
+    throw new ModuleSwitchError(problems);
+  }
 }
 
 export interface ConsumerRegistry {

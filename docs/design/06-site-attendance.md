@@ -149,7 +149,7 @@ Unique `(tenant_id, project_id, serial_no)` where `serial_no` is not null. A dev
 | `assurance` | `device_verified`, `attended_qr`, `unattended_qr`, `vendor_asserted`, derived by the apply function (A4). `presenter_asserted` never appears here |
 | `source` | `kiosk`, `terminal`, `adapter_push`, `adapter_pull`, `csv_import`, `manual` |
 | `verification` | `verified`, `unverified` |
-| `unverified_reason` | `LIST_STALE`, `LATE_FROM_REVOKED_DEVICE`, `WORKER_NOT_DEPLOYED`, `WORKER_UNMAPPED`, `VELOCITY_FLAG`, `CLOCK_SKEW`, `TIME_AFTER_SEND`, `SEQ_GAP`, `IMPORT_PENDING_COSIGN`, `MANUAL_PENDING_COSIGN` |
+| `unverified_reason` | `LIST_STALE`, `LATE_FROM_REVOKED_DEVICE`, `WORKER_NOT_DEPLOYED`, `WORKER_UNMAPPED`, `VELOCITY_FLAG`, `CLOCK_SKEW`, `TIME_AFTER_SEND`, `SEQ_GAP`, `IMPORT_PENDING_COSIGN`, `MANUAL_PENDING_COSIGN`, `EMPLOYER_INACTIVE` |
 | `verification_hint` | `would_pass` or `would_fail:<reason code>` (D4), set on sync |
 | `device_time`, `received_at`, `skew_ms`, `clock_skew` | `device_time` as sent. `received_at` by the server. `skew_ms` is the batch skew (A4) |
 | `debounced` | Advisory and best effort: set at write for the later of two same-direction events inside the debounce window. The views compute their own debounce on read, and presence never depends on this column |
@@ -262,7 +262,7 @@ stateDiagram-v2
 2. Detects a gap or reuse of `device_seq` against `last_seq`. A gap stores the event flagged `SEQ_GAP`. A reuse of a sequence number with a **different payload hash** is handled **per event** inside a savepoint: that event gets the result `rejected` with the reason `SEQUENCE_REUSED`, its inbox row is marked `rejected`, and `attendance.event_rejected` is written in the same transaction as that inbox row, outside the savepoint that undid the event insert. The batch is not rolled back, and the response is `200` with one result per event. `SEQUENCE_REUSED` is a per-event reason and not an HTTP error. A failure of the whole body's schema after a valid signature is `400 VALIDATION_FAILED` (`docs/api/conventions.md` §6), with nothing stored.
 3. Resolves the worker from the handle or from `attendance_device_worker_map`, and the employer from the worker's active `project_person` row. An unresolved reference is unverified with `WORKER_UNMAPPED`. A resolved worker with no active deployment is unverified with `WORKER_NOT_DEPLOYED`.
 4. Derives `assurance` (A4).
-5. Sets `verification`: `unverified` with the first matching reason from `LIST_STALE` (the device reported a list older than `auth_list_max_age_minutes`, or an unknown age), `LATE_FROM_REVOKED_DEVICE`, `CLOCK_SKEW`, `TIME_AFTER_SEND`, `SEQ_GAP`, `VELOCITY_FLAG`, or a pending co-sign. Otherwise `verified`. The skew, time and velocity flags never reject an event.
+5. Sets `verification`: `unverified` with the first matching reason from `LIST_STALE` (the device reported a list older than `auth_list_max_age_minutes`, or an unknown age), `LATE_FROM_REVOKED_DEVICE`, `CLOCK_SKEW`, `TIME_AFTER_SEND`, `SEQ_GAP`, `VELOCITY_FLAG`, `EMPLOYER_INACTIVE` (the inbox row's `employer_inactive`: the device's employer had no active participation; the main contractor reviews it), or a pending co-sign. Otherwise `verified`. The skew, time and velocity flags never reject an event.
 6. Marks `debounced` against the worker's previous same-direction event inside `debounce_seconds`, as a best-effort hint. The views do not rely on it.
 7. On sync after a stale list, attaches `verification_hint` (`would_pass` or `would_fail:<reason>`) from the worker's `person_site_status` as of the event time. The event stays unverified until a person decides (D4). Nothing is auto-promoted.
 8. Inserts the event, calls the grant function with the `attendance_ingest` source for the two grantees, writes the audit event, and refreshes `attendance_headcount` for the employer and the pool (never writing a pooled row below the threshold).
@@ -632,7 +632,7 @@ The simulator (A5) runs a scripted workday for the seeded project **Larkspur Hei
 3. **The turnstile's replay** appears: events with old device times are accepted, three duplicates change nothing, and the replay lag metric moves.
 4. **The skewed kiosk** shows 6 events in the review queue with `CLOCK_SKEW`. A reviewer confirms them and the headcount rises.
 5. **The consultant and the developer** see headcounts only: Ironbark (10 deployed) and Palmcool (6 deployed) have their own rows, and the other eight employers (2 to 4 people each, 24 in total) fold into one "other employers" row. No name appears. The developer dashboard shows "on site now".
-6. **A subcontractor foreman** sees only the company's own workers' events.
+6. **The main contractor** narrows the events to one record-only subcontractor, which has no login (L-061).
 7. **The daily site report** for the day shows manpower lines pre-filled from attendance, marked `attendance_derived`.
 8. **A revoked device:** the supervisor revokes the service-gate kiosk, and a late upload lands in quarantine with `LATE_FROM_REVOKED_DEVICE`.
 

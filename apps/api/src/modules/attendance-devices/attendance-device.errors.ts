@@ -12,9 +12,9 @@ export const DEVICE_ERROR_REASONS = {
   deviceNotFound: 'DEVICE_NOT_FOUND',
   locationInvalid: 'LOCATION_INVALID',
   ownerOrganisationInvalid: 'OWNER_ORGANISATION_INVALID',
+  noMainContractor: 'NO_MAIN_CONTRACTOR',
   clientIdReused: 'CLIENT_ID_REUSED',
   separationOfDuties: 'SEPARATION_OF_DUTIES',
-  notOwner: 'NOT_DEVICE_OWNER',
   stateInvalid: 'DEVICE_STATE_INVALID',
   preconditionRequired: 'PRECONDITION_REQUIRED',
   ifMatchInvalid: 'IF_MATCH_INVALID',
@@ -36,12 +36,15 @@ const PROBLEMS: Readonly<
     code: PROBLEM_CODES.referenceInvalid,
     status: 422,
   },
+  [DEVICE_ERROR_REASONS.noMainContractor]: {
+    code: PROBLEM_CODES.referenceInvalid,
+    status: 422,
+  },
   [DEVICE_ERROR_REASONS.clientIdReused]: { code: PROBLEM_CODES.clientIdReused, status: 422 },
   [DEVICE_ERROR_REASONS.separationOfDuties]: {
     code: PROBLEM_CODES.segregationOfDuties,
     status: 422,
   },
-  [DEVICE_ERROR_REASONS.notOwner]: { code: PROBLEM_CODES.forbidden, status: 403 },
   [DEVICE_ERROR_REASONS.stateInvalid]: { code: PROBLEM_CODES.deviceStateInvalid, status: 422 },
   [DEVICE_ERROR_REASONS.preconditionRequired]: {
     code: PROBLEM_CODES.preconditionRequired,

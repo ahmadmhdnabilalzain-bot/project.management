@@ -15,6 +15,7 @@ CADDY = "caddy:2.11.9-alpine@sha256:" + "b" * 64
 VALKEY = "valkey/valkey:9.2.2-alpine@sha256:" + "f" * 64
 HARNESS = "apps/api/test/support/infrastructure.ts"
 NODE = "node:26.15.1-bookworm-slim@sha256:" + "e" * 64
+GOTENBERG = "gotenberg/gotenberg:9.14.0@sha256:" + "f" * 64
 
 
 class ImagePinTest(unittest.TestCase):
@@ -31,6 +32,7 @@ class ImagePinTest(unittest.TestCase):
         self.write("apps/web/Dockerfile", f"FROM {NODE} AS build\nFROM {CADDY}\n")
         self.write("infra/render/auth-edge/Dockerfile", f"ARG CADDY_IMAGE={CADDY}\n")
         self.write(".github/workflows/ci.yml", f"env:\n  CADDY_IMAGE: {CADDY}\n")
+        self.write("infra/renderer/compose.yaml", f"services:\n  renderer:\n    image: {GOTENBERG}\n")
 
     def write(self, relative: str, text: str) -> None:
         path = self.root / relative
@@ -69,6 +71,12 @@ class ImagePinTest(unittest.TestCase):
         (self.root / "infra/render/auth-edge/Dockerfile").unlink()
         status, output = self.run_check()
         self.assertEqual(status, 2, output)
+
+    def test_a_second_copy_of_the_renderer_pin_is_refused(self) -> None:
+        self.write("infra/docker/other.yml", f"services:\n  renderer:\n    image: {GOTENBERG}\n")
+        status, output = self.run_check()
+        self.assertEqual(status, 2, output)
+        self.assertIn("infra/docker/other.yml", output)
 
     def test_an_unlisted_pin_is_refused(self) -> None:
         for relative, text in (

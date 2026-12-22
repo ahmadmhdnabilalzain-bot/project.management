@@ -735,7 +735,7 @@ incidents:
     potential_severity: 'major'
     occurred_day: -20
     reported_day: -20
-    reported_by: 'u-joon'
+    reported_by: 'u-dina'
     reported_company: 'dom-meadowlark-ceilings'
     reported_on_behalf_of: 'Ceiling crew 2'
     location_ref: 'L12 east corridor'
@@ -754,7 +754,7 @@ incidents:
     potential_severity: 'major'
     occurred_day: -35
     reported_day: -35
-    reported_by: 'u-zaid'
+    reported_by: 'u-tomas'
     reported_company: 'nsc-sentinel-vision'
     reported_on_behalf_of: 'Security cabling crew'
     location_ref: 'L10 riser room'
