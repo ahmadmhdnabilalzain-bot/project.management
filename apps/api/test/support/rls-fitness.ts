@@ -18,6 +18,26 @@ export type RlsAllowlist = Readonly<Record<string, string>>;
 export const RLS_ALLOWLIST: RlsAllowlist = {
   'public.identity_tenant':
     "Global login index (ADR-0005 Amendment 1): sign-in must find an identity's tenants before any tenant is known. Owned by the migrator with no grants to the runtime role; only the SECURITY DEFINER functions register_identity_tenant, unregister_identity_tenant and tenants_for_identity reach it.",
+  'public.session_key':
+    'Wrapped data keys of the browser-session module (ADR-0011 D2): no tenant_id and no tenant data, because a session belongs to an identity and spans tenants. Each row is a data key wrapped by the session key provider, useless without its key-encryption key. Grants: INSERT, SELECT and UPDATE (retired_at) for pm_app only.',
+};
+
+/**
+ * The only grants a table of `RLS_ALLOWLIST` may carry (a table not listed here carries none), as
+ * the catalogue records them: "role:PRIVILEGE" or "role:PRIVILEGE(column)". Anything else on the
+ * table, or one of these missing from its grants and added as a wider one, is a violation.
+ */
+export const RLS_ALLOWLIST_GRANTS: Readonly<Record<string, readonly string[]>> = {
+  'public.session_key': ['pm_app:INSERT', 'pm_app:SELECT', 'pm_app:UPDATE(retired_at)'],
+};
+
+/**
+ * Global tables that do carry row-level security, bound to a role instead of a tenant, so they
+ * take no table class. Their policies are reviewed one by one in `RLS_POLICY_ALLOWLIST`.
+ */
+export const GLOBAL_ROLE_BOUND_TABLES: RlsAllowlist = {
+  'public.identity':
+    'Verified (issuer, subject) pairs (ADR-0005 Amendment 1): no tenant exists at sign-in. Only pm_identity has a policy and a grant; pm_app reaches it through identity_for_subject.',
 };
 
 /**
