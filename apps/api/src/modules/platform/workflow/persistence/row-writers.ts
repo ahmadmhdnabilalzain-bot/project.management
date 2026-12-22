@@ -66,11 +66,10 @@ export async function insertTimer(
   timer: TimerState,
   scope: TimerScope,
 ): Promise<void> {
-  await insertRow(tx, 'workflow_timer', {
+  await insertRow(tx, TABLE_FAMILIES[key.recordClass].timer, {
     id: timer.id,
     tenant_id: state.tenantId,
     project_id: state.projectId,
-    instance_class: key.recordClass,
     instance_id: state.id,
     step_id: timer.stepId,
     kind: timer.kind,
@@ -79,5 +78,6 @@ export async function insertTimer(
     status: timer.status,
     party_org_id: scope.partyOrgId,
     participant_id: scope.participantId,
+    ...classKeyColumns(key, state),
   });
 }

@@ -131,7 +131,8 @@ describe('private personal records stay inside the own organisation', () => {
 describe('worker records stay with the employer and the main contractor', () => {
   const clientSide = ROLE_IDS.filter((id) =>
     (ROLE_GRANTS[id].parties as readonly string[]).some(
-      (party) => party === 'consultant' || party === 'developer',
+      // `any` and `host_tenant` roles can be held by a consultant or a client, so they count.
+      (party) => ['consultant', 'developer', 'any', 'host_tenant'].includes(party),
     ),
   );
 
@@ -156,8 +157,6 @@ const OWN_BOOKS_RESOURCES: ReadonlySet<string> = new Set([
   'bank_profile',
   'bid_decision',
   'budget',
-  'buyer_handover',
-  'buyer_instalment',
   'cashflow_forecast',
   'commitment',
   'ct',
@@ -180,7 +179,6 @@ const OWN_BOOKS_RESOURCES: ReadonlySet<string> = new Set([
   'rcm',
   'revenue',
   'rfq',
-  'sales_contract',
   'taxinvoice',
   'tender',
   'timesheet',

@@ -204,9 +204,10 @@ describe('the answers document', () => {
     expect(validate({ kind: 'bad' }).issues.map((found) => found.code)).toEqual(['RULE_FAILED']);
   });
 
-  it('refuses_a_value_for_a_hidden_field_and_drops_nothing_silently', () => {
+  it('refuses_a_value_for_a_hidden_field_and_leaves_it_out_of_the_values', () => {
     const result = validate({ kind: 'x', note: 'n' });
     expect(result.issues).toEqual([{ code: 'FIELD_HIDDEN', path: ['values', 'note'], params: {} }]);
+    expect(result.values).not.toHaveProperty('note');
     expect(result.ok).toBe(false);
   });
 

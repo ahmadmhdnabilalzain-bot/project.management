@@ -27,6 +27,9 @@ The class of the **record** decides which family holds its instance (ADR-0005 Am
 | GRT   | `grt_workflow_instance`, `grt_workflow_step`, `grt_workflow_decision` | Organisations holding a `record_party_grant` on the record (store owned by `platform/grants`) |
 | CON   | `con_workflow_instance`, `con_workflow_step`, `con_workflow_decision` | Participants on the contract (`contract_party`)                                               |
 
+Timers follow the same split (`workflow_timer`, `grt_workflow_timer`, `con_workflow_timer`, read
+together through `workflow_timer_all`), so a deadline is as private as its instance.
+
 Read across classes only through the `security_invoker` views `workflow_instance_all`,
 `workflow_step_all`, `workflow_decision_all` and `work_item_all`: each branch applies the caller's own
 class policy. Money exists only in `con_workflow_instance.facts_commercial` (reserved; slice 1 stores
@@ -90,19 +93,28 @@ proves it against Postgres (25 decide-versus-recall races, exactly one winner, n
 ## Timers that fail
 
 The tick counts a failed try (an error, or a scope that lost sight of the instance), then waits 1
-minute, doubling up to 1 hour. At 8 tries the timer is parked as `failed`: **its reminder, breach,
-escalation or deemed acceptance has not happened.** `TimerAlerts.parked` logs
-`workflow.timer_parked` as an error; wire `loggingTimerAlerts` where the tick is scheduled.
+minute, doubling up to 1 hour. At 8 tries the timer is parked: **its reminder, breach, escalation or
+deemed acceptance has not happened.** `TimerAlerts.parked` logs `workflow.timer_parked` as an error;
+wire `loggingTimerAlerts` where the tick is scheduled.
+
+The count lives in `workflow_timer_attempt`, not on the timer, so the timer's own scope can still
+report on it after losing sight of the timer (ADR-0014 Amendment 3). That scope writes only the error
+code and can read neither the count nor the times; the trigger `workflow_timer_attempt_count` sets
+them, and holds the limits.
 
 ```sql
 -- as the owner or admin role: what is parked or retrying, and why
-select id, tenant_id, project_id, party_org_id, participant_id, kind, attempts, last_error_code
-  from workflow_timer where status = 'failed' or attempts > 0;
+select t.instance_class, t.id, a.tenant_id, a.project_id, a.party_org_id, a.participant_id,
+       t.kind, a.attempts, a.parked_at, a.last_error_code
+  from workflow_timer_attempt a
+  join workflow_timer_all t
+    on t.id = a.timer_id and t.tenant_id = a.tenant_id and t.participant_id = a.participant_id
+ where a.parked_at is not null or a.attempts > 0;
 ```
 
-Fix the cause, then call `TimerSweeper.retry(scope, timerId)` with the scope from that row (any other
-scope is refused for an instance it cannot see). A parked
-timer of a step that closes is cancelled.
+Fix the cause, then call `TimerSweeper.retry(scope, timerId)` with exactly the organisation and
+participant of that row; any other scope gets `false`. The row holds a closed list of codes; the finer
+code is in the alert. A parked timer of a step that closes is cancelled.
 
 ## Troubleshooting
 
@@ -132,10 +144,11 @@ record_id = $2` (inside `withScope`). Name the one closed row that nothing point
 - **404 on a record you can see in the admin database**: a class policy hides it from this caller. Check
   `record_party_grant` (GRT) or `contract_party` (CON) for the caller's organisation or participant, and
   that the transaction was opened with `withScope`, not `withTenant`.
-- **A timer that never fires**: `select * from workflow_timer where status in ('pending', 'failed')`.
-  The tick lists only pending rows with `fire_at` and `next_attempt_at` in the past. `NO_ACCESS` in
-  `last_error_code` means the timer's scope lost access to its instance; fix the grant or contract
-  membership.
+- **A timer that never fires**: look it up in `workflow_timer_all` and its row in
+  `workflow_timer_attempt`. The tick lists only pending timers whose `fire_at` and `next_attempt_at`
+  are past and that are not parked. `NO_ACCESS` means the timer's scope lost access to its instance;
+  fix the grant or contract membership. A hand-inserted timer without its bookkeeping row is never
+  listed (the trigger makes the row, so this means the trigger is missing).
 - **No notification arrived**: the engine sends none. Look for the event in `outbox_event`
   (`workflow.step_opened.v1`, ...) and then at the ADR-0015 planner.
 - **No event for a commercial instance**: by design in slice 1, see the PR notes.
