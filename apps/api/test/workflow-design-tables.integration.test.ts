@@ -158,7 +158,9 @@ async function after(days: number, snapshot: WorkflowSnapshot): Promise<Workflow
     [snapshot.state.id, harness.clock.at],
   );
   for (const timer of due.rows) {
-    await inScope(harness, raiser, (tx) => harness.engine.fireTimer(tx, timer.id));
+    await inScope(harness, raiser, (tx) =>
+      harness.engine.fireTimer(tx, timer.id, { accessLost: false }),
+    );
   }
   return read(snapshot.state.id);
 }

@@ -19,7 +19,13 @@ import {
   stepByKey,
 } from './support/workflow-harness.js';
 import { startWorkflowPostgres, type WorkflowPostgres } from './support/workflow-postgres.js';
-import { instanceWithTimer, publishSlaTemplate, TIMER_TABLES } from './support/workflow-timers.js';
+import {
+  DEEMED_TEMPLATE,
+  instanceWithTimer,
+  publishDeemedTemplate,
+  publishSlaTemplate,
+  TIMER_TABLES,
+} from './support/workflow-timers.js';
 
 let postgres: WorkflowPostgres;
 let harness: Harness;
@@ -27,6 +33,8 @@ let sweeper: TimerSweeper;
 
 const DAY = 86_400_000;
 const failures: TimerAlert[] = [];
+const blocked: TimerAlert[] = [];
+const withheld: string[] = [];
 const parked: TimerAlert[] = [];
 /** Records whose lock always fails, so every timer of theirs fails. */
 const broken = new Set<string>();
@@ -37,6 +45,7 @@ beforeAll(async () => {
   harness = createHarness(postgres);
   harness.clock.at = new Date(Date.now() - 30 * DAY);
   await publishSlaTemplate(harness);
+  await publishDeemedTemplate(harness);
   const lock = harness.module.lockRecord.bind(harness.module);
   vi.spyOn(harness.module, 'lockRecord').mockImplementation(async (tx, record) => {
     if (broken.has(record.id)) {
@@ -51,6 +60,8 @@ beforeAll(async () => {
     {
       failed: (alert) => failures.push(alert),
       parked: (alert) => parked.push(alert),
+      blocked: (alert) => blocked.push(alert),
+      deemedWithheld: (alert) => withheld.push(alert.timerId),
     },
   );
 });
@@ -63,6 +74,8 @@ afterEach(async () => {
   broken.clear();
   failures.length = 0;
   parked.length = 0;
+  blocked.length = 0;
+  withheld.length = 0;
   harness.clock.at = new Date(Date.now() - 30 * DAY);
   await postgres.adminPool.query(`delete from ${TIMER_TABLES.grt}`);
   await postgres.adminPool.query(`delete from ${TIMER_TABLES.wsh}`);
@@ -198,20 +211,21 @@ describe('a timer that keeps failing', () => {
     });
   });
 
-  it('lets its own scope park and retry a timer whose instance is out of sight', async () => {
-    const hidden = await hiddenTimer();
+  it('lets its own scope retry a parked timer whose instance has gone out of sight', async () => {
+    const recordId = randomUUID();
+    harness.module.register(recordId, { recordClass: 'grt', contractId: null });
+    await grant(postgres, 'submittal', recordId, IDS.orgContractor);
+    await grant(postgres, 'submittal', recordId, IDS.orgConsultant);
+    const made = await madeTimer('grt', recordId);
+    broken.add(recordId);
     later();
-    for (let pass = 0; pass < 8; pass += 1) {
-      await sweeper.sweep(10);
-      await elapse();
-    }
+    await passes(8);
+    await postgres.adminPool.query(`delete from record_party_grant where record_id = $1`, [
+      recordId,
+    ]);
 
-    expect(await rowOf(hidden.timerId)).toMatchObject({
-      status: 'pending',
-      parked: true,
-      attempts: 8,
-    });
-    expect(await sweeper.retry(scopeFor(actor.author), hidden.timerId)).toBe(true);
+    expect(await rowOf(made.timerId)).toMatchObject({ status: 'pending', parked: true });
+    expect(await sweeper.retry(scopeFor(actor.author), made.timerId)).toBe(true);
   });
 
   it('is cancelled, not left parked, when its step is decided', async () => {
@@ -238,5 +252,160 @@ describe('a timer that keeps failing', () => {
         tx.execute(sql`update workflow_timer set status = 'pending' where id = ${made.timerId}`),
       ),
     ).rejects.toHaveProperty('cause.constraint', 'workflow_timer_parent_open');
+  });
+});
+
+/** Passes of the tick with time moving on between them. */
+async function passes(count: number): Promise<void> {
+  for (let pass = 0; pass < count; pass += 1) {
+    await sweeper.sweep(10);
+    await elapse();
+  }
+}
+
+const restoreAccess = async (recordId: string) => {
+  await grant(postgres, 'submittal', recordId, IDS.orgContractor);
+  await grant(postgres, 'submittal', recordId, IDS.orgConsultant);
+};
+
+const eventsOf = async (instanceId: string, type: string) =>
+  (
+    await postgres.adminPool.query<{ late: number | null }>(
+      `select (payload->>'late_by_seconds')::int as late from outbox_event
+        where event_type = $1 and payload->>'workflow_instance_id' = $2`,
+      [type, instanceId],
+    )
+  ).rows;
+
+describe('a timer whose scope lost access', () => {
+  it('is never parked: one alert, then a try every hour', async () => {
+    const hidden = await hiddenTimer();
+    later();
+
+    await passes(12);
+
+    expect(await rowOf(hidden.timerId)).toMatchObject({ attempts: 12, parked: false });
+    expect(blocked.map((alert) => [alert.timerId, alert.attempts])).toEqual([[hidden.timerId, 8]]);
+    expect(failures).toHaveLength(7);
+    expect(parked).toEqual([]);
+    await sweeper.sweep(10);
+    expect(Number((await rowOf(hidden.timerId)).delay)).toBeLessThanOrEqual(3600);
+  });
+
+  it('fires on the next try once access returns, and says how late it is', async () => {
+    const hidden = await hiddenTimer();
+    later();
+    await passes(10);
+
+    await restoreAccess(hidden.recordId);
+
+    expect(await sweeper.sweep(10)).toEqual([{ timerId: hidden.timerId, outcome: 'fired' }]);
+    const [breach] = await eventsOf(hidden.snapshot.state.id, 'workflow.sla_breached.v1');
+    expect(breach?.late).toBeGreaterThan(20 * 86_400);
+  });
+
+  it('withholds a deemed acceptance whose moment passed while the step was out of sight', async () => {
+    const made = await deemedStepDue({ hoursAgo: 1 });
+    await postgres.adminPool.query(`delete from record_party_grant where record_id = $1`, [
+      made.recordId,
+    ]);
+    await passes(1);
+    await restoreAccess(made.recordId);
+
+    await expectWithheld(made.instanceId);
+  });
+
+  it('is cancelled when its step is closed by someone who still has access', async () => {
+    const hidden = await hiddenTimer();
+    await grant(postgres, 'submittal', hidden.recordId, IDS.orgConsultant);
+    later();
+    await passes(2);
+    harness.candidates.set('review', [actor.reviewer]);
+
+    await inScope(harness, actor.reviewer, (tx) =>
+      harness.engine.decide(tx, {
+        actor: actor.reviewer,
+        instanceId: hidden.snapshot.state.id,
+        stepId: stepByKey(hidden.snapshot.state, 'review').id,
+        outcome: 'approved',
+      }),
+    );
+
+    expect((await rowOf(hidden.timerId)).status).toBe('cancelled');
+    expect(await sweeper.sweep(10)).toEqual([]);
+  });
+});
+
+/** A GRT step whose deemed moment passed `hoursAgo` hours before now (deemed is 4 days after submit). */
+async function deemedStepDue({ hoursAgo }: { hoursAgo: number }) {
+  const recordId = randomUUID();
+  harness.module.register(recordId, { recordClass: 'grt', contractId: null });
+  await restoreAccess(recordId);
+  harness.clock.at = new Date(Date.now() - 4 * DAY - hoursAgo * 3600_000);
+  const submitted = await inScope(harness, actor.author, (tx) =>
+    harness.engine.submit(tx, {
+      actor: actor.author,
+      record: { type: 'submittal', id: recordId },
+      templateKey: DEEMED_TEMPLATE,
+      factsPublic: {},
+    }),
+  );
+  later();
+  return { recordId, instanceId: submitted.state.id };
+}
+
+/** Sweeps and checks that nothing was decided and everything that must say so does. */
+async function expectWithheld(instanceId: string): Promise<void> {
+  const results = await sweeper.sweep(10);
+
+  expect(results.map((result) => 'outcome' in result && result.outcome)).toContain(
+    'deemed_withheld',
+  );
+  expect(withheld).toHaveLength(1);
+  const step = await postgres.adminPool.query(
+    `select status, breach_level > 0 as overdue, deemed_withheld_at is not null as marked
+       from grt_workflow_step where instance_id = $1`,
+    [instanceId],
+  );
+  expect(step.rows).toEqual([{ status: 'open', overdue: true, marked: true }]);
+  const audit = await postgres.adminPool.query(
+    `select 1 from audit_event where record_id = $1 and action = 'workflow.deemed_withheld'`,
+    [instanceId],
+  );
+  expect(audit.rows).toHaveLength(1);
+  expect(await eventsOf(instanceId, 'workflow.step_deemed_withheld.v1')).toHaveLength(1);
+}
+
+describe('a deemed acceptance that the tick reaches late', () => {
+  it('is granted when less than a day late, with the lateness on the record', async () => {
+    const made = await deemedStepDue({ hoursAgo: 23 });
+
+    await sweeper.sweep(10);
+
+    const [decided] = await eventsOf(made.instanceId, 'workflow.step_decided.v1');
+    expect(decided?.late).toBeGreaterThan(22 * 3600);
+    expect(withheld).toEqual([]);
+  });
+
+  it('is withheld when the tick was down for more than a day', async () => {
+    const made = await deemedStepDue({ hoursAgo: 25 });
+
+    await expectWithheld(made.instanceId);
+  });
+
+  it('is withheld when its timer was parked for more than a day', async () => {
+    const made = await deemedStepDue({ hoursAgo: 25 });
+    broken.add(made.recordId);
+    await passes(8);
+    broken.clear();
+    const timers = await postgres.adminPool.query<{ id: string }>(
+      `select t.id from grt_workflow_timer t where t.instance_id = $1`,
+      [made.instanceId],
+    );
+    for (const timer of timers.rows) {
+      await sweeper.retry(scopeFor(actor.author), timer.id);
+    }
+
+    await expectWithheld(made.instanceId);
   });
 });

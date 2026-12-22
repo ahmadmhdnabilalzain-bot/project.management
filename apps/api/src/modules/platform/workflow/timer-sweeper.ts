@@ -15,6 +15,8 @@ export interface DueTimer {
   readonly timerId: string;
   /** A timer always belongs to a project. */
   readonly scope: RequestScope & { readonly projectId: string };
+  /** An earlier try was refused because the scope could not see the instance. */
+  readonly accessLost: boolean;
 }
 
 /**
@@ -37,6 +39,7 @@ export class DueTimerFinder {
       project_id: string;
       party_org_id: string;
       participant_id: string;
+      access_lost: boolean;
     }>(DUE_TIMERS_SQL, [limit]);
     return result.rows.map((row) => ({
       timerId: row.id,
@@ -46,6 +49,7 @@ export class DueTimerFinder {
         partyOrgId: row.party_org_id,
         participantId: row.participant_id,
       },
+      accessLost: row.access_lost,
     }));
   }
 
@@ -111,7 +115,8 @@ function storedCodeOf(code: string): TimerErrorCode {
  * One pass of the tick: list the due timers, then fire each in its own transaction under its own
  * scope, so one bad timer never blocks the rest and a rolled-back timer stays pending. A failure is
  * then counted in a transaction of its own and the timer waits longer before each new try, so failing
- * timers do not hold up others on later passes either; after the limit it is parked and alerted. A failure is returned in the result list, never swallowed.
+ * timers do not hold up others on later passes either; after the limit it is parked and alerted,
+ * or, when its scope cannot see the instance, alerted once and tried hourly. A failure is returned in the result list, never swallowed.
  */
 export class TimerSweeper {
   constructor(
@@ -128,10 +133,17 @@ export class TimerSweeper {
       const { timerId, scope } = timer;
       try {
         const outcome = await this.runner.withScope(scope, (tx) =>
-          this.engine.fireTimer(tx, timerId),
+          this.engine.fireTimer(tx, timerId, { accessLost: timer.accessLost }),
         );
         if (outcome === 'no_access') {
           await this.defer(timer, NO_ACCESS);
+        }
+        if (outcome === 'deemed_withheld') {
+          this.alerts.deemedWithheld({
+            timerId,
+            tenantId: scope.tenantId,
+            projectId: scope.projectId,
+          });
         }
         results.push({ timerId, outcome });
       } catch (error) {
@@ -177,8 +189,10 @@ export class TimerSweeper {
     const alert = { ...about, attempts: state.attempts, errorCode };
     if (state.parked) {
       this.alerts.parked(alert);
-    } else {
+    } else if (errorCode !== NO_ACCESS || state.attempts < MAX_TIMER_ATTEMPTS) {
       this.alerts.failed(alert);
+    } else if (state.attempts === MAX_TIMER_ATTEMPTS) {
+      this.alerts.blocked(alert);
     }
   }
 }

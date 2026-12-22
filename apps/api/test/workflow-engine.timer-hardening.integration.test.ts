@@ -184,7 +184,7 @@ describe('a hidden step id gives an outsider no answer a random one would not', 
 });
 
 describe('the scope that scheduled a timer', () => {
-  it.each(['attempts', 'next_attempt_at', 'parked_at', 'last_error_code'])(
+  it.each(['attempts', 'next_attempt_at', 'parked_at', 'last_error_code', 'access_lost_at'])(
     'cannot read %s, which would tell it when a timer it lost sight of fell due',
     async (column) => {
       const { timerId } = await timerOf('grt');
@@ -300,7 +300,12 @@ describe('counting a failure', () => {
       new DueTimerFinder(postgres.timerPool),
       harness.database,
       harness.engine,
-      { failed: () => undefined, parked: () => undefined },
+      {
+        failed: () => undefined,
+        parked: () => undefined,
+        blocked: () => undefined,
+        deemedWithheld: () => undefined,
+      },
     );
 
     await sweeper.sweep(10);

@@ -462,6 +462,17 @@ Added after a review of engine slice 1. It adds to D2, D3, D4 and D8.
 
 **Keys.** The one-timer key of each table holds what a writer must be able to see (the project, and the record or contract), so a timer written under a hidden step id is accepted exactly like one under a random id.
 
+## Amendment 4 (2026-12-22): lost access delays a timer, it never parks it
+
+Decided by the leader. Before this, a timer whose scope lost its record grant or contract membership was parked after 8 tries, and only an operator could bring it back.
+
+- **Never parked for this cause.** After 8 tries the tick raises one alert (`workflow.timer_blocked`, `workflow_timers_blocked_total`) and tries every hour. Closing or withdrawing the step cancels the timer. Other failures park as before.
+- **When access returns** the timer fires at the next try, so at most one hour later.
+- **Late is said.** Events caused by a timer carry `late_by_seconds`, and the audit entry carries the same.
+- **No late deemed outcome.** A `deemed` timer grants nothing when it fires more than 24 hours late, whatever the reason (tick down, parked, lost access), because no one was warned beforehand either; and never when it was refused for lost access, however late. The limit is `DEEMED_MAX_LATENESS_MS`. At or under it the outcome is granted, the step keeps its original due date, and `late_by_seconds` is recorded.
+- **A withheld outcome** cancels the timer, leaves the step open with its holders and marks it overdue (`deemed_withheld_at` on the step). It is audited (`workflow.deemed_withheld`), alerted, and announced by `workflow.step_deemed_withheld.v1`, so both sides can be shown "the automatic decision was withheld because the system was late". A person decides. **Open point:** a CON instance emits no events yet, so until CON event types exist it has the step mark, the audit entry and the operator alert only.
+- **Not built yet:** telling the submitting organisation (one event with ids only, after the notification planner), and `TimerSweeper.retry` for parked timers on the operator command line of ADR-0013 D5.
+
 ## Sources
 
 All pages were read on 2026-12-07.

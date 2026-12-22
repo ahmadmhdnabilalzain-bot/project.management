@@ -8,7 +8,10 @@ import type { TimerErrorCode } from './timer-error-codes.js';
  * scope names the failure; the trigger `workflow_timer_attempt_count` counts, delays and parks.
  */
 
-/** The tries after which the database parks a timer; the trigger holds the same number. */
+/**
+ * After this many tries a timer is parked, or, when its scope cannot see the instance, alerted as
+ * blocked. The database trigger holds the same limit; the failure tests pin the two together.
+ */
 export const MAX_TIMER_ATTEMPTS = 8;
 
 /** False once the timer is known to have fired or been cancelled. A hidden timer counts as waiting. */

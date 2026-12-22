@@ -276,6 +276,7 @@ An instrument is created only through the typed factory with the attributes belo
 | `events_publish_latency_seconds`, `events_outbox_unpublished_total`, `events_outbox_quarantined_total`, `events_relay_oldest_unpublished_age_seconds`, `events_relay_last_success_timestamp_seconds` | none | 1 each |
 | `events_relay_paused` | `pm.reason` (`memory`, `queue_depth`) | 2 |
 | `bullmq_job_count` | `pm.queue`, `pm.state` | consumers times 4 |
+| `workflow_timers_blocked_total` | none | 1 |
 | `workflow_timers_parked_total` | none | 1 |
 | `events_consumer_outcomes_total` | `pm.consumer`, `pm.outcome` | consumers times 4 |
 | `events_consumer_failures_total` | `pm.consumer`, `pm.event.type`, `pm.reason` | bounded: each value comes from a closed set (consumer registry, event catalogue, the reason codes in ADR-0013 D9), and a consumer handles only the event types it subscribes to. Slice 4's budget test checks the count, and the limit is set to 5,000 for this instrument |
