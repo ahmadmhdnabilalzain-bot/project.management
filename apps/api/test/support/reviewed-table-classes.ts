@@ -9,6 +9,15 @@ export const REVIEWED_TABLE_CLASSES: Readonly<Record<string, TableClass>> = Obje
 export const PROJECT_SCOPED_CLASSES: ReadonlySet<string> = new Set(['WSH', 'GRT', 'PRV', 'CON']);
 
 /**
+ * PRV tables that belong to an organisation and not to a project: "schema.table" -> why. They
+ * carry no `project_id`, their scope policy is `tenant_isolation`, and their holder policy must be
+ * exactly `owner_org_id = app.party_org_id` (ADR-0005 Amendment 2 section 2).
+ */
+export const ORGANISATION_SCOPED_TABLES: Readonly<Record<string, string>> = {
+  'public.worker': 'A person belongs to an organisation and works on several projects.',
+};
+
+/**
  * The restrictive policy each non-WSH project-scoped class must carry next to
  * `tenant_project_scope` (ADR-0005 Amendments 2 and 4). The names are the contract between the
  * migrations that add those tables and the fitness rule; a class policy under another name does

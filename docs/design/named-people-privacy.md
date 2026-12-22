@@ -15,7 +15,7 @@ with.
 | `attendance_ingest`                            | yes    | WSH                   | worker reference, time, direction | No process reads the person columns |
 | `person_data_key`                              | yes    | TEN                   | opaque subject id, wrapped key    | No name or status. See §6           |
 | `person_record`, `person_document`             | no     | PRV                   | identity and documents            | Holder only                         |
-| `project_person`                               | no     | PRV                   | roster                            | Holder only                         |
+| `worker`, `project_person`                     | yes    | PRV                   | name, roster                      | Holder only                         |
 | `attendance_event`, `_day`, `_review`          | no     | GRT                   | presence                          | Grant guard, §3                     |
 | `person_site_status`, `person_induction_state` | no     | GRT                   | status                            | Grant guard, §3                     |
 
@@ -105,11 +105,11 @@ counted here.
 
 ## 6. What this slice enforces now
 
-The tables of §1 marked "no" do not exist yet. The roster (M11-4a) creates them, with the
-policies of §2; the grant guard of §3 comes with M10-2a; the counts and their route come
+The roster (M11-4a) created `worker` and `project_person` with the policies of §2; the other
+tables of §1 marked "no" do not exist yet. The grant guard of §3 comes with M10-2a; the counts and their route come
 with the slice that first writes a counted row.
 
-No migration here. The one existing table with named workers already gives no running process
+The attendance table with named workers gives no running process
 `SELECT` on a person column; it can insert, and it can compare the stored payload hash.
 A restrictive policy there would break replay detection, which has no party bound.
 

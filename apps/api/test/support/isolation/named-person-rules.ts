@@ -9,6 +9,8 @@ export type NamedPersonProtection = 'unreadable' | 'owner-only';
 
 export const NAMED_PERSON_TABLES: Readonly<Record<string, NamedPersonProtection>> = {
   'public.attendance_ingest': 'unreadable',
+  'public.project_person': 'owner-only',
+  'public.worker': 'owner-only',
 };
 
 /**

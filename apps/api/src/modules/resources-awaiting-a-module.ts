@@ -186,7 +186,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   webhook
   wip
   wir_comment_action
-  worker
   worker_certificate
   worker_document
   workflow_template

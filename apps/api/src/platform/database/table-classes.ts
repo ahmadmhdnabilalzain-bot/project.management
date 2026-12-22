@@ -5,6 +5,7 @@ import { tableClasses as documentControl } from '../../modules/document-control/
 import { tableClasses as notifications } from '../../modules/platform/notifications/notifications.table-classes.js';
 import { tableClasses as workflow } from '../../modules/platform/workflow/workflow.table-classes.js';
 import { tableClasses as quality } from '../../modules/quality/quality.table-classes.js';
+import { tableClasses as roster } from '../../modules/roster/roster.table-classes.js';
 import { tableClasses as crypto } from '../crypto/crypto.table-classes.js';
 import { tableClasses as grants } from '../grants/grants.table-classes.js';
 import { tableClasses as numbering } from '../numbering/numbering.table-classes.js';
@@ -59,6 +60,7 @@ export const TABLE_CLASS_AREAS: readonly TableClassArea[] = [
   { area: 'notifications', tableClasses: notifications },
   { area: 'numbering', tableClasses: numbering },
   { area: 'quality', tableClasses: quality },
+  { area: 'roster', tableClasses: roster },
   { area: 'workflow', tableClasses: workflow },
 ];
 
