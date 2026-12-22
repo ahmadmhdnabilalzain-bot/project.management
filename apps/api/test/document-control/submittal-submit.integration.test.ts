@@ -24,7 +24,6 @@ import {
 const STALE_VERSION = 7;
 const HTTP_BAD_REQUEST = 400;
 const HTTP_CONFLICT = 409;
-const HTTP_UNPROCESSABLE = 422;
 
 beforeAll(startSubmitFixture);
 
