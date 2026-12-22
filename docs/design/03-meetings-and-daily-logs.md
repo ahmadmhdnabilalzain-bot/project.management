@@ -8,6 +8,8 @@
 - **Leader rulings applied (2026-12-07):** R1 camelCase JSON, R2 `If-Match` and `rowVersion`, R3 409 only for the concurrent-change family and 422 with a specific code for every other rule, R4 404 and `REFERENCE_INVALID`, R5 project routes, R6 the platform idempotency store (`docs/api/conventions.md`, PR #71), R7 no money outside CON records, R8 one shared piece per job.
 - **Not covered:** progress entries, verification, certification and the live-report snapshot (a separate design; section 7.6 lists only the inputs this module supplies), schedule, baselines and EVM (R2), the blocker register itself (`docs/design/blocker-register.md`, platform), UI layouts (the web slices follow spec 03 section 8), the signature and stamp format, the engine internals (ADR-0014).
 
+**Record-only subcontractors (L-061, RULINGS §14).** Subcontractors and suppliers have no user. Wherever this document has a subcontractor or supplier, or one of their roles or personas, sign in, act, read or be notified, the main contractor does it instead and names that organisation on the record. Nothing is sent to it. This paragraph prevails over the text below.
+
 ## 1. Scope
 
 ### 1.1 In scope for R1
