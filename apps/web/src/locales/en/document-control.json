@@ -1,8 +1,71 @@
 {
   "register": {
-    "title": "Document control",
-    "description": "Drawings, submittals, RFIs and transmittals for this project.",
-    "emptyTitle": "No documents yet",
-    "emptyBody": "The document register will list drawings and submittals here once the module is built."
+    "title": "Drawings",
+    "description": "The drawings of this project and which revision is current.",
+    "tableCaption": "Drawing register",
+    "emptyTitle": "No drawings yet",
+    "emptyBody": "Drawings appear here once they are added to the register.",
+    "noMatchTitle": "Nothing matches these filters",
+    "clear": "Clear filters",
+    "errorTitle": "The register could not be loaded",
+    "loaded": "Drawings loaded: {{count}}",
+    "loadMore": "Load more",
+    "current": "Current",
+    "notPublished": "Not published",
+    "void": "Void"
+  },
+  "filter": {
+    "search": "Search number or title",
+    "discipline": "Discipline code",
+    "type": "Type",
+    "status": "Status",
+    "all": "All",
+    "apply": "Search"
+  },
+  "column": {
+    "number": "Number",
+    "title": "Title",
+    "discipline": "Discipline",
+    "type": "Type",
+    "revision": "Current revision",
+    "originator": "Originator",
+    "updated": "Updated"
+  },
+  "type": {
+    "concept": "Concept",
+    "schematic": "Schematic",
+    "detailed_design": "Detailed design",
+    "ifc": "For construction",
+    "shop_drawing": "Shop drawing",
+    "as_built": "As built"
+  },
+  "container": {
+    "wip": "In progress",
+    "shared": "Shared",
+    "published": "Published",
+    "archived": "Archived"
+  },
+  "currency": {
+    "published": "Current (rev {{code}})",
+    "shared": "Shared, not published (rev {{code}})",
+    "wip": "In progress, only your company (rev {{code}})",
+    "archived": "Not current (rev {{code}})"
+  },
+  "drawing": {
+    "errorTitle": "The drawing could not be loaded",
+    "superseded": "Superseded by {{code}}. Do not build from this.",
+    "notCurrent": "This revision is not current. Do not build from this.",
+    "openCurrent": "Open {{code}}",
+    "download": "Download {{code}}",
+    "downloadMarked": "Download watermarked copy",
+    "downloadFailed": "The file could not be downloaded",
+    "revisions": "Revisions",
+    "noRevisions": "No revision is open to your company.",
+    "details": "Details",
+    "phase": "Phase",
+    "currentIs": "Current revision: {{code}}",
+    "currentNotOpen": "Revision {{code}} is not open to your company.",
+    "askedNotOpen": "The revision you asked for is not open to your company.",
+    "downloadRefused": "This file is not available to your company or your role."
   }
 }

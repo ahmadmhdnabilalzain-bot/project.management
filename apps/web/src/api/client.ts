@@ -33,6 +33,8 @@ export interface CallOptions {
   readonly signal?: AbortSignal;
   /** Values of the `{name}` segments of the route path. */
   readonly params?: Readonly<Record<string, string>>;
+  /** Query string values. A value left `undefined` or empty is not sent. */
+  readonly query?: Readonly<Record<string, string | undefined>>;
   /** Sent as JSON. */
   readonly body?: unknown;
 }
@@ -55,8 +57,6 @@ const DEFAULT_TIMEOUT_MS = 10_000;
  * - Every call has a timeout and carries a correlation ID. The session travels in an
  *   HttpOnly cookie that the browser attaches itself, so this code never sees a token.
  * - A change (any method but GET) carries the CSRF header.
- *
- * Query strings arrive with the first feature that needs them.
  */
 export function createApiClient(options: ApiClientOptions): ApiClient {
   const fetchFn = options.fetchFn ?? ((input, init) => fetch(input, init));
@@ -70,7 +70,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       route: T,
       callOptions: CallOptions = {},
     ): Promise<RouteResult<T>> {
-      const path = expandPath(route, callOptions.params ?? {});
+      const path = `${expandPath(route, callOptions.params ?? {})}${queryString(callOptions.query)}`;
       const requestId = newRequestId();
       const startedAt = performance.now();
       try {
@@ -122,6 +122,13 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       });
     }
   }
+}
+
+function queryString(query: CallOptions['query']): string {
+  const present = Object.entries(query ?? {}).flatMap(([name, value]) =>
+    value === undefined || value === '' ? [] : [[name, value]],
+  );
+  return present.length === 0 ? '' : `?${new URLSearchParams(present).toString()}`;
 }
 
 /** Fills the `{name}` segments of the path. A missing value is a programming error, not a request. */

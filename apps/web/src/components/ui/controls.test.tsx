@@ -8,6 +8,18 @@ import { CloseIcon } from './icons';
 import { Select } from './select';
 import { TextField } from './text-field';
 
+describe('buttonStyles', () => {
+  it.each(['primary', 'secondary', 'danger', 'ghost'] as const)(
+    'gives_%s_exactly_one_resting_border_colour',
+    (variant) => {
+      const borders = buttonStyles(variant)
+        .split(' ')
+        .filter((name) => /^border-(?!t$)[a-z]/.test(name));
+      expect(borders).toHaveLength(1);
+    },
+  );
+});
+
 describe('Button', () => {
   it('renders_its_label_as_a_button_that_does_not_submit_forms_by_default', async () => {
     await renderUi(<Button>Save</Button>);
