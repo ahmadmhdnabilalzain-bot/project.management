@@ -30,6 +30,11 @@ import {
   getBlockerRoute,
   listBlockersRoute,
   raiseBlockerRoute,
+  acknowledgeBlockerRoute,
+  resolveBlockerRoute,
+  confirmBlockerRoute,
+  reopenBlockerRoute,
+  escalateBlockerRoute,
 } from './modules/blockers/blocker.contract.js';
 
 import {
@@ -80,6 +85,11 @@ export const API_ROUTES: readonly RouteContract[] = [
   listBlockersRoute,
   getBlockerRoute,
   raiseBlockerRoute,
+  acknowledgeBlockerRoute,
+  resolveBlockerRoute,
+  confirmBlockerRoute,
+  reopenBlockerRoute,
+  escalateBlockerRoute,
   listNotificationsRoute,
   unreadCountRoute,
   markReadRoute,
