@@ -354,5 +354,47 @@ class DecisionTests(TreeTestCase):
         self.assertEqual(self.check(), [])
 
 
+CONSUMERS = "apps/api/src/platform/events/registered-consumers.ts"
+RELEASE_DOC = "docs/design/release-and-client-copies.md"
+NO_CONSUMER = "export function registeredConsumers() {\n  return [];\n}\n"
+ONE_CONSUMER = (
+    "export function registeredConsumers(logger) {\n"
+    "  return [...notificationConsumers(logger)];\n}\n"
+)
+GATE = "| Gate | Why |\n| --- | --- |\n| The command that republishes events is shipped | x |\n"
+
+
+class ReplayGateTest(unittest.TestCase):
+    """A consumer may not exist with neither the replay command nor the gate that asks for it."""
+
+    def violations(self, files: dict[str, str]) -> list[str]:
+        with tempfile.TemporaryDirectory() as tmp:
+            build_tree(Path(tmp), files)
+            return [str(v) for v in cg.check_replay_gate(Path(tmp))]
+
+    def test_no_consumer_needs_nothing(self) -> None:
+        self.assertEqual(self.violations({CONSUMERS: NO_CONSUMER}), [])
+
+    def test_consumer_with_neither_fails(self) -> None:
+        found = self.violations({CONSUMERS: ONE_CONSUMER, RELEASE_DOC: "# Release\n"})
+        self.assertEqual(len(found), 1)
+        self.assertIn("republish", found[0])
+
+    def test_gate_row_is_enough(self) -> None:
+        self.assertEqual(self.violations({CONSUMERS: ONE_CONSUMER, RELEASE_DOC: GATE}), [])
+
+    def test_shipped_command_is_enough(self) -> None:
+        command = {"apps/api/src/processes/republish.ts": "export {};\n"}
+        self.assertEqual(self.violations({CONSUMERS: ONE_CONSUMER, **command}), [])
+
+    def test_unreadable_registry_fails_closed(self) -> None:
+        self.assertEqual(len(self.violations({CONSUMERS: "export const x = 1;\n"})), 1)
+
+    def test_prose_mention_is_not_a_gate_row(self) -> None:
+        prose = "The command that republishes events will come.\n"
+        files = {CONSUMERS: ONE_CONSUMER, RELEASE_DOC: prose}
+        self.assertEqual(len(self.violations(files)), 1)
+
+
 if __name__ == "__main__":
     unittest.main()
