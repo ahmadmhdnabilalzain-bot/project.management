@@ -56,6 +56,7 @@
     "STEP_NOT_OPEN": "هذه الخطوة غير مفتوحة.",
     "OUTCOME_NOT_ALLOWED": "هذا القرار غير مسموح في هذه الخطوة.",
     "SIGNATURE_REQUIRED": "التوقيع مطلوب.",
+    "SIGNATURE_SUBJECT_NOT_VISIBLE": "جزء من هذا السجل محجوب عنك، لذا لا يمكنك التوقيع عليه.",
     "DECISION_COMMENT_UNAVAILABLE": "يحتاج هذا القرار إلى ذكر السبب، ولا يمكن تسجيله بعد. اختاروا نتيجة أخرى.",
     "RECALL_NOT_ALLOWED": "لم يعد ممكنًا استرجاع هذا.",
     "TEMPLATE_INVALID": "قالب سير العمل غير صالح.",
@@ -91,6 +92,23 @@
     "PROGRESS_VERIFICATION_COMMENT_REQUIRED": "أضيفوا تعليقًا يوضّح سبب تعديل المطالبة أو رفضها.",
     "PROGRESS_HOLD_POINT_BLOCKED": "لم يُرفع الإيقاف عن إحدى نقاط التوقف الإلزامية بعد.",
     "STAGE_GATE_CLOSED": "لا يمكن تنفيذ هذا الإجراء في المرحلة الحالية للمشروع.",
-    "STAGE_TRANSITION_BLOCKED": "لا يمكن نقل المشروع إلى هذه المرحلة من مرحلته الحالية."
+    "STAGE_TRANSITION_BLOCKED": "لا يمكن نقل المشروع إلى هذه المرحلة من مرحلته الحالية.",
+    "CONTRACT_ROLE_INVALID": "لا يمكن إسناد هذا الدور في العقد بهذه الطريقة.",
+    "CONTRACT_ROLE_FIXED": "يُحدَّد صاحب العمل والمقاول عند إنشاء العقد ولا يمكن تغييرهما.",
+    "CONTRACT_ROLE_CONFLICT": "لا يمكن أن تكون شركة واحدة صاحب العمل والمقاول في العقد نفسه.",
+    "CONTRACT_EMPLOYER_INVALID": "لا يمكن لهذه الشركة أن تكون صاحب العمل في هذا العقد الفرعي.",
+    "CONTRACT_PARTY_CLASS_BARRED": "لا يُسمح لهذا النوع من الشركات بأن يكون طرفاً في هذا العقد.",
+    "CONTRACT_PARTY_CLASS_MISMATCH": "نوع الشركة لا يناسب دورها في هذا النوع من العقود.",
+    "CONTRACT_PARTY_RECORD_ONLY": "الشركة التي لا تملك حساب دخول لا تكون إلا مقاولاً.",
+    "CONTRACT_PARENT_REQUIRED": "عقد الباطن أو عقد التوريد يحتاج إلى عقد أصلي.",
+    "CONTRACT_PARENT_INVALID": "العقد الأصلي لا يقبل هذا النوع من العقود.",
+    "CONTRACT_SUB_SUBCONTRACT_UNSUPPORTED": "لا يمكن إنشاء عقد تحت عقد من الباطن.",
+    "CONTRACT_PARTIES_REQUIRED": "يحتاج العقد إلى صاحب عمل ومقاول.",
+    "CONTRACT_COLUMN_IMMUTABLE": "لا يمكن تغيير هذه البيانات في العقد.",
+    "CONTRACT_AED_AMOUNT_MISMATCH": "في العقد المبرم بالدرهم يجب أن يتطابق المبلغان.",
+    "CONTRACT_REFERENCE_TAKEN": "يوجد عقد آخر في هذا المشروع بالرقم المرجعي نفسه.",
+    "CONTRACT_PARTY_TAKEN": "تشغل هذه الشركة هذا الدور في العقد بالفعل.",
+    "CONTRACT_VALUE_NOT_SHOWN": "قيمة هذا العقد غير معروضة لك أو لشركتك.",
+    "APPOINTMENT_HAS_FOREIGN_CONTRACT_ROLES": "لا تزال لهذه الشركة أدوار في عقد لصاحب عمل آخر. يمكنك إيقافها مؤقتاً لإغلاق وصولها فوراً."
   }
 }

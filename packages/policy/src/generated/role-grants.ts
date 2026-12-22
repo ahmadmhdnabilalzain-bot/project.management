@@ -4435,6 +4435,8 @@ export const ROLE_GRANTS: Grants = {
       'client_decision:view',
       'code_basis:view',
       'commitment:view',
+      'contract:create',
+      'contract:edit',
       'contract:view',
       'contract:view_value',
       'ct:approve',
