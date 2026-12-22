@@ -134,6 +134,10 @@ export const PRODUCT_MODULES = {
     resources: ['itp', 'mir', 'ncr', 'snag', 'wir'],
     recordTypes: ['capa', 'mir', 'ncr', 'snag', 'wir'],
   },
+  responsibility: {
+    ...core('A raise is routed to a company through it.'),
+    resources: ['responsibility'],
+  },
   roster: {
     ...core('Who works on a project: attendance and staff documents build on it.'),
     resources: ['worker'],
@@ -165,7 +169,7 @@ export const PRODUCT_MODULES = {
       'person_document',
       'pro_case',
     ],
-    recordTypes: [],
+    recordTypes: ['compliance_settings', 'document_requirement', 'document_type'],
   },
   tenancy: {
     ...core('Organisations, users and project membership: nothing works without them.'),

@@ -35,6 +35,8 @@ export const EVENT_SCOPE_CLASSES: Readonly<Record<string, EventScopeClass>> = {
   'contract.created.v1': 'WSH',
   'contract.party_changed.v1': 'WSH',
   'contract_commercial.changed.v1': 'CON',
+  // Tenant-wide reference data: ids of a matrix row, no project.
+  'compliance.requirement_changed.v1': 'TEN',
   'progress.entry_recorded.v1': 'WSH',
   'progress.node_certified.v1': 'WSH',
   'blocker.raised.v1': 'WSH',

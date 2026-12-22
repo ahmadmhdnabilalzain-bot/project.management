@@ -31,14 +31,23 @@ export type ScopeLoader = (
   target: { readonly wbsNodeId: string } | { readonly entryId: string },
 ) => Promise<LoadedScope>;
 
+export type LeavesLoader = (
+  principal: Principal,
+  projectId: string,
+) => Promise<{ readonly participates: boolean; readonly leaves: readonly LeafScope[] }>;
+
 let loadScope: ScopeLoader | undefined;
+let loadLeaves: LeavesLoader | undefined;
 
 /**
  * `@RequirePermission` resolvers are plain functions, so the module hands the loader over once at
  * start-up. Until then every route resolves to "not found" (fail closed).
  */
-export function setScopeLoader(loader: ScopeLoader | undefined): void {
-  loadScope = loader;
+export function setScopeLoaders(
+  loaders: { readonly scope: ScopeLoader; readonly leaves: LeavesLoader } | undefined,
+): void {
+  loadScope = loaders?.scope;
+  loadLeaves = loaders?.leaves;
 }
 
 const uuid = z.uuid();
@@ -95,6 +104,61 @@ export const entryPathResource: ResourceResolver = async (request) => {
   return leafResource(target.principal, target.projectId, scope.leaf);
 };
 
+/** `…/progress/overview`: a project-wide figure, so roles limited to a discipline or area fail. */
+export const overviewResource: ResourceResolver = async (request) => {
+  const target = targetOf(request);
+  if (target === undefined) return undefined;
+  const scope = await target.load({ wbsNodeId: NO_NODE });
+  if (!scope.participates) return undefined;
+  return { tenantId: target.principal.tenantId, projectId: target.projectId };
+};
+
+/**
+ * `…/progress/nodes`: open to anyone who may see at least one leaf. The service then filters the
+ * page leaf by leaf, so the guard only needs one leaf the caller can see.
+ */
+export const nodeListResource: ResourceResolver = async (request) => {
+  const target = targetOf(request);
+  if (target === undefined) return undefined;
+  const scope = await target.loadLeaves();
+  if (!scope.participates) return undefined;
+  const mayView = (leaf: LeafScope): boolean =>
+    decide({
+      principal: target.principal,
+      permission: 'progress:view',
+      resource: leafResource(target.principal, target.projectId, leaf),
+    }).effect === 'allow';
+  const configured = new Set(scope.leaves.map((leaf) => leaf.id));
+  const seen = scope.leaves.filter(mayView);
+  const seenIds = new Set(seen.map((leaf) => leaf.id));
+  // Every leaf without configuration carries the same (empty) attributes: one decision for all.
+  const unconfigured = mayView({ ...NO_ATTRIBUTES, id: NO_NODE });
+  visibility.set(request, (id) => (configured.has(id) ? seenIds.has(id) : unconfigured));
+  const first = seen[0];
+  return first === undefined
+    ? { tenantId: target.principal.tenantId, projectId: target.projectId }
+    : leafResource(target.principal, target.projectId, first);
+};
+
+const NO_ATTRIBUTES = {
+  responsibleOrgId: null,
+  discipline: null,
+  locationPath: null,
+  actsForRecordOnly: false,
+};
+
+export type LeafVisibility = (wbsNodeId: string) => boolean;
+
+const visibility = new WeakMap<object, LeafVisibility>();
+
+/**
+ * The per-leaf decisions `nodeListResource` took for this request, so the handler filters with
+ * them instead of reading and deciding again. Without them nothing is visible.
+ */
+export function leafVisibilityOf(request: object): LeafVisibility {
+  return visibility.get(request) ?? (() => false);
+}
+
 /** The nil uuid: used to check participation when the body names no usable node. */
 const NO_NODE = '00000000-0000-0000-0000-000000000000';
 
@@ -102,11 +166,14 @@ function targetOf(request: PrincipalRequest) {
   const principal = getRequestPrincipal(request);
   const { projectId } = request.params as { readonly projectId?: string };
   const parsed = uuid.safeParse(projectId);
-  if (principal === undefined || !parsed.success || loadScope === undefined) return undefined;
+  if (principal === undefined || !parsed.success) return undefined;
+  if (loadScope === undefined || loadLeaves === undefined) return undefined;
   const loader = loadScope;
+  const leavesLoader = loadLeaves;
   return {
     principal,
     projectId: parsed.data,
     load: (target: Parameters<ScopeLoader>[2]) => loader(principal, parsed.data, target),
+    loadLeaves: () => leavesLoader(principal, parsed.data),
   };
 }

@@ -677,3 +677,7 @@ UNVERIFIED legal items stay as they are.
 | AQ-8 | Hours on site (first in, last out) | R3 with the attendance day. R1 shows headcount |
 | AQ-10 | Timing of the 401 for an unknown tenant or device versus a bad signature | The signature comparison is the same. The database round trip is not. Bound it with a per-key-id rate limit and jitter. A statistical timing test is a later hardening step |
 | AQ-9 | The late and absent thresholds (`shift_start_local`, grace, cutoff) | Product defaults per project. No legal value is invented |
+| AQ-11 | Section 2.5 makes the device owner the originator and the employer the addressee. A record-only employer cannot read, and a client that owns a gate would be granted other companies' names | The holder of the worker is the originator. The device owner is the addressee only when it is not a developer or consultant |
+| AQ-12 | The grant guard of `named-people-privacy.md` section 3 also refuses a consultant its own people | Refuse a developer or consultant unless it holds that worker |
+| AQ-13 | The stored `attendance_headcount` of section 2.6 | Compute presence counts on read, as for deployed: per company and total only, each number passing privacy section 5, `null` when it may not be shown |
+| AQ-14 | Live counts show that a person of a company arrived, and when | Accept it: a number, never a person |

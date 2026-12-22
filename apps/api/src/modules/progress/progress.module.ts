@@ -10,20 +10,30 @@ import { openProgressGate, PROGRESS_GATE, type ProgressGate } from './progress-g
 import { ProgressCommands } from './progress.commands.js';
 import { ProgressController } from './progress.controller.js';
 import { ProgressRepository } from './progress.repository.js';
-import { setScopeLoader } from './progress.resource.js';
-import { progressScopeLoader } from './progress.scope-loader.js';
+import { setScopeLoaders } from './progress.resource.js';
+import { progressLeavesLoader, progressScopeLoader } from './progress.scope-loader.js';
+import { ProgressReadController } from './progress-read.controller.js';
+import { ProgressReadRepository } from './progress-read.repository.js';
+import { ProgressReadService } from './progress-read.service.js';
 import { ProgressService } from './progress.service.js';
 
 const CLOCK = Symbol('PROGRESS_CLOCK');
 
-/** Progress claims and their verification (design `live-progress-report.md`, slice M04-2a). */
+/** Progress claims, their verification and the live reads (design `live-progress-report.md`, slice M04-2a). */
 @Module({
   imports: [IdempotencyModule],
-  controllers: [ProgressController],
+  controllers: [ProgressController, ProgressReadController],
   providers: [
     { provide: CLOCK, useValue: systemClock },
     { provide: PROGRESS_GATE, useValue: openProgressGate },
     { provide: ProgressRepository, useFactory: () => new ProgressRepository() },
+    { provide: ProgressReadRepository, useFactory: () => new ProgressReadRepository() },
+    {
+      provide: ProgressReadService,
+      inject: [Database, ProgressReadRepository, CLOCK],
+      useFactory: (database: Database, repository: ProgressReadRepository, clock: Clock) =>
+        new ProgressReadService({ database, repository, clock }),
+    },
     {
       provide: ProgressCommands,
       inject: [
@@ -60,13 +70,17 @@ export class ProgressModule implements OnModuleInit, OnModuleDestroy {
   constructor(
     @Inject(Database) private readonly database: Database,
     @Inject(ProgressRepository) private readonly repository: ProgressRepository,
+    @Inject(ProgressReadRepository) private readonly reads: ProgressReadRepository,
   ) {}
 
   onModuleInit(): void {
-    setScopeLoader(progressScopeLoader(this.database, this.repository));
+    setScopeLoaders({
+      scope: progressScopeLoader(this.database, this.repository),
+      leaves: progressLeavesLoader(this.database, this.repository, this.reads),
+    });
   }
 
   onModuleDestroy(): void {
-    setScopeLoader(undefined);
+    setScopeLoaders(undefined);
   }
 }

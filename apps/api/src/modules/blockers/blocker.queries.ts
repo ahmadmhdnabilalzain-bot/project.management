@@ -92,7 +92,7 @@ export function openSource(key: SourceKey): SQL | undefined {
     eq(blockers.sourceRefId, key.sourceRefId),
     eq(blockers.ownerOrgId, key.ownerOrgId),
     eq(blockers.blockedOrgId, key.blockedOrgId),
-    eq(blockers.blockingOrgId, key.blockingOrgId),
+    key.blockingOrgId === undefined ? undefined : eq(blockers.blockingOrgId, key.blockingOrgId),
     inArray(blockers.status, ['open', 'resolved']),
     isNull(blockers.deletedAt),
   );

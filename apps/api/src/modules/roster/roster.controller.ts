@@ -40,13 +40,15 @@ import {
 } from './roster.contract.js';
 import { rosterResource } from './roster.resource.js';
 import { RosterService, rosterScope } from './roster.service.js';
+import { servedPath } from '../../platform/http/api-prefix.js';
+import { nextLink } from '../../platform/http/next-link.js';
 
 const projectPipe = new ZodValidationPipe(projectIdParamSchema);
 
 const personPipe = new ZodValidationPipe(projectPersonIdParamSchema);
 
-const apiPath = (template: string, projectId: string): string =>
-  `/api${template.replace('{projectId}', projectId)}`;
+const inProject = (template: string, projectId: string): string =>
+  template.replace('{projectId}', projectId);
 
 interface RosterCommand {
   readonly principal: RequestPrincipal;
@@ -84,7 +86,7 @@ export class RosterController {
         const value = query[name];
         if (value !== undefined) next.set(name, value);
       }
-      reply.header('link', `<${apiPath(PEOPLE_PATH, projectId)}?${next.toString()}>; rel="next"`);
+      reply.header('link', nextLink(inProject(PEOPLE_PATH, projectId), Object.fromEntries(next)));
     }
     return { data: [...page.items], page: { limit: query.limit, nextCursor: page.nextCursor } };
   }
@@ -99,8 +101,8 @@ export class RosterController {
   ): Promise<TradeListResponse> {
     const page = await this.service.listTrades(principal, projectId, query);
     if (page.nextCursor !== null) {
-      const next = new URLSearchParams({ limit: String(query.limit), cursor: page.nextCursor });
-      reply.header('link', `<${apiPath(TRADES_PATH, projectId)}?${next.toString()}>; rel="next"`);
+      const next = { limit: query.limit, cursor: page.nextCursor };
+      reply.header('link', nextLink(inProject(TRADES_PATH, projectId), next));
     }
     return { data: page.items, page: { limit: query.limit, nextCursor: page.nextCursor } };
   }
@@ -185,7 +187,7 @@ export class RosterController {
           status: command.status,
           headers: {
             ...(command.status === 201
-              ? { location: `${apiPath(PEOPLE_PATH, projectId)}/${entry.id}` }
+              ? { location: `${servedPath(inProject(PEOPLE_PATH, projectId))}/${entry.id}` }
               : {}),
             etag: formatRowVersionEtag(entry.rowVersion),
             'content-type': 'application/json',
