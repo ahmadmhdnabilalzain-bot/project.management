@@ -126,6 +126,7 @@ Retrying a `POST` after a timeout, a dropped connection or an offline replay mus
 - **Required** on every `POST` that creates a record or runs a command with a side effect. The route contract declares `idempotency: 'required'`. A missing key is `400 IDEMPOTENCY_KEY_REQUIRED`. Required routes include creates, commands (`submit`, `approve`), bulk actions, job starts, upload starts and chat sends.
 - **Optional** on `POST` routes that are naturally idempotent (a lookup done with `POST` for a large query body).
 - **Not used** on `GET`, `HEAD`, `PUT` and `DELETE`: idempotent by method. `PATCH` is protected by `If-Match` (section 5), which also stops a double application.
+- **Exception:** marking notifications as read (`POST /v1/me/notifications/{notificationId}/read` and `.../read-all`) asks for no key, because a repeat changes nothing. It is not a precedent for other commands.
 - **A key sent to a route that does not declare idempotency is ignored** and never stored. The route contract is the authority, so the server does not guess.
 
 ### 4.3 Storage, scope and fingerprint

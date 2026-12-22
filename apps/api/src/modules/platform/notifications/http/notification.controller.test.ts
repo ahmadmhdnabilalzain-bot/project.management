@@ -120,7 +120,10 @@ describe('notification routes', () => {
     'limit=201',
     'limit=0',
     'cursor=garbage',
-    `cursor=${Buffer.from('v1:-1').toString('base64url')}`,
+    'cursor=%00%ff',
+    ...['v1:-1', 'v1:1.5', 'v1:1e30', 'v1:99999999999999999999', 'v2:7', '7', "v1:7' or 1=1"].map(
+      (text) => `cursor=${Buffer.from(text).toString('base64url')}`,
+    ),
     'userId=someone-else',
   ])('refuses %s with 400 and reads nothing', async (query) => {
     const response = await (await server()).inject({ method: 'GET', url: `${BASE}?${query}` });

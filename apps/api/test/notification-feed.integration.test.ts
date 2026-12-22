@@ -215,6 +215,13 @@ describe('listing', () => {
     expect((await feed().list(colleague, { limit: 10 })).items).toEqual([]);
     expect(await feed().unreadCount(colleague)).toEqual({ count: 0, capped: false });
   });
+
+  it('gives no one a way into another feed by forging the position', async () => {
+    await seed();
+    const forged = { limit: 10, before: Number.MAX_SAFE_INTEGER };
+    expect((await feed().list(colleague, forged)).items).toEqual([]);
+    expect((await feed().list(viewer, forged)).items.length).toBeGreaterThan(0);
+  });
 });
 
 describe('the unread count', () => {
