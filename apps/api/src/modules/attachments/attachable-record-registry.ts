@@ -63,6 +63,11 @@ interface AttachableRecordBase {
    */
   readonly parentWritePermission: Permission;
   /**
+   * Set when a file of this record must not leave through the attachment download: the record's own
+   * module decides which copy may be fetched, and serves it.
+   */
+  readonly generalDownload?: 'refused';
+  /**
    * Loads the record's attributes (tenant, project, owner organisation, discipline, location, ...;
    * never field values) so the policy service can decide on it. Runs under the request's row-level
    * security. Resolve to `undefined` when the record does not exist or the database hides it.

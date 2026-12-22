@@ -11,7 +11,10 @@ export const DOCUMENT_CONTROL_PROBLEM_CODES = {
   classificationLocked: 'CLASSIFICATION_LOCKED',
   /** A review action needs a company stamp that is not present. `params`: `submittalId`, `revisionNo`, `stepKey`. */
   reviewStampRequired: 'REVIEW_STAMP_REQUIRED',
-  /** A revision cannot be submitted while comment actions are open. `params.openCount`. */
+  /**
+   * A revision cannot be submitted while comment actions are open (`params.openCount`), nor a shop
+   * or as-built drawing published without the approval behind it (design 02 §3.2).
+   */
   resubmissionActionsOpen: 'RESUBMISSION_ACTIONS_OPEN',
 } as const;
 
