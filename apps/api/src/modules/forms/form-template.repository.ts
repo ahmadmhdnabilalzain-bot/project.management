@@ -1,4 +1,16 @@
-import { and, asc, desc, eq, exists, gt, inArray, isNull, or, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  exists,
+  getTableColumns,
+  gt,
+  inArray,
+  isNull,
+  or,
+  sql,
+} from 'drizzle-orm';
 import { participants } from '../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { TemplateRef } from './form-template.resource.js';
@@ -13,6 +25,8 @@ import type { TemplateOwner, Viewer } from './template-access.js';
 export type DefinitionRow = typeof formDefinition.$inferSelect;
 export type DraftRow = typeof formVersionDraft.$inferSelect;
 export type VersionRow = typeof formVersion.$inferSelect;
+export type VersionSummaryRow = Omit<VersionRow, 'document'>;
+
 export type NewVersion = Omit<typeof formVersion.$inferInsert, 'number'>;
 
 export type ResolvedRow = Awaited<ReturnType<FormTemplateRepository['resolveForProject']>>[number];
@@ -22,11 +36,20 @@ export interface Actor extends Viewer {
   readonly userId: string;
 }
 
+/** An invited organisation never took part. */
+const EVER_TOOK_PART = ['active', 'suspended', 'removed'] as const;
+
 /**
  * The definitions a project may use: the host's, and those of an organisation that takes part in
  * it, of which a guest gets its own only.
  */
-function usableIn(tx: TenantTransaction, projectId: string, viewer: Viewer) {
+function usableIn(
+  tx: TenantTransaction,
+  projectId: string,
+  viewer: Viewer,
+  /** `now`: to choose a form for new work. `ever`: to read back what was issued. */
+  when: 'now' | 'ever',
+) {
   const ownerTakesPart = exists(
     tx
       .select({ one: sql`1` })
@@ -35,8 +58,9 @@ function usableIn(tx: TenantTransaction, projectId: string, viewer: Viewer) {
         and(
           eq(participants.projectId, projectId),
           eq(participants.organisationId, formDefinition.ownerOrgId),
-          eq(participants.status, 'active'),
-          isNull(participants.deletedAt),
+          when === 'now'
+            ? and(eq(participants.status, 'active'), isNull(participants.deletedAt))
+            : inArray(participants.status, [...EVER_TOOK_PART]),
         ),
       ),
   );
@@ -127,7 +151,7 @@ export class FormTemplateRepository {
     viewer: Viewer,
     page: { readonly limit: number; readonly after?: string | undefined },
   ) {
-    const usable = usableIn(tx, projectId, viewer);
+    const usable = usableIn(tx, projectId, viewer, 'now');
     return tx
       .selectDistinctOn([formDefinition.key], {
         definitionId: formDefinition.id,
@@ -174,7 +198,7 @@ export class FormTemplateRepository {
         and(
           eq(formVersion.id, versionId),
           or(isNull(formVersion.projectId), eq(formVersion.projectId, projectId)),
-          usableIn(tx, projectId, viewer),
+          usableIn(tx, projectId, viewer, 'ever'),
         ),
       );
     return row?.version;
@@ -235,20 +259,33 @@ export class FormTemplateRepository {
     tx: TenantTransaction,
     definitionId: string,
     versionId: string,
-  ): Promise<void> {
-    await tx
+    expected: number,
+  ): Promise<boolean> {
+    const rows = await tx
       .update(formVersionDraft)
       .set({
         derivedFromVersionId: versionId,
         rowVersion: sql`${formVersionDraft.rowVersion} + 1`,
       })
-      .where(tenantDraft(definitionId));
+      .where(and(tenantDraft(definitionId), eq(formVersionDraft.rowVersion, expected)))
+      .returning({ definitionId: formVersionDraft.definitionId });
+    return rows.length === 1;
   }
 
-  /** Newest first. */
-  listVersions(tx: TenantTransaction, definitionId: string): Promise<VersionRow[]> {
+  /** The stored documents, newest first, for the lineage rule. */
+  listVersionDocuments(tx: TenantTransaction, definitionId: string) {
     return tx
-      .select()
+      .select({ document: formVersion.document })
+      .from(formVersion)
+      .where(and(eq(formVersion.definitionId, definitionId), isNull(formVersion.projectId)))
+      .orderBy(desc(formVersion.number));
+  }
+
+  /** Newest first, without the documents. */
+  listVersions(tx: TenantTransaction, definitionId: string): Promise<VersionSummaryRow[]> {
+    const { document: _document, ...columns } = getTableColumns(formVersion);
+    return tx
+      .select(columns)
       .from(formVersion)
       .where(and(eq(formVersion.definitionId, definitionId), isNull(formVersion.projectId)))
       .orderBy(desc(formVersion.number));

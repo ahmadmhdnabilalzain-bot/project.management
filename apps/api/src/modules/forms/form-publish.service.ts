@@ -48,7 +48,9 @@ export class FormPublishService {
     if (draft.rowVersion !== expectedRowVersion) {
       throw new StaleVersionError(expectedRowVersion, draft.rowVersion);
     }
-    const earlier = earlierDefinitions(await this.repository.listVersions(tx, definitionId));
+    const earlier = earlierDefinitions(
+      await this.repository.listVersionDocuments(tx, definitionId),
+    );
     const checked = this.check(draft, earlier);
     const version = await this.repository.insertVersion(tx, {
       tenantId: actor.tenantId,
@@ -62,7 +64,13 @@ export class FormPublishService {
     // Critical if it says so now or said so last time, so that dropping the flag is checked too.
     const critical = checked.definition.critical === true || earlier[0]?.critical === true;
     if (critical && draft.updatedBy === actor.userId) throw sameAuthorAndPublisher();
-    await this.repository.markPublished(tx, definitionId, version.id);
+    const moved = await this.repository.markPublished(
+      tx,
+      definitionId,
+      version.id,
+      expectedRowVersion,
+    );
+    if (!moved) throw new StaleVersionError(expectedRowVersion, expectedRowVersion + 1);
     await this.audit.record(tx, {
       actorType: 'user',
       actorId: actor.userId,

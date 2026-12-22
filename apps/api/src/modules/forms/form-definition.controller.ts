@@ -38,6 +38,7 @@ import { FormDefinitionService } from './form-definition.service.js';
 import { FormPublishService } from './form-publish.service.js';
 import { definitionResource, formTemplateResource } from './form-template.resource.js';
 import type { FormVersionResponse } from './form-version.contract.js';
+import { FormVersionService } from './form-version.service.js';
 import { createOnce } from './idempotent-create.js';
 import { actorOf } from './request-actor.js';
 
@@ -50,6 +51,7 @@ export class FormDefinitionController {
   constructor(
     @Inject(FormDefinitionService) private readonly definitions: FormDefinitionService,
     @Inject(FormPublishService) private readonly publisher: FormPublishService,
+    @Inject(FormVersionService) private readonly versions: FormVersionService,
     @Inject(IdempotencyService) private readonly idempotency: IdempotencyService,
   ) {}
 
@@ -70,6 +72,7 @@ export class FormDefinitionController {
     @Body(documentPipe) body: SaveDocumentRequest,
   ): Promise<FormDefinitionResponse> {
     const actor = actorOf(request);
+    this.definitions.assertStorable(actor, body.document);
     return createOnce(this.idempotency, request, reply, {
       actor,
       routeTemplate: createDefinitionRoute.path,
@@ -131,22 +134,33 @@ export class FormDefinitionController {
 
   @Route(publishDraftRoute)
   @RequirePermission('form_template:publish', definitionResource)
-  publish(
+  async publish(
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
     @Param('definitionId', idPipe) definitionId: string,
     @Headers('if-match') ifMatch: string | undefined,
   ): Promise<FormVersionResponse> {
     const actor = actorOf(request);
-    return createOnce(this.idempotency, request, reply, {
+    // The record of the key keeps the id alone: a document is larger than it may hold.
+    const { id } = await createOnce(this.idempotency, request, reply, {
       actor,
       routeTemplate: publishDraftRoute.path,
       // Publishing takes no body, so whatever was sent is left out.
       body: null,
       // The version of the draft is part of the request: the same key with another one is refused.
       pathParams: { definitionId, ifMatch: ifMatch ?? '' },
-      run: (tx) => this.publisher.publishIn(tx, actor, definitionId, parseIfMatch(ifMatch)),
-      headers: (version) => ({ location: `/api/v1/form-versions/${version.id}` }),
+      run: async (tx) => {
+        const version = await this.publisher.publishIn(
+          tx,
+          actor,
+          definitionId,
+          parseIfMatch(ifMatch),
+        );
+        return { id: version.id };
+      },
+      headers: (published) => ({ location: `/api/v1/form-versions/${published.id}` }),
     });
+    // Read after the permission check, on the first answer and on a replay alike.
+    return this.versions.get(actor, id);
   }
 }

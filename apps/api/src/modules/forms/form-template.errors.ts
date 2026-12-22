@@ -1,6 +1,7 @@
 import { PROBLEM_CODES, type ProblemCode, type ProblemFieldError } from '@pm/contracts';
 import type { LintIssue } from '@pm/forms';
 import { DomainError } from '../../platform/errors/domain-error.js';
+import { omittedIssues, reportedIssues } from './reported-issues.js';
 
 const NOT_FOUND = 404;
 const UNPROCESSABLE = 422;
@@ -28,9 +29,11 @@ export const formNotFound = (): FormTemplateError =>
 export const definitionInvalid = (issues: readonly LintIssue[]): FormTemplateError =>
   new FormTemplateError(
     PROBLEM_CODES.formDefinitionInvalid,
-    'The form definition does not pass the publish checks.',
+    omittedIssues(issues) === 0
+      ? 'The form definition does not pass the publish checks.'
+      : `The form definition does not pass the publish checks (${String(omittedIssues(issues))} more issues not listed).`,
     {
-      fieldErrors: issues.map((found) => ({
+      fieldErrors: reportedIssues(issues).map((found) => ({
         path: ['document', ...found.path].join('.'),
         message: found.message,
       })),

@@ -23,6 +23,9 @@ export function setTemplateOwnerLoader(loader: OwnerLoader | undefined): void {
   loadOwner = loader;
 }
 
+/** A template is of no trade and no area, so a role limited to either still reads it. */
+const NO_DIMENSIONS = { resourceType: 'form_template', dimensions: 'none' } as const;
+
 /**
  * Form templates belong to the tenant, not to a project, so only a role held for the whole tenant
  * reaches them. Listing and creating: what the caller creates is their organisation's own.
@@ -31,7 +34,7 @@ export const formTemplateResource: ResourceResolver = (request) => {
   const principal = getRequestPrincipal(request);
   return principal === undefined
     ? undefined
-    : { tenantId: principal.tenantId, ownerOrgId: principal.orgId };
+    : { tenantId: principal.tenantId, ownerOrgId: principal.orgId, ...NO_DIMENSIONS };
 };
 
 /**
@@ -49,7 +52,7 @@ function ownedBy(param: 'definitionId' | 'versionId'): ResourceResolver {
     const owner = await loadOwner(principal.tenantId, ref);
     return owner === undefined || !maySee(viewerOf(principal), owner)
       ? undefined
-      : { tenantId: principal.tenantId, ownerOrgId: owner.ownerOrgId };
+      : { tenantId: principal.tenantId, ownerOrgId: owner.ownerOrgId, ...NO_DIMENSIONS };
   };
 }
 
@@ -62,5 +65,5 @@ export const projectFormsResource: ResourceResolver = (request) => {
   const { projectId } = request.params as { projectId?: string };
   return principal === undefined || projectId === undefined
     ? undefined
-    : { tenantId: principal.tenantId, projectId, ownerOrgId: principal.orgId };
+    : { tenantId: principal.tenantId, projectId, ownerOrgId: principal.orgId, ...NO_DIMENSIONS };
 };

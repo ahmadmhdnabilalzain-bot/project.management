@@ -4,6 +4,7 @@ import type {
   DraftRow,
   ResolvedRow,
   VersionRow,
+  VersionSummaryRow,
 } from './form-template.repository.js';
 import type { FormVersionResponse, FormVersionSummaryResponse } from './form-version.contract.js';
 import type { ProjectFormResponse } from './project-form.contract.js';
@@ -30,7 +31,7 @@ export const toDraft = (row: DraftRow): FormDraftResponse => ({
   updatedAt: row.updatedAt.toISOString(),
 });
 
-export const toVersionSummary = (row: VersionRow): FormVersionSummaryResponse => ({
+export const toVersionSummary = (row: VersionSummaryRow): FormVersionSummaryResponse => ({
   id: row.id,
   definitionId: row.definitionId,
   number: row.number,

@@ -129,6 +129,8 @@ stateDiagram-v2
 
 **Who may do what** (catalogue names from spec 01 §3.3, additions in section 8.4): `form_template:create` and `edit` change drafts, `form_template:publish` publishes, `form_template:retire` retires and revokes. A definition marked `critical: true` (the seeded WIR and PTW forms) needs a publisher who is **not the last editor** of the draft, enforced server-side with `422 SEGREGATION_OF_DUTIES` (the code ADR-0014 introduces, which that ADR gives as 409: under ruling R3 it is a business rule and so 422, an alignment ADR-0014 needs). Every state change is audited.
 
+Saving the content a draft already has is no edit: the last editor and the row version stay. A project lists for new work only the templates of organisations that are active in it; an issued version stays readable through the project once its owner has taken part, also when that owner was since suspended or removed. The publish checks report at most 200 issues and count the rest.
+
 ### 2.4 The definition document
 
 A definition is one JSON document, at most 256 KiB, with this shape. The example is trimmed.

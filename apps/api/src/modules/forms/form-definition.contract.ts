@@ -60,6 +60,8 @@ export type FormDraftResponse = z.infer<typeof formDraftSchema>;
 const bilingual = z.object({ en: z.string(), ar: z.string() });
 export const lintReportSchema = z.object({
   ok: z.boolean(),
+  /** Issues beyond the ones listed. */
+  omitted: z.number().int(),
   issues: z.array(
     z.object({
       code: z.string(),

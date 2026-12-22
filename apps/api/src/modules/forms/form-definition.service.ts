@@ -1,3 +1,4 @@
+import { canonicalizeJson } from '@pm/contracts';
 import { describeFormError, lintDefinition } from '@pm/forms';
 import type { PinoLogger } from 'nestjs-pino';
 import type { AuditWriter } from '../../platform/audit/audit-writer.js';
@@ -19,6 +20,7 @@ import type {
 } from './form-definition.contract.js';
 import { FORM_LINT_OPTIONS } from './form-catalogue.js';
 import { formNotFound, keyTaken } from './form-template.errors.js';
+import { omittedIssues, reportedIssues } from './reported-issues.js';
 import { toDefinition, toDraft, toVersionSummary } from './form-template.mapper.js';
 import type { Actor, DefinitionRow, FormTemplateRepository } from './form-template.repository.js';
 import { earlierDefinitions } from './published-definitions.js';
@@ -63,6 +65,11 @@ export class FormDefinitionService {
     return toDefinition(row);
   }
 
+  /** Throws when the body could not be stored, whatever else is wrong with it. */
+  assertStorable(actor: Actor, input: Readonly<Record<string, unknown>>): void {
+    parseDraftDocument(withAssignedKey(actor, input));
+  }
+
   async list(actor: Actor, query: ListDefinitionsQuery): Promise<DefinitionListResponse> {
     const rows = await this.database.withTenant(actor.tenantId, (tx) =>
       this.repository.listDefinitions(tx, actor, { limit: query.limit + 1, after: query.cursor }),
@@ -104,11 +111,18 @@ export class FormDefinitionService {
           { path: 'document', message: 'The key and kind of a definition cannot change.' },
         ]);
       }
-      const row = await this.repository.replaceDraft(tx, actor, id, expectedRowVersion, document);
-      if (row !== undefined) return toDraft(row);
-      const current = await this.repository.findDraft(tx, id);
+      const current = await this.repository.findDraft(tx, id, { lock: true });
       if (current === undefined) throw formNotFound();
-      throw new StaleVersionError(expectedRowVersion, current.rowVersion);
+      if (current.rowVersion !== expectedRowVersion) {
+        throw new StaleVersionError(expectedRowVersion, current.rowVersion);
+      }
+      // Saving the same content is no edit: the last editor stays who they were.
+      if (canonicalizeJson(current.document) === canonicalizeJson(document))
+        return toDraft(current);
+      const row = await this.repository.replaceDraft(tx, actor, id, expectedRowVersion, document);
+      // The row is locked and at the expected version, so it cannot have gone.
+      if (row === undefined) throw formNotFound();
+      return toDraft(row);
     });
     this.logger.info({ definitionId: id, rowVersion: saved.rowVersion }, 'Form draft saved');
     return saved;
@@ -119,11 +133,14 @@ export class FormDefinitionService {
     return this.database.withTenant(actor.tenantId, async (tx) => {
       const draft = await this.repository.findDraft(tx, id);
       if (draft === undefined) throw formNotFound();
-      const earlierVersions = earlierDefinitions(await this.repository.listVersions(tx, id));
+      const earlierVersions = earlierDefinitions(
+        await this.repository.listVersionDocuments(tx, id),
+      );
       const result = lintDefinition(draft.document, { ...FORM_LINT_OPTIONS, earlierVersions });
       return {
         ok: result.ok,
-        issues: result.issues.map((found) => ({
+        omitted: omittedIssues(result.issues),
+        issues: reportedIssues(result.issues).map((found) => ({
           code: found.code,
           path: [...found.path],
           message: {

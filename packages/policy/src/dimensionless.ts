@@ -31,6 +31,10 @@ export const TYPES_WITHOUT_DIMENSIONS = {
     permissions: ['dsr:view', 'project:view', 'project:edit'],
     reason: 'One set of reporting times applies to the whole project.',
   },
+  form_template: {
+    permissions: ['form_template:view'],
+    reason: 'A form template is a company library document: it belongs to no trade and no area.',
+  },
   attendance_headcount: {
     permissions: ['attendance_headcount:view'],
     reason: 'A count of companies and trades across the whole project names no person or area.',
