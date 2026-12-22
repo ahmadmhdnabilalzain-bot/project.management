@@ -25,6 +25,7 @@ import {
   stageOf,
   visibilityPermission,
 } from './decision-rules.js';
+import { hasNoDimension } from './record-dimensions.js';
 import type { RoleDefinition } from './types.js';
 
 /** Actions that decide a step in an approval workflow (A6). */
@@ -63,14 +64,24 @@ function applicabilityFailure(
   }
   // A3 and A4 fail closed: a role that carries the condition needs a non-empty list.
   // Roles without the condition keep the list as an optional narrowing.
+  // A record type declared to have no such dimension is the one case where a limit is skipped.
+  const { recordType, discipline, locationPath } = resource;
   const disciplines = assignment.disciplines ?? [];
-  if (disciplines !== 'all' && (disciplines.length > 0 || role.abac.includes('A3'))) {
+  if (
+    disciplines !== 'all' &&
+    (disciplines.length > 0 || role.abac.includes('A3')) &&
+    !hasNoDimension(recordType, 'discipline', discipline)
+  ) {
     if (resource.discipline === undefined || !disciplines.includes(resource.discipline)) {
       return ReasonCode.DisciplineMismatch;
     }
   }
   const prefixes = assignment.locationPrefixes ?? [];
-  if (prefixes !== 'all' && (prefixes.length > 0 || role.abac.includes('A4'))) {
+  if (
+    prefixes !== 'all' &&
+    (prefixes.length > 0 || role.abac.includes('A4')) &&
+    !hasNoDimension(recordType, 'location', locationPath)
+  ) {
     if (!locationOk(prefixes, resource.locationPath)) return ReasonCode.LocationOutOfScope;
   }
   if (
