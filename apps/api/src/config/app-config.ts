@@ -6,6 +6,12 @@ import {
   attendanceEnvShape,
   toAttendanceConfig,
 } from './attendance-config.js';
+import { blankToUndefined } from './env-values.js';
+import {
+  type InstallationIdentity,
+  checkInstallationEnv,
+  installationEnvShape,
+} from './installation-config.js';
 import {
   DEV_DEFAULT_OIDC_SECRETS,
   DEV_DEFAULT_PASSWORDS,
@@ -73,8 +79,7 @@ export const DEPLOYMENT_PROFILES = ['local', 'demo', 'production'] as const;
 export type DeploymentProfile = (typeof DEPLOYMENT_PROFILES)[number];
 
 /** An optional variable: unset and blank both mean "not configured", anything else is validated. */
-export const blankToUndefined = (value: unknown) =>
-  typeof value === 'string' && value.trim() === '' ? undefined : value;
+export { blankToUndefined };
 const optionalText = z.preprocess(blankToUndefined, z.string().min(1).optional());
 
 const baseEnvSchema = z.object({
@@ -89,8 +94,8 @@ const baseEnvSchema = z.object({
   SECURITY_LOG_CLIENT_IP: z.preprocess(blankToUndefined, z.enum(['true', 'false']).optional()),
   ...telemetryEnvShape,
   ...cryptoEnvShape,
+  ...installationEnvShape,
   ...keyStoreEnvShape,
-  APP_VERSION: z.string().min(1).default('0.0.0-dev'),
   /**
    * Defaults to `local` under NODE_ENV=test and to `production` otherwise (see `effectiveProfile`):
    * a deployment that forgets to set it gets the strict rules, never the dev shortcuts.
@@ -232,6 +237,7 @@ export const envSchema = baseEnvSchema.superRefine((env, context) => {
   checkCryptoEnv(env, effectiveProfile(env), context);
   checkKeyStoreEnv(env, effectiveProfile(env), context);
   checkRelayLease(env, context);
+  checkInstallationEnv(env, effectiveProfile(env), context);
   if (env.NODE_ENV !== 'production' && effectiveProfile(env) === 'local') {
     return;
   }
@@ -531,11 +537,10 @@ export interface AttachmentConfig {
 }
 
 /** Typed, immutable configuration handed to the rest of the application. */
-export interface AppConfig {
+export interface AppConfig extends InstallationIdentity {
   /** The client folder's settings and switched-off modules (`client/`, L-059). */
   readonly clientFolder: ClientSettings;
   readonly serviceName: 'api';
-  readonly version: string;
   readonly nodeEnv: Env['NODE_ENV'];
   readonly isProduction: boolean;
   /** `local`, `demo` (synthetic data only) or `production`. */
@@ -685,11 +690,12 @@ function toAuth(env: Env): AuthConfig | null {
   };
 }
 
-export function toAppConfig(env: Env): Omit<AppConfig, 'clientFolder' | 'moduleSwitches'> {
+export function toAppConfig(
+  env: Env,
+): Omit<AppConfig, 'clientFolder' | 'moduleSwitches' | keyof InstallationIdentity> {
   const isProduction = env.NODE_ENV === 'production';
   return {
     serviceName: 'api',
-    version: env.APP_VERSION,
     nodeEnv: env.NODE_ENV,
     isProduction,
     deploymentProfile: effectiveProfile(env),

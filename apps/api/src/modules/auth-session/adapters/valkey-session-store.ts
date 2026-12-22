@@ -11,6 +11,13 @@ local n = redis.call('INCR', KEYS[1])
 if n == 1 then redis.call('PEXPIREAT', KEYS[1], ARGV[1]) end
 return n`;
 
+/** Compare and set: nothing is written unless the key still holds what the caller read. */
+const REPLACE_IF_UNCHANGED = `
+if redis.call('GET', KEYS[1]) ~= ARGV[1] then return 0 end
+redis.call('SET', KEYS[1], ARGV[2], 'PXAT', ARGV[3])
+return 1
+`;
+
 /** SADD, then raise the expiry to at least ARGV[2] (a persistent key reports -1, so it is set). */
 const SET_ADD = `
 redis.call('SADD', KEYS[1], ARGV[1])
@@ -117,6 +124,18 @@ export class ValkeySessionStore implements SessionStore {
 
   async replaceIfExists(key: string, value: string, expireAtMs: number): Promise<boolean> {
     return (await guarded(() => this.redis.set(key, value, 'PXAT', expireAtMs, 'XX'))) === 'OK';
+  }
+
+  async replaceIfUnchanged(
+    key: string,
+    previous: string,
+    value: string,
+    expireAtMs: number,
+  ): Promise<boolean> {
+    const written = await guarded(() =>
+      this.redis.eval(REPLACE_IF_UNCHANGED, 1, key, previous, value, String(expireAtMs)),
+    );
+    return Number(written) === 1;
   }
 
   delete(keys: readonly string[]): Promise<number> {

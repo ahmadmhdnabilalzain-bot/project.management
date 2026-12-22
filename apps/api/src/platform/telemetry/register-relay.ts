@@ -2,4 +2,4 @@
 import { loadRelayConfigFromProcess } from '../../config/process-config.js';
 import { registerTelemetry } from './register-process.js';
 
-registerTelemetry(loadRelayConfigFromProcess);
+registerTelemetry('relay', loadRelayConfigFromProcess);

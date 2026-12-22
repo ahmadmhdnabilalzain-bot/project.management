@@ -7,6 +7,8 @@ const baseEnvironment = {
   DATABASE_URL: 'postgres://pm_app:pw@localhost:5432/pm',
   DEPLOYMENT_PROFILE: 'local', // not production: no object storage needed here
   APP_VERSION: '1.2.3',
+  APP_COMMIT: 'abcdef1',
+  CLIENT_NAME: 'acme-build',
 };
 
 /** A pino logger built from the production options that writes to memory, for asserting on log lines. */
@@ -23,5 +25,7 @@ export function createCapturingLogger(extraEnvironment: Record<string, string> =
   const logger = pino(createLoggerOptions(config), stream);
   const lastLine = (): Record<string, unknown> =>
     JSON.parse(lines.at(-1) ?? '{}') as Record<string, unknown>;
-  return { logger, lastLine };
+  /** The line as written, where a duplicate key would still show. */
+  const lastRaw = (): string => lines.at(-1) ?? '';
+  return { logger, lastLine, lastRaw };
 }

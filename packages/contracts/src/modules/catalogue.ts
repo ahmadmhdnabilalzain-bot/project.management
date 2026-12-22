@@ -85,7 +85,10 @@ export const PRODUCT_MODULES = {
       'transmittal',
     ],
   },
-  health: core('Liveness and readiness probes.'),
+  health: {
+    ...core('Liveness and readiness probes, and what is installed.'),
+    resources: ['tenant'],
+  },
   'module-switches': core('Tells the web which modules are off.'),
   notifications: {
     ...core('Platform: every module notifies through it.'),
@@ -109,6 +112,22 @@ export const PRODUCT_MODULES = {
     recordTypes: ['capa', 'mir', 'ncr', 'snag', 'wir'],
   },
   signatures: core('Platform: approvals and stamps are sealed with it.'),
+  'staff-documents': {
+    kind: 'switchable',
+    requires: [],
+    resources: [
+      'company_document',
+      'compliance_settings',
+      'compliance_status',
+      'document_requirement',
+      'document_type',
+      'expiry_watch',
+      'person_certificate',
+      'person_document',
+      'pro_case',
+    ],
+    recordTypes: [],
+  },
   tenancy: core('Organisations, users and project membership: nothing works without them.'),
   workflow: core('Platform: every approval runs on it.'),
 } as const satisfies Readonly<Record<string, ProductModule>>;

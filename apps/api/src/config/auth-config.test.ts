@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
+import { TEST_INSTALLATION } from '../../test/support/installation-identity.js';
 import { ConfigValidationError, loadConfig } from './index.js';
 
 const base = {
@@ -146,6 +147,7 @@ describe('browser session configuration (ADR-0011)', () => {
         loadConfig({
           ...demo,
           DEPLOYMENT_PROFILE: 'production',
+          ...TEST_INSTALLATION,
           // Production has no default for telemetry (ADR-0018).
           TELEMETRY_MODE: 'off',
           SESSION_KEY_PROVIDER: 'managed',
