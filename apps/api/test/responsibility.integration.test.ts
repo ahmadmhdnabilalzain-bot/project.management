@@ -1,6 +1,12 @@
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { PARTY_TYPE_CATALOGUE } from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
+import {
+  DEMO_RESPONSIBILITIES,
+  seedDemoResponsibility,
+} from '../src/modules/platform/responsibility/index.js';
 import { ResponsibilityRepository } from '../src/modules/platform/responsibility/responsibility.repository.js';
 import { ResponsibilityService } from '../src/modules/platform/responsibility/responsibility.service.js';
 import type { NewResponsibility } from '../src/modules/platform/responsibility/responsibility.model.js';
@@ -8,7 +14,13 @@ import { AuditWriter } from '../src/platform/audit/audit-writer.js';
 import { MoneyGuard } from '../src/platform/money-guard/index.js';
 import type { BlockerFixture, Company } from './support/blocker-fixture.js';
 import { NOW, provisionBlockerFixture } from './support/blocker-fixture.js';
-import { createNode, ctxA, PROJECT_A1, TENANT_A } from './support/project-structure-fixture.js';
+import {
+  createNode,
+  ctxA,
+  PROJECT_A1,
+  PROJECT_A2,
+  TENANT_A,
+} from './support/project-structure-fixture.js';
 
 /** The responsibility matrix against a real database (design section 11, AC-RM-1 to 10 and 12). */
 let f: BlockerFixture;
@@ -19,6 +31,8 @@ let ceilings: Company;
 let joinery: Company;
 let outsider: Company;
 let level3: { id: string; path: string };
+/** A project has one work breakdown root. */
+let work: { id: string };
 
 const trade = async (code: string, status = 'active'): Promise<string> => {
   const id = randomUUID();
@@ -84,6 +98,7 @@ beforeAll(async () => {
   joinery = await f.company('nominated_subcontractor');
   outsider = await f.company('commissioning_agent');
   level3 = await createNode(f.db.locations, ctxA, PROJECT_A1, f.towerA, 'building', 'L3');
+  work = await createNode(f.db.wbs, ctxA, PROJECT_A1, null, 'project', 'P1');
   expect(PARTY_TYPE_CATALOGUE.domestic_subcontractor.defaultAccessMode).toBe('record_only');
 });
 
@@ -126,6 +141,29 @@ describe('keeping the matrix', () => {
     }
     // Another zone is another scope.
     await expect(holderRow(tradeId, joinery, level3.id)).resolves.toBeDefined();
+  });
+
+  it('refuses a second live row in the database itself, for a trade and for a package', async () => {
+    const tradeId = await trade('index');
+    const pack = await createNode(f.db.wbs, ctxA, PROJECT_A1, work.id, 'package', 'IX');
+    const participant = await participantOf(ceilings);
+    const insert = (scope: 'trade_id' | 'wbs_node_id', id: string, zone: string | null) =>
+      f.db.adminExec(
+        `insert into responsibility_rows
+           (tenant_id, project_id, owner_org_id, kind, ${scope}, lbs_node_id,
+            responsible_participant_id)
+         values ($1, $2, $3, 'blocker_holder', $4, $5, $6)`,
+        [TENANT_A, PROJECT_A1, main.orgId, id, zone, participant],
+      );
+    for (const [scope, id] of [
+      ['trade_id', tradeId],
+      ['wbs_node_id', pack.id],
+    ] as const) {
+      for (const zone of [null, level3.id]) {
+        await insert(scope, id, zone);
+        await expect(insert(scope, id, zone)).rejects.toThrow(/responsibility_rows_scope_uq/);
+      }
+    }
   });
 
   it('refuses a reference it cannot use and money in a note', async () => {
@@ -211,7 +249,6 @@ describe('routing a raise', () => {
       code: 'BLOCKER_HOLDER_UNRESOLVED',
     });
     const tradeId = await trade('tied');
-    const work = await createNode(f.db.wbs, ctxA, PROJECT_A1, null, 'project', 'P1');
     const pack = await createNode(f.db.wbs, ctxA, PROJECT_A1, work.id, 'package', 'CL');
     const activity = await createNode(f.db.wbs, ctxA, PROJECT_A1, pack.id, 'activity', 'A1');
     await create(main, {
@@ -225,6 +262,19 @@ describe('routing a raise', () => {
     expect((await holderOfBlocker(raised.blockerId)).blocking_org_id).toBe(joinery.orgId);
   });
 
+  it.each(['suspended', 'removed'])('treats the row of a %s company as no row', async (status) => {
+    const tradeId = await trade(`left_${status}`);
+    const gone = await f.company('domestic_subcontractor');
+    await holderRow(tradeId, gone);
+    await f.db.adminExec('update participants set status = $1 where organisation_id = $2', [
+      status,
+      gone.orgId,
+    ]);
+    await expect(raiseBy(main, { tradeId })).rejects.toMatchObject({
+      code: 'BLOCKER_HOLDER_UNRESOLVED',
+    });
+  });
+
   it('does not move an open blocker when a row changes', async () => {
     const tradeId = await trade('frozen');
     const row = await holderRow(tradeId, ceilings);
@@ -236,5 +286,74 @@ describe('routing a raise', () => {
       }),
     );
     expect((await holderOfBlocker(blockerId)).blocking_org_id).toBe(ceilings.orgId);
+  });
+});
+
+describe('the demo matrix', () => {
+  const seed = parse(
+    readFileSync(
+      new URL('../../../docs/design/demo-seed/12-provisional-responsibility.yaml', import.meta.url),
+      'utf8',
+    ),
+  ) as {
+    provisional_responsibility: {
+      rows: { kind: string; work_package: string; organisation: string; status: string }[];
+    };
+  };
+
+  it('is the rows of the seed file', () => {
+    expect(DEMO_RESPONSIBILITIES).toEqual(
+      seed.provisional_responsibility.rows.map((row) => [
+        row.kind,
+        row.work_package,
+        row.organisation,
+        row.status,
+      ]),
+    );
+  });
+
+  it('is written once, and then routes a raise', async () => {
+    const references = [...new Set(DEMO_RESPONSIBILITIES.map(([, , company]) => company))];
+    const contractor = await f.company('main_contractor', { projectId: PROJECT_A2 });
+    const organisationIds = new Map([['gc-ironbark', contractor.orgId]]);
+    for (const reference of references.filter((one) => one !== 'gc-ironbark')) {
+      const company = await f.company('domestic_subcontractor', { projectId: PROJECT_A2 });
+      organisationIds.set(reference, company.orgId);
+    }
+    const work = await createNode(f.db.wbs, ctxA, PROJECT_A2, null, 'project', 'DEMO');
+    const packageIds = new Map<string, string>();
+    for (const [index, reference] of [
+      ...new Set(DEMO_RESPONSIBILITIES.map(([, workPackage]) => workPackage)),
+    ].entries()) {
+      const node = await createNode(f.db.wbs, ctxA, PROJECT_A2, work.id, 'package', `W${index}`);
+      packageIds.set(reference, node.id);
+    }
+    const context = {
+      tenantId: TENANT_A,
+      projectId: PROJECT_A2,
+      mainContractorOrgId: contractor.orgId,
+      organisationIds,
+      packageIds,
+    };
+    await seedDemoResponsibility(f.db.database, context);
+    await seedDemoResponsibility(f.db.database, context);
+
+    const { rows } = await f.db.postgres.adminPool.query(
+      'select count(*)::int as rows from responsibility_rows where project_id = $1',
+      [PROJECT_A2],
+    );
+    expect(rows).toEqual([{ rows: DEMO_RESPONSIBILITIES.length }]);
+    const resolution = await f.db.database.withScope(
+      { tenantId: TENANT_A, projectId: PROJECT_A2, partyOrgId: contractor.orgId },
+      (tx) =>
+        service.resolve(tx, PROJECT_A2, {
+          kind: 'blocker_holder',
+          wbsNodeId: packageIds.get('wp-ceilings'),
+        }),
+    );
+    expect(resolution.outcome).toBe('resolved');
+    expect(resolution.rows[0]?.responsibleOrgId).toBe(
+      organisationIds.get('dom-meadowlark-ceilings'),
+    );
   });
 });

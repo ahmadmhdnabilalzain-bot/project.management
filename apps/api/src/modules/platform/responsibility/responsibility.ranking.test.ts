@@ -43,7 +43,11 @@ describe('ranking the matrix', () => {
       'resolved',
       'inner',
     ]);
-    const rows = [row('whole'), row('tower', { lbsPath: '/T' }), row('floor', { lbsPath: '/T/L3' })];
+    const rows = [
+      row('whole'),
+      row('tower', { lbsPath: '/T' }),
+      row('floor', { lbsPath: '/T/L3' }),
+    ];
     expect(answer(rows, asked)).toEqual(['resolved', 'floor']);
   });
 
@@ -59,10 +63,12 @@ describe('ranking the matrix', () => {
   });
 
   it('does not use a zone row when no place is asked', () => {
-    expect(answer([row('floor', { lbsPath: '/T/L3' }), row('whole')], { tradeId: 'ceilings' }))
-      .toEqual(['resolved', 'whole']);
+    expect(
+      answer([row('floor', { lbsPath: '/T/L3' }), row('whole')], { tradeId: 'ceilings' }),
+    ).toEqual(['resolved', 'whole']);
   });
 
+  // The one-active-row index keeps stored rows from tying; the guard holds if that ever changes.
   it('never picks between two companies of equal rank', () => {
     const rows = [packageRow('one', '/P/A'), row('two', { tradeId: null, wbsPath: '/P/A' })];
     expect(answer(rows, asked)).toEqual(['ambiguous', 'one', 'two']);

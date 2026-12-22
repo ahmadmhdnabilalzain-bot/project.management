@@ -259,7 +259,8 @@ export class ResponsibilityService extends ResponsibilityResolver {
   private async record(
     tx: TenantTransaction,
     { principal, projectId }: ResponsibilityViewer,
-    action: 'responsibility.row_created' | 'responsibility.row_changed' | 'responsibility.row_retired',
+    action:
+      'responsibility.row_created' | 'responsibility.row_changed' | 'responsibility.row_retired',
     id: string,
   ): Promise<ResponsibilityRow> {
     const row = await this.deps.repository.findById(tx, projectId, null, id);

@@ -13,4 +13,3 @@ export const responsibilityResource: ResourceResolver = (request) => {
     assignedOrgId: principal.orgId,
   };
 };
-

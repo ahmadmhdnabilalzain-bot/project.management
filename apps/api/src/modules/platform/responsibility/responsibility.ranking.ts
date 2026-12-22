@@ -32,8 +32,7 @@ function matches(row: RankedRow, asked: AskedPlaces): boolean {
       ? row.tradeId !== null && row.tradeId === asked.tradeId
       : asked.wbsPath !== undefined && contains(row.wbsPath, asked.wbsPath);
   const inZone =
-    row.lbsPath === null ||
-    (asked.lbsPath !== undefined && contains(row.lbsPath, asked.lbsPath));
+    row.lbsPath === null || (asked.lbsPath !== undefined && contains(row.lbsPath, asked.lbsPath));
   return inScope && inZone;
 }
 

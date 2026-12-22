@@ -134,7 +134,10 @@ export class ResponsibilityRepository {
     return rows[0] ?? null;
   }
 
-  /** The active rows of one kind that still point at a live company and live places. */
+  /**
+   * The active rows of one kind that still point at live places and at a company active on the
+   * project: a suspended or removed company is never routed to (rows are not yet retired, RM3).
+   */
   async candidates(
     tx: TenantTransaction,
     projectId: string,
@@ -157,7 +160,7 @@ export class ResponsibilityRepository {
           this.within(projectId, null),
           eq(responsibilityRows.kind, kind),
           eq(responsibilityRows.status, 'active'),
-          inArray(participants.status, LIVE_STATUSES),
+          eq(participants.status, 'active'),
           isNull(participants.deletedAt),
         ),
       )
@@ -188,10 +191,7 @@ export class ResponsibilityRepository {
       .update(responsibilityRows)
       .set(change)
       .where(
-        and(
-          eq(responsibilityRows.id, id),
-          eq(responsibilityRows.rowVersion, expectedRowVersion),
-        ),
+        and(eq(responsibilityRows.id, id), eq(responsibilityRows.rowVersion, expectedRowVersion)),
       )
       .returning({ id: responsibilityRows.id });
     if (updated.length > 0) return;
