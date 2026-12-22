@@ -23,6 +23,7 @@ import {
   unique,
   uniqueIndex,
   uuid,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 import { inList, tenantIdColumn } from '../../../platform/database/schema/common.js';
 import { participants } from '../../../platform/database/schema/participants.js';
@@ -202,6 +203,10 @@ export const contractPartyAuthority = pgTable(
   ],
 ).enableRLS();
 
+/** Whoever records a value signs it as the participant it acts for, never as another. */
+const setByCaller = (table: { setByParticipantId: AnyPgColumn }) =>
+  sql`${table.setByParticipantId} = nullif(current_setting('app.participant_id', true), '')::uuid`;
+
 /** The value of a contract: one row per contract, written by its employer. */
 export const contractCommercial = pgTable(
   'contract_commercial',
@@ -246,14 +251,14 @@ export const contractCommercial = pgTable(
       as: 'restrictive',
       for: 'insert',
       to: pmApp,
-      withCheck: sql`${onContract(table, [MONEY_WRITER_ROLE])} and ${callerIsActive(table)}`,
+      withCheck: sql`${onContract(table, [MONEY_WRITER_ROLE])} and ${callerIsActive(table)} and ${setByCaller(table)}`,
     }),
     pgPolicy('con_employer_update', {
       as: 'restrictive',
       for: 'update',
       to: pmApp,
       using: sql`${onContract(table, [MONEY_WRITER_ROLE])} and ${callerIsActive(table)}`,
-      withCheck: sql`${onContract(table, [MONEY_WRITER_ROLE])} and ${callerIsActive(table)}`,
+      withCheck: sql`${onContract(table, [MONEY_WRITER_ROLE])} and ${callerIsActive(table)} and ${setByCaller(table)}`,
     }),
   ],
 ).enableRLS();

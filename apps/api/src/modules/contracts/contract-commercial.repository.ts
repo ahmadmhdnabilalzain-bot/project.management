@@ -10,6 +10,9 @@ import {
   contractNotFound,
   staleContractValue,
   toContractError,
+  ContractError,
+  invalidContractValue,
+  redactedDatabaseError,
 } from './contract-errors.js';
 import { MONEY_SIDE_ROLES, MONEY_WRITER_ROLE } from './contract-values.js';
 import { getContract } from './contracts.repository.js';
@@ -41,6 +44,20 @@ export async function getContractValue(
     .from(contractCommercial)
     .where(eq(contractCommercial.contractId, contractId));
   return row ?? null;
+}
+
+const CURRENCY = /^[A-Z]{3}$/;
+/** The largest value of a `bigint` column. */
+const MAX_MINOR = 2n ** 63n - 1n;
+
+/** Refuses what the columns would refuse, before the database sees an amount. */
+function assertStorable({ currency, contractSumMinor, contractSumAedMinor }: ContractValue): void {
+  const fits = [contractSumMinor, contractSumAedMinor].every(
+    (amount) => amount >= 0n && amount <= MAX_MINOR,
+  );
+  if (!CURRENCY.test(currency) || !fits) {
+    throw invalidContractValue();
+  }
 }
 
 /** Refuses a caller who is not on the money side (404) or does not record the value (403). */
@@ -81,6 +98,7 @@ export async function setContractValue(
   ifMatch?: number,
 ): Promise<StoredContractValue> {
   await assertValueWriter(tx, contractId);
+  assertStorable(value);
   const header = await getContract(tx, contractId);
   if (header === null) {
     throw contractNotFound();
@@ -117,7 +135,10 @@ export async function setContractValue(
       .returning({ rowVersion: contractCommercial.rowVersion });
     return stored(value, updated[0]?.rowVersion);
   } catch (error) {
-    throw toContractError(error) ?? error;
+    if (error instanceof ContractError) {
+      throw error;
+    }
+    throw toContractError(error) ?? redactedDatabaseError(error);
   }
 }
 

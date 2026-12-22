@@ -314,6 +314,9 @@ section is current.
   workflow tables included, also require the participant to be `active` or `suspended` with a login.
   Writing a contract-restricted workflow row needs `active` (`con_caller_may_write()`); a system job
   marked in `app.system_writer` still writes, so that a deemed outcome falls due.
+- **The value writer.** A value is signed by the participant the request acts for, checked by both
+  write policies. A bad currency or amount is `422` before the database sees it, and a database error
+  that stands for no refusal keeps only its SQLSTATE and constraint.
 - **Headers.** Every participant of the project reads a header; only its `active` employer edits it.
 - **Sub-subcontracts** are refused (`CONTRACT_SUB_SUBCONTRACT_UNSUPPORTED`): a subcontractor has no
   login (L-061), so nobody could maintain one.

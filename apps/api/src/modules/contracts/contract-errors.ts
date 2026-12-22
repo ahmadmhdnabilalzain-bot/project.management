@@ -44,6 +44,13 @@ export const staleContractValue = (): ContractError =>
     'The contract value has changed. Read it again and retry.',
   );
 
+export const invalidContractValue = (): ContractError =>
+  new ContractError(
+    PROBLEM_CODES.validationFailed,
+    HTTP_UNPROCESSABLE,
+    'The currency is three capital letters and each amount is a whole number of minor units, 0 or more.',
+  );
+
 const HINT_CODES: ReadonlySet<string> = new Set(Object.values(CONTRACT_PROBLEM_CODES));
 
 const CONSTRAINT_CODES: Readonly<Record<string, ContractProblemCode>> = {
@@ -92,4 +99,12 @@ export function toContractError(error: unknown): ContractError | null {
     );
   }
   return null;
+}
+
+/**
+ * What replaces a database failure that stands for no refusal of ours. The driver's error carries the
+ * statement's parameters and the failing row, so none of it is kept: only the SQLSTATE and constraint.
+ */
+export function redactedDatabaseError(error: unknown): Error {
+  return redactedCause(postgresFields(error));
 }

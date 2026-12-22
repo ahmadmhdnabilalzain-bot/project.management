@@ -15,6 +15,7 @@ import {
   CONTRACTS,
   ids,
   PARTIES_OF,
+  refusal,
   SENTINEL,
   startContractWorld,
   VIEWERS,
@@ -117,6 +118,50 @@ describe('contract value: only the employer writes it, while active', () => {
     } finally {
       await suspend('active');
     }
+  });
+
+  it.each([
+    ['a negative amount', 'AED', -SENTINEL],
+    ['a lowercase currency', 'aed', SENTINEL],
+    ['an amount past bigint', 'AED', SENTINEL * 10n ** 12n],
+  ])('refuses %s with 422 and repeats no amount', async (_case, currency, amount) => {
+    const bad = { currency, contractSumMinor: amount, contractSumAedMinor: amount };
+    const error = (await as('developer', (tx) => setContractValue(tx, ids.mep, bad, 2)).catch(
+      (caught: unknown) => caught,
+    )) as Error;
+    expect(error).toMatchObject({ status: 422, code: 'VALIDATION_FAILED' });
+    expect(`${error.message} ${String(error.stack)}`).not.toContain(SENTINEL.toString());
+  });
+
+  it('keeps no amount of a database failure it does not know', async () => {
+    await postgres.adminPool.query(`
+      create function public.boom() returns trigger language plpgsql as
+        $$ begin raise exception 'boom %', new.contract_sum_minor; end $$;
+      create trigger boom before update on contract_commercial
+        for each row execute function public.boom()`);
+    try {
+      const value = { currency: 'AED', contractSumMinor: SENTINEL, contractSumAedMinor: SENTINEL };
+      const error = (await as('developer', (tx) => setContractValue(tx, ids.mep, value, 2)).catch(
+        (caught: unknown) => caught,
+      )) as Error;
+      expect(error.message).toBe('sqlstate P0001 constraint undefined');
+      expect(error.cause).toBeUndefined();
+      expect(String(error.stack)).not.toContain(SENTINEL.toString());
+    } finally {
+      await postgres.adminPool.query(`drop function public.boom() cascade`);
+    }
+  });
+
+  it('lets nobody record a value in the name of another participant', async () => {
+    await expect(
+      refusal(
+        as('developer', (tx) =>
+          tx.execute(sql`update contract_commercial
+                         set set_by_participant_id = ${PARTY.mainContractor}
+                         where contract_id = ${ids.main}`),
+        ),
+      ),
+    ).resolves.toMatchObject({ code: '42501' });
   });
 
   it('names an AED mismatch without repeating an amount', async () => {
@@ -239,6 +284,24 @@ describe('mutants', () => {
     await expect(
       mutated('drop policy con_employer_update on contract', 'mainContractor', update),
     ).resolves.toBe(1);
+  });
+
+  it('lets the contractor record a first value without con_employer_insert', async () => {
+    const unset = `delete from contract_commercial where contract_id = '${ids.main}'`;
+    const insert = (setBy: PartyKey) =>
+      `insert into contract_commercial (tenant_id, project_id, contract_id, currency,
+         contract_sum_minor, contract_sum_aed_minor, set_by_participant_id)
+       values ('${TENANT}', '${PROJECT}', '${ids.main}', 'AED', 1, 1, '${PARTY[setBy]}')`;
+    const refused = { code: '42501' };
+    await expect(mutated(unset, 'developer', insert('developer'))).resolves.toBe(1);
+    await expect(mutated(unset, 'developer', insert('mainContractor'))).rejects.toMatchObject(
+      refused,
+    );
+    await expect(mutated(unset, 'mainContractor', insert('mainContractor'))).rejects.toMatchObject(
+      refused,
+    );
+    const open = `${unset}; drop policy con_employer_insert on contract_commercial`;
+    await expect(mutated(open, 'mainContractor', insert('mainContractor'))).resolves.toBe(1);
   });
 
   it('lets the contractor change the value without con_employer_update', async () => {

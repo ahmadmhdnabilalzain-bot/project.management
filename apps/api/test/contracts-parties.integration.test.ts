@@ -4,7 +4,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   contractsForParticipant,
   employersOf,
@@ -266,14 +266,36 @@ describe('primary main contract', () => {
     const idOf = (partyType: string): string =>
       inOther.rows.find((row) => row.party_type === partyType)?.id ?? '';
     const developer = idOf('developer');
-    const createOne = (): Promise<unknown> =>
+    const createOne = (hold?: () => Promise<void>): Promise<unknown> =>
       database.withScope(scopeOf(developer, OTHER_PROJECT), async (tx) => {
         const id = randomUUID();
         await insertHeader(tx, id, { kind: 'main' });
         await addParty(tx, id, developer, 'employer');
         await addParty(tx, id, idOf('main_contractor'), 'contractor');
+        await hold?.();
       });
-    await Promise.all([createOne(), createOne()]);
+    // The first stays open until the second is waiting for it, so the two really overlap.
+    let release = (): void => undefined;
+    let written = (): void => undefined;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const inside = new Promise<void>((resolve) => (written = resolve));
+    const first = createOne(() => {
+      written();
+      return gate;
+    });
+    await inside;
+    const second = createOne();
+    try {
+      await vi.waitFor(async () => {
+        const waiting = await postgres.adminPool.query(
+          `select 1 from pg_stat_activity where usename = 'pm_app' and wait_event_type = 'Lock'`,
+        );
+        expect(waiting.rowCount).toBe(1);
+      });
+    } finally {
+      release();
+    }
+    await Promise.all([first, second]);
     const primaries = await postgres.adminPool.query(
       `select 1 from contract where project_id = $1 and is_primary`,
       [OTHER_PROJECT],
