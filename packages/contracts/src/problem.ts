@@ -11,6 +11,8 @@ export const PROBLEM_CODES = {
   idempotencyKeyRequired: 'IDEMPOTENCY_KEY_REQUIRED',
   /** 400: the `Idempotency-Key` header is malformed (section 4.1). */
   idempotencyKeyInvalid: 'IDEMPOTENCY_KEY_INVALID',
+  /** 422: the project's stage does not allow this kind of write yet, or any more. */
+  stageGateClosed: 'STAGE_GATE_CLOSED',
   /** 422: an id in the request body names something that is missing or hidden for this tenant. */
   referenceInvalid: 'REFERENCE_INVALID',
   /** 422: the project has no code yet, so its records cannot be numbered (`NumberingService`). */
