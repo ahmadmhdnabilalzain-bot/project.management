@@ -51,6 +51,8 @@ export class BlockerSources {
     type: BlockerSourceType,
     recordId: string,
   ): Promise<boolean> {
-    return (await this.checks.get(type)?.(tx, viewer, recordId)) ?? false;
+    // `type` comes from the request: only a registered function is ever called.
+    const check = this.checks.get(type);
+    return typeof check === 'function' ? check(tx, viewer, recordId) : false;
   }
 }
