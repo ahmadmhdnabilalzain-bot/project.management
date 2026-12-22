@@ -1,0 +1,113 @@
+/**
+ * The state machine of a submittal (design 02 §3.3), with no database and no framework. The engine
+ * (ADR-0014) owns the chain; `stateAfterEngine` is the only place its snapshot becomes a module
+ * state, so the stored state cannot drift from the chain.
+ */
+import type {
+  WorkflowCloseOutcome,
+  WorkflowDecisionOutcome,
+  WorkflowInstanceStatus,
+} from '@pm/contracts';
+
+export const SUBMITTAL_STATES = [
+  'draft',
+  'submitted',
+  'in_review',
+  'returned',
+  'rejected',
+  'approved',
+  'approved_with_comments',
+  'withdrawn',
+] as const;
+export type SubmittalState = (typeof SUBMITTAL_STATES)[number];
+
+export const SUBMITTAL_COMMANDS = [
+  'edit',
+  'submit',
+  'recall',
+  'withdraw',
+  'startRevision',
+] as const;
+export type SubmittalCommand = (typeof SUBMITTAL_COMMANDS)[number];
+
+/** How the round before the current revision ended; `none` for the first revision. */
+export type PreviousRevision = 'none' | 'returned' | 'rejected' | 'approved';
+
+export interface SubmittalPosition {
+  readonly state: SubmittalState;
+  readonly previousRevision: PreviousRevision;
+  /** Whether any step of the current round has a decision. */
+  readonly hasDecision: boolean;
+}
+
+export type CommandRefusal =
+  'wrong_state' | 'revision_in_review' | 'decision_recorded' | 'draft_after_approval';
+
+export type CommandCheck =
+  { readonly ok: true } | { readonly ok: false; readonly refusal: CommandRefusal };
+
+const ALLOWED_STATES: Readonly<Record<SubmittalCommand, readonly SubmittalState[]>> = {
+  edit: ['draft'],
+  submit: ['draft'],
+  recall: ['submitted', 'in_review'],
+  withdraw: ['draft', 'returned', 'rejected'],
+  startRevision: ['returned', 'rejected', 'approved', 'approved_with_comments'],
+};
+
+const IN_REVIEW: readonly SubmittalState[] = ['submitted', 'in_review'];
+
+const refused = (refusal: CommandRefusal): CommandCheck => ({ ok: false, refusal });
+
+/** May this command run now? Who may run it is the policy service's question, not this one's. */
+export function checkCommand(command: SubmittalCommand, at: SubmittalPosition): CommandCheck {
+  if (!ALLOWED_STATES[command].includes(at.state)) {
+    return refused(
+      command === 'submit' && IN_REVIEW.includes(at.state) ? 'revision_in_review' : 'wrong_state',
+    );
+  }
+  if (command === 'recall' && at.hasDecision) return refused('decision_recorded');
+  // A draft opened after an approval has no open chain to withdraw: the approval stands.
+  if (command === 'withdraw' && at.state === 'draft' && at.previousRevision === 'approved') {
+    return refused('draft_after_approval');
+  }
+  return { ok: true };
+}
+
+export interface EngineSnapshot {
+  readonly status: WorkflowInstanceStatus;
+  readonly closeOutcome: WorkflowCloseOutcome | null;
+  readonly decisiveOutcome: WorkflowDecisionOutcome | 'deemed_accepted' | null;
+}
+
+export function stateAfterEngine(snapshot: EngineSnapshot): SubmittalState {
+  const { status, closeOutcome, decisiveOutcome } = snapshot;
+  if (status === 'open') return 'in_review';
+  if (status === 'awaiting_resubmission') {
+    if (decisiveOutcome === 'revise_and_resubmit') return 'returned';
+    if (decisiveOutcome === 'rejected') return 'rejected';
+    throw unreadable(snapshot);
+  }
+  if (closeOutcome === 'withdrawn') return 'withdrawn';
+  if (decisiveOutcome === 'approved_with_comments') return 'approved_with_comments';
+  if (decisiveOutcome === 'approved') return 'approved';
+  if (closeOutcome === 'approved' || closeOutcome === 'approved_with_comments') return closeOutcome;
+  if (closeOutcome === 'deemed_accepted') return 'approved';
+  throw unreadable(snapshot);
+}
+
+function unreadable({ status, closeOutcome, decisiveOutcome }: EngineSnapshot): Error {
+  return new Error(
+    `No submittal state for engine status ${status}, close ${String(closeOutcome)}, ` +
+      `decisive ${String(decisiveOutcome)}. The chain template allows an outcome this module does not handle.`,
+  );
+}
+
+/** While any approval of the chain is open, nothing says that work may proceed. */
+export function workMayProceed(state: SubmittalState): boolean {
+  return state === 'approved' || state === 'approved_with_comments';
+}
+
+/** Codes C and D need a comment (spec 02 R-25). */
+export function commentRequired(outcome: WorkflowDecisionOutcome): boolean {
+  return outcome === 'revise_and_resubmit' || outcome === 'rejected';
+}
