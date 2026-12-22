@@ -341,7 +341,7 @@ Templates are installed on project creation and may be cloned and edited by the 
 
 These are the defaults for any member of a participant organisation who holds no more specific site role. They set the **ceiling** for the party. **Hard rule: a default grant must be inside the ceiling of every party its role lists.** A grant in 3.4.2, 3.4.3 or 3.4.4 that is above the ceiling of a listed party is an error, and the policy generator fails on it. A role that is shared by several parties is split into one row per party when the parties need different grants (for example the two document controllers in 3.4.2).
 
-- **Baseline.** The baseline permissions in 3.3.1 are implicitly inside every ceiling. They are not repeated in the table.
+- **Baseline.** The baseline permissions in 3.3.1 are implicitly inside every ceiling. They are not repeated in the table, except `attendance_headcount:view`: every role holds it, and only the classes its row names can use it.
 - **Resources without a row.** A resource that has no row in this table has no party ceiling in the table, and its grants are limited only by the role rows (for example `lbs`, `project`, `participant`).
 - **Tenant-level permissions.** `audit_log:view`, `audit_log:export` and `document:legalhold` sit in no party ceiling on purpose. They are held only by host-tenant roles (Tenant admin, and the Read-only auditor for the `audit_log` pair), which are not party roles. They are the only permissions with a row here that are outside every ceiling.
 - **Classes, not types.** The columns are the nine party **classes** (section 3.7). A party type inherits the ceiling of its class and may only narrow it. The existing ids `developer`, `consultant`, `contractor`, `subcontractor` and `supplier` keep their meaning as class ids. The new classes are `verifier` (testing laboratory, third-party inspection agency, commissioning agent), `financier` (insurer broker, bonding bank), `authority` and `operator` (facilities management). **`financier`, `authority` and `operator` are record-only classes (so are the types `master_developer`, `insurer_broker` and `bonding_bank`): they have no role templates and no logins, so their columns are `none` throughout.**
@@ -380,6 +380,7 @@ These are the defaults for any member of a participant organisation who holds no
 | `incident` | view | view, create, investigate, view_person | view, create, edit, investigate, close, export, view_person, notify_authority, view_medical, resume_work | view, create, view_person, view_medical | none | none | none | none | none | A1, A2, A4 |
 | `contract` | view, create, edit, approve, close, view_value | view | view, create, edit, close, view_value | view | none | none | none | none | none | A1 |
 | `attendance_review` | none | none | view, decide | none | none | none | none | none | none | A1 |
+| `attendance_headcount` | view | view | view | none | none | none | none | none | none | A1 |
 | `ipc` | view, approve, export | view, certify, export | view, create, edit, submit, export, view_amount | none | none | none | none | none | none | A1 |
 | `taxinvoice` | view, create, issue, cancel, review, correct | none | view, create, issue, cancel, review, correct | view, create | none | none | none | none | none | A1, A2 |
 | `incident_cost` | view | none | view, edit | none | none | none | none | none | none | A1, A2 |
