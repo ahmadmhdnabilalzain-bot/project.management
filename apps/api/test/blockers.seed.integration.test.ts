@@ -20,10 +20,15 @@ interface SeedBlocker {
   readonly impact: string;
 }
 
-const seed = (file: string) =>
-  parse(
-    readFileSync(new URL(`../../../docs/design/demo-seed/${file}`, import.meta.url), 'utf8'),
-  ) as { blockers: SeedBlocker[]; companies: { id: string; party_type: PartyType }[] };
+// Whole file paths, so the check of which documents tests read can see them.
+const PARTIES_FILE = '../../../docs/design/demo-seed/02-parties.yaml';
+const OPERATIONS_FILE = '../../../docs/design/demo-seed/04-operations.yaml';
+
+const seed = (path: string) =>
+  parse(readFileSync(new URL(path, import.meta.url), 'utf8')) as {
+    blockers: SeedBlocker[];
+    companies: { id: string; party_type: PartyType }[];
+  };
 
 const RAISED = ['blk-001', 'blk-002', 'blk-003', 'blk-004'];
 const DAY = 86_400_000;
@@ -33,8 +38,8 @@ const companies = new Map<string, Company>();
 
 beforeAll(async () => {
   f = await provisionBlockerFixture();
-  const types = new Map(seed('02-parties.yaml').companies.map((c) => [c.id, c.party_type]));
-  const rows = seed('04-operations.yaml').blockers.filter((row) => RAISED.includes(row.id));
+  const types = new Map(seed(PARTIES_FILE).companies.map((c) => [c.id, c.party_type]));
+  const rows = seed(OPERATIONS_FILE).blockers.filter((row) => RAISED.includes(row.id));
   const ids = ['gc-ironbark', ...rows.flatMap((r) => [r.blocked_company, r.blocking_company])];
   for (const id of new Set(ids)) {
     const type = types.get(id);
@@ -56,7 +61,7 @@ const companyOf = (id: string): Company => {
 describe('demo seed blockers', () => {
   it('raises blk-001 to blk-004, with the main contractor acting for companies without a login', async () => {
     const main = companyOf('gc-ironbark');
-    const rows = seed('04-operations.yaml').blockers.filter((row) => RAISED.includes(row.id));
+    const rows = seed(OPERATIONS_FILE).blockers.filter((row) => RAISED.includes(row.id));
     const proxies: Record<string, boolean> = {};
 
     for (const row of rows) {
