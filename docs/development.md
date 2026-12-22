@@ -386,6 +386,8 @@ and the leader numbers it at merge.
 4. Run the tests. The test harness (`applyAllMigrations` in `apps/api/test/support/`) applies every
    numbered migration and then every draft in slice-id order (digits compare as numbers, so
    `M02-4a` runs before `M02-10`). Your branch is green on its own, with no number.
+   A database that a test creates itself is copied from `template1`, where `startPostgres` puts
+   the area schemas of the init scripts (`pm_grants`); without them, migrating it fails.
 
 While a draft waits, the check that the TS schema equals the latest snapshot
 (`schema-snapshot.test.ts`) leaves out the tables the draft creates or alters (`CREATE TABLE` and
