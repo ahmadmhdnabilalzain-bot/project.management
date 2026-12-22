@@ -142,8 +142,10 @@ spec:
           secret:
             secretName: {{ required "keyStore.deploy.tlsSecretName is required with keyStore.deploy.enabled" $deploy.tlsSecretName }}
             defaultMode: 0444
+        # HOME is here, so the administrator token of `bao login` must not reach the node's disk.
         - name: tmp
           emptyDir:
+            medium: Memory
             sizeLimit: 64Mi
   volumeClaimTemplates:
     - metadata:

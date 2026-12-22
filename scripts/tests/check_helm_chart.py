@@ -172,6 +172,16 @@ class KeyStore(unittest.TestCase):
         ]
         self.assertEqual(rule["ports"], [{"port": 8200, "protocol": "TCP"}])
 
+    def test_the_administrator_token_stays_in_memory(self) -> None:
+        spec = self.named("StatefulSet", "-key-store")["spec"]["template"]["spec"]
+        (container,) = spec["containers"]
+        env = {e["name"]: e.get("value") for e in container["env"]}
+        (mount,) = [
+            m for m in container["volumeMounts"] if m["mountPath"] == env["HOME"]
+        ]
+        (volume,) = [v for v in spec["volumes"] if v["name"] == mount["name"]]
+        self.assertEqual(volume["emptyDir"]["medium"], "Memory")
+
     def test_no_probe_restarts_a_sealed_store(self) -> None:
         (container,) = self.named("StatefulSet", "-key-store")["spec"]["template"][
             "spec"
