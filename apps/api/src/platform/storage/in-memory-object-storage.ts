@@ -14,6 +14,7 @@ import {
   type PresignedRequest,
   type PresignGetInput,
   type PresignPutInput,
+  type PutInput,
 } from './object-storage.js';
 
 interface StoredObject {
@@ -151,6 +152,11 @@ export class InMemoryObjectStorage extends ObjectStorage {
       return Promise.reject(new ObjectTooLargeError(found.body.length, maxBytes));
     }
     return Promise.resolve(Uint8Array.from(found.body));
+  }
+
+  put({ key, contentType, body }: PutInput): Promise<void> {
+    this.simulateUpload(key, body, contentType);
+    return Promise.resolve();
   }
 
   delete(key: string): Promise<void> {

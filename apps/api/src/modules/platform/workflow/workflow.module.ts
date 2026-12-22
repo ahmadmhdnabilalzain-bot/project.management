@@ -1,3 +1,4 @@
+import { MoneyGuard } from '../../../platform/money-guard/money-guard.service.js';
 import { readProjectStage } from '../../../platform/authz/project-stage-reader.js';
 import { type ModuleSwitches, WORKFLOW_ENGINE_RECORD_TYPES } from '@pm/contracts';
 import { Inject, Module, type OnApplicationBootstrap } from '@nestjs/common';
@@ -57,6 +58,7 @@ const LOG_CONTEXT = 'Workflow';
         WORKFLOW_MODULE_REGISTRY,
         WORKFLOW_ASSIGNEE_RESOLVER,
         WORKFLOW_SIGNATURE_VERIFIER,
+        MoneyGuard,
       ],
       useFactory: (
         calendars: CalendarService,
@@ -65,6 +67,7 @@ const LOG_CONTEXT = 'Workflow';
         modules: ModuleRegistry,
         resolver: AssigneeResolver,
         signatures: SignatureVerifier,
+        moneyGuard: MoneyGuard,
       ): WorkflowEngineService =>
         new WorkflowEngineService({
           instances: new InstanceRepository(),
@@ -77,6 +80,7 @@ const LOG_CONTEXT = 'Workflow';
           audit,
           signatures,
           logger,
+          moneyGuard,
         }),
     },
     {

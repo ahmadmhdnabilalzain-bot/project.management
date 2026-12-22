@@ -78,6 +78,12 @@ export const contract = pgTable(
     unique('contract_tenant_project_id_uq').on(table.tenantId, table.projectId, table.id),
     unique('contract_tenant_id_kind_uq').on(table.tenantId, table.id, table.kind),
     unique('contract_reference_uq').on(table.tenantId, table.projectId, table.reference),
+    // A typed reference is one in any letter case, whatever the writer locks.
+    uniqueIndex('contract_reference_folded_uq').on(
+      table.tenantId,
+      table.projectId,
+      sql`upper(${table.reference})`,
+    ),
     uniqueIndex('contract_primary_uq')
       .on(table.tenantId, table.projectId)
       .where(sql`${table.isPrimary}`),

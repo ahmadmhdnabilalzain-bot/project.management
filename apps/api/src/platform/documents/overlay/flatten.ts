@@ -3,7 +3,7 @@
  * and what is later marked, stamped and signed. Everything a viewer draws is part of a page,
  * nothing interactive is left, and no page's drawing can reach past itself.
  */
-import { assertDrawableForm, printedAnnotations } from './annotations.js';
+import { assertDrawableForm, shownAnnotations } from './annotations.js';
 import { balanceContent } from './balance.js';
 import { OverlayError } from './errors.js';
 import { fixLayers } from './layers.js';
@@ -15,6 +15,8 @@ export interface Canonical {
   readonly canonical: Uint8Array;
   /** Layers that the file opens with hidden, and that therefore stay hidden. */
   readonly hiddenLayers: number;
+  /** Marks that a viewer may show and the copy does not. */
+  readonly omittedMarks: number;
 }
 
 export async function flattenSource(rewritten: Uint8Array): Promise<Canonical> {
@@ -23,11 +25,13 @@ export async function flattenSource(rewritten: Uint8Array): Promise<Canonical> {
     assertDrawableForm(document);
   });
   let hiddenLayers: number;
+  let omittedMarks = 0;
   try {
     for (const page of document.getPages()) {
       // Read before the drawing is embedded: that step rewrites the page's entries.
-      const annotations = printedAnnotations(page, frameOf(page).rotation);
-      if (annotations.length > 0) await redraw(document, page, annotations);
+      const { shown, omitted } = shownAnnotations(page, frameOf(page).rotation);
+      omittedMarks += omitted;
+      if (shown.length > 0) await redraw(document, page, shown);
     }
     hiddenLayers = fixLayers(document);
     sanitize(document);
@@ -36,5 +40,6 @@ export async function flattenSource(rewritten: Uint8Array): Promise<Canonical> {
   } catch (cause) {
     throw cause instanceof OverlayError ? cause : new OverlayError('SOURCE_UNREADABLE', { cause });
   }
-  return { canonical: await document.save({ updateFieldAppearances: false }), hiddenLayers };
+  const canonical = await document.save({ updateFieldAppearances: false });
+  return { canonical, hiddenLayers, omittedMarks };
 }

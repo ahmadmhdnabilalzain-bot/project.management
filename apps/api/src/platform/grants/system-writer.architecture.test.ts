@@ -6,7 +6,10 @@ import { describe, expect, it } from 'vitest';
 const SRC = fileURLToPath(new URL('../../', import.meta.url));
 
 /** Who may mark a transaction as a system writer. A request handler must never be added. */
-const ALLOWED = ['modules/platform/workflow/timer-sweeper.ts'];
+const ALLOWED = [
+  'modules/platform/workflow/timer-sweeper.ts',
+  'platform/documents/jobs/canonical-copy.consumer.ts',
+];
 const HELPER = 'platform/grants/system-writer.ts';
 
 const sources = readdirSync(SRC, { recursive: true, encoding: 'utf8' })
@@ -29,7 +32,7 @@ describe('who may write GRT rows for the system', () => {
   });
 
   // Matching the import, not the call, also catches an alias and a re-export.
-  it('lets only the timer sweeper import the helper', () => {
+  it('lets only the reviewed background jobs import the helper', () => {
     expect(filesMatching(/(?:from|import\()\s*'[^']*\/system-writer(?:\.js)?'/)).toEqual(ALLOWED);
   });
 });

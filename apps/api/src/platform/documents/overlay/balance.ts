@@ -15,6 +15,7 @@ import {
 } from '@cantoo/pdf-lib';
 import { type Checked, checkContent } from './content-check.js';
 import { OverlayError } from './errors.js';
+import { PDF_KEYS } from './pdf-keys.js';
 
 /** What a value is, told by where it was found. `data` holds nothing that is ever executed. */
 type Use =
@@ -98,12 +99,15 @@ function decode(object: PDFObject | undefined): Uint8Array {
   }
 }
 
-/** A key of the file, fit to be named in a log. */
-const fitToName = (key: string) => (/^[A-Za-z0-9]{1,32}$/.test(key) ? key : 'other');
-
+/**
+ * A key is content of the file, so it reaches a log only when it is a name of the PDF format
+ * itself, or one of the two uses this walk knows that hold no stream.
+ */
 const unknownUse = (key: string) =>
   new OverlayError('SOURCE_UNKNOWN_CONTENT', {
-    cause: new Error(`a stream under /${fitToName(key)}`),
+    cause: new Error(
+      PDF_KEYS.has(key) ? `a stream under /${key}` : 'a stream under a key of the file’s own',
+    ),
   });
 
 class Walk {

@@ -70,6 +70,7 @@ const decide = (
       instanceId: snapshot.state.id,
       stepId: stepByKey(snapshot.state, stepKey).id,
       outcome,
+      comment: 'As noted.',
     }),
   );
 

@@ -5,6 +5,7 @@
 import {
   contractCommercialChangedV1,
   contractCreatedV1,
+  contractDateAdjustedV1,
   contractPartyChangedV1,
 } from '@pm/contracts';
 import type { AuditWriter } from '../../platform/audit/audit-writer.js';
@@ -16,6 +17,7 @@ import type { ContractKind, ContractRole } from './contract-values.js';
 export type ContractAuditAction =
   | 'contract.created'
   | 'contract.updated'
+  | 'contract_date.appended'
   | 'contract_party.added'
   | 'contract_party.removed'
   | 'contract_authority.set'
@@ -88,6 +90,34 @@ export class ContractRecords {
         participant_id: participantId,
         role,
         change: change.change,
+      },
+    });
+  }
+
+  async dateAppended(
+    tx: TenantTransaction,
+    caller: ContractCaller,
+    entry: {
+      readonly contractId: string;
+      readonly seq: number;
+      readonly daysDelta: number;
+      readonly dateAfter: string;
+      readonly eotClaimId: string | null;
+    },
+  ): Promise<void> {
+    const { contractId, seq } = entry;
+    await this.note(tx, caller, 'contract_date.appended', contractId, { seq });
+    await this.outbox.emit(tx, contractDateAdjustedV1, {
+      aggregateId: contractId,
+      aggregateVersion: seq,
+      projectId: caller.projectId,
+      actor: { type: 'user', id: caller.principal.userId },
+      payload: {
+        contract_id: contractId,
+        seq,
+        days_delta: entry.daysDelta,
+        date_after: entry.dateAfter,
+        eot_claim_id: entry.eotClaimId,
       },
     });
   }
