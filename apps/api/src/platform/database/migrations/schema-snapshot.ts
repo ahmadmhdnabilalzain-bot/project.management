@@ -1,8 +1,18 @@
 import { execFile } from 'node:child_process';
-import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { promisify } from 'node:util';
+import { tablesTouchedByStatements } from './draft-tables.js';
+import { readDrafts } from './drafts.js';
 import { snapshotFileName } from './migration-journal.js';
 import type { Snapshot } from './renumber.js';
 
@@ -20,6 +30,27 @@ export interface SchemaSnapshotOptions {
   readonly schemaPath: string;
   /** The command that runs drizzle-kit; overridable in tests. */
   readonly drizzleKit?: readonly [string, ...string[]];
+}
+
+/**
+ * Removes from the scratch copy's latest snapshot every table a waiting draft creates or alters.
+ * drizzle-kit then sees them as new, and never stops to ask "renamed or created?" (which it does
+ * when a draft drops and adds columns of one table, and needs a TTY). The result is the same: the
+ * new snapshot takes these tables from the TS schema, and their SQL is the draft, not drizzle's.
+ */
+function forgetDraftTables(drizzleDir: string, copy: string, previousIdx: number): void {
+  const touched = new Set(
+    readDrafts(join(drizzleDir, 'drafts')).flatMap((draft) => [
+      ...tablesTouchedByStatements(draft.statements),
+    ]),
+  );
+  if (touched.size === 0) return;
+  const path = join(copy, 'meta', snapshotFileName(previousIdx));
+  const snapshot = JSON.parse(readFileSync(path, 'utf8')) as { tables: Record<string, unknown> };
+  const tables = Object.fromEntries(
+    Object.entries(snapshot.tables).filter(([name]) => !touched.has(name)),
+  );
+  writeFileSync(path, JSON.stringify({ ...snapshot, tables }, null, 2));
 }
 
 /**
@@ -43,6 +74,7 @@ export async function snapshotFromSchema(
       recursive: true,
       filter: (source) => !source.split(/[\\/]/).includes('drafts'),
     });
+    forgetDraftTables(options.drizzleDir, copy, next.idx - 1);
     // drizzle-kit prefixes the folder with "./", so an absolute path breaks it.
     const outFolder = relative(options.apiDir, copy);
     const [command, ...baseArgs] = options.drizzleKit ?? ['pnpm', 'exec', 'drizzle-kit'];

@@ -1,0 +1,116 @@
+import type pg from 'pg';
+
+/**
+ * Fitness rules for the dedicated role of the record-grant functions (leader ruling section 3):
+ * NOLOGIN and NOBYPASSRLS, owns no table, and holds exactly the reviewed table privileges, so
+ * row-level security and every WITH CHECK bind it. The functions themselves are covered by the
+ * one definer registry and its rules (`isolation/definer-registry.ts`, `isolation/definer-rules.ts`).
+ */
+export type GrantFitnessRule =
+  'definer-role-unsafe' | 'definer-role-owns-table' | 'definer-role-privileges-wrong';
+
+export interface GrantFitnessViolation {
+  readonly subject: string;
+  readonly rule: GrantFitnessRule;
+  readonly detail: string;
+}
+
+/**
+ * The table privileges `pm_grant_definer` holds, and nothing else: "table" -> privilege types,
+ * column-level SELECT shown as `SELECT(column)`. A GRT table's `SELECT(id, tenant_id, project_id)`
+ * is granted by `grt_declare_table`, so every declared GRT table adds one entry.
+ */
+export const GRANT_DEFINER_PRIVILEGES: Readonly<Record<string, readonly string[]>> = {
+  'public.record_party_grant': ['DELETE', 'INSERT', 'SELECT'],
+  'public.participants': [
+    'SELECT(deleted_at)',
+    'SELECT(organisation_id)',
+    'SELECT(access_mode)',
+    'SELECT(project_id)',
+    'SELECT(status)',
+    'SELECT(tenant_id)',
+  ],
+};
+
+/**
+ * The dedicated definer role: NOLOGIN, NOBYPASSRLS, not a superuser, owns no table, and holds exactly the
+ * reviewed table privileges (plus a column-level SELECT on each declared GRT table).
+ */
+export async function findGrantRoleViolations(
+  pool: pg.Pool,
+  options: {
+    role?: string;
+    privileges?: Readonly<Record<string, readonly string[]>>;
+  } = {},
+): Promise<GrantFitnessViolation[]> {
+  const role = options.role ?? 'pm_grant_definer';
+  const expected = options.privileges ?? GRANT_DEFINER_PRIVILEGES;
+  const violations: GrantFitnessViolation[] = [];
+  const roleRow = await pool.query<{
+    rolcanlogin: boolean;
+    rolbypassrls: boolean;
+    rolsuper: boolean;
+  }>(`select rolcanlogin, rolbypassrls, rolsuper from pg_roles where rolname = $1`, [role]);
+  const flags = roleRow.rows[0];
+  if (flags === undefined) {
+    return [{ subject: role, rule: 'definer-role-unsafe', detail: 'the role does not exist' }];
+  }
+  if (flags.rolcanlogin || flags.rolbypassrls || flags.rolsuper) {
+    violations.push({
+      subject: role,
+      rule: 'definer-role-unsafe',
+      detail: 'must be NOLOGIN, NOBYPASSRLS and not a superuser',
+    });
+  }
+  const owned = await pool.query<{ qualified_name: string }>(
+    `select n.nspname || '.' || c.relname as qualified_name
+       from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where c.relkind in ('r', 'p', 'v', 'm') and pg_get_userbyid(c.relowner) = $1`,
+    [role],
+  );
+  for (const row of owned.rows) {
+    violations.push({
+      subject: role,
+      rule: 'definer-role-owns-table',
+      detail: `owns ${row.qualified_name}: it must not, so that row-level security binds it`,
+    });
+  }
+  const held = await pool.query<{ qualified_name: string; privilege: string }>(
+    `with me as (select oid from pg_roles where rolname = $1)
+     select n.nspname || '.' || c.relname as qualified_name, a.privilege_type as privilege
+       from pg_class c join pg_namespace n on n.oid = c.relnamespace,
+            lateral aclexplode(c.relacl) a
+      where c.relkind in ('r', 'p') and a.grantee = (select oid from me)
+     union all
+     select n.nspname || '.' || c.relname, a.privilege_type || '(' || att.attname || ')'
+       from pg_attribute att
+       join pg_class c on c.oid = att.attrelid
+       join pg_namespace n on n.oid = c.relnamespace,
+            lateral aclexplode(att.attacl) a
+      where att.attacl is not null and not att.attisdropped and a.grantee = (select oid from me)`,
+    [role],
+  );
+  const actual = new Map<string, Set<string>>();
+  for (const row of held.rows) {
+    const set = actual.get(row.qualified_name) ?? new Set<string>();
+    set.add(row.privilege);
+    actual.set(row.qualified_name, set);
+  }
+  for (const [table, privileges] of actual) {
+    // A declared GRT table: column-level SELECT on exactly id, tenant_id and project_id.
+    const allowed = new Set(
+      expected[table] ?? ['SELECT(id)', 'SELECT(project_id)', 'SELECT(tenant_id)'],
+    );
+    const extra = [...privileges].filter((privilege) => !allowed.has(privilege));
+    const missing =
+      expected[table] === undefined ? [] : [...allowed].filter((p) => !privileges.has(p));
+    if (extra.length > 0 || missing.length > 0) {
+      violations.push({
+        subject: role,
+        rule: 'definer-role-privileges-wrong',
+        detail: `${table}: unexpected [${extra.join(', ')}], missing [${missing.join(', ')}]`,
+      });
+    }
+  }
+  return violations;
+}

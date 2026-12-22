@@ -1,0 +1,29 @@
+# Party hand-over
+
+Status: designed, not built. It is built with the first module that uses record grants. Until then no
+record depends on a grant, so removing a participant strands nothing.
+
+## Problem
+
+Only an originator may grant and revoke, only an `active` organisation may call those functions, and a
+removed organisation reads nothing. A record whose only originator leaves would have nobody who
+controls it.
+
+## Order
+
+1. **Suspend** the participant. It keeps reading and takes no new action.
+2. **Hand over** its records to a chosen organisation.
+3. **Remove** the participant.
+
+## Rules
+
+1. Removing a participant is refused while its organisation is the only originator of any record.
+2. `pm_grants.hand_over_records(from_org, to_org, reason)`, a `SECURITY DEFINER` function, adds
+   `to_org` as originator wherever `from_org` was the only one, then drops the grants of `from_org`.
+3. Only the host organisation may call it, under the permission `participant:hand_over`. Each call
+   writes one audit event with the number of records.
+4. `to_org` is the host or the main contractor, `active` and with a login. A person chooses it. It is
+   never picked automatically.
+5. It locks the same rows as `revoke_record_access`, and ships with a race test against it.
+
+The original author stays readable in the record itself and in the audit log.

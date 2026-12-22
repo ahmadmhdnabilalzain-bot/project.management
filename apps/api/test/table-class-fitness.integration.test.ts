@@ -174,14 +174,15 @@ describe('table-class fitness: the rules fire on a bad table', () => {
     expect(rules(violations)).toEqual(['class-scope-policy-missing']);
   });
 
+  // GRT is covered in test/grants/grants.fitness.integration.test.ts: it also needs the
+  // declaration (trigger and definer policy) and a non-trivial restrictive predicate.
   it.each([
-    ['GRT', 'grt_record_grant'],
     ['PRV', 'prv_owner_org'],
     ['CON', 'con_contract_party'],
   ] as const)(
     'requires %s to carry the RESTRICTIVE %s policy, and only under that name and kind',
     async (tableClass, policyName) => {
-      const columns = { GRT: '', PRV: ', owner_org_id uuid', CON: ', contract_id uuid not null' }[
+      const columns = { PRV: ', owner_org_id uuid', CON: ', contract_id uuid not null' }[
         tableClass
       ];
       const base = goodTable('notes', columns);

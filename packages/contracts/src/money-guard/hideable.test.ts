@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { HOSTILE_LIMIT_UNITS, costInReferenceUnits } from './cpu-cost.test-support.js';
 import { hideable } from './hideable.js';
 
 const MARK = '\\u0001';
@@ -22,8 +23,10 @@ describe('hideable', () => {
     ['unclosed brackets', '['.repeat(100_000)],
     ['escaped brackets after an open one', `[${'\\['.repeat(100_000)}`],
   ])('stays linear on %s', (_label, source) => {
-    const started = performance.now();
     expect(() => hideable(source)).toThrow(SyntaxError);
-    expect(performance.now() - started).toBeLessThan(500);
+    const cost = costInReferenceUnits(() => {
+      expect(() => hideable(source)).toThrow(SyntaxError);
+    });
+    expect(cost).toBeLessThan(HOSTILE_LIMIT_UNITS);
   });
 });

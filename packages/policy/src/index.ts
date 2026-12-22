@@ -1,4 +1,5 @@
 export { decide } from './decide.js';
+export { TYPES_WITHOUT_DIMENSIONS, type DimensionlessType } from './dimensionless.js';
 export {
   decideOwnData,
   OWN_DATA_PERMISSIONS,
