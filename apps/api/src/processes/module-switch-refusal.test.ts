@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { switchesWithOff } from '../../test/support/module-switches.js';
-import type { RelayConfig, WorkerConfig } from '../config/index.js';
+import type { RelayConfig, WorkerConfig } from '../config/process-config.js';
 import type { ConsumerDefinition } from '../platform/events/consumers/define-consumer.js';
 import { startRelayProcess } from './relay-process.js';
 import { startWorkerProcess } from './worker-process.js';
