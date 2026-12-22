@@ -41,6 +41,8 @@ export interface AttachmentTransition extends RowAddress {
   readonly sha256?: string;
   /** Runs first, in the same transaction; a throw leaves the row as it was. */
   readonly admit?: Admission;
+  /** Runs last, in the same transaction, only if the row changed; a throw undoes the change. */
+  readonly after?: Admission;
   readonly id: string;
   /** The update applies only if the row still has this status and version (optimistic concurrency). */
   readonly from: AttachmentStatus;
@@ -282,7 +284,7 @@ export class DrizzleAttachmentRepository extends AttachmentRepository {
     const hash = change.protectedFor === undefined ? undefined : change.sha256;
     const [row] = await this.database.withScope(scopeOfRow(change), async (tx) => {
       await change.admit?.(tx);
-      return tx
+      const changed = await tx
         .update(attachments)
         .set({
           ...(hash === undefined ? {} : ({ sha256: hash } as object)),
@@ -304,6 +306,10 @@ export class DrizzleAttachmentRepository extends AttachmentRepository {
           ),
         )
         .returning();
+      if (changed.length > 0) {
+        await change.after?.(tx);
+      }
+      return changed;
     });
     return withAddress(row, change);
   }

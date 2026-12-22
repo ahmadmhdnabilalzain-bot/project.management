@@ -1,10 +1,12 @@
 import { Inject, Module, type OnModuleInit } from '@nestjs/common';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { APP_CONFIG, type AppConfig } from '../../config/index.js';
+import { Outbox } from '../../platform/events/outbox.js';
 import { IdempotencyModule } from '../../platform/idempotency/idempotency.module.js';
 import { ObjectStorage } from '../../platform/storage/index.js';
 import { StorageModule } from '../../platform/storage/storage.module.js';
 import { AttachableRecordRegistry } from './attachable-record-registry.js';
+import { CanonicalCopyOnClean } from './attachment.canonical-copy.js';
 import { AttachmentController } from './attachment.controller.js';
 import { AttachmentAccessPolicy, AttachmentRuntime } from './attachment.ports.js';
 import { AttachmentRepository, DrizzleAttachmentRepository } from './attachment.repository.js';
@@ -37,6 +39,8 @@ import { RecordFileLinks } from './record-file-links.js';
       useFactory: (storage: ObjectStorage, config: AppConfig) =>
         new RecordFileLinks(storage, config.attachments.urlTtlSeconds),
     },
+    CanonicalCopyOnClean,
+    Outbox,
     { provide: AttachmentRepository, useClass: DrizzleAttachmentRepository },
     { provide: AttachmentAccessPolicy, useClass: ParentRecordAccessPolicy },
     { provide: AttachmentRuntime, useClass: SystemAttachmentRuntime },

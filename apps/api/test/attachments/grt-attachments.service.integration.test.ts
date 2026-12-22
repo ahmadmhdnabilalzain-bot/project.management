@@ -1,12 +1,14 @@
 import { sql } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AttachableRecordRegistry } from '../../src/modules/attachments/attachable-record-registry.js';
 import { AttachmentScanService } from '../../src/modules/attachments/attachment-scan.service.js';
 import { AttachmentTransitions } from '../../src/modules/attachments/attachment-transitions.js';
+import { CanonicalCopyOnClean } from '../../src/modules/attachments/attachment.canonical-copy.js';
 import type { AttachmentCaller } from '../../src/modules/attachments/attachment.model.js';
 import { DrizzleAttachmentRepository } from '../../src/modules/attachments/attachment.repository.js';
 import { AttachmentService } from '../../src/modules/attachments/attachment.service.js';
 import { ParentRecordAccessPolicy } from '../../src/modules/attachments/parent-record-access.policy.js';
+import { Outbox } from '../../src/platform/events/outbox.js';
 import { InMemoryObjectStorage } from '../../src/platform/storage/index.js';
 import { IDS, newId, startGrantsFixture, type GrantsFixture } from '../grants/grants-fixture.js';
 import { SAMPLE_RECORD_TYPE, SAMPLE_TABLE } from '../grants/sample-grt-table.js';
@@ -31,6 +33,9 @@ let whileLocked: () => Promise<void> = () => Promise.resolve();
 let fixture: GrantsFixture;
 let service: AttachmentService;
 let storage: InMemoryObjectStorage;
+/** Whether the parent type asks for canonical copies; off unless a test turns it on. */
+let wantsCopy = false;
+const outbox = new Outbox();
 
 beforeAll(async () => {
   fixture = await startGrantsFixture({ poolMax: 2 });
@@ -47,6 +52,9 @@ beforeAll(async () => {
   registry.register({
     recordType: SAMPLE_RECORD_TYPE,
     recordClass: 'GRT',
+    get canonicalCopy() {
+      return wantsCopy;
+    },
     parentViewPermission: 'rfi:view',
     parentWritePermission: 'rfi:edit',
     admitFile: async (tx, { recordId, partyOrgId }) => {
@@ -97,6 +105,7 @@ beforeAll(async () => {
     runtime,
     config,
     repository,
+    new CanonicalCopyOnClean(registry, outbox),
     logger,
   );
   service = new AttachmentService(
@@ -445,5 +454,72 @@ describe('a user who acts for another company than the file’s uploader', () =>
       service.completeUpload(sameUserElsewhere(), file.id, zeroesSha256(SIZE)),
     ).rejects.toMatchObject(notFound);
     expect(await statusOf(file.id)).toBe('quarantined');
+  });
+});
+
+describe('a record type that asks for canonical copies', () => {
+  const jobsOf = async (attachmentId: string) =>
+    (
+      await fixture.postgres.adminPool.query<Record<string, string>>(
+        `select status, requested_org_id, source_sha256, record_id from grt_document_jobs
+         where attachment_id = $1`,
+        [attachmentId],
+      )
+    ).rows;
+
+  async function uploadAs(recordId: string, contentType: string) {
+    const slot = await service.requestUpload(contractor(), { ...request(recordId), contentType });
+    storage.simulateUpload(slot.attachment.storageKey, SIZE, contentType);
+    return service.completeUpload(contractor(), slot.attachment.id, zeroesSha256(SIZE));
+  }
+
+  afterEach(() => {
+    wantsCopy = false;
+    vi.restoreAllMocks();
+  });
+
+  it('gets one asked for when a PDF turns clean, for the company that added it', async () => {
+    wantsCopy = true;
+    const recordId = await note();
+
+    const file = await upload(recordId);
+
+    expect(file.status).toBe('clean');
+    expect(await jobsOf(file.id)).toEqual([
+      {
+        status: 'queued',
+        requested_org_id: IDS.contractor,
+        source_sha256: zeroesSha256(SIZE),
+        record_id: recordId,
+      },
+    ]);
+  });
+
+  it('gets none for a file that is not a PDF', async () => {
+    wantsCopy = true;
+
+    const file = await uploadAs(await note(), 'image/png');
+
+    expect(file.status).toBe('clean');
+    expect(await jobsOf(file.id)).toEqual([]);
+  });
+
+  it('is the only one that does', async () => {
+    const file = await upload(await note());
+
+    expect(await jobsOf(file.id)).toEqual([]);
+  });
+
+  it('leaves the file unscanned when the request cannot be written', async () => {
+    wantsCopy = true;
+    vi.spyOn(outbox, 'emit').mockRejectedValueOnce(new Error('the outbox is away'));
+    const slot = await pendingSlot(await note());
+
+    await expect(service.completeUpload(contractor(), slot.id, zeroesSha256(SIZE))).rejects.toThrow(
+      'the outbox is away',
+    );
+
+    expect(await statusOf(slot.id)).toBe('quarantined');
+    expect(await jobsOf(slot.id)).toEqual([]);
   });
 });
