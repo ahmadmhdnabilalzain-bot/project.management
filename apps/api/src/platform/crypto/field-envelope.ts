@@ -21,9 +21,9 @@ import { encodeLengthPrefixed } from './length-prefixed.js';
  * last 16       GCM tag
  * ```
  *
- * AES-256-GCM. The associated data binds the value to its place: version, key id, table, column
- * and row id. A ciphertext copied to another row, another column or another table, or carrying a
- * changed header, fails authentication, and decryption throws {@link CryptoError}
+ * AES-256-GCM. The associated data binds the value to its owner and place: version, key id,
+ * tenant, person, table, column and row id. A ciphertext copied to another row, column or table,
+ * read for another person or tenant, or carrying a changed header, fails authentication, and decryption throws {@link CryptoError}
  * (`ENVELOPE_AUTHENTICATION_FAILED`). It never returns wrong data and never falls back.
  *
  * Pure functions: no I/O, no key lookup. The data key is passed in; `ColumnEncryption` finds it.
@@ -42,6 +42,12 @@ export interface FieldBinding {
   readonly table: string;
   readonly column: string;
   readonly rowId: string;
+}
+
+/** Whose value it is: bound with the place, so a value cannot pass as another person's or tenant's. */
+export interface FieldOwner {
+  readonly tenantId: string;
+  readonly subjectId: string;
 }
 
 export interface ParsedEnvelope {
@@ -68,11 +74,18 @@ function assertBinding(binding: FieldBinding): void {
   }
 }
 
-function associatedData(version: number, keyId: string, binding: FieldBinding): Uint8Array {
+function associatedData(
+  version: number,
+  keyId: string,
+  owner: FieldOwner,
+  binding: FieldBinding,
+): Uint8Array {
   return encodeLengthPrefixed([
     AAD_DOMAIN,
     String(version),
     keyId,
+    owner.tenantId.toLowerCase(),
+    owner.subjectId.toLowerCase(),
     binding.table,
     binding.column,
     binding.rowId,
@@ -84,13 +97,14 @@ export interface SealFieldInput {
   /** The 32-byte data key. */
   readonly key: Uint8Array;
   readonly plaintext: Uint8Array;
+  readonly owner: FieldOwner;
   readonly binding: FieldBinding;
   /** Injected so tests are deterministic. Production uses the platform CSPRNG. */
   readonly randomBytes?: (size: number) => Uint8Array;
 }
 
 export function sealField(input: SealFieldInput): Uint8Array {
-  const { keyId, key, plaintext, binding, randomBytes = nodeRandomBytes } = input;
+  const { keyId, key, plaintext, owner, binding, randomBytes = nodeRandomBytes } = input;
   assertBinding(binding);
   if (key.length !== AES_KEY_BYTES) {
     throw new CryptoError(CRYPTO_ERROR_REASONS.invalidDataKey, 'A data key is 32 bytes.');
@@ -110,7 +124,7 @@ export function sealField(input: SealFieldInput): Uint8Array {
     key,
     nonce,
     plaintext,
-    associatedData(ENVELOPE_VERSION, keyId, binding),
+    associatedData(ENVELOPE_VERSION, keyId, owner, binding),
   );
   const out = new Uint8Array(2 + keyIdBytes.length + nonce.length + ciphertext.length + tag.length);
   let offset = 0;
@@ -171,18 +185,19 @@ export function parseEnvelope(bytes: Uint8Array): ParsedEnvelope {
 export interface OpenFieldInput {
   readonly envelope: ParsedEnvelope;
   readonly key: Uint8Array;
+  readonly owner: FieldOwner;
   readonly binding: FieldBinding;
 }
 
 /** Decrypts one value, or throws `ENVELOPE_AUTHENTICATION_FAILED` on any mismatch. */
-export function openField({ envelope, key, binding }: OpenFieldInput): Uint8Array {
+export function openField({ envelope, key, owner, binding }: OpenFieldInput): Uint8Array {
   assertBinding(binding);
   try {
     return aesGcmOpen(
       key,
       envelope.nonce,
       { ciphertext: envelope.ciphertext, tag: envelope.tag },
-      associatedData(envelope.version, envelope.keyId, binding),
+      associatedData(envelope.version, envelope.keyId, owner, binding),
     );
   } catch (error) {
     // Identifiers only: never the bytes, the key or the plaintext (Standards §5).

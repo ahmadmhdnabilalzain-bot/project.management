@@ -17,13 +17,17 @@ const BINDING: FieldBinding = {
   column: 'number_enc',
   rowId: '0b4f8a52-6d52-4c3f-8c58-7f4f8f5f3c10',
 };
+const OWNER = {
+  tenantId: '11111111-1111-4111-8111-111111111111',
+  subjectId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+};
 const PLAINTEXT = new TextEncoder().encode('784-1990-1234567-1');
 
 const seal = (binding: FieldBinding = BINDING, key: Uint8Array = KEY): Uint8Array =>
-  sealField({ keyId: KEY_ID, key, plaintext: PLAINTEXT, binding });
+  sealField({ owner: OWNER, keyId: KEY_ID, key, plaintext: PLAINTEXT, binding });
 
 const open = (bytes: Uint8Array, binding: FieldBinding = BINDING, key: Uint8Array = KEY) =>
-  openField({ envelope: parseEnvelope(bytes), key, binding });
+  openField({ envelope: parseEnvelope(bytes), key, owner: OWNER, binding });
 
 function reasonOf(action: () => unknown): string {
   try {
@@ -37,6 +41,19 @@ function reasonOf(action: () => unknown): string {
   return 'no error';
 }
 
+describe('the field owner', () => {
+  it.each([
+    ['another person', { ...OWNER, subjectId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' }],
+    ['another tenant', { ...OWNER, tenantId: '22222222-2222-4222-8222-222222222222' }],
+  ])('is bound: the value does not open for %s', (_name, owner) => {
+    expect(
+      reasonOf(() =>
+        openField({ envelope: parseEnvelope(seal()), key: KEY, owner, binding: BINDING }),
+      ),
+    ).toBe(CRYPTO_ERROR_REASONS.envelopeAuthenticationFailed);
+  });
+});
+
 describe('field envelope', () => {
   it('round-trips a value', () => {
     expect(new TextDecoder().decode(open(seal()))).toBe('784-1990-1234567-1');
@@ -44,12 +61,14 @@ describe('field envelope', () => {
 
   it('round-trips an empty value and the largest allowed value', () => {
     const empty = sealField({
+      owner: OWNER,
       keyId: KEY_ID,
       key: KEY,
       plaintext: new Uint8Array(0),
       binding: BINDING,
     });
     const largest = sealField({
+      owner: OWNER,
       keyId: KEY_ID,
       key: KEY,
       plaintext: new Uint8Array(MAX_PLAINTEXT_BYTES).fill(1),
@@ -81,6 +100,7 @@ describe('field envelope', () => {
   it('uses the injected random source for the nonce', () => {
     const envelope = parseEnvelope(
       sealField({
+        owner: OWNER,
         keyId: KEY_ID,
         key: KEY,
         plaintext: PLAINTEXT,
@@ -205,6 +225,7 @@ describe('field envelope', () => {
       expect(
         reasonOf(() =>
           sealField({
+            owner: OWNER,
             keyId: KEY_ID,
             key: KEY,
             plaintext: new Uint8Array(MAX_PLAINTEXT_BYTES + 1),
@@ -218,6 +239,7 @@ describe('field envelope', () => {
       expect(
         reasonOf(() =>
           sealField({
+            owner: OWNER,
             keyId: KEY_ID,
             key: new Uint8Array(16),
             plaintext: PLAINTEXT,
@@ -226,11 +248,19 @@ describe('field envelope', () => {
         ),
       ).toBe(CRYPTO_ERROR_REASONS.invalidDataKey);
       expect(
-        reasonOf(() => sealField({ keyId: '', key: KEY, plaintext: PLAINTEXT, binding: BINDING })),
+        reasonOf(() =>
+          sealField({ owner: OWNER, keyId: '', key: KEY, plaintext: PLAINTEXT, binding: BINDING }),
+        ),
       ).toBe(CRYPTO_ERROR_REASONS.invalidDataKey);
       expect(
         reasonOf(() =>
-          sealField({ keyId: 'k'.repeat(256), key: KEY, plaintext: PLAINTEXT, binding: BINDING }),
+          sealField({
+            owner: OWNER,
+            keyId: 'k'.repeat(256),
+            key: KEY,
+            plaintext: PLAINTEXT,
+            binding: BINDING,
+          }),
         ),
       ).toBe(CRYPTO_ERROR_REASONS.invalidDataKey);
     });

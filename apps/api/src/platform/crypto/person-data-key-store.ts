@@ -39,8 +39,18 @@ export interface PersonDataKeyStore {
   listLive(tx: TenantTransaction, subjectId: string): Promise<readonly StoredDataKey[]>;
   /** Inserts a new current key, or does nothing when the person already has one. Returns whether it inserted. */
   insertCurrentIfAbsent(tx: TenantTransaction, key: NewDataKey): Promise<boolean>;
-  /** Marks the person's live current key as no longer current, returning it. Null when there is none to retire (or a concurrent rotation did). */
-  retireCurrent(tx: TenantTransaction, subjectId: string): Promise<StoredDataKey | null>;
+  /** Marks the named live current key as no longer current, returning it. Null when it is not the current key any more. */
+  retireCurrent(
+    tx: TenantTransaction,
+    subjectId: string,
+    keyId: string,
+  ): Promise<StoredDataKey | null>;
+  /** People who still have a live key under the wrapping key, in this tenant: the re-wrap work list. */
+  listSubjectsWrappedBy(
+    tx: TenantTransaction,
+    wrappingKeyId: string,
+    limit: number,
+  ): Promise<readonly string[]>;
   /** Replaces the wrapped bytes of a live key. Returns false when the key is destroyed or unknown. */
   updateWrapped(
     tx: TenantTransaction,
@@ -77,6 +87,17 @@ const CURRENT_TARGET = {
   where: sql`${personDataKey.isCurrent}`,
 };
 
+/**
+ * Serialises, per person, everything that can add or remove a live key, until the transaction
+ * ends. Row locks cannot do it: erasure must also stop a row that does not exist yet (a rotation's
+ * new version), which no statement of the erasure would otherwise wait for.
+ */
+async function lockSubject(tx: TenantTransaction, subjectId: string): Promise<void> {
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended('pm.person-data-key:' || ${currentTenantId}::text || ':' || ${subjectId}::text, 0))`,
+  );
+}
+
 export class DrizzlePersonDataKeyStore implements PersonDataKeyStore {
   async findCurrent(tx: TenantTransaction, subjectId: string): Promise<StoredDataKey | null> {
     const [row] = await tx
@@ -106,6 +127,7 @@ export class DrizzlePersonDataKeyStore implements PersonDataKeyStore {
   }
 
   async insertCurrentIfAbsent(tx: TenantTransaction, key: NewDataKey): Promise<boolean> {
+    await lockSubject(tx, key.subjectId);
     const inserted = await tx
       .insert(personDataKey)
       .values({
@@ -120,13 +142,21 @@ export class DrizzlePersonDataKeyStore implements PersonDataKeyStore {
     return inserted.length > 0;
   }
 
-  async retireCurrent(tx: TenantTransaction, subjectId: string): Promise<StoredDataKey | null> {
+  async retireCurrent(
+    tx: TenantTransaction,
+    subjectId: string,
+    keyId: string,
+  ): Promise<StoredDataKey | null> {
+    await lockSubject(tx, subjectId);
     const [row] = await tx
       .update(personDataKey)
       .set({ isCurrent: false })
       .where(
         and(
           eq(personDataKey.subjectId, subjectId),
+          // The key the caller saw: after waiting for the lock, a concurrent rotation's new key
+          // must not be retired too.
+          eq(personDataKey.keyId, keyId),
           eq(personDataKey.isCurrent, true),
           isNull(personDataKey.destroyedAt),
         ),
@@ -148,7 +178,22 @@ export class DrizzlePersonDataKeyStore implements PersonDataKeyStore {
     return updated.length > 0;
   }
 
+  async listSubjectsWrappedBy(
+    tx: TenantTransaction,
+    wrappingKeyId: string,
+    limit: number,
+  ): Promise<readonly string[]> {
+    const rows = await tx
+      .selectDistinct({ subjectId: personDataKey.subjectId })
+      .from(personDataKey)
+      .where(eq(personDataKey.wrappingKeyId, wrappingKeyId))
+      .orderBy(asc(personDataKey.subjectId))
+      .limit(limit);
+    return rows.map((row) => row.subjectId);
+  }
+
   async destroy(tx: TenantTransaction, subjectId: string): Promise<DestroyResult> {
+    await lockSubject(tx, subjectId);
     // First claim the current row as a tombstone. If the person has no current row, this is the
     // erasure; if one exists (live or not), or a concurrent first use holds it, the insert waits
     // and does nothing.

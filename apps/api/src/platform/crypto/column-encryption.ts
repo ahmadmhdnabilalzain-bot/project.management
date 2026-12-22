@@ -15,6 +15,8 @@ export interface EncryptInput {
 }
 
 export interface DecryptInput {
+  /** The person the record says the value belongs to. Another person's key or value is refused. */
+  readonly subjectId: string;
   /** The stored `bytea`. */
   readonly envelope: Uint8Array;
   /** Where the ciphertext was read from. A different place fails authentication. */
@@ -46,7 +48,8 @@ export class ColumnEncryption {
       try {
         const envelope = sealField({
           keyId: key.keyId,
-          key: key.material,
+          key: key.keyMaterial,
+          owner: key,
           plaintext: input.plaintext,
           binding: input.binding,
         });
@@ -66,9 +69,14 @@ export class ColumnEncryption {
     try {
       const envelope = parseEnvelope(input.envelope);
       keyId = envelope.keyId;
-      const key = await this.keys.byKeyId(tx, envelope.keyId);
+      const key = await this.keys.byKeyId(tx, envelope.keyId, input.subjectId);
       try {
-        const plaintext = openField({ envelope, key: key.material, binding: input.binding });
+        const plaintext = openField({
+          envelope,
+          key: key.keyMaterial,
+          owner: key,
+          binding: input.binding,
+        });
         this.logger.debug({ operation: 'decrypt', ...input.binding, keyId }, 'Field opened');
         return plaintext;
       } finally {

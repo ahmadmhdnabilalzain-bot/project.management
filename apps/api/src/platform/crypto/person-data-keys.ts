@@ -11,7 +11,10 @@ import type { DestroyOutcome, PersonDataKeyStore, StoredDataKey } from './person
 /** A plain data key in memory. Hold it only as long as one operation needs it, then call `wipe()`. */
 export interface DataKey {
   readonly keyId: string;
-  readonly material: Uint8Array;
+  /** Whose key it is. Sealing binds both into the field's authenticated data. */
+  readonly tenantId: string;
+  readonly subjectId: string;
+  readonly keyMaterial: Uint8Array;
 }
 
 export type { DestroyOutcome };
@@ -25,7 +28,8 @@ const subjectIdSchema = z.uuid();
  *
  * - **No tenant-level key.** Each person has their own keys, wrapped by the deployment's master
  *   key. Tenant, person and key id are bound in the wrap context, so a wrapped key copied to
- *   another person, tenant or version fails to unwrap. Tenant offboarding destroys every person row.
+ *   another person, tenant or version fails to unwrap. No code destroys keys on tenant offboarding yet:
+ *   the offboarding slice must destroy every person row (ADR-0019 D5.3, amendment).
  * - **Tenant from the transaction.** There is no tenant argument. The transaction must be opened
  *   with `withTenant` or `withScope`; RLS then confines every statement to that tenant.
  * - **Never in the clear at rest.** The plain key exists in memory for one call.
@@ -34,9 +38,10 @@ const subjectIdSchema = z.uuid();
  *   its key) until its owner re-seals it. {@link rewrap} moves a person's keys to the provider's
  *   current master key after a master-key rotation. Neither re-encrypts any data.
  * - **Crypto-shredding.** {@link destroy} tombstones every version. Everything sealed under them is
- *   unreadable afterwards, in the database and in every backup that holds only wrapped keys (the
- *   residual path: it ends when that backup expires, ADR-0019 D10.4). An erased person is never
- *   handed a new key (`DATA_KEY_DESTROYED`).
+ *   unreadable in the live database from then on. A backup taken before still holds the wrapped key
+ *   and stays readable until it expires (ADR-0019 D10.4), unless the restore replays the tombstones
+ *   before the restored system is opened. An erased person is never handed a new key
+ *   (`DATA_KEY_DESTROYED`).
  *
  * No caching in this slice: each `forSubject` or `byKeyId` is one select and one `unwrapDataKey`.
  * A cache needs an invalidation rule on destroy, so it is a separate, measured change (Standards §11).
@@ -58,8 +63,13 @@ export class PersonDataKeys {
     return this.unwrap(existing ?? (await this.createCurrent(tx, tenantId, subject)), tenantId);
   }
 
-  /** The key an envelope names, current or earlier. `dataKeyNotFound` for an unknown or other-tenant id, `dataKeyDestroyed` after shredding. */
-  async byKeyId(tx: TenantTransaction, keyId: string): Promise<DataKey> {
+  /**
+   * The key an envelope names, current or earlier, of the person the value belongs to.
+   * `dataKeyNotFound` for an unknown or other-tenant id, `dataKeySubjectMismatch` for another
+   * person's key (its owner's erasure would not cover the value), `dataKeyDestroyed` after shredding.
+   */
+  async byKeyId(tx: TenantTransaction, keyId: string, subjectId: string): Promise<DataKey> {
+    const subject = parseSubjectId(subjectId);
     const tenantId = await boundTenant(tx);
     const stored = z.uuid().safeParse(keyId).success
       ? await this.store.findByKeyId(tx, keyId)
@@ -68,6 +78,12 @@ export class PersonDataKeys {
       throw new CryptoError(
         CRYPTO_ERROR_REASONS.dataKeyNotFound,
         `No data key ${keyId} exists in this tenant.`,
+      );
+    }
+    if (stored.subjectId.toLowerCase() !== subject) {
+      throw new CryptoError(
+        CRYPTO_ERROR_REASONS.dataKeySubjectMismatch,
+        `Data key ${keyId} does not belong to the person the value is read for.`,
       );
     }
     return this.unwrap(stored, tenantId);
@@ -88,7 +104,7 @@ export class PersonDataKeys {
     if (current.wrapped === null) {
       throw destroyed(current.keyId);
     }
-    const retired = await this.store.retireCurrent(tx, subject);
+    const retired = await this.store.retireCurrent(tx, subject, current.keyId);
     if (retired === null) {
       // A concurrent rotation retired it first and holds the new current key: use that one.
       const winner = await this.store.findCurrent(tx, subject);
@@ -148,6 +164,20 @@ export class PersonDataKeys {
   }
 
   /**
+   * Who still has a live key under a wrapping key, in this tenant. A master-key rotation re-wraps
+   * these people until the list is empty, and only then may the retired root be dropped. The
+   * check cannot run at start-up: no tenant is bound then, so row security shows no key at all.
+   */
+  async subjectsWrappedBy(
+    tx: TenantTransaction,
+    wrappingKeyId: string,
+    limit = 500,
+  ): Promise<readonly string[]> {
+    await boundTenant(tx);
+    return this.store.listSubjectsWrappedBy(tx, wrappingKeyId, limit);
+  }
+
+  /**
    * Crypto-shredding for PDPL erasure: destroys every version of the person's wrapped key.
    * Idempotent, and fail-closed: a person who has no key yet gets a tombstone, so a later or
    * concurrent first use cannot give an erased person a fresh key. The caller writes the
@@ -168,11 +198,11 @@ export class PersonDataKeys {
     tenantId: string,
     subjectId: string,
   ): Promise<StoredDataKey> {
-    const material = new Uint8Array(this.randomBytes(AES_KEY_BYTES));
+    const keyMaterial = new Uint8Array(this.randomBytes(AES_KEY_BYTES));
     const keyId = this.newKeyId();
     try {
       const wrapped = await this.keyPort.wrapDataKey(
-        material,
+        keyMaterial,
         wrapContext(tenantId, subjectId, keyId),
       );
       const inserted = await this.store.insertCurrentIfAbsent(tx, {
@@ -197,7 +227,7 @@ export class PersonDataKeys {
       }
       return stored;
     } finally {
-      material.fill(0);
+      keyMaterial.fill(0);
     }
   }
 
@@ -205,17 +235,17 @@ export class PersonDataKeys {
     if (stored.wrapped === null) {
       throw destroyed(stored.keyId);
     }
-    const material = await this.keyPort.unwrapDataKey(
+    const keyMaterial = await this.keyPort.unwrapDataKey(
       stored.wrapped,
       wrapContext(tenantId, stored.subjectId, stored.keyId),
     );
-    return { keyId: stored.keyId, material };
+    return { keyId: stored.keyId, tenantId, subjectId: stored.subjectId, keyMaterial };
   }
 }
 
 /** Zeroes a data key's memory. Call it in a `finally` once the operation that needed it is done. */
 export function wipe(key: DataKey): void {
-  key.material.fill(0);
+  key.keyMaterial.fill(0);
 }
 
 function destroyed(keyId: string): CryptoError {
