@@ -205,8 +205,11 @@ describe('the job scheduler', () => {
     const worker = start([job('test.stepwise', stepwise)]);
     await waitFor('the run', () => (started ? true : undefined));
 
+    const askedAt = Date.now();
     await worker.scheduler.close();
 
+    // Told at once: the job's own limit would only stop it after 24 seconds.
+    expect(Date.now() - askedAt).toBeLessThan(5_000);
     expect(finished).toBe(true);
     expect(worker.outcomes).toEqual(['test.stepwise succeeded']);
     schedulers.length = 0;
@@ -235,6 +238,8 @@ describe('the job scheduler', () => {
     const calls: number[] = [];
     start([job('test.lost', counting(calls), { everyMs: 300 })], 200);
     await runsOf(calls, 1);
+    // Past the first rewrites, so that only a later one can bring the schedule back.
+    await pause(1_000);
 
     await admin.flushall();
     const before = calls.length;

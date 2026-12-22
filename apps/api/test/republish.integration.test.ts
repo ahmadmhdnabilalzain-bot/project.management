@@ -202,6 +202,33 @@ describe('republish', () => {
     await expect(waiting(added.name)).resolves.toBe(0);
   });
 
+  it('sends nothing of a tenant it did not count and audit', async () => {
+    await emit(1);
+    await emit(1, TENANT_B);
+    // As if tenant B's first event arrived between the count and the send.
+    const late = {
+      now: () => outbox.now(),
+      count: async (window: Parameters<OutboxWindowReader['count']>[0]) =>
+        (await outbox.count(window)).filter((tenant) => tenant.tenantId === TENANT_A),
+      page: outbox.page.bind(outbox),
+    };
+
+    await expect(run(true, { outbox: late })).resolves.toMatchObject({ sent: 1 });
+    await expect(newAudit('tenant_id')).resolves.toEqual([{ tenant_id: TENANT_A }]);
+  });
+
+  it('counts a dead-lettered job and does not call it sent', async () => {
+    await emit(2);
+    const transport = {
+      publish: harness.transport.publish.bind(harness.transport),
+      memoryReport: () => harness.transport.memoryReport(),
+      waitingJobs: (names: readonly string[]) => harness.transport.waitingJobs(names),
+      jobState: () => Promise.resolve('failed'),
+    };
+
+    await expect(run(true, { transport })).resolves.toMatchObject({ sent: 0, failedInQueue: 2 });
+  });
+
   it('pages through more rows than one batch holds', async () => {
     await emit(450);
 
