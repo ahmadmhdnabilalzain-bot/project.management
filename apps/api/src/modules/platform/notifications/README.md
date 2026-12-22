@@ -18,7 +18,7 @@ planner is not registered with a worker yet either.
 ## Rules a type must keep
 
 - Params are at most 1 KB, and each has a kind from a closed list (`domain/notification-params.ts`):
-  `record_ref`, `catalogue_key`, `date` or `small_count` (0 to 999). Free text, names and amounts
+  `record_ref`, `date`, `small_count` (0 to 999), or a `z.enum` naming its closed set of catalogue keys. Free text, names and amounts
   have no kind.
 - A title in English and Arabic, with `{param}` placeholders only. Plural forms arrive with the
   shared message catalogue.

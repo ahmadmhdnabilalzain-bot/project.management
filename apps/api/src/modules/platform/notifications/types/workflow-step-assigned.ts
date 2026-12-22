@@ -10,7 +10,8 @@ export const workflowStepAssigned = defineNotificationType({
   class: 'assignment',
   urgency: 'normal',
   eventName: workflowStepOpenedV1.type,
-  params: { stepKey: 'catalogue_key' },
+  // No step key: no closed list of them exists, and the title does not name the step.
+  params: {},
   messages: {
     en: { title: 'A step is waiting for you' },
     ar: { title: 'خطوة بانتظارك' },
@@ -20,6 +21,6 @@ export const workflowStepAssigned = defineNotificationType({
     workItems.openAssignees(tx, workflowStepOpenedV1.payload.parse(event.payload).step_id),
   content: (event) => {
     const payload = workflowStepOpenedV1.payload.parse(event.payload);
-    return { record: payload.record_ref, params: { stepKey: payload.step_key } };
+    return { record: payload.record_ref, params: {} };
   },
 });
