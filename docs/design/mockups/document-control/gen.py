@@ -3,6 +3,7 @@ import pathlib
 import re
 
 import data
+from data import fmt
 from sheet import sheet
 
 def isolate(ar):
@@ -13,9 +14,6 @@ def t(en, ar, tag='span', attrs=''):
     ar = isolate(ar)
     return f'<{tag} {attrs} data-ar="{ar}">{en}</{tag}>'
 MONTHS_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر']
-
-def fmt(day):
-    return f'{day.day} {day:%b %Y}'
 
 def when(day):
     """A date as the design's rule shows it: day, month name, year, in both languages."""

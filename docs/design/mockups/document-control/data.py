@@ -14,6 +14,10 @@ def d(s):
     day, month = s.split('-')
     return date(2026, int(month), int(day))
 
+def fmt(day):
+    """8 Dec 2026: the app's en-AE medium style."""
+    return f'{day.day} {day:%b %Y}'
+
 def due(since, allowed):
     return since + timedelta(days=allowed)
 

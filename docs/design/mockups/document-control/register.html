@@ -1,53 +1,531 @@
 <!doctype html>
 <html lang="en" dir="ltr">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Drawing register mock-up</title>
-<link rel="stylesheet" href="mock.css">
-<style>[dir='rtl'] svg.icon { --flip: -1; }</style>
-</head>
-<body class="">
-<header class="top"><strong>MubinFlow</strong><span class="project muted" data-ar="برج المارينا (تجريبي)">Marina Tower (demo)</span><button type="button" class="lang end"></button></header>
-<div class="shell">
-<nav class="nav" aria-label="Project" data-ar-label="المشروع"><a href="#" title="My work" data-ar-label="مهامي" aria-label="My work"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5l1.5 1.5L8 4M11 5h6M4 10l1.5 1.5L8 9M11 10h6M4 15l1.5 1.5L8 14M11 15h6"/></svg><span  data-ar="مهامي">My work</span></a><a href="register.html" title="Drawings" data-ar-label="المخططات" aria-label="Drawings" aria-current="page"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4h14v12H3zM3 13h14M12 13v3"/></svg><span  data-ar="المخططات">Drawings</span></a><a href="submittals.html" title="Submittals" data-ar-label="التقديمات" aria-label="Submittals"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3h7l3 3v11H5zM7.500 11l2 2 3.500-4"/></svg><span  data-ar="التقديمات">Submittals</span></a><a href="#" title="RFIs" data-ar-label="طلبات المعلومات" aria-label="RFIs"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.500a7.500 7.500 0 1 0 .01 0M8 8a2 2 0 1 1 2.500 2v1.500M10.500 14.500v.01"/></svg><span  data-ar="طلبات المعلومات">RFIs</span></a><a href="#" title="Transmittals" data-ar-label="خطابات الإرسال" aria-label="Transmittals"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true" style="transform:scaleX(var(--flip,1))"><path d="M3 10l14-6-5 13-2.500-5z"/></svg><span  data-ar="خطابات الإرسال">Transmittals</span></a></nav>
-<main>
-<div class="head"><h1  data-ar="المخططات">Drawings</h1><div class="end"><button type="button" class="primary" data-ar="إضافة مخطط">Add drawing</button></div></div>
-<div class="filters"><div class="views"><button type="button" class="quiet" aria-pressed="true" data-ar="الكل">All</button><button type="button" class="quiet" aria-pressed="false" data-ar="لدينا">With us</button><button type="button" class="quiet" aria-pressed="false" data-ar="السارية للتنفيذ">Current for construction</button></div><input type="search" placeholder="Search number or title" aria-label="Search number or title" data-ar-label="ابحث بالرقم أو العنوان"><details class="select"><summary  data-ar="كل التخصصات">All disciplines</summary><fieldset><legend class="sr" data-ar="كل التخصصات">All disciplines</legend><label><input type="radio" name="All disciplines" checked><span  data-ar="كل التخصصات">All disciplines</span></label><label><input type="radio" name="All disciplines" ><span  data-ar="العمارة">Architecture</span></label><label><input type="radio" name="All disciplines" ><span  data-ar="الإنشائي">Structure</span></label><label><input type="radio" name="All disciplines" ><span  data-ar="الميكانيكا">Mechanical</span></label><label><input type="radio" name="All disciplines" ><span  data-ar="الكهرباء">Electrical</span></label></fieldset></details><details class="select"><summary  data-ar="كل الحالات">All statuses</summary><fieldset><legend class="sr" data-ar="كل الحالات">All statuses</legend><label><input type="radio" name="All statuses" checked><span  data-ar="كل الحالات">All statuses</span></label><label><input type="radio" name="All statuses" ><span  data-ar="سارية">Current</span></label><label><input type="radio" name="All statuses" ><span  data-ar="مُشارَك">Shared</span></label></fieldset></details><details class="select"><summary  data-ar="كل المواقع">All locations</summary><fieldset><legend class="sr" data-ar="كل المواقع">All locations</legend><label><input type="radio" name="All locations" checked><span  data-ar="كل المواقع">All locations</span></label><label><input type="radio" name="All locations" ><span  data-ar="الطابق الخامس">Level 5</span></label></fieldset></details><button type="button" class="quiet desktop" data-ar="حفظ العرض">Save view</button></div>
-<div class="panel"><table><thead><tr><th scope="col" class="" data-ar="الرقم">Number</th><th scope="col" class="" data-ar="العنوان">Title</th><th scope="col" class="" data-ar="التخصص">Discipline</th><th scope="col" class="" data-ar="المراجعة">Rev</th><th scope="col" class="" data-ar="الحالة">Status</th><th scope="col" class="" data-ar="الموقع">Location</th><th scope="col" class="n" data-ar="طلبات مفتوحة">Open RFIs</th><th scope="col" class="n" data-ar="آخر تحديث">Updated</th></tr></thead><tbody>
-<tr><td class="ref"><a href="drawing.html"><bdi>MT-AR-L05-201</bdi></a></td><td><span  data-ar="مسقط الطابق الخامس">Level 5 floor plan</span></td><td><span  data-ar="العمارة">Architecture</span></td><td><bdi>C02</bdi></td><td><span class="badge ok" data-ar="سارية">Current</span></td><td><bdi>L05</bdi></td><td class="n">1</td><td class="n"><span class="date" data-ar="&#x2066;15&#x2069; ديسمبر &#x2066;2026&#x2069;">15 Dec 2026</span></td></tr>
-<tr><td class="ref"><a href="drawing.html"><bdi>MT-AR-L05-202</bdi></a></td><td><span  data-ar="مخطط دورات مياه الطابق الخامس">Level 5 toilet core layout</span></td><td><span  data-ar="العمارة">Architecture</span></td><td><bdi>C02</bdi></td><td><span class="badge ok" data-ar="سارية">Current</span></td><td><bdi>L05</bdi></td><td class="n">0</td><td class="n"><span class="date" data-ar="&#x2066;12&#x2069; ديسمبر &#x2066;2026&#x2069;">12 Dec 2026</span></td></tr>
-<tr><td class="ref"><a href="drawing.html"><bdi>MT-ST-L05-110</bdi></a></td><td><span  data-ar="تسليح بلاطة الطابق الخامس">Level 5 slab reinforcement</span></td><td><span  data-ar="الإنشائي">Structure</span></td><td><bdi>C01</bdi></td><td><span class="badge ok" data-ar="سارية">Current</span></td><td><bdi>L05</bdi></td><td class="n">0</td><td class="n"><span class="date" data-ar="&#x2066;10&#x2069; ديسمبر &#x2066;2026&#x2069;">10 Dec 2026</span></td></tr>
-<tr><td class="ref"><a href="drawing.html"><bdi>MT-ME-B01-034</bdi></a></td><td><span  data-ar="مخطط المياه المبرَّدة في القبو">Basement chilled water layout</span></td><td><span  data-ar="الميكانيكا">Mechanical</span></td><td><bdi>P03</bdi></td><td><span class="badge info" data-ar="مُشارَك">Shared</span></td><td><bdi>B01</bdi></td><td class="n">2</td><td class="n"><span class="date" data-ar="&#x2066;9&#x2069; ديسمبر &#x2066;2026&#x2069;">9 Dec 2026</span></td></tr>
-<tr><td class="ref"><a href="drawing.html"><bdi>MT-EL-L12-007</bdi></a></td><td><span  data-ar="مقابس الطابق الثاني عشر">Level 12 small power</span></td><td><span  data-ar="الكهرباء">Electrical</span></td><td><bdi>P01</bdi></td><td><span class="badge " data-ar="قيد الإعداد">In progress</span></td><td><bdi>L12</bdi></td><td class="n">0</td><td class="n"><span class="date" data-ar="&#x2066;8&#x2069; ديسمبر &#x2066;2026&#x2069;">8 Dec 2026</span></td></tr>
-<tr><td class="ref"><a href="drawing.html"><bdi>MT-AR-L00-012</bdi></a></td><td><span  data-ar="الأسقف المستعارة للطابق الأرضي">Ground floor reflected ceiling</span></td><td><span  data-ar="العمارة">Architecture</span></td><td><bdi>C03</bdi></td><td><span class="badge ok" data-ar="سارية">Current</span></td><td><bdi>L00</bdi></td><td class="n">0</td><td class="n"><span class="date" data-ar="&#x2066;7&#x2069; ديسمبر &#x2066;2026&#x2069;">7 Dec 2026</span></td></tr>
-<tr><td class="ref"><a href="drawing.html"><bdi>MT-ST-ROF-301</bdi></a></td><td><span  data-ar="تفاصيل دروة السطح">Roof parapet details</span></td><td><span  data-ar="الإنشائي">Structure</span></td><td><bdi>P02</bdi></td><td><span class="badge info" data-ar="مُشارَك">Shared</span></td><td><bdi>ROOF</bdi></td><td class="n">1</td><td class="n"><span class="date" data-ar="&#x2066;2&#x2069; ديسمبر &#x2066;2026&#x2069;">2 Dec 2026</span></td></tr>
-<tr><td class="ref"><a href="drawing.html"><bdi>MT-ME-L03-021</bdi></a></td><td><span  data-ar="الصرف الصحي للطابق الثالث">Level 3 drainage</span></td><td><span  data-ar="الميكانيكا">Mechanical</span></td><td><bdi>C01</bdi></td><td><span class="badge ok" data-ar="سارية">Current</span></td><td><bdi>L03</bdi></td><td class="n">0</td><td class="n"><span class="date" data-ar="&#x2066;28&#x2069; نوفمبر &#x2066;2026&#x2069;">28 Nov 2026</span></td></tr>
-<tr><td class="ref"><a href="drawing.html"><bdi>MT-AR-L01-101</bdi></a></td><td><span  data-ar="قواطع الطابق الأول">Level 1 partition layout</span></td><td><span  data-ar="العمارة">Architecture</span></td><td><bdi>C02</bdi></td><td><span class="badge ok" data-ar="سارية">Current</span></td><td><bdi>L01</bdi></td><td class="n">0</td><td class="n"><span class="date" data-ar="&#x2066;26&#x2069; نوفمبر &#x2066;2026&#x2069;">26 Nov 2026</span></td></tr>
-<tr><td class="ref"><a href="drawing.html"><bdi>MT-EL-B01-002</bdi></a></td><td><span  data-ar="غرفة لوحة التوزيع الرئيسية">Main switch room layout</span></td><td><span  data-ar="الكهرباء">Electrical</span></td><td><bdi>C01</bdi></td><td><span class="badge ok" data-ar="سارية">Current</span></td><td><bdi>B01</bdi></td><td class="n">1</td><td class="n"><span class="date" data-ar="&#x2066;25&#x2069; نوفمبر &#x2066;2026&#x2069;">25 Nov 2026</span></td></tr>
-<tr><td class="ref"><a href="drawing.html"><bdi>MT-ST-B02-004</bdi></a></td><td><span  data-ar="تفاصيل حفرة التجميع">Sump pit details</span></td><td><span  data-ar="الإنشائي">Structure</span></td><td><bdi>C02</bdi></td><td><span class="badge ok" data-ar="سارية">Current</span></td><td><bdi>B02</bdi></td><td class="n">0</td><td class="n"><span class="date" data-ar="&#x2066;22&#x2069; نوفمبر &#x2066;2026&#x2069;">22 Nov 2026</span></td></tr>
-<tr><td class="ref"><a href="drawing.html"><bdi>MT-ME-ROF-040</bdi></a></td><td><span  data-ar="مخطط معدات السطح">Roof plant layout</span></td><td><span  data-ar="الميكانيكا">Mechanical</span></td><td><bdi>P01</bdi></td><td><span class="badge info" data-ar="مُشارَك">Shared</span></td><td><bdi>ROOF</bdi></td><td class="n">3</td><td class="n"><span class="date" data-ar="&#x2066;19&#x2069; نوفمبر &#x2066;2026&#x2069;">19 Nov 2026</span></td></tr>
-<tr><td class="ref"><a href="drawing.html"><bdi>MT-AR-L00-018</bdi></a></td><td><span  data-ar="تشطيبات جدران الردهة">Lobby wall finishes</span></td><td><span  data-ar="العمارة">Architecture</span></td><td><bdi>P02</bdi></td><td><span class="badge " data-ar="قيد الإعداد">In progress</span></td><td><bdi>L00</bdi></td><td class="n">0</td><td class="n"><span class="date" data-ar="&#x2066;16&#x2069; نوفمبر &#x2066;2026&#x2069;">16 Nov 2026</span></td></tr>
-<tr><td class="ref"><a href="drawing.html"><bdi>MT-EL-L05-051</bdi></a></td><td><span  data-ar="إنارة الطابق الخامس">Level 5 lighting</span></td><td><span  data-ar="الكهرباء">Electrical</span></td><td><bdi>C01</bdi></td><td><span class="badge ok" data-ar="سارية">Current</span></td><td><bdi>L05</bdi></td><td class="n">0</td><td class="n"><span class="date" data-ar="&#x2066;12&#x2069; نوفمبر &#x2066;2026&#x2069;">12 Nov 2026</span></td></tr>
-</tbody></table><ul class="cards">
-<li><div class="row"><a href="drawing.html"><bdi>MT-AR-L05-201</bdi></a><span class="badge ok"><bdi>C02</bdi> · <span  data-ar="سارية">Current</span></span></div><div  data-ar="مسقط الطابق الخامس">Level 5 floor plan</div><div class="muted" data-ar="العمارة">Architecture</div></li>
-<li><div class="row"><a href="drawing.html"><bdi>MT-AR-L05-202</bdi></a><span class="badge ok"><bdi>C02</bdi> · <span  data-ar="سارية">Current</span></span></div><div  data-ar="مخطط دورات مياه الطابق الخامس">Level 5 toilet core layout</div><div class="muted" data-ar="العمارة">Architecture</div></li>
-<li><div class="row"><a href="drawing.html"><bdi>MT-ST-L05-110</bdi></a><span class="badge ok"><bdi>C01</bdi> · <span  data-ar="سارية">Current</span></span></div><div  data-ar="تسليح بلاطة الطابق الخامس">Level 5 slab reinforcement</div><div class="muted" data-ar="الإنشائي">Structure</div></li>
-<li><div class="row"><a href="drawing.html"><bdi>MT-ME-B01-034</bdi></a><span class="badge info"><bdi>P03</bdi> · <span  data-ar="مُشارَك">Shared</span></span></div><div  data-ar="مخطط المياه المبرَّدة في القبو">Basement chilled water layout</div><div class="muted" data-ar="الميكانيكا">Mechanical</div></li>
-<li><div class="row"><a href="drawing.html"><bdi>MT-EL-L12-007</bdi></a><span class="badge "><bdi>P01</bdi> · <span  data-ar="قيد الإعداد">In progress</span></span></div><div  data-ar="مقابس الطابق الثاني عشر">Level 12 small power</div><div class="muted" data-ar="الكهرباء">Electrical</div></li>
-<li><div class="row"><a href="drawing.html"><bdi>MT-AR-L00-012</bdi></a><span class="badge ok"><bdi>C03</bdi> · <span  data-ar="سارية">Current</span></span></div><div  data-ar="الأسقف المستعارة للطابق الأرضي">Ground floor reflected ceiling</div><div class="muted" data-ar="العمارة">Architecture</div></li>
-<li><div class="row"><a href="drawing.html"><bdi>MT-ST-ROF-301</bdi></a><span class="badge info"><bdi>P02</bdi> · <span  data-ar="مُشارَك">Shared</span></span></div><div  data-ar="تفاصيل دروة السطح">Roof parapet details</div><div class="muted" data-ar="الإنشائي">Structure</div></li>
-<li><div class="row"><a href="drawing.html"><bdi>MT-ME-L03-021</bdi></a><span class="badge ok"><bdi>C01</bdi> · <span  data-ar="سارية">Current</span></span></div><div  data-ar="الصرف الصحي للطابق الثالث">Level 3 drainage</div><div class="muted" data-ar="الميكانيكا">Mechanical</div></li>
-<li><div class="row"><a href="drawing.html"><bdi>MT-AR-L01-101</bdi></a><span class="badge ok"><bdi>C02</bdi> · <span  data-ar="سارية">Current</span></span></div><div  data-ar="قواطع الطابق الأول">Level 1 partition layout</div><div class="muted" data-ar="العمارة">Architecture</div></li>
-<li><div class="row"><a href="drawing.html"><bdi>MT-EL-B01-002</bdi></a><span class="badge ok"><bdi>C01</bdi> · <span  data-ar="سارية">Current</span></span></div><div  data-ar="غرفة لوحة التوزيع الرئيسية">Main switch room layout</div><div class="muted" data-ar="الكهرباء">Electrical</div></li>
-<li><div class="row"><a href="drawing.html"><bdi>MT-ST-B02-004</bdi></a><span class="badge ok"><bdi>C02</bdi> · <span  data-ar="سارية">Current</span></span></div><div  data-ar="تفاصيل حفرة التجميع">Sump pit details</div><div class="muted" data-ar="الإنشائي">Structure</div></li>
-<li><div class="row"><a href="drawing.html"><bdi>MT-ME-ROF-040</bdi></a><span class="badge info"><bdi>P01</bdi> · <span  data-ar="مُشارَك">Shared</span></span></div><div  data-ar="مخطط معدات السطح">Roof plant layout</div><div class="muted" data-ar="الميكانيكا">Mechanical</div></li>
-<li><div class="row"><a href="drawing.html"><bdi>MT-AR-L00-018</bdi></a><span class="badge "><bdi>P02</bdi> · <span  data-ar="قيد الإعداد">In progress</span></span></div><div  data-ar="تشطيبات جدران الردهة">Lobby wall finishes</div><div class="muted" data-ar="العمارة">Architecture</div></li>
-<li><div class="row"><a href="drawing.html"><bdi>MT-EL-L05-051</bdi></a><span class="badge ok"><bdi>C01</bdi> · <span  data-ar="سارية">Current</span></span></div><div  data-ar="إنارة الطابق الخامس">Level 5 lighting</div><div class="muted" data-ar="الكهرباء">Electrical</div></li>
-</ul><div class="foot"><span class="muted" data-ar="تم تحميل &#x2066;14&#x2069; من &#x2066;2000&#x2069;">14 of 2,000 loaded</span><button type="button" data-ar="تحميل المزيد">Load more</button></div></div>
-</main>
-</div>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Drawing register mock-up</title>
+    <link rel="stylesheet" href="mock.css" />
+    <style>
+      [dir='rtl'] svg.icon {
+        --flip: -1;
+      }
+    </style>
+  </head>
+  <body class="">
+    <header class="top">
+      <strong>MubinFlow</strong
+      ><span class="project muted" data-ar="برج المارينا (تجريبي)">Marina Tower (demo)</span
+      ><button type="button" class="lang end"></button>
+    </header>
+    <div class="shell">
+      <nav class="nav" aria-label="Project" data-ar-label="المشروع">
+        <a href="#" title="My work" data-ar-label="مهامي" aria-label="My work"
+          ><svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+            <path
+              d="M4 5l1.5 1.5L8 4M11 5h6M4 10l1.5 1.5L8 9M11 10h6M4 15l1.5 1.5L8 14M11 15h6"
+            /></svg
+          ><span data-ar="مهامي">My work</span></a
+        ><a
+          href="register.html"
+          title="Drawings"
+          data-ar-label="المخططات"
+          aria-label="Drawings"
+          aria-current="page"
+          ><svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M3 4h14v12H3zM3 13h14M12 13v3" /></svg
+          ><span data-ar="المخططات">Drawings</span></a
+        ><a
+          href="submittals.html"
+          title="Submittals"
+          data-ar-label="التقديمات"
+          aria-label="Submittals"
+          ><svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M5 3h7l3 3v11H5zM7.500 11l2 2 3.500-4" /></svg
+          ><span data-ar="التقديمات">Submittals</span></a
+        ><a href="#" title="RFIs" data-ar-label="طلبات المعلومات" aria-label="RFIs"
+          ><svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+            <path
+              d="M10 2.500a7.500 7.500 0 1 0 .01 0M8 8a2 2 0 1 1 2.500 2v1.500M10.500 14.500v.01"
+            /></svg
+          ><span data-ar="طلبات المعلومات">RFIs</span></a
+        ><a href="#" title="Transmittals" data-ar-label="خطابات الإرسال" aria-label="Transmittals"
+          ><svg
+            class="icon"
+            viewBox="0 0 20 20"
+            aria-hidden="true"
+            style="transform: scaleX(var(--flip, 1))"
+          >
+            <path d="M3 10l14-6-5 13-2.500-5z" /></svg
+          ><span data-ar="خطابات الإرسال">Transmittals</span></a
+        >
+      </nav>
+      <main>
+        <div class="head">
+          <h1 data-ar="المخططات">Drawings</h1>
+          <div class="end">
+            <button type="button" class="primary" data-ar="إضافة مخطط">Add drawing</button>
+          </div>
+        </div>
+        <div class="filters">
+          <div class="views">
+            <button type="button" class="quiet" aria-pressed="true" data-ar="الكل">All</button
+            ><button type="button" class="quiet" aria-pressed="false" data-ar="لدينا">
+              With us</button
+            ><button type="button" class="quiet" aria-pressed="false" data-ar="السارية للتنفيذ">
+              Current for construction
+            </button>
+          </div>
+          <input
+            type="search"
+            placeholder="Search number or title"
+            aria-label="Search number or title"
+            data-ar-label="ابحث بالرقم أو العنوان"
+          />
+          <details class="select">
+            <summary data-ar="كل التخصصات">All disciplines</summary>
+            <fieldset>
+              <legend class="sr" data-ar="كل التخصصات">All disciplines</legend>
+              <label
+                ><input type="radio" name="All disciplines" checked /><span data-ar="كل التخصصات"
+                  >All disciplines</span
+                ></label
+              ><label
+                ><input type="radio" name="All disciplines" /><span data-ar="العمارة"
+                  >Architecture</span
+                ></label
+              ><label
+                ><input type="radio" name="All disciplines" /><span data-ar="الإنشائي"
+                  >Structure</span
+                ></label
+              ><label
+                ><input type="radio" name="All disciplines" /><span data-ar="الميكانيكا"
+                  >Mechanical</span
+                ></label
+              ><label
+                ><input type="radio" name="All disciplines" /><span data-ar="الكهرباء"
+                  >Electrical</span
+                ></label
+              >
+            </fieldset>
+          </details>
+          <details class="select">
+            <summary data-ar="كل الحالات">All statuses</summary>
+            <fieldset>
+              <legend class="sr" data-ar="كل الحالات">All statuses</legend>
+              <label
+                ><input type="radio" name="All statuses" checked /><span data-ar="كل الحالات"
+                  >All statuses</span
+                ></label
+              ><label
+                ><input type="radio" name="All statuses" /><span data-ar="سارية"
+                  >Current</span
+                ></label
+              ><label
+                ><input type="radio" name="All statuses" /><span data-ar="مُشارَك"
+                  >Shared</span
+                ></label
+              >
+            </fieldset>
+          </details>
+          <details class="select">
+            <summary data-ar="كل المواقع">All locations</summary>
+            <fieldset>
+              <legend class="sr" data-ar="كل المواقع">All locations</legend>
+              <label
+                ><input type="radio" name="All locations" checked /><span data-ar="كل المواقع"
+                  >All locations</span
+                ></label
+              ><label
+                ><input type="radio" name="All locations" /><span data-ar="الطابق الخامس"
+                  >Level 5</span
+                ></label
+              >
+            </fieldset>
+          </details>
+          <button type="button" class="quiet desktop" data-ar="حفظ العرض">Save view</button>
+        </div>
+        <div class="panel">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col" class="" data-ar="الرقم">Number</th>
+                <th scope="col" class="" data-ar="العنوان">Title</th>
+                <th scope="col" class="" data-ar="التخصص">Discipline</th>
+                <th scope="col" class="" data-ar="المراجعة">Rev</th>
+                <th scope="col" class="" data-ar="الحالة">Status</th>
+                <th scope="col" class="" data-ar="الموقع">Location</th>
+                <th scope="col" class="n" data-ar="طلبات مفتوحة">Open RFIs</th>
+                <th scope="col" class="n" data-ar="آخر تحديث">Updated</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="ref">
+                  <a href="drawing.html"><bdi>MT-AR-L05-201</bdi></a>
+                </td>
+                <td><span data-ar="مسقط الطابق الخامس">Level 5 floor plan</span></td>
+                <td><span data-ar="العمارة">Architecture</span></td>
+                <td><bdi>C02</bdi></td>
+                <td><span class="badge ok" data-ar="سارية">Current</span></td>
+                <td><bdi>L05</bdi></td>
+                <td class="n">1</td>
+                <td class="n">
+                  <span class="date" data-ar="&#x2066;15&#x2069; ديسمبر &#x2066;2026&#x2069;"
+                    >15 Dec 2026</span
+                  >
+                </td>
+              </tr>
+              <tr>
+                <td class="ref">
+                  <a href="drawing.html"><bdi>MT-AR-L05-202</bdi></a>
+                </td>
+                <td>
+                  <span data-ar="مخطط دورات مياه الطابق الخامس">Level 5 toilet core layout</span>
+                </td>
+                <td><span data-ar="العمارة">Architecture</span></td>
+                <td><bdi>C02</bdi></td>
+                <td><span class="badge ok" data-ar="سارية">Current</span></td>
+                <td><bdi>L05</bdi></td>
+                <td class="n">0</td>
+                <td class="n">
+                  <span class="date" data-ar="&#x2066;12&#x2069; ديسمبر &#x2066;2026&#x2069;"
+                    >12 Dec 2026</span
+                  >
+                </td>
+              </tr>
+              <tr>
+                <td class="ref">
+                  <a href="drawing.html"><bdi>MT-ST-L05-110</bdi></a>
+                </td>
+                <td><span data-ar="تسليح بلاطة الطابق الخامس">Level 5 slab reinforcement</span></td>
+                <td><span data-ar="الإنشائي">Structure</span></td>
+                <td><bdi>C01</bdi></td>
+                <td><span class="badge ok" data-ar="سارية">Current</span></td>
+                <td><bdi>L05</bdi></td>
+                <td class="n">0</td>
+                <td class="n">
+                  <span class="date" data-ar="&#x2066;10&#x2069; ديسمبر &#x2066;2026&#x2069;"
+                    >10 Dec 2026</span
+                  >
+                </td>
+              </tr>
+              <tr>
+                <td class="ref">
+                  <a href="drawing.html"><bdi>MT-ME-B01-034</bdi></a>
+                </td>
+                <td>
+                  <span data-ar="مخطط المياه المبرَّدة في القبو">Basement chilled water layout</span>
+                </td>
+                <td><span data-ar="الميكانيكا">Mechanical</span></td>
+                <td><bdi>P03</bdi></td>
+                <td><span class="badge info" data-ar="مُشارَك">Shared</span></td>
+                <td><bdi>B01</bdi></td>
+                <td class="n">2</td>
+                <td class="n">
+                  <span class="date" data-ar="&#x2066;9&#x2069; ديسمبر &#x2066;2026&#x2069;"
+                    >9 Dec 2026</span
+                  >
+                </td>
+              </tr>
+              <tr>
+                <td class="ref">
+                  <a href="drawing.html"><bdi>MT-EL-L12-007</bdi></a>
+                </td>
+                <td><span data-ar="مقابس الطابق الثاني عشر">Level 12 small power</span></td>
+                <td><span data-ar="الكهرباء">Electrical</span></td>
+                <td><bdi>P01</bdi></td>
+                <td><span class="badge" data-ar="قيد الإعداد">In progress</span></td>
+                <td><bdi>L12</bdi></td>
+                <td class="n">0</td>
+                <td class="n">
+                  <span class="date" data-ar="&#x2066;8&#x2069; ديسمبر &#x2066;2026&#x2069;"
+                    >8 Dec 2026</span
+                  >
+                </td>
+              </tr>
+              <tr>
+                <td class="ref">
+                  <a href="drawing.html"><bdi>MT-AR-L00-012</bdi></a>
+                </td>
+                <td>
+                  <span data-ar="الأسقف المستعارة للطابق الأرضي"
+                    >Ground floor reflected ceiling</span
+                  >
+                </td>
+                <td><span data-ar="العمارة">Architecture</span></td>
+                <td><bdi>C03</bdi></td>
+                <td><span class="badge ok" data-ar="سارية">Current</span></td>
+                <td><bdi>L00</bdi></td>
+                <td class="n">0</td>
+                <td class="n">
+                  <span class="date" data-ar="&#x2066;7&#x2069; ديسمبر &#x2066;2026&#x2069;"
+                    >7 Dec 2026</span
+                  >
+                </td>
+              </tr>
+              <tr>
+                <td class="ref">
+                  <a href="drawing.html"><bdi>MT-ST-ROF-301</bdi></a>
+                </td>
+                <td><span data-ar="تفاصيل دروة السطح">Roof parapet details</span></td>
+                <td><span data-ar="الإنشائي">Structure</span></td>
+                <td><bdi>P02</bdi></td>
+                <td><span class="badge info" data-ar="مُشارَك">Shared</span></td>
+                <td><bdi>ROOF</bdi></td>
+                <td class="n">1</td>
+                <td class="n">
+                  <span class="date" data-ar="&#x2066;2&#x2069; ديسمبر &#x2066;2026&#x2069;"
+                    >2 Dec 2026</span
+                  >
+                </td>
+              </tr>
+              <tr>
+                <td class="ref">
+                  <a href="drawing.html"><bdi>MT-ME-L03-021</bdi></a>
+                </td>
+                <td><span data-ar="الصرف الصحي للطابق الثالث">Level 3 drainage</span></td>
+                <td><span data-ar="الميكانيكا">Mechanical</span></td>
+                <td><bdi>C01</bdi></td>
+                <td><span class="badge ok" data-ar="سارية">Current</span></td>
+                <td><bdi>L03</bdi></td>
+                <td class="n">0</td>
+                <td class="n">
+                  <span class="date" data-ar="&#x2066;28&#x2069; نوفمبر &#x2066;2026&#x2069;"
+                    >28 Nov 2026</span
+                  >
+                </td>
+              </tr>
+              <tr>
+                <td class="ref">
+                  <a href="drawing.html"><bdi>MT-AR-L01-101</bdi></a>
+                </td>
+                <td><span data-ar="قواطع الطابق الأول">Level 1 partition layout</span></td>
+                <td><span data-ar="العمارة">Architecture</span></td>
+                <td><bdi>C02</bdi></td>
+                <td><span class="badge ok" data-ar="سارية">Current</span></td>
+                <td><bdi>L01</bdi></td>
+                <td class="n">0</td>
+                <td class="n">
+                  <span class="date" data-ar="&#x2066;26&#x2069; نوفمبر &#x2066;2026&#x2069;"
+                    >26 Nov 2026</span
+                  >
+                </td>
+              </tr>
+              <tr>
+                <td class="ref">
+                  <a href="drawing.html"><bdi>MT-EL-B01-002</bdi></a>
+                </td>
+                <td><span data-ar="غرفة لوحة التوزيع الرئيسية">Main switch room layout</span></td>
+                <td><span data-ar="الكهرباء">Electrical</span></td>
+                <td><bdi>C01</bdi></td>
+                <td><span class="badge ok" data-ar="سارية">Current</span></td>
+                <td><bdi>B01</bdi></td>
+                <td class="n">1</td>
+                <td class="n">
+                  <span class="date" data-ar="&#x2066;25&#x2069; نوفمبر &#x2066;2026&#x2069;"
+                    >25 Nov 2026</span
+                  >
+                </td>
+              </tr>
+              <tr>
+                <td class="ref">
+                  <a href="drawing.html"><bdi>MT-ST-B02-004</bdi></a>
+                </td>
+                <td><span data-ar="تفاصيل حفرة التجميع">Sump pit details</span></td>
+                <td><span data-ar="الإنشائي">Structure</span></td>
+                <td><bdi>C02</bdi></td>
+                <td><span class="badge ok" data-ar="سارية">Current</span></td>
+                <td><bdi>B02</bdi></td>
+                <td class="n">0</td>
+                <td class="n">
+                  <span class="date" data-ar="&#x2066;22&#x2069; نوفمبر &#x2066;2026&#x2069;"
+                    >22 Nov 2026</span
+                  >
+                </td>
+              </tr>
+              <tr>
+                <td class="ref">
+                  <a href="drawing.html"><bdi>MT-ME-ROF-040</bdi></a>
+                </td>
+                <td><span data-ar="مخطط معدات السطح">Roof plant layout</span></td>
+                <td><span data-ar="الميكانيكا">Mechanical</span></td>
+                <td><bdi>P01</bdi></td>
+                <td><span class="badge info" data-ar="مُشارَك">Shared</span></td>
+                <td><bdi>ROOF</bdi></td>
+                <td class="n">3</td>
+                <td class="n">
+                  <span class="date" data-ar="&#x2066;19&#x2069; نوفمبر &#x2066;2026&#x2069;"
+                    >19 Nov 2026</span
+                  >
+                </td>
+              </tr>
+              <tr>
+                <td class="ref">
+                  <a href="drawing.html"><bdi>MT-AR-L00-018</bdi></a>
+                </td>
+                <td><span data-ar="تشطيبات جدران الردهة">Lobby wall finishes</span></td>
+                <td><span data-ar="العمارة">Architecture</span></td>
+                <td><bdi>P02</bdi></td>
+                <td><span class="badge" data-ar="قيد الإعداد">In progress</span></td>
+                <td><bdi>L00</bdi></td>
+                <td class="n">0</td>
+                <td class="n">
+                  <span class="date" data-ar="&#x2066;16&#x2069; نوفمبر &#x2066;2026&#x2069;"
+                    >16 Nov 2026</span
+                  >
+                </td>
+              </tr>
+              <tr>
+                <td class="ref">
+                  <a href="drawing.html"><bdi>MT-EL-L05-051</bdi></a>
+                </td>
+                <td><span data-ar="إنارة الطابق الخامس">Level 5 lighting</span></td>
+                <td><span data-ar="الكهرباء">Electrical</span></td>
+                <td><bdi>C01</bdi></td>
+                <td><span class="badge ok" data-ar="سارية">Current</span></td>
+                <td><bdi>L05</bdi></td>
+                <td class="n">0</td>
+                <td class="n">
+                  <span class="date" data-ar="&#x2066;12&#x2069; نوفمبر &#x2066;2026&#x2069;"
+                    >12 Nov 2026</span
+                  >
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <ul class="cards">
+            <li>
+              <div class="row">
+                <a href="drawing.html"><bdi>MT-AR-L05-201</bdi></a
+                ><span class="badge ok"><bdi>C02</bdi> · <span data-ar="سارية">Current</span></span>
+              </div>
+              <div data-ar="مسقط الطابق الخامس">Level 5 floor plan</div>
+              <div class="muted" data-ar="العمارة">Architecture</div>
+            </li>
+            <li>
+              <div class="row">
+                <a href="drawing.html"><bdi>MT-AR-L05-202</bdi></a
+                ><span class="badge ok"><bdi>C02</bdi> · <span data-ar="سارية">Current</span></span>
+              </div>
+              <div data-ar="مخطط دورات مياه الطابق الخامس">Level 5 toilet core layout</div>
+              <div class="muted" data-ar="العمارة">Architecture</div>
+            </li>
+            <li>
+              <div class="row">
+                <a href="drawing.html"><bdi>MT-ST-L05-110</bdi></a
+                ><span class="badge ok"><bdi>C01</bdi> · <span data-ar="سارية">Current</span></span>
+              </div>
+              <div data-ar="تسليح بلاطة الطابق الخامس">Level 5 slab reinforcement</div>
+              <div class="muted" data-ar="الإنشائي">Structure</div>
+            </li>
+            <li>
+              <div class="row">
+                <a href="drawing.html"><bdi>MT-ME-B01-034</bdi></a
+                ><span class="badge info"
+                  ><bdi>P03</bdi> · <span data-ar="مُشارَك">Shared</span></span
+                >
+              </div>
+              <div data-ar="مخطط المياه المبرَّدة في القبو">Basement chilled water layout</div>
+              <div class="muted" data-ar="الميكانيكا">Mechanical</div>
+            </li>
+            <li>
+              <div class="row">
+                <a href="drawing.html"><bdi>MT-EL-L12-007</bdi></a
+                ><span class="badge"
+                  ><bdi>P01</bdi> · <span data-ar="قيد الإعداد">In progress</span></span
+                >
+              </div>
+              <div data-ar="مقابس الطابق الثاني عشر">Level 12 small power</div>
+              <div class="muted" data-ar="الكهرباء">Electrical</div>
+            </li>
+            <li>
+              <div class="row">
+                <a href="drawing.html"><bdi>MT-AR-L00-012</bdi></a
+                ><span class="badge ok"><bdi>C03</bdi> · <span data-ar="سارية">Current</span></span>
+              </div>
+              <div data-ar="الأسقف المستعارة للطابق الأرضي">Ground floor reflected ceiling</div>
+              <div class="muted" data-ar="العمارة">Architecture</div>
+            </li>
+            <li>
+              <div class="row">
+                <a href="drawing.html"><bdi>MT-ST-ROF-301</bdi></a
+                ><span class="badge info"
+                  ><bdi>P02</bdi> · <span data-ar="مُشارَك">Shared</span></span
+                >
+              </div>
+              <div data-ar="تفاصيل دروة السطح">Roof parapet details</div>
+              <div class="muted" data-ar="الإنشائي">Structure</div>
+            </li>
+            <li>
+              <div class="row">
+                <a href="drawing.html"><bdi>MT-ME-L03-021</bdi></a
+                ><span class="badge ok"><bdi>C01</bdi> · <span data-ar="سارية">Current</span></span>
+              </div>
+              <div data-ar="الصرف الصحي للطابق الثالث">Level 3 drainage</div>
+              <div class="muted" data-ar="الميكانيكا">Mechanical</div>
+            </li>
+            <li>
+              <div class="row">
+                <a href="drawing.html"><bdi>MT-AR-L01-101</bdi></a
+                ><span class="badge ok"><bdi>C02</bdi> · <span data-ar="سارية">Current</span></span>
+              </div>
+              <div data-ar="قواطع الطابق الأول">Level 1 partition layout</div>
+              <div class="muted" data-ar="العمارة">Architecture</div>
+            </li>
+            <li>
+              <div class="row">
+                <a href="drawing.html"><bdi>MT-EL-B01-002</bdi></a
+                ><span class="badge ok"><bdi>C01</bdi> · <span data-ar="سارية">Current</span></span>
+              </div>
+              <div data-ar="غرفة لوحة التوزيع الرئيسية">Main switch room layout</div>
+              <div class="muted" data-ar="الكهرباء">Electrical</div>
+            </li>
+            <li>
+              <div class="row">
+                <a href="drawing.html"><bdi>MT-ST-B02-004</bdi></a
+                ><span class="badge ok"><bdi>C02</bdi> · <span data-ar="سارية">Current</span></span>
+              </div>
+              <div data-ar="تفاصيل حفرة التجميع">Sump pit details</div>
+              <div class="muted" data-ar="الإنشائي">Structure</div>
+            </li>
+            <li>
+              <div class="row">
+                <a href="drawing.html"><bdi>MT-ME-ROF-040</bdi></a
+                ><span class="badge info"
+                  ><bdi>P01</bdi> · <span data-ar="مُشارَك">Shared</span></span
+                >
+              </div>
+              <div data-ar="مخطط معدات السطح">Roof plant layout</div>
+              <div class="muted" data-ar="الميكانيكا">Mechanical</div>
+            </li>
+            <li>
+              <div class="row">
+                <a href="drawing.html"><bdi>MT-AR-L00-018</bdi></a
+                ><span class="badge"
+                  ><bdi>P02</bdi> · <span data-ar="قيد الإعداد">In progress</span></span
+                >
+              </div>
+              <div data-ar="تشطيبات جدران الردهة">Lobby wall finishes</div>
+              <div class="muted" data-ar="العمارة">Architecture</div>
+            </li>
+            <li>
+              <div class="row">
+                <a href="drawing.html"><bdi>MT-EL-L05-051</bdi></a
+                ><span class="badge ok"><bdi>C01</bdi> · <span data-ar="سارية">Current</span></span>
+              </div>
+              <div data-ar="إنارة الطابق الخامس">Level 5 lighting</div>
+              <div class="muted" data-ar="الكهرباء">Electrical</div>
+            </li>
+          </ul>
+          <div class="foot">
+            <span class="muted" data-ar="تم تحميل &#x2066;14&#x2069; من &#x2066;2000&#x2069;"
+              >14 of 2,000 loaded</span
+            ><button type="button" data-ar="تحميل المزيد">Load more</button>
+          </div>
+        </div>
+      </main>
+    </div>
 
-<script src="mock.js"></script>
-</body>
+    <script src="mock.js"></script>
+  </body>
 </html>

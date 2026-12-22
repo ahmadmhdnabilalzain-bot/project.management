@@ -6,7 +6,7 @@ import sys
 from datetime import timedelta
 
 import data
-from gen import fmt
+from data import fmt
 
 errors = []
 def expect(ok, message):
