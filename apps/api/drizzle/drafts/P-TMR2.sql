@@ -36,6 +36,12 @@ BEGIN
     RETURN NEW;
   END IF;
   IF OLD.parked_at IS NOT NULL THEN
+    -- Nothing more is counted, but a loss of access is still remembered: a deemed outcome that
+    -- was held back for it must stay withheld after a retry.
+    IF NEW.last_error_code = 'NO_ACCESS' AND OLD.access_lost_at IS NULL THEN
+      OLD.access_lost_at := now();
+      RETURN OLD;
+    END IF;
     RETURN NULL;
   END IF;
   NEW.attempts := OLD.attempts + 1;

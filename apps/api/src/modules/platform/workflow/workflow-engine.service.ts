@@ -245,7 +245,11 @@ export class WorkflowEngineService {
   async fireTimer(
     tx: TenantTransaction,
     timerId: string,
-    held: { readonly accessLost: boolean },
+    held: {
+      readonly accessLost: boolean;
+      /** Reads the mark again once the record is locked, so that a newer one is not missed. */
+      readonly recheck?: () => Promise<boolean>;
+    },
   ): Promise<TimerOutcome> {
     const timer = await readTimer(tx, timerId);
     if (timer === null) {
@@ -282,12 +286,13 @@ export class WorkflowEngineService {
       loaded.state.templateKey,
       loaded.state.templateVersion,
     );
+    const accessLost = held.accessLost || (await held.recheck?.()) === true;
     const transition = await fireTimerTransition(
       loaded.state,
       template.definition,
       timerId,
       engineDeps(tx, now, this.options, this.newId),
-      held,
+      { accessLost },
     );
     const withheld = transition.effects.some((effect) => effect.type === 'deemed_withheld');
     await this.options.instances.save(

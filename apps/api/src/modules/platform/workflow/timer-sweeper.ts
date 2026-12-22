@@ -57,6 +57,7 @@ export class DueTimerFinder {
   async attemptState({ timerId, scope }: DueTimer): Promise<AttemptState> {
     const result = await this.timerPool.query<AttemptState>(
       `select attempts, error_attempts as "errorAttempts", parked_at is not null as parked,
+              access_lost_at is not null as "accessLost",
               limit_crossed_by::text as "limitCrossedBy"
          from workflow_timer_attempt
         where tenant_id = $1 and participant_id = $2 and timer_id = $3`,
@@ -76,6 +77,8 @@ export interface AttemptState {
   /** The tries that failed for another cause than lost access. Only these park a timer. */
   readonly errorAttempts: number;
   readonly parked: boolean;
+  /** A try of this timer was once refused for lost access. */
+  readonly accessLost: boolean;
   /** The transaction whose try reached a limit, or null. */
   readonly limitCrossedBy: string | null;
 }
@@ -105,6 +108,11 @@ export interface FailedSweep {
 }
 
 const NO_ACCESS = 'NO_ACCESS';
+const SETTLING_OUTCOMES: ReadonlySet<TimerOutcome> = new Set([
+  'fired',
+  'deemed_withheld',
+  'not_pending',
+]);
 const CODE = /^[A-Z0-9_]{1,64}$/;
 /** The standard classes start with a digit; PL/pgSQL, internal and wrapper errors do not. */
 const SQLSTATE = /^(?:[0-9][0-9A-Z]|F0|HV|P0|XX)[0-9A-Z]{3}$/;
@@ -167,18 +175,22 @@ export class TimerSweeper {
   private async fire(timer: DueTimer): Promise<SweepResult | FailedSweep> {
     const { timerId, scope } = timer;
     const accessLost = timer.accessLost || this.unrecordedLosses.has(timerId);
-    let refused = false;
+    const refusal = { seen: false };
     try {
       const { outcome, counted } = await this.runner.withScope(scope, async (tx) => {
-        const outcome = await this.engine.fireTimer(tx, timerId, { accessLost });
+        const outcome = await this.engine.fireTimer(tx, timerId, {
+          accessLost,
+          // Another tick may have recorded a loss since this one listed the timer.
+          recheck: async () => (await this.finder.attemptState(timer)).accessLost,
+        });
         if (outcome !== 'no_access') {
           return { outcome, counted: null };
         }
-        refused = true;
+        refusal.seen = true;
         // The refusal and the record of it commit together or not at all.
         return { outcome, counted: await this.count(tx, timer, NO_ACCESS) };
       });
-      this.unrecordedLosses.delete(timerId);
+      this.settleLoss(timerId, outcome, counted !== null);
       if (counted !== null) {
         await this.report(timer, NO_ACCESS, counted);
       }
@@ -188,11 +200,23 @@ export class TimerSweeper {
       }
       return { timerId, outcome };
     } catch (error) {
-      if (refused) {
+      if (refusal.seen) {
         this.unrecordedLosses.add(timerId);
       }
-      await this.defer(timer, refused ? NO_ACCESS : errorCodeOf(error));
+      await this.defer(timer, refusal.seen ? NO_ACCESS : errorCodeOf(error));
       return { timerId, error };
+    }
+  }
+
+  /**
+   * Forgets a remembered loss only once it cannot matter any more: it is written down, or the
+   * timer is finished. A busy or early try leaves it for the next one.
+   */
+  private settleLoss(timerId: string, outcome: TimerOutcome, recorded: boolean): void {
+    if (recorded || SETTLING_OUTCOMES.has(outcome)) {
+      this.unrecordedLosses.delete(timerId);
+    } else if (outcome === 'no_access') {
+      this.unrecordedLosses.add(timerId);
     }
   }
 
@@ -220,10 +244,10 @@ export class TimerSweeper {
       this.alerts.failed({ timerId, tenantId, projectId, attempts: null, errorCode: code });
       return;
     }
-    if (errorCode === NO_ACCESS) {
-      this.unrecordedLosses.delete(timerId);
-    }
     if (counted !== null) {
+      if (errorCode === NO_ACCESS) {
+        this.unrecordedLosses.delete(timerId);
+      }
       await this.report(timer, errorCode, counted);
     }
   }

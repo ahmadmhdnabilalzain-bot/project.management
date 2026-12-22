@@ -6,6 +6,7 @@ import {
   type TimerAlert,
   TimerSweeper,
 } from '../src/modules/platform/workflow/index.js';
+import { recordTimerFailure } from '../src/modules/platform/workflow/persistence/timer-attempts.js';
 import {
   actor,
   createHarness,
@@ -38,6 +39,8 @@ const withheld: string[] = [];
 const parked: TimerAlert[] = [];
 /** Records whose lock always fails, so every timer of theirs fails. */
 const broken = new Set<string>();
+/** Runs once, while that record is being locked. */
+const onLock = new Map<string, () => Promise<void>>();
 
 beforeAll(async () => {
   postgres = await startWorkflowPostgres();
@@ -51,6 +54,9 @@ beforeAll(async () => {
     if (broken.has(record.id)) {
       throw new TypeError(`no lock for ${record.id}`);
     }
+    const hook = onLock.get(record.id);
+    onLock.delete(record.id);
+    await hook?.();
     await lock(tx, record);
   });
   sweeper = new TimerSweeper(
@@ -72,6 +78,7 @@ afterAll(async () => {
 
 afterEach(async () => {
   broken.clear();
+  onLock.clear();
   failures.length = 0;
   parked.length = 0;
   blocked.length = 0;
@@ -424,6 +431,62 @@ describe('a refusal that could not be recorded', () => {
     await restoreAccess(made.recordId);
 
     await expectWithheld(made.instanceId);
+  });
+
+  it('is remembered through a try that found the instance busy', async () => {
+    const made = await deemedStepDue({ hoursAgo: 1 });
+    await postgres.adminPool.query(`delete from record_party_grant where record_id = $1`, [
+      made.recordId,
+    ]);
+    await failRecording();
+    await sweeper.sweep(10);
+    await restoreRecording();
+    await restoreAccess(made.recordId);
+    const holder = await postgres.adminPool.connect();
+    try {
+      await holder.query('begin');
+      await holder.query(`select 1 from grt_workflow_instance where id = $1 for update`, [
+        made.instanceId,
+      ]);
+      const busy = await sweeper.sweep(10);
+      expect(busy.map((result) => 'outcome' in result && result.outcome)).toEqual(['busy', 'busy']);
+    } finally {
+      await holder.query('rollback');
+      holder.release();
+    }
+
+    await expectWithheld(made.instanceId);
+  });
+
+  it('is seen when it was recorded after the timer was listed', async () => {
+    const made = await deemedStepDue({ hoursAgo: 1 });
+    // As another tick would, between this tick's list and its decision.
+    onLock.set(made.recordId, async () => {
+      await postgres.adminPool.query(
+        `update workflow_timer_attempt set access_lost_at = now()
+          where timer_id in (select id from grt_workflow_timer where instance_id = $1)`,
+        [made.instanceId],
+      );
+    });
+
+    await expectWithheld(made.instanceId);
+  });
+
+  it('is kept on a timer that is already parked', async () => {
+    const stuck = await brokenTimer();
+    later();
+    await passes(8);
+
+    await harness.database.withScope(scopeFor(actor.author), (tx) =>
+      recordTimerFailure(tx, stuck.timerId, 'NO_ACCESS'),
+    );
+
+    const { rows } = await postgres.adminPool.query(
+      `select attempts, parked_at is not null as parked, access_lost_at is not null as lost
+         from workflow_timer_attempt where timer_id = $1`,
+      [stuck.timerId],
+    );
+    expect(rows).toEqual([{ attempts: 8, parked: true, lost: true }]);
   });
 });
 
