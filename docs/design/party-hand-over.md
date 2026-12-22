@@ -27,6 +27,8 @@ controls it.
 5. It locks the same rows as `revoke_record_access`, and ships with a race test against it.
 6. Removing a participant revokes every grant its organisation still holds on the project, in the same
    transaction. A party that is added again starts with none and gets back only what is granted anew.
+   Only an appointment that is `active` or `suspended` with a login keeps an organisation's grants, or
+   counts as another originator; an invited or record-only one does not.
 
 The original author stays readable in the record itself and in the audit log.
 
