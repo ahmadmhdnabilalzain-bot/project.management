@@ -88,3 +88,15 @@ describe('resolveForm', () => {
     expect(result.issues[0]?.params).toEqual({ exprCode: 'EXPR_BUDGET' });
   });
 });
+
+describe('computed text', () => {
+  it('is_stored_in_NFC', () => {
+    const form = formWith(
+      section('main', [
+        field('letter', 'text'),
+        field('joined', 'computed', { result: 'text', expr: "letter + '\u0301'" }),
+      ]),
+    );
+    expect(resolveForm(compileForm(form), { letter: 'e' }).computed.get('joined')).toBe('\u00e9');
+  });
+});
