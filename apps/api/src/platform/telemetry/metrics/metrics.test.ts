@@ -47,6 +47,10 @@ function points(batches: ResourceMetrics[], name: string): Point[] {
     .flatMap((metric): Point[] => metric.dataPoints);
 }
 
+/** A distinct route template per number, spelled in letters: digit runs are refused as ids. */
+const syntheticRoute = (i: number): string =>
+  `/v1/r-${String(i).replaceAll(/\d/g, (digit) => 'abcdefghij'.charAt(Number(digit)))}`;
+
 describe('metric views and scrubbing exporter (ADR-0018 O6 layer 3, O8)', () => {
   it('keeps declared attributes with valid values and drops the rest, counting the drops', async () => {
     const { memory, metrics } = harness();
@@ -103,7 +107,7 @@ describe('metric views and scrubbing exporter (ADR-0018 O6 layer 3, O8)', () => 
     for (let i = 0; i < 5_500; i += 1) {
       duration.record(0.1, {
         'http.request.method': 'GET',
-        'http.route': `/v1/r${String(i)}`,
+        'http.route': syntheticRoute(i),
         'http.response.status_code': 200,
         'pm.route.class': 'read',
       });
@@ -228,7 +232,7 @@ describe('metric views and scrubbing exporter (ADR-0018 O6 layer 3, O8)', () => 
     for (let i = 0; i < 5_500; i += 1) {
       meter
         .createHistogram('http.server.request.duration')
-        .record(0.1, { 'http.route': `/v1/r${String(i)}` });
+        .record(0.1, { 'http.route': syntheticRoute(i) });
     }
     await provider.forceFlush();
     const batches = memory.getMetrics();
