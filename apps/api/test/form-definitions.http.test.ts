@@ -184,9 +184,7 @@ describe('publishing', () => {
     const id = await create('safety.other_role', { critical: true });
     const sameUser = {
       ...author,
-      partyType: 'consultant',
-      partyTypeId: 'lead_consultant',
-      assignments: [{ roleId: 'consultant_document_controller', scope }],
+      assignments: [{ roleId: 'organisation_admin', scope }],
     } as const;
     const response = await publish(id, '"1"', sameUser);
 

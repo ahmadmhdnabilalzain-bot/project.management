@@ -20,7 +20,7 @@ import {
   formVersionCounter,
   formVersionDraft,
 } from './persistence/schema/form-templates.schema.js';
-import type { TemplateOwner, Viewer } from './template-access.js';
+import type { Viewer } from './template-access.js';
 
 export type DefinitionRow = typeof formDefinition.$inferSelect;
 export type DraftRow = typeof formVersionDraft.$inferSelect;
@@ -101,12 +101,9 @@ export class FormTemplateRepository {
     return row;
   }
 
-  /** The owner of a definition, or of the definition a tenant version belongs to. */
-  async findOwner(tx: TenantTransaction, ref: TemplateRef): Promise<TemplateOwner | undefined> {
-    const owner = {
-      ownerOrgId: formDefinition.ownerOrgId,
-      ownerIsHost: formDefinition.ownerIsHost,
-    };
+  /** The organisation that owns a definition, or the definition a tenant version belongs to. */
+  async findOwner(tx: TenantTransaction, ref: TemplateRef): Promise<string | undefined> {
+    const owner = { ownerOrgId: formDefinition.ownerOrgId };
     const [row] =
       'definitionId' in ref
         ? await tx.select(owner).from(formDefinition).where(eq(formDefinition.id, ref.definitionId))
@@ -115,10 +112,10 @@ export class FormTemplateRepository {
             .from(formDefinition)
             .innerJoin(formVersion, eq(formVersion.definitionId, formDefinition.id))
             .where(eq(formVersion.id, ref.versionId));
-    return row;
+    return row?.ownerOrgId;
   }
 
-  /** Those `maySee` allows, so that paging counts only what the viewer gets. */
+  /** The viewer's own company's, so that paging counts only what the viewer gets. */
   listDefinitions(
     tx: TenantTransaction,
     viewer: Viewer,
@@ -129,9 +126,9 @@ export class FormTemplateRepository {
       .from(formDefinition)
       .where(
         and(
-          viewer.isHost
-            ? undefined
-            : or(formDefinition.ownerIsHost, eq(formDefinition.ownerOrgId, viewer.orgId)),
+          // A company route shows a company its own library; the host's forms reach everyone
+          // else through their projects.
+          eq(formDefinition.ownerOrgId, viewer.orgId),
           page.after === undefined ? undefined : gt(formDefinition.key, page.after),
         ),
       )

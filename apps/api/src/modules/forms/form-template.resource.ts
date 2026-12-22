@@ -5,13 +5,12 @@ import {
   type PrincipalRequest,
   type ResourceResolver,
 } from '../../platform/authz/index.js';
-import { maySee, type TemplateOwner, viewerOf } from './template-access.js';
 
 /** Which record a route names. */
 export type TemplateRef = { readonly definitionId: string } | { readonly versionId: string };
 
-/** Reads the owner under the tenant's row security; undefined when there is no such record. */
-type OwnerLoader = (tenantId: string, ref: TemplateRef) => Promise<TemplateOwner | undefined>;
+/** Reads the owning organisation under the tenant's row security; undefined when there is no such record. */
+type OwnerLoader = (tenantId: string, ref: TemplateRef) => Promise<string | undefined>;
 
 let loadOwner: OwnerLoader | undefined;
 
@@ -23,23 +22,23 @@ export function setTemplateOwnerLoader(loader: OwnerLoader | undefined): void {
   loadOwner = loader;
 }
 
-/** A template is of no trade and no area, so a role limited to either still reads it. */
+/** A template is of no trade and no area, so a project role limited to either still reads it. */
 const NO_DIMENSIONS = { resourceType: 'form_template', dimensions: 'none' } as const;
 
 /**
- * Form templates belong to the tenant, not to a project, so only a role held for the whole tenant
- * reaches them. Listing and creating: what the caller creates is their organisation's own.
+ * Form templates belong to a company, not to a project: these routes are company routes, where
+ * the company roles alone count. Listing and creating: what the caller creates is their organisation's own.
  */
 export const formTemplateResource: ResourceResolver = (request) => {
   const principal = getRequestPrincipal(request);
   return principal === undefined
     ? undefined
-    : { tenantId: principal.tenantId, ownerOrgId: principal.orgId, ...NO_DIMENSIONS };
+    : { tenantId: principal.tenantId, ownerOrgId: principal.orgId };
 };
 
 /**
- * Every route on one template or version: the record's owner is the resource's owner, so a change
- * by anyone else is refused. A template the caller may not see is answered as a missing one.
+ * Every route on one template or version: the record's owner is the resource's owner, so the
+ * policy answers another company's template as a missing one.
  */
 function ownedBy(param: 'definitionId' | 'versionId'): ResourceResolver {
   return async (request: PrincipalRequest): Promise<ResourceContext | undefined> => {
@@ -49,10 +48,8 @@ function ownedBy(param: 'definitionId' | 'versionId'): ResourceResolver {
     // Not an id: nothing to read. The validation pipe answers 400 after the permission check.
     if (!z.uuid().safeParse(id).success) return formTemplateResource(request);
     const ref = { [param]: id } as unknown as TemplateRef;
-    const owner = await loadOwner(principal.tenantId, ref);
-    return owner === undefined || !maySee(viewerOf(principal), owner)
-      ? undefined
-      : { tenantId: principal.tenantId, ownerOrgId: owner.ownerOrgId, ...NO_DIMENSIONS };
+    const ownerOrgId = await loadOwner(principal.tenantId, ref);
+    return ownerOrgId === undefined ? undefined : { tenantId: principal.tenantId, ownerOrgId };
   };
 }
 

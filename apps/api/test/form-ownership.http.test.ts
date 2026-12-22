@@ -98,16 +98,14 @@ describe('who owns a template', () => {
     });
   });
 
-  it("refuses every change to the host's template by a guest with a tenant-wide role", async () => {
+  it("keeps the host's template out of a guest's reach on the company routes", async () => {
     const { id, versionId } = await publishedAs(hostAdmin, 'guarded.host');
 
-    for (const guest of [contractor, rival]) {
-      expect(await manage(guest, id, versionId, 'guarded.host')).toEqual(Array(6).fill(403));
+    // A company route reaches the caller's own company only; the guest's projects list the form.
+    for (const guest of [contractor, rival, consultant]) {
+      expect(await manage(guest, id, versionId, 'guarded.host')).toEqual(Array(6).fill(404));
+      expect((await send('GET', `${DEFINITIONS}/${id}`, { as: guest })).statusCode).toBe(404);
     }
-    expect((await send('GET', `${DEFINITIONS}/${id}`, { as: rival })).statusCode).toBe(200);
-    // The consultant's role is limited to its own organisation even to read (spec 01 A2), so the
-    // host's template is not there for it on these routes. Its projects still list it.
-    expect(await manage(consultant, id, versionId, 'guarded.host')).toEqual(Array(6).fill(404));
   });
 
   it("gives the host's administrator role to nobody outside the host", async () => {
@@ -120,11 +118,12 @@ describe('who owns a template', () => {
     expect(response.statusCode).toBe(404);
   });
 
-  it("lets the host read a guest's template and change none of it", async () => {
+  it("keeps a guest's template out of the host's library, and readable through the project", async () => {
     const { id, key, versionId } = await publishedAs(contractor, 'guarded.contractor');
 
-    expect((await send('GET', `${VERSIONS}/${versionId}`, { as: hostAdmin })).statusCode).toBe(200);
-    expect(await manage(hostAdmin, id, versionId, key)).toEqual(Array(6).fill(403));
+    expect((await send('GET', `${VERSIONS}/${versionId}`, { as: hostAdmin })).statusCode).toBe(404);
+    expect(await manage(hostAdmin, id, versionId, key)).toEqual(Array(6).fill(404));
+    expect((await send('GET', `${FORMS}/${versionId}`, { as: hostAdmin })).statusCode).toBe(200);
   });
 
   it("hides one guest's template from another, on every route", async () => {
@@ -136,7 +135,7 @@ describe('who owns a template', () => {
       expect([response.statusCode, codeOf(response)]).toEqual([404, 'NOT_FOUND']);
     }
     expect(await listed(rival)).not.toContain(key);
-    expect(await listed(hostAdmin)).toContain(key);
+    expect(await listed(hostAdmin)).not.toContain(key);
     expect(await listed(contractor)).toContain(key);
   });
 });

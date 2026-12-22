@@ -24,7 +24,6 @@ import {
   stopFormsApi,
   TENANT_A,
   text,
-  VERSIONS,
   actAs,
   nextKey,
 } from './support/forms-http.js';
@@ -96,7 +95,7 @@ describe('a number JSON cannot hold', () => {
   });
 });
 
-describe('a role limited to a trade or an area', () => {
+describe('a role on a project limited to a trade or an area', () => {
   const limited: Principal = {
     ...contractor,
     assignments: [
@@ -112,15 +111,10 @@ describe('a role limited to a trade or an area', () => {
   it('reads forms, which belong to no trade and no area', async () => {
     const id = await createDocument(definition('any.trade'), contractor);
     const version = body<{ id: string }>(await publish(id, '"1"', contractor)).id;
-    const statuses = [
-      DEFINITIONS,
-      `${DEFINITIONS}/${id}`,
-      `${VERSIONS}/${version}`,
-      FORMS,
-      `${FORMS}/${version}`,
-    ].map(async (url) => (await send('GET', url, { as: limited })).statusCode);
+    const listed = await send('GET', FORMS, { as: limited });
+    const read = await send('GET', `${FORMS}/${version}`, { as: limited });
 
-    expect(await Promise.all(statuses)).toEqual(Array(5).fill(200));
+    expect([listed.statusCode, read.statusCode]).toEqual([200, 200]);
   });
 });
 

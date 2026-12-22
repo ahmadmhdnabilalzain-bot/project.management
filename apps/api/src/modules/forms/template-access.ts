@@ -1,8 +1,8 @@
 import type { Principal } from '@pm/policy';
 
 /**
- * Whose a form template is, and who may see it (design forms-builder §2.3). Managing a template is
- * narrower than seeing it: the policy limits every change to the owning organisation (A2).
+ * Who the caller is, as far as template ownership goes (design forms-builder §2.3). On the company
+ * routes the policy lets a person reach their own company's templates only (RULINGS 15).
  */
 
 /**
@@ -20,12 +20,3 @@ export interface Viewer {
   /** The caller's organisation is the host of the installation. */
   readonly isHost: boolean;
 }
-
-export interface TemplateOwner {
-  readonly ownerOrgId: string;
-  readonly ownerIsHost: boolean;
-}
-
-/** The host's templates are everyone's; a guest's are its own and the host's to read. */
-export const maySee = (viewer: Viewer, owner: TemplateOwner): boolean =>
-  owner.ownerIsHost || viewer.isHost || owner.ownerOrgId === viewer.orgId;

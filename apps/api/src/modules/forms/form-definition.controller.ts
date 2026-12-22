@@ -10,7 +10,7 @@ import {
   Res,
 } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { RequirePermission } from '../../platform/authz/index.js';
+import { CompanyRoute, RequirePermission } from '../../platform/authz/index.js';
 import { formatRowVersionEtag, parseIfMatch } from '../../platform/concurrency/index.js';
 import { Route } from '../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
@@ -56,6 +56,7 @@ export class FormDefinitionController {
   ) {}
 
   @Route(listDefinitionsRoute)
+  @CompanyRoute()
   @RequirePermission('form_template:view', formTemplateResource)
   list(
     @Req() request: FastifyRequest,
@@ -65,6 +66,7 @@ export class FormDefinitionController {
   }
 
   @Route(createDefinitionRoute)
+  @CompanyRoute()
   @RequirePermission('form_template:create', formTemplateResource)
   create(
     @Req() request: FastifyRequest,
@@ -83,6 +85,7 @@ export class FormDefinitionController {
   }
 
   @Route(getDefinitionRoute)
+  @CompanyRoute()
   @RequirePermission('form_template:view', definitionResource)
   get(
     @Req() request: FastifyRequest,
@@ -92,6 +95,7 @@ export class FormDefinitionController {
   }
 
   @Route(getDraftRoute)
+  @CompanyRoute()
   @RequirePermission('form_template:edit', definitionResource)
   async getDraft(
     @Req() request: FastifyRequest,
@@ -104,6 +108,7 @@ export class FormDefinitionController {
   }
 
   @Route(saveDraftRoute)
+  @CompanyRoute()
   @RequirePermission('form_template:edit', definitionResource)
   async saveDraft(
     @Req() request: FastifyRequest,
@@ -123,6 +128,7 @@ export class FormDefinitionController {
   }
 
   @Route(lintDraftRoute)
+  @CompanyRoute()
   @HttpCode(200)
   @RequirePermission('form_template:edit', definitionResource)
   lint(
@@ -133,6 +139,7 @@ export class FormDefinitionController {
   }
 
   @Route(publishDraftRoute)
+  @CompanyRoute()
   @RequirePermission('form_template:publish', definitionResource)
   async publish(
     @Req() request: FastifyRequest,

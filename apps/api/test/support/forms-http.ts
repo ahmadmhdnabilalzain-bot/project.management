@@ -1,11 +1,10 @@
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
-import type { Principal, RoleAssignment } from '@pm/policy';
+import { companyRolesFor, type Principal, type RoleAssignment } from '@pm/policy';
 import type { InjectOptions, LightMyRequestResponse } from 'fastify';
 import { expect } from 'vitest';
 import { AppModule } from '../../src/app.module.js';
 import { configureHttpApp, createFastifyAdapter } from '../../src/bootstrap/configure-http-app.js';
-import type { PrincipalRequest } from '../../src/platform/authz/index.js';
 import { Database } from '../../src/platform/database/database.js';
 import { testConfig } from './attachments-fixtures.js';
 import { startMigratedPostgres, type MigratedPostgres } from './migrated-postgres.js';
@@ -41,7 +40,6 @@ const principalOf = (
   ...organisation,
 });
 
-export const otherCompany = principalOf(OUTSIDER, TENANT_B);
 export const withoutPermission = principalOf(AUTHOR, TENANT_A, 'contractor_document_controller');
 export const projectOnly = principalOf(AUTHOR, TENANT_A, 'project_manager', {
   level: 'project',
@@ -57,18 +55,27 @@ const tenantWide: RoleAssignment['scope'] = { level: 'tenant' };
 /** The host's administrator: the usual caller, whose templates serve every project. */
 export const author = principalOf(AUTHOR, TENANT_A, 'tenant_admin', tenantWide, HOST);
 export const publisher = principalOf(PUBLISHER, TENANT_A, 'tenant_admin', tenantWide, HOST);
-/** A main contractor, a guest of the host. */
-export const contractor = principalOf(AUTHOR, TENANT_A);
-/** A second main contractor, with the same tenant-wide role as `contractor`. */
-export const rival = principalOf(PUBLISHER, TENANT_A, 'project_manager', tenantWide, {
-  orgId: RIVAL_ORG,
+/** A guest's person on a project who is also their company's administrator. */
+const alsoAdmin = (seat: Principal): Principal => ({
+  ...seat,
+  assignments: [...seat.assignments, { roleId: 'organisation_admin', scope: { level: 'tenant' } }],
 });
-export const consultant = principalOf(
-  PUBLISHER,
-  TENANT_A,
-  'consultant_document_controller',
-  tenantWide,
-  { orgId: CONSULTANT_ORG, partyType: 'consultant', partyTypeId: 'lead_consultant' },
+/** An administrator of a company of another tenant. */
+export const otherCompany = alsoAdmin(principalOf(OUTSIDER, TENANT_B));
+/** A main contractor, a guest of the host. */
+export const contractor = alsoAdmin(principalOf(AUTHOR, TENANT_A));
+/** A second main contractor, with the same tenant-wide role as `contractor`. */
+export const rival = alsoAdmin(
+  principalOf(PUBLISHER, TENANT_A, 'project_manager', tenantWide, {
+    orgId: RIVAL_ORG,
+  }),
+);
+export const consultant = alsoAdmin(
+  principalOf(PUBLISHER, TENANT_A, 'consultant_document_controller', tenantWide, {
+    orgId: CONSULTANT_ORG,
+    partyType: 'consultant',
+    partyTypeId: 'lead_consultant',
+  }),
 );
 /** A guest holding the host's own administrator role: the role's party does not fit it. */
 export const guestAsAdmin = principalOf(PUBLISHER, TENANT_A, 'tenant_admin', tenantWide, {
@@ -92,6 +99,19 @@ export const definition = (key: string, over: Record<string, unknown> = {}) => (
     },
   ],
   ...over,
+});
+
+/** The seat the session layer gives a company route: the company roles of the caller only. */
+const companyOf = (caller: Principal) => ({
+  userId: caller.userId,
+  tenantId: caller.tenantId,
+  orgId: caller.orgId,
+  hostTenant: caller.hostTenant === true,
+  partyTypes: [{ id: caller.partyTypeId, class: caller.partyType }],
+  roles: companyRolesFor(
+    caller.hostTenant === true,
+    caller.assignments.map((assignment) => assignment.roleId),
+  ),
 });
 
 let postgres: MigratedPostgres;
@@ -132,9 +152,8 @@ export async function startFormsApi(): Promise<void> {
     .getInstance()
     .addHook('onRequest', (request, _reply, done) => {
       // Read at request start, so two requests in flight keep their own caller.
-      (request as PrincipalRequest).principal = request.headers['x-test-user']
-        ? publisher
-        : principal;
+      const caller = request.headers['x-test-user'] ? publisher : principal;
+      Object.assign(request, { principal: caller, company: companyOf(caller) });
       done();
     });
   await app.init();

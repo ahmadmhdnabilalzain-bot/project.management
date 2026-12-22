@@ -1,6 +1,6 @@
 import { Body, Controller, HttpCode, Inject, Param, Req, Res } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { RequirePermission } from '../../platform/authz/index.js';
+import { CompanyRoute, RequirePermission } from '../../platform/authz/index.js';
 import { Route } from '../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
 import { versionResource } from './form-template.resource.js';
@@ -25,6 +25,7 @@ export class FormVersionController {
   constructor(@Inject(FormVersionService) private readonly versions: FormVersionService) {}
 
   @Route(getVersionRoute)
+  @CompanyRoute()
   @RequirePermission('form_template:view', versionResource)
   async get(
     @Req() request: FastifyRequest,
@@ -37,6 +38,7 @@ export class FormVersionController {
   }
 
   @Route(retireVersionRoute)
+  @CompanyRoute()
   @HttpCode(200)
   @RequirePermission('form_template:retire', versionResource)
   retire(
@@ -48,6 +50,7 @@ export class FormVersionController {
   }
 
   @Route(revokeVersionRoute)
+  @CompanyRoute()
   @HttpCode(200)
   @RequirePermission('form_template:retire', versionResource)
   revoke(
