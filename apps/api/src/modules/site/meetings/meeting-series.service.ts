@@ -80,6 +80,7 @@ export class MeetingSeriesService {
       const number = await this.generator.allocate(tx, projectId, {
         code: request.code,
         numberingPrefix,
+        ownerOrgId: orgId,
       });
       const id = randomUUID();
       const { invitees, time, ...fields } = request;

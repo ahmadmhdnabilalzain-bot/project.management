@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import { type CalendarService, civilDate } from '../../../platform/calendar/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
@@ -35,10 +35,25 @@ export const newNumberingPrefix = (): string =>
     .padStart(9, '0')
     .slice(-9)}`;
 
-/** `<counter>-<project>-<seq>` from the allocator reads `MOM-<project>-<code>-<seq>` (design 03 2.6). */
-export function meetingRef(formatted: string, numberingPrefix: string, code: string): string {
+/**
+ * The chair's part of a meeting number: two chairs may use one series code, and a number must
+ * name one document. Derived from the organisation id, so it is stable and says nothing a reader
+ * of the number cannot already see. To be replaced by a short code once one is stored.
+ */
+export const chairTag = (chairOrgId: string): string =>
+  createHash('sha256').update(chairOrgId).digest('hex').slice(0, 6).toUpperCase();
+
+/**
+ * `<counter>-<project>-<seq>` from the allocator reads `MOM-<project>-<chair>-<code>-<seq>`
+ * (design 03 section 2.6, plus the chair).
+ */
+export function meetingRef(
+  formatted: string,
+  { numberingPrefix, ownerOrgId, code }: Pick<SeriesRow, 'numberingPrefix' | 'ownerOrgId' | 'code'>,
+): string {
   const cut = formatted.lastIndexOf('-');
-  return `MOM-${formatted.slice(numberingPrefix.length + 1, cut)}-${code}${formatted.slice(cut)}`;
+  const project = formatted.slice(numberingPrefix.length + 1, cut);
+  return `MOM-${project}-${chairTag(ownerOrgId)}-${code}${formatted.slice(cut)}`;
 }
 
 export interface GrantedRecord {
@@ -85,12 +100,15 @@ export class MeetingGenerator {
   async allocate(
     tx: TenantTransaction,
     projectId: string,
-    { code, numberingPrefix }: Pick<SeriesRow, 'code' | 'numberingPrefix'>,
+    series: Pick<SeriesRow, 'code' | 'numberingPrefix' | 'ownerOrgId'>,
   ): Promise<RecordNumber> {
-    const number = await this.numbering.allocateNumber(tx, { projectId, series: numberingPrefix });
+    const number = await this.numbering.allocateNumber(tx, {
+      projectId,
+      series: series.numberingPrefix,
+    });
     return {
       value: number.value,
-      formatted: meetingRef(number.formatted, numberingPrefix, code),
+      formatted: meetingRef(number.formatted, series),
     };
   }
 

@@ -186,7 +186,7 @@ describe('a chair runs a weekly meeting', () => {
   it('goes_from_series_to_held_and_numbers_the_next_one', async () => {
     let meeting = await createSeries('PRG');
     expect(meeting).toMatchObject({ status: 'scheduled', sequenceNo: 1, needsMove: false });
-    expect(meeting.ref).toMatch(/^MOM-.+-PRG-0001$/);
+    expect(meeting.ref).toMatch(/^MOM-.+-[0-9A-F]{6}-PRG-0001$/);
     expect(meeting.attendees.map((a) => a.organisationId)).toEqual([INVITED, RECORD_ONLY]);
 
     meeting = await run(meeting, 'agenda-items', { titleEn: 'Safety', timeMin: 10 });
@@ -317,7 +317,11 @@ describe('who can know a meeting exists', () => {
   it('lets_a_second_chair_use_the_same_code_and_learn_nothing', async () => {
     caller = principalOf(INVITED);
     const mine = await createSeries('ISO', { invitees: [{ organisationId: ORG_A }] });
-    expect([mine.sequenceNo, mine.ref]).toEqual([1, meeting.ref]);
+    expect(mine.sequenceNo).toBe(1);
+    // The same code and sequence, and still one number for one meeting.
+    const parts = (ref: string) => ref.split('-').slice(-3);
+    expect(parts(mine.ref).slice(1)).toEqual(parts(meeting.ref).slice(1));
+    expect(mine.ref).not.toBe(meeting.ref);
     const again = await post(`${P}/meeting-series`, series('ISO'));
     expect(again.statusCode).toBe(400);
   });
