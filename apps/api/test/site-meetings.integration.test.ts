@@ -7,6 +7,7 @@ import {
   problemDetailsSchema,
 } from '@pm/contracts';
 import type { PartyType, Principal, RoleId } from '@pm/policy';
+import { sql, type SQL } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { configureHttpApp, createFastifyAdapter } from '../src/bootstrap/configure-http-app.js';
@@ -239,6 +240,23 @@ describe('a chair runs a weekly meeting', () => {
     expect([money.statusCode, codeOf(money)]).toEqual([422, 'MONEY_IN_TEXT']);
   });
 
+  it('invites_a_person_only_as_a_member_of_that_organisation', async () => {
+    const invitee = (userId: string | undefined) => [{ organisationId: INVITED, userId }];
+    for (const userId of [USERS[OUTSIDER], USERS[INVITED]]) {
+      const refused = await post(
+        `${P}/meeting-series`,
+        series('PPL', { invitees: invitee(userId) }),
+      );
+      expect([refused.statusCode, codeOf(refused)]).toEqual([400, 'VALIDATION_FAILED']);
+    }
+    await postgres.adminPool.query(
+      `insert into memberships (tenant_id, user_id, organisation_id) values ($1, $2, $3)`,
+      [TENANT_A, USERS[INVITED], INVITED],
+    );
+    const meeting = await createSeries('PPL', { invitees: invitee(USERS[INVITED]) });
+    expect(meeting.attendees.map((a) => a.userId)).toEqual([USERS[INVITED]]);
+  });
+
   it('gives_concurrent_series_their_own_gap_free_numbers', async () => {
     const codes = Array.from({ length: 8 }, (_, index) => `C${index}`);
     const made = await Promise.all(codes.map((code) => createSeries(code)));
@@ -284,6 +302,37 @@ describe('who can know a meeting exists', () => {
     caller = principalOf(INVITED);
     const response = await post(`${P}/meetings/${meeting.id}/open`, {}, `"${meeting.rowVersion}"`);
     expect(response.statusCode).toBe(403);
+  });
+
+  it('lets_a_second_chair_use_the_same_code_and_learn_nothing', async () => {
+    caller = principalOf(INVITED);
+    const mine = await createSeries('ISO', { invitees: [{ organisationId: ORG_A }] });
+    expect([mine.sequenceNo, mine.ref]).toEqual([1, meeting.ref]);
+    const again = await post(`${P}/meeting-series`, series('ISO'));
+    expect(again.statusCode).toBe(400);
+  });
+
+  it.each([
+    [
+      'an attendee',
+      (orgId: string, m: MeetingDetailResponse): SQL =>
+        sql`insert into meeting_attendees (tenant_id, project_id, owner_org_id, record_id, organisation_id)
+            values (${TENANT_A}, ${PROJECT_A1}, ${orgId}, ${m.id}, ${OUTSIDER})`,
+    ],
+    [
+      'a meeting of the series',
+      (orgId: string, m: MeetingDetailResponse): SQL =>
+        sql`insert into meetings (id, tenant_id, project_id, owner_org_id, series_id, sequence_no,
+              ref, occurrence_date, scheduled_at, created_by, updated_by)
+            values (gen_random_uuid(), ${TENANT_A}, ${PROJECT_A1}, ${orgId}, ${m.seriesId}, 99,
+              'X', '2099-01-01', now(), ${USERS[orgId]}, ${USERS[orgId]})`,
+    ],
+  ])('refuses_an_invited_company_that_writes_%s_as_its_own', async (_what, statement) => {
+    // Past the API: the database alone must keep a meeting's rows with its chair.
+    const scope = { tenantId: TENANT_A, projectId: PROJECT_A1, partyOrgId: INVITED };
+    await expect(
+      database.withScope(scope, (tx) => tx.execute(statement(INVITED, meeting))),
+    ).rejects.toMatchObject({ cause: { code: '23503' } });
   });
 
   it('grants_the_record_only_company_nothing', async () => {

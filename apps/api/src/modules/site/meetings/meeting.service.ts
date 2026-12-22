@@ -26,7 +26,12 @@ import {
   ProjectNotFoundError,
 } from '../site.errors.js';
 import { siteDate } from '../weather/weather-days.js';
-import { grantedInvitees, type MeetingGenerator, siteInstant } from './meeting-generator.js';
+import {
+  grantedInvitees,
+  type MeetingGenerator,
+  newNumberingPrefix,
+  siteInstant,
+} from './meeting-generator.js';
 import type {
   AgendaItemRow,
   AttendeeRow,
@@ -56,7 +61,20 @@ interface Command {
 interface Outcome {
   readonly action: string;
   readonly values?: Partial<MeetingRow>;
+  /** What changed beside the meeting row, for the audit trail. */
+  readonly audit?: { readonly before?: object; readonly after: object };
 }
+
+interface Invitee {
+  readonly organisationId: string;
+  readonly userId: string | null;
+}
+
+const peopleOf = (invitees: readonly Invitee[]): readonly string[] =>
+  invitees.flatMap(({ userId }) => (userId === null ? [] : [userId]));
+
+const isMember = (members: ReadonlySet<string>, { organisationId, userId }: Invitee): boolean =>
+  userId === null || members.has(`${organisationId} ${userId}`);
 
 /** Meeting series and meetings (design 03 sections 2.5, 2.6 and 3.3). */
 export class MeetingService {
@@ -97,15 +115,24 @@ export class MeetingService {
       if (unknown >= 0) {
         throw invalid(`body.invitees.${unknown}.organisationId`, 'is not on this project');
       }
-      if (await this.meetings.codeTaken(tx, projectId, request.code)) {
-        throw invalid('body.code', 'is already used on this project');
+      const stranger = await this.firstStranger(tx, request.invitees);
+      if (stranger >= 0) {
+        throw invalid(`body.invitees.${stranger}.userId`, 'is not a person of that organisation');
       }
-      const number = await this.generator.allocate(tx, projectId, request.code);
+      if (await this.meetings.codeTaken(tx, projectId, orgId, request.code)) {
+        throw invalid('body.code', 'is already used by your organisation on this project');
+      }
+      const numberingPrefix = newNumberingPrefix();
+      const number = await this.generator.allocate(tx, projectId, {
+        code: request.code,
+        numberingPrefix,
+      });
       const id = randomUUID();
       const { invitees, time, ...fields } = request;
       await this.meetings.insertSeries(tx, {
         ...fields,
         id,
+        numberingPrefix,
         tenantId,
         projectId,
         ownerOrgId: orgId,
@@ -236,6 +263,7 @@ export class MeetingService {
   ): Promise<MeetingDetail> {
     const from = ['in_progress', 'held'] as const;
     return this.command({ ...command, from }, async (tx, meeting) => {
+      const before = await this.meetings.attendees(tx, meeting.id);
       for (const [index, entry] of entries.entries()) {
         const found = await this.meetings.setAttendance(
           tx,
@@ -246,7 +274,11 @@ export class MeetingService {
         );
         if (!found) throw invalid(`body.entries.${index}.attendeeId`, 'is not of this meeting');
       }
-      return { action: 'attendance.recorded' };
+      const was = before.map(({ id, attendance }) => ({ attendeeId: id, attendance }));
+      return {
+        action: 'attendance.recorded',
+        audit: { before: { attendance: was }, after: { entries } },
+      };
     });
   }
 
@@ -275,7 +307,7 @@ export class MeetingService {
 
   async reschedule(
     command: Omit<Command, 'from'>,
-    { date, time, acknowledgeNonWorkingDay }: RescheduleMeetingRequest,
+    { date, time, reason, acknowledgeNonWorkingDay }: RescheduleMeetingRequest,
   ): Promise<MeetingDetail> {
     const from = ['scheduled', 'agenda_issued'] as const;
     return this.command({ ...command, from }, async (tx, meeting) => {
@@ -289,6 +321,7 @@ export class MeetingService {
       }
       return {
         action: 'meeting.rescheduled',
+        audit: { after: { reason } },
         values: { occurrenceDate: date, scheduledAt: siteInstant(date, time), needsMove: false },
       };
     });
@@ -317,7 +350,7 @@ export class MeetingService {
         throw new MeetingStateError(`The meeting is ${meeting.status}.`);
       }
       assertRowVersionMatches(expectedVersion, meeting.rowVersion);
-      const { action, values } = await apply(tx, meeting);
+      const { action, values, audit } = await apply(tx, meeting);
       // Every command moves the version, so a stale screen is caught.
       await this.meetings.updateMeeting(tx, meeting.id, { ...values, updatedBy: userId });
       if (values?.status === 'held' || values?.status === 'cancelled') {
@@ -329,8 +362,8 @@ export class MeetingService {
         action,
         recordType: 'meeting',
         recordId: meeting.id,
-        before: meeting,
-        after: { ...meeting, ...values },
+        before: { ...meeting, ...audit?.before },
+        after: { ...meeting, ...values, ...audit?.after },
       });
       return this.detail(tx, projectId, meeting.id);
     });
@@ -355,9 +388,18 @@ export class MeetingService {
       parseRecurrence(series.recurrenceRrule),
       civilDate(last > yesterday ? last : yesterday),
     );
-    const number = await this.generator.allocate(tx, series.projectId, series.code);
+    const number = await this.generator.allocate(tx, series.projectId, series);
     const { invitees, participants } = await this.inviteesOf(tx, ended);
     await this.generator.create(tx, userId, series, date, number, invitees, participants);
+  }
+
+  /** The first invitee naming a person who is not a member of the organisation, or -1. */
+  private async firstStranger(
+    tx: TenantTransaction,
+    invitees: readonly Invitee[],
+  ): Promise<number> {
+    const members = await this.meetings.activeMembers(tx, peopleOf(invitees));
+    return invitees.findIndex((invitee) => !isMember(members, invitee));
   }
 
   private async inviteesOf(tx: TenantTransaction, meeting: MeetingRow) {
@@ -367,9 +409,12 @@ export class MeetingService {
       meeting.projectId,
       invitees.map((invitee) => invitee.organisationId),
     );
-    // A company that has since left is not invited again.
+    // A company, or a person, that has since left is not invited again.
+    const members = await this.meetings.activeMembers(tx, peopleOf(invitees));
     return {
-      invitees: invitees.filter((invitee) => participants.has(invitee.organisationId)),
+      invitees: invitees.filter(
+        (invitee) => participants.has(invitee.organisationId) && isMember(members, invitee),
+      ),
       participants,
     };
   }

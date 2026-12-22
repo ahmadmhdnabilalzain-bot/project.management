@@ -49,6 +49,7 @@ CREATE TABLE "meeting_series" (
 	"project_id" uuid NOT NULL,
 	"owner_org_id" uuid NOT NULL,
 	"code" text NOT NULL,
+	"numbering_prefix" text NOT NULL,
 	"type" text NOT NULL,
 	"title_en" text,
 	"title_ar" text,
@@ -64,8 +65,9 @@ CREATE TABLE "meeting_series" (
 	"updated_by" uuid NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"row_version" integer DEFAULT 1 NOT NULL,
-	CONSTRAINT "meeting_series_code_uq" UNIQUE("tenant_id","project_id","code"),
-	CONSTRAINT "meeting_series_scope_uq" UNIQUE("tenant_id","project_id","id"),
+	CONSTRAINT "meeting_series_code_uq" UNIQUE("tenant_id","project_id","owner_org_id","code"),
+	CONSTRAINT "meeting_series_prefix_uq" UNIQUE("tenant_id","project_id","numbering_prefix"),
+	CONSTRAINT "meeting_series_owner_uq" UNIQUE("tenant_id","project_id","id","owner_org_id"),
 	CONSTRAINT "meeting_series_code_valid" CHECK ("meeting_series"."code" ~ '^[A-Z][A-Z0-9]{0,6}$'),
 	CONSTRAINT "meeting_series_type_valid" CHECK ("meeting_series"."type" in ('weekly_progress', 'technical_coordination', 'hse', 'client_developer', 'custom')),
 	CONSTRAINT "meeting_series_status_valid" CHECK ("meeting_series"."status" in ('active', 'ended')),
@@ -111,30 +113,22 @@ CREATE TABLE "meetings" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"row_version" integer DEFAULT 1 NOT NULL,
 	CONSTRAINT "meetings_sequence_uq" UNIQUE("tenant_id","series_id","sequence_no"),
-	CONSTRAINT "meetings_scope_uq" UNIQUE("tenant_id","project_id","id"),
+	CONSTRAINT "meetings_owner_uq" UNIQUE("tenant_id","project_id","id","owner_org_id"),
 	CONSTRAINT "meetings_status_valid" CHECK ("meetings"."status" in ('scheduled', 'agenda_issued', 'in_progress', 'held', 'cancelled')),
 	CONSTRAINT "meetings_cancel_has_reason" CHECK (("meetings"."status" = 'cancelled') = ("meetings"."cancel_reason" is not null)),
 	CONSTRAINT "meetings_held_has_time" CHECK (("meetings"."status" = 'held') = ("meetings"."held_at" is not null)),
 	CONSTRAINT "meetings_text_length" CHECK (length("meetings"."cancel_reason") <= 500 and length("meetings"."venue_text") <= 500 and length("meetings"."online_link") <= 500)
 );
 --> statement-breakpoint
-ALTER TABLE "agenda_items" ENABLE ROW LEVEL SECURITY;
---> statement-breakpoint
-ALTER TABLE "meeting_attendees" ENABLE ROW LEVEL SECURITY;
---> statement-breakpoint
-ALTER TABLE "meeting_series" ENABLE ROW LEVEL SECURITY;
---> statement-breakpoint
-ALTER TABLE "meeting_series_invitees" ENABLE ROW LEVEL SECURITY;
---> statement-breakpoint
-ALTER TABLE "meetings" ENABLE ROW LEVEL SECURITY;
+CREATE UNIQUE INDEX "meetings_occurrence_uq" ON "meetings" USING btree ("tenant_id","series_id","occurrence_date") WHERE "meetings"."status" <> 'cancelled';
 --> statement-breakpoint
 ALTER TABLE "agenda_items" ADD CONSTRAINT "agenda_items_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;
 --> statement-breakpoint
-ALTER TABLE "agenda_items" ADD CONSTRAINT "agenda_items_meeting_fk" FOREIGN KEY ("tenant_id","project_id","meeting_id") REFERENCES "public"."meetings"("tenant_id","project_id","id") ON DELETE restrict ON UPDATE no action;
+ALTER TABLE "agenda_items" ADD CONSTRAINT "agenda_items_meeting_fk" FOREIGN KEY ("tenant_id","project_id","meeting_id","owner_org_id") REFERENCES "public"."meetings"("tenant_id","project_id","id","owner_org_id") ON DELETE restrict ON UPDATE no action;
 --> statement-breakpoint
 ALTER TABLE "meeting_attendees" ADD CONSTRAINT "meeting_attendees_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;
 --> statement-breakpoint
-ALTER TABLE "meeting_attendees" ADD CONSTRAINT "meeting_attendees_meeting_fk" FOREIGN KEY ("tenant_id","project_id","record_id") REFERENCES "public"."meetings"("tenant_id","project_id","id") ON DELETE restrict ON UPDATE no action;
+ALTER TABLE "meeting_attendees" ADD CONSTRAINT "meeting_attendees_meeting_fk" FOREIGN KEY ("tenant_id","project_id","record_id","owner_org_id") REFERENCES "public"."meetings"("tenant_id","project_id","id","owner_org_id") ON DELETE restrict ON UPDATE no action;
 --> statement-breakpoint
 ALTER TABLE "meeting_attendees" ADD CONSTRAINT "meeting_attendees_org_fk" FOREIGN KEY ("tenant_id","organisation_id") REFERENCES "public"."organisations"("tenant_id","id") ON DELETE restrict ON UPDATE no action;
 --> statement-breakpoint
@@ -150,7 +144,7 @@ ALTER TABLE "meeting_series" ADD CONSTRAINT "meeting_series_created_by_fk" FOREI
 --> statement-breakpoint
 ALTER TABLE "meeting_series_invitees" ADD CONSTRAINT "meeting_series_invitees_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;
 --> statement-breakpoint
-ALTER TABLE "meeting_series_invitees" ADD CONSTRAINT "meeting_series_invitees_series_fk" FOREIGN KEY ("tenant_id","project_id","record_id") REFERENCES "public"."meeting_series"("tenant_id","project_id","id") ON DELETE restrict ON UPDATE no action;
+ALTER TABLE "meeting_series_invitees" ADD CONSTRAINT "meeting_series_invitees_series_fk" FOREIGN KEY ("tenant_id","project_id","record_id","owner_org_id") REFERENCES "public"."meeting_series"("tenant_id","project_id","id","owner_org_id") ON DELETE restrict ON UPDATE no action;
 --> statement-breakpoint
 ALTER TABLE "meeting_series_invitees" ADD CONSTRAINT "meeting_series_invitees_org_fk" FOREIGN KEY ("tenant_id","organisation_id") REFERENCES "public"."organisations"("tenant_id","id") ON DELETE restrict ON UPDATE no action;
 --> statement-breakpoint
@@ -158,9 +152,17 @@ ALTER TABLE "meeting_series_invitees" ADD CONSTRAINT "meeting_series_invitees_us
 --> statement-breakpoint
 ALTER TABLE "meetings" ADD CONSTRAINT "meetings_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;
 --> statement-breakpoint
-ALTER TABLE "meetings" ADD CONSTRAINT "meetings_series_fk" FOREIGN KEY ("tenant_id","project_id","series_id") REFERENCES "public"."meeting_series"("tenant_id","project_id","id") ON DELETE restrict ON UPDATE no action;
+ALTER TABLE "meetings" ADD CONSTRAINT "meetings_series_fk" FOREIGN KEY ("tenant_id","project_id","series_id","owner_org_id") REFERENCES "public"."meeting_series"("tenant_id","project_id","id","owner_org_id") ON DELETE restrict ON UPDATE no action;
 --> statement-breakpoint
-CREATE UNIQUE INDEX "meetings_occurrence_uq" ON "meetings" USING btree ("tenant_id","series_id","occurrence_date") WHERE "meetings"."status" <> 'cancelled';
+ALTER TABLE "agenda_items" ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "meeting_attendees" ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "meeting_series" ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "meeting_series_invitees" ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "meetings" ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
 CREATE POLICY "tenant_project_scope" ON "agenda_items" AS PERMISSIVE FOR ALL TO "pm_app" USING ("agenda_items"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "agenda_items"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("agenda_items"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "agenda_items"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
 --> statement-breakpoint

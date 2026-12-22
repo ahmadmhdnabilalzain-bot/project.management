@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import { type CalendarService, civilDate } from '../../../platform/calendar/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
@@ -22,6 +22,18 @@ export const grantedInvitees = (
   [...new Set(invitees.map((invitee) => invitee.organisationId))].filter(
     (id) => id !== chairOrgId && participants.get(id)?.hasLogin === true,
   );
+
+/**
+ * A counter key of its own for one series, never derived from anything a user chose: two chairs
+ * may use the same code, and neither may learn that from the other's numbers. Starts with `M`,
+ * ten characters, the numbering service's limit.
+ */
+export const newNumberingPrefix = (): string =>
+  `M${BigInt(`0x${randomBytes(8).toString('hex')}`)
+    .toString(36)
+    .toUpperCase()
+    .padStart(9, '0')
+    .slice(-9)}`;
 
 export interface GrantedRecord {
   readonly recordType: 'meeting_series' | 'meeting' | 'agenda_item';
@@ -61,11 +73,20 @@ export class MeetingGenerator {
   }
 
   /**
-   * The next number of the series: gap-free, from the shared allocator, one counter per series
-   * code. Call it before anything that audits in the same transaction (numbering lock order).
+   * The next number of one series: gap-free, from the shared allocator. The number reads
+   * `MOM<code>-<project>-<seq>`. Call it before anything that audits in the same transaction
+   * (numbering lock order).
    */
-  async allocate(tx: TenantTransaction, projectId: string, code: string): Promise<RecordNumber> {
-    return this.numbering.allocateNumber(tx, { projectId, series: `MOM${code}` });
+  async allocate(
+    tx: TenantTransaction,
+    projectId: string,
+    { code, numberingPrefix }: Pick<SeriesRow, 'code' | 'numberingPrefix'>,
+  ): Promise<RecordNumber> {
+    const number = await this.numbering.allocateNumber(tx, { projectId, series: numberingPrefix });
+    return {
+      value: number.value,
+      formatted: number.formatted.replace(numberingPrefix, `MOM${code}`),
+    };
   }
 
   async create(

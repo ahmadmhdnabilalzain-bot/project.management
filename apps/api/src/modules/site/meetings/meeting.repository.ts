@@ -5,6 +5,7 @@ import {
   meetings,
   meetingSeries,
   meetingSeriesInvitees,
+  memberships,
   participants,
 } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
@@ -53,11 +54,22 @@ export class MeetingRepository {
     if (values.length > 0) await tx.insert(meetingAttendees).values(values);
   }
 
-  async codeTaken(tx: TenantTransaction, projectId: string, code: string): Promise<boolean> {
+  async codeTaken(
+    tx: TenantTransaction,
+    projectId: string,
+    chairOrgId: string,
+    code: string,
+  ): Promise<boolean> {
     const rows = await tx
       .select({ id: meetingSeries.id })
       .from(meetingSeries)
-      .where(and(eq(meetingSeries.projectId, projectId), eq(meetingSeries.code, code)));
+      .where(
+        and(
+          eq(meetingSeries.projectId, projectId),
+          eq(meetingSeries.ownerOrgId, chairOrgId),
+          eq(meetingSeries.code, code),
+        ),
+      );
     return rows.length > 0;
   }
 
@@ -84,6 +96,25 @@ export class MeetingRepository {
       found.set(row.id, { hasLogin });
     }
     return found;
+  }
+
+  /** The people among `userIds` as `organisation user` pairs they are active members of. */
+  async activeMembers(
+    tx: TenantTransaction,
+    userIds: readonly string[],
+  ): Promise<ReadonlySet<string>> {
+    if (userIds.length === 0) return new Set();
+    const rows = await tx
+      .select({ organisationId: memberships.organisationId, userId: memberships.userId })
+      .from(memberships)
+      .where(
+        and(
+          inArray(memberships.userId, [...userIds]),
+          eq(memberships.status, 'active'),
+          isNull(memberships.deletedAt),
+        ),
+      );
+    return new Set(rows.map((row) => `${row.organisationId} ${row.userId}`));
   }
 
   async series(

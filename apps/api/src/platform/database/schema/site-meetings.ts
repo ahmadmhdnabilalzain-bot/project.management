@@ -67,6 +67,8 @@ export const meetingSeries = pgTable(
     projectId: uuid('project_id').notNull(),
     ownerOrgId: uuid('owner_org_id').notNull(),
     code: text('code').notNull(),
+    /** The series' own counter in the numbering service, so no two series share one. */
+    numberingPrefix: text('numbering_prefix').notNull(),
     type: text('type').notNull(),
     titleEn: text('title_en'),
     titleAr: text('title_ar'),
@@ -95,9 +97,21 @@ export const meetingSeries = pgTable(
       columns: [table.tenantId, table.createdBy],
       foreignColumns: [users.tenantId, users.id],
     }),
-    // Not `(project, code)` only for the chair: the code is in every meeting number.
-    unique('meeting_series_code_uq').on(table.tenantId, table.projectId, table.code),
-    unique('meeting_series_scope_uq').on(table.tenantId, table.projectId, table.id),
+    // Per chair, never per project: a taken code must not reveal another company's series.
+    unique('meeting_series_code_uq').on(
+      table.tenantId,
+      table.projectId,
+      table.ownerOrgId,
+      table.code,
+    ),
+    unique('meeting_series_prefix_uq').on(table.tenantId, table.projectId, table.numberingPrefix),
+    // The target of the foreign keys that keep a series' rows in its chair's ownership.
+    unique('meeting_series_owner_uq').on(
+      table.tenantId,
+      table.projectId,
+      table.id,
+      table.ownerOrgId,
+    ),
     check('meeting_series_code_valid', sql`${table.code} ~ ${sql.raw(`'${SERIES_CODE_PATTERN}'`)}`),
     check('meeting_series_type_valid', inList(table.type, MEETING_SERIES_TYPES)),
     check('meeting_series_status_valid', inList(table.status, ['active', 'ended'])),
@@ -135,11 +149,16 @@ export const meetings = pgTable(
   (table) => [
     foreignKey({
       name: 'meetings_series_fk',
-      columns: [table.tenantId, table.projectId, table.seriesId],
-      foreignColumns: [meetingSeries.tenantId, meetingSeries.projectId, meetingSeries.id],
+      columns: [table.tenantId, table.projectId, table.seriesId, table.ownerOrgId],
+      foreignColumns: [
+        meetingSeries.tenantId,
+        meetingSeries.projectId,
+        meetingSeries.id,
+        meetingSeries.ownerOrgId,
+      ],
     }).onDelete('restrict'),
     unique('meetings_sequence_uq').on(table.tenantId, table.seriesId, table.sequenceNo),
-    unique('meetings_scope_uq').on(table.tenantId, table.projectId, table.id),
+    unique('meetings_owner_uq').on(table.tenantId, table.projectId, table.id, table.ownerOrgId),
     // Makes the generator safe to repeat.
     uniqueIndex('meetings_occurrence_uq')
       .on(table.tenantId, table.seriesId, table.occurrenceDate)
@@ -180,8 +199,8 @@ export const agendaItems = pgTable(
   (table) => [
     foreignKey({
       name: 'agenda_items_meeting_fk',
-      columns: [table.tenantId, table.projectId, table.meetingId],
-      foreignColumns: [meetings.tenantId, meetings.projectId, meetings.id],
+      columns: [table.tenantId, table.projectId, table.meetingId, table.ownerOrgId],
+      foreignColumns: [meetings.tenantId, meetings.projectId, meetings.id, meetings.ownerOrgId],
     }).onDelete('restrict'),
     unique('agenda_items_seq_uq').on(table.tenantId, table.meetingId, table.seq),
     check('agenda_items_source_valid', inList(table.source, ['auto', 'manual', 'carried_forward'])),
@@ -247,8 +266,13 @@ export const meetingSeriesInvitees = pgTable(
   (table) => [
     foreignKey({
       name: 'meeting_series_invitees_series_fk',
-      columns: [table.tenantId, table.projectId, table.recordId],
-      foreignColumns: [meetingSeries.tenantId, meetingSeries.projectId, meetingSeries.id],
+      columns: [table.tenantId, table.projectId, table.recordId, table.ownerOrgId],
+      foreignColumns: [
+        meetingSeries.tenantId,
+        meetingSeries.projectId,
+        meetingSeries.id,
+        meetingSeries.ownerOrgId,
+      ],
     }).onDelete('restrict'),
     foreignKey({
       name: 'meeting_series_invitees_org_fk',
@@ -289,8 +313,8 @@ export const meetingAttendees = pgTable(
   (table) => [
     foreignKey({
       name: 'meeting_attendees_meeting_fk',
-      columns: [table.tenantId, table.projectId, table.recordId],
-      foreignColumns: [meetings.tenantId, meetings.projectId, meetings.id],
+      columns: [table.tenantId, table.projectId, table.recordId, table.ownerOrgId],
+      foreignColumns: [meetings.tenantId, meetings.projectId, meetings.id, meetings.ownerOrgId],
     }).onDelete('restrict'),
     foreignKey({
       name: 'meeting_attendees_org_fk',

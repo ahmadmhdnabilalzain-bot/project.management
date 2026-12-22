@@ -77,6 +77,7 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'meetings.online_link': {
     guardedBy: 'the meeting request schemas (@pm/contracts), field onlineLink',
   },
+  'meeting_series.numbering_prefix': { notFreeText: 'Random counter key made by the server.' },
   'meetings.ref': { notFreeText: 'Built by the numbering service from the series code.' },
   'site_weather_entries.events': {
     notFreeText: 'A closed list the table check enforces.',
