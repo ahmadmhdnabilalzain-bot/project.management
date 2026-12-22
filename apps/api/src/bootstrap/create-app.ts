@@ -30,10 +30,14 @@ export async function createApp(config: AppConfig): Promise<NestFastifyApplicati
     AppModule.register(config),
     createFastifyAdapter(config),
     // Nest declares its options as a class but only reads fields from it.
+    // On a failed start Nest would print its buffered lines itself, as plain text with no
+    // installation stamp, and exit. Instead the error is rethrown to `main`, which writes the one
+    // stamped line, and the buffer is flushed here, once the application's logger is in place.
     // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment
-    { bufferLogs: true },
+    { bufferLogs: true, abortOnError: false, autoFlushLogs: false },
   );
   app.useLogger(app.get(Logger));
+  app.flushLogs();
   app.enableShutdownHooks();
   await checkRuntimeRole(app, config);
   await configureHttpApp(app, config);
