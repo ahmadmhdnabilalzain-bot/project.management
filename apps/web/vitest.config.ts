@@ -6,7 +6,7 @@ export default mergeConfig(
   defineConfig({
     test: {
       environment: 'jsdom',
-      include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.mjs'],
+      include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.mjs', 'vite-plugins/**/*.test.ts'],
       setupFiles: ['src/test/setup.ts'],
       css: false,
       restoreMocks: true,

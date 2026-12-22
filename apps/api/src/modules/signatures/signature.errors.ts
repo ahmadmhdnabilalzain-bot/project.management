@@ -3,9 +3,15 @@ import { DomainError } from '../../platform/errors/domain-error.js';
 
 const CONFLICT = 409;
 const UNPROCESSABLE = 422;
+const NOT_FOUND = 404;
+const UNAVAILABLE = 503;
 
 /** Reasons a signature request is refused, each with its one problem code. */
 export const SIGNATURE_REFUSALS = {
+  challengeExpired: { code: PROBLEM_CODES.signatureChallengeExpired, status: UNPROCESSABLE },
+  challengeUsed: { code: PROBLEM_CODES.signatureChallengeUsed, status: UNPROCESSABLE },
+  keyUnavailable: { code: PROBLEM_CODES.signatureKeyUnavailable, status: UNAVAILABLE },
+  notFound: { code: PROBLEM_CODES.notFound, status: NOT_FOUND },
   referenceInvalid: { code: PROBLEM_CODES.referenceInvalid, status: UNPROCESSABLE },
   staleVersion: { code: PROBLEM_CODES.staleVersion, status: CONFLICT },
   subjectNotVisible: { code: PROBLEM_CODES.signatureSubjectNotVisible, status: UNPROCESSABLE },
@@ -14,8 +20,9 @@ export const SIGNATURE_REFUSALS = {
 export type SignatureRefusal = keyof typeof SIGNATURE_REFUSALS;
 
 export class SignatureRefusedError extends DomainError {
-  constructor(refusal: SignatureRefusal, message: string) {
+  constructor(refusal: SignatureRefusal, message: string, options?: { readonly cause: unknown }) {
     const { code, status } = SIGNATURE_REFUSALS[refusal];
     super(code, status, message);
+    if (options !== undefined) this.cause = options.cause;
   }
 }

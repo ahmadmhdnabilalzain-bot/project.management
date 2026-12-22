@@ -13,12 +13,20 @@ export interface PageHeaderProps {
   /** The page's single `<h1>`. */
   readonly title: string;
   readonly description?: string;
+  /** Identifies the record the title names, such as its number and state: it stays with the title. */
+  readonly subtitle?: ReactNode;
   readonly breadcrumbs?: readonly BreadcrumbItem[];
   /** Page-level actions, such as a primary Button. They wrap below the title on narrow screens. */
   readonly actions?: ReactNode;
 }
 
-export function PageHeader({ title, description, breadcrumbs, actions }: PageHeaderProps) {
+export function PageHeader({
+  title,
+  description,
+  subtitle,
+  breadcrumbs,
+  actions,
+}: PageHeaderProps) {
   const { t } = useTranslation('ui');
   return (
     <header className="mb-6 flex flex-col gap-2">
@@ -41,7 +49,10 @@ export function PageHeader({ title, description, breadcrumbs, actions }: PageHea
         </nav>
       )}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl">{title}</h1>
+        <div className="flex min-w-0 flex-col gap-2">
+          <h1 className="text-2xl">{title}</h1>
+          {subtitle}
+        </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </div>
       {description && <p className="text-text-muted">{description}</p>}

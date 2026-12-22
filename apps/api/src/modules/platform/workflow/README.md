@@ -178,6 +178,10 @@ Only `onClosed` is required. Every `onStepOpened` is followed by exactly one `on
 
 `resolveActorRef` reads the decisions of every cycle of the instance and `prior_actors`: who submitted the instances before it (no step key) and who decided their steps. A rule names people by step key, and the keys that an `actorNot` names are permanent. A rule that names a first-stage step also bars whoever submitted an earlier cycle or instance; a template cannot say which other first-stage steps prepare, so their deciders count only under the named key. Candidates are stored unfiltered; the rule is applied when a step opens (no eligible person: `unassignable`) and when someone decides (`422`).
 
+## The comment of a decision
+
+`decide` takes `comment`. The engine requires it for `COMMENT_REQUIRED_OUTCOMES` (`@pm/contracts`), trims it, stores line breaks as `\n` in NFC, refuses one that shows nothing, a lone surrogate, a direction override, a control character other than line break and tab, more than 4,000 characters or an amount, and stores it on the decision row, which nothing can change. `decisionComment` (`decision-comment.ts`) is the one function that trims and hashes it: use it for anything that binds the words, such as a signature seal. A module shows it with `decisionsOf(tx, instanceId)` after its own read check. It is free text: never log it, emit it or put it in an audit payload.
+
 ## Decisions and their log
 
 Every decision of the service is logged as `Authorization decision`, allow (debug) and deny (info), with the reason and identifiers only. A record of a switched-off module answers `404 MODULE_DISABLED` to a caller who may see it, and `404 NOT_FOUND` to anyone else.

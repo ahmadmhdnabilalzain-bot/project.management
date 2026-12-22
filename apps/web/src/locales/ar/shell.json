@@ -19,7 +19,7 @@
     "modulesSoon": "ستظهر وحدات المشروع هنا.",
     "home": "الرئيسية",
     "toggle": "قائمة التنقل القابلة للطي",
-    "documentControl": "التحكم بالوثائق",
+    "documentControl": "المخططات",
     "quality": "الجودة",
     "open": "القائمة"
   },
@@ -44,7 +44,7 @@
     "noSections": "لا يوجد قسم متاح لك في هذا المشروع بعد."
   },
   "section": {
-    "documentControl": "المخططات ومراجعاتها.",
+    "documentControl": "المخططات وإصداراتها.",
     "quality": "طلبات الفحص ونتائجها."
   },
   "partyType": {

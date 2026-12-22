@@ -1,5 +1,6 @@
 import { problemDetailsSchema, PROBLEM_CONTENT_TYPE } from '../problem.js';
 import { defineRoute, type ResponseContract } from '../route-contract.js';
+import { contractDatesSchema } from './dates.js';
 import {
   contractAuthorityListSchema,
   contractListSchema,
@@ -166,6 +167,44 @@ export const putContractAuthorityRoute = defineRoute({
   tags,
   responses: {
     200: { description: 'The delegations.', schema: contractAuthorityListSchema },
+    ...writeProblems,
+    428: problem('`If-Match` is missing.'),
+  },
+});
+
+export const getProjectContractDatesRoute = defineRoute({
+  operationId: 'getProjectContractDates',
+  method: 'get',
+  path: '/v1/projects/{projectId}/contract-dates',
+  summary: "The completion date of the project's primary main contract and its changes",
+  tags,
+  responses: {
+    200: { description: 'The ledger.', schema: contractDatesSchema },
+    ...readProblems,
+  },
+});
+
+export const getContractDatesRoute = defineRoute({
+  operationId: 'getContractDates',
+  method: 'get',
+  path: `${BASE}/{contractId}/dates`,
+  summary: "A contract's completion date and its changes",
+  tags,
+  responses: {
+    200: { description: 'The ledger.', schema: contractDatesSchema },
+    ...readProblems,
+  },
+});
+
+export const appendContractDateRoute = defineRoute({
+  operationId: 'appendContractDate',
+  method: 'post',
+  path: `${BASE}/{contractId}/dates`,
+  summary:
+    "Record or correct the completion date (`If-Match` of the contract); the employer's side only",
+  tags,
+  responses: {
+    201: { description: 'The ledger with the new entry.', schema: contractDatesSchema },
     ...writeProblems,
     428: problem('`If-Match` is missing.'),
   },

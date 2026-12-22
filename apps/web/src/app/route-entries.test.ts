@@ -89,6 +89,7 @@ describe('route entries', () => {
     expect(discoverRouteEntries().map((entry) => entry.id)).toEqual([
       'dashboard',
       'document-control',
+      'document-control-drawing',
       'quality',
       'status',
     ]);

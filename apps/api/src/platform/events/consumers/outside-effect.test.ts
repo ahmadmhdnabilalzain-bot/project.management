@@ -58,6 +58,14 @@ describe('defineOutsideEffectConsumer', () => {
     expect(() => defineOutsideEffectConsumer(spec(overrides))).toThrow(/whole number/);
   });
 
+  it('acts for a company only on events it binds to their project', () => {
+    const actingAs = () => ({ partyOrgId: '00000000-0000-4000-8000-000000000001' });
+    expect(() => defineOutsideEffectConsumer(spec({ actingAs }))).toThrow(/projectBound/);
+    expect(() =>
+      defineOutsideEffectConsumer(spec({ actingAs, projectBound: ['workflow.closed.v1'] })),
+    ).not.toThrow();
+  });
+
   it('applies the rules of every consumer too', () => {
     expect(() => defineOutsideEffectConsumer(spec({ subscribes: [] }))).toThrow(
       /subscribes to nothing/,

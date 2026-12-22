@@ -56,6 +56,7 @@ export async function insertDecision(
     actor_organisation_id: decision.actorOrganisationId,
     outcome: decision.outcome,
     has_text: decision.hasText,
+    comment: decision.comment,
     signature_event_id: decision.signatureEventId,
     decided_at: decision.decidedAt,
     ...classKeyColumns(key, state),

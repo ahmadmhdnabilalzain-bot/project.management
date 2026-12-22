@@ -63,7 +63,7 @@ export function Badge({
   return (
     <span
       className={cx(
-        'inline-flex min-h-6 max-w-full items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium',
+        'inline-flex min-h-6 max-w-full items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-medium',
         tones[tone],
         className,
       )}

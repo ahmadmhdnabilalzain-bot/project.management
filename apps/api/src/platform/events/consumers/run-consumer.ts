@@ -156,7 +156,7 @@ async function deliver(
 ): Promise<DeliveryOutcome> {
   const { envelope } = event;
   const outbox = runtime.outbox ?? new Outbox();
-  const transaction = transactionFor(runtime, consumer, envelope);
+  const transaction = transactionFor(runtime, consumer, event);
   const emitIn =
     (tx: TenantTransaction): HandlerContext['emit'] =>
     (contract, input) =>
@@ -203,8 +203,9 @@ async function applyOnce(
 function transactionFor(
   runtime: ConsumerRuntime,
   consumer: ConsumerDefinition,
-  { tenantId, projectId, eventType }: EventEnvelope,
+  event: ConsumedEvent,
 ): <T>(fn: (tx: TenantTransaction) => Promise<T>) => Promise<T> {
+  const { tenantId, projectId, eventType } = event.envelope;
   if (!consumer.projectBound.includes(eventType)) {
     return (fn) => runtime.database.withTenant(tenantId, fn);
   }
@@ -213,7 +214,9 @@ function transactionFor(
       cause: new Error(`"${eventType}" is project-bound and names no project`),
     });
   }
-  return (fn) => runtime.database.withScope({ tenantId, projectId }, fn);
+  // Both come from the signed, contract-checked event: never from a request.
+  const party = consumer.kind === 'outside-effect' ? consumer.actingAs?.(event) : undefined;
+  return (fn) => runtime.database.withScope({ tenantId, projectId, ...party }, fn);
 }
 
 function isTenantGone(error: unknown): boolean {

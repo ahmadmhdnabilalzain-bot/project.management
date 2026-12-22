@@ -124,6 +124,7 @@ const approve = (
     rowVersion?: number;
     outcome?: WorkflowDecisionOutcome;
     actor?: ActorContext;
+    comment?: string;
   } = {},
 ) =>
   inScope(harness, overrides.actor ?? actor.reviewer, (tx) =>
@@ -133,6 +134,7 @@ const approve = (
       projectId: overrides.projectId ?? IDS.projectA1,
       stepId,
       outcome: overrides.outcome ?? 'approved',
+      comment: overrides.comment,
       expectedStepRowVersion: overrides.rowVersion ?? 1,
     }),
   );
@@ -173,16 +175,16 @@ describe('deciding a step', () => {
   });
 
   it.each(['rejected', 'revise_and_resubmit', 'approved_with_comments'] as const)(
-    'refuses %s, which needs a written reason nothing can store yet',
+    'refuses %s without the written reason, and records it with one',
     async (outcome) => {
       const open = await openStep();
 
       await expect(
         approve(open.id, { rowVersion: open.rowVersion, outcome }),
-      ).rejects.toMatchObject({ status: 422, code: 'DECISION_COMMENT_UNAVAILABLE' });
-      await expect(approve(open.id, { rowVersion: open.rowVersion })).resolves.toMatchObject({
-        status: 'decided',
-      });
+      ).rejects.toMatchObject({ status: 422, code: 'DECISION_COMMENT_REQUIRED' });
+      await expect(
+        approve(open.id, { rowVersion: open.rowVersion, outcome, comment: 'See sheet 3.' }),
+      ).resolves.toMatchObject({ status: 'decided' });
     },
   );
 
@@ -369,6 +371,7 @@ describe('deciding a step', () => {
         instanceId,
         stepId: open.id,
         outcome: 'rejected',
+        comment: 'As noted.',
       }),
     );
     await publish('payment:approve');
@@ -384,6 +387,7 @@ describe('deciding a step', () => {
           projectId: IDS.projectA1,
           stepId: open.id,
           outcome: 'rejected',
+          comment: 'As noted.',
           expectedStepRowVersion: 1,
         }),
       ),

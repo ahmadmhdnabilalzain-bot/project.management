@@ -1,0 +1,132 @@
+import { useTranslation } from 'react-i18next';
+import {
+  Button,
+  ChevronIcon,
+  IconButton,
+  MinusIcon,
+  MoreIcon,
+  PHONE_QUERY,
+  PlusIcon,
+  Toolbar,
+  useDismissible,
+  useMediaQuery,
+} from '../../components/ui';
+
+interface SheetToolbarProps {
+  readonly page: number;
+  readonly pages: number;
+  readonly isSmallest: boolean;
+  readonly isLargest: boolean;
+  readonly onTurn: (step: number) => void;
+  readonly onZoom: (step: number) => void;
+  readonly onFit: () => void;
+}
+
+/** Pages and zoom. On a phone they are one row, and fitting the width is under a menu button. */
+export function SheetToolbar(props: SheetToolbarProps) {
+  const { page, pages, isSmallest, isLargest, onTurn, onZoom, onFit } = props;
+  const { t } = useTranslation('document-control');
+  const isPhone = useMediaQuery(PHONE_QUERY);
+  return (
+    <Toolbar
+      label={t('viewer.controls')}
+      className="flex items-center gap-1 border-b border-divider p-2 md:gap-2"
+      data-testid="sheet-toolbar"
+    >
+      {pages > 1 && (
+        <>
+          <IconButton
+            label={t('viewer.previous')}
+            icon={<ChevronIcon className="size-5 shrink-0 -scale-x-100 rtl:scale-x-100" />}
+            aria-disabled={page === 1}
+            onClick={() => {
+              onTurn(-1);
+            }}
+          />
+          <span className="text-sm whitespace-nowrap">
+            {isPhone ? (
+              <>
+                <span aria-hidden="true">{t('viewer.pageShort', { page, pages })}</span>
+                <span className="sr-only">{t('viewer.page', { page, pages })}</span>
+              </>
+            ) : (
+              t('viewer.page', { page, pages })
+            )}
+          </span>
+          <IconButton
+            label={t('viewer.next')}
+            icon={<ChevronIcon className="size-5 shrink-0 rtl:-scale-x-100" />}
+            aria-disabled={page === pages}
+            onClick={() => {
+              onTurn(1);
+            }}
+          />
+        </>
+      )}
+      {/* Placed by the page's direction; plus and minus themselves do not mirror. */}
+      <span className="ms-auto">
+        <span className="flex items-center gap-1" dir="ltr" data-testid="sheet-zoom">
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label={t('viewer.zoomOut')}
+            aria-disabled={isSmallest}
+            onClick={() => {
+              onZoom(-1);
+            }}
+          >
+            <MinusIcon />
+          </Button>
+          {!isPhone && (
+            <Button variant="ghost" size="sm" onClick={onFit}>
+              {t('viewer.fit')}
+            </Button>
+          )}
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label={t('viewer.zoomIn')}
+            aria-disabled={isLargest}
+            onClick={() => {
+              onZoom(1);
+            }}
+          >
+            <PlusIcon />
+          </Button>
+        </span>
+      </span>
+      {isPhone && <MoreMenu onFit={onFit} />}
+    </Toolbar>
+  );
+}
+
+function MoreMenu({ onFit }: { readonly onFit: () => void }) {
+  const { t } = useTranslation('document-control');
+  const { isOpen, toggle, close, containerRef, triggerRef } = useDismissible();
+  return (
+    <div ref={containerRef} className="relative">
+      <IconButton
+        ref={triggerRef}
+        label={t('viewer.more')}
+        icon={<MoreIcon />}
+        aria-expanded={isOpen}
+        onClick={toggle}
+      />
+      {isOpen && (
+        <div className="absolute end-0 z-10 mt-1 rounded-card border border-card-line bg-raised p-1 shadow-elev-3">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="whitespace-nowrap"
+            onClick={() => {
+              close();
+              onFit();
+            }}
+          >
+            {t('viewer.fit')}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
