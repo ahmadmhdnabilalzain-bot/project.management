@@ -1,12 +1,11 @@
-import { createHash } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startMigratedPostgres, type MigratedPostgres } from '../support/migrated-postgres.js';
 import {
   findWritableTextColumns,
   TEXT_COLUMN_DECLARATIONS,
   UNDECLARED_PENDING,
-  UNDECLARED_PENDING_DIGEST,
 } from '../support/money-text-columns.js';
+import { PINNED_PENDING } from '../support/money-text-columns.pinned.js';
 
 let postgres: MigratedPostgres;
 
@@ -35,9 +34,17 @@ describe('money guard coverage of free-text columns', () => {
   });
 
   it('keeps the pending list to the columns that were pinned', () => {
-    const names = [...UNDECLARED_PENDING].sort().join('\n');
+    const pinned = new Set(PINNED_PENDING);
+    const pending = new Set(UNDECLARED_PENDING);
 
-    expect(createHash('sha256').update(names).digest('hex')).toBe(UNDECLARED_PENDING_DIGEST);
+    expect(
+      {
+        added: UNDECLARED_PENDING.filter((column) => !pinned.has(column)),
+        removed: PINNED_PENDING.filter((column) => !pending.has(column)),
+      },
+      'Declare a new column in TEXT_COLUMN_DECLARATIONS instead of adding it to the pending ' +
+        'list; a column you have declared leaves both lists.',
+    ).toEqual({ added: [], removed: [] });
   });
 
   it('finds a new writable text column, and ignores what the rule does not cover', async () => {

@@ -99,13 +99,6 @@ export const UNDECLARED_PENDING: readonly string[] = [
   'workflow_timer.status',
 ];
 
-/**
- * SHA-256 of the pending names, sorted and joined by line breaks. It pins WHICH columns are
- * pending, so one cannot be swapped for another. Change it only when a column is removed.
- */
-export const UNDECLARED_PENDING_DIGEST =
-  '6c153a9625fa5dfd6a98c1c4ff72383c1af3f8d5cc8b70ed397a26e950d88c38';
-
 const GUARDED_CLASSES: ReadonlySet<TableClass> = new Set(['WSH', 'GRT', 'TND']);
 
 export interface TextColumnOptions {
