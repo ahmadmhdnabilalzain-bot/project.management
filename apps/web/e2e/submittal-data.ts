@@ -1,0 +1,121 @@
+import type { SubmittalDetail } from '@pm/contracts';
+
+/** Synthetic submittals for the fake API: one to decide, one still a draft. */
+const id = (tail: string) => `0190c7a1-0000-7000-8000-0000000${tail}`;
+
+const step = (
+  tail: string,
+  stageIndex: number,
+  organisationName: string,
+  changes: Partial<SubmittalDetail['reviewSteps'][number]>,
+): SubmittalDetail['reviewSteps'][number] => ({
+  stepId: id(tail),
+  stepKey: tail,
+  stageIndex,
+  status: 'pending',
+  organisationId: id('0000b'),
+  organisationName,
+  outcome: null,
+  outcomeCode: null,
+  dueAt: null,
+  decidedAt: null,
+  rowVersion: 1,
+  choices: [],
+  ...changes,
+});
+
+export function submittals(language: 'en' | 'ar'): readonly SubmittalDetail[] {
+  const company = language === 'ar' ? 'الخليج للتصميم' : 'Gulf Design';
+  const contractor = language === 'ar' ? 'الخليج للبناء' : 'Gulf Build';
+  const tile: SubmittalDetail = {
+    id: id('0f001'),
+    ref: 'MT-MAS-AR-014',
+    kind: 'mas',
+    state: 'in_review',
+    workMayProceed: false,
+    outcome: null,
+    outcomeCode: null,
+    revisionId: id('0f102'),
+    revisionNo: 1,
+    titleEn: 'Porcelain floor tile to lift lobbies',
+    titleAr: 'بلاط بورسلين لردهات المصاعد',
+    specSection: '09 30 13',
+    countryOfOrigin: 'ES',
+    drawingRef: null,
+    disciplineCode: 'AR',
+    wbsNodeId: null,
+    locationNodeId: null,
+    subcontractorOrganisationId: null,
+    ownerOrganisationId: id('0000a'),
+    ownerOrganisationName: contractor,
+    handlerUserId: null,
+    reviewSteps: [
+      step('0e001', 0, contractor, {
+        status: 'decided',
+        outcome: 'approved',
+        outcomeCode: 'A',
+        decidedAt: '2026-12-13T06:00:00.000Z',
+      }),
+      step('0e002', 1, company, {
+        status: 'open',
+        dueAt: '2026-12-28T06:00:00.000Z',
+        rowVersion: 2,
+        choices: [
+          { outcome: 'approved', outcomeCode: 'A', commentRequired: false },
+          { outcome: 'approved_with_comments', outcomeCode: 'B', commentRequired: true },
+          { outcome: 'revise_and_resubmit', outcomeCode: 'C', commentRequired: true },
+          { outcome: 'rejected', outcomeCode: 'D', commentRequired: true },
+        ],
+      }),
+    ],
+    actions: [],
+    rowVersion: 5,
+    createdAt: '2026-12-01T06:00:00.000Z',
+    updatedAt: '2026-12-13T06:00:00.000Z',
+    revisions: [
+      {
+        id: id('0f102'),
+        revisionNo: 1,
+        state: 'in_review',
+        outcome: null,
+        outcomeCode: null,
+        submittedAt: '2026-12-12T06:00:00.000Z',
+      },
+      {
+        id: id('0f101'),
+        revisionNo: 0,
+        state: 'returned',
+        outcome: 'revise_and_resubmit',
+        outcomeCode: 'C',
+        submittedAt: '2026-12-02T06:00:00.000Z',
+      },
+    ],
+  };
+  const draft: SubmittalDetail = {
+    ...tile,
+    id: id('0f002'),
+    ref: null,
+    kind: 'shop_drawing',
+    state: 'draft',
+    revisionNo: 0,
+    titleEn: 'Level 5 slab reinforcement',
+    titleAr: 'تسليح بلاطة الطابق الخامس',
+    specSection: '03 20 00',
+    countryOfOrigin: null,
+    drawingRef: 'MT-ST-L05-110',
+    disciplineCode: 'ST',
+    reviewSteps: [],
+    actions: ['edit', 'submit', 'withdraw'],
+    revisions: [
+      {
+        id: id('0f201'),
+        revisionNo: 0,
+        state: 'draft',
+        outcome: null,
+        outcomeCode: null,
+        submittedAt: null,
+      },
+    ],
+  };
+  return [tile, draft];
+}
