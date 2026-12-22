@@ -95,18 +95,16 @@ export function worstOutcome(
 
 const ACTOR_OF_STEP = /^step:([a-z][A-Za-z0-9]*)\.actor$/;
 
-/** The user a reference such as `instance.submitter` or `step:prepare.actor` names right now, or null when nobody is named yet. */
-export function resolveActorRef(state: WorkflowState, ref: string): string | null {
+/** The users a reference such as `instance.submitter` or `step:prepare.actor` names right now; empty when nobody is named yet. */
+export function resolveActorRef(state: WorkflowState, ref: string): readonly string[] {
   if (ref === 'instance.submitter') {
-    return state.submitterId;
+    return state.submitterIds;
   }
   const key = ACTOR_OF_STEP.exec(ref)?.[1];
-  if (key === undefined) {
-    return null;
-  }
-  return (
-    state.steps.find((step) => step.key === key && step.status === 'decided')?.decidedBy ?? null
-  );
+  const actor = state.steps.find(
+    (step) => step.key === key && step.status === 'decided',
+  )?.decidedBy;
+  return actor === undefined || actor === null ? [] : [actor];
 }
 
 /** The maker-checker references that apply to a step: the template's plus the module's extra ones. */
@@ -124,7 +122,7 @@ export function violatedRule(
   actorId: string,
 ): string | null {
   for (const ref of constraintRefs(state, entry)) {
-    if (resolveActorRef(state, ref) === actorId) {
+    if (resolveActorRef(state, ref).includes(actorId)) {
       return ref;
     }
   }
