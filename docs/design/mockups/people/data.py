@@ -139,17 +139,40 @@ ON_SITE_TOTAL = sum(n for *_, n in ON_SITE)
 def on_site(company):
     return sum(n for c, *_, n in ON_SITE if c == company)
 
-def shown_trades(company):
-    """Trade cells another party may read, and whether a pooled cell stands for the rest.
+# Deployed but not present today, by trade. With these, deployed matches STATUS_COUNTS.
+ABSENT = [(MAIN, 'General labour', 'عمال عموميون', 3), (SUB_CIVIL, 'Carpenters', 'نجارون', 3),
+          (SUB_MEP, 'HVAC technicians', 'فنيو التكييف', 1)]
 
-    A cell under the threshold is never shown. The rest is pooled, and the pool takes the smallest
-    shown cell until it reaches the threshold, so subtraction from the company total gives nothing."""
-    cells = sorted(((en, ar, n) for c, en, ar, n in ON_SITE if c == company), key=lambda cell: -cell[2])
-    shown = [cell for cell in cells if cell[2] >= THRESHOLD]
-    pooled = sum(n for *_, n in cells) - sum(n for *_, n in shown)
-    while pooled and pooled < THRESHOLD and shown:
-        pooled += shown.pop()[2]
-    return shown, pooled
+
+def trades(company):
+    """(name en, name ar, on site now, deployed) for every trade a company has on the project."""
+    cells = {en: [ar, 0, 0] for c, en, ar, _ in ABSENT if c == company}
+    for c, en, ar, present in site.MANPOWER:
+        if c == company:
+            cells[en] = [ar, LEFT.get((c, en), present), present]
+    for c, en, _, away in ABSENT:
+        if c == company:
+            cells[en][2] += away
+    return [(en, ar, now, deployed) for en, (ar, now, deployed) in cells.items()]
+
+
+def pool_trades(company):
+    """Which trades another party reads by name, and which are pooled as "other trades".
+
+    The threshold counts people deployed (named-people-privacy.md section 5). A smaller trade goes
+    into the pool, and the pool takes the next smallest trades until it holds five."""
+    shown = sorted((t for t in trades(company) if t[3] >= THRESHOLD), key=lambda t: -t[3])
+    pool = [t for t in trades(company) if t[3] < THRESHOLD]
+    while pool and sum(t[3] for t in pool) < THRESHOLD and shown:
+        pool.append(shown.pop())
+    return shown, pool
+
+
+def shown_trades(company):
+    """The cells a host reads: (name en, name ar, on site), and the pooled figure or None."""
+    shown, pool = pool_trades(company)
+    return [(en, ar, now) for en, ar, now, _ in shown], sum(t[2] for t in pool) if pool else None
+
 
 # Named presence rows (verified events only): person key, time in, gate, assurance.
 PRESENCE = [('p04', '06:48', 'Gate 1', 'device'), ('p05', '06:52', 'Gate 1', 'device'), ('p03', '06:58', 'Gate 1', 'qr'),

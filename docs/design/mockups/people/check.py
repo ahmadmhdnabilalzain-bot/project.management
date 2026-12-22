@@ -82,7 +82,11 @@ for company, counts in data.STATUS_COUNTS.items():
 host = page('attendance-host.html')
 for company in data.COMPANIES:
     cells = [int(n) for n in re.findall(rf'data-trade="{company}">(\d+)<', host)]
-    expect(cells and all(n >= data.THRESHOLD for n in cells), f'attendance-host: {company} shows a cell under {data.THRESHOLD}: {cells}')
+    shown, pool = data.pool_trades(company)
+    expect(all(t[3] >= data.THRESHOLD for t in shown), f'attendance-host: {company} names a trade under {data.THRESHOLD}')
+    expect(not pool or sum(t[3] for t in pool) >= data.THRESHOLD, f'attendance-host: {company} pool holds under {data.THRESHOLD}')
+    expect(cells == [t[2] for t in shown] + ([sum(t[2] for t in pool)] if pool else []), f'attendance-host: {company} shows {cells}')
+    expect(sum(t[3] for t in data.trades(company)) == sum(data.STATUS_COUNTS[company].values()), f'{company}: trades do not add up to the people deployed')
     expect(sum(cells) == data.on_site(company), f'attendance-host: {company} cells {cells} do not add up')
     expect(f'data-company-total="{company}">{data.on_site(company)}<' in host, f'attendance-host: {company} total')
 expect('<input' not in host and '<button type="button" class="primary' not in host, 'attendance-host: has a control')
@@ -97,6 +101,7 @@ answer = words(re.search(r'data-answer>(.*?)</p\s*>', muster, re.S)[1])
 to_find = expected['unconfirmed'] + expected['low']
 for part in (f'{to_find} to find', f'{expected["accounted"]} accounted for', f'{to_find + expected["accounted"]} in all'):
     expect(part in answer, f'muster answer line lacks "{part}"')
+expect('not counted' not in words(muster), 'muster: card-only people are part of on site')
 expect('stay on this phone only' in words(muster), 'muster: does not say the marks stay on this phone')
 
 # A total on a client's or consultant's screen is the sum of the rows shown there (spec 06, AC-56).

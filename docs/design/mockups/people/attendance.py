@@ -18,8 +18,8 @@ def trade_table(trades_of, present=None):
     for key in data.COMPANIES:
         shown, pooled = trades_of(key)
         body = ''.join(f'<tr><td>{t(en, ar)}</td><td class="n" data-trade="{key}">{n}</td></tr>' for en, ar, n in shown)
-        if pooled:
-            body += f'<tr class="pooled"><td>{t("Trades not shown one by one", "حِرف لا تظهر منفردة")}</td><td class="n" data-trade="{key}">{pooled}</td></tr>'
+        if pooled is not None:
+            body += f'<tr class="pooled"><td>{t("Other trades", "حِرف أخرى")}</td><td class="n" data-trade="{key}">{pooled}</td></tr>'
         out += f'<table class="counts-table"><tbody><tr class="group-row"><th scope="rowgroup">{company(key)}{today_line(key, present)}</th><td class="n" data-company-total="{key}">{data.on_site(key)}</td></tr>{body}</tbody></table>'
     return f'<div class="companies">{out}</div>'
 
@@ -33,7 +33,7 @@ def today_line(key, present):
 present_by_company = {key: sum(n for c, *_, n in data.site.MANPOWER if c == key) for key in data.COMPANIES}
 
 def everything(key):
-    return [(en, ar, n) for c, en, ar, n in data.ON_SITE if c == key], 0
+    return [(en, ar, n) for c, en, ar, n in data.ON_SITE if c == key], None
 
 by_trade = card('By company and trade', 'حسب الشركة والحرفة', trade_table(everything))
 
@@ -137,7 +137,7 @@ answer = (f'<div class="panel card answer" data-answer><p><strong class="bad-tex
           + note('“Found” marks stay on this phone only. Others searching do not see them.', 'علامات «تم العثور عليه» تبقى في هذا الهاتف فقط، ولا يراها غيركم ممن يبحثون.') + '</div>')
 body = (answer + section('unconfirmed', 'Possibly on site, not confirmed', 'ربما في الموقع، غير مؤكد', unconfirmed,
                 t('Look for these people. Their scans are not confirmed.', 'ابحثوا عن هؤلاء. عمليات مسحهم غير مؤكدة.', 'p', 'class="muted"') + rows(reason_rows(data.MUSTER_UNCONFIRMED)))
-        + section('low', 'Present by card only, not counted', 'حاضرون بالبطاقة فقط، غير محتسبين', low, rows(reason_rows([(k, 'Card only', 'بطاقة فقط') for k in data.MUSTER_LOW])))
+        + section('low', 'Present by card only', 'حاضرون بالبطاقة فقط', low, t('Check that the person is really here.', 'تأكدوا من أن الشخص موجود فعلًا.', 'p', 'class="muted"') + rows(reason_rows([(k, 'Card only', 'بطاقة فقط') for k in data.MUSTER_LOW])))
         + section('accounted', 'Accounted for by company', 'المتحقق منهم حسب الشركة', accounted, rows(call_rows)))
 export = f'<div class="panel card">{note("Print or share the list before the signal is lost.", "اطبعوا القائمة أو شاركوها قبل انقطاع الشبكة.")}{button("Export PDF", "تصدير PDF", "wide")}</div>'
 page('muster.html', 'Muster list', 'attendance', head('Muster list', 'قائمة التجمّع', AS_OF) + columns(body, export))
@@ -146,4 +146,4 @@ page('muster.html', 'Muster list', 'attendance', head('Muster list', 'قائمة
 page('attendance-host.html', 'Attendance', 'attendance', head('Attendance', 'الحضور', AS_OF)
      + stats([(data.ON_SITE_TOTAL, 'On site now', 'في الموقع الآن', ''), (data.PRESENT_TODAY, 'Present today', 'حضروا اليوم', '')])
      + left_out_note() + card('By company and trade', 'حسب الشركة والحرفة', trade_table(data.shown_trades, present_by_company)
-            + note(f'Counts only. A trade with fewer than {data.THRESHOLD} people is not shown on its own.', f'أعداد فقط. الحرفة التي يقل عدد أفرادها عن {data.THRESHOLD} لا تظهر منفردة.')), host=True)
+            + note(f'Counts only. A trade with fewer than {data.THRESHOLD} people on the project is counted in other trades.', f'أعداد فقط. الحرفة التي لديها أقل من {data.THRESHOLD} أفراد في المشروع تُحتسب ضمن «حِرف أخرى».')), host=True)

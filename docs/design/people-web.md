@@ -33,7 +33,8 @@ Three tabs: **People**, **Renewals**, **Required documents**.
 - **Who is on site now.** *On site*, *Present today*, *Possibly on site, not confirmed* and *Card or code only*, then the named list with how each was verified, and counts by company and trade. A device that is offline is announced above the numbers, because they may be short.
 - **Review.** Grouped by reason, each with a sentence on what it means. *Confirm all* exists only for old-list scans (design 06 section 6). A rejection needs a reason. A reviewer's own entry shows *Your entry* and no buttons.
 - **Add an entry.** Person, direction, date, time, gate and a required reason. The screen says before saving that it counts only after a second person confirms it.
-- **Muster list.** Made for a phone in an emergency. The first line answers how many to find, how many are accounted for and how many in all. Then the people to look for (unconfirmed), then card-only, then each company with its count and *Call supervisor*. *Export PDF* before the signal is lost. *Found* is a mark on one phone and is not recorded (R1); the screen says so, because several people search at once.\n- **A blocked person who got in.** The gate can accept someone it should not: an old list, a manual entry, or a status that changed after they entered. If a blocked person has a counted entry and no exit, a red line stands above the list with the name, what blocks them and since when. Only the main contractor, which holds the named status, sees it. A client or consultant sees their counts and nothing about it.
+- **Muster list.** Made for a phone in an emergency. The first line answers how many to find, how many are accounted for and how many in all. Then the people to look for (unconfirmed), then those present by card only, with a line asking to check they are really there, then each company with its count and *Call supervisor*. *Export PDF* before the signal is lost. *Found* is a mark on one phone and is not recorded (R1); the screen says so, because several people search at once.
+- **A blocked person who got in.** The gate can accept someone it should not: an old list, a manual entry, or a status that changed after they entered. If a blocked person has a counted entry and no exit, a red line stands above the list with the name, what blocks them and since when. Only the main contractor, which holds the named status, sees it. A client or consultant sees their counts and nothing about it.
 
 ## 3. What the client side and the consultant see
 
@@ -46,7 +47,7 @@ Three tabs: **People**, **Renewals**, **Required documents**.
 | Attendance | *On site now*, *Present today*, counts by company and trade | Names, times, gates, verification, devices, review, manual entry, muster list and export |
 | Review, add an entry, muster | Not found | The whole screen |
 
-A company with 5 or more people shows its exact count. Companies under 5 have no row of their own: they are counted together as *Other employers*, shown only when that holds 5 or more (spec 06, AC-56). **A total on these screens is the sum of the rows shown there.** When that leaves people out, one line says so and does not give the number, because the difference would reveal it. Within a company, trades follow P-1. A count that is being recalculated shows *updating*, never an older figure as current. A link to a screen they may not open answers *This page is not here*, and does not say which of the two is true.
+A company with 5 or more people shows its exact count. Companies under 5 have no row of their own: they are counted together as *Other employers*, shown only when that holds 5 or more (spec 06, AC-56). **A total on these screens is the sum of the rows shown there.** When that leaves people out, one line says so and does not give the number, because the difference would reveal it. Within a company, a trade with fewer than 5 people deployed is counted in *other trades*, which takes the next smallest trades until it holds 5 (`docs/design/named-people-privacy.md`, sections 4 and 5). The threshold counts people deployed, so a figure for who is on site now may be smaller than 5. A count that is being recalculated shows *updating*, never an older figure as current. A link to a screen they may not open answers *This page is not here*, and does not say which of the two is true.
 
 ## 4. Data, routes and states
 
@@ -87,7 +88,7 @@ Ruled by the leader on review.
 
 | # | Question | Ruling |
 | --- | --- | --- |
-| P-1 | The threshold of 5 is set for companies, not for trades | A trade cell under 5 is not shown. It goes into *Trades not shown one by one*, which takes the next smallest trades until it holds 5, so no cell can be worked out by subtraction |
+| P-1 | The threshold of 5 is set for companies, not for trades | A trade with fewer than 5 people deployed is not shown. It goes into *other trades*, which takes the next smallest trades until it holds 5, so no cell can be worked out by subtraction |
 | P-2 | A manual entry needs a reason, and `attendance_events` in design 06 has no column for it | Add a required `manual_reason` to the event, declared as free text, never logged |
 | P-3 | *Waiting on others* needs a list of steps the reader raised and someone else holds | A second view of `GET /v1/me/work-items`, read from the workflow steps under the reader's grants |
 | P-4 | *Call supervisor* needs a number | The company's position holder from the organisation chart, under its contact visibility |
