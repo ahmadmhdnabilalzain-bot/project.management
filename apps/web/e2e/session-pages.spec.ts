@@ -17,7 +17,7 @@ const screens: readonly {
     name: 'signed-out',
     open: async (page) => {
       await fakeServer(page);
-      await page.goto('/signed-out?idp=failed');
+      await page.goto('/signed-out');
     },
   },
   {
@@ -53,6 +53,15 @@ const screens: readonly {
       await page.getByRole('button', { name: /Account menu|قائمة الحساب/ }).click();
     },
   },
+  {
+    name: 'project-picker',
+    open: async (page) => {
+      await fakeServer(page, { signedIn: true });
+      await page.goto(`/projects/${PROJECT.projectId}`);
+      await page.getByRole('button', { name: /Switch project|تبديل المشروع/ }).click();
+      await expect(page.getByRole('button', { name: new RegExp(PROJECT.code) })).toBeVisible();
+    },
+  },
 ];
 
 /**
@@ -74,10 +83,19 @@ async function outsideTheViewport(page: Page): Promise<string[]> {
 
 const shots = process.env['SCREENSHOT_DIR'];
 
-for (const language of ['en', 'ar'] as const) {
+const looks = (['en', 'ar'] as const).flatMap((language) =>
+  (['light', 'dark'] as const).map((scheme) => ({ language, scheme })),
+);
+
+for (const { language, scheme } of looks) {
   for (const size of widths) {
-    test.describe(`${language}, ${size.name}`, () => {
-      test.use({ viewport: { width: size.width, height: size.height }, locale: language });
+    test.describe(`${language}, ${scheme}, ${size.name}`, () => {
+      test.use({
+        viewport: { width: size.width, height: size.height },
+        locale: language,
+        colorScheme: scheme,
+        deviceScaleFactor: 2,
+      });
 
       for (const screen of screens) {
         test(`${screen.name}: accessible and no sideways scroll`, async ({ page }) => {
@@ -95,7 +113,9 @@ for (const language of ['en', 'ar'] as const) {
           expect(overflow).toBeLessThanOrEqual(0);
           expect(await outsideTheViewport(page)).toEqual([]);
           if (shots) {
-            await page.screenshot({ path: `${shots}/${screen.name}-${language}-${size.name}.png` });
+            await page.screenshot({
+              path: `${shots}/${screen.name}-${language}-${scheme}-${size.name}.png`,
+            });
           }
         });
       }

@@ -71,8 +71,8 @@ describe('when the module list cannot be loaded', () => {
     expect(call).toHaveBeenCalledWith(disabledModulesRoute, expect.anything());
     expect(call).toHaveBeenCalledTimes(2);
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /^Account menu for / }));
     expect(screen.getByRole('button', { name: /العربية/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Account menu for / })).toBeInTheDocument();
   });
 
   it('shows the same error when the browser is offline', async () => {

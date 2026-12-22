@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { seriousViolations, signIn } from './support';
+import { seriousViolations, signIn, switchToArabic } from './support';
 
 // The authenticated frame (top bar, project switcher, side navigation, page header, empty
 // states) in both directions, over the fake API of support.ts.
@@ -13,6 +13,8 @@ const cases = [
     nav: 'Main navigation',
     inbox: 'Nothing needs your action',
     noProjects: 'No projects yet',
+    home: 'Home',
+    menu: 'Menu',
     status: 'System status',
   },
   {
@@ -23,6 +25,8 @@ const cases = [
     nav: 'التنقل الرئيسي',
     inbox: 'لا شيء يتطلب إجراءً منك',
     noProjects: 'لا توجد مشاريع بعد',
+    home: 'الرئيسية',
+    menu: 'القائمة',
     status: 'حالة النظام',
   },
 ] as const;
@@ -33,7 +37,7 @@ async function openFrame(
   direction: 'ltr' | 'rtl',
 ): Promise<void> {
   await signIn(page, { signedIn: true, projects: [] });
-  if (language === 'ar') await page.getByRole('button', { name: /Switch language to/ }).click();
+  if (language === 'ar') await switchToArabic(page);
   await expect(page.locator('html')).toHaveAttribute('dir', direction);
 }
 
@@ -85,13 +89,30 @@ for (const c of cases) {
       await expect(toggle).toHaveAttribute('aria-expanded', 'true');
       await toggle.click();
       await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-      await expect(page.getByRole('link', { name: c.status })).toBeVisible();
+      await expect(page.getByRole('link', { name: c.home })).toBeVisible();
       // The collapsed toggle shows a chevron that points along the reading direction.
       const transform = await toggle.locator('svg').evaluate((svg) => getComputedStyle(svg).scale);
       if (c.direction === 'rtl') expect(transform).toMatch(/^-1/);
       else expect(transform).not.toMatch(/^-1/);
       await toggle.click();
       await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    test('on a phone the top bar is one row and the menu button opens the links', async ({
+      page,
+    }) => {
+      await openFrame(page, c.language, c.direction);
+      await page.setViewportSize({ width: 390, height: 800 });
+
+      const bar = await page.getByRole('banner').boundingBox();
+      // One 44px control and its padding.
+      expect(bar?.height).toBeLessThanOrEqual(64);
+      await expect(page.getByRole('navigation')).toHaveCount(0);
+      await page.getByRole('button', { name: c.menu, exact: true }).click();
+      await expect(
+        page.getByRole('navigation', { name: c.nav }).getByRole('link', { name: c.home }),
+      ).toBeVisible();
+      expect(await seriousViolations(page)).toEqual([]);
     });
 
     for (const width of [390, 1280]) {
@@ -136,7 +157,9 @@ for (const c of cases) {
       await page.getByRole('button', { name: c.toggle }).click();
       expect(await seriousViolations(page)).toEqual([]);
 
-      await page.getByRole('link', { name: c.status }).click();
+      // Not in this person's menu: opened by its address.
+      await expect(page.getByRole('link', { name: c.status })).toHaveCount(0);
+      await page.goto('/status');
       await expect(
         page.getByRole('main').getByRole('heading', { level: 1, name: c.status }),
       ).toBeVisible();

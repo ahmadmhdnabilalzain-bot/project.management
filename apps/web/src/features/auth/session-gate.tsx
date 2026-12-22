@@ -64,7 +64,12 @@ function CompanyRequired() {
     <AuthScreen>
       <OrganisationChooser />
       {hasFailed && <p role="alert">{t('signOutFailed')}</p>}
-      <Button variant="ghost" className="self-start" isLoading={isPending} onClick={signOut}>
+      <Button
+        variant="ghost"
+        className="-ms-4 self-start text-text-muted"
+        isLoading={isPending}
+        onClick={signOut}
+      >
         {t('signOut')}
       </Button>
     </AuthScreen>

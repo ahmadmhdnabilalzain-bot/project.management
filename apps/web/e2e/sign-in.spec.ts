@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { DEV_DISPLAY_NAME, fakeServer, signIn } from './support';
+import { DEV_DISPLAY_NAME, fakeServer, signIn, switchToArabic } from './support';
 
 test('signs in and returns to the page asked for, then signs out', async ({ page }) => {
   const server = await fakeServer(page);
@@ -46,15 +46,14 @@ test('a person of two companies chooses one, then picks a project', async ({ pag
   await page.getByRole('button', { name: 'Marina Tower' }).click();
 
   await expect(page.getByRole('heading', { level: 1, name: 'Marina Tower' })).toBeVisible();
-  await page.getByRole('link', { name: 'Document control' }).click();
+  await page.getByRole('navigation').getByRole('link', { name: 'Document control' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Document control' })).toBeVisible();
   expect(server.changes).toEqual([{ path: '/auth/organisation', csrf: '1' }]);
 });
 
 test('switches to Arabic and keeps it after a reload', async ({ page }) => {
   await signIn(page, { signedIn: true });
-  await page.getByRole('button', { name: /Switch language to/ }).click();
-  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await switchToArabic(page);
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(page.getByRole('heading', { level: 1, name: 'أعمالي' })).toBeVisible();

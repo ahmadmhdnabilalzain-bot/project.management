@@ -4,12 +4,22 @@ import { useTranslation } from 'react-i18next';
 import { useDismissible } from '../components/ui';
 import { useChooseOrganisation } from '../features/auth/use-choose-organisation';
 import { useSession } from '../features/auth/use-session';
+import { ThemeSwitch } from '../theme/theme-switch';
+import { Avatar } from './avatar';
+import { LanguageSwitch } from './language-switch';
 
 /** Disclosure-style account menu: a button that reveals the company and "Sign out". Escape and outside clicks close it. */
 export function UserMenu() {
   const { t } = useTranslation(['shell', 'auth']);
-  const { displayName, companyName, companies, organisationId, signOut, hasSignOutFailed } =
-    useSession();
+  const {
+    displayName,
+    fullName,
+    companyName,
+    companies,
+    organisationId,
+    signOut,
+    hasSignOutFailed,
+  } = useSession();
   const navigate = useNavigate();
   // A project belongs to the company that was shown, so leave it after switching.
   const choose = useChooseOrganisation(() => void navigate({ to: '/' }));
@@ -27,19 +37,19 @@ export function UserMenu() {
         aria-label={t('userMenu.label', { name: displayName })}
         onClick={toggle}
       >
-        <span
-          aria-hidden="true"
-          className="grid size-7 place-items-center rounded-full bg-avatar-1 text-xs font-medium text-avatar-ink-1"
-        >
-          {displayName.slice(0, 1).toUpperCase()}
+        <Avatar name={fullName} />
+        <span className="max-md:hidden">
+          <bdi>{displayName}</bdi>
         </span>
-        <span>{displayName}</span>
       </button>
       {isOpen && (
         <div
           id={panelId}
-          className="absolute end-0 top-full z-10 mt-1 min-w-40 rounded-panel border border-card-line bg-raised p-1 text-text shadow-elev-2 max-md:fixed max-md:inset-x-4 max-md:top-auto max-md:w-auto"
+          className="absolute end-0 top-full z-10 mt-1 w-72 rounded-panel border border-card-line bg-raised p-1 text-text shadow-elev-2 max-md:fixed max-md:inset-x-4 max-md:top-auto max-md:w-auto"
         >
+          <p className="px-3 pt-2 text-sm font-medium md:hidden">
+            <bdi>{displayName}</bdi>
+          </p>
           {companies.length > 1 ? (
             <div
               role="group"
@@ -78,6 +88,10 @@ export function UserMenu() {
               {hasSignOutFailed ? t('signOutFailed', { ns: 'auth' }) : t('userMenu.companyFailed')}
             </p>
           )}
+          <div className="flex flex-col items-start gap-2 border-b border-divider px-3 py-2">
+            <ThemeSwitch />
+            <LanguageSwitch />
+          </div>
           <button
             type="button"
             className="min-h-11 w-full rounded-control px-3 py-2 text-start hover:bg-surface-2 md:min-h-9"

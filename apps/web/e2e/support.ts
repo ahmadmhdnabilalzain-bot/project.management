@@ -122,6 +122,14 @@ export async function fakeServer(page: Page, options: ServerOptions = {}) {
   return state;
 }
 
+/** The language control lives in the account menu. */
+export async function switchToArabic(page: Page): Promise<void> {
+  await page.getByRole('button', { name: /Account menu/ }).click();
+  await page.getByRole('button', { name: /Switch language to/ }).click();
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await page.keyboard.press('Escape');
+}
+
 export async function signIn(page: Page, options: ServerOptions = {}) {
   const state = await fakeServer(page, options);
   await page.goto('/');

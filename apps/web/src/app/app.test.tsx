@@ -28,7 +28,8 @@ describe('routing', () => {
       'aria-current',
       'page',
     );
-    expect(screen.getByRole('link', { name: 'System status' })).not.toHaveAttribute('aria-current');
+    // Not project work: only an administrator of the installation sees it.
+    expect(screen.queryByRole('link', { name: 'System status' })).not.toBeInTheDocument();
   });
 });
 

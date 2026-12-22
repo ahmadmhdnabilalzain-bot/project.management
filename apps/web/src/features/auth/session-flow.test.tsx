@@ -174,6 +174,12 @@ describe('the public pages', () => {
     expect(assign).toHaveBeenCalledWith('/api/auth/login?return_to=%2F');
   });
 
+  it('says_nothing_about_the_sign_in_service_when_sign_out_succeeded', async () => {
+    await renderApp({ path: '/signed-out', user: null });
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('signed_out_warns_when_the_identity_provider_session_did_not_end', async () => {
     await renderApp({ path: '/signed-out?idp=failed', user: null });
 
