@@ -50,6 +50,11 @@ database:
     secretRef:
       name: ""
       key: DATABASE_MIGRATION_URL
+  relay:
+    # -- Login of the event relay (role pm_relay). Goes to the relay only. REQUIRED.
+    secretRef:
+      name: ""
+      key: EVENTS_RELAY_DATABASE_URL
   # -- TCP port of the PostgreSQL server in the URLs above. Only the NetworkPolicy
   # reads it (egress to this port); the URLs themselves live in the Secrets.
   port: 5432
@@ -99,6 +104,48 @@ valkey:
     name: ""
     key: VALKEY_URL
 
+events:
+  # Event envelopes are signed by the relay and checked by the worker (ADR-0013 D3).
+  # Ed25519, base64 DER; see "Run the relay and the worker" in docs/development.md.
+  signingKey:
+    # -- Id of the active key, stamped on every envelope.
+    id: k1
+    secretRef:
+      # -- Secret holding the PKCS#8 private key. Goes to the relay only. REQUIRED.
+      name: ""
+      key: EVENTS_SIGNING_PRIVATE_KEY
+  # -- `keyId:base64SpkiPublicKey`, comma separated: the active key and every one not yet
+  # retired. Public, so a plain value. REQUIRED.
+  verifyPublicKeys: ""
+
+# Browser sessions (ADR-0011). All of it is REQUIRED: the API refuses to start in a deployed
+# profile without it, so sign-in is never silently off.
+session:
+  # -- The one public origin of the web app and the API, e.g. https://pm.client.example (no path,
+  # no trailing slash). REQUIRED. Cookies, CSRF checks and the OIDC redirect URI derive from it.
+  publicOrigin: ""
+  valkeyUrlSecretRef:
+    # -- Secret holding the URL of the session Valkey (redis:// or rediss://). A separate instance
+    # from `valkey` (maxmemory-policy noeviction, AOF on); it listens on `valkey.port`. REQUIRED.
+    name: ""
+    key: SESSION_VALKEY_URL
+  # -- The `maxmemory-policy` the session Valkey is configured with. The chart ships no Valkey, so this
+  # is the operator's statement that the instance is pinned to `noeviction` (a full store then rejects
+  # writes instead of silently dropping sessions). The schema refuses any other value, and the API
+  # re-checks the live policy at startup (ADR-0011 provider requirement 2).
+  valkeyMaxmemoryPolicy: noeviction
+  keyEncryptionKeySecretRef:
+    # -- Secret holding the session key-encryption key: base64 of 32 random bytes. The only key
+    # provider today is `local`, which keeps it in process memory; a managed provider replaces it.
+    # REQUIRED.
+    name: ""
+    key: SESSION_LOCAL_KEK
+  ipPepperSecretRef:
+    # -- Secret holding the pepper (16 or more characters) for the keyed hash of client addresses
+    # in auth audit events. REQUIRED.
+    name: ""
+    key: AUTH_IP_PEPPER
+
 smtp:
   # -- SMTP relay host. REQUIRED.
   host: ""
@@ -119,7 +166,8 @@ smtp:
 
 config:
   # -- Short name of the client this installation belongs to: lower-case letters, digits and
-  # hyphens. On every log line, so a support call leads to the right copy. REQUIRED.
+  # hyphens. On every log line of the API, relay and worker, so a support call leads to the right
+  # copy. It must equal client.slug when the images were built with a client folder. REQUIRED.
   clientName: ""
   # -- API log level.
   logLevel: info
@@ -185,6 +233,56 @@ api:
     minReplicas: 2
     maxReplicas: 6
     targetCPUUtilizationPercentage: 75
+
+# -- Publishes outbox rows. Two replicas never claim the same row.
+relay:
+  replicaCount: 2
+  # -- Port of /healthz and /readyz. Only the kubelet calls it.
+  healthPort: 3011
+  # -- Connections in its database pool.
+  poolMax: 5
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 512Mi
+  topologySpreadConstraints:
+    - maxSkew: 1
+      topologyKey: kubernetes.io/hostname
+      whenUnsatisfiable: ScheduleAnyway
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  podDisruptionBudget:
+    maxUnavailable: 1
+
+# -- Runs the event consumers.
+worker:
+  replicaCount: 2
+  # -- Port of /healthz and /readyz. Only the kubelet calls it.
+  healthPort: 3012
+  # -- Connections in its database pool.
+  poolMax: 10
+  resources:
+    requests:
+      cpu: 250m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 768Mi
+  topologySpreadConstraints:
+    - maxSkew: 1
+      topologyKey: kubernetes.io/hostname
+      whenUnsatisfiable: ScheduleAnyway
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  podDisruptionBudget:
+    maxUnavailable: 1
 
 web:
   replicaCount: 2
