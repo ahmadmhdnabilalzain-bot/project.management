@@ -93,7 +93,6 @@ export const PRODUCT_MODULES = {
       'rfi',
       'site_memo',
       'submittal',
-      'submittal_revision',
       'transmittal',
     ],
   },
