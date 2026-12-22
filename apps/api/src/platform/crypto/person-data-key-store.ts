@@ -1,0 +1,217 @@
+import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import type { TenantTransaction } from '../database/tenant-transaction.js';
+import { currentTenantId } from '../database/schema/current-tenant.js';
+import { personDataKey } from './person-data-key.schema.js';
+
+/** One stored key version. `wrapped` is null exactly when the key was destroyed. */
+export interface StoredDataKey {
+  readonly subjectId: string;
+  readonly keyId: string;
+  readonly isCurrent: boolean;
+  readonly wrapped: { readonly wrappingKeyId: string; readonly bytes: Uint8Array } | null;
+  readonly destroyedAt: Date | null;
+}
+
+export interface NewDataKey {
+  readonly subjectId: string;
+  readonly keyId: string;
+  readonly wrappingKeyId: string;
+  readonly wrappedBytes: Uint8Array;
+}
+
+export type DestroyOutcome = 'destroyed' | 'tombstoned_without_key' | 'already_destroyed';
+export interface DestroyResult {
+  readonly outcome: DestroyOutcome;
+  /** The key ids tombstoned by this call (every live version, or the new tombstone row). */
+  readonly keyIds: readonly string[];
+}
+
+/**
+ * Persistence of person data keys. Every method takes the caller's transaction and never opens
+ * one (the tenant comes from the transaction setting, and RLS confines every statement to it).
+ * The interface exists so `PersonDataKeys` is tested without a database.
+ */
+export interface PersonDataKeyStore {
+  /** The person's current key row (live or tombstoned), or null when the person has none. */
+  findCurrent(tx: TenantTransaction, subjectId: string): Promise<StoredDataKey | null>;
+  findByKeyId(tx: TenantTransaction, keyId: string): Promise<StoredDataKey | null>;
+  /** Every live (not destroyed) version of the person, oldest first. */
+  listLive(tx: TenantTransaction, subjectId: string): Promise<readonly StoredDataKey[]>;
+  /** Inserts a new current key, or does nothing when the person already has one. Returns whether it inserted. */
+  insertCurrentIfAbsent(tx: TenantTransaction, key: NewDataKey): Promise<boolean>;
+  /** Marks the named live current key as no longer current, returning it. Null when it is not the current key any more. */
+  retireCurrent(
+    tx: TenantTransaction,
+    subjectId: string,
+    keyId: string,
+  ): Promise<StoredDataKey | null>;
+  /** People who still have a live key under the wrapping key, in this tenant: the re-wrap work list. */
+  listSubjectsWrappedBy(
+    tx: TenantTransaction,
+    wrappingKeyId: string,
+    limit: number,
+  ): Promise<readonly string[]>;
+  /** Replaces the wrapped bytes of a live key. Returns false when the key is destroyed or unknown. */
+  updateWrapped(
+    tx: TenantTransaction,
+    keyId: string,
+    wrapped: { readonly wrappingKeyId: string; readonly bytes: Uint8Array },
+  ): Promise<boolean>;
+  /**
+   * Tombstones every version of the person in one step: live keys are destroyed, a person who never
+   * had a key gets a tombstone row (so no key can be created for them later), destroyed keys are
+   * left alone.
+   */
+  destroy(tx: TenantTransaction, subjectId: string): Promise<DestroyResult>;
+}
+
+type Row = typeof personDataKey.$inferSelect;
+
+function toStored(row: Row): StoredDataKey {
+  const wrapped =
+    row.wrappedKey !== null && row.wrappingKeyId !== null
+      ? { wrappingKeyId: row.wrappingKeyId, bytes: row.wrappedKey }
+      : null;
+  return {
+    subjectId: row.subjectId,
+    keyId: row.keyId,
+    isCurrent: row.isCurrent,
+    wrapped,
+    destroyedAt: row.destroyedAt,
+  };
+}
+
+/** The partial unique index "one current key per person": `ON CONFLICT (tenant_id, subject_id) WHERE is_current`. */
+const CURRENT_TARGET = {
+  target: [personDataKey.tenantId, personDataKey.subjectId],
+  where: sql`${personDataKey.isCurrent}`,
+};
+
+/**
+ * Serialises, per person, everything that can add or remove a live key, until the transaction
+ * ends. Row locks cannot do it: erasure must also stop a row that does not exist yet (a rotation's
+ * new version), which no statement of the erasure would otherwise wait for.
+ */
+async function lockSubject(tx: TenantTransaction, subjectId: string): Promise<void> {
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended('pm.person-data-key:' || ${currentTenantId}::text || ':' || ${subjectId}::text, 0))`,
+  );
+}
+
+export class DrizzlePersonDataKeyStore implements PersonDataKeyStore {
+  async findCurrent(tx: TenantTransaction, subjectId: string): Promise<StoredDataKey | null> {
+    const [row] = await tx
+      .select()
+      .from(personDataKey)
+      .where(and(eq(personDataKey.subjectId, subjectId), eq(personDataKey.isCurrent, true)))
+      .limit(1);
+    return row === undefined ? null : toStored(row);
+  }
+
+  async findByKeyId(tx: TenantTransaction, keyId: string): Promise<StoredDataKey | null> {
+    const [row] = await tx
+      .select()
+      .from(personDataKey)
+      .where(eq(personDataKey.keyId, keyId))
+      .limit(1);
+    return row === undefined ? null : toStored(row);
+  }
+
+  async listLive(tx: TenantTransaction, subjectId: string): Promise<readonly StoredDataKey[]> {
+    const rows = await tx
+      .select()
+      .from(personDataKey)
+      .where(and(eq(personDataKey.subjectId, subjectId), isNull(personDataKey.destroyedAt)))
+      .orderBy(asc(personDataKey.createdAt), asc(personDataKey.keyId));
+    return rows.map(toStored);
+  }
+
+  async insertCurrentIfAbsent(tx: TenantTransaction, key: NewDataKey): Promise<boolean> {
+    await lockSubject(tx, key.subjectId);
+    const inserted = await tx
+      .insert(personDataKey)
+      .values({
+        tenantId: sql`${currentTenantId}`,
+        subjectId: key.subjectId,
+        keyId: key.keyId,
+        wrappingKeyId: key.wrappingKeyId,
+        wrappedKey: key.wrappedBytes,
+      })
+      .onConflictDoNothing(CURRENT_TARGET)
+      .returning({ keyId: personDataKey.keyId });
+    return inserted.length > 0;
+  }
+
+  async retireCurrent(
+    tx: TenantTransaction,
+    subjectId: string,
+    keyId: string,
+  ): Promise<StoredDataKey | null> {
+    await lockSubject(tx, subjectId);
+    const [row] = await tx
+      .update(personDataKey)
+      .set({ isCurrent: false })
+      .where(
+        and(
+          eq(personDataKey.subjectId, subjectId),
+          // The key the caller saw: after waiting for the lock, a concurrent rotation's new key
+          // must not be retired too.
+          eq(personDataKey.keyId, keyId),
+          eq(personDataKey.isCurrent, true),
+          isNull(personDataKey.destroyedAt),
+        ),
+      )
+      .returning();
+    return row === undefined ? null : toStored(row);
+  }
+
+  async updateWrapped(
+    tx: TenantTransaction,
+    keyId: string,
+    wrapped: { readonly wrappingKeyId: string; readonly bytes: Uint8Array },
+  ): Promise<boolean> {
+    const updated = await tx
+      .update(personDataKey)
+      .set({ wrappedKey: wrapped.bytes, wrappingKeyId: wrapped.wrappingKeyId })
+      .where(and(eq(personDataKey.keyId, keyId), isNull(personDataKey.destroyedAt)))
+      .returning({ keyId: personDataKey.keyId });
+    return updated.length > 0;
+  }
+
+  async listSubjectsWrappedBy(
+    tx: TenantTransaction,
+    wrappingKeyId: string,
+    limit: number,
+  ): Promise<readonly string[]> {
+    const rows = await tx
+      .selectDistinct({ subjectId: personDataKey.subjectId })
+      .from(personDataKey)
+      .where(eq(personDataKey.wrappingKeyId, wrappingKeyId))
+      .orderBy(asc(personDataKey.subjectId))
+      .limit(limit);
+    return rows.map((row) => row.subjectId);
+  }
+
+  async destroy(tx: TenantTransaction, subjectId: string): Promise<DestroyResult> {
+    await lockSubject(tx, subjectId);
+    // First claim the current row as a tombstone. If the person has no current row, this is the
+    // erasure; if one exists (live or not), or a concurrent first use holds it, the insert waits
+    // and does nothing.
+    const created = await tx
+      .insert(personDataKey)
+      .values({ tenantId: sql`${currentTenantId}`, subjectId, destroyedAt: sql`now()` })
+      .onConflictDoNothing(CURRENT_TARGET)
+      .returning({ keyId: personDataKey.keyId });
+    if (created[0] !== undefined) {
+      return { outcome: 'tombstoned_without_key', keyIds: [created[0].keyId] };
+    }
+    const destroyed = await tx
+      .update(personDataKey)
+      .set({ wrappedKey: null, wrappingKeyId: null, destroyedAt: sql`now()` })
+      .where(and(eq(personDataKey.subjectId, subjectId), isNull(personDataKey.destroyedAt)))
+      .returning({ keyId: personDataKey.keyId });
+    return destroyed.length === 0
+      ? { outcome: 'already_destroyed', keyIds: [] }
+      : { outcome: 'destroyed', keyIds: destroyed.map((row) => row.keyId) };
+  }
+}

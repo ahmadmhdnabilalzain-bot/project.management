@@ -380,6 +380,8 @@ The tenant ceiling of data classification §3 applies. A `SENSITIVE` tenant bloc
 
 ### 3.2 What each party sees
 
+**Record-only employers (L-061, RULINGS §14).** A subcontractor has no user. For such an employer the main contractor acts as the owner: it enters, holds and sees the workers' documents, under the "Employing organisation" rows below, and it manages the devices. Every other row, and the counts-only rule for the host, the client side and the consultant, is unchanged. The record-only slice moves these rights in the same change that removes the logins.
+
 | Reader | Person or company document | Status and flags | Chart |
 | --- | --- | --- | --- |
 | Employing organisation: HR officer, timekeeper | Yes. Number masked by default, reveal with a reason | Yes, for its own people | Yes |
@@ -387,7 +389,7 @@ The tenant ceiling of data classification §3 applies. A `SENSITIVE` tenant bloc
 | Employing organisation: PRO | Only the documents named on a case assigned to it, while the case is open (A10) | Own cases only | Yes |
 | Employing organisation: project manager | No document. Status of its own people | Yes (originator grant) | Yes |
 | Project host (consultant or client) | **No document.** | **No named person.** Counts only (`org_status_count`, counts by trade and company) and company flags (RULINGS §14) | Yes |
-| Main contractor | **No document.** | Named status of its own staff and of the staff of the subcontractors it contracted (site access control), by grant | Yes |
+| Main contractor | **No document** of an employer that has a login (record-only employers: see below) | Named status of its own staff and of the staff of the subcontractors it contracted (site access control), by grant | Yes |
 | Consultants that are not the host, PMC, PQS, developer when not the host | No document | **Counts only** (`org_status_count`) and company flags. No named row | Yes |
 | Another guest organisation (a different subcontractor, a supplier) | Nothing | **Zero named rows.** Counts only, if it holds `compliance_status:view_counts` | Per section 7.3 |
 | Host tenant administrator, platform support | **Nothing.** `tenant:admin` and `organisation:admin` carry no document permission. Support "view as" is read-only, consented and audited (ADR-0005 Amendment 2 §6), and a `SENSITIVE` ceiling forbids it | Nothing | Yes |
@@ -978,7 +980,7 @@ The domain-to-permission mapping lives in the module's policy registration, not 
 
 - **A10 "case grant"** (requested): the record is named by a live `pro_case_item` of an open case assigned to the principal (section 6.4). Attached only to the `pro` role's `person_document:view`, `person_document:create`, `company_document:view` and `pro_case:process`.
 - **Role `pro` (company)**, scope `organisation`: `pro_case:view`, `pro_case:process`, `pro_case:create`, `person_document:view`, `person_document:create`, `company_document:view`, all with A2 and A10 as above. No project permission.
-- **Existing roles that gain grants** (suggested): HR officer and Timekeeper/HR (contractor and subcontractor): all `person_document`, `person_certificate`, `company_document`, `pro_case:create`, `pro_case:view`, `worker:view_identity` (already), `expiry_watch:view`. HSE manager and HSE officer: `person_certificate:view`, `person_certificate:create`, `expiry_watch:view`, `compliance_status:view_counts` and, for its own people, `compliance_status:view`, `pro_case:create`. Project manager (all contractors and subcontractors): `compliance_status:view` (own organisation's people), `expiry_watch:view`, `pro_case:create`, `org_chart:view`, `position:edit` (own participant). Main contractor HSE manager: `compliance_status:view` (the grants decide which rows it reads). Supervision consultant HSE adviser and PMC HSE adviser: `compliance_status:view_counts` only, host or not (RULINGS §14). Tenant admin and organisation admin: **none of the document permissions**.
+- **Existing roles that gain grants** (suggested): HR officer and Timekeeper/HR (contractor): all `person_document`, `person_certificate`, `company_document`, `pro_case:create`, `pro_case:view`, `worker:view_identity` (already), `expiry_watch:view`. HSE manager and HSE officer: `person_certificate:view`, `person_certificate:create`, `expiry_watch:view`, `compliance_status:view_counts` and, for its own people, `compliance_status:view`, `pro_case:create`. Project manager (all contractors): `compliance_status:view` (own organisation's people), `expiry_watch:view`, `pro_case:create`, `org_chart:view`, `position:edit` (own participant). Main contractor HSE manager: `compliance_status:view` (the grants decide which rows it reads). Supervision consultant HSE adviser and PMC HSE adviser: `compliance_status:view_counts` only, host or not (RULINGS §14). Tenant admin and organisation admin: **none of the document permissions**.
 - **Separation of duties:** `person_document:verify` must be held by a different user from the creator unless the organisation is self-attested (spec 06 R-6). The same for `company_document:verify`.
 
 ## 10. Events
@@ -1161,7 +1163,7 @@ positions:
 **Volume and spread.** About 45 synthetic people across the main contractor, the MEP and ceiling subcontractors, the CCTV subcontractor, the supervision consultant and the lead consultant, with the research's baseline documents plus the role certificates of section 3 of the research (an HSE manager with `C-OHS-DM` and `C-NEBOSH`, a crane operator, a rigger, a scaffolder, an electrician). Across all seeded person documents: about 3 expired, about 7 expiring within 30 days, about 6 expiring between 31 and 90 days, the rest valid, so the watchtower, the status and the chart each have something to show. The story the demo tells:
 
 - One person is `blocked` (an expired labour card) and one is `conditional` (a crane operator certificate inside its window), so the main contractor's compliance widget has both.
-- One **PRO case is in progress**: a labourer's labour card renewal at the ceiling subcontractor, assigned to a seeded PRO user, with the renewal not yet uploaded. The demo visitor who signs in as that company's HR officer sees the "Share with PRO" button on the next expiring document, and can press it.
+- One **PRO case is in progress**: a labourer's labour card renewal at the ceiling subcontractor, assigned to a seeded PRO user, with the renewal not yet uploaded. The demo visitor who signs in as the main contractor's HR officer sees the "Share with PRO" button on the next expiring document, and can press it.
 - Company documents: each company has a trade licence, one has the Dubai project insurance, and one subcontractor's insurance is expiring.
 - The chart seeds the seats of every company in the persona list, with one deliberate **gap** (the CCTV subcontractor has no HSE officer) and one named contact for a record-only authority.
 
