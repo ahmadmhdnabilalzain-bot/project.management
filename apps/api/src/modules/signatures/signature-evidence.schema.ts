@@ -21,6 +21,7 @@ import { projects } from '../../platform/database/schema/projects.js';
 import { tenants } from '../../platform/database/schema/tenants.js';
 import { APP_ROLE } from '../../platform/grants/grant-roles.js';
 import { grtSatellitePolicies } from '../../platform/grants/grt-table.js';
+import { SEALED_COLUMNS } from './domain/sealed-columns.js';
 import { signatureKey } from './signature-key.schema.js';
 
 /**
@@ -58,6 +59,29 @@ interface ScopeTable {
 /** The stored bytes hash to the stored digest, so neither can change alone. */
 const bytesMatch = (bytes: AnyPgColumn, digest: AnyPgColumn) =>
   sql`encode(sha256(${bytes}), 'hex') = ${digest}`;
+
+const sealedForm = (column: AnyPgColumn, form: 'value' | 'instant') =>
+  form === 'instant'
+    ? sql`to_jsonb(to_char(${column} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))`
+    : sql`coalesce(to_jsonb(${column}), 'null'::jsonb)`;
+
+/**
+ * One CHECK per readable column, named after it: it says what its sealed field says. A missing key
+ * gives SQL null, which `is not distinct from` never equals to a value or to a JSON null.
+ */
+const sealedChecks = (table: Record<string, AnyPgColumn>) =>
+  SEALED_COLUMNS.map(({ column, document, path, form }) => {
+    const stored = table[column];
+    const source = table[document];
+    if (stored === undefined || source === undefined) {
+      throw new Error(`grt_signature_event has no column for the sealed field ${column}`);
+    }
+    const sealed = sql`convert_from(${source}, 'UTF8')::jsonb #> ${sql.raw(`'{${path.join(',')}}'`)}`;
+    return check(
+      `grt_signature_event_says_${column.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`)}`,
+      sql`(${sealed}) is not distinct from ${sealedForm(stored, form)}`,
+    );
+  });
 
 /** On top of the grant: a company writes a row only in its own name. */
 const ownNameOnInsert = (column: AnyPgColumn) =>
@@ -187,8 +211,8 @@ export const grtSignatureEvent = pgTable(
     signedAt: instant('signed_at').notNull(),
     authTime: instant('auth_time').notNull(),
     acr: text('acr').notNull(),
-    /** The audit event of the step-up (`StepUpCheck.require`), when there was one. */
-    stepUpEventId: uuid('step_up_event_id'),
+    /** The audit event of the step-up that `StepUpCheck.require` returned (RULINGS §21). */
+    stepUpEventId: uuid('step_up_event_id').notNull(),
     markKind: text('mark_kind').notNull(),
     markSha256: text('mark_sha256'),
     previousEvidenceSha256: text('prev_evidence_sha256'),
@@ -259,11 +283,7 @@ export const grtSignatureEvent = pgTable(
       bytesMatch(table.statement, table.statementSha256),
     ),
     check('grt_signature_event_evidence_digest', bytesMatch(table.envelope, table.evidenceSha256)),
-    // The columns the chain and the seal key hang on say what the sealed envelope says.
-    check(
-      'grt_signature_event_envelope_columns',
-      sql`(convert_from(${table.envelope}, 'UTF8')::jsonb ->> 'prevEvidenceSha256') is not distinct from ${table.previousEvidenceSha256} and (convert_from(${table.envelope}, 'UTF8')::jsonb -> 'seal' ->> 'kid') is not distinct from ${table.sealKid}`,
-    ),
+    ...sealedChecks(table),
     check('grt_signature_event_seal', sql`octet_length(${table.sealSignature}) = 64`),
     ...scopeConstraints('grt_signature_event', table),
   ],

@@ -79,6 +79,7 @@ export {
   type UnavailableStep,
   type Verdict,
   type VerificationResult,
+  type Withheld,
   type VerifyInput,
 } from './verify-types.js';
 export {

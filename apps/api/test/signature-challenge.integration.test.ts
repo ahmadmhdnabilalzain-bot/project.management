@@ -23,11 +23,12 @@ let service: ChallengeService;
 const stored = new Map<string, SignableRecord>();
 
 const signer = {
+  tenantId: IDS.tenantA,
   userId: IDS.userReviewer,
   organisationId: IDS.orgConsultant,
   sidHash: 'f'.repeat(64),
 };
-const scope = { tenantId: IDS.tenantA, projectId: IDS.projectA1 };
+const scope = { projectId: IDS.projectA1 };
 
 beforeAll(async () => {
   postgres = await startWorkflowPostgres();
@@ -172,6 +173,21 @@ describe('asking for a signature challenge', () => {
       [recordId],
     );
     expect(rows).toEqual([]);
+  });
+
+  it('takes a snapshot of exactly a megabyte', async () => {
+    const { recordId } = await newRecord({ snapshot: new Uint8Array(1_048_576) });
+    await expect(ask(recordId)).resolves.toMatchObject({ ref: 'SUB-0012' });
+  });
+
+  it('has one port per record type', () => {
+    const records = new SignableRecords();
+    const port = { recordType: 'submittal', load: () => Promise.resolve(undefined) };
+    records.register(port);
+    expect(() => {
+      records.register({ ...port });
+    }).toThrow(/already has/);
+    expect(records.find('submittal')).toBe(port);
   });
 
   it('cannot be made for a record the company holds no grant on', async () => {

@@ -1,7 +1,6 @@
 import { and, asc, eq } from 'drizzle-orm';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { grtSignatureEvent, grtSignatureSupersession } from './signature-evidence.schema.js';
-import { prvSignatureDetail } from './signature-detail.schema.js';
 
 /**
  * What a reader of a signature gets: who signed, for which company, when and what. The device,
@@ -48,31 +47,4 @@ export async function listSignatures(
       ),
     )
     .orderBy(asc(grtSignatureEvent.signedAt), asc(grtSignatureEvent.id));
-}
-
-/**
- * What the verifier reads of one signature: an input to a check on the server, never a response
- * (the statement names the signer's login).
- */
-export async function loadSignatureEvidence(tx: TenantTransaction, signatureId: string) {
-  const [row] = await tx
-    .select({
-      statement: grtSignatureEvent.statement,
-      statementSha256: grtSignatureEvent.statementSha256,
-      envelope: grtSignatureEvent.envelope,
-      evidenceSha256: grtSignatureEvent.evidenceSha256,
-      sealSignature: grtSignatureEvent.sealSignature,
-    })
-    .from(grtSignatureEvent)
-    .where(eq(grtSignatureEvent.id, signatureId));
-  return row;
-}
-
-/** The private half of a signature; undefined for every company but the signer's. */
-export async function loadSignatureDetail(tx: TenantTransaction, signatureId: string) {
-  const [row] = await tx
-    .select()
-    .from(prvSignatureDetail)
-    .where(eq(prvSignatureDetail.signatureEventId, signatureId));
-  return row;
 }

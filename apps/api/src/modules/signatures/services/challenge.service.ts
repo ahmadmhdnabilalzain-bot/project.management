@@ -14,7 +14,6 @@ import type { SignableRecords } from './signable-records.js';
 export const CHALLENGE_TTL_SECONDS = 300;
 
 export interface SigningScope {
-  readonly tenantId: string;
   readonly projectId: string;
   /** From the session and its seat, never from a request body. */
   readonly signer: Signer;
@@ -58,12 +57,12 @@ export class ChallengeService {
 
     const challengeId = randomUUID();
     const subjectSha256 = subjectDigest(record, intent.code);
-    const { tenantId, projectId, signer } = scope;
+    const { projectId, signer } = scope;
     const expiresAt = await insertChallenge(
       tx,
       {
         id: challengeId,
-        tenantId,
+        tenantId: signer.tenantId,
         projectId,
         recordType: record.recordType,
         recordId: record.recordId,

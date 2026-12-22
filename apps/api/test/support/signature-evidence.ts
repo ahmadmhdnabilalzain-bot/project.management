@@ -2,10 +2,8 @@ import { generateKeyPairSync, randomUUID, sign } from 'node:crypto';
 import {
   buildEnvelope,
   buildStatement,
-  canonicalEnvelopeBytes,
-  canonicalStatementBytes,
+  canonicalBytes,
   hashChannelFields,
-  hashStatement,
   hmacSha256Hex,
   sealEnvelope,
   type SealKeyPort,
@@ -40,6 +38,9 @@ export function createSealKey(kid: string) {
 
 export type SealKey = ReturnType<typeof createSealKey>;
 
+/** A sealed document as a test may bend it. */
+export type SealedDocument = Record<string, unknown>;
+
 export interface EvidenceOptions {
   readonly recordId: string;
   readonly key: SealKey;
@@ -49,6 +50,9 @@ export interface EvidenceOptions {
   readonly signedAt?: Date;
   readonly snapshot?: string;
   readonly challengeId?: string;
+  /** Changes the sealed documents, with the hashes kept true, to show what the columns must say. */
+  readonly editStatement?: (statement: SealedDocument) => void;
+  readonly editEnvelope?: (envelope: SealedDocument) => void;
   readonly hmac?: { readonly keyId: string; readonly keyMaterial: Uint8Array };
   /** Columns written instead of the computed ones, to show what the database refuses. */
   readonly tamper?: Partial<typeof grtSignatureEvent.$inferInsert>;
@@ -122,13 +126,17 @@ export async function buildEvidence(options: EvidenceOptions) {
       bytes === null ? null : hmacSha256Hex(hmac.keyMaterial, bytes),
     ]),
   );
+  const stepUpEventId = randomUUID();
+  const sealedStatement = structuredClone(statement) as unknown as SealedDocument;
+  options.editStatement?.(sealedStatement);
+  const statementBytes = Buffer.from(canonicalBytes(sealedStatement));
   const envelope = buildEnvelope({
-    statementSha256: hashStatement(statement),
+    statementSha256: sha256Hex(statementBytes),
     auth: {
       authTime: signedAt.toISOString(),
       acr: 'pm-mfa',
       issuerClass: 'platform',
-      stepupRef: null,
+      stepupRef: stepUpEventId,
     },
     channelSha256: hashChannelFields(channelFieldsOf(detail)),
     columnsHmac: columnsHmac as Parameters<typeof buildEnvelope>[0]['columnsHmac'],
@@ -136,6 +144,9 @@ export async function buildEvidence(options: EvidenceOptions) {
     keyId: options.key.kid,
   });
   const sealed = await sealEnvelope(options.key.port, envelope);
+  const sealedEnvelope = structuredClone(envelope) as unknown as SealedDocument;
+  options.editEnvelope?.(sealedEnvelope);
+  const envelopeBytes = Buffer.from(canonicalBytes(sealedEnvelope));
 
   const subject = {
     ...scope,
@@ -156,21 +167,22 @@ export async function buildEvidence(options: EvidenceOptions) {
     roleKey: 'resident_engineer',
     intentCode: statement.intent.code,
     intentVersion: statement.intent.version,
-    statement: Buffer.from(canonicalStatementBytes(statement)),
-    statementSha256: hashStatement(statement),
-    envelope: Buffer.from(canonicalEnvelopeBytes(envelope)),
+    statement: statementBytes,
+    statementSha256: sha256Hex(statementBytes),
+    envelope: envelopeBytes,
     signedAt,
     authTime: signedAt,
     acr: 'pm-mfa',
+    stepUpEventId,
     markKind: 'none',
     previousEvidenceSha256: options.previous ?? null,
-    evidenceSha256: sealed.evidenceSha256,
+    evidenceSha256: sha256Hex(envelopeBytes),
     sealKid: options.key.kid,
     sealSignature: Buffer.from(sealed.sealSignature),
     challengeId: options.challengeId ?? randomUUID(),
     ...options.tamper,
   };
-  return { eventId, subjectId, evidenceSha256: sealed.evidenceSha256, subject, event, detail };
+  return { eventId, subjectId, evidenceSha256: event.evidenceSha256, subject, event, detail };
 }
 
 export type Evidence = Awaited<ReturnType<typeof buildEvidence>>;

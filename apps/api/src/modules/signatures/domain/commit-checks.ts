@@ -11,6 +11,7 @@ export const CLOCK_SKEW_SECONDS = 60;
 
 /** Who is asking, as the session and its seat say. Nothing here comes from a request body. */
 export interface Signer {
+  readonly tenantId: string;
   readonly userId: string;
   readonly organisationId: string;
   readonly sidHash: string;
@@ -28,7 +29,8 @@ export interface CommitFacts {
   readonly signer: Signer;
   /** The record as it is now, for the signer's company. */
   readonly record: SignableRecord | undefined;
-  readonly authentication: Authentication | null;
+  /** What `StepUpPort.require` returned for this request. */
+  readonly authentication: Authentication;
   readonly minimumAcr: 'pm-password' | 'pm-mfa';
   /** The database clock. */
   readonly now: Date;
@@ -63,10 +65,11 @@ export function subjectDigest(record: SignableRecord, intentCode: IntentCode): s
   );
 }
 
-function isFresh({ authentication, minimumAcr, now }: CommitFacts): boolean {
-  if (authentication === null) return false;
+function isFresh({ authentication, signer, minimumAcr, now }: CommitFacts): boolean {
   const age = now.getTime() - authentication.authTime.getTime();
   return (
+    // The step-up of this session, not of another one the same person holds.
+    authentication.sidHash === signer.sidHash &&
     age <= FRESHNESS_SECONDS * 1000 &&
     age >= -CLOCK_SKEW_SECONDS * 1000 &&
     acrRank(authentication.acr) >= acrRank(minimumAcr)
@@ -78,6 +81,7 @@ export function checkCommit(facts: CommitFacts): CommitRefusal | null {
   const { challenge, signer, record, now } = facts;
   // Somebody else's challenge does not exist for this caller.
   if (
+    challenge.tenantId !== signer.tenantId ||
     challenge.userId !== signer.userId ||
     challenge.organisationId !== signer.organisationId ||
     challenge.sidHash !== signer.sidHash ||

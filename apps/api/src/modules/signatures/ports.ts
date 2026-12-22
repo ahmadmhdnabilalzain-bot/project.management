@@ -1,4 +1,9 @@
 import type { Attachment, IntentCode } from '@pm/signature-core';
+import {
+  type SessionAuthentication,
+  type StepUpCheck,
+  StepUpRequiredError,
+} from '../../platform/authz/step-up.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 
 /** What the signatures module asks of other modules (design section 3). It writes none of theirs. */
@@ -53,23 +58,19 @@ export interface SignableRecordPort {
   ): Promise<SignableRecord | undefined>;
 }
 
-/** The last login or step-up of a session. The sign-in module implements it. */
-export interface Authentication {
-  readonly authTime: Date;
-  /** The platform ACR, such as `pm-password`. */
-  readonly acr: string;
-  readonly amr: readonly string[];
-  /** The audit event of the step-up, when there was one. */
-  readonly eventId: string | null;
-}
-
-export interface StepUpPort {
-  /** Null when the session cannot show when and how its person authenticated. */
-  authenticationOf(sessionId: string): Promise<Authentication | null>;
-}
+/** The sign-in behind a signature, as `StepUpCheck` gives it. Its `eventId` is the evidence. */
+export type Authentication = SessionAuthentication;
 
 /**
- * What stands until the sign-in module provides the real one: nobody has authenticated recently,
- * so every signature is refused. No profile has a stand-in that says yes.
+ * Exactly the platform's `StepUpCheck`, so that wiring the real one changes nothing here: it
+ * returns the facts or throws `401 STEP_UP_REQUIRED`.
  */
-export const UNWIRED_STEP_UP: StepUpPort = { authenticationOf: () => Promise.resolve(null) };
+export type StepUpPort = StepUpCheck;
+
+/**
+ * What stands until the sign-in module's check is wired: nobody has authenticated recently, so
+ * every signature is refused. No profile has a stand-in that says yes.
+ */
+export const UNWIRED_STEP_UP: StepUpPort = {
+  require: (_request, level) => Promise.reject(new StepUpRequiredError(level)),
+};

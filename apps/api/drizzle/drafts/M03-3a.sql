@@ -5,7 +5,8 @@
 -- Rollback/restore: while the tables are empty, DROP TABLE prv_signature_detail,
 -- grt_signature_supersession, grt_signature_event, grt_signed_subject, grt_signature_challenge and
 -- DROP FUNCTION signature_refuse_change, signature_stamp_challenge, signature_consume_challenge,
--- signature_require_previous, signature_require_detail and signature_check_supersession. Once a
+-- signature_require_previous, signature_require_subject, signature_require_detail,
+-- signature_require_snapshot and signature_check_supersession. Once a
 -- signature exists, restore the pre-migration backup.
 
 CREATE TABLE "grt_signature_challenge" (
@@ -55,7 +56,7 @@ CREATE TABLE "grt_signature_event" (
 	"signed_at" timestamp (3) with time zone NOT NULL,
 	"auth_time" timestamp (3) with time zone NOT NULL,
 	"acr" text NOT NULL,
-	"step_up_event_id" uuid,
+	"step_up_event_id" uuid NOT NULL,
 	"mark_kind" text NOT NULL,
 	"mark_sha256" text,
 	"prev_evidence_sha256" text,
@@ -76,7 +77,27 @@ CREATE TABLE "grt_signature_event" (
 	CONSTRAINT "grt_signature_event_mark_digest" CHECK (("grt_signature_event"."mark_kind" = 'none') = ("grt_signature_event"."mark_sha256" is null) and "grt_signature_event"."mark_sha256" ~ '^[0-9a-f]{64}$'),
 	CONSTRAINT "grt_signature_event_statement_digest" CHECK (encode(sha256("grt_signature_event"."statement_json"), 'hex') = "grt_signature_event"."statement_sha256"),
 	CONSTRAINT "grt_signature_event_evidence_digest" CHECK (encode(sha256("grt_signature_event"."envelope_json"), 'hex') = "grt_signature_event"."evidence_sha256"),
-	CONSTRAINT "grt_signature_event_envelope_columns" CHECK ((convert_from("grt_signature_event"."envelope_json", 'UTF8')::jsonb ->> 'prevEvidenceSha256') is not distinct from "grt_signature_event"."prev_evidence_sha256" and (convert_from("grt_signature_event"."envelope_json", 'UTF8')::jsonb -> 'seal' ->> 'kid') is not distinct from "grt_signature_event"."seal_kid"),
+	CONSTRAINT "grt_signature_event_says_tenant_id" CHECK ((convert_from("grt_signature_event"."statement_json", 'UTF8')::jsonb #> '{tenantId}') is not distinct from coalesce(to_jsonb("grt_signature_event"."tenant_id"), 'null'::jsonb)),
+	CONSTRAINT "grt_signature_event_says_project_id" CHECK ((convert_from("grt_signature_event"."statement_json", 'UTF8')::jsonb #> '{projectId}') is not distinct from coalesce(to_jsonb("grt_signature_event"."project_id"), 'null'::jsonb)),
+	CONSTRAINT "grt_signature_event_says_record_type" CHECK ((convert_from("grt_signature_event"."statement_json", 'UTF8')::jsonb #> '{subject,recordType}') is not distinct from coalesce(to_jsonb("grt_signature_event"."record_type"), 'null'::jsonb)),
+	CONSTRAINT "grt_signature_event_says_record_id" CHECK ((convert_from("grt_signature_event"."statement_json", 'UTF8')::jsonb #> '{subject,recordId}') is not distinct from coalesce(to_jsonb("grt_signature_event"."record_id"), 'null'::jsonb)),
+	CONSTRAINT "grt_signature_event_says_kind" CHECK ((convert_from("grt_signature_event"."statement_json", 'UTF8')::jsonb #> '{kind}') is not distinct from coalesce(to_jsonb("grt_signature_event"."kind"), 'null'::jsonb)),
+	CONSTRAINT "grt_signature_event_says_level" CHECK ((convert_from("grt_signature_event"."statement_json", 'UTF8')::jsonb #> '{level}') is not distinct from coalesce(to_jsonb("grt_signature_event"."level"), 'null'::jsonb)),
+	CONSTRAINT "grt_signature_event_says_signer_user_id" CHECK ((convert_from("grt_signature_event"."statement_json", 'UTF8')::jsonb #> '{signer,userId}') is not distinct from coalesce(to_jsonb("grt_signature_event"."signer_user_id"), 'null'::jsonb)),
+	CONSTRAINT "grt_signature_event_says_signer_organisation_id" CHECK ((convert_from("grt_signature_event"."statement_json", 'UTF8')::jsonb #> '{signer,organisationId}') is not distinct from coalesce(to_jsonb("grt_signature_event"."signer_org_id"), 'null'::jsonb)),
+	CONSTRAINT "grt_signature_event_says_role_key" CHECK ((convert_from("grt_signature_event"."statement_json", 'UTF8')::jsonb #> '{signer,roleKey}') is not distinct from coalesce(to_jsonb("grt_signature_event"."role_key"), 'null'::jsonb)),
+	CONSTRAINT "grt_signature_event_says_acting_for_user_id" CHECK ((convert_from("grt_signature_event"."statement_json", 'UTF8')::jsonb #> '{signer,actingForUserId}') is not distinct from coalesce(to_jsonb("grt_signature_event"."acting_for_user_id"), 'null'::jsonb)),
+	CONSTRAINT "grt_signature_event_says_intent_code" CHECK ((convert_from("grt_signature_event"."statement_json", 'UTF8')::jsonb #> '{intent,code}') is not distinct from coalesce(to_jsonb("grt_signature_event"."intent_code"), 'null'::jsonb)),
+	CONSTRAINT "grt_signature_event_says_intent_version" CHECK ((convert_from("grt_signature_event"."statement_json", 'UTF8')::jsonb #> '{intent,version}') is not distinct from coalesce(to_jsonb("grt_signature_event"."intent_version"), 'null'::jsonb)),
+	CONSTRAINT "grt_signature_event_says_signed_at" CHECK ((convert_from("grt_signature_event"."statement_json", 'UTF8')::jsonb #> '{signedAt}') is not distinct from to_jsonb(to_char("grt_signature_event"."signed_at" at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))),
+	CONSTRAINT "grt_signature_event_says_mark_kind" CHECK ((convert_from("grt_signature_event"."statement_json", 'UTF8')::jsonb #> '{mark,kind}') is not distinct from coalesce(to_jsonb("grt_signature_event"."mark_kind"), 'null'::jsonb)),
+	CONSTRAINT "grt_signature_event_says_mark_sha256" CHECK ((convert_from("grt_signature_event"."statement_json", 'UTF8')::jsonb #> '{mark,sha256}') is not distinct from coalesce(to_jsonb("grt_signature_event"."mark_sha256"), 'null'::jsonb)),
+	CONSTRAINT "grt_signature_event_says_auth_time" CHECK ((convert_from("grt_signature_event"."envelope_json", 'UTF8')::jsonb #> '{auth,authTime}') is not distinct from to_jsonb(to_char("grt_signature_event"."auth_time" at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))),
+	CONSTRAINT "grt_signature_event_says_acr" CHECK ((convert_from("grt_signature_event"."envelope_json", 'UTF8')::jsonb #> '{auth,acr}') is not distinct from coalesce(to_jsonb("grt_signature_event"."acr"), 'null'::jsonb)),
+	CONSTRAINT "grt_signature_event_says_step_up_event_id" CHECK ((convert_from("grt_signature_event"."envelope_json", 'UTF8')::jsonb #> '{auth,stepupRef}') is not distinct from coalesce(to_jsonb("grt_signature_event"."step_up_event_id"), 'null'::jsonb)),
+	CONSTRAINT "grt_signature_event_says_statement_sha256" CHECK ((convert_from("grt_signature_event"."envelope_json", 'UTF8')::jsonb #> '{statementSha256}') is not distinct from coalesce(to_jsonb("grt_signature_event"."statement_sha256"), 'null'::jsonb)),
+	CONSTRAINT "grt_signature_event_says_previous_evidence_sha256" CHECK ((convert_from("grt_signature_event"."envelope_json", 'UTF8')::jsonb #> '{prevEvidenceSha256}') is not distinct from coalesce(to_jsonb("grt_signature_event"."prev_evidence_sha256"), 'null'::jsonb)),
+	CONSTRAINT "grt_signature_event_says_seal_kid" CHECK ((convert_from("grt_signature_event"."envelope_json", 'UTF8')::jsonb #> '{seal,kid}') is not distinct from coalesce(to_jsonb("grt_signature_event"."seal_kid"), 'null'::jsonb)),
 	CONSTRAINT "grt_signature_event_seal" CHECK (octet_length("grt_signature_event"."seal_signature") = 64)
 );
 --> statement-breakpoint
@@ -256,11 +277,14 @@ $$;
 --> statement-breakpoint
 CREATE TRIGGER "grt_signature_challenge_consume" BEFORE UPDATE ON "grt_signature_challenge" FOR EACH ROW EXECUTE FUNCTION "signature_consume_challenge"();
 --> statement-breakpoint
--- The earlier signature exists when the next is written, also within one statement.
+-- The earlier signature exists, and is earlier, when the next is written.
 CREATE FUNCTION "signature_require_previous"() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
-	IF NEW.prev_evidence_sha256 IS NOT NULL AND NOT EXISTS (
+	IF NEW.prev_evidence_sha256 IS NULL THEN
+		RETURN NEW;
+	END IF;
+	IF NOT EXISTS (
 		SELECT 1 FROM public.grt_signature_event e
 		WHERE e.tenant_id = NEW.tenant_id AND e.record_type = NEW.record_type
 			AND e.record_id = NEW.record_id AND e.evidence_sha256 = NEW.prev_evidence_sha256
@@ -268,11 +292,64 @@ BEGIN
 		RAISE EXCEPTION 'signature_previous_missing: the earlier signature does not exist'
 			USING ERRCODE = 'restrict_violation', CONSTRAINT = 'signature_previous_missing';
 	END IF;
+	IF EXISTS (
+		SELECT 1 FROM public.grt_signature_event e
+		WHERE e.tenant_id = NEW.tenant_id AND e.record_type = NEW.record_type
+			AND e.record_id = NEW.record_id AND e.evidence_sha256 = NEW.prev_evidence_sha256
+			AND e.signed_at >= NEW.signed_at
+	) THEN
+		RAISE EXCEPTION 'signature_time_not_later: a signature is later than the one before it'
+			USING ERRCODE = 'restrict_violation', CONSTRAINT = 'signature_time_not_later';
+	END IF;
 	RETURN NEW;
 END
 $$;
 --> statement-breakpoint
 CREATE TRIGGER "grt_signature_event_previous" BEFORE INSERT ON "grt_signature_event" FOR EACH ROW EXECUTE FUNCTION "signature_require_previous"();
+--> statement-breakpoint
+-- The signed subject says what the sealed statement says about the record.
+CREATE FUNCTION "signature_require_subject"() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+	sealed jsonb := convert_from(NEW.statement_json, 'UTF8')::jsonb -> 'subject';
+BEGIN
+	-- A missing subject is the foreign key's to refuse.
+	IF EXISTS (
+		SELECT 1 FROM public.grt_signed_subject s
+		WHERE s.tenant_id = NEW.tenant_id AND s.id = NEW.subject_id AND (
+			to_jsonb(s.record_version) IS DISTINCT FROM sealed #> '{version,value}'
+			OR to_jsonb(s.snapshot_schema_version) IS DISTINCT FROM sealed -> 'snapshotSchemaVersion'
+			OR to_jsonb(s.snapshot_sha256) IS DISTINCT FROM sealed -> 'snapshotSha256'
+			OR s.attachment_manifest IS DISTINCT FROM sealed -> 'attachments'
+		)
+	) THEN
+		RAISE EXCEPTION 'signature_subject_mismatch: the subject differs from the statement'
+			USING ERRCODE = 'restrict_violation', CONSTRAINT = 'signature_subject_mismatch';
+	END IF;
+	RETURN NEW;
+END
+$$;
+--> statement-breakpoint
+CREATE TRIGGER "grt_signature_event_subject" BEFORE INSERT ON "grt_signature_event" FOR EACH ROW EXECUTE FUNCTION "signature_require_subject"();
+--> statement-breakpoint
+-- The kept bytes are the ones whose hash was signed.
+CREATE FUNCTION "signature_require_snapshot"() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+	IF EXISTS (
+		SELECT 1 FROM public.grt_signature_event e
+		JOIN public.grt_signed_subject s ON s.tenant_id = e.tenant_id AND s.id = e.subject_id
+		WHERE e.tenant_id = NEW.tenant_id AND e.id = NEW.signature_event_id
+			AND s.snapshot_sha256 <> encode(sha256(NEW.snapshot), 'hex')
+	) THEN
+		RAISE EXCEPTION 'signature_snapshot_mismatch: the snapshot is not the one that was signed'
+			USING ERRCODE = 'restrict_violation', CONSTRAINT = 'signature_snapshot_mismatch';
+	END IF;
+	RETURN NEW;
+END
+$$;
+--> statement-breakpoint
+CREATE TRIGGER "prv_signature_detail_snapshot" BEFORE INSERT ON "prv_signature_detail" FOR EACH ROW EXECUTE FUNCTION "signature_require_snapshot"();
 --> statement-breakpoint
 -- One private row per event, in the same transaction.
 CREATE FUNCTION "signature_require_detail"() RETURNS trigger
@@ -344,6 +421,10 @@ ALTER TABLE "grt_signature_challenge" ENABLE ALWAYS TRIGGER "grt_signature_chall
 ALTER TABLE "grt_signature_challenge" ENABLE ALWAYS TRIGGER "grt_signature_challenge_consume";
 --> statement-breakpoint
 ALTER TABLE "grt_signature_event" ENABLE ALWAYS TRIGGER "grt_signature_event_previous";
+--> statement-breakpoint
+ALTER TABLE "grt_signature_event" ENABLE ALWAYS TRIGGER "grt_signature_event_subject";
+--> statement-breakpoint
+ALTER TABLE "prv_signature_detail" ENABLE ALWAYS TRIGGER "prv_signature_detail_snapshot";
 --> statement-breakpoint
 ALTER TABLE "grt_signature_event" ENABLE ALWAYS TRIGGER "grt_signature_event_detail";
 --> statement-breakpoint

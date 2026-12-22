@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { type SignableRecord, UNWIRED_STEP_UP } from '../ports.js';
+import { StepUpRequiredError } from '../../../platform/authz/step-up.js';
+import type { PrincipalRequest } from '../../../platform/authz/request-principal.js';
+import { type Authentication, type SignableRecord, UNWIRED_STEP_UP } from '../ports.js';
 import { type Challenge, checkCommit, type CommitFacts, subjectDigest } from './commit-checks.js';
 
 const drawing = {
@@ -20,7 +22,15 @@ const record: SignableRecord = {
   context: { workflowInstanceId: null, stepId: null, cycle: null, outcome: null },
   intents: ['approve_record'],
 };
-const person = { userId: 'u-1', organisationId: 'o-1', sidHash: 's-1' };
+const person = { tenantId: 't-1', userId: 'u-1', organisationId: 'o-1', sidHash: 's-1' };
+const stepUp: Authentication = {
+  authTime: new Date('2026-12-22T09:59:00.000Z'),
+  acr: 'pm-password',
+  amr: ['pwd'],
+  issuerClass: 'platform',
+  sidHash: 's-1',
+  eventId: '88888888-8888-4888-8888-888888888888',
+};
 const now = new Date('2026-12-22T10:00:00.000Z');
 const ago = (seconds: number) => new Date(now.getTime() - seconds * 1000);
 const challenge: Challenge = {
@@ -34,7 +44,7 @@ const facts: CommitFacts = {
   challenge,
   signer: person,
   record,
-  authentication: { authTime: ago(60), acr: 'pm-password', amr: ['pwd'], eventId: null },
+  authentication: stepUp,
   minimumAcr: 'pm-password',
   now,
 };
@@ -47,6 +57,7 @@ describe('committing a signature', () => {
   });
 
   it.each([
+    ['another tenant', { tenantId: 't-2' }],
     ['another person', { userId: 'u-2' }],
     ['another company', { organisationId: 'o-2' }],
     ['another session', { sidHash: 's-2' }],
@@ -89,35 +100,29 @@ describe('committing a signature', () => {
   });
 
   it('accepts no one while the sign-in module has not provided step-up', async () => {
-    for (const session of ['s-1', '', 'a session that just signed in']) {
-      const authentication = await UNWIRED_STEP_UP.authenticationOf(session);
-      expect(check({ authentication })).toBe('STEP_UP_REQUIRED');
+    const level = { minAcr: 'pm-password', maxAgeSeconds: 300 } as const;
+    for (const cookie of [undefined, 'a session that just signed in']) {
+      const request = { headers: { cookie } } as unknown as PrincipalRequest;
+      await expect(UNWIRED_STEP_UP.require(request, level)).rejects.toThrow(StepUpRequiredError);
     }
   });
 
   it('asks for a new authentication after five minutes, or for a stronger one', () => {
-    const authentication = { authTime: ago(300), acr: 'pm-password', amr: [], eventId: null };
-    expect(check({ authentication })).toBeNull();
-    expect(check({ authentication: { ...authentication, authTime: ago(301) } })).toBe(
-      'STEP_UP_REQUIRED',
-    );
-    expect(check({ authentication: null })).toBe('STEP_UP_REQUIRED');
+    const signedIn = (change: Partial<Authentication>) =>
+      check({ authentication: { ...stepUp, ...change } });
+    expect(signedIn({ authTime: ago(300) })).toBeNull();
+    expect(signedIn({ authTime: ago(301) })).toBe('STEP_UP_REQUIRED');
     expect(check({ minimumAcr: 'pm-mfa' })).toBe('STEP_UP_REQUIRED');
-    expect(check({ authentication: { ...authentication, acr: 'tenant-gold' } })).toBe(
-      'STEP_UP_REQUIRED',
-    );
+    expect(signedIn({ acr: 'tenant-gold' })).toBe('STEP_UP_REQUIRED');
+  });
+
+  it('refuses the step-up of another session', () => {
+    expect(check({ authentication: { ...stepUp, sidHash: 's-2' } })).toBe('STEP_UP_REQUIRED');
   });
 
   it('allows a sign-in clock at most a minute ahead of the database', () => {
     const signedInAt = (secondsAhead: number) =>
-      check({
-        authentication: {
-          authTime: ago(-secondsAhead),
-          acr: 'pm-password',
-          amr: [],
-          eventId: null,
-        },
-      });
+      check({ authentication: { ...stepUp, authTime: ago(-secondsAhead) } });
     expect(signedInAt(60)).toBeNull();
     expect(signedInAt(61)).toBe('STEP_UP_REQUIRED');
   });

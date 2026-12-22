@@ -11,6 +11,16 @@ export type Lookup<T> =
   | { readonly status: 'unavailable'; readonly reason: string }
   | { readonly status: 'skipped' };
 
+/**
+ * A private value the verifier is not given on purpose: `erased` (its owner's data key was
+ * destroyed, so it can never be checked again) or `private` (it is another company's). Neither
+ * lowers the verdict, which the statement, envelope, seal and chain carry; a finding says so.
+ */
+export interface Withheld {
+  readonly status: 'withheld';
+  readonly reason: 'erased' | 'private';
+}
+
 export type KeyStatus = 'active' | 'retired' | 'compromised';
 
 export interface StoredKey {
@@ -80,10 +90,10 @@ export interface VerifyInput {
   readonly sealSignature: Uint8Array;
   readonly requirement: Requirement;
   readonly lifecycle: Lifecycle;
-  readonly columns: Lookup<ColumnCheck>;
+  readonly columns: Lookup<ColumnCheck> | Withheld;
   readonly key: Lookup<StoredKey | null>;
   readonly chain: Lookup<readonly ChainLink[]>;
-  readonly subjectSnapshot: Lookup<Uint8Array>;
+  readonly subjectSnapshot: Lookup<Uint8Array> | Withheld;
   readonly attachments: Lookup<AttachmentCheck>;
   readonly anchor: Lookup<AnchorVerdict>;
   /** `ok` with null when the signature has no rendition. */
@@ -107,6 +117,9 @@ export const FINDING_CODES = [
   'SUBJECT_SNAPSHOT_MISMATCH',
   'ATTACHMENT_HASH_MISMATCH',
   'ATTACHMENTS_ADDED_AFTER',
+  'PRIVATE_DETAILS_ERASED',
+  'PRIVATE_DETAILS_NOT_SHOWN',
+  'COLUMN_MISMATCH',
   'ANCHOR_MISSING',
   'ANCHOR_MISMATCH',
   'LEVEL_BELOW_REQUIRED',
