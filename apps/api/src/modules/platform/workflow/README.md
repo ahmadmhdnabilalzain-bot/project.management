@@ -93,9 +93,21 @@ proves it against Postgres (25 decide-versus-recall races, exactly one winner, n
 ## Timers that fail
 
 The tick counts a failed try (an error, or a scope that lost sight of the instance), then waits 1
-minute, doubling up to 1 hour. At 8 tries the timer is parked: **its reminder, breach, escalation or
+minute, doubling up to 1 hour. Lost access and other errors are counted apart (`error_attempts` holds
+the errors; the rest of `attempts` are refusals). At 8 errors the timer is parked: **its reminder, breach, escalation or
 deemed acceptance has not happened.** `TimerAlerts.parked` logs `workflow.timer_parked` as an error;
 wire `loggingTimerAlerts` where the tick is scheduled.
+
+**Lost access never parks a timer** (`NO_ACCESS`). At 8 tries `TimerAlerts.blocked` logs
+`workflow.timer_blocked` once and counts `workflow_timers_blocked_total`; the timer is then tried
+every hour, and fires within an hour of the grant or contract membership returning. If a refusal
+cannot even be written down, the running tick remembers it and still withholds a deemed outcome;
+restarting the tick while the database refuses that write forgets it.
+
+**A late deemed outcome is withheld** when it is more than 24 hours late for any reason, or was held
+back for lost access. The step stays open and overdue with `deemed_withheld_at` set
+(`workflow.deemed_withheld`), and a person decides it. A stalled tick therefore changes outcomes:
+alert on it.
 
 The count lives in `workflow_timer_attempt`, not on the timer, so the timer's own scope can still
 report on it after losing sight of the timer (ADR-0014 Amendment 3). That scope writes only the error
@@ -105,7 +117,7 @@ them, and holds the limits.
 ```sql
 -- as the owner or admin role: what is parked or retrying, and why
 select t.instance_class, t.id, a.tenant_id, a.project_id, a.party_org_id, a.participant_id,
-       t.kind, a.attempts, a.parked_at, a.last_error_code
+       t.kind, a.attempts, a.error_attempts, a.parked_at, a.access_lost_at, a.last_error_code
   from workflow_timer_attempt a
   join workflow_timer_all t
     on t.id = a.timer_id and t.tenant_id = a.tenant_id and t.participant_id = a.participant_id
@@ -115,6 +127,22 @@ select t.instance_class, t.id, a.tenant_id, a.project_id, a.party_org_id, a.part
 Fix the cause, then call `TimerSweeper.retry(scope, timerId)` with exactly the organisation and
 participant of that row; any other scope gets `false`. The row holds a closed list of codes; the finer
 code is in the alert. A parked timer of a step that closes is cancelled.
+
+## The decision route
+
+`POST /v1/projects/{projectId}/workflow/steps/{stepId}/decisions`: `workflow-decision.controller.ts` → `step-decision.commands.ts` (headers, body, idempotency) → `step-decision.service.ts` (who may, and whether the outcome can be recorded yet) → the engine. The key row and the decision commit in one transaction, in the caller's party scope.
+
+The caller, their organisation and their participant come from the seat the session builds for the route's project, and the transaction runs in that seat's scope.
+
+Three parts are not connected yet. Each refuses with `503 SERVICE_UNAVAILABLE`, the log names it, and the module lists both at start-up. To connect one, override its provider (`workflow.tokens.ts`):
+
+| Token                         | What it supplies                            | Who connects it                       |
+| ----------------------------- | ------------------------------------------- | ------------------------------------- |
+| `WORKFLOW_MODULE_REGISTRY`    | The record module behind each record type   | The first module that submits records |
+| `WORKFLOW_ASSIGNEE_RESOLVER`  | Who may act on a step when it opens         | The delegation slice                  |
+| `WORKFLOW_SIGNATURE_VERIFIER` | Whether a signature event may sign the step | The signature slice (M03-3a)          |
+
+Every decision of the service is logged as `Authorization decision`, allow (debug) and deny (info), with the reason and identifiers only. A record of a switched-off module answers `404 MODULE_DISABLED` to a caller who may see it, and `404 NOT_FOUND` to anyone else.
 
 ## Troubleshooting
 

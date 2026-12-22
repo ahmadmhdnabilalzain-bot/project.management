@@ -1,3 +1,4 @@
+import { createRefreshRecorder } from './services/refresh-metric.js';
 import { endProviderSession } from './services/provider-logout.js';
 import { type DynamicModule, Inject, Module, type OnApplicationShutdown } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
@@ -6,6 +7,7 @@ import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { PRINCIPAL_SOURCE } from '../../platform/authz/index.js';
 import { Database } from '../../platform/database/database.js';
 import { AccountController } from './account.controller.js';
+import { BackchannelLogoutController } from './backchannel-logout.controller.js';
 import { AuthController } from './auth.controller.js';
 import { AuthRequestChecks } from './auth-request-checks.js';
 import { AUTH_CONFIG } from './auth-session.tokens.js';
@@ -25,6 +27,7 @@ import { SESSION_STORE, type SessionStore } from './ports/session-store.port.js'
 import { ParticipationRepository } from './repositories/participation.repository.js';
 import { IdentityRepository } from './repositories/identity.repository.js';
 import { SessionKeyRepository } from './repositories/session-key.repository.js';
+import { BackchannelLogoutService } from './services/backchannel-logout.service.js';
 import { AuthAuditService } from './services/auth-audit.service.js';
 import { AuthFlowService } from './services/auth-flow.service.js';
 import { DataKeyService } from './services/data-key.service.js';
@@ -33,6 +36,7 @@ import { RemovedUserSessions } from './services/removed-user-sessions.js';
 import { SessionAccessService } from './services/session-access.service.js';
 import { SessionPrincipalSource } from './services/session-principal-source.js';
 import { SessionProjectService } from './services/session-project.service.js';
+import { SessionRevalidationService } from './services/session-revalidation.service.js';
 import { SessionService } from './services/session.service.js';
 
 /**
@@ -54,7 +58,7 @@ export class AuthSessionModule implements OnApplicationShutdown {
       // `PolicyGuard` lives in `AuthzModule` and asks this module who is calling.
       global: true,
       exports: [PRINCIPAL_SOURCE],
-      controllers: [AuthController, AccountController],
+      controllers: [AuthController, AccountController, BackchannelLogoutController],
       providers: [
         { provide: AUTH_CONFIG, useValue: auth },
         {
@@ -196,13 +200,71 @@ export class AuthSessionModule implements OnApplicationShutdown {
         },
         AuthRequestChecks,
         {
+          provide: SessionRevalidationService,
+          inject: [
+            SESSION_STORE,
+            SessionService,
+            OIDC_CLIENT,
+            DataKeyService,
+            AuthAuditService,
+            PinoLogger,
+          ],
+          useFactory: (
+            store: SessionStore,
+            sessions: SessionService,
+            oidc: OidcClient,
+            dataKeys: DataKeyService,
+            audit: AuthAuditService,
+            logger: PinoLogger,
+          ) => {
+            logger.setContext('SessionRevalidation');
+            return new SessionRevalidationService({
+              store,
+              sessions,
+              oidc,
+              dataKeys,
+              audit,
+              refreshed: createRefreshRecorder(),
+              log: logger,
+            });
+          },
+        },
+        {
+          provide: BackchannelLogoutService,
+          inject: [SESSION_STORE, SessionService, OIDC_CLIENT, AuthAuditService, PinoLogger],
+          useFactory: (
+            store: SessionStore,
+            sessions: SessionService,
+            oidc: OidcClient,
+            audit: AuthAuditService,
+            logger: PinoLogger,
+          ) => {
+            logger.setContext('BackchannelLogout');
+            return new BackchannelLogoutService({
+              store,
+              sessions,
+              oidc,
+              audit,
+              issuer: auth.oidc.issuer,
+              log: logger,
+            });
+          },
+        },
+        {
           provide: SessionAccessService,
-          inject: [SessionService, AuthAuditService, SessionProjectService, RemovedUserSessions],
+          inject: [
+            SessionService,
+            AuthAuditService,
+            SessionProjectService,
+            RemovedUserSessions,
+            SessionRevalidationService,
+          ],
           useFactory: (
             sessions: SessionService,
             audit: AuthAuditService,
             profiles: SessionProjectService,
             removed: RemovedUserSessions,
+            revalidation: SessionRevalidationService,
           ) =>
             new SessionAccessService(
               sessions,
@@ -211,6 +273,7 @@ export class AuthSessionModule implements OnApplicationShutdown {
               auth.idleSeconds,
               profiles,
               removed,
+              revalidation,
             ),
         },
         {

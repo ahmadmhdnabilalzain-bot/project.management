@@ -57,8 +57,15 @@ const run = (statement: SQL) =>
 const update = (record: string) => sql`update ${table} set title = 'changed' where id = ${record}`;
 const remove = (record: string) => sql`delete from ${table} where id = ${record}`;
 
-/** Inserts a note and makes the consultant its originator, the way a module does. */
-const create = () => fixture.createNote(IDS.consultant, newId());
+/**
+ * Inserts a note and makes the consultant its originator, the way a module does. The contractor
+ * originates it too: a sole originator cannot be removed from the project.
+ */
+async function create(): Promise<void> {
+  const record = newId();
+  await fixture.createNote(IDS.consultant, record);
+  await grantHelpers(fixture).grantAs(IDS.consultant, record, IDS.contractor, 'originator');
+}
 
 const titleOf = async (record: string): Promise<string | undefined> =>
   (

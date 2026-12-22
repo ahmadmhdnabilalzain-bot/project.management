@@ -153,7 +153,7 @@ A grant gives sight of a record, not the right to act on it: what the party may 
 
 **GRT satellite tables.** The GRT workflow tables hold rows about another record, so they follow that record's grants and are not declared with `grt_declare_table`. They are listed in `GRT_SATELLITE_TABLES` (`apps/api/test/support/grt-class-fitness.ts`), and the fitness rule checks that each policy ties the caller's grant to the row's `tenant_id`, `record_type` and `record_id`.
 
-**Troubleshooting.** A refusal carries a custom SQLSTATE of class `GR` and the service maps it to a stable problem code: `GR004` record not found or no grant on it (404), `GR005` caller holds a grant but does not control the record (403), `GR014` caller is not `active` on the project with a login (403), `GR006` grantee is not a participant (422 `REFERENCE_INVALID`), `GR007` grantee holds another role (422 `GRANT_ROLE_CONFLICT`), `GR008` last originator (422 `LAST_ORIGINATOR`), `GR012` record-only grantee (422 `RECORD_ONLY_PARTICIPANT`). `GR001`, `GR002`, `GR003`, `GR009` and `GR013` (the transaction is stricter than `READ COMMITTED`) are caller bugs (500): the transaction was not scoped with `withScope` (project and party), an argument was malformed, the record type was never declared, or the record was inserted without an originator grant. A table that returns no rows to its own originator usually has no `grant` call in the inserting transaction, or runs under a scope with no `partyOrgId`. `role "pm_grant_definer" does not exist` or `schema "pm_grants" does not exist` while migrating means the database was created without `02-grants.sql`.
+**Troubleshooting.** A refusal carries a custom SQLSTATE of class `GR` and the service maps it to a stable problem code: `GR004` record not found or no grant on it (404), `GR005` caller holds a grant but does not control the record (403), `GR014` caller is not `active` on the project with a login (403), `GR006` grantee is not a participant (422 `REFERENCE_INVALID`), `GR007` grantee holds another role (422 `GRANT_ROLE_CONFLICT`), `GR008` last originator that is `active` or `suspended` with a login (422 `LAST_ORIGINATOR`), `GR012` record-only grantee (422 `RECORD_ONLY_PARTICIPANT`). Ending an appointment (removed, soft-deleted, deleted or moved) revokes all the organisation's grants on the project unless another of its appointments there is `active` or `suspended` with a login, so grants that vanished after a change to a participant are expected. `GR015` refuses that change while the organisation is the only originator of a record. A timer on a contract step that fails or parks with `NO_ACCESS` means the appointment it runs under no longer counts (`WF001` from the work-item functions, whose message names the step). `GR001`, `GR002`, `GR003`, `GR009` and `GR013` (the transaction is stricter than `READ COMMITTED`) are caller bugs (500): the transaction was not scoped with `withScope` (project and party), an argument was malformed, the record type was never declared, or the record was inserted without an originator grant. A table that returns no rows to its own originator usually has no `grant` call in the inserting transaction, or runs under a scope with no `partyOrgId`. `role "pm_grant_definer" does not exist` or `schema "pm_grants" does not exist` while migrating means the database was created without `02-grants.sql`.
 
 ### Project structure
 
@@ -695,23 +695,14 @@ expired requests a new slot with a new key. No attachment route is a `PATCH`, `P
 
 **Orphan sweep.** `sweepOrphanedUploads` (`attachment.orphan-sweep.ts`) removes pending objects
 whose upload was never confirmed and objects no row refers to, once older than 24 hours (never
-less than 1 hour). It is a dry run unless told otherwise, examines 500 objects per call (at most
-1,000), returns a cursor for the next call, logs `Orphan sweep batch finished` and counts
-`pm.attachments.orphan_sweep.objects`. **Nothing schedules it yet**: the worker process adds one
-line, shown in the file. The bucket lifecycle rule (`infra/storage/lifecycle.json`) expires
-`pending/` objects after two days as a second net. Before the first real run against a bucket,
-run it dry and check the counts: an API pointed at the wrong database sees every object as an
-orphan.
+less than 1 hour). It returns a cursor for the next batch and counts
+`pm.attachments.orphan_sweep.objects`. The worker runs it every hour
+(`attachment.orphan-sweep.job.ts`) as a dry run until `ATTACHMENT_ORPHAN_SWEEP=delete`; see
+"Recurring jobs" in [the runbook](runbooks/background-processes.md), also before turning deletion
+on and after restoring a database. The bucket lifecycle rule (`infra/storage/lifecycle.json`)
+expires `pending/` objects after two days as a second net.
 
-**After a point-in-time restore of the database, the sweep stays off.** Files stored after the
-restore point have no row any more, so a real run would delete them once they are 24 hours old.
-To switch it off, stop whatever calls it: remove the call from the worker process (or do not add
-it), and run it by hand only as a dry run, which is the default (`dryRun: true`). Switch it back
-on only after the restore is reconciled: list the objects under `t/` whose last-modified time is
-after the restore point and, for each, restore its row or decide in writing to lose the file.
-The bucket lifecycle rule expires only `pending/` objects and can stay.
-
-**Try it against the dev MinIO.** `make dev-up` creates the bucket `pm-files`, both identities
+**Try it against the dev MinIO.** `make dev-up` creates the bucket `pm-files`, the three identities
 with the shipped policies and the lifecycle rule (`infra/storage/minio-setup.sh`):
 
 ```bash
@@ -721,11 +712,14 @@ export DEPLOYMENT_PROFILE=local S3_ENDPOINT=http://localhost:9000 \
   S3_UPLOAD_ACCESS_KEY_ID=pm_upload_dev S3_UPLOAD_SECRET_ACCESS_KEY=minio_upload_dev_password
 ```
 
+For the worker, use `S3_ACCESS_KEY_ID=pm_sweep_dev S3_SECRET_ACCESS_KEY=minio_sweep_dev_password`
+and leave the upload pair unset.
+
 **Implementation notes** (decisions and deferrals):
 
 - **Key layout.** ADR-0007 describes content-addressed storage. Slice 1 uses `pending/<tenant>/<project>/<uuid>` and `t/<tenant>/<project>/stored/<uuid>` instead (pending keys start with a fixed prefix because bucket policies and lifecycle rules match literal prefixes): a random key carries no content hash, so it is no existence oracle and allows no dedup, inside or across tenants (D-16). `complete` checks the client's SHA-256 against the stored copy and does not persist it; a persisted hash would live in the database, never in the key.
 - **Error mapping.** An attachment id in the URL that is missing or hidden is `404 NOT_FOUND` (D-04). A `recordId` in the request body that the caller cannot attach to is `422 REFERENCE_INVALID`. Each `complete` rule has its own stable 422 code: `UPLOAD_INCOMPLETE`, `UPLOAD_CONTENT_MISMATCH`, `ATTACHMENT_STATE_CHANGED`.
-- **Not built yet.** (1) The sibling tables for GRT, CON and PRV records and the `security_invoker` UNION ALL views (slice 2b): the scope platform now binds `app.party_org_id` and `app.participant_id`, but the grant tables, `contract_party` and the PRV staff tables do not exist in code yet (ADR-0005 Amendments 2 and 4). A filename on a CON record is CON. (2) The per-tenant data key through the key-management port (D-07). (3) The SHA-256 recompute and the `locked/<version_id>` stage for S3 object lock. (4) EXIF stripping (T-19). (5) A real malware engine adapter and running the scan as an outbox-driven job. (6) Previews, text extraction and OCR. (7) An audit event on each infected detection (today it is a warning log with the signature). (8) Persisting the SHA-256. (9) Scheduling the orphan sweep.
+- **Not built yet.** (1) The sibling tables for GRT, CON and PRV records and the `security_invoker` UNION ALL views (slice 2b): the scope platform now binds `app.party_org_id` and `app.participant_id`, but the grant tables, `contract_party` and the PRV staff tables do not exist in code yet (ADR-0005 Amendments 2 and 4). A filename on a CON record is CON. (2) The per-tenant data key through the key-management port (D-07). (3) The SHA-256 recompute and the `locked/<version_id>` stage for S3 object lock. (4) EXIF stripping (T-19). (5) A real malware engine adapter and running the scan as an outbox-driven job. (6) Previews, text extraction and OCR. (7) An audit event on each infected detection (today it is a warning log with the signature). (8) Persisting the SHA-256.
 - **Deployment.** `render.yaml` sets `ATTACHMENT_SCANNER=local-signature` for the demo (its profile is `demo`) and runs no row sweeper yet; `infra/neon/01-app-roles.sql` creates the `pm_attachment_sweeper` role (it must exist before the migration that grants to it). The Helm chart has the `attachmentSweeper` CronJob, its Secret and its NetworkPolicy. Production needs a real scanner adapter before attachments can be served.
 
 **Tests.** Unit tests (service rules, scan service, scanners, state machine, registry, the parent-record
@@ -961,6 +955,32 @@ If the handler throws, the transaction rolls back, including the inbox row.
 - What leaves the wrapper on failure is only the reason code (for example `HANDLER_RETRYABLE`). The original error and its cause chain go to the structured log, never to Valkey.
 - `TENANT_GONE` (the tenant was deleted) is acknowledged and counted, not retried.
 
+#### Handle an effect outside the database
+
+A handler runs inside its transaction, so it must not call the network. Rendering a
+document or sending an email is a second consumer kind,
+`defineOutsideEffectConsumer` (`consumers/outside-effect.ts`). It registers, retries
+and dead-letters like any other consumer, but writes **no inbox row**: a job row of
+the feature gives idempotency. The producer writes that row in the same transaction
+as the event.
+
+| Step      | Transaction                | What happens                                                                                |
+| --------- | -------------------------- | ------------------------------------------------------------------------------------------- |
+| Claim     | short                      | A `queued` job, or one whose lease ran out, becomes `running` under a new lease             |
+| `prepare` | short                      | Reads what the effect needs                                                                 |
+| `effect`  | none, no pooled connection | The network work, with an abort signal and a stable `effectId`                              |
+| `record`  | short                      | Marks the job `succeeded` and writes the result, only if the lease is still this delivery's |
+
+- **The effect happens at least once.** If the record is lost (the process died, or the lease was taken over), the effect runs again. Pass `effectId` to the other side as its idempotency key, object key or message id.
+- **The effect must honour its abort signal.** Pass `signal` to every network call. The delivery fails at the timeout either way, so an effect that ignores the signal overlaps its own retry and exceeds the consumer's `concurrency`.
+- **Lease and timeout.** `leaseMs` must be longer than `timeoutMs`, or the process does not start. Leave room for the two short transactions around the effect.
+- **A live lease is not acknowledged.** A delivery that meets one is delayed until the lease can have run out, without spending an attempt. Acknowledging it would strand the job when the holder has died.
+- **Failures.** Throw `EffectFailure`, or any error with a constant `code` and a boolean `retryable`. A transient one returns the job to `queued` and retries with backoff. A permanent one ends it `failed`. When the attempts are used up the job stays `queued` with its failure code, the event goes to the failed set with the usual dead-letter alert, and `dlq.requeue` resumes it after the outage. The row and the log keep the code, never a message.
+- **A lease that ran out `maxExpiredLeases` times** (default 3) ends the job `failed` with `LEASE_EXPIRED`, without running the effect again.
+- **A job that is not visible is an error** (`JOB_NOT_FOUND`, dead-lettered): check the job id and that the consumer's scope (`projectBound`) lets it see the row. A job that can be read but not claimed (`JOB_NOT_CLAIMABLE`) has a write policy narrower than its read policy, or is `running` with no `lease_until`. A deleted tenant is acknowledged as `tenant_gone`.
+- **A `failed` job is final.** Requeueing its event from the dead-letter queue only acknowledges it; the feature must create a new job. An event in the failed set whose job is still `queued` or `running` (an outage, or a stall) does resume on requeue.
+- **The job table** has the columns of `leasedJobColumns()`, a check on `status`, its scope columns and row security, and grants `pm_app` SELECT and UPDATE. `createTableJobStore(table)` implements the port.
+
 #### Register a consumer
 
 1. Declare it with `defineConsumer` (above). `scope` defaults to `'project'`. A consumer
@@ -1051,6 +1071,9 @@ process reads only its own settings:
 | `EVENTS_VERIFY_PUBLIC_KEYS`                             | worker  | required       | `keyId:base64` SPKI DER public keys, comma separated: the active key and every one not yet retired. |
 | `EVENTS_RELAY_HEALTH_PORT`, `EVENTS_WORKER_HEALTH_PORT` | each    | `3001`, `3002` | `GET /healthz` and `GET /readyz`. No other route.                                                   |
 | `SHUTDOWN_TIMEOUT_MS`                                   | both    | `25000`        | Upper bound of a graceful stop on `SIGTERM`.                                                        |
+| `ATTACHMENT_ORPHAN_SWEEP`                               | worker  | `dry-run`      | `delete`, `dry-run` or `off`.                                                                       |
+| `S3_REGION`, `S3_BUCKET`                                | worker  | required       | The store, as for the API; also `S3_ENDPOINT`, `S3_FORCE_PATH_STYLE`. Not needed in `local`.        |
+| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`              | worker  | required       | The sweep identity (`infra/storage/sweep-policy.json`). The upload pair is refused.                 |
 
 Make a key pair for one installation (keep the private half in the platform's secret store):
 
@@ -1071,6 +1094,16 @@ The relay pauses publishing above 80 percent memory or above
 Consumers are listed in `platform/events/registered-consumers.ts`, which both
 processes read. While it is empty the relay marks events published with no receiver.
 Stuck or unready processes: `docs/runbooks/background-processes.md`.
+
+### Add a recurring job
+
+Declare it with `defineJob` (`platform/jobs/define-job.ts`) in a `*.job.ts` file of the owning
+module: a name `module.kebab-name`, the module id, an interval, a time limit and `create`, which
+returns the run or says why the job cannot run here. Add it to `platform/jobs/registered-jobs.ts`.
+The fitness test (`registered-jobs.test.ts`) fails on an unregistered job, and on a `*sweep*` or
+`*purge*` file that no job runs. A run must be safe to repeat and to overlap (a run past its time
+limit is abandoned, not killed), stop between steps when `signal` aborts, and return numbers only.
+Never call `upsertJobScheduler` elsewhere.
 
 ### Publish failures
 
@@ -1102,8 +1135,9 @@ D5 is a follow-up (the events CLI is not built yet).
 | `events_outbox_quarantined_total` above 0                          | A row failed to sign or publish `EVENTS_RELAY_MAX_CLAIMS` times. Fix the cause, then release the row (`PgRelayStore.releaseQuarantine`).                                           |
 | `defineConsumer` throws "no declared scope class" or "ADR-0005 R9" | The event type is missing from `EVENT_SCOPE_CLASSES`, or a non-`contract_party` consumer subscribed to a CON event.                                                                |
 | A worker will not start with `VALKEY_POLICY_INVALID`               | Same as for the relay: Valkey must be `noeviction` with a `maxmemory` limit.                                                                                                       |
+| `LEASE_EXPIRED` in a consumer's log line                           | A job's worker kept dying or outliving its lease. Check the worker's memory, and that `timeoutMs` leaves room inside `leaseMs`.                                                    |
 | `JOB_STALLED` in a dead-letter line                                | A worker died or blocked the event loop past the lock time. Look at the worker's CPU and memory, and at handlers that run long without yielding.                                   |
-| An event sits in the failed set                                    | `dlq.list` shows its reason code. Fix the code or data, then `dlq.requeue`. `INVALID_ENVELOPE_SIGNATURE` is a security signal: a requeue skips or refuses it unless `force: true`. |
+| An event sits in the failed set                                    | `dlq.list` shows the code. Fix, then `dlq.requeue`. No effect on a `failed` effect job: create a new one. `INVALID_ENVELOPE_SIGNATURE` is a security signal: refused unless forced |
 | A job failed with `INVALID_ENVELOPE_SIGNATURE`                     | The envelope was altered, or the key that signed it is retired. Never retried. Treat as a security signal.                                                                         |
 
 ### Test the events code
@@ -1115,21 +1149,25 @@ Testcontainers, so they need Docker: `pnpm --filter @pm/api test:integration`.
 ## Web app
 
 `apps/web` (`@pm/web`) is the React/Vite client: app shell, English and Arabic
-(with full right-to-left layout) and Keycloak sign-in. Stack: Vite, React,
-TanStack Router and Query, Tailwind CSS v4, i18next, `oidc-client-ts`.
+(with full right-to-left layout) and server-side sign-in. Stack: Vite, React,
+TanStack Router and Query, Tailwind CSS v4, i18next.
 
 ```bash
 docker compose -f infra/docker/docker-compose.yml up -d --wait keycloak
 pnpm --filter @pm/web dev       # http://127.0.0.1:5173 (strict port)
 ```
 
-An anonymous visit redirects to Keycloak. Sign in with the **dev-only** realm
+The web app signs in through the API (ADR-0011), so the API must be running with
+its browser-session settings and `PUBLIC_ORIGIN=http://127.0.0.1:5173`. An anonymous
+visit then redirects to Keycloak. Sign in with the **dev-only** realm
 user below, which exists only in the local `pm-dev` realm
-(`infra/docker/keycloak/import/pm-dev-realm.json`, imported on first Keycloak start):
+(`infra/docker/keycloak/import/pm-dev-realm.json`, imported on first Keycloak start).
+A local API needs `OIDC_CLIENT_ID=pm-web` and, as `OIDC_CLIENT_SECRET`, the
+development-only value of that client's `secret` field in the same file:
 
 | Realm    | Client                  | Username   | Password            |
 | -------- | ----------------------- | ---------- | ------------------- |
-| `pm-dev` | `pm-web` (public, PKCE) | `dev.user` | `dev-only-password` |
+| `pm-dev` | `pm-web` (confidential) | `dev.user` | `dev-only-password` |
 
 The standalone `pnpm --filter @pm/web ...` commands (lint, typecheck, test, e2e) read `@pm/contracts` from its `dist`, so run `pnpm --filter @pm/contracts build` first. The root commands (`pnpm lint`, `pnpm test`, ...) build it for you.
 
@@ -1139,13 +1177,14 @@ To re-import the realm after editing the JSON, wipe the Keycloak volume:
 | Task                                                                                                                 | Command                       |
 | -------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
 | Unit and accessibility tests                                                                                         | `pnpm --filter @pm/web test`  |
-| End-to-end smoke (needs Keycloak and a Chromium; run once: `pnpm --filter @pm/web exec playwright install chromium`) | `pnpm --filter @pm/web e2e`   |
+| End-to-end tests (need a Chromium only; run once: `pnpm --filter @pm/web exec playwright install chromium`)          | `pnpm --filter @pm/web e2e`   |
 | Production build, then the 200 KB gzip initial-JS budget check                                                       | `pnpm --filter @pm/web build` |
 | Lint, including the physical-direction check                                                                         | `pnpm --filter @pm/web lint`  |
 
-The e2e suite signs in through Keycloak, checks the shell, switches to Arabic
-(`dir=rtl`), runs axe (including colour contrast) in both directions, and signs
-out. It runs locally and in CI (next section).
+The e2e suite answers the API itself, at the network edge (`apps/web/e2e/support.ts`), so
+it needs no Keycloak or API. It signs in and out, checks the frame in English and
+Arabic (`dir=rtl`) at phone and desktop widths, and runs axe (including colour
+contrast). It runs locally and in CI (next section).
 
 ### End-to-end tests in CI
 
@@ -1153,22 +1192,18 @@ The workflow `.github/workflows/web-e2e.yml` (job `web-e2e`) runs every spec in
 `apps/web/e2e/` on each pull request and each push to `main`. It is not a
 required check yet.
 
-- **What it starts:** only Keycloak, from `infra/docker/docker-compose.yml`, with
-  `docker compose up --wait --wait-timeout 240`. Keycloak runs in dev mode with an
-  embedded database, so there is no separate database service. No spec calls the
-  API. Playwright starts the Vite dev server itself.
+- **What it starts:** nothing but the tests. Playwright starts the Vite dev server
+  itself.
 - **Steps:** install from the frozen lockfile, build `@pm/web` and its
-  dependencies, start Keycloak, install Playwright Chromium with system
+  dependencies, install Playwright Chromium with system
   dependencies, then run `playwright test --trace off`.
 - **Security:** `contents: read` only, actions pinned by full commit SHA, no
-  secrets. The realm and user are the dev-only ones from the repository.
+  secrets.
 - **On failure:** the HTML report and screenshots are uploaded as the artifact
-  `web-e2e-report` (kept 7 days), and the last 200 lines of the Keycloak log
-  are printed in the job log. There are no retries, so a flaky test fails the
+  `web-e2e-report` (kept 7 days). There are no retries, so a flaky test fails the
   run and must be fixed. Download the artifact and run
   `pnpm --filter @pm/web exec playwright show-report <folder>`.
-- **Reproduce locally:** start Keycloak as shown above, then
-  `pnpm --filter @pm/web e2e`. Add `CI=1` to get the CI settings (HTML
+- **Reproduce locally:** `pnpm --filter @pm/web e2e`. Add `CI=1` to get the CI settings (HTML
   report, screenshots, a fresh dev server). Add `--trace on` to record a trace.
 
 ### Configuration
@@ -1180,8 +1215,6 @@ secret here.
 
 | Variable                  | Required   | Description                                                                                                                                                                                            |
 | ------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `VITE_OIDC_AUTHORITY`     | production | Keycloak realm URL. Development default: `http://127.0.0.1:8080/realms/pm-dev`.                                                                                                                        |
-| `VITE_OIDC_CLIENT_ID`     | production | Public OIDC client id. Development default: `pm-web`.                                                                                                                                                  |
 | `VITE_API_BASE_PATH`      | production | Path the browser calls the API on. Development default: `/api`.                                                                                                                                        |
 | `VITE_DEPLOYMENT_PROFILE` | no         | Build-time `local` (default), `demo` or `production`. `demo` shows the permanent "Demo: synthetic data only" banner (English and Arabic). Any other value stops the app with a message naming the key. |
 
@@ -1190,7 +1223,7 @@ the path unchanged, so no CORS is needed. See `apps/web/.env.example`.
 
 ### Rules the web app enforces
 
-- **Tokens stay in memory.** The access, refresh and ID tokens are never written to `localStorage`, `sessionStorage` or a cookie. A reload signs in again silently through Keycloak's session. Only the short-lived sign-in request state (no tokens) uses `sessionStorage`.
+- **No token reaches the browser.** The API keeps them; the browser holds only the HttpOnly session cookie. Changes carry the `X-PM-CSRF` header, added by the API client.
 - **Logical CSS only.** Use `ms-*`, `me-*`, `ps-*`, `pe-*`, `start-*`, `end-*`, `text-start`, `text-end`, `rounded-s|e`, never `ml-`, `pr-`, `left-`, `text-left` and friends. `pnpm lint` fails otherwise, so the same markup mirrors for Arabic. A deliberate exception needs `physical-direction-ok: <reason>` on the line.
 - **Strings live in locale files.** Add a key to both `src/locales/en/<namespace>.json` and `src/locales/ar/<namespace>.json`; a test fails if the key sets differ.
 - **Numbers and dates** go through `src/i18n/format.ts` (`en-AE` / `ar-AE`, Latin digits by default, UAE time zone).
@@ -1205,7 +1238,7 @@ The look follows MubinFlow. Full reference: `docs/design/brand-and-theme.md`.
 - **Where tokens live:** `apps/web/src/styles/tokens.css` is the only place a colour is written (light in `@theme static`, dark in `:root[data-theme='dark']`). Components use names such as `bg-surface`, `text-text-muted` or `border-divider`. Tailwind's default palette is removed.
 - **Add a colour:** add it to both theme blocks in `tokens.css`, name it by role, add its pairs to `src/theme/tokens.test.ts`, then use it by name. A hex, `rgb()`, `hsl()` or palette class outside `tokens.css` fails `src/theme/no-raw-colour.test.ts`.
 - **Contrast test:** `src/theme/tokens.test.ts` checks every text and UI pair in both themes against WCAG 2.2 AA (4.5:1 text, 3:1 UI parts and the focus ring), plus the accent, status and chart rules. It runs in `pnpm --filter @pm/web test`.
-- **Light and dark:** the person chooses System, Light or Dark in the top bar. The choice is kept under `pm.theme` (guarded storage) and applied as `data-theme` by `public/theme-boot.js` before first paint. It is a separate file because the CSP allows `script-src 'self'` only.
+- **Light and dark:** the person chooses System, Light or Dark in the account menu (and on the sign-in screens). The choice is kept under `pm.theme` (guarded storage) and applied as `data-theme` by `public/theme-boot.js` before first paint. It is a separate file because the CSP allows `script-src 'self'` only.
 - **Name and logo:** `src/brand.ts` holds the product name and `documentTitle()`. `src/brand.test.ts` fails on a stray copy of the name. Logo files are in `public/brand/`.
 
 ### Web app troubleshooting
@@ -1213,7 +1246,7 @@ The look follows MubinFlow. Full reference: `docs/design/brand-and-theme.md`.
 | Symptom                                              | Likely cause and fix                                                                                                                                                   |
 | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | The web app shows "Application cannot start"         | A `VITE_*` value is missing or invalid in a production build. The message names each key; see **Web app** above.                                                       |
-| Sign-in fails with "Invalid parameter: redirect_uri" | The page is not on `http://127.0.0.1:5173` or `http://localhost:5173`, the only redirect URIs the dev realm allows. Vite uses a strict port for this reason.           |
+| Sign-in fails with "Invalid parameter: redirect_uri" | `PUBLIC_ORIGIN` is not the dev address, or the realm is from before server sign-in: wipe the Keycloak volume.                                                          |
 | Keycloak shows no `pm-dev` realm                     | The realm is imported only when Keycloak starts with an empty data volume. Run `docker compose -f infra/docker/docker-compose.yml down -v`, then start Keycloak again. |
 
 ## Troubleshooting

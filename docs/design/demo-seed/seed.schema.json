@@ -43,8 +43,10 @@
     "provisional_emergency",
     "provisional_document_exchange",
     "provisional_pre_submission",
+    "provisional_calendar",
     "site_stock",
-    "site_stock_ledger"
+    "site_stock_ledger",
+    "provisional_site_weather"
   ],
   "additionalProperties": false,
   "properties": {
@@ -97,6 +99,25 @@
         },
         "host_persona": {
           "$ref": "#/$defs/id"
+        },
+        "opening": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "const": "construction"
+            },
+            "day": {
+              "$ref": "#/$defs/day"
+            },
+            "reason": {
+              "$ref": "#/$defs/text"
+            },
+            "contract": {
+              "$ref": "#/$defs/id"
+            }
+          },
+          "required": ["stage", "day", "reason", "contract"],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -111,7 +132,8 @@
         "handover_day",
         "currency",
         "host_company",
-        "host_persona"
+        "host_persona",
+        "opening"
       ],
       "additionalProperties": false
     },
@@ -541,52 +563,7 @@
     "meetings": {
       "type": "array",
       "items": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "$ref": "#/$defs/id"
-          },
-          "number": {
-            "$ref": "#/$defs/text"
-          },
-          "title": {
-            "$ref": "#/$defs/text"
-          },
-          "status": {
-            "enum": ["held", "scheduled"]
-          },
-          "held_day": {
-            "$ref": "#/$defs/day_or_null"
-          },
-          "scheduled_day": {
-            "$ref": "#/$defs/day"
-          },
-          "minutes_status": {
-            "enum": ["issued", "draft", null]
-          },
-          "chair": {
-            "$ref": "#/$defs/id"
-          },
-          "attendees": {
-            "type": "array",
-            "items": {
-              "$ref": "#/$defs/id"
-            },
-            "minItems": 1
-          }
-        },
-        "required": [
-          "id",
-          "number",
-          "title",
-          "status",
-          "held_day",
-          "scheduled_day",
-          "minutes_status",
-          "chair",
-          "attendees"
-        ],
-        "additionalProperties": false
+        "$ref": "#/$defs/meeting"
       },
       "minItems": 1
     },
@@ -3466,6 +3443,90 @@
       "required": ["reach_rule", "threads", "channels"],
       "additionalProperties": false
     },
+    "provisional_site_weather": {
+      "type": "object",
+      "required": [
+        "settings",
+        "station_id",
+        "distance_to_site_m",
+        "manual_entries",
+        "observations"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "settings": {
+          "type": "object",
+          "required": ["submit_due_time", "overdue_alert_time"],
+          "additionalProperties": false,
+          "properties": {
+            "submit_due_time": { "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$" },
+            "overdue_alert_time": { "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$" }
+          }
+        },
+        "station_id": { "type": "string", "pattern": "^[A-Za-z0-9_.-]{1,64}$" },
+        "distance_to_site_m": { "type": "integer", "minimum": 0, "maximum": 500000 },
+        "manual_entries": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "day",
+              "temperature_max_c",
+              "humidity_max_pct",
+              "wind_max_kmh",
+              "events",
+              "reason"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "day": { "$ref": "#/$defs/day" },
+              "temperature_max_c": { "type": "number", "minimum": -20, "maximum": 65 },
+              "humidity_max_pct": { "type": "number", "minimum": 0, "maximum": 100 },
+              "wind_max_kmh": { "type": "number", "minimum": 0, "maximum": 300 },
+              "events": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": { "enum": ["rain", "sandstorm", "fog", "thunderstorm"] }
+              },
+              "reason": { "type": "string", "minLength": 1, "maxLength": 500 }
+            }
+          }
+        },
+        "observations": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "day",
+              "site_time",
+              "temperature_c",
+              "humidity_pct",
+              "wind_speed_kmh",
+              "visibility_m",
+              "rain_mm",
+              "events"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "day": { "$ref": "#/$defs/day" },
+              "site_time": { "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$" },
+              "temperature_c": { "type": "number", "minimum": -20, "maximum": 65 },
+              "humidity_pct": { "type": "number", "minimum": 0, "maximum": 100 },
+              "wind_speed_kmh": { "type": "number", "minimum": 0, "maximum": 300 },
+              "visibility_m": { "type": "integer", "minimum": 0, "maximum": 100000 },
+              "rain_mm": { "type": "number", "minimum": 0, "maximum": 500 },
+              "events": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": { "enum": ["rain", "sandstorm", "fog", "thunderstorm"] }
+              }
+            }
+          }
+        }
+      }
+    },
     "provisional_quality": {
       "type": "object",
       "properties": {
@@ -4204,6 +4265,98 @@
       ],
       "additionalProperties": false
     },
+    "provisional_calendar": {
+      "type": "object",
+      "properties": {
+        "meetings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/meeting"
+          },
+          "minItems": 1
+        },
+        "open_tenders": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "kind": {
+                "enum": ["main_contract", "mep_contract", "subcontract"]
+              },
+              "parent_contract": {
+                "$ref": "#/$defs/id"
+              },
+              "scope_label": {
+                "$ref": "#/$defs/text"
+              },
+              "title": {
+                "$ref": "#/$defs/text"
+              },
+              "status": {
+                "enum": ["issued"]
+              },
+              "employer_company": {
+                "$ref": "#/$defs/id"
+              },
+              "run_by_company": {
+                "$ref": "#/$defs/id"
+              },
+              "runner": {
+                "$ref": "#/$defs/id"
+              },
+              "issued_day": {
+                "$ref": "#/$defs/day"
+              },
+              "clarification_deadline_day": {
+                "$ref": "#/$defs/day"
+              },
+              "bid_deadline_day": {
+                "$ref": "#/$defs/day"
+              },
+              "invited_bidders": {
+                "type": "array",
+                "minItems": 2,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "$ref": "#/$defs/id"
+                    },
+                    "name": {
+                      "$ref": "#/$defs/company_name"
+                    }
+                  },
+                  "required": ["id", "name"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "parent_contract",
+              "scope_label",
+              "title",
+              "status",
+              "employer_company",
+              "run_by_company",
+              "runner",
+              "issued_day",
+              "clarification_deadline_day",
+              "bid_deadline_day",
+              "invited_bidders"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["meetings", "open_tenders"],
+      "additionalProperties": false
+    },
     "provisional_pre_submission": {
       "type": "object",
       "properties": {
@@ -4535,6 +4688,54 @@
     }
   },
   "$defs": {
+    "meeting": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "number": {
+          "$ref": "#/$defs/text"
+        },
+        "title": {
+          "$ref": "#/$defs/text"
+        },
+        "status": {
+          "enum": ["held", "scheduled"]
+        },
+        "held_day": {
+          "$ref": "#/$defs/day_or_null"
+        },
+        "scheduled_day": {
+          "$ref": "#/$defs/day"
+        },
+        "minutes_status": {
+          "enum": ["issued", "draft", null]
+        },
+        "chair": {
+          "$ref": "#/$defs/id"
+        },
+        "attendees": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "id",
+        "number",
+        "title",
+        "status",
+        "held_day",
+        "scheduled_day",
+        "minutes_status",
+        "chair",
+        "attendees"
+      ],
+      "additionalProperties": false
+    },
     "id": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9-]{1,40}$"

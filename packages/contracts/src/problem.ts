@@ -11,6 +11,10 @@ export const PROBLEM_CODES = {
   idempotencyKeyRequired: 'IDEMPOTENCY_KEY_REQUIRED',
   /** 400: the `Idempotency-Key` header is malformed (section 4.1). */
   idempotencyKeyInvalid: 'IDEMPOTENCY_KEY_INVALID',
+  /** 422: the project's stage does not allow this kind of write yet, or any more. */
+  stageGateClosed: 'STAGE_GATE_CLOSED',
+  /** 422: the project cannot make this stage move (tender design section 7). */
+  stageTransitionBlocked: 'STAGE_TRANSITION_BLOCKED',
   /** 422: an id in the request body names something that is missing or hidden for this tenant. */
   referenceInvalid: 'REFERENCE_INVALID',
   /** 422: the project has no code yet, so its records cannot be numbered (`NumberingService`). */
@@ -31,12 +35,16 @@ export const PROBLEM_CODES = {
    * record-only) has no users, so nobody can be seated for it and no record can be shared with it.
    */
   recordOnlyParticipant: 'RECORD_ONLY_PARTICIPANT',
+  /** 422: the outcome needs a reason, and decision comments are not stored yet. */
+  decisionCommentUnavailable: 'DECISION_COMMENT_UNAVAILABLE',
   /** 422: a `clientId` was repeated with a different body (docs/api/conventions.md §4.5). */
   clientIdReused: 'CLIENT_ID_REUSED',
   /** 422: the record's state does not allow this transition (for example approving an active device). */
   deviceStateInvalid: 'DEVICE_STATE_INVALID',
   /** 403: the device was revoked and may only use the quarantine route. */
   deviceRevoked: 'DEVICE_REVOKED',
+  /** A record-only blocking party has no main contractor to act for it (blocker register). */
+  blockerProxyRequired: 'BLOCKER_PROXY_REQUIRED',
   /** 401: no or invalid credentials. */
   unauthorized: 'UNAUTHORIZED',
   /**
@@ -45,6 +53,8 @@ export const PROBLEM_CODES = {
    * lands (spec 01); this one deliberately carries no policy meaning.
    */
   forbidden: 'FORBIDDEN',
+  /** 403: the caller's appointment on the contract no longer lets it act on the step. The timer stores the same code. */
+  noAccess: 'NO_ACCESS',
   notFound: 'NOT_FOUND',
   /** 404 (503 for signed device ingest): this installation has the module switched off. */
   moduleDisabled: 'MODULE_DISABLED',
@@ -131,6 +141,8 @@ export const PROBLEM_CODES = {
   csrfRejected: 'CSRF_REJECTED',
   /** 503: the session store is unreachable or refused a write. Never treated as anonymous (ADR-0011 D2). */
   sessionStoreUnavailable: 'SESSION_STORE_UNAVAILABLE',
+  /** 503: the session could not be revalidated and its access token has expired (ADR-0011 D5). */
+  identityProviderUnavailable: 'IDENTITY_PROVIDER_UNAVAILABLE',
   /** 503: the session key provider is unreachable and the data key is not cached (ADR-0011 D2). */
   sessionKeyUnavailable: 'SESSION_KEY_UNAVAILABLE',
   /** 503: too many login transactions are pending (ADR-0011 D11). */

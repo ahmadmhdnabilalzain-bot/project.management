@@ -9,4 +9,6 @@ export const navEntry: NavEntry = {
   to: '/status',
   order: NAV_ORDER.system,
   scope: 'app',
+  // What is installed is the administrator's business, as `/health/details` already says.
+  requiredPermission: 'tenant:admin',
 };

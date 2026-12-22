@@ -1,3 +1,4 @@
+import type { StepState } from '../domain/state.js';
 import { sql } from 'drizzle-orm';
 import { isUniqueViolation } from '../../../../platform/database/pg-errors.js';
 import type { TenantTransaction } from '../../../../platform/database/tenant-transaction.js';
@@ -124,6 +125,32 @@ export class InstanceRepository {
       select instance_class, id, contract_id, record_type, record_id from workflow_instance_all where id = ${instanceId}
     `);
     return refFromRow(result.rows[0]);
+  }
+
+  /** The instance a step of this project belongs to, as far as the caller's row security shows it. */
+  async findInstanceIdByStep(
+    tx: TenantTransaction,
+    projectId: string,
+    stepId: string,
+  ): Promise<string | null> {
+    const result = await tx.execute<{ instance_id: string }>(sql`
+      select instance_id from workflow_step_all where id = ${stepId} and project_id = ${projectId}
+    `);
+    return result.rows[0]?.instance_id ?? null;
+  }
+
+  /** A step of any cycle of the instance, or null. A loaded state holds the current cycle only. */
+  async findStep(
+    tx: TenantTransaction,
+    ref: InstanceRef,
+    stepId: string,
+  ): Promise<StepState | null> {
+    const family = TABLE_FAMILIES[ref.key.recordClass];
+    const result = await tx.execute<Row>(sql`
+      select * from ${sql.identifier(family.step)} where id = ${stepId} and instance_id = ${ref.id}
+    `);
+    const row = result.rows[0];
+    return row === undefined ? null : toStep(row);
   }
 
   /** A consistent read without locks, for queries that do not change the instance. */
@@ -291,6 +318,7 @@ export class InstanceRepository {
             decided_at: step.decidedAt,
             reminders_fired: step.remindersFired,
             breach_level: step.breachLevel,
+            deemed_withheld_at: step.deemedWithheldAt,
             row_version: step.rowVersion,
             updated_at: at,
           },

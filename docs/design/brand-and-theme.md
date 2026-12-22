@@ -140,7 +140,7 @@ Three levels, `shadow-elev-1` to `shadow-elev-3`. In light they are soft layered
 
 ## 7. Light, dark and the theme choice
 
-- **Three choices:** System (the default), Light and Dark. The shell's top bar has a three-button group for it, with `aria-pressed` on the active one.
+- **Three choices:** System (the default), Light and Dark. The account menu and the sign-in screens have a three-button group for it, with `aria-pressed` on the active one.
 - **How it is applied:** the `data-theme` attribute on `<html>`. Tailwind's `dark:` variant follows it (`@custom-variant dark`), and `color-scheme` is set so native controls and scrollbars match.
 - **Persistence:** the choice is stored under `pm.theme` in `localStorage`. Every read and write is wrapped in try/catch, because storage can be blocked or throw in a private window. If storage fails, the app still works and follows the system setting for that visit.
 - **No flash:** `public/theme-boot.js` is a small classic script in `<head>` that sets `data-theme` before the first paint. It is an external file, not inline, because the Caddy content security policy allows `script-src 'self'` only. Its logic is exercised by `src/theme/theme-boot.test.ts`.

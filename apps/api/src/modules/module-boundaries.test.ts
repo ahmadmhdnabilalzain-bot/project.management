@@ -44,6 +44,15 @@ function crossImports(files: readonly string[], read: (file: string) => string):
 const describedAs = (id: string): ProductModule | undefined =>
   Object.hasOwn(PRODUCT_MODULES, id) ? PRODUCT_MODULES[id as ProductModuleId] : undefined;
 
+/** What a module's routes may ask for: its own resources, core ones, and those it requires. */
+function mayAskFor(id: ProductModuleId): string[] {
+  const own: ProductModule = PRODUCT_MODULES[id];
+  const required = own.kind === 'switchable' ? own.requires.map(({ module }) => module) : [];
+  return Object.entries(PRODUCT_MODULES)
+    .filter(([other, { kind }]) => other === id || kind === 'core' || required.includes(other))
+    .flatMap(([, { resources }]) => resources);
+}
+
 function undeclaredImports(pairs: readonly string[][]): string[] {
   return pairs.flatMap(([from = '', to = '']) => {
     const importer = describedAs(from);
@@ -112,12 +121,19 @@ describe('module boundaries', () => {
           const requirement = Reflect.getMetadata(REQUIRE_PERMISSION_KEY, handler) as
             { permission: string } | undefined;
           const resource = requirement?.permission.split(':')[0];
-          const owned: readonly string[] = PRODUCT_MODULES[id].resources;
-          return resource === undefined || owned.includes(resource) ? [] : [`${id}: ${resource}`];
+          return resource === undefined || mayAskFor(id).includes(resource)
+            ? []
+            : [`${id}: ${resource}`];
         });
       }),
     );
     expect(missing).toEqual([]);
+  });
+
+  it('lets a module ask a core permission, never one of a module it does not require', () => {
+    expect(mayAskFor('site')).toContain('project');
+    expect(mayAskFor('site')).not.toContain('ncr');
+    expect(mayAskFor('quality')).toContain('drawing');
   });
 
   it('lists the record types a switchable module writes', () => {
@@ -147,12 +163,14 @@ describe('module boundaries', () => {
     }
   });
 
-  it('has no queue scheduler or cron job that could run for a module that is off', () => {
-    // A module's own timers stop with it. The first platform schedule must name its product
-    // module and skip it while off; extend this test with that declaration then.
-    const scheduled = sourcesUnder(SRC).filter((file) =>
-      /upsertJobScheduler|\brepeat:\s*\{|@Cron\(|@Interval\(/.test(readFileSync(file, 'utf8')),
-    );
-    expect(scheduled).toEqual([]);
+  it('has one scheduler, which skips the job of a module that is off', () => {
+    // Every recurring job goes through it (RULINGS §15) and names its product module; `planJobs`
+    // leaves out a module that is off. Another schedule would go on running for one.
+    const scheduled = sourcesUnder(SRC)
+      .filter((file) =>
+        /upsertJobScheduler|\brepeat:\s*\{|@Cron\(|@Interval\(/.test(readFileSync(file, 'utf8')),
+      )
+      .map((file) => relative(SRC, file).split(sep).join('/'));
+    expect(scheduled).toEqual(['platform/jobs/job-scheduler.ts']);
   });
 });

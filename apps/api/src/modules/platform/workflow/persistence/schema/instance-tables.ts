@@ -231,6 +231,8 @@ const stepColumns = () => ({
   decidedAt: timestamp('decided_at', { withTimezone: true }),
   remindersFired: integer('reminders_fired').notNull().default(0),
   breachLevel: integer('breach_level').notNull().default(0),
+  /** Set when a deemed outcome was withheld because the system was late. */
+  deemedWithheldAt: timestamp('deemed_withheld_at', { withTimezone: true }),
   rowVersion: bigint('row_version', { mode: 'number' }).notNull().default(1),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

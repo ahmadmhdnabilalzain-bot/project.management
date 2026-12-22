@@ -48,7 +48,8 @@ export interface TimerRow {
 export async function readTimer(tx: TenantTransaction, timerId: string): Promise<TimerRow | null> {
   const result = await tx.execute(sql`
     select instance_id, status, fire_at, party_org_id, participant_id
-      from workflow_timer_all where id = ${timerId}
+      from workflow_timer_all
+     where id = ${timerId}
   `);
   const row = result.rows[0];
   if (row === undefined) {
@@ -66,16 +67,16 @@ export async function readTimer(tx: TenantTransaction, timerId: string): Promise
 }
 
 /** The pure core's injected dependencies for one command, bound to the caller's transaction. */
-export function engineDeps(
+export async function engineDeps(
   tx: TenantTransaction,
   now: Date,
   options: WorkflowEngineOptions,
   newId: () => string,
-): EngineDeps {
+): Promise<EngineDeps> {
   const verifier = options.signatures;
   return {
     now,
-    calendar: options.calendar,
+    calendar: await options.calendars.forTransaction(tx),
     newId,
     resolveCandidates: (step, context) => options.resolver.resolve(tx, step, context),
     ...(verifier === undefined ? {} : { verifySignature: (check) => verifier.verify(tx, check) }),

@@ -39,10 +39,6 @@ services:
     autoDeployTrigger: 'off'
     envVars:
       # Build-time values (Render passes them to `docker build` as ARGs). Public by nature.
-      - key: VITE_OIDC_AUTHORITY
-        sync: false # https://<auth host>/realms/pm-demo
-      - key: VITE_OIDC_CLIENT_ID
-        value: pm-web
       - key: VITE_API_BASE_PATH
         value: /api
       - key: VITE_DEPLOYMENT_PROFILE
@@ -53,8 +49,6 @@ services:
           type: pserv
           name: pm-demo-api
           property: hostport
-      - key: KEYCLOAK_ORIGIN
-        sync: false # https://<auth host>, no path, no trailing slash
 
   # ------------------------------------------------------------------- Private API
   - type: pserv
@@ -190,6 +184,12 @@ services:
     dockerContext: .
     autoDeployTrigger: 'off'
     envVars:
+      # Where the realm posts back-channel logout: the API, over the private network.
+      - key: DEMO_API_HOSTPORT
+        fromService:
+          type: pserv
+          name: pm-demo-api
+          property: hostport
       - key: KC_HTTP_PORT
         value: '10000'
       # https://<pm-demo-auth host>, exactly as the browser reaches it. A full URL fixes
@@ -209,6 +209,8 @@ services:
       - key: KC_BOOTSTRAP_ADMIN_PASSWORD
         generateValue: true
       # Used by the realm import: https://<web host>, no trailing slash.
+      - key: DEMO_OIDC_CLIENT_SECRET
+        sync: false # the same value as OIDC_CLIENT_SECRET on pm-demo-api
       - key: DEMO_WEB_ORIGIN
         sync: false
       - key: DEMO_PASSWORD_DEVELOPER

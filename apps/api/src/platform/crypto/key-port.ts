@@ -12,10 +12,8 @@
  * - **Key ids are loggable, key material is not.** Every `keyId` here is a name or a
  *   fingerprint. Plain data keys and seeds exist only in the memory of the caller that holds them.
  *
- * Algorithm: Ed25519 (RFC 8032), raw 64-byte signatures. UNVERIFIED against the signatures
- * design, which names ES256 (P-256) for seal keys because KMS support for Ed25519 is uneven;
- * it allows the security review to change that before slice S2. This slice follows the P-KEY
- * brief (Ed25519) and keeps the algorithm behind this port so a provider can change it.
+ * Algorithm: Ed25519 (RFC 8032), raw 64-byte signatures, as the signatures design section 5.2
+ * names for seal keys. It stays behind this port so that a provider can change it.
  */
 
 /** A signing key's name. Lower-case, 1 to 128 characters: `seal.<tenant>.<epoch>`. See {@link isKeyRef}. */

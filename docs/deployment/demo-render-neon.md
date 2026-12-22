@@ -149,8 +149,8 @@ as the public services (`pm-demo-keycloak` is private and needs no free address)
 Before creating anything, check that both public names are free. If either is not,
 rename the services consistently in `render.yaml` and use the same names below. After
 creating the services, confirm the real addresses in the Dashboard: if one has a
-suffix, correct the four values that contain it (`VITE_OIDC_AUTHORITY`,
-`KEYCLOAK_ORIGIN`, `KC_HOSTNAME`, `DEMO_WEB_ORIGIN`) and redeploy the services that
+suffix, correct the values that contain it (`OIDC_ISSUER_URL`,
+`PUBLIC_ORIGIN`, `KC_HOSTNAME`, `DEMO_WEB_ORIGIN`) and redeploy the services that
 use them.
 
 In the rest of this document:
@@ -428,8 +428,6 @@ Nothing below is stored in the repository.
 
 | Service | Variable | Source |
 | --- | --- | --- |
-| `pm-demo-web` | `VITE_OIDC_AUTHORITY` | `AUTH/realms/pm-demo` |
-| `pm-demo-web` | `KEYCLOAK_ORIGIN` | `AUTH` (no path, no trailing slash) |
 | `pm-demo-api` | `DATABASE_URL` | Step 1, pooled, role `pm_app` |
 | `pm-demo-api` | `DATABASE_MIGRATION_URL` | Step 1, direct, role `pm_migrator` |
 | `pm-demo-api` | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_UPLOAD_ACCESS_KEY_ID`, `S3_UPLOAD_SECRET_ACCESS_KEY` | Step 2, all mandatory |
@@ -442,6 +440,10 @@ Nothing below is stored in the repository.
 | `pm-demo-keycloak` | `KC_DB_URL` | Step 1, JDBC, direct |
 | `pm-demo-keycloak` | `KC_DB_PASSWORD` | Step 1 |
 | `pm-demo-keycloak` | `DEMO_WEB_ORIGIN` | `WEB` (no trailing slash) |
+| `pm-demo-keycloak` | `DEMO_OIDC_CLIENT_SECRET` | The same value as `OIDC_CLIENT_SECRET` on `pm-demo-api` (`openssl rand -hex 32`) |
+
+`DEMO_API_HOSTPORT` on `pm-demo-keycloak` is filled in by the blueprint: the realm posts
+back-channel logout to the API over the private network.
 
 Created by Render (`generateValue: true`; read them in the Dashboard under the
 service's **Environment** tab, never commit them): `KC_BOOTSTRAP_ADMIN_PASSWORD`,
@@ -515,17 +517,18 @@ starts:
    covers readiness.
 4. `pm-demo-auth` starts Caddy in front of it; `AUTH/realms/pm-demo` answers once the
    import has finished.
-5. `pm-demo-web` builds the SPA with the Keycloak address baked in, and starts Caddy.
+5. `pm-demo-web` builds the SPA and starts Caddy.
 
 ## Step 4: Keycloak first start and realm import
 
 - The image (`infra/render/keycloak/Dockerfile`) is the official Keycloak
   `26.8.4` image, pinned by digest, built with the PostgreSQL vendor and health
   endpoints, started with `start --optimized --import-realm`.
-- On the first start Keycloak imports `pm-demo-realm.json` (realm `pm-demo`, public
-  PKCE client `pm-web`, four party roles, four demo users). `${NAME}` placeholders in
-  the file are replaced from the container environment: the client's redirect URI comes
-  from `DEMO_WEB_ORIGIN` and each user's password from its `DEMO_PASSWORD_*` variable
+- On the first start Keycloak imports `pm-demo-realm.json` (realm `pm-demo`, confidential
+  client `pm-web` (the API signs in with it), four party roles, four demo users). `${NAME}` placeholders in
+  the file are replaced from the container environment: the client's redirect URI
+  (`WEB/api/auth/callback`) comes from `DEMO_WEB_ORIGIN`, its secret from
+  `DEMO_OIDC_CLIENT_SECRET` and each user's password from its `DEMO_PASSWORD_*` variable
   (Keycloak documents placeholders in realm files, accessed 2026-12-07,
   <https://www.keycloak.org/server/importExport>). No password is in the repository.
 - **An existing realm is never overwritten.** Changing the realm file or a password
@@ -549,10 +552,23 @@ starts:
   open a shell on `pm-demo-keycloak` from the Render Dashboard and use
   `/opt/keycloak/bin/kcadm.sh` against `http://localhost:10000` (UNVERIFIED: the
   Dashboard shell was not tried here).
-- When the browser session model (ADR-0011) lands, the web app signs in through the
-  API as a confidential client with the redirect URI `WEB/api/auth/callback`. The realm
-  file will need a confidential client and, because import skips an existing realm, the
-  demo's Keycloak database must be recreated or the client added in the console.
+- A demo whose realm was imported before the web app moved to server-side sign-in still
+  has the public browser client. Recreate its `keycloak` database (above).
+- A realm imported before sign-in began to follow the identity provider needs rotating refresh
+  tokens and the back-channel logout address. Recreating the `keycloak` database does it. To
+  keep the realm, run this in the shell above (`<api host:port>` is `DEMO_API_HOSTPORT`; the
+  commands were run against the pinned image, the Dashboard shell was not tried):
+
+  ```bash
+  K=/opt/keycloak/bin/kcadm.sh
+  $K config credentials --server http://localhost:10000 --realm master \
+    --user demo-admin --password "$KC_BOOTSTRAP_ADMIN_PASSWORD"
+  $K update realms/pm-demo -s revokeRefreshToken=true -s refreshTokenMaxReuse=0
+  ID=$($K get clients -r pm-demo -q clientId=pm-web --fields id --format csv --noquotes)
+  $K update "clients/$ID" -r pm-demo \
+    -s 'attributes."backchannel.logout.url"=http://<api host:port>/api/auth/backchannel-logout' \
+    -s 'attributes."backchannel.logout.session.required"=true'
+  ```
 
 ## Step 5: Smoke test
 
@@ -656,7 +672,7 @@ In the Render logs of `pm-demo-api`, find one line with `"message":"API started"
 | Keycloak does not start | database unreachable, wrong `KC_DB_URL`, or realm import error | read the Keycloak logs; Neon autosuspend can delay the first connection |
 | Discovery document shows `http://` or an internal host | `KC_HOSTNAME` is not the full `AUTH` URL | set it and redeploy `pm-demo-keycloak` |
 | Sign-in loops or "Invalid redirect URI" | `DEMO_WEB_ORIGIN` differs from the real web address | the realm is already imported: fix it in the Keycloak console, or recreate the `keycloak` database |
-| Sign-in page cannot be reached from the app | `VITE_OIDC_AUTHORITY` wrong (baked at build time) or CSP `KEYCLOAK_ORIGIN` wrong | correct it and redeploy `pm-demo-web` |
+| Sign-in page cannot be reached from the app | `OIDC_ISSUER_URL` wrong on `pm-demo-api` | correct it and redeploy `pm-demo-api` |
 | No demo banner | `VITE_DEPLOYMENT_PROFILE` is not `demo` at build time | set it and redeploy `pm-demo-web` with a fresh build |
 
 ## Rollback
@@ -719,6 +735,11 @@ service running `node dist/worker.js --with-relay` (with `DATABASE_MIGRATION_URL
 unset in its start command, as for the API), which needs the owner's approval
 first and was listed at **7** per month for 512 MB on <https://render.com/pricing>,
 read **2026-12-21**.
+
+That worker also needs `ATTACHMENT_ORPHAN_SWEEP=off`, or it refuses to start: the demo relies on
+the bucket's lifecycle rule. To run the sweep instead, give it `S3_ENDPOINT`, `S3_REGION`,
+`S3_BUCKET` and its own `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY` (never the API's upload
+pair); it starts as a dry run.
 
 To trim cost, `pm-demo-valkey` could use the `free` Key Value plan (25 MB, not
 persistent) while nothing uses queues yet; the Blueprint keeps `256mb` so BullMQ

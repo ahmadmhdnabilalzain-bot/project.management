@@ -71,6 +71,24 @@ Guards:
 - **G4.** `contracts.commencement_date` is set on the main contract (a spec 05 request).
 - **G5.** Defined by spec 04. This design only needs the stage to exist.
 
+**Opening move.** A project that joins when work is already under way goes from `appointment` straight to its stage, once, as its first transition, with a reason and an audit event, by whoever may advance stages. Nothing returns to `appointment`, so the database allows it only as the first move.
+
+**Opening after G1.** A project that joins under way must not get stuck because its consultant accepted first. The opening move is also allowed from `design` when the only history row is the G1 move itself (`guard_met`, `appointment` to `design`, evidence of kind `participant`). It goes forward only, once, with a reason. The database guard holds the same rule.
+
+**Consultant host (L-043).** The developer side, meaning the types `developer` and `pmc` and not the cost consultant, opens and marks early works. The stage service checks the type: `project_stage` has no party ceiling row, so the policy alone would let a cost consultant through. Where the host is the lead consultant and no developer on the project has a login, the host's lead consultant does both. All of these must hold, read in the same transaction as the write:
+
+1. The project's host participant (`participant.is_host`, at most one per project, set when the project is created and never changed) has the type `lead_consultant` and is `active`.
+2. The caller acts for that participant's organisation, as `lead_consultant`, with the role `lead_consultant_design_manager`.
+3. No participant of type `developer` or `pmc` on the project has `access_mode = 'user'` and a status other than `removed`. A cost consultant does not count: it cannot open a stage, so counting it would lock the project. Both types always have a login today, so any appointment of one that is not removed counts, invited included.
+
+No other consultant may, and a project without a host mark gives no consultant anything. `reopen` is unchanged.
+
+An MEP consultant host gets nothing here. The permission is held by every lead consultant design manager, so `GET .../stage` also returns `mayOpen` and `mayMarkEarlyWorks`: what this caller's command would change now, from the same function the commands use.
+
+**The host mark.** `participant.is_host` is false by default, allowed only on `developer`, `pmc`, `lead_consultant` and `mep_consultant`, at most once per project, and never changed after the insert, for any role.
+
+**Open.** Nothing sets the mark yet. The project creation slice sets it, and checks that the host's organisation is the installation's own company. Until then the consultant rule grants nothing. A route that adds a participant must never accept `is_host`: only project creation sets it.
+
 A project can go **back** one step only through `POST .../stage/reopen` with a reason, a permission and an audit entry:
 
 - `tender` to `design`, only when **no `main_contract` or `mep_contract` tender is `awarded`** and no tender is `issued` (the owner cancels the open tenders and the consultant revises the design).
@@ -80,8 +98,9 @@ An owner who tenders the MEP package after the main contractor started does so w
 
 Tables:
 
-- **`projects.stage`** (text, CHECK in the six values, default `appointment`). `projects` already carries `row_version`. A stage change is an `UPDATE` through the port only. A column-level grant forbids any other writer.
-- **`project_stage_transitions`** (class WSH, insert-only): `from_stage`, `to_stage`, `reason_code` (`guard_met`, `reopened`), `reason` (text, optional), `evidence_ref` (`{kind, id}`, for example the tender and award instance), `changed_by`, `changed_at`. A trigger refuses UPDATE and DELETE. It feeds the owner's timeline (L-045: progress against the handover date).
+- **`projects.stage`** (text, CHECK in the six values, default `appointment`). `projects` already carries `row_version`. A stage change is an `UPDATE` through the port only. Inserting the transition row is what moves the column: a trigger applies it, and another refuses any other change of the column.
+- **`project_early_works`** (class WSH, insert-only): one row per project, with the evidence, who and when. See section 2.3.
+- **`project_stage_transitions`** (class WSH, insert-only): `from_stage`, `to_stage`, `reason_code` (`guard_met`, `reopened`, `opening`), `reason` (text, required for `reopened` and `opening`), `evidence_ref` (`{kind, id}`, for example the tender and award instance), `changed_by`, `changed_at`. A trigger refuses UPDATE and DELETE. It feeds the owner's timeline (L-045: progress against the handover date).
 
 ### 2.2 How the stage gates records (condition A10)
 
@@ -105,12 +124,18 @@ The policy service gets one more ABAC condition, **A10 "stage allows"**. Each ca
 | Contract header and contract parties (spec 05) | - | - | - | W | W | W |
 | Contractor submittals and RFIs (spec 02) | - | - | - | W (mobilisation, material and shop submittals) | W | W |
 | Baseline programme (spec 03) | - | - | - | W | W | - |
-| Site records: daily log, weekly meeting actions, manpower, inspection requests, NCRs, snags (specs 03, 04, 06) | - | - | - | - | W | W (snagging and handover only) |
+| Site records: daily log, inspection requests, deliveries, NCRs, snags (specs 03, 04, 06) | - | - | - | - | W | W |
 | Variations, deviations, EOT records (spec 05) | - | - | - | - | W | W |
-| IPC and payments (spec 05, R2) | - | - | - | - | W | W |
-| Handover dossier (spec 04) | - | - | - | - | - | W |
+| IPC and subcontractor payments (spec 05, R2) | - | - | - | - | W | W |
+| Handover dossier (spec 04): built during construction, so that guard G5 can be met | - | - | - | - | W | W |
+| Safety and people on site: incidents, HSE observations, permits to work, toolbox talks, heat and midday records, weather, lifting plans, attendance, timesheets | W | W | W | W | W | W |
+| Meeting actions; consultant fee payments | W | W | W | W | W | W |
 
-Two rules sit on the matrix: no site record exists before `construction`, and a tender record cannot be created in `construction` unless its kind is `mep_contract` or `subcontract`. The `StageGate` test of section 10 proves both.
+**Safety and people records are never refused because of a stage.** An accident does not wait for one.
+
+**Early works.** Piling and shoring usually start while the main contract is still in tender. A project may carry an early-works mark (who, when, the evidence; append-only and audited). With it, site records, variations, payments, contracts, submittals and the baseline programme are writable from `design` on. Without it the matrix above stands.
+
+Two rules sit on the matrix: without the early-works mark no site record exists before `construction`, and a tender record cannot be created in `construction` unless its kind is `mep_contract` or `subcontract`. The `StageGate` test of section 10 proves both.
 
 ## 3. UAE practice and sources
 

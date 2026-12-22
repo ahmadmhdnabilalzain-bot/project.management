@@ -462,6 +462,31 @@ Added after a review of engine slice 1. It adds to D2, D3, D4 and D8.
 
 **Keys.** The one-timer key of each table holds what a writer must be able to see (the project, and the record or contract), so a timer written under a hidden step id is accepted exactly like one under a random id.
 
+## Amendment 4 (2026-12-22): lost access delays a timer, it never parks it
+
+Decided by the leader. Before this, a timer whose scope lost its record grant or contract membership was parked after 8 tries, and only an operator could bring it back.
+
+- **Each cause counts by itself.** Refusals for lost access never bring a timer closer to parking: other failures park it after 8 of their own, counted in `error_attempts`. Refusals are not reset by an error in between, and errors are not handed back by a refusal. The wait follows the count of the current cause.
+- **One alert per limit.** The database writes the counting transaction on the row when a try reaches a limit, so two ticks cannot both raise it or both skip it.
+- **Refusal and record together.** A refusal is counted in the transaction that was refused. If it cannot be written, the running tick remembers it and tells the next try, which withholds a deemed outcome. **Residual:** a tick restarted while the database still refuses the write forgets it.
+- **Never parked for this cause.** After 8 tries the tick raises one alert (`workflow.timer_blocked`, `workflow_timers_blocked_total`) and tries every hour. Closing or withdrawing the step cancels the timer. Other failures park as before.
+- **When access returns** the timer fires at the next try, so at most one hour later.
+- **Late is said.** Events caused by a timer carry `late_by_seconds`, and the audit entry carries the same.
+- **No late deemed outcome.** A `deemed` timer grants nothing when it fires more than 24 hours late, whatever the reason (tick down, parked, lost access), because no one was warned beforehand either; and never when it was refused for lost access, however late. The limit is `DEEMED_MAX_LATENESS_MS`. At or under it the outcome is granted, the step keeps its original due date, and `late_by_seconds` is recorded.
+- **A withheld outcome** cancels the timer, leaves the step open with its holders and marks it overdue (`deemed_withheld_at` on the step). It is audited (`workflow.deemed_withheld`), alerted, and announced by `workflow.step_deemed_withheld.v1`, so both sides can be shown "the automatic decision was withheld because the system was late". A person decides. **Open point:** a CON instance emits no events yet, so until CON event types exist it has the step mark, the audit entry and the operator alert only.
+- **Not built yet:** telling the submitting organisation (one event with ids only, after the notification planner), and `TimerSweeper.retry` for parked timers on the operator command line of ADR-0013 D5.
+
+## Amendment 5 (2026-12-22): decision text comes after the decision route
+
+Decided by the leader. It narrows the request body of D1 until two later slices.
+
+- **The first decision route takes neither `comment` nor `formData`.** Both are refused as unknown fields (`400 VALIDATION_FAILED`, the API's answer for an unknown key, conventions section 2), never dropped.
+- **An outcome that needs a reason is refused** (`approved_with_comments`, `revise_and_resubmit`, `rejected`: `422 DECISION_COMMENT_UNAVAILABLE`), so nobody can reject without a reason on record.
+- **Comment storage** is the next slice after the route and before My Work: the text is saved in the same transaction as the decision, append-only, as visible as the step (the text tables of D3), length-limited, declared in `TEXT_COLUMN_DECLARATIONS` so the money guard covers it, and redacted from logs and events.
+- **`formData`** waits for the forms slice (M18-2).
+- **The route.** `POST /v1/projects/{projectId}/workflow/steps/{stepId}/decisions` with `If-Match` (the step's version) and `Idempotency-Key`. Its permission depends on the step and the outcome, so no single route permission is right: the guard requires a signed-in caller and `StepDecisionService` calls `decide()` on the record, answering 404 for what the caller may not see. Every route of this kind is listed, with where it decides, in `route-authorisation.test.ts`.
+- **Denial audit, deferred.** The first route logs every refusal but does not yet write `workflow.denied` (D6): the separate transaction, the rate limit and its metric are one unit of work. It arrives with the comment-storage slice, before any record module is connected to the engine.
+
 ## Sources
 
 All pages were read on 2026-12-07.

@@ -1,16 +1,17 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { TEST_PROJECT } from '../../test/fake-api';
 import { renderApp } from '../../test/render-app';
 
 describe('quality inspections page', () => {
   it('renders_the_empty_list_under_the_project_route_group', async () => {
-    await renderApp({ path: '/projects/p-1/quality' });
+    await renderApp({ path: `/projects/${TEST_PROJECT.projectId}/quality` });
     expect(await screen.findByRole('heading', { level: 1, name: 'Quality' })).toBeInTheDocument();
     expect(screen.getByText('No inspections yet')).toBeInTheDocument();
   });
 
   it('renders_in_arabic', async () => {
-    await renderApp({ path: '/projects/p-1/quality', language: 'ar' });
+    await renderApp({ path: `/projects/${TEST_PROJECT.projectId}/quality`, language: 'ar' });
     expect(await screen.findByRole('heading', { level: 1, name: 'الجودة' })).toBeInTheDocument();
   });
 });

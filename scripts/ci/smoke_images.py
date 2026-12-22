@@ -551,6 +551,31 @@ def check_event_is_consumed(
     )
 
 
+# The release gate of ADR-0013 D5: the command ships in the image and reads with its own logins.
+REPUBLISH_DRY_RUN = (
+    "node",
+    "dist/processes/republish.js",
+    "--consumer=notifications.planner",
+    "--since=2020-01-01T00:00:00Z",
+)
+
+
+def check_republish_dry_run(
+    stack: Stack, image: str, env: dict[str, str], failures: list[str]
+) -> None:
+    """The republish command runs from the shipped image and, without --execute, only counts."""
+    name = stack.run("republish", image, *REPUBLISH_DRY_RUN, env=env, options=HARDENED)
+    exit_code = docker("wait", name).strip()
+    output = docker("logs", name)
+    check(
+        failures,
+        "the republish command of the shipped image does a dry run",
+        exit_code == "0" and "dry run: nothing was sent" in output,
+        f"exit {exit_code}: {output[-500:]}",
+    )
+    check_identity(image, output, "republish", failures)
+
+
 def check_event_processes(
     stack: Stack, image: str, postgres: str, password: dict[str, str], failures: list[str]
 ) -> None:
@@ -578,6 +603,13 @@ def check_event_processes(
             {
                 "DATABASE_URL": f"postgres://pm_app:{password['app']}@postgres:5432/app",
                 "EVENTS_VERIFY_PUBLIC_KEYS": f"smoke:{public_key}",
+                # The worker's recurring jobs need a store; nothing listens at this one, so the
+                # orphan sweep fails and the worker must carry on.
+                "S3_ENDPOINT": "http://storage.invalid:9000",
+                "S3_REGION": "smoke",
+                "S3_BUCKET": "smoke",
+                "S3_ACCESS_KEY_ID": "smoke-sweep",
+                "S3_SECRET_ACCESS_KEY": password["s3"],
             },
         ),
     }
@@ -624,6 +656,17 @@ def check_event_processes(
             )
         stop(running)
         check_identity(image, docker("logs", running[1]), entrypoint, failures)
+
+    check_republish_dry_run(
+        stack,
+        image,
+        {
+            **common,
+            **processes["relay"][1],
+            "DATABASE_URL": processes["worker"][1]["DATABASE_URL"],
+        },
+        failures,
+    )
 
     # The same code with one consumer, so that an event has somewhere to go.
     consuming = [
@@ -792,6 +835,8 @@ def smoke(stack: Stack, images: argparse.Namespace) -> list[str]:
             "KC_BOOTSTRAP_ADMIN_USERNAME": "smoke-admin",
             "KC_BOOTSTRAP_ADMIN_PASSWORD": password["keycloak_admin"],
             "DEMO_WEB_ORIGIN": "https://web.smoke.invalid",
+            "DEMO_API_HOSTPORT": "api.smoke.invalid:3000",
+            "DEMO_OIDC_CLIENT_SECRET": password["oidc_client"],
             "DEMO_PASSWORD_DEVELOPER": password["demo_user"],
             "DEMO_PASSWORD_CONSULTANT": password["demo_user"],
             "DEMO_PASSWORD_CONTRACTOR": password["demo_user"],
@@ -846,10 +891,7 @@ def smoke(stack: Stack, images: argparse.Namespace) -> list[str]:
     web = stack.run(
         "web",
         images.web_image,
-        env={
-            "API_UPSTREAM": "http://api:3000",
-            "KEYCLOAK_ORIGIN": "https://auth.smoke.invalid",
-        },
+        env={"API_UPSTREAM": "http://api:3000"},
         options=(*HARDENED, "--publish", "127.0.0.1::10000"),
     )
     stack.wait_healthy(api, 90)
