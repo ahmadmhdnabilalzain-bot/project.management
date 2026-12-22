@@ -9,7 +9,8 @@ import {
   readInstallationFromProcess,
 } from '../../config/installation-config.js';
 import { logBase } from './log-base.js';
-import { sanitizeSerializedError } from './sensitive-data.js';
+import { sanitizeSerializedError, scrubLogObject } from './sensitive-data.js';
+import { withoutUrlCredentials } from './url-credentials.js';
 
 export function reportStartupFailure(
   service: 'api' | 'relay' | 'worker',
@@ -21,9 +22,10 @@ export function reportStartupFailure(
     messageKey: 'message',
     base: logBase(service, installation),
     timestamp: () => `,"timestamp":"${new Date().toISOString()}"`,
-    formatters: { level: (label) => ({ level: label }) },
+    formatters: { level: (label) => ({ level: label }), log: scrubLogObject },
     serializers: {
-      err: (cause: Error) => sanitizeSerializedError(pino.stdSerializers.errWithCause(cause)),
+      err: (cause: Error) =>
+        withoutUrlCredentials(sanitizeSerializedError(pino.stdSerializers.errWithCause(cause))),
     },
   };
   const logger = destination === undefined ? pino(options) : pino(options, destination);

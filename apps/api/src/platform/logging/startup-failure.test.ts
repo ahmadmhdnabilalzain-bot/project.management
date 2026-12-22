@@ -39,4 +39,15 @@ describe('reportStartupFailure', () => {
     expect(line.code).toBe('CONFIG_INVALID');
     expect(line.message).toContain('PORT: bad');
   });
+
+  it('keeps the password of a connection URL out, also from a nested cause', () => {
+    const cause = new Error('redis://:hunter2@valkey:6379 refused');
+    const error = new Error('amqp://svc:swordfish@broker down', { cause });
+
+    const [line = ''] = report('worker', error);
+
+    expect(line).toContain('valkey:6379');
+    expect(line).not.toContain('hunter2');
+    expect(line).not.toContain('swordfish');
+  });
 });

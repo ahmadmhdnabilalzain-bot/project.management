@@ -7,24 +7,7 @@ import { type DestinationStream, type Logger, type LoggerOptions, pino } from 'p
 import type { ProcessConfig } from '../config/process-config.js';
 import { logBase } from '../platform/logging/log-base.js';
 import { sanitizeSerializedError, scrubLogObject } from '../platform/logging/sensitive-data.js';
-
-/** `scheme://user:password@host`: the shared redactor does not cover credentials inside a URL. */
-const URL_CREDENTIALS = /([a-z][a-z0-9+.-]*:\/\/)[^\s/@"']*@/gi;
-
-function withoutUrlCredentials(value: unknown): unknown {
-  if (typeof value === 'string') {
-    return value.replace(URL_CREDENTIALS, '$1[redacted]@');
-  }
-  if (Array.isArray(value)) {
-    return value.map(withoutUrlCredentials);
-  }
-  if (typeof value === 'object' && value !== null) {
-    return Object.fromEntries(
-      Object.entries(value).map(([key, entry]) => [key, withoutUrlCredentials(entry)]),
-    );
-  }
-  return value;
-}
+import { withoutUrlCredentials } from '../platform/logging/url-credentials.js';
 
 export function createProcessLogger(
   config: Pick<ProcessConfig, 'logLevel' | 'client' | 'version' | 'commit'>,
