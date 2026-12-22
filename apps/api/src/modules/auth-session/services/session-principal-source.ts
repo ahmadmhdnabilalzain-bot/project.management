@@ -1,4 +1,4 @@
-import { PROBLEM_CODES } from '@pm/contracts';
+import { MAX_SESSION_PROJECTS, PROBLEM_CODES } from '@pm/contracts';
 import { companyRolesFor, type PartyType } from '@pm/policy';
 import { z } from 'zod';
 import type {
@@ -13,9 +13,12 @@ import { checkCsrf } from '../domain/csrf.js';
 import { ipHashOf } from '../domain/ids.js';
 import { companySeatFor } from '../domain/company.js';
 import { activeOrganisation } from '../domain/organisation.js';
-import { principalFor, type SeatPrincipal } from '../domain/participation.js';
+import { type Participation, principalFor, type SeatPrincipal } from '../domain/participation.js';
 import type { IdentityRepository } from '../repositories/identity.repository.js';
-import type { ParticipationRepository } from '../repositories/participation.repository.js';
+import type {
+  ParticipationRepository,
+  StoredCompanyGrant,
+} from '../repositories/participation.repository.js';
 import type { TenantAuditChain } from '../ports/auth-audit.port.js';
 import type { AuthAuditService } from './auth-audit.service.js';
 import { CsrfRejectedError, NotSignedInError } from './auth-errors.js';
@@ -82,7 +85,8 @@ export class SessionPrincipalSource implements PrincipalSource {
     await this.requireCsrf(request, caller);
     const session = await this.deps.access.requireActive(sessionId, caller);
     if (company) {
-      await this.actForCompany(request, session, caller);
+      // `reference` here: the route's refusals follow a reference list, so the seats are read too.
+      await this.actForCompany(request, session, caller, reference);
       return;
     }
     if (reference) {
@@ -164,6 +168,7 @@ export class SessionPrincipalSource implements PrincipalSource {
     request: PrincipalRequest,
     session: ActiveSession,
     caller: CallerContext,
+    withSeats: boolean,
   ): Promise<void> {
     const { companies, ...own } = await this.ownPrincipal(session, caller);
     const { tenantId, userId, orgId } = own;
@@ -177,13 +182,17 @@ export class SessionPrincipalSource implements PrincipalSource {
     if (organisationId !== undefined && organisationId !== orgId) {
       throw notFound();
     }
-    const grant = await readInTenant(this.deps.database, tenantId, (tx) =>
-      this.deps.participations.findCompanyGrant(tx, userId, orgId),
-    );
+    const { grant, seats } = await readInTenant(this.deps.database, tenantId, async (tx) => ({
+      grant: await this.deps.participations.findCompanyGrant(tx, userId, orgId),
+      seats: withSeats
+        ? await this.deps.participations.listParticipations(tx, tenantId, userId, orgId)
+        : [],
+    }));
     if (grant === null) {
       throw notFound();
     }
     request.principal = { ...own, orgId, ...(grant.tenantOwned ? { hostTenant: true } : {}) };
+    if (withSeats) this.addReferenceView(request, grant, seats);
     request.company = companySeatFor({ tenantId, userId, organisationId: orgId }, grant);
   }
 
@@ -205,17 +214,37 @@ export class SessionPrincipalSource implements PrincipalSource {
       grant: await this.deps.participations.findCompanyGrant(tx, userId, orgId),
       seats: await this.deps.participations.listParticipations(tx, tenantId, userId, orgId),
     }));
-    const seats = found.seats.flatMap((seat) => principalFor(seat) ?? []);
-    this.reportIgnoredRoles(seats.flatMap((seat) => seat.ignoredRoles));
-    const hostTenant = found.grant?.tenantOwned === true;
     request.principal = {
       ...own,
       orgId,
-      ...(hostTenant ? { hostTenant } : {}),
-      assignments: companyRolesFor(hostTenant, found.grant?.roleKeys ?? []).map((roleId) => ({
-        roleId,
-        scope: { level: 'tenant' as const },
-      })),
+      ...(found.grant?.tenantOwned === true ? { hostTenant: true } : {}),
+    };
+    this.addReferenceView(request, found.grant, found.seats);
+  }
+
+  /** What `decideReference` judges: the company roles on the principal, and one per seat. */
+  private addReferenceView(
+    request: PrincipalRequest,
+    grant: StoredCompanyGrant | null,
+    participations: readonly Participation[],
+  ): void {
+    const { principal } = request;
+    if (principal === undefined) return;
+    if (participations.length > MAX_SESSION_PROJECTS) {
+      this.deps.log.warn(
+        { seats: participations.length, limit: MAX_SESSION_PROJECTS },
+        'More seats than the limit: the rest are not read for a reference list',
+      );
+    }
+    const seats = participations
+      .slice(0, MAX_SESSION_PROJECTS)
+      .flatMap((seat) => principalFor(seat) ?? []);
+    this.reportIgnoredRoles(seats.flatMap((seat) => seat.ignoredRoles));
+    request.principal = {
+      ...principal,
+      assignments: companyRolesFor(grant?.tenantOwned === true, grant?.roleKeys ?? []).map(
+        (roleId) => ({ roleId, scope: { level: 'tenant' as const } }),
+      ),
     };
     request.referenceSeats = seats.map((seat) => seat.principal);
   }

@@ -121,6 +121,8 @@ must be listed in `COMPANY_ROUTES` (`api-routes.ts`); a fitness test holds the l
 - Rights come only from `organisation_member_roles`, judged by `decideCompany` against every party
   type of the company. A record of a project is never decided there.
 - No company chosen: 409 `COMPANY_NOT_CHOSEN`, so the web can ask.
+- `@CompanyRoute({ visibleTo })` names a reference list. The seats are then read too, only to
+  answer a refusal with 403 (the caller reads the list) or 404. Permission stays `decideCompany`'s.
 - `GET /auth/session` returns `companyPermissions` for showing screens. It authorises nothing.
 
 ### The host company

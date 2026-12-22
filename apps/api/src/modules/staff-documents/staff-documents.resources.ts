@@ -19,7 +19,8 @@ export const readReference: ResourceResolver = (request) => {
  * in a guest company or in the host's.
  *
  * The matrix and the types use `readReference` for writes too: only `tenant_admin` holds their
- * `edit` permission (pinned by `reference-permissions.test.ts`), so everyone else gets 403.
+ * `edit` permission (pinned by `reference-permissions.test.ts`). A refused write there answers 403
+ * to whoever may read the list and 404 to everyone else (`@CompanyRoute({ visibleTo })`).
  */
 export const writeTenantSettings: ResourceResolver = (request) => {
   const principal = getRequestPrincipal(request);
