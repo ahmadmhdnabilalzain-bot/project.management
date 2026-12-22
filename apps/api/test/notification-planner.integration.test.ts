@@ -131,7 +131,7 @@ beforeAll(async () => {
   await seedWorld(postgres);
   const { adminPool } = postgres;
   await adminPool.query(
-    `insert into organisations (id, tenant_id, legal_name_en, party_types) values ($1, $2, 'Consultant', '{consultant}')`,
+    `insert into organisations (id, tenant_id, legal_name_en, party_types) values ($1, $2, 'Consultant', '{supervision_consultant}')`,
     [IDS.orgConsultant, IDS.tenantA],
   );
   await adminPool.query(
