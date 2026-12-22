@@ -12,3 +12,10 @@ family names its licence file. A test fails on an unlisted font or a missing lic
 
 The two packages carry the Google Fonts builds, which the web app also uses (as web subsets).
 To replace a file, change its hash in `src/core/fonts.ts` and review the visual goldens.
+
+## Arabic vowel marks
+
+The Arabic faces render with `ccmp` off (`src/core/fonts.ts`): composed marks have no Unicode
+mapping and drop out of the PDF's text. In Alexandria, kasra and kasratan with a shadda then
+sit below the letter instead of under the shadda. Both placements are standard. Before and after:
+[`docs/design/pdf-arabic-marks.png`](../../../docs/design/pdf-arabic-marks.png).
