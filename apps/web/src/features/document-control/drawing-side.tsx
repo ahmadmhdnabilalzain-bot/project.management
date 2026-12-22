@@ -32,12 +32,13 @@ export function Revisions({
           const date = revision.publishedAt ?? revision.issuedAt;
           return (
             <li key={revision.id} className="border-b border-divider last:border-b-0">
+              {/* The router may set its own aria-current value, so the style takes any. */}
               <Link
                 to={DRAWING_PATH}
                 params={{ projectId, drawingId: drawing.id }}
                 search={{ rev: revision.id }}
                 aria-current={revision.id === shownId ? 'true' : undefined}
-                className="flex flex-col gap-1 px-4 py-3 -outline-offset-2 md:px-6 hover:bg-surface-2 aria-[current=true]:bg-surface-2"
+                className="flex flex-col gap-1 px-4 py-3 -outline-offset-2 md:px-6 hover:bg-surface-2 aria-[current]:bg-surface-2"
               >
                 <span className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-medium">

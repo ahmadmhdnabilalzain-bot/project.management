@@ -61,6 +61,9 @@ describe('one drawing', () => {
     );
     expect(screen.getByText(badge('C01 · Superseded'))).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Download watermarked copy' })).toBeInTheDocument();
+    // The revision on screen is the one marked in the list.
+    expect(screen.getByRole('link', { name: /^C01/ })).toHaveAttribute('aria-current');
+    expect(screen.getByRole('link', { name: /^C02/ })).not.toHaveAttribute('aria-current');
     await userEvent.click(screen.getByRole('link', { name: 'Open C02' }));
     expect(await screen.findByText(badge('C02 · Current'))).toBeInTheDocument();
   });

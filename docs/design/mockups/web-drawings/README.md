@@ -11,3 +11,6 @@ SCREENSHOT_DIR=<folder> pnpm --filter @pm/web exec playwright test drawings --tr
 - `drawing-<language>-<theme>-<width>.png`: a drawing on its current revision, with its sheet.
 - `superseded-<language>-<theme>-<width>.png`: a superseded revision.
 - `closed-en-light-desktop.png`: a drawing whose current revision is not open to the company.
+
+The superseded sheet is the marked copy a server gives for such a revision; the watermark in the
+picture is part of the test file.

@@ -117,8 +117,10 @@ const ENTRIES: readonly Entry[] = [
 
 const at = (day: string) => `2026-${day}T06:00:00.000Z`;
 
-export const ROWS = ENTRIES.map(
-  ([ref, titleEn, titleAr, disciplineCode, code, day, originatorName], index) => ({
+// The register's one order: most recently updated first.
+export const ROWS = [...ENTRIES]
+  .sort(([, , , , , a], [, , , , , b]) => b.localeCompare(a))
+  .map(([ref, titleEn, titleAr, disciplineCode, code, day, originatorName], index) => ({
     id: id(`0d0${String(index).padStart(2, '0')}`),
     ref,
     titleEn,
@@ -136,12 +138,16 @@ export const ROWS = ENTRIES.map(
     rowVersion: 1,
     updatedAt: at(day),
     actions: [],
-  }),
-);
+  }));
+
+/** The drawing the screens open: the toilet core, whose sheet is drawn below. */
+const found = ROWS.find((row) => row.ref === 'MT-AR-L05-202');
+if (!found) throw new Error('The shown drawing is not in the register.');
+export const SHOWN = found;
 
 const revision = (seq: number, container: string, reason: string, day: string) => ({
   id: id(`0c20${String(seq)}`),
-  drawingId: ROWS[0]?.id,
+  drawingId: SHOWN.id,
   seq,
   code: `C0${String(seq)}`,
   container,
@@ -157,21 +163,45 @@ const revision = (seq: number, container: string, reason: string, day: string) =
 });
 
 export const DETAIL = {
-  ...ROWS[0],
+  ...SHOWN,
   revisions: [
     revision(2, 'published', 'Issued for construction', '12-12'),
     revision(1, 'archived', 'Issued for construction', '11-30'),
   ],
 };
 
+interface Issue {
+  readonly code: string;
+  readonly date: string;
+  /** Stamped across the sheet, as the marked copy of a superseded revision is. */
+  readonly watermark?: string;
+}
+
+export const ISSUED: Issue = { code: 'C02', date: '12 DEC 2026' };
+export const SUPERSEDED_COPY: Issue = {
+  code: 'C01',
+  date: '30 NOV 2026',
+  watermark: 'SUPERSEDED - DO NOT BUILD',
+};
+
 /** A two-page sheet drawn in the browser and printed, so that no binary file is checked in. */
-export async function sheetPdf(browser: Browser): Promise<Buffer> {
+export async function sheetPdf(browser: Browser, issue: Issue): Promise<Buffer> {
   const page = await browser.newPage();
   const sheet = (title: string) => {
+    // The earlier issue had two larger toilets and no accessible one: it must look different.
+    const toilets =
+      issue.code === 'C01'
+        ? ([
+            [60, 80, 265, 210, 'MALE WC'],
+            [325, 80, 265, 210, 'FEMALE WC'],
+          ] as const)
+        : ([
+            [60, 80, 170, 210, 'MALE WC'],
+            [230, 80, 170, 210, 'FEMALE WC'],
+            [400, 80, 190, 210, 'ACCESSIBLE WC'],
+          ] as const);
     const rooms = [
-      [60, 80, 170, 210, 'MALE WC'],
-      [230, 80, 170, 210, 'FEMALE WC'],
-      [400, 80, 190, 210, 'ACCESSIBLE WC'],
+      ...toilets,
       [60, 290, 530, 90, 'CORRIDOR'],
       [60, 380, 530, 130, 'LOBBY'],
     ] as const;
@@ -192,8 +222,15 @@ export async function sheetPdf(browser: Browser): Promise<Buffer> {
         <text x="645" y="84" font-size="9">2. Levels in metres above site datum.</text>
         <text x="645" y="403" font-size="9">PROJECT</text><text x="645" y="424" font-size="13">Marina Tower (demo)</text>
         <text x="645" y="463" font-size="9">DRAWING TITLE</text><text x="645" y="484" font-size="12">${title}</text>
-        <text x="645" y="523" font-size="9">DRAWING NUMBER</text><text x="645" y="552" font-size="18">MT-AR-L05-202</text>
+        <text x="645" y="523" font-size="9">DRAWING NUMBER</text><text x="645" y="550" font-size="16">MT-AR-L05-202</text>
+        <text x="775" y="523" font-size="9">REV</text><text x="775" y="550" font-size="16">${issue.code}</text>
+        <text x="645" y="361" font-size="9">SCALE 1:50 @ A1</text><text x="735" y="361" font-size="9">${issue.date}</text>
       </g>
+      ${
+        issue.watermark
+          ? `<text x="325" y="330" fill="#b3261e" stroke="none" fill-opacity="0.45" font-size="42" font-weight="bold" text-anchor="middle" transform="rotate(-24 325 330)">${issue.watermark}</text>`
+          : ''
+      }
     </svg>`;
   };
   await page.setContent(

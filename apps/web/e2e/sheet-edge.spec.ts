@@ -51,9 +51,7 @@ async function openDrawing(page: Page, origin: string) {
           : DETAIL,
       }),
   );
-  await page.goto(
-    `${origin}/projects/${PROJECT.projectId}/document-control/drawings/${String(DETAIL.id)}`,
-  );
+  await page.goto(`${origin}/projects/${PROJECT.projectId}/document-control/drawings/${DETAIL.id}`);
 }
 
 /** The grey level, 0 black to 255 white, at a point given as fractions of the sheet. */

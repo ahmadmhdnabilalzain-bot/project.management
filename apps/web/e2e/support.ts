@@ -31,6 +31,8 @@ export interface ServerOptions {
   readonly disabled?: readonly string[];
   readonly permissions?: readonly string[];
   readonly projects?: readonly (typeof PROJECT)[];
+  /** The signed-in person's name, for pictures. */
+  readonly displayName?: string;
 }
 
 export interface FakeServerState {
@@ -79,7 +81,7 @@ export async function fakeServer(page: Page, options: ServerOptions = {}) {
                 identityId: '0190c7a1-0000-7000-8000-000000000001',
                 activeTenantId: '0190c7a1-0000-7000-8000-000000000002',
                 userId: '0190c7a1-0000-7000-8000-000000000003',
-                displayName: DEV_DISPLAY_NAME,
+                displayName: options.displayName ?? DEV_DISPLAY_NAME,
                 locale: 'en',
                 organisations: companies,
                 organisationId: state.organisationId,

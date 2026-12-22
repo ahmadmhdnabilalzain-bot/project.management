@@ -1,23 +1,35 @@
 import { expect, test, type Page } from '@playwright/test';
-import { DETAIL, id, ROWS, sheetPdf } from './drawing-data';
+import { DETAIL, id, ISSUED, SHOWN, ROWS, sheetPdf, SUPERSEDED_COPY } from './drawing-data';
 import { fakeServer, outsideTheViewport, PROJECT, seriousViolations } from './support';
 
 // The drawing register and one drawing, over a fake API with synthetic drawings. With
 // SCREENSHOT_DIR set, the same run also writes the pictures used in the pull request.
 
 const SHEET_URL = '/e2e-sheet.pdf';
+/** The marked copy, which is all the file route gives for a superseded revision. */
+const MARKED_URL = '/e2e-sheet-marked.pdf';
 let sheet: Buffer;
+let markedSheet: Buffer;
 
 test.beforeAll(async ({ browser }) => {
-  sheet = await sheetPdf(browser);
+  sheet = await sheetPdf(browser, ISSUED);
+  markedSheet = await sheetPdf(browser, SUPERSEDED_COPY);
 });
 
 async function serveDrawings(page: Page) {
-  await fakeServer(page, { signedIn: true, permissions: ['drawing:view', 'drawing:download'] });
-  // The file is served from the app's own origin, as the content security policy requires.
+  await fakeServer(page, {
+    signedIn: true,
+    permissions: ['drawing:view', 'drawing:download'],
+    displayName: 'Mariam Haddad',
+  });
+  // A second origin and the real policy are covered by sheet-edge.spec.ts.
   await page.route(
-    (url) => url.pathname === SHEET_URL,
-    (route) => route.fulfill({ contentType: 'application/pdf', body: sheet }),
+    (url) => url.pathname === SHEET_URL || url.pathname === MARKED_URL,
+    (route) =>
+      route.fulfill({
+        contentType: 'application/pdf',
+        body: route.request().url().endsWith(MARKED_URL) ? markedSheet : sheet,
+      }),
   );
   await page.route(
     (url) => url.pathname.startsWith(`/api/v1/projects/${PROJECT.projectId}/drawings`),
@@ -26,7 +38,7 @@ async function serveDrawings(page: Page) {
       if (url.pathname.endsWith('/file')) {
         return route.fulfill({
           json: {
-            url: `${url.origin}${SHEET_URL}`,
+            url: `${url.origin}${url.pathname.includes(id('0c201')) ? MARKED_URL : SHEET_URL}`,
             expiresAt: '2026-12-22T12:00:00.000Z',
             filename: 'MT-AR-L05-202.pdf',
             contentType: 'application/pdf',
@@ -93,13 +105,25 @@ async function unclippedCards(page: Page): Promise<string[]> {
   );
 }
 
+/** The zoom controls sit at the far end of the viewer's toolbar, whichever way the page reads. */
+async function zoomGap(page: Page): Promise<number> {
+  return page.getByTestId('sheet-toolbar').evaluate((toolbar) => {
+    const bar = toolbar.getBoundingClientRect();
+    const zoom = toolbar.querySelector('[data-testid="sheet-zoom"]')?.getBoundingClientRect();
+    if (!zoom) return Number.NaN;
+    return getComputedStyle(toolbar).direction === 'rtl'
+      ? zoom.left - bar.left
+      : bar.right - zoom.right;
+  });
+}
+
 const register = `/projects/${PROJECT.projectId}/document-control`;
 const screens = [
   { name: 'register', path: register, ready: 'MT-ST-L05-110' },
-  { name: 'drawing', path: `${register}/drawings/${String(ROWS[0]?.id)}`, ready: 'C01' },
+  { name: 'drawing', path: `${register}/drawings/${SHOWN.id}`, ready: 'C01' },
   {
     name: 'superseded',
-    path: `${register}/drawings/${String(ROWS[0]?.id)}?rev=${id('0c201')}`,
+    path: `${register}/drawings/${SHOWN.id}?rev=${id('0c201')}`,
     ready: 'C01',
   },
   { name: 'closed', path: `${register}/drawings/closed`, ready: 'Drawings|المخططات' },
@@ -149,6 +173,8 @@ for (const language of ['en', 'ar'] as const) {
               const show = page.getByRole('button', { name: /^(Show the sheet|عرض المخطط)$/ });
               if (size.name === 'phone') await show.click();
               await sheetDrawn(page);
+              // The toolbar's own padding, and nothing more.
+              expect(await zoomGap(page)).toBeLessThanOrEqual(9);
               expect(await seriousViolations(page)).toEqual([]);
             }
             if (shots) {
@@ -173,5 +199,5 @@ test('from the register to a drawing and back to the current revision', async ({
   await page.getByRole('link', { name: /C01/ }).click();
   await expect(page.getByRole('alert')).toContainText('Superseded by C02');
   await page.getByRole('link', { name: 'Open C02' }).click();
-  await expect(page.getByText('Current (rev C02)')).toBeVisible();
+  await expect(page.getByText('C02 · Current').first()).toBeVisible();
 });
