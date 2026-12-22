@@ -254,8 +254,8 @@ describe.each(FAMILIES)('the children of a closed %s instance', (recordClass, pr
     expect(
       await refusedBy(
         asApp(sql`
-          insert into ${steps} (tenant_id, project_id, instance_id, step_key, stage_index, cycle${extraKey})
-          select tenant_id, project_id, instance_id, 'extra', 9, cycle${extraKey}
+          insert into ${steps} (tenant_id, project_id, instance_id, step_key, stage_index, cycle, template_version${extraKey})
+          select tenant_id, project_id, instance_id, 'extra', 9, cycle, template_version${extraKey}
             from ${steps} where instance_id = ${id} limit 1`),
       ),
     ).toBe(`${prefix}workflow_step_parent_open`);
@@ -294,5 +294,135 @@ describe('a revision under another contract', () => {
     await expect(start(recordId, { previousInstanceId: first.state.id })).rejects.toMatchObject({
       code: 'PREVIOUS_INSTANCE_CONTRACT_MISMATCH',
     });
+  });
+});
+
+describe('maker-checker after a withdrawal and a restart', () => {
+  it('keeps whoever prepared the record from reviewing it in the instance that follows', async () => {
+    const templateKey = 'wf.closure.restart';
+    await publishTemplate(
+      harness,
+      templateKey,
+      definition(
+        serial(
+          step('prepare'),
+          step('review', { constraints: { actorNot: ['step:prepare.actor'] } }),
+        ),
+      ),
+    );
+    const recordId = randomUUID();
+    harness.candidates.set('prepare', [actor.reviewer, actor.reviewer2]);
+    // Only the person who prepared the first instance could review the second.
+    harness.candidates.set('review', [actor.reviewer]);
+    const prepared = await approve(await start(recordId, { templateKey }), 'prepare');
+    const withdrawn = await systemWithdraw(prepared, 'source_cleared');
+    const restarted = await inScope(harness, actor.author, (tx) =>
+      harness.engine.submit(tx, {
+        actor: actor.author,
+        record: { type: 'submittal', id: recordId },
+        templateKey,
+        factsPublic: {},
+        previousInstanceId: withdrawn.state.id,
+      }),
+    );
+    const opened = await inScope(harness, actor.reviewer2, (tx) =>
+      harness.engine.decide(tx, {
+        actor: actor.reviewer2,
+        instanceId: restarted.state.id,
+        stepId: stepByKey(restarted.state, 'prepare').id,
+        outcome: 'approved',
+      }),
+    );
+
+    expect(opened.state.priorActors).toEqual([
+      { stepKey: 'prepare', actorId: actor.reviewer.userId },
+      { stepKey: null, actorId: actor.author.userId },
+    ]);
+    expect(stepByKey(opened.state, 'review').status).toBe('unassignable');
+    harness.candidates.clear();
+  });
+});
+
+describe('a chain of three instances', () => {
+  it('still bars who made the first one, and runs on template version 2', async () => {
+    const templateKey = 'wf.closure.chain';
+    const two = definition(
+      serial(
+        step('prepare'),
+        step('review', { constraints: { actorNot: ['step:prepare.actor'] } }),
+      ),
+    );
+    await publishTemplate(harness, templateKey, two);
+    await publishTemplate(harness, templateKey, two);
+    const recordId = randomUUID();
+    const next = (previousInstanceId: string) =>
+      inScope(harness, actor.author, (tx) =>
+        harness.engine.submit(tx, {
+          actor: actor.author,
+          record: { type: 'submittal', id: recordId },
+          templateKey,
+          factsPublic: {},
+          previousInstanceId,
+        }),
+      );
+    harness.candidates.set('prepare', [actor.reviewer]);
+    harness.candidates.set('review', [actor.reviewer2]);
+    const first = await approve(await start(recordId, { templateKey }), 'prepare');
+    const second = await next((await systemWithdraw(first, 'source_cleared')).state.id);
+    const third = await next((await systemWithdraw(second, 'source_cleared')).state.id);
+
+    expect(third.state.priorActors).toContainEqual({
+      stepKey: 'prepare',
+      actorId: actor.reviewer.userId,
+    });
+    const versions = await postgres.adminPool.query<{ template_version: number }>(
+      `select distinct template_version from workflow_step where instance_id = $1`,
+      [third.state.id],
+    );
+    expect(versions.rows).toEqual([{ template_version: 2 }]);
+    harness.candidates.clear();
+  });
+});
+
+describe('a new version that renames the preparing step between two cycles', () => {
+  it('still bars the submitter from checking, on the loaded instance', async () => {
+    const templateKey = 'wf.closure.renamed';
+    await publishTemplate(harness, templateKey, definition(serial(step('draft'), step('review'))));
+    const recordId = randomUUID();
+    harness.candidates.set('draft', [actor.reviewer]);
+    harness.candidates.set('prepare', [actor.reviewer]);
+    harness.candidates.set('review', [actor.reviewer2]);
+    const drafted = await approve(await start(recordId, { templateKey }), 'draft');
+    const returned = await inScope(harness, actor.reviewer2, (tx) =>
+      harness.engine.decide(tx, {
+        actor: actor.reviewer2,
+        instanceId: drafted.state.id,
+        stepId: stepByKey(drafted.state, 'review').id,
+        outcome: 'rejected',
+        hasText: true,
+      }),
+    );
+    await publishTemplate(
+      harness,
+      templateKey,
+      definition(
+        serial(
+          step('prepare'),
+          step('review', { constraints: { actorNot: ['step:prepare.actor'] } }),
+        ),
+      ),
+    );
+    harness.candidates.set('review', [actor.author]);
+    const resubmitted = await inScope(harness, actor.author, (tx) =>
+      harness.engine.resubmit(tx, {
+        actor: actor.author,
+        instanceId: returned.state.id,
+        factsPublic: {},
+      }),
+    );
+    const prepared = await approve(resubmitted, 'prepare');
+
+    expect(stepByKey(prepared.state, 'review').status).toBe('unassignable');
+    harness.candidates.clear();
   });
 });

@@ -1,5 +1,6 @@
-import { Module, type OnModuleInit } from '@nestjs/common';
-import type { ModuleSwitches } from '@pm/contracts';
+import { readProjectStage } from '../../../platform/authz/project-stage-reader.js';
+import { type ModuleSwitches, WORKFLOW_ENGINE_RECORD_TYPES } from '@pm/contracts';
+import { Inject, Module, type OnApplicationBootstrap } from '@nestjs/common';
 import { MODULE_SWITCHES } from '../../../platform/modules/module-switches.token.js';
 import { getLoggerToken, InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { AuditWriter } from '../../../platform/audit/audit-writer.js';
@@ -7,12 +8,7 @@ import { CalendarService } from '../../../platform/calendar/calendar.service.js'
 import { Outbox } from '../../../platform/events/outbox.js';
 import { IdempotencyModule } from '../../../platform/idempotency/idempotency.module.js';
 import { IdempotencyService } from '../../../platform/idempotency/idempotency.service.js';
-import {
-  MISSING_WORKFLOW_PORTS,
-  missingAssigneeResolver,
-  missingModuleRegistry,
-  missingSignatureVerifier,
-} from './missing-ports.js';
+import { missingSignatureVerifier } from './missing-ports.js';
 import { InstanceRepository } from './persistence/instance-repository.js';
 import { TemplateRepository } from './persistence/template-repository.js';
 import type { AssigneeResolver, ModuleRegistry, SignatureVerifier } from './ports.js';
@@ -22,50 +18,57 @@ import { StepDecisionService } from './step-decision.service.js';
 import { tenantCalendarSource } from './tenant-business-calendar.js';
 import { WorkflowDecisionController } from './workflow-decision.controller.js';
 import { WorkflowEngineService } from './workflow-engine.service.js';
+import { WorkflowRegistry } from './workflow-registry.js';
 import {
   WORKFLOW_ASSIGNEE_RESOLVER,
   WORKFLOW_MODULE_REGISTRY,
+  WORKFLOW_RECORD_TYPES,
   WORKFLOW_SIGNATURE_VERIFIER,
 } from './workflow.tokens.js';
 
 /** One logger context for the module and its command; the decorator below registers its token. */
 const LOG_CONTEXT = 'Workflow';
 
-/** The HTTP face of the approval and workflow engine (ADR-0014). */
+/**
+ * The approval and workflow engine (ADR-0014) and its HTTP face. A record module imports this
+ * module, injects `WorkflowRegistry` and registers its record type in `onModuleInit`.
+ */
 @Module({
   imports: [IdempotencyModule],
   controllers: [WorkflowDecisionController],
   providers: [
-    { provide: WORKFLOW_MODULE_REGISTRY, useValue: missingModuleRegistry },
-    { provide: WORKFLOW_ASSIGNEE_RESOLVER, useValue: missingAssigneeResolver },
+    // A factory, so that each application has its own registry: it is sealed at its start.
+    { provide: WORKFLOW_RECORD_TYPES, useValue: WORKFLOW_ENGINE_RECORD_TYPES },
+    {
+      provide: WorkflowRegistry,
+      inject: [WORKFLOW_RECORD_TYPES, MODULE_SWITCHES],
+      useFactory: (recordTypes: readonly string[], switches: ModuleSwitches) =>
+        new WorkflowRegistry(recordTypes, (type) => switches.isRecordTypeEnabled(type)),
+    },
+    { provide: WORKFLOW_MODULE_REGISTRY, useExisting: WorkflowRegistry },
+    { provide: WORKFLOW_ASSIGNEE_RESOLVER, useExisting: WorkflowRegistry },
     { provide: WORKFLOW_SIGNATURE_VERIFIER, useValue: missingSignatureVerifier },
     {
-      provide: StepDecisionCommands,
+      provide: WorkflowEngineService,
       inject: [
         CalendarService,
         AuditWriter,
-        IdempotencyService,
         getLoggerToken(LOG_CONTEXT),
         WORKFLOW_MODULE_REGISTRY,
         WORKFLOW_ASSIGNEE_RESOLVER,
         WORKFLOW_SIGNATURE_VERIFIER,
-        MODULE_SWITCHES,
       ],
       useFactory: (
         calendars: CalendarService,
         audit: AuditWriter,
-        idempotency: IdempotencyService,
         logger: PinoLogger,
         modules: ModuleRegistry,
         resolver: AssigneeResolver,
         signatures: SignatureVerifier,
-        switches: ModuleSwitches,
-      ): StepDecisionCommands => {
-        const instances = new InstanceRepository();
-        const templates = new TemplateRepository();
-        const engine = new WorkflowEngineService({
-          instances,
-          templates,
+      ): WorkflowEngineService =>
+        new WorkflowEngineService({
+          instances: new InstanceRepository(),
+          templates: new TemplateRepository(),
           workItems: new WorkItemGateway(),
           modules,
           resolver,
@@ -73,27 +76,61 @@ const LOG_CONTEXT = 'Workflow';
           outbox: new Outbox(),
           audit,
           signatures,
-        });
+          logger,
+        }),
+    },
+    {
+      provide: StepDecisionCommands,
+      inject: [
+        WorkflowEngineService,
+        IdempotencyService,
+        getLoggerToken(LOG_CONTEXT),
+        WORKFLOW_MODULE_REGISTRY,
+        MODULE_SWITCHES,
+      ],
+      useFactory: (
+        engine: WorkflowEngineService,
+        idempotency: IdempotencyService,
+        logger: PinoLogger,
+        modules: ModuleRegistry,
+        switches: ModuleSwitches,
+      ): StepDecisionCommands => {
         const decisions = new StepDecisionService({
           engine,
-          instances,
-          templates,
+          instances: new InstanceRepository(),
+          templates: new TemplateRepository(),
           modules,
           switches,
+          stageOf: readProjectStage,
           logger,
         });
         return new StepDecisionCommands(decisions, idempotency, logger);
       },
     },
   ],
+  // A record module registers on the first and submits through the second.
+  exports: [WorkflowRegistry, WorkflowEngineService],
 })
-export class WorkflowModule implements OnModuleInit {
-  constructor(@InjectPinoLogger(LOG_CONTEXT) private readonly logger: Pick<PinoLogger, 'warn'>) {}
+export class WorkflowModule implements OnApplicationBootstrap {
+  constructor(
+    @Inject(WorkflowRegistry) private readonly registry: WorkflowRegistry,
+    @Inject(WORKFLOW_SIGNATURE_VERIFIER) private readonly signatures: SignatureVerifier,
+    @InjectPinoLogger(LOG_CONTEXT) private readonly logger: Pick<PinoLogger, 'info' | 'warn'>,
+  ) {}
 
-  onModuleInit(): void {
-    this.logger.warn(
-      { missingPorts: MISSING_WORKFLOW_PORTS },
-      'The workflow engine is not fully connected: decisions answer 503 until these are wired.',
+  /** Runs after every `onModuleInit`, so a missing registration stops the start. */
+  onApplicationBootstrap(): void {
+    this.registry.assertComplete();
+    const missing = [
+      ...(this.registry.isEmpty ? ['record module'] : []),
+      ...(this.signatures === missingSignatureVerifier ? ['signature verifier'] : []),
+    ];
+    if (missing.length > 0) {
+      this.logger.warn({ missing }, 'The workflow engine is not fully connected.');
+    }
+    this.logger.info(
+      { recordTypes: WORKFLOW_ENGINE_RECORD_TYPES },
+      'The workflow engine is ready.',
     );
   }
 }
