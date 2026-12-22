@@ -56,7 +56,6 @@ describe('the real schema, before any GRT table exists', () => {
       grt_record_table: false,
       grt_reject_reused_id: false,
       grt_require_originator: false,
-      is_login_party_type: false,
       revoke_record_access: true,
     });
   });

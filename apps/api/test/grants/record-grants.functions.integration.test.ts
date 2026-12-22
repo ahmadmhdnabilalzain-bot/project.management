@@ -1,10 +1,18 @@
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { IDS, newId, startGrantsFixture, type GrantsFixture } from './grants-fixture.js';
+import {
+  accessModeOf,
+  IDS,
+  newId,
+  startGrantsFixture,
+  type GrantsFixture,
+} from './grants-fixture.js';
 import { grantHelpers, grantSql, revokeSql, sorted, sqlState } from './grants-helpers.js';
 import { SAMPLE_RECORD_TYPE } from './sample-grt-table.js';
-import { PARTY_TYPES } from '../../src/platform/database/schema/tenancy-enums.js';
-import { LOGIN_PARTY_TYPES } from '../../src/platform/grants/grant-roles.js';
+import {
+  EITHER_MODE_TYPES,
+  PARTY_TYPES,
+} from '../../src/platform/database/schema/tenancy-enums.js';
 
 // The two SECURITY DEFINER functions, grant_record_access and revoke_record_access, against the real
 // migrated schema as pm_app: who may grant and revoke, what each refusal is, and that pm_app has no
@@ -142,8 +150,11 @@ describe('grant_record_access', () => {
 });
 
 describe('record-only organisations (L-061)', () => {
-  /** A fresh organisation taking part in project A1 as each of `partyTypes`. */
-  async function participantAs(partyTypes: readonly string[]): Promise<string> {
+  /** A fresh organisation taking part in project A1 once per given party type. */
+  async function participantAs(
+    partyTypes: readonly string[],
+    modeOf: (partyType: string) => string = accessModeOf,
+  ): Promise<string> {
     const orgId = newId();
     const admin = fixture.postgres.adminPool;
     await admin.query(
@@ -152,8 +163,9 @@ describe('record-only organisations (L-061)', () => {
     );
     for (const partyType of partyTypes) {
       await admin.query(
-        `insert into participants (tenant_id, project_id, organisation_id, party_type, status) values ($1, $2, $3, $4, 'active')`,
-        [IDS.tenantA, IDS.projectA1, orgId, partyType],
+        `insert into participants (tenant_id, project_id, organisation_id, party_type, status, access_mode)
+         values ($1, $2, $3, $4, 'active', $5)`,
+        [IDS.tenantA, IDS.projectA1, orgId, partyType, modeOf(partyType)],
       );
     }
     return orgId;
@@ -165,19 +177,25 @@ describe('record-only organisations (L-061)', () => {
     return fixture.asParty(IDS.contractor, (tx) => tx.execute(grantSql(record, orgId, 'copy')));
   }
 
-  // The database list and the TypeScript list must agree for every party type there is.
   it.each(PARTY_TYPES)('grants a %s participant only if it can log in', async (partyType) => {
     const attempt = grantToNewNote(await participantAs([partyType]));
 
-    if ((LOGIN_PARTY_TYPES as readonly string[]).includes(partyType)) {
+    if (accessModeOf(partyType) === 'user') {
       await expect(attempt).resolves.toBeDefined();
     } else {
       await expect(attempt).rejects.toMatchObject(sqlState('GR012'));
     }
   });
 
+  // The participation decides, not the type: a type that allows both modes is refused without a login.
+  it.each(EITHER_MODE_TYPES)('refuses a %s participant recorded without a login', async (type) => {
+    const orgId = await participantAs([type], () => 'record_only');
+
+    await expect(grantToNewNote(orgId)).rejects.toMatchObject(sqlState('GR012'));
+  });
+
   it('grants an organisation that is a supplier and also a contractor on the project', async () => {
-    const orgId = await participantAs(['supplier', 'contractor']);
+    const orgId = await participantAs(['supplier', 'main_contractor']);
 
     await expect(grantToNewNote(orgId)).resolves.toBeDefined();
   });

@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import type { Database } from '../../src/platform/database/database.js';
 import type { TenantTransaction } from '../../src/platform/database/tenant-transaction.js';
 import { AuditWriter } from '../../src/platform/audit/audit-writer.js';
+import { RECORD_ONLY_TYPES } from '../../src/platform/database/schema/tenancy-enums.js';
 import { RecordGrantService } from '../../src/platform/grants/record-grant.service.js';
 import { type MigratedPostgres, startMigratedPostgres } from '../support/migrated-postgres.js';
 import { sampleTableMigrationSql, SAMPLE_RECORD_TYPE, SAMPLE_TABLE } from './sample-grt-table.js';
@@ -54,6 +55,11 @@ export interface GrantsFixture {
   stop(): Promise<void>;
 }
 
+/** The login mode a party of this type takes: record-only where the catalogue demands it (L-061). */
+export function accessModeOf(partyType: string): 'user' | 'record_only' {
+  return (RECORD_ONLY_TYPES as readonly string[]).includes(partyType) ? 'record_only' : 'user';
+}
+
 let noteSequence = 0;
 /** A unique uuid per call, in the lowercase form Postgres returns. */
 export function newId(): string {
@@ -80,13 +86,13 @@ export async function startGrantsFixture(
       `insert into organisations (id, tenant_id, legal_name_en, party_types) values ($1, $2, $3, $4::text[])`,
       [id, tenant, name, `{${type}}`],
     );
-  await org(IDS.contractor, IDS.tenantA, 'Contractor', 'contractor');
-  await org(IDS.consultant, IDS.tenantA, 'Consultant', 'consultant');
+  await org(IDS.contractor, IDS.tenantA, 'Contractor', 'main_contractor');
+  await org(IDS.consultant, IDS.tenantA, 'Consultant', 'lead_consultant');
   await org(IDS.client, IDS.tenantA, 'Client', 'developer');
   await org(IDS.outsider, IDS.tenantA, 'Outsider', 'supplier');
-  await org(IDS.removed, IDS.tenantA, 'Removed', 'subcontractor');
-  await org(IDS.subcontractor, IDS.tenantA, 'Subcontractor', 'subcontractor');
-  await org(IDS.otherTenantContractor, IDS.tenantB, 'Other contractor', 'contractor');
+  await org(IDS.removed, IDS.tenantA, 'Removed', 'domestic_subcontractor');
+  await org(IDS.subcontractor, IDS.tenantA, 'Subcontractor', 'domestic_subcontractor');
+  await org(IDS.otherTenantContractor, IDS.tenantB, 'Other contractor', 'main_contractor');
   const participant = (
     tenant: string,
     project: string,
@@ -95,17 +101,30 @@ export async function startGrantsFixture(
     status: string,
   ) =>
     admin.query(
-      `insert into participants (tenant_id, project_id, organisation_id, party_type, status) values ($1, $2, $3, $4, $5)`,
-      [tenant, project, orgId, type, status],
+      `insert into participants (tenant_id, project_id, organisation_id, party_type, status, access_mode)
+       values ($1, $2, $3, $4, $5, $6)`,
+      [tenant, project, orgId, type, status, accessModeOf(type)],
     );
-  await participant(IDS.tenantA, IDS.projectA1, IDS.contractor, 'contractor', 'active');
-  await participant(IDS.tenantA, IDS.projectA2, IDS.contractor, 'contractor', 'active');
-  await participant(IDS.tenantA, IDS.projectA1, IDS.consultant, 'consultant', 'active');
-  await participant(IDS.tenantA, IDS.projectA2, IDS.consultant, 'consultant', 'invited');
+  await participant(IDS.tenantA, IDS.projectA1, IDS.contractor, 'main_contractor', 'active');
+  await participant(IDS.tenantA, IDS.projectA2, IDS.contractor, 'main_contractor', 'active');
+  await participant(IDS.tenantA, IDS.projectA1, IDS.consultant, 'lead_consultant', 'active');
+  await participant(IDS.tenantA, IDS.projectA2, IDS.consultant, 'lead_consultant', 'invited');
   await participant(IDS.tenantA, IDS.projectA1, IDS.client, 'developer', 'active');
-  await participant(IDS.tenantA, IDS.projectA1, IDS.removed, 'subcontractor', 'removed');
-  await participant(IDS.tenantA, IDS.projectA1, IDS.subcontractor, 'subcontractor', 'active');
-  await participant(IDS.tenantB, IDS.projectB1, IDS.otherTenantContractor, 'contractor', 'active');
+  await participant(IDS.tenantA, IDS.projectA1, IDS.removed, 'domestic_subcontractor', 'removed');
+  await participant(
+    IDS.tenantA,
+    IDS.projectA1,
+    IDS.subcontractor,
+    'domestic_subcontractor',
+    'active',
+  );
+  await participant(
+    IDS.tenantB,
+    IDS.projectB1,
+    IDS.otherTenantContractor,
+    'main_contractor',
+    'active',
+  );
 
   await admin.query(await sampleTableMigrationSql());
 

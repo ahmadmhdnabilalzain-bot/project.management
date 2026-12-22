@@ -34,7 +34,7 @@ export interface PostgresFixture {
  * copied from `template1`, so the same statements go there once. The connection is closed again:
  * PostgreSQL refuses to copy a template that is in use.
  */
-async function prepareTemplateDatabase(superuserUri: string): Promise<void> {
+export async function prepareTemplateDatabase(superuserUri: string): Promise<void> {
   const url = new URL(superuserUri);
   url.pathname = '/template1';
   const client = new pg.Client({ connectionString: url.toString() });

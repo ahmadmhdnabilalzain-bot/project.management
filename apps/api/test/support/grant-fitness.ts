@@ -25,7 +25,7 @@ export const GRANT_DEFINER_PRIVILEGES: Readonly<Record<string, readonly string[]
   'public.participants': [
     'SELECT(deleted_at)',
     'SELECT(organisation_id)',
-    'SELECT(party_type)',
+    'SELECT(access_mode)',
     'SELECT(project_id)',
     'SELECT(status)',
     'SELECT(tenant_id)',

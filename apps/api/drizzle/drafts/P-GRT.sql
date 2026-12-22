@@ -57,7 +57,7 @@ ALTER POLICY "grt_record_grant" ON "grt_workflow_instance" TO pm_app USING (exis
 ALTER POLICY "grt_record_grant" ON "grt_workflow_step" TO pm_app USING (exists (select 1 from record_party_grant g where g.tenant_id = "grt_workflow_step"."tenant_id" and g.record_type = "grt_workflow_step"."record_type" and g.record_id = "grt_workflow_step"."record_id" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid)) WITH CHECK (exists (select 1 from record_party_grant g where g.tenant_id = "grt_workflow_step"."tenant_id" and g.record_type = "grt_workflow_step"."record_type" and g.record_id = "grt_workflow_step"."record_id" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid));--> statement-breakpoint
 GRANT SELECT, INSERT, DELETE ON "record_party_grant" TO "pm_grant_definer";--> statement-breakpoint
 -- The grantee check reads six participants columns through its own tenant+project policy.
-GRANT SELECT ("tenant_id", "project_id", "organisation_id", "party_type", "status", "deleted_at") ON "participants" TO "pm_grant_definer";--> statement-breakpoint
+GRANT SELECT ("tenant_id", "project_id", "organisation_id", "access_mode", "status", "deleted_at") ON "participants" TO "pm_grant_definer";--> statement-breakpoint
 CREATE POLICY "grant_definer_select" ON "participants" AS PERMISSIVE FOR SELECT TO "pm_grant_definer" USING ("participants"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "participants"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
 SET LOCAL ROLE pm_grant_definer;--> statement-breakpoint
 -- Trigger function of every GRT table: a record may not commit without an originator grant.
@@ -116,14 +116,6 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
 		AND split_part(encode(t.tgargs, 'escape'), E'\\000', 1) = p_record_type
 	LIMIT 1;
 $$;--> statement-breakpoint
--- L-061 and leader ruling section 14: subcontractors and suppliers are record-only and have no
--- users. An allow-list, so a party type this function does not know is refused rather than granted.
--- The party catalogue (P-PTY) replaces this one function when it changes the party types; the TS
--- twin is LOGIN_PARTY_TYPES in platform/grants/grant-roles.ts.
-CREATE FUNCTION "pm_grants"."is_login_party_type"(p_party_type text) RETURNS boolean
-LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
-	SELECT coalesce(p_party_type IN ('developer', 'consultant', 'contractor'), false);
-$$;--> statement-breakpoint
 CREATE FUNCTION "pm_grants"."grant_record_access"(p_record_type text, p_record_id uuid, p_org_id uuid, p_grant_role text)
 RETURNS boolean
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
@@ -171,8 +163,9 @@ BEGIN
 	IF NOT v_controls AND (v_any OR p_grant_role <> 'originator' OR p_org_id <> v_caller) THEN
 		RAISE EXCEPTION 'grant_record_access: the calling organisation does not control the record' USING ERRCODE = 'GR005';
 	END IF;
-	-- One organisation may hold several party types on a project; one with a login is enough.
-	SELECT count(*) > 0, coalesce(bool_or(pm_grants.is_login_party_type(p.party_type)), false)
+	-- L-061: a record-only participation has no users, so nobody would read its grant. One organisation
+	-- may take part in several ways on a project; one participation with a login is enough.
+	SELECT count(*) > 0, coalesce(bool_or(p.access_mode = 'user'), false)
 	INTO v_participates, v_has_login
 	FROM public.participants p
 	WHERE p.tenant_id = v_tenant AND p.project_id = v_project AND p.organisation_id = p_org_id
@@ -247,7 +240,6 @@ REVOKE ALL ON FUNCTION "pm_grants"."grt_require_originator"() FROM PUBLIC;--> st
 REVOKE ALL ON FUNCTION "pm_grants"."grt_forbid_identity_change"() FROM PUBLIC;--> statement-breakpoint
 REVOKE ALL ON FUNCTION "pm_grants"."grt_reject_reused_id"() FROM PUBLIC;--> statement-breakpoint
 REVOKE ALL ON FUNCTION "pm_grants"."grt_record_table"(text) FROM PUBLIC;--> statement-breakpoint
-REVOKE ALL ON FUNCTION "pm_grants"."is_login_party_type"(text) FROM PUBLIC;--> statement-breakpoint
 REVOKE ALL ON FUNCTION "pm_grants"."grant_record_access"(text, uuid, uuid, text) FROM PUBLIC;--> statement-breakpoint
 REVOKE ALL ON FUNCTION "pm_grants"."revoke_record_access"(text, uuid, uuid) FROM PUBLIC;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION "pm_grants"."grant_record_access"(text, uuid, uuid, text) TO "pm_app";--> statement-breakpoint

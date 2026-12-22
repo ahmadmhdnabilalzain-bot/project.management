@@ -223,7 +223,7 @@ export async function grant(
   // The grant store references the organisation directory.
   await postgres.adminPool.query(
     `insert into organisations (id, tenant_id, legal_name_en, party_types)
-     values ($1, $2, 'Workflow test organisation', '{contractor}') on conflict (id) do nothing`,
+     values ($1, $2, 'Workflow test organisation', '{main_contractor}') on conflict (id) do nothing`,
     [orgId, IDS.tenantA],
   );
   await postgres.adminPool.query(

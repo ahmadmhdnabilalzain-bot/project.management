@@ -26,7 +26,6 @@ describe('PROBLEM_CODES', () => {
     ['grantRoleConflict', 'GRANT_ROLE_CONFLICT'],
     ['lastOriginator', 'LAST_ORIGINATOR'],
     ['segregationOfDuties', 'SEGREGATION_OF_DUTIES'],
-    ['recordOnlyParticipant', 'RECORD_ONLY_PARTICIPANT'],
     ['clientIdReused', 'CLIENT_ID_REUSED'],
     ['deviceStateInvalid', 'DEVICE_STATE_INVALID'],
     ['deviceRevoked', 'DEVICE_REVOKED'],
