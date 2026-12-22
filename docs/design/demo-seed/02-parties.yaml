@@ -185,6 +185,9 @@ personas:
     role: 'lead_consultant_design_manager'
     name: 'Anouk Farouk'
     email: 'anouk.farouk@alderfinch.example.com'
+    # Spec 01 section 3.4.3: a tender role held beside the site role (the consultant runs the tender).
+    extra_roles:
+      - 'tender_runner'
   - id: 'u-yusuf'
     company: 'lead-alder-finch'
     role: 'consultant_document_controller'
@@ -230,6 +233,9 @@ personas:
     role: 'storekeeper'
     name: 'Moussa Ferreira'
     email: 'moussa.ferreira@ironbark.example.com'
+    # Also the site timekeeper: acts on attendance and staff documents of the record-only subcontractors (L-061).
+    extra_roles:
+      - 'timekeeper_hr'
   - id: 'u-reema'
     company: 'mep-palmcool'
     role: 'project_manager'

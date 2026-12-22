@@ -487,7 +487,7 @@ permission it needs, is in `docs/design/demo-seed/23-demo-stories.yaml`, which t
 | DS-2 | Stamped review chain: submit with company stamp, main contractor forwards with a stamp, consultant reviews "approved with comments", comments become actions, resubmission blocked until closed (U-43 to U-47, U-60) | Priya Castellano (submits for the CCTV subcontractor), Tomas Haddad (site actions), Yusuf Takahashi (document controller), Anouk Farouk (lead consultant), `03-documents-submittals-rfis.yaml` |
 | DS-3 | Client oversight: 54.5% against 60.9%, slipping enclosure milestone, handover in 290 days, top delays, owner approvals (U-41, U-52, U-53) | Sami Al-Rahmani, `01-project.yaml` |
 | DS-4 | Consultant approves a tile sample, the client sees it in the approved gallery (U-100) | Anouk Farouk, then the client; `06-material-samples.yaml` (to rename) |
-| DS-5 | Device attendance: live on-site list, muster, late workers, headcounts for the consultant and developer, daily report manpower (item 36) | Faris Delacroix, Haruna Vasquez, Nadia Voss, `11-provisional-attendance.yaml` |
+| DS-5 | Device attendance: live on-site list, muster, late workers, headcounts for the consultant and developer, daily report manpower (item 36) | Faris Delacroix, Moussa Ferreira, Nadia Voss, `11-provisional-attendance.yaml` |
 | DS-6 | Meetings, minutes, actions and blockers across parties (U-38, U-44) | Faris Delacroix, Tomas Haddad, Ibrahim Novak, `04-operations.yaml` |
 | DS-7 | Variation, deviation and EOT reach the owner for approval (U-64, U-65, EOT) | Tariq Bondarenko, Nadia Voss, `09-provisional-tender-and-variations.yaml` |
 | DS-8 | Authority approvals and inspections, authority-approved set (U-66, U-67) | Faris Delacroix, `08-provisional-approvals.yaml` |

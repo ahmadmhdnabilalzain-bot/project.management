@@ -136,6 +136,13 @@ ROLE_TYPES: dict[str, tuple[str, ...]] = {
     "design_engineer": ("design_subconsultant", "lead_consultant", "mep_consultant"),  # proposed
 }
 
+# Roles a persona may hold beside its site role (spec 01 section 3.4.3), by party type.
+EXTRA_ROLE_TYPES: dict[str, tuple[str, ...]] = {
+    **ROLE_TYPES,
+    "tender_employer_representative": ("developer", "pmc"),
+    "tender_runner": ("lead_consultant", "pmc", "main_contractor"),
+}
+
 PERSONAS_PER_USER_COMPANY = (2, 4)
 SUBMITTAL_STATES = {
     "draft", "submitted", "contractor_check", "returned_incomplete", "in_review",
@@ -811,6 +818,10 @@ def check_party(doc: dict) -> list[Finding]:
         if company["party_type"] not in allowed:
             out.append(Finding("PARTY", f"$.personas[{i}].role", (
                 f"role {persona['role']!r} is not allowed for party type {company['party_type']!r}")))
+        for j, extra in enumerate(persona.get("extra_roles", [])):
+            if company["party_type"] not in EXTRA_ROLE_TYPES.get(extra, ()):
+                out.append(Finding("PARTY", f"$.personas[{i}].extra_roles[{j}]", (
+                    f"role {extra!r} is not allowed for party type {company['party_type']!r}")))
         if company["access_mode"] == "record":
             out.append(Finding("PARTY", f"$.personas[{i}].company", "a record-only company cannot have personas"))
     out += _check_host(doc, companies)
@@ -825,8 +836,18 @@ def check_party(doc: dict) -> list[Finding]:
 DEMO_STORY_IDS = tuple(f"DS-{number}" for number in range(1, 18))  # r1-build-plan section 6
 
 
+# What an observer of a scripted attendance step must be allowed to do, by step kind.
+OBSERVER_PERMISSIONS = {
+    "supervisor_views": "attendance_event:view",
+    "headcounts_only": "attendance_headcount:view",
+    "one_subcontractor": "attendance_event:view",
+    "daily_report_prefill": "dsr:view",
+    "revoke_device": "attendance_device:approve",
+}
+
+
 def check_script(doc: dict) -> list[Finding]:
-    """Every demo story names who clicks, and that persona's roles permit every step."""
+    """Every demo story and scripted observer names who clicks, and that persona's roles permit it."""
     grants, baseline, catalogue = demo_access.role_grants()
     out: list[Finding] = []
     held: dict[str, set[str]] = {}
@@ -849,6 +870,13 @@ def check_script(doc: dict) -> list[Finding]:
                 out.append(Finding("SCRIPT", path, f"names {permission}, which is not in the permission catalogue"))
             elif permission not in held[persona]:
                 out.append(Finding("SCRIPT", path, f"{persona} does not hold {permission}"))
+    steps = doc.get("provisional_attendance", {}).get("scenario", {}).get("steps", [])
+    for index, step in enumerate(steps):
+        permission = OBSERVER_PERMISSIONS.get(step["kind"])
+        persona = step["observer"]
+        if permission and persona in held and permission not in held[persona]:
+            out.append(Finding("SCRIPT", f"$.provisional_attendance.scenario.steps[{index}].observer",
+                               f"{persona} does not hold {permission}"))
     return out
 
 
@@ -970,6 +998,26 @@ def check_money(doc: dict) -> list[Finding]:
     return out + _check_claim_amounts(doc)
 
 
+# "6.6 million", "AED 640k" or "Dh 4.3m". A bare m or k needs a currency before it, so that metres do not match.
+SCALED_AMOUNT = re.compile(
+    r"(?:(?:AED|Dhs?)\.?\s*(?P<short>\d+(?:\.\d+)?)\s?(?P<letter>[mk])(?![\w.]?\w)"
+    r"|(?<![\d.,])(?P<number>\d+(?:\.\d+)?)\s*(?P<word>million|mn|thousand)\b)",
+    re.IGNORECASE,
+)
+SCALES = {"m": 1_000_000, "mn": 1_000_000, "million": 1_000_000, "k": 1_000, "thousand": 1_000}
+
+
+def _scaled_amounts(text: str) -> list[tuple[float, float]]:
+    """(value, half of the last written digit) for every amount written with a scale."""
+    out = []
+    for match in SCALED_AMOUNT.finditer(text):
+        number = match["short"] or match["number"]
+        scale = SCALES[(match["letter"] or match["word"]).lower()]
+        decimals = len(number.partition(".")[2])
+        out.append((float(number) * scale, 0.5 * scale / 10 ** decimals))
+    return out
+
+
 def _check_claim_amounts(doc: dict) -> list[Finding]:
     """L-062: only the contractor that raised a claim sees its amount, so no story text repeats one."""
     amounts = {p["amount_aed"] for p in _items(doc, "payments") if p["amount_aed"]}
@@ -978,6 +1026,7 @@ def _check_claim_amounts(doc: dict) -> list[Finding]:
         Finding("MONEY", path, "repeats a payment claim amount, which only the contractor that raised it may see")
         for path, text in _walk_strings(doc)
         if any(re.search(rf"(?<![\d,]){re.escape(form)}(?![\d,])", text) for form in forms)
+        or any(abs(amount - value) < half for value, half in _scaled_amounts(text) for amount in amounts)
     ]
 
 

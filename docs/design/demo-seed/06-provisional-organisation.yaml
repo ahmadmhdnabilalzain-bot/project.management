@@ -259,7 +259,7 @@ provisional_organisation:
     - id: 'pos-gc-store'
       company: 'gc-ironbark'
       department: 'Stores'
-      title: 'Storekeeper'
+      title: 'Storekeeper and timekeeper'
       person: 'Moussa Ferreira'
       persona: 'u-moussa'
       reports_to: 'pos-gc-cm'

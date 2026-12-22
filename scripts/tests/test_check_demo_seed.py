@@ -390,6 +390,30 @@ class RuleTests(unittest.TestCase):
         found = run(lambda d: d["provisional_organisation"]["positions"][0].update(company="auth-civil-defence", persona=None))
         self.assertTrue(has(found, "PROV-ORG", "no organisation chart"))
 
+    def test_party_applies_the_role_rules_to_extra_roles(self) -> None:
+        for extra in ("tenant_admin", "timekeeper_hr"):
+            with self.subTest(extra):
+                found = run(lambda d, r=extra: by_id(d, "personas", "u-nadia").update(extra_roles=[r]))
+                self.assertTrue(has(found, "PARTY", f"role '{extra}' is not allowed"))
+
+    def test_script_checks_the_permission_of_every_scripted_observer(self) -> None:
+        found = run(lambda d: d["provisional_attendance"]["scenario"]["steps"][5].update(observer="u-tomas"))
+        self.assertTrue(has(found, "SCRIPT", "u-tomas does not hold attendance_event:view"))
+
+    def test_money_rejects_a_claim_amount_written_with_a_scale(self) -> None:
+        amount = next(p["amount_aed"] for p in DOC["payments"] if p["amount_aed"] == 6600000)
+        self.assertEqual(6600000, amount)
+        for text in ("AED 6.6 million", "6.6 million dirhams", "AED 6.6m", "Dh 6600k", "6600 thousand", "6.60 mn"):
+            with self.subTest(text):
+                found = run(lambda d, s=text: d["rfis"][0].update(subject=f"Claim of {s}"))
+                self.assertTrue(has(found, "MONEY", "payment claim amount"))
+
+    def test_money_does_not_read_lengths_or_other_sums_as_claims(self) -> None:
+        for text in ("Run 6.6 m of cable tray", "Ceiling height 2.4 m", "AED 7.9 million", "6600 kg of steel"):
+            with self.subTest(text):
+                found = run(lambda d, s=text: d["rfis"][0].update(subject=s))
+                self.assertFalse(has(found, "MONEY", "payment claim amount"))
+
     def test_party_rejects_a_role_not_allowed_for_the_type(self) -> None:
         found = run(lambda d: by_id(d, "personas", "u-yusuf").update(role="project_manager"))
         self.assertTrue(any(f.rule == "PARTY" and "project_manager" in f.message for f in found))

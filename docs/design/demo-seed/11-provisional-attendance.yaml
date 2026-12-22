@@ -94,7 +94,7 @@ provisional_attendance:
         order: 6
         kind: 'one_subcontractor'
         device: null
-        observer: 'u-tomas'
+        observer: 'u-faris'
         count: 0
         flag: null
         note: 'The main contractor narrows the list to one of its record-only subcontractors, which has no login of its own.'
