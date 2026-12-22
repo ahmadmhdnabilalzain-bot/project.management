@@ -1077,3 +1077,10 @@ GRANT EXECUTE ON FUNCTION remove_contract_party(uuid, uuid, text) TO pm_app;
 - **Context:** in L-059 the owner decided that clients never share an installation.
 - **Decision:** production has one tenant per installation. The tenant column, its keys and its policies stay as they are, because party scope, contract visibility and private rows are built on them. The identity discovery across tenants in Amendment 1 is not extended further.
 - **Consequences:** row-level security now mainly separates the companies on one client's projects. That separation keeps its full test obligations. The physical separation of installations protects clients from each other.
+
+### Amendment 6: routes for a person's own data (2026-12-22)
+
+- **Context:** some data belongs to a person, not to a project or a record, for example the notification feed, preferences and sessions. `decide()` judges a permission against a resource, so a member whose roles are all project roles would be refused their own feed.
+- **Decision:** such a route declares `@RequireOwnData(permission)` instead of `@RequirePermission`. The policy guard decides it with `decideOwnData` in `@pm/policy`: an explicit deny on any assignment refuses; otherwise a live membership of the organisation the person acts for allows, with or without a role. The guard reads the membership on each request, and logs the decision as it does for `decide()`.
+- **Limits:** the permissions are a closed, typed list (`OWN_DATA_PERMISSIONS`), all baseline permissions of spec 01 section 3.3.1. The routes live under `/v1/me/`, take the person from the principal only, and name no user, member or organisation in path, query or body. An architecture test enforces both. The data is still filtered by the person in the repository and by row security.
+- **Consequences:** removing a membership closes these routes at once. A new own-data feature adds its permission to the list, under review.

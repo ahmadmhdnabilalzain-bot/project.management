@@ -1,5 +1,11 @@
 export { decide } from './decide.js';
 export {
+  decideOwnData,
+  OWN_DATA_PERMISSIONS,
+  type OwnDataInput,
+  type OwnDataPermission,
+} from './decide-own-data.js';
+export {
   BASELINE_PERMISSIONS,
   PARTY_CEILING_RESOURCES,
   PARTY_CLASS_IDS,

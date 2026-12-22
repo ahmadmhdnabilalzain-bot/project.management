@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import type { Type } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
 import { IS_PUBLIC_KEY } from '../platform/authz/public.decorator.js';
+import { OWN_DATA_KEY } from '../platform/authz/require-own-data.decorator.js';
 import { REQUIRE_PERMISSION_KEY } from '../platform/authz/require-permission.decorator.js';
 import { MODULES } from './registry.js';
 
@@ -43,7 +44,8 @@ function routesOf(controller: Type<unknown>): Route[] {
       isPublic: Reflect.getMetadata(IS_PUBLIC_KEY, handler) === true,
       hasPermission:
         Reflect.getMetadata(REQUIRE_PERMISSION_KEY, handler) !== undefined ||
-        Reflect.getMetadata(REQUIRE_PERMISSION_KEY, controller) !== undefined,
+        Reflect.getMetadata(REQUIRE_PERMISSION_KEY, controller) !== undefined ||
+        Reflect.getMetadata(OWN_DATA_KEY, handler) !== undefined,
     }));
 }
 

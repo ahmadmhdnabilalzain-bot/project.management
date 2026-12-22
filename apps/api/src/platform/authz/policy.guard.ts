@@ -7,11 +7,24 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { PROBLEM_CODES } from '@pm/contracts';
-import { decide, type DecideOptions } from '@pm/policy';
+import {
+  decide,
+  type DecideOptions,
+  type Decision,
+  decideOwnData,
+  type OwnDataPermission,
+} from '@pm/policy';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { DomainError } from '../errors/domain-error.js';
+import { ACTIVE_MEMBERSHIP, type ActiveMembership } from './active-membership.js';
 import { IS_PUBLIC_KEY } from './public.decorator.js';
-import { getRequestPrincipal, type PrincipalRequest, toActor } from './request-principal.js';
+import {
+  getRequestPrincipal,
+  type PrincipalRequest,
+  type RequestPrincipal,
+  toActor,
+} from './request-principal.js';
+import { OWN_DATA_KEY } from './require-own-data.decorator.js';
 import {
   type PermissionRequirement,
   REQUIRE_PERMISSION_KEY,
@@ -35,7 +48,8 @@ const notFound = (): DomainError =>
   new DomainError(PROBLEM_CODES.notFound, NOT_FOUND, 'The requested resource was not found.');
 
 /**
- * Enforces `@RequirePermission` through the policy service (`decide`).
+ * Enforces `@RequirePermission` through the policy service (`decide`), and `@RequireOwnData`
+ * through `decideOwnData`.
  * Allow passes. Hidden (the caller may not see the record, or it does not
  * exist) answers 404 and deny on a visible record answers 403 (threat model
  * D-04). A route without the decorator is refused: deny by default.
@@ -47,6 +61,7 @@ export class PolicyGuard implements CanActivate {
     @Inject(Reflector) private readonly reflector: Reflector,
     @InjectPinoLogger(PolicyGuard.name) private readonly logger: PinoLogger,
     @Optional() @Inject(AUTHZ_OPTIONS) private readonly options: DecideOptions = {},
+    @Optional() @Inject(ACTIVE_MEMBERSHIP) private readonly membership?: ActiveMembership,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -69,10 +84,17 @@ export class PolicyGuard implements CanActivate {
       REQUIRE_PERMISSION_KEY,
       targets,
     );
-    if (requirement === undefined) {
+    const ownData = this.reflector.get<OwnDataPermission | undefined>(
+      OWN_DATA_KEY,
+      context.getHandler(),
+    );
+    if (ownData !== undefined && requirement === undefined) {
+      return this.allowOwnData(request, principal, ownData);
+    }
+    if (requirement === undefined || ownData !== undefined) {
       this.logger.error(
         { route: context.getHandler().name },
-        'Route has no @RequirePermission and is not @Public',
+        'Route needs exactly one of @Public, @RequirePermission and @RequireOwnData',
       );
       throw forbidden();
     }
@@ -112,5 +134,42 @@ export class PolicyGuard implements CanActivate {
       return true;
     }
     throw decision.visibility === 'hidden' ? notFound() : forbidden();
+  }
+
+  /** No resource: the route serves the principal's own data, and membership is what grants it. */
+  private async allowOwnData(
+    request: PrincipalRequest,
+    principal: RequestPrincipal,
+    permission: OwnDataPermission,
+  ): Promise<boolean> {
+    if (this.membership === undefined) {
+      this.logger.error({ permission }, 'No membership check is wired for own-data routes');
+      throw forbidden();
+    }
+    const activeMember = await this.membership.isActive(principal);
+    const decision = decideOwnData({ principal, permission, activeMember });
+    this.logDecision(principal, permission, decision);
+    if (decision.effect !== 'allow') {
+      throw forbidden();
+    }
+    request.actor = toActor(principal);
+    return true;
+  }
+
+  private logDecision(
+    principal: RequestPrincipal,
+    permission: OwnDataPermission,
+    { effect, reason }: Decision,
+  ): void {
+    this.logger[effect === 'allow' ? 'debug' : 'info'](
+      {
+        principalId: principal.userId,
+        permission,
+        resourceType: permission.split(':')[0],
+        effect,
+        reason,
+      },
+      'Authorization decision',
+    );
   }
 }

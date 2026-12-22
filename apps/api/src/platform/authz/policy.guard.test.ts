@@ -6,6 +6,7 @@ import type { Principal, ResourceContext } from '@pm/policy';
 import { getLoggerToken, type PinoLogger } from 'nestjs-pino';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createStub } from '../../../test/support/create-stub.js';
+import { Database } from '../database/database.js';
 import { ProblemDetailsFilter } from '../http/problem-details.filter.js';
 import type { ActorContext } from '../../modules/tenancy/domain/actor-context.js';
 import { AuthzModule } from './authz.module.js';
@@ -198,7 +199,11 @@ class GlobalModule {}
 
 async function startGlobal(principal: Principal | undefined) {
   const moduleRef = await Test.createTestingModule({ imports: [GlobalModule] })
-    .useMocker((token) => (token === getLoggerToken(PolicyGuard.name) ? logs : undefined))
+    .useMocker((token) => {
+      // The global module also asks for the database, which no route of this test reaches.
+      if (token === Database) return {};
+      return token === getLoggerToken(PolicyGuard.name) ? logs : undefined;
+    })
     .compile();
   const started = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
   started.useGlobalFilters(new ProblemDetailsFilter(logger));
