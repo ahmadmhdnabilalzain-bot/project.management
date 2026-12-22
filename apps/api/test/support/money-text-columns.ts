@@ -14,6 +14,31 @@ export type TextColumnDeclaration =
 
 /** Keyed `table.column`. */
 export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclaration>> = {
+  'blocker_updates.kind': { notFreeText: 'CHECK list' },
+  'blocker_updates.lang': { notFreeText: 'CHECK list' },
+  'blocker_updates.note': {
+    guardedBy: 'no path writes it yet: the slice that adds the write passes it through MoneyGuard',
+  },
+  'blocker_updates.status_after': { notFreeText: 'CHECK list' },
+  'blocker_updates.status_before': { notFreeText: 'CHECK list' },
+  'blockers.cancel_reason': {
+    guardedBy: 'no path writes it yet: the slice that adds the write passes it through MoneyGuard',
+  },
+  'blockers.cause_authority_kind': { notFreeText: 'CHECK list' },
+  'blockers.cause_class': { notFreeText: 'CHECK list' },
+  'blockers.client_fingerprint': { notFreeText: 'SHA-256 in hex (CHECK constraint)' },
+  'blockers.description': { guardedBy: 'BlockerService.raise: MoneyGuard.checkAll' },
+  'blockers.impact_level': { notFreeText: 'CHECK list' },
+  'blockers.lang': { notFreeText: 'CHECK list' },
+  'blockers.neutral_cause': { notFreeText: 'CHECK keeps it NULL' },
+  'blockers.reason_category': { notFreeText: 'CHECK list' },
+  'blockers.ref': { notFreeText: 'issued by NumberingService' },
+  'blockers.resolution_basis': { notFreeText: 'CHECK list' },
+  'blockers.source_kind': { notFreeText: 'CHECK list' },
+  'blockers.source_ref_type': { notFreeText: 'CHECK list' },
+  'blockers.status': { notFreeText: 'CHECK list' },
+  'blockers.title_ar': { guardedBy: 'BlockerService.raise: MoneyGuard.checkAll' },
+  'blockers.title_en': { guardedBy: 'BlockerService.raise: MoneyGuard.checkAll' },
   'progress_entry.correction_reason': {
     guardedBy: 'recordProgressEntrySchema.correctionReason',
   },
@@ -47,6 +72,45 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'grt_workflow_timer.status': { notFreeText: 'One of a closed list, written by the engine.' },
   'workflow_timer_attempt.last_error_code': {
     notFreeText: 'One of a closed list, written by the engine.',
+  },
+  'site_weather_entries.events': {
+    notFreeText: 'A closed list the table check enforces.',
+  },
+  'site_weather_entries.reason': {
+    guardedBy: 'putWeatherEntryRequestSchema (@pm/contracts), field reason',
+  },
+  'site_weather_entries.time_zone': {
+    notFreeText: 'A closed list the table check enforces.',
+  },
+  'site_project_settings.dsr_granularity': {
+    notFreeText: 'A closed list the table check enforces.',
+  },
+  'site_project_settings.time_zone': {
+    notFreeText: 'A closed list the table check enforces.',
+  },
+  'site_project_settings.weather_provider_key': {
+    notFreeText: 'A closed list the table check enforces.',
+  },
+  'site_project_settings.weather_station_id': {
+    guardedBy: 'updateSiteSettingsRequestSchema (@pm/contracts), field weatherStationId',
+  },
+  'weather_observations.events': {
+    notFreeText: 'A closed list the table check enforces.',
+  },
+  'weather_observations.heat_index_formula_version': {
+    notFreeText: "Written only from a weather provider's reading; no person types it.",
+  },
+  'weather_observations.raw_payload_hash': {
+    notFreeText: 'A SHA-256 in hex, which the table check enforces.',
+  },
+  'weather_observations.source': {
+    notFreeText: "The adapter's own key.",
+  },
+  'weather_observations.station_id': {
+    notFreeText: "Written only from a weather provider's reading; no person types it.",
+  },
+  'weather_observations.time_zone': {
+    notFreeText: 'A closed list the table check enforces.',
   },
 };
 

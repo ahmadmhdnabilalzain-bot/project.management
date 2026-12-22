@@ -51,6 +51,7 @@ export {
 } from './progress.js';
 export { projects } from './projects.js';
 export { identity, identityRole } from './identity.js';
+export { siteProjectSettings, siteWeatherEntries, weatherObservations } from './site-weather.js';
 export { recordNumberCounter } from './record-number-counter.js';
 export { recordNumberIssue } from './record-number-issue.js';
 export { recordNumberingScheme } from './record-numbering-scheme.js';
@@ -71,6 +72,7 @@ export { idempotencyKey } from '../../idempotency/idempotency-key.schema.js';
 export { personDataKey } from '../../crypto/person-data-key.schema.js';
 export { signatureKey } from '../../../modules/signatures/signature-key.schema.js';
 export { recordPartyGrant } from '../../grants/record-party-grant.schema.js';
+export { blockers, blockerUpdates } from './blockers.js';
 export * from '../../../modules/platform/workflow/persistence/schema/index.js';
 export { authorityRequirements } from '../../../modules/authority-approvals/authority-requirements.schema.js';
 export {
