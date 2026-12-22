@@ -4,7 +4,7 @@
  */
 import { covers, findGlyphGaps, pageText, type RenderBundle } from '@pm/doc-templates';
 import { DOCUMENT_GENERATION_ERROR_CODES as CODES } from '@pm/contracts';
-import { bodyCharacters } from './body-text.js';
+import { readBody } from './body-text.js';
 import { countCharacters } from './character-counts.js';
 import { type ContentDefect, DocumentContentError } from './errors.js';
 import type { LoadedFonts } from './font-store.js';
@@ -25,11 +25,11 @@ export function assertGlyphs(bundle: RenderBundle, fonts: LoadedFonts): void {
 }
 
 function lostText(bundle: RenderBundle, content: PdfContent): ContentDefect[] {
-  const found = bodyCharacters(bundle, content);
+  const { characters: found, missing } = readBody(bundle, content);
   const fields = Object.entries(bundle.textFields).map(
     ([field, value]) => [field, countCharacters(value)] as const,
   );
-  return [...countCharacters(pageText(bundle.indexHtml))]
+  const lost = [...countCharacters(pageText(bundle.indexHtml))]
     .filter(([char, count]) => (found.get(char) ?? 0) < count)
     .flatMap(([char]): ContentDefect[] => {
       const codePoint = codePointName(char.codePointAt(0) ?? 0);
@@ -37,6 +37,7 @@ function lostText(bundle: RenderBundle, content: PdfContent): ContentDefect[] {
       if (holders.length === 0) return [{ kind: 'text_lost', codePoint }];
       return holders.map(([field]) => ({ kind: 'text_lost', field, codePoint }));
     });
+  return [...missing, ...lost];
 }
 
 // `IBMPlexSans-Bold` and the file `IBMPlexSans_700Bold.ttf` are the family `IBMPlexSans`.

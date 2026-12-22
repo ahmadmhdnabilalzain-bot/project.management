@@ -319,3 +319,27 @@ describe('transmittal v1 hostile input', () => {
     );
   });
 });
+
+describe('the size of a long sheet', () => {
+  const rows = (count: number, title: string) =>
+    Array.from({ length: count }, (_, i) => ({
+      documentNumber: `HGR-FRC-SD-ST-${i}`,
+      title,
+      revision: 'A',
+      copies: 1,
+    }));
+  const estimateOf = (items: object[]): number =>
+    transmittalV1.compose(withData({ items })).estimatedPages;
+
+  it('estimates_the_pages_before_anything_is_rendered', () => {
+    expect(estimateOf(rows(3, 'A slab'))).toBe(1);
+    expect(estimateOf(rows(500, 'A slab'))).toBeLessThanOrEqual(50);
+    expect(estimateOf(rows(500, 'layout '.repeat(34).trim()))).toBeGreaterThan(50);
+  });
+
+  it('keeps_a_row_number_on_one_line', () => {
+    expect(transmittalV1.compose(withData({})).indexHtml).toContain(
+      'td:first-child{white-space:nowrap',
+    );
+  });
+});

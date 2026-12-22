@@ -34,8 +34,28 @@ export interface TemplateManifest {
   readonly maxSensitivity: 'S0' | 'S1' | 'S2';
 }
 
+/** The words and numbers drawn in the bottom margin of every page. */
+export interface RunningFooter {
+  readonly locale: DocumentLocale;
+  readonly digits: DocumentDigits;
+  /** Identifiers of the document, drawn left to right. */
+  readonly reference: string;
+  /** The words around the page numbers: "Page 1 of 3". */
+  readonly pageLabel: string;
+  readonly ofLabel: string;
+}
+
+/** What a template knows about its pages before they exist. */
+export interface PageLayout {
+  readonly footer: RunningFooter;
+  /** One identifier per table row, as printed. A page showing one must show the header. */
+  readonly tableRowKeys: readonly string[];
+  /** A careful guess, so that a sheet too long to render is refused before it is rendered. */
+  readonly estimatedPages: number;
+}
+
 /** Everything a renderer needs. The page refers to fonts and assets by bare file name only. */
-export interface RenderBundle {
+export interface RenderBundle extends PageLayout {
   readonly template: { readonly id: string; readonly version: number };
   readonly locale: DocumentLocale;
   readonly title: string;

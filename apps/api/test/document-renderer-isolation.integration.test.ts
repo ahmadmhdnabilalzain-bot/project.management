@@ -3,7 +3,7 @@
  * straight to the renderer. A second instance without the hardening flags runs the same page
  * and must be caught calling out, which proves the listener would have seen a leak.
  */
-import { FONT_FACE_CSS, FONT_STACK } from '@pm/doc-templates';
+import { FONT_FACE_CSS, FONT_STACK, pageFurnitureCss } from '@pm/doc-templates';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { TestContainers } from 'testcontainers';
@@ -34,6 +34,7 @@ function hostilePage(withInternal: boolean): string {
 <link rel="stylesheet" href="${outside}/stylesheet">
 <style>@import url('${outside}/import');body{background:url('${outside}/background')}</style>
 <style>${FONT_FACE_CSS}body{font-family:${FONT_STACK}}</style>
+<style>@page{size:A4;margin:18mm}${pageFurnitureCss(sampleBundle('en').footer)}</style>
 </head><body><p>VISIBLE-MARKER</p>
 <img src="${outside}/image"><iframe src="${outside}/frame"></iframe>
 <object data="${outside}/object"></object>

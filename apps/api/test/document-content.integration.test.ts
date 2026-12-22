@@ -9,6 +9,7 @@ import {
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DocumentContentError } from '../src/platform/documents/renderer/index.js';
 import { rendererFor, requestFor, sampleBundle } from './support/document-samples.js';
+import { inspectPdf } from './support/pdf-inspect.js';
 import { type RendererFixture, startRenderer } from './support/renderer.js';
 
 let fixture: RendererFixture;
@@ -155,4 +156,27 @@ describe('letters and selectors that people type', () => {
       });
     },
   );
+});
+
+const BOTH_LOCALES = ['en', 'ar'] as const;
+
+describe('the running footer and the table header of the real file', () => {
+  it.each(BOTH_LOCALES)('are_refused_when_the_%s_footer_is_not_printed', async (locale) => {
+    const css = '@page{@bottom-left{content:none}@bottom-right{content:none}}';
+    const error = await refusalOf(patched(longTransmittal(locale), css));
+    expect(error.defects).toContainEqual({ kind: 'text_lost', field: 'footer' });
+  });
+
+  it.each(BOTH_LOCALES)('are_refused_when_the_%s_header_does_not_repeat', async (locale) => {
+    const error = await refusalOf(
+      patched(longTransmittal(locale), 'thead{display:table-row-group}'),
+    );
+    expect(error.defects).toContainEqual({ kind: 'text_lost', field: 'tableHeader' });
+  });
+
+  it('keeps_a_three_digit_row_number_whole', async () => {
+    const { pdf } = await rendererFor(fixture).render(requestFor(longTransmittal('en')));
+    const words = (await inspectPdf(pdf)).flatMap((sheet) => sheet.items.map((item) => item.text));
+    expect(words).toContain('149');
+  });
 });

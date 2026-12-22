@@ -45,6 +45,7 @@ table{width:100%;border-collapse:collapse;table-layout:fixed;margin-block-start:
 thead{display:table-header-group}
 th{background:var(--accent);color:#fff;font-size:8pt;text-align:start;padding:2mm}
 td{padding:1.8mm 2mm;border-block-end:0.6pt solid var(--rule);vertical-align:top}
+td:first-child{white-space:nowrap;overflow-wrap:normal;padding-inline:1mm}
 tbody tr{break-inside:avoid}
 tbody tr:nth-child(even){background:var(--tint)}
 .c-index{width:8mm}.c-number{width:42mm}.c-revision{width:13mm}.c-status{width:17mm}.c-copies{width:15mm}

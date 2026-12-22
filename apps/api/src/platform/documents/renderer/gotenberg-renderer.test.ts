@@ -1,5 +1,5 @@
 /** The adapter against a scripted HTTP server: every answer maps to one typed outcome. */
-import { pageText, transmittalV1 } from '@pm/doc-templates';
+import { footerText, pageText, tableHeaderTexts, transmittalV1 } from '@pm/doc-templates';
 import { SAMPLE_THEME_EN, SAMPLE_TRANSMITTAL_EN } from '@pm/doc-templates/fixtures';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -59,7 +59,13 @@ const reader =
   (found: Partial<PdfContent>): PdfContentReader =>
   async (pdf, limits) => ({
     ...(await readPdfContent(pdf, limits)),
-    pages: [[{ y: 500, text: pageText(bundle.indexHtml) }]],
+    pages: [
+      [
+        { y: 600, text: tableHeaderTexts(bundle.indexHtml).join(' ') },
+        { y: 500, text: pageText(bundle.indexHtml) },
+        { y: 23, text: footerText(bundle.footer, 1, 1) },
+      ],
+    ],
     fonts: ['IBMPlexSans-Regular'],
     ...found,
   });
@@ -138,6 +144,16 @@ describe('incomplete content', () => {
     expect(gotenberg.seen).toEqual([]);
     expect(error.message).toContain('glyph_missing data.subject (1 character: U+5DE5)');
     expect(error.message + JSON.stringify(warnings)).not.toMatch(/سري|工/);
+  });
+
+  it('refuses_a_document_too_long_to_render_before_asking_the_renderer', async () => {
+    const long = { ...request, bundle: { ...bundle, estimatedPages: 51 } };
+    const error = await failureOf(renderer().render(long));
+    expect(error.code).toBe('DOCGEN_EXPORT_TOO_LARGE');
+    expect(error.message).toBe(
+      'Document would be about 51 pages, more than the limit of 50. Issue it in parts',
+    );
+    expect(gotenberg.seen).toEqual([]);
   });
 
   it('refuses_a_file_that_lacks_text_of_the_page_and_logs_it', async () => {

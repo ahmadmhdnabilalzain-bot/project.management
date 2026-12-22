@@ -10,7 +10,7 @@ import {
   FONT_FAMILIES,
   readCoverage,
 } from '../src/index.js';
-import { cssString, pageFurnitureCss } from '../src/core/page-furniture.js';
+import { cssString, footerText, pageFurnitureCss } from '../src/core/page-furniture.js';
 
 const directory = fileURLToPath(FONT_DIRECTORY);
 const coverage = BUNDLED_FONTS.map((font) =>
@@ -148,5 +148,21 @@ describe('css strings in the page footer', () => {
     });
     expect(css).toContain(`${edge}{content:"A\\2d 1"`);
     expect(css).toContain(counter);
+  });
+});
+
+describe('the footer of one page as it reads', () => {
+  const footer = {
+    locale: 'ar',
+    reference: 'P1 · TR-1',
+    pageLabel: 'صفحة',
+    ofLabel: 'من',
+  } as const;
+
+  it.each([
+    ['latn', 'P1 · TR-1 صفحة 2 من 13'],
+    ['arab', 'P1 · TR-1 صفحة ٢ من ١٣'],
+  ] as const)('counts_pages_in_%s_digits', (digits, text) => {
+    expect(footerText({ ...footer, digits }, 2, 13)).toBe(text);
   });
 });

@@ -1,5 +1,5 @@
 /** The comparison itself, on made-up PDF content. The real files are in the integration tests. */
-import { type RenderBundle, transmittalV1 } from '@pm/doc-templates';
+import { footerText, type RenderBundle, transmittalV1 } from '@pm/doc-templates';
 import { SAMPLE_THEME_AR, SAMPLE_TRANSMITTAL_AR } from '@pm/doc-templates/fixtures';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { assertContentComplete } from './content-check.js';
@@ -22,6 +22,16 @@ const page = (html: string, textFields: Record<string, string> = {}): RenderBund
   ...sample,
   indexHtml: `<!doctype html><html><head><title>t</title></head><body>${html}</body></html>`,
   textFields,
+  tableRowKeys: [],
+});
+
+/** Every page as a real one is: with the running footer in its bottom margin. */
+const withFooters = (bundle: RenderBundle, found: PdfContent): PdfContent => ({
+  ...found,
+  pages: found.pages.map((runs, i) => [
+    ...runs,
+    { y: 23, text: footerText(bundle.footer, i + 1, found.pages.length) },
+  ]),
 });
 
 const content = (text: string, more: Partial<PdfContent> = {}): PdfContent => ({
@@ -32,9 +42,9 @@ const content = (text: string, more: Partial<PdfContent> = {}): PdfContent => ({
   ...more,
 });
 
-function defectsOf(bundle: RenderBundle, found: PdfContent): unknown {
+function defectsOf(bundle: RenderBundle, found: PdfContent, { footers = true } = {}): unknown {
   try {
-    assertContentComplete(bundle, found, fonts);
+    assertContentComplete(bundle, footers ? withFooters(bundle, found) : found, fonts);
   } catch (error) {
     if (error instanceof DocumentContentError) return error.defects;
     throw error;
@@ -168,5 +178,59 @@ describe('what a message says about missing characters', () => {
     );
     expect(error.message).not.toContain('U+005A');
     expect(error.logSummary().missing).toEqual(['U+0053', 'U+0054', 'U+0055', 'U+0056', 'U+0057']);
+  });
+});
+
+describe('the running footer and the table header', () => {
+  const table =
+    '<p>ع</p><table><thead><tr><th>Ti</th></tr></thead><tbody><tr><td>DOC-1</td></tr>' +
+    '<tr><td>DOC-2</td></tr></tbody></table>';
+  const rows = (bundle: RenderBundle): RenderBundle => ({
+    ...bundle,
+    tableRowKeys: ['DOC-1', 'DOC-2'],
+  });
+
+  it('are_required_on_every_page', () => {
+    const found = onPages([[500, 'ع']], [[500, 'ع']]);
+    const footerOnce = {
+      ...found,
+      pages: [
+        [...found.pages[0]!, { y: 23, text: footerText(sample.footer, 1, 2) }],
+        found.pages[1]!,
+      ],
+    };
+    expect(defectsOf(page('<p>ع ع</p>'), footerOnce, { footers: false })).toEqual([
+      { kind: 'text_lost', field: 'footer' },
+    ]);
+  });
+
+  it('requires_the_header_on_each_page_that_has_rows', () => {
+    const found = onPages(
+      [
+        [700, 'Ti'],
+        [500, 'ع DOC-1'],
+      ],
+      [[700, 'DOC-2']],
+    );
+    expect(defectsOf(rows(page(table)), found)).toEqual([
+      { kind: 'text_lost', field: 'tableHeader' },
+    ]);
+  });
+
+  it('asks_for_no_header_where_a_number_is_only_quoted', () => {
+    const found = onPages(
+      [
+        [700, 'Ti'],
+        [500, 'ع DOC-1'],
+        [400, 'DOC-2'],
+      ],
+      [[700, 'ع DOC-2']],
+    );
+    expect(defectsOf(rows(page(`${table}<p>ع DOC-2</p>`)), found)).toEqual([]);
+  });
+
+  it('expects_the_fonts_of_a_letter_drawn_as_base_and_mark', () => {
+    const found = content('A h\u0331', { fonts: ['IBMPlexSans-Regular', 'Alexandria-Regular'] });
+    expect(defectsOf(page('<p>A \u1E96</p>'), found)).toEqual([]);
   });
 });

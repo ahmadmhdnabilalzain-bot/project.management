@@ -11,7 +11,7 @@ export const isCorrelationId = (value: string): boolean => CORRELATION_ID.test(v
 
 export function assertAdmissible(
   { bundle, correlationId, signal }: RenderRequest,
-  { maxInputBytes }: RenderLimits,
+  { maxInputBytes, maxPages }: RenderLimits,
 ): void {
   if (!isCorrelationId(correlationId)) {
     throw new DocumentRenderError(CODES.docgenInputInvalid, 'Invalid correlation id');
@@ -22,6 +22,11 @@ export function assertAdmissible(
   );
   if (bytes > maxInputBytes) {
     throw tooLarge(`Template bundle is larger than ${maxInputBytes} bytes`);
+  }
+  if (bundle.estimatedPages > maxPages) {
+    throw tooLarge(
+      `Document would be about ${bundle.estimatedPages} pages, more than the limit of ${maxPages}. Issue it in parts`,
+    );
   }
   if (signal?.aborted) {
     throw new DocumentRenderError(

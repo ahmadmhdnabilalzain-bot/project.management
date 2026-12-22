@@ -168,8 +168,10 @@ Fonts are pinned by SHA-256 in the repo, their licence files live next to them i
 | Queued jobs per tenant | 50 |
 | Jobs requested per user per hour (rate limit on the endpoint) | 30 |
 | Rendered pages per tenant per day | 5,000 |
-| Pages per document, output size | 500 pages, 100 MB |
+| Pages per document, output size | 50 pages (amended below), 100 MB |
 | Rows per export | 1,000,000 |
+
+**Amendment (2026-12-22): 50 pages a document, not 500.** Measured with the transmittal sheet on 4 cores, rendering costs about 0.2 s a page on an idle machine and up to 0.85 s on a loaded one, and a padded 200-page sheet passed the 60 s deadline. A template estimates its pages from its data, and the renderer refuses an estimate over the limit before rendering (`DOCGEN_EXPORT_TOO_LARGE`, "Issue it in parts"). The page count of the finished file is checked against the same limit. Raise it only with a measurement on the production host, or with a longer deadline for the template that needs it.
 
 A job over a limit fails fast with `DOCGEN_QUOTA_EXCEEDED` and the limit that was hit. Over the concurrency cap, the job is re-queued with a delay, never dropped.
 

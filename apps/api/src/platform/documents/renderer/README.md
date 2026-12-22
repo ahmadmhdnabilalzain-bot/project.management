@@ -15,14 +15,15 @@ The caller decides what data the bundle holds. Load it under the requester's own
 
 ## One render
 
-1. Refuse an oversized bundle, a correlation id that is not a plain token, or a character no
-   bundled font has.
+1. Refuse an oversized bundle, a sheet estimated at more than 50 pages, a correlation id that
+   is not a plain token, or a character no bundled font has.
 2. Wait for one of 3 slots (20 may wait).
 3. One request: wait for the network to be idle (fonts load late, and text printed before its
    font arrives is silently missing), print, set the metadata, remediate to PDF/A-2u.
 4. Refuse unless remediation left nothing behind and a validation request calls it compliant.
-5. Read the file back: every character of the page is in its text, it is drawn with the
-   bundled fonts the page needs, and no page draws a missing-glyph box.
+5. Read the file back: every character of the page is in its text; every page has its running
+   footer; every page showing a table row has the table header; it is drawn with the bundled
+   fonts the page needs; and no page draws a missing-glyph box.
 6. Count pages, hash the bytes, log identifiers and sizes (never content).
 
 ## Failures
@@ -51,9 +52,12 @@ font has, at most five of them, sorted and counted, so that they do not spell th
   which occurrence is gone.
 - The image's own fonts are hidden but one symbols-only face (`infra/renderer/compose.yaml`), so
   nothing outside the request can draw a letter.
-- The comparison counts characters, leaving out the footer (everything in the bottom margin)
-  and all but one copy of each table header. It checks what the file holds, not what a reader
-  can see: white or covered text passes.
+- The comparison counts characters. The footer (everything in the bottom margin) is checked
+  page by page and then left out, and only one copy of each table header counts. A footer or
+  header that is not there is reported as lost text of the field `footer` or `tableHeader`.
+- It checks what the file holds, not what a reader can see: white or covered text passes.
+- A page shows a row when it holds the row's identifier (`tableRowKeys`). An identifier that
+  the sheet also quotes outside its table is not used, so that page is not asked for a header.
 - `ǧ`, `ǵ` and `ḡ` are refused as unsupported: the fonts draw them in parts that PDF/A cannot
   hold.
 - A bundled fallback standing in for a face that did not load is a replaced font.

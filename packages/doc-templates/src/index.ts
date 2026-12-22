@@ -17,7 +17,9 @@ export type {
   DocumentDigits,
   DocumentLocale,
   FontFile,
+  PageLayout,
   RenderBundle,
+  RunningFooter,
   TemplateManifest,
 } from './core/types.js';
 export {
@@ -27,4 +29,5 @@ export {
   type TransmittalData,
 } from './templates/transmittal/v1/schema.js';
 export { transmittalV1 } from './templates/transmittal/v1/template.js';
+export { footerText, pageFurnitureCss } from './core/page-furniture.js';
 export { pageText, tableHeaderTexts } from './core/page-text.js';

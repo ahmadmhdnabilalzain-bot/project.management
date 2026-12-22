@@ -25,6 +25,12 @@ const fold = (text: string): string =>
     .toUpperCase()
     .normalize('NFKC');
 
+/** The text without what draws nothing, folded: for finding one string inside another. */
+export const compact = (text: string): string =>
+  Array.from(fold(text))
+    .filter((char) => !UNDRAWN.test(char))
+    .join('');
+
 export type CharacterCounts = Map<string, number>;
 
 export function countCharacters(text: string): CharacterCounts {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pageText } from '../src/index.js';
+import { pageText, tableHeaderTexts } from '../src/index.js';
 import { cpuMicrosPerRun } from './cpu-cost.js';
 
 describe('pageText', () => {
@@ -23,4 +23,14 @@ describe('pageText', () => {
     },
     120_000,
   );
+});
+
+describe('tableHeaderTexts', () => {
+  it('gives_the_text_of_each_table_header', () => {
+    const html = '<table><thead><tr><th>A</th><th>B</th></tr></thead></table><thead><th>C';
+    expect(tableHeaderTexts(html).map((text) => text.replace(/\s+/g, ' ').trim())).toEqual([
+      'A B',
+      '',
+    ]);
+  });
 });
