@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { civilDate } from './civil-date.js';
 import { WorkingCalendar } from './working-calendar.js';
 
 describe('a clock that starts on a non-working day (spec 01 section 6.6 step 1)', () => {
