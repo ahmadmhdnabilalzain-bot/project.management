@@ -5,6 +5,7 @@ import { MODULES } from './modules/registry.js';
 import { AuthzModule } from './platform/authz/authz.module.js';
 import { CalendarModule } from './platform/calendar/calendar.module.js';
 import { AuditModule } from './platform/audit/audit.module.js';
+import { CryptoModule } from './platform/crypto/crypto.module.js';
 import { DatabaseModule } from './platform/database/database.module.js';
 import { ProblemDetailsFilter } from './platform/http/problem-details.filter.js';
 import { LoggingModule } from './platform/logging/logging.module.js';
@@ -28,6 +29,7 @@ export class AppModule {
         NumberingModule,
         MoneyGuardModule,
         CalendarModule,
+        CryptoModule,
         AuthzModule,
         ...MODULES,
       ],

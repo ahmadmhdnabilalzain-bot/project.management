@@ -1,5 +1,5 @@
 {
-  "id": "e29537a5-6743-47f6-81e2-db42de81135b",
+  "id": "c2845142-057a-442c-8bda-d58f39631f28",
   "prevId": "e9015883-6e60-4099-b64a-6e724bc292b7",
   "version": "7",
   "dialect": "postgresql",
@@ -3707,6 +3707,145 @@
       },
       "isRLSEnabled": true
     },
+    "public.person_data_key": {
+      "name": "person_data_key",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "subject_id": {
+          "name": "subject_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "key_id": {
+          "name": "key_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "wrapping_key_id": {
+          "name": "wrapping_key_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "wrapped_key": {
+          "name": "wrapped_key",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "is_current": {
+          "name": "is_current",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "destroyed_at": {
+          "name": "destroyed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "person_data_key_current_uq": {
+          "name": "person_data_key_current_uq",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "subject_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"person_data_key\".\"is_current\"",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "person_data_key_tenant_id_tenants_id_fk": {
+          "name": "person_data_key_tenant_id_tenants_id_fk",
+          "tableFrom": "person_data_key",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "person_data_key_pk": {
+          "name": "person_data_key_pk",
+          "columns": [
+            "tenant_id",
+            "subject_id",
+            "key_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "person_data_key_key_id_uq": {
+          "name": "person_data_key_key_id_uq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "key_id"
+          ]
+        }
+      },
+      "policies": {
+        "tenant_isolation": {
+          "name": "tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "pm_app"
+          ],
+          "using": "\"person_data_key\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid",
+          "withCheck": "\"person_data_key\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "person_data_key_state": {
+          "name": "person_data_key_state",
+          "value": "(\"person_data_key\".\"destroyed_at\" is null and \"person_data_key\".\"wrapped_key\" is not null and \"person_data_key\".\"wrapping_key_id\" is not null)\n        or (\"person_data_key\".\"destroyed_at\" is not null and \"person_data_key\".\"wrapped_key\" is null and \"person_data_key\".\"wrapping_key_id\" is null)"
+        },
+        "person_data_key_wrapped_size": {
+          "name": "person_data_key_wrapped_size",
+          "value": "\"person_data_key\".\"wrapped_key\" is null or octet_length(\"person_data_key\".\"wrapped_key\") between 16 and 512"
+        }
+      },
+      "isRLSEnabled": true
+    },
     "public.project_member_roles": {
       "name": "project_member_roles",
       "schema": "",
@@ -4410,177 +4549,6 @@
         "record_number_counter_next_value_positive": {
           "name": "record_number_counter_next_value_positive",
           "value": "\"record_number_counter\".\"next_value\" >= 2"
-        }
-      },
-      "isRLSEnabled": true
-    },
-    "public.tenant_calendar": {
-      "name": "tenant_calendar",
-      "schema": "",
-      "columns": {
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "weekend_days": {
-          "name": "weekend_days",
-          "type": "smallint[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{6,7}'::smallint[]"
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "row_version": {
-          "name": "row_version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "tenant_calendar_tenant_id_tenants_id_fk": {
-          "name": "tenant_calendar_tenant_id_tenants_id_fk",
-          "tableFrom": "tenant_calendar",
-          "tableTo": "tenants",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {
-        "tenant_isolation": {
-          "name": "tenant_isolation",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "public"
-          ],
-          "using": "\"tenant_calendar\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid",
-          "withCheck": "\"tenant_calendar\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid"
-        }
-      },
-      "checkConstraints": {
-        "tenant_calendar_weekend_days_valid": {
-          "name": "tenant_calendar_weekend_days_valid",
-          "value": "\"tenant_calendar\".\"weekend_days\" <@ ARRAY[1,2,3,4,5,6,7]::smallint[] and cardinality(\"tenant_calendar\".\"weekend_days\") between 0 and 6"
-        },
-        "tenant_calendar_row_version_positive": {
-          "name": "tenant_calendar_row_version_positive",
-          "value": "\"tenant_calendar\".\"row_version\" >= 1"
-        }
-      },
-      "isRLSEnabled": true
-    },
-    "public.tenant_calendar_holiday": {
-      "name": "tenant_calendar_holiday",
-      "schema": "",
-      "columns": {
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "holiday_date": {
-          "name": "holiday_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "label": {
-          "name": "label",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "announced": {
-          "name": "announced",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "tenant_calendar_holiday_tenant_id_tenants_id_fk": {
-          "name": "tenant_calendar_holiday_tenant_id_tenants_id_fk",
-          "tableFrom": "tenant_calendar_holiday",
-          "tableTo": "tenants",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "tenant_calendar_holiday_pk": {
-          "name": "tenant_calendar_holiday_pk",
-          "columns": [
-            "tenant_id",
-            "holiday_date"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {
-        "tenant_isolation": {
-          "name": "tenant_isolation",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "public"
-          ],
-          "using": "\"tenant_calendar_holiday\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid",
-          "withCheck": "\"tenant_calendar_holiday\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid"
-        }
-      },
-      "checkConstraints": {
-        "tenant_calendar_holiday_label_length": {
-          "name": "tenant_calendar_holiday_label_length",
-          "value": "\"tenant_calendar_holiday\".\"label\" is null or char_length(\"tenant_calendar_holiday\".\"label\") between 1 and 120"
         }
       },
       "isRLSEnabled": true
