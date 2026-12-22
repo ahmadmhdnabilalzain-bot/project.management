@@ -10,7 +10,7 @@ export const OVERLAY_REFUSALS = {
   SOURCE_UNFLATTENABLE:
     'The file has comments or fields that only its own program can draw. Use Print and "Save as PDF" and upload the new file.',
   SOURCE_UNSAFE_CONTENT:
-    'The drawing instructions of the file are faulty and could hide a stamp. Use Print and "Save as PDF" and upload the new file.',
+    'The drawing instructions of the file are faulty, or viewers read them differently, so a stamp could be hidden. Use Print and "Save as PDF" and upload the new file.',
   SOURCE_UNSUPPORTED_PAGE:
     'A page of the file is turned by an odd angle or shows none of its sheet. Use Print and "Save as PDF" and upload the new file.',
   SOURCE_UNKNOWN_CONTENT:

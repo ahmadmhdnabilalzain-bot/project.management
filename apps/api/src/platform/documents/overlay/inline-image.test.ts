@@ -34,6 +34,12 @@ describe('an image written into a content stream', () => {
     },
   );
 
+  it('keeps a last byte of zero when it says its length', () => {
+    // Nothing between the data and `EI`: only the length says that the zero is data.
+    const bytes = content('BI /W 2 /H 1 /BPC 8 /CS /Cs1 /L 2 ID a\0EI');
+    expect(rewritten(bytes)).toContain('ID 6100> EI');
+  });
+
   it('keeps its own encoding under the hexadecimal', () => {
     const packed = deflateSync(Buffer.from('abcd'));
     expect(rewritten(image(`${GREY} /F /Fl /DP <</Predictor 1>>`, packed))).toBe(
@@ -62,7 +68,17 @@ describe('an image written into a content stream', () => {
   it.each([
     ['ends sooner than its size says', image(GREY, 'a\nEI Q Q')],
     ['is longer than its size says', image(GREY, 'abcdef')],
-    ['gives a length that is not its size', image(`${GREY} /L 9`, 'abcd EI Q')],
+    ['gives a length that is not its size', image(`${GREY} /L 9`, 'abcd')],
+    ['writes a colour space in code', image('/W 4 /H 1 /BPC 8 /CS /Device#47ray', 'abcd')],
+    ['writes its intent in code', image(`${GREY} /Intent /Per#63eptual`, 'abcd')],
+    [
+      'lists its one filter but not its parameters',
+      image(`${GREY} /F [/Fl] /DP <<>> /L 4`, 'abcd'),
+    ],
+    ['lists its parameters but not its filter', image(`${GREY} /F /Fl /DP [<<>>] /L 4`, 'abcd')],
+    ['has more parameters than filters', image(`${GREY} /F [/Fl] /DP [<<>> null] /L 4`, 'abcd')],
+    ['has parameters and no filter', image(`${GREY} /DP <<>>`, 'abcd')],
+    ['names its colours elsewhere and gives no length', image('/W 2 /H 1 /BPC 8 /CS /Cs1', 'ab')],
     ['has two widths', image(`${GREY} /Width 900`, 'abcd')],
     ['says a key twice', image(`/W 900 ${GREY}`, 'abcd')],
     ['writes a key in code', image(`/Wid#74h 900 ${GREY}`, 'abcd')],
