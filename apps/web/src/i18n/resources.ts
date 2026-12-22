@@ -1,5 +1,6 @@
 import type enAuth from '../locales/en/auth.json';
 import type enCommon from '../locales/en/common.json';
+import type enErrors from '../locales/en/errors.json';
 import type enShell from '../locales/en/shell.json';
 import type enUi from '../locales/en/ui.json';
 import { groupByLanguage } from './locale-files';
@@ -20,12 +21,13 @@ export const DEFAULT_LANGUAGE: Language = 'en';
 export type ShellNamespaces = {
   readonly auth: typeof enAuth;
   readonly common: typeof enCommon;
+  readonly errors: typeof enErrors;
   readonly shell: typeof enShell;
   readonly ui: typeof enUi;
 };
 
-// The glob pattern must be a literal for Vite, so it names the four shell namespaces once.
-const shellFiles = import.meta.glob('../locales/{en,ar}/{auth,common,shell,ui}.json', {
+// The glob pattern must be a literal for Vite, so it names the shell namespaces once.
+const shellFiles = import.meta.glob('../locales/{en,ar}/{auth,common,errors,shell,ui}.json', {
   eager: true,
   import: 'default',
 });

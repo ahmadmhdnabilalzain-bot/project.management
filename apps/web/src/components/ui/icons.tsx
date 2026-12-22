@@ -53,6 +53,32 @@ export function PulseIcon({ className = small }: IconProps) {
   );
 }
 
+export function ClipboardCheckIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M9 4h6v3H9zM9 5H6v15h12V5h-3" />
+      <path d="m9 14 2 2 4-4" />
+    </Svg>
+  );
+}
+
+export function PersonIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 21c1-4 4-6 8-6s7 2 8 6" />
+    </Svg>
+  );
+}
+
+export function CheckIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="m5 12 5 5 9-10" />
+    </Svg>
+  );
+}
+
 export function CloseIcon({ className = small }: IconProps) {
   return (
     <Svg className={className}>
