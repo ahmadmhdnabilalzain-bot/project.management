@@ -2,6 +2,7 @@ import { type DynamicModule, Module } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
 import { type AppConfig, ConfigModule } from './config/index.js';
 import { AuthSessionModule } from './modules/auth-session/index.js';
+import { NotificationSourcesModule } from './modules/notification-sources.js';
 import { modulesFor } from './modules/registry.js';
 import { AuthzModule } from './platform/authz/authz.module.js';
 import { CalendarModule } from './platform/calendar/calendar.module.js';
@@ -36,6 +37,7 @@ export class AppModule {
         CryptoModule,
         GrantsModule,
         AuthzModule,
+        NotificationSourcesModule,
         ...modulesFor(config.moduleSwitches),
         // Only when the browser-session settings are configured (ADR-0011).
         ...(config.auth === null ? [] : [AuthSessionModule.register(config.auth)]),

@@ -25,6 +25,13 @@ export const proxyRequired = (): DomainError =>
     'The blocking party has no login, and the project has no main contractor to act for it.',
   );
 
+export const stateConflict = (step: string): DomainError =>
+  new DomainError(
+    PROBLEM_CODES.conflict,
+    409,
+    `The blocker's state does not allow "${step}". Read it again.`,
+  );
+
 export const clientIdReused = (): DomainError =>
   new DomainError(
     PROBLEM_CODES.clientIdReused,

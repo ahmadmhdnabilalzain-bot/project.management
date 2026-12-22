@@ -163,7 +163,7 @@ describe('grant_step_reviewer_access', () => {
 
   it('refuses a company that files its own revision under a sheet it does not hold', async () => {
     const { sheet } = await newSheet();
-    const [step] = await chain(sheet, {});
+    const [step, pending] = await chain(sheet, {}, { status: 'pending' });
     const revision = newId();
     await fixture.asParty(IDS.client, async (tx) => {
       await tx.execute(sql`insert into grt_sample_sheet_revision (id, tenant_id, project_id, sheet_id)
@@ -173,9 +173,12 @@ describe('grant_step_reviewer_access', () => {
       );
     });
 
-    await expect(pass(IDS.client, step, revision, SHEET_REVISION)).rejects.toMatchObject(
-      refused('RECORD_NOT_FOUND'),
-    );
+    // One answer for an open, a pending and an unknown step.
+    for (const target of [step, pending, newId()]) {
+      await expect(pass(IDS.client, target, revision, SHEET_REVISION)).rejects.toMatchObject(
+        refused('STEP_NOT_OPEN'),
+      );
+    }
     expect(await grantsOn(revision)).toEqual([]);
   });
 
