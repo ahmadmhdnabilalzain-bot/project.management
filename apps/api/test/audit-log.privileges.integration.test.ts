@@ -27,15 +27,20 @@ describe('audit log privileges (R-11, AC-25)', () => {
   it('lets the application role insert and read, and refuses update, delete and truncate', async () => {
     await appendEvents(TENANT_A, 1);
 
-    const update = database.withTenant(TENANT_A, (tx) =>
-      tx.update(auditEvents).set({ action: 'document.reject' }),
+    // Each attempt is awaited before the next starts, so no rejection is ever left unhandled.
+    const update = await failureMessage(
+      database.withTenant(TENANT_A, (tx) =>
+        tx.update(auditEvents).set({ action: 'document.reject' }),
+      ),
     );
-    const remove = database.withTenant(TENANT_A, (tx) => tx.delete(auditEvents));
-    const truncate = database.client.execute('truncate table audit_event');
+    const remove = await failureMessage(
+      database.withTenant(TENANT_A, (tx) => tx.delete(auditEvents)),
+    );
+    const truncate = await failureMessage(database.client.execute('truncate table audit_event'));
 
-    expect(await failureMessage(update)).toMatch(/permission denied/i);
-    expect(await failureMessage(remove)).toMatch(/permission denied/i);
-    expect(await failureMessage(truncate)).toMatch(/permission denied/i);
+    expect(update).toMatch(/permission denied/i);
+    expect(remove).toMatch(/permission denied/i);
+    expect(truncate).toMatch(/permission denied/i);
     const rows = await database.withTenant(TENANT_A, (tx) => tx.select().from(auditEvents));
     expect(rows).toHaveLength(1);
   });
