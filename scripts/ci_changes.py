@@ -8,7 +8,8 @@ decision must FAIL CLOSED: anything uncertain runs everything.
 Outputs (written to $GITHUB_OUTPUT as `name=true|false`, and printed):
   code    true unless every changed file is a document: any *.md, or an inert asset
           (.txt, .svg, .png, .pdf and similar) under docs/. YAML and JSON under docs/
-          count as code, because prettier checks them
+          count as code, because prettier checks them, and so does every document a
+          test reads (TEST_READ_DOCS). The image jobs run on this flag too
   docker  true if anything under infra/docker/ or .github/workflows/ changed
   deps    true if a package.json, pnpm-lock.yaml or pnpm-workspace.yaml changed
   helm    true if the Helm chart, its checks, the Makefile or a workflow changed
@@ -55,8 +56,24 @@ class ChangesError(Exception):
 DOC_ASSET_SUFFIXES = (".txt", ".svg", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".pdf", ".csv")
 
 
+# Documents that tests or application code read. Changing one can turn a test red, so it counts
+# as code. An entry ending in "/" covers everything below that directory.
+# scripts/tests/test_ci_changes.py scans apps/ and packages/ and fails when a path is missing here.
+TEST_READ_DOCS = (
+    "docs/decisions/0018-observability.md",
+    "docs/design/02-document-control.md",
+    "docs/design/blocker-register.md",
+)
+
+
+def is_test_read_doc(path: str) -> bool:
+    return any(path.startswith(entry) if entry.endswith("/") else path == entry for entry in TEST_READ_DOCS)
+
+
 def is_document(path: str) -> bool:
-    """True only for markdown anywhere, or an inert asset under docs/. Unknown types are code."""
+    """True only for markdown anywhere, or an inert asset under docs/, that no test reads. Unknown types are code."""
+    if is_test_read_doc(path):
+        return False
     if path.endswith(".md"):
         return True
     return path.startswith("docs/") and path.lower().endswith(DOC_ASSET_SUFFIXES)

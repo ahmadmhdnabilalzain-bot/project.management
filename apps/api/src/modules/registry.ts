@@ -1,6 +1,7 @@
 import type { Type } from '@nestjs/common';
 import { AttachmentsModule } from './attachments/attachments.module.js';
 import { AttendanceDevicesModule } from './attendance-devices/attendance-devices.module.js';
+import { AuthorityApprovalsModule } from './authority-approvals/authority-approvals.module.js';
 import { DocumentControlModule } from './document-control/document-control.module.js';
 import { HealthModule } from './health/health.module.js';
 import { OpenApiModule } from './openapi/openapi.module.js';
@@ -24,6 +25,7 @@ import { TenancyModule } from './tenancy/tenancy.module.js';
 export const MODULES: readonly Type<unknown>[] = [
   AttachmentsModule,
   AttendanceDevicesModule,
+  AuthorityApprovalsModule,
   DocumentControlModule,
   HealthModule,
   OpenApiModule,

@@ -11,6 +11,11 @@ const SUBJECT = 'subject-1';
 /** A documentation address (RFC 5737), so it can be searched for in the logs. */
 const CLIENT_ADDRESS = '203.0.113.77';
 
+interface RequestLine {
+  readonly req?: { readonly url?: string };
+  readonly res?: unknown;
+}
+
 describe('what the logs hold', () => {
   it('has no token, code, session id, secret or client address, on success or failure', async () => {
     const lines: string[] = [];
@@ -54,6 +59,14 @@ describe('what the logs hold', () => {
     await browser.request('GET', '/api/auth/session', {}, from);
 
     const output = lines.join('');
+    // The request lines themselves are written, with the redirect target cut at its query.
+    const redirect = lines
+      .map((line) => JSON.parse(line) as RequestLine)
+      .find((line) => line.req?.url === '/api/auth/login' && line.res !== undefined);
+    expect(redirect?.res).toMatchObject({
+      statusCode: 302,
+      headers: { location: 'https://idp.example.test/realms/pm/protocol/openid-connect/auth' },
+    });
     expect(output).toContain('auth.login.success');
     expect(output).toContain('auth.sign_in_failed');
     const leaked = [...sensitive].filter((value) => value !== '' && output.includes(value));
