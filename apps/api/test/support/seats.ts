@@ -1,0 +1,95 @@
+import { randomUUID } from 'node:crypto';
+import { ISSUER } from './auth-session-harness.js';
+
+export interface Person {
+  readonly userId: string;
+  readonly identityId: string;
+  readonly organisationId: string;
+  readonly participantId: string;
+  readonly subject: string;
+}
+
+type Run = (text: string, values: unknown[]) => Promise<unknown>;
+
+/** People of one tenant with a sign-in, a company and a seat, written straight into the tables. */
+export function seatsOn(run: Run, tenantId: string) {
+  const organisation = async (name: string): Promise<string> => {
+    const id = randomUUID();
+    await run(
+      `insert into organisations (id, tenant_id, legal_name_en, party_types) values ($1, $2, $3, '{main_contractor}')`,
+      [id, tenantId, name],
+    );
+    return id;
+  };
+
+  const join = async (userId: string, organisationId: string): Promise<void> => {
+    await run(`insert into memberships (tenant_id, user_id, organisation_id) values ($1, $2, $3)`, [
+      tenantId,
+      userId,
+      organisationId,
+    ]);
+  };
+
+  /** A project manager's seat for the organisation; returns the participation id. */
+  const sit = async (
+    userId: string,
+    organisationId: string,
+    projectId: string,
+  ): Promise<string> => {
+    const participantId = randomUUID();
+    const memberId = randomUUID();
+    await run(
+      `insert into participants (id, tenant_id, project_id, organisation_id, party_type, status)
+       values ($1, $2, $3, $4, 'main_contractor', 'active')`,
+      [participantId, tenantId, projectId, organisationId],
+    );
+    await run(
+      `insert into project_members (id, tenant_id, project_id, user_id, participant_id) values ($1, $2, $3, $4, $5)`,
+      [memberId, tenantId, projectId, userId, participantId],
+    );
+    await run(
+      `insert into project_member_roles (tenant_id, project_member_id, role_key) values ($1, $2, 'project_manager')`,
+      [tenantId, memberId],
+    );
+    return participantId;
+  };
+
+  /** A contractor project manager seated on the project, linked to a sign-in. */
+  const seat = async (projectId: string): Promise<Person> => {
+    const identityId = randomUUID();
+    const userId = randomUUID();
+    const subject = randomUUID();
+    await run(`insert into identity (identity_id, issuer, subject) values ($1, $2, $3)`, [
+      identityId,
+      ISSUER,
+      subject,
+    ]);
+    await run(
+      `insert into users (id, tenant_id, identity_id, display_name, locale) values ($1, $2, $3, 'Person', 'ar')`,
+      [userId, tenantId, identityId],
+    );
+    await run(`insert into identity_tenant (identity_id, tenant_id) values ($1, $2)`, [
+      identityId,
+      tenantId,
+    ]);
+    const organisationId = await organisation('Org');
+    await join(userId, organisationId);
+    const participantId = await sit(userId, organisationId, projectId);
+    return { userId, identityId, organisationId, participantId, subject };
+  };
+
+  /** The same person and company, seated on a second project. */
+  const alsoSeat = async (person: Person, projectId: string): Promise<void> => {
+    await sit(person.userId, person.organisationId, projectId);
+  };
+
+  /** A second company the person belongs to, with a seat on the project. */
+  const secondCompany = async (person: Person, projectId: string): Promise<string> => {
+    const organisationId = await organisation('Second');
+    await join(person.userId, organisationId);
+    await sit(person.userId, organisationId, projectId);
+    return organisationId;
+  };
+
+  return { seat, alsoSeat, secondCompany };
+}

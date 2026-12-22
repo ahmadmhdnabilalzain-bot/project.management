@@ -111,6 +111,20 @@ export class SessionService {
     return record === null ? null : { hash, record };
   }
 
+  /** Keeps the person's choice of company. A session ended meanwhile is not brought back. */
+  async chooseOrganisation(
+    hash: string,
+    record: SessionRecord,
+    organisationId: string,
+  ): Promise<void> {
+    const chosen = { ...record, activeOrganisationId: organisationId };
+    await this.store.replaceIfExists(
+      storeKeys.session(hash),
+      JSON.stringify(chosen),
+      this.expiresAtMs(chosen),
+    );
+  }
+
   /** Removes the record and both index entries. Safe to call twice. */
   async destroy(hash: string, record: SessionRecord): Promise<void> {
     const keys = [storeKeys.session(hash)];

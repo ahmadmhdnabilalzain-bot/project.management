@@ -2,22 +2,19 @@ import { PROBLEM_CODES } from '@pm/contracts';
 import { z } from 'zod';
 import type { PrincipalRequest, PrincipalSource } from '../../../platform/authz/index.js';
 import type { Database } from '../../../platform/database/database.js';
-import { isDatabaseUnavailable } from '../../../platform/database/unavailable.js';
-import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { DomainError } from '../../../platform/errors/domain-error.js';
 import { parseCookieHeader, SESSION_COOKIE } from '../domain/cookies.js';
 import { checkCsrf } from '../domain/csrf.js';
-import { ipHashOf, sidHashPrefix } from '../domain/ids.js';
+import { ipHashOf } from '../domain/ids.js';
 import { principalFor, type SeatPrincipal } from '../domain/participation.js';
-import { locationIdsOf } from '../domain/role-conditions.js';
 import type { IdentityRepository } from '../repositories/identity.repository.js';
 import type { ParticipationRepository } from '../repositories/participation.repository.js';
 import type { TenantAuditChain } from '../ports/auth-audit.port.js';
 import type { AuthAuditService } from './auth-audit.service.js';
-import { CsrfRejectedError, NotSignedInError, SessionRevokedError } from './auth-errors.js';
+import { CsrfRejectedError, NotSignedInError } from './auth-errors.js';
 import type { CallerContext } from './auth-flow.service.js';
+import { readInTenant } from './tenant-read.js';
 import type { ActiveSession, SessionAccessService } from './session-access.service.js';
-import type { SessionService } from './session.service.js';
 
 const projectIdSchema = z.uuid();
 
@@ -39,7 +36,6 @@ export class SessionPrincipalSource implements PrincipalSource {
   constructor(
     private readonly deps: {
       readonly access: SessionAccessService;
-      readonly sessions: SessionService;
       readonly identities: IdentityRepository;
       readonly participations: ParticipationRepository;
       readonly database: Database;
@@ -68,24 +64,6 @@ export class SessionPrincipalSource implements PrincipalSource {
     this.reportIgnoredRoles(seat.ignoredRoles);
     request.principal = seat.principal;
     request.scope = seat.scope;
-  }
-
-  /** A database that cannot be reached is a 503: nobody is signed out by an outage. */
-  private async read<T>(
-    tenantId: string,
-    query: (tx: TenantTransaction) => Promise<T>,
-  ): Promise<T> {
-    try {
-      return await this.deps.database.withTenant(tenantId, query);
-    } catch (error) {
-      if (!isDatabaseUnavailable(error)) throw error;
-      throw new DomainError(
-        PROBLEM_CODES.serviceUnavailable,
-        503,
-        'The service is temporarily unavailable. Try again shortly.',
-        { cause: error },
-      );
-    }
   }
 
   async recordSuspendedRead(request: PrincipalRequest, permission: string): Promise<void> {
@@ -123,26 +101,17 @@ export class SessionPrincipalSource implements PrincipalSource {
     const { projectId } = request.params as { projectId?: string };
     const project = projectIdSchema.safeParse(projectId);
 
-    const found = await this.read(tenantId, async (tx) => {
+    const found = await readInTenant(this.deps.database, tenantId, async (tx) => {
       const userId = await this.deps.identities.findUserIdInTenant(tx, identityId);
-      if (userId === null || !project.success) {
-        return { userId, seat: null };
-      }
-      const stored = await this.deps.participations.findSeat(tx, tenantId, userId, project.data);
-      if (stored === null) {
-        return { userId, seat: null };
-      }
-      const locationPaths = await this.deps.participations.findLocationPaths(
-        tx,
-        project.data,
-        locationIdsOf(stored.roles),
-      );
-      return { userId, seat: { ...stored, locationPaths } };
+      const seat =
+        userId === null || !project.success
+          ? null
+          : await this.deps.participations.loadParticipation(tx, tenantId, userId, project.data);
+      return { userId, seat };
     });
 
     if (found.userId === null) {
-      await this.endSession(session, tenantId, caller);
-      throw new SessionRevokedError('user_disabled');
+      return this.deps.access.endForRemovedUser(session, tenantId, caller);
     }
     if (projectId === undefined) {
       throw forbidden('You are not permitted to perform this action.');
@@ -152,25 +121,6 @@ export class SessionPrincipalSource implements PrincipalSource {
       throw notFound();
     }
     return principal;
-  }
-
-  /** A removed user keeps no session: the next request learns why. */
-  private async endSession(
-    session: ActiveSession,
-    tenantId: string,
-    caller: CallerContext,
-  ): Promise<void> {
-    await this.deps.sessions.revoke(session.hash, session.record, 'user_disabled');
-    await this.deps.audit.record({
-      name: 'auth.session.revoked',
-      sidHash: sidHashPrefix(session.hash),
-      identityId: session.record.identityId,
-      tenantId,
-      userId: session.record.userId,
-      ipHash: caller.ipHash,
-      requestId: caller.requestId,
-      detail: { reason: 'user_disabled' },
-    });
   }
 
   private async requireCsrf(request: PrincipalRequest, caller: CallerContext): Promise<void> {

@@ -14,11 +14,9 @@ function sourceFor(roleKeys: string[]) {
       requireActive: () =>
         Promise.resolve({ hash: 'h', record: { activeTenantId: tenantId, identityId: 'i' } }),
     },
-    sessions: {},
     identities: { findUserIdInTenant: () => Promise.resolve(userId) },
     participations: {
-      findLocationPaths: () => Promise.resolve(new Map()),
-      findSeat: () =>
+      loadParticipation: () =>
         Promise.resolve({
           tenantId,
           userId,
@@ -29,6 +27,7 @@ function sourceFor(roleKeys: string[]) {
           accessMode: 'user',
           participantStatus: 'active',
           membershipStatus: 'active',
+          locationPaths: new Map(),
           roles: roleKeys.map((roleKey) => ({ roleKey, abacConditions: {} })),
         }),
     },

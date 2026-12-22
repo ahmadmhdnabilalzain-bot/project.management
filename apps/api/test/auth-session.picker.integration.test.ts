@@ -1,0 +1,204 @@
+import { randomUUID } from 'node:crypto';
+import {
+  sessionResponseSchema,
+  projectListResponseSchema,
+  projectDetailSchema,
+} from '@pm/contracts';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  Browser,
+  closeAuthApps,
+  ORIGIN,
+  startAuthApp,
+  type StartedAuthApp,
+} from './support/auth-session-harness.js';
+import { type MigratedPostgres, startMigratedPostgres } from './support/migrated-postgres.js';
+import { type Person, seatsOn } from './support/seats.js';
+
+/** What the web reads to build the picker, the header and the menu, against the real tables. */
+let fixture: MigratedPostgres;
+let app: StartedAuthApp;
+let people: ReturnType<typeof seatsOn>;
+
+const TENANT = randomUUID();
+const TOWER = randomUUID();
+const MALL = randomUUID();
+const run = (text: string, values: unknown[]) => fixture.adminPool.query(text, values);
+
+beforeAll(async () => {
+  fixture = await startMigratedPostgres();
+  await run(`insert into tenants (id, name) values ($1, 'Host')`, [TENANT]);
+  await run(
+    `insert into projects (id, tenant_id, name) values ($1, $2, 'Tower'), ($3, $2, 'Mall')`,
+    [TOWER, TENANT, MALL],
+  );
+  people = seatsOn(run, TENANT);
+  app = await startAuthApp({}, undefined, fixture.createAppDatabase(4));
+});
+
+afterAll(async () => {
+  await closeAuthApps();
+  await fixture.stop();
+});
+
+async function signedIn(person: Person): Promise<Browser> {
+  const browser = new Browser(app);
+  await browser.signIn(person.subject);
+  return browser;
+}
+
+const projectsOf = async (browser: Browser) => {
+  const response = await browser.request('GET', '/api/auth/projects');
+  expect(response.statusCode, response.body).toBe(200);
+  return projectListResponseSchema.parse(response.json()).projects;
+};
+
+const userOf = async (browser: Browser) => {
+  const body = sessionResponseSchema.parse(
+    (await browser.request('GET', '/api/auth/session')).json(),
+  );
+  if (!body.authenticated) throw new Error('not signed in');
+  return body.user;
+};
+
+const choose = (browser: Browser, organisationId: string) =>
+  browser.csrfJson('POST', '/api/auth/organisation', { organisationId });
+
+describe('who the session is', () => {
+  it('reports the name, the language and the one company', async () => {
+    const person = await people.seat(TOWER);
+
+    const user = await userOf(await signedIn(person));
+
+    expect(user).toMatchObject({
+      displayName: 'Person',
+      locale: 'ar',
+      organisationId: person.organisationId,
+      organisations: [{ organisationId: person.organisationId, name: 'Org' }],
+    });
+  });
+
+  it('ends the session of a removed user', async () => {
+    const person = await people.seat(TOWER);
+    const browser = await signedIn(person);
+    await run(`update users set deleted_at = now() where id = $1`, [person.userId]);
+
+    const response = await browser.request('GET', '/api/auth/session');
+
+    expect(response.statusCode, response.body).toBe(401);
+    expect(response.json()).toMatchObject({ code: 'SESSION_REVOKED' });
+  });
+});
+
+describe('the project picker', () => {
+  it('lists the projects the person has a seat on, with the party type', async () => {
+    const person = await people.seat(TOWER);
+    await people.alsoSeat(person, MALL);
+
+    const projects = await projectsOf(await signedIn(person));
+
+    expect(projects.map((project) => [project.name, project.partyType, project.suspended])).toEqual(
+      [
+        ['Mall', 'main_contractor', false],
+        ['Tower', 'main_contractor', false],
+      ],
+    );
+  });
+
+  it('leaves out a seat that gives no access and marks a suspended one', async () => {
+    const person = await people.seat(TOWER);
+    await people.alsoSeat(person, MALL);
+    await run(`update participants set status = 'removed' where id = $1`, [person.participantId]);
+    await run(
+      `update participants set status = 'suspended' where organisation_id = $1 and project_id = $2`,
+      [person.organisationId, MALL],
+    );
+
+    const projects = await projectsOf(await signedIn(person));
+
+    expect(projects.map((project) => [project.projectId, project.suspended])).toEqual([
+      [MALL, true],
+    ]);
+  });
+
+  it('answers 401 without a session', async () => {
+    const response = await new Browser(app).request('GET', '/api/auth/projects');
+
+    expect(response.statusCode).toBe(401);
+  });
+});
+
+describe('one project', () => {
+  it('lists the permissions of the seat', async () => {
+    const browser = await signedIn(await people.seat(TOWER));
+
+    const response = await browser.request('GET', `/api/auth/projects/${TOWER}`);
+
+    expect(response.statusCode, response.body).toBe(200);
+    const project = projectDetailSchema.parse(response.json());
+    expect(project.permissions).toContain('rfi:view');
+    expect(project.permissions).toContain('rfi:create');
+  });
+
+  it.each([
+    ['a project with no seat', MALL],
+    ['an unknown project', randomUUID()],
+    ['a malformed id', 'nope'],
+  ])('answers 404 for %s', async (_label, projectId) => {
+    const browser = await signedIn(await people.seat(TOWER));
+
+    const response = await browser.request('GET', `/api/auth/projects/${projectId}`);
+
+    expect(response.statusCode).toBe(404);
+  });
+});
+
+describe('a person in two companies', () => {
+  async function twoCompanies() {
+    const person = await people.seat(TOWER);
+    const second = await people.secondCompany(person, MALL);
+    return { person, second, browser: await signedIn(person) };
+  }
+
+  it('has no company and no projects until one is chosen', async () => {
+    const { browser } = await twoCompanies();
+
+    expect((await userOf(browser)).organisationId).toBeNull();
+    expect(await projectsOf(browser)).toEqual([]);
+  });
+
+  it('keeps the chosen company in the session', async () => {
+    const { browser, second } = await twoCompanies();
+
+    expect((await choose(browser, second)).statusCode).toBe(200);
+
+    expect((await userOf(browser)).organisationId).toBe(second);
+    expect((await projectsOf(browser)).map((project) => project.projectId)).toEqual([MALL]);
+  });
+
+  it('refuses a company the person does not belong to', async () => {
+    const { browser } = await twoCompanies();
+
+    const response = await choose(browser, (await people.seat(TOWER)).organisationId);
+
+    expect(response.statusCode).toBe(404);
+    expect((await userOf(browser)).organisationId).toBeNull();
+  });
+
+  it('forgets a choice once that membership is gone', async () => {
+    const { browser, second, person } = await twoCompanies();
+    await choose(browser, second);
+    await run(`update memberships set deleted_at = now() where organisation_id = $1`, [second]);
+
+    expect((await userOf(browser)).organisationId).toBe(person.organisationId);
+  });
+
+  it('needs the CSRF header to choose', async () => {
+    const { browser, second } = await twoCompanies();
+
+    const response = await browser.request('POST', '/api/auth/organisation', { origin: ORIGIN });
+
+    expect(response.statusCode).toBe(403);
+    expect((await userOf(browser)).organisationId).not.toBe(second);
+  });
+});

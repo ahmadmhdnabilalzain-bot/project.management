@@ -42,7 +42,7 @@ for the design and the "Not in this slice" list below for what is missing.
 
 ## Not in this slice
 
-Token refresh and its failure audit, tenant switching and the project picker,
+Token refresh and its failure audit,
 step-up, back-channel logout, the credential-change events endpoint, stream
 binding, and the web app swap. The device-revoke endpoints check only the age of
 the last sign-in, not the ACR level, until step-up lands.
@@ -53,3 +53,11 @@ the last sign-in, not the ACR level, until step-up lands.
 their reasons are in `docs/design/auth-session-slice-2.md` section 2.1. To debug a refusal, read the
 `Authorization decision` and `SessionPrincipal` log lines of the request id: a 404 before any decision
 means no usable seat, and a role that was left out is named in a warning.
+
+## The picker routes
+
+`account.controller.ts` serves `/auth/projects` and `/auth/organisation`, and
+`services/session-project.service.ts` decides what they list, with the same factory as the guard. A
+project missing from the picker therefore has the same causes as a 404 on its routes: no live seat
+or membership, or a participation that is not active or suspended. A person in several companies sees
+nothing until one is chosen.

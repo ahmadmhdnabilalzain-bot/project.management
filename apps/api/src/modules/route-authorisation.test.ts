@@ -5,6 +5,7 @@ import type { Type } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
 import { IS_PUBLIC_KEY } from '../platform/authz/public.decorator.js';
 import { REQUIRE_PERMISSION_KEY } from '../platform/authz/require-permission.decorator.js';
+import { AccountController } from './auth-session/account.controller.js';
 import { AuthController } from './auth-session/auth.controller.js';
 import { MODULES, REGISTRY } from './registry.js';
 
@@ -29,6 +30,10 @@ const PUBLIC_ROUTES: Readonly<Record<string, string>> = {
     "The caller's own sessions only; checks cookie, CSRF and a recent sign-in.",
   'AuthController.revokeOtherSessions':
     "The caller's own sessions only; checks cookie, CSRF and a recent sign-in.",
+  'AccountController.list': "The caller's own projects only; requires an active session itself.",
+  'AccountController.get': "The caller's own seat only; requires an active session itself.",
+  'AccountController.choose':
+    "Chooses among the caller's own companies; checks cookie and CSRF itself.",
   'AttendanceIngestController.ingest':
     'Device request: no user session, the service verifies the signature.',
   'AttendanceIngestController.quarantine':
@@ -48,7 +53,7 @@ interface Route {
 const offModules = REGISTRY.flatMap(({ whenOff }) => (whenOff ? [whenOff] : []));
 
 /** A dynamic module lists its controllers in `register()`, not in metadata, so they are named here. */
-const DYNAMIC_CONTROLLERS: readonly Type<unknown>[] = [AuthController];
+const DYNAMIC_CONTROLLERS: readonly Type<unknown>[] = [AccountController, AuthController];
 
 const controllers = [
   ...[...MODULES, ...offModules].flatMap(

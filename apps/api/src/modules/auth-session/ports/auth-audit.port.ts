@@ -14,6 +14,7 @@ export const AUTH_EVENTS = [
   'auth.session.revoked',
   // A suspended party took a copy of a record (design `auth-session-slice-2.md` section 2.1).
   'auth.suspended.read',
+  'auth.organisation.chosen',
 ] as const;
 export type AuthEventName = (typeof AUTH_EVENTS)[number];
 

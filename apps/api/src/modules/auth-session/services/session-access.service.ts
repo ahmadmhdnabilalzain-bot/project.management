@@ -1,5 +1,8 @@
 import type { SessionResponse } from '@pm/contracts';
+import { sidHashPrefix } from '../domain/ids.js';
+import { activeOrganisation } from '../domain/organisation.js';
 import type { SessionRecord } from '../domain/session-record.js';
+import type { StoredProfile } from '../repositories/participation.repository.js';
 import {
   NotSignedInError,
   RecentSignInRequiredError,
@@ -15,6 +18,11 @@ export interface ActiveSession {
   readonly record: SessionRecord;
 }
 
+export interface ProfileReader {
+  /** `null` once the user row is gone. */
+  find(tenantId: string, userId: string): Promise<StoredProfile | null>;
+}
+
 /** What the session cookie means for one request: the single place cookie state becomes an outcome. */
 export class SessionAccessService {
   constructor(
@@ -22,6 +30,7 @@ export class SessionAccessService {
     private readonly audit: AuthAuditService,
     private readonly stepUpMaxAgeSeconds: number,
     private readonly idleSeconds: number,
+    private readonly profiles: ProfileReader,
     private readonly now: () => number = () => Date.now(),
   ) {}
 
@@ -41,12 +50,14 @@ export class SessionAccessService {
         throw new SessionExpiredError(resolved.limit);
       case 'active': {
         const { record } = resolved;
+        const profile = await this.profileOf(resolved, caller);
         return {
           authenticated: true,
           user: {
             identityId: record.identityId,
             activeTenantId: record.activeTenantId,
             userId: record.userId,
+            ...profile,
           },
           idleExpiresAt: new Date(
             Math.min(record.absoluteExpiresAt, record.lastSeenAt + this.idleSeconds * 1000),
@@ -79,6 +90,43 @@ export class SessionAccessService {
       case 'active':
         return { hash: resolved.hash, record: resolved.record };
     }
+  }
+
+  /** A removed user keeps no session: this request and the next learn why. */
+  async endForRemovedUser(
+    session: ActiveSession,
+    tenantId: string,
+    caller: CallerContext,
+  ): Promise<never> {
+    await this.sessions.revoke(session.hash, session.record, 'user_disabled');
+    await this.audit.record({
+      name: 'auth.session.revoked',
+      sidHash: sidHashPrefix(session.hash),
+      identityId: session.record.identityId,
+      tenantId,
+      userId: session.record.userId,
+      ipHash: caller.ipHash,
+      requestId: caller.requestId,
+      detail: { reason: 'user_disabled' },
+    });
+    throw new SessionRevokedError('user_disabled');
+  }
+
+  private async profileOf(session: ActiveSession, caller: CallerContext) {
+    const { activeTenantId: tenantId, userId } = session.record;
+    if (tenantId === null || userId === null) {
+      return { displayName: null, locale: null, organisations: [], organisationId: null };
+    }
+    const profile = await this.profiles.find(tenantId, userId);
+    if (profile === null) {
+      return this.endForRemovedUser(session, tenantId, caller);
+    }
+    return {
+      displayName: profile.displayName,
+      locale: profile.locale,
+      organisations: [...profile.organisations],
+      organisationId: activeOrganisation(session.record, profile),
+    };
   }
 
   /** Sensitive actions need a sign-in no older than the configured age (ADR-0011 D12). */

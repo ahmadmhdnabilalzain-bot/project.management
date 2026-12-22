@@ -31,6 +31,9 @@ export type LoginFailedCode = z.infer<typeof loginFailedCodeSchema>;
 
 const timestamp = z.iso.datetime({ offset: true });
 
+export const sessionOrganisationSchema = z.object({ organisationId: z.uuid(), name: z.string() });
+export type SessionOrganisation = z.infer<typeof sessionOrganisationSchema>;
+
 /** The answer to `GET /api/auth/session`. Never carries a token (ADR-0011 D1). */
 export const sessionResponseSchema = z.discriminatedUnion('authenticated', [
   z.object({ authenticated: z.literal(false) }),
@@ -42,6 +45,12 @@ export const sessionResponseSchema = z.discriminatedUnion('authenticated', [
       activeTenantId: z.uuid().nullable(),
       /** The identity's user row in the active tenant. */
       userId: z.uuid().nullable(),
+      displayName: z.string().nullable(),
+      locale: z.string().nullable(),
+      /** The companies the user is an active member of. */
+      organisations: z.array(sessionOrganisationSchema),
+      /** The company the screens show: the only one, or the one chosen; null until then. */
+      organisationId: z.uuid().nullable(),
     }),
     idleExpiresAt: timestamp,
     absoluteExpiresAt: timestamp,
@@ -50,6 +59,25 @@ export const sessionResponseSchema = z.discriminatedUnion('authenticated', [
   }),
 ]);
 export type SessionResponse = z.infer<typeof sessionResponseSchema>;
+
+export const chooseOrganisationBodySchema = z.strictObject({ organisationId: z.uuid() });
+
+export const sessionProjectSchema = z.object({
+  projectId: z.uuid(),
+  name: z.string(),
+  /** The party type of the caller's seat, from the party catalogue. */
+  partyType: z.string(),
+  suspended: z.boolean(),
+});
+export type SessionProject = z.infer<typeof sessionProjectSchema>;
+export const projectListResponseSchema = z.object({ projects: z.array(sessionProjectSchema) });
+export type ProjectListResponse = z.infer<typeof projectListResponseSchema>;
+
+/** `permissions` decide what the screens show. Every request is still authorised on its own. */
+export const projectDetailSchema = sessionProjectSchema.extend({
+  permissions: z.array(z.string()),
+});
+export type ProjectDetail = z.infer<typeof projectDetailSchema>;
 
 export const IDP_LOGOUT_OUTCOMES = ['ended', 'failed', 'already_ended'] as const;
 export const logoutResponseSchema = z.object({
@@ -177,7 +205,57 @@ export const revokeOtherSessionsRoute = route({
   },
 });
 
+export const listProjectsRoute = route({
+  operationId: 'listSessionProjects',
+  method: 'get',
+  path: '/auth/projects',
+  summary: 'List the projects the caller has a seat on, for the chosen company',
+  tags: ['auth'],
+  responses: {
+    200: { description: 'The caller projects.', schema: projectListResponseSchema },
+    401: problem('Not signed in.'),
+    429: problem('Too many requests.'),
+    503: problem('The service is unavailable.'),
+  },
+});
+
+export const getProjectRoute = route({
+  operationId: 'getSessionProject',
+  method: 'get',
+  path: '/auth/projects/{projectId}',
+  summary: 'The caller seat on one project, with its permissions',
+  tags: ['auth'],
+  responses: {
+    200: { description: 'The seat.', schema: projectDetailSchema },
+    401: problem('Not signed in.'),
+    404: problem('No project here for this user.'),
+    429: problem('Too many requests.'),
+    503: problem('The service is unavailable.'),
+  },
+});
+
+export const chooseOrganisationRoute = route({
+  operationId: 'chooseSessionOrganisation',
+  method: 'post',
+  path: '/auth/organisation',
+  summary: 'Choose which of the caller companies the screens show',
+  tags: ['auth'],
+  request: { body: chooseOrganisationBodySchema },
+  responses: {
+    200: { description: 'Chosen.', schema: chooseOrganisationBodySchema },
+    401: problem('Not signed in.'),
+    403: problem('CSRF checks failed.'),
+    404: problem('Not one of the caller companies.'),
+    422: problem('The body is not valid.'),
+    429: problem('Too many requests.'),
+    503: problem('The service is unavailable.'),
+  },
+});
+
 export const AUTH_ROUTES: readonly RouteContract[] = [
+  listProjectsRoute,
+  getProjectRoute,
+  chooseOrganisationRoute,
   loginRoute,
   callbackRoute,
   sessionRoute,

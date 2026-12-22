@@ -63,12 +63,25 @@ A user has at most one seat on a project (a unique index), so a project route ne
 
 **Fail closed, and still open:** unknown role keys and unusable conditions are ignored and logged once per process and role; no principal is marked host tenant or has clearances; routes that find their project through a record (attachments) need a resolver of their own.
 
+### 2.2 What the web reads (2b)
+
+| Route | Answers |
+| --- | --- |
+| `GET /auth/session` | `displayName`, `locale`, the caller's `organisations`, and `organisationId`: the only one, or the one chosen, else null |
+| `GET /auth/projects` | The seats of that company that give access, with `partyType` and `suspended`; empty while none is chosen |
+| `GET /auth/projects/{projectId}` | The same for one seat, plus `permissions`; 404 for any project that is not the caller's |
+| `POST /auth/organisation` | Chooses among the caller's own companies; CSRF checked; kept in the session |
+
+The picker and the guard use the same factory, so the picker never offers what a route would refuse. The choice of company filters what is listed and adds no right: a project route never needs it (section 2.1).
+
+`permissions` cover grants, party, scope, suspension and explicit denies, not the conditions of a single record. They decide what the screens show; every request is still decided on its own.
+
 ## 3. Portals (RULINGS §14)
 
 The portal is a look and a destination, so the API does not take it.
 
 - The web keeps the sign-in page choice in `sessionStorage` and sends an ordinary `return_to`.
-- After sign-in the web reads `partyType` of the chosen project from `GET /auth/tenants`: `developer` is the client side, `consultant` the consultant, `contractor` the main contractor.
+- After sign-in the web reads `partyType` of the chosen project from `GET /auth/projects`: `developer` is the client side, `consultant` the consultant, `contractor` the main contractor.
 - If the choice differs, the web says so and opens the account's own portal.
 - No API route, policy, session field or log line holds the choice. A test sends it as a header and a query and gets the same answer.
 

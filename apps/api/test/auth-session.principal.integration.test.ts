@@ -7,12 +7,12 @@ import type { Database } from '../src/platform/database/database.js';
 import {
   Browser,
   closeAuthApps,
-  ISSUER,
   ORIGIN,
   startAuthApp,
   type StartedAuthApp,
 } from './support/auth-session-harness.js';
 import { type MigratedPostgres, startMigratedPostgres } from './support/migrated-postgres.js';
+import { type Person, seatsOn } from './support/seats.js';
 import { unsafeUserRoutes } from './support/unsafe-routes.js';
 
 /** A signed-in browser on a business route, against the real tables and row-level security. */
@@ -21,6 +21,9 @@ let database: Database;
 let app: StartedAuthApp;
 
 const TENANT = randomUUID();
+let people: ReturnType<typeof seatsOn>;
+const seat = () => people.seat(PROJECT);
+const seatElsewhere = (person: Person) => people.alsoSeat(person, OTHER_PROJECT);
 const OTHER_TENANT = randomUUID();
 const PROJECT = randomUUID();
 const OTHER_PROJECT = randomUUID();
@@ -29,13 +32,6 @@ const FOREIGN_PROJECT = randomUUID();
 const run = (text: string, values: unknown[]) => fixture.adminPool.query(text, values);
 const devicesOf = (projectId: string) => `/api/v1/projects/${projectId}/attendance-devices`;
 
-interface Person {
-  readonly userId: string;
-  readonly participantId: string;
-  readonly subject: string;
-}
-
-/** A contractor project manager seated on `PROJECT`, linked to a sign-in. */
 /** The principals the session source puts on each request, as the guard receives them. */
 function capturePrincipals(): { latest: () => Principal; restore: () => void } {
   const spy = vi.spyOn(SessionPrincipalSource.prototype, 'authenticate');
@@ -49,69 +45,6 @@ function capturePrincipals(): { latest: () => Principal; restore: () => void } {
       spy.mockRestore();
     },
   };
-}
-
-async function seat(): Promise<Person> {
-  const identityId = randomUUID();
-  const userId = randomUUID();
-  const participantId = randomUUID();
-  const memberId = randomUUID();
-  const organisationId = randomUUID();
-  const subject = randomUUID();
-  await run(`insert into identity (identity_id, issuer, subject) values ($1, $2, $3)`, [
-    identityId,
-    ISSUER,
-    subject,
-  ]);
-  await run(
-    `insert into users (id, tenant_id, identity_id, display_name) values ($1, $2, $3, 'Person')`,
-    [userId, TENANT, identityId],
-  );
-  await run(`insert into identity_tenant (identity_id, tenant_id) values ($1, $2)`, [
-    identityId,
-    TENANT,
-  ]);
-  await run(
-    `insert into organisations (id, tenant_id, legal_name_en, party_types) values ($1, $2, 'Org', '{main_contractor}')`,
-    [organisationId, TENANT],
-  );
-  await run(`insert into memberships (tenant_id, user_id, organisation_id) values ($1, $2, $3)`, [
-    TENANT,
-    userId,
-    organisationId,
-  ]);
-  await run(
-    `insert into participants (id, tenant_id, project_id, organisation_id, party_type, status)
-     values ($1, $2, $3, $4, 'main_contractor', 'active')`,
-    [participantId, TENANT, PROJECT, organisationId],
-  );
-  await run(
-    `insert into project_members (id, tenant_id, project_id, user_id, participant_id) values ($1, $2, $3, $4, $5)`,
-    [memberId, TENANT, PROJECT, userId, participantId],
-  );
-  await run(
-    `insert into project_member_roles (tenant_id, project_member_id, role_key) values ($1, $2, 'project_manager')`,
-    [TENANT, memberId],
-  );
-  return { userId, participantId, subject };
-}
-
-async function seatElsewhere(person: Person): Promise<void> {
-  const participantId = randomUUID();
-  const memberId = randomUUID();
-  await run(
-    `insert into participants (id, tenant_id, project_id, organisation_id, party_type, status)
-     select $1, tenant_id, $2, organisation_id, party_type, 'active' from participants where id = $3`,
-    [participantId, OTHER_PROJECT, person.participantId],
-  );
-  await run(
-    `insert into project_members (id, tenant_id, project_id, user_id, participant_id) values ($1, $2, $3, $4, $5)`,
-    [memberId, TENANT, OTHER_PROJECT, person.userId, participantId],
-  );
-  await run(
-    `insert into project_member_roles (tenant_id, project_member_id, role_key) values ($1, $2, 'project_manager')`,
-    [TENANT, memberId],
-  );
 }
 
 async function signedIn(person: Person): Promise<Browser> {
@@ -131,6 +64,7 @@ beforeAll(async () => {
     `insert into projects (id, tenant_id, name) values ($1, $2, 'Tower'), ($3, $2, 'Mall'), ($4, $5, 'Foreign')`,
     [PROJECT, TENANT, OTHER_PROJECT, FOREIGN_PROJECT, OTHER_TENANT],
   );
+  people = seatsOn(run, TENANT);
   app = await startAuthApp({}, undefined, database);
 });
 
