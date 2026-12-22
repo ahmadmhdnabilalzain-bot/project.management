@@ -91,7 +91,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   man_hours
   margin
   material_check
-  meeting
   meeting_action
   midday_schedule
   milestone
