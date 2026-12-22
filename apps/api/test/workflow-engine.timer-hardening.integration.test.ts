@@ -183,6 +183,33 @@ describe('a hidden step id gives an outsider no answer a random one would not', 
   });
 });
 
+describe('a con timer names the contract of its instance', () => {
+  it('is refused under another contract', async () => {
+    const { snapshot } = await timerOf('con');
+    const other = randomUUID();
+    const scope = scopeFor(actor.author);
+
+    // As the owner, so that only the foreign key can refuse.
+    await expect(
+      postgres.adminPool.query(
+        `insert into con_workflow_timer
+           (tenant_id, project_id, instance_id, contract_id, step_id, kind, fire_at,
+            party_org_id, participant_id)
+         values ($1, $2, $3, $4, $5, 'reminder', now(), $6, $7)`,
+        [
+          IDS.tenantA,
+          IDS.projectA1,
+          snapshot.state.id,
+          other,
+          randomUUID(),
+          scope.partyOrgId,
+          scope.participantId,
+        ],
+      ),
+    ).rejects.toMatchObject({ code: '23503', constraint: 'con_workflow_timer_instance_fk' });
+  });
+});
+
 describe('the scope that scheduled a timer', () => {
   it.each(['attempts', 'next_attempt_at', 'parked_at', 'last_error_code', 'access_lost_at'])(
     'cannot read %s, which would tell it when a timer it lost sight of fell due',

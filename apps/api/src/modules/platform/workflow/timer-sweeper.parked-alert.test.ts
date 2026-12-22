@@ -7,6 +7,7 @@ import type { WorkflowEngineService } from './workflow-engine.service.js';
 const timer: DueTimer = {
   timerId: 'timer-1',
   scope: { tenantId: 'tenant-1', projectId: 'project-1' },
+  accessLost: false,
 };
 
 /** A sweeper whose timer always fails, with the count stored and then unreadable. */
@@ -15,7 +16,7 @@ function sweeperAt(attemptsBefore: number) {
     .fn()
     .mockResolvedValueOnce({ attempts: attemptsBefore, parked: false })
     .mockRejectedValueOnce(Object.assign(new Error('gone'), { code: '57P01' }));
-  const alerts = { failed: vi.fn(), parked: vi.fn() };
+  const alerts = { failed: vi.fn(), parked: vi.fn(), blocked: vi.fn(), deemedWithheld: vi.fn() };
   const tx = createStub<TenantTransaction>({
     execute: () => Promise.resolve({ rows: [{ timer_id: timer.timerId }] }),
   });
@@ -50,6 +51,36 @@ describe('the alert when the count is stored but cannot be read back', () => {
     expect(alerts.failed).toHaveBeenCalledWith(
       expect.objectContaining({ attempts: 3, errorCode: 'TypeError' }),
     );
+    expect(alerts.parked).not.toHaveBeenCalled();
+  });
+});
+
+describe('the alert when the failure cannot be counted', () => {
+  it('still says failed, with no count', async () => {
+    const alerts = { failed: vi.fn(), parked: vi.fn(), blocked: vi.fn(), deemedWithheld: vi.fn() };
+    const sweeper = new TimerSweeper(
+      createStub<DueTimerFinder>({
+        findDue: () => Promise.resolve([timer]),
+        attemptState: () => Promise.resolve({ attempts: 0, parked: false }),
+      }),
+      {
+        // The fire and then the count both fail, as when the database goes away.
+        withScope: () => Promise.reject(Object.assign(new Error('gone'), { code: '57P01' })),
+      },
+      createStub<WorkflowEngineService>({}),
+      alerts,
+    );
+
+    const results = await sweeper.sweep(1);
+
+    expect(results).toHaveLength(1);
+    expect(alerts.failed).toHaveBeenCalledExactlyOnceWith({
+      timerId: 'timer-1',
+      tenantId: 'tenant-1',
+      projectId: 'project-1',
+      attempts: null,
+      errorCode: '57P01',
+    });
     expect(alerts.parked).not.toHaveBeenCalled();
   });
 });
