@@ -9,8 +9,13 @@ export {
 } from './grant-roles.js';
 export { GrantsModule } from './grants.module.js';
 export {
+  type GrtChildColumns,
+  grtChildDeclarationSql,
+  grtChildPolicies,
   grtDeclarationSql,
+  grtDefinerPolicy,
   grtPolicies,
+  grtRecordParentSql,
   grtRestrictiveUsing,
   grtWritePolicies,
 } from './grt-table.js';
@@ -24,6 +29,7 @@ export {
   GRANT_AUDIT_ACTIONS,
   type GrantRecordAccessInput,
   type GrantResult,
+  type OpenStepGrantInput,
   RecordGrantService,
   type RevokeRecordAccessInput,
 } from './record-grant.service.js';

@@ -52,7 +52,9 @@ describe('the real schema, before any GRT table exists', () => {
     );
     expect(Object.fromEntries(rows.map((row) => [row.proname, row.app]))).toEqual({
       grant_record_access: true,
+      grant_step_reviewer_access: true,
       grt_forbid_identity_change: false,
+      grt_forbid_parent_change: false,
       grt_record_table: false,
       grt_reject_reused_id: false,
       grt_require_originator: false,
@@ -190,7 +192,9 @@ const table = `create table ${T} (id uuid primary key, tenant_id uuid not null, 
   alter table ${T} force row level security;
   create policy tenant_project_scope on ${T} as permissive for all to pm_app
     using (${SCOPE}) with check (${SCOPE});
-  ${Object.values(writePolicy).join('\n  ')}`;
+  ${Object.values(writePolicy).join('\n  ')}
+  create trigger grt_identity_immutable before update on ${T} for each row
+    execute function pm_grants.grt_forbid_identity_change();`;
 const restrictive = (using: string, withCheck: string = SCOPE) =>
   `create policy grt_record_grant on ${T} as restrictive for all to pm_app
      using (${using}) with check (${withCheck});`;
@@ -305,24 +309,27 @@ describe('GRT fitness: the rules fire on a bad table', () => {
 // ---------------------------------------------------------------------------------------------
 
 describe('the grant functions in the definer registry', () => {
-  it('are the only definers of pm_grants, and each returns a boolean, never rows of another party', async () => {
+  it('are the only definers of pm_grants, and none returns a row of another party', async () => {
     const signatures = DEFINER_REGISTRY.map((entry) => entry.signature).filter((signature) =>
       signature.startsWith('pm_grants.'),
     );
-    // The third is a trigger: nobody can call it, so it returns no row to anyone.
-    expect([...signatures].sort()).toEqual([
-      'pm_grants.grant_record_access(text, uuid, uuid, text)',
-      'pm_grants.revoke_grants_of_removed_party()',
-      'pm_grants.revoke_record_access(text, uuid, uuid)',
-    ]);
+    // The step grant names the organisation of the open step, which the caller reads on the step
+    // anyway, so that the audit event can name who was let in.
+    // The removal of a party is a trigger: nobody can call it.
+    const returns: Record<string, string> = {
+      'pm_grants.revoke_grants_of_removed_party()': 'trigger',
+      'pm_grants.grant_record_access(text, uuid, uuid, text)': 'boolean',
+      'pm_grants.revoke_record_access(text, uuid, uuid)': 'boolean',
+      'pm_grants.grant_step_reviewer_access(uuid, text, uuid)':
+        'TABLE(o_org_id uuid, o_changed boolean)',
+    };
+    expect([...signatures].sort()).toEqual(Object.keys(returns).sort());
     for (const signature of signatures) {
       const { rows } = await postgres.adminPool.query<{ returns: string }>(
-        `select format_type(prorettype, null) as returns from pg_proc where oid = to_regprocedure($1)`,
+        `select pg_get_function_result(to_regprocedure($1)) as returns`,
         [signature],
       );
-      expect(rows).toEqual([
-        { returns: signature.includes('removed_party') ? 'trigger' : 'boolean' },
-      ]);
+      expect(rows).toEqual([{ returns: returns[signature] }]);
     }
   });
 });
