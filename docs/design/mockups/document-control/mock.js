@@ -9,4 +9,6 @@ for (const el of document.querySelectorAll('[data-ar]')) {
 }
 const other = document.querySelector('.lang');
 other.textContent = lang === 'ar' ? 'English' : 'العربية';
-other.addEventListener('click', () => { location.search = lang === 'ar' ? '' : '?lang=ar'; });
+other.addEventListener('click', () => {
+  location.search = lang === 'ar' ? '' : '?lang=ar';
+});

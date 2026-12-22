@@ -1,50 +1,165 @@
 <!doctype html>
 <html lang="en" dir="ltr">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Review mock-up</title>
-<link rel="stylesheet" href="mock.css">
-</head>
-<body>
-<header class="top"><strong>MubinFlow</strong><span class="project muted" data-ar="برج المارينا (تجريبي)">Marina Tower (demo)</span><button type="button" class="lang"></button></header>
-<div class="shell">
-<nav class="nav" aria-label="Project"><a href="#"><span  data-ar="مهامي">My work</span></a><a href="#"><span  data-ar="المخططات">Drawings</span></a><a href="#" aria-current="page"><span  data-ar="الاعتمادات">Submittals</span></a><a href="#"><span  data-ar="طلبات المعلومات">RFIs</span></a><a href="#"><span  data-ar="خطابات الإرسال">Transmittals</span></a></nav>
-<main>
-<div class="head"><h1  data-ar="مخطط تنفيذي للطابق الخامس: نواة الحمامات">Level 5 shop drawing: toilet core</h1><span class="badge"><bdi>SHD-AR-014 · R1</bdi></span><span class="badge ok" data-ar="الاستحقاق 24 ديسمبر">Due 24 Dec</span></div>
-<ol class="steps"><li  data-ar="تدقيق المقاول · أُحيل">Contractor check · Forwarded</li><li  aria-current="step" data-ar="مراجعة الاستشاري · لديكم · 3 من 14 يومًا">Consultant review · with you · 3 of 14 days</li><li  data-ar="المالك · بالانتظار">Client · waiting</li></ol>
-<div class="review">
-<section class="panel sheet" aria-label="Drawing">
-<div class="tools"><button type="button" data-ar="ملء العرض">Fit width</button><button type="button" aria-label="Zoom out">−</button><button type="button" aria-label="Zoom in">+</button><button type="button" class="wide" data-ar="سحابة">Cloud</button><button type="button" class="wide" data-ar="سهم">Arrow</button><button type="button" class="wide" data-ar="نص">Text</button><button type="button" class="wide" data-ar="قلم">Pen</button><button type="button" class="wide" data-ar="الطبقات">Layers</button><button type="button" class="wide" data-ar="مقارنة مع R0">Compare with R0</button></div>
-<div class="paper"><svg viewBox="0 0 800 560" role="img" aria-label="Drawing sheet">
-<g fill="none" stroke="#5b6068" stroke-width="2"><rect x="60" y="50" width="560" height="420"/><path d="M60 200H300V50M300 200V470M300 320H620M460 320V470M460 50V200H620"/></g>
-<g stroke="#c9ccd1"><path d="M160 30V490M300 30V490M460 30V490M40 200H640M40 320H640"/></g>
-<rect x="650" y="50" width="120" height="420" fill="none" stroke="#5b6068"/>
-<path d="M322 222q20-18 40 0q20-18 40 0q20-18 40 0q22 14 0 32q20 18 0 34q-20 18-40 0q-20 18-40 0q-20 18-40 0q-22-16 0-34q-22-18 0-32z" fill="none" stroke="#1f5fa8" stroke-width="3"/>
-<circle cx="452" cy="222" r="13" fill="#1f5fa8"/><text x="452" y="227" fill="#fff" font-size="14" text-anchor="middle">1</text>
-<circle cx="150" cy="380" r="13" fill="#1f5fa8"/><text x="150" y="385" fill="#fff" font-size="14" text-anchor="middle">2</text>
-<text x="710" y="440" font-size="13" text-anchor="middle" fill="#14181e" direction="ltr">SHD-AR-014</text>
-<text x="710" y="460" font-size="13" text-anchor="middle" fill="#14181e" direction="ltr">R1</text>
-</svg></div>
-</section>
-<section class="panel side" aria-label="Review">
-<div class="tabs" role="tablist"><button type="button" role="tab" aria-selected="true" data-ar="الملاحظات (2)">Comments (2)</button><button type="button" role="tab" aria-selected="false" data-ar="الجولة السابقة">Previous round</button><button type="button" role="tab" aria-selected="false" data-ar="الملفات">Files</button></div>
-<div class="list">
-<div class="comment"><span class="pin">1</span><div><div class='muted' data-ar="أنتم · صفحة 1 · تراها شركتكم فقط حتى القرار">You · page 1 · only your company sees this until you decide</div><div  data-ar="اتجاه فتح الباب يتعارض مع منور الخدمات. يرجى عكس الاتجاه.">Door swing clashes with the services riser. Reverse the swing.</div><span class='badge warn' data-ar="يتطلب إجراء">Needs action</span></div></div>
-<div class="comment"><span class="pin">2</span><div><div class='muted' data-ar="أنتم · صفحة 1">You · page 1</div><div  data-ar="يرجى بيان منسوب الأرضية عند عتبة المنطقة الرطبة.">Show the floor level at the wet area threshold.</div><span class='badge warn' data-ar="يتطلب إجراء">Needs action</span></div></div>
-</div>
-<div class="decide">
-<div class="muted" role="status" data-ar="تم الحفظ">Saved</div>
-<fieldset class="codes"><legend><span  data-ar="رمز المراجعة">Review code</span></legend>
-<label><input type="radio" name="code" ><span><strong><bdi>A</bdi></strong> <span  data-ar="معتمد">Approved</span></span></label><label><input type="radio" name="code" checked><span><strong><bdi>B</bdi></strong> <span  data-ar="معتمد مع ملاحظات">Approved with comments</span></span></label><label><input type="radio" name="code" ><span><strong><bdi>C</bdi></strong> <span  data-ar="يعاد التقديم">Revise and resubmit</span></span></label><label><input type="radio" name="code" ><span><strong><bdi>D</bdi></strong> <span  data-ar="مرفوض">Rejected</span></span></label>
-</fieldset>
-<div class="muted" data-ar="الرمز B ينشئ إجراءين على المقاول.">B creates 2 actions for the contractor.</div>
-<button type="button" class="primary" data-ar="ختم واعتماد القرار">Stamp and decide</button>
-</div>
-</section>
-</div>
-</main>
-</div>
-<script src="mock.js"></script>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Review mock-up</title>
+    <link rel="stylesheet" href="mock.css" />
+  </head>
+  <body>
+    <header class="top">
+      <strong>MubinFlow</strong
+      ><span class="project muted" data-ar="برج المارينا (تجريبي)">Marina Tower (demo)</span
+      ><button type="button" class="lang"></button>
+    </header>
+    <div class="shell">
+      <nav class="nav" aria-label="Project">
+        <a href="#"><span data-ar="مهامي">My work</span></a
+        ><a href="#"><span data-ar="المخططات">Drawings</span></a
+        ><a href="#" aria-current="page"><span data-ar="الاعتمادات">Submittals</span></a
+        ><a href="#"><span data-ar="طلبات المعلومات">RFIs</span></a
+        ><a href="#"><span data-ar="خطابات الإرسال">Transmittals</span></a>
+      </nav>
+      <main>
+        <div class="head">
+          <h1 data-ar="مخطط تنفيذي للطابق الخامس: نواة الحمامات">
+            Level 5 shop drawing: toilet core
+          </h1>
+          <span class="badge"><bdi>SHD-AR-014 · R1</bdi></span
+          ><span class="badge ok" data-ar="الاستحقاق 24 ديسمبر">Due 24 Dec</span>
+        </div>
+        <ol class="steps">
+          <li data-ar="تدقيق المقاول · أُحيل">Contractor check · Forwarded</li>
+          <li aria-current="step" data-ar="مراجعة الاستشاري · لديكم · 3 من 14 يومًا">
+            Consultant review · with you · 3 of 14 days
+          </li>
+          <li data-ar="المالك · بالانتظار">Client · waiting</li>
+        </ol>
+        <div class="review">
+          <section class="panel sheet" aria-label="Drawing">
+            <div class="tools">
+              <button type="button" data-ar="ملء العرض">Fit width</button
+              ><button type="button" aria-label="Zoom out">−</button
+              ><button type="button" aria-label="Zoom in">+</button
+              ><button type="button" class="wide" data-ar="سحابة">Cloud</button
+              ><button type="button" class="wide" data-ar="سهم">Arrow</button
+              ><button type="button" class="wide" data-ar="نص">Text</button
+              ><button type="button" class="wide" data-ar="قلم">Pen</button
+              ><button type="button" class="wide" data-ar="الطبقات">Layers</button
+              ><button type="button" class="wide" data-ar="مقارنة مع R0">Compare with R0</button>
+            </div>
+            <div class="paper">
+              <svg viewBox="0 0 800 560" role="img" aria-label="Drawing sheet">
+                <g fill="none" stroke="#5b6068" stroke-width="2">
+                  <rect x="60" y="50" width="560" height="420" />
+                  <path d="M60 200H300V50M300 200V470M300 320H620M460 320V470M460 50V200H620" />
+                </g>
+                <g stroke="#c9ccd1">
+                  <path d="M160 30V490M300 30V490M460 30V490M40 200H640M40 320H640" />
+                </g>
+                <rect x="650" y="50" width="120" height="420" fill="none" stroke="#5b6068" />
+                <path
+                  d="M322 222q20-18 40 0q20-18 40 0q20-18 40 0q22 14 0 32q20 18 0 34q-20 18-40 0q-20 18-40 0q-20 18-40 0q-22-16 0-34q-22-18 0-32z"
+                  fill="none"
+                  stroke="#1f5fa8"
+                  stroke-width="3"
+                />
+                <circle cx="452" cy="222" r="13" fill="#1f5fa8" />
+                <text x="452" y="227" fill="#fff" font-size="14" text-anchor="middle">1</text>
+                <circle cx="150" cy="380" r="13" fill="#1f5fa8" />
+                <text x="150" y="385" fill="#fff" font-size="14" text-anchor="middle">2</text>
+                <text
+                  x="710"
+                  y="440"
+                  font-size="13"
+                  text-anchor="middle"
+                  fill="#14181e"
+                  direction="ltr"
+                >
+                  SHD-AR-014
+                </text>
+                <text
+                  x="710"
+                  y="460"
+                  font-size="13"
+                  text-anchor="middle"
+                  fill="#14181e"
+                  direction="ltr"
+                >
+                  R1
+                </text>
+              </svg>
+            </div>
+          </section>
+          <section class="panel side" aria-label="Review">
+            <div class="tabs" role="tablist">
+              <button type="button" role="tab" aria-selected="true" data-ar="الملاحظات (2)">
+                Comments (2)</button
+              ><button type="button" role="tab" aria-selected="false" data-ar="الجولة السابقة">
+                Previous round</button
+              ><button type="button" role="tab" aria-selected="false" data-ar="الملفات">
+                Files
+              </button>
+            </div>
+            <div class="list">
+              <div class="comment">
+                <span class="pin">1</span>
+                <div>
+                  <div class="muted" data-ar="أنتم · صفحة 1 · تراها شركتكم فقط حتى القرار">
+                    You · page 1 · only your company sees this until you decide
+                  </div>
+                  <div data-ar="اتجاه فتح الباب يتعارض مع منور الخدمات. يرجى عكس الاتجاه.">
+                    Door swing clashes with the services riser. Reverse the swing.
+                  </div>
+                  <span class="badge warn" data-ar="يتطلب إجراء">Needs action</span>
+                </div>
+              </div>
+              <div class="comment">
+                <span class="pin">2</span>
+                <div>
+                  <div class="muted" data-ar="أنتم · صفحة 1">You · page 1</div>
+                  <div data-ar="يرجى بيان منسوب الأرضية عند عتبة المنطقة الرطبة.">
+                    Show the floor level at the wet area threshold.
+                  </div>
+                  <span class="badge warn" data-ar="يتطلب إجراء">Needs action</span>
+                </div>
+              </div>
+            </div>
+            <div class="decide">
+              <div class="muted" role="status" data-ar="تم الحفظ">Saved</div>
+              <fieldset class="codes">
+                <legend><span data-ar="رمز المراجعة">Review code</span></legend>
+                <label
+                  ><input type="radio" name="code" /><span
+                    ><strong><bdi>A</bdi></strong> <span data-ar="معتمد">Approved</span></span
+                  ></label
+                ><label
+                  ><input type="radio" name="code" checked /><span
+                    ><strong><bdi>B</bdi></strong>
+                    <span data-ar="معتمد مع ملاحظات">Approved with comments</span></span
+                  ></label
+                ><label
+                  ><input type="radio" name="code" /><span
+                    ><strong><bdi>C</bdi></strong>
+                    <span data-ar="يعاد التقديم">Revise and resubmit</span></span
+                  ></label
+                ><label
+                  ><input type="radio" name="code" /><span
+                    ><strong><bdi>D</bdi></strong> <span data-ar="مرفوض">Rejected</span></span
+                  ></label
+                >
+              </fieldset>
+              <div class="muted" data-ar="الرمز B ينشئ إجراءين على المقاول.">
+                B creates 2 actions for the contractor.
+              </div>
+              <button type="button" class="primary" data-ar="ختم واعتماد القرار">
+                Stamp and decide
+              </button>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+    <script src="mock.js"></script>
+  </body>
 </html>
