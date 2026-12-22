@@ -11,7 +11,7 @@ import {
   type Value,
 } from '../expr/index.js';
 import { ANSWER_CODES } from './codes.js';
-import { answerIssue, type AnswerIssue } from './issue.js';
+import { answerIssue, type IssueList } from './issue.js';
 
 type Path = readonly (string | number)[];
 
@@ -24,7 +24,7 @@ export class Evaluator {
 
   constructor(
     private readonly compiled: CompiledForm,
-    private readonly issues: AnswerIssue[],
+    private readonly issues: IssueList,
   ) {
     this.meter = createStepMeter(compiled.exprLimits.maxPassSteps);
   }
@@ -44,6 +44,13 @@ export class Evaluator {
     const parsed = this.expression(key);
     if (parsed === undefined) return null;
     return this.guard(path, () => evaluate(parsed, env, this.options())) ?? null;
+  }
+
+  /** Work done outside the interpreter counts against the same ceiling. */
+  charge(steps: number, path: Path): void {
+    this.guard(path, () => {
+      this.meter.charge(steps);
+    });
   }
 
   refuse(path: Path, exprCode: string): void {

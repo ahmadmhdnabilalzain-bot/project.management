@@ -82,6 +82,9 @@ def party_class_id(label: str) -> str:
     return re.sub(r"[^a-z0-9]+", "_", label.lower()).strip("_")
 # Roles that are not project roles and so do not receive the 3.3.1 baseline.
 NO_BASELINE_ROLES = {"Platform administrator"}
+# Baseline permissions that a ceiling holds only where its own 3.4.1 row says so. Every role keeps
+# the string, so the row is what decides which party classes can use it.
+ROW_LIMITED_BASELINE = {"attendance_headcount:view"}
 
 
 class SpecError(Exception):
@@ -644,7 +647,8 @@ def generate(root: Path) -> dict[str, str]:
                 f"party template {party} grants permissions not in the catalogue: {', '.join(bad)}"
             )
     ceilings = {
-        party: list(dict.fromkeys([*actions, *baseline])) for party, actions in ceilings.items()
+        party: list(dict.fromkeys([*actions, *(b for b in baseline if b not in ROW_LIMITED_BASELINE)]))
+        for party, actions in ceilings.items()
     }
     roles = parse_roles(lines, class_labels)
     apply_additions(lines, roles)

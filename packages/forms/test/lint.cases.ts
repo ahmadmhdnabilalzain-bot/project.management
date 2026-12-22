@@ -32,6 +32,14 @@ export const DEFINITION_CASES: readonly LintCase[] = [
       }),
   },
   {
+    code: LINT_CODES.expressionReadsSignature,
+    name: 'a condition on a signature',
+    build: () =>
+      mutate((d) => {
+        fieldOf(d, 'location').visibleWhen = 'is_answered(inspector_signature)';
+      }),
+  },
+  {
     code: LINT_CODES.unknownProperty,
     name: 'an unknown field attribute',
     build: () =>

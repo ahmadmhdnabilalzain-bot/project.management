@@ -170,3 +170,13 @@ describe('contentHash', () => {
     );
   });
 });
+
+describe('set order in the definition', () => {
+  it('does_not_change_the_hash_of_embedded_slots', () => {
+    const embedded = (slots: string[]) => ({
+      ...formWith(section('main', [field('a', 'text')])),
+      bind: { mode: 'embedded', host: 'wir', slots },
+    });
+    expect(hashOf(embedded(['before', 'after']))).toBe(hashOf(embedded(['after', 'before'])));
+  });
+});
