@@ -7,14 +7,18 @@ import { ColumnEncryption } from '../src/platform/crypto/column-encryption.js';
 import { CRYPTO_ERROR_REASONS } from '../src/platform/crypto/crypto.errors.js';
 import { DevelopmentKeyPort } from '../src/platform/crypto/development-key-port.js';
 import { DrizzlePersonDataKeyStore } from '../src/platform/crypto/person-data-key-store.js';
-import { PersonDataKeys } from '../src/platform/crypto/person-data-keys.js';
 import type { Database } from '../src/platform/database/database.js';
 import { findRlsViolations, REVIEWED_RLS_OPTIONS } from './support/rls-fitness.js';
 import { type MigratedPostgres, startMigratedPostgres } from './support/migrated-postgres.js';
 import { failureMessage } from './support/tenancy-database.js';
 
+import { HOLDER_A, HOLDER_B, insertHolder } from './support/key-holder-fixture.js';
+import { PersonKeyUpkeep } from '../src/platform/crypto/person-key-upkeep.js';
 const TENANT_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const TENANT_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+const SCOPE_A = { tenantId: TENANT_A, partyOrgId: HOLDER_A };
+const SCOPE_B = { tenantId: TENANT_B, partyOrgId: HOLDER_B };
+const holderOf = (tenant: string): string => (tenant === TENANT_A ? HOLDER_A : HOLDER_B);
 const PERSON_1 = '11111111-1111-4111-8111-111111111111';
 const PERSON_2 = '22222222-2222-4222-8222-222222222222';
 const SECRET = 'PASSPORT-CANARY-7731905';
@@ -26,7 +30,7 @@ const BINDING = {
 
 let postgres: MigratedPostgres;
 let database: Database;
-let keys: PersonDataKeys;
+let keys: PersonKeyUpkeep;
 let encryption: ColumnEncryption;
 
 const quiet = { info: vi.fn(), debug: vi.fn(), error: vi.fn() };
@@ -44,8 +48,10 @@ beforeAll(async () => {
     TENANT_A,
     TENANT_B,
   ]);
+  await insertHolder(postgres.adminPool, TENANT_A, HOLDER_A);
+  await insertHolder(postgres.adminPool, TENANT_B, HOLDER_B);
   database = postgres.createAppDatabase(8);
-  keys = new PersonDataKeys(
+  keys = new PersonKeyUpkeep(
     new DevelopmentKeyPort(new Uint8Array(32).fill(5)),
     new DrizzlePersonDataKeyStore(),
     quiet,
@@ -85,11 +91,11 @@ function beforeUpdate(tx: TenantTransaction, pause: () => Promise<void>): Tenant
 
 describe('person data keys on Postgres', () => {
   it('creates the key on first use, stores it wrapped, and decrypts in a later transaction', async () => {
-    const stored = await database.withTenant(TENANT_A, (tx) =>
+    const stored = await database.withScope(SCOPE_A, (tx) =>
       encryption.encryptText(tx, { subjectId: PERSON_1, text: SECRET, binding: BINDING }),
     );
 
-    const text = await database.withTenant(TENANT_A, (tx) =>
+    const text = await database.withScope(SCOPE_A, (tx) =>
       encryption.decryptText(tx, { subjectId: PERSON_1, envelope: stored, binding: BINDING }),
     );
 
@@ -104,7 +110,7 @@ describe('person data keys on Postgres', () => {
   });
 
   it('keeps the plaintext and the plain data key out of the database', async () => {
-    const material = await database.withTenant(TENANT_A, async (tx) => {
+    const material = await database.withScope(SCOPE_A, async (tx) => {
       const key = await keys.forSubject(tx, PERSON_1);
       return Buffer.from(key.keyMaterial);
     });
@@ -118,7 +124,7 @@ describe('person data keys on Postgres', () => {
   it('gives one key to ten simultaneous first uses', async () => {
     const results = await Promise.all(
       Array.from({ length: 10 }, () =>
-        database.withTenant(TENANT_A, async (tx) => {
+        database.withScope(SCOPE_A, async (tx) => {
           const key = await keys.forSubject(tx, PERSON_1);
           return `${key.keyId}:${Buffer.from(key.keyMaterial).toString('hex')}`;
         }),
@@ -131,7 +137,7 @@ describe('person data keys on Postgres', () => {
 
   it('rolls the key back with the caller transaction', async () => {
     await expect(
-      database.withTenant(TENANT_A, async (tx) => {
+      database.withScope(SCOPE_A, async (tx) => {
         await keys.forSubject(tx, PERSON_1);
         throw new Error('caller fails');
       }),
@@ -141,12 +147,12 @@ describe('person data keys on Postgres', () => {
   });
 
   it('does not let another tenant find or read a key by id', async () => {
-    const stored = await database.withTenant(TENANT_A, (tx) =>
+    const stored = await database.withScope(SCOPE_A, (tx) =>
       encryption.encryptText(tx, { subjectId: PERSON_1, text: SECRET, binding: BINDING }),
     );
 
     await expect(
-      database.withTenant(TENANT_B, (tx) =>
+      database.withScope(SCOPE_B, (tx) =>
         encryption.decrypt(tx, { subjectId: PERSON_1, envelope: stored, binding: BINDING }),
       ),
     ).rejects.toMatchObject({ reason: CRYPTO_ERROR_REASONS.dataKeyNotFound });
@@ -155,7 +161,10 @@ describe('person data keys on Postgres', () => {
   it('gives the same person id in two tenants two independent keys', async () => {
     const [a, b] = await Promise.all(
       [TENANT_A, TENANT_B].map((tenant) =>
-        database.withTenant(tenant, async (tx) => (await keys.forSubject(tx, PERSON_1)).keyId),
+        database.withScope(
+          { tenantId: tenant, partyOrgId: holderOf(tenant) },
+          async (tx) => (await keys.forSubject(tx, PERSON_1)).keyId,
+        ),
       ),
     );
 
@@ -165,10 +174,10 @@ describe('person data keys on Postgres', () => {
 
   it('refuses a statement with no tenant bound (RLS) and a key row written for another tenant', async () => {
     await expect(
-      database.withTenant(TENANT_A, (tx) =>
+      database.withScope(SCOPE_A, (tx) =>
         tx.execute(
-          sql`insert into person_data_key (tenant_id, subject_id, wrapping_key_id, wrapped_key)
-              values (${TENANT_B}, ${PERSON_1}, 'dev:x', decode(repeat('ab', 60), 'hex'))`,
+          sql`insert into person_data_key (tenant_id, owner_org_id, subject_id, wrapping_key_id, wrapped_key)
+              values (${TENANT_B}, ${HOLDER_B}, ${PERSON_1}, 'dev:x', decode(repeat('ab', 60), 'hex'))`,
         ),
       ),
     ).rejects.toThrow();
@@ -177,11 +186,11 @@ describe('person data keys on Postgres', () => {
 
   describe('crypto-shredding', () => {
     it('destroys the wrapped key, keeps a tombstone, and the data can no longer be read', async () => {
-      const stored = await database.withTenant(TENANT_A, (tx) =>
+      const stored = await database.withScope(SCOPE_A, (tx) =>
         encryption.encryptText(tx, { subjectId: PERSON_1, text: SECRET, binding: BINDING }),
       );
 
-      const outcome = await database.withTenant(TENANT_A, (tx) => keys.destroy(tx, PERSON_1));
+      const outcome = await database.withScope(SCOPE_A, (tx) => keys.destroy(tx, PERSON_1));
 
       expect(outcome).toBe('destroyed');
       const { rows } = await postgres.adminPool.query<{
@@ -194,25 +203,25 @@ describe('person data keys on Postgres', () => {
       expect(rows[0]?.wrapping_key_id).toBeNull();
       expect(rows[0]?.destroyed_at).toBeInstanceOf(Date);
       await expect(
-        database.withTenant(TENANT_A, (tx) =>
+        database.withScope(SCOPE_A, (tx) =>
           encryption.decrypt(tx, { subjectId: PERSON_1, envelope: stored, binding: BINDING }),
         ),
       ).rejects.toMatchObject({ reason: CRYPTO_ERROR_REASONS.dataKeyDestroyed });
       await expect(
-        database.withTenant(TENANT_A, (tx) => keys.forSubject(tx, PERSON_1)),
+        database.withScope(SCOPE_A, (tx) => keys.forSubject(tx, PERSON_1)),
       ).rejects.toMatchObject({ reason: CRYPTO_ERROR_REASONS.dataKeyDestroyed });
-      expect(await database.withTenant(TENANT_A, (tx) => keys.destroy(tx, PERSON_1))).toBe(
+      expect(await database.withScope(SCOPE_A, (tx) => keys.destroy(tx, PERSON_1))).toBe(
         'already_destroyed',
       );
     });
 
     it('erasing a person with no key yet tombstones them, so a later first use cannot mint a key', async () => {
-      expect(await database.withTenant(TENANT_A, (tx) => keys.destroy(tx, PERSON_1))).toBe(
+      expect(await database.withScope(SCOPE_A, (tx) => keys.destroy(tx, PERSON_1))).toBe(
         'tombstoned_without_key',
       );
 
       await expect(
-        database.withTenant(TENANT_A, (tx) => keys.forSubject(tx, PERSON_1)),
+        database.withScope(SCOPE_A, (tx) => keys.forSubject(tx, PERSON_1)),
       ).rejects.toMatchObject({ reason: CRYPTO_ERROR_REASONS.dataKeyDestroyed });
       expect(await rowCount('destroyed_at is not null and wrapped_key is null')).toBe(1);
       expect(await rowCount()).toBe(1);
@@ -222,21 +231,21 @@ describe('person data keys on Postgres', () => {
       for (let round = 0; round < 10; round += 1) {
         const person = `eeeeeeee-eeee-4eee-8eee-${String(round).padStart(12, '0')}`;
         const settled = await Promise.allSettled([
-          database.withTenant(TENANT_A, (tx) => keys.forSubject(tx, person)),
-          database.withTenant(TENANT_A, (tx) => keys.destroy(tx, person)),
+          database.withScope(SCOPE_A, (tx) => keys.forSubject(tx, person)),
+          database.withScope(SCOPE_A, (tx) => keys.destroy(tx, person)),
         ]);
 
         expect(settled[1].status).toBe('fulfilled');
         // Whichever order they ran in, the person ends tombstoned.
         expect(await rowCount(`subject_id = '${person}' and destroyed_at is not null`)).toBe(1);
         await expect(
-          database.withTenant(TENANT_A, (tx) => keys.forSubject(tx, person)),
+          database.withScope(SCOPE_A, (tx) => keys.forSubject(tx, person)),
         ).rejects.toMatchObject({ reason: CRYPTO_ERROR_REASONS.dataKeyDestroyed });
       }
     });
 
     it('erasure racing a rotation never leaves a live key behind', async () => {
-      await database.withTenant(TENANT_A, (tx) => keys.forSubject(tx, PERSON_1));
+      await database.withScope(SCOPE_A, (tx) => keys.forSubject(tx, PERSON_1));
       let open = (): void => undefined;
       const gate = new Promise<void>((resolve) => {
         open = resolve;
@@ -246,7 +255,7 @@ describe('person data keys on Postgres', () => {
         reached = resolve;
       });
 
-      const erasure = database.withTenant(TENANT_A, (tx) =>
+      const erasure = database.withScope(SCOPE_A, (tx) =>
         keys.destroy(
           beforeUpdate(tx, () => {
             reached();
@@ -256,7 +265,7 @@ describe('person data keys on Postgres', () => {
         ),
       );
       await atGate;
-      const rotation = database.withTenant(TENANT_A, (tx) => keys.rotate(tx, PERSON_1));
+      const rotation = database.withScope(SCOPE_A, (tx) => keys.rotate(tx, PERSON_1));
       // On a timer: the rotation blocks on the person's lock until the erasure commits.
       setTimeout(open, 500);
       const [erased, rotated] = await Promise.allSettled([erasure, rotation]);
@@ -273,45 +282,45 @@ describe('person data keys on Postgres', () => {
       // The state a swallowed failure could leave: retired, with no successor. Erasure must not rely
       // on there being a current row.
       const store = new DrizzlePersonDataKeyStore();
-      const first = await database.withTenant(TENANT_A, (tx) => keys.forSubject(tx, PERSON_1));
-      await database.withTenant(TENANT_A, (tx) => store.retireCurrent(tx, PERSON_1, first.keyId));
+      const first = await database.withScope(SCOPE_A, (tx) => keys.forSubject(tx, PERSON_1));
+      await database.withScope(SCOPE_A, (tx) => store.retireCurrent(tx, PERSON_1, first.keyId));
 
-      const result = await database.withTenant(TENANT_A, (tx) => store.destroy(tx, PERSON_1));
+      const result = await database.withScope(SCOPE_A, (tx) => store.destroy(tx, PERSON_1));
 
       expect(result).toEqual({ outcome: 'destroyed', keyIds: [first.keyId] });
       expect(await rowCount('wrapped_key is not null')).toBe(0);
       expect(await rowCount('is_current and destroyed_at is not null')).toBe(1);
-      const read = database.withTenant(TENANT_A, (tx) => keys.byKeyId(tx, first.keyId, PERSON_1));
+      const read = database.withScope(SCOPE_A, (tx) => keys.byKeyId(tx, first.keyId, PERSON_1));
       expect(await failureMessage(read)).toContain('destroyed');
     });
 
     it('keeps the current key when a rotation fails to wrap and the caller commits anyway', async () => {
-      const first = await database.withTenant(TENANT_A, (tx) => keys.forSubject(tx, PERSON_1));
+      const first = await database.withScope(SCOPE_A, (tx) => keys.forSubject(tx, PERSON_1));
       const port = new DevelopmentKeyPort(new Uint8Array(32).fill(5));
       vi.spyOn(port, 'wrapDataKey').mockRejectedValue(new Error('key service is down'));
-      const failing = new PersonDataKeys(port, new DrizzlePersonDataKeyStore(), quiet);
+      const failing = new PersonKeyUpkeep(port, new DrizzlePersonDataKeyStore(), quiet);
 
-      await database.withTenant(TENANT_A, async (tx) => {
+      await database.withScope(SCOPE_A, async (tx) => {
         await expect(failing.rotate(tx, PERSON_1)).rejects.toThrow('key service is down');
       });
 
       expect(await rowCount(`is_current and key_id = '${first.keyId}'`)).toBe(1);
-      expect(await database.withTenant(TENANT_A, (tx) => keys.destroy(tx, PERSON_1))).toBe(
+      expect(await database.withScope(SCOPE_A, (tx) => keys.destroy(tx, PERSON_1))).toBe(
         'destroyed',
       );
       expect(await rowCount('wrapped_key is not null')).toBe(0);
     });
 
     it('leaves another person untouched', async () => {
-      const stored = await database.withTenant(TENANT_A, (tx) =>
+      const stored = await database.withScope(SCOPE_A, (tx) =>
         encryption.encryptText(tx, { subjectId: PERSON_2, text: SECRET, binding: BINDING }),
       );
-      await database.withTenant(TENANT_A, (tx) => keys.forSubject(tx, PERSON_1));
+      await database.withScope(SCOPE_A, (tx) => keys.forSubject(tx, PERSON_1));
 
-      await database.withTenant(TENANT_A, (tx) => keys.destroy(tx, PERSON_1));
+      await database.withScope(SCOPE_A, (tx) => keys.destroy(tx, PERSON_1));
 
       expect(
-        await database.withTenant(TENANT_A, (tx) =>
+        await database.withScope(SCOPE_A, (tx) =>
           encryption.decryptText(tx, { subjectId: PERSON_2, envelope: stored, binding: BINDING }),
         ),
       ).toBe(SECRET);
@@ -323,34 +332,34 @@ describe('person data keys on Postgres', () => {
     const NEW_ROOT = new Uint8Array(32).fill(6);
 
     it('empties the list of people under the old root once they are re-wrapped', async () => {
-      await database.withTenant(TENANT_A, async (tx) => {
+      await database.withScope(SCOPE_A, async (tx) => {
         await keys.forSubject(tx, PERSON_1);
         await keys.forSubject(tx, PERSON_2);
       });
       const oldRoot = new DevelopmentKeyPort(OLD_ROOT).wrappingKeyId;
-      const rotated = new PersonDataKeys(
+      const rotated = new PersonKeyUpkeep(
         new DevelopmentKeyPort(NEW_ROOT, [OLD_ROOT]),
         new DrizzlePersonDataKeyStore(),
         quiet,
       );
       const waiting = () =>
-        database.withTenant(TENANT_A, (tx) => rotated.subjectsWrappedBy(tx, oldRoot));
+        database.withScope(SCOPE_A, (tx) => rotated.subjectsWrappedBy(tx, oldRoot));
 
       expect([...(await waiting())].sort()).toEqual([PERSON_1, PERSON_2]);
       for (const person of await waiting()) {
-        await database.withTenant(TENANT_A, (tx) => rotated.rewrap(tx, person));
+        await database.withScope(SCOPE_A, (tx) => rotated.rewrap(tx, person));
       }
 
       expect(await waiting()).toEqual([]);
     });
 
     it('creates exactly one new key when two rotations run at once', async () => {
-      await database.withTenant(TENANT_A, (tx) => keys.forSubject(tx, PERSON_1));
+      await database.withScope(SCOPE_A, (tx) => keys.forSubject(tx, PERSON_1));
       // The first to take the person's lock holds it, so the second has read the same current key
       // by the time it can retire it: the overlap a double click or two workers would cause.
       const pause = () => new Promise<void>((resolve) => setTimeout(resolve, 500));
       const rotate = () =>
-        database.withTenant(TENANT_A, (tx) => keys.rotate(beforeUpdate(tx, pause), PERSON_1));
+        database.withScope(SCOPE_A, (tx) => keys.rotate(beforeUpdate(tx, pause), PERSON_1));
 
       const [first, second] = await Promise.all([rotate(), rotate()]);
 
@@ -362,7 +371,7 @@ describe('person data keys on Postgres', () => {
 
   describe('database guards', () => {
     it('refuses DELETE and an UPDATE of the id columns for the runtime role', async () => {
-      await database.withTenant(TENANT_A, (tx) => keys.forSubject(tx, PERSON_1));
+      await database.withScope(SCOPE_A, (tx) => keys.forSubject(tx, PERSON_1));
 
       for (const statement of [
         sql`delete from person_data_key`,
@@ -370,7 +379,7 @@ describe('person data keys on Postgres', () => {
         sql`update person_data_key set subject_id = gen_random_uuid()`,
       ]) {
         const message = await failureMessage(
-          database.withTenant(TENANT_A, (tx) => tx.execute(statement)),
+          database.withScope(SCOPE_A, (tx) => tx.execute(statement)),
         );
         expect(message.toLowerCase()).toContain('permission denied');
       }
@@ -380,8 +389,8 @@ describe('person data keys on Postgres', () => {
     it('refuses a half-destroyed row and an oversized wrapped key', async () => {
       const insert = (columns: string): Promise<unknown> =>
         postgres.adminPool.query(
-          `insert into person_data_key (tenant_id, subject_id, ${columns.split('|')[0] ?? ''}) values ($1, $2, ${columns.split('|')[1] ?? ''})`,
-          [TENANT_A, PERSON_1],
+          `insert into person_data_key (tenant_id, owner_org_id, subject_id, ${columns.split('|')[0] ?? ''}) values ($1, $3, $2, ${columns.split('|')[1] ?? ''})`,
+          [TENANT_A, PERSON_1, HOLDER_A],
         );
 
       await expect(insert("wrapping_key_id|'dev:x'")).rejects.toThrow(/person_data_key_state/);

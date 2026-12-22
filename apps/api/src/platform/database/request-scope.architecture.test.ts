@@ -66,6 +66,8 @@ const WITH_SCOPE_CALLERS = [
   'modules/site/weather/weather.service.ts',
   // An event consumer: tenant and project of the verified envelope. No user, so no party binding.
   'platform/events/consumers/run-consumer.ts',
+  // Installation-wide key jobs: one scope per holding organisation, never one from a request.
+  'platform/crypto/key-holders.ts',
   // Runs the key row and the work in the scope of an already authorised request: the project of
   // the route, or the full scope its caller hands it, after checking that the tenant matches.
   'platform/idempotency/idempotency.service.ts',
@@ -83,6 +85,10 @@ const PARTY_BINDING_FILES = [
   'modules/blockers/blocker.controller.ts',
   // Binds the organisation and user of the authenticated principal, nothing from the request.
   'modules/platform/notifications/feed/notification-feed.ts',
+  // Names the columns it compares with the setting; binds nothing.
+  'platform/crypto/person-data-keys.ts', // names the setting it demands; binds nothing
+  'platform/crypto/person-key-material.ts', // reads the setting to demand it; binds nothing
+  'platform/crypto/key-holders.ts',
   // The engine's own columns and the scope it is handed; it takes no scope from a caller's input.
   'modules/platform/workflow/service-support.ts',
   'modules/platform/workflow/persistence/schema/timer-tables.ts',

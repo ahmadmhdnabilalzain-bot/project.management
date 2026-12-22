@@ -133,6 +133,10 @@ export class DevelopmentKeyPort implements KeyPort {
     }
   }
 
+  holdsWrappingKey(wrappingKeyId: string): Promise<boolean> {
+    return Promise.resolve(this.wrappingKeys.has(wrappingKeyId));
+  }
+
   async rewrapDataKey(wrapped: WrappedDataKey, context: string): Promise<WrappedDataKey> {
     if (wrapped.wrappingKeyId === this.wrappingKeyId) {
       // Still authenticate it, so a tampered key is never reported as "already current".
