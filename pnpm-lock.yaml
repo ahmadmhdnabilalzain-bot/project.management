@@ -282,9 +282,6 @@ importers:
       '@pm/doc-templates':
         specifier: workspace:*
         version: link:../../packages/doc-templates
-      '@pm/forms':
-        specifier: workspace:*
-        version: link:../../packages/forms
       '@pm/policy':
         specifier: workspace:*
         version: link:../../packages/policy

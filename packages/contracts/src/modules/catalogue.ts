@@ -89,7 +89,7 @@ export const PRODUCT_MODULES = {
     kind: 'switchable',
     requires: [],
     resources: ['form_submission', 'form_template'],
-    recordTypes: ['form_definition', 'form_submission', 'form_version'],
+    recordTypes: ['form_submission'],
   },
   health: core('Liveness and readiness probes.'),
   'module-switches': core('Tells the web which modules are off.'),

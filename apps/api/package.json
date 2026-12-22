@@ -48,7 +48,6 @@
     "@pm/client-config": "workspace:*",
     "@pm/contracts": "workspace:*",
     "@pm/doc-templates": "workspace:*",
-    "@pm/forms": "workspace:*",
     "@pm/policy": "workspace:*",
     "@pm/rules": "workspace:*",
     "bullmq": "6.7.10",

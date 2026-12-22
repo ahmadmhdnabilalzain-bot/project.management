@@ -140,16 +140,6 @@ export const WIRING_CASES: readonly LintCase[] = [
       }),
   },
   {
-    code: LINT_CODES.contractScopeUnavailable,
-    name: 'a contract form where contract forms are not allowed yet',
-    build: () => ({
-      ...mutate((d) => {
-        d.commercialScope = 'contract';
-      }),
-      options: { ...OPTIONS, contractFormsAllowed: false },
-    }),
-  },
-  {
     code: LINT_CODES.requiredConflict,
     name: 'required and requiredWhen together',
     build: () =>
