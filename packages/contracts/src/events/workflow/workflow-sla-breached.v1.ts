@@ -22,5 +22,7 @@ export const workflowSlaBreachedV1 = defineEventContract({
     cycle: workflowCycleField,
     /** 0 for the breach itself, 1 and up for each escalation level. */
     escalation_level: z.number().int().min(0).max(10).meta({ sensitivity: 'S0' }),
+    /** How long after its due moment the tick fired, when a timer caused this. */
+    late_by_seconds: z.number().int().min(0).optional().meta({ sensitivity: 'S0' }),
   }),
 });

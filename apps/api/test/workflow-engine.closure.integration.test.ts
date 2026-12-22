@@ -195,7 +195,9 @@ describe('one timer fired twice at once', () => {
       await both;
     };
     const fire = () =>
-      inScope(harness, actor.author, (tx) => harness.engine.fireTimer(tx, timer.id));
+      inScope(harness, actor.author, (tx) =>
+        harness.engine.fireTimer(tx, timer.id, { accessLost: false }),
+      );
 
     expect((await Promise.all([fire(), fire()])).sort()).toEqual(['fired', 'not_pending']);
 
