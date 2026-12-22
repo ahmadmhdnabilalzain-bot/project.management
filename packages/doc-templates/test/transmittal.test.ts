@@ -111,13 +111,45 @@ describe('transmittal v1 output', () => {
   ])('explains_every_status_code_in_a_legend', (input, meanings) => {
     const { indexHtml } = transmittalV1.compose(input);
     const legend = /<dl class="legend">.*?<\/dl>/s.exec(indexHtml)?.[0] ?? '';
-    expect([...legend.matchAll(/<dd>(.*?)<\/dd>/g)].map((match) => match[1])).toEqual(meanings);
+    expect([...legend.matchAll(/<dd><bdi>(.*?)<\/bdi><\/dd>/g)].map((match) => match[1])).toEqual(
+      meanings,
+    );
     expect([...legend.matchAll(/<bdi dir="ltr">(.*?)<\/bdi>/g)].map((match) => match[1])).toEqual([
       'A',
       'B',
       'C',
       'D',
     ]);
+  });
+
+  const projectCodes = {
+    approved: { letter: '1', label: 'Accepted' },
+    approved_with_comments: { letter: '2', label: 'Accepted, comments to close' },
+    revise_and_resubmit: { letter: '3', label: 'Send again' },
+    rejected: { letter: '4', label: 'Not accepted' },
+  };
+  const row = { documentNumber: 'DOC-1', title: 'A drawing', revision: 'A', copies: 1 };
+
+  it('explains_the_letters_and_labels_the_project_set', () => {
+    const items = [{ ...row, statusCode: '2' }];
+    const { indexHtml } = transmittalV1.compose(withData({ reviewCodes: projectCodes, items }));
+    const legend = /<dl class="legend">.*?<\/dl>/s.exec(indexHtml)?.[0] ?? '';
+    for (const { letter, label } of Object.values(projectCodes)) {
+      expect(legend).toContain(`<bdi dir="ltr">${letter}</bdi><dd><bdi>${label}</bdi></dd>`);
+    }
+    expect(legend).not.toContain('Approved');
+  });
+
+  it('refuses_a_default_letter_the_project_does_not_use', () => {
+    const items = [{ ...row, statusCode: 'A' }];
+    expect(issuesOf(withData({ reviewCodes: projectCodes, items }))).toEqual([
+      'data.items.0.statusCode',
+    ]);
+  });
+
+  it('refuses_one_letter_for_two_codes', () => {
+    const reviewCodes = { ...projectCodes, rejected: { letter: '1', label: 'Not accepted' } };
+    expect(issuesOf(withData({ reviewCodes }))).toContain('data.reviewCodes');
   });
 
   it('prints_no_legend_when_no_row_carries_a_code', () => {

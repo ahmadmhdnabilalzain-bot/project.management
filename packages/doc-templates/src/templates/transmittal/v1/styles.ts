@@ -51,7 +51,7 @@ tbody tr:nth-child(even){background:var(--tint)}
 .legend{display:flex;flex-wrap:wrap;gap:0 4mm;color:var(--muted);font-size:7.5pt}
 .legend dt{font-weight:700}
 .legend div{display:flex;gap:1mm}
-.legend bdi{color:var(--ink);font-weight:700}
+.legend div>bdi{color:var(--ink);font-weight:700}
 .total{margin-inline-start:auto;color:var(--muted)}
 .total strong{color:var(--ink);margin-inline-start:2mm}
 .remarks{margin-block-start:5mm;break-inside:avoid-page}

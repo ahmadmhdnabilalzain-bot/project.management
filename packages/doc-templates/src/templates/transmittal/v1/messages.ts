@@ -83,10 +83,10 @@ const en: TransmittalMessages = {
   methods: { platform: 'Project platform', email: 'Email', courier: 'Courier', hand: 'By hand' },
   legend: 'Status codes',
   reviewCodes: {
-    A: 'Approved',
-    B: 'Approved with comments',
-    C: 'Revise and resubmit',
-    D: 'Rejected',
+    approved: 'Approved',
+    approved_with_comments: 'Approved with comments',
+    revise_and_resubmit: 'Revise and resubmit',
+    rejected: 'Rejected',
   },
 };
 
@@ -136,10 +136,10 @@ const ar: TransmittalMessages = {
   },
   legend: 'رموز الحالة',
   reviewCodes: {
-    A: 'معتمد',
-    B: 'معتمد مع ملاحظات',
-    C: 'يعدل ويعاد تقديمه',
-    D: 'مرفوض',
+    approved: 'معتمد',
+    approved_with_comments: 'معتمد مع ملاحظات',
+    revise_and_resubmit: 'يعدل ويعاد تقديمه',
+    rejected: 'مرفوض',
   },
 };
 

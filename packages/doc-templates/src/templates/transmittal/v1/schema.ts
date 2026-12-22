@@ -9,8 +9,37 @@ export const TRANSMITTAL_PURPOSES = [
   'as_requested',
 ] as const;
 
-/** The review codes of module 02 §5.3. The sheet prints their meanings, so no other is taken. */
-export const REVIEW_CODES = ['A', 'B', 'C', 'D'] as const;
+/** The fixed meanings of a review code (module 02 §5.3). A project chooses letter and label. */
+export const REVIEW_CODES = [
+  'approved',
+  'approved_with_comments',
+  'revise_and_resubmit',
+  'rejected',
+] as const;
+
+export const DEFAULT_REVIEW_LETTERS: Readonly<Record<(typeof REVIEW_CODES)[number], string>> = {
+  approved: 'A',
+  approved_with_comments: 'B',
+  revise_and_resubmit: 'C',
+  rejected: 'D',
+};
+
+const reviewCode = z.strictObject({
+  letter: z.string().regex(/^[A-Z0-9]{1,3}$/, 'One to three capital letters or digits'),
+  label: line(60),
+});
+
+const reviewCodes = z
+  .strictObject({
+    approved: reviewCode,
+    approved_with_comments: reviewCode,
+    revise_and_resubmit: reviewCode,
+    rejected: reviewCode,
+  })
+  .refine(
+    (codes) => new Set(Object.values(codes).map(({ letter }) => letter)).size === 4,
+    'Each code needs its own letter',
+  );
 
 export const DELIVERY_METHODS = ['platform', 'email', 'courier', 'hand'] as const;
 
@@ -27,7 +56,7 @@ const item = z.strictObject({
   documentNumber: token(60),
   title: line(240),
   revision: token(12),
-  statusCode: z.enum(REVIEW_CODES).optional(),
+  statusCode: token(3).optional(),
   copies: z.int().min(1).max(999),
 });
 
@@ -49,8 +78,24 @@ export const transmittalSchema = z
     method: z.enum(DELIVERY_METHODS),
     purposes: z.array(z.enum(TRANSMITTAL_PURPOSES)).min(1),
     items: z.array(item).min(1).max(MAX_ITEMS),
+    /** The project's own letters and labels, in the document's language. */
+    reviewCodes: reviewCodes.optional(),
     remarks: paragraph(2000).optional(),
     issuedBy: z.strictObject({ name: line(120), position: line(120) }),
+  })
+  // The sheet never prints a code that its legend does not explain.
+  .superRefine(({ items, reviewCodes: own }, context) => {
+    const letters = new Set(
+      own ? Object.values(own).map(({ letter }) => letter) : Object.values(DEFAULT_REVIEW_LETTERS),
+    );
+    items.forEach(({ statusCode }, i) => {
+      if (statusCode === undefined || letters.has(statusCode)) return;
+      context.addIssue({
+        code: 'custom',
+        path: ['items', i, 'statusCode'],
+        message: 'Not a review code of this project',
+      });
+    });
   })
   .refine(
     (data) => data.responseRequiredBy === undefined || data.responseRequiredBy >= data.issueDate,
