@@ -22,6 +22,9 @@ const PORTS: HashPorts = {
 
 const hashOf = (input: unknown): string => contentHash(compileForm(input), PORTS);
 
+/** The property tests below compile hundreds of forms: under 1 s alone, several on a busy CI runner. */
+const PROPERTY_TIMEOUT_MS = 30_000;
+
 /** The same document with the members of every object in a shuffled order. */
 function shuffled(value: unknown, ranks: readonly number[]): unknown {
   if (Array.isArray(value)) return value.map((item) => shuffled(item, ranks));
@@ -56,10 +59,11 @@ describe('contentHash', () => {
     expect(hashOf(validJson())).toMatch(/^sha256:[0-9a-f]{64}$/);
   });
 
-  it('does_not_depend_on_member_order', () => {
+  it('does_not_depend_on_member_order', { timeout: PROPERTY_TIMEOUT_MS }, () => {
+    const expected = hashOf(validJson());
     fc.assert(
       fc.property(fc.array(fc.integer(), { minLength: 1, maxLength: 12 }), (ranks) => {
-        return hashOf(shuffled(validJson(), ranks)) === hashOf(validJson());
+        return hashOf(shuffled(validJson(), ranks)) === expected;
       }),
       { seed: 20261222, numRuns: 200 },
     );
@@ -159,12 +163,13 @@ describe('contentHash', () => {
     expect(hashOf(changed)).not.toBe(hashOf(plain()));
   });
 
-  it('changes_with_any_label_text', () => {
+  it('changes_with_any_label_text', { timeout: PROPERTY_TIMEOUT_MS }, () => {
+    const original = hashOf(plain());
     fc.assert(
       fc.property(fc.stringMatching(/^[a-z]{1,20}$/), (text) => {
         const changed = plain();
         changed.title = { en: text, ar: 'نص' };
-        return (hashOf(changed) === hashOf(plain())) === (text === 'Test');
+        return (hashOf(changed) === original) === (text === 'Test');
       }),
       { seed: 20261222, numRuns: 200 },
     );

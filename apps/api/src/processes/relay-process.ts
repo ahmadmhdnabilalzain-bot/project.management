@@ -15,6 +15,11 @@ import { PgRelayStore } from '../platform/events/relay/relay-store.js';
 import { EventRelay } from '../platform/events/relay/relay.js';
 import { assertValkeyPolicy } from '../platform/events/relay/valkey.js';
 import { StaticSigningKeys } from '../platform/events/static-key-port.js';
+import {
+  assertSingleTenantInstallation,
+  InstallationMonitor,
+  isSingleTenantProfile,
+} from '../platform/installation/index.js';
 import { type HealthProbes, startHealthServer } from './health-server.js';
 import {
   connectValkey,
@@ -77,8 +82,17 @@ export async function startRelayProcess(
     ['database', () => pool.end()],
   ] as const;
 
+  const installation = isSingleTenantProfile(config.deploymentProfile)
+    ? new InstallationMonitor(() => assertSingleTenantInstallation(pool))
+    : null;
+  const installationCheck = installation?.check ?? null;
+  const installationDetails = installation && {
+    installation: () => (installation.status() === 'down' ? 'down' : 'up'),
+  };
+
   try {
     await assertRestrictedRuntimeRole(pool, 'relay');
+    await installationCheck?.();
     await relay.start();
   } catch (error) {
     await releaseAll(releaseResources, logger);
@@ -107,6 +121,7 @@ export async function startRelayProcess(
       },
       ...relayHealth.probes.checks,
     },
+    ...(installationDetails && { details: installationDetails }),
   };
   const health = serveHealth
     ? await startHealthServer({
@@ -126,6 +141,7 @@ export async function startRelayProcess(
 
   return {
     healthPort: health?.port ?? 0,
+    installationCheck,
     // Beside a worker, `database` and `valkey` are the worker's. The relay has its own login.
     probes: {
       isAlive: probes.isAlive,

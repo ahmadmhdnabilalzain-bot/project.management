@@ -9,6 +9,7 @@ import {
   startAuthApp,
   type StartedAuthApp,
 } from './support/auth-session-harness.js';
+import { holdClockDuringEachTest } from './support/hold-clock.js';
 
 /** Behaviour required by the independent security review of slice 1. */
 afterEach(async () => {
@@ -168,6 +169,8 @@ describe('sign-in started by another site', () => {
 });
 
 describe('a site office behind one address', () => {
+  holdClockDuringEachTest();
+
   it('lets 100 people start signing in within a minute', async () => {
     const s = await startAuthApp();
     const statuses = new Set<number>();
@@ -193,6 +196,8 @@ describe('a site office behind one address', () => {
 });
 
 describe('the callback limit per sign-in attempt', () => {
+  holdClockDuringEachTest();
+
   it('refuses the sixth callback for one state', async () => {
     const s = await startAuthApp();
     const browser = new Browser(s);

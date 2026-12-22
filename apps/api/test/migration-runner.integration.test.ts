@@ -1,3 +1,4 @@
+import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DEV_PASSWORDS, startPostgres, type PostgresFixture } from './support/infrastructure.js';
 import { prepareRunner, type RunnerResult } from './support/migration-runner.js';
@@ -35,6 +36,31 @@ describe('migration runner failure log', () => {
     expect(result.output).not.toMatch(/postgres(ql)?:\/\//);
     return result.lines.find((line) => line['level'] === 'error');
   };
+
+  it.each([
+    ['demo', true],
+    ['production', false],
+  ])('opts a %s database in to more than one tenant: %s', async (profile, optedIn) => {
+    database += 1;
+    const name = `runner_${String(database)}`;
+    await postgres.adminPool.query(`CREATE DATABASE ${name} OWNER pm_migrator`);
+    const url = new URL(postgres.urlFor('pm_migrator'));
+    url.pathname = `/${name}`;
+    const runner = prepareRunner([
+      'CREATE TABLE installation (multiple_tenants_allowed boolean NOT NULL);\n--> statement-breakpoint\nINSERT INTO installation VALUES (false);',
+    ]);
+    const owner = new pg.Client({ connectionString: url.toString() });
+    try {
+      const result = await runner.run(url.toString(), undefined, { DEPLOYMENT_PROFILE: profile });
+      expect(result.exitCode).toBe(0);
+      await owner.connect();
+      const { rows } = await owner.query('select multiple_tenants_allowed from installation');
+      expect(rows).toEqual([{ multiple_tenants_allowed: optedIn }]);
+    } finally {
+      await owner.end();
+      runner.remove();
+    }
+  });
 
   it('names the missing role, with the SQLSTATE and the server message', async () => {
     const result = await runFailing('CREATE TABLE t (id int);\nGRANT SELECT ON t TO pm_absent;');

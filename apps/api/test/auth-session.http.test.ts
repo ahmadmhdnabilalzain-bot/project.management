@@ -276,6 +276,26 @@ describe('auth-session HTTP API', () => {
     });
   });
 
+  it('ends the old session on a new sign-in whose redirect does not carry its cookie', async () => {
+    const s = await startAuthApp();
+    const browser = new Browser(s);
+    s.identities.link('sub-again', [randomUUID()]);
+    expect((await browser.signIn('sub-again')).headers.location).toBe('/');
+    const old = browser.cookieHeader;
+
+    const again = await browser.signIn('sub-again', '/', undefined, { crossSiteReturn: true });
+
+    expect(again.headers.location).toBe('/');
+
+    const probe = await s.app.inject({
+      method: 'GET',
+      url: '/api/auth/session',
+      headers: { cookie: old },
+    });
+    expect(probe.json()).toMatchObject({ authenticated: false });
+    expect(s.idp.endedRefreshTokens).toHaveLength(1);
+  });
+
   describe('failure modes', () => {
     holdClockDuringEachTest();
 
@@ -303,6 +323,17 @@ describe('auth-session HTTP API', () => {
       }
       expect(statuses.slice(0, perIp).every((code) => code === 403)).toBe(true);
       expect(statuses[perIp]).toBe(429);
+    });
+
+    it('lets a site cabin of 50 people behind one IPv6 /64 start signing in within a minute', async () => {
+      const s = await startAuthApp();
+      const statuses: number[] = [];
+      for (let person = 1; person <= 50; person += 1) {
+        const address = `2001:db8:1:2::${person.toString(16)}`;
+        const response = await new Browser(s).request('GET', '/api/auth/login', {}, address);
+        statuses.push(response.statusCode);
+      }
+      expect(statuses).toEqual(Array<number>(50).fill(302));
     });
 
     it('answers 503 SESSION_STORE_UNAVAILABLE for every endpoint when the store is down, never "signed out"', async () => {
