@@ -56,6 +56,7 @@
     "@pm/client-config": "workspace:*",
     "@pm/contracts": "workspace:*",
     "@pm/doc-templates": "workspace:*",
+    "@pm/forms": "workspace:*",
     "@pm/policy": "workspace:*",
     "@pm/progress": "workspace:*",
     "@pm/rules": "workspace:*",

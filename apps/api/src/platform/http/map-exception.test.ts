@@ -30,6 +30,18 @@ describe('mapExceptionToProblem', () => {
     expect(logLevel).toBe('warn');
   });
 
+  it('sends the field errors of a 4xx, and none of a 5xx', () => {
+    const fieldErrors = [{ path: 'document', message: 'Internal wording.' }];
+    const of = (status: number) =>
+      mapExceptionToProblem(
+        new DomainError(PROBLEM_CODES.internalError, status, 'x', { fieldErrors }),
+        context,
+      ).problem.errors;
+
+    expect(of(422)).toEqual(fieldErrors);
+    expect(of(500)).toBeUndefined();
+  });
+
   it.each([
     [NUMBERING_ERROR_REASONS.scopeMismatch, 'Open it with withScope for that project.'],
     [NUMBERING_ERROR_REASONS.storageInvariant, 'The record number could not be formed.'],

@@ -49,6 +49,21 @@ import {
   reopenBlockerRoute,
   escalateBlockerRoute,
 } from './modules/blockers/blocker.contract.js';
+import {
+  createDefinitionRoute,
+  getDefinitionRoute,
+  getDraftRoute,
+  lintDraftRoute,
+  listDefinitionsRoute,
+  publishDraftRoute,
+  saveDraftRoute,
+} from './modules/forms/form-definition.contract.js';
+import {
+  getVersionRoute,
+  retireVersionRoute,
+  revokeVersionRoute,
+} from './modules/forms/form-version.contract.js';
+import { listProjectFormsRoute } from './modules/forms/project-form.contract.js';
 
 import {
   listNotificationsRoute,
@@ -131,4 +146,15 @@ export const API_ROUTES: readonly RouteContract[] = [
   getStageRoute,
   openStageRoute,
   markEarlyWorksRoute,
+  listDefinitionsRoute,
+  createDefinitionRoute,
+  getDefinitionRoute,
+  getDraftRoute,
+  saveDraftRoute,
+  lintDraftRoute,
+  publishDraftRoute,
+  getVersionRoute,
+  retireVersionRoute,
+  revokeVersionRoute,
+  listProjectFormsRoute,
 ];

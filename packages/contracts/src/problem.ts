@@ -77,6 +77,14 @@ export const PROBLEM_CODES = {
   attendanceIncomplete: 'ATTENDANCE_INCOMPLETE',
   /** 429: too many requests; `Retry-After` is set. */
   rateLimited: 'RATE_LIMITED',
+  /** 422: the form definition fails the publish checks; `errors[]` names each problem (design forms-builder §2.6). */
+  formDefinitionInvalid: 'FORM_DEFINITION_INVALID',
+  /** 422: another form definition of this tenant already has the key. */
+  formKeyTaken: 'FORM_KEY_TAKEN',
+  /** 422: only a published form version can be retired. */
+  formVersionNotPublished: 'FORM_VERSION_NOT_PUBLISHED',
+  /** 422: the form version is revoked, which is final. */
+  formVersionRevoked: 'FORM_VERSION_REVOKED',
   /** 409: the request clashes with the current state of the resource (duplicate, illegal transition). */
   conflict: 'CONFLICT',
   /** 409: optimistic concurrency, the caller's `If-Match` row version is no longer current (spec 01 R-5, conventions section 5). */
