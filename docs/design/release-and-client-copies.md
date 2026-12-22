@@ -12,9 +12,7 @@ Status: proposed design, no tooling yet. Sources: L-059, L-060, RULINGS §13, AD
 
 **Release gates.** A release is not cut while one of these is open. Remove a gate only in the PR that closes it.
 
-| Gate | Why |
-| --- | --- |
-| The command that republishes events (ADR-0013 D5) is shipped | The notification planner is the first consumer: without the command, a lost queue loses notifications for good (RULINGS §15) |
+No gate is open.
 
 ## 2. A client copy
 
