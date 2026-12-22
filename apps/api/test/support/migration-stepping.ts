@@ -7,16 +7,15 @@ import pg from 'pg';
 import { readDrafts } from '../../src/platform/database/migrations/drafts.js';
 import { applyAllMigrations } from './apply-migrations.js';
 import { createPoolShutdownGuard } from './pool-shutdown.js';
+import { prepareTemplateDatabase } from './infrastructure.js';
 import { POSTGRES_IMAGE } from './postgres-image.js';
+import { POSTGRES_INIT_FILES } from './postgres-init-scripts.js';
 
 /**
  * Runs the migrations one at a time against a real Postgres, so a test can stop
  * before migration N, insert rows the way they looked then, and apply N.
  */
 
-const ROLES_SCRIPT = fileURLToPath(
-  new URL('../../../../infra/docker/postgres/init/01-roles.sql', import.meta.url),
-);
 const MIGRATIONS_FOLDER = fileURLToPath(new URL('../../drizzle', import.meta.url));
 const MIGRATOR = { user: 'pm_migrator', password: 'pm_migrator_dev' };
 const POOL_MAX = 2;
@@ -76,10 +75,9 @@ export interface MigrationServer {
 export async function startMigrationServer(): Promise<MigrationServer> {
   const container: StartedPostgreSqlContainer = await new PostgreSqlContainer(POSTGRES_IMAGE)
     .withDatabase('pm')
-    .withCopyFilesToContainer([
-      { source: ROLES_SCRIPT, target: '/docker-entrypoint-initdb.d/01-roles.sql' },
-    ])
+    .withCopyFilesToContainer([...POSTGRES_INIT_FILES])
     .start();
+  await prepareTemplateDatabase(container.getConnectionUri());
   const shutdown = createPoolShutdownGuard();
   const urlFor = (database: string, role?: typeof MIGRATOR): string => {
     const credentials =
