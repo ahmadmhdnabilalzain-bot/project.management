@@ -192,13 +192,24 @@
     "objectStorage": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["bucket", "region", "credentialsSecretRef"],
+      "required": ["bucket", "region", "credentialsSecretRef", "uploadCredentialsSecretRef"],
       "properties": {
         "endpoint": { "type": "string", "pattern": "^(https?://[^\\s]+)?$" },
         "bucket": { "$ref": "#/$defs/nonEmpty" },
         "region": { "$ref": "#/$defs/nonEmpty" },
         "forcePathStyle": { "type": "boolean" },
+        "acceptUnrestrictedUploadIdentity": { "type": "boolean" },
         "credentialsSecretRef": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "accessKeyIdKey", "secretAccessKeyKey"],
+          "properties": {
+            "name": { "$ref": "#/$defs/k8sName" },
+            "accessKeyIdKey": { "$ref": "#/$defs/secretKey" },
+            "secretAccessKeyKey": { "$ref": "#/$defs/secretKey" }
+          }
+        },
+        "uploadCredentialsSecretRef": {
           "type": "object",
           "additionalProperties": false,
           "required": ["name", "accessKeyIdKey", "secretAccessKeyKey"],

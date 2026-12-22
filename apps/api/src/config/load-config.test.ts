@@ -7,6 +7,8 @@ const storageEnvironment = {
   S3_BUCKET: 'pm-files',
   S3_ACCESS_KEY_ID: 'test-key-id',
   S3_SECRET_ACCESS_KEY: 'test-secret-value',
+  S3_UPLOAD_ACCESS_KEY_ID: 'upload-key-id',
+  S3_UPLOAD_SECRET_ACCESS_KEY: 'upload-secret-value',
 } as const;
 
 const validEnvironment = {
@@ -276,6 +278,7 @@ describe('object storage (generic S3) configuration', () => {
       accessKeyId: 'key-id',
       secretAccessKey: 'key-value',
       forcePathStyle: false,
+      upload: { accessKeyId: 'key-id', secretAccessKey: 'key-value' },
     });
   });
 

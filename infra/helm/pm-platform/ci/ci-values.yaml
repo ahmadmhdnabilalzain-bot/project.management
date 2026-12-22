@@ -34,6 +34,8 @@ objectStorage:
   region: me-central-1
   credentialsSecretRef:
     name: pm-s3
+  uploadCredentialsSecretRef:
+    name: pm-s3-upload
 
 oidc:
   issuerUrl: https://id.example.test/realms/pm

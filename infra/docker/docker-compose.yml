@@ -69,6 +69,26 @@ services:
       retries: 12
       start_period: 10s
 
+  # One-off: the bucket, the API and upload identities with their policies
+  # (infra/storage/), and the lifecycle rule. `make dev-up` runs it; `up` does not.
+  minio-setup:
+    image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z@sha256:b6bfe7239bfc83fb90d31612d9704d86039dd714f7904b3f1ad68f211e602372
+    profiles: ["setup"]
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: ["/bin/bash", "/storage/minio-setup.sh"]
+    environment:
+      MINIO_ROOT_USER: minio_dev
+      MINIO_ROOT_PASSWORD: minio_dev_password
+      BUCKET: pm-files
+      API_KEY: pm_api_dev
+      API_SECRET: minio_api_dev_password
+      UPLOAD_KEY: pm_upload_dev
+      UPLOAD_SECRET: minio_upload_dev_password
+    volumes:
+      - ../storage:/storage:ro
+
   # Port 8080. Dev mode with its embedded database: fine for local work, never for production.
   # --import-realm loads keycloak/import/*.json on first start: realm `pm-dev`, the public
   # PKCE client `pm-web` (redirects to the Vite dev port only) and one DEV-ONLY test user.

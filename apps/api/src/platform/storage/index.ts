@@ -2,6 +2,8 @@ export { InMemoryObjectStorage } from './in-memory-object-storage.js';
 export {
   type CopyInput,
   type DigestInput,
+  type ListInput,
+  type ObjectListing,
   type ObjectDigest,
   ObjectChangedError,
   type ObjectHead,
