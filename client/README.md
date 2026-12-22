@@ -10,7 +10,7 @@ A complete example of every file is in `packages/client-config/example/`: copy f
 | --- | --- | --- |
 | The client's name | `settings.json` | `client`: a short name with no spaces (used in technical records) and the name people see, in English and Arabic |
 | The product's name | `settings.json` | `product`: the name, and the words after it in English and Arabic |
-| Hide a part of the product | `modules.json` | `disabled`: the list of parts to switch off. Its records are kept. The parts that can be off are `attendance`, `authority-approvals`, `document-control` and `quality`; `quality` needs `document-control` |
+| Hide a part of the product | `modules.json` | `disabled`: the list of parts to switch off. Its records are kept. The parts that can be off are `attendance`, `authority-approvals`, `document-control`, `forms` and `quality`; `quality` needs `document-control` and `forms` |
 | Change wording on screens | `labels/en/...json` and `labels/ar/...json` | only the texts you change, in **both** languages |
 | Colours | `theme.json` | the colour's name and its new value, such as `#0b6b57`, for the light look and the dark look |
 | Logo | `logo/logo-light` and `logo/logo-dark` | two pictures (PNG or SVG, at most 200 KB each): one for light pages, one for dark pages |
