@@ -1053,21 +1053,23 @@ Testcontainers, so they need Docker: `pnpm --filter @pm/api test:integration`.
 ## Web app
 
 `apps/web` (`@pm/web`) is the React/Vite client: app shell, English and Arabic
-(with full right-to-left layout) and Keycloak sign-in. Stack: Vite, React,
-TanStack Router and Query, Tailwind CSS v4, i18next, `oidc-client-ts`.
+(with full right-to-left layout) and server-side sign-in. Stack: Vite, React,
+TanStack Router and Query, Tailwind CSS v4, i18next.
 
 ```bash
 docker compose -f infra/docker/docker-compose.yml up -d --wait keycloak
 pnpm --filter @pm/web dev       # http://127.0.0.1:5173 (strict port)
 ```
 
-An anonymous visit redirects to Keycloak. Sign in with the **dev-only** realm
+The web app signs in through the API (ADR-0011), so the API must be running with
+its browser-session settings and `PUBLIC_ORIGIN=http://127.0.0.1:5173`. An anonymous
+visit then redirects to Keycloak. Sign in with the **dev-only** realm
 user below, which exists only in the local `pm-dev` realm
 (`infra/docker/keycloak/import/pm-dev-realm.json`, imported on first Keycloak start):
 
 | Realm    | Client                  | Username   | Password            |
 | -------- | ----------------------- | ---------- | ------------------- |
-| `pm-dev` | `pm-web` (public, PKCE) | `dev.user` | `dev-only-password` |
+| `pm-dev` | `pm-web` (confidential) | `dev.user` | `dev-only-password` |
 
 The standalone `pnpm --filter @pm/web ...` commands (lint, typecheck, test, e2e) read `@pm/contracts` from its `dist`, so run `pnpm --filter @pm/contracts build` first. The root commands (`pnpm lint`, `pnpm test`, ...) build it for you.
 
@@ -1118,8 +1120,6 @@ secret here.
 
 | Variable                  | Required   | Description                                                                                                                                                                                            |
 | ------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `VITE_OIDC_AUTHORITY`     | production | Keycloak realm URL. Development default: `http://127.0.0.1:8080/realms/pm-dev`.                                                                                                                        |
-| `VITE_OIDC_CLIENT_ID`     | production | Public OIDC client id. Development default: `pm-web`.                                                                                                                                                  |
 | `VITE_API_BASE_PATH`      | production | Path the browser calls the API on. Development default: `/api`.                                                                                                                                        |
 | `VITE_DEPLOYMENT_PROFILE` | no         | Build-time `local` (default), `demo` or `production`. `demo` shows the permanent "Demo: synthetic data only" banner (English and Arabic). Any other value stops the app with a message naming the key. |
 
@@ -1128,7 +1128,7 @@ the path unchanged, so no CORS is needed. See `apps/web/.env.example`.
 
 ### Rules the web app enforces
 
-- **Tokens stay in memory.** The access, refresh and ID tokens are never written to `localStorage`, `sessionStorage` or a cookie. A reload signs in again silently through Keycloak's session. Only the short-lived sign-in request state (no tokens) uses `sessionStorage`.
+- **No token reaches the browser.** The API keeps them; the browser holds only the HttpOnly session cookie. Changes carry the `X-PM-CSRF` header, added by the API client.
 - **Logical CSS only.** Use `ms-*`, `me-*`, `ps-*`, `pe-*`, `start-*`, `end-*`, `text-start`, `text-end`, `rounded-s|e`, never `ml-`, `pr-`, `left-`, `text-left` and friends. `pnpm lint` fails otherwise, so the same markup mirrors for Arabic. A deliberate exception needs `physical-direction-ok: <reason>` on the line.
 - **Strings live in locale files.** Add a key to both `src/locales/en/<namespace>.json` and `src/locales/ar/<namespace>.json`; a test fails if the key sets differ.
 - **Numbers and dates** go through `src/i18n/format.ts` (`en-AE` / `ar-AE`, Latin digits by default, UAE time zone).
@@ -1151,7 +1151,7 @@ The look follows MubinFlow. Full reference: `docs/design/brand-and-theme.md`.
 | Symptom                                              | Likely cause and fix                                                                                                                                                   |
 | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | The web app shows "Application cannot start"         | A `VITE_*` value is missing or invalid in a production build. The message names each key; see **Web app** above.                                                       |
-| Sign-in fails with "Invalid parameter: redirect_uri" | The page is not on `http://127.0.0.1:5173` or `http://localhost:5173`, the only redirect URIs the dev realm allows. Vite uses a strict port for this reason.           |
+| Sign-in fails with "Invalid parameter: redirect_uri" | `PUBLIC_ORIGIN` is not the dev address, or the realm is from before server sign-in: wipe the Keycloak volume.                                                          |
 | Keycloak shows no `pm-dev` realm                     | The realm is imported only when Keycloak starts with an empty data volume. Run `docker compose -f infra/docker/docker-compose.yml down -v`, then start Keycloak again. |
 
 ## Troubleshooting

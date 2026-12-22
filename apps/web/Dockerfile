@@ -3,11 +3,10 @@
 # (infra/edge/Caddyfile explains why). Build context is the REPOSITORY ROOT:
 #
 #   docker build -f apps/web/Dockerfile \
-#     --build-arg VITE_OIDC_AUTHORITY=https://id.example.com/realms/pm-demo \
 #     --build-arg VITE_DEPLOYMENT_PROFILE=demo -t pm-web .        (make docker-build-web)
 #
 # Render passes a service's environment variables to the build as ARGs, so the
-# same four VITE_* names are set on the service in render.yaml. They are PUBLIC
+# same VITE_* names are set on the service in render.yaml. They are PUBLIC
 # values (they end up in the browser bundle); never pass a secret as a build arg.
 #
 # Base images are pinned by digest (verified against the registry on 2026-12-21), in
@@ -24,12 +23,9 @@ RUN pnpm install --frozen-lockfile --filter @pm/web...
 
 # Build-time configuration (public values). The app validates them again at startup
 # (apps/web/src/config/env.ts), but a wrong value is cheaper to catch here.
-ARG VITE_OIDC_AUTHORITY
-ARG VITE_OIDC_CLIENT_ID=pm-web
 ARG VITE_API_BASE_PATH=/api
 ARG VITE_DEPLOYMENT_PROFILE
 
-RUN test -n "$VITE_OIDC_AUTHORITY" || { echo "build arg VITE_OIDC_AUTHORITY is required" >&2; exit 1; }
 RUN case "$VITE_DEPLOYMENT_PROFILE" in \
       local|demo|production) ;; \
       *) echo "build arg VITE_DEPLOYMENT_PROFILE must be local, demo or production" >&2; exit 1 ;; \

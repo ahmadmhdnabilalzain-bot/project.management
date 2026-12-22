@@ -43,7 +43,7 @@ A release serves one client. The database refuses a second tenant, and the API, 
 Two images, built from the repository root:
 
 - **API** (`apps/api/Dockerfile`). It also runs the migration Job (`node migrate.mjs`).
-- **Web** (`apps/web/Dockerfile`): the static app behind Caddy, which proxies `/api/*` to the API so the browser sees one origin. The OIDC authority is a **build argument** (`VITE_OIDC_AUTHORITY`), so build this image per deployment and use `VITE_DEPLOYMENT_PROFILE=production`.
+- **Web** (`apps/web/Dockerfile`): the static app behind Caddy, which proxies `/api/*` to the API so the browser sees one origin. Sign-in is configured on the API, not here; build this image with `VITE_DEPLOYMENT_PROFILE=production`.
 
 Set `image.api.repository` and `image.web.repository`. In production set `image.*.digest` (`sha256:...`); a digest wins over a tag. An empty tag means the chart `appVersion`.
 

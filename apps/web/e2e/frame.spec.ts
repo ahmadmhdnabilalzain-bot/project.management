@@ -1,9 +1,8 @@
-import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { signIn } from './support';
+import { seriousViolations, signIn } from './support';
 
 // The authenticated frame (top bar, project switcher, side navigation, page header, empty
-// states) in both directions. Needs the dev Keycloak, like sign-in.spec.ts, so it runs locally.
+// states) in both directions, over the fake API of support.ts.
 
 const cases = [
   {
@@ -33,19 +32,9 @@ async function openFrame(
   language: 'en' | 'ar',
   direction: 'ltr' | 'rtl',
 ): Promise<void> {
-  await signIn(page);
+  await signIn(page, { signedIn: true, projects: [] });
   if (language === 'ar') await page.getByRole('button', { name: /Switch language to/ }).click();
   await expect(page.locator('html')).toHaveAttribute('dir', direction);
-}
-
-async function seriousViolations(page: Page): Promise<string[]> {
-  // Unlike the jsdom tests, this includes colour contrast: a real browser computes the styles.
-  const results = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
-    .analyze();
-  return results.violations
-    .filter((v) => v.impact === 'serious' || v.impact === 'critical')
-    .map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`);
 }
 
 for (const c of cases) {

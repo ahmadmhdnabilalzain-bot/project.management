@@ -38,7 +38,7 @@ export function UserMenu() {
       {isOpen && (
         <div
           id={panelId}
-          className="absolute end-0 top-full z-10 mt-1 min-w-40 rounded-panel border border-card-line bg-raised p-1 text-text shadow-elev-2"
+          className="absolute end-0 top-full z-10 mt-1 min-w-40 rounded-panel border border-card-line bg-raised p-1 text-text shadow-elev-2 max-md:fixed max-md:inset-x-4 max-md:top-auto max-md:w-auto"
         >
           {companies.length > 1 ? (
             <div

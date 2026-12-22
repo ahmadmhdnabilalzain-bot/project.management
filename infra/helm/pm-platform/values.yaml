@@ -21,9 +21,7 @@ image:
     tag: ""
     digest: ""
   web:
-    # -- Registry path of the web image (SPA served by Caddy). REQUIRED. The image is
-    # built per deployment because the OIDC authority is a build argument
-    # (apps/web/Dockerfile, VITE_OIDC_AUTHORITY).
+    # -- Registry path of the web image (SPA served by Caddy). REQUIRED.
     repository: ""
     tag: ""
     digest: ""
