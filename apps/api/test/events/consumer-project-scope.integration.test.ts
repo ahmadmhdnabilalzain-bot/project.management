@@ -32,6 +32,7 @@ const seen: (string | null)[] = [];
 
 const spec = (overrides: Partial<ConsumerSpec> = {}): ConsumerSpec => ({
   name: 'alpha.scoped',
+  module: 'workflow',
   subscribes: [EVENT],
   ordering: 'none',
   runAs: { systemCapability: 'test.apply' },

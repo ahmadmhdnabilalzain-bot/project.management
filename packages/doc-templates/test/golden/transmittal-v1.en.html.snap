@@ -1,0 +1,64 @@
+<!doctype html><html lang="en" dir="ltr"><head><meta charSet="utf-8"/><title>Document Transmittal MEC-TR-000148</title><style>@font-face{font-family:'PM Latin';font-weight:400;src:url('IBMPlexSans_400Regular.ttf') format('truetype')}
+@font-face{font-family:'PM Latin';font-weight:700;src:url('IBMPlexSans_700Bold.ttf') format('truetype')}
+@font-face{font-family:'PM Arabic';font-weight:400;src:url('Alexandria_400Regular.ttf') format('truetype');font-feature-settings:'ccmp' 0}
+@font-face{font-family:'PM Arabic';font-weight:700;src:url('Alexandria_700Bold.ttf') format('truetype');font-feature-settings:'ccmp' 0}
+@font-face{font-family:'PM Fallback';font-weight:400;src:url('NotoSans-Regular.ttf') format('truetype')}
+@font-face{font-family:'PM Fallback';font-weight:700;src:url('NotoSans-Bold.ttf') format('truetype')}
+@font-face{font-family:'PM Fallback Arabic';font-weight:400;src:url('NotoSansArabic-Regular.ttf') format('truetype');font-feature-settings:'ccmp' 0}
+@font-face{font-family:'PM Fallback Arabic';font-weight:700;src:url('NotoSansArabic-Bold.ttf') format('truetype');font-feature-settings:'ccmp' 0}
+@page{size:A4 portrait;margin:14mm 14mm 18mm}
+:root{--accent:#0b4f6c;--ink:#16212b;--muted:#5b6875;--rule:#c9d1d9;--tint:#f4f6f8}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{font-family:'PM Latin','PM Arabic','PM Fallback','PM Fallback Arabic';font-size:9pt;line-height:1.45;color:var(--ink)}
+body:lang(ar){line-height:1.65}
+bdi,td,dd,p,li,span{overflow-wrap:anywhere}
+.masthead{display:grid;grid-template-columns:minmax(0,1fr) fit-content(55%);gap:8mm;align-items:end;padding-block-end:4mm;border-block-end:2pt solid var(--accent)}
+.brand{display:flex;gap:4mm;align-items:center;min-width:0}
+.brand img{max-width:36mm;max-height:16mm}
+.brand strong{display:block;font-size:12pt}
+.brand span{display:block;color:var(--muted);font-size:8pt}
+.identity{text-align:end;min-width:0}
+.identity h1{font-size:15pt;line-height:1.2;color:var(--accent)}
+.identity .number{font-size:11pt;font-weight:700;margin-block-start:1mm}
+.identity .label{color:var(--muted);font-size:8pt;font-weight:400;margin-inline-end:2mm}
+.parties{display:grid;grid-template-columns:1fr 1fr;gap:6mm;margin-block-start:5mm}
+.party{border:0.6pt solid var(--rule);border-block-start:2pt solid var(--accent);padding:3mm 4mm;min-width:0}
+h2{font-size:7.5pt;font-weight:700;color:var(--muted);text-transform:uppercase;margin-block-end:1.5mm}
+:lang(ar) h2{text-transform:none;font-size:8.5pt}
+.party strong{display:block;font-size:10pt}
+.party span{display:block}
+.facts{display:grid;grid-template-columns:1.4fr 1fr 1fr;margin-block-start:4mm;border-block-start:0.6pt solid var(--rule);border-inline-start:0.6pt solid var(--rule)}
+.facts div{padding:2mm 3mm;border-block-end:0.6pt solid var(--rule);border-inline-end:0.6pt solid var(--rule);min-width:0}
+.facts dt{color:var(--muted);font-size:7.5pt}
+.facts dd{font-weight:700}
+.facts .wide{grid-column:1/-1}
+.purposes{display:flex;flex-wrap:wrap;gap:2mm 6mm;list-style:none;margin-block-start:4mm}
+.purposes li{display:flex;gap:1.5mm;align-items:center}
+.box{display:inline-block;width:3mm;height:3mm;border:0.8pt solid var(--ink)}
+.checked .box{background:var(--accent);border-color:var(--accent)}
+.checked{font-weight:700}
+.purposes li:not(.checked){color:var(--muted)}
+table{width:100%;border-collapse:collapse;table-layout:fixed;margin-block-start:5mm}
+thead{display:table-header-group}
+th{background:var(--accent);color:#fff;font-size:8pt;text-align:start;padding:2mm}
+td{padding:1.8mm 2mm;border-block-end:0.6pt solid var(--rule);vertical-align:top}
+tbody tr{break-inside:avoid}
+tbody tr:nth-child(even){background:var(--tint)}
+.c-index{width:8mm}.c-number{width:42mm}.c-revision{width:13mm}.c-status{width:17mm}.c-copies{width:15mm}
+.center{text-align:center}
+.total{margin-block-start:2mm;text-align:end;color:var(--muted)}
+.total strong{color:var(--ink);margin-inline-start:2mm}
+.remarks{margin-block-start:5mm;break-inside:avoid-page}
+.remarks p{white-space:pre-line;border:0.6pt solid var(--rule);padding:3mm 4mm}
+.signatures{display:grid;grid-template-columns:1fr 1fr;gap:6mm;margin-block-start:7mm;break-inside:avoid}
+.signature{border:0.6pt solid var(--rule);padding:3mm 4mm;min-width:0}
+.signature dl{display:grid;grid-template-columns:22mm 1fr;row-gap:3mm}
+.signature dt{color:var(--muted)}
+.signature dd{border-block-end:0.6pt dotted var(--muted);min-height:5mm}
+.signature dd.sign{min-height:12mm}
+@page{
+@bottom-left{content:"HGR\2d C14 \b7  MEC\2d TR\2d 000148";direction:ltr;font-family:'PM Latin','PM Arabic','PM Fallback','PM Fallback Arabic';font-size:7pt;color:#5b6875}
+@bottom-right{content:"Page " counter(page) " of " counter(pages);direction:ltr;font-family:'PM Latin','PM Arabic','PM Fallback','PM Fallback Arabic';font-size:7pt;color:#5b6875}
+}</style></head><body><header class="masthead"><div class="brand"><div><strong><bdi>Meridian Engineering Consultants</bdi></strong><span><bdi>Office 1204, Example Tower, Business Bay</bdi></span><span><bdi>Dubai, United Arab Emirates</bdi></span></div></div><div class="identity"><h1>Document Transmittal</h1><p class="number"><span class="label">Transmittal No.</span><bdi dir="ltr">MEC-TR-000148</bdi></p></div></header><main><div class="parties"><section class="party"><h2>From</h2><strong><bdi>Meridian Engineering Consultants</bdi></strong><span><bdi>Document Control</bdi></span><span><bdi>Business Bay, Dubai</bdi></span></section><section class="party"><h2>To</h2><strong><bdi>Falcon Ridge Contracting L.L.C.</bdi></strong><span><bdi>Project Manager</bdi></span><span><bdi>Site Office, Plot C-14</bdi></span><span><bdi>Dubai</bdi></span></section></div><dl class="facts"><div><dt>Project</dt><dd><bdi>Harbour Gate Residences, Plot C-14</bdi></dd></div><div><dt>Project code</dt><dd><bdi dir="ltr">HGR-C14</bdi></dd></div><div><dt>Contract ref.</dt><dd><bdi dir="ltr">HGR/MC/2025/007</bdi></dd></div><div><dt>Date of issue</dt><dd>17 Mar 2026</dd></div><div><dt>Response required by</dt><dd>31 Mar 2026</dd></div><div><dt>Sent via</dt><dd>Project platform</dd></div><div class="wide"><dt>Copy to</dt><dd><span><bdi>Northshore Developments (Client)</bdi></span></dd></div><div class="wide"><dt>Subject</dt><dd><bdi>Structural shop drawings, podium levels P1 to P3</bdi></dd></div></dl><h2 style="margin-block-start:5mm;margin-block-end:0">Issued for</h2><ul class="purposes"><li data-purpose="for_approval"><span class="box" aria-hidden="true"></span>Approval</li><li data-purpose="for_review"><span class="box" aria-hidden="true"></span>Review and comment</li><li class="checked" data-purpose="for_construction"><span class="box" aria-hidden="true"></span>Construction</li><li data-purpose="for_information"><span class="box" aria-hidden="true"></span>Information</li><li data-purpose="as_requested"><span class="box" aria-hidden="true"></span>As requested</li></ul><table><colgroup><col class="c-index"/><col class="c-number"/><col/><col class="c-revision"/><col class="c-status"/><col class="c-copies"/></colgroup><thead><tr><th scope="col">#</th><th scope="col">Document No.</th><th scope="col">Title</th><th scope="col" class="center">Rev.</th><th scope="col" class="center">Status</th><th scope="col" class="center">Copies</th></tr></thead><tbody><tr><td>1</td><td><bdi dir="ltr">HGR-FRC-SD-ST-P1-0101</bdi></td><td><bdi>Podium level P1 slab reinforcement layout, zone A</bdi></td><td class="center"><bdi dir="ltr">C</bdi></td><td class="center"><bdi dir="ltr">A</bdi></td><td class="center">1</td></tr><tr><td>2</td><td><bdi dir="ltr">HGR-FRC-SD-ST-P2-0102</bdi></td><td><bdi>Podium level P2 slab reinforcement layout, zone A</bdi></td><td class="center"><bdi dir="ltr">B</bdi></td><td class="center"><bdi dir="ltr">B</bdi></td><td class="center">1</td></tr><tr><td>3</td><td><bdi dir="ltr">HGR-FRC-SD-ST-P3-0110</bdi></td><td><bdi>Podium level P3 column schedule and lap details</bdi></td><td class="center"><bdi dir="ltr">A</bdi></td><td class="center"><bdi dir="ltr">B</bdi></td><td class="center">2</td></tr></tbody></table><p class="total">Documents enclosed<strong>3</strong></p><section class="remarks"><h2>Remarks</h2><p dir="auto">Status B items may proceed, subject to the comments on the reviewed sheets.
+Resubmit the revised drawings within 14 days.</p></section><div class="signatures"><section class="signature"><h2>Issued by</h2><dl><dt>Name</dt><dd><bdi>Sample Engineer</bdi></dd><dt>Position</dt><dd><bdi>Resident Engineer</bdi></dd><dt>Signature</dt><dd class="sign"></dd><dt>Date</dt><dd>17 Mar 2026</dd></dl></section><section class="signature"><h2>Received by</h2><dl><dt>Name</dt><dd><bdi></bdi></dd><dt>Position</dt><dd><bdi></bdi></dd><dt>Signature</dt><dd class="sign"></dd><dt>Date</dt><dd></dd></dl></section></div></main></body></html>

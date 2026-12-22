@@ -19,7 +19,9 @@ updates:
     labels:
       - dependencies
   - package-ecosystem: docker-compose
-    directory: "/infra/docker"
+    directories:
+      - "/infra/docker"
+      - "/infra/renderer"
     schedule:
       interval: weekly
       day: monday

@@ -13,6 +13,7 @@ import { MAX_DELIVERY_ATTEMPTS } from './retry-policy.js';
 
 const spec = (overrides: Partial<ConsumerSpec> = {}): ConsumerSpec => ({
   name: 'document-control.submittal-outcome',
+  module: 'workflow',
   subscribes: ['workflow.closed.v1'],
   ordering: 'none',
   runAs: { systemCapability: 'submittal.apply_workflow_outcome' },
