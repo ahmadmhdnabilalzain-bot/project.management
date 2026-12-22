@@ -1,6 +1,7 @@
 import type { OnApplicationShutdown } from '@nestjs/common';
 import type pg from 'pg';
 import { pino } from 'pino';
+import { assertSingleTenantInstallation } from '../installation/index.js';
 import { sanitizeSerializedError } from '../logging/sensitive-data.js';
 import { assertRestrictedRuntimeRole } from './runtime-role.js';
 import { type RequestScope, withScope } from './scope-transaction.js';
@@ -61,6 +62,11 @@ export class Database implements OnApplicationShutdown {
   /** Rejects unless the connected login is one row-level security binds. */
   assertRestrictedRuntimeRole(): Promise<void> {
     return assertRestrictedRuntimeRole(this.pool);
+  }
+
+  /** Rejects unless the database serves exactly this installation's one tenant (L-059). */
+  assertSingleTenantInstallation(): Promise<void> {
+    return assertSingleTenantInstallation(this.pool);
   }
 
   /**

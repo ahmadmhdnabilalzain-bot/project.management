@@ -85,6 +85,23 @@ Tables are classified by the area that owns them, in `<area>.table-classes.ts`, 
 - **Registering a table.** Add it to your area's `<area>.table-classes.ts` in the same PR as its migration (see [How a module plugs in](#how-a-module-plugs-in)). The fitness rules in `test/support/table-class-fitness.ts` then check it against the live catalogue: no OR in any policy; restrictive policies `TO pm_app`; the table exists with the columns its class needs (PRV `owner_org_id`, CON `contract_id NOT NULL`); exactly the canonical `tenant_project_scope` policy, and no second PERMISSIVE policy unless it is on the reviewed policy allowlist (a job role with its own mutation tests). Every public table must be registered, global (the reviewed RLS allowlist) or on `UNCLASSIFIED_PENDING` in `test/support/reviewed-table-classes.ts` (`table-unclassified`); that list only shrinks, and `pending-entry-stale` fires for a line whose table is now classified or gone. GRT, PRV and CON tables must also carry the RESTRICTIVE policy named in `CLASS_RESTRICTIVE_POLICY` (`grt_record_grant`, `prv_owner_org`, `con_contract_party`; `class-restrictive-policy-missing`). `test/table-class-fitness.integration.test.ts` proves each rule fires on a bad table and mutates the real `record_number_counter` policy to show the live check notices.
 - **Troubleshooting.** A WSH table that returns no rows is almost always a transaction opened with `withTenant` (or a `withScope` without `projectId`). A failing fitness rule names the table, the rule and the policy.
 
+### One installation, one tenant
+
+Every client has its own installation (ledger L-059), so a database holds one row in `tenants`.
+
+- **The database enforces it.** A trigger on `tenants` refuses a second row (constraint `installation_single_tenant`). The one-row table `installation` says whether this database takes more. It is `false` unless somebody with the schema owner's rights sets it, and no runtime login can read or change it.
+- **Processes check it.** Outside the `local` and `demo` profiles, the API, the relay and the worker ask at startup and every 30 seconds. On a bad answer they refuse to start, or stop with exit code 1. They learn only `none`, `one` or `many`.
+- **More than one tenant, for local work or a demo only:** run `update installation set multiple_tenants_allowed = true` as `pm_migrator`. The integration tests do this when they set up their database.
+- **An existing local database** needs the new role before the migration runs: run `create role pm_installation_definer nologin; grant pm_installation_definer to pm_migrator;` as the Postgres superuser, or recreate the database volume.
+
+| Log code | Meaning | What to do |
+| --- | --- | --- |
+| `INSTALLATION_HAS_MANY_TENANTS` | The database holds two or more tenants | Check that `DATABASE_URL` points at this client's database. If it does, restore the last backup with one tenant, or contact support |
+| `INSTALLATION_ACCEPTS_MANY_TENANTS` | The database is set to take a second tenant | As the schema owner: `update installation set multiple_tenants_allowed = false` |
+| `INSTALLATION_UNVERIFIED` | The check could not run; the message carries the SQLSTATE | Check that the database is reachable and fully migrated |
+
+While a process serves, `INSTALLATION_UNVERIFIED` is logged and the check runs again; only the first two stop it.
+
 ### Project structure
 
 Every project has two trees (spec 01 §4.3): the work breakdown (`wbs_nodes`, node types `project`, `package`, `activity`) and the location breakdown (`location_nodes`, spec 01 `lbs_node`, node types `plot`, `zone`, `building`, `floor`, `unit`). Records hang off node ids. The code is in `apps/api/src/modules/project-structure`, the shared types and nesting rules in `packages/contracts/src/project-structure`.

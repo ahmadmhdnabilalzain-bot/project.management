@@ -90,9 +90,14 @@ export async function releaseAll(steps: readonly ShutdownStep[], logger: Logger)
 
 export interface RunningProcess {
   readonly healthPort: number;
+  /** The single-tenant check to repeat while serving; null where the profile allows more (L-059). */
+  readonly installationCheck: (() => Promise<void>) | null;
   /** Graceful stop. Resolves false when something could not be released cleanly. */
   stop(): Promise<boolean>;
 }
+
+/** Stops the process for a reason no signal carries, and exits 1. */
+export type StopAsFailed = (reason: string) => void;
 
 /**
  * Stops the process on SIGTERM or SIGINT, within `timeoutMs`. Work cut off by the deadline is
@@ -105,22 +110,28 @@ export function stopOnSignals(
     logger,
     host = process,
   }: { readonly timeoutMs: number; readonly logger: Logger; readonly host?: ProcessHost },
-): void {
+): StopAsFailed {
   let stopping = false;
-  const stop = (signal: NodeJS.Signals): void => {
+  const stop = (details: object, isFailure: boolean): void => {
     if (stopping) {
       return;
     }
     stopping = true;
-    logger.info({ signal }, 'stopping');
+    logger.info(details, 'stopping');
     setTimeout(() => {
       logger.error({ code: 'SHUTDOWN_TIMEOUT', timeoutMs }, 'shutdown timed out');
       host.exit(1);
     }, timeoutMs).unref();
     void running.stop().then((clean) => {
-      host.exit(clean ? 0 : 1);
+      host.exit(clean && !isFailure ? 0 : 1);
     });
   };
-  host.on('SIGTERM', stop);
-  host.on('SIGINT', stop);
+  const onSignal = (signal: NodeJS.Signals): void => {
+    stop({ signal }, false);
+  };
+  host.on('SIGTERM', onSignal);
+  host.on('SIGINT', onSignal);
+  return (reason) => {
+    stop({ reason }, true);
+  };
 }

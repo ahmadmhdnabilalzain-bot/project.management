@@ -32,6 +32,10 @@ const RUNTIME_ROLE_QUERY = `
     ) as is_workflow_role,
     exists (
       select 1 from logins l, pg_roles r
+      where r.rolname = 'pm_installation_definer' and pg_has_role(l.name, r.oid, 'MEMBER')
+    ) as is_installation_definer,
+    exists (
+      select 1 from logins l, pg_roles r
       where r.rolname = 'pm_app' and pg_has_role(l.name, r.oid, 'MEMBER')
     ) as is_app_runtime
 `;
@@ -42,6 +46,7 @@ interface RuntimeRoleRow {
   owns_application_tables: boolean;
   is_event_relay: boolean;
   is_workflow_role: boolean;
+  is_installation_definer: boolean;
   is_app_runtime: boolean;
 }
 
@@ -58,6 +63,10 @@ const NEVER_ALLOWED: readonly Rule[] = [
   [
     (row) => row.is_workflow_role,
     'is a workflow engine role (timer or definer) or a member of one',
+  ],
+  [
+    (row) => row.is_installation_definer,
+    'is the installation definer role, which sees every tenant, or a member of it',
   ],
 ];
 

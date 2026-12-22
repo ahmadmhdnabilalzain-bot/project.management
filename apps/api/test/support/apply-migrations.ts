@@ -10,6 +10,11 @@ const DRIZZLE_DIR = fileURLToPath(new URL('../../drizzle', import.meta.url));
 export interface ApplyMigrationsOptions {
   /** The drizzle output folder. Defaults to `apps/api/drizzle`; tests of the lane itself override it. */
   readonly drizzleDir?: string;
+  /**
+   * Whether the database takes a second tenant (L-059). On by default for the real schema, whose
+   * fixtures need two to prove isolation; the installation tests turn it off.
+   */
+  readonly allowMultipleTenants?: boolean;
 }
 
 /** Runs one draft in a single transaction; a failure names the draft and rolls it back. */
@@ -45,4 +50,12 @@ export async function applyAllMigrations(
   for (const draft of readDrafts(join(drizzleDir, 'drafts'))) {
     await applyDraft(pool, draft);
   }
+  if (options.allowMultipleTenants ?? options.drizzleDir === undefined) {
+    await allowMultipleTenants(pool);
+  }
+}
+
+/** What a local or demo operator does by hand. `pool` must connect as the schema owner. */
+export async function allowMultipleTenants(pool: pg.Pool): Promise<void> {
+  await pool.query('update installation set multiple_tenants_allowed = true');
 }

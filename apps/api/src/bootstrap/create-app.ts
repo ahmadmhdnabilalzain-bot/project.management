@@ -4,6 +4,7 @@ import { Logger } from 'nestjs-pino';
 import { AppModule } from '../app.module.js';
 import type { AppConfig } from '../config/index.js';
 import { Database } from '../platform/database/database.js';
+import { isSingleTenantProfile } from '../platform/installation/index.js';
 import { configureHttpApp, createFastifyAdapter } from './configure-http-app.js';
 
 /**
@@ -24,6 +25,19 @@ async function checkRuntimeRole(app: NestFastifyApplication, config: AppConfig):
   }
 }
 
+/** Outside `local` and `demo`, an installation that is not single-tenant stops startup. */
+async function checkInstallation(app: NestFastifyApplication, config: AppConfig): Promise<void> {
+  if (!isSingleTenantProfile(config.deploymentProfile)) {
+    return;
+  }
+  try {
+    await app.get(Database).assertSingleTenantInstallation();
+  } catch (error) {
+    await app.close();
+    throw error;
+  }
+}
+
 /** Builds the fully configured application (not yet listening). */
 export async function createApp(config: AppConfig): Promise<NestFastifyApplication> {
   const app = await NestFactory.create<NestFastifyApplication>(
@@ -36,6 +50,7 @@ export async function createApp(config: AppConfig): Promise<NestFastifyApplicati
   app.useLogger(app.get(Logger));
   app.enableShutdownHooks();
   await checkRuntimeRole(app, config);
+  await checkInstallation(app, config);
   await configureHttpApp(app, config);
   return app;
 }

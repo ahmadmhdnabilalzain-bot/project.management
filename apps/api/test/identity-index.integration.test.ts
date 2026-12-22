@@ -234,13 +234,16 @@ describe('invitation acceptance and user removal keep the index in step', () => 
 });
 
 describe('RLS fitness allow-list', () => {
-  it('flags the global table without the allow-list entry', async () => {
+  it('flags the global tables without their allow-list entries', async () => {
     const violations = await findRlsViolations(adminPool, {
       ...REVIEWED_RLS_OPTIONS,
       allowlist: {},
     });
 
-    expect(violations.map((violation) => violation.table)).toEqual(['public.identity_tenant']);
+    expect(violations.map((violation) => violation.table)).toEqual([
+      'public.identity_tenant',
+      'public.installation',
+    ]);
   });
 
   it('is green with the reviewed allow-list, whose entry cites ADR-0005 Amendment 1', async () => {
@@ -248,7 +251,10 @@ describe('RLS fitness allow-list', () => {
     expect(RLS_ALLOWLIST['public.identity_tenant']).toContain('ADR-0005 Amendment 1');
   });
 
-  it('allow-lists exactly one table: the global index', () => {
-    expect(Object.keys(RLS_ALLOWLIST)).toEqual(['public.identity_tenant']);
+  it('allow-lists exactly two tables: the global index and the installation setting', () => {
+    expect(Object.keys(RLS_ALLOWLIST).sort()).toEqual([
+      'public.identity_tenant',
+      'public.installation',
+    ]);
   });
 });

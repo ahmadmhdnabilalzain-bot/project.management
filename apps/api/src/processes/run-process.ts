@@ -1,6 +1,7 @@
 /** The body of every background entrypoint: check, start, then wait for SIGTERM. */
 import type { ProcessConfig } from '../config/process-config.js';
 import type { ConsumerDefinition } from '../platform/events/consumers/define-consumer.js';
+import { watchInstallation } from '../platform/installation/index.js';
 import { assertTelemetryRegistered, shutdownTelemetry } from '../platform/telemetry/index.js';
 import { ConfigValidationError } from '../config/index.js';
 import {
@@ -24,10 +25,20 @@ function run(service: 'relay' | 'worker', start: () => Promise<[ProcessConfig, R
   failOnUnhandledRejection(boot);
   start()
     .then(([config, running]) => {
-      stopOnSignals(running, {
+      const logger = createProcessLogger(config, service);
+      const stopAsFailed = stopOnSignals(running, {
         timeoutMs: config.shutdownTimeoutMs,
-        logger: createProcessLogger(config, service),
+        logger,
       });
+      if (running.installationCheck !== null) {
+        watchInstallation({
+          check: running.installationCheck,
+          logger,
+          onRefused: () => {
+            stopAsFailed('INSTALLATION_REFUSED');
+          },
+        });
+      }
     })
     .catch((error: unknown) => {
       if (error instanceof ConfigValidationError) {
@@ -41,6 +52,7 @@ function run(service: 'relay' | 'worker', start: () => Promise<[ProcessConfig, R
 
 const withTelemetryFlush = (running: RunningProcess): RunningProcess => ({
   healthPort: running.healthPort,
+  installationCheck: running.installationCheck,
   stop: async () => {
     const clean = await running.stop();
     await shutdownTelemetry();
@@ -71,6 +83,8 @@ export function runWorker(consumers: readonly ConsumerDefinition[], args: readon
       config,
       withTelemetryFlush({
         healthPort: worker.healthPort,
+        // The relay shares the worker's database, so one check covers both.
+        installationCheck: worker.installationCheck,
         // Unready at once; the relay stops first, so nothing new reaches a closing worker.
         stop: async () => {
           worker.drain();

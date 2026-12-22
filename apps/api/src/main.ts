@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { Logger } from 'nestjs-pino';
 import { createApp } from './bootstrap/create-app.js';
+import { watchAppInstallation } from './bootstrap/watch-app-installation.js';
 import { ConfigValidationError, loadConfigFromProcess } from './config/index.js';
 import { assertTelemetryRegistered, shutdownTelemetry } from './platform/telemetry/index.js';
 
@@ -11,6 +12,8 @@ async function main(): Promise<void> {
   assertTelemetryRegistered(config);
   const app = await createApp(config);
   app.getHttpAdapter().getInstance().addHook('onClose', shutdownTelemetry);
+  // Before listening: Fastify takes no more hooks afterwards.
+  watchAppInstallation(app, config);
   await app.listen({ host: config.server.host, port: config.server.port });
   // One line that says which environment this process believes it is in, so a demo
   // is never mistaken for production in the logs.

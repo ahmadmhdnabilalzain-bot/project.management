@@ -16,6 +16,8 @@ export type RlsAllowlist = Readonly<Record<string, string>>;
  * reviewer accepted it. Adding an entry is a security decision.
  */
 export const RLS_ALLOWLIST: RlsAllowlist = {
+  'public.installation':
+    'Global single-row setting of the installation (L-059): holds no tenant data. No runtime role has a grant; only the installation_* SECURITY DEFINER functions reach it.',
   'public.identity_tenant':
     "Global login index (ADR-0005 Amendment 1): sign-in must find an identity's tenants before any tenant is known. Owned by the migrator with no grants to the runtime role; only the SECURITY DEFINER functions register_identity_tenant, unregister_identity_tenant and tenants_for_identity reach it.",
 };

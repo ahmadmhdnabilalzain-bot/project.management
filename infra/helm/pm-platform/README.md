@@ -25,8 +25,13 @@ Create these before the first install. The migrations grant to them but do not c
 | `pm_relay` | event relay (no workload in this chart yet) | As `pm_app`; table privileges come from the migrations |
 | `pm_timer` | workflow timer tick (no workload in this chart yet) | Read-only; may stay `NOLOGIN` until the tick runs; no `BYPASSRLS` |
 | `pm_workflow_definer` | owner of the two work-item functions | `NOLOGIN`; `pm_migrator` is a member, so it can hand over ownership |
+| `pm_installation_definer` | owner of the functions that count tenants | `NOLOGIN`; `pm_migrator` is a member, so it can hand over ownership |
 
 [`infra/neon/01-app-roles.sql`](../../neon/01-app-roles.sql) creates them all with these properties and checks the result. It is written for Neon and uses only standard PostgreSQL 16+: run it with `psql` as an administrator connected to the application database, with `PM_MIGRATOR_PASSWORD`, `PM_APP_PASSWORD` and `PM_RELAY_PASSWORD` in the environment (see the header of the file). A failed migration Job logs the SQLSTATE and the server's message, and names a missing role in `missingRole`.
+
+## One installation, one tenant
+
+A release serves one client. The database refuses a second tenant, and the API outside the `local` and `demo` profiles refuses to start, or stops, on a database that holds or would take two. See [the development guide](../../../docs/development.md#one-installation-one-tenant).
 
 ## Images
 

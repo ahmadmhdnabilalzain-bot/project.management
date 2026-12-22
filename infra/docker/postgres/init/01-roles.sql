@@ -36,6 +36,12 @@ CREATE ROLE pm_workflow_definer NOLOGIN
 -- new owner), so it is a member; the definer role is not a member of anything.
 GRANT pm_workflow_definer TO pm_migrator;
 
+-- Owner of the installation functions, which count tenants (L-059). NOLOGIN, like the role above,
+-- and pm_migrator is a member for the same reason.
+CREATE ROLE pm_installation_definer NOLOGIN
+  NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+GRANT pm_installation_definer TO pm_migrator;
+
 SELECT format('ALTER DATABASE %I OWNER TO pm_migrator', current_database()) \gexec
 SELECT format('GRANT CONNECT ON DATABASE %I TO pm_app, pm_relay, pm_timer', current_database()) \gexec
 

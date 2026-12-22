@@ -27,6 +27,7 @@ export { projects } from './projects.js';
 export { recordNumberCounter } from './record-number-counter.js';
 export { identityTenant } from './identity-tenant.js';
 export { tenants } from './tenants.js';
+export { installation } from './installation.js';
 export { memberships } from './memberships.js';
 export { organisations } from './organisations.js';
 export { participants } from './participants.js';

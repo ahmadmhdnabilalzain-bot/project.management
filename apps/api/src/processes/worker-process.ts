@@ -14,6 +14,7 @@ import { createOtelEventMetrics } from '../platform/events/observability/otel-me
 import { BullmqEventTransport } from '../platform/events/relay/publisher.js';
 import { assertValkeyPolicy } from '../platform/events/relay/valkey.js';
 import { StaticVerifyKeys } from '../platform/events/static-key-port.js';
+import { isSingleTenantProfile } from '../platform/installation/index.js';
 import { type HealthProbes, startHealthServer } from './health-server.js';
 import {
   connectValkey,
@@ -67,8 +68,13 @@ export async function startWorkerProcess(
     ['database', () => database.onApplicationShutdown()],
   ] as const;
 
+  const installationCheck = isSingleTenantProfile(config.deploymentProfile)
+    ? () => database.assertSingleTenantInstallation()
+    : null;
+
   try {
     await database.assertRestrictedRuntimeRole();
+    await installationCheck?.();
     await workers.start();
   } catch (error) {
     await releaseAll(releaseResources, logger);
@@ -95,6 +101,7 @@ export async function startWorkerProcess(
 
   return {
     healthPort: health.port,
+    installationCheck,
     drain: () => {
       health.drain();
     },

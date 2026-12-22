@@ -18,7 +18,10 @@ afterEach(() => vi.useRealTimers());
 describe('stopping on a signal', () => {
   const stopping = (stop: () => Promise<boolean>) => {
     const host = fakeHost();
-    stopOnSignals({ healthPort: 0, stop }, { timeoutMs: 1_000, logger: silent, host });
+    stopOnSignals(
+      { healthPort: 0, installationCheck: null, stop },
+      { timeoutMs: 1_000, logger: silent, host },
+    );
     host.emit('SIGTERM', 'SIGTERM');
     return host;
   };
@@ -40,6 +43,24 @@ describe('stopping on a signal', () => {
     expect(host.exit).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
 
+    expect(host.exit).toHaveBeenCalledExactlyOnceWith(1);
+  });
+});
+
+describe('stopping for a reason no signal carries', () => {
+  it('exits 1 even when the stop was clean, and stops only once', async () => {
+    const host = fakeHost();
+    const stop = vi.fn(() => Promise.resolve(true));
+    const stopAsFailed = stopOnSignals(
+      { healthPort: 0, installationCheck: null, stop },
+      { timeoutMs: 1_000, logger: silent, host },
+    );
+
+    stopAsFailed('INSTALLATION_REFUSED');
+    host.emit('SIGTERM', 'SIGTERM');
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(stop).toHaveBeenCalledTimes(1);
     expect(host.exit).toHaveBeenCalledExactlyOnceWith(1);
   });
 });
