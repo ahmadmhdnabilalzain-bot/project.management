@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ConfigValidationError, loadConfig } from './load-config.js';
+import { TEST_INSTALLATION } from '../../test/support/installation-identity.js';
 
 /** Object storage is mandatory in production (attachments); dummy values, never real credentials. */
 const storageEnvironment = {
@@ -25,6 +26,7 @@ describe('DEPLOYMENT_PROFILE in production', () => {
   const production = {
     DATABASE_URL: 'postgres://pm_app:S3cure-pw@db.internal:5432/pm',
     NODE_ENV: 'production',
+    ...TEST_INSTALLATION,
     TELEMETRY_MODE: 'off',
     ...storageEnvironment,
   } as const;
@@ -94,6 +96,7 @@ describe('SECURITY_LOG_CLIENT_IP', () => {
   const production = {
     ...base,
     NODE_ENV: 'production',
+    ...TEST_INSTALLATION,
     TELEMETRY_MODE: 'off',
     S3_ENDPOINT: 'http://localhost:9000',
     S3_REGION: 'us-east-1',
@@ -126,6 +129,7 @@ describe('SECURITY_LOG_CLIENT_IP', () => {
 
 describe('production guards follow the effective profile, whatever NODE_ENV is', () => {
   const unsetNodeEnv = {
+    ...TEST_INSTALLATION,
     DATABASE_URL: 'postgres://pm_app:S3cure-pw@db.internal:5432/pm',
     TELEMETRY_MODE: 'off',
     ...storageEnvironment,
@@ -141,6 +145,7 @@ describe('production guards follow the effective profile, whatever NODE_ENV is',
     const error = captureError({
       ...unsetNodeEnv,
       DEPLOYMENT_PROFILE: 'production',
+      ...TEST_INSTALLATION,
       [variable]: value,
     });
 
@@ -182,6 +187,7 @@ describe('a database URL that cannot be read, outside the local profile', () => 
     DATABASE_URL: 'postgres://pm_app:S3cure-pw@db.internal:5432/pm',
     NODE_ENV: 'production',
     DEPLOYMENT_PROFILE: 'production',
+    ...TEST_INSTALLATION,
     TELEMETRY_MODE: 'off',
     ...storageEnvironment,
   } as const;

@@ -14,6 +14,7 @@ import {
   type AttachmentTransition,
   type NewAttachment,
 } from '../../src/modules/attachments/attachment.repository.js';
+import { TEST_INSTALLATION } from './installation-identity.js';
 
 export const TENANT_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 export const TENANT_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -34,6 +35,7 @@ export function testConfig(overrides: Record<string, string> = {}): AppConfig {
     DATABASE_URL: 'postgres://pm_app:pw@localhost:5432/pm',
     LOG_LEVEL: 'silent',
     NODE_ENV: 'test',
+    ...TEST_INSTALLATION,
     // Dummy values: any non-local profile requires storage. Services under test get an injected fake.
     S3_REGION: 'auto',
     S3_BUCKET: 'pm-files',

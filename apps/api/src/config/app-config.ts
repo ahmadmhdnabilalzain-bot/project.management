@@ -7,6 +7,7 @@ import {
 import { blankToUndefined } from './env-values.js';
 import {
   type InstallationIdentity,
+  checkInstallationEnv,
   installationEnvShape,
   toInstallation,
 } from './installation-config.js';
@@ -173,6 +174,7 @@ export const envSchema = baseEnvSchema.superRefine((env, context) => {
   checkTelemetryEnv(env, effectiveProfile(env), context);
   checkCryptoEnv(env, effectiveProfile(env), context);
   checkRelayLease(env, context);
+  checkInstallationEnv(env, effectiveProfile(env), context);
   if (env.NODE_ENV !== 'production' && effectiveProfile(env) === 'local') {
     return;
   }

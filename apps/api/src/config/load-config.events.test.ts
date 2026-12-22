@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ConfigValidationError, loadConfig } from './load-config.js';
+import { TEST_INSTALLATION } from '../../test/support/installation-identity.js';
 
 const base = {
   DATABASE_URL: 'postgres://pm_app:pw@localhost:5432/pm',
@@ -104,6 +105,7 @@ describe('event transport configuration (ADR-0013)', () => {
       ...base,
       NODE_ENV: 'production',
       DEPLOYMENT_PROFILE: 'production',
+      ...TEST_INSTALLATION,
       TELEMETRY_MODE: 'off',
       // Dummy values: storage is mandatory in production.
       S3_REGION: 'auto',

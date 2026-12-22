@@ -3,6 +3,12 @@ import type { OpenApiDocument } from './openapi-document.js';
 import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from './problem.js';
 import type { ResponseContract, RouteContract } from './routes.js';
 
+/**
+ * `info.version` of the API's document: the SemVer of the contract (docs/api/conventions.md), not
+ * of the release. The document is public, so it must not say which release is installed.
+ */
+export const API_CONTRACT_VERSION = '1.0.0';
+
 export interface OpenApiInfo {
   readonly title: string;
   readonly version: string;

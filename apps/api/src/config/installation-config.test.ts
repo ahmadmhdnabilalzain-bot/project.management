@@ -59,6 +59,36 @@ describe.each(Object.entries(loaders))('installation identity of the %s process'
   });
 });
 
+describe.each(Object.entries(loaders))(
+  'the %s process in the production profile',
+  (_name, load) => {
+    const problems = (extra: Record<string, string>): string[] => {
+      try {
+        load({ DEPLOYMENT_PROFILE: 'production', ...extra });
+      } catch (error) {
+        return (error as ConfigValidationError).issues.map((issue) => issue.variable);
+      }
+      return [];
+    };
+
+    it.each(['CLIENT_NAME', 'APP_VERSION', 'APP_COMMIT'])('refuses to start without %s', (key) => {
+      const { [key]: _left, ...rest } = identity as Record<string, string>;
+      expect(problems(rest)).toContain(key);
+      expect(problems({ ...identity, [key]: ' ' })).toContain(key);
+    });
+
+    it('raises no issue about them when all three are set', () => {
+      expect(problems(identity).filter((name) => name in identity)).toEqual([]);
+    });
+
+    it.each(['local', 'demo'])('does not require them in the %s profile', (profile) => {
+      expect(problems({ DEPLOYMENT_PROFILE: profile }).filter((name) => name in identity)).toEqual(
+        [],
+      );
+    });
+  },
+);
+
 describe('readInstallation (used before the configuration is accepted)', () => {
   it('reads the same values as the loaders', () => {
     expect(readInstallation(identity)).toEqual(expected);

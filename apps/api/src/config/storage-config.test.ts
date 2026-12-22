@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ConfigValidationError, loadConfig } from './index.js';
+import { TEST_INSTALLATION } from '../../test/support/installation-identity.js';
 
 const base = { DATABASE_URL: 'postgres://pm_app:pw@localhost:5432/pm', NODE_ENV: 'test' } as const;
 const storage = {
@@ -56,7 +57,12 @@ describe('storage and attachment configuration', () => {
   );
 
   it('refuses NODE_ENV=production without storage, and without an explicit profile', () => {
-    const production = { ...base, NODE_ENV: 'production', TELEMETRY_MODE: 'off' } as const;
+    const production = {
+      ...base,
+      NODE_ENV: 'production',
+      ...TEST_INSTALLATION,
+      TELEMETRY_MODE: 'off',
+    } as const;
 
     expect(() => loadConfig({ ...production, DEPLOYMENT_PROFILE: 'production' })).toThrow(
       /S3_BUCKET/,
@@ -74,7 +80,9 @@ describe('storage and attachment configuration', () => {
     const unset = { DATABASE_URL: base.DATABASE_URL, TELEMETRY_MODE: 'off' };
 
     expect(() => loadConfig(unset)).toThrow(/S3_BUCKET/);
-    expect(loadConfig({ ...unset, ...storage }).deploymentProfile).toBe('production');
+    expect(loadConfig({ ...unset, ...storage, ...TEST_INSTALLATION }).deploymentProfile).toBe(
+      'production',
+    );
   });
 
   it('defaults to the local profile only under NODE_ENV=test', () => {
@@ -94,7 +102,13 @@ describe('storage and attachment configuration', () => {
 
   it('refuses the local profile in production', () => {
     expect(() =>
-      loadConfig({ ...base, ...storage, NODE_ENV: 'production', DEPLOYMENT_PROFILE: 'local' }),
+      loadConfig({
+        ...base,
+        ...storage,
+        NODE_ENV: 'production',
+        ...TEST_INSTALLATION,
+        DEPLOYMENT_PROFILE: 'local',
+      }),
     ).toThrow(/DEPLOYMENT_PROFILE: must not be "local"/);
   });
 
@@ -104,6 +118,7 @@ describe('storage and attachment configuration', () => {
         ...base,
         ...storage,
         NODE_ENV: 'production',
+        ...TEST_INSTALLATION,
         S3_SECRET_ACCESS_KEY: 'minio_dev_password',
       });
 

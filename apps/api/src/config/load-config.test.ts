@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ConfigValidationError, loadConfig } from './load-config.js';
+import { TEST_INSTALLATION } from '../../test/support/installation-identity.js';
 
 /** Object storage is mandatory in production (attachments); dummy values, never real credentials. */
 const storageEnvironment = {
@@ -55,6 +56,7 @@ describe('loadConfig', () => {
       ...storageEnvironment,
       NODE_ENV: 'production',
       DEPLOYMENT_PROFILE: 'production',
+      ...TEST_INSTALLATION,
       TELEMETRY_MODE: 'off',
     });
 
@@ -131,6 +133,7 @@ describe('production configuration guard', () => {
   const production = {
     NODE_ENV: 'production',
     DEPLOYMENT_PROFILE: 'production',
+    ...TEST_INSTALLATION,
     TELEMETRY_MODE: 'off',
     ...storageEnvironment,
   } as const;
@@ -226,8 +229,12 @@ describe('DEPLOYMENT_PROFILE', () => {
 
     expect(loadConfig({ DATABASE_URL: url, NODE_ENV: 'test' }).deploymentProfile).toBe('local');
     expect(
-      loadConfig({ DATABASE_URL: url, TELEMETRY_MODE: 'off', ...storageEnvironment })
-        .deploymentProfile,
+      loadConfig({
+        DATABASE_URL: url,
+        TELEMETRY_MODE: 'off',
+        ...storageEnvironment,
+        ...TEST_INSTALLATION,
+      }).deploymentProfile,
     ).toBe('production');
   });
 
@@ -237,6 +244,7 @@ describe('DEPLOYMENT_PROFILE', () => {
         ...validEnvironmentFor(),
         ...storageEnvironment,
         TELEMETRY_MODE: 'off',
+        ...TEST_INSTALLATION,
         DEPLOYMENT_PROFILE: profile,
       }).deploymentProfile,
     ).toBe(profile);

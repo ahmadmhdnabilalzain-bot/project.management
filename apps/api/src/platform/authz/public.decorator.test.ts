@@ -12,6 +12,8 @@ import { PolicyGuard } from './policy.guard.js';
 import { IS_PUBLIC_KEY, Public } from './public.decorator.js';
 
 const PUBLIC_CONTROLLERS = [HealthController, OpenApiController];
+/** Handlers of those controllers that must stay behind sign-in. */
+const GUARDED_HANDLERS: ReadonlySet<string> = new Set(['getHealthDetails']);
 const STATUS_OK = 200;
 const STATUS_UNAUTHORIZED = 401;
 
@@ -28,7 +30,7 @@ describe('@Public() is method-only', () => {
   );
 
   it.each(PUBLIC_CONTROLLERS.map((controller) => [controller.name, controller] as const))(
-    '%s marks each public handler individually',
+    '%s marks each public handler individually, and only those',
     (_name, controller) => {
       const handlers = Object.getOwnPropertyNames(controller.prototype).filter(
         (name) => name !== 'constructor',
@@ -40,7 +42,7 @@ describe('@Public() is method-only', () => {
             Object.getOwnPropertyDescriptor(controller.prototype, name)?.value as object,
           ),
         ),
-      ).toEqual(handlers.map(() => true));
+      ).toEqual(handlers.map((name) => (GUARDED_HANDLERS.has(name) ? undefined : true)));
     },
   );
 

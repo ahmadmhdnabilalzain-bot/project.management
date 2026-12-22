@@ -18,6 +18,7 @@ import {
 } from './app-config.js';
 import {
   type InstallationIdentity,
+  checkInstallationEnv,
   installationEnvShape,
   toInstallation,
 } from './installation-config.js';
@@ -101,6 +102,7 @@ type CommonEnv = z.infer<z.ZodObject<typeof commonShape>>;
 function checkCommon(env: CommonEnv, context: z.core.$RefinementCtx): void {
   checkTelemetryEnv(env, effectiveProfile(env), context);
   checkProductionProfile(env, context);
+  checkInstallationEnv(env, effectiveProfile(env), context);
 }
 
 const isStrict = (env: CommonEnv): boolean =>
