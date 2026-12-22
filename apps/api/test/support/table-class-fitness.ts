@@ -1,3 +1,4 @@
+import { findConClassViolations, type ConClassRule } from './con-class-fitness.js';
 import type pg from 'pg';
 import type { TableClass } from '../../src/platform/database/table-classes.js';
 import {
@@ -71,7 +72,8 @@ export type TableClassRule =
   | 'grt-declaration-unregistered'
   | 'grt-guard-trigger-invalid'
   | 'table-unclassified'
-  | 'pending-entry-stale';
+  | 'pending-entry-stale'
+  | ConClassRule;
 
 export interface TableClassViolation {
   readonly table: string;
@@ -371,5 +373,6 @@ export async function findTableClassViolations(
       })),
     );
   }
+  violations.push(...(await findConClassViolations(pool, tableClasses)));
   return violations;
 }

@@ -1,0 +1,33 @@
+/**
+ * The contract register: the only public surface of the module (design section 5). The services,
+ * routes, events and audit calls arrive with P-CON-2.
+ */
+export { ContractError, toContractError } from './contract-errors.js';
+export {
+  getContractValue,
+  setContractValue,
+  type ContractValue,
+  type StoredContractValue,
+} from './contract-commercial.repository.js';
+export {
+  CONTRACT_FORMS,
+  CONTRACT_KINDS,
+  CONTRACT_ROLES,
+  type ContractForm,
+  type ContractKind,
+  type ContractRole,
+  type PricingBasis,
+} from './contract-values.js';
+export {
+  contractParties,
+  contractsForParticipant,
+  employersOf,
+  getContract,
+  listContracts,
+  primaryMainContract,
+  roleHolders,
+  type ContractFilter,
+  type ContractHeader,
+  type ContractPartyRow,
+  type ParticipantContracts,
+} from './contracts.repository.js';

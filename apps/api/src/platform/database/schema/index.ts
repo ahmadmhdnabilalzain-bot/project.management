@@ -89,6 +89,12 @@ export {
 } from '../../../modules/platform/notifications/persistence/notification.schema.js';
 export { projectPeople, trades, workers } from '../../../modules/roster/roster.schema.js';
 export {
+  contract,
+  contractCommercial,
+  contractParty,
+  contractPartyAuthority,
+} from '../../../modules/contracts/persistence/schema.js';
+export {
   FORM_DEFINITION_ORIGINS,
   FORM_VERSION_STATUSES,
   formDefinition,
