@@ -253,7 +253,7 @@ describe('a second tenant appearing while a process serves', () => {
     expect(fatal).toHaveBeenCalledWith(
       expect.objectContaining({
         code: 'INSTALLATION_HAS_MANY_TENANTS',
-        msg: expect.stringContaining('more than one tenant') as unknown,
+        message: expect.stringContaining('more than one tenant') as unknown,
       }),
     );
   });

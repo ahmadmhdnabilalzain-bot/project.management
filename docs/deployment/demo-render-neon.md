@@ -630,7 +630,7 @@ Then sign in with a browser:
    right-to-left.
 4. Open **System status**: both liveness and readiness are green.
 
-In the Render logs of `pm-demo-api`, find one line with `"context":"API started"` and
+In the Render logs of `pm-demo-api`, find one line with `"message":"API started"` and
 `"deploymentProfile":"demo"`. If it says anything else, stop: the demo is mis-configured.
 
 ### If something fails

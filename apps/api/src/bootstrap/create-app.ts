@@ -20,9 +20,10 @@ async function checkRuntimeRole(app: NestFastifyApplication, config: AppConfig):
       await app.close();
       throw error;
     }
-    app
-      .get(Logger)
-      .warn({ err: error }, 'DEPLOYMENT_PROFILE=local: this database login is refused elsewhere');
+    app.get(Logger).warn({
+      message: 'DEPLOYMENT_PROFILE=local: this database login is refused elsewhere',
+      err: error,
+    });
   }
 }
 
@@ -67,7 +68,7 @@ export async function createApp(
   await configureHttpApp(app, config);
   app
     .get(Logger)
-    .log({ modulesDisabled: config.moduleSwitches.disabled }, 'module switches applied');
+    .log({ message: 'module switches applied', modulesDisabled: config.moduleSwitches.disabled });
   // Part of building the app, so that no entry point can serve without it. Fastify takes no more
   // hooks once it listens.
   watchAppInstallation(app, config, installationWatch);

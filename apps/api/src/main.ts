@@ -22,15 +22,14 @@ async function main(): Promise<void> {
   await app.listen({ host: config.server.host, port: config.server.port });
   // One line that says which environment this process believes it is in, so a demo
   // is never mistaken for production in the logs.
-  app.get(Logger).log(
-    {
-      deploymentProfile: config.deploymentProfile,
-      nodeEnv: config.nodeEnv,
-      objectStorageConfigured: config.objectStorage !== null,
-      telemetryMode: config.telemetry.mode,
-    },
-    'API started',
-  );
+  // nestjs-pino files a second argument under `context`, so the text travels as `message`.
+  app.get(Logger).log({
+    message: 'API started',
+    deploymentProfile: config.deploymentProfile,
+    nodeEnv: config.nodeEnv,
+    objectStorageConfigured: config.objectStorage !== null,
+    telemetryMode: config.telemetry.mode,
+  });
 }
 
 main().catch((error: unknown) => {
