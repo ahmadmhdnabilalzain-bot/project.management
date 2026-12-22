@@ -1,4 +1,4 @@
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -93,6 +93,44 @@ describe('snapshotFromSchema (real drizzle-kit)', () => {
       const tables = Object.keys(snapshot['tables'] as Record<string, unknown>);
       expect(tables).toContain('public.probe_thing');
       expect(tables).toContain('public.attachments');
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
+    'does not stop at a rename prompt for a table that a waiting draft alters',
+    async () => {
+      // A copy whose latest snapshot still has the old column name, and the draft that renames it.
+      const renamedDir = join(scratch, 'renamed');
+      cpSync(drizzleDir, renamedDir, { recursive: true });
+      const stale = structuredClone(previous) as Snapshot & {
+        tables: Record<string, { columns: Record<string, { name: string }> }>;
+      };
+      const columns = stale.tables['public.attachments']?.columns;
+      const id = columns?.['id'];
+      if (columns === undefined || id === undefined) throw new Error('attachments.id is missing');
+      columns['old_id'] = { ...id, name: 'old_id' };
+      delete columns['id'];
+      writeFileSync(
+        join(renamedDir, 'meta', snapshotFileName(nextIdx - 1)),
+        JSON.stringify(stale, null, 2),
+      );
+      mkdirSync(join(renamedDir, 'drafts'), { recursive: true });
+      writeFileSync(
+        join(renamedDir, 'drafts', 'P-PROBE.sql'),
+        'ALTER TABLE "attachments" RENAME COLUMN "old_id" TO "id";',
+      );
+
+      const snapshot = await snapshotFromSchema(
+        { apiDir: API_DIR, drizzleDir: renamedDir, schemaPath: REAL_SCHEMA },
+        stale,
+        { idx: nextIdx, name: 'rename_probe' },
+        () => NEW_ID,
+      );
+
+      const tables = snapshot['tables'] as Record<string, { columns: Record<string, unknown> }>;
+      expect(Object.keys(tables['public.attachments']?.columns ?? {})).toContain('id');
+      expect(Object.keys(tables['public.attachments']?.columns ?? {})).not.toContain('old_id');
     },
     TIMEOUT_MS,
   );

@@ -42,6 +42,9 @@ const ROLES = {
   // Each of these roles has policies of its own that reach past one request's scope.
   t_timer_member: ['create role t_timer_member login in role pm_app, pm_timer'],
   t_definer_member: ['create role t_definer_member login in role pm_app, pm_workflow_definer'],
+  t_grant_definer_member: [
+    'create role t_grant_definer_member login in role pm_app, pm_grant_definer',
+  ],
   t_notification_member: [
     'create role t_notification_member login in role pm_app, pm_notification_definer',
   ],
