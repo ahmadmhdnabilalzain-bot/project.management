@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
 import type { Principal, RoleAssignment } from '@pm/policy';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { configureHttpApp, createFastifyAdapter } from '../src/bootstrap/configure-http-app.js';
 import type { PrincipalRequest } from '../src/platform/authz/index.js';
@@ -374,6 +374,21 @@ describe('the roster HTTP API', () => {
 
     expect([ahead.statusCode, codeOf(ahead)]).toEqual([422, 'VALIDATION_FAILED']);
     expect((await as(hrOfficer).end(entry.id, '"1"')).statusCode).toBe(200);
+  });
+
+  it('takes the last day on the UAE calendar, up to today', async () => {
+    const [today, tomorrow] = [await added(contractor), await added(contractor)];
+    // 20:00 UTC is midnight in Dubai: the site is already on the next day. Only `Date` is faked.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-06-15T20:00:00Z') });
+    try {
+      const ahead = await as(hrOfficer).end(tomorrow.id, '"1"', '2026-06-17');
+      const onTheDay = await as(hrOfficer).end(today.id, '"1"', '2026-06-16');
+
+      expect([ahead.statusCode, codeOf(ahead)]).toEqual([422, 'VALIDATION_FAILED']);
+      expect(onTheDay.statusCode, onTheDay.body).toBe(200);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('lets worker:view alone neither add nor change', async () => {

@@ -104,8 +104,9 @@ route, so a raw read shows no more than the route does.
 - A project total is the sum of the published rows. When people are left out, the screen
   says so without giving the number.
 - Left open: comparing two readings (two days, or before and after a change) can give the
-  exact count of a small company. Accepted without damping (leader, 22 December): it gives a
-  number and never a person.
+  exact count of a small company, or of a small trade in a company. Two holders comparing notes
+  can learn the same about a third. Both are accepted without damping (leader, 22 December):
+  each gives a number and never a person.
 
 Worked example:
 
