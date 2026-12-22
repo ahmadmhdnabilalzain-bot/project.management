@@ -1,3 +1,4 @@
+import { realProjectStages } from './support/project-stages.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { OrganisationRepository } from '../src/modules/tenancy/repositories/organisation.repository.js';
 import { ParticipantRepository } from '../src/modules/tenancy/repositories/participant.repository.js';
@@ -35,7 +36,13 @@ describe('party appointments against the real database', () => {
   const organisationsService = () =>
     new OrganisationService(fixture.database, organisationRepository, logger);
   const participantsService = () =>
-    new ParticipantService(fixture.database, participantRepository, organisationRepository, logger);
+    new ParticipantService(
+      fixture.database,
+      participantRepository,
+      organisationRepository,
+      realProjectStages(),
+      logger,
+    );
   const membersService = () =>
     new ProjectMemberService(
       fixture.database,

@@ -34,6 +34,7 @@ const publicKeySchema = z.strictObject({
   kid: z.string().min(1).max(128),
   publicKey: z.unknown(),
   status: z.enum(['active', 'retired', 'compromised']),
+  retiredAt: z.string().nullable(),
   compromisedAt: z.string().nullable(),
 });
 

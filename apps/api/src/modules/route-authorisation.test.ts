@@ -2,10 +2,12 @@ import 'reflect-metadata';
 import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { Type } from '@nestjs/common';
+import { isStageGated } from '@pm/policy';
 import { describe, expect, it } from 'vitest';
 import { IS_PUBLIC_KEY } from '../platform/authz/public.decorator.js';
 import { OWN_DATA_KEY } from '../platform/authz/require-own-data.decorator.js';
 import {
+  type PermissionRequirement,
   REQUIRE_PERMISSION_KEY,
   TAKES_A_COPY_KEY,
 } from '../platform/authz/require-permission.decorator.js';
@@ -22,6 +24,8 @@ const PUBLIC_ROUTES: Readonly<Record<string, string>> = {
   'DisabledIngestController.quarantine': 'Attendance is off: as for ingest.',
   'ModuleSwitchesController.getDisabledModules':
     'Ids of switched-off modules only, which the refusing routes reveal anyway.',
+  'BackchannelLogoutController.backchannelLogout':
+    'The identity provider calls it: the signed logout token is the authority.',
   'AuthController.login': 'Starts sign-in, so there is no principal yet; rate limited.',
   'AuthController.callback':
     'The identity provider returns here; checked against the single-use login transaction.',
@@ -114,5 +118,41 @@ describe('route authorisation', () => {
     const publicRoutes = routes.filter((route) => route.isPublic).map((route) => route.name);
 
     expect(publicRoutes.sort()).toEqual(Object.keys(PUBLIC_ROUTES).sort());
+  });
+});
+
+/**
+ * Tender design section 2.2: the routes the project stage can refuse. A new write route either
+ * appears here, after checking that its family in `stage-gate.ts` is right, or needs no gate.
+ */
+const STAGE_GATED_ROUTES: readonly string[] = [
+  // Blockers are site records.
+  'BlockerController.raise',
+  // Progress is a site record: from construction, or from early works.
+  'ProgressController.record',
+  'ProgressController.verify',
+  // Its permission (`dsr:edit`) is gated, but it writes typed weather only, which the gate exempts
+  // by record type. `site-weather-entries.integration.test.ts` writes at `appointment`.
+  'SiteController.putEntry',
+];
+
+describe('the stage gate over the routes', () => {
+  const gated = controllers.flatMap((controller) =>
+    routesOf(controller)
+      .filter(({ name }) => {
+        const handler = Reflect.get(
+          controller.prototype as object,
+          name.split('.')[1] ?? '',
+        ) as object;
+        const requirement = (Reflect.getMetadata(REQUIRE_PERMISSION_KEY, handler) ??
+          Reflect.getMetadata(REQUIRE_PERMISSION_KEY, controller)) as
+          PermissionRequirement | undefined;
+        return requirement !== undefined && isStageGated(requirement.permission);
+      })
+      .map(({ name }) => name),
+  );
+
+  it('lists every route the stage can refuse', () => {
+    expect([...gated].sort()).toEqual(STAGE_GATED_ROUTES);
   });
 });

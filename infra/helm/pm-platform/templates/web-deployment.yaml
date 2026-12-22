@@ -54,8 +54,6 @@ spec:
               value: {{ .Values.web.port | quote }}
             - name: API_UPSTREAM
               value: {{ printf "http://%s-api:%v" (include "pm.fullname" .) .Values.api.port | quote }}
-            - name: KEYCLOAK_ORIGIN
-              value: {{ include "pm.oidcOrigin" . | quote }}
           startupProbe:
             httpGet:
               path: /healthz

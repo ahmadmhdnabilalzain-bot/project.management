@@ -174,6 +174,12 @@ export const METRIC_REGISTRY = {
     description: 'Consumer outcomes',
     attributes: ['pm.consumer', 'pm.outcome'],
   },
+  workflow_timers_blocked_total: {
+    kind: 'counter',
+    unit: '{timer}',
+    description: 'Workflow timers whose scope lost sight of the record',
+    attributes: NO_ATTRIBUTES,
+  },
   workflow_timers_parked_total: {
     kind: 'counter',
     unit: '{timer}',
@@ -228,6 +234,19 @@ export const METRIC_REGISTRY = {
     unit: '{object}',
     description: 'Orphaned upload objects, by what the sweep did with them',
     attributes: ['pm.sweep.outcome'],
+  },
+  'pm.jobs.run.duration': {
+    kind: 'histogram',
+    unit: 's',
+    description: 'Duration of a run of a recurring job, by how it ended',
+    attributes: ['pm.job', 'pm.job.outcome'],
+    boundaries: [0.1, 0.5, 1, 5, 10, 30, 60, 120, 300, 600, 900],
+  },
+  'pm.auth.refresh': {
+    kind: 'counter',
+    unit: '{refresh}',
+    description: 'Session refreshes against the identity provider, by result',
+    attributes: ['pm.refresh.result'],
   },
   'pm.auth.failures': {
     kind: 'counter',

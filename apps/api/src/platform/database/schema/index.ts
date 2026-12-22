@@ -46,8 +46,11 @@ export {
   WEIGHT_SET_BASES,
   WEIGHT_SET_STATUSES,
 } from './progress.js';
+export { projectEarlyWorks } from './project-early-works.js';
+export { projectStageTransitions } from './project-stage-transitions.js';
 export { projects } from './projects.js';
 export { identity, identityRole } from './identity.js';
+export { siteProjectSettings, siteWeatherEntries, weatherObservations } from './site-weather.js';
 export { recordNumberCounter } from './record-number-counter.js';
 export { recordNumberIssue } from './record-number-issue.js';
 export { recordNumberingScheme } from './record-numbering-scheme.js';
@@ -66,7 +69,9 @@ export { inboxEvent } from '../../events/inbox.schema.js';
 export { outboxEvent } from '../../events/outbox.schema.js';
 export { idempotencyKey } from '../../idempotency/idempotency-key.schema.js';
 export { personDataKey } from '../../crypto/person-data-key.schema.js';
+export { signatureKey } from '../../../modules/signatures/signature-key.schema.js';
 export { recordPartyGrant } from '../../grants/record-party-grant.schema.js';
+export { blockers, blockerUpdates } from './blockers.js';
 export * from '../../../modules/platform/workflow/persistence/schema/index.js';
 export { authorityRequirements } from '../../../modules/authority-approvals/authority-requirements.schema.js';
 export {
@@ -80,6 +85,14 @@ export {
   contractParty,
   contractPartyAuthority,
 } from '../../../modules/contracts/persistence/schema.js';
+export {
+  FORM_DEFINITION_ORIGINS,
+  FORM_VERSION_STATUSES,
+  formDefinition,
+  formVersion,
+  formVersionCounter,
+  formVersionDraft,
+} from '../../../modules/forms/persistence/schema/form-templates.schema.js';
 export {
   documentRequirements,
   documentTypes,

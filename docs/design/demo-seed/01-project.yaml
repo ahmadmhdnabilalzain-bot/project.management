@@ -18,6 +18,13 @@ project:
   start_day: -380
   handover_day: 290
   currency: 'AED'
+  # The project joins the platform already under construction (tender design 2.1, opening move).
+  # Without it the stage gate refuses every site record of the stories.
+  opening:
+    stage: 'construction'
+    day: -30
+    reason: 'Joined the platform while the works were under construction.'
+    contract: 'con-main'
 work_packages:
   - id: 'wp-substructure'
     name: 'Substructure and piling'

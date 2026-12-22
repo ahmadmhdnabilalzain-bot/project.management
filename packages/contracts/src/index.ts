@@ -10,6 +10,7 @@ export * from './routes.js';
 // list is unsorted, names a folder twice, or misses a folder that has an `index.ts`.
 export * from './auth/index.js';
 export * from './contract/index.js';
+export * from './blockers/index.js';
 export * from './dashboards/index.js';
 export * from './document-control/index.js';
 export * from './documents/index.js';
@@ -19,5 +20,6 @@ export * from './money-guard/index.js';
 export * from './progress/index.js';
 export * from './project-structure/index.js';
 export * from './quality/index.js';
+export * from './site/index.js';
 export * from './tenancy/index.js';
 export * from './workflow/index.js';

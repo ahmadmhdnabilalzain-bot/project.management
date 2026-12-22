@@ -56,6 +56,7 @@ recomputes what its design computes, so the story cannot drift from the data:
   PROV-DECISIONS     the client decisions, their blockers, and the counts in the Monday brief (U-73, U-70)
   PROV-SAMPLES       material samples, their placeholder photos, the hidden sample in review, and a site check (U-100)
   PROV-HINTS         planted-defect sheets: the hints are recomputed from the sheet metadata (AI review hints)
+  STAGE              the project's opening move: at construction, on the main contract, no later than day 0
   PROV-CHAT          the demo-only reach rule, a record thread and a channel (U-42)
   PROV-QUALITY       four NCRs in every cost state, and cost rows that agree with the NCR flags (G-24)
   PROV-RESPONSIBILITY who holds each work package, and that seeded blockers agree with it (U-39)
@@ -788,6 +789,20 @@ def check_text(doc: dict) -> list[Finding]:
     ]
 
 
+def _check_opening(doc: dict) -> list[Finding]:
+    """Tender design 2.1: the project joins under construction, on the evidence of its main contract."""
+    out = []
+    project = doc["project"]
+    opening = project["opening"]
+    kinds = {c["id"]: c["kind"] for c in _items(doc, "contracts")}
+    if kinds.get(opening["contract"]) != "main_contract":
+        out.append(Finding("STAGE", "$.project.opening.contract", (
+            f"{opening['contract']!r} is not the main contract")))
+    if not project["start_day"] <= opening["day"] <= 0:
+        out.append(Finding("STAGE", "$.project.opening.day", "must fall between start_day and day 0"))
+    return out
+
+
 def _check_host(doc: dict, companies: dict[str, dict]) -> list[Finding]:
     """L-043: the host of the project (and so of the sandbox tenant) is the developer or the consultant."""
     out = []
@@ -867,6 +882,7 @@ def check_party(doc: dict) -> list[Finding]:
         if company["access_mode"] == "record":
             out.append(Finding("PARTY", f"$.personas[{i}].company", "a record-only company cannot have personas"))
     out += _check_host(doc, companies)
+    out += _check_opening(doc)
     low, high = PERSONAS_PER_USER_COMPANY
     for company in companies.values():
         if company["access_mode"] == "user" and not low <= personas_of[company["id"]] <= high:
