@@ -85,7 +85,8 @@ objectStorage:
     accessKeyIdKey: S3_UPLOAD_ACCESS_KEY_ID
     secretAccessKeyKey: S3_UPLOAD_SECRET_ACCESS_KEY
   sweepCredentialsSecretRef:
-    # -- Secret holding a THIRD access key pair, the worker's, for the orphan sweep. REQUIRED. Give
+    # -- Secret holding a THIRD access key pair, the worker's, for the orphan sweep. REQUIRED unless
+    # worker.orphanSweep is `off`. Give
     # its identity infra/storage/sweep-policy.json: it may only list and delete.
     name: ""
     accessKeyIdKey: S3_ACCESS_KEY_ID

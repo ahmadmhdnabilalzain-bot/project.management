@@ -74,7 +74,7 @@ Create these in the release namespace before installing. The chart only referenc
 
 ### Object storage identities
 
-Create three storage identities, each with its own access key, and attach to each the policy document from the repository with `__BUCKET__` replaced by your bucket name. The API refuses to start if the upload identity is missing or equals the first one.
+Create three storage identities (two with `worker.orphanSweep: off`), each with its own access key, and attach to each the policy document from the repository with `__BUCKET__` replaced by your bucket name. The API refuses to start if the upload identity is missing or equals the first one.
 
 | Identity | Policy | What it may do |
 | --- | --- | --- |
@@ -157,6 +157,7 @@ helm rollback pm <revision> -n pm
 ```
 
 - Each upgrade runs the migration Job first (`pre-upgrade`). If it fails, nothing rolls out and the old version keeps serving.
+- From a release without the recurring jobs: create the third storage identity and set `objectStorage.sweepCredentialsSecretRef.name` before the upgrade ([Object storage identities](#object-storage-identities)), or set `worker.orphanSweep: off`, which needs neither.
 - Migrations are **forward-only**. A rollback returns the Deployments to the older image but does **not** undo the schema. Migrations must therefore stay backward compatible for one release (expand, then contract), and a restore from backup is the only way back across a destructive change.
 - Deployments roll one pod at a time with no capacity loss (`maxUnavailable: 0`). A PodDisruptionBudget keeps one pod of each during node drains.
 - `helm history pm -n pm` lists revisions. The finished migration Job is deleted after `migration.ttlSecondsAfterFinished` (default 1 hour); read its log with `kubectl logs job/<release>-pm-platform-migrate` before then.

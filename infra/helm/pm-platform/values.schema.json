@@ -4,6 +4,35 @@
   "type": "object",
   "additionalProperties": false,
   "required": ["image", "config", "database", "objectStorage", "oidc", "valkey", "events", "session", "keyStore", "smtp"],
+  "allOf": [
+    {
+      "if": {
+        "required": ["worker"],
+        "properties": {
+          "worker": { "required": ["orphanSweep"], "properties": { "orphanSweep": { "const": "off" } } }
+        }
+      },
+      "else": {
+        "properties": {
+          "objectStorage": {
+            "required": ["sweepCredentialsSecretRef"],
+            "properties": {
+              "sweepCredentialsSecretRef": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["name", "accessKeyIdKey", "secretAccessKeyKey"],
+                "properties": {
+                  "name": { "$ref": "#/$defs/k8sName" },
+                  "accessKeyIdKey": { "$ref": "#/$defs/secretKey" },
+                  "secretAccessKeyKey": { "$ref": "#/$defs/secretKey" }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
   "$defs": {
     "nonEmpty": { "type": "string", "minLength": 1 },
     "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
@@ -218,8 +247,7 @@
         "bucket",
         "region",
         "credentialsSecretRef",
-        "uploadCredentialsSecretRef",
-        "sweepCredentialsSecretRef"
+        "uploadCredentialsSecretRef"
       ],
       "properties": {
         "endpoint": { "type": "string", "pattern": "^(https?://[^\\s]+)?$" },
@@ -247,16 +275,7 @@
             "secretAccessKeyKey": { "$ref": "#/$defs/secretKey" }
           }
         },
-        "sweepCredentialsSecretRef": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["name", "accessKeyIdKey", "secretAccessKeyKey"],
-          "properties": {
-            "name": { "$ref": "#/$defs/k8sName" },
-            "accessKeyIdKey": { "$ref": "#/$defs/secretKey" },
-            "secretAccessKeyKey": { "$ref": "#/$defs/secretKey" }
-          }
-        }
+        "sweepCredentialsSecretRef": { "type": "object" }
       }
     },
     "oidc": {

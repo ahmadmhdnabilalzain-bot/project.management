@@ -524,8 +524,19 @@ class WorkerStorage(unittest.TestCase):
         self.assertEqual([name for name in env if name.startswith("S3_")], [])
         self.assertNotIn(443, self.egress_ports(documents))
 
+    def test_off_needs_no_third_identity(self) -> None:
+        unset = ("--set", "objectStorage.sweepCredentialsSecretRef.name=")
+        env, _ = self.worker("--set", "worker.orphanSweep=off", *unset)
+        self.assertEqual(env["ATTACHMENT_ORPHAN_SWEEP"]["value"], "off")
+        gone = ("--set", "objectStorage.sweepCredentialsSecretRef=null")
+        self.worker("--set", "worker.orphanSweep=off", *gone)
+
     def test_an_unknown_mode_and_a_missing_identity_are_rejected(self) -> None:
-        for override in ("worker.orphanSweep=yes", "objectStorage.sweepCredentialsSecretRef.name="):
+        for override in (
+            "worker.orphanSweep=yes",
+            "objectStorage.sweepCredentialsSecretRef.name=",
+            "objectStorage.sweepCredentialsSecretRef=null",
+        ):
             with self.subTest(override):
                 self.assertNotEqual(render(extra_args=["--set", override], check=False).returncode, 0)
 
