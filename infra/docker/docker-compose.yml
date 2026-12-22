@@ -69,7 +69,7 @@ services:
       retries: 12
       start_period: 10s
 
-  # One-off: the bucket, the API, upload and sweep identities with their policies
+  # One-off: the bucket, the API, upload, sweep and document identities with their policies
   # (infra/storage/), and the lifecycle rule. `make dev-up` runs it; `up` does not.
   minio-setup:
     image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z@sha256:b6bfe7239bfc83fb90d31612d9704d86039dd714f7904b3f1ad68f211e602372
@@ -88,6 +88,8 @@ services:
       UPLOAD_SECRET: minio_upload_dev_password
       SWEEP_KEY: pm_sweep_dev
       SWEEP_SECRET: minio_sweep_dev_password
+      DOCUMENT_KEY: pm_document_dev
+      DOCUMENT_SECRET: minio_document_dev_password
     volumes:
       - ../storage:/storage:ro
 

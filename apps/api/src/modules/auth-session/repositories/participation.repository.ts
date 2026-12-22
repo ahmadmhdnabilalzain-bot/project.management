@@ -1,7 +1,10 @@
 import { MAX_SESSION_PROJECTS } from '@pm/contracts';
-import { and, asc, eq, isNull, type SQL } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, type SQL } from 'drizzle-orm';
 import { notOnlyOnRecord } from '../../../platform/authz/index.js';
-import { findLocationPaths } from '../../../platform/database/location-paths.js';
+import {
+  findLocationPaths,
+  findLocationPathsByProject,
+} from '../../../platform/database/location-paths.js';
 import {
   memberships,
   organisationMemberRoles,
@@ -92,13 +95,7 @@ export class ParticipationRepository {
     if (seat === undefined) {
       return null;
     }
-    const roles = await tx
-      .select({
-        roleKey: projectMemberRoles.roleKey,
-        abacConditions: projectMemberRoles.abacConditions,
-      })
-      .from(projectMemberRoles)
-      .where(eq(projectMemberRoles.projectMemberId, seat.memberId));
+    const roles = await this.findRoles(tx, seat.memberId);
     const {
       memberId: _memberId,
       projectName: _projectName,
@@ -127,6 +124,53 @@ export class ParticipationRepository {
     return seatQuery(tx, userId, eq(participants.organisationId, organisationId)).limit(
       MAX_SESSION_PROJECTS + 1,
     );
+  }
+
+  /** Every seat of the user for one company, each with its roles, ready for the factory. */
+  async listParticipations(
+    tx: TenantTransaction,
+    tenantId: string,
+    userId: string,
+    organisationId: string,
+  ): Promise<Participation[]> {
+    const seats = await this.listSeats(tx, userId, organisationId);
+    if (seats.length === 0) return [];
+    const rows = await tx
+      .select({
+        memberId: projectMemberRoles.projectMemberId,
+        roleKey: projectMemberRoles.roleKey,
+        abacConditions: projectMemberRoles.abacConditions,
+      })
+      .from(projectMemberRoles)
+      .where(
+        inArray(
+          projectMemberRoles.projectMemberId,
+          seats.map((seat) => seat.memberId),
+        ),
+      );
+    const roles = Map.groupBy(rows, (row) => row.memberId);
+    const paths = await findLocationPathsByProject(
+      tx,
+      seats.map((seat) => seat.projectId),
+      locationIdsOf(rows),
+    );
+    return seats.map(({ memberId, projectName: _name, projectCode: _code, ...seat }) => ({
+      tenantId,
+      userId,
+      ...seat,
+      roles: (roles.get(memberId) ?? []).map(({ memberId: _memberId, ...role }) => role),
+      locationPaths: paths.get(seat.projectId) ?? new Map<string, string>(),
+    }));
+  }
+
+  private findRoles(tx: TenantTransaction, memberId: string) {
+    return tx
+      .select({
+        roleKey: projectMemberRoles.roleKey,
+        abacConditions: projectMemberRoles.abacConditions,
+      })
+      .from(projectMemberRoles)
+      .where(eq(projectMemberRoles.projectMemberId, memberId));
   }
 
   /** What a header names a project by. */

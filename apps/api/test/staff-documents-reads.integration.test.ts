@@ -64,8 +64,8 @@ describe('who reads the reference lists', () => {
   it('gives a member no write', async () => {
     session.principal = onOneProject('hr_officer');
 
-    // Hidden, not forbidden: the write route judges a project role as out of scope.
-    expect((await call('POST', '/requirements', { body: {} })).status).toBe(404);
+    // They read the matrix, so the refusal says so (AC-SD-32).
+    expect((await call('POST', '/requirements', { body: {} })).status).toBe(403);
   });
 });
 

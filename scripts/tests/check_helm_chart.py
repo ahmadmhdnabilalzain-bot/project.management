@@ -558,7 +558,9 @@ class WorkerStorage(unittest.TestCase):
         self.assertEqual(len(holders), 1, holders)
 
     def test_off_gives_the_worker_no_storage_at_all(self) -> None:
-        env, documents = self.worker("--set", "worker.orphanSweep=off")
+        env, documents = self.worker(
+            "--set", "worker.orphanSweep=off", "--set", "worker.documentJobs=false"
+        )
         self.assertEqual([name for name in env if name.startswith("S3_")], [])
         self.assertNotIn(443, self.egress_ports(documents))
 
@@ -577,6 +579,55 @@ class WorkerStorage(unittest.TestCase):
         ):
             with self.subTest(override):
                 self.assertNotEqual(render(extra_args=["--set", override], check=False).returncode, 0)
+
+
+class WorkerDocumentStorage(unittest.TestCase):
+    """The document jobs: a storage identity that reads stored files and writes copies."""
+
+    KEYS = ("S3_DOCUMENT_ACCESS_KEY_ID", "S3_DOCUMENT_SECRET_ACCESS_KEY")
+
+    def test_the_worker_holds_it_whatever_the_sweep_does(self) -> None:
+        for args in ((), ("--set", "worker.orphanSweep=off")):
+            with self.subTest(args):
+                env, documents = WorkerStorage.worker(self, *args)
+                for name in self.KEYS:
+                    self.assertEqual(env[name]["valueFrom"]["secretKeyRef"]["name"], "pm-s3-documents")
+                self.assertEqual(env["S3_BUCKET"]["value"], "pm-ci")
+                self.assertIn(443, WorkerStorage.egress_ports(self, documents))
+
+    def test_no_other_workload_gets_it(self) -> None:
+        holders = [
+            d["metadata"]["name"]
+            for d in objects(render().stdout)
+            if d["kind"] in ("Deployment", "Job", "CronJob") and "pm-s3-documents" in str(d)
+        ]
+        self.assertEqual(len(holders), 1, holders)
+
+    def test_a_copy_without_document_control_needs_none(self) -> None:
+        env, _ = WorkerStorage.worker(
+            self,
+            "--set", "worker.documentJobs=false",
+            "--set", "objectStorage.documentCredentialsSecretRef=null",
+        )
+        self.assertEqual([name for name in env if name in self.KEYS], [])
+
+    def test_a_missing_identity_is_rejected(self) -> None:
+        for override in (
+            "objectStorage.documentCredentialsSecretRef.name=",
+            "objectStorage.documentCredentialsSecretRef=null",
+        ):
+            with self.subTest(override):
+                self.assertNotEqual(render(extra_args=["--set", override], check=False).returncode, 0)
+
+    def test_the_worker_has_room_for_a_file_and_its_copy(self) -> None:
+        worker = next(
+            d
+            for d in objects(render().stdout)
+            if d["kind"] == "Deployment" and d["metadata"]["name"].endswith("-worker")
+        )
+        spec = worker["spec"]["template"]["spec"]
+        self.assertEqual(spec["volumes"][0]["emptyDir"]["sizeLimit"], "512Mi")
+        self.assertEqual(spec["containers"][0]["resources"]["limits"]["memory"], "1280Mi")
 
 
 class RepublishJob(unittest.TestCase):

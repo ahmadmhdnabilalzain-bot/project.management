@@ -35,6 +35,7 @@ import {
 } from './client-folder-config.js';
 import { moduleSwitchEnvShape } from './module-switch-config.js';
 import { checkTelemetryEnv, telemetryEnvShape, toTelemetryConfig } from './telemetry-config.js';
+import { toDocumentStorage } from './worker-document-storage.js';
 import {
   checkWorkerStorage,
   toWorkerStorage,
@@ -117,6 +118,8 @@ const workerShape = {
   DATABASE_URL: databaseUrl,
   EVENTS_VERIFY_PUBLIC_KEYS: verifyKeys,
   ...workerStorageEnvShape,
+  /** The API's setting of the same name: what the document jobs may read into memory. */
+  ATTACHMENT_MAX_SIZE_BYTES: integerVariable(1, 5_368_709_120).default(104_857_600),
 };
 
 type CommonEnv = z.infer<z.ZodObject<typeof commonShape>>;
@@ -181,7 +184,11 @@ const workerSchema = z.object(workerShape).superRefine((env, context) => {
   checkLogin(env, 'DATABASE_URL', env.DATABASE_URL, context);
   checkWorkerStorage(
     env,
-    { strict: isStrict(env), production: effectiveProfile(env) === 'production' },
+    {
+      strict: isStrict(env),
+      production: effectiveProfile(env) === 'production',
+      documentsOff: env.MODULES_DISABLED.includes('document-control'),
+    },
     context,
   );
 });
@@ -228,6 +235,10 @@ export interface WorkerConfig extends ProcessConfig {
   readonly verifyKeys: readonly { readonly keyId: string; readonly publicKey: string }[];
   /** For the storage jobs; `null` when none is configured. */
   readonly storage: ObjectStorageConfig | null;
+  /** For the document jobs; `null` when their module is off, or locally with none set. */
+  readonly documentStorage: ObjectStorageConfig | null;
+  /** The largest upload there can be. */
+  readonly maxUploadBytes: number;
   readonly orphanSweep: SweepMode;
   /** Set only with `--with-relay` (demo). */
   readonly relay: RelayConfig | null;
@@ -327,12 +338,19 @@ export function loadWorkerConfig(
 ): WorkerConfig {
   checkRelayBoundary(environment, withRelay);
   const env = parse(workerSchema, environment);
+  const base = toProcess(environment, env, env.DATABASE_URL, env.EVENTS_WORKER_HEALTH_PORT);
   return {
-    ...toProcess(environment, env, env.DATABASE_URL, env.EVENTS_WORKER_HEALTH_PORT),
+    ...base,
     serviceName: 'worker',
     verifyKeys: env.EVENTS_VERIFY_PUBLIC_KEYS,
     storage: toWorkerStorage(env),
+    documentStorage: toDocumentStorage(env, {
+      strict: isStrict(env),
+      production: effectiveProfile(env) === 'production',
+      enabled: base.moduleSwitches.isEnabled('document-control'),
+    }),
     orphanSweep: env.ATTACHMENT_ORPHAN_SWEEP,
+    maxUploadBytes: env.ATTACHMENT_MAX_SIZE_BYTES,
     // One demo process holds both logins: the relay's loader must not see the worker's.
     relay: withRelay ? loadRelayConfig({ ...environment, DATABASE_URL: undefined }) : null,
   };

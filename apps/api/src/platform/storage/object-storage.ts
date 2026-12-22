@@ -66,6 +66,8 @@ export interface PutInput {
   readonly key: string;
   readonly contentType: string;
   readonly body: Uint8Array;
+  /** Stops the call, for a caller that has given up on it. */
+  readonly signal?: AbortSignal;
 }
 
 export interface ListInput {
@@ -109,7 +111,12 @@ export abstract class ObjectStorage {
    * {@link ObjectTooLargeError} before reading it, so one big file cannot exhaust memory.
    * A missing object throws {@link ObjectStorageError}.
    */
-  abstract readBytes(key: string, maxBytes: number): Promise<Uint8Array>;
+  abstract readBytes(
+    key: string,
+    maxBytes: number,
+    /** Stops the download, for a caller that has given up on it. */
+    signal?: AbortSignal,
+  ): Promise<Uint8Array>;
 }
 
 /** The provider failed or could not be reached. `cause` carries the SDK error (never logged to clients). */

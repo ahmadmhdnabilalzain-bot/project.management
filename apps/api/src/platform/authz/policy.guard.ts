@@ -15,6 +15,7 @@ import {
   decideReference,
   type OwnDataPermission,
   type Permission,
+  type Principal,
   type ReferencePermission,
   type ResourceContext,
   decideCompany,
@@ -41,7 +42,7 @@ import {
   REQUIRE_PERMISSION_KEY,
   TAKES_A_COPY_KEY,
 } from './require-permission.decorator.js';
-import { COMPANY_ROUTE_KEY } from './company-route.decorator.js';
+import { COMPANY_ROUTE_KEY, REFUSAL_VISIBILITY_KEY } from './company-route.decorator.js';
 import {
   type AuthenticationLevel,
   STEP_UP_CHECK,
@@ -108,10 +109,16 @@ export class PolicyGuard implements CanActivate {
     );
     const company =
       this.reflector.get<boolean | undefined>(COMPANY_ROUTE_KEY, context.getHandler()) === true;
-    // A reference read names no project either, so it signs in like own data: a company, no roles.
+    const visibleTo = this.reflector.get<ReferencePermission | undefined>(
+      REFUSAL_VISIBILITY_KEY,
+      context.getHandler(),
+    );
     await this.source?.authenticate(request, {
-      ownData: requirement === undefined && (ownData !== undefined || reference !== undefined),
+      ownData: requirement === undefined && ownData !== undefined,
       company,
+      reference:
+        visibleTo !== undefined ||
+        (requirement === undefined && ownData === undefined && reference !== undefined),
     });
     const principal = getRequestPrincipal(request);
     if (principal === undefined) {
@@ -204,7 +211,23 @@ export class PolicyGuard implements CanActivate {
       request.actor = toActor(principal);
       return true;
     }
-    throw decision.visibility === 'hidden' ? notFound() : forbidden();
+    const visibility =
+      visibleTo === undefined
+        ? decision.visibility
+        : await this.visibilityByList(request, principal, visibleTo);
+    throw visibility === 'hidden' ? notFound() : forbidden();
+  }
+
+  /** Whoever may read the list sees what is in it: the read's own decision, asked again. */
+  private async visibilityByList(
+    request: PrincipalRequest,
+    principal: RequestPrincipal,
+    permission: ReferencePermission,
+  ): Promise<Decision['visibility']> {
+    const activeMember = (await this.membership?.isActive(principal)) === true;
+    const seats = request.referenceSeats;
+    const read = decideReference({ principal, permission, activeMember, seats });
+    return read.effect === 'allow' ? 'visible' : 'hidden';
   }
 
   private misconfigured(context: ExecutionContext): DomainError {
@@ -241,6 +264,7 @@ export class PolicyGuard implements CanActivate {
       principal: RequestPrincipal;
       permission: P;
       activeMember: boolean;
+      seats?: readonly Principal[] | undefined;
     }) => Decision,
   ): Promise<boolean> {
     this.assertModuleOn(principal, permission);
@@ -249,7 +273,7 @@ export class PolicyGuard implements CanActivate {
       throw forbidden();
     }
     const activeMember = await this.membership.isActive(principal);
-    const decision = judge({ principal, permission, activeMember });
+    const decision = judge({ principal, permission, activeMember, seats: request.referenceSeats });
     this.logDecision(principal, permission, decision);
     if (decision.effect !== 'allow') {
       throw forbidden();
