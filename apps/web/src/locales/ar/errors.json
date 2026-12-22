@@ -108,6 +108,8 @@
     "CONTRACT_DATE_NOT_SET": "لم يُسجَّل تاريخ إنجاز بعد.",
     "CONTRACT_DATE_ALREADY_SET": "تاريخ الإنجاز مسجَّل بالفعل.",
     "CONTRACT_DATE_CORRECTION_INVALID": "يجب أن يحدد التصحيح قيدًا سابقًا.",
+    "CONTRACT_DATE_CLAIM_APPLIED": "سبق أن عدّلت مطالبة التمديد هذه تاريخ الإنجاز.",
+    "CONTRACT_DATE_OUT_OF_RANGE": "يجب أن يكون تاريخ الإنجاز بين عامي 2000 و2100.",
     "CONTRACT_TERMINATED": "انتهى هذا العقد.",
     "CONTRACT_VALUE_NOT_SHOWN": "قيمة هذا العقد غير معروضة لك أو لشركتك.",
     "APPOINTMENT_HAS_FOREIGN_CONTRACT_ROLES": "لا تزال لهذه الشركة أدوار في عقد لصاحب عمل آخر. يمكنك إيقافها مؤقتاً لإغلاق وصولها فوراً."

@@ -42,6 +42,10 @@ export const CONTRACT_PROBLEM_CODES = {
   contractDateAlreadySet: 'CONTRACT_DATE_ALREADY_SET',
   /** A correction that names no earlier entry of the contract. */
   contractDateCorrectionInvalid: 'CONTRACT_DATE_CORRECTION_INVALID',
+  /** An extension claim that already moved a completion date. */
+  contractDateClaimApplied: 'CONTRACT_DATE_CLAIM_APPLIED',
+  /** A completion date before 2000 or after 2100. */
+  contractDateOutOfRange: 'CONTRACT_DATE_OUT_OF_RANGE',
   /** A date on a contract whose contracting party no longer takes part in the project. */
   contractTerminated: 'CONTRACT_TERMINATED',
   /** The caller sees the contract's header but not its value. Says nothing about whether one exists. */

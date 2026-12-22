@@ -6,6 +6,8 @@
  */
 import {
   type AppendContractDate,
+  CONTRACT_DATE_MAX,
+  CONTRACT_DATE_MIN,
   CONTRACT_PROBLEM_CODES,
   type ContractDatesView,
   type ContractProblemCode,
@@ -13,25 +15,23 @@ import {
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { MoneyGuard } from '../../platform/money-guard/index.js';
 import type { ContractCaller } from './contract-caller.js';
+import { addDays, daysBetween, ledgerDates } from './contract-date-ledger.js';
 import {
   contractDateRows,
   type ContractDateRow,
   insertContractDate,
   lockContractDates,
 } from './contract-dates.repository.js';
-import { ContractError, redactedDatabaseError, toContractError } from './contract-errors.js';
+import {
+  ContractError,
+  isMovedChain,
+  redactedDatabaseError,
+  staleContractDates,
+  toContractError,
+} from './contract-errors.js';
 import type { ContractRecords } from './contract-records.js';
 import type { ContractRegisterService } from './contract-register.service.js';
 import { primaryMainContract } from './contracts.repository.js';
-
-const MILLISECONDS_PER_DAY = 86_400_000;
-
-/** Calendar days from one ISO date to another; 0 when there is nothing to count from. */
-const daysBetween = (from: string | null, to: string): number =>
-  from === null ? 0 : (Date.parse(to) - Date.parse(from)) / MILLISECONDS_PER_DAY;
-
-const addDays = (date: string, days: number): string =>
-  new Date(Date.parse(date) + days * MILLISECONDS_PER_DAY).toISOString().slice(0, 10);
 
 const refused = (code: ContractProblemCode, message: string): ContractError =>
   new ContractError(code, 422, message);
@@ -46,6 +46,8 @@ interface NewEntry {
   readonly kind: ContractDateRow['kind'];
   readonly dateAfter: string;
   readonly reason: string;
+  readonly daysDelta: number;
+  readonly dateStated?: string;
   readonly correctsSeq?: number;
   readonly eotClaimId?: string;
 }
@@ -84,34 +86,20 @@ export class ContractDates {
         'A completion date is recorded on a main contract.',
       );
     }
+    // The route's schema guards the text too; this covers a caller of the port that has no schema.
     this.deps.moneyGuard.checkAll({ reason: input.reason });
     // The version first: it locks the row, so a concurrent append waits and then fails.
     const rowVersion = await this.deps.register.bump(tx, contractId, ifMatch());
     await lockContractDates(tx, contractId);
     const rows = await contractDateRows(tx, contractId);
-    if (input.kind === 'initial' && rows.length > 0) {
-      throw refused(
-        CONTRACT_PROBLEM_CODES.contractDateAlreadySet,
-        'The completion date is already recorded: correct it instead.',
-      );
-    }
-    if (input.kind === 'correction') {
-      if (rows.length === 0) throw dateNotSet();
-      if (!rows.some((row) => row.seq === input.correctsSeq)) {
-        throw refused(
-          CONTRACT_PROBLEM_CODES.contractDateCorrectionInvalid,
-          'A correction names an entry of this contract.',
-        );
-      }
-    }
-    await this.write(tx, caller, contractId, rows, input);
+    await this.write(tx, caller, contractId, rows, entryFor(rows, input));
     return { dates: view(contractId, await contractDateRows(tx, contractId)), rowVersion };
   }
 
   /**
    * The port of the variations engine: moves the completion date by the days an accepted claim
-   * grants. It does not move the contract's version; the slice that calls it does, so that a
-   * correction made from an older reading is refused.
+   * grants. It takes only the ledger's lock and leaves the contract's version alone: a correction
+   * made from an older reading is refused by `lastSeq`.
    */
   async appendAccepted(
     tx: TenantTransaction,
@@ -119,16 +107,22 @@ export class ContractDates {
     contractId: string,
     extension: AcceptedExtension,
   ): Promise<ContractDatesView> {
-    this.deps.moneyGuard.checkAll({ reason: extension.reason });
+    const { daysAccepted, eotClaimId, reason } = extension;
+    if (!Number.isSafeInteger(daysAccepted) || daysAccepted < 1) {
+      throw new RangeError('An accepted extension is a whole number of days, at least one.');
+    }
+    this.deps.moneyGuard.checkAll({ reason });
     await lockContractDates(tx, contractId);
     const rows = await contractDateRows(tx, contractId);
     const latest = rows.at(-1);
     if (latest === undefined) throw dateNotSet();
+    if (daysBetween(latest.dateAfter, CONTRACT_DATE_MAX) < daysAccepted) throw outOfRange();
     await this.write(tx, caller, contractId, rows, {
       kind: 'eot_accepted',
-      dateAfter: addDays(latest.dateAfter, extension.daysAccepted),
-      reason: extension.reason,
-      eotClaimId: extension.eotClaimId,
+      dateAfter: addDays(latest.dateAfter, daysAccepted),
+      daysDelta: daysAccepted,
+      reason,
+      eotClaimId,
     });
     return view(contractId, await contractDateRows(tx, contractId));
   }
@@ -143,7 +137,7 @@ export class ContractDates {
     const latest = rows.at(-1);
     const seq = (latest?.seq ?? 0) + 1;
     const dateBefore = latest?.dateAfter ?? null;
-    const daysDelta = daysBetween(dateBefore, entry.dateAfter);
+    const { daysDelta } = entry;
     try {
       await insertContractDate(tx, {
         tenantId: caller.principal.tenantId,
@@ -151,11 +145,11 @@ export class ContractDates {
         contractId,
         seq,
         dateBefore,
-        daysDelta,
         enteredByParticipantId: caller.participantId,
         ...entry,
       });
     } catch (error) {
+      if (isMovedChain(error)) throw staleContractDates();
       throw toContractError(error) ?? redactedDatabaseError(error);
     }
     await this.deps.records.dateAppended(tx, caller, {
@@ -171,18 +165,65 @@ export class ContractDates {
 const dateNotSet = (): ContractError =>
   refused(CONTRACT_PROBLEM_CODES.contractDateNotSet, 'No completion date is recorded yet.');
 
-const view = (contractId: string | null, rows: readonly ContractDateRow[]): ContractDatesView => ({
-  contractId,
-  initialCompletionDate: rows[0]?.dateAfter ?? null,
-  currentCompletionDate: rows.at(-1)?.dateAfter ?? null,
-  adjustments: rows.map((row) => ({
-    seq: row.seq,
-    kind: row.kind,
-    dateAfter: row.dateAfter,
-    daysDelta: row.daysDelta,
-    correctsSeq: row.correctsSeq,
-    eotClaimId: row.eotClaimId,
-    reason: row.reason,
-    decidedAt: row.enteredAt.toISOString(),
-  })),
-});
+const outOfRange = (): ContractError =>
+  refused(
+    CONTRACT_PROBLEM_CODES.contractDateOutOfRange,
+    `A completion date is from ${CONTRACT_DATE_MIN} to ${CONTRACT_DATE_MAX}.`,
+  );
+
+/** The entry the first date or a correction becomes, after the chain read under the lock. */
+function entryFor(rows: readonly ContractDateRow[], input: AppendContractDate): NewEntry {
+  if (input.kind === 'initial') {
+    if (rows.length > 0) {
+      throw refused(
+        CONTRACT_PROBLEM_CODES.contractDateAlreadySet,
+        'The completion date is already recorded: correct it instead.',
+      );
+    }
+    return { ...input, daysDelta: 0 };
+  }
+  const latest = rows.at(-1);
+  if (latest === undefined) throw dateNotSet();
+  if (input.lastSeq !== latest.seq) throw staleContractDates();
+  if (!rows.some((row) => row.seq === input.correctsSeq && row.kind !== 'correction')) {
+    throw refused(
+      CONTRACT_PROBLEM_CODES.contractDateCorrectionInvalid,
+      'A correction names the first date or an accepted extension of this contract.',
+    );
+  }
+  const { lastSeq, ...correction } = input;
+  const { current } = ledgerDates([
+    ...rows,
+    { ...correction, seq: lastSeq + 1, dateStated: input.dateAfter, daysDelta: 0 },
+  ]);
+  if (current === null || current < CONTRACT_DATE_MIN || current > CONTRACT_DATE_MAX) {
+    throw outOfRange();
+  }
+  return {
+    ...correction,
+    dateStated: input.dateAfter,
+    dateAfter: current,
+    daysDelta: daysBetween(latest.dateAfter, current),
+  };
+}
+
+const view = (contractId: string | null, rows: readonly ContractDateRow[]): ContractDatesView => {
+  const { initial, current } = ledgerDates(rows);
+  return {
+    contractId,
+    lastSeq: rows.at(-1)?.seq ?? 0,
+    initialCompletionDate: initial,
+    currentCompletionDate: current,
+    adjustments: rows.map((row) => ({
+      seq: row.seq,
+      kind: row.kind,
+      dateAfter: row.dateAfter,
+      dateStated: row.dateStated,
+      daysDelta: row.daysDelta,
+      correctsSeq: row.correctsSeq,
+      eotClaimId: row.eotClaimId,
+      reason: row.reason,
+      decidedAt: row.enteredAt.toISOString(),
+    })),
+  };
+};

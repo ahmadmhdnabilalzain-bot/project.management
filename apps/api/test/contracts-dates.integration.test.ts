@@ -29,11 +29,12 @@ const versionOf = async (id: string) =>
 const read = async (id: string, seat: Seat = 'developer') =>
   (await world.call(seat, 'GET', datesUrl(id))).json<ContractDatesView>();
 const initial = (dateAfter = '2027-06-30') => ({ kind: 'initial', dateAfter, reason });
-const correction = (dateAfter: string, correctsSeq = 1) => ({
+const correction = (dateAfter: string, correctsSeq = 1, lastSeq = 1) => ({
   kind: 'correction',
   dateAfter,
   reason,
   correctsSeq,
+  lastSeq,
 });
 const append = async (
   id: string,
@@ -56,7 +57,12 @@ const recorded = async () => {
 const code = (response: Awaited<ReturnType<typeof append>>) =>
   response.json<{ code: string }>().code;
 
-const extend = (id: string, daysAccepted: number) =>
+const extend = (
+  id: string,
+  daysAccepted: number,
+  eotClaimId: string = randomUUID(),
+  text = 'Extension of time accepted',
+) =>
   world.database.withScope({ ...scopeOf(PARTY.developer), partyOrgId: PARTY.developer }, (tx) =>
     world.app.get(ContractDates).appendAccepted(
       tx,
@@ -72,7 +78,7 @@ const extend = (id: string, daysAccepted: number) =>
         participantId: PARTY.developer,
       },
       id,
-      { eotClaimId: randomUUID(), daysAccepted, reason: 'Extension of time accepted' },
+      { eotClaimId, daysAccepted, reason: text },
     ),
   );
 
@@ -91,6 +97,7 @@ describe('recording and correcting the completion date', () => {
     const response = await world.call('leadConsultant', 'GET', PROJECT_DATES);
     expect(response.json()).toEqual({
       contractId: main,
+      lastSeq: 0,
       initialCompletionDate: null,
       currentCompletionDate: null,
       adjustments: [],
@@ -117,7 +124,7 @@ describe('recording and correcting the completion date', () => {
     expect(response.statusCode, response.body).toBe(201);
     const view = await read(id);
     expect(view).toMatchObject({
-      initialCompletionDate: '2027-06-30',
+      initialCompletionDate: '2027-07-10',
       currentCompletionDate: '2027-07-10',
     });
     expect(view.adjustments).toMatchObject([
@@ -151,6 +158,100 @@ describe('recording and correcting the completion date', () => {
     });
     expect(bare.statusCode).toBe(428);
     expect((await read(id)).adjustments).toHaveLength(1);
+  });
+
+  it('adds the accepted days again on a corrected first date', async () => {
+    const id = await newMain();
+    await append(id, initial('2026-06-30'));
+    await extend(id, 30);
+    await extend(id, 30);
+    const response = await append(id, correction('2027-06-30', 1, 3));
+    expect(response.statusCode, response.body).toBe(201);
+    expect(response.json()).toMatchObject({
+      lastSeq: 4,
+      initialCompletionDate: '2027-06-30',
+      currentCompletionDate: '2027-08-29',
+    });
+    const view = await read(id);
+    expect(view.adjustments.map((entry) => entry.dateAfter)).toEqual([
+      '2026-06-30',
+      '2026-07-30',
+      '2026-08-29',
+      '2027-08-29',
+    ]);
+    expect(view.adjustments[3]).toMatchObject({ dateStated: '2027-06-30', daysDelta: 365 });
+  });
+
+  it('refuses a correction that has not seen an accepted extension', async () => {
+    const id = await recorded();
+    const ifMatch = await versionOf(id);
+    await extend(id, 30);
+    const stale = await append(id, correction('2027-07-10'), { ifMatch });
+    expect([stale.statusCode, code(stale)]).toEqual([409, 'STALE_VERSION']);
+    expect((await read(id)).currentCompletionDate).toBe('2027-07-30');
+  });
+
+  it('never loses an extension accepted while a correction is made', async () => {
+    const id = await recorded();
+    const [response] = await Promise.all([append(id, correction('2027-07-10')), extend(id, 30)]);
+    const { currentCompletionDate } = await read(id);
+    // Either the correction came first and the days are on top, or it was refused.
+    expect(currentCompletionDate).toBe(response.statusCode === 201 ? '2027-08-09' : '2027-07-30');
+    expect([201, 409]).toContain(response.statusCode);
+  });
+
+  it('corrects no correction', async () => {
+    const id = await recorded();
+    await append(id, correction('2027-07-10'));
+    const response = await append(id, correction('2027-07-20', 2, 2));
+    expect([response.statusCode, code(response)]).toEqual([
+      422,
+      'CONTRACT_DATE_CORRECTION_INVALID',
+    ]);
+  });
+
+  it.each(['0000-01-01', '1999-12-31', '2101-01-01'])('refuses the date %s', async (dateAfter) => {
+    const response = await append(await newMain(), initial(dateAfter));
+    expect(response.statusCode, response.body).toBe(400);
+  });
+
+  it('refuses an extension that leaves the range', async () => {
+    const id = await newMain();
+    await append(id, initial('2100-12-01'));
+    await expect(extend(id, 31)).rejects.toMatchObject({ code: 'CONTRACT_DATE_OUT_OF_RANGE' });
+    await expect(extend(id, 0)).rejects.toThrow(RangeError);
+    expect((await read(id)).lastSeq).toBe(1);
+  });
+
+  it('moves the date once for one claim', async () => {
+    const id = await recorded();
+    const claim = randomUUID();
+    await extend(id, 30, claim);
+    await expect(extend(id, 30, claim)).rejects.toMatchObject({
+      code: 'CONTRACT_DATE_CLAIM_APPLIED',
+    });
+    expect((await read(id)).currentCompletionDate).toBe('2027-07-30');
+  });
+
+  it('refuses a replay once the role is taken away', async () => {
+    const id = await newMain();
+    const key = randomUUID();
+    const ifMatch = await versionOf(id);
+    expect((await append(id, initial(), { key, ifMatch })).statusCode).toBe(201);
+    world.withoutRole.add('developer');
+    try {
+      const replay = await append(id, initial(), { key, ifMatch });
+      expect(replay.statusCode, replay.body).toBe(403);
+    } finally {
+      world.withoutRole.delete('developer');
+    }
+  });
+
+  it('refuses an amount from a caller of the port', async () => {
+    const id = await recorded();
+    await expect(extend(id, 3, randomUUID(), 'Penalty of AED 5,000,000')).rejects.toMatchObject({
+      status: 422,
+    });
   });
 
   it('lets one of two writers from the same version through', async () => {
@@ -214,6 +315,12 @@ describe('who writes and who reads', () => {
     );
     expect(events).toHaveLength(1);
     expect(events[0]?.text).not.toContain(reason);
+    const aggregate = await world.rows(
+      `select aggregate_type, aggregate_version::int as version from outbox_event
+        where event_type = 'contract_date.adjusted.v1' and aggregate_id = $1`,
+      [id],
+    );
+    expect(aggregate).toEqual([{ aggregate_type: 'contract_dates', version: 1 }]);
     const audit = await world.rows(
       `select 1 from audit_event where action = 'contract_date.appended' and record_id = $1`,
       [id],
@@ -269,23 +376,171 @@ describe('what the database holds', () => {
     }
   });
 
-  const insertAs = (party: string, contractId: string) =>
-    world.database.withScope({ ...scopeOf(party), partyOrgId: party }, (tx) =>
+  /** A write past the application: under `party`'s own scope, so row security applies. */
+  const insertAs = (
+    party: string,
+    contractId: string,
+    over: { enteredBy?: string; kind?: 'initial' | 'eot_accepted'; seq?: number } = {},
+  ) => {
+    const { enteredBy = party, kind = 'initial', seq = 1 } = over;
+    const extension = kind === 'eot_accepted';
+    return world.database.withScope({ ...scopeOf(party), partyOrgId: party }, (tx) =>
       tx.execute(sql`
         insert into contract_date_entries
-          (tenant_id, project_id, contract_id, seq, kind, date_after, days_delta, reason,
-           entered_by_participant_id)
-        values (${TENANT}, ${PROJECT}, ${contractId}, 1, 'initial', '2027-06-30', 0, 'Direct',
-                ${party})`),
+          (tenant_id, project_id, contract_id, seq, kind, date_before, date_after, days_delta,
+           eot_claim_id, reason, entered_by_participant_id)
+        values (${TENANT}, ${PROJECT}, ${contractId}, ${seq}, ${kind},
+                ${extension ? '2027-06-30' : null}, ${extension ? '2027-07-10' : '2027-06-30'},
+                ${extension ? 10 : 0}, ${extension ? randomUUID() : null}, 'Direct', ${enteredBy})`),
     );
+  };
+  const refusedBy = (sqlState: string) => ({ cause: { code: sqlState } });
 
   it.each([
-    ['the contractor of the contract', PARTY.mainContractor],
-    ['a company that is not on it', PARTY.leadConsultant],
-  ])('refuses a direct write by %s', async (_name, party) => {
+    ['the contractor of the contract', PARTY.mainContractor, {}],
+    ['a company that is not on it', PARTY.leadConsultant, {}],
+    ['the employer under another company', PARTY.developer, { enteredBy: PARTY.mainContractor }],
+  ])('refuses a direct write by %s', async (_name, party, over) => {
     const id = await newMain();
-    await expect(insertAs(party, id)).rejects.toMatchObject({ cause: { code: '42501' } });
+    await expect(insertAs(party, id, over)).rejects.toMatchObject(refusedBy('42501'));
     expect((await read(id)).adjustments).toEqual([]);
+  });
+
+  it.each([
+    ['the contractor', PARTY.mainContractor],
+    ['the PMC', PARTY.pmc],
+    ['a company outside the contract', PARTY.leadConsultant],
+  ])('lets %s grant no extension', async (_name, party) => {
+    const id = await recorded();
+    await expect(insertAs(party, id, { kind: 'eot_accepted', seq: 2 })).rejects.toMatchObject(
+      refusedBy('42501'),
+    );
+  });
+
+  it('lets the engineer of the contract append an accepted extension', async () => {
+    const id = await seedContract(world.database, {
+      kind: 'main',
+      employer: PARTY.developer,
+      contractor: PARTY.mainContractor,
+      roles: [[PARTY.leadConsultant, 'engineer']],
+    });
+    await append(id, initial());
+    await insertAs(PARTY.leadConsultant, id, { kind: 'eot_accepted', seq: 2 });
+    expect((await read(id)).currentCompletionDate).toBe('2027-07-10');
+  });
+
+  it('refuses an entry that does not continue the chain', async () => {
+    const id = await recorded();
+    await expect(
+      insertAs(PARTY.developer, id, { kind: 'eot_accepted', seq: 3 }),
+    ).rejects.toMatchObject(refusedBy('40001'));
+  });
+
+  /** Written by the owner of the database, past row security: the constraints still hold. */
+  const row = {
+    contract_kind: 'main',
+    seq: 2,
+    kind: 'correction',
+    date_before: '2027-06-30',
+    date_after: '2027-07-10',
+    days_delta: 10,
+    corrects_seq: 1,
+    date_stated: '2027-07-10',
+    eot_claim_id: null as string | null,
+    reason: 'Direct',
+    entered_at: '2000-01-01T00:00:00Z',
+  };
+  const insertRow = async (id: string, over: Partial<Record<keyof typeof row, unknown>>) => {
+    const values = { ...row, ...over };
+    const columns = Object.keys(values);
+    await world.rows(
+      `insert into contract_date_entries
+         (tenant_id, project_id, contract_id, entered_by_participant_id, ${columns.join(', ')})
+       values ($1, $2, $3, $4, ${columns.map((_column, at) => `$${String(at + 5)}`).join(', ')})`,
+      [TENANT, PROJECT, id, PARTY.developer, ...Object.values(values)],
+    );
+  };
+
+  it.each([
+    ['main_only', { contract_kind: 'subcontract' }],
+    ['days_match', { days_delta: 9 }],
+    ['correction_names_entry', { corrects_seq: null }],
+    ['correction_states_date', { date_stated: null }],
+    ['dates_in_range', { date_stated: '2101-01-01' }],
+    ['eot_has_claim', { kind: 'eot_accepted', corrects_seq: null, date_stated: null }],
+    ['reason_not_blank', { reason: '  ' }],
+  ])('holds the check %s', async (name, over) => {
+    await expect(insertRow(await recorded(), over)).rejects.toMatchObject({
+      constraint: `contract_date_entries_${name}`,
+    });
+  });
+
+  it('stamps the time of entry itself', async () => {
+    const id = await recorded();
+    await insertRow(id, {});
+    const view = await read(id);
+    expect(view.adjustments[1]?.decidedAt.startsWith('2000')).toBe(false);
+  });
+
+  const setStatus = async (participantId: string, status: string) => {
+    const client = await world.postgres.adminPool.connect();
+    try {
+      await client.query('set session_replication_role = replica');
+      await client.query('update participants set status = $1 where id = $2', [
+        status,
+        participantId,
+      ]);
+      await client.query('set session_replication_role = origin');
+    } finally {
+      client.release();
+    }
+  };
+  const withStatus = async (participantId: string, status: string, run: () => Promise<void>) => {
+    await setStatus(participantId, status);
+    try {
+      await run();
+    } finally {
+      await setStatus(participantId, 'active');
+    }
+  };
+
+  /** The session of a suspended company says so; a removed one gets no session at all. */
+  it.each([
+    ['suspended', 403, '42501'],
+    // To the database, a contract whose employer has gone is over.
+    ['removed', 409, '23514'],
+  ])('takes nothing from a %s employer', async (status, answer, sqlState) => {
+    const id = await recorded();
+    const ifMatch = await versionOf(id);
+    await withStatus(PARTY.developer, status, async () => {
+      if (status === 'suspended') world.suspended.add('developer');
+      try {
+        const response = await append(id, correction('2027-07-10'), { ifMatch });
+        expect(response.statusCode, response.body).toBe(answer);
+      } finally {
+        world.suspended.delete('developer');
+      }
+      await expect(
+        insertAs(PARTY.developer, id, { kind: 'eot_accepted', seq: 2 }),
+      ).rejects.toMatchObject(refusedBy(sqlState));
+    });
+    expect((await read(id)).adjustments).toHaveLength(1);
+  });
+
+  it('does not treat a suspended contractor as the end of the contract', async () => {
+    const id = await recorded();
+    await withStatus(PARTY.mainContractor, 'suspended', async () => {
+      const response = await append(id, correction('2027-07-10'));
+      expect(response.statusCode, response.body).toBe(201);
+    });
+  });
+
+  it('takes no new date once the contractor has left the project', async () => {
+    const id = await recorded();
+    await withStatus(PARTY.mainContractor, 'removed', async () => {
+      const response = await append(id, correction('2027-07-10'));
+      expect([response.statusCode, code(response)]).toEqual([422, 'CONTRACT_TERMINATED']);
+    });
   });
 
   it('keeps a reference one in any letter case', async () => {

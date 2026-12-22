@@ -42,6 +42,8 @@ const TITLES: Readonly<Record<ProblemCode | ContractProblemCode, string>> = {
   [CONTRACT_PROBLEM_CODES.contractDateNotSet]: 'Completion Date Not Set',
   [CONTRACT_PROBLEM_CODES.contractDateAlreadySet]: 'Completion Date Already Set',
   [CONTRACT_PROBLEM_CODES.contractDateCorrectionInvalid]: 'Correction Entry Invalid',
+  [CONTRACT_PROBLEM_CODES.contractDateClaimApplied]: 'Claim Already Applied',
+  [CONTRACT_PROBLEM_CODES.contractDateOutOfRange]: 'Completion Date Out Of Range',
   [CONTRACT_PROBLEM_CODES.contractTerminated]: 'Contract Is Over',
   [CONTRACT_PROBLEM_CODES.contractValueNotShown]: 'Contract Value Not Shown',
   [CONTRACT_PROBLEM_CODES.appointmentHasForeignContractRoles]: 'Appointment Holds Contract Roles',

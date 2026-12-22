@@ -49,14 +49,28 @@ Step 6, the demo seed and its end-to-end test, is a PR of its own.
 - **Each entry locks its contract's chain** with a transaction advisory lock, taken by the port and
   again by the trigger, so no writer can skip it. A row lock on the header was not used: row
   security hides the header's update path from the party that will append an accepted extension.
-  `POST` also moves the contract's version; `appendAccepted` leaves that to the slice that calls it.
-- **A correction names the entry it corrects** (`corrects_seq`), held by a CHECK and a foreign key.
-  `date_before` is always the latest date, so the chain stays one line.
+  `POST` also moves the contract's version. The trigger locks the employer's and the contractor's
+  participant rows, so a removal at the same moment waits or is seen.
+- **What a correction does** (leader ruling on the review of #308). It names the first date or one
+  accepted extension (`corrects_seq`, never another correction) and states the date that entry
+  should have given (`date_stated`). The accepted days of later entries are added on top again, and
+  a correction of the first date also replaces the original date. `date_after` is the date that
+  follows, and every row is kept. To correct the same entry again, name it again.
+- **A correction sends back `lastSeq`,** the number of the latest entry it read. It is compared
+  under the ledger's lock, and a difference answers `409 STALE_VERSION`, so an extension accepted
+  in between is never lost. `appendAccepted` takes only that lock and leaves the contract's version
+  alone.
+- **One claim extends once** (unique index, `422 CONTRACT_DATE_CLAIM_APPLIED`), and dates run from
+  2000-01-01 to 2100-12-31 (schema, CHECK and `422 CONTRACT_DATE_OUT_OF_RANGE`).
+- **Events** have their own aggregate, `contract_dates`, versioned by the entry number.
 - **A contract that is over takes no new date** (`422 CONTRACT_TERMINATED`, held by the trigger).
   R1 records no termination, so "over" means that its employer or its contractor is removed from
   the project. The closing of contracts (spec 05) widens this to the contract's status.
 - **The database checks who writes:** the entry carries the writer's own participant, an active
-  party of the contract, and only the employer records or corrects. `appendAccepted` has no route.
+  party of the contract. The employer records and corrects; an accepted extension comes from the
+  employer or the contract's `engineer`, never from the contractor. A PMC or an administrator who
+  decides extensions is for the variations slice to add. `eot_claim_id` gets its foreign key when
+  the claim table comes with the variations. `appendAccepted` has no route.
 
 ## Answers
 
