@@ -5,7 +5,12 @@ import {
   PERMISSIONS,
   type Permission,
 } from './generated/catalogue.js';
-import { PARTY_TYPE_NARROWING } from './party-narrowing.js';
+import {
+  PARTY_TYPE_CLASSES,
+  PARTY_TYPE_EXCLUSIONS,
+  PARTY_TYPE_NARROWING,
+  UNNARROWED_PARTY_TYPES,
+} from './party-narrowing.js';
 import { ROLE_GRANTS } from './generated/role-grants.js';
 import { type Principal, ReasonCode, type ResourceContext, type RoleAssignment } from './model.js';
 import { isWithinPrefix } from './location.js';
@@ -18,6 +23,7 @@ export const READ_ACTIONS = new Set(['view', 'read', 'query']);
 const STAGES = [
   ReasonCode.NoGrant,
   ReasonCode.PartyCeiling,
+  ReasonCode.PartyTypeRequired,
   ReasonCode.TenantScopeRequired,
   ReasonCode.GroupScopeUnsupported,
   ReasonCode.OperatorPlaneOnly,
@@ -68,6 +74,17 @@ export function scopeApplies(assignment: RoleAssignment, resource: ResourceConte
 }
 
 /**
+ * The built-in host-tenant templates are not party roles, so no ceiling applies to them (spec 01
+ * 3.4.1). Identity, not id or parties: a custom role keeps the ceiling of the host's party class.
+ */
+function isBuiltInHostRole(role: RoleDefinition): boolean {
+  return (
+    role.parties.every((party) => party === 'host_tenant') &&
+    Object.values<RoleDefinition>(ROLE_GRANTS).includes(role)
+  );
+}
+
+/**
  * Spec 01 3.4.1: a party can never receive an action outside its template, whatever a
  * role grants. Applies to the four party types and only to resources with a 3.4.1 row.
  */
@@ -76,22 +93,46 @@ export function exceedsPartyCeiling(
   role: RoleDefinition,
   permission: Permission,
 ): boolean {
-  // Host-tenant roles are not party roles: no ceiling applies to them (spec 01 3.4.1).
-  if (principal.hostTenant === true && role.parties.every((party) => party === 'host_tenant')) {
-    return false;
-  }
+  if (principal.hostTenant === true && isBuiltInHostRole(role)) return false;
   if (!PARTY_CEILING_RESOURCES.includes(split(permission).resource)) return false;
   // The ceiling is that of the principal's party class. Classes are data, never listed here.
   const ceilings: Readonly<Record<string, readonly string[]>> = PARTY_CEILINGS;
   if (!Object.hasOwn(ceilings, principal.partyType)) return false;
   if (!(ceilings[principal.partyType]?.includes(permission) ?? false)) return true;
+  if (isExcludedForPartyType(principal, permission)) return true;
   return exceedsPartyTypeNarrowing(principal, permission);
+}
+
+/** The id is in spec 01 3.7 and belongs to the principal's class. */
+function isKnownPartyType({ partyTypeId: id, partyType }: Principal): boolean {
+  return (
+    id !== undefined &&
+    Object.hasOwn(PARTY_TYPE_CLASSES, id) &&
+    PARTY_TYPE_CLASSES[id] === partyType
+  );
+}
+
+/**
+ * A permission that some party type never holds needs a known type: a missing field must not
+ * read as "not excluded".
+ */
+export function lacksRequiredPartyType(principal: Principal, permission: Permission): boolean {
+  const gated = Object.values(PARTY_TYPE_EXCLUSIONS).some((list) => list.includes(permission));
+  return gated && !isKnownPartyType(principal);
+}
+
+function isExcludedForPartyType(principal: Principal, permission: Permission): boolean {
+  const id = principal.partyTypeId;
+  if (id === undefined || !Object.hasOwn(PARTY_TYPE_EXCLUSIONS, id)) return false;
+  return PARTY_TYPE_EXCLUSIONS[id]?.includes(permission) ?? false;
 }
 
 /** A party type only narrows its class ceiling. Unknown ids and class mismatches fail closed. */
 function exceedsPartyTypeNarrowing(principal: Principal, permission: Permission): boolean {
   if (principal.partyTypeId === undefined) return false;
-  if (!Object.hasOwn(PARTY_TYPE_NARROWING, principal.partyTypeId)) return true;
+  if (!Object.hasOwn(PARTY_TYPE_NARROWING, principal.partyTypeId)) {
+    return !(isKnownPartyType(principal) && UNNARROWED_PARTY_TYPES.has(principal.partyTypeId));
+  }
   const narrowing = PARTY_TYPE_NARROWING[principal.partyTypeId];
   return narrowing?.class !== principal.partyType || !narrowing.permissions.includes(permission);
 }

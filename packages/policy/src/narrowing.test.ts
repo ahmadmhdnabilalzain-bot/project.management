@@ -1,3 +1,4 @@
+import type * as Narrowing from './party-narrowing.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { assignment, principal, resource } from './fixtures.js';
 import { PARTY_CEILINGS, PARTY_CLASS_IDS, type Permission } from './generated/catalogue.js';
@@ -37,7 +38,12 @@ describe('party classes are data (L-038)', () => {
 describe('party type narrowing hook', () => {
   const mockNarrowing = (entry: { class: string; permissions: string[] }) => {
     vi.resetModules();
-    vi.doMock('./party-narrowing.js', () => ({ PARTY_TYPE_NARROWING: { narrow: entry } }));
+    vi.doMock('./party-narrowing.js', () => ({
+      PARTY_TYPE_NARROWING: { narrow: entry },
+      PARTY_TYPE_EXCLUSIONS: {},
+      PARTY_TYPE_CLASSES: {},
+      UNNARROWED_PARTY_TYPES: new Set(),
+    }));
   };
   const p = principal([assignment('site_engineer')], 'contractor', { partyTypeId: 'narrow' });
 
@@ -58,5 +64,25 @@ describe('party type narrowing hook', () => {
   it('a type mapped to a different class fails closed', async () => {
     mockNarrowing({ class: 'consultant', permissions: ['rfi:view'] });
     expect((await run(p, 'rfi:view')).reason).toBe(ReasonCode.PartyCeiling);
+  });
+});
+
+// Once party types get narrowing entries, an entry that lists the value must still not grant it.
+describe('party type exclusions beat a narrowing entry', () => {
+  it.each(['pmc', 'cost_consultant'])('denies %s the contract value', async (partyTypeId) => {
+    vi.resetModules();
+    const exclusions = await vi.importActual<typeof Narrowing>('./party-narrowing.js');
+    vi.doMock('./party-narrowing.js', () => ({
+      PARTY_TYPE_NARROWING: {
+        [partyTypeId]: { class: 'developer', permissions: ['contract:view_value'] },
+      },
+      PARTY_TYPE_EXCLUSIONS: exclusions.PARTY_TYPE_EXCLUSIONS,
+      PARTY_TYPE_CLASSES: exclusions.PARTY_TYPE_CLASSES,
+      UNNARROWED_PARTY_TYPES: exclusions.UNNARROWED_PARTY_TYPES,
+    }));
+    const { exceedsPartyCeiling } = await import('./decision-rules.js');
+    const { ROLE_GRANTS } = await import('./generated/role-grants.js');
+    const p = principal([], 'developer', { partyTypeId });
+    expect(exceedsPartyCeiling(p, ROLE_GRANTS.project_director, 'contract:view_value')).toBe(true);
   });
 });

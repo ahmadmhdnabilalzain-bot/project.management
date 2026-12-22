@@ -14,6 +14,7 @@ import {
   KNOWN,
   READ_ACTIONS,
   exceedsPartyCeiling,
+  lacksRequiredPartyType,
   grants,
   isReadLike,
   locationOk,
@@ -43,6 +44,12 @@ const DECISION_ACTIONS = new Set([
 ]);
 const SOD = new Set<string>(SEPARATION_OF_DUTIES_PERMISSIONS);
 const EDIT_ACTIONS = new Set(['edit', 'delete']);
+
+/**
+ * Resources only their owning organisation may touch, whatever a role says. A tax invoice shows the
+ * claim amount and is addressed to the client, so being its assignee must not open it (RULINGS 14).
+ */
+const OWNER_ONLY_RESOURCES: ReadonlySet<string> = new Set(['taxinvoice']);
 
 /**
  * The conditions that decide whether an assignment applies to this record at
@@ -117,6 +124,7 @@ function evaluate(
 ): Failure | null {
   const role = roleOf(assignment);
   if (role === undefined || !grants(assignment, permission)) return ReasonCode.NoGrant;
+  if (lacksRequiredPartyType(principal, permission)) return ReasonCode.PartyTypeRequired;
   if (exceedsPartyCeiling(principal, role, permission)) return ReasonCode.PartyCeiling;
   const markFailure = scopeMarkFailure(assignment, permission);
   if (markFailure !== null) return markFailure;
@@ -129,6 +137,9 @@ function evaluate(
     hasNoDimensions(resource, permission),
   );
   if (inapplicable !== null) return inapplicable;
+  if (OWNER_ONLY_RESOURCES.has(split(permission).resource)) {
+    if (resource.ownerOrgId !== principal.orgId) return ReasonCode.OrgMismatch;
+  }
   const conditions = role.conditions[permission] ?? [];
   // A9 "own crew": crews do not exist before R2, so it fails closed (spec 01 3.2).
   if (conditions.includes('A9')) return ReasonCode.CrewUnavailable;
