@@ -53,16 +53,14 @@ beforeAll(async () => {
     poolSettings.statementTimeoutMs,
   );
   membership = new DatabaseActiveMembership(database);
-  await admin
-    .insert(projects)
-    .values(
-      PROJECTS.map((id) => ({
-        id,
-        tenantId: TENANT,
-        code: id.slice(0, 4).toUpperCase(),
-        name: id,
-      })),
-    );
+  await admin.insert(projects).values(
+    PROJECTS.map((id) => ({
+      id,
+      tenantId: TENANT,
+      code: id.slice(0, 4).toUpperCase(),
+      name: id,
+    })),
+  );
 });
 
 /** Appoints the caller's organisation, on one project per mode given. */

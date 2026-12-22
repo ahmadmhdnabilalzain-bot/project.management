@@ -123,14 +123,12 @@ beforeAll(async () => {
   postgres = await startPostgres();
   const admin = drizzle(postgres.adminPool);
   await admin.insert(tenants).values({ id: TENANT, name: 'Tenant A' });
-  await admin
-    .insert(organisations)
-    .values({
-      id: ORG,
-      tenantId: TENANT,
-      legalNameEn: 'Org',
-      partyTypes: ['supervision_consultant'],
-    });
+  await admin.insert(organisations).values({
+    id: ORG,
+    tenantId: TENANT,
+    legalNameEn: 'Org',
+    partyTypes: ['supervision_consultant'],
+  });
   await admin
     .insert(users)
     .values([USER, OTHER].map((id) => ({ id, tenantId: TENANT, displayName: 'U' })));
