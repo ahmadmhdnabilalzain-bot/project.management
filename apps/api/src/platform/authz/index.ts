@@ -4,6 +4,7 @@ export { AUTHZ_OPTIONS, PolicyGuard } from './policy.guard.js';
 export {
   REQUIRE_PERMISSION_KEY,
   RequirePermission,
+  TakesACopy,
   type PermissionRequirement,
   type ResourceResolver,
 } from './require-permission.decorator.js';

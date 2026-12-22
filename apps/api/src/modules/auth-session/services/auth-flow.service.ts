@@ -431,7 +431,8 @@ export class AuthFlowService {
       return;
     }
     await this.deps.sessions.destroy(hash, old);
-    if (old.kcSid === null || old.kcSid !== newKcSid) {
+    const reused = old.kcSid !== null && old.kcSid === newKcSid;
+    if (!reused && !(await this.deps.sessions.providerSessionStillUsed(old))) {
       await endProviderSession(this.deps, hash, old);
     }
   }
