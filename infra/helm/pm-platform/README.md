@@ -54,6 +54,7 @@ Create these in the release namespace before installing. The chart only referenc
 | `database.migrator.secretRef` | `DATABASE_MIGRATION_URL` | migration Job only |
 | `objectStorage.credentialsSecretRef` | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | API |
 | `objectStorage.uploadCredentialsSecretRef` | `S3_UPLOAD_ACCESS_KEY_ID`, `S3_UPLOAD_SECRET_ACCESS_KEY` | API, to sign uploads |
+| `objectStorage.sweepCredentialsSecretRef` | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | worker, for the orphan sweep |
 | `oidc.clientSecretRef` | `OIDC_CLIENT_SECRET` | API |
 | `valkey.urlSecretRef` | `VALKEY_URL` | API, relay, worker |
 | `session.valkeyUrlSecretRef` | `SESSION_VALKEY_URL` (a separate Valkey; `session.valkeyMaxmemoryPolicy` must stay `noeviction`, the schema refuses any other value, and the API checks it at startup) | API |
@@ -64,12 +65,13 @@ Create these in the release namespace before installing. The chart only referenc
 
 ### Object storage identities
 
-Create two storage identities, each with its own access key, and attach to each the policy document from the repository with `__BUCKET__` replaced by your bucket name. The API refuses to start if the upload identity is missing or equals the first one.
+Create three storage identities, each with its own access key, and attach to each the policy document from the repository with `__BUCKET__` replaced by your bucket name. The API refuses to start if the upload identity is missing or equals the first one.
 
 | Identity | Policy | What it may do |
 | --- | --- | --- |
 | `credentialsSecretRef` | [`infra/storage/api-policy.json`](../../storage/api-policy.json) | list the bucket; read and delete objects; write under `t/` |
 | `uploadCredentialsSecretRef` | [`infra/storage/upload-policy.json`](../../storage/upload-policy.json) | `PutObject` under `pending/`, nothing else |
+| `sweepCredentialsSecretRef` | [`infra/storage/sweep-policy.json`](../../storage/sweep-policy.json) | list the bucket; delete objects under `pending/` and `t/`; read and write nothing |
 
 Also apply [`infra/storage/lifecycle.json`](../../storage/lifecycle.json), which expires anything left under `pending/` after two days (AWS: `aws s3api put-bucket-lifecycle-configuration --bucket <bucket> --lifecycle-configuration file://infra/storage/lifecycle.json`). It expires noncurrent versions too, because a bucket with object lock is versioned; do not set a default retention period that covers `pending/`. These documents are AWS IAM syntax and are tested against MinIO. A provider that cannot express them cannot enforce the separation: the identities must still be distinct. The API refuses to start in the production profile on a provider it knows to be unable to (Cloudflare R2) unless `objectStorage.acceptUnrestrictedUploadIdentity` is `true`; it cannot detect a missing or wrong policy elsewhere, so check yours.
 

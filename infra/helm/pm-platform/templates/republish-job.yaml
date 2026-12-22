@@ -1,0 +1,102 @@
+{{- /*
+The republish command (ADR-0013 Amendment 2) as a one-off Job. Never part of a release: it renders
+only when an operator names a consumer, and is created with
+  helm template <release> <chart> -f <values> --set republish.consumer=... \
+    --show-only templates/republish-job.yaml | kubectl create -f -
+It holds the relay's login and signing key, and the application's login for the audit log. No
+long-running pod holds both logins.
+*/}}
+{{- if .Values.republish.consumer }}
+{{- $cfg := .Values.republish }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  generateName: {{ include "pm.fullname" . }}-republish-
+  labels:
+    {{- include "pm.labels" . | nindent 4 }}
+    app.kubernetes.io/component: republish
+spec:
+  # A failed run is read by a person, who runs it again.
+  backoffLimit: 0
+  activeDeadlineSeconds: {{ $cfg.activeDeadlineSeconds }}
+  # The audit log is the lasting record; the pod's log stays for a week.
+  ttlSecondsAfterFinished: 604800
+  template:
+    metadata:
+      labels:
+        {{- include "pm.labels" . | nindent 8 }}
+        app.kubernetes.io/component: republish
+    spec:
+      restartPolicy: Never
+      serviceAccountName: {{ include "pm.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      {{- with .Values.image.pullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- include "pm.podSecurityContext" . | nindent 8 }}
+      containers:
+        - name: republish
+          image: {{ include "pm.image" (dict "root" . "image" .Values.image.api) | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command:
+            - node
+            - dist/processes/republish.js
+          args:
+            - --consumer={{ $cfg.consumer }}
+            - --since={{ required "republish.since is required" $cfg.since }}
+            {{- with $cfg.until }}
+            - --until={{ . }}
+            {{- end }}
+            {{- if $cfg.execute }}
+            - --execute
+            - --reason={{ required "republish.reason is required with execute" $cfg.reason }}
+            {{- end }}
+          securityContext:
+            {{- include "pm.containerSecurityContext" . | nindent 12 }}
+          env:
+            - name: NODE_ENV
+              value: production
+            - name: DEPLOYMENT_PROFILE
+              value: production
+            - name: APP_VERSION
+              value: {{ .Chart.AppVersion | quote }}
+            - name: LOG_LEVEL
+              value: {{ .Values.config.logLevel | quote }}
+            - name: TELEMETRY_MODE
+              value: "off"
+            - name: DATABASE_POOL_MAX
+              value: "2"
+            - name: VALKEY_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.valkey.urlSecretRef.name }}
+                  key: {{ .Values.valkey.urlSecretRef.key }}
+            - name: EVENTS_RELAY_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.database.relay.secretRef.name }}
+                  key: {{ .Values.database.relay.secretRef.key }}
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.database.app.secretRef.name }}
+                  key: {{ .Values.database.app.secretRef.key }}
+            - name: EVENTS_SIGNING_KEY_ID
+              value: {{ .Values.events.signingKey.id | quote }}
+            - name: EVENTS_SIGNING_PRIVATE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.events.signingKey.secretRef.name }}
+                  key: {{ .Values.events.signingKey.secretRef.key }}
+          resources:
+            {{- toYaml $cfg.resources | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+{{- end }}
