@@ -158,6 +158,15 @@ describe('the database, whatever the code does', () => {
       values (${TENANT}, ${project}, ${from}, ${to}, 'guard_met', 'participant', ${EVIDENCE.id})`;
   const refusedBy = (constraint: string) => ({ cause: rejectsWith(constraint) });
 
+  it('forces row-level security on the history, so the table owner is bound too', async () => {
+    const { rows } = await postgres.adminPool.query(
+      `select relrowsecurity, relforcerowsecurity from pg_class
+        where relname = 'project_stage_transitions'`,
+    );
+
+    expect(rows).toEqual([{ relrowsecurity: true, relforcerowsecurity: true }]);
+  });
+
   it('refuses a direct update of the stage, also by the table owner', async () => {
     const project = await newProject();
     const update = `update projects set stage = 'design' where id = $1`;

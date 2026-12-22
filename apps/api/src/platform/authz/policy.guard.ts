@@ -20,6 +20,7 @@ import {
 } from '@pm/policy';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { DomainError } from '../errors/domain-error.js';
+import { PRINCIPAL_SOURCE, type PrincipalSource } from './principal-source.js';
 import { ModuleDisabledError } from '../modules/module-disabled.error.js';
 import { MODULE_SWITCHES } from '../modules/module-switches.token.js';
 import { ACTIVE_MEMBERSHIP, type ActiveMembership } from './active-membership.js';
@@ -34,6 +35,7 @@ import { OWN_DATA_KEY } from './require-own-data.decorator.js';
 import {
   type PermissionRequirement,
   REQUIRE_PERMISSION_KEY,
+  TAKES_A_COPY_KEY,
 } from './require-permission.decorator.js';
 import { PROJECT_STAGE_READER, type ProjectStageReader } from './project-stage-reader.js';
 import { StageGateClosedError } from './stage-gate-closed.error.js';
@@ -55,6 +57,10 @@ const forbidden = (): DomainError =>
 const notFound = (): DomainError =>
   new DomainError(PROBLEM_CODES.notFound, NOT_FOUND, 'The requested resource was not found.');
 
+const SAFE_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'OPTIONS']);
+/** Reads with effects: a file or a link leaves the system. */
+const takesACopy = (permission: string): boolean => /:(download|export)$/.test(permission);
+
 /**
  * Enforces `@RequirePermission` through the policy service (`decide`), and `@RequireOwnData`
  * through `decideOwnData`.
@@ -73,6 +79,7 @@ export class PolicyGuard implements CanActivate {
     @Optional() @Inject(AUTHZ_OPTIONS) private readonly options: DecideOptions = {},
     @Optional() @Inject(ACTIVE_MEMBERSHIP) private readonly membership?: ActiveMembership,
     @Optional() @Inject(PROJECT_STAGE_READER) private readonly stages?: ProjectStageReader,
+    @Optional() @Inject(PRINCIPAL_SOURCE) private readonly source?: PrincipalSource,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -83,6 +90,7 @@ export class PolicyGuard implements CanActivate {
       return true;
     }
     const request = context.switchToHttp().getRequest<PrincipalRequest>();
+    await this.source?.authenticate(request);
     const principal = getRequestPrincipal(request);
     if (principal === undefined) {
       throw new DomainError(
@@ -90,6 +98,14 @@ export class PolicyGuard implements CanActivate {
         UNAUTHORIZED,
         'Authentication is required.',
       );
+    }
+    // The policy refuses write permissions too; this also covers a route whose permission reads.
+    if (principal.suspended === true && !SAFE_METHODS.has(request.method)) {
+      this.logger.info(
+        { principalId: principal.userId, effect: 'deny', reason: 'PARTY_SUSPENDED' },
+        'Authorization decision',
+      );
+      throw forbidden();
     }
     const requirement = this.reflector.getAllAndOverride<PermissionRequirement | undefined>(
       REQUIRE_PERMISSION_KEY,
@@ -143,6 +159,14 @@ export class PolicyGuard implements CanActivate {
     );
     if (decision.effect === 'allow') {
       await this.assertStageAllows(principal, requirement.permission, resource);
+      // Written before the copy leaves: if it cannot be written, nothing is handed out.
+      const marked = this.reflector.get<boolean | undefined>(
+        TAKES_A_COPY_KEY,
+        context.getHandler(),
+      );
+      if (principal.suspended === true && (marked === true || takesACopy(requirement.permission))) {
+        await this.source?.recordSuspendedRead(request, requirement.permission);
+      }
       request.actor = toActor(principal);
       return true;
     }

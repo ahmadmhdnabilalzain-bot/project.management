@@ -9,6 +9,7 @@ import { OWN_DATA_KEY } from '../platform/authz/require-own-data.decorator.js';
 import {
   type PermissionRequirement,
   REQUIRE_PERMISSION_KEY,
+  TAKES_A_COPY_KEY,
 } from '../platform/authz/require-permission.decorator.js';
 import { allControllers as controllers } from '../../test/support/all-controllers.js';
 
@@ -82,6 +83,29 @@ describe('route authorisation', () => {
       .map((route) => route.name);
 
     expect(undeclared).toEqual([]);
+  });
+
+  it('has every route that hands out a copy say so, by its permission or a mark', () => {
+    const unmarked = controllers.flatMap((controller) => {
+      const prototype = controller.prototype as object;
+      return Object.getOwnPropertyNames(prototype)
+        .filter((key) => key !== 'constructor')
+        .map((key) => ({ key, handler: Reflect.get(prototype, key) as object }))
+        .filter(({ handler }) =>
+          /(download|export)/.test(String(Reflect.getMetadata('path', handler))),
+        )
+        .filter(({ handler }) => {
+          const requirement = Reflect.getMetadata(REQUIRE_PERMISSION_KEY, handler) as
+            { permission: string } | undefined;
+          return (
+            Reflect.getMetadata(TAKES_A_COPY_KEY, handler) !== true &&
+            !/:(download|export)$/.test(requirement?.permission ?? '')
+          );
+        })
+        .map(({ key }) => `${controller.name}.${key}`);
+    });
+
+    expect(unmarked).toEqual([]);
   });
 
   it('lists exactly the public routes, each with its reason', () => {

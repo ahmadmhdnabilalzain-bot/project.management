@@ -24,6 +24,7 @@ CREATE TABLE "project_stage_transitions" (
 );
 --> statement-breakpoint
 ALTER TABLE "project_stage_transitions" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "project_stage_transitions" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "projects" ADD COLUMN "stage" text DEFAULT 'appointment' NOT NULL;--> statement-breakpoint
 ALTER TABLE "project_stage_transitions" ADD CONSTRAINT "project_stage_transitions_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "project_stage_transitions" ADD CONSTRAINT "project_stage_transitions_project_fk" FOREIGN KEY ("tenant_id","project_id") REFERENCES "public"."projects"("tenant_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint

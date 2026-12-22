@@ -14,8 +14,9 @@ import { MODULE_SWITCHES } from '../modules/module-switches.token.js';
 import { AuthzModule } from './authz.module.js';
 import { PolicyGuard } from './policy.guard.js';
 import { PROJECT_STAGE_READER, type ProjectStageReader } from './project-stage-reader.js';
+import { PRINCIPAL_SOURCE, type PrincipalSource } from './principal-source.js';
 import { Public } from './public.decorator.js';
-import { RequirePermission } from './require-permission.decorator.js';
+import { RequirePermission, TakesACopy } from './require-permission.decorator.js';
 import { getRequestActor, type PrincipalRequest } from './request-principal.js';
 
 const TENANT = 't1';
@@ -325,5 +326,115 @@ describe('PolicyGuard: the stage gate', () => {
     const response = await started.inject({ url: '/rfis/rfi-1/create' });
 
     expect(response.statusCode).toBe(HTTP.forbidden);
+  });
+});
+
+describe('a suspended party taking a copy of something', () => {
+  const recordSuspendedRead = vi.fn<PrincipalSource['recordSuspendedRead']>(() =>
+    Promise.resolve(),
+  );
+  const source: PrincipalSource = { authenticate: () => Promise.resolve(), recordSuspendedRead };
+
+  @Controller('documents')
+  class DocumentController {
+    @Get(':id/download')
+    @RequirePermission('document:download', resolveRfi)
+    download(): { ok: true } {
+      return { ok: true };
+    }
+
+    @Get(':id')
+    @RequirePermission('document:view', resolveRfi)
+    view(): { ok: true } {
+      return { ok: true };
+    }
+
+    // A copy that leaves under a read permission says so on the route.
+    @Get(':id/file')
+    @TakesACopy()
+    @RequirePermission('document:view', resolveRfi)
+    file(): { ok: true } {
+      return { ok: true };
+    }
+
+    // Of a module that can be switched off, which `document` cannot.
+    @Get(':id/rfi')
+    @RequirePermission('rfi:view', resolveRfi)
+    rfi(): { ok: true } {
+      return { ok: true };
+    }
+  }
+
+  async function get(url: string, suspended: boolean, disabled: readonly string[] = []) {
+    const switches = switchesWithOff(...disabled);
+    const moduleRef = await Test.createTestingModule({
+      controllers: [DocumentController],
+      providers: [PolicyGuard, { provide: PRINCIPAL_SOURCE, useValue: source }],
+    })
+      .useMocker((token) => {
+        if (token === MODULE_SWITCHES) return switches;
+        return token === getLoggerToken(PolicyGuard.name) ? logs : undefined;
+      })
+      .compile();
+    const started = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
+    started.useGlobalGuards(started.get(PolicyGuard));
+    started.useGlobalFilters(new ProblemDetailsFilter(logger));
+    const manager: Principal = {
+      userId: 'user-1',
+      tenantId: TENANT,
+      orgId: ORG,
+      partyType: 'contractor',
+      partyTypeId: 'main_contractor',
+      suspended,
+      assignments: [{ roleId: 'project_manager', scope: { level: 'project', projectId: PROJECT } }],
+    };
+    started
+      .getHttpAdapter()
+      .getInstance()
+      .addHook('onRequest', (request, _reply, done) => {
+        (request as PrincipalRequest).principal = manager;
+        done();
+      });
+    await started.init();
+    await started.getHttpAdapter().getInstance().ready();
+    app = started;
+    return started.inject({ method: 'GET', url });
+  }
+
+  afterEach(() => recordSuspendedRead.mockClear());
+
+  it('refuses a module that is off before the suspended-party path, and records nothing', async () => {
+    const response = await get('/documents/rfi-1/rfi', true, ['document-control', 'quality']);
+
+    expect(response.json()).toMatchObject({ code: 'MODULE_DISABLED' });
+    expect(recordSuspendedRead).not.toHaveBeenCalled();
+  });
+
+  it('is allowed and recorded', async () => {
+    const response = await get('/documents/rfi-1/download', true);
+
+    expect(response.statusCode, response.body).toBe(HTTP.ok);
+    expect(recordSuspendedRead).toHaveBeenCalledWith(expect.anything(), 'document:download');
+  });
+
+  it('is recorded for a route marked as taking a copy under a read permission', async () => {
+    const response = await get('/documents/rfi-1/file', true);
+
+    expect(response.statusCode, response.body).toBe(HTTP.ok);
+    expect(recordSuspendedRead).toHaveBeenCalledWith(expect.anything(), 'document:view');
+  });
+
+  it.each([
+    ['a plain view by a suspended party', '/documents/rfi-1', true],
+    ['a download by an active party', '/documents/rfi-1/download', false],
+  ])('leaves %s unrecorded', async (_label, url, suspended) => {
+    expect((await get(url, suspended)).statusCode).toBe(HTTP.ok);
+    expect(recordSuspendedRead).not.toHaveBeenCalled();
+  });
+
+  it('gets nothing when the record cannot be written', async () => {
+    recordSuspendedRead.mockRejectedValueOnce(new Error('audit down'));
+
+    expect((await get('/documents/rfi-1/download', true)).statusCode).toBeGreaterThanOrEqual(500);
   });
 });
