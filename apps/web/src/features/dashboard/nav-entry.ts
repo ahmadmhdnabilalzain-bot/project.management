@@ -3,6 +3,7 @@ import { NAV_ORDER, type NavEntry } from '../../shell/nav-registry';
 
 export const navEntry: NavEntry = {
   id: 'home',
+  moduleId: 'workflow',
   labelKey: 'nav.home',
   icon: HomeIcon,
   to: '/',
