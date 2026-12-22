@@ -1,13 +1,14 @@
 // Static mock-up only. `?lang=ar` switches text and direction, `?theme=dark` the theme,
-// `?state=stamp|stamped` the reviewer's screen. Every string has both languages in the markup.
+// `?state=` shows a named state of a screen. Every string has both languages in the markup.
 const params = new URLSearchParams(location.search);
 const lang = params.get('lang') === 'ar' ? 'ar' : 'en';
-const state = params.get('state') ?? 'review';
+const state = params.get('state') ?? 'default';
 const all = (selector) => [...document.querySelectorAll(selector)];
 document.documentElement.lang = lang;
 document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
 document.documentElement.dataset.theme = params.get('theme') === 'dark' ? 'dark' : 'light';
 if (lang === 'ar') {
+  for (const el of all('[data-ar-value]')) el.value = el.dataset.arValue;
   for (const el of all('[data-ar]')) el.textContent = el.dataset.ar;
   for (const el of all('[data-ar-label]')) {
     el.setAttribute('aria-label', el.dataset.arLabel);

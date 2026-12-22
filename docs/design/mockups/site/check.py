@@ -1,0 +1,69 @@
+"""Fails when a generated page disagrees with data.py, or the data breaks a rule of the design."""
+import html
+import pathlib
+import re
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / 'shared'))
+
+import data
+from ui import fmt
+
+errors = []
+
+def expect(ok, message):
+    if not ok:
+        errors.append(message)
+
+def page(name):
+    return pathlib.Path(__file__).with_name(name).read_text(encoding='utf-8')
+
+def words(fragment):
+    return ' '.join(html.unescape(re.sub(r'<[^>]+>', ' ', fragment)).split())
+
+# Labour: every company subtotal and the total match the data, in the entry and the read view.
+for name, pattern in (('report.html', r'<input[^>]*?value="(\d+)"[^>]*?data-count="(\w+)"'),
+                      ('report-client.html', r'<span[^>]*data-count="(\w+)"[^>]*>\s*(\d+)\s*<')):
+    text = page(name)
+    found = re.findall(pattern, text, re.S)
+    pairs = [(c, int(n)) for n, c in found] if name == 'report.html' else [(c, int(n)) for c, n in found]
+    for company in data.COMPANIES:
+        total = sum(n for c, n in pairs if c == company)
+        expect(total == data.people(company), f'{name}: {company} trades sum to {total}, data {data.people(company)}')
+        shown = re.search(rf'data-subtotal="{company}"[^>]*>\s*(\d+)', text)
+        expect(shown and int(shown[1]) == data.people(company), f'{name}: {company} subtotal')
+    shown = re.search(r'data-total[^>]*>\s*(\d+)', text)
+    expect(shown and int(shown[1]) == data.total_people(), f'{name}: grand total')
+
+expect(all(day < data.TODAY and day.weekday() < 5 for day, *_ in data.PREVIOUS), 'previous reports: not earlier working days')
+
+# RULINGS section 14: the client and consultant see counts, never people.
+client = words(page('report-client.html'))
+expect('<input' not in page('report-client.html'), 'client view: has a form control')
+for word in ('passport', 'Emirates ID', 'permit no'):
+    expect(word.lower() not in client.lower(), f'client view: mentions {word}')
+
+# No amounts on any site screen.
+for name in ('report.html', 'report-client.html', 'inspection.html', 'ncr.html'):
+    expect(not re.search(r'\bAED\b|درهم', page(name)), f'{name}: shows an amount')
+
+# Inspection: the booked slot gives the notice the inspection plan asks for.
+notice = data.working_hours(data.WIR_SUBMITTED, data.WIR_SLOT)
+expect(notice >= data.WIR_NOTICE_HOURS, f'inspection: {notice} working hours of notice')
+expect(f'{notice:.0f} working hours, {data.WIR_NOTICE_HOURS} required' in words(page('inspection.html')), 'inspection: notice line')
+expect(all(note for _, _, answer, note, _ in data.CHECKLIST if answer == 'na'), 'checklist: N/A without a reason')
+
+# NCR: acknowledged in time, and the plan date follows from the acknowledgement.
+expect(data.NCR_ACKNOWLEDGED <= data.add_working_days(data.NCR_ISSUED, data.NCR_ACK_WORKING_DAYS), 'ncr: acknowledged late')
+plan_due = data.add_working_days(data.NCR_ACKNOWLEDGED, data.NCR_PLAN_WORKING_DAYS)
+ncr = words(page('ncr.html'))
+expect(f'due {fmt(plan_due)}' in ncr, 'ncr: plan due date')
+expect(('Due today' in ncr) == (plan_due == data.TODAY), 'ncr: "Due today" badge')
+
+# A state the script does not know would hide its block on every screen.
+for file in pathlib.Path(__file__).parent.glob('*.html'):
+    used = {s for value in re.findall(r'data-state="([^"]*)"', file.read_text(encoding='utf-8')) for s in value.split()}
+    expect(used <= {'default', 'offline', 'result', 'review'}, f'{file.name}: unknown state {used - {'default', 'offline', 'result', 'review'}}')
+
+print('\n'.join(errors) or 'check: counts, visibility, notice and dates agree')
+sys.exit(1 if errors else 0)
