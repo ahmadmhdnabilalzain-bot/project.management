@@ -43,6 +43,7 @@
     "provisional_emergency",
     "provisional_document_exchange",
     "provisional_pre_submission",
+    "provisional_calendar",
     "site_stock",
     "site_stock_ledger"
   ],
@@ -541,52 +542,7 @@
     "meetings": {
       "type": "array",
       "items": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "$ref": "#/$defs/id"
-          },
-          "number": {
-            "$ref": "#/$defs/text"
-          },
-          "title": {
-            "$ref": "#/$defs/text"
-          },
-          "status": {
-            "enum": ["held", "scheduled"]
-          },
-          "held_day": {
-            "$ref": "#/$defs/day_or_null"
-          },
-          "scheduled_day": {
-            "$ref": "#/$defs/day"
-          },
-          "minutes_status": {
-            "enum": ["issued", "draft", null]
-          },
-          "chair": {
-            "$ref": "#/$defs/id"
-          },
-          "attendees": {
-            "type": "array",
-            "items": {
-              "$ref": "#/$defs/id"
-            },
-            "minItems": 1
-          }
-        },
-        "required": [
-          "id",
-          "number",
-          "title",
-          "status",
-          "held_day",
-          "scheduled_day",
-          "minutes_status",
-          "chair",
-          "attendees"
-        ],
-        "additionalProperties": false
+        "$ref": "#/$defs/meeting"
       },
       "minItems": 1
     },
@@ -4204,6 +4160,94 @@
       ],
       "additionalProperties": false
     },
+    "provisional_calendar": {
+      "type": "object",
+      "properties": {
+        "meetings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/meeting"
+          },
+          "minItems": 1
+        },
+        "open_tenders": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "title": {
+                "$ref": "#/$defs/text"
+              },
+              "status": {
+                "enum": [
+                  "issued"
+                ]
+              },
+              "employer_company": {
+                "$ref": "#/$defs/id"
+              },
+              "run_by_company": {
+                "$ref": "#/$defs/id"
+              },
+              "runner": {
+                "$ref": "#/$defs/id"
+              },
+              "issued_day": {
+                "$ref": "#/$defs/day"
+              },
+              "clarification_deadline_day": {
+                "$ref": "#/$defs/day"
+              },
+              "bid_deadline_day": {
+                "$ref": "#/$defs/day"
+              },
+              "invited_bidders": {
+                "type": "array",
+                "minItems": 2,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "$ref": "#/$defs/id"
+                    },
+                    "name": {
+                      "$ref": "#/$defs/company_name"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "status",
+              "employer_company",
+              "run_by_company",
+              "runner",
+              "issued_day",
+              "clarification_deadline_day",
+              "bid_deadline_day",
+              "invited_bidders"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "meetings",
+        "open_tenders"
+      ],
+      "additionalProperties": false
+    },
     "provisional_pre_submission": {
       "type": "object",
       "properties": {
@@ -4535,6 +4579,54 @@
     }
   },
   "$defs": {
+    "meeting": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "number": {
+          "$ref": "#/$defs/text"
+        },
+        "title": {
+          "$ref": "#/$defs/text"
+        },
+        "status": {
+          "enum": ["held", "scheduled"]
+        },
+        "held_day": {
+          "$ref": "#/$defs/day_or_null"
+        },
+        "scheduled_day": {
+          "$ref": "#/$defs/day"
+        },
+        "minutes_status": {
+          "enum": ["issued", "draft", null]
+        },
+        "chair": {
+          "$ref": "#/$defs/id"
+        },
+        "attendees": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "id",
+        "number",
+        "title",
+        "status",
+        "held_day",
+        "scheduled_day",
+        "minutes_status",
+        "chair",
+        "attendees"
+      ],
+      "additionalProperties": false
+    },
     "id": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9-]{1,40}$"

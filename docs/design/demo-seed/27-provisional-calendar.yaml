@@ -1,0 +1,36 @@
+# PROVISIONAL: the combined calendar (U-44) is designed, not built, so every field name here may change.
+# The records that fill the upcoming weeks and show the calendar's privacy rule
+# (docs/design/dashboards-and-reports.md section 11.8). The meeting joins the meetings of
+# 04-operations.yaml and obeys the same rules. The open tender is seen only by the company running it
+# and the invited bidders. It carries no price or estimate, and no bid exists before the deadline.
+# The other records of section 11.8 are already seeded (mir-301, the inspection requests, ai-002).
+provisional_calendar:
+  meetings:
+    - id: 'mtg-016'
+      number: 'MOM-FC-COR-001'
+      title: 'CCTV coordination with the ceilings subcontractor'
+      status: 'scheduled'
+      held_day: null
+      scheduled_day: 3
+      minutes_status: null
+      chair: 'u-tomas'
+      attendees:
+        - 'u-tomas'
+        - 'u-dina'
+        - 'u-faris'
+  open_tenders:
+    - id: 'tnd-002'
+      title: 'Landscape and external works package'
+      status: 'issued'
+      employer_company: 'dev-cedar-plateau'
+      run_by_company: 'lead-alder-finch'
+      runner: 'u-anouk'
+      issued_day: -7
+      clarification_deadline_day: 7
+      bid_deadline_day: 14
+      # Organisations that also bid for the main works. Neither has joined the project.
+      invited_bidders:
+        - id: 'inv-001'
+          name: 'Wrenmoor Builders LLC'
+        - id: 'inv-002'
+          name: 'Dunemark Construction LLC'

@@ -64,6 +64,11 @@ recomputes what its design computes, so the story cannot drift from the data:
   PROV-PRESUBMIT     the specification index, its submittal and the blocked draft follow spec 02 (U-48a, U-49a)
   DELIVERY           delivery lines, their inspections and the site stock add up (U-51, deliveries-and-site-stock.md)
   PROV-ATTENDANCE    the devices, the scripted workday and the headcounts from the 40 workers (Item 36)
+  PROV-CALENDAR      the records behind the combined calendar and its privacy story: days, the unshared
+                     meeting and the open tender (U-44, dashboards-and-reports.md section 11.8)
+
+The meetings of ``provisional_calendar`` join ``meetings`` before the other rules run, so they are
+held to the same rules.
 """
 
 from __future__ import annotations
@@ -958,7 +963,10 @@ def check_story(doc: dict) -> list[Finding]:
 
     meetings = _items(doc, "meetings")
     need(any(m["status"] == "held" and m["minutes_status"] == "issued" for m in meetings), "$.meetings", "needs a held meeting with issued minutes")
-    need(any(m["status"] == "scheduled" and m["scheduled_day"] > 0 for m in meetings), "$.meetings", "needs an upcoming meeting")
+    # The next weekly meeting is part of the story itself: a calendar coordination meeting does not stand in for it.
+    calendar_ids = {m["id"] for m in _prov(doc, "provisional_calendar").get("meetings", [])}
+    need(any(m["status"] == "scheduled" and m["scheduled_day"] > 0 and m["id"] not in calendar_ids for m in meetings),
+         "$.meetings", "needs an upcoming meeting")
     for i, meeting in enumerate(meetings):
         held = meeting["status"] == "held"
         need(held == (meeting["held_day"] is not None) and (not held or meeting["held_day"] <= 0), f"$.meetings[{i}]", "held_day is set, and not in the future, exactly for a held meeting")
@@ -1366,6 +1374,11 @@ def check_prov_refs(doc: dict) -> list[Finding]:
             need(f"{base}.{field}", d[field], ids.personas, "personas")
     for i, q in enumerate(_prov(doc, "provisional_assistant").get("questions", [])):
         need(f"$.provisional_assistant.questions[{i}].asker", q["asker"], ids.personas, "personas")
+    for i, t in enumerate(_prov(doc, "provisional_calendar").get("open_tenders", [])):
+        base = f"$.provisional_calendar.open_tenders[{i}]"
+        need(f"{base}.employer_company", t["employer_company"], ids.companies, "companies")
+        need(f"{base}.run_by_company", t["run_by_company"], ids.companies, "companies")
+        need(f"{base}.runner", t["runner"], ids.personas, "personas")
     return out
 
 
@@ -3004,7 +3017,89 @@ def _check_stock(doc: dict, lines: dict, submittals: dict, inspections: dict, ne
         need(running[balance["id"]] == balance["on_hand"], f"$.site_stock[{i}].on_hand", "is the sum of its ledger")
 
 
-PROVISIONAL_RULES = (check_prov_names, check_prov_org, check_prov_docs, check_prov_approvals, check_prov_tender,
+# The calendar story (dashboards-and-reports.md section 11.8): the viewer opens the month view, and the
+# other persona has a meeting that the viewer must never see.
+CALENDAR_VIEWER = "u-ibrahim"
+CALENDAR_OTHER = "u-tomas"
+RUNNER_TYPES = {"pmc", *CONSULTANT_TYPES}  # tender.md section 4.2: a consultant or the PMC runs an owner's tender
+
+
+def _with_calendar_meetings(doc: dict) -> dict:
+    """A copy of ``doc`` whose meetings include those of ``provisional_calendar``."""
+    extra = _prov(doc, "provisional_calendar").get("meetings", [])
+    return {**doc, "meetings": [*_items(doc, "meetings"), *extra]} if extra else doc
+
+
+def check_calendar(doc: dict) -> list[Finding]:
+    """U-44: what the month view shows, and what it must not show. ``doc`` has the merged meetings."""
+    base = "$.provisional_calendar"
+    section = _prov(doc, "provisional_calendar")
+    if not section:
+        return [Finding("PROV-CALENDAR", base, "the demo needs the calendar records")]
+    out: list[Finding] = []
+
+    def need(condition: bool, path: str, message: str) -> None:
+        if not condition:
+            out.append(Finding("PROV-CALENDAR", path, message))
+
+    companies, personas = _companies(doc), _personas(doc)
+    viewer_company = personas.get(CALENDAR_VIEWER, {}).get("company")
+
+    for i, meeting in enumerate(_items(doc, "meetings")):
+        path = f"$.meetings[{i}]"
+        need(meeting["chair"] in meeting["attendees"], f"{path}.chair", "the chair attends the meeting")
+        need(meeting["status"] != "scheduled" or meeting["scheduled_day"] > 0, f"{path}.scheduled_day", "a scheduled meeting is in the future")
+    for i, meeting in enumerate(section["meetings"]):
+        path = f"{base}.meetings[{i}]"
+        need(all(personas.get(a, {}).get("company") != viewer_company for a in meeting["attendees"]), f"{path}.attendees",
+             f"nobody from the company of {CALENDAR_VIEWER} attends, so it never reaches that calendar")
+        need(CALENDAR_OTHER in meeting["attendees"], f"{path}.attendees", f"{CALENDAR_OTHER} attends, so it shows in that calendar")
+        need(meeting["status"] == "scheduled", f"{path}.status", "a calendar meeting is upcoming")
+    need(any(m["status"] == "scheduled" and CALENDAR_VIEWER in m["attendees"] for m in _items(doc, "meetings")),
+         "$.meetings", f"{CALENDAR_VIEWER} needs an upcoming meeting")
+
+    inspections = _items(doc, "inspections")
+    for i, inspection in enumerate(inspections):
+        need(inspection["status"] != "scheduled" or (inspection["scheduled_day"] or 0) > 0,
+             f"$.inspections[{i}].scheduled_day", "a scheduled inspection has an upcoming day")
+    booked = [w["id"] for w in inspections if w["status"] == "scheduled"]
+    need(any(i.startswith("wir-") for i in booked), "$.inspections", "needs a booked work inspection")
+    need(any(i.startswith("mir-") for i in booked), "$.inspections", "needs a booked material inspection")
+    need(any(w["status"] == "submitted" and w["id"].startswith("wir-") for w in inspections), "$.inspections",
+         "needs a work inspection with no slot, listed as unscheduled")
+    visits = _prov(doc, "provisional_approvals").get("authority_inspections", [])
+    for i, visit in enumerate(visits):
+        # The assistant answers that none is booked (10-provisional-assistant.yaml, aq-005).
+        need(visit["scheduled_day"] <= 0, f"$.provisional_approvals.authority_inspections[{i}].scheduled_day",
+             "no authority inspection is booked ahead")
+    need(any(v["outcome"] == "fail" and -7 <= v["scheduled_day"] < 0 and CALENDAR_VIEWER in v["attended_by"] for v in visits),
+         "$.provisional_approvals.authority_inspections", f"{CALENDAR_VIEWER} needs a failed authority visit in the past week")
+
+    completed = _prov(doc, "provisional_tender").get("tender", {})
+    outside = {b["name"] for b in completed.get("bidders", []) if b["company"] is None}
+    for i, tender in enumerate(section["open_tenders"]):
+        path = f"{base}.open_tenders[{i}]"
+        employer = companies.get(tender["employer_company"], {})
+        runner = personas.get(tender["runner"], {})
+        need(employer.get("party_type") == "developer", f"{path}.employer_company", "the developer is the employer")
+        need(companies.get(tender["run_by_company"], {}).get("party_type") in RUNNER_TYPES, f"{path}.run_by_company",
+             "a consultant or the PMC runs an owner's tender")
+        need(runner.get("company") == tender["run_by_company"] and "tender_runner" in runner.get("extra_roles", []),
+             f"{path}.runner", "the runner belongs to the running company and holds tender_runner")
+        need(tender["run_by_company"] != viewer_company, f"{path}.run_by_company", f"{CALENDAR_VIEWER} must not see this tender")
+        need(tender["issued_day"] <= 0 < tender["clarification_deadline_day"] < tender["bid_deadline_day"], path,
+             "issued already, then the clarification deadline and the bid deadline, both still ahead")
+        need(tender["title"] != completed.get("title"), f"{path}.title", "a second tender has its own title")
+        need(not _money(tender["title"]), f"{path}.title", "no money in text (L-039)")
+        names = [b["name"] for b in tender["invited_bidders"]]
+        need(len(set(names)) == len(names), f"{path}.invited_bidders", "each organisation is invited once")
+        for j, name in enumerate(names):
+            need(name in outside, f"{path}.invited_bidders[{j}].name",
+                 "an invited bidder is an organisation of the completed tender that never joined the project")
+    return out
+
+
+PROVISIONAL_RULES = (check_calendar, check_prov_names, check_prov_org, check_prov_docs, check_prov_approvals, check_prov_tender,
                      check_prov_variations, check_prov_assistant, *WAVE1_RULES,
                      check_responsibility, check_emergency, check_document_exchange, check_pre_submission, check_deliveries)
 
@@ -3015,7 +3110,9 @@ def check_seed(doc: dict, schema: dict, deny_names: list[str]) -> list[Finding]:
     findings += check_text(doc) + check_email(doc) + check_deny(doc, deny_names)
     if any(f.rule == "SCHEMA" for f in findings):
         return findings
-    findings += check_unique(doc) + check_refs(doc) + check_prov_refs(doc) + check_wave1_refs(doc) + check_ident(doc)
+    findings += check_unique(doc)
+    doc = _with_calendar_meetings(doc)
+    findings += check_refs(doc) + check_prov_refs(doc) + check_wave1_refs(doc) + check_ident(doc)
     if any(f.rule in ("UNIQUE", "REF") for f in findings):
         return findings
     findings += check_party(doc) + check_reference_set(doc) + check_story(doc) + check_script(doc) + check_money(doc)
