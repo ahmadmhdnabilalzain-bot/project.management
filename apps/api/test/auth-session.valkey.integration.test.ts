@@ -1,7 +1,13 @@
+import { authTestEnvironment } from '../src/config/auth-test-environment.js';
+import { loadConfig } from '../src/config/index.js';
+import { AuthSessionModule } from '../src/modules/auth-session/auth-session.module.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ValkeySessionStore } from '../src/modules/auth-session/adapters/valkey-session-store.js';
 import { sessionStoreContract } from '../src/modules/auth-session/adapters/session-store.contract.js';
-import { SessionStoreUnavailableError } from '../src/modules/auth-session/ports/session-store.port.js';
+import {
+  SESSION_STORE,
+  SessionStoreUnavailableError,
+} from '../src/modules/auth-session/ports/session-store.port.js';
 import { startValkey, type ValkeyFixture } from './support/infrastructure.js';
 
 let valkey: ValkeyFixture;
@@ -63,6 +69,33 @@ describe('ValkeySessionStore failure behaviour (ADR-0011 D2)', () => {
       expect(failure).toBeInstanceOf(SessionStoreUnavailableError);
     } finally {
       await small.stop();
+    }
+  });
+});
+
+describe('the module refuses to start on an evicting session store', () => {
+  it('rejects from the store factory and closes the connection it opened', async () => {
+    const evicting = await startValkey({ policy: 'allkeys-lru' });
+    try {
+      const { auth } = loadConfig({
+        DATABASE_URL: 'postgres://pm_app:pw@localhost:5432/pm',
+        DEPLOYMENT_PROFILE: 'local',
+        ...authTestEnvironment,
+        SESSION_VALKEY_URL: evicting.url,
+      });
+      if (auth === null) throw new Error('expected the module to be configured');
+      const provider = AuthSessionModule.register(auth).providers?.find(
+        (entry) =>
+          typeof entry === 'object' && 'provide' in entry && entry.provide === SESSION_STORE,
+      );
+      const factory = (provider as { useFactory: (logger: unknown) => Promise<unknown> })
+        .useFactory;
+
+      await expect(
+        factory({ setContext: () => undefined, warn: () => undefined, error: () => undefined }),
+      ).rejects.toThrow(/noeviction/);
+    } finally {
+      await evicting.stop();
     }
   });
 });
