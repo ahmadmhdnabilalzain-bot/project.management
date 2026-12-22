@@ -37,7 +37,7 @@ ALTER TABLE "contract_date_entries" ADD CONSTRAINT "contract_date_entries_correc
 ALTER TABLE "contract_date_entries" ADD CONSTRAINT "contract_date_entries_entered_by_fk" FOREIGN KEY ("tenant_id","project_id","entered_by_participant_id") REFERENCES "public"."participants"("tenant_id","project_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 CREATE UNIQUE INDEX "contract_reference_folded_uq" ON "contract" USING btree ("tenant_id","project_id",upper("reference"));--> statement-breakpoint
 CREATE POLICY "tenant_project_scope" ON "contract_date_entries" AS PERMISSIVE FOR ALL TO "pm_app" USING ("contract_date_entries"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "contract_date_entries"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("contract_date_entries"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "contract_date_entries"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
-CREATE POLICY "con_employer_insert" ON "contract_date_entries" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ("contract_date_entries"."entered_by_participant_id" = nullif(current_setting('app.participant_id', true), '')::uuid and exists (select 1 from participants p where p.tenant_id = "contract_date_entries"."tenant_id" and p.id = nullif(current_setting('app.participant_id', true), '')::uuid and p.status in ('active') and p.access_mode = 'user' and p.deleted_at is null) and (exists (select 1 from contract_party c where c.tenant_id = "contract_date_entries"."tenant_id" and c.contract_id = "contract_date_entries"."contract_id" and c.participant_id = nullif(current_setting('app.participant_id', true), '')::uuid and c.role in ('employer')) or ("contract_date_entries"."kind" = 'eot_accepted' and exists (select 1 from contract_party c where c.tenant_id = "contract_date_entries"."tenant_id" and c.contract_id = "contract_date_entries"."contract_id" and c.participant_id = nullif(current_setting('app.participant_id', true), '')::uuid))));
+CREATE POLICY "con_party_insert" ON "contract_date_entries" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ("contract_date_entries"."entered_by_participant_id" = nullif(current_setting('app.participant_id', true), '')::uuid and exists (select 1 from participants p where p.tenant_id = "contract_date_entries"."tenant_id" and p.id = nullif(current_setting('app.participant_id', true), '')::uuid and p.status in ('active') and p.access_mode = 'user' and p.deleted_at is null) and exists (select 1 from contract_party c where c.tenant_id = "contract_date_entries"."tenant_id" and c.contract_id = "contract_date_entries"."contract_id" and c.participant_id = nullif(current_setting('app.participant_id', true), '')::uuid));
 --> statement-breakpoint
 ALTER TABLE "contract_date_entries" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 -- The draft changes this table (the folded index): named so that the schema check knows.
@@ -56,6 +56,15 @@ BEGIN
   IF TG_OP <> 'INSERT' THEN
     RAISE EXCEPTION 'a contract date entry is never changed or deleted'
       USING ERRCODE = '23514', HINT = 'CONTRACT_COLUMN_IMMUTABLE';
+  END IF;
+  -- Only the employer records or corrects a date. An accepted extension comes from the party that
+  -- decides it, any party of the contract (the policy holds that).
+  IF NEW.kind <> 'eot_accepted' AND NOT EXISTS (
+    SELECT 1 FROM public.contract_party c
+     WHERE c.tenant_id = NEW.tenant_id AND c.contract_id = NEW.contract_id
+       AND c.participant_id = NEW.entered_by_participant_id AND c.role = 'employer') THEN
+    RAISE EXCEPTION 'only the employer records or corrects a completion date'
+      USING ERRCODE = '42501';
   END IF;
   -- One appender at a time for a contract, whatever the writer locked before.
   PERFORM pg_advisory_xact_lock(hashtextextended('contract-dates:' || NEW.contract_id::text, 0));

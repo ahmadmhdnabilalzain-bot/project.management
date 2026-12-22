@@ -3,6 +3,7 @@
  * participant reads, and what the database holds whatever the writer does.
  */
 import { randomUUID } from 'node:crypto';
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { ContractDatesView } from '@pm/contracts';
 import { ContractDates } from '../src/modules/contracts/contract-dates.service.js';
@@ -266,6 +267,25 @@ describe('what the database holds', () => {
     } finally {
       await setStatus('active');
     }
+  });
+
+  const insertAs = (party: string, contractId: string) =>
+    world.database.withScope({ ...scopeOf(party), partyOrgId: party }, (tx) =>
+      tx.execute(sql`
+        insert into contract_date_entries
+          (tenant_id, project_id, contract_id, seq, kind, date_after, days_delta, reason,
+           entered_by_participant_id)
+        values (${TENANT}, ${PROJECT}, ${contractId}, 1, 'initial', '2027-06-30', 0, 'Direct',
+                ${party})`),
+    );
+
+  it.each([
+    ['the contractor of the contract', PARTY.mainContractor],
+    ['a company that is not on it', PARTY.leadConsultant],
+  ])('refuses a direct write by %s', async (_name, party) => {
+    const id = await newMain();
+    await expect(insertAs(party, id)).rejects.toMatchObject({ cause: { code: '42501' } });
+    expect((await read(id)).adjustments).toEqual([]);
   });
 
   it('keeps a reference one in any letter case', async () => {

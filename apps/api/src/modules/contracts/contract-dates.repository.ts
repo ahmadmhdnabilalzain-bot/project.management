@@ -5,7 +5,7 @@
 import type { ContractDateKind } from '@pm/contracts';
 import { asc, eq, sql } from 'drizzle-orm';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
-import { contractDateEntries } from './persistence/schema.js';
+import { contractDateEntries } from './persistence/date-schema.js';
 
 export type ContractDateRow = typeof contractDateEntries.$inferSelect & {
   readonly kind: ContractDateKind;
