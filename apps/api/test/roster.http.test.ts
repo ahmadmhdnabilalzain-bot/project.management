@@ -353,10 +353,16 @@ describe('the roster HTTP API', () => {
     const byRoute = await as(contractor).end(entry.id, '"1"');
     const byStatus = await as(contractor).change(entry.id, { status: 'ended' }, '"1"');
     const byDate = await as(contractor).change(entry.id, { toDate: '2026-02-01' }, '"1"');
+    const byReplanning = await as(contractor).change(entry.id, { status: 'planned' }, '"1"');
+    const byStart = await as(contractor).change(entry.id, { fromDate: '2099-01-01' }, '"1"');
     const planned = await as(contractor).change(entry.id, { toDate: '2099-01-01' }, '"1"');
 
     expect([403, 404]).toContain(byRoute.statusCode);
     expect([byStatus.statusCode, byDate.statusCode]).toEqual([400, 422]);
+    expect([codeOf(byReplanning), codeOf(byStart)]).toEqual([
+      'VALIDATION_FAILED',
+      'VALIDATION_FAILED',
+    ]);
     expect(planned.statusCode, planned.body).toBe(200);
     expect(bodyOf(planned)).toMatchObject({ status: 'active' });
   });

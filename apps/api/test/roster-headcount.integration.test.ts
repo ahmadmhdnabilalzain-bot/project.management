@@ -30,18 +30,20 @@ interface Overrides {
   readonly fromDate?: string;
   readonly toDate?: string;
   readonly status?: 'planned' | 'active' | 'ended';
+  /** A record-only employer, whose people `orgId` holds. */
+  readonly employerOrgId?: string;
 }
 
 async function deploy(
   projectId: string,
   orgId: string,
   cells: Deployed,
-  { status = 'active', ...dates }: Overrides = {},
+  { status = 'active', employerOrgId = orgId, ...dates }: Overrides = {},
 ): Promise<void> {
   const { admin, tenantId } = fixture;
   for (const [code, count] of Object.entries(cells)) {
     for (let index = 0; index < count; index += 1) {
-      const holding = { tenantId, ownerOrgId: orgId, employerOrgId: orgId };
+      const holding = { tenantId, ownerOrgId: orgId, employerOrgId };
       const [worker] = await admin
         .insert(workers)
         .values({ ...holding, fullName: 'Test Person' })
@@ -57,6 +59,21 @@ async function deploy(
       });
     }
   }
+}
+
+/** A company on record only, appointed to the project. */
+async function recordOnly(projectId: string): Promise<string> {
+  const { tenantId, postgres } = fixture;
+  const orgId = await fixture.company({
+    partyType: 'domestic_subcontractor',
+    accessMode: 'record_only',
+  });
+  await postgres.adminPool.query(
+    `insert into participants (tenant_id, project_id, organisation_id, party_type, access_mode, status)
+     values ($1, $2, $3, 'domestic_subcontractor', 'record_only', 'active')`,
+    [tenantId, projectId, orgId],
+  );
+  return orgId;
 }
 
 /** A project of its own, with one company per entry, each an active party of it. */
@@ -111,6 +128,7 @@ describe('the deployed headcount', () => {
       { mason: 9, steel_fixer: 2, plumber: 1 },
       { plumber: 3 },
       { steel_fixer: 4 },
+      { carpenter: 4 },
     );
     const [a, b, c, d] = ids;
 
@@ -119,9 +137,39 @@ describe('the deployed headcount', () => {
     expect(published(counts, a)).toEqual({ deployed: 14, trades: { mason: 7, other: 7 } });
     expect(published(counts, b)).toEqual({ deployed: 12, trades: { other: 12 } });
     expect([published(counts, c), published(counts, d)]).toEqual([undefined, undefined]);
-    expect(counts.others).toEqual({ deployed: 7 });
-    expect(counts.total).toEqual({ deployed: 33 });
+    expect(counts.others).toEqual({ deployed: 11 });
+    expect(counts.total).toEqual({ deployed: 37 });
     expect(counts.incomplete).toBe(false);
+  });
+
+  it('pools nothing a holder could subtract its own people from', async () => {
+    const { projectId } = await site({ mason: 5 }, { mason: 4 }, { plumber: 1 });
+
+    const counts = await headcount(projectId);
+
+    expect(counts).toMatchObject({ others: null, total: { deployed: 5 }, incomplete: true });
+  });
+
+  it('counts record-only companies with the organisation that holds them', async () => {
+    const { projectId, ids } = await site({ mason: 5 }, { plumber: 4 });
+    const [mainContractor = ''] = ids;
+    await deploy(
+      projectId,
+      mainContractor,
+      { rigger: 3 },
+      { employerOrgId: await recordOnly(projectId) },
+    );
+    await deploy(
+      projectId,
+      mainContractor,
+      { rigger: 3 },
+      { employerOrgId: await recordOnly(projectId) },
+    );
+
+    const counts = await headcount(projectId);
+
+    // Three small companies hold ten, but the main contractor put six of them in.
+    expect(counts).toMatchObject({ others: null, total: { deployed: 5 }, incomplete: true });
   });
 
   it('leaves small companies out, and says so without their number', async () => {

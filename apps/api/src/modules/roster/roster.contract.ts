@@ -154,7 +154,8 @@ export const changePersonRoute = defineRoute({
     404: problem('No such assignment among your organisation’s people.'),
     409: problem('STALE_VERSION, or CONFLICT: another open assignment exists.'),
     422: problem(
-      'The assignment has ended, the dates cannot apply (a past last day needs the end route), ' +
+      'The assignment has ended, the dates cannot apply, the change takes the person off the ' +
+        'site (use the end route), ' +
         'or the employer has left.',
     ),
     428: problem('PRECONDITION_REQUIRED: send If-Match.'),

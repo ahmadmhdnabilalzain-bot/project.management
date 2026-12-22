@@ -57,7 +57,7 @@ const PROBLEMS: Readonly<Record<RosterErrorReason, Problem>> = {
   END_NEEDS_OFFBOARD: {
     code: PROBLEM_CODES.validationFailed,
     status: 422,
-    detail: 'A last day in the past means the person has left. End the assignment instead.',
+    detail: 'This change takes the person off the site. End the assignment instead.',
   },
   STALE_VERSION: {
     code: PROBLEM_CODES.staleVersion,

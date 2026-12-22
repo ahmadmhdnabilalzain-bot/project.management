@@ -13,7 +13,7 @@
 -- "participants" FROM "pm_roster_definer". No data is changed.
 CREATE POLICY "roster_definer_read" ON "project_person" AS PERMISSIVE FOR SELECT TO "pm_roster_definer" USING ("project_person"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "project_person"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "roster_definer_read" ON "worker" AS PERMISSIVE FOR SELECT TO "pm_roster_definer" USING ("worker"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid);--> statement-breakpoint
-GRANT SELECT ("tenant_id", "project_id", "employer_org_id", "worker_id", "trade_id", "status", "from_date", "to_date") ON "project_person" TO "pm_roster_definer";--> statement-breakpoint
+GRANT SELECT ("tenant_id", "project_id", "owner_org_id", "employer_org_id", "worker_id", "trade_id", "status", "from_date", "to_date") ON "project_person" TO "pm_roster_definer";--> statement-breakpoint
 GRANT SELECT ("tenant_id", "id", "status") ON "worker" TO "pm_roster_definer";--> statement-breakpoint
 GRANT SELECT ("tenant_id", "id", "code") ON "trade" TO "pm_roster_definer";--> statement-breakpoint
 GRANT SELECT ("tenant_id", "project_id", "organisation_id", "status", "deleted_at") ON "participants" TO "pm_roster_definer";--> statement-breakpoint
@@ -22,8 +22,8 @@ GRANT SELECT ("tenant_id", "project_id", "organisation_id", "status", "deleted_a
 CREATE FUNCTION "public"."roster_deployed_headcount"()
 RETURNS TABLE ("row_kind" text, "organisation_id" uuid, "trade_code" text, "deployed" integer)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-	WITH "cells" AS (
-		SELECT a.employer_org_id AS org, t.code AS trade, count(DISTINCT a.worker_id)::integer AS n
+	WITH "deployed" AS (
+		SELECT a.employer_org_id AS org, a.owner_org_id AS holder, t.code AS trade, a.worker_id
 		FROM public.project_person a
 		JOIN public.worker w ON w.tenant_id = a.tenant_id AND w.id = a.worker_id AND w.status = 'active'
 		JOIN public.trade t ON t.tenant_id = a.tenant_id AND t.id = a.trade_id
@@ -38,7 +38,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 					AND p.organisation_id = a.employer_org_id
 					AND p.status <> 'removed' AND p.deleted_at IS NULL
 			)
-		GROUP BY a.employer_org_id, t.code
+	), "cells" AS (
+		SELECT org, trade, count(DISTINCT worker_id)::integer AS n FROM "deployed" GROUP BY org, trade
 	), "companies" AS (
 		SELECT org, sum(n)::integer AS total, coalesce(sum(n) FILTER (WHERE n < 5), 0) AS small
 		FROM "cells" GROUP BY org
@@ -54,14 +55,21 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 		-- A trade under five is pooled; the pool then takes the next smallest until it holds five.
 		SELECT org, CASE WHEN n < 5 OR (small > 0 AND before < 5) THEN NULL ELSE trade END AS trade, n
 		FROM "ranked"
+	), "holders" AS (
+		-- What each holding organisation put into the pool: it knows that part already.
+		SELECT count(DISTINCT d.worker_id)::integer AS n
+		FROM "deployed" d JOIN "companies" co USING (org)
+		WHERE co.total < 5
+		GROUP BY d.holder
+	), "pool" AS (
+		-- "rest" is what the largest holder cannot account for by itself.
+		SELECT sum(n)::integer AS total, sum(n) - max(n) AS rest FROM "holders"
 	)
 	SELECT 'trade', org, trade, sum(n)::integer FROM "published" GROUP BY org, trade
 	UNION ALL
-	SELECT 'others', NULL, NULL, sum(total)::integer FROM "companies" WHERE total < 5
-	HAVING sum(total) >= 5
+	SELECT 'others', NULL, NULL, total FROM "pool" WHERE rest >= 5
 	UNION ALL
-	SELECT 'incomplete', NULL, NULL, 0 FROM "companies" WHERE total < 5
-	HAVING sum(total) < 5
+	SELECT 'incomplete', NULL, NULL, 0 FROM "pool" WHERE rest < 5
 $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION "public"."roster_deployed_headcount"() FROM PUBLIC;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION "public"."roster_deployed_headcount"() TO "pm_app";--> statement-breakpoint

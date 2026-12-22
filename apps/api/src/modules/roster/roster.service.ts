@@ -15,6 +15,7 @@ import {
   type Trade,
   tradeCodeSchema,
 } from './roster.contract.js';
+import { takesOffSite } from './roster.on-site.js';
 import { decodeRosterCursor, encodeRosterCursor } from './roster.cursor.js';
 import { refusedAsRosterError, ROSTER_ERROR_REASONS, RosterError } from './roster.errors.js';
 import type { AssignmentChanges, RosterRepository } from './roster.repository.js';
@@ -109,13 +110,12 @@ export class RosterService {
     ifMatch: number,
     input: ChangePersonRequest,
   ): Promise<RosterEntry> {
-    // A past last day takes the person off the site, which is `end`'s to do (`worker:offboard`).
-    if (typeof input.toDate === 'string' && input.toDate < dubaiDateOf(new Date())) {
-      throw new RosterError(ROSTER_ERROR_REASONS.endNeedsOffboard);
-    }
     const entry = await this.database.withScope(rosterScope(caller, projectId), async (tx) => {
       const { tradeCode, ...fields } = input;
-      await this.requireOpen(tx, projectId, projectPersonId, ifMatch);
+      const current = await this.requireOpen(tx, projectId, projectPersonId, ifMatch);
+      if (takesOffSite(current, input, dubaiDateOf(new Date()))) {
+        throw new RosterError(ROSTER_ERROR_REASONS.endNeedsOffboard);
+      }
       const changes: AssignmentChanges = {
         ...fields,
         ...(tradeCode === undefined ? {} : { tradeId: await this.requireTrade(tx, tradeCode) }),
@@ -175,7 +175,7 @@ export class RosterService {
     projectId: string,
     projectPersonId: string,
     ifMatch: number,
-  ): Promise<void> {
+  ): Promise<RosterEntry> {
     const current = await this.requireEntry(tx, projectId, projectPersonId);
     if (current.rowVersion !== ifMatch) {
       throw new RosterError(ROSTER_ERROR_REASONS.staleVersion);
@@ -183,6 +183,7 @@ export class RosterService {
     if (current.status === 'ended') {
       throw new RosterError(ROSTER_ERROR_REASONS.assignmentEnded);
     }
+    return current;
   }
 
   private async apply(

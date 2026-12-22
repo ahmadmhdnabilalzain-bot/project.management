@@ -97,8 +97,10 @@ route, so a raw read shows no more than the route does.
 - Inside it, trades under five go into *other trades*. That pool takes the next smallest
   trades until it holds five, which is always possible because the company has five or
   more. No person is lost from the total and no hidden cell can be worked out.
-- Companies under five fold into *other employers* (spec 06 AC-56), shown only if it holds
-  at least five. It has no trades.
+- Companies under five fold into *other employers* (spec 06 AC-56). It has no trades. It is
+  shown only if at least five remain after taking away the largest share one holding
+  organisation put into it: otherwise that holder subtracts its own people and learns a
+  small count of another. Record-only companies count with their holder.
 - A project total is the sum of the published rows. When people are left out, the screen
   says so without giving the number.
 - Left open: comparing two days can show that one person arrived in a published cell. It
@@ -112,11 +114,12 @@ Worked example:
 | B (12)  | masons 9, steel 2, painters 1                 | other trades 12              |
 | C (3)   | painters 3                                    | in *other employers*         |
 | D (4)   | steel 4                                       | in *other employers*         |
+| E (4)   | carpenters 4                                  | in *other employers*         |
 
-The screen shows A 14, B 12, *other employers* 7 and a total of 33. In B, the three small
-trades hold only 3, so the pool takes the masons too. Without company D, *other employers*
-would hold 3: it is not shown, the total is 26, and the screen says some people are not
-counted here.
+The screen shows A 14, B 12, *other employers* 11 and a total of 37. In B, the three small
+trades hold only 3, so the pool takes the masons too. Without company E, *other employers*
+would hold 7 and company C could subtract its 3 to learn that D has 4: it is not shown, the
+total is 26, and the screen says some people are not counted.
 
 ## 6. What this slice enforces now
 
