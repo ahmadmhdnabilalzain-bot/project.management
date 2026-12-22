@@ -11,6 +11,8 @@ interface Family {
   /** The name templates use in CSS. */
   readonly family: string;
   readonly licence: string;
+  /** Set on the faces that draw Arabic; see `ARABIC_FACE`. */
+  readonly arabic?: true;
   readonly regular: FontFile;
   readonly bold: FontFile;
 }
@@ -32,6 +34,7 @@ export const FONT_FAMILIES: readonly Family[] = [
   {
     family: 'PM Arabic',
     licence: 'OFL-Alexandria.txt',
+    arabic: true,
     regular: {
       name: 'Alexandria_400Regular.ttf',
       sha256: '1c66b216566da52817abd1ff7500c2817486645d089a54c0389751cd4d0c6b17',
@@ -56,6 +59,7 @@ export const FONT_FAMILIES: readonly Family[] = [
   {
     family: 'PM Fallback Arabic',
     licence: 'OFL-Noto.txt',
+    arabic: true,
     regular: {
       name: 'NotoSansArabic-Regular.ttf',
       sha256: '504d7407d86875acf7d04dfaa0fd7524d0b8797723bc4aa18022f29db25b0b6e',
@@ -75,16 +79,17 @@ export const BUNDLED_FONTS: readonly FontFile[] = FONT_FAMILIES.flatMap(({ regul
 /** The `font-family` value of every template: the browser picks per character. */
 export const FONT_STACK = FONT_FAMILIES.map(({ family }) => `'${family}'`).join(',');
 
-const face = (family: string, weight: 400 | 700, font: FontFile): string =>
-  `@font-face{font-family:'${family}';font-weight:${weight};src:url('${font.name}') format('truetype')}`;
-
-const FONT_FACES = FONT_FAMILIES.flatMap(({ family, regular, bold }) => [
-  face(family, 400, regular),
-  face(family, 700, bold),
-]).join('\n');
-
 /**
  * The `ccmp` step composes a shadda and a vowel mark into one glyph that has no Unicode
- * mapping, so both marks vanish from the PDF's text. Without it they stay two mapped marks.
+ * mapping, so both marks vanish from the PDF's text and the file is not PDF/A. Without it
+ * they stay two mapped marks. Only the Arabic faces: in the Latin ones it places accents.
  */
-export const FONT_FACE_CSS = `${FONT_FACES}\nhtml{font-feature-settings:'ccmp' 0}`;
+const ARABIC_FACE = ";font-feature-settings:'ccmp' 0";
+
+const face = (family: Family, weight: 400 | 700, font: FontFile): string =>
+  `@font-face{font-family:'${family.family}';font-weight:${weight};src:url('${font.name}') format('truetype')${family.arabic ? ARABIC_FACE : ''}}`;
+
+export const FONT_FACE_CSS = FONT_FAMILIES.flatMap((family) => [
+  face(family, 400, family.regular),
+  face(family, 700, family.bold),
+]).join('\n');

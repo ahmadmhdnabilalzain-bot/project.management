@@ -1,12 +1,11 @@
 <!doctype html><html lang="en" dir="ltr"><head><meta charSet="utf-8"/><title>Document Transmittal MEC-TR-000148</title><style>@font-face{font-family:'PM Latin';font-weight:400;src:url('IBMPlexSans_400Regular.ttf') format('truetype')}
 @font-face{font-family:'PM Latin';font-weight:700;src:url('IBMPlexSans_700Bold.ttf') format('truetype')}
-@font-face{font-family:'PM Arabic';font-weight:400;src:url('Alexandria_400Regular.ttf') format('truetype')}
-@font-face{font-family:'PM Arabic';font-weight:700;src:url('Alexandria_700Bold.ttf') format('truetype')}
+@font-face{font-family:'PM Arabic';font-weight:400;src:url('Alexandria_400Regular.ttf') format('truetype');font-feature-settings:'ccmp' 0}
+@font-face{font-family:'PM Arabic';font-weight:700;src:url('Alexandria_700Bold.ttf') format('truetype');font-feature-settings:'ccmp' 0}
 @font-face{font-family:'PM Fallback';font-weight:400;src:url('NotoSans-Regular.ttf') format('truetype')}
 @font-face{font-family:'PM Fallback';font-weight:700;src:url('NotoSans-Bold.ttf') format('truetype')}
-@font-face{font-family:'PM Fallback Arabic';font-weight:400;src:url('NotoSansArabic-Regular.ttf') format('truetype')}
-@font-face{font-family:'PM Fallback Arabic';font-weight:700;src:url('NotoSansArabic-Bold.ttf') format('truetype')}
-html{font-feature-settings:'ccmp' 0}
+@font-face{font-family:'PM Fallback Arabic';font-weight:400;src:url('NotoSansArabic-Regular.ttf') format('truetype');font-feature-settings:'ccmp' 0}
+@font-face{font-family:'PM Fallback Arabic';font-weight:700;src:url('NotoSansArabic-Bold.ttf') format('truetype');font-feature-settings:'ccmp' 0}
 @page{size:A4 portrait;margin:14mm 14mm 18mm}
 :root{--accent:#0b4f6c;--ink:#16212b;--muted:#5b6875;--rule:#c9d1d9;--tint:#f4f6f8}
 *{box-sizing:border-box;margin:0;padding:0}
