@@ -28,7 +28,7 @@ export function deferredDocumentJobs(): DeferredDocumentJobs {
     return bound;
   };
   const storage: CanonicalCopyDependencies['storage'] = {
-    readBytes: async (key, maxBytes) => target().storage.readBytes(key, maxBytes),
+    readBytes: async (key, maxBytes, signal) => target().storage.readBytes(key, maxBytes, signal),
     put: async (input) => target().storage.put(input),
   };
   return {

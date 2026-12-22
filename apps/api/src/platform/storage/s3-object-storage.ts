@@ -71,6 +71,10 @@ function s3Client(
   });
 }
 
+/** The SDK's request option for a caller that may give up. */
+const stopOn = (signal: AbortSignal | undefined) =>
+  signal === undefined ? {} : { abortSignal: signal };
+
 /**
  * S3-compatible adapter built on the AWS SDK v3. Uses only the common subset of the S3 API
  * (PUT, GET, HEAD, COPY, DELETE and presigned URLs), so it runs unchanged against MinIO,
@@ -134,10 +138,11 @@ export class S3ObjectStorage extends ObjectStorage {
     }
   }
 
-  async head(key: string): Promise<ObjectHead | undefined> {
+  async head(key: string, signal?: AbortSignal): Promise<ObjectHead | undefined> {
     try {
       const output = await this.client.send(
         new HeadObjectCommand({ Bucket: this.bucket, Key: key }),
+        stopOn(signal),
       );
       if (output.ContentLength === undefined || output.ETag === undefined) {
         throw new Error('The provider omitted ContentLength or ETag from a HEAD response.');
@@ -243,9 +248,9 @@ export class S3ObjectStorage extends ObjectStorage {
     }
   }
 
-  async readBytes(key: string, maxBytes: number): Promise<Uint8Array> {
+  async readBytes(key: string, maxBytes: number, signal?: AbortSignal): Promise<Uint8Array> {
     // Size first, so an oversized object is refused without downloading it.
-    const head = await this.head(key);
+    const head = await this.head(key, signal);
     if (head === undefined) {
       throw new ObjectStorageError('readBytes', { cause: new Error('The object does not exist.') });
     }
@@ -255,6 +260,7 @@ export class S3ObjectStorage extends ObjectStorage {
     try {
       const output = await this.client.send(
         new GetObjectCommand({ Bucket: this.bucket, Key: key, IfMatch: head.etag }),
+        stopOn(signal),
       );
       if (output.Body === undefined) {
         throw new Error('The provider returned no body.');
@@ -265,7 +271,7 @@ export class S3ObjectStorage extends ObjectStorage {
     }
   }
 
-  async put({ key, contentType, body }: PutInput): Promise<void> {
+  async put({ key, contentType, body, signal }: PutInput): Promise<void> {
     try {
       await this.client.send(
         new PutObjectCommand({
@@ -274,6 +280,7 @@ export class S3ObjectStorage extends ObjectStorage {
           Body: body,
           ContentType: contentType,
         }),
+        stopOn(signal),
       );
     } catch (error) {
       throw new ObjectStorageError('put', { cause: error });
