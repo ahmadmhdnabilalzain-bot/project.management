@@ -59,5 +59,10 @@ current, issued, _ = data.REVISIONS[0]
 expect(re.search(rf'{data.ONE_DRAWING} .*?{current} Current', register), 'register: current revision')
 expect(f'Superseded by {current} on {fmt(issued)}' in drawing, 'drawing screen: superseded strip')
 
+# A state the script does not know would hide its block on every screen.
+for file in pathlib.Path(__file__).parent.glob('*.html'):
+    used = {s for value in re.findall(r'data-state="([^"]*)"', file.read_text(encoding='utf-8')) for s in value.split()}
+    expect(used <= {'default', 'stamp', 'stamped'}, f'{file.name}: unknown state {used - {'default', 'stamp', 'stamped'}}')
+
 print('\n'.join(errors) or 'check: dimensions, dates and drawing revisions agree')
 sys.exit(1 if errors else 0)

@@ -48,6 +48,8 @@ export function testConfig(overrides: Record<string, string> = {}): AppConfig {
       : {}),
     S3_UPLOAD_ACCESS_KEY_ID: 'upload-key-id',
     S3_UPLOAD_SECRET_ACCESS_KEY: 'upload-secret-value',
+    // Some tests boot the whole app and there is no key store: only production requires one.
+    ...(overrides['DEPLOYMENT_PROFILE'] === 'demo' ? { CRYPTO_KEY_PROVIDER: '' } : {}),
     ...overrides,
   });
 }

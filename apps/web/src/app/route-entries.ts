@@ -1,3 +1,4 @@
+import type { ProductModuleId } from '@pm/contracts';
 import { createRoute, Outlet, type AnyRoute, type LazyRoute } from '@tanstack/react-router';
 
 /**
@@ -14,9 +15,17 @@ import { createRoute, Outlet, type AnyRoute, type LazyRoute } from '@tanstack/re
 export interface RouteEntry {
   /** Unique and stable, e.g. `rfis`. */
   readonly id: string;
+  /** The product module of the page: switched off, the route shows "not found". */
+  readonly moduleId: ProductModuleId;
   readonly scope: 'app' | 'project';
   readonly path: string;
   readonly load: () => Promise<LazyRoute<AnyRoute>>;
+}
+
+declare module '@tanstack/react-router' {
+  interface StaticDataRouteOption {
+    readonly moduleId?: ProductModuleId;
+  }
 }
 
 export const PROJECT_GROUP_PATH = '/projects/$projectId';
@@ -64,12 +73,20 @@ export function buildFeatureRoutes(rootRoute: AnyRoute, entries: readonly RouteE
   const appRoutes = entries
     .filter((entry) => entry.scope === 'app')
     .map((entry) =>
-      createRoute({ getParentRoute: () => rootRoute, path: entry.path }).lazy(entry.load),
+      createRoute({
+        getParentRoute: () => rootRoute,
+        path: entry.path,
+        staticData: { moduleId: entry.moduleId },
+      }).lazy(entry.load),
     );
   const projectRoutes = entries
     .filter((entry) => entry.scope === 'project')
     .map((entry) =>
-      createRoute({ getParentRoute: () => projectGroup, path: entry.path }).lazy(entry.load),
+      createRoute({
+        getParentRoute: () => projectGroup,
+        path: entry.path,
+        staticData: { moduleId: entry.moduleId },
+      }).lazy(entry.load),
     );
   return rootRoute.addChildren([...appRoutes, projectGroup.addChildren(projectRoutes)]);
 }

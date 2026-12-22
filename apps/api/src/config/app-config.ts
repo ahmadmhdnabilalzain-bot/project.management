@@ -7,6 +7,7 @@ import {
   toAttendanceConfig,
 } from './attendance-config.js';
 import { checkCryptoEnv, cryptoEnvShape, toCryptoConfig } from './crypto-config.js';
+import { checkKeyStoreEnv, keyStoreEnvShape, toKeyStoreConfig } from './key-store-config.js';
 import { checkTelemetryEnv, telemetryEnvShape, toTelemetryConfig } from './telemetry-config.js';
 import { moduleSwitchEnvShape } from './module-switch-config.js';
 import {
@@ -82,6 +83,7 @@ const baseEnvSchema = z.object({
   SECURITY_LOG_CLIENT_IP: z.preprocess(blankToUndefined, z.enum(['true', 'false']).optional()),
   ...telemetryEnvShape,
   ...cryptoEnvShape,
+  ...keyStoreEnvShape,
   APP_VERSION: z.string().min(1).default('0.0.0-dev'),
   /**
    * Defaults to `local` under NODE_ENV=test and to `production` otherwise (see `effectiveProfile`):
@@ -232,6 +234,7 @@ export const envSchema = baseEnvSchema.superRefine((env, context) => {
   checkUploadIdentity(env, storageRequired, context);
   checkUploadProvider(env, effectiveProfile(env) === 'production', context);
   checkCryptoEnv(env, effectiveProfile(env), context);
+  checkKeyStoreEnv(env, effectiveProfile(env), context);
   checkRelayLease(env, context);
   if (env.NODE_ENV !== 'production' && effectiveProfile(env) === 'local') {
     return;
@@ -371,13 +374,13 @@ function checkAuthConfig(env: Env, context: z.core.$RefinementCtx): void {
   }
   if (effectiveProfile(env) === 'production') {
     // ADR-0011 provider requirement 4: the key-encryption key must not sit in process memory in
-    // production. No managed adapter exists yet, so production stays undeployable (fail closed).
+    // production.
     if (env.SESSION_KEY_PROVIDER === 'local') {
       context.addIssue({
         code: 'custom',
         path: ['SESSION_KEY_PROVIDER'],
         message:
-          'must not be "local" in the production profile (ADR-0011 provider requirement 4): the managed key adapter (KMS or Vault Transit port) is not implemented yet, so production cannot start',
+          'must not be "local" in the production profile (ADR-0011 provider requirement 4): use "managed" and set KEY_STORE_URL and SESSION_KEY_STORE_TOKEN_FILE',
       });
     }
     if (
@@ -509,6 +512,8 @@ export interface AppConfig {
   readonly telemetry: ReturnType<typeof toTelemetryConfig>;
   /** Key settings (ADR-0012). Holds the development root key: never log it. */
   readonly crypto: ReturnType<typeof toCryptoConfig>;
+  /** The key store (OpenBao). Null when no key provider uses it. */
+  readonly keyStore: ReturnType<typeof toKeyStoreConfig>;
   readonly server: { readonly host: string; readonly port: number };
   /** Swagger UI is served in the `local` profile only, and never with `NODE_ENV=production`. */
   readonly swaggerUiEnabled: boolean;
@@ -660,6 +665,7 @@ export function toAppConfig(env: Env): Omit<AppConfig, 'clientFolder' | 'moduleS
         : env.SECURITY_LOG_CLIENT_IP === 'true',
     telemetry: toTelemetryConfig(env, effectiveProfile(env)),
     crypto: toCryptoConfig(env),
+    keyStore: toKeyStoreConfig(env),
     server: { host: env.HOST, port: env.PORT },
     swaggerUiEnabled: !isProduction && effectiveProfile(env) === 'local',
     trustProxyHops: env.TRUST_PROXY_HOPS,

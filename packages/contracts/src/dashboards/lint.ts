@@ -67,10 +67,20 @@ function nameSegments(name: string): string[] {
     .map((segment) => segment.toLowerCase());
 }
 
-/** Any `total` segment, a leading `all` segment, or a `denominator` segment needs a `scoped` annotation (design §2.1). */
+/**
+ * `total*` (design §2.1), also glued to a widening word with no case or separator to split on
+ * (`grandtotal`). `subtotal` stays allowed, and so do `totalizer` (a meter) and `totality`.
+ */
+const TOTAL_SEGMENT = /^(grand|overall|project|running)?total(?!i[sz]er|ity)/u;
+
+/** A total segment, a leading `all` segment, or a `denominator` segment needs a `scoped` annotation (design §2.1). */
 const isUnscopedTotalName = (name: string): boolean => {
   const segments = nameSegments(name);
-  return segments.includes('total') || segments[0] === 'all' || segments.includes('denominator');
+  return (
+    segments.some((segment) => TOTAL_SEGMENT.test(segment)) ||
+    segments[0] === 'all' ||
+    segments.includes('denominator')
+  );
 };
 
 /** Whole segments that carry money, rates or price-derived values, so `generatedAt` and `corporate` pass. */
