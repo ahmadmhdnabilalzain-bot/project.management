@@ -4,12 +4,12 @@ import { markSystemWriter } from '../../src/platform/grants/system-writer.js';
 import { findTableClassViolations } from '../support/table-class-fitness.js';
 import { type GrantsFixture, IDS, newId, startGrantsFixture } from './grants-fixture.js';
 import { sampleReviewSql, SHEET, SHEET_REVISION } from './sample-review.js';
+import { stepChains } from './step-chain.js';
 
 // pm_grants.grant_step_reviewer_access (P-GRT2): the chain contractor -> consultant -> client, on
 // a record with a revision. One test per refusal, then the mutations that show each one is real.
 
 const FUNCTION = 'pm_grants.grant_step_reviewer_access(uuid, text, uuid)';
-const USER = 'e1e1e1e1-e1e1-4e1e-8e1e-e1e1e1e1e1e1';
 const state = (code: string) => ({ cause: { code } });
 
 let fixture: GrantsFixture;
@@ -30,96 +30,8 @@ afterAll(async () => {
 
 const admin = () => fixture.postgres.adminPool;
 
-/** A sheet and its first revision, both held by the contractor alone. */
-async function newSheet(): Promise<{ sheet: string; revision: string }> {
-  const sheet = newId();
-  const revision = newId();
-  await fixture.asParty(IDS.contractor, async (tx) => {
-    await tx.execute(sql`insert into grt_sample_sheet (id, tenant_id, project_id)
-      values (${sheet}, ${IDS.tenantA}, ${IDS.projectA1})`);
-    await tx.execute(sql`insert into grt_sample_sheet_revision (id, tenant_id, project_id, sheet_id)
-      values (${revision}, ${IDS.tenantA}, ${IDS.projectA1}, ${sheet})`);
-    for (const [type, id] of [
-      [SHEET, sheet],
-      [SHEET_REVISION, revision],
-    ]) {
-      await tx.execute(
-        sql`select pm_grants.grant_record_access(${type}::text, ${id}::uuid, ${IDS.contractor}::uuid, 'originator')`,
-      );
-    }
-  });
-  return { sheet, revision };
-}
-
-interface Step {
-  readonly org?: string | readonly string[];
-  readonly status?: 'pending' | 'open' | 'decided';
-  readonly cycle?: number;
-  /** The record type of the instance, to put it on something that is not a sheet. */
-  readonly recordType?: string;
-}
-
-/** An instance on the sheet with these steps, written by the superuser. Returns the step ids. */
-async function chain(sheet: string, ...steps: Step[]): Promise<[string, string]> {
-  const instance = newId();
-  const recordType = steps[0]?.recordType ?? SHEET;
-  await admin().query(
-    `insert into grt_workflow_instance (id, tenant_id, project_id, record_type, record_id,
-       template_key, template_version, submitter_id, submitter_organisation_id, submitter_ids)
-     values ($1, $2, $3, $4, $5, 'sample.review', 1, $6, $7, jsonb_build_array($8::text))`,
-    [instance, IDS.tenantA, IDS.projectA1, recordType, sheet, USER, IDS.contractor, USER],
-  );
-  const ids: string[] = [];
-  for (const [index, step] of steps.entries()) {
-    const id = newId();
-    const status = step.status ?? 'open';
-    const orgs = typeof step.org === 'string' ? [step.org] : (step.org ?? [IDS.consultant]);
-    await admin().query(
-      `insert into grt_workflow_step (id, tenant_id, project_id, instance_id, record_type, record_id,
-         step_key, stage_index, cycle, status, outcome, candidates)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb)`,
-      [
-        id,
-        IDS.tenantA,
-        IDS.projectA1,
-        instance,
-        recordType,
-        sheet,
-        `step${String(index)}`,
-        index,
-        step.cycle ?? 1,
-        status,
-        status === 'decided' ? 'approved' : null,
-        JSON.stringify(orgs.map((organisationId) => ({ userId: USER, organisationId }))),
-      ],
-    );
-    ids.push(id);
-  }
-  return ids as [string, string];
-}
-
-const pass = (caller: string, step: string, record: string, type = SHEET) =>
-  fixture.asParty(caller, (tx) =>
-    fixture.grants.grantToOpenStep(
-      tx,
-      { userId: IDS.user },
-      {
-        stepId: step,
-        recordType: type,
-        recordId: record,
-      },
-    ),
-  );
+const { newSheet, chain, decide, open, pass, give, grantsOn } = stepChains(() => fixture);
 const refused = (reason: string) => ({ reason });
-
-const grantsOn = async (record: string) => {
-  const { rows } = await admin().query<{ org_id: string; grant_role: string; by: string }>(
-    `select org_id, grant_role, granted_by_org_id as by from record_party_grant
-      where record_id = $1 and grant_role <> 'originator' order by org_id`,
-    [record],
-  );
-  return rows;
-};
 
 describe('grant_step_reviewer_access', () => {
   it('shows the record and its revision to the company of the open step, as reviewer', async () => {
@@ -143,11 +55,8 @@ describe('grant_step_reviewer_access', () => {
     const { sheet } = await newSheet();
     const [first, second] = await chain(sheet, {}, { org: IDS.client, status: 'pending' });
     await pass(IDS.contractor, first, sheet);
-    await admin().query(
-      `update grt_workflow_step set status = 'decided', outcome = 'approved' where id = $1`,
-      [first],
-    );
-    await admin().query(`update grt_workflow_step set status = 'open' where id = $1`, [second]);
+    await decide(first, IDS.consultant);
+    await open(second);
 
     await pass(IDS.consultant, second, sheet);
 
@@ -204,10 +113,10 @@ describe('grant_step_reviewer_access', () => {
     const [step] = await chain(mine.sheet, {});
 
     await expect(pass(IDS.contractor, step, other.sheet)).rejects.toMatchObject(
-      refused('RECORD_NOT_UNDER_REVIEW'),
+      refused('STEP_NOT_OPEN'),
     );
     await expect(pass(IDS.contractor, step, other.revision, SHEET_REVISION)).rejects.toMatchObject(
-      refused('RECORD_NOT_UNDER_REVIEW'),
+      refused('STEP_NOT_OPEN'),
     );
     expect(await grantsOn(other.sheet)).toEqual([]);
   });
@@ -216,11 +125,9 @@ describe('grant_step_reviewer_access', () => {
     const { sheet, revision } = await newSheet();
     const [step] = await chain(sheet, { recordType: 'sample_other' });
 
-    await expect(pass(IDS.contractor, step, sheet)).rejects.toMatchObject(
-      refused('RECORD_NOT_UNDER_REVIEW'),
-    );
+    await expect(pass(IDS.contractor, step, sheet)).rejects.toMatchObject(refused('STEP_NOT_OPEN'));
     await expect(pass(IDS.contractor, step, revision, SHEET_REVISION)).rejects.toMatchObject(
-      refused('RECORD_NOT_UNDER_REVIEW'),
+      refused('STEP_NOT_OPEN'),
     );
   });
 
@@ -254,46 +161,111 @@ describe('grant_step_reviewer_access', () => {
     await expect(pass(IDS.client, step, sheet)).rejects.toMatchObject(refused('RECORD_NOT_FOUND'));
   });
 
-  it('refuses a holder that is neither originator nor the company of a decided step', async () => {
+  it('refuses a company that files its own revision under a sheet it does not hold', async () => {
     const { sheet } = await newSheet();
-    const [open] = await chain(sheet, { org: IDS.client }, { status: 'pending' });
-    await fixture.asParty(IDS.contractor, async (tx) => {
-      await fixture.grants.grant(
-        tx,
-        { userId: IDS.user },
-        {
-          recordType: SHEET,
-          recordId: sheet,
-          orgId: IDS.consultant,
-          grantRole: 'copy',
-        },
+    const [step] = await chain(sheet, {});
+    const revision = newId();
+    await fixture.asParty(IDS.client, async (tx) => {
+      await tx.execute(sql`insert into grt_sample_sheet_revision (id, tenant_id, project_id, sheet_id)
+        values (${revision}, ${IDS.tenantA}, ${IDS.projectA1}, ${sheet})`);
+      await tx.execute(
+        sql`select pm_grants.grant_record_access(${SHEET_REVISION}::text, ${revision}::uuid, ${IDS.client}::uuid, 'originator')`,
       );
     });
 
-    await expect(pass(IDS.consultant, open, sheet)).rejects.toMatchObject(
-      refused('NOT_CONTROLLER'),
+    await expect(pass(IDS.client, step, revision, SHEET_REVISION)).rejects.toMatchObject(
+      refused('RECORD_NOT_FOUND'),
     );
+    expect(await grantsOn(revision)).toEqual([]);
   });
 
-  it('does not count a step decided in an earlier cycle', async () => {
+  it('refuses a holder that is one of the candidates of an earlier step but did not decide it', async () => {
     const { sheet } = await newSheet();
-    const [, second] = await chain(sheet, { status: 'decided' }, { org: IDS.client, cycle: 2 });
-    await fixture.asParty(IDS.contractor, async (tx) => {
-      await fixture.grants.grant(
-        tx,
-        { userId: IDS.user },
-        {
-          recordType: SHEET,
-          recordId: sheet,
-          orgId: IDS.consultant,
-          grantRole: 'reviewer',
-        },
-      );
-    });
+    const [first, second] = await chain(
+      sheet,
+      { org: [IDS.consultant, IDS.client] },
+      { org: IDS.client, status: 'pending' },
+    );
+    await give(sheet, IDS.consultant, 'copy');
+    await decide(first, IDS.client);
+    await open(second);
 
     await expect(pass(IDS.consultant, second, sheet)).rejects.toMatchObject(
       refused('NOT_CONTROLLER'),
     );
+  });
+
+  it('refuses the company that decided a sibling step of the same stage', async () => {
+    const { sheet } = await newSheet();
+    const [first, sibling] = await chain(sheet, {}, { org: IDS.client, stage: 0 });
+    await give(sheet, IDS.consultant, 'reviewer');
+    await decide(first, IDS.consultant);
+
+    await expect(pass(IDS.consultant, sibling, sheet)).rejects.toMatchObject(
+      refused('NOT_CONTROLLER'),
+    );
+  });
+
+  it('does not count a decision of an earlier cycle, so a returned record starts again', async () => {
+    const { sheet } = await newSheet();
+    const [first, second] = await chain(
+      sheet,
+      { status: 'decided' },
+      { org: IDS.client, cycle: 2 },
+    );
+    await decide(first, IDS.consultant);
+    await give(sheet, IDS.consultant, 'reviewer');
+
+    await expect(pass(IDS.consultant, second, sheet)).rejects.toMatchObject(
+      refused('NOT_CONTROLLER'),
+    );
+    await expect(pass(IDS.contractor, second, sheet)).resolves.toMatchObject({ changed: true });
+  });
+
+  it('lets the timer open two deemed steps in a row for whoever opened the first', async () => {
+    const asTimer = (caller: string, step: string, sheet: string) =>
+      fixture.asParty(caller, async (tx) => {
+        await markSystemWriter(tx, 'workflow_timer');
+        return fixture.grants.grantToOpenStep(tx, 'workflow_timer', {
+          stepId: step,
+          recordType: SHEET,
+          recordId: sheet,
+        });
+      });
+    const pending = { status: 'pending' as const };
+    // The originator's timer, then the timer of the company that decided the first step.
+    for (const [caller, firstDecider] of [
+      [IDS.contractor, null],
+      [IDS.consultant, IDS.consultant],
+    ] as const) {
+      const { sheet } = await newSheet();
+      const [first, second, third] = await chain(
+        sheet,
+        {},
+        { org: IDS.client, ...pending },
+        { org: IDS.consultant, ...pending },
+      );
+      await pass(IDS.contractor, first, sheet);
+      await decide(first, firstDecider);
+      await open(second);
+      await asTimer(caller, second, sheet);
+      await decide(second, null);
+      await open(third);
+
+      await expect(asTimer(caller, third, sheet)).resolves.toMatchObject({ changed: false });
+    }
+  });
+
+  it.each([
+    ['closed', `update grt_workflow_instance set status = 'closed', close_outcome = 'approved'`],
+    ['in a later cycle than the step', `update grt_workflow_instance set cycle = 2`],
+  ])('refuses a step of an approval that is %s', async (_name, change) => {
+    const { sheet } = await newSheet();
+    const [step] = await chain(sheet, {});
+    await admin().query(`${change} where record_id = $1`, [sheet]);
+
+    await expect(pass(IDS.contractor, step, sheet)).rejects.toMatchObject(refused('STEP_NOT_OPEN'));
+    expect(await grantsOn(sheet)).toEqual([]);
   });
 
   it.each([
@@ -337,36 +309,41 @@ describe('grant_step_reviewer_access', () => {
 
   // Each mutation removes one check from the live function and shows the refusal it gave is gone.
   it.each([
-    ['open step', "v_step.status IS DISTINCT FROM 'open'", 'false', { status: 'pending' as const }],
-    ['cycle', 'AND d.cycle = v_step.cycle', '', 'earlier-cycle'],
+    ['open step', "AND s.status = 'open'", '', { status: 'pending' as const }],
     ['one organisation', '<> 1 OR', '< 1 OR', { org: [IDS.consultant, IDS.client] }],
   ])('mutation: without the %s check the refusal is gone', async (_name, from, to, shape) => {
     const { sheet } = await newSheet();
-    let step: string;
-    let caller: string = IDS.contractor;
-    if (shape === 'earlier-cycle') {
-      [, step] = await chain(sheet, { status: 'decided' }, { org: IDS.client, cycle: 2 });
-      caller = IDS.consultant;
-      await fixture.asParty(IDS.contractor, async (tx) => {
-        await fixture.grants.grant(
-          tx,
-          { userId: IDS.user },
-          {
-            recordType: SHEET,
-            recordId: sheet,
-            orgId: IDS.consultant,
-            grantRole: 'reviewer',
-          },
-        );
-      });
-    } else {
-      [step] = await chain(sheet, shape as Step);
-    }
+    const [step] = await chain(sheet, shape);
     await withMutation(from, to, async () => {
-      await expect(pass(caller, step, sheet)).resolves.toMatchObject({ grantRole: 'reviewer' });
+      await expect(pass(IDS.contractor, step, sheet)).resolves.toMatchObject({
+        grantRole: 'reviewer',
+      });
     });
-    await expect(pass(caller, step, sheet)).rejects.toHaveProperty('reason');
+    await expect(pass(IDS.contractor, step, sheet)).rejects.toHaveProperty('reason');
   });
+
+  it.each([
+    ['cycle', 'AND d.cycle = v_step.cycle', '', 2, 1],
+    ['earlier stage', 'AND d.stage_index < v_step.stage_index', '', 1, 0],
+  ])(
+    'mutation: without the %s check a company that may not passes the record on',
+    async (_name, from, to, cycle, stage) => {
+      const { sheet } = await newSheet();
+      const [first, second] = await chain(
+        sheet,
+        { status: 'decided' },
+        { org: IDS.client, cycle, stage },
+      );
+      await decide(first, IDS.consultant);
+      await give(sheet, IDS.consultant, 'reviewer');
+
+      await withMutation(from, to, async () => {
+        await expect(pass(IDS.consultant, second, sheet)).resolves.toMatchObject({
+          grantRole: 'reviewer',
+        });
+      });
+    },
+  );
 
   it('mutation: without the parent proof another record’s revision is granted', async () => {
     const mine = await newSheet();
@@ -500,4 +477,109 @@ describe('the declarations under the fitness rules', () => {
       );
     }
   });
+
+  it.each([
+    ['grt_child_of', 'grt_sample_sheet_line'],
+    ['grt_record_parent', 'grt_sample_sheet_revision'],
+    ['grt_identity_immutable', 'grt_sample_sheet'],
+  ])('refuses a disabled %s trigger', async (trigger, table) => {
+    await admin().query(`alter table ${table} disable trigger ${trigger}`);
+    try {
+      expect(await violations()).toContainEqual(
+        expect.objectContaining({ rule: 'grt-guard-trigger-invalid', table: `public.${table}` }),
+      );
+    } finally {
+      await admin().query(`alter table ${table} enable trigger ${trigger}`);
+    }
+  });
+
+  // Each variant keeps the trigger's name and leaves some update unguarded.
+  const BEFORE_UPDATE = 'BEFORE UPDATE ON public.';
+  it.each<[string, string, string, (definition: string) => string]>([
+    [
+      'fires on insert only',
+      'grt_child_of',
+      'grt_sample_sheet_line',
+      (sql_) => sql_.replace(BEFORE_UPDATE, 'BEFORE INSERT ON public.'),
+    ],
+    [
+      'fires for named columns only',
+      'grt_child_of',
+      'grt_sample_sheet_line',
+      (sql_) => sql_.replace(BEFORE_UPDATE, 'BEFORE UPDATE OF id ON public.'),
+    ],
+    [
+      'never passes its WHEN condition',
+      'grt_child_of',
+      'grt_sample_sheet_line',
+      (sql_) => sql_.replace('FOR EACH ROW', 'FOR EACH ROW WHEN (false)'),
+    ],
+    [
+      'guards deletes instead of updates',
+      'grt_identity_immutable',
+      'grt_sample_sheet',
+      (sql_) => sql_.replace(BEFORE_UPDATE, 'BEFORE DELETE ON public.'),
+    ],
+    [
+      'fires on insert instead of update',
+      'grt_record_parent',
+      'grt_sample_sheet_revision',
+      (sql_) => sql_.replace(BEFORE_UPDATE, 'BEFORE INSERT ON public.'),
+    ],
+    [
+      'calls another function',
+      'grt_child_of',
+      'grt_sample_sheet_line',
+      (sql_) =>
+        sql_.replace(
+          /EXECUTE FUNCTION .*$/,
+          'EXECUTE FUNCTION suppress_redundant_updates_trigger()',
+        ),
+    ],
+  ])('refuses a guard trigger that %s', async (_name, trigger, table, bend) => {
+    await withTrigger(trigger, table, bend, async () => {
+      expect(await violations()).toContainEqual(
+        expect.objectContaining({ rule: 'grt-guard-trigger-invalid', table: `public.${table}` }),
+      );
+    });
+    expect(await violations()).toEqual([]);
+  });
+
+  it('refuses a declared record that lost its identity trigger', async () => {
+    await withTrigger('grt_identity_immutable', 'grt_sample_sheet', null, async () => {
+      expect(await violations()).toContainEqual(
+        expect.objectContaining({
+          rule: 'grt-guard-trigger-invalid',
+          detail: 'has no grt_identity_immutable trigger',
+        }),
+      );
+    });
+  });
 });
+
+/** Runs `run` with the trigger dropped, or recreated as `bend` rewrites it, then puts it back. */
+async function withTrigger(
+  trigger: string,
+  table: string,
+  bend: ((definition: string) => string) | null,
+  run: () => Promise<void>,
+): Promise<void> {
+  const { rows } = await admin().query<{ definition: string }>(
+    `select pg_get_triggerdef(oid) as definition from pg_trigger
+      where tgname = $1 and tgrelid = $2::regclass`,
+    [trigger, table],
+  );
+  const original = rows[0]?.definition ?? '';
+  const bent = bend?.(original);
+  expect(bent, 'the variant must differ from the trigger').not.toBe(original);
+  await admin().query(`drop trigger ${trigger} on ${table}`);
+  try {
+    if (bent !== undefined) {
+      await admin().query(bent);
+    }
+    await run();
+  } finally {
+    await admin().query(`drop trigger if exists ${trigger} on ${table}`);
+    await admin().query(original);
+  }
+}

@@ -22,6 +22,19 @@ export interface GrantFitnessViolation {
  */
 export const GRANT_DEFINER_PRIVILEGES: Readonly<Record<string, readonly string[]>> = {
   'public.record_party_grant': ['DELETE', 'INSERT', 'SELECT'],
+  'public.grt_workflow_decision': [
+    'SELECT(actor_organisation_id)',
+    'SELECT(project_id)',
+    'SELECT(step_id)',
+    'SELECT(tenant_id)',
+  ],
+  'public.grt_workflow_instance': [
+    'SELECT(cycle)',
+    'SELECT(id)',
+    'SELECT(project_id)',
+    'SELECT(status)',
+    'SELECT(tenant_id)',
+  ],
   'public.grt_workflow_step': [
     'SELECT(candidates)',
     'SELECT(cycle)',
@@ -30,6 +43,7 @@ export const GRANT_DEFINER_PRIVILEGES: Readonly<Record<string, readonly string[]
     'SELECT(project_id)',
     'SELECT(record_id)',
     'SELECT(record_type)',
+    'SELECT(stage_index)',
     'SELECT(status)',
     'SELECT(tenant_id)',
   ],

@@ -194,7 +194,9 @@ const table = `create table ${T} (id uuid primary key, tenant_id uuid not null, 
   alter table ${T} force row level security;
   create policy tenant_project_scope on ${T} as permissive for all to pm_app
     using (${SCOPE}) with check (${SCOPE});
-  ${Object.values(writePolicy).join('\n  ')}`;
+  ${Object.values(writePolicy).join('\n  ')}
+  create trigger grt_identity_immutable before update on ${T} for each row
+    execute function pm_grants.grt_forbid_identity_change();`;
 const restrictive = (using: string, withCheck: string = SCOPE) =>
   `create policy grt_record_grant on ${T} as restrictive for all to pm_app
      using (${using}) with check (${withCheck});`;
@@ -315,6 +317,7 @@ describe('the grant functions in the definer registry', () => {
     );
     // The step grant names the organisation of the open step, which the caller reads on the step
     // anyway, so that the audit event can name who was let in.
+    // The removal of a party is a trigger: nobody can call it.
     const returns: Record<string, string> = {
       // One status of a file in the caller's own tenant and project; no row.
       'pm_grants.attachment_status_of_key(text)': 'text',

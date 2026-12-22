@@ -12,6 +12,9 @@ import { RLS_POLICY_ALLOWLIST } from './rls-policy-allowlist.js';
 import type { RlsPolicyAllowlist } from './rls-fitness.js';
 import {
   GRT_CHILD_DECLARATIONS_SQL,
+  GRT_GUARD_TRIGGERS_SQL,
+  guardTriggerViolations,
+  type GrtGuardTriggerRow,
   type GrtChildDeclarationRow,
   GRT_DECLARATIONS_SQL,
   type GrtDeclarationRow,
@@ -57,6 +60,7 @@ export type TableClassRule =
   | 'grt-table-not-declared'
   | 'grt-write-policy-missing'
   | 'grt-declaration-unregistered'
+  | 'grt-guard-trigger-invalid'
   | 'table-unclassified'
   | 'pending-entry-stale';
 
@@ -228,7 +232,12 @@ export async function findTableClassViolations(
   ]);
   const parts = new Map(children.rows.map((row) => [row.qualified_name, row]));
 
-  const violations: TableClassViolation[] = [];
+  const guards = await pool.query<GrtGuardTriggerRow>(GRT_GUARD_TRIGGERS_SQL, [schemaFilter]);
+
+  const violations: TableClassViolation[] = guardTriggerViolations(
+    [...declared.keys(), ...parts.keys()].filter((table) => table in tableClasses),
+    guards.rows.filter((row) => row.qualified_name in tableClasses),
+  );
   for (const policy of policies.rows) {
     for (const expression of [policy.qual, policy.with_check]) {
       if (expression !== null && containsOr(expression)) {
