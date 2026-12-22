@@ -59,7 +59,7 @@ const TITLES: Readonly<Record<TitledCode, string>> = {
   [PROBLEM_CODES.projectCodeMissing]: 'Project Code Missing',
   [PROBLEM_CODES.segregationOfDuties]: 'Segregation Of Duties',
   [PROBLEM_CODES.recordOnlyParticipant]: 'Record Only Participant',
-  [PROBLEM_CODES.decisionCommentUnavailable]: 'Decision Comment Unavailable',
+  [PROBLEM_CODES.decisionCommentRequired]: 'Decision Comment Required',
   [PROBLEM_CODES.clientIdReused]: 'Client Id Reused',
   [PROBLEM_CODES.deviceStateInvalid]: 'Device State Invalid',
   [PROBLEM_CODES.deviceRevoked]: 'Device Revoked',

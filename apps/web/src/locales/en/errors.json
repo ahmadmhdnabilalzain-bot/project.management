@@ -65,7 +65,7 @@
     "SIGNATURE_CHALLENGE_EXPIRED": "The signing request expired. Start signing again.",
     "SIGNATURE_CHALLENGE_USED": "This signing request was already used.",
     "SIGNATURE_KEY_UNAVAILABLE": "Signing is not available right now. Nothing was recorded.",
-    "DECISION_COMMENT_UNAVAILABLE": "This decision needs a reason, which cannot be recorded yet. Choose another outcome.",
+    "DECISION_COMMENT_REQUIRED": "This decision needs a reason. Write a comment and send it again.",
     "RECALL_NOT_ALLOWED": "This can no longer be recalled.",
     "TEMPLATE_INVALID": "The workflow template is not valid.",
     "NO_APPLICABLE_STEP": "No step of the workflow applies here.",

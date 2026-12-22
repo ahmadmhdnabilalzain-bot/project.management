@@ -131,6 +131,8 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'grt_workflow_instance.prior_actors': {
     notFreeText: 'Step keys and user ids, written once by the engine from earlier decisions.',
   },
+  'workflow_decision.comment': { guardedBy: 'WorkflowEngineService.decide (moneyGuard)' },
+  'grt_workflow_decision.comment': { guardedBy: 'WorkflowEngineService.decide (moneyGuard)' },
   'workflow_instance.prior_actors': {
     notFreeText: 'Step keys and user ids, written once by the engine from earlier decisions.',
   },

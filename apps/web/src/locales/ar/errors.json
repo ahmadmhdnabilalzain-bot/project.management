@@ -65,7 +65,7 @@
     "SIGNATURE_CHALLENGE_EXPIRED": "انتهت صلاحية طلب التوقيع. ابدأ التوقيع من جديد.",
     "SIGNATURE_CHALLENGE_USED": "سبق استخدام طلب التوقيع هذا.",
     "SIGNATURE_KEY_UNAVAILABLE": "التوقيع غير متاح حاليًا. لم يُسجَّل شيء.",
-    "DECISION_COMMENT_UNAVAILABLE": "يحتاج هذا القرار إلى ذكر السبب، ولا يمكن تسجيله بعد. اختاروا نتيجة أخرى.",
+    "DECISION_COMMENT_REQUIRED": "يحتاج هذا القرار إلى ذكر السبب. اكتبوا تعليقًا ثم أرسلوه مرة أخرى.",
     "RECALL_NOT_ALLOWED": "لم يعد ممكنًا استرجاع هذا.",
     "TEMPLATE_INVALID": "قالب سير العمل غير صالح.",
     "NO_APPLICABLE_STEP": "لا تنطبق هنا أي خطوة من سير العمل.",
