@@ -34,9 +34,6 @@ overrides:
   # (fixed in 0.25.0). Use the 0.25.12 drizzle-kit already depends on. Dev only.
   '@esbuild-kit/core-utils>esbuild': 0.25.12
 
-patchedDependencies:
-  pdfjs-dist@6.5.438: patches/pdfjs-dist@6.5.438.patch
-
 permissions:
   '@tanstack/react-router':
     skills: false

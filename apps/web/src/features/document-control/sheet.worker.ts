@@ -3,7 +3,7 @@
  * They go to this worker's console and nowhere else. Nothing but the library runs here, so every
  * warning is one of its own, its decoders included.
  *
- * The readable build, which the bundler minifies: the one that carries our patch (`patches/`).
+ * The readable build, which the bundler minifies: the one `vite-plugins/pdfjs-mask-limit.ts` can read.
  */
 import 'pdfjs-dist/build/pdf.worker.mjs';
 import { LIBRARY_WARNING } from './sheet-dropped';
