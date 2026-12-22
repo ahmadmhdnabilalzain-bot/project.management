@@ -46,6 +46,8 @@ export {
   WEIGHT_SET_BASES,
   WEIGHT_SET_STATUSES,
 } from './progress.js';
+export { projectEarlyWorks } from './project-early-works.js';
+export { projectStageTransitions } from './project-stage-transitions.js';
 export { projects } from './projects.js';
 export { identity, identityRole } from './identity.js';
 export { siteProjectSettings, siteWeatherEntries, weatherObservations } from './site-weather.js';
@@ -83,6 +85,14 @@ export {
   notifications,
   notificationUserSettings,
 } from '../../../modules/platform/notifications/persistence/notification.schema.js';
+export {
+  FORM_DEFINITION_ORIGINS,
+  FORM_VERSION_STATUSES,
+  formDefinition,
+  formVersion,
+  formVersionCounter,
+  formVersionDraft,
+} from '../../../modules/forms/persistence/schema/form-templates.schema.js';
 export {
   documentRequirements,
   documentTypes,

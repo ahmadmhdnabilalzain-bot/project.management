@@ -29,6 +29,14 @@ const WITH_SCOPE_CALLERS = [
   'modules/blockers/blocker.controller.ts',
   // The path of the location a raise names, for the permission check: tenant and project only.
   'modules/blockers/blockers.module.ts',
+  // The stage gate: tenant and project of a resource `decide` has already allowed, reads only, no
+  // party binding.
+  'platform/authz/project-stage-reader.ts',
+  // Tenant and project of an appointment already read under the tenant, no party binding: a
+  // change of status may meet a stage guard, which writes the project's stage history.
+  'modules/tenancy/services/participant.service.ts',
+  // The project-stage routes: tenant and project of the route the guard allowed, no party binding.
+  'platform/project-stages/project-stage.service.ts',
   // One person's feed: binds the principal's organisation and own user key (see below).
   'modules/platform/notifications/feed/notification-feed.ts',
   'modules/platform/workflow/timer-sweeper.ts',

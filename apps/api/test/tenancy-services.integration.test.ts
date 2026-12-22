@@ -1,3 +1,4 @@
+import { realProjectStages } from './support/project-stages.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { OrganisationRepository } from '../src/modules/tenancy/repositories/organisation.repository.js';
 import { ParticipantRepository } from '../src/modules/tenancy/repositories/participant.repository.js';
@@ -154,7 +155,13 @@ describe('tenancy services against the real database', () => {
       organisations: organisationRepository,
     });
   const participantsService = () =>
-    new ParticipantService(database, participantRepository, organisationRepository, logger);
+    new ParticipantService(
+      database,
+      participantRepository,
+      organisationRepository,
+      realProjectStages(),
+      logger,
+    );
   const membersService = () =>
     new ProjectMemberService(
       database,

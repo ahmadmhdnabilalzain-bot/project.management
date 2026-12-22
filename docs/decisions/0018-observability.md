@@ -287,6 +287,8 @@ An instrument is created only through the typed factory with the attributes belo
 | `pm.tenant.requests`, `pm.tenant.rate_limited` | `pm.tenant.bucket` | 16 |
 | `pm.rate_limit.rejections` | `pm.route.class` | 4 |
 | `pm.auth.failures` | none | 1 |
+| `pm.jobs.run.duration` (recurring jobs of the worker, ADR-0013 Amendment 3) | `pm.job`, `pm.job.outcome` | jobs times 4 |
+| `pm.auth.refresh` (added 2026-12-22 for ADR-0011 D5) | `pm.refresh.result` (`ok`, `invalid_grant`, `unavailable`) | 3 |
 | `pm.attachments.orphan_sweep.objects` | `pm.sweep.outcome` | 3 |
 | `events_valkey_memory_ratio`, `pm.valkey.evicted_keys` | none | 1 each |
 | `pm.db.errors` | `pm.db.error.class` | SQLSTATE classes in use, about 20 |
@@ -335,6 +337,7 @@ Alerts use multiple-window burn rates [V17]: a page at a burn rate of 14.4 over 
 | A-13 | Any metric with `otel.metric.overflow`; export failures above 0 for 15 minutes; **no telemetry received from a process for 10 minutes** (dead-man) | Ticket; page for the dead-man | `docs/runbooks/telemetry-pipeline.md` |
 | A-14 | Rate-limit rejections or failed sign-ins above 5 times their 7-day baseline for 10 minutes | Ticket to security | `docs/runbooks/auth-abuse.md` |
 | A-15 | Audit-chain verification job has not succeeded for 26 hours (spec 01: verified daily) | Page | `docs/runbooks/audit-chain-verification.md` |
+| A-16 | A recurring job of the worker with no `succeeded` run in `pm.jobs.run.duration` for three times its period (`attachments.orphan-sweep`: 3 hours) | Ticket | `docs/runbooks/background-processes.md` |
 
 ### O9. Correlation
 

@@ -11,6 +11,10 @@ export const PROBLEM_CODES = {
   idempotencyKeyRequired: 'IDEMPOTENCY_KEY_REQUIRED',
   /** 400: the `Idempotency-Key` header is malformed (section 4.1). */
   idempotencyKeyInvalid: 'IDEMPOTENCY_KEY_INVALID',
+  /** 422: the project's stage does not allow this kind of write yet, or any more. */
+  stageGateClosed: 'STAGE_GATE_CLOSED',
+  /** 422: the project cannot make this stage move (tender design section 7). */
+  stageTransitionBlocked: 'STAGE_TRANSITION_BLOCKED',
   /** 422: an id in the request body names something that is missing or hidden for this tenant. */
   referenceInvalid: 'REFERENCE_INVALID',
   /** 422: the project has no code yet, so its records cannot be numbered (`NumberingService`). */
@@ -135,6 +139,8 @@ export const PROBLEM_CODES = {
   csrfRejected: 'CSRF_REJECTED',
   /** 503: the session store is unreachable or refused a write. Never treated as anonymous (ADR-0011 D2). */
   sessionStoreUnavailable: 'SESSION_STORE_UNAVAILABLE',
+  /** 503: the session could not be revalidated and its access token has expired (ADR-0011 D5). */
+  identityProviderUnavailable: 'IDENTITY_PROVIDER_UNAVAILABLE',
   /** 503: the session key provider is unreachable and the data key is not cached (ADR-0011 D2). */
   sessionKeyUnavailable: 'SESSION_KEY_UNAVAILABLE',
   /** 503: too many login transactions are pending (ADR-0011 D11). */

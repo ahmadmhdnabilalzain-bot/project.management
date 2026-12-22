@@ -250,3 +250,17 @@ describe('IdempotencyService.execute', () => {
     expect(logged).toContain(REQUEST.tenantId);
   });
 });
+
+describe('IdempotencyService.execute transaction scope', () => {
+  it('scopes the transaction to the project when the request names one', async () => {
+    const database = fakeDatabaseOver(store);
+    const scoped = new IdempotencyService(database, logger, store);
+    const request = { tenantId: 't', userId: 'u', key: 'key-scope-01', fingerprint: 'f' };
+    const work = () => Promise.resolve(CREATED);
+
+    await scoped.execute(request, work);
+    await scoped.execute({ ...request, key: 'key-scope-02', projectId: 'p' }, work);
+
+    expect(database.scopes).toEqual([{ tenantId: 't', projectId: 'p' }]);
+  });
+});

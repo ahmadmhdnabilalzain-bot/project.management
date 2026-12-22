@@ -302,3 +302,24 @@ describe('sweeping orphaned uploads', () => {
     expect(memory.keys()).toEqual([ORPHAN_STORED]);
   });
 });
+
+describe('a truncated listing that names no key', () => {
+  const emptyAndTruncated = { objects: [], truncated: true };
+
+  it('fails on the first prefix, without a cursor', async () => {
+    const { memory, sweep } = world();
+    const list = vi.spyOn(memory, 'list').mockResolvedValue(emptyAndTruncated);
+
+    await expect(sweep()).rejects.toMatchObject({ code: 'ORPHAN_SWEEP_EMPTY_LISTING' });
+    expect(list).toHaveBeenCalledTimes(1);
+  });
+
+  it('fails with a cursor, and does not report the pass as complete', async () => {
+    const { memory, sweep } = world();
+    vi.spyOn(memory, 'list').mockResolvedValue(emptyAndTruncated);
+
+    await expect(sweep({ dryRun: false, cursor: ORPHAN_STORED })).rejects.toMatchObject({
+      code: 'ORPHAN_SWEEP_EMPTY_LISTING',
+    });
+  });
+});

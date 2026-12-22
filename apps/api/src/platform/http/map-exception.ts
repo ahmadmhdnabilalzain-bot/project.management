@@ -25,6 +25,8 @@ const TITLES: Readonly<Record<ProblemCode, string>> = {
   [PROBLEM_CODES.validationFailed]: 'Validation Failed',
   [PROBLEM_CODES.idempotencyKeyRequired]: 'Idempotency Key Required',
   [PROBLEM_CODES.idempotencyKeyInvalid]: 'Idempotency Key Invalid',
+  [PROBLEM_CODES.stageGateClosed]: 'Stage Gate Closed',
+  [PROBLEM_CODES.stageTransitionBlocked]: 'Stage Change Not Allowed',
   [PROBLEM_CODES.referenceInvalid]: 'Reference Invalid',
   [PROBLEM_CODES.projectCodeMissing]: 'Project Code Missing',
   [PROBLEM_CODES.segregationOfDuties]: 'Segregation Of Duties',
@@ -88,6 +90,7 @@ const TITLES: Readonly<Record<ProblemCode, string>> = {
   [PROBLEM_CODES.stepUpRequired]: 'Step-up Required',
   [PROBLEM_CODES.csrfRejected]: 'CSRF Rejected',
   [PROBLEM_CODES.sessionStoreUnavailable]: 'Session Store Unavailable',
+  [PROBLEM_CODES.identityProviderUnavailable]: 'Identity Provider Unavailable',
   [PROBLEM_CODES.sessionKeyUnavailable]: 'Session Key Unavailable',
   [PROBLEM_CODES.loginBusy]: 'Login Busy',
 };

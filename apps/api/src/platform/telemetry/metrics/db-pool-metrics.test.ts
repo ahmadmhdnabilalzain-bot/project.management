@@ -116,8 +116,11 @@ describe('every pool of a long-running process is observed', () => {
   const count = (text: string, pattern: RegExp) => text.match(pattern)?.length ?? 0;
 
   it('calls observePool once for each createPool', () => {
+    // One-off operator commands, which export no metrics.
+    const oneOff = (file: string) =>
+      file.includes('/cli/') || file === 'processes/republish-process.ts';
     const sites = sources.filter(
-      ({ file, text }) => !file.includes('/cli/') && text.includes(' = createPool('),
+      ({ file, text }) => !oneOff(file) && text.includes(' = createPool('),
     );
 
     expect(sites.map(({ file }) => file).sort()).toEqual([
