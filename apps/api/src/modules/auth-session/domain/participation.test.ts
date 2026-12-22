@@ -117,6 +117,9 @@ describe('principalFor', () => {
 
   it.each([
     ['an unknown role key', { roleKey: 'superuser', abacConditions: {} }],
+    ['the key of a host role', { roleKey: 'tenant_admin', abacConditions: {} }],
+    ['the key of the auditor role', { roleKey: 'read_only_auditor', abacConditions: {} }],
+    ['the key of a company role', { roleKey: 'organisation_admin', abacConditions: {} }],
     ['conditions it cannot interpret', { roleKey: 'project_manager', abacConditions: { A3: [] } }],
     [
       'locations of which none is live, which would otherwise lift the restriction',

@@ -152,6 +152,8 @@ export const PROBLEM_CODES = {
   sessionRevoked: 'SESSION_REVOKED',
   /** 401: the action needs a more recent or stronger authentication than the session has (ADR-0011 D5). */
   stepUpRequired: 'STEP_UP_REQUIRED',
+  /** 409: the person belongs to several companies and has not chosen which to act for. */
+  companyNotChosen: 'COMPANY_NOT_CHOSEN',
   /** 403: a cookie-authenticated, state-changing request failed the CSRF checks (ADR-0011 D4). */
   csrfRejected: 'CSRF_REJECTED',
   /** 503: the session store is unreachable or refused a write. Never treated as anonymous (ADR-0011 D2). */

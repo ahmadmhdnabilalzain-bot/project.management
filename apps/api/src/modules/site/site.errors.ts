@@ -18,7 +18,7 @@ export class ReporterListForbiddenError extends DomainError {
     super(
       PROBLEM_CODES.forbidden,
       403,
-      'Only the client side, the main contractor or the administrator sets who reports.',
+      'Only the client side or the main contractor sets who reports.',
     );
   }
 }

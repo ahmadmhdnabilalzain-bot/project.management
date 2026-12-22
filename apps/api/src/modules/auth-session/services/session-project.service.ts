@@ -5,11 +5,12 @@ import {
   type SessionProject,
   MAX_SESSION_PROJECTS,
 } from '@pm/contracts';
-import { heldPermissions } from '@pm/policy';
+import { heldCompanyPermissions, heldPermissions } from '@pm/policy';
 import { z } from 'zod';
 import type { Database } from '../../../platform/database/database.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { DomainError } from '../../../platform/errors/domain-error.js';
+import { companySeatFor } from '../domain/company.js';
 import { activeOrganisation } from '../domain/organisation.js';
 import { principalFor } from '../domain/participation.js';
 import type {
@@ -43,6 +44,15 @@ export class SessionProjectService implements ProfileReader {
     return readInTenant(this.deps.database, tenantId, (tx) =>
       this.deps.participations.findProfile(tx, userId),
     );
+  }
+
+  async companyPermissions(tenantId: string, userId: string, organisationId: string) {
+    const grant = await readInTenant(this.deps.database, tenantId, (tx) =>
+      this.deps.participations.findCompanyGrant(tx, userId, organisationId),
+    );
+    return grant === null
+      ? []
+      : heldCompanyPermissions(companySeatFor({ tenantId, userId, organisationId }, grant));
   }
 
   /** The projects of the chosen company; none while a person of several has not chosen. */

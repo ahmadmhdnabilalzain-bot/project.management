@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import { AUTHORISED_IN_SERVICE_KEY } from './authorised-in-service.decorator.js';
+import { COMPANY_ROUTE_KEY } from './company-route.decorator.js';
 import { IS_PUBLIC_KEY } from './public.decorator.js';
 import { OWN_DATA_KEY } from './require-own-data.decorator.js';
 import { REQUIRE_PERMISSION_KEY, TAKES_A_COPY_KEY } from './require-permission.decorator.js';
@@ -14,6 +15,7 @@ const OTHER_MARKERS = [
   [REQUIRE_PERMISSION_KEY, 'a permission'],
   [OWN_DATA_KEY, 'an own-data permission'],
   [TAKES_A_COPY_KEY, 'a takes-a-copy marker'],
+  [COMPANY_ROUTE_KEY, 'a company marker'],
   // Only the service knows who may act, so it asks `StepUpCheck` itself.
   [STEP_UP_KEY, 'a step-up'],
 ] as const;

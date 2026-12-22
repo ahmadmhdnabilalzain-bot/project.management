@@ -13,6 +13,9 @@ import {
   type Decision,
   decideOwnData,
   type OwnDataPermission,
+  type Permission,
+  type ResourceContext,
+  decideCompany,
 } from '@pm/policy';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { DomainError } from '../errors/domain-error.js';
@@ -35,6 +38,7 @@ import {
   REQUIRE_PERMISSION_KEY,
   TAKES_A_COPY_KEY,
 } from './require-permission.decorator.js';
+import { COMPANY_ROUTE_KEY } from './company-route.decorator.js';
 import {
   type AuthenticationLevel,
   STEP_UP_CHECK,
@@ -94,8 +98,11 @@ export class PolicyGuard implements CanActivate {
       OWN_DATA_KEY,
       context.getHandler(),
     );
+    const company =
+      this.reflector.get<boolean | undefined>(COMPANY_ROUTE_KEY, context.getHandler()) === true;
     await this.source?.authenticate(request, {
       ownData: ownData !== undefined && requirement === undefined,
+      company,
     });
     const principal = getRequestPrincipal(request);
     if (principal === undefined) {
@@ -142,12 +149,9 @@ export class PolicyGuard implements CanActivate {
       );
       throw notFound();
     }
-    const decision = decide({
-      principal,
-      permission: requirement.permission,
-      resource,
-      options: this.options,
-    });
+    const decision = company
+      ? this.decideForCompany(request, requirement.permission, resource)
+      : decide({ principal, permission: requirement.permission, resource, options: this.options });
     this.logger[decision.effect === 'allow' ? 'debug' : 'info'](
       {
         principalId: principal.userId,
@@ -191,6 +195,19 @@ export class PolicyGuard implements CanActivate {
       'Route needs exactly one of @Public, @RequirePermission, @RequireOwnData and @AuthorisedInService',
     );
     return forbidden();
+  }
+
+  /** Fails closed: a company route whose source gave no company is a wiring fault. */
+  private decideForCompany(
+    request: PrincipalRequest,
+    permission: Permission,
+    resource: ResourceContext,
+  ): Decision {
+    if (request.company === undefined) {
+      this.logger.error({ permission }, 'No company was resolved for a company route');
+      throw forbidden();
+    }
+    return decideCompany(request.company, permission, resource);
   }
 
   /** No resource: the route serves the principal's own data, and membership is what grants it. */
