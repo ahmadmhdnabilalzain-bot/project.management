@@ -31,6 +31,8 @@ const LARGEST_CONFIGURABLE_BYTES = 5_368_709_120;
 const UUID = '12345678-1234-4123-8123-123456789012';
 const ORPHAN_PENDING = `pending/${TENANT_A}/${PROJECT_1}/${UUID}`;
 const ORPHAN_STORED = `t/${TENANT_A}/${PROJECT_1}/stored/${UUID}`;
+const PROTECTED_PENDING = `pending/${TENANT_A}/${PROJECT_1}/protected-${UUID}`;
+const PROTECTED_STORED = `t/${TENANT_A}/${PROJECT_1}/stored/protected-${UUID}`;
 /** A layout from before keys named the project: its row cannot be looked up, so it stays. */
 const UNSCOPED = `t/${TENANT_A}/pending/${UUID}`;
 
@@ -103,13 +105,13 @@ describe('sweeping orphaned uploads', () => {
   });
 
   it.each([
-    ['pending_upload', ORPHAN_PENDING, true],
-    ['quarantined', ORPHAN_STORED, true],
-    ['clean', ORPHAN_STORED, true],
-    ['scan_failed', ORPHAN_STORED, true],
-    ['infected', ORPHAN_STORED, false],
-    ['deleted', ORPHAN_PENDING, false],
-    ['rejected', ORPHAN_STORED, true],
+    ['pending_upload', PROTECTED_PENDING, true],
+    ['quarantined', PROTECTED_STORED, true],
+    ['clean', PROTECTED_STORED, true],
+    ['scan_failed', PROTECTED_STORED, true],
+    ['infected', PROTECTED_STORED, false],
+    ['deleted', PROTECTED_PENDING, false],
+    ['rejected', PROTECTED_STORED, true],
   ] as const)(
     'treats an object named by a %s grant-protected row correctly: %s',
     async (status, key, kept) => {
@@ -125,14 +127,28 @@ describe('sweeping orphaned uploads', () => {
 
   it('removes nothing when it cannot ask about grant-protected files', async () => {
     const { put, sweep, memory, protectedFiles } = world();
-    const keys = [ORPHAN_PENDING, ORPHAN_STORED];
+    // The first is an ordinary orphan, judged for removal before the lookup fails.
+    const keys = [ORPHAN_PENDING, PROTECTED_STORED];
     keys.forEach(put);
-    // Fails on the second lookup: the first object already looks like an orphan by then.
-    protectedFiles.failAfter = 1;
+    protectedFiles.failAfter = 0;
 
     await expect(sweep()).rejects.toThrow('lookup is down');
 
     expect(memory.keys().sort()).toEqual([...keys].sort());
+  });
+
+  it('keeps every grant-protected object when nothing can be asked about it', async () => {
+    const { repository, memory, logger, put } = world();
+    [ORPHAN_PENDING, ORPHAN_STORED, PROTECTED_PENDING, PROTECTED_STORED].forEach(put);
+
+    // As the worker runs it: no lookup, because it does not hold the sweeper's login.
+    const report = await sweepOrphanedUploads(
+      { repository, storage: memory, runtime: new ClockAt(TWO_DAYS_H), logger },
+      { dryRun: false },
+    );
+
+    expect(memory.keys().sort()).toEqual([PROTECTED_PENDING, PROTECTED_STORED].sort());
+    expect(report).toMatchObject({ deleted: 2, kept: 2 });
   });
 
   it('removes the object of an infected file whose delete failed at scan time', async () => {
@@ -351,5 +367,26 @@ describe('sweeping orphaned uploads', () => {
 
     await expect(sweep()).rejects.toThrow('database down');
     expect(memory.keys()).toEqual([ORPHAN_STORED]);
+  });
+});
+
+describe('a truncated listing that names no key', () => {
+  const emptyAndTruncated = { objects: [], truncated: true };
+
+  it('fails on the first prefix, without a cursor', async () => {
+    const { memory, sweep } = world();
+    const list = vi.spyOn(memory, 'list').mockResolvedValue(emptyAndTruncated);
+
+    await expect(sweep()).rejects.toMatchObject({ code: 'ORPHAN_SWEEP_EMPTY_LISTING' });
+    expect(list).toHaveBeenCalledTimes(1);
+  });
+
+  it('fails with a cursor, and does not report the pass as complete', async () => {
+    const { memory, sweep } = world();
+    vi.spyOn(memory, 'list').mockResolvedValue(emptyAndTruncated);
+
+    await expect(sweep({ dryRun: false, cursor: ORPHAN_STORED })).rejects.toMatchObject({
+      code: 'ORPHAN_SWEEP_EMPTY_LISTING',
+    });
   });
 });

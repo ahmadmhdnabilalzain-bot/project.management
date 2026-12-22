@@ -4908,6 +4908,7 @@ export const ROLE_GRANTS: Grants = {
       'notification_pref:view',
       'org_chart:view',
       'periodic_report:view',
+      'project_stage:admin',
       'project_stage:reopen',
       'project_stage:view',
       'qr_code:scan',

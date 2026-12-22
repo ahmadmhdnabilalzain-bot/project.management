@@ -24,6 +24,7 @@ CREATE TABLE "grt_attachments" (
 	"scanned_at" timestamp with time zone,
 	CONSTRAINT "grt_attachments_status_valid" CHECK ("grt_attachments"."status" in ('pending_upload', 'quarantined', 'clean', 'infected', 'scan_failed', 'rejected', 'deleted')),
 	CONSTRAINT "grt_attachments_origin_valid" CHECK ("grt_attachments"."origin" in ('uploaded', 'generated')),
+	CONSTRAINT "grt_attachments_key_marked" CHECK ("grt_attachments"."storage_key" ~ '/protected-[^/]+$'),
 	CONSTRAINT "grt_attachments_confirmed_has_sha256" CHECK ("grt_attachments"."status" not in ('quarantined', 'clean', 'infected', 'scan_failed') or "grt_attachments"."sha256" is not null),
 	CONSTRAINT "grt_attachments_record_type_format" CHECK ("grt_attachments"."record_type" ~ '^[a-z][a-z0-9_]{1,62}$'),
 	CONSTRAINT "grt_attachments_filename_length" CHECK (char_length("grt_attachments"."original_filename") between 1 and 255),

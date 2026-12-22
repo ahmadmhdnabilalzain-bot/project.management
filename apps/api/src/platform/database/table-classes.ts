@@ -15,6 +15,7 @@ import { tableClasses as quality } from '../../modules/quality/quality.table-cla
 import { tableClasses as crypto } from '../crypto/crypto.table-classes.js';
 import { tableClasses as grants } from '../grants/grants.table-classes.js';
 import { tableClasses as numbering } from '../numbering/numbering.table-classes.js';
+import { tableClasses as projectStages } from '../project-stages/project-stages.table-classes.js';
 import type { AreaTableClasses, TableClass } from './table-class.js';
 
 export type { AreaTableClasses, TableClass } from './table-class.js';
@@ -69,6 +70,7 @@ export const TABLE_CLASS_AREAS: readonly TableClassArea[] = [
   { area: 'notifications', tableClasses: notifications },
   { area: 'numbering', tableClasses: numbering },
   { area: 'progress', tableClasses: progress },
+  { area: 'project-stages', tableClasses: projectStages },
   { area: 'quality', tableClasses: quality },
   { area: 'signatures', tableClasses: signatures },
   { area: 'site', tableClasses: site },

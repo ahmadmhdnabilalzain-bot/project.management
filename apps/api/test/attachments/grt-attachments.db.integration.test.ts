@@ -67,7 +67,7 @@ async function addFile(recordId: string, input: FileInput = {}): Promise<string>
         storage_key, sha256)
       values (${id}, ${IDS.tenantA}, ${IDS.projectA1}, ${input.recordType ?? SAMPLE_RECORD_TYPE},
         ${recordId}, ${IDS.user}, ${input.uploadedOrg ?? as}, ${input.origin ?? 'uploaded'},
-        'plan.pdf', 'application/pdf', 10, ${input.status ?? 'pending_upload'}, ${`k/${id}`},
+        'plan.pdf', 'application/pdf', 10, ${input.status ?? 'pending_upload'}, ${`k/protected-${id}`},
         ${input.sha256 ?? null})
     `);
   });
@@ -197,6 +197,18 @@ describe('what never changes after the insert', () => {
     ).rejects.toMatchObject(sqlState('AT001'));
   });
 
+  it('requires the mark of a protected file on its storage key', async () => {
+    const file = await addFile(await note());
+
+    await expect(
+      update(
+        IDS.contractor,
+        file,
+        sql`status = 'quarantined', storage_key = ${`s/${file}`}, sha256 = ${'a'.repeat(64)}`,
+      ),
+    ).rejects.toMatchObject(sqlState('23514'));
+  });
+
   it.each(['quarantined'] as const)('requires a hash to become %s', async (status) => {
     const file = await addFile(await note());
 
@@ -211,11 +223,14 @@ describe('what never changes after the insert', () => {
       await update(
         IDS.contractor,
         file,
-        sql`status = 'quarantined', storage_key = ${`s/${file}`}, sha256 = ${'a'.repeat(64)}`,
+        sql`status = 'quarantined', storage_key = ${`s/protected-${file}`}, sha256 = ${'a'.repeat(64)}`,
       ),
     ).toBe(1);
 
-    for (const set of [sql`storage_key = ${`x/${file}`}`, sql`sha256 = ${'b'.repeat(64)}`]) {
+    for (const set of [
+      sql`storage_key = ${`x/protected-${file}`}`,
+      sql`sha256 = ${'b'.repeat(64)}`,
+    ]) {
       await expect(update(IDS.contractor, file, set)).rejects.toMatchObject(sqlState('AT001'));
     }
   });
@@ -316,8 +331,8 @@ describe('the orphan sweep, which has no company', () => {
   it('learns as the sweeper role that a key is in use, and nothing else', async () => {
     const file = await addFile(await note());
 
-    expect(await lookUp(sweeper, `k/${file}`)).toBe('pending_upload');
-    expect(await lookUp(sweeper, `k/${file}`, IDS.projectA2)).toBeNull();
+    expect(await lookUp(sweeper, `k/protected-${file}`)).toBe('pending_upload');
+    expect(await lookUp(sweeper, `k/protected-${file}`, IDS.projectA2)).toBeNull();
     expect(await lookUp(sweeper, 'k/unknown')).toBeNull();
   });
 

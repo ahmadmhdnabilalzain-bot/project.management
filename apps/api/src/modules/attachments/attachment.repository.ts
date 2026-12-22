@@ -3,7 +3,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, desc, eq, gt, inArray, isNull, lt, lte, notInArray, or, sql } from 'drizzle-orm';
 import type { InstantPosition } from '../../platform/http/instant-cursor.js';
 import { Database } from '../../platform/database/database.js';
-import { attachments, grtAttachments } from '../../platform/database/schema/index.js';
+import { attachments, grtAttachments, tenants } from '../../platform/database/schema/index.js';
 import type { AttachmentRecord } from './attachment.model.js';
 import type { AttachmentStatus } from './attachment-status.js';
 
@@ -97,6 +97,9 @@ export abstract class AttachmentRepository {
     scope: AttachmentScope,
     storageKey: string,
   ): Promise<AttachmentRecord | undefined>;
+  /** Whether this database has the tenant at all, for the orphan sweep. */
+  abstract tenantExists(tenantId: string): Promise<boolean>;
+  abstract holdsAnyTenant(): Promise<boolean>;
   /** `undefined` when the row changed, left `pending_upload`, or its lease is held. */
   abstract claimCompletion(claim: CompletionClaim): Promise<AttachmentRecord | undefined>;
   abstract releaseCompletion(release: CompletionRelease): Promise<void>;
@@ -216,6 +219,21 @@ export class DrizzleAttachmentRepository extends AttachmentRepository {
       (tx) => tx.select().from(attachments).where(eq(attachments.storageKey, storageKey)).limit(1),
     );
     return row;
+  }
+
+  async tenantExists(tenantId: string): Promise<boolean> {
+    const rows = await this.database.withTenant(tenantId, (tx) =>
+      tx.select({ id: tenants.id }).from(tenants).where(eq(tenants.id, tenantId)).limit(1),
+    );
+    return rows.length > 0;
+  }
+
+  /** Through the definer function: row-level security hides every tenant without a scope. */
+  async holdsAnyTenant(): Promise<boolean> {
+    const { rows } = await this.database.client.execute<{ state: string }>(
+      sql`select public.installation_tenant_state() as state`,
+    );
+    return rows[0]?.state !== 'none';
   }
 
   async claimCompletion(claim: CompletionClaim): Promise<AttachmentRecord | undefined> {

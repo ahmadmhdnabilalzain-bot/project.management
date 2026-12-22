@@ -210,6 +210,8 @@ export const grtAttachments = pgTable(
       ),
       check('grt_attachments_sha256_format', sql`${table.sha256} ~ '^[0-9a-f]{64}$'`),
       // Everything past a confirmed upload has a hash: a stamp binds the file by it.
+      // The orphan sweep knows a protected object by this mark when it cannot read the row.
+      check('grt_attachments_key_marked', sql`${table.storageKey} ~ '/protected-[^/]+$'`),
       check(
         'grt_attachments_confirmed_has_sha256',
         sql`${table.status} not in ('quarantined', 'clean', 'infected', 'scan_failed') or ${table.sha256} is not null`,

@@ -12,7 +12,12 @@ import {
   type DecideOptions,
   type Decision,
   decideOwnData,
+  isExemptFromStageGate,
+  isStageGated,
   type OwnDataPermission,
+  type Permission,
+  type ResourceContext,
+  stageAllows,
 } from '@pm/policy';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { DomainError } from '../errors/domain-error.js';
@@ -33,6 +38,8 @@ import {
   REQUIRE_PERMISSION_KEY,
   TAKES_A_COPY_KEY,
 } from './require-permission.decorator.js';
+import { PROJECT_STAGE_READER, type ProjectStageReader } from './project-stage-reader.js';
+import { StageGateClosedError } from './stage-gate-closed.error.js';
 
 export const AUTHZ_OPTIONS = Symbol('AUTHZ_OPTIONS');
 
@@ -61,6 +68,7 @@ const takesACopy = (permission: string): boolean => /:(download|export)$/.test(p
  * Allow passes. Hidden (the caller may not see the record, or it does not
  * exist) answers 404 and deny on a visible record answers 403 (threat model
  * D-04). A route without the decorator is refused: deny by default.
+ * An allowed write is then checked against the project's stage (`STAGE_GATE_CLOSED`).
  * Every decision is logged with identifiers and the reason only, never data.
  */
 @Injectable()
@@ -71,6 +79,7 @@ export class PolicyGuard implements CanActivate {
     @Inject(MODULE_SWITCHES) private readonly switches: ModuleSwitches,
     @Optional() @Inject(AUTHZ_OPTIONS) private readonly options: DecideOptions = {},
     @Optional() @Inject(ACTIVE_MEMBERSHIP) private readonly membership?: ActiveMembership,
+    @Optional() @Inject(PROJECT_STAGE_READER) private readonly stages?: ProjectStageReader,
     @Optional() @Inject(PRINCIPAL_SOURCE) private readonly source?: PrincipalSource,
   ) {}
 
@@ -152,6 +161,7 @@ export class PolicyGuard implements CanActivate {
       'Authorization decision',
     );
     if (decision.effect === 'allow') {
+      await this.assertStageAllows(principal, requirement.permission, resource);
       // Written before the copy leaves: if it cannot be written, nothing is handed out.
       const marked = this.reflector.get<boolean | undefined>(
         TAKES_A_COPY_KEY,
@@ -185,6 +195,43 @@ export class PolicyGuard implements CanActivate {
     }
     request.actor = toActor(principal);
     return true;
+  }
+
+  /** Fails closed: a gated write needs a project and a way to read its stage. */
+  private async assertStageAllows(
+    principal: RequestPrincipal,
+    permission: Permission,
+    { projectId, resourceType }: ResourceContext,
+  ): Promise<void> {
+    if (!isStageGated(permission) || isExemptFromStageGate(permission, resourceType)) {
+      return;
+    }
+    if (projectId === undefined || this.stages === undefined) {
+      this.logger.error(
+        { permission, hasProject: projectId !== undefined },
+        'A stage-gated permission needs a project and a stage reader',
+      );
+      throw forbidden();
+    }
+    const state = await this.stages.stateOf({ tenantId: principal.tenantId, projectId });
+    if (state === undefined) {
+      throw notFound();
+    }
+    const { stage, earlyWorks } = state;
+    if (stageAllows(permission, stage, earlyWorks)) {
+      return;
+    }
+    this.logger.info(
+      {
+        principalId: principal.userId,
+        permission,
+        stage,
+        effect: 'deny',
+        reason: 'STAGE_GATE_CLOSED',
+      },
+      'Authorization decision',
+    );
+    throw new StageGateClosedError(permission.split(':')[0] ?? '', stage);
   }
 
   /** A core route can still ask for a permission of a module that is off. */

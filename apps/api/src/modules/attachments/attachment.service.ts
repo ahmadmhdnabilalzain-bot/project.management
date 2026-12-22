@@ -102,7 +102,13 @@ export class AttachmentService {
     await this.requireAttachable(caller, record, new AttachmentRecordInvalidError());
 
     const id = this.runtime.newId();
-    const storageKey = pendingKeyFor(caller, id);
+    const protectedFor = this.policy.isGrantProtected(record.recordType)
+      ? caller.principal.orgId
+      : undefined;
+    const storageKey = pendingKeyFor(
+      { ...caller, ...(protectedFor === undefined ? {} : { protectedFor }) },
+      id,
+    );
     // Presigning is local computation: do it before the insert so a failure leaves no orphan row.
     const upload = await callStorage(() =>
       this.storage.presignPut({
@@ -112,9 +118,6 @@ export class AttachmentService {
         expiresInSeconds: this.config.attachments.urlTtlSeconds,
       }),
     );
-    const protectedFor = this.policy.isGrantProtected(record.recordType)
-      ? caller.principal.orgId
-      : undefined;
     const attachment = await this.repository.insert(
       {
         id,

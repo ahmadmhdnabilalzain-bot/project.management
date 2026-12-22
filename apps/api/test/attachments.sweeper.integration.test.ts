@@ -241,13 +241,13 @@ describe('grant-protected uploads, as the sweeper role', () => {
     await db.postgres.adminPool.query(
       `insert into grt_attachments (id, tenant_id, project_id, record_type, record_id, uploaded_by,
          uploaded_org_id, original_filename, declared_content_type, size_bytes, storage_key, created_at)
-       values ($1, $2, $3, 'sample_note', $1, $4, $1, 'plan.pdf', 'application/pdf', 10, 'k/grt', $5)`,
+       values ($1, $2, $3, 'sample_note', $1, $4, $1, 'plan.pdf', 'application/pdf', 10, 'k/protected-grt', $5)`,
       [id, TENANT_A, PROJECT_1, USER_1, OLD],
     );
 
     const found = (await store.findAbandoned(CUTOFF, NOW, 100)).find((upload) => upload.id === id);
 
-    expect(found).toMatchObject({ table: 'grt_attachments', storageKey: 'k/grt' });
+    expect(found).toMatchObject({ table: 'grt_attachments', storageKey: 'k/protected-grt' });
     if (found === undefined) throw new Error('not found');
     expect(await store.markDeleted(found, NOW)).toBe(true);
     const { rows } = await db.postgres.adminPool.query(
