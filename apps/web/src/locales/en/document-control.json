@@ -114,5 +114,15 @@
     "tryAgain": "Try again",
     "more": "More",
     "pageShort": "{{page}} / {{pages}}"
+  },
+  "steps": {
+    "label": "Review steps",
+    "summary": "Review steps: now at {{name}}",
+    "done": "Done",
+    "current": "You are here",
+    "waiting": "Waiting",
+    "code": "Code",
+    "days": "{{used}} of {{allowed}} days",
+    "overdue": "Overdue"
   }
 }
