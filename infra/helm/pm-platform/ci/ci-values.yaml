@@ -54,10 +54,17 @@ session:
   publicOrigin: https://pm.example.test
   valkeyUrlSecretRef:
     name: pm-session-valkey
-  keyEncryptionKeySecretRef:
-    name: pm-session-key
   ipPepperSecretRef:
     name: pm-session-pepper
+
+keyStore:
+  url: https://key-store.example.test:8200
+  caSecretRef:
+    name: pm-key-store-ca
+  sessionTokenSecretRef:
+    name: pm-key-store-session
+  dataTokenSecretRef:
+    name: pm-key-store-data
 
 smtp:
   host: smtp.example.test
