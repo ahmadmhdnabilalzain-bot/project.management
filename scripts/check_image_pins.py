@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check that every pin of the Node, Keycloak and Caddy images is the same.
+"""Check that every pin of the Node, Keycloak, Caddy and Gotenberg images is the same.
 
 The demo realm is developed against the Keycloak of the dev stack, and the edge
 configuration is validated and tested against one Caddy. A bump of one file
@@ -13,6 +13,7 @@ a tag can move, and these images are deployed.
   * Keycloak: infra/docker/docker-compose.yml, infra/render/keycloak/Dockerfile
   * Caddy:    apps/web/Dockerfile, infra/render/auth-edge/Dockerfile,
               .github/workflows/ci.yml (job edge-config)
+  * Gotenberg: infra/renderer/compose.yaml
 
 A pin of either image in any other Dockerfile (also Dockerfile.*), compose file,
 chart or workflow is refused, with or without a registry prefix, so a new copy
@@ -47,6 +48,8 @@ IMAGES = {
         "caddy",
         ("apps/web/Dockerfile", "infra/render/auth-edge/Dockerfile", ".github/workflows/ci.yml"),
     ),
+    # One definition only: the dev stack extends it and the tests start what it says.
+    "gotenberg": ("gotenberg/gotenberg", ("infra/renderer/compose.yaml",)),
 }
 # Where an unlisted pin would matter (anything that names an image to run or build).
 SCANNED = ("Dockerfile", "Dockerfile.*", "apps/*/Dockerfile", "apps/*/Dockerfile.*",

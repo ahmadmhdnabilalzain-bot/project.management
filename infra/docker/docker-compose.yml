@@ -108,17 +108,20 @@ services:
       timeout: 3s
       retries: 20
 
-  # HTTP API on host port 3001 (container 3000), so it does not clash with the API on 3000.
+  # The hardened render instance (ADR-0017): its image and flags are defined once, in
+  # infra/renderer/compose.yaml. HTTP API on host port 3001 (container 3000), so it does not
+  # clash with the API on 3000. Its own network: it has no route to the other services.
   gotenberg:
-    image: gotenberg/gotenberg:9.12.0@sha256:656d0a5d892ae228756cbbcddb7d17065ced9d2de7d030c91f72bcb77bb73fcf
+    extends:
+      file: ../renderer/compose.yaml
+      service: renderer
     ports:
       - "127.0.0.1:3001:3000"
-    healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://localhost:3000/api/health"]
-      interval: 10s
-      timeout: 5s
-      retries: 12
-      start_period: 10s
+    networks:
+      - renderer
+
+networks:
+  renderer:
 
 volumes:
   postgres_data:

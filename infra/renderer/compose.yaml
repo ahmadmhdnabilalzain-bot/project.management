@@ -1,0 +1,48 @@
+# The hardened render instance of ADR-0017 D1: it turns platform-owned HTML into PDF and
+# nothing else. This file is the single definition of its flags: the dev stack extends it
+# (infra/docker/docker-compose.yml) and the integration tests start exactly what it says
+# (apps/api/test/support/renderer.ts). apps/api/test/renderer-config.test.ts asserts the set.
+#
+# It is never the converter of uploaded Office files (ADR-0007): that is a second instance.
+services:
+  renderer:
+    image: gotenberg/gotenberg:9.14.0@sha256:8edd96f0388e01c5f6b1ea84fe53d5f98abcd68a444030260004551f84433cf9
+    read_only: true
+    tmpfs:
+      - /tmp:mode=1777
+      - /home/gotenberg:mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 2g
+    cpus: 1
+    environment:
+      # A page may load only the files uploaded with its request.
+      CHROMIUM_ALLOW_LIST: "^file:///tmp/"
+      CHROMIUM_DENY_PRIVATE_IPS: "true"
+      CHROMIUM_DENY_PUBLIC_IPS: "true"
+      PDF_DENY_PRIVATE_IPS: "true"
+      PDF_DENY_PUBLIC_IPS: "true"
+      CHROMIUM_DISABLE_JAVASCRIPT: "true"
+      API_DISABLE_DOWNLOAD_FROM: "true"
+      WEBHOOK_DISABLE: "true"
+      LIBREOFFICE_DISABLE_ROUTES: "true"
+      # Development credentials. Production supplies them through the secret port (ADR-0011).
+      API_ENABLE_BASIC_AUTH: "true"
+      GOTENBERG_API_BASIC_AUTH_USERNAME: ${RENDERER_USERNAME:-renderer}
+      GOTENBERG_API_BASIC_AUTH_PASSWORD: ${RENDERER_PASSWORD:-renderer_dev_only}
+      # Bounds (ADR-0017 D1). Concurrency matches DEFAULT_RENDER_LIMITS in the adapter.
+      API_TIMEOUT: 60s
+      API_BODY_LIMIT: 100MB
+      CHROMIUM_MAX_QUEUE_SIZE: "20"
+      CHROMIUM_MAX_CONCURRENCY: "3"
+      CHROMIUM_MAX_MEMORY: 800MB
+      CHROMIUM_RESTART_AFTER: "100"
+      CHROMIUM_AUTO_START: "true"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:3000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s

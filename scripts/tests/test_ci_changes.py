@@ -115,6 +115,7 @@ class ClassifyTests(unittest.TestCase):
 
     def test_docker_flag_for_compose_and_workflows(self):
         self.assertTrue(ci_changes.classify(["infra/docker/docker-compose.yml"])["docker"])
+        self.assertTrue(ci_changes.classify(["infra/renderer/compose.yaml"])["docker"])
         self.assertTrue(ci_changes.classify([".github/workflows/ci.yml"])["docker"])
         self.assertFalse(ci_changes.classify([".github/dependabot.yml"])["docker"])
         self.assertFalse(ci_changes.classify(["infra/other/x.tf"])["docker"])
