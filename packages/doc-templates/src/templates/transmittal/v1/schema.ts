@@ -1,5 +1,10 @@
 import { z } from 'zod';
 import { calendarDate, line, paragraph, token } from '../../../core/fields.js';
+import {
+  DEFAULT_REVIEW_LETTERS,
+  projectReviewCodes,
+  REVIEW_CODES,
+} from '../../../core/review-codes.js';
 
 export const TRANSMITTAL_PURPOSES = [
   'for_approval',
@@ -9,37 +14,7 @@ export const TRANSMITTAL_PURPOSES = [
   'as_requested',
 ] as const;
 
-/** The fixed meanings of a review code (module 02 §5.3). A project chooses letter and label. */
-export const REVIEW_CODES = [
-  'approved',
-  'approved_with_comments',
-  'revise_and_resubmit',
-  'rejected',
-] as const;
-
-export const DEFAULT_REVIEW_LETTERS: Readonly<Record<(typeof REVIEW_CODES)[number], string>> = {
-  approved: 'A',
-  approved_with_comments: 'B',
-  revise_and_resubmit: 'C',
-  rejected: 'D',
-};
-
-const reviewCode = z.strictObject({
-  letter: z.string().regex(/^[A-Z0-9]{1,3}$/, 'One to three capital letters or digits'),
-  label: line(60),
-});
-
-const reviewCodes = z
-  .strictObject({
-    approved: reviewCode,
-    approved_with_comments: reviewCode,
-    revise_and_resubmit: reviewCode,
-    rejected: reviewCode,
-  })
-  .refine(
-    (codes) => new Set(Object.values(codes).map(({ letter }) => letter)).size === 4,
-    'Each code needs its own letter',
-  );
+export { DEFAULT_REVIEW_LETTERS, REVIEW_CODES };
 
 export const DELIVERY_METHODS = ['platform', 'email', 'courier', 'hand'] as const;
 
@@ -79,7 +54,7 @@ export const transmittalSchema = z
     purposes: z.array(z.enum(TRANSMITTAL_PURPOSES)).min(1),
     items: z.array(item).min(1).max(MAX_ITEMS),
     /** The project's own letters and labels, in the document's language. */
-    reviewCodes: reviewCodes.optional(),
+    reviewCodes: projectReviewCodes.optional(),
     remarks: paragraph(2000).optional(),
     issuedBy: z.strictObject({ name: line(120), position: line(120) }),
   })

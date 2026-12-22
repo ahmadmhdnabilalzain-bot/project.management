@@ -34,6 +34,8 @@ interface TemplateDefinition<Schema extends z.ZodType> {
   title(context: RenderContext<z.output<Schema>>): string;
   layout(context: RenderContext<z.output<Schema>>): PageLayout;
   body(context: RenderContext<z.output<Schema>>): ReactElement;
+  /** Pictures that come with the data, keyed by the bare file name the page refers to. */
+  images?(data: z.output<Schema>): Readonly<Record<string, Uint8Array | undefined>>;
 }
 
 export interface ComposeRequest {
@@ -100,7 +102,12 @@ export function defineTemplate<Schema extends z.ZodType>(
         indexHtml: toDocument(definition.body(context)),
         bottomMarginMm: manifest.page.bottomMarginMm,
         ...definition.layout(context),
-        assets: logo && logoName ? [{ name: logoName, bytes: logo }] : [],
+        assets: [
+          ...(logo && logoName ? [{ name: logoName, bytes: logo }] : []),
+          ...Object.entries(definition.images?.(parsedData.data) ?? {}).flatMap(([name, bytes]) =>
+            bytes ? [{ name, bytes }] : [],
+          ),
+        ],
         fonts: BUNDLED_FONTS,
         textFields,
       };
