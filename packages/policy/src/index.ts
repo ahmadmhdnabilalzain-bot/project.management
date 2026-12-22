@@ -27,5 +27,4 @@ export {
 export { PARTY_TYPE_NARROWING, type PartyTypeNarrowing } from './party-narrowing.js';
 export { requiresParentWriteAction } from './parent-rule.js';
 export { validateAssignment } from './validate.js';
-export { RECORD_DIMENSIONS, type RecordType } from './record-dimensions.js';
 export type { AbacCode, PermissionCondition, RoleDefinition, RoleParty } from './types.js';

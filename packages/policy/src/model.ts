@@ -1,4 +1,3 @@
-import type { RecordType } from './record-dimensions.js';
 import type { PartyClassId, Permission } from './generated/catalogue.js';
 import type { RoleId } from './generated/role-grants.js';
 
@@ -108,8 +107,6 @@ export interface ResourceContext {
   readonly sharedWithOrgIds?: readonly string[];
   readonly discipline?: string;
   readonly locationPath?: string;
-  /** Only for types listed in `RECORD_DIMENSIONS`; set by the owning module, never by a caller. */
-  readonly recordType?: RecordType;
   readonly createdBy?: string;
   /** Toolbox-talk presenter. Needed by permissions carrying the PRESENTER condition. */
   readonly presenterId?: string;
