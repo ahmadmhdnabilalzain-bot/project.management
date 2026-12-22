@@ -1,0 +1,96 @@
+import { describe, expect, it } from 'vitest';
+import { decide } from './decide.js';
+import { TYPES_WITHOUT_DIMENSIONS, type DimensionlessType } from './dimensionless.js';
+import { assignment, principal, PROJECT, resource } from './fixtures.js';
+import { PERMISSIONS, type Permission } from './generated/catalogue.js';
+import { ReasonCode, type Principal, type ResourceContext } from './model.js';
+
+const wholeSite = (extra: Partial<ResourceContext> = {}): ResourceContext => {
+  const { discipline: _trade, locationPath: _area, ...record } = resource();
+  return { ...record, dimensions: 'none', resourceType: 'weather_observation', ...extra };
+};
+
+const consultant = (extra = {}): Principal =>
+  principal([assignment('resident_engineer', extra)], 'consultant');
+const siteEngineer = principal([assignment('site_engineer')]);
+const foreman = principal([assignment('foreman')]);
+
+const run = (p: Principal, r: ResourceContext, permission: Permission = 'dsr:view') =>
+  decide({ principal: p, permission, resource: r });
+
+describe('the list of record types without dimensions', () => {
+  it('holds exactly these, so that adding one is a reviewed change', () => {
+    expect(Object.keys(TYPES_WITHOUT_DIMENSIONS).sort()).toEqual([
+      'site_settings',
+      'weather_observation',
+    ]);
+  });
+
+  it.each(Object.entries(TYPES_WITHOUT_DIMENSIONS))(
+    '%s gives a reason and lists only known read permissions',
+    (_type, { permissions, reason }) => {
+      expect(reason.length).toBeGreaterThan(20);
+      expect(permissions.length).toBeGreaterThan(0);
+      for (const permission of permissions) {
+        expect(PERMISSIONS).toContain(permission);
+        expect(permission.endsWith(':view')).toBe(true);
+      }
+    },
+  );
+});
+
+describe('a declared record type', () => {
+  it.each([
+    ['consultant resident engineer', consultant()],
+    ['site engineer', siteEngineer],
+    ['foreman', foreman],
+  ])('lets a %s read it', (_name, who) => {
+    expect(run(who, wholeSite()).effect).toBe('allow');
+  });
+
+  it('is refused when the same record declares nothing, or only half', () => {
+    const { dimensions: _none, ...noDeclaration } = wholeSite();
+    const { resourceType: _type, ...noType } = wholeSite();
+    for (const half of [noDeclaration, noType]) {
+      expect(run(consultant(), half)).toMatchObject({
+        effect: 'deny',
+        reason: ReasonCode.DisciplineMismatch,
+      });
+    }
+  });
+
+  it('is refused for a type that is not on the list', () => {
+    for (const unknown of ['daily_report', 'toString', '__proto__']) {
+      const claimed = wholeSite({ resourceType: unknown as DimensionlessType });
+      expect(run(consultant(), claimed).effect).toBe('deny');
+    }
+  });
+
+  it('is judged as usual when the record does carry a discipline or a location', () => {
+    expect(run(consultant(), wholeSite({ discipline: 'OTHER' })).reason).toBe(
+      ReasonCode.DisciplineMismatch,
+    );
+    expect(run(consultant(), wholeSite({ locationPath: '/site/b2' })).effect).toBe('deny');
+  });
+
+  it('is judged as usual for a permission the type does not list', () => {
+    expect(run(siteEngineer, wholeSite(), 'dsr:create').effect).toBe('deny');
+  });
+
+  it.each([
+    ['another tenant', wholeSite({ tenantId: 'tenant-2' }), ReasonCode.TenantMismatch],
+    ['another project', wholeSite({ projectId: `${PROJECT}-2` }), ReasonCode.OutOfScope],
+    ['a confidential record', wholeSite({ confidential: true }), ReasonCode.ConfidentialNotListed],
+    ['another organisation (A2)', wholeSite({ ownerOrgId: 'org-other' }), ReasonCode.OrgMismatch],
+  ])('still refuses %s', (_name, record, reason) => {
+    expect(run(siteEngineer, record)).toMatchObject({ effect: 'deny', reason });
+  });
+
+  it('still honours an explicit deny, the grant and the party of the role', () => {
+    const denied = consultant({ deny: ['dsr:view'] });
+    expect(run(denied, wholeSite()).reason).toBe(ReasonCode.ExplicitDeny);
+    expect(run(principal([]), wholeSite()).reason).toBe(ReasonCode.NoGrant);
+    const wrongParty = principal([assignment('resident_engineer')], 'contractor');
+    expect(run(wrongParty, wholeSite()).reason).toBe(ReasonCode.PartyRoleMismatch);
+  });
+});
