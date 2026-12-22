@@ -1,9 +1,64 @@
 import { Module } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
+import { AuditWriter } from '../../platform/audit/audit-writer.js';
+import { Database } from '../../platform/database/database.js';
+import { Outbox } from '../../platform/events/outbox.js';
+import { IdempotencyModule } from '../../platform/idempotency/index.js';
+import { FormDefinitionController } from './form-definition.controller.js';
+import { FormDefinitionService } from './form-definition.service.js';
+import { FormPublishService } from './form-publish.service.js';
+import { FormTemplateRepository } from './form-template.repository.js';
+import { FormVersionController } from './form-version.controller.js';
+import { FormVersionService } from './form-version.service.js';
 
 /**
- * The forms builder (design `docs/design/forms-builder.md`): form templates, their published
- * versions and, later, submissions. Skeleton only: the tables are in `persistence/schema`, and
- * the definitions API adds the services and routes here. Registered in `modules/registry.ts`.
+ * The forms builder (design `docs/design/forms-builder.md`): form definitions, their drafts and
+ * immutable published versions. Submissions join once attachments can hold their files.
+ * Registered in `modules/registry.ts`.
  */
-@Module({})
+@Module({
+  imports: [IdempotencyModule],
+  controllers: [FormDefinitionController, FormVersionController],
+  providers: [
+    { provide: FormTemplateRepository, useFactory: () => new FormTemplateRepository() },
+    {
+      provide: FormDefinitionService,
+      inject: [Database, FormTemplateRepository, AuditWriter, PinoLogger],
+      useFactory: (
+        database: Database,
+        repository: FormTemplateRepository,
+        audit: AuditWriter,
+        logger: PinoLogger,
+      ): FormDefinitionService => {
+        logger.setContext(FormDefinitionService.name);
+        return new FormDefinitionService(database, repository, audit, logger);
+      },
+    },
+    {
+      provide: FormPublishService,
+      inject: [FormTemplateRepository, AuditWriter, PinoLogger],
+      useFactory: (
+        repository: FormTemplateRepository,
+        audit: AuditWriter,
+        logger: PinoLogger,
+      ): FormPublishService => {
+        logger.setContext(FormPublishService.name);
+        return new FormPublishService(repository, audit, new Outbox(), logger);
+      },
+    },
+    {
+      provide: FormVersionService,
+      inject: [Database, FormTemplateRepository, AuditWriter, PinoLogger],
+      useFactory: (
+        database: Database,
+        repository: FormTemplateRepository,
+        audit: AuditWriter,
+        logger: PinoLogger,
+      ): FormVersionService => {
+        logger.setContext(FormVersionService.name);
+        return new FormVersionService(database, repository, audit, logger);
+      },
+    },
+  ],
+})
 export class FormsModule {}

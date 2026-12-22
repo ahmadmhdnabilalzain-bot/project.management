@@ -16,6 +16,20 @@ import {
   revokeDeviceRoute,
   suspendDeviceRoute,
 } from './modules/attendance-devices/attendance-device.contract.js';
+import {
+  createDefinitionRoute,
+  getDefinitionRoute,
+  getDraftRoute,
+  lintDraftRoute,
+  listDefinitionsRoute,
+  publishDraftRoute,
+  saveDraftRoute,
+} from './modules/forms/form-definition.contract.js';
+import {
+  getVersionRoute,
+  retireVersionRoute,
+  revokeVersionRoute,
+} from './modules/forms/form-version.contract.js';
 
 /**
  * Every route the API serves, for the OpenAPI document. `api-routes.test.ts` compares this list
@@ -36,4 +50,14 @@ export const API_ROUTES: readonly RouteContract[] = [
   revokeDeviceRoute,
   ingestRoute,
   quarantineIngestRoute,
+  listDefinitionsRoute,
+  createDefinitionRoute,
+  getDefinitionRoute,
+  getDraftRoute,
+  saveDraftRoute,
+  lintDraftRoute,
+  publishDraftRoute,
+  getVersionRoute,
+  retireVersionRoute,
+  revokeVersionRoute,
 ];

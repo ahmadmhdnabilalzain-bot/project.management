@@ -1,0 +1,192 @@
+import { and, asc, desc, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
+import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
+import {
+  formDefinition,
+  formVersion,
+  formVersionCounter,
+  formVersionDraft,
+} from './persistence/schema/form-templates.schema.js';
+
+export type DefinitionRow = typeof formDefinition.$inferSelect;
+export type DraftRow = typeof formVersionDraft.$inferSelect;
+export type VersionRow = typeof formVersion.$inferSelect;
+export type NewVersion = Omit<typeof formVersion.$inferInsert, 'number'>;
+
+export interface Actor {
+  readonly tenantId: string;
+  readonly userId: string;
+}
+
+/**
+ * Tenant-wide form templates. Every query runs in the caller's tenant transaction, so row
+ * security keeps other tenants out. Project override rows (`project_id`) are a later slice:
+ * every read here leaves them out.
+ */
+export class FormTemplateRepository {
+  async insertDefinition(
+    tx: TenantTransaction,
+    actor: Actor,
+    input: { readonly key: string; readonly kind: string },
+  ): Promise<DefinitionRow> {
+    const [row] = await tx
+      .insert(formDefinition)
+      .values({
+        ...input,
+        tenantId: actor.tenantId,
+        origin: 'tenant',
+        createdBy: actor.userId,
+        updatedBy: actor.userId,
+      })
+      .returning();
+    return required(row);
+  }
+
+  async findDefinition(tx: TenantTransaction, id: string): Promise<DefinitionRow | undefined> {
+    const [row] = await tx.select().from(formDefinition).where(eq(formDefinition.id, id));
+    return row;
+  }
+
+  listDefinitions(
+    tx: TenantTransaction,
+    page: { readonly limit: number; readonly after?: string | undefined },
+  ): Promise<DefinitionRow[]> {
+    return tx
+      .select()
+      .from(formDefinition)
+      .where(page.after === undefined ? undefined : gt(formDefinition.key, page.after))
+      .orderBy(asc(formDefinition.key))
+      .limit(page.limit);
+  }
+
+  async insertDraft(
+    tx: TenantTransaction,
+    actor: Actor,
+    definitionId: string,
+    document: unknown,
+  ): Promise<void> {
+    await tx.insert(formVersionDraft).values({
+      tenantId: actor.tenantId,
+      definitionId,
+      document,
+      createdBy: actor.userId,
+      updatedBy: actor.userId,
+    });
+  }
+
+  /** `lock` holds the draft row until the transaction ends, so publishers queue. */
+  async findDraft(
+    tx: TenantTransaction,
+    definitionId: string,
+    options: { readonly lock?: boolean } = {},
+  ): Promise<DraftRow | undefined> {
+    const query = tx.select().from(formVersionDraft).where(tenantDraft(definitionId));
+    const [row] = await (options.lock === true ? query.for('update') : query);
+    return row;
+  }
+
+  /** Undefined when the draft is missing or no longer at `expected`. */
+  async replaceDraft(
+    tx: TenantTransaction,
+    actor: Actor,
+    definitionId: string,
+    expected: number,
+    document: unknown,
+  ): Promise<DraftRow | undefined> {
+    const [row] = await tx
+      .update(formVersionDraft)
+      .set({
+        document,
+        updatedBy: actor.userId,
+        updatedAt: sql`now()`,
+        rowVersion: sql`${formVersionDraft.rowVersion} + 1`,
+      })
+      .where(and(tenantDraft(definitionId), eq(formVersionDraft.rowVersion, expected)))
+      .returning();
+    return row;
+  }
+
+  /**
+   * Moves the draft on after a publish, so a second publisher of the same draft is stale. The
+   * last editor stays who they were: publishing is not editing.
+   */
+  async markPublished(
+    tx: TenantTransaction,
+    definitionId: string,
+    versionId: string,
+  ): Promise<void> {
+    await tx
+      .update(formVersionDraft)
+      .set({
+        derivedFromVersionId: versionId,
+        rowVersion: sql`${formVersionDraft.rowVersion} + 1`,
+      })
+      .where(tenantDraft(definitionId));
+  }
+
+  /** Newest first. */
+  listVersions(tx: TenantTransaction, definitionId: string): Promise<VersionRow[]> {
+    return tx
+      .select()
+      .from(formVersion)
+      .where(and(eq(formVersion.definitionId, definitionId), isNull(formVersion.projectId)))
+      .orderBy(desc(formVersion.number));
+  }
+
+  async findVersion(tx: TenantTransaction, id: string): Promise<VersionRow | undefined> {
+    const [row] = await tx
+      .select()
+      .from(formVersion)
+      .where(and(eq(formVersion.id, id), isNull(formVersion.projectId)));
+    return row;
+  }
+
+  /** Inserts under the next number. The counter row is locked until commit, so no gaps. */
+  async insertVersion(tx: TenantTransaction, version: NewVersion): Promise<VersionRow> {
+    const { tenantId, definitionId } = version;
+    await tx.insert(formVersionCounter).values({ tenantId, definitionId }).onConflictDoNothing();
+    const [counter] = await tx
+      .update(formVersionCounter)
+      .set({ nextNumber: sql`${formVersionCounter.nextNumber} + 1` })
+      .where(
+        and(
+          eq(formVersionCounter.definitionId, definitionId),
+          isNull(formVersionCounter.projectId),
+        ),
+      )
+      .returning({ next: formVersionCounter.nextNumber });
+    const [row] = await tx
+      .insert(formVersion)
+      .values({ ...version, number: required(counter).next - 1 })
+      .returning();
+    return required(row);
+  }
+
+  /** Changes the status when it is one of `from`; undefined otherwise. */
+  async changeStatus(
+    tx: TenantTransaction,
+    id: string,
+    from: readonly VersionRow['status'][],
+    change: Partial<typeof formVersion.$inferInsert>,
+  ): Promise<VersionRow | undefined> {
+    const [row] = await tx
+      .update(formVersion)
+      .set(change)
+      .where(
+        and(
+          eq(formVersion.id, id),
+          isNull(formVersion.projectId),
+          inArray(formVersion.status, [...from]),
+        ),
+      )
+      .returning();
+    return row;
+  }
+}
+
+const tenantDraft = (definitionId: string) =>
+  and(eq(formVersionDraft.definitionId, definitionId), isNull(formVersionDraft.projectId));
+
+function required<T>(row: T | undefined): T {
+  if (row === undefined) throw new Error('A write returned no row.');
+  return row;
+}
