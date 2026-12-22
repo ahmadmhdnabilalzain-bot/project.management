@@ -26,6 +26,7 @@ import {
   getRequestPrincipal,
   type PrincipalRequest,
   RequirePermission,
+  TakesACopy,
 } from '../../../platform/authz/index.js';
 import { parseIfMatch } from '../../../platform/concurrency/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
@@ -142,6 +143,7 @@ export class DrawingController {
   }
 
   @Route(getDrawingRevisionFileRoute)
+  @TakesACopy()
   @RequirePermission('drawing:view', registerResource)
   async file(
     @Req() request: PrincipalRequest,
