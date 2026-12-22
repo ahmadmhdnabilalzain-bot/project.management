@@ -169,6 +169,35 @@ class FakeStack:
         pass
 
 
+class SmokeRelayPublishTests(unittest.TestCase):
+    """The smoke run must fail when the shipped relay gets no event out of the outbox."""
+
+    def run_check(self, state: str) -> str:
+        statements: list[str] = []
+
+        def fake_psql(postgres, user, password, database, sql, env=None):
+            statements.append(sql)
+            return state if "SELECT CASE" in sql else ""
+
+        clock = iter(range(0, 10_000, 30))
+        with (
+            mock.patch.object(smoke_images, "psql", fake_psql),
+            mock.patch.object(smoke_images.time, "monotonic", lambda: next(clock)),
+            mock.patch.object(smoke_images.time, "sleep", lambda seconds: None),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            smoke_images.check_relay_publishes("postgres", "pw", lambda: None)
+        return "\n".join(statements)
+
+    def test_a_published_event_passes(self):
+        self.assertIn("INSERT INTO outbox_event", self.run_check("RELAY_PUBLISHED"))
+
+    def test_an_event_that_stays_or_is_quarantined_fails_the_run(self):
+        for state in ("RELAY_PENDING", "RELAY_QUARANTINED"):
+            with self.subTest(state), self.assertRaises(smoke_images.SmokeError):
+                self.run_check(state)
+
+
 class SmokeVerdictTests(unittest.TestCase):
     def run_main(self, ok: bool) -> int:
         def fake_smoke(stack, images):

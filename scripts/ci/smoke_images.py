@@ -391,8 +391,50 @@ def process_command(entrypoint: str) -> tuple[str, ...]:
     )
 
 
+# One event of a real contract, inserted past row security by the database superuser.
+OUTBOX_EVENT_ID = "0b6f9f3e-5d0a-4a43-9c47-1f7a3c2d9e10"
+OUTBOX_EVENT_SQL = f"""
+INSERT INTO tenants (id, name) VALUES ('{OUTBOX_EVENT_ID}', 'Smoke tenant');
+INSERT INTO outbox_event (id, tenant_id, event_type, aggregate_type, aggregate_id,
+    aggregate_version, payload, actor_type, occurred_at, correlation_id)
+VALUES ('{OUTBOX_EVENT_ID}', '{OUTBOX_EVENT_ID}', 'workflow.closed.v1', 'workflow_instance',
+    '{OUTBOX_EVENT_ID}', 1, jsonb_build_object(
+        'workflow_instance_id', '{OUTBOX_EVENT_ID}',
+        'record_ref', jsonb_build_object('type', 'submittal', 'id', '{OUTBOX_EVENT_ID}'),
+        'template_key', '02.submittal_review', 'outcome', 'approved', 'closed_by', 'user',
+        'cycle', 1),
+    'system', now(), 'smoke');
+"""
+OUTBOX_STATE_SQL = f"""
+SELECT CASE WHEN quarantined_at IS NOT NULL THEN 'RELAY_QUARANTINED'
+    WHEN published_at IS NOT NULL THEN 'RELAY_PUBLISHED' ELSE 'RELAY_PENDING' END
+FROM outbox_event WHERE id = '{OUTBOX_EVENT_ID}';
+"""
+
+
+def check_relay_publishes(
+    postgres: str, superuser_password: str, alive: Callable[[], None]
+) -> None:
+    """The shipped relay takes an event out of the outbox, with its own login and grants.
+
+    A ready relay is not proof of this. The image has no consumer yet, so the worker's half is
+    covered from source by apps/api/test/background-processes.integration.test.ts.
+    """
+
+    def query(sql: str) -> str:
+        return psql(postgres, "postgres", superuser_password, "app", sql)
+
+    query(OUTBOX_EVENT_SQL)
+    wait_until(
+        "the relay to publish an outbox event",
+        lambda: "RELAY_PUBLISHED" in query(OUTBOX_STATE_SQL),
+        60,
+        alive,
+    )
+
+
 def check_event_processes(
-    stack: Stack, image: str, password: dict[str, str], failures: list[str]
+    stack: Stack, image: str, postgres: str, password: dict[str, str], failures: list[str]
 ) -> None:
     """Relay and worker start from the API image, become ready, and exit 0 on SIGTERM."""
     private_key, public_key = json.loads(
@@ -437,6 +479,10 @@ def check_event_processes(
             60,
             lambda: stack.assert_running(name),
         )
+        if entrypoint == "relay":
+            check_relay_publishes(
+                postgres, password["superuser"], lambda: stack.assert_running(name)
+            )
         docker("stop", "--time", "30", name)
         exit_code = stack.state(name, "{{.State.ExitCode}}")
         check(
@@ -564,7 +610,7 @@ def smoke(stack: Stack, images: argparse.Namespace) -> list[str]:
     if exit_code != "0":
         raise SmokeError(f"migrate.mjs from the API image exited {exit_code}")
     log("PASS: migrations applied by the runner in the API image")
-    check_event_processes(stack, images.api_image, password, failures)
+    check_event_processes(stack, images.api_image, postgres, password, failures)
 
     # Keycloak is slow to start, so it starts now and is checked after the app.
     keycloak = stack.run(

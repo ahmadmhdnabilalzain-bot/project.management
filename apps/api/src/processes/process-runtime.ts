@@ -34,7 +34,20 @@ export function createProcessLogger(
       err: (error: Error) => sanitizeSerializedError(pino.stdSerializers.errWithCause(error)),
     },
   };
-  return destination === undefined ? pino(options) : pino(options, destination);
+  return scrubChildBindings(destination === undefined ? pino(options) : pino(options, destination));
+}
+
+/**
+ * pino writes `logger.child({...})` bindings without running `formatters.log`. Children inherit
+ * the method replaced here, so theirs are scrubbed too.
+ */
+function scrubChildBindings(logger: Logger): Logger {
+  type Child = (this: Logger, bindings: object, ...rest: unknown[]) => Logger;
+  const inherited = Reflect.get(logger, 'child') as unknown as Child;
+  const child = function (this: Logger, bindings: Record<string, unknown>, ...rest: unknown[]) {
+    return inherited.call(this, scrubLogObject(bindings), ...rest);
+  };
+  return Object.assign(logger, { child: child as unknown as Logger['child'] });
 }
 
 /** The part of `process` used here, so tests need not signal or end the test run. */
@@ -76,6 +89,15 @@ export async function releaseAll(steps: readonly ShutdownStep[], logger: Logger)
     }
   }
   return clean;
+}
+
+/** Stops in order: the loop first, so nothing it still uses is released under it. */
+export function releaseAfterLoop(
+  loop: Promise<unknown>,
+  steps: readonly ShutdownStep[],
+  logger: Logger,
+): Promise<boolean> {
+  return releaseAll([['loop', () => loop], ...steps], logger);
 }
 
 export interface RunningProcess {

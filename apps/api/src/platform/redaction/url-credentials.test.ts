@@ -122,6 +122,22 @@ describe('credentials inside a URL', () => {
     expect(JSON.stringify(attributes)).not.toContain(SECRET);
   });
 
+  it.each([
+    [`redis://u:pa ${SECRET}@valkey:6379 refused`, 'redis://[redacted]@valkey:6379 refused'],
+    [`postgres://pm_app:${SECRET} two words@db/pm`, 'postgres://[redacted]@db/pm'],
+  ])('are removed when the password holds a raw space: %s', (text, expected) => {
+    expect(scrubString(text)).toBe(expected);
+  });
+
+  it.each([
+    '{"url":"redis://valkey:6379","owner":"a@x.test"}',
+    '{"url":"redis://valkey","owner":"a@x.test"}',
+    "['redis://valkey:6379', 'a@x.test']",
+    'redis://valkey:6379 refused the login of a@x.test',
+  ])('do not take the text that follows a URL without any: %s', (text) => {
+    expect(scrubString(text)).toBe(text);
+  });
+
   it('stays linear on hostile long input', () => {
     const hostile = [
       'a'.repeat(200_000),
@@ -130,6 +146,8 @@ describe('credentials inside a URL', () => {
       '://'.repeat(70_000),
       '://a'.repeat(50_000),
       `${'a.'.repeat(100_000)}://`,
+      `redis://u:p${' '.repeat(200_000)}`,
+      '://u: '.repeat(40_000),
     ];
     const started = performance.now();
 

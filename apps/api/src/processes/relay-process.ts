@@ -18,6 +18,7 @@ import { type HealthProbes, startHealthServer } from './health-server.js';
 import {
   connectValkey,
   createProcessLogger,
+  releaseAfterLoop,
   releaseAll,
   type RunningProcess,
 } from './process-runtime.js';
@@ -128,8 +129,9 @@ export async function startRelayProcess(
     stop: () => {
       health?.drain();
       abort.abort();
-      return releaseAll(
-        [['loop', () => loop], ...releaseResources, ['health', () => health?.close()]],
+      return releaseAfterLoop(
+        loop,
+        [...releaseResources, ['health', () => health?.close()]],
         logger,
       );
     },

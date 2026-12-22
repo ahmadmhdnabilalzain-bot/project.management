@@ -203,16 +203,18 @@ export const envSchema = baseEnvSchema.superRefine((env, context) => {
         'must be unset when the API runs outside the local profile (it is for the pre-deploy migration only)',
     });
   }
-  const connections: [string, string | undefined][] = [
-    ['DATABASE_URL', env.DATABASE_URL],
-    ['EVENTS_RELAY_DATABASE_URL', env.EVENTS_RELAY_DATABASE_URL],
-  ];
-  for (const [variable, value] of connections) {
-    // This rule also runs when a field failed its own check. An unreadable URL is already
-    // reported under its variable name, and parsing it here would throw instead.
-    if (value !== undefined && URL.canParse(value)) {
-      checkProductionConnection(variable, new URL(value), context);
-    }
+  // This rule also runs when a field failed its own check. An unreadable URL is already
+  // reported under its variable name, and parsing it here would throw instead.
+  if (URL.canParse(env.DATABASE_URL)) {
+    checkProductionConnection('DATABASE_URL', new URL(env.DATABASE_URL), context);
+  }
+  if (env.EVENTS_RELAY_DATABASE_URL !== undefined && URL.canParse(env.EVENTS_RELAY_DATABASE_URL)) {
+    context.addIssue({
+      code: 'custom',
+      path: ['EVENTS_RELAY_DATABASE_URL'],
+      message:
+        'must be unset when the API runs outside the local profile (only the relay holds it)',
+    });
   }
   if (isRelayLogin(env.DATABASE_URL)) {
     context.addIssue({

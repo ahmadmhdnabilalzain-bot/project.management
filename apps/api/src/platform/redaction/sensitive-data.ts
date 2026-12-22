@@ -4,6 +4,7 @@
  * S3 (personal data) or S4 (wages and bank details) may reach them, whoever calls the logger.
  */
 
+import { EventEmitter } from 'node:events';
 import { stdSerializers } from 'pino';
 
 export const REDACTED = '[redacted]';
@@ -185,14 +186,24 @@ const PRESIGNED_PARAMETER = new RegExp(
 
 /**
  * The user and password of `scheme://user:password@host`: connection URLs (PostgreSQL, Valkey,
- * AMQP, S3, HTTP) reach logs through client libraries' error messages. Only `/`, `?`, `#` and
- * white space end the match, because URL parsers accept quotes, `<`, backslashes and the like
- * inside a password; two quoted URLs with no white space between may lose more than needed.
- * The lookbehind starts a match only after `://` and the match cannot pass a `/`, so it stays
+ * AMQP, S3, HTTP) reach logs through client libraries' error messages. Two forms: one without
+ * white space (quotes, `<`, backslashes and the like are accepted inside a password by URL
+ * parsers), and `user:password` with raw spaces, which they accept too. Neither is taken where
+ * the authority closes like a JSON or list value (`"redis://valkey",`), and the spaced form is
+ * not taken after a port (`valkey:6379 refused ... a@b`), so the text that follows a URL
+ * without credentials survives. A password of digits followed by a space is the price.
+ * The lookbehind starts a match only after `://` and no part can pass a `/`, so it stays
  * linear on long input. A password holding a raw `/`, `?` or `#` makes the URL invalid and is
  * not recognised.
  */
-const URL_USERINFO = /(?<=:\/\/)[^\s/?#]*@/g;
+const CLOSED_VALUE = String.raw`(?![^\s/?#@"']*["']\s*[,}\]])`;
+const PACKED_USERINFO = String.raw`[^\s/?#]*@`;
+const PORT_THEN_TEXT = String.raw`\d{1,5}(?:[\s"',)\]}]|$)`;
+const SPACED_USERINFO = String.raw`[^\s/?#:@"']*:(?!${PORT_THEN_TEXT})[^/?#\r\n"]*@`;
+const URL_USERINFO = new RegExp(
+  `(?<=://)${CLOSED_VALUE}(?:${PACKED_USERINFO}|${SPACED_USERINFO})`,
+  'g',
+);
 
 export function scrubString(value: string): string {
   return value
@@ -202,9 +213,19 @@ export function scrubString(value: string): string {
 
 const MAX_DEPTH = 8;
 
-function isPlainObject(value: object): value is Record<string, unknown> {
-  const prototype: unknown = Object.getPrototypeOf(value);
-  return prototype === Object.prototype || prototype === null;
+/**
+ * Values that JSON would not write the way they read: a URL (its credentials), binary data (its
+ * bytes, one number each) and event emitters such as clients and sockets, which hold connection
+ * settings. Returns undefined for everything else.
+ */
+function opaqueForm(value: object): string | undefined {
+  if (value instanceof URL) {
+    return scrubString(value.href);
+  }
+  if (ArrayBuffer.isView(value) || value instanceof ArrayBuffer) {
+    return `[binary ${String(value.byteLength)} bytes]`;
+  }
+  return value instanceof EventEmitter ? `[${value.constructor.name}]` : undefined;
 }
 
 function scrub(value: unknown, depth: number, seen: WeakSet<object>): unknown {
@@ -214,10 +235,9 @@ function scrub(value: unknown, depth: number, seen: WeakSet<object>): unknown {
   if (typeof value !== 'object' || value === null) {
     return value;
   }
-  const isError = value instanceof Error;
-  // Other class instances (sockets, streams) are not walked.
-  if (!isError && !Array.isArray(value) && !isPlainObject(value)) {
-    return value;
+  const opaque = opaqueForm(value);
+  if (opaque !== undefined) {
+    return opaque;
   }
   // Depth and cycle guards come first so no branch below can recurse without bound.
   if (depth >= MAX_DEPTH) {
@@ -228,20 +248,31 @@ function scrub(value: unknown, depth: number, seen: WeakSet<object>): unknown {
   }
   seen.add(value);
   try {
-    if (isError) {
-      // An Error under any key (not only `err`) would otherwise be JSON-stringified with its
-      // own enumerable properties, including bound query parameters.
-      return sanitizeSerializedError(stdSerializers.errWithCause(value), depth + 1, seen);
-    }
-    if (Array.isArray(value)) {
-      return value.map((item: unknown) => scrub(item, depth + 1, seen));
-    }
-    return isPlainObject(value) ? scrubRecord(value, depth, seen) : value;
+    return scrubContents(value, depth, seen);
   } finally {
     // Only an ancestor counts as a cycle; the same object twice in siblings is fine.
     seen.delete(value);
   }
 }
+
+/** Walks what JSON would write: `toJSON` when there is one, else the own enumerable properties. */
+function scrubContents(value: object, depth: number, seen: WeakSet<object>): unknown {
+  if (value instanceof Error) {
+    // An Error under any key (not only `err`) would otherwise be JSON-stringified with its
+    // own enumerable properties, including bound query parameters.
+    return sanitizeSerializedError(stdSerializers.errWithCause(value), depth + 1, seen);
+  }
+  if ('toJSON' in value && typeof value.toJSON === 'function') {
+    return scrub((value as { toJSON(): unknown }).toJSON(), depth + 1, seen);
+  }
+  if (Array.isArray(value)) {
+    return value.map((item: unknown) => scrub(item, depth + 1, seen));
+  }
+  return scrubRecord(value as Record<string, unknown>, depth, seen);
+}
+
+/** The request and response of a log line: their pino serializers read the live objects. */
+const SERIALIZED_KEYS: ReadonlySet<string> = new Set(['req', 'res']);
 
 function scrubRecord(
   record: Record<string, unknown>,
@@ -251,6 +282,10 @@ function scrubRecord(
   const result: Record<string, unknown> = {};
   for (const [key, item] of Object.entries(record)) {
     // The key text can carry a presigned parameter itself (a URL used as a key).
+    if (depth === 0 && SERIALIZED_KEYS.has(key)) {
+      result[key] = item;
+      continue;
+    }
     result[scrubString(key)] = isSensitiveKey(key) ? REDACTED : scrub(item, depth + 1, seen);
   }
   return result;

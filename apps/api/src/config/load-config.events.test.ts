@@ -99,7 +99,7 @@ describe('event transport configuration (ADR-0013)', () => {
     ]);
   });
 
-  it('refuses the development relay password and the migration owner in production', () => {
+  it('refuses the login of the relay outside the local profile, whatever it holds', () => {
     const production = {
       ...base,
       NODE_ENV: 'production',
@@ -114,27 +114,15 @@ describe('event transport configuration (ADR-0013)', () => {
       S3_UPLOAD_SECRET_ACCESS_KEY: 'upload-secret-value',
     } as const;
 
-    expect(
-      problems({
-        ...production,
-        EVENTS_RELAY_DATABASE_URL: 'postgres://pm_relay:pm_relay_dev@db:5432/pm',
-      }),
-    ).toEqual([
-      expect.stringContaining('EVENTS_RELAY_DATABASE_URL: must not use a local-development'),
-    ]);
-    expect(
-      problems({
-        ...production,
-        EVENTS_RELAY_DATABASE_URL: 'postgres://pm_migrator:real@db:5432/pm',
-      }),
-    ).toEqual([
-      expect.stringContaining('EVENTS_RELAY_DATABASE_URL: must not use the migration owner'),
-    ]);
-    expect(
-      loadConfig({
-        ...production,
-        EVENTS_RELAY_DATABASE_URL: 'postgres://pm_relay:generated@db:5432/pm',
-      }).events.relayDatabaseUrl,
-    ).toBe('postgres://pm_relay:generated@db:5432/pm');
+    for (const url of [
+      'postgres://pm_relay:pm_relay_dev@db:5432/pm',
+      'postgres://pm_migrator:real@db:5432/pm',
+      'postgres://pm_relay:generated@db:5432/pm',
+    ]) {
+      expect(problems({ ...production, EVENTS_RELAY_DATABASE_URL: url })).toEqual([
+        expect.stringContaining('EVENTS_RELAY_DATABASE_URL: must be unset'),
+      ]);
+    }
+    expect(loadConfig(production).events.relayDatabaseUrl).toBeUndefined();
   });
 });

@@ -17,6 +17,10 @@ start logs `relay started` or `worker started`.
 
 ## `/readyz` is 503
 
+The relay is not ready until its first cycle got through, and again after three failed cycles
+in a row or 30 seconds without progress. A new release that cannot publish never replaces the
+old relay.
+
 | Check | Look at | Do |
 | --- | --- | --- |
 | `database` | Is PostgreSQL reachable? Did the role of this process change? | The relay accepts only `pm_relay`; neither process may hold a superuser, `BYPASSRLS`, table-owner or engine role. |
@@ -50,6 +54,19 @@ exits 0. `SHUTDOWN_TIMEOUT` in the log means the deadline passed
 redelivered. A worker stopped while Valkey is down always ends this way, because it
 cannot close its queues. The relay still exits 0. Give the platform more time than
 the deadline before it kills the process.
+
+## Upgrade a release that adds a consumer
+
+A relay of the previous release marks an event published without the new consumer, and nothing
+sends it again by itself (ADR-0013 Amendment 1).
+
+1. Check the release notes for a new consumer or subscription.
+2. Stop the old relay, for example
+   `kubectl scale deployment <release>-relay --replicas=0`. Events wait in PostgreSQL. In the
+   demo, stop the worker service that runs `--with-relay`.
+3. Upgrade. The chart brings the relay back with the new image.
+4. Check that the relay is ready. A consumer that needs events from before the upgrade needs a
+   catch-up; see the amendment.
 
 ## Signing keys
 
