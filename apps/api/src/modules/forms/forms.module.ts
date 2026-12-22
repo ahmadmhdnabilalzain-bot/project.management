@@ -4,6 +4,7 @@ import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { Database } from '../../platform/database/database.js';
 import { Outbox } from '../../platform/events/outbox.js';
 import { IdempotencyModule } from '../../platform/idempotency/index.js';
+import { MoneyGuard, MoneyGuardModule } from '../../platform/money-guard/index.js';
 import { FormDefinitionController } from './form-definition.controller.js';
 import { FormDefinitionService } from './form-definition.service.js';
 import { FormPublishService } from './form-publish.service.js';
@@ -20,21 +21,22 @@ import { ProjectFormService } from './project-form.service.js';
  * Registered in `modules/registry.ts`.
  */
 @Module({
-  imports: [IdempotencyModule],
+  imports: [IdempotencyModule, MoneyGuardModule],
   controllers: [FormDefinitionController, FormVersionController, ProjectFormController],
   providers: [
     { provide: FormTemplateRepository, useFactory: () => new FormTemplateRepository() },
     {
       provide: FormDefinitionService,
-      inject: [Database, FormTemplateRepository, AuditWriter, PinoLogger],
+      inject: [Database, FormTemplateRepository, MoneyGuard, AuditWriter, PinoLogger],
       useFactory: (
         database: Database,
         repository: FormTemplateRepository,
+        moneyGuard: MoneyGuard,
         audit: AuditWriter,
         logger: PinoLogger,
       ): FormDefinitionService => {
         logger.setContext(FormDefinitionService.name);
-        return new FormDefinitionService(database, repository, audit, logger);
+        return new FormDefinitionService(database, repository, moneyGuard, audit, logger);
       },
     },
     {

@@ -6,8 +6,9 @@ import type { Database } from '../../platform/database/database.js';
 import { isUniqueViolation } from '../../platform/database/pg-errors.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { RequestValidationError } from '../../platform/errors/request-validation.error.js';
+import type { MoneyGuard } from '../../platform/money-guard/index.js';
 import { withAssignedKey } from './definition-key.js';
-import { parseDraftDocument } from './draft-document.js';
+import { type DraftDocument, parseDraftDocument } from './draft-document.js';
 import type {
   DefinitionListResponse,
   FormDefinitionDetailResponse,
@@ -21,12 +22,14 @@ import { formNotFound, keyTaken } from './form-template.errors.js';
 import { toDefinition, toDraft, toVersionSummary } from './form-template.mapper.js';
 import type { Actor, DefinitionRow, FormTemplateRepository } from './form-template.repository.js';
 import { earlierDefinitions } from './published-definitions.js';
+import { templateTexts } from './template-text.js';
 
 /** Definitions and their drafts: create, list, read, edit and check. */
 export class FormDefinitionService {
   constructor(
     private readonly database: Pick<Database, 'withTenant'>,
     private readonly repository: FormTemplateRepository,
+    private readonly moneyGuard: Pick<MoneyGuard, 'checkAll'>,
     private readonly audit: Pick<AuditWriter, 'record'>,
     private readonly logger: Pick<PinoLogger, 'info'>,
   ) {}
@@ -37,7 +40,7 @@ export class FormDefinitionService {
     actor: Actor,
     input: Readonly<Record<string, unknown>>,
   ): Promise<FormDefinitionResponse> {
-    const document = parseDraftDocument(withAssignedKey(actor, input));
+    const document = this.acceptDraft(withAssignedKey(actor, input));
     let row: DefinitionRow;
     try {
       row = await this.repository.insertDefinition(tx, actor, {
@@ -93,7 +96,7 @@ export class FormDefinitionService {
     expectedRowVersion: number,
     input: Readonly<Record<string, unknown>>,
   ): Promise<FormDraftResponse> {
-    const document = parseDraftDocument(input);
+    const document = this.acceptDraft(input);
     const saved = await this.database.withTenant(actor.tenantId, async (tx) => {
       const definition = await this.require(tx, id);
       if (document.key !== definition.key || document.kind !== definition.kind) {
@@ -130,6 +133,13 @@ export class FormDefinitionService {
         })),
       };
     });
+  }
+
+  /** What every write of a draft passes before anything is stored. */
+  private acceptDraft(input: Readonly<Record<string, unknown>>): DraftDocument {
+    const document = parseDraftDocument(input);
+    this.moneyGuard.checkAll(templateTexts(document));
+    return document;
   }
 
   private async require(tx: TenantTransaction, id: string): Promise<DefinitionRow> {

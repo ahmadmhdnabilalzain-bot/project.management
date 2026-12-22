@@ -104,7 +104,7 @@ export const createDefinitionRoute = defineRoute({
   responses: {
     201: { description: 'Created.', schema: formDefinitionSchema },
     400: problem('The document cannot be stored.'),
-    422: problem('The key is taken, or the idempotency key was reused.'),
+    422: problem('Text holds an amount, the key is taken, or the idempotency key was reused.'),
     ...common,
   },
 });
@@ -143,6 +143,7 @@ export const saveDraftRoute = defineRoute({
     200: { description: 'Saved.', schema: formDraftSchema },
     400: problem('The document cannot be stored.'),
     409: problem('The draft changed since it was read.'),
+    422: problem('Text holds an amount.'),
     428: problem('If-Match is missing.'),
     ...common,
   },

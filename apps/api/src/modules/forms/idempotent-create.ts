@@ -32,6 +32,8 @@ export async function createOnce<T>(
       tenantId: command.actor.tenantId,
       userId: command.actor.userId,
       key,
+      // Templates belong to a company and to no project: the key answers only for that company.
+      scope: { tenantId: command.actor.tenantId, partyOrgId: command.actor.orgId },
       fingerprint: fingerprintRequest({
         method: 'POST',
         routeTemplate: command.routeTemplate,
