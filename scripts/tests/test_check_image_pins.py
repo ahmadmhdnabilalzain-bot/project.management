@@ -12,6 +12,8 @@ spec.loader.exec_module(pins)
 
 KC = "quay.io/keycloak/keycloak:26.8.4@sha256:" + "a" * 64
 CADDY = "caddy:2.11.9-alpine@sha256:" + "b" * 64
+VALKEY = "valkey/valkey:9.2.2-alpine@sha256:" + "f" * 64
+HARNESS = "apps/api/test/support/infrastructure.ts"
 NODE = "node:26.15.1-bookworm-slim@sha256:" + "e" * 64
 GOTENBERG = "gotenberg/gotenberg:9.14.0@sha256:" + "f" * 64
 
@@ -21,7 +23,8 @@ class ImagePinTest(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
-        self.write("infra/docker/docker-compose.yml", f"services:\n  keycloak:\n    image: {KC}\n")
+        self.write("infra/docker/docker-compose.yml", f"services:\n  keycloak:\n    image: {KC}\n  valkey:\n    image: {VALKEY}\n")
+        self.write(HARNESS, f"const VALKEY_IMAGE = '{VALKEY}';\n")
         self.write("infra/render/keycloak/Dockerfile", f"ARG KEYCLOAK_IMAGE={KC}\nFROM ${{KEYCLOAK_IMAGE}}\n")
         self.write(".nvmrc", "26.15.1\n")
         self.write("package.json", '{"engines": {"node": ">=26.15.1 <27"}}')
@@ -87,6 +90,19 @@ class ImagePinTest(unittest.TestCase):
                 self.assertIn(relative, output)
                 (self.root / relative).unlink()
 
+    def test_a_test_harness_left_behind_the_dev_stack_fails(self) -> None:
+        self.write(HARNESS, f"const VALKEY_IMAGE = '{VALKEY.replace('9.2.2', '9.2.1')}';\n")
+        status, output = self.run_check()
+        self.assertEqual(status, 1, output)
+        self.assertIn(HARNESS, output)
+        self.assertIn("infra/docker/docker-compose.yml", output)
+
+    def test_a_second_pin_in_another_test_file_is_refused(self) -> None:
+        relative = "apps/api/test/support/other-harness.ts"
+        self.write(relative, "new GenericContainer('valkey/valkey:9.2.1-alpine')\n")
+        status, output = self.run_check()
+        self.assertEqual(status, 2, output)
+        self.assertIn(relative, output)
     def test_an_unlisted_pin_with_a_registry_prefix_is_refused(self) -> None:
         digest = "@sha256:" + "d" * 64
         for reference in (
@@ -180,6 +196,19 @@ class ImagePinTest(unittest.TestCase):
         self.write("infra/x/compose.yml", "services:\n  a:\n    image: axllent/mailpit\n    test: node:http\n")
         status, output = self.run_check()
         self.assertEqual(status, 0, output)
+
+    def test_a_floating_tag_in_a_test_file_is_refused(self) -> None:
+        relative = "apps/api/test/support/other-harness.ts"
+        for text in (
+            "new GenericContainer('valkey/valkey:alpine')\n",
+            "new GenericContainer(\n  'valkey/valkey',\n)\n",
+            "export const CACHE_IMAGE =\n  'docker.io/valkey/valkey:latest';\n",
+        ):
+            with self.subTest(text=text):
+                self.write(relative, text)
+                status, output = self.run_check()
+                self.assertEqual(status, 2, output)
+                self.assertIn(relative, output)
 
     def test_the_repository_pins_are_aligned(self) -> None:
         out = io.StringIO()
