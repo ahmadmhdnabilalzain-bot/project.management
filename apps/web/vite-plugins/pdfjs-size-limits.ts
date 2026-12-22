@@ -41,7 +41,8 @@ function replaceOnce(code: string, expected: string, replacement: string, what: 
 
 /**
  * The library's size limit for pictures, extended to their masks and to the size JPEG 2000 data
- * states. It fails the build when the library no longer reads as expected, so that an upgrade
+ * states. It is for files as drawing tools write them, not a defence against a file built to get
+ * round it. It fails the build when the library no longer reads as expected, so that an upgrade
  * cannot drop the limit in silence.
  */
 export function withSizeLimits(code: string): string {
