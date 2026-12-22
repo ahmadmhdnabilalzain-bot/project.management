@@ -1,9 +1,17 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ClientConfigError, loadClientSettings, type ClientSettings } from '@pm/client-config';
+import {
+  ClientConfigError,
+  loadClientBranding,
+  readMasterBranding,
+  type ClientSettings,
+} from '@pm/client-config';
 import { type AppConfig, envSchema, toAppConfig } from './app-config.js';
 
-/** `client/` at the repository root, from `src/config` and from `dist/config` alike. */
-const DEFAULT_CLIENT_DIR = fileURLToPath(new URL('../../../../client', import.meta.url));
+/** The repository's folders, from `src/config` and `dist/config` alike. The image sets both. */
+const fromRepository = (path: string): string =>
+  fileURLToPath(new URL(`../../../../${path}`, import.meta.url));
 
 export interface ConfigIssue {
   readonly variable: string;
@@ -46,12 +54,35 @@ export function loadConfig(environment: Environment): AppConfig {
   throw new ConfigValidationError(issues);
 }
 
-/** The client folder (L-059), read once at startup. A mistake in it stops the process. */
+/** Blank means unset, as for every other optional variable. */
+const setOr = (value: string | undefined, fallback: string): string => {
+  const trimmed = value?.trim() ?? '';
+  return trimmed === '' ? fallback : trimmed;
+};
+
+/** Refused until the module switch can act on it (ModuleSwitchSource): never silently ignored. */
+function refuseModuleList(dir: string): void {
+  if (existsSync(join(dir, 'modules.json'))) {
+    throw new ClientConfigError(
+      [{ file: 'modules.json', problem: 'is not supported yet: remove this file' }],
+      dir,
+    );
+  }
+}
+
+/**
+ * The client folder (L-059), read once at startup with the same full check as the web build,
+ * so a bad label, colour or logo stops here too. A mistake stops the process.
+ */
 function readClientFolder(environment: Environment): ClientSettings {
   try {
-    const dir = environment['CLIENT_DIR']?.trim();
-    // Blank means unset, as for every other optional variable.
-    return loadClientSettings(dir === undefined || dir === '' ? DEFAULT_CLIENT_DIR : dir);
+    const dir = setOr(environment['CLIENT_DIR'], fromRepository('client'));
+    const master = readMasterBranding(
+      setOr(environment['CLIENT_MASTER_DIR'], fromRepository('apps/web/src')),
+    );
+    const { client, product, disabledModules } = loadClientBranding(dir, master);
+    refuseModuleList(dir);
+    return { client, product, disabledModules };
   } catch (error) {
     if (!(error instanceof ClientConfigError)) throw error;
     throw new ConfigValidationError(

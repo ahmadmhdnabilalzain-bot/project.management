@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import type { ClientConfigIssue } from './errors.js';
 import { isDirectory, listNames, readJson } from './files.js';
+import { BIDI_CONTROLS, BIDI_PROBLEM } from './text.js';
 
 export const LABEL_LANGUAGES = ['en', 'ar'] as const;
 export type LabelLanguage = (typeof LABEL_LANGUAGES)[number];
@@ -48,12 +49,26 @@ const formsOf = (master: ReadonlyMap<string, string>, base: string): string[] =>
 function textProblem(master: string, override: string): string | undefined {
   if (override.trim() === '') return 'must not be empty';
   if (MARKUP.test(override)) return 'must be plain text, with no HTML';
+  if (BIDI_CONTROLS.test(override)) return BIDI_PROBLEM;
   if (override.includes('$t(')) return 'must not refer to another label with $t()';
   const expected = placeholders(master);
   if (placeholders(override) !== expected) {
     return `must use exactly the placeholders of the built-in text: ${expected || 'none'}`;
   }
   return undefined;
+}
+
+/** A key with a dot looks like a path but changes nothing: the product's files are nested. */
+function dottedKeys(file: string, tree: LabelTree, issues: ClientConfigIssue[], path = ''): void {
+  for (const [key, value] of Object.entries(tree)) {
+    const at = path === '' ? key : `${path}.${key}`;
+    if (key.includes('.')) {
+      const nested = key.split('.').reduceRight((inner, part) => `{"${part}": ${inner}}`, '"…"');
+      issues.push({ file, key: at, problem: `write it nested instead: ${nested}` });
+    } else if (typeof value !== 'string') {
+      dottedKeys(file, value, issues, at);
+    }
+  }
 }
 
 function readNamespaces(dir: string, language: LabelLanguage, issues: ClientConfigIssue[]) {
@@ -65,7 +80,9 @@ function readNamespaces(dir: string, language: LabelLanguage, issues: ClientConf
       continue;
     }
     const tree = readJson(dir, file, treeSchema, issues);
-    if (tree !== undefined) found[name.slice(0, -'.json'.length)] = tree;
+    if (tree === undefined) continue;
+    dottedKeys(file, tree, issues);
+    found[name.slice(0, -'.json'.length)] = tree;
   }
   return found;
 }

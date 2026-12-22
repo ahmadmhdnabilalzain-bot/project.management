@@ -1,6 +1,8 @@
+import { realpathSync } from 'node:fs';
 import { z } from 'zod';
 import { ClientConfigError, type ClientConfigIssue } from './errors.js';
-import { isDirectory, listNames, readJson } from './files.js';
+import { checkTree, isDirectory, listNames, readJson } from './files.js';
+import { BIDI_CONTROLS, BIDI_PROBLEM } from './text.js';
 
 /** Everything a client folder may hold at its top level. Anything else is a mistake, and refused. */
 export const CLIENT_FOLDER_ENTRIES = [
@@ -24,7 +26,8 @@ const text = z
   .trim()
   .min(1, 'must not be empty')
   .max(80, 'must be at most 80 characters')
-  .regex(/^[^<>\p{Cc}]+$/u, 'must be one line of plain text');
+  .regex(/^[^<>\p{Cc}]+$/u, 'must be one line of plain text')
+  .refine((value) => !BIDI_CONTROLS.test(value), BIDI_PROBLEM);
 
 const bilingual = z.strictObject({ en: text, ar: text });
 
@@ -70,6 +73,7 @@ export interface ClientSettings {
 
 /** Reads `settings.json` and `modules.json`, collecting problems instead of throwing. */
 export function readSettings(dir: string, issues: ClientConfigIssue[]): ClientSettings {
+  checkTree(dir, issues);
   for (const name of listNames(dir)) {
     if (!(CLIENT_FOLDER_ENTRIES as readonly string[]).includes(name)) {
       issues.push({ file: name, problem: 'is not a file the client folder can hold' });
@@ -97,7 +101,7 @@ export function loadClientSettings(dir: string): ClientSettings {
     throw new ClientConfigError([{ file: '.', problem: 'the client folder does not exist' }], dir);
   }
   const issues: ClientConfigIssue[] = [];
-  const settings = readSettings(dir, issues);
+  const settings = readSettings(realpathSync(dir), issues);
   if (issues.length > 0) throw new ClientConfigError(issues, dir);
   return settings;
 }

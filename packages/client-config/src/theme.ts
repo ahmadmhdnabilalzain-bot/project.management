@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { contrastFailures } from './contrast.js';
+import { contrastFailures, hueFailures } from './contrast.js';
 import type { ClientConfigIssue } from './errors.js';
 import { readJson } from './files.js';
 import { isHex, readThemes, THEMES, type ThemeOverrides } from './tokens.js';
@@ -38,7 +38,8 @@ export function readTheme(
     ...(theme.dark === undefined ? {} : { dark: theme.dark }),
   };
   if (known) {
-    for (const problem of contrastFailures(readThemes(tokensCss, overrides))) {
+    const themed = readThemes(tokensCss, overrides);
+    for (const problem of [...contrastFailures(themed), ...hueFailures(themed)]) {
       issues.push({ file, problem });
     }
   }

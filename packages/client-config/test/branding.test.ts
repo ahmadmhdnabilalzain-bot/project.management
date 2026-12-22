@@ -88,6 +88,26 @@ describe('labels', () => {
     ['HTML', both({ title: '<img src=x>' }, { title: 'مخزن' }), 'must be plain text'],
     ['a nested label', both({ title: '$t(common:x)' }, { title: 'مخزن' }), '$t()'],
     ['an empty text', both({ title: ' ' }, { title: 'مخزن' }), 'must not be empty'],
+    [
+      'a key written with dots',
+      both({ 'notFound.title': 'x' }, {}),
+      'write it nested instead: {"notFound": {"title": "…"}}',
+    ],
+    [
+      'a hidden direction control',
+      both({ title: 'a\u202Eb' }, { title: 'مخزن' }),
+      'labels/en/shop.json (title): must not hold hidden text-direction controls',
+    ],
+    [
+      'a __proto__ key',
+      { 'labels/en/shop.json': '{"__proto__": {"a": "x"}}' },
+      'labels/en/shop.json (__proto__): is not a name',
+    ],
+    [
+      'a file that is not UTF-8',
+      { 'labels/en/shop.json': Buffer.from([0x7b, 0xff, 0x7d]) },
+      'labels/en/shop.json: is not saved as UTF-8',
+    ],
     ['a stray file', { 'labels/en/shop.yaml': 'a: 1' }, 'only <namespace>.json'],
     ['a stray language', { 'labels/fr/shop.json': {} }, 'only the folders "en" and "ar"'],
   ])('refuses %s', (_case, files, expected) => {
@@ -120,6 +140,16 @@ describe('theme', () => {
     expect(contrastFailures({ ...themes, light: rest })[0]).toContain('--color-text is missing');
   });
 
+  it('refuses a status colour that changes its meaning', () => {
+    expect(problems(theme({ light: { critical: '#14612f' } }))).toContain(
+      'light: critical #14612f has hue',
+    );
+  });
+
+  it('checks the brand ink against the page', () => {
+    expect(problems(theme({ light: { ink: '#e0e0e0' } }))).toContain('brand ink');
+  });
+
   it.each([
     [{ light: { acent: '#000000' } }, 'theme.json (light.acent): the theme has no such colour'],
     [{ light: { accent: 'green' } }, 'must be a colour written as #rrggbb'],
@@ -144,26 +174,26 @@ describe('logo', () => {
     expect(problemsOf(load(pair(png, 'png')))).toEqual([]);
   });
 
-  it('accepts an XML declaration, comments and references inside the file', () => {
-    const source = `<?xml version="1.0"?><!-- made by hand -->${svg(
+  const why = (source: string | Buffer) => svgProblem(Buffer.from(source));
+
+  it('accepts an XML declaration, comments, namespaces and references inside the file', () => {
+    const source = `<?xml version="1.0" encoding="UTF-8"?><!-- made by hand -->${svg(
       '<defs><linearGradient id="g"><stop offset="0"/></linearGradient></defs>' +
-        '<rect width="8" height="8" fill="url(#g)"/><use href="#g"/><title>A &amp; B</title>',
+        '<rect width="8" height="8" fill="url(#g)" style="stroke: rgb(0, 0, 0)"/>' +
+        '<use xlink:href="#g"/><title>A &amp; B (1)</title><g data-name="Layer(2)"/>',
+      ' xmlns:xlink="http://www.w3.org/1999/xlink" xml:space="preserve"',
     )}`;
-    expect(svgProblem(source)).toBeUndefined();
-  });
-
-  it('checks every attribute of a tag, however long the earlier ones are', () => {
-    const long = `data-${'-'.repeat(100_000)}="${'-'.repeat(100_000)}"`;
-    expect(svgProblem(svg(`<rect ${long}  onclick = 'a()'/>`))).toContain('onclick');
-  });
-
-  it('reads values in either quote, with "=" or the other quote inside', () => {
-    expect(svgProblem(svg(`<rect  data-a = "x='1'" data-b='y="2"'  />`))).toBeUndefined();
-    expect(svgProblem(svg(`<rect data-a="x=" href='https://x.invalid'/>`))).toContain('outside');
+    expect(why(source)).toBeUndefined();
+    expect(why(`\uFEFF${goodLogo}`)).toBeUndefined();
   });
 
   it('reads comments as comments, whatever they hold', () => {
-    expect(svgProblem(svg('<!-- <script> & <!-- --><path d="M0 0"/>'))).toBeUndefined();
+    expect(why(svg('<!-- <script> & -> <path/> --><path d="M0 0"/>'))).toBeUndefined();
+  });
+
+  it('checks every attribute of a tag, however long the earlier ones are', () => {
+    const long = `data-name="${'-('.repeat(50_000)}"`;
+    expect(why(svg(`<rect ${long}  onclick = 'a()'/>`))).toContain('onclick');
   });
 
   it.each<[string, string]>([
@@ -175,25 +205,43 @@ describe('logo', () => {
     ['a style sheet', svg('<style>@import url(x)</style>')],
     ['an animation', svg('<animate attributeName="href"/>')],
     ['an outside link', svg('<use href="https://example.invalid/a.svg#x"/>')],
-    ['an outside xlink', svg('<use xlink:href="other.svg#x"/>')],
     ['an outside fill', svg('<rect fill="url(https://example.invalid/x)"/>')],
+    ['an outside fill in quotes', svg(`<rect fill="url( 'x.svg#a' )"/>`)],
     ['an outside style', svg('<rect style="background:url(x.png)"/>')],
-    ['a script url', svg('<rect fill="javascript:a()"/>')],
+    ['an image set', svg('<rect style="background: image-set(&quot;x.png&quot; 1x)"/>')],
+    ['a prefixed image set', svg(`<rect style="background: -webkit-image-set('x' 1x)"/>`)],
+    ['a data address', svg('<rect fill="data:x"/>')],
+    ['a script address', svg('<rect fill="javascript:a()"/>')],
+    ['a script address spelt with references', svg('<rect fill="&#106;avascript:a"/>')],
+    ['a link spelt with references', svg('<use href="&#104;ttps://x.invalid"/>')],
     ['an escaped url', svg('<rect fill="u\\72l(x)"/>')],
-    ['a numeric entity', svg('<use href="&#104;ttps://x"/>')],
+    ['an unknown entity', svg('<title>&nbsp;</title>')],
+    [
+      'an xlink under another prefix',
+      svg('<use x:href="a.svg#x"/>', ' xmlns:x="http://www.w3.org/1999/xlink"'),
+    ],
+    ['a prefix that was never declared', svg('<use x:href="#a"/>')],
+    ['a base address', svg('<g xml:base="https://x.invalid/"/>')],
+    ['another attribute', svg('<rect tabindex="0"/>')],
+    ['an element of another namespace', svg('<h:p xmlns:h="http://www.w3.org/1999/xhtml"/>')],
+    ['a missing xmlns', '<svg viewBox="0 0 1 1"/>'],
+    ['a tag never closed', svg('<g>')],
+    ['two roots', `${svg('')}${svg('')}`],
+    ['another encoding', `<?xml version="1.0" encoding="ISO-2022-JP"?>${svg('')}`],
+    ['an escape byte', svg('<title>\u001B$B</title>')],
     ['a doctype', `<!DOCTYPE svg>${svg('')}`],
     ['CDATA', svg('<![CDATA[x]]>')],
     ['a processing instruction', svg('<?xml-stylesheet href="x"?>')],
-    ['an unquoted attribute', svg('<rect onclick=a()>')],
-    ['a tag split by a comment', svg('<scr<!---->ipt>a()</script>')],
-    ['not an SVG', '<html></html>'],
-    ['text before the root', `x${svg('')}`],
-    ['a closing tag first', '</svg>'],
-    ['nothing but a comment', '<!-- x -->'],
+    ['an unquoted attribute', svg('<rect onclick=a()/>')],
     ['a comment that is never closed', `${svg('')}<!--`],
-    ['many unclosed comment openers', svg('<!--'.repeat(40_000))],
+    ['not an SVG', '<html></html>'],
+    ['an empty file', ''],
   ])('refuses %s', (_case, source) => {
-    expect(svgProblem(source)).toBeDefined();
+    expect(why(source)).toBeDefined();
+  });
+
+  it('refuses bytes that are not UTF-8', () => {
+    expect(why(Buffer.from([0xff, 0xfe, 0x3c, 0x00]))).toBe('is not saved as UTF-8');
   });
 
   it.each<[string, Record<string, unknown>, string]>([

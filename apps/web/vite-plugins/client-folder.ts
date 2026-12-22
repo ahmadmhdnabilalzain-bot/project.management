@@ -5,16 +5,15 @@
  *
  * The folder is read once, when the build or the dev server starts. Tests do not use it.
  */
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import {
   loadClientBranding,
   mergeLabels,
+  readMasterBranding,
   readThemes,
   themeCss,
   type ClientBranding,
-  type Labels,
-  type LabelTree,
   type LogoVariant,
   type MasterBranding,
 } from '@pm/client-config';
@@ -30,23 +29,7 @@ const LOCALES = join(SRC, 'locales') + sep;
 const LOGO_URL = '/brand/client/';
 const MIME = { png: 'image/png', svg: 'image/svg+xml' } as const;
 
-function readMasterLabels(): Labels {
-  const read = (language: 'en' | 'ar'): Record<string, LabelTree> =>
-    Object.fromEntries(
-      readdirSync(join(LOCALES, language)).map((name) => [
-        name.replace(/\.json$/, ''),
-        JSON.parse(readFileSync(join(LOCALES, language, name), 'utf8')) as LabelTree,
-      ]),
-    );
-  return { en: read('en'), ar: read('ar') };
-}
-
-export function masterBranding(): MasterBranding {
-  return {
-    labels: readMasterLabels(),
-    tokensCss: readFileSync(join(SRC, 'styles', 'tokens.css'), 'utf8'),
-  };
-}
+export const masterBranding = (): MasterBranding => readMasterBranding(SRC);
 
 const logoName = (branding: ClientBranding, variant: LogoVariant): string | undefined => {
   const logo = branding.logo?.[variant];

@@ -29,12 +29,28 @@ describe('the client folder at startup', () => {
   });
 
   it('reads the folder named by CLIENT_DIR', () => {
+    const client = { slug: 'acme', displayName: { en: 'Acme', ar: 'أكمي' } };
+    const dir = clientDir({ 'settings.json': JSON.stringify({ schemaVersion: 1, client }) });
+    expect(loadConfig({ ...environment, CLIENT_DIR: dir }).clientFolder.client).toEqual(client);
+  });
+
+  it('refuses a module list until modules can be switched off', () => {
     const dir = clientDir({
       'modules.json': JSON.stringify({ schemaVersion: 1, disabled: ['quality'] }),
     });
-    expect(loadConfig({ ...environment, CLIENT_DIR: dir }).clientFolder.disabledModules).toEqual([
-      'quality',
-    ]);
+    expect(() => loadConfig({ ...environment, CLIENT_DIR: dir })).toThrow(
+      /CLIENT_DIR\/modules\.json: is not supported yet/,
+    );
+  });
+
+  it('checks colours and logo too, so a mistake does not show only in the web build', () => {
+    const dir = clientDir({
+      'theme.json': JSON.stringify({ schemaVersion: 1, light: { critical: '#14612f' } }),
+      'logo-note.txt': 'x',
+    });
+    expect(() => loadConfig({ ...environment, CLIENT_DIR: dir })).toThrow(
+      /theme\.json[\s\S]*critical/,
+    );
   });
 
   it('stops startup and names the file and the key when the folder is wrong', () => {

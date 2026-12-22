@@ -10,6 +10,7 @@
     "@pm/web#build": {
       "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/client/**"],
+      "env": ["CLIENT_DIR"],
       "outputs": ["dist/**"]
     },
     "lint": {

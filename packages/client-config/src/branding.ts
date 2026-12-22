@@ -1,3 +1,5 @@
+import { lstatSync, realpathSync } from 'node:fs';
+import { join } from 'node:path';
 import { ClientConfigError, type ClientConfigIssue } from './errors.js';
 import { isDirectory } from './files.js';
 import { readLabels, type Labels } from './labels.js';
@@ -5,6 +7,16 @@ import { readLogo, type ClientLogo } from './logo.js';
 import { readSettings, type ClientSettings } from './settings.js';
 import { readTheme } from './theme.js';
 import type { ThemeOverrides } from './tokens.js';
+
+/** A file where a folder is expected would otherwise be skipped in silence. */
+function checkFolders(dir: string, issues: ClientConfigIssue[]): void {
+  for (const folder of ['labels', 'labels/en', 'labels/ar', 'logo']) {
+    const found = lstatSync(join(dir, folder), { throwIfNoEntry: false });
+    if (found?.isFile() === true) {
+      issues.push({ file: folder, problem: 'is a file, where a folder is expected' });
+    }
+  }
+}
 
 /** What the master product ships, against which a client's labels and colours are checked. */
 export interface MasterBranding {
@@ -28,11 +40,14 @@ export function loadClientBranding(dir: string, master: MasterBranding): ClientB
     throw new ClientConfigError([{ file: '.', problem: 'the client folder does not exist' }], dir);
   }
   const issues: ClientConfigIssue[] = [];
+  const root = realpathSync(dir);
+  const settings = readSettings(root, issues);
+  checkFolders(root, issues);
   const branding: ClientBranding = {
-    ...readSettings(dir, issues),
-    labels: readLabels(dir, master.labels, issues),
-    theme: readTheme(dir, master.tokensCss, issues),
-    logo: readLogo(dir, issues),
+    ...settings,
+    labels: readLabels(root, master.labels, issues),
+    theme: readTheme(root, master.tokensCss, issues),
+    logo: readLogo(root, issues),
   };
   if (issues.length > 0) throw new ClientConfigError(issues, dir);
   return branding;

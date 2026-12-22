@@ -46,6 +46,7 @@ const on = (role: string, fg: string, bgs: string[], need: number): Pair[] =>
 
 /** Every text and surface pair the interface uses, by token name. */
 export const PAIRS: readonly Pair[] = [
+  ...on('brand ink (headings, figures)', 'ink', MENUS, TEXT),
   ...on('body text', 'text', [...MENUS, 'grey-100', 'grey-200', 'accent-soft'], TEXT),
   ...on(
     'muted text (descriptions, meta)',
@@ -81,6 +82,33 @@ export const PAIRS: readonly Pair[] = [
   ),
   ...on('chart axis words', 'chart-axis', ['surface', 'canvas'], TEXT),
 ];
+
+/** Hue in degrees, 0 to 360; a pure grey has hue 0. */
+function hue(hex: string): number {
+  const [r = 0, g = 0, b = 0] = channels(hex);
+  const max = Math.max(r, g, b);
+  const d = max - Math.min(r, g, b);
+  if (d === 0) return 0;
+  const raw = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return (raw * 60 + 360) % 360;
+}
+
+/** One sentence per status colour outside its hue: a green "critical" would mislead. */
+export function hueFailures(themes: Readonly<Record<ThemeName, TokenMap>>): string[] {
+  return THEMES.flatMap((theme) =>
+    Object.entries(STATUS_HUES).flatMap(([status, [low, high]]) => {
+      const hex = themes[theme][status];
+      if (hex === undefined) return [`${theme}: --color-${status} is missing`];
+      const found = hue(hex);
+      return found < low || found > high
+        ? [
+            `${theme}: ${status} ${hex} has hue ${found.toFixed(0)}; ` +
+              `it must stay between ${String(low)} and ${String(high)}, so it keeps its meaning`,
+          ]
+        : [];
+    }),
+  );
+}
 
 /** One sentence per pair below its required ratio, naming the pair and the measured ratio. */
 export function contrastFailures(themes: Readonly<Record<ThemeName, TokenMap>>): string[] {
