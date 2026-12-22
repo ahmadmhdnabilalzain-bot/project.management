@@ -23,8 +23,8 @@ const recorder = defineConsumer({
 });
 
 if (process.argv[2] === 'relay') {
-  runRelay([recorder]);
+  runRelay(() => [recorder]);
 } else {
   // `demo-worker` is the one demo process: the worker with the relay inside it.
-  runWorker([recorder], process.argv[2] === 'demo-worker' ? ['--with-relay'] : []);
+  runWorker(() => [recorder], process.argv[2] === 'demo-worker' ? ['--with-relay'] : []);
 }

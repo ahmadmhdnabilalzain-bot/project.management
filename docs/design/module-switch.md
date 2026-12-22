@@ -67,8 +67,9 @@ timers whose owner lost access. It is not built here.
 
 Core features can reach a module's records by record type. Each must ask `isRecordTypeEnabled`.
 `apps/api/src/platform/modules/record-doors.ts` lists them (attachments, exports, My Work,
-notifications, search, widgets), all **open** today. A test keeps the list complete and refuses
-"wired" without a test. The policy guard's resource check covers only routes with a permission.
+notifications, search, widgets). Notifications is **wired**: the planner plans nothing about an
+off module's records, and the list and unread count leave the stored ones out. The others are
+**open**. A test keeps the list complete and refuses "wired" without a test. The policy guard's resource check covers only routes with a permission.
 
 ## Adding a module
 
