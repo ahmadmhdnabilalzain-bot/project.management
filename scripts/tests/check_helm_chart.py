@@ -218,6 +218,13 @@ class AttendanceSealingKey(unittest.TestCase):
         self.assertNotIn(self.KEY, env)
         self.assertNotIn(self.KEY_ID, env)
 
+    def test_renders_when_the_attendance_block_is_absent(self) -> None:
+        # What `helm upgrade --reuse-values` gives for a release older than the block.
+        for path in ("attendance", "attendance.sealingKey"):
+            with self.subTest(removed=path):
+                result = render(extra_args=["--set", f"{path}=null"])
+                self.assertNotIn(self.KEY, self.api_env(result.stdout))
+
     def test_the_api_reads_the_key_from_the_secret(self) -> None:
         env = self.api_env(render(self.REFERENCE).stdout)
         self.assertNotIn("value", env[self.KEY])

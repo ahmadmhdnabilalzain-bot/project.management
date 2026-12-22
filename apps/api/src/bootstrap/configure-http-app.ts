@@ -45,7 +45,7 @@ export function createFastifyAdapter(config: Pick<AppConfig, 'trustProxyHops'>):
 /**
  * HTTP concerns shared by production and tests: echo the request id, open the
  * per-request logging context, set security headers, and serve Swagger UI
- * outside production.
+ * in the `local` profile.
  * Call before `app.init()`.
  */
 export async function configureHttpApp(
@@ -95,8 +95,8 @@ export async function configureHttpApp(
       specification: { document: document as never },
     });
     // Swagger UI needs scripts and styles to render, so its own routes (and only
-    // those) replace the strict policy with the plugin's CSP. This block does not
-    // run in production, where /api/docs does not exist.
+    // those) replace the strict policy with the plugin's CSP. This block runs only
+    // in the `local` profile; elsewhere /api/docs does not exist.
     await app.register(fastifySwaggerUi, { routePrefix: `/${API_PREFIX}/docs`, staticCSP: true });
   }
 }
