@@ -58,6 +58,11 @@
 	# trusted X-Forwarded-For and appends the peer address. Render terminates TLS and
 	# redirects plain HTTP, so every request that arrives here was https at the edge:
 	# say so explicitly. Response headers (CSP and friends) come from the API itself.
+	# The identity provider calls this on the API directly (ADR-0011 D6). Nothing from outside may.
+	handle /api/auth/backchannel-logout {
+		respond 404
+	}
+
 	handle /api/* {
 		# Cheap guard before the API's own body limits.
 		request_body {
