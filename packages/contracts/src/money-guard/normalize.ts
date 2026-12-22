@@ -41,21 +41,31 @@ const inRanges = (code: number): boolean =>
   IGNORED_RANGES.some(([low, high]) => code >= low && code <= high);
 
 /**
- * How an invisible character is read. It can be hiding inside a token ("AE<filler>D") or standing
- * where a space would be ("cost<filler>AED"), so the scanner tries both readings.
+ * What an invisible character becomes. It may be hiding inside a token ("AE<filler>D") or standing
+ * where a space would be ("cost<filler>AED"), even both in one string. So it stays as a marker
+ * that the patterns read both ways: skipped inside a word or number, a boundary beside it.
  */
-export type InvisibleReading = '' | ' ';
+export const INVISIBLE_MARK = '\u0001';
 
 /** Decoration whose repetition means nothing: a run reads as one, so it cannot pad out a gap. */
-const REPEATABLE: ReadonlySet<string> = new Set([' ', '*', '_', '~', '=', '"', "'"]);
+const REPEATABLE: ReadonlySet<string> = new Set([
+  ' ',
+  '*',
+  '_',
+  '~',
+  '=',
+  '"',
+  "'",
+  INVISIBLE_MARK,
+]);
 
 /** The replacement for one code point: '' drops it, otherwise the text to emit. */
-function mapCodePoint(code: number, original: string, invisible: InvisibleReading): string {
+function mapCodePoint(code: number, original: string): string {
   if (inRanges(code)) {
     return '';
   }
   if (INVISIBLE.test(original)) {
-    return invisible;
+    return INVISIBLE_MARK;
   }
   if (code >= 0x0660 && code <= 0x0669) {
     return String.fromCharCode(0x30 + code - 0x0660); // Arabic-Indic digits
@@ -84,30 +94,37 @@ function mapCodePoint(code: number, original: string, invisible: InvisibleReadin
   return original;
 }
 
-export function normaliseForMoneyScan(
-  input: string,
-  invisible: InvisibleReading = '',
-): NormalisedText {
-  let text = '';
+export function normaliseForMoneyScan(input: string): NormalisedText {
+  // Collected in an array: reading the end of a growing string re-flattens it, which is quadratic.
+  const units: string[] = [];
   const starts: number[] = [];
   const ends: number[] = [];
   let index = 0;
-  // Kept apart from `text`: reading the end of a growing string re-flattens it, which is quadratic.
-  let last = '';
+  const extendLast = (end: number): void => {
+    ends[ends.length - 1] = end;
+  };
   for (const character of input) {
     const code = character.codePointAt(0) ?? 0;
-    const mapped = mapCodePoint(code, character, invisible);
+    const mapped = mapCodePoint(code, character);
     const end = index + character.length;
+    const last = units.at(-1);
     if (REPEATABLE.has(mapped) && mapped === last) {
-      ends[ends.length - 1] = end;
-      index = end;
-      continue;
+      extendLast(end);
+    } else if (mapped === INVISIBLE_MARK && last === ' ') {
+      // Beside a space the marker adds nothing, and taking turns with spaces must not pad a gap.
+      extendLast(end);
+    } else if (mapped === ' ' && last === INVISIBLE_MARK) {
+      units[units.length - 1] = ' ';
+      extendLast(end);
+    } else {
+      // One entry per UTF-16 unit, so `units` indexes match the positions in the joined text.
+      for (let offset = 0; offset < mapped.length; offset += 1) {
+        units.push(mapped.charAt(offset));
+        starts.push(index);
+        ends.push(end);
+      }
     }
-    starts.push(...Array.from({ length: mapped.length }, () => index));
-    ends.push(...Array.from({ length: mapped.length }, () => end));
-    text += mapped;
-    last = mapped === '' ? last : mapped.slice(-1);
     index = end;
   }
-  return { text, starts, ends };
+  return { text: units.join(''), starts, ends };
 }

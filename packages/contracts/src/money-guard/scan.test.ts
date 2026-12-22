@@ -1,7 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { GUARD_TABLE } from './guard-table.js';
-import { normaliseForMoneyScan } from './normalize.js';
+import { INVISIBLE_MARK, normaliseForMoneyScan } from './normalize.js';
 import { isMoneyFree, scanForMoney } from './scan.js';
 
 const refused = (text: string): boolean => !scanForMoney(text).clean;
@@ -171,8 +171,10 @@ describe('normalisation', () => {
     expect(normalised.ends).toHaveLength(normalised.text.length);
   });
 
-  it('drops bidi controls, diacritics and tatweel but keeps letters', () => {
-    expect(normaliseForMoneyScan('‏دِرهـم‎').text).toBe('درهم');
+  it('drops diacritics and tatweel, and keeps each invisible character as a marker', () => {
+    expect(normaliseForMoneyScan('\u200f\u062f\u0650\u0631\u0647\u0640\u0645\u200e').text).toBe(
+      `${INVISIBLE_MARK}\u062f\u0631\u0647\u0645${INVISIBLE_MARK}`,
+    );
   });
 
   it('makes every alef variant a bare alef', () => {

@@ -72,6 +72,12 @@ describe('ways round the guard that must be refused', () => {
     ['braces round the number', 'AED {500}'],
     ['quotes inside brackets', '500 ("AED")'],
     ['emphasis inside brackets', '500 (**AED**)'],
+    ['invisible characters in both roles at once', 'xx\u200bAE\u200bD 500'],
+    ['invisible characters in both roles, number first', 'fee\u200b500\u200bA\u200bED\u200bnow'],
+    ['an invisible character inside a number', 'AED 1\u200b000'],
+    ['an invisible character inside a magnitude', '5 mil\u200blion AED'],
+    ['an invisible character inside the Arabic sign', '\u062f\u200b.\u0625 500'],
+    ['spaces and invisible characters taking turns', `500${' \u200b'.repeat(30)}AED`],
   ])('refuses %s', (_label, text) => {
     expect(refused(text)).toBe(true);
   });
@@ -129,6 +135,9 @@ describe('running time on hostile input', () => {
     ['numbers with decoration and no code', repeatTo('1** ')],
     ['numbers with approximation words', repeatTo('1 approx ')],
     ['numbers with magnitudes and no code', repeatTo('1 million** ')],
+    ['ambiguous "/=" runs round a magnitude', repeatTo(`5${'/='.repeat(8)}k${'/='.repeat(8)} `)],
+    ['ambiguous "/-" runs round a magnitude', repeatTo(`5${'/-'.repeat(8)}k${'/-'.repeat(8)} `)],
+    ['long "/=" runs', repeatTo(`5${'/='.repeat(40)}x `)],
     ['only ignored characters', `${repeatTo('\u200b')}1`],
   ])('stays fast on %s', (_label, text) => {
     const started = performance.now();

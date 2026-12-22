@@ -1,5 +1,5 @@
 import { GUARD_TABLE, MAGNITUDES, type GuardRow, type MagnitudeRow } from './guard-table.js';
-import { normaliseForMoneyScan, type InvisibleReading } from './normalize.js';
+import { normaliseForMoneyScan } from './normalize.js';
 
 /** Where in the ORIGINAL text a rule hit, as a half-open UTF-16 range, and which table row did. */
 export interface MoneyMatch {
@@ -22,11 +22,27 @@ const ARABIC_LETTER = '[\\u0621-\\u064A\\u0671-\\u06D3\\u06FA-\\u06FF]';
 /** Arabic one-letter prefixes (wa, fa, bi, ka, li) and the article: "بالدرهم" is still "dirham". */
 const ARABIC_PREFIX = '(?:[وفبكل]{1,2}(?:ال)?|ال)?';
 
+/** The invisible-character marker as a pattern. */
+const MARK = '\\u0001';
+
+/**
+ * Lets the marker sit between the letters of a Latin or Arabic token or magnitude: before every
+ * letter, class or literal stop of a regex source except the first. Escapes are kept whole.
+ */
+const REGEX_ATOM = /\\u[0-9a-f]{4}|\\.|\[[^\]]*\]|\(\?:|\p{L}|./gu;
+const hideable = (source: string): string =>
+  (source.match(REGEX_ATOM) ?? [])
+    .map((atom, position) => {
+      const isLetter = atom === '\\.' || atom.startsWith('[') || /^\p{L}$/u.test(atom);
+      return position > 0 && isLetter ? `${MARK}?${atom}` : atom;
+    })
+    .join('');
+
 /**
  * What may sit between a token and its number. Spaces, punctuation that only decorates (colon,
  * equals, brackets, quotes, markdown emphasis) and marks of approximation or comparison.
  */
-const MARKS = '\\s:=()\\[\\]{}~\\u00b1\\u2243\\u2245\\u2248\\u223c\\u2264\\u2265<>#*"\'';
+const MARKS = '\\s\\u0001:=()\\[\\]{}~\\u00b1\\u2243\\u2245\\u2248\\u223c\\u2264\\u2265<>#*"\'';
 /** Signs that no drawing code uses: plus, minus, en dash, em dash, horizontal bar. */
 const LONG_SIGNS = '+\\u2212\\u2013\\u2014\\u2015';
 /** Punctuation that drawing codes do use ("DH-12", "DH/12", "DH_12"). */
@@ -55,20 +71,20 @@ function separatorSource(row: GuardRow): string {
  * The number-first shape starts only where no digit, dot or comma comes before, which keeps the
  * scan linear on a long chain of digit groups; the bare `\\d` fallback keeps `item.5 AED` caught.
  */
-const NUMBER = '\\d+(?:[.,]\\d+)*';
+const NUMBER = '\\d+(?:[.,\\u0001]\\d+)*';
 
 function magnitudeSource(magnitude: MagnitudeRow): string {
   return magnitude.script === 'latin'
-    ? `(?<!${LATIN_LETTER})${anyCase(magnitude.word)}(?!${LATIN_LETTER})`
-    : `(?<!${ARABIC_LETTER})${magnitude.word}(?!${ARABIC_LETTER})`;
+    ? `(?<!${LATIN_LETTER})${hideable(anyCase(magnitude.word))}(?!${LATIN_LETTER})`
+    : `(?<!${ARABIC_LETTER})${hideable(magnitude.word)}(?!${ARABIC_LETTER})`;
 }
 
 function tokenSource(row: GuardRow): string {
   switch (row.script) {
     case 'latin':
-      return `(?<!${LATIN_LETTER})(?:${row.token})(?!${LATIN_LETTER})`;
+      return `(?<!${LATIN_LETTER})(?:${hideable(row.token)})(?!${LATIN_LETTER})`;
     case 'arabic':
-      return `(?<!${ARABIC_LETTER})${ARABIC_PREFIX}(?:${row.token})(?!${ARABIC_LETTER})`;
+      return `(?<!${ARABIC_LETTER})${ARABIC_PREFIX}(?:${hideable(row.token)})(?!${ARABIC_LETTER})`;
     case 'symbol':
       return `(?:${row.token})`;
   }
@@ -85,9 +101,11 @@ const MAX_GAP = 16;
  * ("Level 2: AED cabinets"), so they are not part of it.
  */
 function gapSource(row: GuardRow): string {
-  const code = row.bareDashMatches === false ? '' : `|[/_]|${TIGHT_DASH}`;
-  const marks = '[\\s=+)\\]{}~\\u00b1\\u2243\\u2245\\u2248\\u223c\\u2264\\u2265<>#*"\']';
-  return `(?:/[-=]|${marks}|${APPROXIMATION}${code}){0,${String(MAX_GAP)}}`;
+  // Each character of a gap must have exactly one way to match, or a near miss backtracks
+  // exponentially. So "/-" and "/=" are one unit only where "/" cannot stand alone.
+  const slashes = row.bareDashMatches === false ? '/[-=]' : `[/_]|(?<=/)-|(?<!/)${TIGHT_DASH}`;
+  const marks = '[\\s\\u0001=+)\\]{}~\\u00b1\\u2243\\u2245\\u2248\\u223c\\u2264\\u2265<>#*"\']';
+  return `(?:${marks}|${APPROXIMATION}|${slashes}){0,${String(MAX_GAP)}}`;
 }
 
 /**
@@ -103,10 +121,10 @@ function compileRow(row: GuardRow, magnitudes: readonly MagnitudeRow[]): RegExp 
     magnitudes.length === 0 ? undefined : `(?:${magnitudes.map(magnitudeSource).join('|')})`;
   const tokenThenNumber = `${token}${separatorSource(row)}(?:\\.(?=\\d))?${NUMBER}`;
   // An opening bracket counts only when it closes round the token: "500 (AED)", not "2 (AED station)".
-  const inside = `[\\s*_"']{0,4}`;
+  const inside = `[\\s\\u0001*_"']{0,4}`;
   const closed = `(?:[(\\[{]${inside}${token}${inside}[)\\]}]|${token})`;
   const gap = gapSource(row);
-  const numberThenToken = `(?:(?<![\\d.,])${NUMBER}|\\d)${gap}${magnitude === undefined ? '' : `(?:${magnitude}${gap})?`}${closed}`;
+  const numberThenToken = `(?:(?<![\\d.,\\u0001])${NUMBER}|\\d)${gap}${magnitude === undefined ? '' : `(?:${magnitude}${gap})?`}${closed}`;
   return new RegExp(`(?:${tokenThenNumber}|${numberThenToken})`, row.caseInsensitive ? 'iu' : 'u');
 }
 
@@ -122,8 +140,8 @@ export function createMoneyScanner(
   magnitudes: readonly MagnitudeRow[] = MAGNITUDES,
 ): MoneyScanner {
   const compiled = rows.map((row) => ({ id: row.id, pattern: compileRow(row, magnitudes) }));
-  const scanReading = (text: string, invisible: InvisibleReading): MoneyScanResult => {
-    const normalised = normaliseForMoneyScan(text, invisible);
+  return (text: string): MoneyScanResult => {
+    const normalised = normaliseForMoneyScan(text);
     if (!/\d/.test(normalised.text)) {
       return CLEAN;
     }
@@ -144,10 +162,6 @@ export function createMoneyScanner(
       return { clean: false, match: { ruleId: best.ruleId, start: 0, end: text.length } };
     }
     return { clean: false, match: { ruleId: best.ruleId, start, end } };
-  };
-  return (text: string): MoneyScanResult => {
-    const joined = scanReading(text, '');
-    return joined.clean ? scanReading(text, ' ') : joined;
   };
 }
 
