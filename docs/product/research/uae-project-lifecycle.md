@@ -158,8 +158,8 @@ Other statutory authorities give approvals, and the building permit follows from
 | Domestic subcontractor | `domestic_subcontractor` | Login | – | – | Priced by main contractor | – | Mobilises | Works in package | Tests its works | – | Submits own O&M |
 | Specialist MEP contractor | `domestic_subcontractor` or `nominated_subcontractor` (specialism `mep`) | Login | – | May do contractor design | – | – | – | Installs MEP | Commissions MEP | – | O&M and training |
 | Fit-out contractor | `domestic_subcontractor` or a main contractor (specialism `fit_out`) | Login | – | Tenant design | Tenders | Fit-out approvals (UNVERIFIED) | – | Fits out | Tests | Completion for fit-out | Handover of fit-out |
-| Supplier / vendor | `supplier` | Login (R3) | – | – | – | – | – | Delivers, submits material approvals | – | – | O&M documents |
-| Manpower agency | `manpower_agency` | Login (R3) | – | – | – | – | – | Supplies labour | – | – | – |
+| Supplier / vendor | `supplier` | Record only (L-061) | – | – | – | – | – | Delivers, submits material approvals | – | – | O&M documents |
+| Manpower agency | `manpower_agency` | Record only (L-061) | – | – | – | – | – | Supplies labour | – | – | – |
 | Testing laboratory | `testing_lab` | Login (R2) | Soil investigation | – | – | – | – | Tests materials | Tests | – | – |
 | Third-party inspection agency (TPI) | `tpi_agency` | Login (R2) | – | – | – | – | – | Inspects plant and cranes | Inspects | Third-party survey report in DDA zones [S5] | – |
 | Commissioning agent (CxA) | `commissioning_agent` | Login (R3) | – | Reviews design for commissioning | – | – | – | Witnesses | Verifies MEP commissioning | – | Reports |
