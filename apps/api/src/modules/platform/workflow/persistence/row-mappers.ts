@@ -38,6 +38,7 @@ export function toDecision(row: Row): DecisionState {
     stepKey: row['step_key'] as string,
     cycle: asNumber(row['cycle']),
     actorId: row['actor_id'] as string | null,
+    actorOrganisationId: row['actor_organisation_id'] as string | null,
     outcome: row['outcome'] as DecisionState['outcome'],
     signatureEventId: row['signature_event_id'] as string | null,
     hasText: row['has_text'] as boolean,
@@ -78,6 +79,7 @@ export function toInstance(
     closeReasonCode: row['close_reason_code'] as WorkflowState['closeReasonCode'],
     submitterId: row['submitter_id'] as string,
     submitterOrganisationId: row['submitter_organisation_id'] as string,
+    submitterIds: row['submitter_ids'] as readonly string[],
     factsPublic: row['facts_public'] as WorkflowState['factsPublic'],
     plan: row['plan'] as WorkflowState['plan'],
     extraConstraints: row['extra_constraints'] as WorkflowState['extraConstraints'],
@@ -124,6 +126,8 @@ export function linkFromRow(row: Row): InstanceLink {
     ...toRef(row),
     status: row['status'] as WorkflowState['status'],
     previousInstanceId: row['previous_instance_id'] as string | null,
+    templateKey: row['template_key'] as string,
+    submitterIds: row['submitter_ids'] as readonly string[],
   };
 }
 

@@ -1,5 +1,5 @@
 {
-  "id": "45bd3f3a-c027-4d40-9cb6-817a7181c9a1",
+  "id": "86e3c7ae-3302-48f2-9f58-bc3edf651480",
   "prevId": "c2845142-057a-442c-8bda-d58f39631f28",
   "version": "7",
   "dialect": "postgresql",
@@ -4553,177 +4553,6 @@
       },
       "isRLSEnabled": true
     },
-    "public.tenant_calendar": {
-      "name": "tenant_calendar",
-      "schema": "",
-      "columns": {
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "weekend_days": {
-          "name": "weekend_days",
-          "type": "smallint[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{6,7}'::smallint[]"
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "row_version": {
-          "name": "row_version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "tenant_calendar_tenant_id_tenants_id_fk": {
-          "name": "tenant_calendar_tenant_id_tenants_id_fk",
-          "tableFrom": "tenant_calendar",
-          "tableTo": "tenants",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {
-        "tenant_isolation": {
-          "name": "tenant_isolation",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "public"
-          ],
-          "using": "\"tenant_calendar\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid",
-          "withCheck": "\"tenant_calendar\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid"
-        }
-      },
-      "checkConstraints": {
-        "tenant_calendar_weekend_days_valid": {
-          "name": "tenant_calendar_weekend_days_valid",
-          "value": "\"tenant_calendar\".\"weekend_days\" <@ ARRAY[1,2,3,4,5,6,7]::smallint[] and cardinality(\"tenant_calendar\".\"weekend_days\") between 0 and 6"
-        },
-        "tenant_calendar_row_version_positive": {
-          "name": "tenant_calendar_row_version_positive",
-          "value": "\"tenant_calendar\".\"row_version\" >= 1"
-        }
-      },
-      "isRLSEnabled": true
-    },
-    "public.tenant_calendar_holiday": {
-      "name": "tenant_calendar_holiday",
-      "schema": "",
-      "columns": {
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "holiday_date": {
-          "name": "holiday_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "label": {
-          "name": "label",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "announced": {
-          "name": "announced",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "tenant_calendar_holiday_tenant_id_tenants_id_fk": {
-          "name": "tenant_calendar_holiday_tenant_id_tenants_id_fk",
-          "tableFrom": "tenant_calendar_holiday",
-          "tableTo": "tenants",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "tenant_calendar_holiday_pk": {
-          "name": "tenant_calendar_holiday_pk",
-          "columns": [
-            "tenant_id",
-            "holiday_date"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {
-        "tenant_isolation": {
-          "name": "tenant_isolation",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "public"
-          ],
-          "using": "\"tenant_calendar_holiday\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid",
-          "withCheck": "\"tenant_calendar_holiday\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid"
-        }
-      },
-      "checkConstraints": {
-        "tenant_calendar_holiday_label_length": {
-          "name": "tenant_calendar_holiday_label_length",
-          "value": "\"tenant_calendar_holiday\".\"label\" is null or char_length(\"tenant_calendar_holiday\".\"label\") between 1 and 120"
-        }
-      },
-      "isRLSEnabled": true
-    },
     "public.tenants": {
       "name": "tenants",
       "schema": "",
@@ -5731,6 +5560,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "actor_organisation_id": {
+          "name": "actor_organisation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "outcome": {
           "name": "outcome",
           "type": "text",
@@ -5894,6 +5729,10 @@
           "name": "con_workflow_decision_outcome_valid",
           "value": "\"con_workflow_decision\".\"outcome\" in ('approved', 'approved_with_comments', 'revise_and_resubmit', 'rejected', 'for_information', 'deemed_accepted')"
         },
+        "con_workflow_decision_actor_organisation": {
+          "name": "con_workflow_decision_actor_organisation",
+          "value": "(\"con_workflow_decision\".\"actor_id\" is null) = (\"con_workflow_decision\".\"actor_organisation_id\" is null)"
+        },
         "con_workflow_decision_system_iff_deemed": {
           "name": "con_workflow_decision_system_iff_deemed",
           "value": "(\"con_workflow_decision\".\"actor_id\" is null) = (\"con_workflow_decision\".\"outcome\" = 'deemed_accepted')"
@@ -5999,6 +5838,12 @@
         "submitter_organisation_id": {
           "name": "submitter_organisation_id",
           "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "submitter_ids": {
+          "name": "submitter_ids",
+          "type": "jsonb",
           "primaryKey": false,
           "notNull": true
         },
@@ -6318,6 +6163,10 @@
         "con_workflow_instance_cycle_positive": {
           "name": "con_workflow_instance_cycle_positive",
           "value": "\"con_workflow_instance\".\"cycle\" >= 1"
+        },
+        "con_workflow_instance_submitters_include_current": {
+          "name": "con_workflow_instance_submitters_include_current",
+          "value": "jsonb_typeof(\"con_workflow_instance\".\"submitter_ids\") = 'array' and \"con_workflow_instance\".\"submitter_ids\" ? \"con_workflow_instance\".\"submitter_id\"::text"
         },
         "con_workflow_instance_row_version_positive": {
           "name": "con_workflow_instance_row_version_positive",
@@ -6780,6 +6629,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "actor_organisation_id": {
+          "name": "actor_organisation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "outcome": {
           "name": "outcome",
           "type": "text",
@@ -6949,6 +6804,10 @@
           "name": "grt_workflow_decision_outcome_valid",
           "value": "\"grt_workflow_decision\".\"outcome\" in ('approved', 'approved_with_comments', 'revise_and_resubmit', 'rejected', 'for_information', 'deemed_accepted')"
         },
+        "grt_workflow_decision_actor_organisation": {
+          "name": "grt_workflow_decision_actor_organisation",
+          "value": "(\"grt_workflow_decision\".\"actor_id\" is null) = (\"grt_workflow_decision\".\"actor_organisation_id\" is null)"
+        },
         "grt_workflow_decision_system_iff_deemed": {
           "name": "grt_workflow_decision_system_iff_deemed",
           "value": "(\"grt_workflow_decision\".\"actor_id\" is null) = (\"grt_workflow_decision\".\"outcome\" = 'deemed_accepted')"
@@ -7054,6 +6913,12 @@
         "submitter_organisation_id": {
           "name": "submitter_organisation_id",
           "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "submitter_ids": {
+          "name": "submitter_ids",
+          "type": "jsonb",
           "primaryKey": false,
           "notNull": true
         },
@@ -7361,6 +7226,10 @@
         "grt_workflow_instance_cycle_positive": {
           "name": "grt_workflow_instance_cycle_positive",
           "value": "\"grt_workflow_instance\".\"cycle\" >= 1"
+        },
+        "grt_workflow_instance_submitters_include_current": {
+          "name": "grt_workflow_instance_submitters_include_current",
+          "value": "jsonb_typeof(\"grt_workflow_instance\".\"submitter_ids\") = 'array' and \"grt_workflow_instance\".\"submitter_ids\" ? \"grt_workflow_instance\".\"submitter_id\"::text"
         },
         "grt_workflow_instance_row_version_positive": {
           "name": "grt_workflow_instance_row_version_positive",
@@ -8054,6 +7923,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "actor_organisation_id": {
+          "name": "actor_organisation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "outcome": {
           "name": "outcome",
           "type": "text",
@@ -8201,6 +8076,10 @@
           "name": "workflow_decision_outcome_valid",
           "value": "\"workflow_decision\".\"outcome\" in ('approved', 'approved_with_comments', 'revise_and_resubmit', 'rejected', 'for_information', 'deemed_accepted')"
         },
+        "workflow_decision_actor_organisation": {
+          "name": "workflow_decision_actor_organisation",
+          "value": "(\"workflow_decision\".\"actor_id\" is null) = (\"workflow_decision\".\"actor_organisation_id\" is null)"
+        },
         "workflow_decision_system_iff_deemed": {
           "name": "workflow_decision_system_iff_deemed",
           "value": "(\"workflow_decision\".\"actor_id\" is null) = (\"workflow_decision\".\"outcome\" = 'deemed_accepted')"
@@ -8306,6 +8185,12 @@
         "submitter_organisation_id": {
           "name": "submitter_organisation_id",
           "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "submitter_ids": {
+          "name": "submitter_ids",
+          "type": "jsonb",
           "primaryKey": false,
           "notNull": true
         },
@@ -8601,6 +8486,10 @@
         "workflow_instance_cycle_positive": {
           "name": "workflow_instance_cycle_positive",
           "value": "\"workflow_instance\".\"cycle\" >= 1"
+        },
+        "workflow_instance_submitters_include_current": {
+          "name": "workflow_instance_submitters_include_current",
+          "value": "jsonb_typeof(\"workflow_instance\".\"submitter_ids\") = 'array' and \"workflow_instance\".\"submitter_ids\" ? \"workflow_instance\".\"submitter_id\"::text"
         },
         "workflow_instance_row_version_positive": {
           "name": "workflow_instance_row_version_positive",
@@ -9072,6 +8961,25 @@
           "primaryKey": false,
           "notNull": false
         },
+        "attempts": {
+          "name": "attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "next_attempt_at": {
+          "name": "next_attempt_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_error_code": {
+          "name": "last_error_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "row_version": {
           "name": "row_version",
           "type": "bigint",
@@ -9180,11 +9088,15 @@
         },
         "workflow_timer_status_valid": {
           "name": "workflow_timer_status_valid",
-          "value": "\"workflow_timer\".\"status\" in ('pending', 'fired', 'cancelled')"
+          "value": "\"workflow_timer\".\"status\" in ('pending', 'fired', 'cancelled', 'failed')"
         },
         "workflow_timer_level_valid": {
           "name": "workflow_timer_level_valid",
           "value": "\"workflow_timer\".\"level\" >= 0"
+        },
+        "workflow_timer_attempts_valid": {
+          "name": "workflow_timer_attempts_valid",
+          "value": "\"workflow_timer\".\"attempts\" >= 0"
         }
       },
       "isRLSEnabled": true

@@ -1,5 +1,6 @@
 import type { Scalar } from './conditions.js';
 import type { WorkflowDefinition } from './definition.js';
+import { addConstraints, assertExtraConstraints, assertStillApplies } from './extra-constraints.js';
 import { WORKFLOW_RULES, WorkflowRuleError, WorkflowUsageError } from './errors.js';
 import { entryFor, createCycleSteps, newRun, openNextStage, type Run } from './stage.js';
 import {
@@ -26,6 +27,10 @@ export interface StartInput {
   readonly templateVersion: number;
   readonly submitterId: string;
   readonly submitterOrganisationId: string;
+  /** Who performs the submission, when that is not the submitter it is made for. */
+  readonly actingId?: string | undefined;
+  /** Everyone who submitted the revisions this one follows. */
+  readonly priorSubmitterIds?: readonly string[] | undefined;
   readonly factsPublic: Readonly<Record<string, Scalar>>;
   readonly commercial?: CommercialInput | undefined;
   readonly extraConstraints?: readonly ExtraConstraint[] | undefined;
@@ -38,6 +43,8 @@ export interface ResubmitInput {
   readonly templateVersion: number;
   readonly submitterId: string;
   readonly submitterOrganisationId: string;
+  /** Who performs the resubmission, when that is not the submitter it is made for. */
+  readonly actingId?: string | undefined;
   readonly factsPublic: Readonly<Record<string, Scalar>>;
   readonly commercial?: CommercialInput | undefined;
   readonly extraConstraints?: readonly ExtraConstraint[] | undefined;
@@ -64,30 +71,6 @@ export function assertFactsShape(facts: Readonly<Record<string, Scalar>>): void 
   }
 }
 
-function assertExtraConstraints(
-  definition: WorkflowDefinition,
-  extra: readonly ExtraConstraint[],
-): void {
-  const keys = new Set(
-    definition.stages.flatMap((stage) =>
-      'step' in stage ? [stage.step.key] : stage.group.steps.map((s) => s.key),
-    ),
-  );
-  for (const constraint of extra) {
-    if (!keys.has(constraint.stepKey)) {
-      throw new WorkflowUsageError(
-        `extraConstraints names the unknown step "${constraint.stepKey}".`,
-      );
-    }
-    for (const ref of constraint.actorNot) {
-      const stepRef = /^step:([a-z][A-Za-z0-9]*)\.actor$/.exec(ref)?.[1];
-      if (ref !== 'instance.submitter' && (stepRef === undefined || !keys.has(stepRef))) {
-        throw new WorkflowUsageError(`extraConstraints has the invalid reference "${ref}".`);
-      }
-    }
-  }
-}
-
 async function openFirst(run: Run): Promise<void> {
   if (!(await openNextStage(run, 0))) {
     throw new WorkflowRuleError(
@@ -95,6 +78,14 @@ async function openFirst(run: Run): Promise<void> {
       'No step of the workflow template applies to this record.',
     );
   }
+}
+
+/** `instance.submitter` names every one of these people, so the list only grows. */
+function makers(
+  earlier: readonly string[],
+  input: Pick<StartInput, 'submitterId' | 'actingId'>,
+): string[] {
+  return [...new Set([...earlier, input.actingId ?? input.submitterId, input.submitterId])];
 }
 
 /** Starts the workflow of a record: cycle 1, the plan from the facts, the first stage open (ADR-0014 D1). */
@@ -121,6 +112,7 @@ export async function startWorkflow(
     closeReasonCode: null,
     submitterId: input.submitterId,
     submitterOrganisationId: input.submitterOrganisationId,
+    submitterIds: makers(input.priorSubmitterIds ?? [], input),
     factsPublic: { ...input.factsPublic },
     plan: {},
     extraConstraints: structuredClone([
@@ -154,16 +146,19 @@ export async function resubmitWorkflow(
   }
   assertFactsShape(input.factsPublic);
   assertExtraConstraints(definition, input.extraConstraints ?? []);
+  assertStillApplies(definition, current.extraConstraints);
   const state = draft(current);
   state.cycle += 1;
   state.status = 'open';
   state.templateVersion = input.templateVersion;
   state.submitterId = input.submitterId;
   state.submitterOrganisationId = input.submitterOrganisationId;
+  state.submitterIds = makers(current.submitterIds, input);
   state.factsPublic = { ...input.factsPublic };
-  state.extraConstraints = structuredClone([
-    ...(input.extraConstraints ?? []),
-  ]) as Mutable<ExtraConstraint>[];
+  state.extraConstraints = addConstraints(
+    current.extraConstraints,
+    input.extraConstraints ?? [],
+  ) as Mutable<ExtraConstraint>[];
   state.deemedProvision = input.deemedProvision ?? false;
   state.rowVersion += 1;
   const run = newRun(state, definition, deps);

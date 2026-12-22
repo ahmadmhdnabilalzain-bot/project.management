@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { definition, serial, step } from './fixtures.js';
 import { recallWorkflow, withdrawReturned } from './recall.js';
 import { resubmitWorkflow } from './start.js';
-import { decide, makeDeps, start, statusOf, stepOf } from './testing.js';
+import { decide, makeDeps, start, statusOf, stepOf, by } from './testing.js';
 
 const chain = definition(serial(step('contractor'), step('consultant')));
 
@@ -113,7 +113,7 @@ describe('returns and resubmission', () => {
 describe('recall and withdraw', () => {
   it('the author recalls a record in review before any decision', async () => {
     const { state } = await start(chain);
-    const next = recallWorkflow(state, chain, 'author', makeDeps());
+    const next = recallWorkflow(state, chain, by('author'), makeDeps());
     expect(next.state.status).toBe('closed');
     expect(next.state.closeOutcome).toBe('withdrawn');
     expect(next.state.closedBy).toBe('user');
@@ -125,14 +125,14 @@ describe('recall and withdraw', () => {
     const info = definition(serial(step('read', { outcomes: ['for_information'] }), step('next')));
     let { state } = await start(info);
     ({ state } = await decide(state, info, 'read', { outcome: 'for_information' }));
-    expect(() => recallWorkflow(state, info, 'author', makeDeps())).toThrow(
+    expect(() => recallWorkflow(state, info, by('author'), makeDeps())).toThrow(
       expect.objectContaining({ code: 'RECALL_NOT_ALLOWED', status: 422 }),
     );
   });
 
   it('only the author may recall (403)', async () => {
     const { state } = await start(chain);
-    expect(() => recallWorkflow(state, chain, 'someone', makeDeps())).toThrow(
+    expect(() => recallWorkflow(state, chain, by('someone'), makeDeps())).toThrow(
       expect.objectContaining({ code: 'FORBIDDEN', status: 403 }),
     );
   });
@@ -140,7 +140,7 @@ describe('recall and withdraw', () => {
   it('a recall of a closed or returned instance is refused', async () => {
     let { state } = await start(chain);
     ({ state } = await decide(state, chain, 'contractor', { outcome: 'rejected' }));
-    expect(() => recallWorkflow(state, chain, 'author', makeDeps())).toThrow(
+    expect(() => recallWorkflow(state, chain, by('author'), makeDeps())).toThrow(
       expect.objectContaining({ code: 'RECALL_NOT_ALLOWED' }),
     );
   });
@@ -148,14 +148,24 @@ describe('recall and withdraw', () => {
   it('the author withdraws a returned record, which closes it as withdrawn', async () => {
     let { state } = await start(chain);
     ({ state } = await decide(state, chain, 'contractor', { outcome: 'rejected' }));
-    const next = withdrawReturned(state, chain, 'author', makeDeps());
+    const next = withdrawReturned(state, chain, by('author'), makeDeps());
     expect(next.state.closeOutcome).toBe('withdrawn');
     expect(next.state.decisiveOutcome).toBeNull();
   });
 
+  it.each([
+    ['recall', recallWorkflow],
+    ['withdrawReturned', withdrawReturned],
+  ])('%s refuses the submitter once they act for another organisation', async (_, command) => {
+    const { state } = await start(chain);
+    expect(() => command(state, chain, by('author', 'org-b'), makeDeps())).toThrow(
+      expect.objectContaining({ rule: 'NOT_SUBMITTER' }),
+    );
+  });
+
   it('withdrawReturned refuses an instance that is still in review', async () => {
     const { state } = await start(chain);
-    expect(() => withdrawReturned(state, chain, 'author', makeDeps())).toThrow(
+    expect(() => withdrawReturned(state, chain, by('author'), makeDeps())).toThrow(
       expect.objectContaining({ code: 'INSTANCE_NOT_AWAITING_RESUBMISSION' }),
     );
   });
@@ -170,7 +180,7 @@ describe('recall and withdraw', () => {
     );
     const { state } = await start(timed);
     expect(state.timers.some((t) => t.status === 'pending')).toBe(true);
-    const next = recallWorkflow(state, timed, 'author', makeDeps());
+    const next = recallWorkflow(state, timed, by('author'), makeDeps());
     expect(next.state.timers.every((t) => t.status === 'cancelled')).toBe(true);
     expect(stepOf(next.state, 'a').status).toBe('cancelled');
   });
