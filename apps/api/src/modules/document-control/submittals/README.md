@@ -57,16 +57,20 @@ Then, in one transaction: lock the row, allocate the number (first submit only),
 
 ## Ports (each with a fake, so M02-2a and M02-3a can run beside this slice)
 
-| Port                                              | Real owner                 | In this slice              |
-| ------------------------------------------------- | -------------------------- | -------------------------- |
-| `SubmittalFiles`                                  | attachments slice 2 (#226) | fake                       |
-| `ResubmissionGate`                                | M02-5a (actions)           | nothing open               |
-| `ReviewStamp`                                     | M02-3a                     | not required               |
-| `DrawingLink` (approved shop drawing to register) | M02-2a                     | no-op                      |
-| `WorkflowEngine`                                  | platform workflow          | the real service on `main` |
+| Port                                             | Real owner                 | In this slice              |
+| ------------------------------------------------ | -------------------------- | -------------------------- |
+| `SubmittalFiles`                                 | attachments slice 2 (#226) | fake                       |
+| `ResubmissionGate`                               | M02-5a (actions)           | nothing open               |
+| `ReviewStamp`                                    | M02-3a                     | not required               |
+| `DrawingApproval` (publish gate of the register) | M02-4a                     | approved (code A) only     |
+| `WorkflowEngine`                                 | platform workflow          | the real service on `main` |
 
 This slice gives the engine its `WorkflowModulePort` for record type `submittal` and the assignee
 resolver for this chain.
+
+A drawing revision names the shop drawing submittal it answers (`sourceSubmittalRevisionId`, set
+at creation, the company's own only). The register publishes a shop or as-built sheet once that
+revision is approved. Code B opens the gate when M02-5a can show that its actions are closed.
 
 ## Seed
 

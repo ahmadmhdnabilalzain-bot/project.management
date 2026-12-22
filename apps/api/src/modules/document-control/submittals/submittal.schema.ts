@@ -178,6 +178,13 @@ export const submittalRevisions = pgTable(
       table.projectId,
       table.id,
     ),
+    // What a drawing revision refers to: the key carries the owner, so it names only its own.
+    unique('submittal_revisions_owner_uq').on(
+      table.tenantId,
+      table.projectId,
+      table.ownerOrgId,
+      table.id,
+    ),
     uniqueIndex('submittal_revisions_one_draft_uq')
       .on(table.tenantId, table.submittalId)
       .where(sql`${table.state} = 'draft'`),

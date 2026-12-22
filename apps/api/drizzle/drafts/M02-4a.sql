@@ -372,4 +372,19 @@ END;
 $$;--> statement-breakpoint
 CREATE TRIGGER "submittal_review_steps_evidence" BEFORE UPDATE ON "submittal_review_steps"
 	FOR EACH ROW EXECUTE FUNCTION "submittal_review_step_is_evidence"();--> statement-breakpoint
-GRANT SELECT, INSERT, UPDATE ON "submittal_review_steps" TO "pm_app";
+GRANT SELECT, INSERT, UPDATE ON "submittal_review_steps" TO "pm_app";--> statement-breakpoint
+ALTER TABLE "submittal_revisions" ADD CONSTRAINT "submittal_revisions_owner_uq" UNIQUE("tenant_id","project_id","owner_org_id","id");--> statement-breakpoint
+ALTER TABLE "drawing_revisions" ADD COLUMN "source_submittal_revision_id" uuid;--> statement-breakpoint
+ALTER TABLE "drawing_revisions" ADD CONSTRAINT "drawing_revisions_source_submittal_fk" FOREIGN KEY ("tenant_id","project_id","owner_org_id","source_submittal_revision_id") REFERENCES "public"."submittal_revisions"("tenant_id","project_id","owner_org_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+-- What a sheet answers is set when it is made: swapping it would move an approval to another sheet.
+CREATE FUNCTION "drawing_revision_keeps_its_source"() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+	IF NEW.source_submittal_revision_id IS DISTINCT FROM OLD.source_submittal_revision_id THEN
+		RAISE EXCEPTION 'the submittal behind a drawing revision cannot change' USING ERRCODE = 'check_violation';
+	END IF;
+	RETURN NEW;
+END;
+$$;--> statement-breakpoint
+CREATE TRIGGER "drawing_revisions_source" BEFORE UPDATE ON "drawing_revisions"
+	FOR EACH ROW EXECUTE FUNCTION "drawing_revision_keeps_its_source"();

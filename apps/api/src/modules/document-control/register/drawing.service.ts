@@ -39,6 +39,7 @@ import {
   revisionFileNotReady,
   revisionFileRequired,
   revisionInUse,
+  submittalUnknown,
   revisionStateInvalid,
   saveNotPermitted,
 } from './drawing.errors.js';
@@ -237,6 +238,13 @@ export class DrawingService {
       if (revisions.some((row) => row.container === 'wip' || row.container === 'shared')) {
         throw revisionInUse();
       }
+      const source = body.sourceSubmittalRevisionId;
+      if (source !== undefined) {
+        const fits =
+          needsApproval(drawing.drawingType) &&
+          (await repository.isShopDrawingSubmittal(scoped, caller, source));
+        if (!fits) throw submittalUnknown();
+      }
       const id = randomUUID();
       const seq = (revisions[0]?.seq ?? 0) + 1;
       await repository.insertRevision(scoped, {
@@ -250,6 +258,7 @@ export class DrawingService {
         reasonForIssue: body.reasonForIssue,
         statusCode: body.statusCode ?? null,
         supersedesRevisionId: drawing.currentPublishedRevisionId,
+        sourceSubmittalRevisionId: source ?? null,
         createdBy: caller.userId,
         updatedBy: caller.userId,
       });
@@ -263,6 +272,7 @@ export class DrawingService {
         {
           drawingId,
           seq,
+          ...(source === undefined ? {} : { sourceSubmittalRevisionId: source }),
         },
       );
       return this.revisionView(scoped, caller, drawingId, id);

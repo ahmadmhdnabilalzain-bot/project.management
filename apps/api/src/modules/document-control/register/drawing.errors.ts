@@ -12,6 +12,13 @@ export const referenceInvalid = (): DomainError =>
     'Choose one or more other companies that take part in this project.',
   );
 
+export const submittalUnknown = (): DomainError =>
+  new DomainError(
+    PROBLEM_CODES.referenceInvalid,
+    422,
+    'Choose a shop drawing submittal of your company, for a shop or as-built drawing.',
+  );
+
 export const revisionInUse = (): DomainError =>
   new DomainError(
     PROBLEM_CODES.revisionInUse,

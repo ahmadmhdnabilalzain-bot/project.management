@@ -16,7 +16,7 @@ export interface DrawingApproval {
 
 export const DRAWING_APPROVAL = Symbol('DrawingApproval');
 
-/** Closed until a module can show an approval. */
+/** For running the register without the submittals module: nothing counts as approved. */
 export const closedDrawingApproval: DrawingApproval = {
   isApproved: () => Promise.resolve(false),
 };

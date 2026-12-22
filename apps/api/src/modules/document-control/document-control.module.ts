@@ -18,11 +18,8 @@ import {
 import { drawingRevisionAttachments } from './register/drawing.attachments.js';
 import { DrawingController } from './register/drawing.controller.js';
 import { setDrawingResourceDatabase } from './register/drawing.resource.js';
-import {
-  closedDrawingApproval,
-  DRAWING_APPROVAL,
-  type DrawingApproval,
-} from './register/drawing-approval.js';
+import { DRAWING_APPROVAL, type DrawingApproval } from './register/drawing-approval.js';
+import { approvedSubmittalBehind } from './submittals/drawing-approval.js';
 import { DrawingService } from './register/drawing.service.js';
 import { submittalRevisionFiles } from './submittals/submittal-attachments.js';
 import { SubmittalDraftService } from './submittals/submittal-draft.service.js';
@@ -48,8 +45,7 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
   imports: [AttachmentsModule, IdempotencyModule, WorkflowModule],
   controllers: [DrawingController, SubmittalController],
   providers: [
-    // Replaced by the submittals module once it can show an approval.
-    { provide: DRAWING_APPROVAL, useValue: closedDrawingApproval },
+    { provide: DRAWING_APPROVAL, useValue: approvedSubmittalBehind },
     {
       provide: DrawingService,
       inject: [Database, NumberingService, AuditWriter, RecordFileLinks, DRAWING_APPROVAL],
