@@ -18,6 +18,14 @@ export interface SectionProps {
 /** A machine token keeps its left-to-right order inside an Arabic sentence. */
 const Token = ({ children }: { children: string }): ReactElement => <bdi dir="ltr">{children}</bdi>;
 
+/**
+ * A person's own words. Their direction is their script's, not their first letter's: Arabic
+ * that opens with a drawing number is still read right to left.
+ */
+const Words = ({ children }: { children: string }): ReactElement => (
+  <bdi dir={/\p{Script=Arabic}/u.test(children) ? 'rtl' : 'auto'}>{children}</bdi>
+);
+
 const codeOf = (
   { context: { data }, t }: SectionProps,
   meaning: ReviewCode,
@@ -58,45 +66,53 @@ export const Masthead = ({ context, t }: SectionProps): ReactElement => (
 
 const Fact = ({
   label,
-  wide,
+  span,
   children,
 }: {
   label: string;
-  wide?: boolean;
+  span?: 'two' | 'row' | undefined;
   children: ReactElement | string;
 }): ReactElement => (
-  <div className={wide === true ? 'wide' : undefined}>
+  <div className={span}>
     <dt>{label}</dt>
     <dd>{children}</dd>
   </div>
 );
 
-export const Facts = ({ context: { data, format }, t }: SectionProps): ReactElement => (
-  <dl className="facts">
-    <Fact label={t.project}>
-      <bdi>{data.project.name}</bdi>
-    </Fact>
-    <Fact label={t.contractReference}>
-      <Token>{data.project.contractReference ?? t.notStated}</Token>
-    </Fact>
-    <Fact label={t.kind}>{t.kinds[data.submittal.kind]}</Fact>
-    <Fact label={t.submittedBy}>
-      <bdi>{data.submittedBy}</bdi>
-    </Fact>
-    <Fact label={t.subcontractor}>
-      <bdi>{data.subcontractor ?? t.notStated}</bdi>
-    </Fact>
-    <Fact label={t.submittedOn}>{format.date(data.submittal.submittedOn)}</Fact>
-    {data.submittal.specSection === undefined ? null : (
-      <Fact label={t.specSection} wide>
-        <bdi>{data.submittal.specSection}</bdi>
+/** A cell with nothing to say is left out, and its neighbour takes its room. */
+export const Facts = ({ context: { data, format }, t }: SectionProps): ReactElement => {
+  const { contractReference } = data.project;
+  return (
+    <dl className="facts">
+      <Fact label={t.project} span={contractReference === undefined ? 'two' : undefined}>
+        <bdi>{data.project.name}</bdi>
       </Fact>
-    )}
-    <Fact label={t.subject} wide>
-      <bdi>{data.submittal.title}</bdi>
-    </Fact>
-  </dl>
-);
+      {contractReference === undefined ? null : (
+        <Fact label={t.contractReference}>
+          <Token>{contractReference}</Token>
+        </Fact>
+      )}
+      <Fact label={t.kind}>{t.kinds[data.submittal.kind]}</Fact>
+      <Fact label={t.submittedBy} span={data.subcontractor === undefined ? 'two' : undefined}>
+        <bdi>{data.submittedBy}</bdi>
+      </Fact>
+      {data.subcontractor === undefined ? null : (
+        <Fact label={t.subcontractor}>
+          <bdi>{data.subcontractor}</bdi>
+        </Fact>
+      )}
+      <Fact label={t.submittedOn}>{format.date(data.submittal.submittedOn)}</Fact>
+      {data.submittal.specSection === undefined ? null : (
+        <Fact label={t.specSection} span="row">
+          <bdi>{data.submittal.specSection}</bdi>
+        </Fact>
+      )}
+      <Fact label={t.subject} span="row">
+        <Words>{data.submittal.title}</Words>
+      </Fact>
+    </dl>
+  );
+};
 
 export const Documents = ({ context: { data }, t }: SectionProps): ReactElement => (
   <section>
@@ -105,7 +121,7 @@ export const Documents = ({ context: { data }, t }: SectionProps): ReactElement 
       {data.documents.map((document, i) => (
         <li key={i}>
           <Token>{document.number}</Token>
-          <bdi>{document.title}</bdi>
+          <Words>{document.title}</Words>
           <span className="rev">
             {t.revision} <Token>{document.revision}</Token>
           </span>
@@ -146,14 +162,22 @@ export const Stamp = (props: SectionProps): ReactElement => {
           </dl>
         </div>
         <div className="seal">
-          {stamp.image === undefined ? null : <img src="stamp.png" alt="" />}
-          <p>
-            <bdi>{stamp.name}</bdi>
-          </p>
-          <p>
-            <bdi>{review.organisation}</bdi>
-          </p>
+          {stamp.image === undefined ? (
+            <div className="mark">
+              <p>
+                <bdi>{review.organisation}</bdi>
+              </p>
+              <p className="mark-word">{t.reviewed}</p>
+              <p className="mark-code">
+                <Token>{code.letter}</Token>
+              </p>
+              <p>{format.date(review.reviewedOn)}</p>
+            </div>
+          ) : (
+            <img src="stamp.png" alt={stamp.name} />
+          )}
         </div>
+        <p className="disclaimer">{t.disclaimer}</p>
       </div>
     </section>
   );
@@ -186,12 +210,12 @@ export const Comments = ({ context: { data, format }, t }: SectionProps): ReactE
                   <Token>{commentNumber(i)}</Token>
                 </td>
                 <td>
-                  <p className="text" dir="auto">
-                    {comment.text}
+                  <p className="text">
+                    <Words>{comment.text}</Words>
                   </p>
                   {comment.reference === undefined ? null : (
                     <span className="reference">
-                      <bdi>{comment.reference}</bdi>
+                      <Words>{comment.reference}</Words>
                     </span>
                   )}
                 </td>

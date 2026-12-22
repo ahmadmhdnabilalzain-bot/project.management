@@ -8,6 +8,8 @@ export interface ReviewSheetMessages {
   readonly documentType: string;
   readonly number: string;
   readonly revision: string;
+  /** Before the revision number in the running footer. */
+  readonly footerRevision: string;
   readonly project: string;
   readonly contractReference: string;
   readonly kind: string;
@@ -16,12 +18,14 @@ export interface ReviewSheetMessages {
   readonly subcontractor: string;
   readonly submittedOn: string;
   readonly subject: string;
-  readonly notStated: string;
   readonly documents: string;
   readonly result: string;
   readonly reviewedBy: string;
   readonly reviewedOn: string;
-  readonly reviewStamp: string;
+  /** The one word on the drawn stamp. */
+  readonly reviewed: string;
+  /** Printed in the result frame whatever the code. */
+  readonly disclaimer: string;
   readonly comments: string;
   readonly commentNumber: string;
   readonly comment: string;
@@ -46,6 +50,7 @@ const en: ReviewSheetMessages = {
   documentType: 'Submittal Review Sheet',
   number: 'Submittal No.',
   revision: 'Revision',
+  footerRevision: 'Rev',
   project: 'Project',
   contractReference: 'Contract ref.',
   kind: 'Submittal type',
@@ -54,12 +59,13 @@ const en: ReviewSheetMessages = {
   subcontractor: 'Subcontractor',
   submittedOn: 'Date submitted',
   subject: 'Subject',
-  notStated: '—',
   documents: 'Documents reviewed',
   result: 'Review result',
   reviewedBy: 'Reviewed by',
   reviewedOn: 'Date of review',
-  reviewStamp: 'Review stamp',
+  reviewed: 'Reviewed',
+  disclaimer:
+    'This review does not relieve the contractor of its responsibilities under the contract, and does not accept any deviation that was not declared.',
   comments: 'Review comments',
   commentNumber: 'No.',
   comment: 'Comment',
@@ -104,7 +110,8 @@ const en: ReviewSheetMessages = {
 const ar: ReviewSheetMessages = {
   documentType: 'نموذج مراجعة التقديم',
   number: 'رقم التقديم',
-  revision: 'المراجعة',
+  revision: 'الإصدار',
+  footerRevision: 'الإصدار',
   project: 'المشروع',
   contractReference: 'مرجع العقد',
   kind: 'نوع التقديم',
@@ -113,12 +120,13 @@ const ar: ReviewSheetMessages = {
   subcontractor: 'مقاول الباطن',
   submittedOn: 'تاريخ التقديم',
   subject: 'الموضوع',
-  notStated: '—',
   documents: 'المستندات التي تمت مراجعتها',
   result: 'نتيجة المراجعة',
   reviewedBy: 'المراجع',
   reviewedOn: 'تاريخ المراجعة',
-  reviewStamp: 'ختم المراجعة',
+  reviewed: 'تمت المراجعة',
+  disclaimer:
+    'لا تعفي هذه المراجعة المقاول من مسؤولياته بموجب العقد، ولا تعد قبولاً لأي انحراف لم يصرح عنه.',
   comments: 'ملاحظات المراجعة',
   commentNumber: 'رقم',
   comment: 'الملاحظة',
@@ -135,9 +143,9 @@ const ar: ReviewSheetMessages = {
   kinds: {
     mas: 'تقديم مواد',
     material_sample: 'عينة مواد',
-    shop_drawing: 'رسم تنفيذي',
-    method_statement: 'بيان طريقة العمل',
-    rams: 'تقييم المخاطر وبيان طريقة العمل',
+    shop_drawing: 'مخطط تنفيذي',
+    method_statement: 'أسلوب تنفيذ',
+    rams: 'تقييم المخاطر وأسلوب التنفيذ',
     drawing: 'رسم',
     specification: 'مواصفة',
     boq: 'جدول كميات',
@@ -152,7 +160,7 @@ const ar: ReviewSheetMessages = {
     approved: 'يجوز المباشرة بالعمل والتوريد.',
     approved_with_comments:
       'يجوز المباشرة بالعمل والتوريد. يجب تنفيذ الملاحظات وإقرار المقاول باستلامها.',
-    revise_and_resubmit: 'لا يجوز المباشرة بالعمل أو التوريد. يعدل التقديم وتقدم مراجعة جديدة.',
+    revise_and_resubmit: 'لا يجوز المباشرة بالعمل أو التوريد. يعدل التقديم ويقدم إصدار جديد.',
     rejected: 'لا يجوز المباشرة بالعمل أو التوريد. يقدم مقترح جديد.',
   },
   resubmitForRecord: 'يعاد التقديم للسجل متضمناً الملاحظات.',

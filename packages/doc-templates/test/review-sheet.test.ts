@@ -79,7 +79,8 @@ describe('review sheet v1 output', () => {
     const bundle = reviewSheetV1.compose(english);
     expect(bundle.tableRowKeys).toEqual(['C-001', 'C-002']);
     expect(bundle.indexHtml).toContain('<bdi dir="ltr">C-001</bdi>');
-    expect(bundle.footer.reference).toBe('LHT · SUB-FC-MAS-016 · 1');
+    expect(bundle.footer.reference).toBe('LHT · SUB-FC-MAS-016 · Rev 1');
+    expect(reviewSheetV1.compose(arabic).footer.reference).toBe('LHT · SUB-FC-MAS-016 · الإصدار 1');
   });
 
   it('says_so_when_there_is_no_comment', () => {
@@ -136,6 +137,54 @@ describe('what the stamp claims', () => {
   });
 });
 
+describe('the stamp', () => {
+  const waiver =
+    'This review does not relieve the contractor of its responsibilities under the contract, ' +
+    'and does not accept any deviation that was not declared.';
+
+  it.each(REVIEW_CODES)('keeps_the_contractor_responsible_on_%s', (outcome) => {
+    expect(reading(reviewSheetV1.compose(withOutcome(outcome)).indexHtml)).toContain(waiver);
+  });
+
+  it('says_the_same_in_arabic', () => {
+    expect(reading(reviewSheetV1.compose(arabic).indexHtml)).toContain('لا تعفي هذه المراجعة');
+  });
+
+  it('is_drawn_with_organisation_code_and_date_when_there_is_no_picture', () => {
+    const { indexHtml } = reviewSheetV1.compose(english);
+    const mark = /<div class="mark">([\s\S]*?)<\/div>/.exec(indexHtml)?.[1] ?? '';
+    expect(pageText(mark).replace(/\s+/g, ' ').trim()).toBe(
+      'Alder and Finch Architects Reviewed B 05 Mar 2026',
+    );
+  });
+
+  it('uses_one_word_for_revision_in_arabic', () => {
+    const text = reading(reviewSheetV1.compose(arabic).indexHtml);
+    expect(text).toContain('الإصدار 1');
+    expect(text).not.toMatch(/المراجعة 1|مراجعة جديدة/);
+  });
+});
+
+describe('arabic text that opens with a drawing number', () => {
+  it('is_still_laid_out_right_to_left', () => {
+    const comments = [
+      {
+        text: 'ARC-RCP-210 يحتاج إلى تعديل',
+        reference: 'ARC-RCP-210 الإصدار D',
+        requiresAction: true,
+      },
+      { text: 'Check ARC-RCP-210.', requiresAction: false },
+    ];
+    const { indexHtml } = reviewSheetV1.compose({
+      ...arabic,
+      data: { ...SAMPLE_REVIEW_SHEET_AR, comments },
+    });
+    expect(indexHtml).toContain('<bdi dir="rtl">ARC-RCP-210 يحتاج إلى تعديل</bdi>');
+    expect(indexHtml).toContain('<bdi dir="rtl">ARC-RCP-210 الإصدار D</bdi>');
+    expect(indexHtml).toContain('<bdi dir="auto">Check ARC-RCP-210.</bdi>');
+  });
+});
+
 describe('review sheet v1 input', () => {
   it('carries_no_money_and_no_unknown_field', () => {
     expect(issuesOf(withData({ contractSum: 1 }))).toEqual(['data']);
@@ -146,16 +195,27 @@ describe('review sheet v1 input', () => {
     expect(issuesOf(withData({ review }))).toContain('data.review.reviewedOn');
   });
 
-  it('draws_the_stamp_image_from_a_local_asset', () => {
+  it('draws_the_stamp_image_from_a_local_asset_in_place_of_the_drawn_stamp', () => {
     const stamp = { ...SAMPLE_REVIEW_SHEET_EN.stamp, image: png() };
     const bundle = reviewSheetV1.compose(withData({ stamp }));
     expect(bundle.assets.map(({ name }) => name)).toEqual(['stamp.png']);
     expect(bundle.indexHtml).toContain('src="stamp.png"');
+    expect(bundle.indexHtml).not.toContain('class="mark"');
   });
 
   it('refuses_a_stamp_image_that_is_not_a_picture', () => {
     const stamp = { ...SAMPLE_REVIEW_SHEET_EN.stamp, image: new Uint8Array([1, 2, 3]) };
     expect(issuesOf(withData({ stamp }))).toContain('data.stamp.image');
+  });
+
+  it('leaves_out_the_cells_that_have_nothing_to_say', () => {
+    const bare = reading(reviewSheetV1.compose(withData({ subcontractor: undefined })).indexHtml);
+    expect(bare).not.toContain('Contract ref.');
+    expect(bare).not.toContain('Subcontractor');
+    const project = { ...SAMPLE_REVIEW_SHEET_EN.project, contractReference: 'LHT/MEP/01' };
+    expect(reading(reviewSheetV1.compose(withData({ project })).indexHtml)).toContain(
+      'Contract ref. LHT/MEP/01',
+    );
   });
 
   it('estimates_more_pages_for_more_comments', () => {

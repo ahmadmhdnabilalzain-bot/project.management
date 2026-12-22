@@ -73,14 +73,14 @@ export const SAMPLE_REVIEW_SHEET_AR: ReviewSheetData = {
   },
   comments: [
     {
-      text: 'يرجى تأكيد ارتفاع تركيب الكاميرات مقارنة بمنسوب السقف في المخطط ARC-RCP-210 المراجعة D.',
+      text: 'يرجى تأكيد ارتفاع الكاميرات مقارنة بمنسوب السقف في المخطط ARC-RCP-210 الإصدار D.',
       requiresAction: true,
-      reference: 'ARC-RCP-210 المراجعة D',
+      reference: 'ARC-RCP-210 الإصدار D',
     },
     {
       text: 'يرجى تقديم تفاصيل الفراغ فوق السقف وتغذية الطاقة لممرات الطوابق L7 إلى L9.',
       requiresAction: true,
     },
   ],
-  stamp: { name: 'ختم المراجعة لشركة ألدر فينش' },
+  stamp: { name: 'ختم المراجعة لشركة ألدر وفينش' },
 };

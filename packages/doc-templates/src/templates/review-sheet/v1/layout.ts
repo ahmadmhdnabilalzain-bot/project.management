@@ -11,7 +11,11 @@ export const runningFooter = ({
 }: RenderContext<ReviewSheetModel>): RunningFooter => ({
   locale,
   digits,
-  reference: `${data.project.code} · ${data.submittal.number} · ${data.submittal.revision}`,
+  reference: [
+    data.project.code,
+    data.submittal.number,
+    `${REVIEW_SHEET_MESSAGES[locale].footerRevision} ${data.submittal.revision}`,
+  ].join(' · '),
   pageLabel: REVIEW_SHEET_MESSAGES[locale].page,
   ofLabel: REVIEW_SHEET_MESSAGES[locale].pageOf,
 });
