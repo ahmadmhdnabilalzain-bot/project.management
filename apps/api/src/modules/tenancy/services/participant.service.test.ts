@@ -20,12 +20,14 @@ import {
 } from '../../../../test/support/tenancy-fakes.js';
 import { HTTP_CONFLICT, TenancyNotFoundError } from '../domain/tenancy.errors.js';
 import type { OrganisationRepository } from '../repositories/organisation.repository.js';
+import type { ProjectStages } from '../../../platform/project-stages/project-stages.js';
 import type { ParticipantRepository } from '../repositories/participant.repository.js';
 import { ParticipantService } from './participant.service.js';
 
 function setup(
   participants: Parameters<typeof createStub<ParticipantRepository>>[0],
   organisations: Parameters<typeof createStub<OrganisationRepository>>[0] = {},
+  stages: Parameters<typeof createStub<ProjectStages>>[0] = {},
 ) {
   const { database } = createFakeDatabase();
   const { logger } = createFakeLogger();
@@ -33,6 +35,7 @@ function setup(
     database,
     createStub<ParticipantRepository>(participants),
     createStub<OrganisationRepository>(organisations),
+    createStub<ProjectStages>(stages),
     logger,
   );
 }
@@ -260,5 +263,31 @@ describe('ParticipantService lifecycle (spec 01 section 5.5)', () => {
     const service = setup({ findById: () => Promise.resolve(undefined) });
 
     await expect(service.suspend(context, ID_3)).rejects.toBeInstanceOf(TenancyNotFoundError);
+  });
+});
+
+describe('ParticipantService guard G1', () => {
+  it.each([
+    ['lead_consultant', 'active', 1],
+    ['lead_consultant', 'suspended', 0],
+    ['main_contractor', 'active', 0],
+  ] as const)('a %s that becomes %s meets the guard %i times', async (partyType, to, times) => {
+    const advance = vi.fn().mockResolvedValue(true);
+    const before = participantFixture({
+      partyType,
+      status: to === 'active' ? 'invited' : 'active',
+    });
+    const service = setup(
+      {
+        findById: () => Promise.resolve(before),
+        transition: () => Promise.resolve({ ...before, status: to }),
+      },
+      {},
+      { advance },
+    );
+
+    await service[to === 'active' ? 'accept' : 'suspend'](context, before.id);
+
+    expect(advance).toHaveBeenCalledTimes(times);
   });
 });

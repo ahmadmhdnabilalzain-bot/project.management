@@ -11,11 +11,21 @@ import { NON_APPLICATION_SCHEMAS, unclassifiedViolations } from './table-class-u
 import { RLS_POLICY_ALLOWLIST } from './rls-policy-allowlist.js';
 import type { RlsPolicyAllowlist } from './rls-fitness.js';
 import {
+  GRT_CHILD_DECLARATIONS_SQL,
+  GRT_GUARD_TRIGGERS_SQL,
+  guardTriggerViolations,
+  type GrtGuardTriggerRow,
+  type GrtChildDeclarationRow,
   GRT_DECLARATIONS_SQL,
   type GrtDeclarationRow,
   grtViolations,
   isGrtDefinerPolicy,
 } from './grt-class-fitness.js';
+import {
+  organisationScopedViolations,
+  reviewedOrganisationScoped,
+  unmatchedOrganisationScoped,
+} from './organisation-scoped-fitness.js';
 
 /**
  * Fitness rules for the table classes of ADR-0005 Amendments 2 and 4 and leader rulings R9 and
@@ -29,6 +39,9 @@ import {
  *   PERMISSIVE policy, `tenant_project_scope TO pm_app`, whose USING and WITH CHECK are exactly
  *   `tenant_id = app.tenant_id AND project_id = app.project_id`. Anything else permissive is refused
  *   unless it is on the reviewed policy allowlist (a dedicated job role, with its own mutation tests).
+ * - **Organisation-scoped PRV tables** (`ORGANISATION_SCOPED_TABLES`) have no `project_id`. Their
+ *   permissive policy is `tenant_isolation`, exactly `tenant_id = app.tenant_id`, and their
+ *   `prv_owner_org` policy is FOR ALL and exactly `owner_org_id = app.party_org_id`.
  * - **Registered tables exist**, with the columns their class needs: WSH, GRT, PRV and CON have
  *   `tenant_id` and `project_id`; PRV adds `owner_org_id`; CON adds `contract_id NOT NULL` (R9).
  *
@@ -52,9 +65,11 @@ export type TableClassRule =
   | 'class-extra-permissive-policy'
   | 'class-restrictive-policy-missing'
   | 'class-restrictive-policy-trivial'
+  | 'organisation-scoped-invalid'
   | 'grt-table-not-declared'
   | 'grt-write-policy-missing'
   | 'grt-declaration-unregistered'
+  | 'grt-guard-trigger-invalid'
   | 'table-unclassified'
   | 'pending-entry-stale';
 
@@ -70,6 +85,27 @@ const SCOPE_POLICY = 'tenant_project_scope';
 const CANONICAL_PROJECT_PREDICATE =
   "((tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid) AND " +
   "(project_id = (NULLIF(current_setting('app.project_id'::text, true), ''::text))::uuid))";
+
+const CANONICAL_TENANT_PREDICATE =
+  "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)";
+
+/** The permissive policy a registered table must carry, and what it must say. */
+interface ScopeContract {
+  readonly name: string;
+  readonly predicate: string;
+  readonly meaning: string;
+}
+
+const PROJECT_SCOPE: ScopeContract = {
+  name: SCOPE_POLICY,
+  predicate: CANONICAL_PROJECT_PREDICATE,
+  meaning: 'tenant_id = app.tenant_id AND project_id = app.project_id',
+};
+const ORGANISATION_SCOPE: ScopeContract = {
+  name: 'tenant_isolation',
+  predicate: CANONICAL_TENANT_PREDICATE,
+  meaning: 'tenant_id = app.tenant_id',
+};
 
 interface PolicyRow {
   qualified_name: string;
@@ -111,24 +147,24 @@ function matchesAllowance(policy: PolicyRow, allowlist: RlsPolicyAllowlist): boo
   );
 }
 
-function scopePolicyViolations(policy: PolicyRow): TableClassViolation[] {
+function scopePolicyViolations(policy: PolicyRow, scope: ScopeContract): TableClassViolation[] {
   const found: TableClassViolation[] = [];
   if (policy.permissive !== 'PERMISSIVE' || !onlyRuntimeRole(policy) || policy.cmd !== 'ALL') {
     found.push({
       table: policy.qualified_name,
       rule: 'class-scope-policy-invalid',
-      detail: `"${SCOPE_POLICY}" must be PERMISSIVE, FOR ALL and TO ${RUNTIME_ROLE} only`,
+      detail: `"${scope.name}" must be PERMISSIVE, FOR ALL and TO ${RUNTIME_ROLE} only`,
     });
   }
   for (const [clause, expression] of [
     ['USING', policy.qual],
     ['WITH CHECK', policy.with_check],
   ] as const) {
-    if (expression?.trim() !== CANONICAL_PROJECT_PREDICATE) {
+    if (expression?.trim() !== scope.predicate) {
       found.push({
         table: policy.qualified_name,
         rule: 'class-scope-policy-invalid',
-        detail: `"${SCOPE_POLICY}" ${clause} is not exactly tenant_id = app.tenant_id AND project_id = app.project_id`,
+        detail: `"${scope.name}" ${clause} is not exactly ${scope.meaning}`,
       });
     }
   }
@@ -189,10 +225,13 @@ export async function findTableClassViolations(
     unclassifiedPending?: Readonly<Record<string, string>>;
     /** Global tables, exempt from classification; defaults to the two reviewed global lists. */
     globalTables?: Readonly<Record<string, string>>;
+    /** PRV tables with no project line; defaults to the reviewed list. */
+    organisationScoped?: Readonly<Record<string, string>>;
   } = {},
 ): Promise<TableClassViolation[]> {
   const tableClasses = options.tableClasses ?? REVIEWED_TABLE_CLASSES;
   const policyAllowlist = options.policyAllowlist ?? RLS_POLICY_ALLOWLIST;
+  const organisationScoped = options.organisationScoped ?? reviewedOrganisationScoped(options);
   const schemaFilter = options.schemas ?? null;
 
   const policies = await pool.query<PolicyRow>(
@@ -221,7 +260,17 @@ export async function findTableClassViolations(
   const declarations = await pool.query<GrtDeclarationRow>(GRT_DECLARATIONS_SQL, [schemaFilter]);
   const declared = new Map(declarations.rows.map((row) => [row.qualified_name, row]));
 
-  const violations: TableClassViolation[] = [];
+  const children = await pool.query<GrtChildDeclarationRow>(GRT_CHILD_DECLARATIONS_SQL, [
+    schemaFilter,
+  ]);
+  const parts = new Map(children.rows.map((row) => [row.qualified_name, row]));
+
+  const guards = await pool.query<GrtGuardTriggerRow>(GRT_GUARD_TRIGGERS_SQL, [schemaFilter]);
+
+  const violations: TableClassViolation[] = guardTriggerViolations(
+    [...declared.keys(), ...parts.keys()].filter((table) => table in tableClasses),
+    guards.rows.filter((row) => row.qualified_name in tableClasses),
+  );
   for (const policy of policies.rows) {
     for (const expression of [policy.qual, policy.with_check]) {
       if (expression !== null && containsOr(expression)) {
@@ -242,12 +291,12 @@ export async function findTableClassViolations(
     }
   }
 
-  for (const row of declarations.rows) {
+  for (const row of [...declarations.rows, ...children.rows]) {
     if (tableClasses[row.qualified_name] !== 'GRT') {
       violations.push({
         table: row.qualified_name,
         rule: 'grt-declaration-unregistered',
-        detail: 'carries the grt_originator_required trigger but is not registered as class GRT',
+        detail: 'carries a GRT declaration trigger but is not registered as class GRT',
       });
     }
   }
@@ -264,20 +313,21 @@ export async function findTableClassViolations(
     if (!PROJECT_SCOPED_CLASSES.has(tableClass)) {
       continue;
     }
-    violations.push(
-      ...columnViolations(
-        table,
-        tableClass,
-        columns.rows.filter((column) => column.qualified_name === table),
-      ),
-    );
+    const tableColumns = columns.rows.filter((column) => column.qualified_name === table);
     const onTable = policies.rows.filter((policy) => policy.qualified_name === table);
-    const scope = onTable.filter((policy) => policy.policyname === SCOPE_POLICY);
+    const organisationOnly = Object.hasOwn(organisationScoped, table);
+    violations.push(
+      ...(organisationOnly
+        ? organisationScopedViolations(table, tableColumns, onTable, RUNTIME_ROLE)
+        : columnViolations(table, tableClass, tableColumns)),
+    );
+    const contract = organisationOnly ? ORGANISATION_SCOPE : PROJECT_SCOPE;
+    const scope = onTable.filter((policy) => policy.policyname === contract.name);
     if (scope.length === 0) {
       violations.push({
         table,
         rule: 'class-scope-policy-missing',
-        detail: `class ${tableClass} needs a PERMISSIVE ${SCOPE_POLICY} policy TO ${RUNTIME_ROLE}`,
+        detail: `class ${tableClass} needs a PERMISSIVE ${contract.name} policy TO ${RUNTIME_ROLE}`,
       });
     }
     const restrictiveName = CLASS_RESTRICTIVE_POLICY[tableClass];
@@ -294,22 +344,23 @@ export async function findTableClassViolations(
       });
     }
     if (tableClass === 'GRT') {
-      violations.push(...grtViolations(table, onTable, declared.get(table)));
+      violations.push(...grtViolations(table, onTable, declared.get(table), parts.get(table)));
     }
     for (const policy of onTable) {
-      if (policy.policyname === SCOPE_POLICY) {
-        violations.push(...scopePolicyViolations(policy));
+      if (policy.policyname === contract.name) {
+        violations.push(...scopePolicyViolations(policy, contract));
       } else if (tableClass === 'GRT' && isGrtDefinerPolicy(policy)) {
         // Checked by grtViolations: the one reviewed permissive policy next to the scope policy.
       } else if (policy.permissive === 'PERMISSIVE' && !matchesAllowance(policy, policyAllowlist)) {
         violations.push({
           table,
           rule: 'class-extra-permissive-policy',
-          detail: `"${policy.policyname}" is PERMISSIVE next to ${SCOPE_POLICY}: it would OR with it. Make it RESTRICTIVE or review it onto the policy allowlist`,
+          detail: `"${policy.policyname}" is PERMISSIVE next to ${contract.name}: it would OR with it. Make it RESTRICTIVE or review it onto the policy allowlist`,
         });
       }
     }
   }
+  violations.push(...unmatchedOrganisationScoped(organisationScoped, tableClasses));
   if (options.checkUnclassified ?? true) {
     violations.push(
       ...(await unclassifiedViolations(pool, {

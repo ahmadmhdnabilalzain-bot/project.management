@@ -61,7 +61,11 @@ const demoUrl = (role: 'pm_app' | 'pm_relay'): string => {
 
 type Role = 'relay' | 'worker' | 'demo-worker' | 'idle-relay' | 'idle-worker';
 
-async function start(role: Role, handlerDelayMs = 0): Promise<Child> {
+async function start(
+  role: Role,
+  handlerDelayMs = 0,
+  extra: Readonly<Record<string, string>> = {},
+): Promise<Child> {
   const port = await freePort();
   const shared = {
     PATH: process.env['PATH'] ?? '',
@@ -87,6 +91,8 @@ async function start(role: Role, handlerDelayMs = 0): Promise<Child> {
   if (role === 'demo-worker') {
     Object.assign(own, {
       DEPLOYMENT_PROFILE: 'demo',
+      // No store here: the job's own tests are elsewhere.
+      ATTACHMENT_ORPHAN_SWEEP: 'off',
       DATABASE_URL: demoUrl('pm_app'),
       EVENTS_RELAY_DATABASE_URL: demoUrl('pm_relay'),
       EVENTS_RELAY_POLL_INTERVAL_MS: '50',
@@ -97,7 +103,7 @@ async function start(role: Role, handlerDelayMs = 0): Promise<Child> {
   const child = spawn(
     process.execPath,
     ['--import', 'tsx', 'test/support/process-entry.ts', role, String(handlerDelayMs)],
-    { env: { ...shared, ...own }, stdio: ['ignore', 'pipe', 'pipe'] },
+    { env: { ...shared, ...own, ...extra }, stdio: ['ignore', 'pipe', 'pipe'] },
   );
   children.add(child);
   child.stdout.on('data', (chunk: Buffer) => output.push(chunk.toString()));
@@ -200,6 +206,34 @@ describe('the relay and worker processes', () => {
     await expect(stop(relay)).resolves.toBe(0);
     await expect(stop(worker)).resolves.toBe(0);
     expect(await handled()).toEqual([...ids].sort());
+  });
+
+  it('keep delivering while a recurring job of the worker fails', async () => {
+    // A store nothing listens at: the orphan sweep fails at its first listing.
+    const worker = await start('worker', 0, {
+      S3_ENDPOINT: 'http://127.0.0.1:1',
+      S3_REGION: 'auto',
+      S3_BUCKET: 'none',
+      S3_ACCESS_KEY_ID: 'none',
+      S3_SECRET_ACCESS_KEY: 'process-test-storage',
+    });
+    const relay = await start('relay');
+
+    const line = await waitFor('the job’s log line', () =>
+      output
+        .join('')
+        .split('\n')
+        .find((entry) => entry.includes('job run finished')),
+    );
+    const ids = await emit(3);
+    await waitForHandled(ids);
+
+    expect(JSON.parse(line)).toMatchObject({
+      job: 'attachments.orphan-sweep',
+      outcome: 'failed',
+    });
+    expect(line).not.toContain('process-test-storage');
+    await expect(Promise.all([stop(relay), stop(worker)])).resolves.toEqual([0, 0]);
   });
 
   it('lose and double nothing when both are stopped in mid-batch', async () => {

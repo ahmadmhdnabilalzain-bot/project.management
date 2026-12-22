@@ -29,10 +29,11 @@ Create these before the first install. The migrations grant to them but do not c
 | `pm_grant_definer` | owner of the record-grant functions | `NOLOGIN`; `pm_migrator` is a member; owns the schema `pm_grants`, with `USAGE` on it for `pm_app` |
 | `pm_identity` | owner of the identity lookup function | `NOLOGIN`; `pm_migrator` is a member, so it can hand over ownership |
 | `pm_notification_definer` | owner of the function that tells the planner who muted a class | `NOLOGIN`; `pm_migrator` is a member, so it can hand over ownership |
+| `pm_roster_definer` | owner of the function that counts the people deployed on a project | `NOLOGIN`; `pm_migrator` is a member, so it can hand over ownership |
 
 [`infra/neon/01-app-roles.sql`](../../neon/01-app-roles.sql) creates them all with these properties and checks the result. It is written for Neon and uses only standard PostgreSQL 16+: run it with `psql` as an administrator connected to the application database, with `PM_MIGRATOR_PASSWORD`, `PM_APP_PASSWORD` and `PM_RELAY_PASSWORD` in the environment (see the header of the file). A failed migration Job logs the SQLSTATE and the server's message, and names a missing role in `missingRole`.
 
-An existing database gains a new role only when the script is run again. Run it before upgrading to a release that adds one, such as `pm_notification_definer`, or the migration Job fails.
+An existing database gains a new role only when the script is run again. Run it before upgrading to a release that adds one, such as `pm_roster_definer`, or the migration Job fails.
 
 ## One installation, one tenant
 
@@ -62,6 +63,7 @@ Create these in the release namespace before installing. The chart only referenc
 | `database.attachmentSweeper.secretRef` | `ATTACHMENT_SWEEPER_DATABASE_URL` | sweeper CronJob only |
 | `objectStorage.credentialsSecretRef` | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | API and sweeper CronJob |
 | `objectStorage.uploadCredentialsSecretRef` | `S3_UPLOAD_ACCESS_KEY_ID`, `S3_UPLOAD_SECRET_ACCESS_KEY` | API, to sign uploads; sweeper CronJob |
+| `objectStorage.sweepCredentialsSecretRef` | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | worker, for the orphan sweep |
 | `oidc.clientSecretRef` | `OIDC_CLIENT_SECRET` | API |
 | `valkey.urlSecretRef` | `VALKEY_URL` | API, relay, worker |
 | `session.valkeyUrlSecretRef` | `SESSION_VALKEY_URL` (a separate Valkey; `session.valkeyMaxmemoryPolicy` must stay `noeviction`, the schema refuses any other value, and the API checks it at startup) | API |
@@ -74,12 +76,13 @@ Create these in the release namespace before installing. The chart only referenc
 
 ### Object storage identities
 
-Create two storage identities, each with its own access key, and attach to each the policy document from the repository with `__BUCKET__` replaced by your bucket name. The API refuses to start if the upload identity is missing or equals the first one.
+Create three storage identities (two with `worker.orphanSweep: off`), each with its own access key, and attach to each the policy document from the repository with `__BUCKET__` replaced by your bucket name. The API refuses to start if the upload identity is missing or equals the first one.
 
 | Identity | Policy | What it may do |
 | --- | --- | --- |
 | `credentialsSecretRef` | [`infra/storage/api-policy.json`](../../storage/api-policy.json) | list the bucket; read and delete objects; write under `t/` |
 | `uploadCredentialsSecretRef` | [`infra/storage/upload-policy.json`](../../storage/upload-policy.json) | `PutObject` under `pending/`, nothing else |
+| `sweepCredentialsSecretRef` | [`infra/storage/sweep-policy.json`](../../storage/sweep-policy.json) | list the bucket; delete objects under `pending/` and `t/`; read and write nothing |
 
 Also apply [`infra/storage/lifecycle.json`](../../storage/lifecycle.json), which expires anything left under `pending/` after two days (AWS: `aws s3api put-bucket-lifecycle-configuration --bucket <bucket> --lifecycle-configuration file://infra/storage/lifecycle.json`). It expires noncurrent versions too, because a bucket with object lock is versioned; do not set a default retention period that covers `pending/`. These documents are AWS IAM syntax and are tested against MinIO. A provider that cannot express them cannot enforce the separation: the identities must still be distinct. The API refuses to start in the production profile on a provider it knows to be unable to (Cloudflare R2) unless `objectStorage.acceptUnrestrictedUploadIdentity` is `true`; it cannot detect a missing or wrong policy elsewhere, so check yours.
 
@@ -90,6 +93,8 @@ The `attachmentSweeper` CronJob (ADR-0007) removes uploads that were started and
 Keep the migrator Secret separate from the runtime one so the API's service account, the namespace's other users and your secret-store policy can never see the schema owner's login. The API refuses to start if `DATABASE_MIGRATION_URL` reaches it, and the migration runner refuses any login other than `pm_migrator` or a pooled endpoint.
 
 Each process removes its own passwords and keys from its logs by value (RULINGS §15). A value shorter than 6 characters cannot be removed that way, so in the production profile a password that short stops the start.
+
+The worker also runs the hourly orphan sweep, as a dry run until `worker.orphanSweep` is `delete`. To send past events to one consumer again, create the one-off Job of `templates/republish-job.yaml`. Both are described in [the background processes runbook](../../../docs/runbooks/background-processes.md).
 
 `events.verifyPublicKeys` is not a secret: the worker reads it as a plain value. To create and rotate the signing pair, follow [the background processes runbook](../../../docs/runbooks/background-processes.md).
 
@@ -156,6 +161,7 @@ helm rollback pm <revision> -n pm
 ```
 
 - Each upgrade runs the migration Job first (`pre-upgrade`). If it fails, nothing rolls out and the old version keeps serving.
+- From a release without the recurring jobs: create the third storage identity and set `objectStorage.sweepCredentialsSecretRef.name` before the upgrade ([Object storage identities](#object-storage-identities)), or set `worker.orphanSweep: off`, which needs neither.
 - Migrations are **forward-only**. A rollback returns the Deployments to the older image but does **not** undo the schema. Migrations must therefore stay backward compatible for one release (expand, then contract), and a restore from backup is the only way back across a destructive change.
 - Deployments roll one pod at a time with no capacity loss (`maxUnavailable: 0`). A PodDisruptionBudget keeps one pod of each during node drains.
 - `helm history pm -n pm` lists revisions. The finished migration Job is deleted after `migration.ttlSecondsAfterFinished` (default 1 hour); read its log with `kubectl logs job/<release>-pm-platform-migrate` before then.

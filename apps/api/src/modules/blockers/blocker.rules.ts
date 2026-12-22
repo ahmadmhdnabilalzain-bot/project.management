@@ -59,6 +59,8 @@ export function raiseFingerprint(input: RaiseBlocker): string {
     source.kind,
     source.refType,
     source.refId,
+    // Appended only when sent, so a fingerprint stored before the field existed still matches.
+    ...(input.discipline === undefined ? [] : [input.discipline]),
   ].map((value) => value ?? null);
   return createHash('sha256').update(JSON.stringify(content)).digest('hex');
 }

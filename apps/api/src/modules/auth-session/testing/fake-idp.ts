@@ -21,6 +21,8 @@ interface IssuedCode {
   readonly sub: string;
   readonly sid: string;
   readonly authTime: number | 'omit' | undefined;
+  readonly acr?: string | undefined;
+  readonly amr?: readonly string[] | undefined;
 }
 
 /**
@@ -67,6 +69,8 @@ export class FakeIdp {
     sid?: string;
     /** Seconds since the epoch; `'omit'` leaves `auth_time` out of the ID token. */
     authTime?: number | 'omit';
+    acr?: string;
+    amr?: readonly string[];
   }): string {
     const code = `code-${randomUUID()}`;
     this.codes.set(code, {
@@ -75,6 +79,8 @@ export class FakeIdp {
       sub: input.sub,
       sid: input.sid ?? `kc-${randomUUID()}`,
       authTime: input.authTime,
+      acr: input.acr,
+      amr: input.amr,
     });
     return code;
   }
@@ -216,11 +222,14 @@ export class FakeIdp {
             sub: issued.sub,
             nonce: issued.nonce,
             sid: issued.sid,
-            ...(issued.authTime === 'omit'
-              ? { overrides: { auth_time: undefined } }
-              : issued.authTime === undefined
-                ? {}
-                : { authTime: issued.authTime }),
+            ...(issued.acr === undefined ? {} : { acr: issued.acr }),
+            ...(issued.authTime === undefined || issued.authTime === 'omit'
+              ? {}
+              : { authTime: issued.authTime }),
+            overrides: {
+              ...(issued.amr === undefined ? {} : { amr: issued.amr }),
+              ...(issued.authTime === 'omit' ? { auth_time: undefined } : {}),
+            },
           }),
           refresh_token: refreshToken,
           expires_in: 300,

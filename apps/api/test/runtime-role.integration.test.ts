@@ -48,6 +48,7 @@ const ROLES = {
   t_notification_member: [
     'create role t_notification_member login in role pm_app, pm_notification_definer',
   ],
+  t_roster_member: ['create role t_roster_member login in role pm_app, pm_roster_definer'],
   // Its policy reads every identity row, of every tenant's people.
   t_identity_member: ['create role t_identity_member login in role pm_app, pm_identity'],
   t_super_member: [
