@@ -7,6 +7,7 @@ import {
   startPostgres,
   startValkey,
 } from './support/infrastructure.js';
+import { TEST_INSTALLATION } from './support/installation-identity.js';
 import { type OpenBaoFixture, startOpenBao } from './support/openbao.js';
 
 /**
@@ -36,6 +37,7 @@ const productionEnvironment = (): Record<string, string> => {
   return {
     NODE_ENV: 'production',
     DEPLOYMENT_PROFILE: 'production',
+    ...TEST_INSTALLATION,
     TELEMETRY_MODE: 'off',
     LOG_LEVEL: 'silent',
     DATABASE_URL: database.toString(),
