@@ -43,6 +43,7 @@
     "@opentelemetry/resources": "3.1.2",
     "@opentelemetry/sdk-metrics": "3.1.2",
     "@opentelemetry/sdk-trace": "3.1.2",
+    "@pm/client-config": "workspace:*",
     "@pm/contracts": "workspace:*",
     "@pm/doc-templates": "workspace:*",
     "@pm/policy": "workspace:*",

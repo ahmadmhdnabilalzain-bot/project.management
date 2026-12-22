@@ -94,18 +94,17 @@ export class InMemoryPersonDataKeyStore implements PersonDataKeyStore {
   }
 
   destroy(_tx: TenantTransaction, subjectId: string): Promise<DestroyResult> {
-    const mine = this.rows.filter((row) => row.subjectId === subjectId);
-    if (mine.length === 0) {
+    let tombstone: string | undefined;
+    if (!this.rows.some((row) => row.subjectId === subjectId && row.isCurrent)) {
       this.tombstones += 1;
-      const keyId = `00000000-0000-4000-8000-${String(this.tombstones).padStart(12, '0')}`;
+      tombstone = `00000000-0000-4000-8000-${String(this.tombstones).padStart(12, '0')}`;
       this.rows.push({
         subjectId,
-        keyId,
+        keyId: tombstone,
         isCurrent: true,
         wrapped: null,
         destroyedAt: new Date(0),
       });
-      return Promise.resolve({ outcome: 'tombstoned_without_key', keyIds: [keyId] });
     }
     const keyIds: string[] = [];
     this.rows = this.rows.map((row) => {
@@ -115,10 +114,14 @@ export class InMemoryPersonDataKeyStore implements PersonDataKeyStore {
       keyIds.push(row.keyId);
       return { ...row, wrapped: null, destroyedAt: new Date(0) };
     });
-    return Promise.resolve({
-      outcome: keyIds.length === 0 ? 'already_destroyed' : 'destroyed',
-      keyIds,
-    });
+    if (keyIds.length > 0) {
+      return Promise.resolve({ outcome: 'destroyed', keyIds });
+    }
+    return Promise.resolve(
+      tombstone === undefined
+        ? { outcome: 'already_destroyed', keyIds: [] }
+        : { outcome: 'tombstoned_without_key', keyIds: [tombstone] },
+    );
   }
 }
 
