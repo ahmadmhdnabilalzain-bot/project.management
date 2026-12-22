@@ -30,6 +30,7 @@ Standard library only.
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import os
 import re
@@ -191,6 +192,8 @@ def check_app(base: str, failures: list[str]) -> None:
     for path, expected in (
         ("/api/health", {"status": "ok"}),
         ("/api/ready", {"status": "ready", "checks": {"database": "up"}}),
+        # Answers only when the browser-session module is mounted and reaches its store.
+        ("/api/auth/session", {"authenticated": False}),
     ):
         status, _, body = http_get(base + path)
         try:
@@ -417,6 +420,8 @@ def smoke(stack: Stack, images: argparse.Namespace) -> list[str]:
         "demo_user",
         "s3",
         "reporting",
+        "oidc_client",
+        "ip_pepper",
     )
     password = {name: secrets.token_hex(24) for name in names}
 
@@ -426,6 +431,10 @@ def smoke(stack: Stack, images: argparse.Namespace) -> list[str]:
     valkey = stack.run(
         "valkey", pins["valkey"], "valkey-server", "--maxmemory-policy", "noeviction"
     )
+    # Sessions get their own instance, as in a deployment (ADR-0011).
+    session_valkey = stack.run(
+        "session-valkey", pins["valkey"], "valkey-server", "--maxmemory-policy", "noeviction"
+    )
     # TCP on purpose: the image's init phase listens on the socket only.
     wait_until(
         "postgres",
@@ -434,11 +443,13 @@ def smoke(stack: Stack, images: argparse.Namespace) -> list[str]:
         90,
         lambda: stack.assert_running(postgres),
     )
-    wait_until(
-        "valkey",
-        lambda: "PONG" in docker("exec", valkey, "valkey-cli", "ping", check=False),
-        30,
-    )
+    for name, container in (("valkey", valkey), ("session-valkey", session_valkey)):
+        wait_until(
+            name,
+            lambda container=container: "PONG"
+            in docker("exec", container, "valkey-cli", "ping", check=False),
+            30,
+        )
 
     # Like the Neon project owner: may create roles and databases, is NOT a superuser.
     psql(
@@ -518,6 +529,16 @@ def smoke(stack: Stack, images: argparse.Namespace) -> list[str]:
         "S3_BUCKET": "smoke",
         "S3_ACCESS_KEY_ID": "smoke",
         "S3_SECRET_ACCESS_KEY": password["s3"],
+        # The browser-session module is required outside the local profile. Nothing calls the
+        # identity provider at start-up.
+        "PUBLIC_ORIGIN": "https://web.smoke.invalid",
+        "OIDC_ISSUER_URL": "https://auth.smoke.invalid/realms/pm-demo",
+        "OIDC_CLIENT_ID": "pm-web",
+        "OIDC_CLIENT_SECRET": password["oidc_client"],
+        "SESSION_VALKEY_URL": "redis://session-valkey:6379",
+        "SESSION_KEY_PROVIDER": "local",
+        "SESSION_LOCAL_KEK": base64.b64encode(secrets.token_bytes(32)).decode("ascii"),
+        "AUTH_IP_PEPPER": password["ip_pepper"],
     }
     # Two layers: the configuration guard knows the owner by name; the start-up guard asks the
     # catalog, so it also catches a harmless-looking login that inherits the owner.

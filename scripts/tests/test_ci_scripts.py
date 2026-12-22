@@ -188,11 +188,12 @@ class SmokeVerdictTests(unittest.TestCase):
         self.assertEqual(self.run_main(ok=False), 1)
         self.assertEqual(self.run_main(ok=True), 0)
 
-    def check_app(self, missing_status: int) -> list[str]:
+    def check_app(self, missing_status: int, session_status: int = 200) -> list[str]:
         shell = '<div id="root"></div><script src="/assets/a.js"></script>'
         answers = {
             "/api/health": (200, {}, '{"status":"ok"}'),
             "/api/ready": (200, {}, '{"status":"ready","checks":{"database":"up"}}'),
+            "/api/auth/session": (session_status, {}, '{"authenticated":false}'),
             "/": (200, {"content-type": "text/html"}, shell),
             "/projects/deep-link": (200, {"content-type": "text/html"}, shell),
             "/assets/a.js": (200, {}, "js"),
@@ -206,6 +207,8 @@ class SmokeVerdictTests(unittest.TestCase):
     def test_the_app_checks_record_what_is_wrong(self):
         self.assertEqual(self.check_app(missing_status=404), [])
         self.assertEqual(len(self.check_app(missing_status=200)), 1)
+        # An image that serves no browser-session module is a failed run.
+        self.assertEqual(len(self.check_app(missing_status=404, session_status=404)), 1)
 
     def test_an_image_must_declare_a_non_root_user(self):
         for user in ("", "root", "0", "0:0", "root:root", "0:10001", "00"):
