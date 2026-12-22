@@ -13,7 +13,7 @@ const storageEnvironment = {
 } as const;
 
 const validEnvironment = {
-  DATABASE_URL: 'postgres://pm_app:pw@localhost:5432/pm',
+  DATABASE_URL: 'postgres://pm_app:pw-fixture@localhost:5432/pm',
   DEPLOYMENT_PROFILE: 'local', // explicit: an unset profile fails closed to production
 } as const;
 
@@ -172,6 +172,21 @@ describe('production configuration guard', () => {
       expect(error.issues[0]?.problem).toContain('development default password');
     },
   );
+
+  it.each([
+    ['DATABASE_URL', 'postgres://pm_app:q79z@db.internal:5432/pm'],
+    ['VALKEY_URL', 'redis://:q79z@valkey:6379'],
+    ['SESSION_VALKEY_URL', 'redis://:q79z@session-valkey:6379'],
+    ['S3_SECRET_ACCESS_KEY', 'q79z'],
+    ['S3_UPLOAD_SECRET_ACCESS_KEY', 'q79z'],
+    ['OIDC_CLIENT_SECRET', 'q79z'],
+  ])('refuses a password too short to redact in %s', (variable, value) => {
+    const error = captureError({ ...production, DATABASE_URL: runtimeUrl, [variable]: value });
+
+    expect(error.issues.map((issue) => issue.variable)).toContain(variable);
+    expect(error.message).toContain('at least 6 characters');
+    expect(error.message).not.toContain('q79z');
+  });
 
   it('never echoes the offending value in the error', () => {
     const error = captureError({
