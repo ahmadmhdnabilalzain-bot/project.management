@@ -43,6 +43,11 @@ export interface ConsumerSpec {
    */
   readonly projectBound?: readonly string[];
   readonly concurrency?: number;
+  /**
+   * The handler calls code that opens its own transaction while the delivery holds one. The
+   * worker then needs a pool those deliveries cannot fill (see `assertPoolFits`).
+   */
+  readonly needsSecondConnection?: boolean;
   /** Deliveries per event, 1 to {@link MAX_DELIVERY_ATTEMPTS}: the relay stamps the ceiling on every job. */
   readonly maxAttempts?: number;
   readonly handler: ConsumerHandler;
@@ -115,7 +120,15 @@ export function defineConsumer(
   }
   // Only a fully valid declaration becomes a valid metric label (ADR-0018 O8).
   recordConsumerName(spec.name);
-  return Object.freeze({ ...spec, scope, projectBound, concurrency, maxAttempts });
+  const needsSecondConnection = spec.needsSecondConnection ?? false;
+  return Object.freeze({
+    ...spec,
+    scope,
+    projectBound,
+    concurrency,
+    maxAttempts,
+    needsSecondConnection,
+  });
 }
 
 export interface ConsumerRegistry {

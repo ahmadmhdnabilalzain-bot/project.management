@@ -40,8 +40,9 @@ export const MODULES: readonly Type<unknown>[] = [
  * Modules that cannot be a plain class in `MODULES` because they are dynamic modules built from
  * config and wired conditionally in `app.module.ts`: class name -> why. `registry.test.ts` fails
  * when a name listed here is wired nowhere, and when a module on disk is in neither list.
- * Empty today. A dynamic module adds itself here with its reason and keeps its line in
- * `app.module.ts` (for example `AuthSessionModule`, which is only wired when the browser-session
- * settings are configured).
+ * A dynamic module adds itself here with its reason and keeps its line in `app.module.ts`.
  */
-export const DYNAMIC_MODULES: Readonly<Record<string, string>> = {};
+export const DYNAMIC_MODULES: Readonly<Record<string, string>> = {
+  AuthSessionModule:
+    'built from config.auth and wired only when the browser-session settings are set (ADR-0011)',
+};

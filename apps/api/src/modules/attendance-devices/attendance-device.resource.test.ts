@@ -32,6 +32,8 @@ const OTHER_SUB = '33333333-3333-4333-8333-333333333333';
 const OUTSIDER = '44444444-4444-4444-8444-444444444444';
 const BASE = `/api/v1/projects/${PROJECT}/attendance-devices`;
 
+const OTHER_PROJECT = 'ddddddd2-dddd-4ddd-8ddd-ddddddddddd2';
+
 function principal(
   userSuffix: number,
   orgId: string,
@@ -54,9 +56,13 @@ const PEOPLE = {
   mainHr: principal(1, MAIN, 'contractor', 'hr_officer'),
   mainManager: principal(2, MAIN, 'contractor', 'project_manager'),
   mainSecurity: principal(3, MAIN, 'contractor', 'security_supervisor'),
-  subHr: principal(4, SUB, 'subcontractor', 'hr_officer'),
-  otherSubHr: principal(5, OTHER_SUB, 'subcontractor', 'hr_officer'),
   outsiderSecurity: principal(6, OUTSIDER, 'contractor', 'security_supervisor'),
+  outsiderHr: principal(9, OUTSIDER, 'contractor', 'hr_officer'),
+  // The subcontractor's company, with a role on another project only.
+  elsewhere: {
+    ...principal(10, SUB, 'contractor'),
+    assignments: [{ roleId: 'hr_officer', scope: { level: 'project', projectId: OTHER_PROJECT } }],
+  },
   nobody: principal(7, MAIN, 'contractor'),
   outsiderManager: principal(8, OUTSIDER, 'contractor', 'project_manager'),
 } as const;
@@ -105,9 +111,19 @@ beforeEach(() => {
   repository.locations.add(LOCATION);
   for (const org of [MAIN, SUB, OTHER_SUB, OUTSIDER]) repository.organisations.add(org);
   repository.parties = [
-    { organisationId: MAIN, partyType: 'contractor' },
-    { organisationId: SUB, partyType: 'subcontractor' },
-    { organisationId: OTHER_SUB, partyType: 'subcontractor' },
+    { organisationId: MAIN, partyType: 'main_contractor', accessMode: 'user', active: true },
+    {
+      organisationId: SUB,
+      partyType: 'domestic_subcontractor',
+      accessMode: 'record_only',
+      active: true,
+    },
+    {
+      organisationId: OTHER_SUB,
+      partyType: 'domestic_subcontractor',
+      accessMode: 'record_only',
+      active: true,
+    },
   ];
 });
 
@@ -129,7 +145,7 @@ function act(person: Person, id: string, action: string, rowVersion: number) {
   });
 }
 
-async function enrol(person: Person): Promise<string> {
+async function enrol(person: Person, ownerOrganisationId?: string): Promise<string> {
   sequence += 1;
   const response = await app.inject({
     method: 'POST',
@@ -140,14 +156,19 @@ async function enrol(person: Person): Promise<string> {
       name: `Gate ${String(sequence)}`,
       kind: 'turnstile',
       locationId: LOCATION,
+      ...(ownerOrganisationId === undefined ? {} : { ownerOrganisationId }),
     },
   });
   expect(response.statusCode).toBe(201);
   return response.json<{ device: { id: string } }>().device.id;
 }
 
-async function activeDevice(owner: Person, approver: Person): Promise<string> {
-  const id = await enrol(owner);
+async function activeDevice(
+  enroller: Person,
+  approver: Person,
+  ownerOrganisationId?: string,
+): Promise<string> {
+  const id = await enrol(enroller, ownerOrganisationId);
   expect((await act(approver, id, 'approve', 1)).statusCode).toBe(200);
   return id;
 }
@@ -169,19 +190,17 @@ async function listedOwners(person: Person): Promise<string[]> {
 describe('list and get follow one visibility rule', () => {
   const owners = { MAIN, SUB, OTHER_SUB };
   const visibility: readonly [Person, readonly (keyof typeof owners)[]][] = [
-    ['mainHr', ['MAIN']],
+    ['mainHr', ['MAIN', 'SUB', 'OTHER_SUB']],
     ['mainManager', ['MAIN', 'SUB', 'OTHER_SUB']],
     ['mainSecurity', ['MAIN', 'SUB', 'OTHER_SUB']],
-    ['subHr', ['SUB']],
-    ['otherSubHr', ['OTHER_SUB']],
     ['outsiderSecurity', []],
   ];
 
   it.each(visibility)('%s sees only the devices of %j', async (person, visible) => {
     const ids = {
       MAIN: await enrol('mainHr'),
-      SUB: await enrol('subHr'),
-      OTHER_SUB: await enrol('otherSubHr'),
+      SUB: await enrol('mainHr', SUB),
+      OTHER_SUB: await enrol('mainHr', OTHER_SUB),
     };
 
     expect(await listedOwners(person)).toEqual(visible.map((key) => owners[key]).sort());
@@ -199,11 +218,21 @@ describe('list and get follow one visibility rule', () => {
   });
 });
 
+/** A company can be on record only here and log in on another project: that login sees nothing here. */
+describe('a person whose company is on record only on this project', () => {
+  it('sees no device of the company, in the list or by id', async () => {
+    const id = await enrol('mainHr', SUB);
+
+    expect((await get('elsewhere')).statusCode).toBe(404);
+    expect((await get('elsewhere', `/${id}`)).statusCode).toBe(404);
+  });
+});
+
 describe('approval', () => {
   it.each(['mainManager', 'mainSecurity'] as const)(
     "lets the main contractor's approver (%s) approve a subcontractor's device",
     async (approver) => {
-      const id = await enrol('subHr');
+      const id = await enrol('mainHr', SUB);
 
       const response = await act(approver, id, 'approve', 1);
 
@@ -213,40 +242,33 @@ describe('approval', () => {
   );
 
   it.each([
-    ['outsiderSecurity', 'mainHr', 404],
-    ['outsiderSecurity', 'subHr', 404],
-    ['subHr', 'mainHr', 404],
-    ['nobody', 'mainHr', 404],
-    ['mainHr', 'subHr', 404],
-    ['subHr', 'subHr', 403],
+    ['outsiderSecurity', MAIN, 404],
+    ['outsiderSecurity', SUB, 404],
+    ['nobody', MAIN, 404],
+    ['mainHr', SUB, 403],
   ] as const)('refuses %s on a device of %s with %d', async (person, owner, status) => {
-    const id = await enrol(owner);
+    const id = await enrol('mainHr', owner);
 
     expect((await act(person, id, 'approve', 1)).statusCode).toBe(status);
     expect(repository.devices.get(id)).toMatchObject({ status: 'pending', rowVersion: 1 });
   });
 });
 
-describe.each(['suspend', 'revoke'])('%s is for the owning organisation only', (action) => {
-  it('lets the owner do it', async () => {
-    const id = await activeDevice('mainHr', 'mainManager');
+describe.each(['suspend', 'revoke'])('%s is for the owner or its main contractor', (action) => {
+  it.each([MAIN, SUB])('lets the main contractor do it on a device of %s', async (owner) => {
+    const id = await activeDevice('mainHr', 'mainManager', owner);
 
     expect((await act('mainSecurity', id, action, 2)).statusCode).toBe(200);
   });
 
   it.each([
-    ['outsiderSecurity', 'mainHr', 404],
-    ['outsiderSecurity', 'subHr', 404],
-    ['otherSubHr', 'subHr', 404],
-    ['subHr', 'mainHr', 404],
-    ['nobody', 'mainHr', 404],
-    // The main contractor can see a subcontractor's device, so the refusal is visible.
-    ['mainSecurity', 'subHr', 403],
-    ['mainManager', 'subHr', 403],
-  ] as const)('refuses %s on a device of %s with %d', async (person, owner, status) => {
-    const id = await activeDevice(owner, 'mainManager');
+    ['outsiderSecurity', MAIN],
+    ['outsiderSecurity', SUB],
+    ['nobody', MAIN],
+  ] as const)('hides from %s a device of %s', async (person, owner) => {
+    const id = await activeDevice('mainHr', 'mainManager', owner);
 
-    expect((await act(person, id, action, 2)).statusCode).toBe(status);
+    expect((await act(person, id, action, 2)).statusCode).toBe(404);
     expect(repository.devices.get(id)).toMatchObject({ status: 'active', rowVersion: 2 });
   });
 
@@ -309,8 +331,8 @@ describe.each(['outsiderSecurity', 'outsiderManager'] as const)(
         return { status: response.statusCode, code: problem.code, detail: problem.detail };
       };
 
-      for (const owner of ['mainHr', 'subHr'] as const) {
-        const hidden = await answer(await enrol(owner));
+      for (const owner of [MAIN, SUB]) {
+        const hidden = await answer(await enrol('mainHr', owner));
 
         expect(hidden).toEqual(await answer(MISSING));
         expect(hidden.status).toBe(404);
@@ -334,21 +356,14 @@ describe('the resource each route hands to the policy', () => {
     } as unknown as PrincipalRequest);
   }
 
-  it.each(['get', 'approve'] as const)(
+  it.each(['get', 'approve', 'suspend', 'revoke'] as const)(
     "%s assigns a subcontractor's device to its main contractor",
     async (route) => {
-      const resource = await resourceOf(route, await enrol('subHr'));
+      const resource = await resourceOf(route, await enrol('mainHr', SUB));
 
       expect(resource).toMatchObject({ ownerOrgId: SUB, assignedOrgId: MAIN });
     },
   );
-
-  it.each(['suspend', 'revoke'] as const)('%s does not', async (route) => {
-    const resource = await resourceOf(route, await enrol('subHr'));
-
-    expect(resource).toMatchObject({ ownerOrgId: SUB });
-    expect(resource).not.toHaveProperty('assignedOrgId');
-  });
 
   it("does not assign the caller's own device", async () => {
     const resource = await resourceOf('approve', await enrol('mainHr'));
@@ -361,16 +376,20 @@ describe('pagination', () => {
   it('counts and cursors never include hidden devices', async () => {
     const mine: string[] = [];
     for (let index = 0; index < 3; index += 1) {
-      mine.push(await enrol('subHr'));
+      mine.push(await enrol('outsiderHr'));
       await enrol('mainHr');
-      await enrol('otherSubHr');
+      await enrol('mainHr', SUB);
+      await enrol('mainHr', OTHER_SUB);
     }
 
     const seen: string[] = [];
     let pages = 0;
     let cursor: string | null = null;
     do {
-      const response = await get('subHr', `?limit=1${cursor === null ? '' : `&cursor=${cursor}`}`);
+      const response = await get(
+        'outsiderManager',
+        `?limit=1${cursor === null ? '' : `&cursor=${cursor}`}`,
+      );
       const page: Page = response.json<Page>();
       expect(page.items).toHaveLength(1);
       seen.push(...page.items.map((item) => item.id));

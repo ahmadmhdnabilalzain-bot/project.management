@@ -21,7 +21,7 @@ export const PLANNER_METRICS = {
   suppressed: 'notification_suppressed_total',
 } as const;
 
-/** A `describe` port opens its own transaction while the delivery holds one, so few at once. */
+/** Each delivery also needs the connection of one `describe` call, so few at once. */
 const CONCURRENCY = 2;
 
 export interface PlannerDependencies {
@@ -52,6 +52,42 @@ async function suppression(
   return seen.get(record.id) ? undefined : 'authz_denied';
 }
 
+/** The candidates whose record their person may see now. Each record is asked about once. */
+async function visibleCandidates(
+  deps: PlannerDependencies,
+  candidates: readonly Candidate[],
+  tenantId: string,
+  locales: ReadonlyMap<string, NotificationLocale>,
+): Promise<readonly Candidate[]> {
+  const answers = new Map<string, Suppression | undefined>();
+  const unknownTypes = new Set<string>();
+  const visible: Candidate[] = [];
+  // In turn: each `describe` takes a connection of its own while the delivery holds one.
+  for (const candidate of candidates) {
+    const { recipient, content } = candidate;
+    const { userId, organisationId } = recipient;
+    const key = `${userId}:${organisationId}:${content.record.type}:${content.record.id}`;
+    if (!answers.has(key)) {
+      const locale = locales.get(recipient.userId);
+      answers.set(key, await suppression(deps, candidate, tenantId, locale));
+    }
+    const reason = answers.get(key);
+    if (reason === undefined) {
+      visible.push(candidate);
+      continue;
+    }
+    deps.metrics?.increment(PLANNER_METRICS.suppressed, { reason });
+    if (reason === 'no_describer' && !unknownTypes.has(content.record.type)) {
+      unknownTypes.add(content.record.type);
+      deps.logger.warn(
+        { recordType: content.record.type },
+        'notification not planned: no describer for this record type',
+      );
+    }
+  }
+  return visible;
+}
+
 async function plan(deps: PlannerDependencies, { tx, event }: HandlerContext): Promise<void> {
   const { eventId, eventType, tenantId, projectId } = event.envelope;
   const candidates = await candidatesOf(deps.types.forEvent(eventType), tx, event);
@@ -67,8 +103,6 @@ async function plan(deps: PlannerDependencies, { tx, event }: HandlerContext): P
   );
   const suppressed = (reason: Suppression) =>
     deps.metrics?.increment(PLANNER_METRICS.suppressed, { reason });
-  const unknownTypes = new Set<string>();
-
   const wanted = candidates.filter(({ type, recipient }) => {
     const off =
       !NOTIFICATION_CLASSES[type.class].inAppLocked &&
@@ -76,20 +110,10 @@ async function plan(deps: PlannerDependencies, { tx, event }: HandlerContext): P
     if (off) suppressed('muted');
     return !off;
   });
-  for (const candidate of mergeByRecipient(wanted)) {
-    const { type, recipient, content, reasons } = candidate;
-    const reason = await suppression(deps, candidate, tenantId, locales.get(recipient.userId));
-    if (reason !== undefined) {
-      suppressed(reason);
-      if (reason === 'no_describer' && !unknownTypes.has(content.record.type)) {
-        unknownTypes.add(content.record.type);
-        deps.logger.warn(
-          { recordType: content.record.type },
-          'notification not planned: no describer for this record type',
-        );
-      }
-      continue;
-    }
+  // Visibility first, then the merge: a record the person may not see must not take with it
+  // another one that they may see, nor lend it a reason.
+  const visible = await visibleCandidates(deps, wanted, tenantId, locales);
+  for (const { type, recipient, content, reasons } of mergeByRecipient(visible)) {
     const inserted = await insertNotification(tx, {
       tenantId,
       projectId,
@@ -124,6 +148,7 @@ export function notificationPlanner(deps: PlannerDependencies): ConsumerDefiniti
     ordering: 'none',
     runAs: { systemCapability: 'notifications.plan' },
     concurrency: CONCURRENCY,
+    needsSecondConnection: true,
     handler: (context) => plan(deps, context),
   });
 }

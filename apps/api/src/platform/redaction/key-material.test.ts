@@ -39,6 +39,19 @@ describe('key material in logs', () => {
     expect(JSON.stringify(out)).toContain('dev:0123456789abcdef');
   });
 
+  // Named here rather than read from the list, so that dropping a name from the list fails.
+  it.each([
+    'keyMaterial',
+    'developmentRootKey',
+    'developmentRetiredRootKeys',
+    'cryptoDevRootKey',
+    'cryptoDevRetiredRootKeys',
+  ])('blanks %s', (key) => {
+    const out = scrubLogObject({ crypto: { [key]: CANARY } });
+
+    expect(JSON.stringify(out)).not.toContain(CANARY);
+  });
+
   it('keeps key material out of a real pino line, including a logged error', () => {
     const { logger, lastLine } = createCapturingLogger();
 

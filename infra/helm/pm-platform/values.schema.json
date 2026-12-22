@@ -3,7 +3,7 @@
   "title": "pm-platform values",
   "type": "object",
   "additionalProperties": false,
-  "required": ["image", "database", "objectStorage", "oidc", "valkey", "smtp"],
+  "required": ["image", "database", "objectStorage", "oidc", "valkey", "session", "smtp"],
   "$defs": {
     "nonEmpty": { "type": "string", "minLength": 1 },
     "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
@@ -155,13 +155,24 @@
     "objectStorage": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["bucket", "region", "credentialsSecretRef"],
+      "required": ["bucket", "region", "credentialsSecretRef", "uploadCredentialsSecretRef"],
       "properties": {
         "endpoint": { "type": "string", "pattern": "^(https?://[^\\s]+)?$" },
         "bucket": { "$ref": "#/$defs/nonEmpty" },
         "region": { "$ref": "#/$defs/nonEmpty" },
         "forcePathStyle": { "type": "boolean" },
+        "acceptUnrestrictedUploadIdentity": { "type": "boolean" },
         "credentialsSecretRef": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "accessKeyIdKey", "secretAccessKeyKey"],
+          "properties": {
+            "name": { "$ref": "#/$defs/k8sName" },
+            "accessKeyIdKey": { "$ref": "#/$defs/secretKey" },
+            "secretAccessKeyKey": { "$ref": "#/$defs/secretKey" }
+          }
+        },
+        "uploadCredentialsSecretRef": {
           "type": "object",
           "additionalProperties": false,
           "required": ["name", "accessKeyIdKey", "secretAccessKeyKey"],
@@ -181,6 +192,42 @@
         "issuerUrl": { "type": "string", "pattern": "^https://[^\\s/]+(/[^\\s]*)?$" },
         "clientId": { "$ref": "#/$defs/nonEmpty" },
         "clientSecretRef": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "key"],
+          "properties": {
+            "name": { "$ref": "#/$defs/k8sName" },
+            "key": { "$ref": "#/$defs/secretKey" }
+          }
+        }
+      }
+    },
+    "session": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["publicOrigin", "valkeyUrlSecretRef", "valkeyMaxmemoryPolicy", "keyEncryptionKeySecretRef", "ipPepperSecretRef"],
+      "properties": {
+        "valkeyMaxmemoryPolicy": { "const": "noeviction" },
+        "publicOrigin": { "type": "string", "pattern": "^https://[^\\s/]+$" },
+        "valkeyUrlSecretRef": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "key"],
+          "properties": {
+            "name": { "$ref": "#/$defs/k8sName" },
+            "key": { "$ref": "#/$defs/secretKey" }
+          }
+        },
+        "keyEncryptionKeySecretRef": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "key"],
+          "properties": {
+            "name": { "$ref": "#/$defs/k8sName" },
+            "key": { "$ref": "#/$defs/secretKey" }
+          }
+        },
+        "ipPepperSecretRef": {
           "type": "object",
           "additionalProperties": false,
           "required": ["name", "key"],

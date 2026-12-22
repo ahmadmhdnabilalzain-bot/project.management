@@ -1,3 +1,4 @@
+import { authTestEnvironment } from './auth-test-environment.js';
 import { describe, expect, it } from 'vitest';
 import { ConfigValidationError, loadConfig } from './load-config.js';
 
@@ -104,12 +105,15 @@ describe('event transport configuration (ADR-0013)', () => {
       ...base,
       NODE_ENV: 'production',
       DEPLOYMENT_PROFILE: 'production',
+      ...authTestEnvironment,
       TELEMETRY_MODE: 'off',
       // Dummy values: storage is mandatory in production.
       S3_REGION: 'auto',
       S3_BUCKET: 'pm-files',
       S3_ACCESS_KEY_ID: 'test-key-id',
       S3_SECRET_ACCESS_KEY: 'test-secret-value',
+      S3_UPLOAD_ACCESS_KEY_ID: 'upload-key-id',
+      S3_UPLOAD_SECRET_ACCESS_KEY: 'upload-secret-value',
     } as const;
 
     expect(

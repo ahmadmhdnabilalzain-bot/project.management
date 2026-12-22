@@ -28,6 +28,14 @@ export const DEFINER_REGISTRY: readonly DefinerEntry[] = [
       'ADR-0005 Amendment 1: sign-in must find the tenants of an identity before any tenant is known; returns tenant ids only.',
   },
   {
+    signature: 'public.identity_for_subject(text, text)',
+    owner: 'pm_identity',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_app', 'pm_migrator'],
+    reason:
+      'ADR-0005 Amendment 1: sign-in maps a verified (issuer, subject) to an identity id before any tenant is known; returns that id only.',
+  },
+  {
     signature:
       'public.workflow_work_item_open(text, uuid, uuid, text, text, uuid, uuid, uuid, uuid, timestamp with time zone)',
     owner: 'pm_workflow_definer',

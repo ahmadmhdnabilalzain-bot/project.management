@@ -2,7 +2,7 @@
 -- The integration tests execute this same file, so local dev, CI and tests share
 -- one role model (ADR-0005).
 --
--- Three roles, deliberately different:
+-- Four roles, deliberately different:
 --   pm_migrator  owns the schema and runs migrations. Never used by the running app.
 --   pm_app       the runtime role. No BYPASSRLS, not an owner, no DDL rights, so
 --                row-level security always applies to it.
@@ -22,6 +22,13 @@ CREATE ROLE pm_app LOGIN PASSWORD 'pm_app_dev'
 -- the outbox table, and holds no privilege on any other table.
 CREATE ROLE pm_relay LOGIN PASSWORD 'pm_relay_dev'
   NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+
+-- Owner of the identity lookup function (ADR-0005 Amendment 1, ADR-0011 D7). NOLOGIN, owns no table,
+-- not BYPASSRLS: it reaches `identity` only through the policy and grant that name it. The
+-- migration owner joins it so the auth-session migration can hand the function over.
+CREATE ROLE pm_identity NOLOGIN
+  NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+GRANT pm_identity TO pm_migrator;
 
 -- The workflow timer tick (ADR-0014 D4): finds due timers across tenants through its own
 -- read-only policy on workflow_timer and holds no privilege on any other table.
@@ -48,4 +55,4 @@ SELECT format('GRANT CONNECT ON DATABASE %I TO pm_app, pm_relay, pm_timer, pm_no
 ALTER SCHEMA public OWNER TO pm_migrator;
 -- Defence in depth: only the schema owner may create objects, whatever the server default.
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
-GRANT USAGE ON SCHEMA public TO pm_app, pm_relay, pm_timer, pm_notification_definer;
+GRANT USAGE ON SCHEMA public TO pm_app, pm_relay, pm_timer, pm_identity, pm_notification_definer;

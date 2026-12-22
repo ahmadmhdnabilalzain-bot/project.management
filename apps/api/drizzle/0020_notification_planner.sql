@@ -36,7 +36,8 @@ GRANT EXECUTE ON FUNCTION "workflow_step_assignees"(uuid) TO "pm_app";
 -- Prerequisite: the P-NTF1 tables, and the role pm_notification_definer (the database's init
 -- script). Rollback: DROP FUNCTION "notification_muted_recipients"(uuid[], text, text); DROP
 -- POLICY "recipient_only" ON "notification_preference" and ON "notification_user_settings";
--- REVOKE SELECT ON "notification_preference" FROM "pm_notification_definer".
+-- POLICY "definer_read" ON "notification_preference"; REVOKE SELECT ON "notification_preference"
+-- FROM "pm_notification_definer".
 
 -- The ALTERs change nothing (row security is already on). They name the tables whose policies
 -- change here, so the snapshot check knows this draft describes them (RULINGS §11).
@@ -44,6 +45,7 @@ ALTER TABLE "notification_preference" ENABLE ROW LEVEL SECURITY;--> statement-br
 ALTER TABLE "notification_user_settings" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE POLICY "recipient_only" ON "notification_preference" AS RESTRICTIVE FOR SELECT TO "pm_app" USING ('user:' || "notification_preference"."user_id"::text = any(string_to_array(nullif(current_setting('app.principal_keys', true), ''), ',')));--> statement-breakpoint
 CREATE POLICY "recipient_only" ON "notification_user_settings" AS RESTRICTIVE FOR SELECT TO "pm_app" USING ('user:' || "notification_user_settings"."user_id"::text = any(string_to_array(nullif(current_setting('app.principal_keys', true), ''), ',')));--> statement-breakpoint
+CREATE POLICY "definer_read" ON "notification_preference" AS PERMISSIVE FOR SELECT TO "pm_notification_definer" USING ("notification_preference"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid);--> statement-breakpoint
 GRANT SELECT ("tenant_id", "user_id", "class", "channel", "enabled")
   ON "notification_preference" TO "pm_notification_definer";--> statement-breakpoint
 CREATE FUNCTION "notification_muted_recipients"(p_user_ids uuid[], p_class text, p_channel text)

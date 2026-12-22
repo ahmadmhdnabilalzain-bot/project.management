@@ -15,6 +15,8 @@ export interface AttachmentRecord {
   readonly createdAt: Date;
   readonly updatedAt: Date;
   readonly rowVersion: number;
+  /** While in the future, one completion or the orphan sweep holds this pending row. */
+  readonly completionLeaseUntil?: Date | null;
 }
 
 /** The authenticated user a request acts as. Tenant and user come from the session, never the body. */
