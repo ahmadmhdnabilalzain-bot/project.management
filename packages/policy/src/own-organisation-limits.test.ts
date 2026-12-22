@@ -2,7 +2,13 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { decide } from './decide.js';
 import { assignment, ORG, principal, resource } from './fixtures.js';
-import { type Permission, PERMISSIONS } from './generated/catalogue.js';
+import {
+  PARTY_CEILING_RESOURCES,
+  PARTY_CEILINGS,
+  PARTY_CLASS_IDS,
+  type Permission,
+  PERMISSIONS,
+} from './generated/catalogue.js';
 import { ROLE_GRANTS, ROLE_IDS, type RoleId } from './generated/role-grants.js';
 import { type PartyType, ReasonCode } from './model.js';
 import type { RoleDefinition } from './types.js';
@@ -136,6 +142,11 @@ describe('worker records stay with the employer and the main contractor', () => 
   it.each(clientSide)('%s does not hold worker:view', (id) => {
     expect(ROLE_GRANTS[id].permissions).not.toContain('worker:view');
   });
+
+  // Man-hour records can lead back to named people, so these roles read headcounts instead.
+  it.each(clientSide)('%s does not hold man_hours:view', (id) => {
+    expect(ROLE_GRANTS[id].permissions).not.toContain('man_hours:view');
+  });
 });
 
 // L-061, money walls: no party sees another party's internal finances (wages, labour and internal
@@ -143,15 +154,20 @@ describe('worker records stay with the employer and the main contractor', () => 
 const OWN_BOOKS_RESOURCES: ReadonlySet<string> = new Set([
   'actual',
   'bank_profile',
+  'bid_decision',
   'budget',
+  'buyer_handover',
+  'buyer_instalment',
   'cashflow_forecast',
   'commitment',
   'ct',
+  'dispute_matter',
   'erp',
   'feasibility_model',
   'forecast',
   'fx',
   'journal',
+  'jv_venture',
   'landed_cost',
   'margin',
   'payment',
@@ -164,7 +180,9 @@ const OWN_BOOKS_RESOURCES: ReadonlySet<string> = new Set([
   'rcm',
   'revenue',
   'rfq',
+  'sales_contract',
   'taxinvoice',
+  'tender',
   'timesheet',
   'tp',
   'trn',
@@ -188,6 +206,34 @@ const OWN_BOOKS_PERMISSIONS: ReadonlySet<string> = new Set([
 // under L-062 no value derived from a claim amount is readable by another party, tax invoices
 // included. A new entry needs a ruling that names the ledger entry which allows it.
 const CONTRACT_MONEY_RESOURCES: ReadonlySet<string> = new Set<string>();
+
+// Module 05 records that the parties to a contract or a tender share. Each is scoped by contract or
+// tender, and none may show another party a value derived from a claim amount (L-062).
+const SHARED_COMMERCIAL_RESOURCES: ReadonlySet<string> = new Set([
+  'back_charge',
+  'bond',
+  'boq',
+  'contract',
+  'contract_event',
+  'contract_notice',
+  'eot_claim',
+  'insurance_policy',
+  'ipc', // status only; `ipc:view_amount` is own books
+  'subcontract',
+  'subcontract_payment',
+  'tender_addendum',
+  'tender_award',
+  'tender_bid',
+  'tender_clarification',
+  'tender_evaluation',
+  'tender_invitation',
+  'tender_package',
+  'tender_price',
+  'variation',
+]);
+
+// Module 05 resources that record no money.
+const NOT_MONEY_RESOURCES: ReadonlySet<string> = new Set(['deviation', 'mobilisation', 'risk']);
 
 const resourceOf = (permission: string): string => permission.slice(0, permission.indexOf(':'));
 
@@ -224,31 +270,51 @@ describe('consultant roles hold no tax invoice permission', () => {
   });
 });
 
-// A new finance permission must be classified before it can ship: own books (A2) or contract money.
-describe('every finance-module permission is classified', () => {
+// A new commercial or finance permission must be classified before it can ship.
+describe('every commercial and finance permission is classified', () => {
   const CATALOGUE = new URL('../../../docs/product/modules/01-platform-core.md', import.meta.url);
-  // Catalogue rows of module 07 (finance): | `resource` | actions | 07 ... |
-  const FINANCE_ROW = /^\| `([a-z_]+)` \|[^|]*\| 07\b[^|]*\|/;
-  const financeResources = new Set(
-    readFileSync(CATALOGUE, 'utf8')
-      .split('\n')
-      .flatMap((line) => FINANCE_ROW.exec(line)?.[1] ?? []),
-  );
-  const financePermissions = PERMISSIONS.filter((permission) =>
-    financeResources.has(resourceOf(permission)),
-  );
+  const rows = readFileSync(CATALOGUE, 'utf8').split('\n');
 
-  it('reads the finance module from the catalogue', () => {
-    expect([...financeResources]).toEqual(
+  // Catalogue rows of one module: | `resource` | actions | <module> ... |
+  const resourcesOf = (module: '05' | '07'): readonly string[] => {
+    const row = new RegExp(`^\\| \`([a-z_]+)\` \\|[^|]*\\| ${module}\\b[^|]*\\|`);
+    return rows.flatMap((line) => row.exec(line)?.[1] ?? []);
+  };
+  const permissionsOf = (resources: readonly string[]) =>
+    PERMISSIONS.filter((permission) => resources.includes(resourceOf(permission)));
+  const classesOf = (resource: string, classes: readonly ReadonlySet<string>[]) =>
+    classes.filter((resources) => resources.has(resource)).length;
+
+  it('reads both modules from the catalogue', () => {
+    expect(resourcesOf('07')).toEqual(
       expect.arrayContaining(['budget', 'vat', 'period', 'taxinvoice', 'vatpolicy']),
+    );
+    expect(resourcesOf('05')).toEqual(
+      expect.arrayContaining(['boq', 'ipc', 'dispute_matter', 'tender_price', 'cashflow_forecast']),
     );
   });
 
-  it.each(financePermissions)('%s is own books or contract money, never both', (permission) => {
-    const resource = resourceOf(permission);
+  it.each(permissionsOf(resourcesOf('07')))(
+    'finance: %s is own books or contract money, never both',
+    (permission) => {
+      expect(
+        classesOf(resourceOf(permission), [OWN_BOOKS_RESOURCES, CONTRACT_MONEY_RESOURCES]),
+      ).toBe(1);
+    },
+  );
 
-    expect(OWN_BOOKS_RESOURCES.has(resource)).not.toBe(CONTRACT_MONEY_RESOURCES.has(resource));
-  });
+  it.each(permissionsOf(resourcesOf('05')))(
+    'commercial: %s is own books, shared or not money, in one class only',
+    (permission) => {
+      expect(
+        classesOf(resourceOf(permission), [
+          OWN_BOOKS_RESOURCES,
+          SHARED_COMMERCIAL_RESOURCES,
+          NOT_MONEY_RESOURCES,
+        ]),
+      ).toBe(1);
+    },
+  );
 });
 
 // RULINGS §14: the client and consultant sides see workforce counts, never named compliance rows.
@@ -310,5 +376,29 @@ describe('project leads read labour on site as counts', () => {
   ] as const)('%s holds attendance_headcount:view and not man_hours:view', (id) => {
     expect(ROLE_GRANTS[id].permissions).toContain('attendance_headcount:view');
     expect(ROLE_GRANTS[id].permissions).not.toContain('man_hours:view');
+  });
+});
+
+// The ceiling bounds custom roles, so no custom role can widen who reads claims and invoices.
+describe('party ceilings keep claim amounts and invoices narrow', () => {
+  const ceilingsWith = (permission: string) =>
+    PARTY_CLASS_IDS.filter((party) =>
+      (PARTY_CEILINGS[party] as readonly string[]).includes(permission),
+    );
+
+  it('gives ipc:view_amount to the contractor class only', () => {
+    expect(ceilingsWith('ipc:view_amount')).toEqual(['contractor']);
+  });
+
+  it.each(['ipc', 'taxinvoice'])('has a ceiling row for %s', (resource) => {
+    expect(PARTY_CEILING_RESOURCES).toContain(resource);
+  });
+
+  it('keeps tax invoices out of the consultant ceiling', () => {
+    expect(ceilingsWith('taxinvoice:view')).not.toContain('consultant');
+  });
+
+  it('lets the resident engineer read payment claim status', () => {
+    expect(ROLE_GRANTS.resident_engineer.permissions).toContain('ipc:view');
   });
 });

@@ -60,6 +60,8 @@ const instanceColumns = () => ({
   closeReasonCode: text('close_reason_code'),
   submitterId: uuid('submitter_id').notNull(),
   submitterOrganisationId: uuid('submitter_organisation_id').notNull(),
+  /** Everyone who submitted any cycle of this instance or of the revisions before it (maker-checker). */
+  submitterIds: jsonb('submitter_ids').notNull(),
   factsPublic: jsonb('facts_public')
     .notNull()
     .default(sql`'{}'::jsonb`),
@@ -105,6 +107,10 @@ const instanceChecks = (prefix: string, table: InstanceColumns) => [
     sql`(${table.closeReasonCode} is not null) = (${table.closeOutcome} is not distinct from 'withdrawn' and ${table.closedBy} is not distinct from 'system')`,
   ),
   check(`${prefix}_cycle_positive`, sql`${table.cycle} >= 1`),
+  check(
+    `${prefix}_submitters_include_current`,
+    sql`jsonb_typeof(${table.submitterIds}) = 'array' and ${table.submitterIds} ? ${table.submitterId}::text`,
+  ),
   check(`${prefix}_row_version_positive`, sql`${table.rowVersion} >= 1`),
   foreignKey({
     name: `${prefix}_project_fk`,
@@ -309,6 +315,8 @@ const decisionColumns = () => ({
   cycle: integer('cycle').notNull(),
   /** Null only for the system's `deemed_accepted`. */
   actorId: uuid('actor_id'),
+  /** The organisation the actor decided for; null with a null actor. */
+  actorOrganisationId: uuid('actor_organisation_id'),
   outcome: text('outcome').notNull(),
   hasText: boolean('has_text').notNull().default(false),
   signatureEventId: uuid('signature_event_id'),
@@ -319,6 +327,10 @@ type DecisionColumns = Columns<ReturnType<typeof decisionColumns>>;
 
 const decisionChecks = (prefix: string, table: DecisionColumns) => [
   check(`${prefix}_outcome_valid`, inList(table.outcome, WORKFLOW_STEP_OUTCOMES)),
+  check(
+    `${prefix}_actor_organisation`,
+    sql`(${table.actorId} is null) = (${table.actorOrganisationId} is null)`,
+  ),
   check(
     `${prefix}_system_iff_deemed`,
     sql`(${table.actorId} is null) = (${table.outcome} = 'deemed_accepted')`,
