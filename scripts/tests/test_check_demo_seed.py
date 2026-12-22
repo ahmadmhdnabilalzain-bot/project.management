@@ -1567,6 +1567,36 @@ class QualityTests(unittest.TestCase):
         self.assertTrue(has(found, "REF", "closed_by"))
 
 
+class DocumentExchangeTests(unittest.TestCase):
+    def broken(self, collection: str, index: int, message: str, **change: object) -> None:
+        with self.subTest(message):
+            found = run(lambda d: d["provisional_document_exchange"][collection][index].update(change))
+            self.assertTrue(has(found, "PROV-EXCHANGE", message))
+
+    def test_a_stamp_belongs_to_its_company_and_signatories(self) -> None:
+        self.broken("stamps", 0, "holds stamp:apply", signatories=["u-anouk"])
+        self.broken("stamps", 0, "company with users", company="nsc-sentinel-vision")
+        self.broken("stamp_applications", 0, "a signatory applies", applied_by="u-anouk")
+
+    def test_a_stamp_agrees_with_its_submittal(self) -> None:
+        self.broken("stamp_applications", 1, "carries the review code", outcome_letter="A")
+        self.broken("stamp_applications", 0, "day of submission", day=-12)
+
+    def test_a_transmittal_never_goes_to_its_sender(self) -> None:
+        self.broken("transmittals", 0, "no transmittal to its own sender", to_companies=["mep-palmcool"])
+
+    def test_a_transmittal_agrees_with_what_it_carries(self) -> None:
+        self.broken("transmittals", 0, "between the submitting company and the reviewer", to_companies=["gc-ironbark"])
+        self.broken("transmittals", 1, "day of the review stamp", issued_day=-8)
+        self.broken("transmittals", 2, "another revision", items=[{"record": "documents:doc-arc-rcp-210", "revision": "C"}])
+        self.broken("transmittals", 2, "published drawing", items=[{"record": "documents:doc-elv-cctv-301", "revision": "B"}])
+        self.broken("transmittals", 3, "transmittal:create", issued_by="u-anouk")
+
+    def test_every_stamped_hand_off_has_its_transmittal(self) -> None:
+        found = run(lambda d: d["provisional_document_exchange"]["transmittals"].pop(1))
+        self.assertTrue(has(found, "PROV-EXCHANGE", "every stamped hand-off"))
+
+
 class ResponsibilityTests(unittest.TestCase):
     def test_rows_must_match_parties_seats_and_packages(self) -> None:
         for change, message in (({"work_package": "wp-nowhere"}, "unknown wp-nowhere"), ({"seat": "pos-gc-pm"}, "is not a seat of")):

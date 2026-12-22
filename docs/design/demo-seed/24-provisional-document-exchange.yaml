@@ -1,0 +1,89 @@
+# PROVISIONAL: the models belong to docs/design/02-document-control.md sections 2.4.4, 2.4.4a and 2.8 and to
+# docs/design/digital-signatures-basic.md sections 9.7 and 9.8 (U-43, U-47), so field names may change. No signature, key,
+# hash or file exists here: the running demo creates them. The submitting company of sub-007 is itself a main contractor,
+# so no forwarding stamp applies, and no transmittal is ever addressed to its own sender (RULINGS section 14).
+provisional_document_exchange:
+  stamps:
+    - id: 'stp-001'
+      company: 'mep-palmcool'
+      purpose: 'submission'
+      name: 'Palmcool company stamp'
+      status: 'active'
+      signatories:
+        - 'u-priya'
+    - id: 'stp-002'
+      company: 'lead-alder-finch'
+      purpose: 'review'
+      name: 'Alder Finch review stamp'
+      status: 'active'
+      signatories:
+        - 'u-anouk'
+  stamp_applications:
+    - id: 'sap-001'
+      stamp: 'stp-001'
+      submittal: 'sub-007'
+      revision: 1
+      applied_by: 'u-priya'
+      day: -13
+      outcome_letter: null
+    - id: 'sap-002'
+      stamp: 'stp-002'
+      submittal: 'sub-007'
+      revision: 1
+      applied_by: 'u-anouk'
+      day: -9
+      outcome_letter: 'B'
+  transmittals:
+    - id: 'tmt-001'
+      ref: 'TMT-FC-0001'
+      origin: 'automatic'
+      trigger: 'submit'
+      from_company: 'mep-palmcool'
+      to_companies:
+        - 'lead-alder-finch'
+      purpose: 'for_approval'
+      items:
+        - record: 'submittals:sub-007'
+          revision: '1'
+      issued_day: -13
+      issued_by: null
+    - id: 'tmt-002'
+      ref: 'TMT-FC-0002'
+      origin: 'automatic'
+      trigger: 'return'
+      from_company: 'lead-alder-finch'
+      to_companies:
+        - 'mep-palmcool'
+      purpose: 'for_record'
+      items:
+        - record: 'submittals:sub-007'
+          revision: '1'
+      issued_day: -9
+      issued_by: null
+    - id: 'tmt-003'
+      ref: 'TMT-FC-0003'
+      origin: 'automatic'
+      trigger: 'issue_for_construction'
+      from_company: 'lead-alder-finch'
+      to_companies:
+        - 'gc-ironbark'
+      purpose: 'for_construction'
+      items:
+        - record: 'documents:doc-arc-rcp-210'
+          revision: 'D'
+      issued_day: -21
+      issued_by: null
+    - id: 'tmt-004'
+      ref: 'TMT-FC-0004'
+      origin: 'from_list'
+      trigger: null
+      from_company: 'lead-alder-finch'
+      to_companies:
+        - 'gc-ironbark'
+        - 'mep-palmcool'
+      purpose: 'for_information'
+      items:
+        - record: 'documents:doc-spec-282300'
+          revision: '1'
+      issued_day: -5
+      issued_by: 'u-yusuf'

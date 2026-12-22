@@ -9,7 +9,6 @@ demo_stories:
         does: 'lands on the role dashboard'
   - id: 'DS-2'
     title: 'Stamped review chain for the CCTV submittal'
-    # Seed records still to come in wave 2: the transmittals (U-43) and the stamps and signatures (U-47).
     steps:
       - persona: 'u-priya'
         permission: 'submittal:create'
