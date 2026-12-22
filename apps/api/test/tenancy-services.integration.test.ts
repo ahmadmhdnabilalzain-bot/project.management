@@ -220,12 +220,11 @@ describe('tenancy services against the real database', () => {
       legalNameEn: 'Sub Works LLC',
       partyTypes: ['domestic_subcontractor'],
     });
-    const person = await createLinkedUser(
-      users,
-      contextA,
-      'Sami',
-      'c1c1c1c1-0000-4000-8000-0000000000bb',
-    );
+    const person = await createLinkedUser(users, contextA, {
+      displayName: 'Sami',
+      subject: 'c1c1c1c1-0000-4000-8000-0000000000bb',
+      organisationId: A.organisation,
+    });
 
     await expect(
       users.addMembership(contextA, { userId: person.id, organisationId: organisation.id }),
@@ -256,12 +255,11 @@ describe('tenancy services against the real database', () => {
       legalNameEn: 'Early Works LLC',
       partyTypes: ['enabling_contractor'],
     });
-    const person = await createLinkedUser(
-      users,
-      contextA,
-      'Omar',
-      'c1c1c1c1-0000-4000-8000-0000000000aa',
-    );
+    const person = await createLinkedUser(users, contextA, {
+      displayName: 'Omar',
+      subject: 'c1c1c1c1-0000-4000-8000-0000000000aa',
+      organisationId: A.organisation,
+    });
     await users.addMembership(contextA, {
       userId: person.id,
       organisationId: organisation.id,
@@ -335,12 +333,11 @@ describe('tenancy services against the real database', () => {
       legalNameEn: 'Two Hats LLC',
       partyTypes: ['main_contractor', 'domestic_subcontractor'],
     });
-    const person = await createLinkedUser(
-      users,
-      contextA,
-      'Hadi',
-      'c1c1c1c1-0000-4000-8000-0000000000bc',
-    );
+    const person = await createLinkedUser(users, contextA, {
+      displayName: 'Hadi',
+      subject: 'c1c1c1c1-0000-4000-8000-0000000000bc',
+      organisationId: A.organisation,
+    });
     await users.addMembership(contextA, { userId: person.id, organisationId: organisation.id });
     const participant = await participantsService().invite(contextA, {
       projectId: A.project,

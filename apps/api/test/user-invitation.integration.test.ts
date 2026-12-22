@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createVerifiedPrincipal } from '../src/platform/auth/verified-principal.js';
 import { RequestValidationError } from '../src/platform/errors/request-validation.error.js';
 import type { Database } from '../src/platform/database/database.js';
 import {
@@ -16,6 +15,7 @@ import { createFakeLogger } from './support/tenancy-fakes.js';
 import { UserRepository } from '../src/modules/tenancy/repositories/user.repository.js';
 import { createGate, settlesWithin } from './support/races.js';
 import { createUserService } from './support/user-linking.js';
+import { createVerifiedSignIn } from '../src/platform/auth/verified-sign-in.js';
 
 const contextA = { tenantId: TENANT_A, actorUserId: A.user };
 const contextB = { tenantId: TENANT_B, actorUserId: B.user };
@@ -48,6 +48,33 @@ afterAll(async () => {
 });
 
 const service = (db: Database = database) => createUserService(db, createFakeLogger().logger);
+
+const addressOf = (userId: string) => `${userId}@example.test`;
+
+const inviteUser = (context: typeof contextA, userId: string) =>
+  service().inviteUser(context, userId, {
+    organisationId: context === contextA ? A.organisation : B.organisation,
+    address: addressOf(userId),
+  });
+
+/** The holder of `subject` signs in with the address the user was invited at. */
+const accept = (userId: string, subject: string, token: string, db: Database = database) =>
+  service(db).acceptInvitation(
+    createVerifiedSignIn({
+      issuer: 'https://idp.example.test/realms/pm',
+      subject,
+      verifiedAddress: addressOf(userId),
+    }),
+    token,
+  );
+
+async function identityOf(subject: string): Promise<string> {
+  const { rows } = await adminPool.query<{ identity_id: string }>(
+    'select identity_id from identity where subject = $1',
+    [subject],
+  );
+  return rows[0]?.identity_id ?? '';
+}
 
 /** Every (identity, tenant) pair in the login index. Read as the superuser: the runtime role has no access to the table. */
 async function indexRows(): Promise<string[]> {
@@ -98,16 +125,14 @@ describe('acceptInvitation', () => {
   it('links the verified subject, marks the invitation used, and writes the index row for that subject only', async () => {
     const subject = newIdentity();
     const user = await service().createUser(contextA, { displayName: 'Holder' });
-    const { token } = await service().inviteUser(contextA, user.id);
+    const { token } = await inviteUser(contextA, user.id);
     const before = await indexRows();
 
-    const linked = await service().acceptInvitation(
-      createVerifiedPrincipal({ identityId: subject, keycloakSubject: subject }),
-      token,
-    );
+    const linked = await accept(user.id, subject, token);
 
-    expect(linked).toMatchObject({ id: user.id, identityId: subject, tenantId: TENANT_A });
-    expect(await indexRows()).toEqual([...before, `${subject}:${TENANT_A}`].sort());
+    const identityId = await identityOf(subject);
+    expect(linked).toMatchObject({ id: user.id, identityId, tenantId: TENANT_A });
+    expect(await indexRows()).toEqual([...before, `${identityId}:${TENANT_A}`].sort());
     const invitation = await adminPool.query<{ used_at: Date | null }>(
       'select used_at from user_invitations where user_id = $1',
       [user.id],
@@ -117,7 +142,7 @@ describe('acceptInvitation', () => {
 
   it('stores only the SHA-256 of the secret: the raw token is nowhere in the database', async () => {
     const user = await service().createUser(contextA, { displayName: 'Hash' });
-    const { token } = await service().inviteUser(contextA, user.id);
+    const { token } = await inviteUser(contextA, user.id);
     const secret = token.slice(token.indexOf('.') + 1);
 
     const { rows } = await adminPool.query<{ token_hash: string; leaked: string }>(
@@ -137,19 +162,11 @@ describe('acceptInvitation', () => {
     const first = newIdentity();
     const second = newIdentity();
     const user = await service().createUser(contextA, { displayName: 'Once' });
-    const { token } = await service().inviteUser(contextA, user.id);
-    await service().acceptInvitation(
-      createVerifiedPrincipal({ identityId: first, keycloakSubject: first }),
-      token,
-    );
+    const { token } = await inviteUser(contextA, user.id);
+    await accept(user.id, first, token);
     const before = await indexRows();
 
-    const error = await failureOf(
-      service().acceptInvitation(
-        createVerifiedPrincipal({ identityId: second, keycloakSubject: second }),
-        token,
-      ),
-    );
+    const error = await failureOf(accept(user.id, second, token));
 
     expect(error).toMatchObject({ rule: 'INVITATION_INVALID', status: HTTP_UNPROCESSABLE });
     expect(await indexRows()).toEqual(before);
@@ -157,13 +174,13 @@ describe('acceptInvitation', () => {
       'select identity_id from users where id = $1',
       [user.id],
     );
-    expect(row.rows[0]?.identity_id).toBe(first);
+    expect(row.rows[0]?.identity_id).toBe(await identityOf(first));
   });
 
   it('refuses an expired token and links nothing', async () => {
     const subject = newIdentity();
     const user = await service().createUser(contextA, { displayName: 'Late' });
-    const { token } = await service().inviteUser(contextA, user.id);
+    const { token } = await inviteUser(contextA, user.id);
     await adminPool.query(
       `update user_invitations
           set created_at = now() - interval '2 days', expires_at = now() - interval '1 day'
@@ -172,12 +189,7 @@ describe('acceptInvitation', () => {
     );
     const before = await indexRows();
 
-    const error = await failureOf(
-      service().acceptInvitation(
-        createVerifiedPrincipal({ identityId: subject, keycloakSubject: subject }),
-        token,
-      ),
-    );
+    const error = await failureOf(accept(user.id, subject, token));
 
     expect(error).toMatchObject({ rule: 'INVITATION_INVALID', status: HTTP_UNPROCESSABLE });
     expect(await indexRows()).toEqual(before);
@@ -191,39 +203,25 @@ describe('acceptInvitation', () => {
   it('refuses a token of another tenant presented under this tenant, without burning it', async () => {
     const subject = newIdentity();
     const user = await service().createUser(contextB, { displayName: 'Foreign' });
-    const { token } = await service().inviteUser(contextB, user.id);
+    const { token } = await inviteUser(contextB, user.id);
     const secret = token.slice(token.indexOf('.') + 1);
     const retargeted = `${TENANT_A}.${secret}`;
     const before = await indexRows();
 
-    const error = await failureOf(
-      service().acceptInvitation(
-        createVerifiedPrincipal({ identityId: subject, keycloakSubject: subject }),
-        retargeted,
-      ),
-    );
+    const error = await failureOf(accept(user.id, subject, retargeted));
 
     expect(error).toMatchObject({ rule: 'INVITATION_INVALID', status: HTTP_UNPROCESSABLE });
     expect(await indexRows()).toEqual(before);
     // The genuine holder can still redeem it under its own tenant.
-    await expect(
-      service().acceptInvitation(
-        createVerifiedPrincipal({ identityId: subject, keycloakSubject: subject }),
-        token,
-      ),
-    ).resolves.toMatchObject({ tenantId: TENANT_B, identityId: subject });
-    expect(await indexRows()).toContain(`${subject}:${TENANT_B}`);
+    await expect(accept(user.id, subject, token)).resolves.toMatchObject({ tenantId: TENANT_B });
+    expect(await indexRows()).toContain(`${await identityOf(subject)}:${TENANT_B}`);
   });
 
   it('gives the same answer for a malformed, unknown, used and expired token', async () => {
-    const subject = createVerifiedPrincipal({
-      identityId: newIdentity(),
-      keycloakSubject: newIdentity(),
-    });
     const unknown = `${TENANT_A}.${'A'.repeat(SECRET_LENGTH)}`;
 
     const errors = await Promise.all(
-      ['garbage', unknown].map((token) => failureOf(service().acceptInvitation(subject, token))),
+      ['garbage', unknown].map((token) => failureOf(accept(A.user, newIdentity(), token))),
     );
 
     errors.forEach((error) => {
@@ -235,50 +233,36 @@ describe('acceptInvitation', () => {
     });
   });
 
-  it('refuses a user that was linked meanwhile (409), rolls the whole redemption back, and keeps the invitation usable', async () => {
-    const holder = newIdentity();
+  it('refuses a user that was linked meanwhile, rolls the whole redemption back, and keeps the invitation unused', async () => {
     const late = newIdentity();
     const user = await service().createUser(contextA, { displayName: 'Twice' });
-    const first = await service().inviteUser(contextA, user.id);
-    const second = await service().inviteUser(contextA, user.id);
-    await service().acceptInvitation(
-      createVerifiedPrincipal({ identityId: holder, keycloakSubject: holder }),
-      first.token,
-    );
+    const { token } = await inviteUser(contextA, user.id);
+    await adminPool.query('update users set identity_id = gen_random_uuid() where id = $1', [
+      user.id,
+    ]);
     const before = await indexRows();
 
-    const error = await failureOf(
-      service().acceptInvitation(
-        createVerifiedPrincipal({ identityId: late, keycloakSubject: late }),
-        second.token,
-      ),
-    );
+    const error = await failureOf(accept(user.id, late, token));
 
-    expect(error).toMatchObject({ rule: 'DUPLICATE', status: HTTP_CONFLICT });
+    expect(error).toMatchObject({ rule: 'INVITATION_INVALID', status: HTTP_UNPROCESSABLE });
     expect(await indexRows()).toEqual(before);
+    expect(await identityOf(late)).toBe('');
     const used = await adminPool.query<{ used: number }>(
       'select count(used_at)::int as used from user_invitations where user_id = $1',
       [user.id],
     );
-    // Only the first invitation was consumed: the failed redemption's "used" mark rolled back.
-    expect(used.rows[0]?.used).toBe(1);
+    expect(used.rows[0]?.used).toBe(0);
   });
 
   it('two simultaneous redemptions of one token: exactly one wins, the other is refused', async () => {
     const [one, two] = [newIdentity(), newIdentity()];
     const user = await service().createUser(contextA, { displayName: 'Race' });
-    const { token } = await service().inviteUser(contextA, user.id);
+    const { token } = await inviteUser(contextA, user.id);
     const concurrent = fixture.concurrentDatabase;
 
     const outcomes = await Promise.allSettled([
-      service(concurrent).acceptInvitation(
-        createVerifiedPrincipal({ identityId: one, keycloakSubject: one }),
-        token,
-      ),
-      service(concurrent).acceptInvitation(
-        createVerifiedPrincipal({ identityId: two, keycloakSubject: two }),
-        token,
-      ),
+      accept(user.id, one, token, concurrent),
+      accept(user.id, two, token, concurrent),
     ]);
 
     expect(outcomes.map((outcome) => outcome.status).sort()).toEqual(['fulfilled', 'rejected']);
@@ -286,28 +270,30 @@ describe('acceptInvitation', () => {
       'select identity_id from users where id = $1',
       [user.id],
     );
-    expect([one, two]).toContain(winner.rows[0]?.identity_id);
-    const rows = (await indexRows()).filter((row) => row.startsWith('f0f0f0f0'));
-    expect(rows.filter((row) => row.includes(one) || row.includes(two))).toHaveLength(1);
+    const identities = [await identityOf(one), await identityOf(two)].filter((id) => id !== '');
+    expect(identities).toEqual([winner.rows[0]?.identity_id]);
+    expect((await indexRows()).filter((row) => row.startsWith(identities[0] ?? ''))).toHaveLength(
+      1,
+    );
   });
 });
 
 describe('inviteUser', () => {
   it('reports an unknown or other-tenant user (path id) as 404 NOT_FOUND', async () => {
-    const error = await failureOf(service().inviteUser(contextA, B.otherUser));
+    const error = await failureOf(inviteUser(contextA, B.otherUser));
 
     expect(error).toMatchObject({ code: 'NOT_FOUND', status: HTTP_NOT_FOUND });
   });
 
   it('refuses a user that already has an identity (409)', async () => {
-    const error = await failureOf(service().inviteUser(contextA, A.user));
+    const error = await failureOf(inviteUser(contextA, A.user));
 
     expect(error).toMatchObject({ rule: 'DUPLICATE', status: HTTP_CONFLICT });
   });
 
   it('keeps invitations private to their tenant: the runtime role sees only its own', async () => {
     const user = await service().createUser(contextA, { displayName: 'Private' });
-    await service().inviteUser(contextA, user.id);
+    await inviteUser(contextA, user.id);
 
     const asB = await database.withTenant(TENANT_B, (tx) =>
       tx.execute(sql`select user_id from user_invitations where user_id = ${user.id}`),
@@ -342,7 +328,7 @@ describe('removeUser against a concurrent acceptance', () => {
   it('locks the user row: a concurrent acceptance waits, and no stale login index row survives', async () => {
     const subject = newIdentity();
     const user = await service().createUser(contextA, { displayName: 'Leaver' });
-    const { token } = await service().inviteUser(contextA, user.id);
+    const { token } = await inviteUser(contextA, user.id);
     const gate = createGate();
     const remover = createUserService(fixture.concurrentDatabase, createFakeLogger().logger, {
       users: new PausedUserRepository(gate.hold),
@@ -350,10 +336,7 @@ describe('removeUser against a concurrent acceptance', () => {
     const removal = remover.removeUser(contextA, user.id);
     await gate.reached;
 
-    const acceptance = service(fixture.concurrentDatabase).acceptInvitation(
-      createVerifiedPrincipal({ identityId: subject, keycloakSubject: subject }),
-      token,
-    );
+    const acceptance = accept(user.id, subject, token, fixture.concurrentDatabase);
     const state = await settlesWithin(acceptance, BLOCKED_PROBE_MS);
     gate.release();
     const [removed, accepted] = await Promise.allSettled([removal, acceptance]);
@@ -361,6 +344,6 @@ describe('removeUser against a concurrent acceptance', () => {
     expect(state).toBe('blocked');
     expect(removed.status).toBe('fulfilled');
     expect(accepted.status).toBe('rejected');
-    expect((await indexRows()).filter((row) => row.startsWith(subject))).toEqual([]);
+    expect(await identityOf(subject)).toBe('');
   });
 });

@@ -6,8 +6,24 @@ import { UserInvitationRepository } from '../../src/modules/tenancy/repositories
 import { UserRepository } from '../../src/modules/tenancy/repositories/user.repository.js';
 import { InvitationTokens } from '../../src/modules/tenancy/services/invitation-tokens.js';
 import { UserService } from '../../src/modules/tenancy/services/user.service.js';
-import { createVerifiedPrincipal } from '../../src/platform/auth/verified-principal.js';
+import { createVerifiedSignIn } from '../../src/platform/auth/verified-sign-in.js';
+import { DevelopmentKeyPort } from '../../src/platform/crypto/development-key-port.js';
+import { DrizzlePersonDataKeyStore } from '../../src/platform/crypto/person-data-key-store.js';
+import { PersonDataKeys } from '../../src/platform/crypto/person-data-keys.js';
 import type { Database } from '../../src/platform/database/database.js';
+
+const TEST_ROOT_KEY_BYTES = 32;
+const TEST_ROOT_KEY_FILL = 9;
+
+/** One root for every test service, so a key made by one is opened by the next. */
+function testPersonKeys(logger: PinoLogger): PersonDataKeys {
+  const rootKey = Buffer.alloc(TEST_ROOT_KEY_BYTES, TEST_ROOT_KEY_FILL);
+  return new PersonDataKeys(
+    new DevelopmentKeyPort(rootKey),
+    new DrizzlePersonDataKeyStore(),
+    logger,
+  );
+}
 
 /** A `UserService` over the real repositories, for integration tests. */
 export function createUserService(
@@ -24,24 +40,37 @@ export function createUserService(
     repositories.organisations ?? new OrganisationRepository(),
     new UserInvitationRepository(),
     new InvitationTokens(),
+    testPersonKeys(logger),
     logger,
   );
 }
 
 /**
- * The real linking flow: create a user, invite it, and have the identity's
- * holder redeem the invitation with a verified subject. Returns the linked user.
+ * The real linking flow: create a user, invite it for an organisation, and have the holder of
+ * the address redeem the invitation with a verified sign-in. `subject` names the person at the
+ * identity provider: the same subject is the same identity. Returns the linked user.
  */
 export async function createLinkedUser(
   service: UserService,
   context: ActorContext,
-  displayName: string,
-  identityId: string,
+  fields: {
+    readonly displayName: string;
+    readonly subject: string;
+    readonly organisationId: string;
+  },
 ): Promise<User> {
-  const user = await service.createUser(context, { displayName });
-  const { token } = await service.inviteUser(context, user.id);
+  const user = await service.createUser(context, { displayName: fields.displayName });
+  const address = `${fields.subject}@example.test`;
+  const { token } = await service.inviteUser(context, user.id, {
+    organisationId: fields.organisationId,
+    address,
+  });
   return service.acceptInvitation(
-    createVerifiedPrincipal({ identityId: identityId, keycloakSubject: identityId }),
+    createVerifiedSignIn({
+      issuer: 'https://idp.example.test/realms/pm',
+      subject: fields.subject,
+      verifiedAddress: address,
+    }),
     token,
   );
 }

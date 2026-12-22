@@ -5,8 +5,7 @@ import {
   uniqueViolation,
   userFixture,
 } from '../../../../test/support/tenancy-fakes.js';
-import { createVerifiedPrincipal } from '../../../platform/auth/verified-principal.js';
-import { HTTP_CONFLICT } from '../domain/tenancy.errors.js';
+import { createVerifiedSignIn } from '../../../platform/auth/verified-sign-in.js';
 import { InvitationTokens } from './invitation-tokens.js';
 import {
   setup,
@@ -15,10 +14,14 @@ import {
 } from '../../../../test/support/user-service-setup.js';
 
 describe('UserService.acceptInvitation', () => {
-  const principal = createVerifiedPrincipal({ identityId: IDENTITY, keycloakSubject: IDENTITY });
+  const signIn = createVerifiedSignIn({
+    issuer: 'https://idp.example.test/realms/pm',
+    subject: 'subject-1',
+    verifiedAddress: 'person@example.test',
+  });
   const issued = new InvitationTokens().issue(context.tenantId);
 
-  it('consumes the token, links the verified subject and registers it, in that order, in one transaction', async () => {
+  it('consumes the token, links the identity and registers it, in that order, in one transaction', async () => {
     const calls: string[] = [];
     const { service, tenants } = setup(
       {
@@ -40,29 +43,32 @@ describe('UserService.acceptInvitation', () => {
       },
     );
 
-    await service.acceptInvitation(principal, issued.token);
+    await service.acceptInvitation(signIn, issued.token);
 
     expect(calls).toEqual(['consume:ok', `link:${ID_2}:${IDENTITY}`, `register:${IDENTITY}`]);
-    expect(tenants).toEqual([context.tenantId]);
+    // One transaction reads which organisation holds the key; a single one does all the writing.
+    expect(tenants).toEqual([context.tenantId, context.tenantId]);
   });
 
-  it('takes the identity from the verified principal, never from the token or the user row', async () => {
+  it('takes the identity from the database function, for the verified subject only', async () => {
     const registerIdentity = vi.fn().mockResolvedValue(undefined);
     const linkIdentity = vi.fn().mockResolvedValue(userFixture({ identityId: IDENTITY }));
+    const identityFor = vi.fn().mockResolvedValue({ identityId: IDENTITY });
     const { service } = setup(
       { linkIdentity, registerIdentity },
       {},
-      { consume: () => Promise.resolve(ID_2) },
+      { identityFor, consume: () => Promise.resolve(ID_2) },
     );
 
-    await service.acceptInvitation(
-      createVerifiedPrincipal({
-        identityId: IDENTITY.toUpperCase(),
-        keycloakSubject: IDENTITY.toUpperCase(),
-      }),
-      issued.token,
-    );
+    await service.acceptInvitation(signIn, issued.token);
 
+    expect(identityFor).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
+      issuer: signIn.issuer,
+      subject: signIn.subject,
+      tokenHash: issued.tokenHash,
+      // A keyed hash of the verified address, never the address.
+      emailHash: expect.not.stringContaining('@') as string,
+    });
     expect(linkIdentity).toHaveBeenCalledExactlyOnceWith(expect.anything(), ID_2, IDENTITY);
     expect(registerIdentity).toHaveBeenCalledExactlyOnceWith(expect.anything(), IDENTITY);
   });
@@ -76,7 +82,7 @@ describe('UserService.acceptInvitation', () => {
       { consume: () => Promise.resolve(undefined) },
     );
 
-    await expect(service.acceptInvitation(principal, issued.token)).rejects.toMatchObject({
+    await expect(service.acceptInvitation(signIn, issued.token)).rejects.toMatchObject({
       rule: 'INVITATION_INVALID',
       status: HTTP_UNPROCESSABLE,
     });
@@ -90,7 +96,7 @@ describe('UserService.acceptInvitation', () => {
       const consume = vi.fn();
       const { service, tenants } = setup({}, {}, { consume });
 
-      await expect(service.acceptInvitation(principal, token)).rejects.toMatchObject({
+      await expect(service.acceptInvitation(signIn, token)).rejects.toMatchObject({
         rule: 'INVITATION_INVALID',
       });
       expect(consume).not.toHaveBeenCalled();
@@ -103,27 +109,36 @@ describe('UserService.acceptInvitation', () => {
     const foreign = new InvitationTokens().issue(other);
     const { service, tenants } = setup({}, {}, { consume: () => Promise.resolve(undefined) });
 
-    await service.acceptInvitation(principal, foreign.token).catch(() => undefined);
+    await service.acceptInvitation(signIn, foreign.token).catch(() => undefined);
 
-    expect(tenants).toEqual([other]);
+    expect(tenants).toEqual([other, other]);
   });
 
-  it('refuses an invited user that is already linked (409) and registers nothing', async () => {
+  it.each([
+    ['no live invitation', { findLive: () => Promise.resolve(undefined) }],
+    ['a refusal of the database', { identityFor: () => Promise.resolve({ refusal: 'why' }) }],
+    ['a user that is linked already', { consume: () => Promise.resolve(ID_2) }],
+  ])('gives the one refusal for %s and registers nothing', async (_case, invitations) => {
     const registerIdentity = vi.fn();
-    const { service } = setup(
+    const { service, warn } = setup(
       { linkIdentity: () => Promise.resolve(undefined), registerIdentity },
       {},
-      { consume: () => Promise.resolve(ID_2) },
+      invitations,
     );
 
-    await expect(service.acceptInvitation(principal, issued.token)).rejects.toMatchObject({
-      rule: 'DUPLICATE',
-      status: HTTP_CONFLICT,
+    await expect(service.acceptInvitation(signIn, issued.token)).rejects.toMatchObject({
+      rule: 'INVITATION_INVALID',
+      status: HTTP_UNPROCESSABLE,
     });
     expect(registerIdentity).not.toHaveBeenCalled();
+    // The log says why, without the token or the address.
+    const logged = JSON.stringify(warn.mock.calls);
+    expect(logged).toContain('reason');
+    expect(logged).not.toContain('person@example.test');
+    expect(logged).not.toContain(issued.tokenHash);
   });
 
-  it('turns an identity already used by another user of the tenant into DUPLICATE (409)', async () => {
+  it('gives the same refusal for an identity another user of the tenant has', async () => {
     const { service } = setup(
       {
         linkIdentity: () => Promise.reject(uniqueViolation('users_tenant_id_identity_id_unique')),
@@ -132,8 +147,8 @@ describe('UserService.acceptInvitation', () => {
       { consume: () => Promise.resolve(ID_2) },
     );
 
-    await expect(service.acceptInvitation(principal, issued.token)).rejects.toMatchObject({
-      rule: 'DUPLICATE',
+    await expect(service.acceptInvitation(signIn, issued.token)).rejects.toMatchObject({
+      rule: 'INVITATION_INVALID',
     });
   });
 });

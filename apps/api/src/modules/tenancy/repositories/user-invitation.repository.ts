@@ -3,6 +3,12 @@ import { sql } from 'drizzle-orm';
 import { userInvitations } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 
+export interface LiveInvitation {
+  readonly userId: string;
+  readonly organisationId: string;
+  readonly emailKeyId: string;
+}
+
 /** Single-use invitations to link a login identity to a user. Every method runs in the caller's tenant transaction. */
 @Injectable()
 export class UserInvitationRepository {
@@ -14,6 +20,9 @@ export class UserInvitationRepository {
       readonly userId: string;
       readonly tokenHash: string;
       readonly ttlSeconds: number;
+      readonly organisationId: string;
+      readonly emailHash: string;
+      readonly emailKeyId: string;
       readonly createdBy: string | null;
     },
   ): Promise<void> {
@@ -23,7 +32,59 @@ export class UserInvitationRepository {
       tokenHash: fields.tokenHash,
       expiresAt: sql`now() + make_interval(secs => ${fields.ttlSeconds})`,
       createdBy: fields.createdBy,
+      organisationId: fields.organisationId,
+      emailHash: fields.emailHash,
+      emailKeyId: fields.emailKeyId,
     });
+  }
+
+  /** Ends every invitation of the user that could still be used. */
+  async revokeLive(tx: TenantTransaction, userId: string): Promise<void> {
+    await tx.execute(
+      sql`update user_invitations set revoked_at = now()
+          where user_id = ${userId} and used_at is null and revoked_at is null`,
+    );
+  }
+
+  /** What acceptance needs before it can hash an address, or undefined for no live invitation. */
+  async findLive(tx: TenantTransaction, tokenHash: string): Promise<LiveInvitation | undefined> {
+    const result = await tx.execute<{
+      user_id: string;
+      organisation_id: string;
+      email_key_id: string;
+    }>(
+      sql`select user_id, organisation_id, email_key_id from user_invitations
+          where token_hash = ${tokenHash} and used_at is null and revoked_at is null
+            and expires_at > now() and email_key_id is not null`,
+    );
+    const row = result.rows[0];
+    return row === undefined
+      ? undefined
+      : {
+          userId: row.user_id,
+          organisationId: row.organisation_id,
+          emailKeyId: row.email_key_id,
+        };
+  }
+
+  /** The identity that may redeem this invitation, or why none may (`identity_for_invitation`). */
+  async identityFor(
+    tx: TenantTransaction,
+    fields: {
+      readonly issuer: string;
+      readonly subject: string;
+      readonly tokenHash: string;
+      readonly emailHash: string;
+    },
+  ): Promise<{ readonly identityId: string } | { readonly refusal: string }> {
+    const result = await tx.execute<{ v_identity: string | null; v_refusal: string | null }>(
+      sql`select * from identity_for_invitation(${fields.issuer}, ${fields.subject},
+            ${fields.tokenHash}, ${fields.emailHash})`,
+    );
+    const identityId = result.rows[0]?.v_identity;
+    return identityId === null || identityId === undefined
+      ? { refusal: result.rows[0]?.v_refusal ?? 'no_answer' }
+      : { identityId };
   }
 
   /**
@@ -37,7 +98,8 @@ export class UserInvitationRepository {
     const result = await tx.execute<{ user_id: string }>(
       sql`update user_invitations
           set used_at = now()
-          where token_hash = ${tokenHash} and used_at is null and expires_at > now()
+          where token_hash = ${tokenHash} and used_at is null and revoked_at is null
+            and expires_at > now()
           returning user_id`,
     );
     return result.rows[0]?.user_id;
