@@ -1,3 +1,6 @@
+import type { SQL } from 'drizzle-orm';
+import type { PgColumn } from 'drizzle-orm/pg-core';
+import type { TenantTransaction } from '../src/platform/database/tenant-transaction.js';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ColumnEncryption } from '../src/platform/crypto/column-encryption.js';
@@ -58,6 +61,28 @@ beforeEach(async () => {
   await postgres.adminPool.query('delete from person_data_key');
 });
 
+/** The same transaction, waiting for `pause` before an UPDATE runs: holds `destroy` between its two statements. */
+function beforeUpdate(tx: TenantTransaction, pause: () => Promise<void>): TenantTransaction {
+  return new Proxy(tx, {
+    get(target, property) {
+      if (property !== 'update') {
+        const value: unknown = Reflect.get(target, property, target);
+        return typeof value === 'function' ? (value.bind(target) as unknown) : value;
+      }
+      return (table: Parameters<TenantTransaction['update']>[0]) => ({
+        set: (values: Record<string, unknown>) => ({
+          where: (condition: SQL | undefined) => ({
+            returning: async (fields: Record<string, PgColumn>) => {
+              await pause();
+              return target.update(table).set(values).where(condition).returning(fields);
+            },
+          }),
+        }),
+      });
+    },
+  });
+}
+
 describe('person data keys on Postgres', () => {
   it('creates the key on first use, stores it wrapped, and decrypts in a later transaction', async () => {
     const stored = await database.withTenant(TENANT_A, (tx) =>
@@ -65,7 +90,7 @@ describe('person data keys on Postgres', () => {
     );
 
     const text = await database.withTenant(TENANT_A, (tx) =>
-      encryption.decryptText(tx, { envelope: stored, binding: BINDING }),
+      encryption.decryptText(tx, { subjectId: PERSON_1, envelope: stored, binding: BINDING }),
     );
 
     expect(text).toBe(SECRET);
@@ -81,7 +106,7 @@ describe('person data keys on Postgres', () => {
   it('keeps the plaintext and the plain data key out of the database', async () => {
     const material = await database.withTenant(TENANT_A, async (tx) => {
       const key = await keys.forSubject(tx, PERSON_1);
-      return Buffer.from(key.material);
+      return Buffer.from(key.keyMaterial);
     });
     const { rows } = await postgres.adminPool.query<{ wrapped_key: Buffer }>(
       'select wrapped_key from person_data_key',
@@ -95,7 +120,7 @@ describe('person data keys on Postgres', () => {
       Array.from({ length: 10 }, () =>
         database.withTenant(TENANT_A, async (tx) => {
           const key = await keys.forSubject(tx, PERSON_1);
-          return `${key.keyId}:${Buffer.from(key.material).toString('hex')}`;
+          return `${key.keyId}:${Buffer.from(key.keyMaterial).toString('hex')}`;
         }),
       ),
     );
@@ -122,7 +147,7 @@ describe('person data keys on Postgres', () => {
 
     await expect(
       database.withTenant(TENANT_B, (tx) =>
-        encryption.decrypt(tx, { envelope: stored, binding: BINDING }),
+        encryption.decrypt(tx, { subjectId: PERSON_1, envelope: stored, binding: BINDING }),
       ),
     ).rejects.toMatchObject({ reason: CRYPTO_ERROR_REASONS.dataKeyNotFound });
   });
@@ -170,7 +195,7 @@ describe('person data keys on Postgres', () => {
       expect(rows[0]?.destroyed_at).toBeInstanceOf(Date);
       await expect(
         database.withTenant(TENANT_A, (tx) =>
-          encryption.decrypt(tx, { envelope: stored, binding: BINDING }),
+          encryption.decrypt(tx, { subjectId: PERSON_1, envelope: stored, binding: BINDING }),
         ),
       ).rejects.toMatchObject({ reason: CRYPTO_ERROR_REASONS.dataKeyDestroyed });
       await expect(
@@ -210,6 +235,40 @@ describe('person data keys on Postgres', () => {
       }
     });
 
+    it('erasure racing a rotation never leaves a live key behind', async () => {
+      await database.withTenant(TENANT_A, (tx) => keys.forSubject(tx, PERSON_1));
+      let open = (): void => undefined;
+      const gate = new Promise<void>((resolve) => {
+        open = resolve;
+      });
+      let reached = (): void => undefined;
+      const atGate = new Promise<void>((resolve) => {
+        reached = resolve;
+      });
+
+      const erasure = database.withTenant(TENANT_A, (tx) =>
+        keys.destroy(
+          beforeUpdate(tx, () => {
+            reached();
+            return gate;
+          }),
+          PERSON_1,
+        ),
+      );
+      await atGate;
+      const rotation = database.withTenant(TENANT_A, (tx) => keys.rotate(tx, PERSON_1));
+      // On a timer: the rotation blocks on the person's lock until the erasure commits.
+      setTimeout(open, 500);
+      const [erased, rotated] = await Promise.allSettled([erasure, rotation]);
+
+      expect(erased.status).toBe('fulfilled');
+      expect(rotated).toMatchObject({
+        status: 'rejected',
+        reason: { reason: CRYPTO_ERROR_REASONS.dataKeyDestroyed },
+      });
+      expect(await rowCount('destroyed_at is null')).toBe(0);
+    });
+
     it('leaves another person untouched', async () => {
       const stored = await database.withTenant(TENANT_A, (tx) =>
         encryption.encryptText(tx, { subjectId: PERSON_2, text: SECRET, binding: BINDING }),
@@ -220,7 +279,7 @@ describe('person data keys on Postgres', () => {
 
       expect(
         await database.withTenant(TENANT_A, (tx) =>
-          encryption.decryptText(tx, { envelope: stored, binding: BINDING }),
+          encryption.decryptText(tx, { subjectId: PERSON_2, envelope: stored, binding: BINDING }),
         ),
       ).toBe(SECRET);
     });

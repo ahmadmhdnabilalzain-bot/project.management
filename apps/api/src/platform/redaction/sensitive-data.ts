@@ -92,6 +92,11 @@ export const SENSITIVE_FIELDS = {
     'secretKey',
     'signingSeed',
     'keyMaterial',
+    // The configuration names of the development roots, as the config object and as the environment.
+    'developmentRootKey',
+    'developmentRetiredRootKeys',
+    'cryptoDevRootKey',
+    'cryptoDevRetiredRootKeys',
     'plaintext',
     'decrypted',
   ],

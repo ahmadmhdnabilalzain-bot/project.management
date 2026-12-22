@@ -49,8 +49,8 @@ describe('PersonDataKeys', () => {
 
     expect(store.rows).toHaveLength(1);
     expect(first.keyId).toBe(second.keyId);
-    expect(first.material).toHaveLength(32);
-    expect(second.material).toEqual(first.material);
+    expect(first.keyMaterial).toHaveLength(32);
+    expect(second.keyMaterial).toEqual(first.keyMaterial);
   });
 
   it('gives each person their own key', async () => {
@@ -60,7 +60,7 @@ describe('PersonDataKeys', () => {
     const b = await keys.forSubject(tx, PERSON_B);
 
     expect(a.keyId).not.toBe(b.keyId);
-    expect(a.material).not.toEqual(b.material);
+    expect(a.keyMaterial).not.toEqual(b.keyMaterial);
   });
 
   it('stores the key wrapped, never in the clear', async () => {
@@ -70,23 +70,25 @@ describe('PersonDataKeys', () => {
     const stored = store.rows[0]?.wrapped;
 
     expect(stored?.wrappingKeyId).toMatch(/^dev:/);
-    expect(Buffer.from(stored?.bytes ?? []).includes(Buffer.from(key.material))).toBe(false);
+    expect(Buffer.from(stored?.bytes ?? []).includes(Buffer.from(key.keyMaterial))).toBe(false);
   });
 
   it('finds the key an envelope names by its id', async () => {
     const { keys, tx } = setup();
     const created = await keys.forSubject(tx, PERSON_A);
 
-    expect((await keys.byKeyId(tx, created.keyId)).material).toEqual(created.material);
+    expect((await keys.byKeyId(tx, created.keyId, PERSON_A)).keyMaterial).toEqual(
+      created.keyMaterial,
+    );
   });
 
   it('reports an unknown or malformed key id as not found', async () => {
     const { keys, tx } = setup();
 
-    expect(await reasonOf(keys.byKeyId(tx, '99999999-9999-4999-8999-999999999999'))).toBe(
+    expect(await reasonOf(keys.byKeyId(tx, '99999999-9999-4999-8999-999999999999', PERSON_A))).toBe(
       CRYPTO_ERROR_REASONS.dataKeyNotFound,
     );
-    expect(await reasonOf(keys.byKeyId(tx, "x'; drop table person_data_key; --"))).toBe(
+    expect(await reasonOf(keys.byKeyId(tx, "x'; drop table person_data_key; --", PERSON_A))).toBe(
       CRYPTO_ERROR_REASONS.dataKeyNotFound,
     );
   });
@@ -122,7 +124,7 @@ describe('PersonDataKeys', () => {
     ]);
 
     expect(store.rows).toHaveLength(1);
-    expect(one.material).toEqual(two.material);
+    expect(one.keyMaterial).toEqual(two.keyMaterial);
   });
 
   it('refuses a wrapped key that was copied onto another person', async () => {
@@ -149,6 +151,47 @@ describe('PersonDataKeys', () => {
     ).toBe(CRYPTO_ERROR_REASONS.unwrapFailed);
   });
 
+  it('refuses a key wrapped for another version of the same person', async () => {
+    const { keys, store, tx } = setup();
+    const first = await keys.forSubject(tx, PERSON_A);
+    const { keyId } = await keys.rotate(tx, PERSON_A);
+    const [old, current] = store.rows;
+    if (old === undefined || current === undefined) {
+      throw new Error('rows missing');
+    }
+    store.rows = [old, { ...current, wrapped: old.wrapped }];
+
+    expect([old.keyId, current.keyId]).toEqual([first.keyId, keyId]);
+    expect(await reasonOf(keys.byKeyId(tx, keyId, PERSON_A))).toBe(
+      CRYPTO_ERROR_REASONS.unwrapFailed,
+    );
+  });
+
+  it("refuses another person's key, before and after that person is erased", async () => {
+    const { keys, tx } = setup();
+    const theirs = await keys.forSubject(tx, PERSON_B);
+
+    expect(await reasonOf(keys.byKeyId(tx, theirs.keyId, PERSON_A))).toBe(
+      CRYPTO_ERROR_REASONS.dataKeySubjectMismatch,
+    );
+    await keys.destroy(tx, PERSON_B);
+    expect(await reasonOf(keys.byKeyId(tx, theirs.keyId, PERSON_A))).toBe(
+      CRYPTO_ERROR_REASONS.dataKeySubjectMismatch,
+    );
+  });
+
+  it('lists who still has a live key under a wrapping key', async () => {
+    const { keys, store, tx } = setup();
+    await keys.forSubject(tx, PERSON_A);
+    await keys.forSubject(tx, PERSON_B);
+    const root = store.rows[0]?.wrapped?.wrappingKeyId ?? '';
+
+    expect(await keys.subjectsWrappedBy(tx, root)).toEqual([PERSON_A, PERSON_B].sort());
+    await keys.destroy(tx, PERSON_A);
+    expect(await keys.subjectsWrappedBy(tx, root)).toEqual([PERSON_B]);
+    expect(await keys.subjectsWrappedBy(tx, 'dev:unknown')).toEqual([]);
+  });
+
   describe('data-key rotation', () => {
     it('makes a new current key, keeps the old version readable by its id, and uses the new one for new values', async () => {
       const { keys, store, tx } = setup();
@@ -158,7 +201,9 @@ describe('PersonDataKeys', () => {
 
       expect(keyId).not.toBe(first.keyId);
       expect((await keys.forSubject(tx, PERSON_A)).keyId).toBe(keyId);
-      expect((await keys.byKeyId(tx, first.keyId)).material).toEqual(first.material);
+      expect((await keys.byKeyId(tx, first.keyId, PERSON_A)).keyMaterial).toEqual(
+        first.keyMaterial,
+      );
       expect(store.rows.filter((row) => row.isCurrent)).toHaveLength(1);
       expect(store.rows).toHaveLength(2);
     });
@@ -189,7 +234,7 @@ describe('PersonDataKeys', () => {
       const logged = JSON.stringify(info.mock.calls);
       expect(logged).toContain(first.keyId);
       expect(logged).toContain(keyId);
-      expect(logged).not.toContain(Buffer.from(first.material).toString('hex'));
+      expect(logged).not.toContain(Buffer.from(first.keyMaterial).toString('hex'));
     });
   });
 
@@ -206,13 +251,17 @@ describe('PersonDataKeys', () => {
 
       const after = new PersonDataKeys(new DevelopmentKeyPort(ROOT_2, [ROOT_1]), store, logger);
 
-      expect((await after.byKeyId(tx, original.keyId)).material).toEqual(original.material);
+      expect((await after.byKeyId(tx, original.keyId, PERSON_A)).keyMaterial).toEqual(
+        original.keyMaterial,
+      );
       expect(store.rows.map((row) => row.wrapped?.wrappingKeyId)).toEqual([rootA, rootA]);
 
       expect(await after.rewrap(tx, PERSON_A)).toBe(2);
 
       expect(store.rows.map((row) => row.wrapped?.wrappingKeyId)).toEqual([rootB, rootB]);
-      expect((await after.byKeyId(tx, original.keyId)).material).toEqual(original.material);
+      expect((await after.byKeyId(tx, original.keyId, PERSON_A)).keyMaterial).toEqual(
+        original.keyMaterial,
+      );
       expect(await after.rewrap(tx, PERSON_A)).toBe(0);
     });
 
@@ -227,7 +276,7 @@ describe('PersonDataKeys', () => {
       ).forSubject(tx, PERSON_A);
       const withoutRetired = new PersonDataKeys(new DevelopmentKeyPort(ROOT_2), store, logger);
 
-      expect(await reasonOf(withoutRetired.byKeyId(tx, first.keyId))).toBe(
+      expect(await reasonOf(withoutRetired.byKeyId(tx, first.keyId, PERSON_A))).toBe(
         CRYPTO_ERROR_REASONS.unknownWrappingKey,
       );
 
@@ -236,7 +285,9 @@ describe('PersonDataKeys', () => {
         PERSON_A,
       );
 
-      expect((await withoutRetired.byKeyId(tx, first.keyId)).material).toEqual(first.material);
+      expect((await withoutRetired.byKeyId(tx, first.keyId, PERSON_A)).keyMaterial).toEqual(
+        first.keyMaterial,
+      );
     });
 
     it('does nothing for an erased or unknown person and skips a destroyed version', async () => {
@@ -266,7 +317,7 @@ describe('PersonDataKeys', () => {
 
       const logged = JSON.stringify(info.mock.calls);
       expect(logged).toContain('fromWrappingKeyId');
-      expect(logged).not.toContain(Buffer.from(key.material).toString('hex'));
+      expect(logged).not.toContain(Buffer.from(key.keyMaterial).toString('hex'));
     });
   });
 
@@ -296,10 +347,10 @@ describe('PersonDataKeys', () => {
           .filter((row) => row.subjectId === PERSON_A)
           .every((row) => row.wrapped === null && row.destroyedAt !== null),
       ).toBe(true);
-      expect(await reasonOf(keys.byKeyId(tx, first.keyId))).toBe(
+      expect(await reasonOf(keys.byKeyId(tx, first.keyId, PERSON_A))).toBe(
         CRYPTO_ERROR_REASONS.dataKeyDestroyed,
       );
-      expect((await keys.forSubject(tx, PERSON_B)).material).toEqual(other.material);
+      expect((await keys.forSubject(tx, PERSON_B)).keyMaterial).toEqual(other.keyMaterial);
     });
 
     it('is idempotent', async () => {
@@ -327,7 +378,7 @@ describe('PersonDataKeys', () => {
       const created = await keys.forSubject(tx, PERSON_A);
       await keys.destroy(tx, PERSON_A);
 
-      expect(await reasonOf(keys.byKeyId(tx, created.keyId))).toBe(
+      expect(await reasonOf(keys.byKeyId(tx, created.keyId, PERSON_A))).toBe(
         CRYPTO_ERROR_REASONS.dataKeyDestroyed,
       );
       expect(await reasonOf(keys.forSubject(tx, PERSON_A))).toBe(
@@ -346,8 +397,8 @@ describe('PersonDataKeys', () => {
 
     const logged = JSON.stringify(info.mock.calls);
     expect(logged).toContain(key.keyId);
-    expect(logged).not.toContain(Buffer.from(key.material).toString('hex'));
-    expect(logged).not.toContain(Buffer.from(key.material).toString('base64'));
+    expect(logged).not.toContain(Buffer.from(key.keyMaterial).toString('hex'));
+    expect(logged).not.toContain(Buffer.from(key.keyMaterial).toString('base64'));
     expect(info).toHaveBeenCalledTimes(2);
   });
 });

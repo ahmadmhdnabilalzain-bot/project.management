@@ -2,12 +2,12 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { findRefWrites } from './ref-write.rule.js';
+import { findRefWrites } from '../../../test/support/ref-write.rule.js';
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url));
 
-/** The only files that may mention a `ref` write: the numbering registrations and the rule itself. */
-const ALLOWED = new Set(['document-control.numbering.ts', 'ref-write.rule.ts']);
+/** The only files that may write a `ref`. A slice that stores a number adds its file here. */
+const ALLOWED = new Set(['document-control.numbering.ts']);
 
 function sourceFiles(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {

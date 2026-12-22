@@ -53,7 +53,9 @@ describe('ColumnEncryption', () => {
       binding: BINDING,
     });
 
-    expect(await encryption.decryptText(tx, { envelope: stored, binding: BINDING })).toBe(SECRET);
+    expect(
+      await encryption.decryptText(tx, { subjectId: PERSON, envelope: stored, binding: BINDING }),
+    ).toBe(SECRET);
   });
 
   it('round-trips raw bytes', async () => {
@@ -66,7 +68,9 @@ describe('ColumnEncryption', () => {
       binding: BINDING,
     });
 
-    expect(await encryption.decrypt(tx, { envelope: stored, binding: BINDING })).toEqual(bytes);
+    expect(
+      await encryption.decrypt(tx, { subjectId: PERSON, envelope: stored, binding: BINDING }),
+    ).toEqual(bytes);
   });
 
   it('keeps the plaintext out of the stored bytes', async () => {
@@ -94,9 +98,11 @@ describe('ColumnEncryption', () => {
       { ...BINDING, column: 'other_enc' },
       { ...BINDING, table: 'company_document' },
     ]) {
-      expect(await reasonOf(encryption.decrypt(tx, { envelope: stored, binding: moved }))).toBe(
-        CRYPTO_ERROR_REASONS.envelopeAuthenticationFailed,
-      );
+      expect(
+        await reasonOf(
+          encryption.decrypt(tx, { subjectId: PERSON, envelope: stored, binding: moved }),
+        ),
+      ).toBe(CRYPTO_ERROR_REASONS.envelopeAuthenticationFailed);
     }
   });
 
@@ -110,9 +116,11 @@ describe('ColumnEncryption', () => {
     const tampered = stored.slice();
     tampered[tampered.length - 1] = (tampered[tampered.length - 1] ?? 0) ^ 1;
 
-    expect(await reasonOf(encryption.decrypt(tx, { envelope: tampered, binding: BINDING }))).toBe(
-      CRYPTO_ERROR_REASONS.envelopeAuthenticationFailed,
-    );
+    expect(
+      await reasonOf(
+        encryption.decrypt(tx, { subjectId: PERSON, envelope: tampered, binding: BINDING }),
+      ),
+    ).toBe(CRYPTO_ERROR_REASONS.envelopeAuthenticationFailed);
   });
 
   it('refuses an envelope that names a data key this tenant does not have', async () => {
@@ -125,8 +133,29 @@ describe('ColumnEncryption', () => {
     const other = setup();
 
     expect(
-      await reasonOf(other.encryption.decrypt(other.tx, { envelope: stored, binding: BINDING })),
+      await reasonOf(
+        other.encryption.decrypt(other.tx, {
+          subjectId: PERSON,
+          envelope: stored,
+          binding: BINDING,
+        }),
+      ),
     ).toBe(CRYPTO_ERROR_REASONS.dataKeyNotFound);
+  });
+
+  it("refuses a value sealed under another person's key, so it cannot survive their erasure", async () => {
+    const { encryption, tx } = setup();
+    const stored = await encryption.encryptText(tx, {
+      subjectId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+      text: SECRET,
+      binding: BINDING,
+    });
+
+    expect(
+      await reasonOf(
+        encryption.decrypt(tx, { subjectId: PERSON, envelope: stored, binding: BINDING }),
+      ),
+    ).toBe(CRYPTO_ERROR_REASONS.dataKeySubjectMismatch);
   });
 
   it('cannot read the data after the person key is destroyed (crypto-shredding)', async () => {
@@ -136,13 +165,17 @@ describe('ColumnEncryption', () => {
       text: SECRET,
       binding: BINDING,
     });
-    expect(await encryption.decryptText(tx, { envelope: stored, binding: BINDING })).toBe(SECRET);
+    expect(
+      await encryption.decryptText(tx, { subjectId: PERSON, envelope: stored, binding: BINDING }),
+    ).toBe(SECRET);
 
     await keys.destroy(tx, PERSON);
 
-    expect(await reasonOf(encryption.decrypt(tx, { envelope: stored, binding: BINDING }))).toBe(
-      CRYPTO_ERROR_REASONS.dataKeyDestroyed,
-    );
+    expect(
+      await reasonOf(
+        encryption.decrypt(tx, { subjectId: PERSON, envelope: stored, binding: BINDING }),
+      ),
+    ).toBe(CRYPTO_ERROR_REASONS.dataKeyDestroyed);
     expect(
       await reasonOf(
         encryption.encryptText(tx, { subjectId: PERSON, text: SECRET, binding: BINDING }),
@@ -156,9 +189,9 @@ describe('ColumnEncryption', () => {
 
     await encryption.encryptText(tx, { subjectId: PERSON, text: SECRET, binding: BINDING });
 
-    const used = (await spy.mock.results[0]?.value) as { material: Uint8Array };
-    expect(used.material).toHaveLength(32);
-    expect(used.material.every((byte) => byte === 0)).toBe(true);
+    const used = (await spy.mock.results[0]?.value) as { keyMaterial: Uint8Array };
+    expect(used.keyMaterial).toHaveLength(32);
+    expect(used.keyMaterial.every((byte) => byte === 0)).toBe(true);
   });
 
   it('never lets a plaintext, a key or an envelope reach a log call, on success or failure', async () => {
@@ -168,17 +201,21 @@ describe('ColumnEncryption', () => {
       text: SECRET,
       binding: BINDING,
     });
-    await encryption.decryptText(tx, { envelope: stored, binding: BINDING });
+    await encryption.decryptText(tx, { subjectId: PERSON, envelope: stored, binding: BINDING });
     await reasonOf(
-      encryption.decrypt(tx, { envelope: stored, binding: { ...BINDING, column: 'x_enc' } }),
+      encryption.decrypt(tx, {
+        subjectId: PERSON,
+        envelope: stored,
+        binding: { ...BINDING, column: 'x_enc' },
+      }),
     );
     const key = await keys.forSubject(tx, PERSON);
     await keys.destroy(tx, PERSON);
 
     const logged = JSON.stringify(calls);
     expect(logged).not.toContain(SECRET);
-    expect(logged).not.toContain(Buffer.from(key.material).toString('hex'));
-    expect(logged).not.toContain(Buffer.from(key.material).toString('base64'));
+    expect(logged).not.toContain(Buffer.from(key.keyMaterial).toString('hex'));
+    expect(logged).not.toContain(Buffer.from(key.keyMaterial).toString('base64'));
     expect(logged).not.toContain(Buffer.from(stored).toString('hex'));
     expect(logged).not.toContain(Buffer.from(stored).toString('base64'));
     expect(logged).toContain(key.keyId);
@@ -209,9 +246,11 @@ describe('ColumnEncryption', () => {
       const { encryption, error, tx } = withErrorSpy();
       const junk = new Uint8Array([1, 200, 7, 7, 7]);
 
-      expect(await reasonOf(encryption.decrypt(tx, { envelope: junk, binding: BINDING }))).toBe(
-        CRYPTO_ERROR_REASONS.envelopeMalformed,
-      );
+      expect(
+        await reasonOf(
+          encryption.decrypt(tx, { subjectId: PERSON, envelope: junk, binding: BINDING }),
+        ),
+      ).toBe(CRYPTO_ERROR_REASONS.envelopeMalformed);
 
       expect(lastLogged(error)).toMatchObject({
         operation: 'decrypt',
@@ -231,7 +270,9 @@ describe('ColumnEncryption', () => {
       const future = stored.slice();
       future[0] = 2;
 
-      await reasonOf(encryption.decrypt(tx, { envelope: future, binding: BINDING }));
+      await reasonOf(
+        encryption.decrypt(tx, { subjectId: PERSON, envelope: future, binding: BINDING }),
+      );
 
       expect(lastLogged(error)).toMatchObject({
         reason: CRYPTO_ERROR_REASONS.envelopeUnsupportedVersion,
@@ -247,7 +288,13 @@ describe('ColumnEncryption', () => {
       });
       const reader = withErrorSpy();
 
-      await reasonOf(reader.encryption.decrypt(reader.tx, { envelope: stored, binding: BINDING }));
+      await reasonOf(
+        reader.encryption.decrypt(reader.tx, {
+          subjectId: PERSON,
+          envelope: stored,
+          binding: BINDING,
+        }),
+      );
 
       expect(lastLogged(reader.error)).toMatchObject({
         reason: CRYPTO_ERROR_REASONS.dataKeyNotFound,
@@ -264,7 +311,9 @@ describe('ColumnEncryption', () => {
       });
       await keys.destroy(tx, PERSON);
 
-      await reasonOf(encryption.decrypt(tx, { envelope: stored, binding: BINDING }));
+      await reasonOf(
+        encryption.decrypt(tx, { subjectId: PERSON, envelope: stored, binding: BINDING }),
+      );
       expect(lastLogged(error)).toMatchObject({
         operation: 'decrypt',
         reason: CRYPTO_ERROR_REASONS.dataKeyDestroyed,
@@ -290,7 +339,9 @@ describe('ColumnEncryption', () => {
       const tampered = stored.slice();
       tampered[2] = 0x7b; // a brace in the key id: log-injection shaped
 
-      await reasonOf(encryption.decrypt(tx, { envelope: tampered, binding: BINDING }));
+      await reasonOf(
+        encryption.decrypt(tx, { subjectId: PERSON, envelope: tampered, binding: BINDING }),
+      );
 
       expect(lastLogged(error)).not.toHaveProperty('keyId');
     });
@@ -312,9 +363,12 @@ describe('ColumnEncryption', () => {
         binding: { ...BINDING, rowId: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd' },
       });
 
-      expect(await encryption.decryptText(tx, { envelope: old, binding: BINDING })).toBe('before');
+      expect(
+        await encryption.decryptText(tx, { subjectId: PERSON, envelope: old, binding: BINDING }),
+      ).toBe('before');
       expect(
         await encryption.decryptText(tx, {
+          subjectId: PERSON,
           envelope: fresh,
           binding: { ...BINDING, rowId: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd' },
         }),
@@ -334,9 +388,11 @@ describe('ColumnEncryption', () => {
 
       await keys.destroy(tx, PERSON);
 
-      expect(await reasonOf(encryption.decrypt(tx, { envelope: old, binding: BINDING }))).toBe(
-        CRYPTO_ERROR_REASONS.dataKeyDestroyed,
-      );
+      expect(
+        await reasonOf(
+          encryption.decrypt(tx, { subjectId: PERSON, envelope: old, binding: BINDING }),
+        ),
+      ).toBe(CRYPTO_ERROR_REASONS.dataKeyDestroyed);
     });
   });
 });

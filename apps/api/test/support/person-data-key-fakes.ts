@@ -48,9 +48,17 @@ export class InMemoryPersonDataKeyStore implements PersonDataKeyStore {
     return Promise.resolve(true);
   }
 
-  retireCurrent(_tx: TenantTransaction, subjectId: string): Promise<StoredDataKey | null> {
+  retireCurrent(
+    _tx: TenantTransaction,
+    subjectId: string,
+    keyId: string,
+  ): Promise<StoredDataKey | null> {
     const index = this.rows.findIndex(
-      (row) => row.subjectId === subjectId && row.isCurrent && row.destroyedAt === null,
+      (row) =>
+        row.subjectId === subjectId &&
+        row.keyId === keyId &&
+        row.isCurrent &&
+        row.destroyedAt === null,
     );
     const row = this.rows[index];
     if (row === undefined) {
@@ -72,6 +80,17 @@ export class InMemoryPersonDataKeyStore implements PersonDataKeyStore {
     }
     this.rows[index] = { ...row, wrapped };
     return Promise.resolve(true);
+  }
+
+  listSubjectsWrappedBy(
+    _tx: TenantTransaction,
+    wrappingKeyId: string,
+    limit: number,
+  ): Promise<readonly string[]> {
+    const subjects = this.rows
+      .filter((row) => row.wrapped?.wrappingKeyId === wrappingKeyId)
+      .map((row) => row.subjectId);
+    return Promise.resolve([...new Set(subjects)].sort().slice(0, limit));
   }
 
   destroy(_tx: TenantTransaction, subjectId: string): Promise<DestroyResult> {

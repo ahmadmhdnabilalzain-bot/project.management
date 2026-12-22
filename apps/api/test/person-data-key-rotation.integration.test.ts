@@ -58,6 +58,20 @@ beforeEach(async () => {
 });
 
 describe('person data key rotation and tombstone on Postgres', () => {
+  it('lists, per tenant, who still has a live key under a wrapping key', async () => {
+    await database.withTenant(TENANT_A, (tx) => keys.forSubject(tx, PERSON_1));
+    await database.withTenant(TENANT_A, (tx) => keys.rotate(tx, PERSON_1));
+    await database.withTenant(TENANT_B, (tx) => keys.forSubject(tx, PERSON_2));
+    const { rows } = await postgres.adminPool.query<{ wrapping_key_id: string }>(
+      'select distinct wrapping_key_id from person_data_key',
+    );
+    const root = rows[0]?.wrapping_key_id ?? '';
+
+    expect(await database.withTenant(TENANT_A, (tx) => keys.subjectsWrappedBy(tx, root))).toEqual([
+      PERSON_1,
+    ]);
+  });
+
   describe('rotation and versions', () => {
     it('rotates the data key: old values stay readable, new ones use the new current key', async () => {
       const old = await database.withTenant(TENANT_A, (tx) =>
@@ -71,7 +85,7 @@ describe('person data key rotation and tombstone on Postgres', () => {
       expect(await rowCount(`is_current and key_id = '${keyId}'`)).toBe(1);
       expect(
         await database.withTenant(TENANT_A, (tx) =>
-          encryption.decryptText(tx, { envelope: old, binding: BINDING }),
+          encryption.decryptText(tx, { subjectId: PERSON_1, envelope: old, binding: BINDING }),
         ),
       ).toBe('before');
       expect(
@@ -112,7 +126,7 @@ describe('person data key rotation and tombstone on Postgres', () => {
       ).toBe(3);
       expect(await rowCount(`subject_id = '${PERSON_2}' and destroyed_at is null`)).toBe(1);
       await expect(
-        database.withTenant(TENANT_A, (tx) => keys.byKeyId(tx, first.keyId)),
+        database.withTenant(TENANT_A, (tx) => keys.byKeyId(tx, first.keyId, PERSON_1)),
       ).rejects.toMatchObject({ reason: CRYPTO_ERROR_REASONS.dataKeyDestroyed });
     });
 
@@ -147,7 +161,11 @@ describe('person data key rotation and tombstone on Postgres', () => {
 
       expect(
         await database.withTenant(TENANT_A, (tx) =>
-          rotatedEncryption.decryptText(tx, { envelope: value, binding: BINDING }),
+          rotatedEncryption.decryptText(tx, {
+            subjectId: PERSON_1,
+            envelope: value,
+            binding: BINDING,
+          }),
         ),
       ).toBe(SECRET);
       expect(await database.withTenant(TENANT_A, (tx) => rotated.rewrap(tx, PERSON_1))).toBe(1);
@@ -159,7 +177,7 @@ describe('person data key rotation and tombstone on Postgres', () => {
       );
       expect(
         await database.withTenant(TENANT_A, (tx) =>
-          onlyNewRoot.decryptText(tx, { envelope: value, binding: BINDING }),
+          onlyNewRoot.decryptText(tx, { subjectId: PERSON_1, envelope: value, binding: BINDING }),
         ),
       ).toBe(SECRET);
     });

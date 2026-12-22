@@ -26,6 +26,8 @@ export const CRYPTO_ERROR_REASONS = {
   dataKeyNotFound: 'DATA_KEY_NOT_FOUND',
   /** The person's data key was destroyed (crypto-shredding): the data is gone for good. */
   dataKeyDestroyed: 'DATA_KEY_DESTROYED',
+  /** A value names the data key of another person: refused, since that person's erasure would not cover it. */
+  dataKeySubjectMismatch: 'DATA_KEY_SUBJECT_MISMATCH',
   invalidSubject: 'INVALID_SUBJECT',
   /** The transaction was not opened with `withTenant` or `withScope`: a caller bug. */
   tenantNotBound: 'TENANT_NOT_BOUND',
