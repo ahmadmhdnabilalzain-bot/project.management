@@ -27,6 +27,8 @@ export { projects } from './projects.js';
 export { identity, identityRole } from './identity.js';
 export { siteProjectSettings, siteWeatherEntries, weatherObservations } from './site-weather.js';
 export { recordNumberCounter } from './record-number-counter.js';
+export { recordNumberIssue } from './record-number-issue.js';
+export { recordNumberingScheme } from './record-numbering-scheme.js';
 export { DEFAULT_WEEKEND_DAYS, tenantCalendar, tenantCalendarHoliday } from './tenant-calendar.js';
 export { identityTenant } from './identity-tenant.js';
 export { sessionKey } from './session-key.js';

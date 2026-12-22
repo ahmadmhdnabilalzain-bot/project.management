@@ -8,6 +8,8 @@ export interface Participation {
   /** Active participants write; suspended ones only read. */
   readonly active: boolean;
   readonly mainContractor: boolean;
+  /** The client side (developer class): with the main contractor, who settles who must report. */
+  readonly clientSide: boolean;
 }
 
 /**
@@ -20,7 +22,11 @@ export async function assertTakesPart(
   organisationId: string,
 ): Promise<Participation> {
   const rows = await tx
-    .select({ status: participants.status, partyType: participants.partyType })
+    .select({
+      status: participants.status,
+      partyType: participants.partyType,
+      partyClass: participants.partyClass,
+    })
     .from(participants)
     .where(
       and(
@@ -38,6 +44,7 @@ export async function assertTakesPart(
   return {
     active: active.length > 0,
     mainContractor: active.some((row) => row.partyType === 'main_contractor'),
+    clientSide: active.some((row) => row.partyClass === 'developer'),
   };
 }
 

@@ -48,7 +48,12 @@ function principalOf(request: FastifyRequest): Principal {
 
 function callerOf(request: FastifyRequest): SiteCaller {
   const principal = principalOf(request);
-  return { tenantId: principal.tenantId, userId: principal.userId, orgId: principal.orgId };
+  return {
+    tenantId: principal.tenantId,
+    userId: principal.userId,
+    orgId: principal.orgId,
+    administrator: principal.assignments.some(({ roleId }) => roleId === 'tenant_admin'),
+  };
 }
 
 const toEntryResponse = (entry: ListedEntry) => ({

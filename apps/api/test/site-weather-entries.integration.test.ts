@@ -266,6 +266,19 @@ describe('who may type weather', () => {
     expect((await put(typed, undefined, day)).statusCode).toBe(403);
   });
 
+  it('refuses_another_party_that_tries_to_put_itself_on_the_reporter_list', async () => {
+    for (const orgId of [SECOND_ORG, CONSULTANT_ORG]) {
+      caller = person('project_manager', 'contractor', orgId);
+      const response = await app.inject({
+        method: 'PATCH',
+        url: `${P}/site-settings`,
+        payload: { requiredReporterOrgIds: [orgId] },
+        headers: { 'if-match': '"1"' },
+      });
+      expect(response.statusCode).toBe(403);
+    }
+  });
+
   it('keeps_each_reporting_organisation_to_its_own_entry', async () => {
     await postgres.adminPool.query(
       `insert into site_project_settings (tenant_id, project_id, required_reporter_org_ids)
@@ -361,7 +374,7 @@ describe('demo story from the demo seed', () => {
   const seed = (
     parse(
       readFileSync(
-        new URL('../../../docs/design/demo-seed/23-provisional-site-weather.yaml', import.meta.url),
+        new URL('../../../docs/design/demo-seed/24-provisional-site-weather.yaml', import.meta.url),
         'utf8',
       ),
     ) as { provisional_site_weather: { manual_entries: SeededEntry[] } }

@@ -89,6 +89,9 @@ demo_stories:
       - persona: 'u-faris'
         permission: 'blocker:view'
         does: 'sees the chain as the company holding it'
+      - persona: 'u-faris'
+        permission: 'responsibility:edit'
+        does: 'edits a matrix row and the open blocker does not move'
   - id: 'DS-7'
     title: 'A variation and an extension of time reach the owner'
     steps:
@@ -152,6 +155,12 @@ demo_stories:
       - persona: 'u-reema'
         permission: 'org_chart:view'
         does: 'opens the organisation chart'
+      - persona: 'u-faris'
+        permission: 'emergency_plan:edit'
+        does: 'reorders the injury call list'
+      - persona: 'u-tomas'
+        permission: 'emergency_plan:view'
+        does: 'reads the emergency page'
   - id: 'DS-10'
     title: 'Tender: bids, comparison and award'
     steps:

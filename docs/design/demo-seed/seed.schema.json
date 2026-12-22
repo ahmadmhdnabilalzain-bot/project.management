@@ -39,6 +39,8 @@
     "provisional_chat",
     "provisional_quality",
     "provisional_attendance",
+    "provisional_responsibility",
+    "provisional_emergency",
     "provisional_site_weather"
   ],
   "additionalProperties": false,
@@ -3644,6 +3646,221 @@
         }
       },
       "required": ["ncrs", "ncr_costs"],
+      "additionalProperties": false
+    },
+    "provisional_responsibility": {
+      "type": "object",
+      "properties": {
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "kind": {
+                "enum": ["blocker_holder", "escalation_contact", "default_reviewer"]
+              },
+              "work_package": {
+                "$ref": "#/$defs/id"
+              },
+              "organisation": {
+                "$ref": "#/$defs/id"
+              },
+              "seat": {
+                "$ref": "#/$defs/id_or_null"
+              },
+              "status": {
+                "enum": ["active", "retired"]
+              }
+            },
+            "required": ["id", "kind", "work_package", "organisation", "seat", "status"],
+            "additionalProperties": false
+          },
+          "minItems": 1
+        }
+      },
+      "required": ["rows"],
+      "additionalProperties": false
+    },
+    "provisional_emergency": {
+      "type": "object",
+      "properties": {
+        "plan": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "enum": ["draft", "confirmed"]
+            },
+            "confirmed_day": {
+              "$ref": "#/$defs/day"
+            },
+            "next_review_day": {
+              "$ref": "#/$defs/day"
+            },
+            "site_address": {
+              "$ref": "#/$defs/text"
+            },
+            "site_gate_note": {
+              "$ref": "#/$defs/text"
+            },
+            "site_address_ar": {
+              "$ref": "#/$defs/text"
+            },
+            "site_gate_note_ar": {
+              "$ref": "#/$defs/text"
+            }
+          },
+          "required": [
+            "status",
+            "confirmed_day",
+            "next_review_day",
+            "site_address",
+            "site_gate_note",
+            "site_address_ar",
+            "site_gate_note_ar"
+          ],
+          "additionalProperties": false
+        },
+        "public_numbers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "enum": ["uae_police", "uae_ambulance", "uae_civil_defence"]
+              },
+              "phone": {
+                "type": "string"
+              },
+              "source_url": {
+                "type": "string"
+              },
+              "source_checked_on": {
+                "type": "string"
+              },
+              "verification": {
+                "enum": ["verified", "unverified", "tenant_entered"]
+              }
+            },
+            "required": ["code", "phone", "source_url", "source_checked_on", "verification"],
+            "additionalProperties": false
+          },
+          "minItems": 1
+        },
+        "external_contacts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "service_kind": {
+                "enum": [
+                  "police",
+                  "ambulance",
+                  "civil_defence",
+                  "hospital",
+                  "clinic",
+                  "utility",
+                  "security",
+                  "other"
+                ]
+              },
+              "label": {
+                "$ref": "#/$defs/text"
+              },
+              "public_number_code": {
+                "type": "string"
+              },
+              "phone": {
+                "type": "string"
+              },
+              "verification": {
+                "enum": ["verified", "unverified", "tenant_entered"]
+              },
+              "address": {
+                "$ref": "#/$defs/text"
+              },
+              "source_url": {
+                "type": "string"
+              },
+              "source_checked_on": {
+                "type": "string"
+              },
+              "label_ar": {
+                "$ref": "#/$defs/text"
+              },
+              "address_ar": {
+                "$ref": "#/$defs/text"
+              }
+            },
+            "required": ["id", "service_kind", "label"],
+            "additionalProperties": false
+          },
+          "minItems": 1
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "emergency_kind": {
+                "enum": ["fire", "injury", "collapse", "utility_strike", "security"]
+              },
+              "call_order": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "entry_kind": {
+                "enum": ["position", "named_contact", "external"]
+              },
+              "role_label": {
+                "$ref": "#/$defs/text"
+              },
+              "position": {
+                "$ref": "#/$defs/id"
+              },
+              "employer": {
+                "$ref": "#/$defs/id"
+              },
+              "contact_name": {
+                "$ref": "#/$defs/person_name"
+              },
+              "external": {
+                "$ref": "#/$defs/id"
+              },
+              "phone": {
+                "type": "string"
+              },
+              "phone_basis": {
+                "enum": ["site_issued", "work"]
+              },
+              "instruction": {
+                "$ref": "#/$defs/text"
+              },
+              "show_name_on_kiosk": {
+                "type": "boolean"
+              },
+              "role_label_ar": {
+                "$ref": "#/$defs/text"
+              },
+              "instruction_ar": {
+                "$ref": "#/$defs/text"
+              }
+            },
+            "required": ["id", "emergency_kind", "call_order", "entry_kind", "show_name_on_kiosk"],
+            "additionalProperties": false
+          },
+          "minItems": 1
+        }
+      },
+      "required": ["plan", "public_numbers", "external_contacts", "entries"],
       "additionalProperties": false
     },
     "provisional_attendance": {

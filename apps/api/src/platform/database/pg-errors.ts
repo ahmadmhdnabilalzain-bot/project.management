@@ -1,5 +1,6 @@
 const UNIQUE_VIOLATION = '23505';
 const FOREIGN_KEY_VIOLATION = '23503';
+const CHECK_VIOLATION = '23514';
 
 /** Postgres error fields behind a driver error; Drizzle wraps the driver error as `cause`. */
 function pgFields(error: unknown): { code?: unknown; constraint?: unknown } | undefined {
@@ -32,4 +33,10 @@ export function isForeignKeyViolation(error: unknown, constraints: readonly stri
     typeof fields.constraint === 'string' &&
     constraints.includes(fields.constraint)
   );
+}
+
+/** True when `error` is (or wraps) a Postgres check violation raised under `constraint`. */
+export function isCheckViolation(error: unknown, constraint: string): boolean {
+  const fields = pgFields(error);
+  return fields?.code === CHECK_VIOLATION && fields.constraint === constraint;
 }

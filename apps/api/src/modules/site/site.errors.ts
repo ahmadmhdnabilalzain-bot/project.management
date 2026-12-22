@@ -13,6 +13,16 @@ export class ProjectReadOnlyError extends DomainError {
   }
 }
 
+export class ReporterListForbiddenError extends DomainError {
+  constructor() {
+    super(
+      PROBLEM_CODES.forbidden,
+      403,
+      'Only the client side, the main contractor or the administrator sets who reports.',
+    );
+  }
+}
+
 export class NotReportingOrganisationError extends DomainError {
   constructor() {
     super(

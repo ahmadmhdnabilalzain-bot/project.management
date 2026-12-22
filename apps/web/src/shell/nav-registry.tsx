@@ -1,3 +1,4 @@
+import type { ProductModuleId } from '@pm/contracts';
 import { createContext, useContext, type ReactNode } from 'react';
 import type { IconComponent } from '../components/ui';
 import type { ParseKeys } from 'i18next';
@@ -10,6 +11,8 @@ import type { ParseKeys } from 'i18next';
 export interface NavEntry {
   /** Unique and stable, e.g. `rfis`. */
   readonly id: string;
+  /** The product module of the page: switched off, the entry is not shown. */
+  readonly moduleId: ProductModuleId;
   /**
    * Key of the visible label in the `shell` namespace (add `nav.<id>` to the shell locale files).
    * It must be in an eagerly loaded namespace: the navigation renders before any feature loads.
