@@ -14,6 +14,7 @@ export * from './blockers/index.js';
 export * from './contract/index.js';
 export * from './dashboards/index.js';
 export * from './document-control/index.js';
+export * from './typed-line.js';
 export * from './documents/index.js';
 export * from './events/index.js';
 export * from './modules/index.js';

@@ -51,6 +51,8 @@ export const PROBLEM_CODES = {
   clientIdReused: 'CLIENT_ID_REUSED',
   /** 422: the record's state does not allow this transition (for example approving an active device). */
   deviceStateInvalid: 'DEVICE_STATE_INVALID',
+  /** 422: the record's state does not allow this change (for example editing a submitted record). */
+  recordStateInvalid: 'RECORD_STATE_INVALID',
   /** 403: the device was revoked and may only use the quarantine route. */
   deviceRevoked: 'DEVICE_REVOKED',
   /** A record-only blocking party has no main contractor to act for it (blocker register). */

@@ -1,0 +1,383 @@
+import { z } from 'zod';
+import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
+import { defineRoute } from '../route-contract.js';
+import { typedLine } from '../typed-line.js';
+import { WORKFLOW_STEP_STATUSES } from '../workflow/vocabulary.js';
+
+/**
+ * Submittals as a client reads and writes them (design 02 §2.4.1, §3.3, §5). A decision on a
+ * review step is not here: it is the engine's `decideWorkflowStepRoute`, which the screen calls
+ * with the step's `stepId` and `rowVersion`. Files are the attachment routes, with the record type
+ * `submittal_revision` and the revision's id.
+ */
+export const SUBMITTAL_KINDS = ['mas', 'shop_drawing'] as const;
+export type SubmittalKind = (typeof SUBMITTAL_KINDS)[number];
+
+export const SUBMITTAL_FILE_ROLES = [
+  'primary',
+  'datasheet',
+  'compliance_statement',
+  'test_report',
+  'sample_photo',
+  'supporting',
+] as const;
+export type SubmittalFileRole = (typeof SUBMITTAL_FILE_ROLES)[number];
+
+/** `returned` (code C) and `rejected` (code D) are both "sent back": open for a new revision. */
+export const SUBMITTAL_STATES = [
+  'draft',
+  'submitted',
+  'in_review',
+  'returned',
+  'rejected',
+  'approved',
+  'approved_with_comments',
+  'withdrawn',
+] as const;
+export type SubmittalState = (typeof SUBMITTAL_STATES)[number];
+
+/** What the caller may do with a record now. The screen offers these and guesses nothing. */
+export const SUBMITTAL_ACTIONS = ['edit', 'submit', 'recall', 'withdraw', 'startRevision'] as const;
+export type SubmittalAction = (typeof SUBMITTAL_ACTIONS)[number];
+
+export const SUBMITTAL_OUTCOMES = [
+  'approved',
+  'approved_with_comments',
+  'revise_and_resubmit',
+  'rejected',
+] as const;
+export type SubmittalOutcome = (typeof SUBMITTAL_OUTCOMES)[number];
+
+export const DEFAULT_SUBMITTAL_OUTCOME_CODES: Readonly<Record<SubmittalOutcome, string>> = {
+  approved: 'A',
+  approved_with_comments: 'B',
+  revise_and_resubmit: 'C',
+  rejected: 'D',
+};
+
+/** The review code a person reads (A to D by default; a project may relabel). */
+export const outcomeCodeSchema = z.string().regex(/^[A-Z0-9]{1,3}$/);
+
+export const DEFAULT_SUBMITTAL_LIST_LIMIT = 50;
+export const MAX_SUBMITTAL_LIST_LIMIT = 200;
+
+const editableFields = {
+  titleEn: typedLine(200),
+  titleAr: typedLine(200),
+  disciplineCode: z.string().regex(/^[A-Z0-9]{1,10}$/),
+  wbsNodeId: z.uuid(),
+  locationNodeId: z.uuid(),
+  specSection: typedLine(60),
+  countryOfOrigin: z.string().regex(/^[A-Z]{2}$/),
+  drawingRef: typedLine(100),
+  subcontractorOrganisationId: z.uuid(),
+};
+
+/** `{ field: schema }` with every field optional, and also clearable when `nullable`. */
+function optionalShape<S extends Record<string, z.ZodType>>(shape: S) {
+  return Object.fromEntries(
+    Object.entries(shape).map(([key, schema]) => [key, schema.optional()]),
+  ) as { [K in keyof S]: z.ZodOptional<S[K]> };
+}
+
+function clearableShape<S extends Record<string, z.ZodType>>(shape: S) {
+  return Object.fromEntries(
+    Object.entries(shape).map(([key, schema]) => [key, schema.nullable().optional()]),
+  ) as { [K in keyof S]: z.ZodOptional<z.ZodNullable<S[K]>> };
+}
+
+export const createSubmittalRequestSchema = z
+  .strictObject({ kind: z.enum(SUBMITTAL_KINDS), ...optionalShape(editableFields) })
+  .refine((body) => body.titleEn !== undefined || body.titleAr !== undefined, {
+    error: 'A title in English or Arabic is required.',
+    path: ['titleEn'],
+  });
+export type CreateSubmittalRequest = z.infer<typeof createSubmittalRequestSchema>;
+
+export const updateSubmittalRequestSchema = z
+  .strictObject(clearableShape(editableFields))
+  .refine((body) => Object.keys(body).length > 0, { error: 'Send at least one field.' });
+export type UpdateSubmittalRequest = z.infer<typeof updateSubmittalRequestSchema>;
+
+/** Submit, recall, withdraw and start a revision take no input: `If-Match` names what was read. */
+export const submittalCommandRequestSchema = z.strictObject({});
+
+/** `filter[<field>]=a,b` means any of them (`docs/api/conventions.md` section 3). */
+const anyOf = <T extends z.ZodType<unknown, string>>(value: T) =>
+  z
+    .string()
+    .max(500)
+    .transform((text) => text.split(','))
+    .pipe(z.array(value).min(1).max(50));
+
+export const listSubmittalsQuerySchema = z.strictObject({
+  limit: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(MAX_SUBMITTAL_LIST_LIMIT)
+    .default(DEFAULT_SUBMITTAL_LIST_LIMIT),
+  cursor: z.string().min(1).max(200).optional(),
+  /** Part of the reference or of either title. Results stay newest first. */
+  q: z.string().trim().min(2).max(100).optional(),
+  'filter[kind]': anyOf(z.enum(SUBMITTAL_KINDS)).optional(),
+  'filter[state]': anyOf(z.enum(SUBMITTAL_STATES)).optional(),
+  'filter[disciplineCode]': anyOf(editableFields.disciplineCode).optional(),
+  /** `me`: a step of the caller's company is open. The register's "what waits for us". */
+  'filter[waitingOn]': z.literal('me').optional(),
+});
+export type ListSubmittalsQuery = z.infer<typeof listSubmittalsQuerySchema>;
+
+/** One step of the current round. It names a company and never a person. */
+export const submittalReviewStepSchema = z.object({
+  stepId: z.uuid(),
+  stepKey: z.string(),
+  stageIndex: z.number().int(),
+  status: z.enum(WORKFLOW_STEP_STATUSES),
+  organisationId: z.uuid().nullable(),
+  organisationName: z.string().nullable(),
+  outcome: z.enum(SUBMITTAL_OUTCOMES).nullable(),
+  outcomeCode: outcomeCodeSchema.nullable(),
+  dueAt: z.iso.datetime().nullable(),
+  decidedAt: z.iso.datetime().nullable(),
+  /** `If-Match` of the decision. */
+  rowVersion: z.number().int(),
+  /** The outcomes the caller may record on this step now; empty when they may not decide it. */
+  choices: z.array(
+    z.object({
+      outcome: z.enum(SUBMITTAL_OUTCOMES),
+      outcomeCode: outcomeCodeSchema,
+      commentRequired: z.boolean(),
+    }),
+  ),
+});
+export type SubmittalReviewStep = z.infer<typeof submittalReviewStepSchema>;
+
+/**
+ * One submittal as this caller sees it. `state`, `outcome`, `revisionNo`, `rowVersion`,
+ * `updatedAt`, `actions` and every revision field follow the latest revision the caller's company
+ * may read. A company that may not see a newer draft learns nothing of it: its answer does not
+ * change by a byte when one is started or edited.
+ */
+export const submittalSchema = z.object({
+  id: z.uuid(),
+  /** Null until the first submit. */
+  ref: z.string().nullable(),
+  kind: z.enum(SUBMITTAL_KINDS),
+  state: z.enum(SUBMITTAL_STATES),
+  /** True only when the chain closed with an approval. */
+  workMayProceed: z.boolean(),
+  outcome: z.enum(SUBMITTAL_OUTCOMES).nullable(),
+  outcomeCode: outcomeCodeSchema.nullable(),
+  /** The latest revision the caller may read; a newer draft of another company is not shown. */
+  revisionId: z.uuid(),
+  revisionNo: z.number().int(),
+  titleEn: z.string().nullable(),
+  titleAr: z.string().nullable(),
+  specSection: z.string().nullable(),
+  countryOfOrigin: z.string().nullable(),
+  drawingRef: z.string().nullable(),
+  disciplineCode: z.string().nullable(),
+  wbsNodeId: z.uuid().nullable(),
+  locationNodeId: z.uuid().nullable(),
+  subcontractorOrganisationId: z.uuid().nullable(),
+  ownerOrganisationId: z.uuid(),
+  ownerOrganisationName: z.string(),
+  /** Set only for the company that holds the submittal. */
+  handlerUserId: z.uuid().nullable(),
+  reviewSteps: z.array(submittalReviewStepSchema),
+  actions: z.array(z.enum(SUBMITTAL_ACTIONS)),
+  rowVersion: z.number().int(),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+});
+export type SubmittalResponse = z.infer<typeof submittalSchema>;
+
+export const submittalRevisionSchema = z.object({
+  id: z.uuid(),
+  revisionNo: z.number().int(),
+  /** Each revision keeps the state it reached; the submittal shows the latest one you may read. */
+  state: z.enum(SUBMITTAL_STATES),
+  outcome: z.enum(SUBMITTAL_OUTCOMES).nullable(),
+  outcomeCode: outcomeCodeSchema.nullable(),
+  submittedAt: z.iso.datetime().nullable(),
+});
+export type SubmittalRevision = z.infer<typeof submittalRevisionSchema>;
+
+/** One submittal with the revisions the caller's company may see, newest first. */
+/** What one file of a revision is. The file itself is an attachment of the revision. */
+export const submittalFileSchema = z.object({
+  attachmentId: z.uuid(),
+  role: z.enum(SUBMITTAL_FILE_ROLES),
+});
+export type SubmittalFile = z.infer<typeof submittalFileSchema>;
+
+export const setSubmittalFileRequestSchema = z.strictObject({
+  role: z.enum(SUBMITTAL_FILE_ROLES),
+});
+export type SetSubmittalFileRequest = z.infer<typeof setSubmittalFileRequestSchema>;
+
+export const submittalDetailSchema = submittalSchema.extend({
+  /** The files of the revision shown, each with what it is. */
+  files: z.array(submittalFileSchema),
+  revisions: z.array(submittalRevisionSchema),
+});
+export type SubmittalDetail = z.infer<typeof submittalDetailSchema>;
+
+export const submittalListSchema = z.object({
+  data: z.array(submittalSchema),
+  page: z.object({ limit: z.number().int(), nextCursor: z.string().nullable() }),
+});
+export type SubmittalListResponse = z.infer<typeof submittalListSchema>;
+
+const problem = (description: string) => ({
+  description,
+  schema: problemDetailsSchema,
+  contentType: PROBLEM_CONTENT_TYPE,
+});
+const COLLECTION = '/v1/projects/{projectId}/submittals';
+const ITEM = `${COLLECTION}/{submittalId}`;
+const tags = ['submittals'];
+const forbidden = problem('Not allowed');
+const hidden = problem('Missing, or not shared with the caller’s company');
+
+export const createSubmittalRoute = defineRoute({
+  operationId: 'createSubmittal',
+  method: 'post',
+  path: COLLECTION,
+  summary: 'Create a draft submittal. Needs `Idempotency-Key`.',
+  tags,
+  responses: {
+    201: { description: 'The draft', schema: submittalDetailSchema },
+    400: problem('Invalid request or missing key'),
+    403: forbidden,
+    422: problem('A reference is not valid, or the text holds an amount'),
+  },
+});
+
+export const listSubmittalsRoute = defineRoute({
+  operationId: 'listSubmittals',
+  method: 'get',
+  path: COLLECTION,
+  summary: 'The submittal register: what the caller’s company holds, newest first.',
+  tags,
+  responses: {
+    200: { description: 'A page', schema: submittalListSchema },
+    400: problem('Invalid query or cursor'),
+    403: forbidden,
+  },
+});
+
+export const getSubmittalRoute = defineRoute({
+  operationId: 'getSubmittal',
+  method: 'get',
+  path: ITEM,
+  summary: 'One submittal with its revisions. The `ETag` is its row version.',
+  tags,
+  responses: {
+    200: { description: 'The submittal', schema: submittalDetailSchema },
+    403: forbidden,
+    404: hidden,
+  },
+});
+
+export const updateSubmittalRoute = defineRoute({
+  operationId: 'updateSubmittal',
+  method: 'patch',
+  path: ITEM,
+  summary: 'Change a draft. Needs `If-Match`; `null` clears a field.',
+  tags,
+  responses: {
+    200: { description: 'The draft', schema: submittalDetailSchema },
+    400: problem('Invalid request'),
+    403: forbidden,
+    404: hidden,
+    409: problem('Changed by someone else'),
+    422: problem('Not a draft, a reference is not valid, or the text holds an amount'),
+    428: problem('`If-Match` is missing'),
+  },
+});
+
+const FILE = `${ITEM}/files/{attachmentId}`;
+const fileFailures = {
+  400: problem('Invalid request'),
+  403: forbidden,
+  404: hidden,
+  409: problem('Changed by someone else'),
+  422: problem('Not a draft, or the file or its role does not fit this submittal'),
+  428: problem('`If-Match` is missing'),
+};
+
+export const setSubmittalFileRoute = defineRoute({
+  operationId: 'setSubmittalFile',
+  method: 'put',
+  path: FILE,
+  summary: 'Say what an uploaded file of a draft is. Needs `If-Match` of the submittal.',
+  tags,
+  responses: {
+    200: { description: 'The draft with the file named', schema: submittalDetailSchema },
+    ...fileFailures,
+  },
+});
+
+export const removeSubmittalFileRoute = defineRoute({
+  operationId: 'removeSubmittalFile',
+  method: 'delete',
+  path: FILE,
+  summary: 'Take a file off a draft. The upload stays. Needs `If-Match` of the submittal.',
+  tags,
+  responses: {
+    200: { description: 'The draft without the file’s role', schema: submittalDetailSchema },
+    ...fileFailures,
+  },
+});
+
+/** The four commands share their headers and their failures. */
+const command = <const P extends string>(
+  operationId: string,
+  verb: P,
+  summary: string,
+  ok: { readonly status: 200 | 201; readonly description: string },
+) =>
+  defineRoute({
+    operationId,
+    method: 'post',
+    path: `${ITEM}/${verb}`,
+    summary: `${summary} Needs \`Idempotency-Key\` and \`If-Match\`.`,
+    tags,
+    responses: {
+      [ok.status]: { description: ok.description, schema: submittalDetailSchema },
+      400: problem('The request or a header is not valid'),
+      403: forbidden,
+      404: hidden,
+      409: problem('Changed by someone else, or the same key is in progress'),
+      422: problem(
+        'The draft is incomplete (`errors[]` names every missing field), a file is not ready, or ' +
+          'the state or the project stage refuses',
+      ),
+      428: problem('`If-Match` is missing'),
+    },
+  });
+
+export const submitSubmittalRoute = command('submitSubmittal', 'submit', 'Send for review.', {
+  status: 200,
+  description: 'Sent; the first review step is open.',
+});
+export const recallSubmittalRoute = command(
+  'recallSubmittal',
+  'recall',
+  'Take back before any decision.',
+  { status: 200, description: 'Back with its author.' },
+);
+export const withdrawSubmittalRoute = command(
+  'withdrawSubmittal',
+  'withdraw',
+  'Withdraw a draft or a submittal sent back.',
+  { status: 200, description: 'Withdrawn.' },
+);
+export const startSubmittalRevisionRoute = command(
+  'startSubmittalRevision',
+  'revisions',
+  'Start the next revision.',
+  { status: 201, description: 'A new draft revision.' },
+);
