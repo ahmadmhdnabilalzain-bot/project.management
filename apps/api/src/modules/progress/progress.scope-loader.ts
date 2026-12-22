@@ -27,9 +27,9 @@ export function progressScopeLoader(
           responsibleOrgId,
           discipline: node.config?.discipline ?? null,
           locationPath: node.locationPath,
-          actsForRecordOnly:
-            responsibleOrgId !== null &&
-            (await repository.actsForRecordOnly(tx, projectId, principal.orgId, responsibleOrgId)),
+          actsForRecordOnly: (
+            await repository.recordOnlyOversight(tx, projectId, principal.orgId)
+          ).has(responsibleOrgId ?? ''),
         },
       };
     });
@@ -46,7 +46,7 @@ export function progressLeavesLoader(
       const access = await repository.participation(tx, projectId, principal.orgId);
       if (access === 'none') return { participates: false, leaves: [] };
       const attributes = await reads.leafAttributes(tx, projectId);
-      const oversight = await reads.recordOnlyOversight(tx, projectId, principal.orgId);
+      const oversight = await repository.recordOnlyOversight(tx, projectId, principal.orgId);
       return {
         participates: true,
         leaves: [...attributes].map(([id, leaf]) => ({

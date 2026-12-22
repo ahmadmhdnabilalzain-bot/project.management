@@ -19,6 +19,7 @@ import { Route } from '../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
 import { ProgressReadService } from './progress-read.service.js';
 import { leafVisibilityOf, nodeListResource, overviewResource } from './progress.resource.js';
+import { nextLink } from '../../platform/http/next-link.js';
 
 const idPipe = new ZodValidationPipe(z.uuid());
 
@@ -59,11 +60,7 @@ export class ProgressReadController {
     const { nextCursor, limit } = page.page;
     if (nextCursor !== null) {
       const path = listProgressNodesRoute.path.replace('{projectId}', projectId);
-      const parent = query.parentId === undefined ? '' : `&parentId=${query.parentId}`;
-      reply.header(
-        'link',
-        `<${path}?limit=${String(limit)}${parent}&cursor=${nextCursor}>; rel="next"`,
-      );
+      reply.header('link', nextLink(path, { limit, parentId: query.parentId, cursor: nextCursor }));
     }
     return page;
   }

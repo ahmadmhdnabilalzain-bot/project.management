@@ -1,4 +1,4 @@
-import type { PartyType, Principal, RoleId } from '@pm/policy';
+import type { Principal, RoleId } from '@pm/policy';
 import type pg from 'pg';
 
 /**
@@ -30,29 +30,41 @@ const PARTIES = [
 /** Roles that carry A3 and A4 need both lists (they fail closed). */
 const SITE_LIMITS = { disciplines: ['civil'], locationPrefixes: ['/PLOT'] };
 
+/** The class and type a session carries for each organisation, as its participation states them. */
+const SEATS = {
+  [ORG.main]: { partyType: 'contractor', partyTypeId: 'main_contractor' },
+  [ORG.consultant]: { partyType: 'consultant', partyTypeId: 'supervision_consultant' },
+  [ORG.client]: { partyType: 'developer', partyTypeId: 'developer' },
+  [ORG.second]: { partyType: 'contractor', partyTypeId: 'enabling_contractor' },
+} as const;
+
 function principal(
   suffix: number,
-  orgId: string,
-  partyType: PartyType,
+  orgId: keyof typeof SEATS,
   roleId: RoleId,
-  limits: { disciplines?: string[]; locationPrefixes?: string[] } = SITE_LIMITS,
+  limits: Pick<Principal['assignments'][number], 'disciplines' | 'locationPrefixes'> = SITE_LIMITS,
 ): Principal {
   return {
     userId: `00000000-0000-4000-9000-${String(suffix).padStart(12, '0')}`,
     tenantId: TENANT,
     orgId,
-    partyType,
+    ...SEATS[orgId],
     assignments: [{ roleId, scope: { level: 'project', projectId: PROJECT }, ...limits }],
   };
 }
 
 export const PEOPLE = {
-  engineer: principal(1, ORG.main, 'contractor', 'site_engineer'),
-  manager: principal(2, ORG.main, 'contractor', 'project_manager', {}),
-  resident: principal(3, ORG.consultant, 'consultant', 'resident_engineer'),
-  secondResident: principal(4, ORG.consultant, 'consultant', 'resident_engineer'),
-  client: principal(5, ORG.client, 'developer', 'developer_representative', {}),
-  secondEngineer: principal(6, ORG.second, 'contractor', 'site_engineer'),
+  engineer: principal(1, ORG.main, 'site_engineer'),
+  manager: principal(2, ORG.main, 'project_manager', {}),
+  resident: principal(3, ORG.consultant, 'resident_engineer'),
+  secondResident: principal(4, ORG.consultant, 'resident_engineer'),
+  client: principal(5, ORG.client, 'developer_representative', {}),
+  secondEngineer: principal(6, ORG.second, 'site_engineer'),
+  secondManager: principal(7, ORG.second, 'project_manager', {}),
+  wholeResident: principal(8, ORG.consultant, 'resident_engineer', {
+    disciplines: 'all',
+    locationPrefixes: 'all',
+  }),
 } as const;
 export type Person = keyof typeof PEOPLE;
 

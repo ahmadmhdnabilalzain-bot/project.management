@@ -9,6 +9,7 @@ import { overrideCurvePpm } from '@pm/progress';
 import type { Database } from '../../platform/database/database.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { DomainError } from '../../platform/errors/domain-error.js';
+import { RequestValidationError } from '../../platform/errors/request-validation.error.js';
 import type { Clock } from '../../platform/events/clock.js';
 import { decodeNodeCursor, encodeNodeCursor, isAfterCursor } from './progress-cursor.js';
 import type { LeafValue, ProgressReadRepository } from './progress-read.repository.js';
@@ -46,7 +47,12 @@ export class ProgressReadService {
     projectId: string,
     asOf: string | undefined,
   ): Promise<ProgressOverview> {
-    const date = asOf ?? siteDate(this.deps.clock.now());
+    const today = siteDate(this.deps.clock.now());
+    const date = asOf ?? today;
+    // Nothing is certified in the future; a planned value for a later date comes from the series.
+    if (date > today) {
+      throw new RequestValidationError([{ path: 'asOf', message: 'TOO_BIG' }]);
+    }
     return this.inProject(principal, projectId, async (tx) => {
       const { view, nodes, weightSetVersion, baselineVersion } = await this.load(
         tx,

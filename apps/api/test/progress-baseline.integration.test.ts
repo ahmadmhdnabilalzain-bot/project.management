@@ -183,6 +183,26 @@ describe('the locked baseline', () => {
     },
   );
 
+  it('keeps its points when an update moves them to a draft', async () => {
+    const draft = await draftBaseline();
+
+    await expect(
+      admin(
+        `update planned_curve_override set baseline_id = $1
+         where baseline_id = (select id from baseline_programme where version_no = 1)`,
+        [draft],
+      ),
+    ).rejects.toMatchObject(locked);
+  });
+
+  it.each([-1, 1_000_001])('refuses a planned value outside 0 to 100 %%: %i ppm', async (ppm) => {
+    const draft = await draftBaseline();
+
+    await expect(admin(INSERT_POINT, [draft, '2026-01-01', ppm])).rejects.toMatchObject({
+      constraint: 'planned_curve_override_ppm',
+    });
+  });
+
   it('is the only locked original of its project', async () => {
     await expect(
       admin(`insert into baseline_programme

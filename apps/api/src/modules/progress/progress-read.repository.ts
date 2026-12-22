@@ -3,7 +3,6 @@ import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import {
   baselineProgramme,
   locationNodes,
-  participants,
   plannedCurveOverride,
   progressEntry,
   progressLeafCurrent,
@@ -13,7 +12,6 @@ import {
   wbsNodes,
   wbsProgressConfig,
 } from '../../platform/database/schema/index.js';
-import type { PartyTypeId } from '../../platform/database/schema/tenancy-enums.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { ViewNode } from './progress-view.js';
 
@@ -40,8 +38,6 @@ export interface LockedBaseline {
   readonly versionNo: number;
   readonly curves: ReadonlyMap<string, readonly { readonly date: string; readonly ppm: number }[]>;
 }
-
-const MAIN_CONTRACTOR: PartyTypeId = 'main_contractor';
 
 /**
  * Reads of the overview and the node list. Every method runs inside the caller's `withScope`
@@ -118,35 +114,6 @@ export class ProgressReadRepository {
       )
       .where(eq(wbsProgressConfig.projectId, projectId));
     return new Map(rows.map(({ id, ...attributes }) => [id, attributes]));
-  }
-
-  /** The record-only organisations `actorOrgId` acts for as active main contractor (RULINGS §14). */
-  async recordOnlyOversight(
-    tx: TenantTransaction,
-    projectId: string,
-    actorOrgId: string,
-  ): Promise<ReadonlySet<string>> {
-    const rows = await tx
-      .select({
-        organisationId: participants.organisationId,
-        accessMode: participants.accessMode,
-        partyType: participants.partyType,
-        status: participants.status,
-      })
-      .from(participants)
-      .where(and(eq(participants.projectId, projectId), isNull(participants.deletedAt)));
-    const isContractor = rows.some(
-      (row) =>
-        row.organisationId === actorOrgId &&
-        row.partyType === MAIN_CONTRACTOR &&
-        row.status === 'active',
-    );
-    if (!isContractor) return new Set();
-    return new Set(
-      rows
-        .filter((row) => row.accessMode === 'record_only' && row.status !== 'removed')
-        .map((row) => row.organisationId),
-    );
   }
 
   async activeWeights(tx: TenantTransaction, projectId: string): Promise<ActiveWeights | null> {

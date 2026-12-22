@@ -6,7 +6,7 @@ import {
   startProgressDemo,
   TODAY,
 } from './support/progress-demo.js';
-import { insertNode, PEOPLE, type Person, PROJECT } from './support/progress-scenario.js';
+import { insertNode, ORG, PEOPLE, type Person, PROJECT } from './support/progress-scenario.js';
 
 /** Which rows the two live reads are computed from, and how their input is refused. */
 let harness: DemoHarness;
@@ -94,6 +94,49 @@ describe('which rows the figures come from', () => {
     expect(item?.certifiedBp).toBe(9800);
   });
 
+  const certifiedOf = async (key: string, query = `?asOf=${TODAY}`) =>
+    (await overview(query)).packages.find((row) => row.code === key.toUpperCase())?.certifiedBp;
+
+  const claim = async (key: string, manualBp: number, more: object = {}) => {
+    const wbsNodeId = packageNode(key);
+    const payload = { wbsNodeId, asOfDate: TODAY, manualBp, ...more };
+    const response = await harness.claim('manager', payload);
+    expect(response.statusCode, response.body).toBe(201);
+    return response.json<{ id: string }>().id;
+  };
+
+  const decided = async (entryId: string, payload: object) => {
+    const response = await harness.decide('wholeResident', entryId, payload);
+    expect(response.statusCode, response.body).toBe(201);
+  };
+
+  it('keeps the certified value when a later claim is rejected', async () => {
+    await decided(await claim('wp-blockwork', 7000), { status: 'accepted' });
+    await decided(await claim('wp-blockwork', 9000), { status: 'rejected', comment: 'Not built' });
+
+    await expect(certifiedOf('wp-blockwork')).resolves.toBe(7000);
+  });
+
+  it('takes the newest of two decisions on one claim', async () => {
+    const entryId = await claim('wp-finishes', 3000);
+    await decided(entryId, { status: 'accepted' });
+    await decided(entryId, { status: 'adjusted', manualBp: 2500, comment: 'Measured again' });
+
+    await expect(certifiedOf('wp-finishes')).resolves.toBe(2500);
+  });
+
+  it('orders the decisions by the date of the claim before the order of entry', async () => {
+    const yesterday = new Date(Date.parse(TODAY) - 86_400_000).toISOString().slice(0, 10);
+    await decided(await claim('wp-external', 4000), { status: 'accepted' });
+    const late = await claim('wp-external', 1000, {
+      asOfDate: yesterday,
+      correctionReason: 'A sheet that arrived late',
+    });
+    await decided(late, { status: 'accepted' });
+
+    await expect(certifiedOf('wp-external')).resolves.toBe(4000);
+  });
+
   it('leaves out a deleted node', async () => {
     const id = 'e0000000-0000-4000-8000-000000000098';
     await insertNode(harness.postgres.adminPool, {
@@ -139,6 +182,20 @@ describe('who sees which leaf on the list', () => {
     await expect(codes('engineer')).resolves.not.toContain('WP-SUBSTRUCTURE');
   });
 
+  it('keeps a leaf without configuration from a limited engineer', async () => {
+    const id = 'e0000000-0000-4000-8000-000000000097';
+    await insertNode(harness.postgres.adminPool, {
+      id,
+      parentId: ROOT,
+      type: 'package',
+      code: 'BARE',
+    });
+
+    await expect(codes('client')).resolves.toContain('BARE');
+    await expect(codes('engineer')).resolves.not.toContain('BARE');
+    await admin('update wbs_nodes set deleted_at = now() where id = $1', [id]);
+  });
+
   it('shows the main contractor the leaves of a company without a login', async () => {
     await move('wp-ceilings', 'discipline', 'civil');
     await move('wp-mep-first-fix', 'discipline', 'civil');
@@ -147,6 +204,57 @@ describe('who sees which leaf on the list', () => {
 
     expect(seen).toContain('WP-CEILINGS');
     expect(seen).not.toContain('WP-MEP-FIRST-FIX');
+  });
+});
+
+describe('the oversight of a company without a login', () => {
+  const participant = (organisationId: string, status: string) =>
+    admin('update participants set status = $2 where organisation_id = $1', [
+      organisationId,
+      status,
+    ]);
+
+  const claimCeilings = () =>
+    harness.claim('engineer', {
+      wbsNodeId: packageNode('wp-ceilings'),
+      asOfDate: TODAY,
+      manualBp: 2000,
+    });
+
+  it.each([
+    ['the subcontractor is removed', ORG.recordOnly, 'removed'],
+    ['the main contractor is suspended', ORG.main, 'suspended'],
+  ])('ends when %s', async (_label, organisationId, status) => {
+    await participant(organisationId, status);
+    try {
+      await expect(codes('engineer')).resolves.not.toContain('WP-CEILINGS');
+      expect((await claimCeilings()).statusCode).not.toBe(201);
+    } finally {
+      await participant(organisationId, 'active');
+    }
+    await expect(codes('engineer')).resolves.toContain('WP-CEILINGS');
+  });
+
+  it('is nobody else’s', async () => {
+    await expect(codes('secondEngineer')).resolves.not.toContain('WP-CEILINGS');
+  });
+});
+
+describe('the whole-project view', () => {
+  it('belongs to the main contractor, the consultant and the client', async () => {
+    for (const person of ['manager', 'wholeResident', 'client'] as const) {
+      const response = await harness.get(person, 'overview');
+
+      expect(response.statusCode, `${person}: ${response.body}`).toBe(200);
+      await expect(codes(person)).resolves.toHaveLength(9);
+    }
+  });
+
+  it('is not open to another contractor, which sees its own packages only', async () => {
+    const whole = await harness.get('secondManager', 'overview');
+
+    expect(whole.statusCode, whole.body).not.toBe(200);
+    await expect(codes('secondManager')).resolves.toEqual(['WP-MEP-FIRST-FIX']);
   });
 });
 
@@ -163,7 +271,7 @@ describe('the list envelope and its input', () => {
 
     const { nextCursor } = response.json<Page>().page;
     expect(response.headers.link).toBe(
-      `</v1/projects/${PROJECT}/progress/nodes?limit=4&parentId=${ROOT}&cursor=${String(nextCursor)}>; rel="next"`,
+      `</api/v1/projects/${PROJECT}/progress/nodes?limit=4&parentId=${ROOT}&cursor=${String(nextCursor)}>; rel="next"`,
     );
   });
 
@@ -178,6 +286,19 @@ describe('the list envelope and its input', () => {
       ]);
     },
   );
+
+  it('refuses a date later than today on the site', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-03-01T21:00:00Z') });
+
+    const tomorrow = await harness.get('client', 'overview?asOf=2027-03-03');
+
+    expect(tomorrow.statusCode, tomorrow.body).toBe(400);
+    expect(tomorrow.json<{ errors: unknown[] }>().errors).toEqual([
+      { path: 'asOf', message: 'TOO_BIG' },
+    ]);
+    const today = await harness.get('client', 'overview?asOf=2027-03-02');
+    expect(today.statusCode, today.body).toBe(200);
+  });
 
   it.each(['0000-01-01', '1999-12-31'])('refuses a date before 2000: %s', async (date) => {
     const response = await harness.get('client', `overview?asOf=${date}`);
