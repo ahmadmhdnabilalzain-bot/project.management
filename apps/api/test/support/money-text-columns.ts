@@ -82,6 +82,12 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
     guardedBy: 'ResponsibilityService.retire: MoneyGuard.checkAll',
   },
   'responsibility_rows.status': { notFreeText: 'A closed list (CHECK constraint).' },
+  'tender_party.role': { notFreeText: 'A closed list (CHECK constraint).' },
+  'tenders.kind': { notFreeText: 'A closed list (CHECK constraint).' },
+  'tenders.scope_label': { guardedBy: 'TenderService.create and change: MoneyGuard.checkAll' },
+  'tenders.status': { notFreeText: 'A closed list (CHECK constraint).' },
+  'tenders.title_ar': { guardedBy: 'TenderService.create and change: MoneyGuard.checkAll' },
+  'tenders.title_en': { guardedBy: 'TenderService.create and change: MoneyGuard.checkAll' },
   'record_number_counter.scope_key': {
     notFreeText: 'Built by the numbering service from validated codes.',
   },

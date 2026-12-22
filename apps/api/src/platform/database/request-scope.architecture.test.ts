@@ -57,6 +57,7 @@ const WITH_SCOPE_CALLERS = [
   'modules/platform/responsibility/demo-seed.ts',
   // The matrix: tenant and project of the route and the organisation of the principal.
   'modules/platform/responsibility/responsibility.controller.ts',
+  'modules/tendering/tendering.controller.ts',
   'modules/platform/workflow/timer-sweeper.ts',
   // Progress: tenant and project of the route, no party binding (its tables are project scoped).
   // Reads the caller's participation and the leaf's attributes for the route guard, which has

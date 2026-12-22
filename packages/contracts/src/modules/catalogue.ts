@@ -175,6 +175,21 @@ export const PRODUCT_MODULES = {
     ...core('Organisations, users and project membership: nothing works without them.'),
     resources: ['project'],
   },
+  tendering: {
+    kind: 'switchable',
+    requires: [],
+    resources: [
+      'tender_addendum',
+      'tender_award',
+      'tender_bid',
+      'tender_clarification',
+      'tender_evaluation',
+      'tender_invitation',
+      'tender_package',
+      'tender_price',
+    ],
+    recordTypes: ['tender'],
+  },
   workflow: core('Platform: every approval runs on it.'),
 } as const satisfies Readonly<Record<string, ProductModule>>;
 

@@ -96,6 +96,12 @@ import {
   resolveResponsibilityRoute,
   retireResponsibilityRoute,
 } from './modules/platform/responsibility/responsibility.contract.js';
+import {
+  changeTenderRoute,
+  createTenderRoute,
+  getTenderRoute,
+  listTendersRoute,
+} from './modules/tendering/tendering.contract.js';
 import { headcountRoute } from './modules/attendance-headcount/headcount.contract.js';
 import {
   getStageRoute,
@@ -179,6 +185,10 @@ export const API_ROUTES: readonly RouteContract[] = [
   createResponsibilityRoute,
   changeResponsibilityRoute,
   retireResponsibilityRoute,
+  listTendersRoute,
+  getTenderRoute,
+  createTenderRoute,
+  changeTenderRoute,
   recordProgressEntryRoute,
   verifyProgressEntryRoute,
   getProgressOverviewRoute,
