@@ -6,6 +6,7 @@ import {
   moneyFreeText,
   moneyGuardRuleOf,
 } from './zod.js';
+import { MONEY_GUARD_MAX_LENGTH } from './scan.js';
 
 const schema = z.object({
   title: moneyFreeText(z.string().trim().min(1).max(200)),
@@ -60,5 +61,22 @@ describe('moneyFreeText', () => {
     const conSchema = z.object({ costNote: z.string() });
     expect(conSchema.safeParse({ costNote: 'AED 450/m2 agreed' }).success).toBe(true);
     expect(schema.safeParse({ title: 'AED 450/m2 agreed' }).success).toBe(false);
+  });
+});
+
+describe('moneyFreeText and the length of a field', () => {
+  it.each([
+    ['no maximum', z.string()],
+    ['a maximum above the guard limit', z.string().max(MONEY_GUARD_MAX_LENGTH + 1)],
+  ])('refuses a schema with %s when the contract is loaded', (_label, field) => {
+    expect(() => moneyFreeText(field)).toThrow(TypeError);
+  });
+
+  it('refuses a too long value by its maximum, without scanning it', () => {
+    const result = z
+      .object({ note: moneyFreeText(z.string().max(10)) })
+      .safeParse({ note: 'AED 500 and much more' });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues.map((issue) => issue.code)).toEqual(['too_big']);
   });
 });

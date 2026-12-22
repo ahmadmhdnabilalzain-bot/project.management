@@ -1,7 +1,8 @@
-import { PROBLEM_CODES, problemDetailsSchema } from '@pm/contracts';
+import { MONEY_GUARD_MAX_LENGTH, PROBLEM_CODES, problemDetailsSchema } from '@pm/contracts';
 import type { PinoLogger } from 'nestjs-pino';
 import { describe, expect, it, vi } from 'vitest';
 import { createStub } from '../../../test/support/create-stub.js';
+import { RequestValidationError } from '../errors/request-validation.error.js';
 import { mapExceptionToProblem } from '../http/map-exception.js';
 import { MoneyGuard } from './money-guard.service.js';
 import { MoneyInTextError } from './money-in-text.error.js';
@@ -82,6 +83,15 @@ describe('MoneyGuard.check', () => {
     expect(problemDetailsSchema.safeParse(problem).success).toBe(true);
     expect(JSON.stringify(problem)).not.toContain('1,200');
     expect(logLevel).toBe('warn');
+  });
+});
+
+describe('MoneyGuard.check on a very long text', () => {
+  it('refuses it as too long, never lets it through', () => {
+    const { guard } = setup();
+    expect(() => {
+      guard.check('note', 'a'.repeat(MONEY_GUARD_MAX_LENGTH + 1));
+    }).toThrow(RequestValidationError);
   });
 });
 

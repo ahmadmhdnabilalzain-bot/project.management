@@ -1,4 +1,5 @@
 import { GUARD_TABLE, MAGNITUDES, type GuardRow, type MagnitudeRow } from './guard-table.js';
+import { hideable, MARK } from './hideable.js';
 import { normaliseForMoneyScan } from './normalize.js';
 
 /** Where in the ORIGINAL text a rule hit, as a half-open UTF-16 range, and which table row did. */
@@ -15,34 +16,26 @@ export type MoneyScanner = (text: string) => MoneyScanResult;
 
 const CLEAN: MoneyScanResult = { clean: true };
 
+/**
+ * The longest text the guard reads, in UTF-16 units. A longer text is refused unread: skipping
+ * it would be a way round the guard. Every guarded contract field declares a maximum within it.
+ */
+export const MONEY_GUARD_MAX_LENGTH = 10_000;
+const TOO_LONG_RULE = 'MG-LENGTH';
+
 /** Letters that glue onto a Latin token and make it part of another word ("Dhabi", "USDA"). */
 const LATIN_LETTER = '[A-Za-z\\u00C0-\\u024F]';
 /** Arabic letters after normalisation: hamza to yeh, wasla-less alef forms, and the extended range. */
 const ARABIC_LETTER = '[\\u0621-\\u064A\\u0671-\\u06D3\\u06FA-\\u06FF]';
 /** Arabic one-letter prefixes (wa, fa, bi, ka, li) and the article: "بالدرهم" is still "dirham". */
-const ARABIC_PREFIX = '(?:[وفبكل]{1,2}(?:ال)?|ال)?';
-
-/** The invisible-character marker as a pattern. */
-const MARK = '\\u0001';
-
-/**
- * Lets the marker sit between the letters of a Latin or Arabic token or magnitude: before every
- * letter, class or literal stop of a regex source except the first. Escapes are kept whole.
- */
-const REGEX_ATOM = /\\u[0-9a-f]{4}|\\.|\[[^\][]*\]|\(\?:|\p{L}|./gu;
-const hideable = (source: string): string =>
-  (source.match(REGEX_ATOM) ?? [])
-    .map((atom, position) => {
-      const isLetter = atom === '\\.' || atom.startsWith('[') || /^\p{L}$/u.test(atom);
-      return position > 0 && isLetter ? `${MARK}?${atom}` : atom;
-    })
-    .join('');
+const ARABIC_ARTICLE = `ا${MARK}?ل${MARK}?`;
+const ARABIC_PREFIX = `(?:(?:[وفبكل]${MARK}?){1,2}(?:${ARABIC_ARTICLE})?|${ARABIC_ARTICLE})?`;
 
 /**
  * What may sit between a token and its number. Spaces, punctuation that only decorates (colon,
  * equals, brackets, quotes, markdown emphasis) and marks of approximation or comparison.
  */
-const MARKS = '\\s\\u0001:=()\\[\\]{}~\\u00b1\\u2243\\u2245\\u2248\\u223c\\u2264\\u2265<>#*"\'';
+const MARKS = ' \\u0001,|`:=()\\[\\]{}~\\u00b1\\u2243\\u2245\\u2248\\u223c\\u2264\\u2265<>#*"\'';
 /** Signs that no drawing code uses: plus, minus, en dash, em dash, horizontal bar. */
 const LONG_SIGNS = '+\\u2212\\u2013\\u2014\\u2015';
 /** Punctuation that drawing codes do use ("DH-12", "DH/12", "DH_12"). */
@@ -56,6 +49,9 @@ const anyCase = (word: string): string =>
 
 /** Words that only soften the amount: "AED approx. 500". Matched whole, never letter by letter. */
 const APPROXIMATION = `(?:${hideable(anyCase('approx'))}\\.?|${hideable(anyCase('circa'))})`;
+
+/** "500 in AED". Only between a number and its token. */
+const IN_WORD = `(?<![A-Za-z])${hideable(anyCase('in'))}(?![A-Za-z])`;
 
 /**
  * The gap between a token and its number. When a glued dash is part of a code, the gap may not
@@ -107,9 +103,11 @@ function gapSource(row: GuardRow): string {
   // Autocorrect turns the "/-" suffix into "/" and a longer dash, so any dash closes it.
   const slashes =
     row.bareDashMatches === false ? `/(?:=|${DASH})` : `[/_]|(?<=/)${DASH}|(?<!/)${TIGHT_DASH}`;
-  const marks = '[\\s\\u0001=+)\\]{}~\\u00b1\\u2243\\u2245\\u2248\\u223c\\u2264\\u2265<>#*"\']';
-  return `(?:${marks}|${APPROXIMATION}|${slashes}){0,${String(MAX_GAP)}}`;
+  const marks = '[ \\u0001|`=+)\\]{}~\\u00b1\\u2243\\u2245\\u2248\\u223c\\u2264\\u2265<>#*"\']';
+  return `(?:${marks}|${APPROXIMATION}|${IN_WORD}|${slashes}){0,${String(MAX_GAP)}}`;
 }
+
+const flagsOf = (row: GuardRow): string => (row.caseInsensitive ? 'iu' : 'u');
 
 /**
  * One regex per row, with two shapes joined by `|`:
@@ -124,11 +122,11 @@ function compileRow(row: GuardRow, magnitudes: readonly MagnitudeRow[]): RegExp 
     magnitudes.length === 0 ? undefined : `(?:${magnitudes.map(magnitudeSource).join('|')})`;
   const tokenThenNumber = `${token}${separatorSource(row)}(?:\\.(?=\\d))?${NUMBER}`;
   // An opening bracket counts only when it closes round the token: "500 (AED)", not "2 (AED station)".
-  const inside = `[\\s*_"']{0,4}`;
+  const inside = `[ *_"'\`]{0,4}`;
   const closed = `(?:[(\\[{]${inside}${token}${inside}[)\\]}]|${token})`;
   const gap = gapSource(row);
   const numberThenToken = `(?:(?<![\\d.,])${NUMBER}|\\d)${gap}${magnitude === undefined ? '' : `(?:${magnitude}${gap})?`}${closed}`;
-  return new RegExp(`(?:${tokenThenNumber}|${numberThenToken})`, row.caseInsensitive ? 'iu' : 'u');
+  return new RegExp(`(?:${tokenThenNumber}|${numberThenToken})`, flagsOf(row));
 }
 
 /**
@@ -142,14 +140,26 @@ export function createMoneyScanner(
   rows: readonly GuardRow[],
   magnitudes: readonly MagnitudeRow[] = MAGNITUDES,
 ): MoneyScanner {
-  const compiled = rows.map((row) => ({ id: row.id, pattern: compileRow(row, magnitudes) }));
+  const compiled = rows.map((row) => ({
+    id: row.id,
+    // Cheap first test: a row whose token is nowhere in the text cannot match, so its full
+    // pattern, which starts at every digit, is not run.
+    token: new RegExp(tokenSource(row), flagsOf(row)),
+    pattern: compileRow(row, magnitudes),
+  }));
   return (text: string): MoneyScanResult => {
+    if (text.length > MONEY_GUARD_MAX_LENGTH) {
+      return { clean: false, match: { ruleId: TOO_LONG_RULE, start: 0, end: text.length } };
+    }
     const normalised = normaliseForMoneyScan(text);
     if (!/\d/.test(normalised.text)) {
       return CLEAN;
     }
     let best: { ruleId: string; index: number; length: number } | undefined;
-    for (const { id, pattern } of compiled) {
+    for (const { id, token, pattern } of compiled) {
+      if (!token.test(normalised.text)) {
+        continue;
+      }
       const found = pattern.exec(normalised.text);
       if (found !== null && (best === undefined || found.index < best.index)) {
         best = { ruleId: id, index: found.index, length: found[0].length };

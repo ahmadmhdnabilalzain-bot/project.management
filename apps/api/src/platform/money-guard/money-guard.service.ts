@@ -1,5 +1,6 @@
-import { type MoneyScanResult, scanForMoney } from '@pm/contracts';
+import { MONEY_GUARD_MAX_LENGTH, type MoneyScanResult, scanForMoney } from '@pm/contracts';
 import type { PinoLogger } from 'nestjs-pino';
+import { RequestValidationError } from '../errors/request-validation.error.js';
 import { MoneyInTextError } from './money-in-text.error.js';
 
 /** A free-text value as a module holds it: absent, null and empty text hold no amount. */
@@ -25,10 +26,18 @@ export class MoneyGuard {
     return scanForMoney(text);
   }
 
-  /** Throws `MoneyInTextError` (422) when `text` carries an amount. `field` names it in `params.field`. */
+  /**
+   * Throws `MoneyInTextError` (422) when `text` carries an amount; `params.field` names `field`.
+   * A text above the guard's maximum length is refused unscanned with 400 `VALIDATION_FAILED`.
+   */
   check(field: string, text: FreeText): void {
     if (text === null || text === undefined || text === '') {
       return;
+    }
+    if (text.length > MONEY_GUARD_MAX_LENGTH) {
+      throw new RequestValidationError([
+        { path: field, message: `At most ${String(MONEY_GUARD_MAX_LENGTH)} characters.` },
+      ]);
     }
     const result = scanForMoney(text);
     if (!result.clean) {

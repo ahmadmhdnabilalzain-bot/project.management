@@ -2,7 +2,8 @@
  * Text normalisation for the money guard. The guard is a guard rail, so the cheapest ways round
  * it are closed first: Arabic-Indic and fullwidth digits become ASCII, invisible bidi and
  * zero-width characters vanish, Arabic diacritics and tatweel vanish, and every alef variant
- * becomes a bare alef. A run of spaces, line breaks or one decoration mark reads as one.
+ * becomes a bare alef. A run of spaces, of line breaks or of one decoration mark reads as one, and line
+ * breaks stay apart from spaces because no amount runs across them.
  *
  * Normalisation shortens or keeps length, never grows it, and records for every kept character
  * where it came from, so a match can be reported against the ORIGINAL text.
@@ -31,6 +32,12 @@ const SPACE_CODES: ReadonlySet<number> = new Set([
   0x200a, 0x202f, 0x205f, 0x3000,
 ]);
 
+/** Vertical tab and form feed included: what a reader sees as a new line. */
+const LINE_BREAKS: ReadonlySet<number> = new Set([0x0a, 0x0b, 0x0c, 0x0d, 0x85, 0x2028, 0x2029]);
+
+/** The rial sign is a row of the guard table, and compatibility folding would spell it out. */
+const RIAL_SIGN = 0xfdfc;
+
 /** Hyphen, non-breaking hyphen and figure dash read as "-", so they are part of a code too. */
 const HYPHEN_VARIANTS: ReadonlySet<number> = new Set([0x2010, 0x2011, 0x2012]);
 
@@ -51,10 +58,21 @@ export const INVISIBLE_MARK = '\u0001';
 const LETTER = /\p{L}/u;
 
 /** Decoration whose repetition means nothing: a run reads as one, so it cannot pad out a gap. */
-const REPEATABLE: ReadonlySet<string> = new Set([' ', '*', '_', '~', '=', '"', "'"]);
+const REPEATABLE: ReadonlySet<string> = new Set([
+  ' ',
+  '\n',
+  '*',
+  '_',
+  '~',
+  '=',
+  '"',
+  "'",
+  '`',
+  '|',
+]);
 
-/** The replacement for one code point: '' drops it, otherwise the text to emit. */
-function mapCodePoint(code: number, original: string): string {
+/** The replacement for one folded code point: '' drops it, otherwise the text to emit. */
+function mapFolded(code: number, original: string): string {
   if (inRanges(code) || INVISIBLE.test(original)) {
     return '';
   }
@@ -73,6 +91,9 @@ function mapCodePoint(code: number, original: string): string {
   if (code >= 0xff01 && code <= 0xff5e) {
     return String.fromCharCode(code - 0xfee0); // fullwidth ASCII, including digits, letters and ＄
   }
+  if (LINE_BREAKS.has(code)) {
+    return '\n';
+  }
   if (SPACE_CODES.has(code) || /\s/.test(original)) {
     return ' ';
   }
@@ -83,6 +104,18 @@ function mapCodePoint(code: number, original: string): string {
     return 'ا';
   }
   return original;
+}
+
+/**
+ * Compatibility folding first (NFKC), so superscript, mathematical and fullwidth digits and
+ * letters and Arabic presentation forms read as the plain characters a person sees.
+ */
+function mapCodePoint(code: number, original: string): string {
+  const folded = code === RIAL_SIGN ? original : original.normalize('NFKC');
+  if (folded === original) {
+    return mapFolded(code, original);
+  }
+  return Array.from(folded, (part) => mapFolded(part.codePointAt(0) ?? 0, part)).join('');
 }
 
 export function normaliseForMoneyScan(input: string): NormalisedText {

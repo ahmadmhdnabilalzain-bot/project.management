@@ -78,7 +78,7 @@ export const GUARD_TABLE: readonly GuardRow[] = [
     'MG-001',
     'AED, also written A.E.D',
     'latin',
-    'A\\.?E\\.?D',
+    'A\\.?E\\.?D\\.?',
     true,
     [
       'AED 500',
@@ -134,9 +134,9 @@ export const GUARD_TABLE: readonly GuardRow[] = [
   ),
   row(
     'MG-015',
-    'dirham, dirhams, dirhem',
+    'dirham, dirhams, dirhem, also "UAE" or "Emirati" dirhams',
     'latin',
-    'dirh[ae]ms?',
+    '(?:(?:U\\.?A\\.?E\\.?|Emirati)[ \\u0001])?dirh[ae]ms?\\.?',
     true,
     ['5000 dirhams', '3 million dirhams', 'one fee of 1 dirham 5', 'dirham 50', '450 Dirhems'],
     ['the dirham is the unit', 'dirhamsx 5'],

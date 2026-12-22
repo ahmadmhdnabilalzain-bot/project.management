@@ -6,9 +6,9 @@ import { RequestValidationError } from '../errors/request-validation.error.js';
 import { ZodValidationPipe } from './zod-validation.pipe.js';
 
 const schema = z.object({
-  title: moneyFreeText(z.string().trim().min(1)),
+  title: moneyFreeText(z.string().trim().min(1).max(200)),
   count: z.number().int(),
-  nested: z.object({ note: moneyFreeText(z.string()) }).optional(),
+  nested: z.object({ note: moneyFreeText(z.string().max(200)) }).optional(),
 });
 const pipe = new ZodValidationPipe(schema);
 

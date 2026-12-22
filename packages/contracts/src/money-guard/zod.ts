@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import { scanForMoney } from './scan.js';
+import { MONEY_GUARD_MAX_LENGTH, scanForMoney } from './scan.js';
 
 /** The stable problem code of the guard (docs/api/conventions.md section 6.3). */
 export const MONEY_IN_TEXT = 'MONEY_IN_TEXT' as const;
@@ -22,9 +22,21 @@ export const MONEY_IN_TEXT_MESSAGE =
  *
  * The issue carries the rule id (never the text) so logs and tests can name the row that fired.
  * CON fields are exempt, so a CON contract never wraps its fields in this helper.
+ *
+ * The schema must declare `.max()` within `MONEY_GUARD_MAX_LENGTH`: a longer value is refused by
+ * that bound and is never scanned. A schema without one fails when the contract is loaded.
  */
 export function moneyFreeText<S extends z.ZodString>(schema: S): S {
+  const limit = schema.maxLength;
+  if (limit === null || limit > MONEY_GUARD_MAX_LENGTH) {
+    throw new TypeError(
+      `moneyFreeText needs a schema with max() of at most ${String(MONEY_GUARD_MAX_LENGTH)}.`,
+    );
+  }
   return schema.superRefine((value, context) => {
+    if (value.length > limit) {
+      return; // Already refused by the schema's own maximum.
+    }
     const result = scanForMoney(value);
     if (!result.clean) {
       context.addIssue({

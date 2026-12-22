@@ -15,6 +15,7 @@ export { normaliseForMoneyScan, type NormalisedText } from './normalize.js';
 export {
   createMoneyScanner,
   isMoneyFree,
+  MONEY_GUARD_MAX_LENGTH,
   scanForMoney,
   type MoneyMatch,
   type MoneyScanner,

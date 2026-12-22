@@ -232,23 +232,6 @@ describe('properties', () => {
     );
   });
 
-  it('finishes a hostile 100 000 character input quickly', () => {
-    const hostile = `${'1 '.repeat(20_000)}${'A'.repeat(20_000)} ${'ا'.repeat(20_000)}`;
-    const started = performance.now();
-    scanForMoney(hostile);
-    expect(performance.now() - started).toBeLessThan(1_000);
-  });
-
-  it.each([
-    ['a long chain of digit groups', '1,'.repeat(50_000)],
-    ['one very long number', '1'.repeat(100_000)],
-    ['many spaced digits and brackets', '1 )'.repeat(30_000)],
-  ])('stays linear on %s', (_label, hostile) => {
-    const started = performance.now();
-    scanForMoney(hostile);
-    expect(performance.now() - started).toBeLessThan(1_000);
-  });
-
   it('keeps every table row id reachable from the shipped scanner', () => {
     for (const row of GUARD_TABLE) {
       const first = row.positives[0];
