@@ -25,8 +25,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   booking
   boq
   budget
-  buyer_handover
-  buyer_instalment
   calendar
   camp
   cashflow_forecast
@@ -98,8 +96,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   my_work
   notification_pref
   operator_access
-  operator_invitation
-  operator_tenant
   org_chart
   organisation
   participant
@@ -136,7 +132,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   risk
   role
   rulepack
-  sales_contract
   schedule
   search
   shipment

@@ -69,9 +69,9 @@ function nameSegments(name: string): string[] {
 
 /**
  * `total*` (design §2.1), also glued to a widening word with no case or separator to split on
- * (`grandtotal`). `subtotal` stays allowed.
+ * (`grandtotal`). `subtotal` stays allowed, and so do `totalizer` (a meter) and `totality`.
  */
-const TOTAL_SEGMENT = /^(grand|overall|project|running)?total/u;
+const TOTAL_SEGMENT = /^(grand|overall|project|running)?total(?!i[sz]er|ity)/u;
 
 /** A total segment, a leading `all` segment, or a `denominator` segment needs a `scoped` annotation (design §2.1). */
 const isUnscopedTotalName = (name: string): boolean => {

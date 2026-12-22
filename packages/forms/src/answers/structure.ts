@@ -2,7 +2,7 @@ import type { z } from 'zod';
 import type { CompiledForm } from '../compile/compile.js';
 import type { FormSection } from '../dsl/definition.js';
 import { ANSWER_CODES, type AnswerCode } from './codes.js';
-import { answerIssue, type AnswerIssue } from './issue.js';
+import { answerIssue, IssueList } from './issue.js';
 import { uuid, type Leaf } from './leaf-kit.js';
 import type { CheckAnswer } from './leaf-options.js';
 
@@ -16,7 +16,7 @@ export interface Row {
 export interface Answers {
   readonly fields: Map<string, unknown>;
   readonly rows: Map<string, Row[]>;
-  readonly issues: AnswerIssue[];
+  readonly issues: IssueList;
   /** True when the document as a whole was not read. */
   refused: boolean;
   /** `pathKey` of every answer that was refused, so it is not also reported as missing. */
@@ -39,7 +39,7 @@ export function readAnswers(compiled: CompiledForm, input: unknown): Answers {
   const answers: Answers = {
     fields: new Map(),
     rows: new Map(),
-    issues: [],
+    issues: new IssueList(compiled.limits.maxIssues),
     rejected: new Set(),
     refused: false,
   };
