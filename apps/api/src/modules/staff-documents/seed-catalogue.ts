@@ -1,6 +1,8 @@
 import { eq } from 'drizzle-orm';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
+import { Outbox } from '../../platform/events/outbox.js';
 import { requirementSeedKey, SEED_CATALOGUE, type SeedCatalogue } from './catalogue.js';
+import { lockMatrixScopes, recordMatrixChanges, scopeOf } from './matrix-version.js';
 import { documentRequirements, documentTypes, staffRoles } from './staff-documents.schema.js';
 
 /** What one run did. All counts are zero when the tenant already had the catalogue. */
@@ -26,9 +28,9 @@ const SYSTEM = 'system';
  * is set up, on a PROVISIONING connection: the runtime role `pm_app` may not write system rows.
  *
  * It only ever adds: a row that exists (changed, re-scoped or deactivated by the tenant included)
- * is left exactly as it is, so it is safe to run again. It is the FIRST fill. Adding requirement
- * rows to a tenant that already has people is a matrix write (design section 4.6: new version and
- * event), which the re-evaluation slice adds before any later catalogue version ships.
+ * is left exactly as it is, so it is safe to run again. A requirement row it adds is a matrix
+ * write (design section 4.6): in the same transaction the scope gets a new version and EV-S7 is
+ * emitted, so a later catalogue version re-evaluates the people it touches.
  */
 export async function seedStaffDocumentCatalogue(
   transaction: TenantTransaction,
@@ -72,11 +74,33 @@ export async function seedStaffDocumentCatalogue(
       { ...common, ...attributes, staffRoleId, documentTypeId, seedKey: requirementSeedKey(row) },
     ];
   });
+  const subjects = new Map(catalogue.documentTypes.map((type) => [type.code, type.subjectKind]));
+  const subjectById = new Map(
+    [...types.systemIds].map(([code, id]) => [id, subjects.get(code) ?? 'person']),
+  );
+  const scopeFor = (row: { staffRoleId: string | null; documentTypeId: string }) =>
+    scopeOf(row.staffRoleId, subjectById.get(row.documentTypeId) ?? 'person');
+  // Before the insert: the version locks always come before the row locks of a matrix write.
+  await lockMatrixScopes(transaction, tenantId, rows.map(scopeFor));
   const addedRequirements = await transaction
     .insert(documentRequirements)
     .values(rows)
     .onConflictDoNothing()
-    .returning({ id: documentRequirements.id });
+    .returning();
+  await recordMatrixChanges(
+    transaction,
+    new Outbox(),
+    tenantId,
+    { type: 'system' },
+    addedRequirements.map((row) => ({
+      requirementId: row.id,
+      rowVersion: row.rowVersion,
+      staffRoleId: row.staffRoleId,
+      documentTypeId: row.documentTypeId,
+      changeKind: 'added' as const,
+      scope: scopeFor(row),
+    })),
+  );
 
   return {
     documentTypes: addedTypes.length,

@@ -3,7 +3,7 @@
 Design: [`docs/design/staff-and-company-documents.md`](../../../../../docs/design/staff-and-company-documents.md).
 Research behind the seed: [`uae-staff-and-company-documents.md`](../../../../../docs/product/research/uae-staff-and-company-documents.md).
 
-## What is here (slice M11-1a)
+## What is here (slices M11-1a and M11-1b)
 
 | File                                 | Holds                                                                      |
 | ------------------------------------ | -------------------------------------------------------------------------- |
@@ -48,6 +48,29 @@ demo seed) calls `seedStaffDocumentCatalogue` inside `withTenant`, on a provisio
 the database refuses a `system` row from the runtime role `pm_app`. Running it again adds only
 what is missing and never changes a row. Its report lists `conflicts`: codes the tenant already
 uses for a row of its own.
+
+## Routes (M11-1b)
+
+Under `/api/v1/compliance` (design section 8.2): `document-types` (list, create, change),
+`staff-roles` (list), `requirements` (list, create, change, deactivate) and `settings` (read,
+replace). Writes need `If-Match`; creates need `Idempotency-Key`.
+
+| File                                                                                  | Holds                                             |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| `*.controller.ts`, `staff-documents.routes.ts`, `staff-documents.contract.ts`         | HTTP transport and shapes                         |
+| `requirement.service.ts`, `requirement-changes.ts`                                    | Matrix writes and what kind of change each is     |
+| `matrix-version.ts`                                                                   | Version locks, version stamps and the event EV-S7 |
+| `document-type.service.ts`, `staff-role.service.ts`, `compliance-settings.service.ts` | The other reference data                          |
+
+Rules that are easy to miss:
+
+- A matrix write takes its **version lock before any row lock**: baseline, then company, then
+  roles in ascending id. The re-evaluation slice takes the same locks shared.
+- `compliance_settings.row_version` moves only when an administrator's field changes, so a matrix
+  write never makes their `If-Match` stale.
+- The settings write names no owning organisation, so an `organisation_admin` can never reach it.
+- Nothing consumes `compliance.requirement_changed.v1` yet: the re-evaluation consumer (design
+  section 4.6) comes with the person records.
 
 ## Troubleshooting
 

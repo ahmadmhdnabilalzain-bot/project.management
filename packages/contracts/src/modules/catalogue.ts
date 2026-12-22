@@ -122,7 +122,7 @@ export const PRODUCT_MODULES = {
       'person_document',
       'pro_case',
     ],
-    recordTypes: [],
+    recordTypes: ['compliance_settings', 'document_requirement', 'document_type'],
   },
   tenancy: core('Organisations, users and project membership: nothing works without them.'),
   workflow: core('Platform: every approval runs on it.'),

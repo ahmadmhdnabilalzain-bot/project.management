@@ -52,6 +52,7 @@ export {
   notificationUserSettings,
 } from '../../../modules/platform/notifications/persistence/notification.schema.js';
 export {
+  complianceSettings,
   documentRequirements,
   documentTypes,
   staffRoles,

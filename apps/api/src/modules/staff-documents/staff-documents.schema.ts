@@ -178,6 +178,58 @@ export const staffRoles = pgTable(
   ],
 ).enableRLS();
 
+/**
+ * One row per tenant: the alert defaults and the two versions of the matrix that are not per role
+ * (design sections 2.3 and 4.6). `row_version` moves only when a client-writable field changes
+ * (trigger in the migration), so a matrix write never makes an administrator's `If-Match` stale.
+ */
+export const complianceSettings = pgTable(
+  'compliance_settings',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'restrict' }),
+    defaultAlertOffsetsDays: integer('default_alert_offsets_days')
+      .array()
+      .notNull()
+      .default(sql`'{90,60,30,7}'`),
+    expiredRepeatDays: integer('expired_repeat_days').notNull().default(7),
+    statusStaleAfterHours: integer('status_stale_after_hours').notNull().default(36),
+    /** Version of the baseline requirement rows. Server-written only. */
+    requirementsChangedAt: timestamp('requirements_changed_at', { withTimezone: true }),
+    /** Version of the company-document requirement rows. Server-written only. */
+    companyRequirementsChangedAt: timestamp('company_requirements_changed_at', {
+      withTimezone: true,
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedBy: uuid('updated_by'),
+    rowVersion: integer('row_version').notNull().default(1),
+  },
+  (table) => [
+    unique('compliance_settings_tenant_unique').on(table.tenantId),
+    check(
+      'compliance_settings_alert_offsets_valid',
+      sql`cardinality(${table.defaultAlertOffsetsDays}) between 1 and 8 and array_position(${table.defaultAlertOffsetsDays}, null) is null and 1 <= all(${table.defaultAlertOffsetsDays}) and 365 >= all(${table.defaultAlertOffsetsDays})`,
+    ),
+    check(
+      'compliance_settings_expired_repeat_valid',
+      sql`${table.expiredRepeatDays} between 1 and 90`,
+    ),
+    check(
+      'compliance_settings_stale_after_valid',
+      sql`${table.statusStaleAfterHours} between 1 and 168`,
+    ),
+    check('compliance_settings_row_version_positive', sql`${table.rowVersion} >= 1`),
+    pgPolicy('tenant_isolation', {
+      for: 'all',
+      using: sql`${table.tenantId} = ${currentTenantId}`,
+      withCheck: sql`${table.tenantId} = ${currentTenantId}`,
+    }),
+  ],
+).enableRLS();
+
 export const documentRequirements = pgTable(
   'document_requirement',
   {

@@ -1,3 +1,4 @@
+import { complianceRequirementChangedV1 } from './compliance/requirement-changed.v1.js';
 import type { EventContract } from './contract.js';
 import { workflowClosedV1 } from './workflow/workflow-closed.v1.js';
 import { workflowReturnedV1 } from './workflow/workflow-returned.v1.js';
@@ -10,6 +11,11 @@ export * from './canonical-json.js';
 export * from './contract-rules.js';
 export * from './contract.js';
 export * from './envelope.js';
+export {
+  complianceRequirementChangedV1,
+  REQUIREMENT_CHANGE_KINDS,
+  type RequirementChangeKind,
+} from './compliance/requirement-changed.v1.js';
 export { workflowClosedV1 } from './workflow/workflow-closed.v1.js';
 export { workflowReturnedV1 } from './workflow/workflow-returned.v1.js';
 export { workflowSlaBreachedV1 } from './workflow/workflow-sla-breached.v1.js';
@@ -22,6 +28,7 @@ export { workflowStepReminderDueV1 } from './workflow/workflow-step-reminder-due
  * listed here (ADR-0013 D6); `contract-rules.test.ts` walks this list.
  */
 export const EVENT_CONTRACTS: readonly EventContract[] = [
+  complianceRequirementChangedV1,
   workflowClosedV1,
   workflowReturnedV1,
   workflowSlaBreachedV1,

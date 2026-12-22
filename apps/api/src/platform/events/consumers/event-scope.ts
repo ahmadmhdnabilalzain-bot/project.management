@@ -32,6 +32,8 @@ export type ConsumerScope = 'project' | 'contract_party';
  * contract record changed. Only `contract_party` consumers may subscribe to them.
  */
 export const EVENT_SCOPE_CLASSES: Readonly<Record<string, EventScopeClass>> = {
+  // Tenant-wide reference data: ids of a matrix row, no project.
+  'compliance.requirement_changed.v1': 'TEN',
   'workflow.closed.v1': 'WSH',
   // Workflow events are emitted for WSH and GRT instances only. The engine emits nothing for a CON
   // instance in slice 1 (R9), so no workflow event type is CON until slice 2 adds `.con` types.
