@@ -207,8 +207,8 @@ describe('GRT: visible to organisations holding a grant on the record', () => {
     await expect(
       harness.database.withScope(scopeFor(actor.client), (tx) =>
         tx.execute(sql`
-          insert into grt_workflow_instance (id, tenant_id, project_id, record_type, record_id, template_key, template_version, submitter_id, submitter_organisation_id)
-          values (${randomUUID()}, ${IDS.tenantA}, ${IDS.projectA1}, 'submittal', ${record.grt}, ${TEMPLATE}, 1, ${IDS.userClient}, ${IDS.orgClient})
+          insert into grt_workflow_instance (id, tenant_id, project_id, record_type, record_id, template_key, template_version, submitter_id, submitter_organisation_id, submitter_ids)
+          values (${randomUUID()}, ${IDS.tenantA}, ${IDS.projectA1}, 'submittal', ${record.grt}, ${TEMPLATE}, 1, ${IDS.userClient}, ${IDS.orgClient}, ${JSON.stringify([IDS.userClient])}::jsonb)
         `),
       ),
     ).rejects.toHaveProperty('cause.message', expect.stringMatching(/row-level security/));

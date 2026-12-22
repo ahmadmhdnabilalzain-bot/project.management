@@ -25,9 +25,8 @@ import type {
 export interface SubmitCommand {
   readonly actor: ActorContext;
   readonly record: RecordRef;
+  /** The submission runs on its current published version; a revision keeps its predecessor's key. */
   readonly templateKey: string;
-  /** Defaults to the latest published version of the template. */
-  readonly templateVersion?: number | undefined;
   readonly factsPublic: Readonly<Record<string, Scalar>>;
   /** Amounts and thresholds. Accepted only for a record of class CON (R7). */
   readonly commercial?: CommercialInput | undefined;
