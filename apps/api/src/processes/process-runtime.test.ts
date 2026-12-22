@@ -3,7 +3,7 @@ import { pino } from 'pino';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createProcessLogger,
-  failOnUnhandledRejection,
+  failOnUnhandledErrors,
   releaseAfterLoop,
   stopOnSignals,
 } from './process-runtime.js';
@@ -66,8 +66,11 @@ describe('the process logger', () => {
   });
 });
 
-describe('an unhandled rejection', () => {
-  it('is logged as one redacted JSON line and ends the process with 1', () => {
+describe('an error nobody handled', () => {
+  it.each([
+    ['unhandledRejection', 'UNHANDLED_REJECTION'],
+    ['uncaughtException', 'UNCAUGHT_EXCEPTION'],
+  ])('%s is logged as one redacted JSON line and ends the process with 1', (event, code) => {
     const lines: string[] = [];
     const write = vi.spyOn(process.stdout, 'write');
     const logger = createProcessLogger({ logLevel: 'info', version: 'test' }, 'relay', {
@@ -76,15 +79,15 @@ describe('an unhandled rejection', () => {
       },
     });
     const host = fakeHost();
-    failOnUnhandledRejection(logger, host);
+    failOnUnhandledErrors(logger, host);
 
-    host.emit('unhandledRejection', new Error('redis://:hunter2@valkey:6379 refused'));
+    host.emit(event, new Error('redis://:hunter2@valkey:6379 refused'));
 
     expect(host.exit).toHaveBeenCalledExactlyOnceWith(1);
     expect(lines).toHaveLength(1);
     expect(JSON.parse(lines[0] ?? '{}')).toMatchObject({
       level: 'fatal',
-      code: 'UNHANDLED_REJECTION',
+      code,
     });
     expect(lines[0]).not.toContain('hunter2');
     expect(write).not.toHaveBeenCalled();

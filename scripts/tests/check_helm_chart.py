@@ -318,6 +318,15 @@ class EventProcesses(unittest.TestCase):
                 (rule,) = external_rules(policies[component])
                 self.assertEqual(egress_ports(rule), {("TCP", 5432), ("TCP", 6379)})
 
+    def test_the_old_relay_stops_before_the_new_one_starts(self) -> None:
+        strategies = {
+            obj["metadata"]["name"].rsplit("-", 1)[-1]: obj["spec"]["strategy"]["type"]
+            for obj in self.objs
+            if obj["kind"] == "Deployment"
+        }
+        self.assertEqual(strategies["relay"], "Recreate")
+        self.assertEqual(strategies["worker"], "RollingUpdate")
+
     def test_the_grace_period_outlasts_the_shutdown_timeout(self) -> None:
         for label, spec in pod_specs(self.objs):
             if label.endswith(("-relay", "-worker")):

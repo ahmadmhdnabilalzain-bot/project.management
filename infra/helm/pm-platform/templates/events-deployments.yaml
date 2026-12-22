@@ -17,10 +17,16 @@ spec:
   replicas: {{ $cfg.replicaCount }}
   revisionHistoryLimit: 5
   strategy:
+    {{- if eq $component "relay" }}
+    # The old relay stops before the new one starts (RULINGS section 15): an old one would mark an
+    # event as published without the subscriptions a new release adds. Events wait in PostgreSQL.
+    type: Recreate
+    {{- else }}
     type: RollingUpdate
     rollingUpdate:
       maxSurge: 1
       maxUnavailable: 0
+    {{- end }}
   selector:
     matchLabels:
       {{- include "pm.selectorLabels" (dict "root" $ "component" $component) | nindent 6 }}

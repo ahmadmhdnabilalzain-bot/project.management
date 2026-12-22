@@ -18,8 +18,8 @@ start logs `relay started` or `worker started`.
 ## `/readyz` is 503
 
 The relay is not ready until its first cycle got through, and again after three failed cycles
-in a row or 30 seconds without progress. A new release that cannot publish never replaces the
-old relay.
+in a row or 30 seconds without progress. The chart stops the old relay before it starts the new
+one, so a release that cannot publish leaves events waiting in PostgreSQL: roll back or fix it.
 
 | Check | Look at | Do |
 | --- | --- | --- |
@@ -61,10 +61,10 @@ A relay of the previous release marks an event published without the new consume
 sends it again by itself (ADR-0013 Amendment 1).
 
 1. Check the release notes for a new consumer or subscription.
-2. Stop the old relay, for example
-   `kubectl scale deployment <release>-relay --replicas=0`. Events wait in PostgreSQL. In the
-   demo, stop the worker service that runs `--with-relay`.
-3. Upgrade. The chart brings the relay back with the new image.
+2. The chart stops the old relay before the new one starts (`Recreate`); events wait in
+   PostgreSQL. Anywhere else, stop it yourself first: in the demo, the worker service that runs
+   `--with-relay`.
+3. Upgrade.
 4. Check that the relay is ready. A consumer that needs events from before the upgrade needs a
    catch-up; see the amendment.
 

@@ -61,9 +61,13 @@ function scrubChildBindings(logger: Logger): Logger {
 export type ProcessHost = Pick<NodeJS.EventEmitter, 'on'> & { exit(code: number): void };
 
 /** Node would print a raw stack. This keeps the one-JSON-object-per-line rule and still exits 1. */
-export function failOnUnhandledRejection(logger: Logger, host: ProcessHost = process): void {
+export function failOnUnhandledErrors(logger: Logger, host: ProcessHost = process): void {
   host.on('unhandledRejection', (reason: unknown) => {
     logger.fatal({ err: reason, code: 'UNHANDLED_REJECTION' }, 'unhandled rejection');
+    host.exit(1);
+  });
+  host.on('uncaughtException', (error: unknown) => {
+    logger.fatal({ err: error, code: 'UNCAUGHT_EXCEPTION' }, 'uncaught exception');
     host.exit(1);
   });
 }
