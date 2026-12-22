@@ -102,11 +102,11 @@ Legend. Data class: L live, R read model, S snapshot. Scope: WSH shared on the p
 | W11 | Snags and deficiencies | tile, trend | R | WSH (A2, A4) | `snag:view` | R1 |
 | W12 | NOC and permit tracker | table | L | WSH | `noc:view` | R1 |
 | W13 | Contract summary | tile | R | CON | `contract:view` | R2 |
-| W14 | Payment claim status (R1: number, period, stage, due date, days late, holder; no amount for anyone but the raising contractor, L-062) and payment certificates (R2, contractor only) | table | R | WSH for status, PRV for the amount (spec 05 section 5.0) | `ipc:view` or `subcontract_payment:view` | R1 status, R2 certificates |
+| W14 | Payment claim status (R1: number, period, stage, due date, days late, holder; no amount for anyone but the raising contractor, L-062) and payment certificates (R2, contractor only) | table | R | GRT for status, PRV for the amount (spec 05 section 5.0) | `ipc:view` or `subcontract_payment:view` | R1 status, R2 certificates |
 | W15 | Variations: register, status, days and owner decision. **No money in R1** (L-062: the owner is asked about variation prices when that work is planned). Never a subcontract amount (L-039) | table | L (contracts module port, per contract at read time) | CON | `variation:view` | R1 (L-045), valuation into IPCs R2 |
 | W17 | Retention and bonds | table | R | CON. Retention for the raising contractor only, because it reveals the gross claim (L-062). Bonds as CON | `bond:view` | R2 |
 | W18 | Subcontract status | table | R | CON | `subcontract:view` | R2 |
-| W19 | Manpower and attendance | tile, trend | R | WSH (A2 own organisation) | `man_hours:view` (own organisation), `man_hours:view_counts` (counts by trade and company) | R1 |
+| W19 | Manpower and attendance | tile, trend | R | WSH (A2 own organisation) | `man_hours:view` (own organisation), `attendance_headcount:view` (counts by trade and company) | R1 |
 | W20 | Deliveries and orders | table | R | CON | `po:view` | R3 |
 | W21 | Handover documents | list | L | WSH (A1, A2) | `document:view` | R1 |
 | W22 | Meetings and actions | list | L | WSH (A1, A2) | `meeting_action:view` | R1 |

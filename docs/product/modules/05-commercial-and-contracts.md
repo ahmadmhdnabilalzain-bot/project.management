@@ -390,8 +390,8 @@ stateDiagram-v2
 
 | Transition | Role allowed | SLA clock (contract parameter) | Notifications | Audit detail |
 | --- | --- | --- | --- | --- |
-| Draft → Submitted | Contractor QS (`ipc:submit`) | Submission by the contract's valuation date | Consultant QS | Period, step, and in the contractor's private record the calculation inputs, rule-pack and term versions and totals hash |
-| Submitted → UnderReview or Returned | Consultant QS | Acceptance check clock (if the contract has one) | Contractor QS | Reason when returned |
+| Draft → Submitted | Contractor QS (`ipc:submit`) | Submission by the contract's valuation date | Certifier (consultant) | Period, step, and in the contractor's private record the calculation inputs, rule-pack and term versions and totals hash |
+| Submitted → UnderReview or Returned | Certifier (consultant) | Acceptance check clock (if the contract has one) | Contractor QS | Reason when returned |
 | UnderReview → Certified | Consultant (`ipc:certify`) | Certification period from receipt (clause per contract) | Contractor QS, developer | Step, date, actor. No amount |
 | UnderReview → Returned | Consultant | As above | Contractor | Reason |
 | Certified → ClientApproved | Developer finance (`ipc:approve`) | Developer internal approval target | Contractor commercial manager | Approver and date |

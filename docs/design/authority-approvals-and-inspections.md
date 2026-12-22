@@ -412,7 +412,7 @@ A penalty is the authority's act after a visit: a violation notice, a fine, a su
 | `effect_from`, `effect_to` | date NULL | The period of a suspension or stop-work order. Time only. `CHECK (effect_to >= effect_from)` |
 | `legal_basis_text` | text NULL | Free text citing the instrument. No price |
 | `notice_document_version_id` | uuid NOT NULL | The notice. Attachment role `authority_notice` |
-| `amount_recorded` | boolean NOT NULL DEFAULT false | True when a PRV charge exists. A flag, like `has_cost` in the blocker design. It lets the consultant's screen say that an amount is recorded without revealing it |
+| `amount_recorded` | boolean NOT NULL DEFAULT false | True when a row exists in `authority_penalty_amounts` (GRT). A flag, like `has_cost` in the blocker design. It lets the consultant's screen say that an amount is recorded without revealing it |
 
 `authority_charges` (PRV): `owner_org_id` (the payer), `charge_kind` (`inspection_fee`, `reinspection_fee`, `late_request_fee`), `inspection_id` (composite foreign key), `amount_minor bigint CHECK (amount_minor > 0)`, `currency char(3)`, `receipt_no` text NULL, `paid_on` date NULL, `reimbursable` boolean NOT NULL DEFAULT false. `UNIQUE (tenant_id, owner_org_id, receipt_no) WHERE receipt_no IS NOT NULL`. Read and write need `noc:view_fee` plus `noc:edit` for the writer (question T-6 asks for a dedicated permission). The DDA late-request fee and the DDA third-request fee on the same member (AED 2,000, DDA structural inspection page) are charges of kind `late_request_fee` and `reinspection_fee`. The amount is entered by a person from the receipt and is never computed.
 
