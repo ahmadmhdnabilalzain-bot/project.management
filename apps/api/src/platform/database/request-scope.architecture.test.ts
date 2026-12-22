@@ -125,6 +125,8 @@ const PARTY_BINDING_FILES = [
   'modules/roster/roster.service.ts',
   // A job on rows protected by grants acts as the company its signed event names.
   'platform/events/consumers/outside-effect.ts',
+  // Acts as the company of its signed event, to copy a file that company added.
+  'platform/documents/jobs/canonical-copy.consumer.ts',
 ];
 
 /**
@@ -151,8 +153,12 @@ describe('who may bind a request scope', () => {
     expect(filesMatching(/\bwithScope(<[^(]*)?\(/)).toEqual([...WITH_SCOPE_CALLERS].sort());
   });
 
-  it('no file yet binds the writer of generated files: only the worker ever may', () => {
-    expect(filesMatching(/file_generator/)).toEqual([]);
+  // The list of writers, and the worker's job that files a generated file.
+  it('only reviewed files name the writer of generated files', () => {
+    expect(filesMatching(/file_generator/)).toEqual([
+      'platform/documents/jobs/canonical-copy.consumer.ts',
+      'platform/grants/grant-roles.ts',
+    ]);
   });
 
   it('only platform/database sets an app.* setting by hand', () => {

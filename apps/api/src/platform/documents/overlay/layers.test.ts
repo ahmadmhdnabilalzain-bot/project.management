@@ -85,8 +85,7 @@ describe('a drawing with layers', () => {
       .flatMap(([, object]) => (object instanceof PDFDict ? [object] : []))
       .flatMap((dict) => dict.entries().map(([key, value]) => `${String(key)} ${String(value)}`));
     const droppedKey = /^\/(?:Usage|Intent|AS|Configs) /;
-    const membershipType = / \/OCMD$/;
-    expect(entries.filter((entry) => droppedKey.test(entry) || membershipType.test(entry))).toEqual(
+    expect(entries.filter((entry) => droppedKey.test(entry) || entry.endsWith(' /OCMD'))).toEqual(
       [],
     );
   });

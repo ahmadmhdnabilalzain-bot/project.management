@@ -23,8 +23,7 @@ CREATE TABLE "grt_document_jobs" (
 	CONSTRAINT "grt_document_jobs_record_type_format" CHECK ("grt_document_jobs"."record_type" ~ '^[a-z][a-z0-9_]{1,62}$'),
 	CONSTRAINT "grt_document_jobs_source_sha256_format" CHECK ("grt_document_jobs"."source_sha256" ~ '^[0-9a-f]{64}$'),
 	CONSTRAINT "grt_document_jobs_result_sha256_format" CHECK ("grt_document_jobs"."result_sha256" ~ '^[0-9a-f]{64}$'),
-	CONSTRAINT "grt_document_jobs_failure_code_format" CHECK ("grt_document_jobs"."failure_code" ~ '^[A-Z][A-Z0-9_]{2,63}$'),
-	CONSTRAINT "grt_document_jobs_succeeded_has_result" CHECK ("grt_document_jobs"."status" <> 'succeeded' or ("grt_document_jobs"."result_attachment_id" is not null and "grt_document_jobs"."result_sha256" is not null and "grt_document_jobs"."hidden_layers" is not null))
+	CONSTRAINT "grt_document_jobs_failure_code_format" CHECK ("grt_document_jobs"."failure_code" ~ '^[A-Z][A-Z0-9_]{2,63}$')
 );
 --> statement-breakpoint
 ALTER TABLE "grt_document_jobs" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint

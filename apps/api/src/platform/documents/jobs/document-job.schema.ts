@@ -82,10 +82,6 @@ export const grtDocumentJobs = pgTable(
         'grt_document_jobs_failure_code_format',
         sql`${table.failureCode} ~ '^[A-Z][A-Z0-9_]{2,63}$'`,
       ),
-      check(
-        'grt_document_jobs_succeeded_has_result',
-        sql`${table.status} <> 'succeeded' or (${table.resultAttachmentId} is not null and ${table.resultSha256} is not null and ${table.hiddenLayers} is not null)`,
-      ),
       pgPolicy('tenant_project_scope', {
         as: 'permissive',
         for: 'all',
