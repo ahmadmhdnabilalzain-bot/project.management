@@ -122,6 +122,12 @@ export const USER_ONLY_TYPES = PARTY_TYPES.filter(
     !(EITHER_MODE_TYPES as readonly string[]).includes(type),
 );
 
+/**
+ * Who may host a project: the project owner's side or a consultant (L-043, L-045). An MEP
+ * consultant appointed by the owner is its own party type, `mep_consultant`.
+ */
+export const HOST_PARTY_TYPES = ['developer', 'pmc', 'lead_consultant', 'mep_consultant'] as const;
+
 export const DESIGN_SPECIALISMS = [
   'architecture',
   'structural',

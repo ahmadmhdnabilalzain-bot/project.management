@@ -473,3 +473,33 @@ These were sent in worker messages before the L-056 handover. They are recorded 
 ### Recurring jobs
 
 - A recurring job that deletes starts by counting only, and an operator switches deletion on. A lookup that fails stops the run, and never counts as "not found".
+
+## 21. Rulings of 2026-12-22, seventh round
+
+### Approvals
+
+- Who prepared or submitted a record cannot approve it, also after it is withdrawn and started again in a new instance.
+- A step hook runs in the transaction of the decision. A hook that throws rolls the decision back.
+- The steps of a site blocker are stage gated like raising one: allowed in construction and in handover, so that none stays open for good.
+
+### Shared records and their files
+
+- A guard trigger on a child table of a shared record fires before every update of a row, without a column list and without a `WHEN`.
+- A company passes on its part of a record only while it holds a grant on the record itself. It attaches a file only to a record or part that it holds and may write. The database checks both.
+- The job that cleans orphaned files keeps every object marked as protected. Protected orphans are cleaned by the attachment sweeper job, under its own database role.
+
+### Signing in again, and signatures
+
+- A step-up asks the provider with `max_age=0`. It replaces the old session in one atomic step, never brings back a session that has ended, and never ends a provider session that a live session uses.
+- The sign-in event is written to the audit chain of the tenant acted for, with its event id in a column that can be looked up. Signing accepts no other evidence. The evidence names it `eventId`.
+- A signature can be verified from the database alone: the sealed envelope, the statement and the key versions are stored with it.
+- Session, network and device details of a signature, the signer snapshot and the raw content shown to the signer stand in a table that only the signer's company reads. Other holders of the record verify the event, the envelope and the seal.
+
+### Key store
+
+- A key is marked lost only by an audited command, only while the store in use proves to be the right one, and the mark can be taken back when the key opens.
+- Erasures are applied after a restore and before the API starts. A release that has no erasure command says so in the runbook.
+
+### Meetings
+
+- The chair of a series cannot be removed from a project before it hands its records over. After the hand-over, the right to run the series follows the originator grant. The series keeps its numbers.
