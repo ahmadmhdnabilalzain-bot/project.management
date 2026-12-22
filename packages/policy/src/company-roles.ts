@@ -19,6 +19,18 @@ export const HOST_ONLY_COMPANY_ROLES = [
   'read_only_auditor',
 ] as const satisfies readonly CompanyRoleId[];
 
+/** True for a key that is held in a company, and so is never a role of a project seat. */
+export function isCompanyRole(key: string): key is CompanyRoleId {
+  return (COMPANY_ROLE_IDS as readonly string[]).includes(key);
+}
+
+/** The company register: all a host administrator does on another company's record. */
+const COMPANY_REGISTER: readonly Permission[] = [
+  'organisation:view',
+  'organisation:create',
+  'organisation:edit',
+];
+
 /** A person acting for one company, with no project. */
 export interface CompanySeat {
   readonly userId: string;
@@ -56,9 +68,17 @@ function principals(seat: CompanySeat): Principal[] {
   }));
 }
 
+/** A company role reaches the chosen company's own records, and the register for an admin. */
+function reaches(seat: CompanySeat, permission: Permission, resource: ResourceContext): boolean {
+  if (resource.ownerOrgId === seat.orgId) return true;
+  const roles = companyRolesFor(seat.hostTenant, seat.roles);
+  return roles.includes('tenant_admin') && COMPANY_REGISTER.includes(permission);
+}
+
 /**
  * Allowed only when it is allowed for every party type of the company; no type means no. A record
  * of a project is never the company's to decide: there the seat alone counts, so no role is held.
+ * A record of another company, or of none, is refused outside the company register.
  */
 export function decideCompany(
   seat: CompanySeat,
@@ -75,7 +95,7 @@ export function decideCompany(
     return { effect: 'deny', visibility: 'hidden', reason: ReasonCode.NoGrant, maskedFields: [] };
   }
   // The same 404 as a record that does not exist, whatever the policy would tell a seat.
-  return ofProject
+  return ofProject || !reaches(seat, permission, resource)
     ? { ...decision, effect: 'deny', visibility: 'hidden', reason: ReasonCode.OutOfScope }
     : decision;
 }

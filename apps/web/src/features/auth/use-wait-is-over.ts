@@ -1,22 +1,30 @@
 import { useEffect, useState } from 'react';
-import { waitEndsAt } from './step-up-address';
+import { currentWait, type StepUpWait } from './step-up-address';
 
-/** Whether a wait of `minutes` has passed; `null` is no wait. One timer, nothing that ticks. */
-export function useWaitIsOver(storage: Storage, minutes: number | null): boolean {
-  const [isOver, setIsOver] = useState(false);
+/**
+ * The wait in force, and whether it has passed while on screen. One timer, nothing that ticks.
+ * `minutes` is what the server asked for, `null` when it asked for no wait.
+ */
+export function useStepUpWait(storage: Storage, minutes: number | null, isRequired: boolean) {
+  const key = `${String(minutes)}:${String(isRequired)}`;
+  const read = (): { key: string; wait: StepUpWait | null } => ({
+    key,
+    wait: currentWait(storage, minutes, isRequired),
+  });
+  const [held, setHeld] = useState(read);
+  // Read during the render, so that "Continue" never shows for a moment inside a wait.
+  if (held.key !== key) setHeld(read());
+  const endsAt = held.wait?.endsAt ?? null;
+  const [passed, setPassed] = useState<number | null>(null);
   useEffect(() => {
-    if (minutes === null) return undefined;
-    const now = Date.now();
-    const timer = window.setTimeout(
-      () => {
-        setIsOver(true);
-      },
-      waitEndsAt(storage, minutes, now) - now,
-    );
+    if (endsAt === null) return undefined;
+    const timer = window.setTimeout(() => {
+      setPassed(endsAt);
+    }, endsAt - Date.now());
     return () => {
       window.clearTimeout(timer);
-      setIsOver(false);
     };
-  }, [storage, minutes]);
-  return isOver;
+  }, [endsAt]);
+  const isOver = endsAt !== null && passed === endsAt;
+  return { isWaiting: endsAt !== null && !isOver, isOver, minutes: held.wait?.minutes ?? 1 };
 }

@@ -1,5 +1,5 @@
 import { PARTY_TYPES, partyClassOf } from '@pm/contracts';
-import { type Principal, ROLE_IDS, type RoleId } from '@pm/policy';
+import { isCompanyRole, type Principal, ROLE_IDS, type RoleId } from '@pm/policy';
 import { roleLists } from './role-conditions.js';
 import type { RequestScope } from '../../../platform/database/scope-transaction.js';
 
@@ -69,7 +69,8 @@ export function principalFor(seat: Participation): SeatPrincipal | null {
   const ignoredRoles: string[] = [];
   for (const { roleKey, abacConditions } of seat.roles) {
     const lists = isRoleId(roleKey) ? roleLists(abacConditions, seat.locationPaths) : null;
-    if (isRoleId(roleKey) && lists !== null) {
+    // A company role held on a project seat would reach past the party's ceiling (RULINGS 15).
+    if (isRoleId(roleKey) && !isCompanyRole(roleKey) && lists !== null) {
       assignments.push({ roleId: roleKey, scope: { level: 'project', projectId }, ...lists });
     } else {
       ignoredRoles.push(roleKey);

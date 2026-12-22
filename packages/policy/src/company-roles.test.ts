@@ -13,6 +13,7 @@ import { PARTY_TYPE_CLASSES } from './party-narrowing.js';
 
 const contractor = { id: 'main_contractor', class: 'contractor' } as const;
 const laboratory = { id: 'testing_lab', class: 'verifier' } as const;
+const developer = { id: 'developer', class: 'developer' } as const;
 
 const seat = (extra: Partial<CompanySeat> = {}): CompanySeat => ({
   userId: 'user-1',
@@ -76,6 +77,56 @@ describe('company roles (RULINGS 15)', () => {
     const other = resource({ projectId: undefined, ownerOrgId: 'org-other' });
 
     expect(decideCompany(seat(), 'organisation:edit', other).effect).toBe('deny');
+  });
+
+  /** The company register: the one thing a host administrator does on another company's record. */
+  const REGISTER: readonly Permission[] = [
+    'organisation:view',
+    'organisation:create',
+    'organisation:edit',
+  ];
+
+  it.each(HOST_ONLY_COMPANY_ROLES)('keeps %s of the host out of a guest company', (role) => {
+    const host = seat({ hostTenant: true, roles: [role], partyTypes: [developer] });
+    const guests = resource({ projectId: undefined, ownerOrgId: 'org-other' });
+    const held = heldCompanyPermissions(host);
+
+    const allowed = held.filter((one) => decideCompany(host, one, guests).effect === 'allow');
+
+    expect(allowed).toEqual(
+      role === 'tenant_admin' ? held.filter((p) => REGISTER.includes(p)) : [],
+    );
+    expect(held.length).toBeGreaterThan(allowed.length);
+  });
+
+  it('lets the host administrator keep the company register', () => {
+    const host = seat({ hostTenant: true, roles: ['tenant_admin'], partyTypes: [developer] });
+    const guests = resource({ projectId: undefined, ownerOrgId: 'org-other' });
+
+    for (const permission of REGISTER) {
+      expect(decideCompany(host, permission, guests).effect).toBe('allow');
+    }
+  });
+
+  it('refuses a record that names no company, outside the register', () => {
+    const unowned = resource({ projectId: undefined, ownerOrgId: undefined });
+
+    expect(decideCompany(seat(), 'participant:view', unowned).effect).toBe('deny');
+  });
+
+  it('refuses when any party type of the company is refused', () => {
+    const one = heldCompanyPermissions(seat({ partyTypes: [contractor] }));
+    const two = new Set(heldCompanyPermissions(seat({ partyTypes: [laboratory] })));
+    const onlyContractor = one.find((permission) => !two.has(permission));
+    if (onlyContractor === undefined) throw new Error('the two types no longer differ');
+
+    expect(decideCompany(seat(), onlyContractor, own).effect).toBe('allow');
+    for (const partyTypes of [
+      [contractor, laboratory],
+      [laboratory, contractor],
+    ]) {
+      expect(decideCompany(seat({ partyTypes }), onlyContractor, own).effect).toBe('deny');
+    }
   });
 
   it('refuses everything when no party type can sign in, or no role is held', () => {

@@ -45,6 +45,10 @@ export const organisations = pgTable(
     uniqueIndex('organisations_emirate_licence_unique')
       .on(table.tenantId, table.emirate, table.tradeLicenceNo)
       .where(sql`${table.tradeLicenceNo} is not null and ${table.deletedAt} is null`),
+    check(
+      'organisations_tenant_owned_live',
+      sql`not ${table.tenantOwned} or ${table.deletedAt} is null`,
+    ),
     uniqueIndex('organisations_one_tenant_owned')
       .on(table.tenantId)
       .where(sql`${table.tenantOwned}`),

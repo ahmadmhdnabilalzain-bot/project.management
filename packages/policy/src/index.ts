@@ -2,6 +2,7 @@ export { decide } from './decide.js';
 export { heldPermissions } from './held-permissions.js';
 export {
   COMPANY_ROLE_IDS,
+  isCompanyRole,
   companyRolesFor,
   decideCompany,
   heldCompanyPermissions,

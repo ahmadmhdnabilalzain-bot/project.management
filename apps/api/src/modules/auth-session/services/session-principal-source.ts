@@ -85,7 +85,7 @@ export class SessionPrincipalSource implements PrincipalSource {
       return;
     }
     if (ownData) {
-      const own = await this.ownPrincipal(session, caller);
+      const { companies: _count, ...own } = await this.ownPrincipal(session, caller);
       if (own.orgId === null) throw forbidden('Choose a company first.');
       request.principal = { ...own, orgId: own.orgId };
       return;
@@ -115,7 +115,7 @@ export class SessionPrincipalSource implements PrincipalSource {
     for (const key of unreported) this.reportedRoles.add(key);
     this.deps.log.warn(
       { roleKeys: unreported },
-      'Roles ignored: unknown key or conditions that cannot be applied',
+      'Roles ignored: unknown or company key, or conditions that cannot be applied',
     );
   }
 
@@ -160,8 +160,11 @@ export class SessionPrincipalSource implements PrincipalSource {
     session: ActiveSession,
     caller: CallerContext,
   ): Promise<void> {
-    const own = await this.ownPrincipal(session, caller);
+    const { companies, ...own } = await this.ownPrincipal(session, caller);
     const { tenantId, userId, orgId } = own;
+    if (companies === 0) {
+      throw new DomainError(PROBLEM_CODES.noAccess, 403, 'You have no access to a company.');
+    }
     if (orgId === null) {
       throw new DomainError(PROBLEM_CODES.companyNotChosen, 409, 'Choose a company first.');
     }
@@ -194,12 +197,12 @@ export class SessionPrincipalSource implements PrincipalSource {
       const orgId = activeOrganisation(session.record, profile);
       const seats =
         orgId === null ? [] : await this.deps.participations.listSeats(tx, userId, orgId);
-      return { userId, orgId, seats };
+      return { userId, orgId, seats, companies: profile.organisations.length };
     });
     if (found === null) {
       return this.deps.removed.end(session, tenantId, caller);
     }
-    const { userId, orgId } = found;
+    const { userId, orgId, companies } = found;
     // A seat that gives no access says nothing about suspension.
     const giving = found.seats.filter(
       (seat) =>
@@ -209,6 +212,8 @@ export class SessionPrincipalSource implements PrincipalSource {
       userId,
       tenantId,
       orgId,
+      /** How many companies the person is a member of: none is not the same as none chosen. */
+      companies,
       // Suspended everywhere: it may read its own data and change none of it (RULINGS §15).
       suspended:
         giving.length > 0 && giving.every((seat) => seat.participantStatus === 'suspended'),

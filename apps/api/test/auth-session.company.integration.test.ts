@@ -174,6 +174,28 @@ describe('a session on a company route', () => {
     expect((await sessionOf(browser)).companyPermissions).toEqual([]);
   });
 
+  it('judges a company by the types that can sign in, not by a record-only one beside it', async () => {
+    const person = await holding('organisation_admin');
+    await run(`update organisations set party_types = $1 where id = $2`, [
+      ['main_contractor', 'nominated_subcontractor'],
+      person.organisationId,
+    ]);
+    const browser = await signedIn(person);
+
+    expect((await browser.csrf('POST', probe(person.organisationId))).statusCode).toBe(201);
+  });
+
+  it('tells a person of no company that they have no access, not to choose one', async () => {
+    const person = await holding('organisation_admin');
+    const browser = await signedIn(person);
+    await run(`update memberships set status = 'inactive' where user_id = $1`, [person.userId]);
+
+    const response = await browser.request('GET', probe(person.organisationId));
+
+    expect(response.statusCode).toBe(403);
+    expect(response.json()).toMatchObject({ code: 'NO_ACCESS' });
+  });
+
   it('refuses a change by a company suspended everywhere', async () => {
     const person = await holding('organisation_admin');
     const browser = await signedIn(person);
@@ -244,5 +266,28 @@ describe('the host company of the installation', () => {
 
     expect(await adminRight(browser)).not.toBe(201);
     expect(await flags(browser)).toEqual([false, false]);
+  });
+});
+
+// The database refuses such a row; this shows that the code would not honour one either.
+describe('a company role written on a project seat', () => {
+  it('gives a host person nothing on a project route', async () => {
+    const person = await people.seat(PROJECT);
+    await markHost(person.organisationId);
+    const browser = await signedIn(person);
+    const onProject = () => browser.request('GET', `/api/v1/projects/${PROJECT}/principal-probe`);
+    expect((await onProject()).statusCode).toBe(200);
+    const check = 'project_member_roles_not_company_role';
+    await run(`alter table project_member_roles drop constraint ${check}`, []);
+    await run(
+      `update project_member_roles set role_key = 'tenant_admin' where project_member_id in
+         (select id from project_members where user_id = $1)`,
+      [person.userId],
+    );
+
+    // As for a project the caller holds nothing on: not found.
+    expect((await onProject()).statusCode).toBe(404);
+
+    await markHost(null);
   });
 });

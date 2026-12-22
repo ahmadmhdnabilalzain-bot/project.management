@@ -1,3 +1,4 @@
+import { type SQL, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   A,
@@ -62,5 +63,50 @@ describe('company roles in the database (RULINGS 15)', () => {
     });
     // Another tenant has its own host.
     await expect(owned(true, B.organisation)).resolves.toBeDefined();
+  });
+
+  /** As the runtime role, in tenant A. */
+  const asApp = (statement: SQL) =>
+    fixture.database.withTenant(TENANT_A, (tx) => tx.execute(statement));
+  const refused = (constraint: string) => ({ cause: { constraint } });
+
+  it('lets no running process mark a host, by an insert or an update', async () => {
+    await expect(
+      asApp(sql`insert into organisations (tenant_id, legal_name_en, party_types, tenant_owned)
+                values (${TENANT_A}, 'Third', '{developer}', true)`),
+    ).rejects.toMatchObject(refused('organisations_tenant_owned_operator'));
+    await expect(
+      asApp(sql`update organisations set tenant_owned = true
+                 where id = '7a000000-0000-4000-8000-000000000001'`),
+    ).rejects.toMatchObject(refused('organisations_tenant_owned_operator'));
+  });
+
+  it('keeps the host company: it is neither deleted nor soft-deleted', async () => {
+    await expect(
+      asApp(sql`update organisations set deleted_at = now() where id = ${A.organisation}`),
+    ).rejects.toMatchObject(refused('organisations_tenant_owned_live'));
+    // pm_app holds no DELETE; the database keeps the company from the owner too.
+    await expect(
+      admin(`delete from organisations where id = $1`, [A.organisation]),
+    ).rejects.toMatchObject({ constraint: 'organisations_tenant_owned_kept' });
+  });
+
+  it.each(['user_id', 'organisation_id'])(
+    'never changes the %s of a membership',
+    async (column) => {
+      await expect(
+        asApp(
+          sql`update memberships set ${sql.identifier(column)} = gen_random_uuid()
+             where id = ${A.membership}`,
+        ),
+      ).rejects.toMatchObject(refused('memberships_holder_stays'));
+    },
+  );
+
+  it('refuses a company role as a role of a project seat', async () => {
+    await expect(
+      asApp(sql`insert into project_member_roles (tenant_id, project_member_id, role_key)
+                values (${TENANT_A}, gen_random_uuid(), 'tenant_admin')`),
+    ).rejects.toMatchObject(refused('project_member_roles_not_company_role'));
   });
 });
