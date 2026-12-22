@@ -82,28 +82,46 @@ describe('adding a drawing', () => {
 });
 
 describe('reading the register', () => {
-  it('lists every drawing to every company on the project, by number, a page at a time', async () => {
-    await newDrawing();
-    await newDrawing();
-    const first = await service.list(consultant, { limit: 1 });
-    const second = await service.list(consultant, { limit: 1, cursor: first.nextCursor ?? '' });
+  it('lists the most recently updated first, a page at a time, to every company on it', async () => {
+    const older = await newDrawing('Order older');
+    const newer = await newDrawing('Order newer');
+    const query = { q: 'Order', limit: 1 };
 
-    expect(first.items).toHaveLength(1);
-    expect(second.items.map((d) => d.ref > String(first.items[0]?.ref))).toEqual([true]);
+    const first = await service.list(consultant, query);
+    const second = await service.list(consultant, {
+      ...query,
+      cursor: first.page.nextCursor ?? '',
+    });
+
+    expect([first.data[0]?.id, second.data[0]?.id]).toEqual([newer.id, older.id]);
+    expect(second.page).toEqual({ limit: 1, nextCursor: null });
     await expect(service.list(as(IDS.outsider), { limit: 10 })).rejects.toMatchObject({
       status: 404,
     });
   });
 
-  it('filters by discipline and by words of the title, taking wildcards as text', async () => {
-    const roof = await newDrawing('Roof 100% plan');
+  it('moves a drawing up only for a change every company sees', async () => {
+    const at = await withRevision();
+    await newDrawing('Later drawing');
+    const top = async () => (await service.list(consultant, { limit: 1 })).data[0]?.id;
 
-    expect(
-      (await service.list(contractor, { limit: 50, q: '100%' })).items.map((d) => d.id),
-    ).toEqual([roof.id]);
-    expect((await service.list(contractor, { limit: 50, disciplineCode: 'MEP' })).items).toEqual(
-      [],
-    );
+    // Work in progress is the originator's own: the register must not show that it happened.
+    expect(await top()).not.toBe(at.drawing.id);
+    const shared = await move(contractor, at, 'share', { recipientOrgIds: [IDS.consultant] });
+    expect(await top()).not.toBe(at.drawing.id);
+    await move(contractor, { ...at, revision: shared }, 'publish');
+    expect(await top()).toBe(at.drawing.id);
+  });
+
+  it('filters by discipline, type and container, and takes wildcards in words as text', async () => {
+    const roof = await newDrawing('Roof 100% plan');
+    const ids = async (filter: Partial<Parameters<typeof service.list>[1]>) =>
+      (await service.list(contractor, { limit: 50, ...filter })).data.map((d) => d.id);
+
+    expect(await ids({ q: '100%' })).toEqual([roof.id]);
+    expect(await ids({ disciplineCodes: ['MEP'] })).toEqual([]);
+    expect(await ids({ q: '100%', disciplineCodes: ['MEP', 'ARC'] })).toEqual([roof.id]);
+    expect(await ids({ q: '100%', drawingTypes: ['ifc'], containers: ['wip'] })).toEqual([]);
   });
 
   it('shows a revision only to a company that holds a grant on it', async () => {

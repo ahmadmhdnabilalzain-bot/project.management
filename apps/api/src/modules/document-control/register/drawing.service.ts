@@ -1,4 +1,11 @@
 import { randomUUID } from 'node:crypto';
+import type {
+  Drawing,
+  DrawingDetail,
+  DrawingPage,
+  DrawingRevision,
+  DrawingType,
+} from '@pm/contracts';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import { assertRowVersionMatches } from '../../../platform/concurrency/index.js';
 import type { Database } from '../../../platform/database/database.js';
@@ -6,6 +13,7 @@ import type { TenantTransaction } from '../../../platform/database/tenant-transa
 import type { RecordGrantService } from '../../../platform/grants/record-grant.service.js';
 import type { NumberingService } from '../../../platform/numbering/numbering.service.js';
 import { seriesOf } from '../document-control.numbering.js';
+import { decodeDrawingCursor, encodeDrawingCursor } from './drawing-cursor.js';
 import { mayMove, revisionCode, type RevisionAction } from './drawing-rules.js';
 import type { CreateDrawingRequest, CreateRevisionRequest } from './drawing.contract.js';
 import {
@@ -16,8 +24,8 @@ import {
 } from './drawing.errors.js';
 import * as repository from './drawing.repository.js';
 import type { DrawingFilter, DrawingRecord, RevisionRow } from './drawing.repository.js';
-import { type DrawingView, type RevisionView, toRevisionView } from './drawing.views.js';
-import { DRAWING_REVISION_RECORD_TYPE, type DrawingType } from './drawings.schema.js';
+import { toRevisionView } from './drawing.views.js';
+import { DRAWING_REVISION_RECORD_TYPE } from './drawings.schema.js';
 
 /** The authenticated principal and the project of the route. Nothing here comes from a body. */
 export interface DrawingCaller {
@@ -46,9 +54,6 @@ const TYPE_CODES: Record<DrawingType, string> = {
 };
 const TOKEN_CODE = /^[A-Z0-9]{1,16}$/;
 
-const encodeCursor = (ref: string): string => Buffer.from(ref, 'utf8').toString('base64url');
-const decodeCursor = (cursor: string): string => Buffer.from(cursor, 'base64url').toString('utf8');
-
 /**
  * The drawing register (design 02 §2.3, §3.2). The register row is visible to the whole project; a
  * revision only to the companies it was granted to, and its grants follow its container. Only the
@@ -66,7 +71,7 @@ export class DrawingService {
     caller: DrawingCaller,
     body: CreateDrawingRequest,
     tx?: TenantTransaction,
-  ): Promise<DrawingView> {
+  ): Promise<Drawing> {
     return this.inProject(caller, tx, async (scoped) => {
       const disciplineToken = body.disciplineCode.toUpperCase();
       const number = await this.numbering.allocateNumber(scoped, {
@@ -96,39 +101,34 @@ export class DrawingService {
       await this.record(scoped, caller, 'drawing.created', 'drawing', id, {
         ref: number.formatted,
       });
-      return this.drawingView(await this.require(scoped, id), caller);
+      return this.drawingOf(await this.require(scoped, id), caller);
     });
   }
 
-  async list(
-    caller: DrawingCaller,
-    query: ListQuery,
-  ): Promise<{ items: DrawingView[]; nextCursor: string | null }> {
+  async list(caller: DrawingCaller, query: ListQuery): Promise<DrawingPage> {
     return this.inProject(caller, undefined, async (tx) => {
       const { cursor, limit, ...filter } = query;
       const rows = await repository.listDrawings(tx, {
         ...filter,
         limit: limit + 1,
-        ...(cursor === undefined ? {} : { after: decodeCursor(cursor) }),
+        ...(cursor === undefined ? {} : { after: decodeDrawingCursor(cursor) }),
       });
-      const items = rows.slice(0, limit).map((row) => this.drawingView(row, caller));
-      const last = items.at(-1);
-      return {
-        items,
-        nextCursor: rows.length > limit && last !== undefined ? encodeCursor(last.ref) : null,
-      };
+      const page = rows.slice(0, limit);
+      const last = page.at(-1);
+      const nextCursor =
+        rows.length > limit && last !== undefined
+          ? encodeDrawingCursor({ updatedAt: last.position, number: last.drawing.ref })
+          : null;
+      return { data: page.map((row) => this.drawingOf(row, caller)), page: { limit, nextCursor } };
     });
   }
 
-  async get(
-    caller: DrawingCaller,
-    drawingId: string,
-  ): Promise<DrawingView & { revisions: RevisionView[] }> {
+  async get(caller: DrawingCaller, drawingId: string): Promise<DrawingDetail> {
     return this.inProject(caller, undefined, async (tx) => {
       const drawing = await this.require(tx, drawingId);
       const revisions = await repository.listRevisions(tx, drawingId);
       return {
-        ...this.drawingView(drawing, caller),
+        ...this.drawingOf(drawing, caller),
         revisions: revisions.map((row) => toRevisionView(row, caller.orgId)),
       };
     });
@@ -139,7 +139,7 @@ export class DrawingService {
     drawingId: string,
     body: CreateRevisionRequest,
     tx?: TenantTransaction,
-  ): Promise<RevisionView> {
+  ): Promise<DrawingRevision> {
     return this.inProject(caller, tx, async (scoped) => {
       const drawing = await this.lockOwn(scoped, caller, drawingId);
       // The originator holds a grant on every revision of its drawing, so this sees them all.
@@ -188,7 +188,7 @@ export class DrawingService {
     expectedRowVersion: number,
     body: MoveBody,
     existing?: TenantTransaction,
-  ): Promise<RevisionView> {
+  ): Promise<DrawingRevision> {
     return this.inProject(caller, existing, async (tx) => {
       const drawing = await this.lockOwn(tx, caller, drawingId);
       const revisions = await repository.listRevisions(tx, drawingId);
@@ -351,7 +351,7 @@ export class DrawingService {
     });
   }
 
-  private drawingView(row: DrawingRecord, caller: DrawingCaller): DrawingView {
+  private drawingOf(row: DrawingRecord, caller: DrawingCaller): Drawing {
     const { drawing } = row;
     return {
       id: drawing.id,
@@ -393,7 +393,7 @@ export class DrawingService {
     caller: DrawingCaller,
     drawingId: string,
     revisionId: string,
-  ): Promise<RevisionView> {
+  ): Promise<DrawingRevision> {
     const rows = await repository.listRevisions(tx, drawingId);
     const row = rows.find((candidate) => candidate.id === revisionId);
     if (row === undefined) throw notFound();

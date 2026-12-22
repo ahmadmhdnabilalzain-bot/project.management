@@ -21,6 +21,8 @@ import {
   recordProgressEntryRoute,
   type RouteContract,
   verifyProgressEntryRoute,
+  getDrawingRoute,
+  listDrawingsRoute,
 } from '@pm/contracts';
 import {
   completeAttachmentRoute,
@@ -53,8 +55,6 @@ import {
 import {
   createDrawingRoute,
   createRevisionRoute,
-  getDrawingRoute,
-  listDrawingsRoute,
   publishRevisionRoute,
   shareRevisionRoute,
   withdrawRevisionRoute,

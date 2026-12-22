@@ -1,14 +1,18 @@
 import {
   defineRoute,
+  DRAWING_TYPES,
+  drawingRevisionSchema,
+  drawingSchema,
   moneyFreeText,
   PROBLEM_CONTENT_TYPE,
   problemDetailsSchema,
 } from '@pm/contracts';
 import { z } from 'zod';
-import { CONTAINERS } from './drawing-rules.js';
-import { DRAWING_TYPES } from './drawings.schema.js';
 
-/** The drawing register on the wire. Everything typed by a person passes the money guard. */
+/**
+ * The write routes of the register; everything typed by a person passes the money guard. The read
+ * routes are in `@pm/contracts`, which the web uses.
+ */
 
 const CODE = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,31}$/;
 
@@ -48,74 +52,12 @@ export type CreateRevisionRequest = z.infer<typeof createRevisionRequestSchema>;
 export const projectIdParamSchema = z.uuid();
 export const idParamSchema = z.uuid();
 
-export const listDrawingsQuerySchema = z.strictObject({
-  disciplineCode: z.string().regex(CODE).optional(),
-  drawingType: z.enum(DRAWING_TYPES).optional(),
-  container: z.enum(CONTAINERS).optional(),
-  locationNodeId: z.uuid().optional(),
-  /** Words of the number or a title. */
-  q: z.string().trim().min(1).max(200).optional(),
-  cursor: z
-    .string()
-    .max(400)
-    .regex(/^[A-Za-z0-9_-]+$/)
-    .optional(),
-  limit: z.coerce.number().int().min(1).max(200).default(50),
-});
-export type ListDrawingsQuery = z.infer<typeof listDrawingsQuerySchema>;
-
 export const shareRequestSchema = z.strictObject({
   /** The companies that are to review it. */
   recipientOrgIds: z.array(z.uuid()).min(1).max(20),
 });
 export const withdrawRequestSchema = z.strictObject({ reason: text(1000) });
 export const emptyRequestSchema = z.strictObject({}).optional();
-
-const drawingSchema = z.object({
-  id: z.uuid(),
-  ref: z.string(),
-  titleEn: z.string().nullable(),
-  titleAr: z.string().nullable(),
-  disciplineCode: z.string(),
-  drawingType: z.string(),
-  phase: z.string().nullable(),
-  locationNodeId: z.uuid().nullable(),
-  originatorOrgId: z.uuid(),
-  originatorName: z.string(),
-  status: z.string(),
-  currentRevision: z
-    .object({
-      id: z.uuid(),
-      code: z.string(),
-      statusCode: z.string().nullable(),
-      publishedAt: z.iso.datetime().nullable(),
-    })
-    .nullable(),
-  rowVersion: z.number().int(),
-  updatedAt: z.iso.datetime(),
-  /** What the state allows the caller's company to do; permissions still apply. */
-  actions: z.array(z.string()),
-});
-
-const revisionSchema = z.object({
-  id: z.uuid(),
-  drawingId: z.uuid(),
-  seq: z.number().int(),
-  code: z.string(),
-  container: z.enum(CONTAINERS),
-  statusCode: z.string().nullable(),
-  reasonForIssue: z.string(),
-  issuedAt: z.iso.datetime().nullable(),
-  publishedAt: z.iso.datetime().nullable(),
-  archivedAt: z.iso.datetime().nullable(),
-  archiveReason: z.string().nullable(),
-  supersededByRevisionId: z.uuid().nullable(),
-  rowVersion: z.number().int(),
-  actions: z.array(z.string()),
-});
-
-const listSchema = z.object({ items: z.array(drawingSchema), nextCursor: z.string().nullable() });
-const detailSchema = drawingSchema.extend({ revisions: z.array(revisionSchema) });
 
 const problem = (description: string) => ({
   description,
@@ -140,24 +82,6 @@ export const createDrawingRoute = defineRoute({
   },
 });
 
-export const listDrawingsRoute = defineRoute({
-  operationId: 'listDrawings',
-  method: 'get',
-  path: BASE,
-  summary: 'The drawing register, by number',
-  tags,
-  responses: { 200: { description: 'A page of drawings.', schema: listSchema } },
-});
-
-export const getDrawingRoute = defineRoute({
-  operationId: 'getDrawing',
-  method: 'get',
-  path: `${BASE}/{drawingId}`,
-  summary: 'One drawing with the revisions your company may see, newest first',
-  tags,
-  responses: { 200: { description: 'The drawing.', schema: detailSchema }, 404: hidden },
-});
-
 export const createRevisionRoute = defineRoute({
   operationId: 'createDrawingRevision',
   method: 'post',
@@ -166,7 +90,7 @@ export const createRevisionRoute = defineRoute({
   tags,
   requestBody: createRevisionRequestSchema,
   responses: {
-    201: { description: 'The revision.', schema: revisionSchema },
+    201: { description: 'The revision.', schema: drawingRevisionSchema },
     404: hidden,
     422: problem('A revision is already in progress.'),
   },
@@ -181,7 +105,7 @@ const moveRoute = (action: string, operationId: string, summary: string, body?: 
     tags,
     ...(body === undefined ? {} : { requestBody: body }),
     responses: {
-      200: { description: 'The revision after the move.', schema: revisionSchema },
+      200: { description: 'The revision after the move.', schema: drawingRevisionSchema },
       404: hidden,
       409: problem('The revision changed since you read it.'),
       422: problem('The revision cannot be moved that way.'),

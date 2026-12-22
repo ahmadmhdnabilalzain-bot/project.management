@@ -138,7 +138,7 @@ describe('the drawing routes', () => {
       revisions: [{ code: 'P01', container: 'published', actions: [] }],
     });
     const listed = await call('GET', `${base}?limit=200&q=Ground`, reviewer);
-    expect(listed.json<{ items: unknown[] }>().items).toHaveLength(1);
+    expect(listed.json<{ data: unknown[] }>().data).toHaveLength(1);
   });
 
   it('give a repeated create the first answer instead of a second drawing', async () => {
@@ -151,7 +151,25 @@ describe('the drawing routes', () => {
     expect(again.json()).toEqual(first.json());
     expect(again.headers['idempotent-replayed']).toBe('true');
     const listed = await call('GET', `${base}?q=Once`, controller);
-    expect(listed.json<{ items: unknown[] }>().items).toHaveLength(1);
+    expect(listed.json<{ data: unknown[] }>().data).toHaveLength(1);
+  });
+
+  it('answer a list in the shape every list has, and take only the declared filters', async () => {
+    const page = await call(
+      'GET',
+      `${base}?filter%5BdisciplineCode%5D=ARC,MEP&filter%5Bcontainer%5D=published&limit=1`,
+      reviewer,
+    );
+    expect(page.statusCode, page.body).toBe(200);
+    expect(page.json()).toMatchObject({ page: { limit: 1 } });
+
+    const cursor = await call('GET', `${base}?cursor=bm90LWEtY3Vyc29y`, reviewer);
+    expect(cursor.statusCode, cursor.body).toBe(400);
+    expect(cursor.json()).toMatchObject({
+      code: 'VALIDATION_FAILED',
+      errors: [{ path: 'cursor', message: 'CURSOR_INVALID' }],
+    });
+    expect((await call('GET', `${base}?disciplineCode=ARC`, reviewer)).statusCode).toBe(400);
   });
 
   it('refuse a command without a key or without the version read', async () => {

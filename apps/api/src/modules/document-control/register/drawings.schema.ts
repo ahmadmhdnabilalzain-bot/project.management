@@ -22,19 +22,11 @@ import { currentProjectId } from '../../../platform/database/schema/current-scop
 import { currentTenantId } from '../../../platform/database/schema/current-tenant.js';
 import { projects } from '../../../platform/database/schema/projects.js';
 import { grtPolicies, grtWritePolicies } from '../../../platform/grants/grt-table.js';
+import { DRAWING_TYPES } from '@pm/contracts';
 import { CONTAINERS, REVISION_PHASES } from './drawing-rules.js';
 
 export const DRAWING_REVISION_RECORD_TYPE = 'drawing_revision';
 
-export const DRAWING_TYPES = [
-  'concept',
-  'schematic',
-  'detailed_design',
-  'ifc',
-  'shop_drawing',
-  'as_built',
-] as const;
-export type DrawingType = (typeof DRAWING_TYPES)[number];
 export const DRAWING_STATUSES = ['active', 'void'] as const;
 export const ARCHIVE_REASONS = ['superseded', 'project_closed', 'withdrawn'] as const;
 

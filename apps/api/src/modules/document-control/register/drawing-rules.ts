@@ -1,7 +1,8 @@
+import { DRAWING_CONTAINERS, type DrawingContainer } from '@pm/contracts';
 /** Pure rules of the drawing register: revision codes and the container moves (design 02 §2.3, §3.2). */
 
-export const CONTAINERS = ['wip', 'shared', 'published', 'archived'] as const;
-export type Container = (typeof CONTAINERS)[number];
+export const CONTAINERS = DRAWING_CONTAINERS;
+export type Container = DrawingContainer;
 
 export const REVISION_PHASES = ['preliminary', 'contract'] as const;
 export type RevisionPhase = (typeof REVISION_PHASES)[number];

@@ -1,10 +1,11 @@
-import { and, asc, desc, eq, gt, ilike, or, sql, type SQL } from 'drizzle-orm';
+import type { DrawingType } from '@pm/contracts';
+import { and, asc, desc, eq, gt, ilike, inArray, or, sql, type SQL } from 'drizzle-orm';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { organisations } from '../../../platform/database/schema/organisations.js';
 import { participants } from '../../../platform/database/schema/participants.js';
 import { recordPartyGrant } from '../../../platform/grants/record-party-grant.schema.js';
-import type { DrawingType } from './drawings.schema.js';
 import { drawingRevisions, drawings } from './drawings.schema.js';
+import type { DrawingPosition } from './drawing-cursor.js';
 import type { Container } from './drawing-rules.js';
 
 /**
@@ -17,18 +18,19 @@ type DrawingInsert = typeof drawings.$inferInsert;
 type RevisionInsert = typeof drawingRevisions.$inferInsert;
 
 export interface DrawingFilter {
-  readonly disciplineCode?: string | undefined;
-  readonly drawingType?: DrawingType | undefined;
-  readonly container?: Container | undefined;
-  readonly locationNodeId?: string | undefined;
+  readonly disciplineCodes?: readonly string[] | undefined;
+  readonly drawingTypes?: readonly DrawingType[] | undefined;
+  readonly containers?: readonly Container[] | undefined;
   readonly q?: string | undefined;
-  /** The number after which the page starts. */
-  readonly after?: string | undefined;
+  /** The position after which the page starts. */
+  readonly after?: DrawingPosition | undefined;
   readonly limit: number;
 }
 
 const drawingWithOriginator = {
   drawing: drawings,
+  /** The update time with every digit the database holds, for the cursor. */
+  position: sql<string>`to_char(${drawings.updatedAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
   originatorName: organisations.legalNameEn,
   current: {
     id: drawingRevisions.id,
@@ -62,19 +64,19 @@ function selectDrawings(tx: TenantTransaction) {
 export type DrawingRecord = Awaited<ReturnType<typeof listDrawings>>[number];
 
 export async function listDrawings(tx: TenantTransaction, filter: DrawingFilter) {
+  const { after, containers } = filter;
   const wanted: (SQL | undefined)[] = [
-    filter.disciplineCode === undefined
+    filter.disciplineCodes === undefined
       ? undefined
-      : eq(drawings.disciplineCode, filter.disciplineCode),
-    filter.drawingType === undefined ? undefined : eq(drawings.drawingType, filter.drawingType),
-    filter.locationNodeId === undefined
+      : inArray(drawings.disciplineCode, [...filter.disciplineCodes]),
+    filter.drawingTypes === undefined
       ? undefined
-      : eq(drawings.locationNodeId, filter.locationNodeId),
+      : inArray(drawings.drawingType, [...filter.drawingTypes]),
     // A revision the company holds no grant on is not there for this query either.
-    filter.container === undefined
+    containers === undefined
       ? undefined
       : sql`exists (select 1 from drawing_revisions r where r.tenant_id = ${drawings.tenantId}
-          and r.drawing_id = ${drawings.id} and r.container = ${filter.container})`,
+          and r.drawing_id = ${drawings.id} and r.container in ${[...containers]})`,
     filter.q === undefined
       ? undefined
       : or(
@@ -82,11 +84,19 @@ export async function listDrawings(tx: TenantTransaction, filter: DrawingFilter)
           ilike(drawings.titleEn, containing(filter.q)),
           ilike(drawings.titleAr, containing(filter.q)),
         ),
-    filter.after === undefined ? undefined : gt(drawings.ref, filter.after),
+    after === undefined
+      ? undefined
+      : or(
+          sql`${drawings.updatedAt} < ${after.updatedAt}::timestamptz`,
+          and(
+            sql`${drawings.updatedAt} = ${after.updatedAt}::timestamptz`,
+            gt(drawings.ref, after.number),
+          ),
+        ),
   ];
   return selectDrawings(tx)
     .where(and(...wanted))
-    .orderBy(asc(drawings.ref))
+    .orderBy(desc(drawings.updatedAt), asc(drawings.ref))
     .limit(filter.limit);
 }
 

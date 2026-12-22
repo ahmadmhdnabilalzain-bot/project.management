@@ -9,6 +9,12 @@ import {
   Req,
   Res,
 } from '@nestjs/common';
+import {
+  getDrawingRoute,
+  listDrawingsQuerySchema,
+  listDrawingsRoute,
+  type ListDrawingsQuery,
+} from '@pm/contracts';
 import { PROBLEM_CODES, type RouteContract } from '@pm/contracts';
 import type { FastifyReply } from 'fastify';
 import {
@@ -37,11 +43,7 @@ import {
   type CreateRevisionRequest,
   createRevisionRoute,
   emptyRequestSchema,
-  getDrawingRoute,
   idParamSchema,
-  listDrawingsQuerySchema,
-  type ListDrawingsQuery,
-  listDrawingsRoute,
   projectIdParamSchema,
   publishRevisionRoute,
   shareRequestSchema,
@@ -130,7 +132,14 @@ export class DrawingController {
     @Param('projectId', projectPipe) projectId: string,
     @Query(new ZodValidationPipe(listDrawingsQuerySchema)) query: ListDrawingsQuery,
   ) {
-    return this.service.list(callerOf(request, projectId), query);
+    return this.service.list(callerOf(request, projectId), {
+      disciplineCodes: query['filter[disciplineCode]'],
+      drawingTypes: query['filter[drawingType]'],
+      containers: query['filter[container]'],
+      q: query.q,
+      cursor: query.cursor,
+      limit: query.limit,
+    });
   }
 
   @Route(getDrawingRoute)
