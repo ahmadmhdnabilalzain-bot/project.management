@@ -4180,11 +4180,7 @@
                 "$ref": "#/$defs/id"
               },
               "kind": {
-                "enum": [
-                  "main_contract",
-                  "mep_contract",
-                  "subcontract"
-                ]
+                "enum": ["main_contract", "mep_contract", "subcontract"]
               },
               "parent_contract": {
                 "$ref": "#/$defs/id"
@@ -4196,9 +4192,7 @@
                 "$ref": "#/$defs/text"
               },
               "status": {
-                "enum": [
-                  "issued"
-                ]
+                "enum": ["issued"]
               },
               "employer_company": {
                 "$ref": "#/$defs/id"
@@ -4231,10 +4225,7 @@
                       "$ref": "#/$defs/company_name"
                     }
                   },
-                  "required": [
-                    "id",
-                    "name"
-                  ],
+                  "required": ["id", "name"],
                   "additionalProperties": false
                 }
               }
@@ -4258,10 +4249,7 @@
           }
         }
       },
-      "required": [
-        "meetings",
-        "open_tenders"
-      ],
+      "required": ["meetings", "open_tenders"],
       "additionalProperties": false
     },
     "provisional_pre_submission": {
