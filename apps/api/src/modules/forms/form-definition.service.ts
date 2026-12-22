@@ -6,6 +6,7 @@ import type { Database } from '../../platform/database/database.js';
 import { isUniqueViolation } from '../../platform/database/pg-errors.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { RequestValidationError } from '../../platform/errors/request-validation.error.js';
+import { withAssignedKey } from './definition-key.js';
 import { parseDraftDocument } from './draft-document.js';
 import type {
   DefinitionListResponse,
@@ -36,7 +37,7 @@ export class FormDefinitionService {
     actor: Actor,
     input: Readonly<Record<string, unknown>>,
   ): Promise<FormDefinitionResponse> {
-    const document = parseDraftDocument(input);
+    const document = parseDraftDocument(withAssignedKey(actor, input));
     let row: DefinitionRow;
     try {
       row = await this.repository.insertDefinition(tx, actor, {

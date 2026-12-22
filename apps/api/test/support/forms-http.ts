@@ -41,8 +41,6 @@ const principalOf = (
   ...organisation,
 });
 
-export const author = principalOf(AUTHOR, TENANT_A);
-export const publisher = principalOf(PUBLISHER, TENANT_A);
 export const otherCompany = principalOf(OUTSIDER, TENANT_B);
 export const withoutPermission = principalOf(AUTHOR, TENANT_A, 'contractor_document_controller');
 export const projectOnly = principalOf(AUTHOR, TENANT_A, 'project_manager', {
@@ -56,8 +54,12 @@ const HOST: Partial<Principal> = {
   hostTenant: true,
 };
 const tenantWide: RoleAssignment['scope'] = { level: 'tenant' };
-export const hostAdmin = principalOf(AUTHOR, TENANT_A, 'tenant_admin', tenantWide, HOST);
-/** A second main contractor, with the same tenant-wide role as `author`. */
+/** The host's administrator: the usual caller, whose templates serve every project. */
+export const author = principalOf(AUTHOR, TENANT_A, 'tenant_admin', tenantWide, HOST);
+export const publisher = principalOf(PUBLISHER, TENANT_A, 'tenant_admin', tenantWide, HOST);
+/** A main contractor, a guest of the host. */
+export const contractor = principalOf(AUTHOR, TENANT_A);
+/** A second main contractor, with the same tenant-wide role as `contractor`. */
 export const rival = principalOf(PUBLISHER, TENANT_A, 'project_manager', tenantWide, {
   orgId: RIVAL_ORG,
 });
@@ -72,7 +74,7 @@ export const consultant = principalOf(
 export const guestAsAdmin = principalOf(PUBLISHER, TENANT_A, 'tenant_admin', tenantWide, {
   orgId: RIVAL_ORG,
 });
-let principal = author;
+let principal: Principal;
 
 export const text = (value: string) => ({ en: value, ar: 'نص' });
 export const definition = (key: string, over: Record<string, unknown> = {}) => ({
@@ -97,6 +99,7 @@ let app: NestFastifyApplication;
 let keys = 0;
 
 export async function startFormsApi(): Promise<void> {
+  principal = author;
   postgres = await startMigratedPostgres();
   await postgres.adminPool.query(`insert into tenants (id, name) values ($1, 'A'), ($2, 'B')`, [
     TENANT_A,

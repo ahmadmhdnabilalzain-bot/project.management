@@ -4,9 +4,7 @@ import {
   create,
   insertProject,
   insertRows,
-  ORG,
   otherCompany,
-  participate,
   PROJECT,
   publish,
   send,
@@ -33,9 +31,6 @@ beforeAll(async () => {
   await startFormsApi();
   await insertProject(PROJECT, 'P1');
   await insertProject(OTHER_PROJECT, 'P2');
-  // The author's templates are its own organisation's: usable where it takes part.
-  await participate(PROJECT, ORG, 'main_contractor');
-  await participate(OTHER_PROJECT, ORG, 'main_contractor');
 });
 afterAll(stopFormsApi);
 
