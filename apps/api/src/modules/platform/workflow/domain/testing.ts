@@ -10,6 +10,9 @@ import type { Candidate, EngineDeps, Transition, WorkflowState } from './state.j
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
 
+/** A person acting for an organisation; `org-a` is the one `start` submits for. */
+export const by = (userId: string, organisationId = 'org-a') => ({ userId, organisationId });
+
 export const everyDayCalendar: BusinessCalendar = {
   addBusinessTime(start: Date, duration: Duration): Date {
     const unit = duration.unit === 'hours' ? HOUR_MS : DAY_MS;
@@ -83,7 +86,13 @@ export async function decide(
   return decideStep(
     state,
     definition,
-    { stepId: stepOf(state, key).id, actorId: 'reviewer', outcome: 'approved', ...input },
+    {
+      stepId: stepOf(state, key).id,
+      actorId: 'reviewer',
+      actorOrganisationId: 'org-a',
+      outcome: 'approved',
+      ...input,
+    },
     makeDeps(options),
   );
 }
