@@ -8,6 +8,9 @@ import { openSheet, type Sheet } from './sheet-renderer';
 const ZOOMS = [1, 1.5, 2, 3, 4] as const;
 const FALLBACK_WIDTH = 800;
 
+/** The name only: the library's messages quote the address, and a signed one opens the file. */
+const safeFields = (error: unknown) => ({ errorName: describeError(error).errorName });
+
 interface SheetViewerProps {
   readonly url: string;
   /** Names the sheet for assistive technology. */
@@ -39,7 +42,7 @@ export function SheetViewer({ url, label }: SheetViewerProps) {
       },
       (error: unknown) => {
         if (isGone) return;
-        logger.warn('The sheet could not be opened.', describeError(error));
+        logger.warn('The sheet could not be opened.', safeFields(error));
         setFailed(true);
       },
     );
@@ -68,7 +71,7 @@ export function SheetViewer({ url, label }: SheetViewerProps) {
     const rendering = sheet.render(page, canvas.current, (width || FALLBACK_WIDTH) * scale);
     rendering.done.catch((error: unknown) => {
       if (isStale) return;
-      logger.warn('The sheet could not be drawn.', describeError(error));
+      logger.warn('The sheet could not be drawn.', safeFields(error));
       setFailed(true);
     });
     return () => {

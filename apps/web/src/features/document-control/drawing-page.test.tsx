@@ -1,6 +1,7 @@
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { logger } from '../../observability/logger';
 import { refusal, TEST_PROJECT } from '../../test/fake-api';
 import { detail, fakeDrawings, revision, SUPERSEDED } from '../../test/fake-drawings';
 import { renderApp } from '../../test/render-app';
@@ -105,10 +106,16 @@ describe('one drawing', () => {
   });
 
   it('says_that_the_sheet_could_not_be_shown', async () => {
-    openSheet.mockRejectedValueOnce(new Error('broken file'));
+    const warn = vi.spyOn(logger, 'warn');
+    openSheet.mockRejectedValueOnce(
+      new Error('Unexpected response while retrieving "https://files.example/a.pdf?sig=abc"'),
+    );
     await open({ detail: detail() });
     expect(await screen.findByText('The sheet could not be shown')).toBeInTheDocument();
-    expect(screen.queryByText('broken file')).not.toBeInTheDocument();
+    expect(warn).toHaveBeenCalledWith('The sheet could not be opened.', { errorName: 'Error' });
+    expect(JSON.stringify(warn.mock.calls)).not.toContain('sig=abc');
+    expect(screen.queryByText(/Unexpected response/)).not.toBeInTheDocument();
+    warn.mockRestore();
   });
 
   it('offers_no_download_without_the_permission', async () => {
