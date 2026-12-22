@@ -7,7 +7,8 @@ import { documentRequirements, documentTypes } from './staff-documents.schema.js
 import { SEVERITIES } from './vocabulary.js';
 
 /**
- * What a later catalogue version does when it states a law over what a tenant already has
+ * What a later catalogue version does when it states a law over what a tenant already has, a law
+ * row included,
  * (RULINGS: a law row wins). The row the tenant holds for the same role, type, emirate and regime
  * becomes the law row, never weaker than the severity the tenant gave it, and a type the tenant
  * switched off is switched on. Both are audited; nothing here runs on the runtime role.
@@ -45,6 +46,15 @@ export const rowFor = (
 /** `SEVERITIES` is listed strictest first. */
 const strictest = (first: string, second: string): string =>
   SEVERITIES.find((severity) => severity === first || severity === second) ?? second;
+
+/**
+ * Whether a later catalogue states a law row the tenant already holds differently: stricter, or
+ * from another source. A newer version that repeats it, or an older catalogue, changes nothing.
+ */
+export const restatesLaw = (target: RequirementRow, wanted: SeedRequirementRow): boolean =>
+  wanted.catalogueVersion > target.catalogueVersion &&
+  (strictest(target.severity, wanted.severity) !== target.severity ||
+    target.sourceRef !== wanted.sourceRef);
 
 /** The seed key is unique per tenant; a tenant row that takes over may find it already used. */
 const seedKeyFor = (
@@ -87,9 +97,11 @@ export async function takeOverAsLaw(
     target.emirateProfile !== after.emirateProfile ||
     target.appliesToRegime !== after.appliesToRegime;
   const changeKind = !target.active ? 'added' : rescoped ? 'scope_changed' : 'severity_changed';
+  // The event has no kind for a new source; the audit entry says it was one.
+  const onlySource = target.basis === 'law' && target.severity === after.severity;
   await audit.record(transaction, {
     actorType: 'system',
-    action: `compliance.requirement_changed.${changeKind}`,
+    action: `compliance.requirement_changed.${onlySource ? 'annotated' : changeKind}`,
     recordType: 'document_requirement',
     recordId: after.id,
     before: requirementResponse(target),

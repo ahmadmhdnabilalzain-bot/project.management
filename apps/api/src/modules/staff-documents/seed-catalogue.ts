@@ -10,7 +10,13 @@ import {
   recordMatrixChanges,
   scopeOf,
 } from './matrix-version.js';
-import { rowFor, type SeedRequirementRow, switchTypesOn, takeOverAsLaw } from './seed-law-rows.js';
+import {
+  restatesLaw,
+  rowFor,
+  type SeedRequirementRow,
+  switchTypesOn,
+  takeOverAsLaw,
+} from './seed-law-rows.js';
 import { documentRequirements, documentTypes, staffRoles } from './staff-documents.schema.js';
 
 /** What one run did. All counts are zero when the tenant already had the catalogue. */
@@ -18,7 +24,7 @@ export interface SeedReport {
   readonly documentTypes: number;
   readonly staffRoles: number;
   readonly requirements: number;
-  /** Seed keys of rows the tenant held that the catalogue has turned into law rows. */
+  /** Seed keys of held rows the catalogue turned into law rows, or restated as law. */
   readonly lawRows: readonly string[];
   /** Seed keys of rows added inactive, because the tenant switched their type off. */
   readonly inactiveRequirements: readonly string[];
@@ -151,7 +157,7 @@ async function applyRequirements(
     const target = law ? rowFor(held, row) : undefined;
     if (law) lawTypes.add(row.documentTypeId);
     if (target !== undefined) {
-      if (target.basis === 'law') continue;
+      if (target.basis === 'law' && !restatesLaw(target, row)) continue;
       changes.push(await takeOverAsLaw(transaction, audit, held, target, row, scopeFor(row)));
       lawRows.push(row.seedKey);
     } else {

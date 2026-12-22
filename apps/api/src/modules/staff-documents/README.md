@@ -79,7 +79,8 @@ they belong to no project, so `decideReference` (`@pm/policy`) answers. Type nam
 member. Matrix and staff roles: whoever holds the permission through any role.
 
 A later catalogue version that states a law wins over the tenant's row (`seed-law-rows.ts`); the
-seed report lists `lawRows`, `inactiveRequirements` and `reactivatedTypes`.
+A newer version that states a held law row stricter or from
+another source updates it too, never to a weaker severity. The seed report lists `lawRows`, `inactiveRequirements` and `reactivatedTypes`.
 
 ## Troubleshooting
 

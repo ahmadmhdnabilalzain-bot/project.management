@@ -199,6 +199,84 @@ describe('a row added for a type that stays off', () => {
   });
 });
 
+describe('a law row the tenant already holds', () => {
+  const NEW_SOURCE = 'https://u.ae/en/information-and-services/jobs';
+  const restated: SeedCatalogue = {
+    ...next,
+    catalogueVersion: 3,
+    requirements: next.requirements.map((existing) => {
+      if (existing === SWITCHED_OFF_LAW) return { ...existing, severity: 'blocking' as const };
+      if (existing === RAISED) {
+        return { ...existing, severity: 'advisory' as const, sourceRef: NEW_SOURCE };
+      }
+      return existing;
+    }),
+  };
+  const writes = async () => {
+    const [counts] = await query<{ events: number; audits: number; versions: number }>(
+      `select (select count(*) from outbox_event)::int as events,
+              (select count(*) from audit_event)::int as audits,
+              (select sum(row_version) from document_requirement)::int as versions`,
+    );
+    return counts;
+  };
+  const source = async () => {
+    const [found] = await query<{ source_ref: string; catalogue_version: number }>(
+      `select source_ref, catalogue_version from document_requirement where seed_key = $1`,
+      [requirementSeedKey(RAISED)],
+    );
+    return found;
+  };
+  let report: SeedReport;
+  let added: Awaited<ReturnType<typeof writes>>;
+
+  beforeAll(async () => {
+    const before = await writes();
+    report = await seed(restated);
+    const after = await writes();
+    added = {
+      events: (after?.events ?? 0) - (before?.events ?? 0),
+      audits: (after?.audits ?? 0) - (before?.audits ?? 0),
+      versions: (after?.versions ?? 0) - (before?.versions ?? 0),
+    };
+  });
+
+  it('takes a stricter severity, with one audit entry and one event', async () => {
+    const [stricter] = await held('rigger', 'P-ILOE');
+
+    expect(stricter).toMatchObject({ severity: 'blocking', row_version: 2 });
+    expect(await trail(stricter?.id ?? '')).toEqual([
+      { action: 'compliance.requirement_changed.severity_changed', event: 'severity_changed' },
+    ]);
+  });
+
+  it('takes a new source and version, and never a weaker severity', async () => {
+    const [kept] = await held('rigger', 'P-RESVISA');
+
+    expect(kept).toMatchObject({ severity: 'blocking', row_version: 3 });
+    expect(await source()).toEqual({ source_ref: NEW_SOURCE, catalogue_version: 3 });
+    expect((await trail(kept?.id ?? '')).map((entry) => entry.action)).toContain(
+      'compliance.requirement_changed.annotated',
+    );
+  });
+
+  it('writes only the rows that differ', () => {
+    expect([...report.lawRows].sort()).toEqual(
+      [requirementSeedKey(RAISED), requirementSeedKey(SWITCHED_OFF_LAW)].sort(),
+    );
+    expect(added).toEqual({ events: 2, audits: 2, versions: 2 });
+  });
+
+  it('writes nothing on a second run, or for an older catalogue', async () => {
+    const before = await writes();
+
+    expect((await seed(restated)).lawRows).toEqual([]);
+    expect((await seed(next)).lawRows).toEqual([]);
+    expect(await writes()).toEqual(before);
+    expect(await source()).toEqual({ source_ref: NEW_SOURCE, catalogue_version: 3 });
+  });
+});
+
 describe('a matrix version', () => {
   it('is stamped with the time of the write, not the start of its transaction', async () => {
     const [role] = await query<{ id: string }>(`select id from staff_role where code = 'rigger'`);
