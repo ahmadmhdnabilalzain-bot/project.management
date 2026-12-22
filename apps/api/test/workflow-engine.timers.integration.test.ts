@@ -106,7 +106,7 @@ const sweepFor = async (timerIds: readonly string[]) =>
 const timerIdsOf = async (instanceId: string): Promise<string[]> =>
   (
     await postgres.adminPool.query<{ id: string }>(
-      `select id from workflow_timer where instance_id = $1`,
+      `select id from workflow_timer_all where instance_id = $1`,
       [instanceId],
     )
   ).rows.map((r) => r.id);
@@ -199,7 +199,7 @@ describe('the timer tick', () => {
       }),
     );
     const statuses = await postgres.adminPool.query<{ status: string }>(
-      `select distinct status from workflow_timer where instance_id = $1`,
+      `select distinct status from workflow_timer_all where instance_id = $1`,
       [state.id],
     );
     expect(statuses.rows).toEqual([{ status: 'cancelled' }]);
@@ -240,38 +240,13 @@ describe('the timer tick', () => {
 
     const results = await sweepFor(timers);
     const outcomes = results.map((r) => ('outcome' in r ? r.outcome : 'error'));
-    // The reminder is due and cannot see its instance; the later timers are simply not due yet.
-    expect(outcomes).toEqual(['no_access', 'not_due', 'not_due']);
+    // The timers are as hidden as their instance, so none tells this scope even whether it is due.
+    expect(outcomes).toEqual(['no_access', 'no_access', 'no_access']);
     const pending = await postgres.adminPool.query<{ n: string }>(
-      `select count(*) as n from workflow_timer where instance_id = $1 and status = 'pending'`,
+      `select count(*) as n from workflow_timer_all where instance_id = $1 and status = 'pending'`,
       [state.id],
     );
     expect(only(pending.rows).n).toBe('3');
-  });
-
-  it('records a due deemed outcome although the organisation that opened the step was suspended', async () => {
-    const recordId = randomUUID();
-    harness.module.register(recordId, { recordClass: 'grt', contractId: null });
-    await grant(postgres, 'submittal', recordId, IDS.orgContractor);
-    const { state } = await submit(DEEMED, recordId);
-    const timers = await timerIdsOf(state.id);
-    const setStatus = (status: string) =>
-      postgres.adminPool.query(`update participants set status = $1 where organisation_id = $2`, [
-        status,
-        IDS.orgContractor,
-      ]);
-    await setStatus('suspended');
-    try {
-      advance(3);
-      await sweepFor(timers);
-      const closed = await postgres.adminPool.query(
-        `select status, close_outcome from grt_workflow_instance where id = $1`,
-        [state.id],
-      );
-      expect(closed.rows).toEqual([{ status: 'closed', close_outcome: 'deemed_accepted' }]);
-    } finally {
-      await setStatus('active');
-    }
   });
 });
 
@@ -298,14 +273,15 @@ describe('the tick role', () => {
   it('sees only pending timers whose time has come', async () => {
     const tenant = IDS.tenantA;
     const future = randomUUID();
+    const { state } = await submit(SLA);
     await postgres.adminPool.query(
-      `insert into workflow_timer (id, tenant_id, project_id, instance_class, instance_id, step_id, kind, level, fire_at, status, party_org_id, participant_id)
-       values ($1, $2, $3, 'wsh', $4, $5, 'breach', 0, now() + interval '1 day', 'pending', $6, $7)`,
+      `insert into workflow_timer (id, tenant_id, project_id, instance_id, step_id, kind, level, fire_at, status, party_org_id, participant_id)
+       values ($1, $2, $3, $4, $5, 'breach', 0, now() + interval '1 day', 'pending', $6, $7)`,
       [
         future,
         tenant,
         IDS.projectA1,
-        randomUUID(),
+        state.id,
         randomUUID(),
         IDS.orgContractor,
         IDS.participantContractor,
@@ -330,5 +306,33 @@ describe('the tick role', () => {
       (tx) => tx.execute(sql`select count(*) as n from workflow_timer`),
     );
     expect(rows.rows[0]).toEqual({ n: '0' });
+  });
+});
+
+// Last: its sweep fires every due timer, which the tick-role tests above count.
+describe('the tick and a suspended party', () => {
+  it('records a due deemed outcome although the organisation that opened the step was suspended', async () => {
+    const recordId = randomUUID();
+    harness.module.register(recordId, { recordClass: 'grt', contractId: null });
+    await grant(postgres, 'submittal', recordId, IDS.orgContractor);
+    const { state } = await submit(DEEMED, recordId);
+    const timers = await timerIdsOf(state.id);
+    const setStatus = (status: string) =>
+      postgres.adminPool.query(`update participants set status = $1 where organisation_id = $2`, [
+        status,
+        IDS.orgContractor,
+      ]);
+    await setStatus('suspended');
+    try {
+      advance(3);
+      await sweepFor(timers);
+      const closed = await postgres.adminPool.query(
+        `select status, close_outcome from grt_workflow_instance where id = $1`,
+        [state.id],
+      );
+      expect(closed.rows).toEqual([{ status: 'closed', close_outcome: 'deemed_accepted' }]);
+    } finally {
+      await setStatus('active');
+    }
   });
 });

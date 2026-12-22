@@ -27,6 +27,8 @@ ALTER TABLE "grt_workflow_step" ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
 ALTER TABLE "grt_workflow_decision" ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
+ALTER TABLE "grt_workflow_timer" ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
 CREATE POLICY "grt_writer_insert" ON "grt_workflow_instance" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ((select public.grt_caller_may_write()));
 --> statement-breakpoint
 CREATE POLICY "grt_writer_update" ON "grt_workflow_instance" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING (true) WITH CHECK ((select public.grt_caller_may_write()));
@@ -44,3 +46,9 @@ CREATE POLICY "grt_writer_insert" ON "grt_workflow_decision" AS RESTRICTIVE FOR 
 CREATE POLICY "grt_writer_update" ON "grt_workflow_decision" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING (true) WITH CHECK ((select public.grt_caller_may_write()));
 --> statement-breakpoint
 CREATE POLICY "grt_writer_delete" ON "grt_workflow_decision" AS RESTRICTIVE FOR DELETE TO "pm_app" USING ((select public.grt_caller_may_write()));
+--> statement-breakpoint
+CREATE POLICY "grt_writer_insert" ON "grt_workflow_timer" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ((select public.grt_caller_may_write()));
+--> statement-breakpoint
+CREATE POLICY "grt_writer_update" ON "grt_workflow_timer" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING (true) WITH CHECK ((select public.grt_caller_may_write()));
+--> statement-breakpoint
+CREATE POLICY "grt_writer_delete" ON "grt_workflow_timer" AS RESTRICTIVE FOR DELETE TO "pm_app" USING ((select public.grt_caller_may_write()));

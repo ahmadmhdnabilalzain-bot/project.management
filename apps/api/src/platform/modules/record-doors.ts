@@ -15,8 +15,8 @@ export const RECORD_DOORS: Readonly<Record<string, DoorStatus>> = {
   exports: { state: 'open', note: 'Module exports ask. Tenant export and erasure never do.' },
   'my-work': { state: 'open', note: 'Workflow inbox (platform/workflow).' },
   notifications: {
-    state: 'open',
-    note: 'Planner, list and unread count (platform/notifications).',
+    state: 'wired',
+    test: 'src/modules/platform/notifications/feed/present.test.ts',
   },
   search: { state: 'open', note: 'Indexer keeps all; queries filter (ADR-0016).' },
   widgets: { state: 'open', note: 'Dashboard widgets of an off module are not returned.' },

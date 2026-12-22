@@ -952,18 +952,20 @@ pnpm --filter @pm/api start:worker   # node dist/worker.js, login pm_app
 `node dist/worker.js --with-relay` runs both in one process, and is accepted only
 when `DEPLOYMENT_PROFILE=demo`; its one health port (the worker's) then reports the
 relay too. `EVENTS_RELAY_LEASE_SECONDS` must exceed `EVENTS_RELAY_PUBLISH_TIMEOUT_MS`
-by at least 6 seconds, or the process refuses to start. Each process reads only its
-own settings:
+by at least 6 seconds, or the process refuses to start. Outside the `local` profile a
+process also refuses a login it must not hold: `DATABASE_MIGRATION_URL` in either, and
+`DATABASE_URL` in the relay. The API refuses `EVENTS_RELAY_DATABASE_URL` there. Each
+process reads only its own settings:
 
-| Variable | Process | Default | Purpose |
-| --- | --- | --- | --- |
-| `VALKEY_URL` | both | required | The queue instance. |
-| `EVENTS_RELAY_DATABASE_URL` | relay | required | Login `pm_relay`. A worker that holds it refuses to start. |
-| `EVENTS_SIGNING_KEY_ID`, `EVENTS_SIGNING_PRIVATE_KEY` | relay | required | Ed25519 key id and base64 PKCS#8 DER private key. A worker that holds the key refuses to start. |
-| `DATABASE_URL` | worker | required | Login `pm_app`. |
-| `EVENTS_VERIFY_PUBLIC_KEYS` | worker | required | `keyId:base64` SPKI DER public keys, comma separated: the active key and every one not yet retired. |
-| `EVENTS_RELAY_HEALTH_PORT`, `EVENTS_WORKER_HEALTH_PORT` | each | `3001`, `3002` | `GET /healthz` and `GET /readyz`. No other route. |
-| `SHUTDOWN_TIMEOUT_MS` | both | `25000` | Upper bound of a graceful stop on `SIGTERM`. |
+| Variable                                                | Process | Default        | Purpose                                                                                             |
+| ------------------------------------------------------- | ------- | -------------- | --------------------------------------------------------------------------------------------------- |
+| `VALKEY_URL`                                            | both    | required       | The queue instance.                                                                                 |
+| `EVENTS_RELAY_DATABASE_URL`                             | relay   | required       | Login `pm_relay`. A worker that holds it refuses to start.                                          |
+| `EVENTS_SIGNING_KEY_ID`, `EVENTS_SIGNING_PRIVATE_KEY`   | relay   | required       | Ed25519 key id and base64 PKCS#8 DER private key. A worker that holds the key refuses to start.     |
+| `DATABASE_URL`                                          | worker  | required       | Login `pm_app`.                                                                                     |
+| `EVENTS_VERIFY_PUBLIC_KEYS`                             | worker  | required       | `keyId:base64` SPKI DER public keys, comma separated: the active key and every one not yet retired. |
+| `EVENTS_RELAY_HEALTH_PORT`, `EVENTS_WORKER_HEALTH_PORT` | each    | `3001`, `3002` | `GET /healthz` and `GET /readyz`. No other route.                                                   |
+| `SHUTDOWN_TIMEOUT_MS`                                   | both    | `25000`        | Upper bound of a graceful stop on `SIGTERM`.                                                        |
 
 Make a key pair for one installation (keep the private half in the platform's secret store):
 
@@ -973,13 +975,11 @@ console.log("private", k.privateKey.export({type:"pkcs8",format:"der"}).toString
 console.log("public ", k.publicKey.export({type:"spki",format:"der"}).toString("base64"))'
 ```
 
-To rotate: add the new public key to every worker, switch the relay to the new key,
-and remove the old public key 35 days later.
+To rotate, follow "Rotate the signing key" in `docs/runbooks/background-processes.md`.
 
 Both processes **refuse to start** with a database login that could step around
 row-level security, or unless Valkey reports `maxmemory-policy noeviction` and a
-non-zero `maxmemory`. The stock `valkey` service in `docker-compose.yml` has no
-memory limit, so start it with `--maxmemory 256mb --maxmemory-policy noeviction`.
+non-zero `maxmemory`. The `valkey` service in `docker-compose.yml` sets both.
 The relay pauses publishing above 80 percent memory or above
 `EVENTS_QUEUE_WAITING_LIMIT` waiting jobs, and resumes below 75 percent.
 

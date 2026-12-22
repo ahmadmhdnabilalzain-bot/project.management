@@ -1,4 +1,5 @@
 import { loadClientBranding, readMasterBranding, type ClientSettings } from '@pm/client-config';
+import { registerSensitiveEnvironment } from '../platform/redaction/registered-values.js';
 import { type AppConfig, envSchema, toAppConfig } from './app-config.js';
 import {
   type Environment,
@@ -51,5 +52,6 @@ function readClientFolder(environment: Environment): ClientSettings {
 
 /** The only place in the application that reads `process.env` (Standards §3). */
 export function loadConfigFromProcess(): AppConfig {
+  registerSensitiveEnvironment(process.env);
   return loadConfig(process.env);
 }

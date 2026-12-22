@@ -35,6 +35,7 @@ export const previewQuerySchema = z.strictObject({
   disciplineCode: tokenCodeSchema.optional(),
   typeCode: tokenCodeSchema.optional(),
   zoneCode: tokenCodeSchema.optional(),
+  levelCode: tokenCodeSchema.optional(),
 });
 export type PreviewQuery = z.infer<typeof previewQuerySchema>;
 

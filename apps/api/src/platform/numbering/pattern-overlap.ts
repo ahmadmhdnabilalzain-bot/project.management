@@ -3,7 +3,7 @@
  * question is whether two of them share a word: both become automata that are walked together.
  * Bounded by the grammar (64 characters, 8 tokens), so no input can make it expensive.
  *
- * A free code (originator, discipline, type, zone) is never matched against literal text (the
+ * A free code (originator, discipline, type, zone, level) is never matched against literal text (the
  * pattern's own, or the project code): a code could spell anything, and assuming so would refuse
  * the patterns projects use. The register still refuses a reference that already exists.
  */
@@ -88,6 +88,9 @@ function automatonOf(parts: readonly PatternPart[], projectCode: string): Automa
     YY: () => {
       automaton.digits(2);
     },
+    YYYY: () => {
+      automaton.digits(4);
+    },
     ORG: () => {
       automaton.code();
     },
@@ -98,6 +101,9 @@ function automatonOf(parts: readonly PatternPart[], projectCode: string): Automa
       automaton.code();
     },
     ZONE: () => {
+      automaton.code();
+    },
+    LEVEL: () => {
       automaton.code();
     },
   };
