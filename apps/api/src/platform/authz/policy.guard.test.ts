@@ -1,4 +1,4 @@
-import { Controller, Get, Module, Req, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Module, Req, UseGuards } from '@nestjs/common';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { FastifyAdapter } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
@@ -11,6 +11,8 @@ import { ProblemDetailsFilter } from '../http/problem-details.filter.js';
 import type { ActorContext } from '../../modules/tenancy/domain/actor-context.js';
 import { switchesWithOff } from '../../../test/support/module-switches.js';
 import { MODULE_SWITCHES } from '../modules/module-switches.token.js';
+import { AuthorisedInService } from './authorised-in-service.decorator.js';
+import { RequireOwnData } from './require-own-data.decorator.js';
 import { AuthzModule } from './authz.module.js';
 import { PolicyGuard } from './policy.guard.js';
 import { PROJECT_STAGE_READER, type ProjectStageReader } from './project-stage-reader.js';
@@ -66,6 +68,39 @@ class RfiController {
   @RequirePermission('rfi:view', resolveRfi)
   @RequireStepUp({ minAcr: 'pm-password', maxAgeSeconds: 300 })
   sign(): { ok: true } {
+    return { ok: true };
+  }
+
+  @Get(':id/in-service')
+  @AuthorisedInService()
+  inService(@Req() request: PrincipalRequest): { actor: ActorContext | undefined } {
+    return { actor: getRequestActor(request) };
+  }
+
+  @Post(':id/in-service')
+  @AuthorisedInService()
+  decideInService(): { ok: true } {
+    return { ok: true };
+  }
+
+  @Get(':id/in-service-and-permission')
+  @AuthorisedInService()
+  @RequirePermission('rfi:view', resolveRfi)
+  inServiceAndPermission(): { ok: true } {
+    return { ok: true };
+  }
+
+  @Get(':id/in-service-and-step-up')
+  @AuthorisedInService()
+  @RequireStepUp({ minAcr: 'pm-password', maxAgeSeconds: 300 })
+  inServiceAndStepUp(): { ok: true } {
+    return { ok: true };
+  }
+
+  @Get(':id/in-service-and-own-data')
+  @AuthorisedInService()
+  @RequireOwnData('notification:view')
+  inServiceAndOwnData(): { ok: true } {
     return { ok: true };
   }
 
@@ -126,6 +161,34 @@ async function start(
 }
 
 describe('PolicyGuard over HTTP', () => {
+  it('lets a signed-in caller reach a route that decides permission per record', async () => {
+    const server = await start(auditor);
+    const response = await server.inject({ method: 'GET', url: '/rfis/rfi-1/in-service' });
+    expect(response.statusCode).toBe(HTTP.ok);
+    expect(response.json()).toEqual({ actor: { tenantId: TENANT, actorUserId: 'user-1' } });
+  });
+
+  it('refuses a suspended party a write on such a route, before the service is reached', async () => {
+    const server = await start({ ...auditor, suspended: true });
+    const response = await server.inject({ method: 'POST', url: '/rfis/rfi-1/in-service' });
+    expect(response.statusCode).toBe(HTTP.forbidden);
+  });
+
+  it('refuses an anonymous caller on such a route (401)', async () => {
+    const server = await start(undefined);
+    const response = await server.inject({ method: 'GET', url: '/rfis/rfi-1/in-service' });
+    expect(response.statusCode).toBe(HTTP.unauthorized);
+  });
+
+  it.each(['in-service-and-permission', 'in-service-and-own-data', 'in-service-and-step-up'])(
+    'refuses a route that names two ways to authorise (%s)',
+    async (route) => {
+      const server = await start(auditor);
+      const response = await server.inject({ method: 'GET', url: `/rfis/rfi-1/${route}` });
+      expect(response.statusCode).toBe(HTTP.forbidden);
+    },
+  );
+
   it('allows a granted permission (200)', async () => {
     const server = await start(auditor);
     const response = await server.inject({ method: 'GET', url: '/rfis/rfi-1' });
