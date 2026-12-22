@@ -172,7 +172,7 @@ describe('a chair runs a weekly meeting', () => {
   it('goes_from_series_to_held_and_numbers_the_next_one', async () => {
     let meeting = await createSeries('PRG');
     expect(meeting).toMatchObject({ status: 'scheduled', sequenceNo: 1, needsMove: false });
-    expect(meeting.ref).toMatch(/^MOMPRG-.*0001$/);
+    expect(meeting.ref).toMatch(/^MOM-.+-PRG-0001$/);
     expect(meeting.attendees.map((a) => a.organisationId)).toEqual([INVITED, RECORD_ONLY]);
 
     meeting = await run(meeting, 'agenda-items', { titleEn: 'Safety', timeMin: 10 });
@@ -190,7 +190,7 @@ describe('a chair runs a weekly meeting', () => {
     expect(meeting.status).toBe('held');
 
     const refs = await listed();
-    expect(refs.filter((ref) => ref.startsWith('MOMPRG'))).toHaveLength(2);
+    expect(refs.filter((ref) => ref.includes('-PRG-'))).toHaveLength(2);
     expect(refs.at(-1)).toMatch(/0002$/);
     const audit = await postgres.adminPool.query<{ action: string }>(
       `select action from audit_event where record_id = $1`,

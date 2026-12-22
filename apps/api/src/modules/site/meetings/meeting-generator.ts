@@ -35,6 +35,12 @@ export const newNumberingPrefix = (): string =>
     .padStart(9, '0')
     .slice(-9)}`;
 
+/** `<counter>-<project>-<seq>` from the allocator reads `MOM-<project>-<code>-<seq>` (design 03 2.6). */
+export function meetingRef(formatted: string, numberingPrefix: string, code: string): string {
+  const cut = formatted.lastIndexOf('-');
+  return `MOM-${formatted.slice(numberingPrefix.length + 1, cut)}-${code}${formatted.slice(cut)}`;
+}
+
 export interface GrantedRecord {
   readonly recordType: 'meeting_series' | 'meeting' | 'agenda_item';
   readonly recordId: string;
@@ -73,8 +79,7 @@ export class MeetingGenerator {
   }
 
   /**
-   * The next number of one series: gap-free, from the shared allocator. The number reads
-   * `MOM<code>-<project>-<seq>`. Call it before anything that audits in the same transaction
+   * The next number of one series: gap-free, from the shared allocator. Call it before anything that audits in the same transaction
    * (numbering lock order).
    */
   async allocate(
@@ -85,7 +90,7 @@ export class MeetingGenerator {
     const number = await this.numbering.allocateNumber(tx, { projectId, series: numberingPrefix });
     return {
       value: number.value,
-      formatted: number.formatted.replace(numberingPrefix, `MOM${code}`),
+      formatted: meetingRef(number.formatted, numberingPrefix, code),
     };
   }
 
