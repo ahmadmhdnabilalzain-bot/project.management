@@ -21,6 +21,8 @@ const WITH_SCOPE_CALLERS = [
   'modules/attendance-devices/ingest-audit.ts',
   'modules/authority-approvals/refresh-requirements.job.ts',
   'modules/platform/workflow/timer-sweeper.ts',
+  // An event consumer: tenant and project of the verified envelope. No user, so no party binding.
+  'platform/events/consumers/run-consumer.ts',
 ];
 
 const PARTY_BINDING_FILES = [
