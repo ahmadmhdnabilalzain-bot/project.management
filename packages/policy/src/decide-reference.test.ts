@@ -85,3 +85,26 @@ describe('who reads the shared reference lists', () => {
     expect(read(person([]), 'document_type:edit' as never)).toBe(ReasonCode.UnknownPermission);
   });
 });
+
+describe('the project seats of a reference read', () => {
+  const nobody = person([], 'other');
+  const manager = person([onProject('project_manager')]);
+  const decide = (seats: readonly Principal[]) =>
+    decideReference({
+      principal: nobody,
+      permission: 'document_requirement:view',
+      activeMember: true,
+      seats,
+    }).reason;
+
+  it('counts a role for the seat that holds it, with the party type of that seat', () => {
+    expect(decide([person([], 'consultant'), manager])).toBe(ReasonCode.Allowed);
+    expect(decide([person([onProject('project_manager')], 'consultant')])).toBe(ReasonCode.NoGrant);
+  });
+
+  it('lets an explicit deny on any seat win', () => {
+    const denying = person([onProject('project_manager', { deny: ['document_requirement:view'] })]);
+
+    expect(decide([manager, denying])).toBe(ReasonCode.ExplicitDeny);
+  });
+});
