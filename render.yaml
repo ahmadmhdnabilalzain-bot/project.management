@@ -49,6 +49,10 @@ services:
           type: pserv
           name: pm-demo-api
           property: hostport
+      # The origin of the signed file links, for the page's content security policy. With R2 it
+      # is https://<account-id>.r2.cloudflarestorage.com (path style).
+      - key: STORAGE_PUBLIC_ORIGIN
+        sync: false
 
   # ------------------------------------------------------------------- Private API
   - type: pserv

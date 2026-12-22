@@ -196,6 +196,7 @@
       "required": ["bucket", "region", "credentialsSecretRef", "uploadCredentialsSecretRef"],
       "properties": {
         "endpoint": { "type": "string", "pattern": "^(https?://[^\\s]+)?$" },
+        "publicOrigin": { "type": "string", "pattern": "^(https?://[A-Za-z0-9.-]+(:[0-9]+)?)?$" },
         "bucket": { "$ref": "#/$defs/nonEmpty" },
         "region": { "$ref": "#/$defs/nonEmpty" },
         "forcePathStyle": { "type": "boolean" },

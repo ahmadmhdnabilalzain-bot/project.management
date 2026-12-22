@@ -55,6 +55,12 @@ def caddy_image() -> str:
     return match.group(1)
 
 
+def connect_sources(policy: str) -> list[str]:
+    """The sources of the policy's connect-src directive."""
+    directives = dict(part.split(maxsplit=1) for part in policy.split(";") if part.strip())
+    return directives["connect-src"].split()
+
+
 class WebEdge(unittest.TestCase):
     base_url: str
 
@@ -130,8 +136,9 @@ class WebEdge(unittest.TestCase):
                     self.assertEqual(response.headers.get("X-Content-Type-Options"), "nosniff")
                     policy = response.headers.get("Content-Security-Policy", "")
                     self.assertIn("default-src 'none'", policy)
-                    # Sign-in runs on the server: the page calls its own origin only.
-                    self.assertIn("connect-src 'self';", policy)
+                    # Sign-in runs on the server. With no storage origin configured, the
+                    # page calls its own origin only.
+                    self.assertEqual(connect_sources(policy), ["'self'"])
                     self.assertIn("form-action 'self';", policy)
 
 
