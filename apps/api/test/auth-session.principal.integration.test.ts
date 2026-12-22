@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
+import { decide, type Principal, ROLE_GRANTS } from '@pm/policy';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ParticipationRepository } from '../src/modules/auth-session/repositories/participation.repository.js';
+import { SessionPrincipalSource } from '../src/modules/auth-session/services/session-principal-source.js';
 import type { Database } from '../src/platform/database/database.js';
 import {
   Browser,
@@ -34,6 +36,26 @@ interface Person {
 }
 
 /** A contractor project manager seated on `PROJECT`, linked to a sign-in. */
+/** The principals the session source builds, as the guard receives them. */
+function capturePrincipals(): { latest: () => Principal; restore: () => void } {
+  const built: Principal[] = [];
+  const original = SessionPrincipalSource.prototype.authenticate;
+  const spy = vi
+    .spyOn(SessionPrincipalSource.prototype, 'authenticate')
+    .mockImplementation(async function (this: SessionPrincipalSource, request) {
+      await original.call(this, request);
+      if (request.principal !== undefined) built.push(request.principal);
+    });
+  return {
+    latest: () => {
+      const principal = built.at(-1);
+      if (principal === undefined) throw new Error('no principal was built');
+      return principal;
+    },
+    restore: () => void spy.mockRestore(),
+  };
+}
+
 async function seat(): Promise<Person> {
   const identityId = randomUUID();
   const userId = randomUUID();
@@ -244,6 +266,52 @@ describe('a session on a project route', () => {
     );
     expect(resolved).toEqual([new Map([[location, '/B1']]), new Map([[location, '/B9']])]);
     paths.mockRestore();
+  });
+
+  it('takes the access away on the next request when a location moves or is archived', async () => {
+    const person = await seat();
+    const [building, floor] = [randomUUID(), randomUUID()];
+    const node = (id: string, type: string, code: string, path: string, parent: string | null) =>
+      run(
+        `insert into location_nodes (id, tenant_id, project_id, parent_id, node_type, code, name_en, path, depth, created_by, updated_by)
+         values ($1, $2, $3, $4, $5, $6, $6, $7, $8, $9, $9)`,
+        [id, TENANT, PROJECT, parent, type, code, path, parent === null ? 0 : 1, person.userId],
+      );
+    await node(building, 'building', 'T1', '/T1', null);
+    await node(floor, 'floor', 'F2', '/T1/F2', building);
+    await run(
+      `update project_member_roles set role_key = 'site_engineer',
+         abac_conditions = jsonb_build_object('disciplines', 'all', 'locations', jsonb_build_array($2::text))
+       where project_member_id = (select id from project_members where participant_id = $1)`,
+      [person.participantId, building],
+    );
+    const principals = capturePrincipals();
+    const browser = await signedIn(person);
+    /** May the latest principal work on a record of that floor, wherever the floor is now? */
+    const reachesFloor = async (): Promise<boolean> => {
+      await browser.request('GET', devicesOf(PROJECT));
+      const principal = principals.latest();
+      const { rows } = await run(`select path from location_nodes where id = $1`, [floor]);
+      const record = {
+        tenantId: TENANT,
+        projectId: PROJECT,
+        ownerOrgId: principal.orgId,
+        createdBy: principal.userId,
+        locationPath: (rows[0] as { path: string }).path,
+      };
+      return ROLE_GRANTS.site_engineer.permissions.some(
+        (permission) => decide({ principal, permission, resource: record }).effect === 'allow',
+      );
+    };
+
+    expect(await reachesFloor()).toBe(true);
+    await run(`update location_nodes set path = '/T9/F2' where id = $1`, [floor]);
+    expect(await reachesFloor()).toBe(false);
+    await run(`update location_nodes set path = '/T1/F2' where id = $1`, [floor]);
+    expect(await reachesFloor()).toBe(true);
+    await run(`update location_nodes set deleted_at = now() where id = $1`, [building]);
+    expect(await reachesFloor()).toBe(false);
+    principals.restore();
   });
 
   it('ends the session of a removed user', async () => {

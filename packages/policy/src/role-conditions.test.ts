@@ -74,4 +74,17 @@ describe('roles that carry a discipline or location condition', () => {
     expect(validateAssignment(assignment)).not.toEqual([]);
     expect(validateAssignment({ ...assignment, ...lists(role, 'all') })).toEqual([]);
   });
+
+  const both = conditioned.filter((role) => needs(role, 'A3') && needs(role, 'A4'));
+
+  it.each(both)('%s: "all" in one dimension never widens the other', (role) => {
+    const permission = usable(role);
+    const otherPlace = resource({ locationPath: '/site/b2' });
+    const otherDiscipline = resource({ discipline: 'OTHER' });
+    const anyDiscipline: Lists = { disciplines: 'all', locationPrefixes: [LOCATION] };
+    const anyPlace: Lists = { disciplines: [DISCIPLINE], locationPrefixes: 'all' };
+
+    expect(check(role, permission, anyDiscipline, otherPlace).effect).toBe('deny');
+    expect(check(role, permission, anyPlace, otherDiscipline).effect).toBe('deny');
+  });
 });
