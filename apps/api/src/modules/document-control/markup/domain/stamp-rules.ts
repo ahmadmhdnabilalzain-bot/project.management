@@ -69,10 +69,12 @@ export function checkStampForDecision(
   stamp: AppliedStamp | undefined,
   decision: StampedDecision,
 ): StampRefusal | null {
+  const age = stamp === undefined ? 0 : decision.at.getTime() - stamp.appliedAt.getTime();
   if (
     stamp?.stepId !== decision.stepId ||
     stamp.appliedByUserId !== decision.deciderUserId ||
-    decision.at.getTime() - stamp.appliedAt.getTime() > STAMP_MAX_AGE_MS
+    age < 0 ||
+    age > STAMP_MAX_AGE_MS
   ) {
     return 'REVIEW_STAMP_REQUIRED';
   }

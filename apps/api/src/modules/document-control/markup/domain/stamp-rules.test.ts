@@ -80,8 +80,17 @@ describe('a stamp at the decision', () => {
       stamp,
       { ...decision, at: new Date(decision.at.getTime() + 1) },
     ],
+    [
+      'a stamp dated after the decision',
+      stamp,
+      { ...decision, at: new Date(appliedAt.getTime() - 1) },
+    ],
   ])('requires a new stamp for %s', (_name, given, at) => {
     expect(checkStampForDecision(given, at)).toBe('REVIEW_STAMP_REQUIRED');
+  });
+
+  it('accepts a decision at the very moment of the stamp', () => {
+    expect(checkStampForDecision(stamp, { ...decision, at: appliedAt })).toBeNull();
   });
 
   it('refuses a stamp that shows another code', () => {

@@ -80,6 +80,13 @@ text, page 1 to 2,000 and no higher than the file's page count. Line width, colo
 are not stored: both readers derive them from the kind, the page's shorter side and the layer's colour
 token.
 
+**Free text.** Other companies read the text of a `text` box and a `callout`, and a comment's body.
+Every write of one passes the money guard, and each column is declared in `TEXT_COLUMN_DECLARATIONS`
+with the migration that adds it.
+
+**Empty layer.** `annotations: []` is a valid draft. Sealing writes no layer for it, so a file never
+shows as marked up when nothing was drawn.
+
 ## 4. Stamp and signature
 
 The sealed statement (`@pm/signature-core`, `kind = stamp_application`) holds: subject
@@ -91,8 +98,9 @@ attachment id of the file.
 The statement does not hold the label wording or the line naming a pending approval. Both are stored on
 the stamp row and printed, and the recorded rendition hash binds what was printed.
 
-**For M03-3a:** `outcomeLetter` accepts one letter `A` to `Z`; review code labels allow 1 to 3 capitals
-or digits (design 02 §2.4.5). One of the two has to change.
+**Outcome letter (leader, 2026-12-22).** The project's review code wins: `outcomeLetter` becomes the
+printed code, 1 to 3 capitals or digits. M03-3a changes `@pm/signature-core`. Until then the ports
+carry the code as text of that pattern.
 
 Rules, the same as the review sheet's:
 
@@ -100,7 +108,8 @@ Rules, the same as the review sheet's:
 - While another approval of the chain is open, the stamp names the organisation still to approve and
   never says work may proceed.
 - A decision needs an unused stamp of the same step, outcome and decider, at most 30 minutes old:
-  `REVIEW_STAMP_REQUIRED`, `REVIEW_STAMP_CODE_MISMATCH`.
+  `REVIEW_STAMP_REQUIRED`, `REVIEW_STAMP_CODE_MISMATCH`. A stamp dated after the decision is
+  refused too.
 
 ## 5. Ports
 
@@ -128,6 +137,8 @@ under review is a submittal, which this slice covers.
 Step 4 has one unproven point. The renderer makes PDFs from templates and cannot draw on an existing
 file. The plan is that it renders the overlay (so Arabic is shaped by the same engine as every other
 document) and a PDF library lays each overlay page over its source page. That is a new dependency and
-is proven on rotated and cropped pages before it is adopted.
+is proven before it is adopted: a real mixed Arabic and English drawing with rotated pages and
+different crop boxes, with the anchor in the right place; a licence free for commercial use; and a
+time and memory limit that stops a hostile or huge PDF. The result goes in that step's pull request.
 
 `submittal_revisions` needs `UNIQUE (tenant_id, project_id, id)` for the child foreign keys (M02-4a).
