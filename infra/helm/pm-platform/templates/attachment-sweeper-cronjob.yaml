@@ -43,7 +43,7 @@ spec:
             - name: attachment-sweeper
               image: {{ include "pm.image" (dict "root" . "image" .Values.image.api) | quote }}
               imagePullPolicy: {{ .Values.image.pullPolicy }}
-              command: ["node", "dist/modules/attachments/sweeper/main.js"]
+              command: ["node", "dist/modules/attachments/cli/sweep-attachments.js"]
               securityContext:
                 {{- include "pm.containerSecurityContext" . | nindent 16 }}
               env:

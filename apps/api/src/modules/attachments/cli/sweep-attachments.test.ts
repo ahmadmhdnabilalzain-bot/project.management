@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { TEST_INSTALLATION } from '../../../../test/support/installation-identity.js';
 
-const ENTRYPOINT = fileURLToPath(new URL('./main.ts', import.meta.url));
+const ENTRYPOINT = fileURLToPath(new URL('./sweep-attachments.ts', import.meta.url));
 
 describe('the sweeper entrypoint', () => {
   it('says why it cannot start in one stamped log line, and exits 1', () => {
