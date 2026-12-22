@@ -13,7 +13,6 @@ import {
   type AttachmentResponse,
   type RouteContract,
   type SubmittalDetail,
-  type SubmittalReviewStep,
 } from '@pm/contracts';
 import { vi } from 'vitest';
 import type { ApiClient, CallOptions } from '../api/client';
@@ -22,7 +21,9 @@ import { refusal } from './fake-api';
 /** Synthetic submittals only. */
 const id = (tail: string) => `0190c7a1-0000-7000-8000-0000000${tail}`;
 
-export function reviewStep(changes: Partial<SubmittalReviewStep> = {}): SubmittalReviewStep {
+type DetailStep = SubmittalDetail['reviewSteps'][number];
+
+export function reviewStep(changes: Partial<DetailStep> = {}): DetailStep {
   return {
     stepId: id('0e001'),
     stepKey: 'consultant',
@@ -32,6 +33,8 @@ export function reviewStep(changes: Partial<SubmittalReviewStep> = {}): Submitta
     organisationName: 'Gulf Design',
     outcome: null,
     outcomeCode: null,
+    comment: null,
+    openedAt: '2026-12-12T06:00:00.000Z',
     dueAt: '2026-12-30T06:00:00.000Z',
     decidedAt: null,
     rowVersion: 3,

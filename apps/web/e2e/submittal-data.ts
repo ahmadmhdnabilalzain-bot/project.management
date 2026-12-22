@@ -17,6 +17,8 @@ const step = (
   organisationName,
   outcome: null,
   outcomeCode: null,
+  comment: null,
+  openedAt: null,
   dueAt: null,
   decidedAt: null,
   rowVersion: 1,
@@ -77,6 +79,10 @@ export function submittals(language: 'en' | 'ar'): readonly SubmittalDetail[] {
         status: 'decided',
         outcome: 'approved',
         outcomeCode: 'A',
+        comment:
+          language === 'ar'
+            ? 'المقاس واللون مطابقان للمواصفات.'
+            : 'Size and colour match the specification.',
         decidedAt: '2026-12-13T06:00:00.000Z',
       }),
       step('0e002', 1, company, {

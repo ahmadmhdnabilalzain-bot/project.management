@@ -262,6 +262,7 @@
       },
       "chooseFile": "Choose a file",
       "noFileChosen": "No file chosen"
-    }
+    },
+    "comments": "Comments from the review"
   }
 }

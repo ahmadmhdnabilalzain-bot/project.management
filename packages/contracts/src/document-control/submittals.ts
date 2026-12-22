@@ -138,6 +138,8 @@ export const submittalReviewStepSchema = z.object({
   organisationName: z.string().nullable(),
   outcome: z.enum(SUBMITTAL_OUTCOMES).nullable(),
   outcomeCode: outcomeCodeSchema.nullable(),
+  /** When it began waiting for that company. */
+  openedAt: z.iso.datetime().nullable(),
   dueAt: z.iso.datetime().nullable(),
   decidedAt: z.iso.datetime().nullable(),
   /** `If-Match` of the decision. */
@@ -221,6 +223,11 @@ export const submittalDetailSchema = submittalSchema.extend({
   /** The files of the revision shown, each with what it is. */
   files: z.array(submittalFileSchema),
   revisions: z.array(submittalRevisionSchema),
+  /**
+   * With the words of each decision. An outcome, its letter and its comment are null for a company
+   * outside the one that decides until the round has ended; a contractor's internal check, always.
+   */
+  reviewSteps: z.array(submittalReviewStepSchema.extend({ comment: z.string().nullable() })),
 });
 export type SubmittalDetail = z.infer<typeof submittalDetailSchema>;
 

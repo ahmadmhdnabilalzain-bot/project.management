@@ -234,6 +234,21 @@ describe('one submittal', () => {
     );
   });
 
+  it('shows_why_a_record_came_back_without_opening_anything', async () => {
+    const returned = submittal({
+      reviewSteps: [
+        reviewStep({
+          status: 'decided',
+          outcome: 'revise_and_resubmit',
+          comment: 'Show the laps.',
+        }),
+      ],
+    });
+    await open(RECORD, { records: [returned] });
+    expect(await screen.findByText('Show the laps.')).toBeVisible();
+    expect(screen.getByText('Gulf Design · Revise and resubmit')).toBeInTheDocument();
+  });
+
   it('shows_not_found_for_a_hidden_record', async () => {
     await open(`${REGISTER}/0190c7a1-0000-7000-8000-00000000dead`, {
       refuseChanges: refusal(404, 'NOT_FOUND', 'getSubmittal'),

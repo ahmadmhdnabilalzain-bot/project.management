@@ -9,6 +9,7 @@ import { useDocumentTitle } from '../../shell/use-document-title';
 import { useProjectId } from '../../shell/use-project-id';
 import { useSignedInUser } from '../auth/session-context';
 import { useDrawingText } from '../document-control/drawing-text';
+import { DecisionComments } from './decision-comments';
 import { DecisionPanel } from './decision-panel';
 import { FilesCard } from './files-card';
 import { reviewStrip } from './review-steps';
@@ -97,6 +98,7 @@ function Submittal({
         {decidable.map((step) => (
           <DecisionPanel key={step.stepId} projectId={projectId} step={step} />
         ))}
+        <DecisionComments steps={submittal.reviewSteps} />
         <FilesCard key={submittal.revisionId} projectId={projectId} submittal={submittal} />
         <Card>
           <Heading level={2} className="mb-3 text-lg">

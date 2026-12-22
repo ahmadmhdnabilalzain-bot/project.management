@@ -19,6 +19,7 @@ const step = (over: Partial<SubmittalReviewStep>): SubmittalReviewStep => ({
   organisationName: null,
   outcome: null,
   outcomeCode: null,
+  openedAt: null,
   dueAt: null,
   decidedAt: null,
   rowVersion: 1,
