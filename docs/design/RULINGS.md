@@ -266,8 +266,8 @@ These were sent in worker messages before the L-056 handover. They are recorded 
 - **Party type on the principal.** A permission that a type ceiling covers is refused when the type is missing, unknown or not narrowed yet. The narrowing only takes away from the ceiling of the class. It is encoded from spec 01 §3.7, and a case the spec leaves open is refused.
 - **Merge order** for this family: party catalogue, record grants, permission catalogue, its follow-up, the narrowing, then the principal builder of sign-in.
 
-- **Resource types without location or discipline** declare `dimensions: 'none'` one by one, with a reason, in a list a fitness test checks. Without the declaration access is refused. The declaration never loosens a tenant, party, contract or money limit. Weather is the first: consultants, site engineers and foremen may read it.
-- **One source for narrowing.** What a party type loses against its class is written down once and tested against the catalogue. The checked result: claim amounts are readable by the contractor class only; no consultant type sees the contract total in R1; a tax invoice is limited to the own organisation for every class; testing laboratories and hotel operators see correspondence, documents and reports only. A host organisation's administrator roles never open claim amounts, wages, staff documents or subcontract money.
+- **Resource types without location or discipline** (target, built with the weather slice) declare `dimensions: 'none'` one by one, with a reason, in a list a fitness test checks. Without the declaration access is refused. The declaration never loosens a tenant, party, contract or money limit. Weather is the first: consultants, site engineers and foremen may read it.
+- **One source for narrowing** (target, slice P-NARROW). What a party type loses against its class is written down once and tested against the catalogue. The checked result: claim amounts are readable by the contractor class only; no consultant type sees the contract total in R1; a tax invoice is limited to the own organisation for every class; testing laboratories and hotel operators see correspondence, documents and reports only. A host organisation's administrator roles never open claim amounts, wages, staff documents or subcontract money.
 
 ### Timers and automatic decisions
 
@@ -276,7 +276,8 @@ These were sent in worker messages before the L-056 handover. They are recorded 
 
 ### Document numbers
 
-- A reference is unique in a project across all series, regardless of case. Setting a pattern whose fixed text and codes can produce the text of another series is refused. A free code (discipline, organisation, type, project) is not compared with the fixed text of another pattern, because that refuses common patterns such as `{DISC}-{TYPE}-{SEQ:4}`. The unique index of the project stops the remaining cases: the number is refused with a clear message, nothing is consumed, and changing the pattern solves it.
+- A reference is unique in a project across all series, regardless of case. Setting a pattern that can produce the text of another series is refused.
+- Supersedes the second sentence above: a free code (discipline, organisation, type, project) is not compared with the fixed text of another pattern, because that refuses common patterns such as `{DISC}-{TYPE}-{SEQ:4}`. Codes are compared with codes and fixed text with fixed text. The unique index of the project refuses the remaining clashes with a clear message and consumes nothing; changing the pattern solves it.
 - Different sequence scopes of one series never block each other.
 
 ### Uploads and the virus scanner (L-064)
@@ -293,7 +294,7 @@ These were sent in worker messages before the L-056 handover. They are recorded 
 - Relay and worker refuse any database login other than their own. A smoke test of a process proves its effect, not only that it answers.
 - One module redacts URL passwords in logs, the one of #208. The keys that identify the installation on a log line are reserved.
 - When a vendor image lacks a published package fix, our Dockerfile upgrades that one package in an uncached stage. An exception in `.trivyignore.yaml` is only for findings without a fix.
-- Each process registers its own sensitive values at start, and the log removes them wherever they appear. The patterns are the second layer. A value shorter than 6 characters is not registered, so production refuses a password that short.
+- Target of #208: each process registers its own sensitive values at start, and the log removes them wherever they appear. The patterns are the second layer. A value shorter than 6 characters is not registered, so production refuses a password that short.
 - When a release moves the relay, the old relay stops before the new one starts. The release with the first consumer also ships the command that republishes events.
 - A PR merges when every check has finished, not only the required ones. A red check that comes from `main` is fixed on `main` first.
 
@@ -303,12 +304,12 @@ These were sent in worker messages before the L-056 handover. They are recorded 
 
 ### A client's copy (`client/`)
 
-- Everything that differs per client without code sits in `client/`: name, logo, theme, labels, modules switched off. The product code never imports from it directly. Governance allows only its README as a changed file in the master.
-- There is one source for "this module is off". Sign-in and other core modules cannot be switched off.
+- Everything that differs per client without code sits in `client/`: name, logo, theme, labels, modules switched off. The product code never imports from it directly. In the master the folder holds only its README; the governance check for that comes with the follow-up of #211.
+- There is one source for "this module is off" (target of #211). Sign-in and other core modules cannot be switched off.
 
 ### Generated documents
 
-- The renderer uses no fallback font: a missing glyph or missing text fails the render. It has no network access in production.
+- Target of #196 and its follow-up: the renderer uses no fallback font, a missing glyph or missing text fails the render, and it has no network access in production.
 
 ### Scanner deployment
 
@@ -317,4 +318,5 @@ These were sent in worker messages before the L-056 handover. They are recorded 
 
 ### Key store
 
-- Production refuses to start without a managed key store, and that rule is never loosened. One adapter speaks the Vault Transit API and works with the freely licensed OpenBao on the client's own server, for sessions and person data, with separate keys and policies. AWS KMS comes later behind the same port. Keys are backed up and restored together with the database.
+- Production refuses to start without a managed key store, and that rule is never loosened. One adapter speaks the Vault Transit API and works with the freely licensed OpenBao on the client's own server, for sessions and person data, with separate keys and policies. AWS KMS comes later behind the same port. This supersedes the order "AWS KMS first" in ADR-0012, because each client has its own server (L-059) and nothing paid may be needed.
+- The key store has its own backup, kept apart from the database backups and restored before the database, with the escrow of ADR-0019 D5. The session key is not backed up: after a restore everyone signs in again.

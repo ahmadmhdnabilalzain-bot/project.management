@@ -166,7 +166,7 @@ No business question is open.
    - P-ENG2, after the timer family;
    - the M02 document-control chain, the critical path to the stamped review demo. The skeleton is on main (#155). Next is P-NUM (#201), then M02-2a, after attachments slice 2, #158 and P-DOC1;
    - M11-4a roster, then M10-2a. Design first how the database, not only the permission, keeps named people and statuses from a consultant or client host, and the counts route by trade and company (RULINGS §14);
-   - the wave 1 modules that have no worker yet, once the module switch (#211) is in main: M05-1a, M06-1a weather, M11-1a staff catalogue, M14-1a tender and M04-2a progress API;
+   - the wave 1 modules that have no worker yet, once the module switch (#211) is in main: M05-1a, M11-1a staff catalogue, M14-1a tender and M04-2a progress API;
    - the rest of the tooling of #203, before the first client signs (RULINGS §13);
    - observability slice 4: the route-class hook, pg pool and runtime metrics, and pino correlation;
    - **remove `escrow_bank` from the demo seed and from `scripts/check_demo_seed.py`** (L-055). Then drop the matching exemption in #161's seed cross-check test;
@@ -202,6 +202,8 @@ No business question is open.
 
 ## Active work
 
+The owner is away for the night and wants the build to go on without questions (L-065).
+
 The sessions below are cloud sessions. Most may push only to the branch they started with, so a new job of the same session often reuses that branch, restarted from main. If a session is unreachable from your account, continue from its branch, its PR description and RULINGS §12.
 
 ### Pull request queue
@@ -229,9 +231,9 @@ Status words:
 | #196 `claude/pa-attendance-staff` | PDF renderer, ADR-0017 S1 to S3 | FIX, session `session_01VEtrwkrbFzZmUVKtkGMEgH` | Six review points and the comparison picture of Arabic marks. Then: refuse a missing glyph, ADR-0017 D8. |
 | `claude/pa-uploads`, replaces #123 | Attachments slice 2, then P-SCAN | building, session `session_01VEtrwjWE8WgNJVdcaLrkL9` | Slice 2 comes as a draft and waits for #158; then close #123. The scanner measurements decide the server size to tell the owner (L-064). |
 | `claude/pa-ci-images` | P-KEYS: managed key store (RULINGS §15) | building, session `session_01VEtrwjVCMzr2NeFBti2MSt` | **No client installation can start without it.** Then the client-folder follow-up after #211. |
-| `claude/p3-money-guard-calendar` | M06-1a weather | building, session `session_01VEtrwkW8CNZb6ShXjFguDm` | Draft migration. |
+| `claude/p3-money-guard-calendar` | The `dimensions: 'none'` rule, then M06-1a weather | building, session `session_01VEtrwkW8CNZb6ShXjFguDm` | Weather is built locally and waits for the rule and #211. |
 | `claude/pc-owner-decisions` | Web design of daily report, inspections and NCR | building, session `session_01VEtrwjAzVG6oPJUNyJWEvU` | Same visual language as #209. |
-| `claude/p3-party-catalogue` or `claude/p4-seed-record-only` | Demo seed: record-only companies, no `escrow_bank`, then wave 2 | building, session `session_01VEtrwo1qBYCnfUauqx8BGL` | |
+| #219 `claude/p4-seed-record-only` | Demo seed: record-only companies, no escrow bank, a checked script of the 17 stories | REVIEW at 961f2f1, session `session_01VEtrwo1qBYCnfUauqx8BGL` | Then seed wave 2, two or three stories per PR. |
 | Forms M18-2 and people privacy | Two new sessions | waiting for a cloud place, `session_01VEtrwnXP9pJPt6oRE3sGp4` and `session_01VEtrwnZpFmHhVQ7CAHtEqg` | If they never start, brief new workers from the build plan. |
 | Merged this round | leader | #165, #197, #186, #162, #199, #185, #192, #195, #191, #202, #193, #194, #204, #203, #207, #200, #213, #154, #215, #198, #216, #217, #209, #212, #161 | Done. #122 is closed. |
 
