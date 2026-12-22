@@ -25,6 +25,9 @@ const WITH_SCOPE_CALLERS = [
   'modules/platform/workflow/timer-sweeper.ts',
   // An event consumer: tenant and project of the verified envelope. No user, so no party binding.
   'platform/events/consumers/run-consumer.ts',
+  // Tenant and project of the route, no party binding. Changing and previewing a pattern check
+  // first that the caller's organisation is the project's main contractor.
+  'platform/numbering/numbering-scheme.service.ts',
 ];
 
 const PARTY_BINDING_FILES = [
