@@ -19,6 +19,7 @@ import {
   StubPolicy,
   testConfig,
   zeroesSha256,
+  NO_CANONICAL_COPIES,
 } from './attachments-fixtures.js';
 
 export const REQUEST: UploadSlotRequest = {
@@ -64,6 +65,7 @@ export function setup(
     runtime,
     config,
     repository,
+    NO_CANONICAL_COPIES,
     logger,
   );
   const service = new AttachmentService(

@@ -16,6 +16,7 @@ export const DEV_DEFAULT_STORAGE_SECRETS: ReadonlySet<string> = new Set([
   'minio_api_dev_password',
   'minio_upload_dev_password',
   'minio_sweep_dev_password',
+  'minio_document_dev_password',
 ]);
 
 export const DEV_DEFAULT_OIDC_SECRETS: ReadonlySet<string> = new Set(['pm-web-dev-client-secret']);

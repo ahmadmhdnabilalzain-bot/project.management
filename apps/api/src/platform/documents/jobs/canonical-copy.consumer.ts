@@ -28,7 +28,7 @@ const PDF = 'application/pdf';
 
 export interface CanonicalCopyDependencies {
   readonly compositor: Pick<OverlayCompositor, 'canonicalize'>;
-  readonly storage: ObjectStorage;
+  readonly storage: Pick<ObjectStorage, 'readBytes' | 'put'>;
   /** The largest upload that is read into memory. */
   readonly maxSourceBytes: number;
 }
@@ -65,10 +65,14 @@ async function readJob(tx: TenantTransaction, jobId: string) {
   return found;
 }
 
-async function readSource(deps: CanonicalCopyDependencies, source: Source): Promise<Uint8Array> {
+async function readSource(
+  deps: CanonicalCopyDependencies,
+  source: Source,
+  signal: AbortSignal,
+): Promise<Uint8Array> {
   let bytes: Uint8Array;
   try {
-    bytes = await deps.storage.readBytes(source.storageKey, deps.maxSourceBytes);
+    bytes = await deps.storage.readBytes(source.storageKey, deps.maxSourceBytes, signal);
   } catch (error) {
     if (error instanceof ObjectTooLargeError) {
       throw new EffectFailure('SOURCE_TOO_LARGE', { retryable: false, cause: error });
@@ -86,7 +90,7 @@ async function makeCopy(
   source: Source,
   signal: AbortSignal,
 ): Promise<Copy> {
-  const bytes = await readSource(deps, source);
+  const bytes = await readSource(deps, source, signal);
   const made = await deps.compositor.canonicalize(bytes, signal).catch((error: unknown) => {
     if (error instanceof OverlayError) {
       throw new EffectFailure(error.code, { retryable: RETRYABLE.has(error.code), cause: error });
@@ -95,7 +99,7 @@ async function makeCopy(
   });
   // The job's id names the copy, so a run that repeats writes the same object.
   const storageKey = storedKeyFor({ ...source, protectedFor: source.recordType }, source.jobId);
-  await deps.storage.put({ key: storageKey, contentType: PDF, body: made.canonical });
+  await deps.storage.put({ key: storageKey, contentType: PDF, body: made.canonical, signal });
   return {
     storageKey,
     sizeBytes: made.canonical.length,
