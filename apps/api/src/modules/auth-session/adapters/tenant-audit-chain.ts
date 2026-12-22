@@ -19,7 +19,10 @@ export class DatabaseTenantAuditChain implements TenantAuditChain {
         actorType: typeof event.userId === 'string' ? 'user' : 'system',
         actorId: event.userId ?? null,
         action: event.name,
-        after: { sidHash: event.sidHash ?? null, ...event.detail },
+        ...(event.eventId === undefined
+          ? {}
+          : { recordType: 'auth_event', recordId: event.eventId }),
+        after: { sidHash: event.sessionHash ?? event.sidHash ?? null, ...event.detail },
       });
     });
   }

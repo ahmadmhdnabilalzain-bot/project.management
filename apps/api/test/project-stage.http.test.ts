@@ -1,13 +1,8 @@
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
-import { Test } from '@nestjs/testing';
 import type { Principal, RoleAssignment } from '@pm/policy';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { AppModule } from '../src/app.module.js';
-import { configureHttpApp, createFastifyAdapter } from '../src/bootstrap/configure-http-app.js';
-import type { PrincipalRequest } from '../src/platform/authz/index.js';
-import { Database } from '../src/platform/database/database.js';
-import { testConfig } from './support/attachments-fixtures.js';
 import { startMigratedPostgres, type MigratedPostgres } from './support/migrated-postgres.js';
+import { bootStageApp } from './support/stage-app.js';
 
 // The project-stage routes through the real guard, pipes and database.
 
@@ -74,27 +69,7 @@ beforeAll(async () => {
     `insert into users (id, tenant_id, display_name) values ($1, $2, 'Owner representative')`,
     [USER, TENANT],
   );
-  const config = testConfig();
-  const database = postgres.createAppDatabase(2);
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule.register(config)] })
-    .overrideProvider(Database)
-    .useValue({
-      // The harness owns the pool and ends it, so the app gets no shutdown hook of its own.
-      withScope: database.withScope.bind(database),
-      withTenant: database.withTenant.bind(database),
-    })
-    .compile();
-  app = moduleRef.createNestApplication<NestFastifyApplication>(createFastifyAdapter(config));
-  await configureHttpApp(app, config);
-  app
-    .getHttpAdapter()
-    .getInstance()
-    .addHook('onRequest', (request, _reply, done) => {
-      (request as PrincipalRequest).principal = principal;
-      done();
-    });
-  await app.init();
-  await app.getHttpAdapter().getInstance().ready();
+  app = await bootStageApp(postgres, () => principal);
 });
 
 afterAll(async () => {
@@ -126,7 +101,12 @@ describe('project stage HTTP API', () => {
     expect(refused.statusCode).toBe(403);
     expect(refusedMark.statusCode).toBe(403);
     expect(codeOf(keyless)).toBe('IDEMPOTENCY_KEY_REQUIRED');
-    expect((await get()).json()).toEqual({ stage: 'appointment', earlyWorks: false });
+    expect((await get()).json()).toEqual({
+      stage: 'appointment',
+      earlyWorks: false,
+      mayOpen: true,
+      mayMarkEarlyWorks: true,
+    });
   });
 
   it('refuses a body that names no stage to open at, no reason or a malformed evidence', async () => {

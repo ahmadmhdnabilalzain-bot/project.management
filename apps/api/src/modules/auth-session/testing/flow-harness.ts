@@ -131,7 +131,15 @@ export function buildFlowHarness(configOverrides: Partial<AuthConfig> = {}) {
   );
   const identities = new FakeIdentities();
   const events: AuthAuditEvent[] = [];
-  const audit = new AuthAuditService({ record: (e) => events.push(e) }, store, now);
+  // The tenant chain, kept in memory; a test can make it fail or hook the moment of the append.
+  const chained: { tenantId: string; event: AuthAuditEvent }[] = [];
+  const chain = {
+    record: (tenantId: string, event: AuthAuditEvent): Promise<void> => {
+      chained.push({ tenantId, event });
+      return Promise.resolve();
+    },
+  };
+  const audit = new AuthAuditService({ record: (e) => events.push(e) }, store, now, chain);
   const database = {
     withTenant: <T>(_tenant: string, fn: (tx: unknown) => Promise<T>) => fn({}),
   } as unknown as Database;
@@ -158,6 +166,8 @@ export function buildFlowHarness(configOverrides: Partial<AuthConfig> = {}) {
     dataKeys,
     identities,
     events,
+    chain,
+    chained,
     logs,
     audit,
     flow,

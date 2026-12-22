@@ -15,6 +15,8 @@ export const storeKeys = {
   /** The set of one identity's session hashes (cap, device list, revoke). */
   userSessions: (issuer: string, subject: string): string =>
     `pm:usess:${sha256Hex(`${issuer}|${subject}`)}`,
+  /** The sessions a step-up wrote to take this one's place: an ending of it ends them too. */
+  successors: (sessionHash: string): string => `pm:succ:${sessionHash}`,
   /** Held by the one request that is refreshing this session (ADR-0011 D5). */
   refreshLock: (sessionHash: string): string => `pm:lock:${sessionHash}`,
   /** Set for a few seconds after a failed refresh, so a provider that is down is not hammered. */

@@ -35,6 +35,13 @@ export const stageSchema = z.object({
 });
 export type StageResponse = z.infer<typeof stageSchema>;
 
+/** The stage, and which of the commands would change something if this caller sent it now. */
+export const stageViewSchema = stageSchema.extend({
+  mayOpen: z.boolean(),
+  mayMarkEarlyWorks: z.boolean(),
+});
+export type StageView = z.infer<typeof stageViewSchema>;
+
 const problem = (description: string) => ({
   description,
   schema: problemDetailsSchema,
@@ -48,9 +55,9 @@ export const getStageRoute = defineRoute({
   operationId: 'getProjectStage',
   method: 'get',
   path: BASE,
-  summary: 'The stage the project is at, and whether early works are marked',
+  summary: 'The stage the project is at, and what the caller may do about it now',
   tags,
-  responses: { 200: { description: 'The stage.', schema: stageSchema } },
+  responses: { 200: { description: 'The stage.', schema: stageViewSchema } },
 });
 
 export const openStageRoute = defineRoute({
@@ -62,7 +69,7 @@ export const openStageRoute = defineRoute({
   idempotency: 'required',
   responses: {
     200: { description: 'The new stage.', schema: stageSchema },
-    422: problem('STAGE_TRANSITION_BLOCKED: the project has already left `appointment`.'),
+    422: problem('STAGE_TRANSITION_BLOCKED: the project can no longer be opened to that stage.'),
   },
 });
 
