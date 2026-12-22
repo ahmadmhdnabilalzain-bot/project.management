@@ -14,6 +14,12 @@ export interface NotificationRecipient {
   readonly organisationId: string;
 }
 
+/** What one notification of an event is about: a record, and the S0 params stored with the row. */
+export interface NotificationContent {
+  readonly record: NotificationRecordRef;
+  readonly params: Readonly<Record<string, unknown>>;
+}
+
 /** Who an event concerns. It returns record-holding members only, never a record-only party. */
 export type RecipientResolver = (input: {
   readonly tx: TenantTransaction;
@@ -38,11 +44,22 @@ export interface RecordPresentation {
 }
 
 /**
- * The owning module's content port, asked at the moment of reading. A ref that is missing or
- * `null` in the answer is one the viewer may not see: the notification is left out of the list
- * and of the unread count. A rejected promise is treated the same way (fail closed).
+ * The owning module's content port, and the only thing that decides who may see a record: the
+ * planner and the feed apply no other check, so a port that answers without checking the viewer's
+ * permission and scope shows the record to whoever a recipient resolver named. It is asked at the
+ * moment of reading. A ref that is missing or
+ * `null` in the answer is one the viewer may not see: no notification is planned, and a stored one
+ * is left out of the list and of the unread count. A rejected promise never shows a record: the
+ * planner retries the event, and a read leaves the entry out. The port binds the viewer's own
+ * scope in its own transaction.
  */
 export type DescribeRecords = (
   viewer: NotificationViewer,
   refs: readonly NotificationRecordRef[],
 ) => Promise<ReadonlyMap<string, RecordPresentation | null>>;
+
+/**
+ * The content port of each record type, registered by the module that owns the type. A type with
+ * no port is visible to nobody: no notification is planned or shown for it.
+ */
+export type RecordDescribers = ReadonlyMap<string, DescribeRecords>;
