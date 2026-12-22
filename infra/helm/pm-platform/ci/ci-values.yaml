@@ -24,6 +24,8 @@ objectStorage:
   region: me-central-1
   credentialsSecretRef:
     name: pm-s3
+  uploadCredentialsSecretRef:
+    name: pm-s3-upload
 
 oidc:
   issuerUrl: https://id.example.test/realms/pm
@@ -34,6 +36,15 @@ oidc:
 valkey:
   urlSecretRef:
     name: pm-valkey
+
+session:
+  publicOrigin: https://pm.example.test
+  valkeyUrlSecretRef:
+    name: pm-session-valkey
+  keyEncryptionKeySecretRef:
+    name: pm-session-key
+  ipPepperSecretRef:
+    name: pm-session-pepper
 
 smtp:
   host: smtp.example.test

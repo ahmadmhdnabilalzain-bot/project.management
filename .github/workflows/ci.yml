@@ -100,12 +100,22 @@ jobs:
       - name: Check the synthetic demo dataset
         run: python3 scripts/check_demo_seed.py
       # The one-lane rule compares the branch with main, so main must be fetched. A tree
-      # diff needs no merge base, so a shallow fetch is enough. The fetch is read-only and
-      # the repository is public. On a push to main there is no branch to compare, and the
-      # rule is that drafts/ is empty.
+      # diff needs no merge base, so a shallow fetch is enough. A private copy (L-059)
+      # needs a token for it: the helper hands git the job's read-only token only when
+      # the server asks, and nothing is written to disk. On a push to main there is no
+      # branch to compare, and the rule is that drafts/ is empty.
       - name: Fetch main for the migration draft check
         if: github.event_name == 'pull_request'
-        run: git fetch --no-tags --depth=1 origin main:refs/remotes/origin/main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GIT_TERMINAL_PROMPT: "0"
+        run: |
+          # The single quotes are intended: the helper's own shell expands GH_TOKEN, so the
+          # token never appears in git's arguments.
+          # shellcheck disable=SC2016
+          git -c credential.helper= \
+            -c credential.helper='!f() { echo username=x-access-token; echo "password=${GH_TOKEN}"; }; f' \
+            fetch --no-tags --depth=1 origin main:refs/remotes/origin/main
       - name: Check migration drafts (names and one lane per branch)
         if: github.event_name == 'pull_request'
         run: python3 scripts/check_migration_drafts.py

@@ -69,6 +69,8 @@ export const attendanceDeviceSchema = z.object({
   isSimulated: z.boolean(),
   name: z.string(),
   ownerOrganisationId: z.uuid(),
+  /** False when the owning employer is suspended or removed: its punches are stored flagged. */
+  ownerActive: z.boolean(),
   enrolledBy: z.uuid(),
   approvedBy: z.uuid().nullable(),
   approvedAt: z.iso.datetime().nullable(),

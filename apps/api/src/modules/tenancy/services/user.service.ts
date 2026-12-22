@@ -3,6 +3,7 @@ import {
   createMembershipSchema,
   createUserSchema,
   invitationTokenSchema,
+  isRecordOnlyOrganisation,
   linkIdentitySchema,
   type Membership,
   type User,
@@ -100,8 +101,8 @@ export class UserService {
 
   /**
    * The only way an identity gets linked to a user: its holder redeems the
-   * invitation, proving the identity with a verified token subject. The
-   * identity is `principal.sub`, never a caller-supplied value. Redeeming
+   * invitation, proving the identity with a verified sign-in. The
+   * identity is `principal.identityId`, never a caller-supplied value. Redeeming
    * marks the invitation used, sets `users.identity_id` and registers the
    * identity in the global login index in ONE transaction, so a failure leaves
    * nothing behind. An unknown, used, expired or other-tenant token is one
@@ -119,14 +120,14 @@ export class UserService {
         if (userId === undefined) {
           throw invitationInvalid();
         }
-        const row = await this.users.linkIdentity(tx, userId, principal.sub);
+        const row = await this.users.linkIdentity(tx, userId, principal.identityId);
         if (row === undefined) {
           throw new TenancyRuleError(
             TENANCY_RULES.duplicate,
             'The user already has a login identity.',
           );
         }
-        await this.users.registerIdentity(tx, principal.sub);
+        await this.users.registerIdentity(tx, principal.identityId);
         return row;
       });
       this.logger.info(
@@ -195,8 +196,20 @@ export class UserService {
         if ((await this.users.findUserById(tx, fields.userId)) === undefined) {
           throw referenceInvalid('user');
         }
-        if ((await this.organisations.findById(tx, fields.organisationId)) === undefined) {
+        // FOR SHARE: the organisation cannot become record-only before this membership commits.
+        const organisation = await this.organisations.findByIdLocked(
+          tx,
+          fields.organisationId,
+          'share',
+        );
+        if (organisation === undefined) {
           throw referenceInvalid('organisation');
+        }
+        if (isRecordOnlyOrganisation(organisation.partyTypes)) {
+          throw new TenancyRuleError(
+            TENANCY_RULES.recordOnlyParticipant,
+            'A record-only party has no users.',
+          );
         }
         return this.users.insertMembership(tx, context.tenantId, context.actorUserId, fields);
       });

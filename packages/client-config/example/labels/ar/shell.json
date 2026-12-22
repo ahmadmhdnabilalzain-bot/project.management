@@ -1,0 +1,4 @@
+{
+  "nav": { "dashboard": "نظرة عامة" },
+  "userMenu": { "label": "حسابك، {{name}}" }
+}

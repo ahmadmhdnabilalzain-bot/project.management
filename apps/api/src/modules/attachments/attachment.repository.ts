@@ -1,11 +1,30 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNull, lte, or } from 'drizzle-orm';
 import { Database } from '../../platform/database/database.js';
 import { attachments } from '../../platform/database/schema/index.js';
 import type { AttachmentRecord } from './attachment.model.js';
 import type { AttachmentStatus } from './attachment-status.js';
 
-export type NewAttachment = Omit<AttachmentRecord, 'updatedAt' | 'rowVersion'>;
+export type NewAttachment = Omit<
+  AttachmentRecord,
+  'updatedAt' | 'rowVersion' | 'completionLeaseUntil'
+>;
+
+/** Applies only to a `pending_upload` row at this version whose lease, if any, has run out. */
+export interface CompletionClaim {
+  readonly tenantId: string;
+  readonly id: string;
+  readonly expectedRowVersion: number;
+  readonly now: Date;
+  readonly leaseUntil: Date;
+}
+
+/** Clears the lease only if it is still the one that was claimed. */
+export interface CompletionRelease {
+  readonly tenantId: string;
+  readonly id: string;
+  readonly leaseUntil: Date;
+}
 
 export interface AttachmentTransition {
   readonly tenantId: string;
@@ -26,8 +45,16 @@ export abstract class AttachmentRepository {
   abstract insert(attachment: NewAttachment, now: Date): Promise<AttachmentRecord>;
   /** `undefined` when the id does not exist in this tenant (row-level security hides other tenants). */
   abstract findById(tenantId: string, id: string): Promise<AttachmentRecord | undefined>;
+  /** The row of this tenant that refers to the object, if any does. */
+  abstract findByStorageKey(
+    tenantId: string,
+    storageKey: string,
+  ): Promise<AttachmentRecord | undefined>;
   /** `undefined` when the row changed since it was read. */
   abstract transition(change: AttachmentTransition): Promise<AttachmentRecord | undefined>;
+  /** `undefined` when someone else holds the row or it changed since it was read. */
+  abstract claimCompletion(claim: CompletionClaim): Promise<AttachmentRecord | undefined>;
+  abstract releaseCompletion(release: CompletionRelease): Promise<void>;
 }
 
 @Injectable()
@@ -56,6 +83,16 @@ export class DrizzleAttachmentRepository extends AttachmentRepository {
     return row;
   }
 
+  async findByStorageKey(
+    tenantId: string,
+    storageKey: string,
+  ): Promise<AttachmentRecord | undefined> {
+    const [row] = await this.database.withTenant(tenantId, (tx) =>
+      tx.select().from(attachments).where(eq(attachments.storageKey, storageKey)).limit(1),
+    );
+    return row;
+  }
+
   async transition(change: AttachmentTransition): Promise<AttachmentRecord | undefined> {
     const [row] = await this.database.withTenant(change.tenantId, (tx) =>
       tx
@@ -63,6 +100,7 @@ export class DrizzleAttachmentRepository extends AttachmentRepository {
         .set({
           status: change.to,
           ...(change.storageKey === undefined ? {} : { storageKey: change.storageKey }),
+          completionLeaseUntil: null,
           updatedAt: change.now,
           rowVersion: change.expectedRowVersion + 1,
         })
@@ -76,5 +114,44 @@ export class DrizzleAttachmentRepository extends AttachmentRepository {
         .returning(),
     );
     return row;
+  }
+
+  async claimCompletion(claim: CompletionClaim): Promise<AttachmentRecord | undefined> {
+    const [row] = await this.database.withTenant(claim.tenantId, (tx) =>
+      tx
+        .update(attachments)
+        .set({
+          completionLeaseUntil: claim.leaseUntil,
+          updatedAt: claim.now,
+          rowVersion: claim.expectedRowVersion + 1,
+        })
+        .where(
+          and(
+            eq(attachments.id, claim.id),
+            eq(attachments.status, 'pending_upload'),
+            eq(attachments.rowVersion, claim.expectedRowVersion),
+            or(
+              isNull(attachments.completionLeaseUntil),
+              lte(attachments.completionLeaseUntil, claim.now),
+            ),
+          ),
+        )
+        .returning(),
+    );
+    return row;
+  }
+
+  async releaseCompletion(release: CompletionRelease): Promise<void> {
+    await this.database.withTenant(release.tenantId, (tx) =>
+      tx
+        .update(attachments)
+        .set({ completionLeaseUntil: null })
+        .where(
+          and(
+            eq(attachments.id, release.id),
+            eq(attachments.completionLeaseUntil, release.leaseUntil),
+          ),
+        ),
+    );
   }
 }

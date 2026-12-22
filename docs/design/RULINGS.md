@@ -24,7 +24,7 @@ rulings that sit between the two.
 - **R9.** Each table has one class. A row derived from a CON record never lives in a WSH, GRT, PRV or TEN table with a nullable `contract_id` and a conditional policy. It goes in a sibling table with `contract_id NOT NULL`, the CON restrictive policy and the parent's other policies. Readers that need both use a `security_invoker` UNION ALL view. The same holds for GRT: a module whose subjects span classes uses a base WSH table with `grt_` and `con_` siblings.
 - Policy shape: one PERMISSIVE `tenant_project_scope TO pm_app` policy, plus RESTRICTIVE class policies that are explicitly `TO pm_app`. Policies never use OR, and there is one policy per command where commands differ. The participant comes from `app.participant_id`, never from a read of the participant table.
 - The `app.*` request settings (`app.tenant_id`, `app.party_org_id`, `app.participant_id`, `app.principal_keys` and the others) are set once per transaction by the API core request context. Modules never set them.
-- Global tables are exactly five: the tenant registry, `identity`, `identity_tenant`, the project host index and `break_glass_approval` (ADR-0019).
+- Global tables are exactly five: the tenant registry, `identity`, `identity_tenant`, the project host index and `break_glass_approval` (ADR-0019). Amendment 2026-12-22: a sixth, `installation`, arrives with the one-tenant guard (§13). It holds one row that says whether more than one tenant is allowed; it names no tenant.
 - Subcontract money (CON) never reaches the consultant or the client, but subcontractor delays do (L-039). Only the employer side of a contract adds or removes contract parties. The `contract` header is WSH and holds no amounts. A nominated subcontractor's money stays hidden until the owner answers question m.
 - CON writes happen only inside a transaction of a contract-party actor, or through a registered job role with a fitness entry and mutation tests.
 - Project hierarchy subtree queries use `starts_with`, never `LIKE`.
@@ -38,6 +38,7 @@ rulings that sit between the two.
 - Every SECURITY DEFINER function pins `search_path`, revokes EXECUTE from PUBLIC, takes no tenant argument (it reads the transaction's tenant), is listed in the fitness registry and has mutation tests.
 - A definer is owned by a dedicated NOLOGIN role. Each table it reads or writes carries a policy `TO <that role>` with only the tenant predicate, plus the project predicate where the table has one, read from transaction settings. The role holds only the grants it needs. `pm_app` gets EXECUTE only. The pattern is ADR-0016 condition h.
 - Routine retention purges use a registered retention job role, never break-glass.
+- Amendment 2026-12-22: `pm_installation_definer` owns the three functions of the one-tenant guard (#214), the trigger on the tenant registry included. They take no tenant argument. They run before a tenant is bound, so the role alone has a policy `USING (true)` on the tenant registry, and each function is listed in the fitness registry with that reason.
 
 ## 4. API contract
 
@@ -101,6 +102,7 @@ Each of these exists once and every module uses it:
 ## 7. Operations and CI
 
 - Migrations are numbered in merge order. A migration's drizzle journal `when` is greater than every earlier entry, because the migrator skips one that is older than the last applied migration. A unit test enforces this. When two migration PRs are open, the second merges main and renumbers before it lands.
+  - **Amendment (2026-12-22):** a PR keeps its migration in the draft lane, `apps/api/drizzle/drafts/<slice-id>.sql`, and `scripts/renumber_migrations` gives it the next free number just before the merge. #162 and #195 landed this way. Nobody renumbers by hand.
 - With `NODE_ENV=production`, `DEPLOYMENT_PROFILE` must be set to `demo` or `production`. An unset profile or `local` stops startup. The demo persona entry exists only under `demo`.
 - Neon roles are created with SQL, never in the console, and a check asserts `rolbypassrls = false`.
 - Gitleaks: the only accepted way to clear a fixed false positive is a `.gitleaksignore` fingerprint pinned to commit, file, rule and line, with a comment saying the commit never reaches main. Path-wide and rule-wide ignores are not allowed.
@@ -230,6 +232,7 @@ These were sent in worker messages before the L-056 handover. They are recorded 
   - Client adjustments go first into configuration, templates, rule packs and branding. Code changes for one client go in a separate, named place, so that merges from the master stay clean.
   - A client adjustment that other clients could use moves to the master.
   - Each copy keeps the full CI. Migrations are never renumbered or edited in a client copy. How client-only migrations are numbered is designed before the first client copy is made.
+- **Amendment to "full CI" (2026-12-22, `docs/design/release-and-client-copies.md` §6).** A client copy may switch off checks that are not required: whole workflows in its GitHub settings, and single jobs by a repository variable. No shared file is changed in the copy. The eight required checks always run.
 - **Built to be adjusted (L-060).** The master holds every feature. The usual client requests must need settings, not code:
   - colours and logo come from the theme tokens;
   - labels come from the translation files;
@@ -252,3 +255,68 @@ These were sent in worker messages before the L-056 handover. They are recorded 
 - **Fines.** A fine is visible to the client with its cause, the authority, the party responsible and the amount, because it is an authority's decision and not contract money. The consultant sees the same without the amount.
 - **Labour.** The client and the consultant see counts by trade and company. They hold a counts-only permission, never `man_hours:view`. ID, passport and permit data stay with the employer (L-046), or with the main contractor when the employer is record-only, and are seen by role.
 - **Release order.** R1 stays first, because it is what is sold in the demo. HR with payroll and accounting keep their place after R1 as complete modules. Any item the owner names in L-061 that R1 lacks gets at least a light version in R1.
+
+## 15. Rulings of 2026-12-22
+
+### Parties and access
+
+- **State of a participation.** `active` reads and writes as its roles allow. `suspended` and `ended` read only, and a write answers 403. `nominated`, `invited`, `removed` and soft-deleted participations and record-only organisations see nothing. An invited organisation accepts through its invitation link, never through a route of the project. `nominated` and `ended` (spec 01 §5.5) are not in the schema yet: the slice that adds them extends the policy and its tests in the same change. The project then answers the same 404 as a project that does not exist. The database enforces the reading side with a RESTRICTIVE policy on `record_party_grant`. Granting and revoking needs an `active` caller, and the grantee is `invited` or `active`.
+- **Principal keys for roles** have the form `role:<participant uuid>:<role_key>`. There is no roles table.
+- **Conditions on a role assignment** are stored as `{disciplines: "all" | [codes], locations: "all" | [LBS paths]}` and validated when the role is assigned.
+- **Party type on the principal.** A permission that a type ceiling covers is refused when the type is missing, unknown or not narrowed yet. The narrowing only takes away from the ceiling of the class. It is encoded from spec 01 §3.7, and a case the spec leaves open is refused.
+- **Merge order** for this family: party catalogue, record grants, permission catalogue, its follow-up, the narrowing, then the principal builder of sign-in.
+
+- **Resource types without location or discipline** (target, built with the weather slice) declare `dimensions: 'none'` one by one, with a reason, in a list a fitness test checks. Without the declaration access is refused. The declaration never loosens a tenant, party, contract or money limit. Weather is the first: consultants, site engineers and foremen may read it.
+- **One source for narrowing** (target, slice P-NARROW). What a party type loses against its class is written down once and tested against the catalogue. The checked result: claim amounts are readable by the contractor class only; no consultant type sees the contract total in R1; a tax invoice is limited to the own organisation for every class; testing laboratories and hotel operators see correspondence, documents and reports only. A host organisation's administrator roles never open claim amounts, wages, staff documents or subcontract money.
+
+### Timers and automatic decisions
+
+- A deemed decision is withheld when its timer fires more than 24 hours late, whatever the reason, and always when the timer was refused for lost access. The step stays open and overdue, both sides see why, and a person decides. Up to 24 hours late it is granted, with the original due date and `late_by_seconds` on the record.
+- A timer that is refused for lost access is never parked for good. After 8 tries it raises an alert and is tried every hour. It is cancelled when its step closes. For this one cause it supersedes "after 8 tries it is parked as `failed`" in ADR-0014 Amendment 2.6; the timer follow-up amends the ADR. Other errors still park.
+
+### Document numbers
+
+- A reference is unique in a project across all series, regardless of case. Setting a pattern that can produce the text of another series is refused.
+- Supersedes the second sentence above: a free code (discipline, organisation, type, project) is not compared with the fixed text of another pattern, because that refuses common patterns such as `{DISC}-{TYPE}-{SEQ:4}`. Codes are compared with codes and fixed text with fixed text. The unique index of the project refuses the remaining clashes with a clear message and consumes nothing; changing the pattern solves it.
+- Different sequence scopes of one series never block each other.
+
+### Uploads and the virus scanner (L-064)
+
+- Every file is scanned before anyone can download it. Production does not start without a scanner. While the scanner is down, uploads wait as "being checked".
+- The scanner is ClamAV in its own container on the installation's own server: no database or storage login, a hard memory limit, and outbound access to its signature source only. It stays a separate, unmodified program (GPL-2.0).
+- The limits per file type of spec 01 stay, but nothing larger than the scanner can scan is accepted: the ceiling of 5 GB falls to the scanner's own limit of about 2 GB. The slice proves by measurement that a 1 GB video and a 2 GB model are scanned within the memory limit. The process refuses to start when an upload limit is above the scan limit. A password-protected file is refused with its own message.
+- Content of a sealed tender bid never reaches the scanner's disk or log in clear text. How sealed files are scanned is settled in the tender slice.
+- Opening a file needs the permission to view the record it belongs to. Adding one needs that and the module's own write permission.
+
+### Processes, logs and images
+
+- One scheduler runs every periodic job. Modules deliver a service with a run-once method and register it there.
+- Relay and worker refuse any database login other than their own. A smoke test of a process proves its effect, not only that it answers.
+- One module redacts URL passwords in logs, the one of #208. The keys that identify the installation on a log line are reserved.
+- When a vendor image lacks a published package fix, our Dockerfile upgrades that one package in an uncached stage. An exception in `.trivyignore.yaml` is only for findings without a fix.
+- Target of #208: each process registers its own sensitive values at start, and the log removes them wherever they appear. The patterns are the second layer. A value shorter than 6 characters is not registered, so production refuses a password that short.
+- When a release moves the relay, the old relay stops before the new one starts. The release with the first consumer also ships the command that republishes events.
+- A PR merges when every check has finished, not only the required ones. A red check that comes from `main` is fixed on `main` first.
+
+### Approval comments
+
+- Comments on an approval step are their own slice after the decisions slice: append-only, visible to those who see the step, and checked by the money guard. The worker amends ADR-0014 D1. Form data on a step waits for M18-2.
+
+### A client's copy (`client/`)
+
+- Everything that differs per client without code sits in `client/`: name, logo, theme, labels, modules switched off. The product code never imports from it directly. In the master the folder holds only its README, and the governance check enforces it.
+- There is one source for "this module is off" (target of #211). Sign-in and other core modules cannot be switched off.
+
+### Generated documents
+
+- Target of #196 and its follow-up: the renderer uses no fallback font, a missing glyph or missing text fails the render, and it has no network access in production.
+
+### Scanner deployment
+
+- The official image runs unmodified and pinned by digest. Its pod is the one named exception to the shared security context in `check_helm_chart.py`, with a network policy of its own.
+- A file that was skipped or cut short because of any limit is never reported as clean.
+
+### Key store
+
+- Production refuses to start without a managed key store, and that rule is never loosened. One adapter speaks the Vault Transit API and works with the freely licensed OpenBao on the client's own server, for sessions and person data, with separate keys and policies. AWS KMS comes later behind the same port. This supersedes the order "AWS KMS first" in ADR-0012, because each client has its own server (L-059) and nothing paid may be needed.
+- The key store has its own backup, kept apart from the database backups and restored before the database, with the escrow of ADR-0019 D5. The session key is not backed up: after a restore everyone signs in again.

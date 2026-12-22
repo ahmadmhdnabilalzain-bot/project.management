@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "light": {
+    "accent": "#1f4e9c",
+    "accent-hover": "#1a4386",
+    "accent-line": "#a3bde6",
+    "accent-press": "#153770",
+    "accent-soft": "#e8effa",
+    "accent-text": "#1a4386",
+    "accent-tint": "#d7e3f6",
+    "focus": "#1f4e9c"
+  },
+  "dark": {
+    "accent": "#8fb4f0",
+    "accent-hover": "#a6c4f4",
+    "accent-line": "#2f5288",
+    "accent-press": "#bdd3f7",
+    "accent-soft": "#152640",
+    "accent-text": "#a6c4f4",
+    "accent-tint": "#1b3050",
+    "focus": "#8fb4f0"
+  }
+}

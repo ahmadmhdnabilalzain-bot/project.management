@@ -62,20 +62,12 @@ function context(backend: UploadBackend) {
   return { service, repository, logger, slot, row, tenantKeys };
 }
 
-/** Releases every caller only once `parties` of them have arrived. */
-function barrier(parties: number): () => Promise<void> {
-  let arrived = 0;
-  let release: () => void = () => undefined;
-  const gate = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  return () => {
-    arrived += 1;
-    if (arrived >= parties) {
-      release();
-    }
-    return gate;
-  };
+/** As if the attempt holding the attachment had outlived its lease. */
+function expireLease(run: ReturnType<typeof context>, id: string): void {
+  const row = run.repository.rows.get(id);
+  if (row !== undefined) {
+    run.repository.rows.set(id, { ...row, completionLeaseUntil: new Date(0) });
+  }
 }
 
 /** Each scenario uses its own tenant prefix listing, so backends may be shared between tests. */
@@ -157,26 +149,17 @@ export function uploadScenarios(backend: () => UploadBackend): void {
       return { run, ...slot, body };
     }
 
-    it('gives two overlapping completes the same truthful answer and one stored object', async () => {
+    it('lets one of two overlapping completes through and tells the other to retry', async () => {
       const { run, attachment, body } = await uploadedSlot();
-      const meet = barrier(2);
-      const realHead = backend().storage.head.bind(backend().storage);
-      const head = vi.spyOn(backend().storage, 'head').mockImplementation(async (key) => {
-        const found = await realHead(key);
-        await meet();
-        return found;
-      });
+      const complete = () => run.service.completeUpload(callerA1, attachment.id, sha256(body));
 
-      const [first, second] = await Promise.all([
-        run.service.completeUpload(callerA1, attachment.id, sha256(body)),
-        run.service.completeUpload(callerA1, attachment.id, sha256(body)),
-      ]);
-      head.mockRestore();
+      const [first, second] = await Promise.allSettled([complete(), complete()]);
+      const retried = await complete();
 
-      expect([first.status, second.status]).toEqual(['quarantined', 'quarantined']);
-      expect(second.storageKey).toBe(first.storageKey);
-      expect(run.row(attachment.id)?.status).toBe('quarantined');
-      expect(await run.tenantKeys()).toEqual([first.storageKey]);
+      expect(first).toEqual({ status: 'fulfilled', value: retried });
+      expect(second).toMatchObject({ status: 'rejected', reason: { status: 429 } });
+      expect(retried.status).toBe('quarantined');
+      expect(await run.tenantKeys()).toEqual([retried.storageKey]);
     });
 
     it('returns the winner when the other attempt finished before this one could copy', async () => {
@@ -184,6 +167,7 @@ export function uploadScenarios(backend: () => UploadBackend): void {
       const realCopy = backend().storage.copy.bind(backend().storage);
       let winner: Awaited<ReturnType<AttachmentService['completeUpload']>> | undefined;
       const copy = vi.spyOn(backend().storage, 'copy').mockImplementationOnce(async (input) => {
+        expireLease(run, attachment.id);
         winner = await run.service.completeUpload(callerA1, attachment.id, sha256(body));
         return realCopy(input);
       });
@@ -202,7 +186,8 @@ export function uploadScenarios(backend: () => UploadBackend): void {
       await expect(
         run.service.completeUpload(callerA1, attachment.id, sha256(body)),
       ).rejects.toThrow('connection lost');
-      expect(await run.tenantKeys()).toEqual([pendingKey]);
+      expect(await run.tenantKeys()).toEqual([]);
+      expect(await backend().keys('pending/')).toContain(pendingKey);
       const retried = await run.service.completeUpload(callerA1, attachment.id, sha256(body));
 
       expect(retried.status).toBe('quarantined');
@@ -227,6 +212,7 @@ export function uploadScenarios(backend: () => UploadBackend): void {
       // The second attempt has read the pending row, then stalls until the first has finished and
       // the still-valid URL has been used again.
       const head = vi.spyOn(backend().storage, 'head').mockImplementationOnce(async (key) => {
+        expireLease(run, attachment.id);
         winner = await run.service.completeUpload(callerA1, attachment.id, sha256(body));
         await backend().put(upload, randomBytes(SIZE));
         return realHead(key);

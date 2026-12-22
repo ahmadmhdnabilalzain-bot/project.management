@@ -38,4 +38,6 @@ infra/docker/postgres
 infra/neon
 *.md
 !packages/**/README.md
+# Keeps the client folder in the context when it holds only its guide (the master).
+!client/README.md
 Makefile

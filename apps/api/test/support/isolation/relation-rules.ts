@@ -87,13 +87,68 @@ export async function sequenceViolations(context: CatalogueContext): Promise<Iso
   );
 }
 
-/** A table without row-level security is reached only through reviewed definer functions. */
+/** The catalogue's grants on a table, other than the owner's own, as "role:PRIVILEGE(column)". */
+async function grantsOn(context: CatalogueContext, tables: readonly string[]) {
+  const { rows } = await context.pool.query<{ object: string; grant: string }>(
+    `with acl as (
+       select c.oid, c.relowner, null::text as column_name, x.*
+         from pg_class c, aclexplode(c.relacl) as x
+       union all
+       select c.oid, c.relowner, a.attname::text, x.*
+         from pg_class c join pg_attribute a on a.attrelid = c.oid, aclexplode(a.attacl) as x
+     )
+     select name as object,
+            coalesce(pg_get_userbyid(nullif(acl.grantee, 0))::text, 'PUBLIC') || ':' ||
+            acl.privilege_type || coalesce('(' || acl.column_name || ')', '') as grant
+       from unnest($1::text[]) as name
+       join acl on acl.oid = to_regclass(name) and acl.grantee <> acl.relowner`,
+    [tables],
+  );
+  return rows;
+}
+
+/**
+ * A table without row-level security is reached only through reviewed definer functions, or by
+ * exactly the grants reviewed for it.
+ */
 export async function allowlistedTableViolations(
   context: CatalogueContext,
   noRlsTables: Readonly<Record<string, string>>,
+  reviewedGrants: Readonly<Record<string, readonly string[]>>,
 ): Promise<IsolationViolation[]> {
+  const isReviewed = (object: string, grant: string): boolean =>
+    reviewedGrants[object]?.includes(grant) === true;
   const holdings = await findHoldings(context, ['r', 'p'], DATA_PRIVILEGES);
-  const granted = holdings.filter((holding) => holding.object in noRlsTables);
+  // What a runtime role can reach beyond the reviewed grants, by any path.
+  const reachable = holdings
+    .filter((holding) => holding.object in noRlsTables)
+    .map((holding) => ({
+      object: holding.object,
+      sources: holding.sources.filter(
+        (source) =>
+          !source.holders.every((holder) =>
+            (reviewedGrants[holding.object] ?? []).some((grant) =>
+              grant.startsWith(`${holder}:${source.privilege}`),
+            ),
+          ),
+      ),
+    }))
+    .filter((holding) => holding.sources.length > 0);
+  // What the catalogue records that nobody reviewed, including a wider form of a reviewed grant.
+  const recorded = (await grantsOn(context, Object.keys(noRlsTables))).filter(
+    ({ object, grant }) => !isReviewed(object, grant),
+  );
+  const listed = new Set(reachable.map((holding) => holding.object));
+  const unreviewed: IsolationViolation[] = [...new Set(recorded.map(({ object }) => object))]
+    .filter((object) => !listed.has(object))
+    .map((object) => ({
+      object,
+      rule: 'allowlisted-table-granted',
+      detail: `unreviewed grant: ${recorded
+        .filter((row) => row.object === object)
+        .map((row) => row.grant)
+        .join(', ')}`,
+    }));
   const existing = await context.pool.query<{ object: string }>(
     `select name as object from unnest($1::text[]) as name where to_regclass(name) is not null`,
     [Object.keys(noRlsTables)],
@@ -106,5 +161,5 @@ export async function allowlistedTableViolations(
       rule: 'allowlisted-table-missing',
       detail: 'on the no-RLS allow-list but not in the database: delete the entry',
     }));
-  return [...toViolations('allowlisted-table-granted', granted, ''), ...missing];
+  return [...toViolations('allowlisted-table-granted', reachable, ''), ...unreviewed, ...missing];
 }
