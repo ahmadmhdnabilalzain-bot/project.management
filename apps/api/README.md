@@ -74,6 +74,8 @@ const number = await encryption.decryptText(tx, { envelope: stored, binding });
 
 ## Where to look when it breaks
 
+A process that exits with an `INSTALLATION_*` code refused its database: see [One installation, one tenant](../../docs/development.md#one-installation-one-tenant).
+
 - A failing request: take its `requestId` (response header or problem body) and grep the logs.
 - Startup failure: the message lists every invalid environment variable.
 - A record cannot be numbered: the `NumberingError` `reason` (`PROJECT_NOT_FOUND`, `PROJECT_CODE_MISSING` (also the problem code), `INVALID_INPUT`) says why. The debug log line `Record number allocated` carries series, project id and value.

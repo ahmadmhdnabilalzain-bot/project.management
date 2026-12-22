@@ -1,6 +1,9 @@
 import { sql } from 'drizzle-orm';
-import { check, pgPolicy, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { check, pgPolicy, pgRole, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { currentTenantId } from './current-tenant.js';
+
+/** Owns the functions that count tenants (L-059). NOLOGIN; provisioned with the other roles. */
+const installationDefiner = pgRole('pm_installation_definer').existing();
 
 /**
  * A tenant is a subscribing company account (ADR-0005). Row-level security
@@ -17,5 +20,12 @@ export const tenants = pgTable(
   () => [
     check('tenants_name_not_blank', sql`length(btrim(name)) > 0`),
     pgPolicy('tenant_isolation', { for: 'select', using: sql`id = ${currentTenantId}` }),
+    // A count across tenants cannot be tenant-scoped. The role cannot log in, and its functions
+    // return no id and no name.
+    pgPolicy('installation_count', {
+      for: 'select',
+      to: installationDefiner,
+      using: sql`true`,
+    }),
   ],
 ).enableRLS();

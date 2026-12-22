@@ -27,6 +27,12 @@ export class HealthRepository {
     @Inject(KEY_STORE) private readonly keyStore: KeyStore,
   ) {}
 
+  /** The last one-tenant check; undefined where none runs. */
+  installationStatus(): DependencyStatus | undefined {
+    const status = this.database.installation.status();
+    return status === 'unchecked' ? undefined : status;
+  }
+
   /**
    * A failed or hung probe is the expected "down" signal, not an error to
    * propagate: readiness reports it as a 503 within `readinessTimeoutMs` and
