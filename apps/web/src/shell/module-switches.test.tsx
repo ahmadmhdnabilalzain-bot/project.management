@@ -1,7 +1,8 @@
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { disabledModulesRoute } from '@pm/contracts';
-import { describe, expect, it, vi } from 'vitest';
+import { onlineManager } from '@tanstack/react-query';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ApiClient } from '../api/client';
 import { ApiError } from '../api/errors';
 import { renderApp } from '../test/render-app';
@@ -44,23 +45,92 @@ describe('module switches in the shell', () => {
       await screen.findByRole('heading', { level: 1, name: 'Page not found' }),
     ).toBeInTheDocument();
   });
+});
 
-  it('asks the API and shows an error, never "everything on", until it answers', async () => {
+const offline = () =>
+  new ApiError({ code: 'NETWORK', message: 'offline', operation: 'getDisabledModules' });
+const apiClient = (call: ApiClient['call']) => ({ call });
+const failing = () => vi.fn().mockRejectedValue(offline());
+
+describe('when the module list cannot be loaded', () => {
+  afterEach(() => {
+    onlineManager.setOnline(true);
+    vi.useRealTimers();
+  });
+
+  const retryButton = () => screen.findByRole('button', { name: 'Try again' }, { timeout: 3000 });
+
+  it('shows an error, never "everything on", and keeps language and sign-out', async () => {
+    const call = failing();
+
+    await renderApp({ disabledModules: null, apiClient: apiClient(call) });
+
+    await retryButton();
+    expect(call).toHaveBeenCalledWith(disabledModulesRoute, expect.anything());
+    expect(call).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /العربية/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Account menu for / })).toBeInTheDocument();
+  });
+
+  it('shows the same error when the browser is offline', async () => {
+    onlineManager.setOnline(false);
+
+    await renderApp({ disabledModules: null, apiClient: apiClient(failing()) });
+
+    expect(await retryButton()).toBeInTheDocument();
+  });
+
+  it('gives up on an API that never answers within 8 seconds', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const hanging = vi.fn(
+      (_route: unknown, options?: { signal?: AbortSignal }) =>
+        new Promise<never>((_resolve, reject) => {
+          options?.signal?.addEventListener('abort', () => {
+            reject(offline());
+          });
+        }),
+    );
+
+    await renderApp({ disabledModules: null, apiClient: apiClient(hanging) });
+    await act(() => vi.advanceTimersByTimeAsync(8000));
+
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  });
+
+  it('keeps the focus on retry, then moves it to the page', async () => {
+    let answer: (value: unknown) => void = () => undefined;
     const call = vi
       .fn()
-      .mockRejectedValueOnce(
-        new ApiError({ code: 'NETWORK', message: 'offline', operation: 'getDisabledModules' }),
-      )
-      .mockResolvedValue({ data: { disabled: [] } });
-
-    await renderApp({ disabledModules: null, apiClient: { call } as unknown as ApiClient });
-
-    const retry = await screen.findByRole('button', { name: 'Try again' });
-    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
-    expect(call).toHaveBeenCalledWith(disabledModulesRoute, expect.anything());
+      .mockRejectedValueOnce(offline())
+      .mockRejectedValueOnce(offline())
+      .mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    await renderApp({ disabledModules: null, apiClient: apiClient(call) });
+    const retry = await retryButton();
 
     await userEvent.click(retry);
 
+    expect(await screen.findByText('Loading…')).toBeInTheDocument();
+    expect(retry).toHaveFocus();
+
+    await act(async () => {
+      answer({ data: { disabled: [] } });
+      await Promise.resolve();
+    });
+
     expect(await screen.findByRole('heading', { level: 1, name: 'My work' })).toBeInTheDocument();
+    expect(screen.getByRole('main')).toHaveFocus();
+  });
+
+  it('still opens the system status page, from the error screen too', async () => {
+    await renderApp({ disabledModules: null, apiClient: apiClient(failing()) });
+    await retryButton();
+
+    await userEvent.click(screen.getByRole('link', { name: 'System status' }));
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'System status' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
   });
 });

@@ -7,7 +7,7 @@ import type { DeploymentProfile } from '../config/env';
 import { AppServices } from '../app/providers';
 import { createAppRouter } from '../app/router';
 import { createI18n } from '../i18n';
-import { disabledModulesQueryKey } from '../shell/module-switches';
+import { disabledModulesQueryKey } from '../shell/module-switch-gate';
 import { PermissionsProvider, type CanPermission } from '../shell/permissions';
 import { fakeAuth, type FakeAuth } from '../features/auth/fake-auth';
 import type { Language } from '../i18n/resources';
