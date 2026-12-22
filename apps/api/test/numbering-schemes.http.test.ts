@@ -21,7 +21,6 @@ const BASE = `/api/v1/projects/${PROJECT}/numbering-schemes`;
 const PARTY_TYPES: Readonly<Partial<Record<Principal['partyType'], string>>> = {
   contractor: 'main_contractor',
   consultant: 'lead_consultant',
-  subcontractor: 'nominated_subcontractor',
 };
 
 const principalOf = (
@@ -178,7 +177,7 @@ describe('number pattern HTTP API', () => {
       'consultant',
       CONSULTANT,
     ],
-    ['a role without the permission', 'subcontractor_pm', 'subcontractor', CONTRACTOR],
+    ['a role without the permission', 'project_manager', 'contractor', CONTRACTOR],
   ] as const)('forbids %s to change or preview', async (_label, roleId, partyType, orgId) => {
     principal = principalOf(roleId, partyType, orgId);
     try {
