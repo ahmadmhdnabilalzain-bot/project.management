@@ -4,6 +4,8 @@ import {
   check,
   foreignKey,
   index,
+  pgPolicy,
+  pgRole,
   pgTable,
   text,
   unique,
@@ -11,6 +13,8 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { actorForeignKeys } from './actor-keys.js';
+import { currentProjectId } from './current-scope.js';
+import { currentTenantId } from './current-tenant.js';
 import { actorColumns, envelopeColumns, inList, tenantIdColumn, tenantPolicy } from './common.js';
 import { organisations } from './organisations.js';
 import { projects } from './projects.js';
@@ -28,6 +32,8 @@ import {
   USER_ONLY_TYPES,
 } from './tenancy-enums.js';
 import { users } from './users.js';
+
+const pmWorkflowDefiner = pgRole('pm_workflow_definer').existing();
 
 const quoted = (values: readonly string[]): string => values.map((v) => `'${v}'`).join(', ');
 
@@ -151,5 +157,12 @@ export const participants = pgTable(
     ),
     check('participants_version_positive', sql`${table.version} >= 1`),
     tenantPolicy(table),
+    // RULINGS §3: the work-item functions see the participants of the bound tenant and project only.
+    pgPolicy('workflow_definer_scope', {
+      as: 'permissive',
+      for: 'select',
+      to: pmWorkflowDefiner,
+      using: sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`,
+    }),
   ],
 ).enableRLS();

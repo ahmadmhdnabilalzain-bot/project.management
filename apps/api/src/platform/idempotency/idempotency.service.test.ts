@@ -40,6 +40,38 @@ beforeEach(() => {
 });
 
 describe('IdempotencyService.execute', () => {
+  const scope = { tenantId: REQUEST.tenantId, projectId: '33333333-3333-4333-8333-333333333333' };
+
+  it('runs in the request scope when the caller gives one, so party-scoped rows are reachable', async () => {
+    const database = fakeDatabaseOver(store);
+    const withScope = vi.spyOn(database, 'withScope');
+    const withTenant = vi.spyOn(database, 'withTenant');
+    const scoped = new IdempotencyService(database, logger, store, DEFAULT_IDEMPOTENCY_OPTIONS);
+
+    await scoped.execute({ ...REQUEST, scope }, () => Promise.resolve(CREATED));
+
+    expect(withScope).toHaveBeenCalledWith(scope, expect.any(Function));
+    expect(withTenant).not.toHaveBeenCalled();
+  });
+
+  it('refuses a scope for another project than the request names', async () => {
+    const work = vi.fn(() => Promise.resolve(CREATED));
+
+    await expect(
+      service.execute({ ...REQUEST, projectId: REQUEST.tenantId, scope }, work),
+    ).rejects.toThrow('project');
+    expect(work).not.toHaveBeenCalled();
+  });
+
+  it('refuses a scope for another tenant than the key belongs to', async () => {
+    const work = vi.fn(() => Promise.resolve(CREATED));
+
+    await expect(
+      service.execute({ ...REQUEST, scope: { ...scope, tenantId: scope.projectId } }, work),
+    ).rejects.toThrow('tenant');
+    expect(work).not.toHaveBeenCalled();
+  });
+
   it('opens a withScope transaction (tenant and project) when the request names a project, else withTenant', async () => {
     const database = fakeDatabaseOver(store);
     const withTenant = vi.spyOn(database, 'withTenant');
@@ -56,6 +88,16 @@ describe('IdempotencyService.execute', () => {
       expect.any(Function),
     );
     expect(withTenant).toHaveBeenCalledOnce();
+  });
+
+  it('never answers for another company with a key its first company used', async () => {
+    const work = vi.fn(() => Promise.resolve(CREATED));
+    await service.execute({ ...REQUEST, scope: { ...scope, partyOrgId: 'org-a' } }, work);
+
+    await expect(
+      service.execute({ ...REQUEST, scope: { ...scope, partyOrgId: 'org-b' } }, work),
+    ).rejects.toMatchObject({ code: 'IDEMPOTENCY_KEY_REUSED' });
+    expect(work).toHaveBeenCalledOnce();
   });
 
   it('runs the work once for a first use and stores the 2xx response with allow-listed headers only', async () => {
@@ -78,6 +120,17 @@ describe('IdempotencyService.execute', () => {
     expect(second).not.toHaveBeenCalled();
     expect(result).toMatchObject({ replayed: true, response: { status: 201, body: CREATED.body } });
     expect(result.response.headers).toMatchObject({ location: '/api/v1/things/1' });
+  });
+
+  it('asks the authorisation before reading the key, so a refusal hides the stored answer', async () => {
+    await service.execute(REQUEST, () => Promise.resolve(CREATED));
+    store.calls.length = 0;
+    const refuse = () => Promise.reject(new Error('no longer allowed'));
+
+    await expect(service.execute(REQUEST, () => Promise.resolve(CREATED), refuse)).rejects.toThrow(
+      'no longer allowed',
+    );
+    expect(store.calls).toEqual([]);
   });
 
   it('claims the key before the work and records the response after it', async () => {

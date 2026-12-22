@@ -176,8 +176,8 @@ describe('mutating revoke_record_access', () => {
     await expect(revokeLast()).rejects.toMatchObject(sqlState('GR008'));
     await withMutation(
       REVOKE_FN,
-      "IF v_target_role = 'originator' AND v_originators = 1 THEN",
-      'IF false THEN',
+      "IF v_target_role = 'originator' AND NOT EXISTS (",
+      'IF false AND NOT EXISTS (',
       async () => {
         await expect(revokeLast()).resolves.toBeDefined();
         const { rows } = await fixture.postgres.adminPool.query(

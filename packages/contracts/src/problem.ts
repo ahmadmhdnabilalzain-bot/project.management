@@ -35,6 +35,8 @@ export const PROBLEM_CODES = {
    * record-only) has no users, so nobody can be seated for it and no record can be shared with it.
    */
   recordOnlyParticipant: 'RECORD_ONLY_PARTICIPANT',
+  /** 422: the outcome needs a reason, and decision comments are not stored yet. */
+  decisionCommentUnavailable: 'DECISION_COMMENT_UNAVAILABLE',
   /** 422: a `clientId` was repeated with a different body (docs/api/conventions.md §4.5). */
   clientIdReused: 'CLIENT_ID_REUSED',
   /** 422: the record's state does not allow this transition (for example approving an active device). */
@@ -51,6 +53,8 @@ export const PROBLEM_CODES = {
    * lands (spec 01); this one deliberately carries no policy meaning.
    */
   forbidden: 'FORBIDDEN',
+  /** 403: the caller's appointment on the contract no longer lets it act on the step. The timer stores the same code. */
+  noAccess: 'NO_ACCESS',
   notFound: 'NOT_FOUND',
   /** 404 (503 for signed device ingest): this installation has the module switched off. */
   moduleDisabled: 'MODULE_DISABLED',
