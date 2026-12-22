@@ -181,7 +181,9 @@ describe('the direction of a comment', () => {
     const data = { ...(request.data as object), comments };
     const { indexHtml } = reviewSheetV1.compose({ ...request, data });
     const cell = /<p class="text">([\s\S]*?)<\/p>/.exec(indexHtml)?.[1] ?? '';
-    expect(cell.replace(/<[^>]+>/g, '')).toBe(text);
+    // The package's own tag reader; it leaves a space where each tag was.
+    const bare = (value: string): string => value.replace(/\s+/g, '');
+    expect(bare(pageText(cell))).toBe(bare(text));
     return /^<bdi dir="(ltr|rtl)">/.exec(cell)?.[1];
   }
 
