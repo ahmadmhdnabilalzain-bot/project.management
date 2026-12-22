@@ -1,0 +1,40 @@
+# The client folder
+
+This folder is where one client's copy of the product is made to look and read the way they want.
+In the main product it holds only this page, and the product looks as usual.
+
+Everything here is optional. Add only what the client wants changed.
+A complete example of every file is in `packages/client-config/example/`: copy from there.
+
+| What you want to change | File | What to write |
+| --- | --- | --- |
+| The client's name | `settings.json` | `client`: a short name with no spaces (used in technical records) and the name people see, in English and Arabic |
+| The product's name | `settings.json` | `product`: the name, and the words after it in English and Arabic |
+| Hide a part of the product | `modules.json` | `disabled`: the list of parts to switch off. This list is read now; the switching itself arrives with the module switch |
+| Change wording on screens | `labels/en/...json` and `labels/ar/...json` | only the texts you change, in **both** languages |
+| Colours | `theme.json` | the colour's name and its new value, such as `#0b6b57`, for the light look and the dark look |
+| Logo | `logo/logo-light` and `logo/logo-dark` | two pictures (PNG or SVG, at most 200 KB each): one for light pages, one for dark pages |
+
+## Rules that protect the product
+
+- A wording change keeps the parts in double braces, such as `{{count}}`, exactly as they are.
+- A wording change is plain text. No web code.
+- If a text changes with a number (one item, many items), give every version of it.
+- Colours must stay readable. A combination that is too faint is refused, and the message says
+  which two colours and how faint they are.
+- A file or a name the product does not know is refused, so a spelling mistake is never ignored.
+
+## How to check your changes
+
+Ask your developer (or Claude) to run:
+
+```sh
+pnpm --filter "@pm/web..." build
+```
+
+If something is wrong, the message names the file, the line of the setting and the reason.
+
+## When changes take effect
+
+The product reads this folder **once, when it is built and when it starts**.
+After a change, it has to be built and started again. Nothing changes while it is running.

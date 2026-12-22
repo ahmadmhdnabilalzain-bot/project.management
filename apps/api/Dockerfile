@@ -39,6 +39,7 @@ FROM node:26.15.1-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba5
 
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
+    CLIENT_DIR=/app/client \
     PORT=3000
 
 WORKDIR /app
@@ -56,6 +57,8 @@ COPY --from=build /out/package.json ./package.json
 COPY --from=build /repo/apps/api/dist ./dist
 COPY --from=build /repo/apps/api/drizzle ./drizzle
 COPY infra/render/migrate.mjs ./migrate.mjs
+# The client folder (L-059): empty in the master, a client copy's own settings otherwise.
+COPY --from=build /repo/client ./client
 
 # Group 0 (and everyone) can read and traverse everything, nobody but root can write:
 # OpenShift runs the container as a random UID in group 0. Root-owned, group 0.
