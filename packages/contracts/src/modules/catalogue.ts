@@ -59,6 +59,12 @@ export const PRODUCT_MODULES = {
     resources: ['authority_inspection', 'noc'],
     recordTypes: ['authority_inspection', 'authority_requirement'],
   },
+  blockers: {
+    kind: 'switchable',
+    requires: [],
+    resources: ['blocker'],
+    recordTypes: ['blocker'],
+  },
   'document-control': {
     kind: 'switchable',
     requires: [],
