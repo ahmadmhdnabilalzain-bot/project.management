@@ -1,0 +1,226 @@
+/* Registers and the offline conflict. Table, views and card list come from ../shared/mock.css. */
+.filters input[type='search'] {
+  min-height: 36px;
+}
+/* A date field and a select are one height, so their labels and baselines line up. */
+.filter-fields .field input,
+.filter-fields .field select {
+  height: 36px;
+  padding-block: 4px;
+}
+.more-filters summary {
+  display: none;
+}
+.filter-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: end;
+}
+.filter-fields .field {
+  margin: 0;
+  min-width: 150px;
+  font-size: 12px;
+}
+.more-filters {
+  flex: 1 0 100%;
+}
+.list {
+  overflow: hidden;
+}
+.list td .badge + .badge,
+.list td > span + .badge {
+  margin-inline-start: 6px;
+}
+.narrowed {
+  margin: 0 0 4px;
+  text-align: end;
+}
+.severity {
+  white-space: nowrap;
+}
+.severity[data-severity]:not([data-severity='minor']) {
+  font-weight: 500;
+}
+.mark {
+  font-size: 9px;
+}
+.answers {
+  display: block;
+  font-size: 12px;
+}
+.on-phone {
+  display: none !important;
+}
+.not-used {
+  margin: 0;
+}
+.context {
+  width: 100%;
+}
+.context th {
+  text-align: start;
+  white-space: normal;
+}
+.card .context tr[data-deciding] > * {
+  background: var(--soft);
+  color: var(--text);
+  padding-inline: 8px;
+}
+.outcomes .act {
+  margin-inline-start: -8px;
+}
+.empty {
+  text-align: center;
+  padding: 32px 16px;
+}
+.empty h2 {
+  margin: 0 0 4px;
+}
+.empty p {
+  margin: 0 0 16px;
+  color: var(--muted);
+}
+.empty button {
+  min-height: 44px;
+}
+.stop {
+  border-color: var(--warn);
+  border-inline-start-width: 4px;
+  background: var(--surface);
+}
+.stop p {
+  margin: 4px 0 0;
+}
+.versions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.version {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: start;
+  gap: 4px 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.version:has(:checked) {
+  border-color: var(--accent);
+  background: var(--soft);
+}
+.version input {
+  grid-row: 1;
+  accent-color: var(--accent);
+}
+.version .who {
+  font-weight: 500;
+}
+.version strong,
+.version .muted {
+  grid-column: 1 / -1;
+}
+.version strong {
+  font-size: 22px;
+  line-height: 1.4;
+  font-weight: 500;
+}
+.version .part {
+  display: block;
+}
+.outcomes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.actionbar .when-mine,
+.actionbar .when-theirs {
+  display: none !important;
+}
+.conflict:has([data-choice]:checked) .actionbar .when-none {
+  display: none !important;
+}
+.conflict:has([data-choice='mine']:checked) .when-mine,
+.conflict:has([data-choice='theirs']:checked) .when-theirs {
+  display: block !important;
+}
+/* The button's own spans still follow the device. */
+@media (min-width: 768px) {
+  .on-desk {
+    display: inline;
+  }
+  p.on-desk {
+    display: block;
+  }
+}
+
+@media (max-width: 767px) {
+  .on-desk {
+    display: none !important;
+  }
+  .on-phone {
+    display: inline !important;
+  }
+  p.on-phone {
+    display: block !important;
+  }
+  /* The top bar gives its 44 px buttons air above and below. */
+  .site .top {
+    height: 56px;
+  }
+  .filters input[type='search'] {
+    min-height: 44px;
+  }
+  /* The whole card opens the record, not only its reference. */
+  .cards li {
+    position: relative;
+  }
+  .cards li a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  .narrowed {
+    text-align: start;
+  }
+  /* The bar grows by the warning once a version is picked. */
+  .site main:has(.conflict:not([hidden]) [data-choice]:checked) {
+    padding-bottom: 200px;
+  }
+  .more-filters summary {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    cursor: pointer;
+    list-style: none;
+  }
+  .filter-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-top: 8px;
+  }
+  .filter-fields .field {
+    min-width: 0;
+  }
+  .filter-fields .field input,
+  .filter-fields .field select {
+    height: 44px;
+    min-width: 0;
+    flex: none;
+  }
+  .views button {
+    white-space: nowrap;
+  }
+  .version strong {
+    font-size: 18px;
+  }
+}

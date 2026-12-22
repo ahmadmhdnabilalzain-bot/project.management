@@ -1,8 +1,9 @@
 # Notifications
 
-The in-app notifications of ADR-0015: the type registry, the tables and the planner that writes
-them (P-NTF1, parts 1 and 2). The read API (part 3) is not here yet, so nothing serves a row. The
-planner is not registered with a worker yet either.
+The in-app notifications of ADR-0015: the type registry, the tables, the planner that writes them
+the feed that reads them and its HTTP routes (P-NTF1). The planner is registered with the worker
+through `registration.ts`, which also gives the feed its types and record sources. No module
+registers a record type yet, so nothing is planned or shown.
 
 ## What is here
 
@@ -14,6 +15,7 @@ planner is not registered with a worker yet either.
 | `persistence/notification.schema.ts` | The tables and their row security. |
 | `planner/notification-planner.ts` | The consumer: one event, at most one row per person. |
 | `types/` | The declared types. So far `workflow.step_assigned`. |
+| `feed/notification-feed.ts` | List, unread count, mark one and mark all as read. |
 
 ## Rules a type must keep
 
@@ -33,11 +35,26 @@ registered by the owning module; no port means nobody). Build the ports with
 An event for a type it does not know is counted (`no_describer`) and logged by type only. Two types for one person make one row, of
 the stronger class. If `describe` fails, the delivery fails and is retried.
 
-The worker registers `notificationPlanner({ types, describers, metrics })` once a module supplies a
-describer. A `describe` port opens its own transaction, so the pool must hold at least twice the
-planner's concurrency.
+The worker runs the planner from `registration.ts`, which also gives the feed its types and ports.
+A `describe` port opens its own transaction while a delivery holds one, so the worker refuses to
+start with a pool that the planner's deliveries could fill (`assertPoolFits`).
+
+A record type of a switched-off module is neither planned (`module_off`) nor listed or counted.
+
+## How the feed reads
+
+Every answer asks `describe` again, per record type, at most 100 records a call. A record the reader may no
+longer open, or a port that fails, leaves the entry out of the list and of the count. A page can
+therefore be short. The count stops at 99 (`capped`) and reads at most 500 unread rows; past
+that it is a lower bound.
 
 ## Who can see a row
+
+A row about a project is listed, counted and marked only while the reader's organisation reads that
+project: `active` or `suspended`, with a user login (RULINGS §15). An invited, removed or
+soft-deleted participation hides the rows; they come back, still unread, if it becomes active.
+Rows without a project are not affected. A suspended organisation may still mark its own rows,
+because a read mark is the person's own and not a project write.
 
 Preferences and settings are read with the tenant alone, and written only by their own person.
 
@@ -48,9 +65,9 @@ both, the database returns nothing.
 
 | Symptom | Cause and fix |
 | --- | --- |
-| No notification arrives | Read `notification_suppressed_total` by `reason`: `no_describer`, `authz_denied`, `muted` or `inactive_recipient`. With no count, the step has no open work item. |
+| No notification arrives | Read `notification_suppressed_total` by `reason`: `no_describer`, `module_off`, `authz_denied`, `muted` or `inactive_recipient`. With no count, the step has no open work item. |
 | Start-up fails with `Notification type "..."` | The message names the rule that the declaration breaks. |
-| A recipient sees an empty feed | The scope lacks `partyOrgId` or the `user:` key, or the person now acts for another organisation than the row was made for. |
+| A recipient sees an empty feed | The scope lacks `partyOrgId` or the `user:` key, the person now acts for another organisation than the row was made for, or that organisation no longer reads the project. |
 | Permission denied on update | Only `read_at` may change. |
 
 ## Test
