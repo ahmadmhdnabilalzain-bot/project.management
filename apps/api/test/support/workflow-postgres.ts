@@ -1,10 +1,9 @@
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { drizzle } from 'drizzle-orm/node-postgres';
-import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import pg from 'pg';
 import { createPool } from '../../src/platform/database/create-pool.js';
 import { Database } from '../../src/platform/database/database.js';
+import { applyAllMigrations } from './apply-migrations.js';
+import { closablePool } from './close-pool.js';
 import { startMigratedPostgres, type MigratedPostgres } from './migrated-postgres.js';
 import { REQUIRED_ROLES } from './database-roles.js';
 import { POSTGRES_INIT_FILES } from './postgres-init-scripts.js';
@@ -22,7 +21,6 @@ export interface WorkflowPostgres extends MigratedPostgres {
   readonly timerPool: pg.Pool;
 }
 
-const MIGRATIONS_FOLDER = fileURLToPath(new URL('../../drizzle', import.meta.url));
 const LOCAL_DATABASE = 'pm_workflow_test';
 const POOL_TIMEOUT_MS = 10_000;
 
@@ -43,11 +41,12 @@ export async function startWorkflowPostgres(): Promise<WorkflowPostgres> {
     password: 'pm_timer_dev',
     max: 2,
   });
+  const closeTimerPool = closablePool(timerPool);
   return {
     ...postgres,
     timerPool,
     async stop() {
-      await timerPool.end();
+      await closeTimerPool();
       await postgres.stop();
     },
   };
@@ -86,7 +85,7 @@ async function startLocal(socket: string, port: number): Promise<WorkflowPostgre
   );
 
   const ownerPool = rolePool('pm_migrator', 'pm_migrator_dev', 2);
-  await migrate(drizzle(ownerPool), { migrationsFolder: MIGRATIONS_FOLDER });
+  await applyAllMigrations(ownerPool);
   await ownerPool.end();
 
   const databases: Database[] = [];

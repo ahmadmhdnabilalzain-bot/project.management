@@ -209,10 +209,12 @@ migrations use the direct host because Neon says to (schema migrations and
 
 The role names are `pm_migrator`, `pm_app`, `pm_relay` and `pm_identity`, not `app_migrator` and
 `app_runtime`: the migrations grant to `pm_app` and `pm_relay`, and the API's production
-guard already refuses `pm_migrator` as a runtime role. The script also creates the roles
+guard already refuses `pm_migrator` as a runtime role. The script also creates seven roles
 that cannot log in: `pm_timer` and `pm_workflow_definer` for the workflow engine
-(ADR-0014), `pm_identity` for the sign-in lookup (ADR-0005), `pm_notification_definer` for
-notifications (ADR-0015) and `pm_contract_definer` for contract parties (ADR-0005). All of them must exist **before the first migration run**; the migrations do not
+(ADR-0014), `pm_identity` for the sign-in lookup (ADR-0005), `pm_installation_definer`,
+which owns the functions that count tenants, `pm_grant_definer` for record grants (ADR-0005),
+`pm_notification_definer` for notifications (ADR-0015) and `pm_contract_definer` for contract
+parties (ADR-0005). All ten must exist **before the first migration run**; the migrations do not
 create them. Using the same names as local
 development and the integration tests keeps one role model (ADR-0005).
 
@@ -263,8 +265,10 @@ needs `01-app-roles.sql` run again before the next deploy: reuse the two stored 
 and generate only `PM_RELAY_PASSWORD`. A project set up before the workflow engine also
 needs it run again before migration `0011_workflow_engine`, which grants to `pm_timer` and
 `pm_workflow_definer`, and any project needs it before the notification migration that grants
-to `pm_notification_definer`, and before the contracts migration that grants to
-`pm_contract_definer`; that run needs all three stored passwords. Run
+to `pm_notification_definer`. A project set up before the one-tenant guard needs it run again
+before the migration that creates the `installation` table, which grants to
+`pm_installation_definer`, and before the contracts migration, which grants to
+`pm_contract_definer`. These runs need all three stored passwords. Run
 `02-keycloak-role.sql` again too, with the stored password: earlier versions left the
 `keycloak` database open to every role for `CONNECT`. What
 `01-app-roles.sql` sets up:
@@ -277,8 +281,12 @@ to `pm_notification_definer`, and before the contracts migration that grants to
   process connects as it yet, so Render needs no variable for it; keep the password.
 - `pm_timer`, for the workflow timer (ADR-0014), may only read timers that are due.
   `pm_workflow_definer` owns the engine's work-item functions, and
-  `pm_notification_definer` the planner's mute lookup, and `pm_contract_definer` the functions
-  that write contract parties. None can log in, so none has a password.
+  `pm_notification_definer` the planner's mute lookup. None can log in, so none has a password.
+- `pm_installation_definer` owns the functions that tell the API whether the database holds
+  none, one or many tenants. It cannot log in, so it has no password. The demo may hold more than one
+  tenant: the pre-deploy step sets that itself when `DEPLOYMENT_PROFILE` is `demo`.
+- `pm_grant_definer` owns the record-grant functions and their schema `pm_grants`. It cannot log in.
+- `pm_contract_definer` owns the functions that write contract parties. It cannot log in.
 - `pm_identity` is a `NOLOGIN` role that owns the identity lookup function. `pm_migrator` is a
   member of it so the auth-session migration can hand the function over. Without this role and
   membership that migration fails. A project set up before it needs `01-app-roles.sql` run again.
@@ -286,8 +294,8 @@ to `pm_notification_definer`, and before the contracts migration that grants to
   set on the **role**; for `pm_app` they cover statements outside `withTenant`. Inside
   `withTenant` the API also sets `statement_timeout` for each transaction (see
   [Pooled connections](#pooled-connections)).
-- A closing check fails the script if one of the seven roles is a superuser, has
-  `BYPASSRLS`, `CREATEROLE` or `CREATEDB`, belongs to any other role (except `pm_migrator`, a member of the three definer roles), cannot connect or
+- A closing check fails the script if one of the nine roles is a superuser, has
+  `BYPASSRLS`, `CREATEROLE` or `CREATEDB`, belongs to any other role (except `pm_migrator`, a member of `pm_workflow_definer`, `pm_grant_definer`, `pm_identity`, `pm_installation_definer` and `pm_notification_definer`), cannot connect or
   use the schema, or if `pm_migrator` does not own the database.
 - A failed migration logs the SQLSTATE and the server's message (`code`, `cause`); a
   missing role is also named in `missingRole`.
@@ -334,7 +342,7 @@ How the API stays safe through PgBouncer:
   on the pooled URL.
 - **No startup parameters.** PgBouncer in transaction mode rejects a connection
   that sends `statement_timeout` as a startup parameter (`unsupported startup
-  parameter: statement_timeout`, reproduced with PgBouncer 1.22). `createPool`
+parameter: statement_timeout`, reproduced with PgBouncer 1.22). `createPool`
   therefore sends none. `withTenant` binds the statement timeout per transaction with
   `select set_config('statement_timeout', $1, true)`, from `DATABASE_STATEMENT_TIMEOUT_MS`
   (default 10 s), which behaves the same on a pooled host, a direct host and local
@@ -362,6 +370,7 @@ migrates the database and then fails.
    `infra/storage/upload-policy.json` enforces on AWS S3 and MinIO. That is acceptable for
    synthetic data only: the `production` profile refuses to start on R2 unless
    `S3_ACCEPT_UNRESTRICTED_UPLOAD_IDENTITY=true`.
+
 3. In the bucket's **Settings**, add an **object lifecycle rule**: prefix `pending/`, delete
    objects 2 days after upload (the rule in `infra/storage/lifecycle.json`).
 4. Values for the API service:
@@ -699,6 +708,13 @@ this only if the first deploy shows that Hobby cannot run private services or
 pre-deploy commands (not stated on the pricing page); that case totals about 111.
 Bandwidth beyond the included amounts is 0.15 per GB on Render. For comparison, the
 production estimate in ADR-0009 is a separate, much larger figure.
+
+**Events are not delivered in the demo yet.** The Blueprint runs no relay or
+worker, so event rows wait in PostgreSQL; turning delivery on takes one more Render
+service running `node dist/worker.js --with-relay` (with `DATABASE_MIGRATION_URL`
+unset in its start command, as for the API), which needs the owner's approval
+first and was listed at **7** per month for 512 MB on <https://render.com/pricing>,
+read **2026-12-21**.
 
 To trim cost, `pm-demo-valkey` could use the `free` Key Value plan (25 MB, not
 persistent) while nothing uses queues yet; the Blueprint keeps `256mb` so BullMQ

@@ -1089,3 +1089,17 @@ GRANT EXECUTE ON FUNCTION remove_contract_party(uuid, uuid, text) TO pm_app;
 A record-only organisation has no login, so the project's active main contractor manages its devices (RULINGS section 14). It enrols and approves them only while the employer's participation is active. It sees, suspends and revokes them, the credential included, in every participation status, so a suspended or removed subcontractor's devices can be stopped. Punches from a device whose employer is not active are stored as evidence and flagged `employer_inactive`. A record-only organisation holds no membership: the services refuse it and database triggers back them.
 
 **Known limit until P-CON-1.** Participants do not yet name who appointed them, so a second main contractor on the same project can manage the first one's subcontractor devices. P-CON-1 ties a subcontractor to its appointer and narrows this in the policy and in the trigger `attendance_device_acting_organisation`.
+
+### Amendment 8: routes for a person's own data (2026-12-22)
+
+- **Context:** some data belongs to a person, not to a project or a record, for example the notification feed, preferences and sessions. `decide()` judges a permission against a resource, so a member whose roles are all project roles would be refused their own feed.
+- **Decision:** such a route declares `@RequireOwnData(permission)` instead of `@RequirePermission`. The policy guard decides it with `decideOwnData` in `@pm/policy`: an explicit deny on any assignment refuses; otherwise a live membership of the organisation the person acts for allows, with or without a role. The guard reads the membership on each request, and logs the decision as it does for `decide()`.
+- **Limits:** the permissions are a closed, typed list (`OWN_DATA_PERMISSIONS`), all baseline permissions of spec 01 section 3.3.1. The routes live under `/v1/me/`, take the person from the principal only, and name no user, member or organisation in path, query or body. An architecture test enforces both. The data is still filtered by the person in the repository and by row security.
+- **Consequences:** removing a membership closes these routes at once. A new own-data feature adds its permission to the list, under review.
+
+### Amendment 9: a refused write on a `GRT` table is `403` (2026-12-22)
+
+The write policies of a `GRT` table let only an `active` party with a login write (a marked system job
+aside). A refused insert or update reaches the API as SQLSTATE `42501`; a refused delete matches no
+row. The first route over a `GRT` table maps `42501` to `403 FORBIDDEN` (the problem rules of
+Amendment 2 section 5), never to a `500`, and tests it with a suspended party.

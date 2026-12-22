@@ -44,13 +44,14 @@ const assignmentOf = (roleId: RoleAssignment['roleId']): RoleAssignment => ({
   scope: { level: 'project', projectId: PROJECT },
 });
 
-/** A subcontractor PM: limited to its own organisation (A2). */
-const subcontractor: Principal = {
+/** A contractor's document controller: limited to its own organisation (A2). */
+const controller: Principal = {
   userId: USER_1,
   tenantId: TENANT_A,
   orgId: OWN_ORG,
-  partyType: 'subcontractor',
-  assignments: [assignmentOf('subcontractor_pm')],
+  partyType: 'contractor',
+  partyTypeId: 'main_contractor',
+  assignments: [assignmentOf('contractor_document_controller')],
 };
 
 let app: NestFastifyApplication | undefined;
@@ -91,7 +92,7 @@ async function start(
     .getHttpAdapter()
     .getInstance()
     .addHook('onRequest', (request, _reply, done) => {
-      (request as PrincipalRequest).principal = subcontractor;
+      (request as PrincipalRequest).principal = controller;
       done();
     });
   await app.init();
@@ -163,7 +164,7 @@ describe('attachments HTTP API: the parent record decides', () => {
   });
 
   it('answers 403 to writes and 200 to reads when the caller can only view the parent', async () => {
-    // A subcontractor PM sees RFIs but never closes them.
+    // A document controller sees RFIs but never closes them.
     const {
       app: running,
       repository,

@@ -14,6 +14,7 @@ import {
   KNOWN,
   READ_ACTIONS,
   exceedsPartyCeiling,
+  lacksRequiredPartyType,
   grants,
   isReadLike,
   locationOk,
@@ -45,6 +46,12 @@ const SOD = new Set<string>(SEPARATION_OF_DUTIES_PERMISSIONS);
 const EDIT_ACTIONS = new Set(['edit', 'delete']);
 
 /**
+ * Resources only their owning organisation may touch, whatever a role says. A tax invoice shows the
+ * claim amount and is addressed to the client, so being its assignee must not open it (RULINGS 14).
+ */
+const OWNER_ONLY_RESOURCES: ReadonlySet<string> = new Set(['taxinvoice']);
+
+/**
  * The conditions that decide whether an assignment applies to this record at
  * all: scope, party role, organisation (A2), discipline (A3), location (A4) and
  * confidentiality (A8). Shared by every caller, so clearances and workflow
@@ -67,13 +74,13 @@ function applicabilityFailure(
   // A3 and A4 fail closed: a role that carries the condition needs a non-empty list.
   // Roles without the condition keep the list as an optional narrowing.
   const disciplines = assignment.disciplines ?? [];
-  if (!wholeSite && (disciplines.length > 0 || role.abac.includes('A3'))) {
+  if (disciplines !== 'all' && !wholeSite && (disciplines.length > 0 || role.abac.includes('A3'))) {
     if (resource.discipline === undefined || !disciplines.includes(resource.discipline)) {
       return ReasonCode.DisciplineMismatch;
     }
   }
   const prefixes = assignment.locationPrefixes ?? [];
-  if (!wholeSite && (prefixes.length > 0 || role.abac.includes('A4'))) {
+  if (prefixes !== 'all' && !wholeSite && (prefixes.length > 0 || role.abac.includes('A4'))) {
     if (!locationOk(prefixes, resource.locationPath)) return ReasonCode.LocationOutOfScope;
   }
   if (
@@ -117,6 +124,7 @@ function evaluate(
 ): Failure | null {
   const role = roleOf(assignment);
   if (role === undefined || !grants(assignment, permission)) return ReasonCode.NoGrant;
+  if (lacksRequiredPartyType(principal, role, permission)) return ReasonCode.PartyTypeRequired;
   if (exceedsPartyCeiling(principal, role, permission)) return ReasonCode.PartyCeiling;
   const markFailure = scopeMarkFailure(assignment, permission);
   if (markFailure !== null) return markFailure;
@@ -129,6 +137,9 @@ function evaluate(
     hasNoDimensions(resource, permission),
   );
   if (inapplicable !== null) return inapplicable;
+  if (OWNER_ONLY_RESOURCES.has(split(permission).resource)) {
+    if (resource.ownerOrgId !== principal.orgId) return ReasonCode.OrgMismatch;
+  }
   const conditions = role.conditions[permission] ?? [];
   // A9 "own crew": crews do not exist before R2, so it fails closed (spec 01 3.2).
   if (conditions.includes('A9')) return ReasonCode.CrewUnavailable;
@@ -244,6 +255,10 @@ function maskFields(
   );
 }
 
+/** Fails closed: an action added later is a write until it is named here. */
+const isAllowedWhileSuspended = (action: string): boolean =>
+  isReadLike(action) || action === 'download' || action === 'export';
+
 /**
  * Decides whether the principal may perform the permission on the resource.
  * Pure and deterministic. Order: unknown permission, tenant, explicit deny,
@@ -270,6 +285,9 @@ export function decide(input: DecideInput): Decision {
       !isRead && canSee(principal, permission, resource, provisionalParty) ? 'visible' : 'hidden',
     );
 
+  if (principal.suspended === true && !isAllowedWhileSuspended(split(permission).action)) {
+    return denied(ReasonCode.PartySuspended);
+  }
   if (explicitlyDenied(principal, permission, resource)) return denied(ReasonCode.ExplicitDeny);
 
   const failures = principal.assignments.map((assignment) =>

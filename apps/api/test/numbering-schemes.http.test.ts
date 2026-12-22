@@ -18,6 +18,11 @@ const CONSULTANT = 'd0d0d0d0-d0d0-4d0d-8d0d-d0d0d0d0d0d0';
 const USER = 'e0e0e0e0-e0e0-4e0e-8e0e-e0e0e0e0e0e0';
 const BASE = `/api/v1/projects/${PROJECT}/numbering-schemes`;
 
+const PARTY_TYPES: Readonly<Partial<Record<Principal['partyType'], string>>> = {
+  contractor: 'main_contractor',
+  consultant: 'lead_consultant',
+};
+
 const principalOf = (
   roleId: RoleAssignment['roleId'],
   partyType: Principal['partyType'],
@@ -27,6 +32,7 @@ const principalOf = (
   tenantId: TENANT,
   orgId,
   partyType,
+  ...(PARTY_TYPES[partyType] === undefined ? {} : { partyTypeId: PARTY_TYPES[partyType] }),
   assignments: [{ roleId, scope: { level: 'project', projectId: PROJECT } }],
 });
 
@@ -171,7 +177,7 @@ describe('number pattern HTTP API', () => {
       'consultant',
       CONSULTANT,
     ],
-    ['a role without the permission', 'subcontractor_pm', 'subcontractor', CONTRACTOR],
+    ['a role without the permission', 'project_manager', 'contractor', CONTRACTOR],
   ] as const)('forbids %s to change or preview', async (_label, roleId, partyType, orgId) => {
     principal = principalOf(roleId, partyType, orgId);
     try {

@@ -216,6 +216,37 @@ describe('parties and headers: what the database refuses', () => {
     ).resolves.toMatchObject({ code: '42501' });
   });
 
+  // The money rule also looks at the participation, so it is opened here to test the other rule alone.
+  it('hides a delegation from a removed party by the contract-party rule alone', async () => {
+    await as('developer', (tx) =>
+      tx.execute(
+        sql`select set_contract_party_authority(${ids.main}, ${PARTY.costConsultant}, 'pqs', null, 1::bigint)`,
+      ),
+    );
+    const seenByContractor = async (status: string): Promise<number> => {
+      const client = await postgres.adminPool.connect();
+      try {
+        await client.query('begin');
+        await client.query('alter policy con_money_side on contract_party_authority using (true)');
+        await client.query(`update participants set status = $1 where id = $2`, [
+          status,
+          PARTY.mainContractor,
+        ]);
+        await client.query('set local role pm_app');
+        await client.query(
+          `select set_config('app.tenant_id', $1, true), set_config('app.project_id', $2, true), set_config('app.participant_id', $3, true)`,
+          [TENANT, PROJECT, PARTY.mainContractor],
+        );
+        return (await client.query('select 1 from contract_party_authority')).rows.length;
+      } finally {
+        await client.query('rollback');
+        client.release();
+      }
+    };
+    await expect(seenByContractor('active')).resolves.toBeGreaterThan(0);
+    await expect(seenByContractor('removed')).resolves.toBe(0);
+  });
+
   it('keeps a delegation from everyone but the money side', async () => {
     await as('developer', (tx) =>
       tx.execute(

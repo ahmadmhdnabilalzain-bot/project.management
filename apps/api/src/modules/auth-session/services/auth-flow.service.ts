@@ -1,3 +1,4 @@
+import { endProviderSession } from './provider-logout.js';
 import { createHash, randomBytes } from 'node:crypto';
 import { PROBLEM_CODES, type LoginFailedCode } from '@pm/contracts';
 import { DomainError } from '../../../platform/errors/domain-error.js';
@@ -29,7 +30,7 @@ import { type SessionStore, SessionStoreUnavailableError } from '../ports/sessio
 import type { IdentityRepository } from '../repositories/identity.repository.js';
 import type { AuthAuditService } from './auth-audit.service.js';
 import type { DataKeyService } from './data-key.service.js';
-import { decryptRefreshToken, encryptRefreshToken } from './refresh-token-crypto.js';
+import { encryptRefreshToken } from './refresh-token-crypto.js';
 import { RateLimitedError } from './rate-limiter.js';
 import type { SessionService } from './session.service.js';
 
@@ -100,7 +101,12 @@ export class AuthFlowService {
   }
 
   async start(
-    input: { returnTo: string | undefined; transactionCookieCount: number },
+    input: {
+      returnTo: string | undefined;
+      transactionCookieCount: number;
+      /** The browser's session when sign-in starts, which the new one replaces. */
+      currentSessionId?: string | undefined;
+    },
     caller: CallerContext,
   ): Promise<LoginStart> {
     if (input.transactionCookieCount >= MAX_TX_COOKIES) {
@@ -138,6 +144,9 @@ export class AuthFlowService {
           returnTo: safeReturnTo(input.returnTo),
           createdAt: nowMs,
           ipHash: caller.ipHash,
+          ...(input.currentSessionId === undefined || input.currentSessionId === ''
+            ? {}
+            : { replaces: sessionHash(input.currentSessionId) }),
         }),
         expireAtMs,
       );
@@ -276,11 +285,16 @@ export class AuthFlowService {
             );
 
       // Replace first: the browser's old session goes before the new one is written (D1 step 7).
-      if (input.oldSessionId !== undefined) {
-        const old = await this.deps.sessions.peek(input.oldSessionId);
-        if (old !== null) {
-          await this.deps.sessions.destroy(old.hash, old.record);
-        }
+      // It is remembered from `/login`, because a `SameSite=Strict` cookie does not come back with
+      // the redirect from another site.
+      const replaced = new Set(
+        [
+          tx.data.replaces,
+          input.oldSessionId === undefined ? undefined : sessionHash(input.oldSessionId),
+        ].filter((hash) => hash !== undefined),
+      );
+      for (const oldHash of replaced) {
+        await this.replaceSession(oldHash, claims.sid);
       }
 
       const sessionId = newSessionId();
@@ -391,36 +405,35 @@ export class AuthFlowService {
     record: SessionRecord,
     caller: CallerContext,
   ): Promise<IdpLogoutResult> {
-    try {
-      const key = await this.deps.dataKeys.keyFor(record.refreshTokenEnc.kid);
-      if (key === undefined) {
-        throw new Error('data key missing');
-      }
-      const refreshToken = decryptRefreshToken(record.refreshTokenEnc, key, hash);
-      const outcome = await this.deps.oidc.endIdpSession(refreshToken);
-      if (outcome === 'failed') {
-        this.deps.log.error(
-          { sid: sidHashPrefix(hash) },
-          'Identity provider logout failed; local session destroyed',
-        );
-      }
+    const outcome = await endProviderSession(this.deps, hash, record);
+    if (outcome !== 'unreadable') {
       return outcome;
-    } catch (error) {
-      // The local session is destroyed regardless; the failure is visible in the response and the log.
-      this.deps.log.error(
-        { err: error, sid: sidHashPrefix(hash) },
-        'Could not read the refresh token for logout',
-      );
-      await this.deps.audit.record({
-        name: 'auth.session.revoked',
-        sidHash: sidHashPrefix(hash),
-        tenantId: record.activeTenantId,
-        userId: record.userId,
-        ipHash: caller.ipHash,
-        requestId: caller.requestId,
-        detail: { reason: 'key_missing' },
-      });
-      return 'failed';
+    }
+    await this.deps.audit.record({
+      name: 'auth.session.revoked',
+      sidHash: sidHashPrefix(hash),
+      tenantId: record.activeTenantId,
+      userId: record.userId,
+      ipHash: caller.ipHash,
+      requestId: caller.requestId,
+      detail: { reason: 'key_missing' },
+    });
+    return 'failed';
+  }
+
+  /**
+   * Ends the session a new sign-in replaces. Its provider session is ended too, unless the new
+   * sign-in reuses it.
+   */
+  private async replaceSession(hash: string, newKcSid: string | null): Promise<void> {
+    const old = await this.deps.sessions.find(hash);
+    if (old === null) {
+      return;
+    }
+    await this.deps.sessions.destroy(hash, old);
+    const reused = old.kcSid !== null && old.kcSid === newKcSid;
+    if (!reused && !(await this.deps.sessions.providerSessionStillUsed(old))) {
+      await endProviderSession(this.deps, hash, old);
     }
   }
 }

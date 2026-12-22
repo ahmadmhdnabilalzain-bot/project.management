@@ -16,9 +16,10 @@ import { InMemorySessionStore } from '../src/modules/auth-session/adapters/in-me
 import { SESSION_KEY_PROVIDER } from '../src/modules/auth-session/ports/session-key-provider.port.js';
 import { SESSION_STORE } from '../src/modules/auth-session/ports/session-store.port.js';
 import { Database } from '../src/platform/database/database.js';
+import { InstallationMonitor } from '../src/platform/installation/index.js';
 
 const baseEnvironment = {
-  DATABASE_URL: 'postgres://pm_app:pw@localhost:5432/pm',
+  DATABASE_URL: 'postgres://pm_app:pw-fixture@localhost:5432/pm',
   LOG_LEVEL: 'silent',
   // Dummy values: storage is mandatory when NODE_ENV=production.
   S3_REGION: 'auto',
@@ -68,6 +69,7 @@ async function startApp(options: {
     TRUST_PROXY_HOPS: String(options.trustProxyHops ?? 0),
   });
   const databaseStub = {
+    installation: new InstallationMonitor(() => Promise.resolve()),
     ping: () =>
       options.databaseUp ? Promise.resolve() : Promise.reject(new Error('connection refused')),
   };

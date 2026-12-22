@@ -1,12 +1,14 @@
 import { FONT_FACE_CSS, FONT_STACK } from '../../../core/fonts.js';
 
+export const BOTTOM_MARGIN_MM = 18;
+
 /**
  * A4 on a single 4 mm rhythm. Logical properties only, so the same sheet mirrors for Arabic.
  * The accent is a parsed `#rrggbb` value: nothing else from the input reaches the stylesheet.
  */
 export function transmittalCss(accent: string): string {
   return `${FONT_FACE_CSS}
-@page{size:A4 portrait;margin:14mm 14mm 18mm}
+@page{size:A4 portrait;margin:14mm 14mm ${BOTTOM_MARGIN_MM}mm}
 :root{--accent:${accent};--ink:#16212b;--muted:#5b6875;--rule:#c9d1d9;--tint:#f4f6f8}
 *{box-sizing:border-box;margin:0;padding:0}
 html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -21,7 +23,7 @@ bdi,td,dd,p,li,span{overflow-wrap:anywhere}
 .identity{text-align:end;min-width:0}
 .identity h1{font-size:15pt;line-height:1.2;color:var(--accent)}
 .identity .number{font-size:11pt;font-weight:700;margin-block-start:1mm}
-.identity .label{color:var(--muted);font-size:8pt;font-weight:400;margin-inline-end:2mm}
+.identity .label{color:var(--muted);font-size:8pt;font-weight:400;margin-inline-end:2mm;white-space:nowrap}
 .parties{display:grid;grid-template-columns:1fr 1fr;gap:6mm;margin-block-start:5mm}
 .party{border:0.6pt solid var(--rule);border-block-start:2pt solid var(--accent);padding:3mm 4mm;min-width:0}
 h2{font-size:7.5pt;font-weight:700;color:var(--muted);text-transform:uppercase;margin-block-end:1.5mm}
@@ -43,11 +45,17 @@ table{width:100%;border-collapse:collapse;table-layout:fixed;margin-block-start:
 thead{display:table-header-group}
 th{background:var(--accent);color:#fff;font-size:8pt;text-align:start;padding:2mm}
 td{padding:1.8mm 2mm;border-block-end:0.6pt solid var(--rule);vertical-align:top}
+td:first-child{white-space:nowrap;overflow-wrap:normal;padding-inline:1mm}
 tbody tr{break-inside:avoid}
 tbody tr:nth-child(even){background:var(--tint)}
 .c-index{width:8mm}.c-number{width:42mm}.c-revision{width:13mm}.c-status{width:17mm}.c-copies{width:15mm}
 .center{text-align:center}
-.total{margin-block-start:2mm;text-align:end;color:var(--muted)}
+.after-table{display:flex;gap:6mm;justify-content:space-between;align-items:baseline;margin-block-start:2mm;break-inside:avoid}
+.legend{display:flex;flex-wrap:wrap;gap:0 4mm;color:var(--muted);font-size:7.5pt}
+.legend dt{font-weight:700}
+.legend div{display:flex;gap:1mm}
+.legend div>bdi{color:var(--ink);font-weight:700}
+.total{margin-inline-start:auto;color:var(--muted)}
 .total strong{color:var(--ink);margin-inline-start:2mm}
 .remarks{margin-block-start:5mm;break-inside:avoid-page}
 .remarks p{white-space:pre-line;border:0.6pt solid var(--rule);padding:3mm 4mm}

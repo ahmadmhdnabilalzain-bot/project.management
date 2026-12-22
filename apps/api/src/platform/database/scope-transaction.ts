@@ -50,7 +50,7 @@ export interface RequestScope {
   /** The participant the caller acts as on this project (class CON, through `contract_party`). */
   readonly participantId?: string;
   /**
-   * Opaque keys naming the caller (for example `user:<id>`, `role:<code>`), for policies that match
+   * Opaque keys naming the caller (for example `user:<id>`, `role:<participant id>:<role key>`), for policies that match
    * a grant to the caller. Bound sorted and de-duplicated, so the value is stable per caller.
    */
   readonly principalKeys?: readonly string[];

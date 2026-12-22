@@ -120,6 +120,39 @@ describe('contract value: only the employer writes it, while active', () => {
     }
   });
 
+  it('lets a suspended employer neither record a value nor edit the header', async () => {
+    const suspend = (status: string): Promise<unknown> =>
+      postgres.adminPool.query(`update participants set status = $1 where id = $2`, [
+        status,
+        PARTY.mainContractor,
+      ]);
+    // Row security is checked before the primary key, so a refused writer never learns of the row.
+    const record = () =>
+      refusal(
+        as('mainContractor', (tx) =>
+          tx.execute(sql`
+            insert into contract_commercial (tenant_id, project_id, contract_id, currency, contract_sum_minor, contract_sum_aed_minor, set_by_participant_id)
+            values (${TENANT}, ${PROJECT}, ${ids.domestic}, 'AED', 1, 1, ${PARTY.mainContractor})`),
+        ),
+      );
+    const editHeader = () =>
+      as('mainContractor', async (tx) => {
+        const updated = await tx.execute(
+          sql`update contract set title = title where id = ${ids.domestic} returning 1`,
+        );
+        return updated.rows.length;
+      });
+    await expect(record()).resolves.toMatchObject({ code: '23505' });
+    await expect(editHeader()).resolves.toBe(1);
+    await suspend('suspended');
+    try {
+      await expect(record()).resolves.toMatchObject({ code: '42501' });
+      await expect(editHeader()).resolves.toBe(0);
+    } finally {
+      await suspend('active');
+    }
+  });
+
   it.each([
     ['a negative amount', 'AED', -SENTINEL],
     ['a lowercase currency', 'aed', SENTINEL],
@@ -201,6 +234,34 @@ describe('a participant who no longer takes part', () => {
       await expect(valuesSeen()).resolves.toBe(0);
     } finally {
       await setContractor(restore);
+    }
+  });
+
+  // Removal is final (PARTICIPANT_TRANSITIONS), so a party added again is a new appointment.
+  it('gives a party that is added again no contract and no value', async () => {
+    const added = randomUUID();
+    await setContractor("status = 'removed'");
+    try {
+      const { rows } = await postgres.adminPool.query<{ organisation_id: string }>(
+        `insert into participants (id, tenant_id, project_id, organisation_id, party_type, status)
+         select $1, tenant_id, project_id, organisation_id, party_type, 'active' from participants where id = $2
+         returning organisation_id`,
+        [added, PARTY.mainContractor],
+      );
+      const scope = {
+        tenantId: TENANT,
+        projectId: PROJECT,
+        participantId: added,
+        partyOrgId: rows[0]?.organisation_id ?? '',
+      };
+      const seen = await database.withScope(scope, async (tx) => ({
+        values: (await tx.execute(sql`select 1 from contract_commercial`)).rows.length,
+        delegations: (await tx.execute(sql`select 1 from contract_party_authority`)).rows.length,
+      }));
+      expect(seen).toEqual({ values: 0, delegations: 0 });
+    } finally {
+      await postgres.adminPool.query(`delete from participants where id = $1`, [added]);
+      await setContractor("status = 'active'");
     }
   });
 

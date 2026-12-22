@@ -1,3 +1,4 @@
+import { GRT_WRITE_POLICY_NAMES } from '../../src/platform/grants/grant-roles.js';
 import type { TableClassViolation } from './table-class-fitness.js';
 
 /**
@@ -87,6 +88,7 @@ export const GRT_SATELLITE_TABLES: ReadonlySet<string> = new Set([
   'public.grt_workflow_instance',
   'public.grt_workflow_step',
   'public.grt_workflow_decision',
+  'public.grt_workflow_timer',
 ]);
 
 /** A satellite predicate must tie the caller's grant to the row's own record. */
@@ -119,6 +121,26 @@ function trivialPolicy(table: string, problem: string): TableClassViolation {
   };
 }
 
+/** Each of the three restrictive write policies must exist and ask `grt_caller_may_write()`. */
+function writePolicyProblems(
+  table: string,
+  onTable: readonly GrtPolicyRow[],
+): TableClassViolation[] {
+  return Object.entries(GRT_WRITE_POLICY_NAMES)
+    .filter(([command, name]) => {
+      const policy = onTable.find(
+        (row) => row.policyname === name && row.permissive === 'RESTRICTIVE',
+      );
+      const check = command === 'delete' ? policy?.qual : policy?.with_check;
+      return !(check ?? '').includes('grt_caller_may_write()');
+    })
+    .map(([, name]) => ({
+      table,
+      rule: 'grt-write-policy-missing' as const,
+      detail: `class GRT needs the restrictive policy "${name}" (grtWritePolicies)`,
+    }));
+}
+
 export function grtViolations(
   table: string,
   onTable: readonly GrtPolicyRow[],
@@ -127,14 +149,16 @@ export function grtViolations(
   const restrictive = onTable.find(
     (policy) => policy.policyname === 'grt_record_grant' && policy.permissive === 'RESTRICTIVE',
   );
+  const unguarded = writePolicyProblems(table, onTable);
   if (GRT_SATELLITE_TABLES.has(table)) {
-    if (restrictive === undefined) return []; // reported as class-restrictive-policy-missing
-    return [
+    if (restrictive === undefined) return unguarded; // class-restrictive-policy-missing is reported
+    const trivial = [
       ...satellitePredicateProblems(table, 'USING', restrictive.qual),
       ...satellitePredicateProblems(table, 'WITH CHECK', restrictive.with_check),
     ].map((problem) => trivialPolicy(table, problem));
+    return [...unguarded, ...trivial];
   }
-  const found: TableClassViolation[] = [];
+  const found: TableClassViolation[] = [...unguarded];
   if (declaration === undefined) {
     found.push({
       table,

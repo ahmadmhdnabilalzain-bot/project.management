@@ -25,6 +25,7 @@ import {
 import { inList, tenantIdColumn } from '../../../../../platform/database/schema/common.js';
 import { projects } from '../../../../../platform/database/schema/projects.js';
 import { conClassPolicy, grtClassPolicy, tenantProjectScope } from './scope.js';
+import { grtWritePolicies } from '../../../../../platform/grants/grt-table.js';
 import { workflowTemplateVersion } from './template.js';
 
 /**
@@ -159,12 +160,20 @@ const instanceChecks = (prefix: string, table: InstanceColumns) => [
 ];
 
 export const workflowInstance = pgTable('workflow_instance', instanceColumns(), (table) => [
+  unique('workflow_instance_project_uq').on(table.tenantId, table.projectId, table.id),
   unique('workflow_instance_scope_uq').on(table.tenantId, table.id),
   ...instanceChecks('workflow_instance', table),
   tenantProjectScope(table),
 ]).enableRLS();
 
 export const grtWorkflowInstance = pgTable('grt_workflow_instance', instanceColumns(), (table) => [
+  unique('grt_workflow_instance_project_uq').on(
+    table.tenantId,
+    table.projectId,
+    table.id,
+    table.recordType,
+    table.recordId,
+  ),
   unique('grt_workflow_instance_scope_uq').on(
     table.tenantId,
     table.id,
@@ -174,6 +183,7 @@ export const grtWorkflowInstance = pgTable('grt_workflow_instance', instanceColu
   ...instanceChecks('grt_workflow_instance', table),
   tenantProjectScope(table),
   grtClassPolicy(table),
+  ...grtWritePolicies(),
 ]).enableRLS();
 
 export const conWorkflowInstance = pgTable(
@@ -188,6 +198,12 @@ export const conWorkflowInstance = pgTable(
       .default(sql`'{}'::jsonb`),
   },
   (table) => [
+    unique('con_workflow_instance_project_uq').on(
+      table.tenantId,
+      table.projectId,
+      table.id,
+      table.contractId,
+    ),
     unique('con_workflow_instance_scope_uq').on(table.tenantId, table.id, table.contractId),
     ...instanceChecks('con_workflow_instance', table),
     tenantProjectScope(table),
@@ -276,6 +292,7 @@ export const grtWorkflowStep = pgTable(
     ...stepChecks('grt_workflow_step', table),
     tenantProjectScope(table),
     grtClassPolicy(table),
+    ...grtWritePolicies(),
   ],
 ).enableRLS();
 
@@ -371,6 +388,7 @@ export const grtWorkflowDecision = pgTable(
     ...decisionChecks('grt_workflow_decision', table),
     tenantProjectScope(table),
     grtClassPolicy(table),
+    ...grtWritePolicies(),
   ],
 ).enableRLS();
 

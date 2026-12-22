@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { definition, serial, step } from '../src/modules/platform/workflow/domain/fixtures.js';
 import {
@@ -317,6 +317,41 @@ describe('PRV: a work item is private to its owner organisation', () => {
   it.each(['removed', 'invited'])(
     'shows a %s party no CON instance or work item, although it is still on the contract',
     async (status) => {
+      // An open instance with a deadline, so that "sees no timer" is not true of an empty table.
+      const recordId = randomUUID();
+      harness.module.register(recordId, { recordClass: 'con', contractId: IDS.contract });
+      const { state } = await inScope(harness, actor.author, (tx) =>
+        harness.engine.submit(tx, {
+          actor: actor.author,
+          record: { type: 'submittal', id: recordId },
+          templateKey: TEMPLATE,
+          factsPublic: {},
+        }),
+      );
+      await postgres.adminPool.query(
+        `insert into con_workflow_timer (id, tenant_id, project_id, contract_id, instance_id, step_id, kind, level, fire_at, status, party_org_id, participant_id)
+         select gen_random_uuid(), s.tenant_id, s.project_id, s.contract_id, s.instance_id, s.id, 'breach', 0, now() + interval '1 day', 'pending', $2, $3
+           from con_workflow_step s where s.instance_id = $1 limit 1
+         on conflict do nothing`,
+        [state.id, IDS.orgConsultant, IDS.participantConsultant],
+      );
+      const timersSeen = async (): Promise<number> =>
+        (
+          await harness.database.withScope(scopeFor(actor.reviewer), (tx) =>
+            tx.execute(sql`select 1 from con_workflow_timer where instance_id = ${state.id}`),
+          )
+        ).rows.length;
+      expect(await timersSeen()).toBeGreaterThan(0);
+      const rowsOfDecidedInstance = async (table: string): Promise<number> =>
+        (
+          await harness.database.withScope(scopeFor(actor.reviewer), (tx) =>
+            tx.execute(
+              sql`select 1 from ${sql.identifier(table)} where instance_id = ${instance.con}`,
+            ),
+          )
+        ).rows.length;
+      expect(await rowsOfDecidedInstance('con_workflow_step')).toBeGreaterThan(0);
+      expect(await rowsOfDecidedInstance('con_workflow_decision')).toBeGreaterThan(0);
       await postgres.adminPool.query(`update participants set status = $1 where id = $2`, [
         status,
         IDS.participantConsultant,
@@ -327,6 +362,9 @@ describe('PRV: a work item is private to its owner organisation', () => {
           tx.execute(sql`select 1 from con_work_item`),
         );
         expect(items.rows).toEqual([]);
+        expect(await timersSeen()).toBe(0);
+        expect(await rowsOfDecidedInstance('con_workflow_step')).toBe(0);
+        expect(await rowsOfDecidedInstance('con_workflow_decision')).toBe(0);
       } finally {
         await postgres.adminPool.query(`update participants set status = 'active' where id = $1`, [
           IDS.participantConsultant,
@@ -374,6 +412,42 @@ describe('PRV: a work item is private to its owner organisation', () => {
     } finally {
       await setStatus('active');
     }
+  });
+
+  it('lets a suspended party write no CON step and no decision', async () => {
+    const recordId = randomUUID();
+    harness.module.register(recordId, { recordClass: 'con', contractId: IDS.contract });
+    const { state } = await inScope(harness, actor.author, (tx) =>
+      harness.engine.submit(tx, {
+        actor: actor.author,
+        record: { type: 'submittal', id: recordId },
+        templateKey: TEMPLATE,
+        factsPublic: {},
+      }),
+    );
+    const touchStep = sql`update con_workflow_step set status = status where instance_id = ${state.id}`;
+    const decide = sql`insert into con_workflow_decision (tenant_id, project_id, contract_id, instance_id, step_id, step_key, cycle, actor_id, outcome, decided_at)
+      select tenant_id, project_id, contract_id, instance_id, id, step_key, 1, ${IDS.userReviewer}, 'approved', now()
+        from con_workflow_step where instance_id = ${state.id}`;
+    const run = (statement: SQL) =>
+      harness.database.withScope(scopeFor(actor.reviewer), (tx) => tx.execute(statement));
+    const setStatus = (status: string): Promise<unknown> =>
+      postgres.adminPool.query(`update participants set status = $1 where id = $2`, [
+        status,
+        IDS.participantConsultant,
+      ]);
+    await setStatus('suspended');
+    try {
+      for (const statement of [touchStep, decide]) {
+        await expect(run(statement)).rejects.toHaveProperty(
+          'cause.message',
+          expect.stringMatching(/row-level security/),
+        );
+      }
+    } finally {
+      await setStatus('active');
+    }
+    await expect(run(touchStep)).resolves.toBeDefined();
   });
 
   it('keeps the CON work item to a contract party that owns it', async () => {
