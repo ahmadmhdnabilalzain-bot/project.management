@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { fromRepository, processModuleSwitches } from './client-folder-config.js';
 import { ConfigValidationError, loadConfig } from './load-config.js';
 
 const environment = {
@@ -34,13 +35,45 @@ describe('the client folder at startup', () => {
     expect(loadConfig({ ...environment, CLIENT_DIR: dir }).clientFolder.client).toEqual(client);
   });
 
-  it('refuses a module list until modules can be switched off', () => {
-    const dir = clientDir({
-      'modules.json': JSON.stringify({ schemaVersion: 1, disabled: ['quality'] }),
-    });
-    expect(() => loadConfig({ ...environment, CLIENT_DIR: dir })).toThrow(
-      /CLIENT_DIR\/modules\.json: is not supported yet/,
+  const modules = (...disabled: string[]) => ({
+    'modules.json': JSON.stringify({ schemaVersion: 1, disabled }),
+  });
+
+  it("switches off the modules of the client's list", () => {
+    const config = loadConfig({ ...environment, CLIENT_DIR: clientDir(modules('attendance')) });
+    expect(config.moduleSwitches.disabled).toEqual(['attendance']);
+  });
+
+  it('refuses a list in both the folder and MODULES_DISABLED, rather than pick one', () => {
+    const CLIENT_DIR = clientDir(modules('attendance'));
+    expect(() => loadConfig({ ...environment, CLIENT_DIR, MODULES_DISABLED: 'quality' })).toThrow(
+      /MODULES_DISABLED: and CLIENT_DIR\/modules\.json both name modules/,
     );
+  });
+
+  it('holds the client list to the same rules and names the file', () => {
+    const CLIENT_DIR = clientDir(modules('document-control'));
+    expect(() => loadConfig({ ...environment, CLIENT_DIR })).toThrow(
+      /CLIENT_DIR\/modules\.json: "quality" requires "document-control"/,
+    );
+  });
+
+  it('refuses a client list that would switch sign-in off', () => {
+    const CLIENT_DIR = clientDir(modules('auth-session'));
+    expect(() => loadConfig({ ...environment, CLIENT_DIR })).toThrow(
+      /"auth-session" is a core module/,
+    );
+  });
+
+  it('gives the relay and the worker the same list as the API', () => {
+    const CLIENT_DIR = clientDir(modules('attendance'));
+    expect(processModuleSwitches({ CLIENT_DIR }, '').disabled).toEqual(['attendance']);
+    expect(() => processModuleSwitches({ CLIENT_DIR }, 'quality')).toThrow(ConfigValidationError);
+  });
+
+  it('accepts the module list of the example folder', () => {
+    const CLIENT_DIR = fromRepository('packages/client-config/example');
+    expect(processModuleSwitches({ CLIENT_DIR }, '').disabled).toEqual(['quality']);
   });
 
   it('checks colours and logo too, so a mistake does not show only in the web build', () => {

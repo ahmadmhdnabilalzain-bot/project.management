@@ -12,6 +12,7 @@ export * from './auth/index.js';
 export * from './dashboards/index.js';
 export * from './document-control/index.js';
 export * from './events/index.js';
+export * from './modules/index.js';
 export * from './money-guard/index.js';
 export * from './project-structure/index.js';
 export * from './quality/index.js';
