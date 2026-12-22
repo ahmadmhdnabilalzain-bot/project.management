@@ -38,6 +38,8 @@ import { ASSIGNMENT_STATUSES, TRADE_STATUSES, WORKER_STATUSES } from './vocabula
  */
 
 const pmApp = pgRole('pm_app').existing();
+/** Owns the headcount function, which reads across holders and returns counts only. */
+const pmRosterDefiner = pgRole('pm_roster_definer').existing();
 
 const holderPolicy = (table: { readonly ownerOrgId: unknown }) =>
   pgPolicy('prv_owner_org', {
@@ -131,6 +133,11 @@ export const workers = pgTable(
       withCheck: sql`${table.tenantId} = ${currentTenantId}`,
     }),
     holderPolicy(table),
+    pgPolicy('roster_definer_read', {
+      for: 'select',
+      to: pmRosterDefiner,
+      using: sql`${table.tenantId} = ${currentTenantId}`,
+    }),
   ],
 ).enableRLS();
 
@@ -189,5 +196,10 @@ export const projectPeople = pgTable(
       withCheck: sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`,
     }),
     holderPolicy(table),
+    pgPolicy('roster_definer_read', {
+      for: 'select',
+      to: pmRosterDefiner,
+      using: sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`,
+    }),
   ],
 ).enableRLS();

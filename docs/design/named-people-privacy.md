@@ -79,6 +79,15 @@ people.
 The three counts are on site now, present today and deployed. A consultant or client gets
 *not found* from every route that returns a person.
 
+### As built for the roster (M11-4b)
+
+Deployed is the only count that exists before attendance does. It is not stored: the definer
+function `roster_deployed_headcount()` (owner `pm_roster_definer`) reads the assignments of the
+request's tenant and project and applies section 5 before it returns, so a raw call shows no
+more than the route. There is no recount to wait for, so the answer has no `state`, and it
+takes no day: today only, on the UAE calendar. The presence counts and their stored tables
+come with attendance.
+
 ## 5. Small counts
 
 The threshold is five deployed people. It is applied when the rows are written, not by the

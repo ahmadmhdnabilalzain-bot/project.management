@@ -1,3 +1,4 @@
+import type { RequestScope } from '../database/scope-transaction.js';
 import { PROBLEM_CODES } from '@pm/contracts';
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { FakeIdempotencyStore, fakeDatabaseOver } from '../../../test/support/fake-idempotency.js';
@@ -49,6 +50,29 @@ describe('IdempotencyService.execute', () => {
     expect(result.replayed).toBe(false);
     expect(result.response.headers).toEqual({ location: '/api/v1/things/1', etag: '"1"' });
     expect(store.committed()).toBe(1);
+  });
+
+  it('runs the work in the request’s own scope, under the tenant of the request', async () => {
+    const scopes: RequestScope[] = [];
+    const scoped = new IdempotencyService(
+      fakeDatabaseOver(store, scopes),
+      logger,
+      store,
+      DEFAULT_IDEMPOTENCY_OPTIONS,
+    );
+    const work = () => Promise.resolve(CREATED);
+
+    await scoped.execute(REQUEST, work);
+    await scoped.execute(
+      {
+        ...REQUEST,
+        key: 'scoped-key-1',
+        requestScope: { tenantId: 'ignored', projectId: 'p', partyOrgId: 'o' },
+      },
+      work,
+    );
+
+    expect(scopes).toEqual([{ tenantId: REQUEST.tenantId, projectId: 'p', partyOrgId: 'o' }]);
   });
 
   it('replays the stored response without running the work or any state check', async () => {

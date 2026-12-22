@@ -24,6 +24,13 @@ import {
   unreadCountRoute,
 } from './modules/platform/notifications/http/notification.contract.js';
 
+import {
+  addPersonRoute,
+  changePersonRoute,
+  listPeopleRoute,
+} from './modules/roster/roster.contract.js';
+import { headcountRoute } from './modules/attendance-headcount/headcount.contract.js';
+
 /**
  * Every route the API serves, for the OpenAPI document. `api-routes.test.ts` compares this list
  * with the routes the controllers register, both ways, so a new route cannot go undescribed.
@@ -47,4 +54,8 @@ export const API_ROUTES: readonly RouteContract[] = [
   unreadCountRoute,
   markReadRoute,
   markAllReadRoute,
+  listPeopleRoute,
+  addPersonRoute,
+  changePersonRoute,
+  headcountRoute,
 ];

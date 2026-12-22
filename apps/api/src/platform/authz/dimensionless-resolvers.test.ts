@@ -8,7 +8,10 @@ import { describe, expect, it } from 'vitest';
  * discipline and location limits of a role, so a new file here is a security decision. The record
  * type must also be on `TYPES_WITHOUT_DIMENSIONS` in `@pm/policy`.
  */
-const MAY_DECLARE: Readonly<Record<string, string>> = {};
+const MAY_DECLARE: Readonly<Record<string, string>> = {
+  'modules/attendance-headcount/headcount.resource.ts':
+    'The headcount is a count of the whole project: it has no discipline and no location.',
+};
 
 const SOURCE = fileURLToPath(new URL('../../', import.meta.url));
 

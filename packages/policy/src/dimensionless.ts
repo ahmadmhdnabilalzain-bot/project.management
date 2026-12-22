@@ -22,6 +22,10 @@ export const TYPES_WITHOUT_DIMENSIONS = {
     permissions: ['dsr:view'],
     reason: 'One set of reporting times applies to the whole project.',
   },
+  attendance_headcount: {
+    permissions: ['attendance_headcount:view'],
+    reason: 'A count of companies and trades across the whole project names no person or area.',
+  },
 } as const satisfies Readonly<
   Record<string, { readonly permissions: readonly Permission[]; readonly reason: string }>
 >;

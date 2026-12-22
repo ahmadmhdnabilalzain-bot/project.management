@@ -1,6 +1,7 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { Database } from '../database/database.js';
+import type { RequestScope } from '../database/scope-transaction.js';
 import type { TenantTransaction } from '../database/tenant-transaction.js';
 import {
   IdempotencyInProgressError,
@@ -38,6 +39,11 @@ export interface IdempotentRequest {
   readonly key: string;
   /** From `fingerprintRequest`. */
   readonly fingerprint: string;
+  /**
+   * For a write to a project- or party-scoped table: the scope `work` runs in, resolved by the
+   * server from the principal. Without it the transaction carries the tenant only.
+   */
+  readonly requestScope?: RequestScope;
 }
 
 export interface IdempotencyResult {
@@ -61,7 +67,7 @@ export interface IdempotencyResult {
 @Injectable()
 export class IdempotencyService {
   constructor(
-    @Inject(Database) private readonly database: Pick<Database, 'withTenant'>,
+    @Inject(Database) private readonly database: Pick<Database, 'withTenant' | 'withScope'>,
     @InjectPinoLogger(IdempotencyService.name)
     private readonly logger: Pick<PinoLogger, 'info' | 'warn'>,
     @Optional()
@@ -85,7 +91,7 @@ export class IdempotencyService {
     // A lock wait inside `work` belongs to the business change and keeps its own error.
     const progress: { phase: 'claim' | 'work' } = { phase: 'claim' };
     try {
-      return await this.database.withTenant(request.tenantId, async (tx) => {
+      const run = async (tx: TenantTransaction): Promise<IdempotencyResult> => {
         const replay = await this.claim(tx, scope, request.fingerprint);
         progress.phase = 'work';
         if (replay !== null) {
@@ -95,7 +101,11 @@ export class IdempotencyService {
         const response = this.toStorable(await work(tx));
         await this.store.record(tx, scope, response);
         return { response, replayed: false };
-      });
+      };
+      const { requestScope } = request;
+      return await (requestScope === undefined
+        ? this.database.withTenant(request.tenantId, run)
+        : this.database.withScope({ ...requestScope, tenantId: request.tenantId }, run));
     } catch (error) {
       if (progress.phase === 'claim' && isLockTimeout(error)) {
         this.logger.warn(this.logFields(request), 'Idempotency key is held by another request');

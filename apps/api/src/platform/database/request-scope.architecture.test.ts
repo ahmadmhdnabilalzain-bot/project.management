@@ -25,11 +25,17 @@ const WITH_SCOPE_CALLERS = [
   // Provisioning of the demo roster: binds the demo project and the holder it derived from the
   // participant rows, never anything from a request.
   'modules/roster/demo-seed.ts',
+  // The headcount: tenant and project of the route, no party, so no named row can be read.
+  'modules/roster/roster.headcount.ts',
+  // The holder's own roster: the principal's organisation on the route's project.
+  'modules/roster/roster.service.ts',
   // One person's feed: binds the principal's organisation and own user key (see below).
   'modules/platform/notifications/feed/notification-feed.ts',
   'modules/platform/workflow/timer-sweeper.ts',
   // An event consumer: tenant and project of the verified envelope. No user, so no party binding.
   'platform/events/consumers/run-consumer.ts',
+  // Passes on the scope its caller resolved from the principal; it builds none itself.
+  'platform/idempotency/idempotency.service.ts',
   // Tenant and project of the route, no party binding. Changing and previewing a pattern check
   // first that the caller's organisation is the project's main contractor.
   'platform/numbering/numbering-scheme.service.ts',
@@ -50,6 +56,8 @@ const PARTY_BINDING_FILES = [
   'modules/platform/workflow/timer-sweeper.ts',
   // The demo roster: the holder of each demo company, derived from its participant rows.
   'modules/roster/demo-seed.ts',
+  // Binds the organisation of the authenticated principal, never one from the request.
+  'modules/roster/roster.service.ts',
 ];
 
 /**

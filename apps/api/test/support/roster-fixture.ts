@@ -71,6 +71,7 @@ export async function startRosterFixture() {
       legalNameEn: `Org ${id}`,
       partyTypes: ['main_contractor'],
     });
+    if (appointments.length === 0) return id;
     await admin.insert(participants).values(
       appointments.map((a) => ({
         tenantId,

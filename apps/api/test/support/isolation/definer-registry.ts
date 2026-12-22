@@ -106,4 +106,12 @@ export const DEFINER_REGISTRY: readonly DefinerEntry[] = [
     reason:
       "ADR-0015 D8: the planner learns which of the named people muted a class, within the transaction's tenant; ids only, and nothing where a person is bound.",
   },
+  {
+    signature: 'public.roster_deployed_headcount()',
+    owner: 'pm_roster_definer',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_app', 'pm_migrator'],
+    reason:
+      "named-people-privacy.md sections 4 and 5: counts of the people deployed on the transaction's project across holders, under the small-count rule; company ids, trade codes and numbers only.",
+  },
 ];

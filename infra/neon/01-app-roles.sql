@@ -11,11 +11,11 @@
 --   (libpq reads the connection from the PG* variables and this script reads the three
 --   passwords from the environment, so no secret is ever a command-line argument.)
 --
--- Nine roles, the same model as local dev (the scripts in infra/docker/postgres/init/),
+-- Ten roles, the same model as local dev (the scripts in infra/docker/postgres/init/),
 -- ADR-0005, ADR-0011 and ADR-0013. The names are the ones the migrations and the production
 -- configuration guard already know (`pm_migrator`, `pm_app`, `pm_relay`, `pm_timer`,
 -- `pm_workflow_definer`, `pm_grant_definer`, `pm_identity`, `pm_installation_definer`,
--- `pm_notification_definer`). All must exist BEFORE the first migration run:
+-- `pm_notification_definer`, `pm_roster_definer`). All must exist BEFORE the first migration run:
 --
 --   pm_migrator  owns the database and the schema; runs migrations over the DIRECT
 --                URL as Render's pre-deploy command. The running API never uses it.
@@ -29,6 +29,8 @@
 --                auth-session migration can hand the function over. Nobody logs in as it.
 --   pm_notification_definer  NOLOGIN owner of the planner's mute lookup (ADR-0015), with
 --                `pm_migrator` as a member for the same reason. Nobody logs in as it.
+--   pm_roster_definer  NOLOGIN owner of the deployed headcount function, with `pm_migrator` as a
+--                member. Nobody logs in as it.
 --
 -- Why SQL and not the Neon Console: roles created in the Console or API are
 -- members of `neon_superuser`, which carries BYPASSRLS. Roles created with
@@ -66,6 +68,7 @@ SELECT 'CREATE ROLE pm_relay LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATERO
 -- (follow-up with the tick runner), so a demo migration succeeds without it.
 SELECT 'CREATE ROLE pm_workflow_definer NOLOGIN NOCREATEDB NOCREATEROLE' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'pm_workflow_definer') \gexec
 SELECT 'CREATE ROLE pm_notification_definer NOLOGIN NOCREATEDB NOCREATEROLE' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'pm_notification_definer') \gexec
+SELECT 'CREATE ROLE pm_roster_definer NOLOGIN NOCREATEDB NOCREATEROLE' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'pm_roster_definer') \gexec
 SELECT 'CREATE ROLE pm_timer NOLOGIN NOCREATEDB NOCREATEROLE' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'pm_timer') \gexec
 SELECT 'CREATE ROLE pm_identity NOLOGIN NOCREATEDB NOCREATEROLE' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'pm_identity') \gexec
 -- Owns the functions that count the installation's tenants (L-059). Can never log in.
@@ -106,14 +109,15 @@ REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 -- Keep the project owner able to connect (to re-run this script and to provision), then close the door to everyone else.
 SELECT format('GRANT CONNECT ON DATABASE %I TO %I', current_database(), current_user) \gexec
 SELECT format('REVOKE CONNECT ON DATABASE %I FROM PUBLIC', current_database()) \gexec
-SELECT format('GRANT CONNECT ON DATABASE %I TO pm_app, pm_relay, pm_timer, pm_workflow_definer, pm_grant_definer, pm_identity, pm_installation_definer, pm_notification_definer', current_database()) \gexec
-GRANT USAGE ON SCHEMA public TO pm_app, pm_relay, pm_timer, pm_workflow_definer, pm_grant_definer, pm_identity, pm_installation_definer, pm_notification_definer;
+SELECT format('GRANT CONNECT ON DATABASE %I TO pm_app, pm_relay, pm_timer, pm_workflow_definer, pm_grant_definer, pm_identity, pm_installation_definer, pm_notification_definer, pm_roster_definer', current_database()) \gexec
+GRANT USAGE ON SCHEMA public TO pm_app, pm_relay, pm_timer, pm_workflow_definer, pm_grant_definer, pm_identity, pm_installation_definer, pm_notification_definer, pm_roster_definer;
 -- The migrator hands the definer functions over (ALTER FUNCTION ... OWNER TO needs SET ROLE).
 -- A membership, not a login: nobody can sign in as any definer role.
 GRANT pm_workflow_definer TO pm_migrator WITH SET TRUE;
 GRANT pm_identity TO pm_migrator WITH SET TRUE;
 GRANT pm_installation_definer TO pm_migrator WITH SET TRUE;
 GRANT pm_notification_definer TO pm_migrator WITH SET TRUE;
+GRANT pm_roster_definer TO pm_migrator WITH SET TRUE;
 -- The grants migration creates its functions as pm_grant_definer (SET LOCAL ROLE), in that role's own schema.
 GRANT pm_grant_definer TO pm_migrator WITH SET TRUE;
 -- Creating a schema for another role needs SET ROLE to it; held only while the schema is created.
@@ -135,7 +139,7 @@ DECLARE
 BEGIN
   SELECT string_agg(rolname, ', ') INTO offender
   FROM pg_roles
-  WHERE rolname IN ('pm_app', 'pm_migrator', 'pm_relay', 'pm_timer', 'pm_workflow_definer', 'pm_grant_definer', 'pm_identity', 'pm_installation_definer', 'pm_notification_definer')
+  WHERE rolname IN ('pm_app', 'pm_migrator', 'pm_relay', 'pm_timer', 'pm_workflow_definer', 'pm_grant_definer', 'pm_identity', 'pm_installation_definer', 'pm_notification_definer', 'pm_roster_definer')
     AND (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication);
   IF offender IS NOT NULL THEN
     RAISE EXCEPTION 'role(s) with privileged attributes: %', offender;
@@ -145,10 +149,10 @@ BEGIN
   FROM pg_auth_members m
   JOIN pg_roles r ON r.oid = m.member
   JOIN pg_roles g ON g.oid = m.roleid
-  WHERE r.rolname IN ('pm_app', 'pm_migrator', 'pm_relay', 'pm_timer', 'pm_workflow_definer', 'pm_grant_definer', 'pm_identity', 'pm_installation_definer', 'pm_notification_definer')
+  WHERE r.rolname IN ('pm_app', 'pm_migrator', 'pm_relay', 'pm_timer', 'pm_workflow_definer', 'pm_grant_definer', 'pm_identity', 'pm_installation_definer', 'pm_notification_definer', 'pm_roster_definer')
     -- pm_migrator hands the definer functions their owners.
     AND NOT (r.rolname = 'pm_migrator'
-      AND g.rolname = ANY (ARRAY['pm_workflow_definer', 'pm_grant_definer', 'pm_identity', 'pm_installation_definer', 'pm_notification_definer']));
+      AND g.rolname = ANY (ARRAY['pm_workflow_definer', 'pm_grant_definer', 'pm_identity', 'pm_installation_definer', 'pm_notification_definer', 'pm_roster_definer']));
   IF offender IS NOT NULL THEN
     RAISE EXCEPTION 'unexpected role membership: %', offender;
   END IF;
@@ -161,6 +165,10 @@ BEGIN
     RAISE EXCEPTION 'pm_notification_definer must be NOLOGIN';
   END IF;
 
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pm_roster_definer' AND rolcanlogin) THEN
+    RAISE EXCEPTION 'pm_roster_definer must be NOLOGIN';
+  END IF;
+
   IF NOT EXISTS (
     SELECT 1 FROM pg_database d JOIN pg_roles r ON r.oid = d.datdba
     WHERE d.datname = current_database() AND r.rolname = 'pm_migrator'
@@ -171,7 +179,7 @@ BEGIN
   -- A GRANT by a role without the right to grant only warns, so check the result.
   SELECT string_agg(rolname, ', ') INTO offender
   FROM pg_roles
-  WHERE rolname IN ('pm_app', 'pm_migrator', 'pm_relay', 'pm_timer', 'pm_workflow_definer', 'pm_grant_definer', 'pm_identity', 'pm_installation_definer', 'pm_notification_definer')
+  WHERE rolname IN ('pm_app', 'pm_migrator', 'pm_relay', 'pm_timer', 'pm_workflow_definer', 'pm_grant_definer', 'pm_identity', 'pm_installation_definer', 'pm_notification_definer', 'pm_roster_definer')
     AND NOT (has_database_privilege(oid, current_database(), 'CONNECT')
              AND has_schema_privilege(oid, 'public', 'USAGE'));
   IF offender IS NOT NULL THEN
