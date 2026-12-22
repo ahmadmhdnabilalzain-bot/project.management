@@ -90,6 +90,7 @@ import {
 import {
   createDrawingRoute,
   createRevisionRoute,
+  issueRevisionRoute,
   publishRevisionRoute,
   shareRevisionRoute,
   withdrawRevisionRoute,
@@ -170,6 +171,7 @@ export const API_ROUTES: readonly RouteContract[] = [
   getDrawingRevisionFileRoute,
   getDrawingRoute,
   createRevisionRoute,
+  issueRevisionRoute,
   shareRevisionRoute,
   withdrawToWipRoute,
   publishRevisionRoute,
