@@ -1,3 +1,6 @@
+import { forbidden, notFound } from '../../../platform/authz/authz-errors.js';
+import type { readProjectStage } from '../../../platform/authz/project-stage-reader.js';
+import { assertStageAllows } from '../../../platform/authz/stage-check.js';
 import { type ModuleSwitches, PROBLEM_CODES } from '@pm/contracts';
 import { decide, type Permission, type Principal } from '@pm/policy';
 import type { PinoLogger } from 'nestjs-pino';
@@ -41,13 +44,10 @@ export interface StepDecisionDependencies {
   readonly templates: TemplateRepository;
   readonly modules: ModuleRegistry;
   readonly switches: Pick<ModuleSwitches, 'isRecordTypeEnabled'>;
-  readonly logger: Pick<PinoLogger, 'debug' | 'info'>;
+  /** The stage of a project, read in the transaction of the decision. */
+  readonly stageOf: typeof readProjectStage;
+  readonly logger: Pick<PinoLogger, 'debug' | 'info' | 'error'>;
 }
-
-const notFound = (): DomainError =>
-  new DomainError(PROBLEM_CODES.notFound, 404, 'The requested resource was not found.');
-const forbidden = (): DomainError =>
-  new DomainError(PROBLEM_CODES.forbidden, 403, 'You are not permitted to perform this action.');
 
 /**
  * A person's decision on one step (ADR-0014 D1, D6). The step names the permission, so the policy
@@ -106,22 +106,27 @@ export class StepDecisionService {
     ref: InstanceRef,
     state: WorkflowState,
   ): Promise<void> {
+    // Before the module is looked up: a switched-off module is not loaded and cannot be asked.
+    if (!this.dependencies.switches.isRecordTypeEnabled(state.recordType)) {
+      this.logRefusal(request, 'MODULE_DISABLED');
+      throw new ModuleDisabledError();
+    }
     const module = this.dependencies.modules.forRecordType(state.recordType);
     const record = { type: state.recordType, id: state.recordId };
     try {
       await module.assertCanRead(tx, record, request.actor);
     } catch (error) {
       this.logRefusal(request, 'RECORD_NOT_READABLE');
-      throw error;
+      // A module words its own 404: this one must read like that of a step that does not exist.
+      throw error instanceof DomainError && error.status === 404 ? notFound() : error;
     }
-    const step =
-      state.steps.find((candidate) => candidate.id === request.stepId) ??
-      (await this.dependencies.instances.findStep(tx, ref, request.stepId));
-    if (step === null) {
+    const found = await this.findStep(tx, ref, state, request.stepId);
+    if (found === null) {
       this.logRefusal(request, 'RESOURCE_NOT_FOUND');
       throw notFound();
     }
-    const definition = await this.definitionOf(tx, state, step.key);
+    const { step, templateVersion } = found;
+    const definition = await this.definitionOf(tx, state.templateKey, templateVersion, step.key);
     // The engine refuses an outcome the step does not allow; the step's own permission guards that answer.
     const permission = (stepOutcomePermissions(definition).get(request.outcome) ??
       definition.permission) as Permission;
@@ -154,20 +159,21 @@ export class StepDecisionService {
       visibility: decision.visibility,
       reason: decision.reason,
     };
-    const { logger, switches } = this.dependencies;
+    const { logger } = this.dependencies;
     const hidden = decision.effect !== 'allow' && decision.visibility === 'hidden';
-    // Only a caller who may know of the record learns that its module is off.
-    if (!hidden && !switches.isRecordTypeEnabled(state.recordType)) {
-      logger.info(
-        { ...fields, effect: 'deny', reason: 'MODULE_DISABLED' },
-        'Authorization decision',
-      );
-      throw new ModuleDisabledError();
-    }
     logger[decision.effect === 'allow' ? 'debug' : 'info'](fields, 'Authorization decision');
     if (decision.effect !== 'allow') {
       throw hidden ? notFound() : forbidden();
     }
+    // Only now: a caller who may not decide learns nothing about the stage.
+    await assertStageAllows({
+      principalId: request.principal.userId,
+      permission,
+      resource: { projectId: state.projectId, resourceType: state.recordType },
+      readStage: (projectId) =>
+        this.dependencies.stageOf(tx, { tenantId: state.tenantId, projectId }),
+      logger,
+    });
   }
 
   /** A refusal that no policy decision produced, in the same shape as one that did. */
@@ -184,22 +190,33 @@ export class StepDecisionService {
     );
   }
 
-  /** The step in the instance's template version, or in an earlier one that still had it. */
+  /** A step of the current cycle, or of an earlier one, with the template version it ran on. */
+  private async findStep(
+    tx: TenantTransaction,
+    ref: InstanceRef,
+    state: WorkflowState,
+    stepId: string,
+  ): Promise<{ readonly step: StepState; readonly templateVersion: number } | null> {
+    const current = state.steps.find((candidate) => candidate.id === stepId);
+    return current === undefined
+      ? this.dependencies.instances.findStep(tx, ref, stepId)
+      : { step: current, templateVersion: state.templateVersion };
+  }
+
   private async definitionOf(
     tx: TenantTransaction,
-    state: WorkflowState,
+    templateKey: string,
+    version: number,
     stepKey: string,
   ): Promise<StepDefinition> {
-    for (let version = state.templateVersion; version >= 1; version -= 1) {
-      const template = await this.dependencies.templates.load(tx, state.templateKey, version);
-      const definition = template.definition.stages
-        .flatMap((stage) => ('step' in stage ? [stage.step] : stage.group.steps))
-        .find((candidate) => candidate.key === stepKey);
-      if (definition !== undefined) {
-        return definition;
-      }
+    const template = await this.dependencies.templates.load(tx, templateKey, version);
+    const definition = template.definition.stages
+      .flatMap((stage) => ('step' in stage ? [stage.step] : stage.group.steps))
+      .find((candidate) => candidate.key === stepKey);
+    if (definition === undefined) {
+      throw new Error(`Step ${stepKey} is not in template ${templateKey} v${String(version)}.`);
     }
-    throw new Error(`Step ${stepKey} is not in template ${state.templateKey}.`);
+    return definition;
   }
 }
 

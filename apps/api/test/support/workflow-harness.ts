@@ -20,6 +20,7 @@ import {
   type WorkflowState,
   WorkflowEngineService,
   type WorkflowModulePort,
+  type StepHookContext,
   WorkItemGateway,
   WorkflowRuleError,
   WORKFLOW_RULES,
@@ -120,6 +121,12 @@ export class FakeRecordModule implements WorkflowModulePort {
   failOnClose: Error | null = null;
   /** These users can no longer read any record. */
   unreadableFor: readonly string[] = [];
+  /** Every step and return hook the engine called, as `<hook>:<step key or outcome>`. */
+  readonly hooks: string[] = [];
+  failOnStepOpened: Error | null = null;
+  /** Runs inside `onStepOpened`, for a test of what a hook may do. */
+  duringStepOpened: ((tx: TenantTransaction, context: StepHookContext) => Promise<void>) | null =
+    null;
   /** When set, records are confidential and only these users are on the access list. */
   confidentialFor: readonly string[] | null = null;
   /** False lets two commands on one record run side by side, to prove the database backstop. */
@@ -158,6 +165,19 @@ export class FakeRecordModule implements WorkflowModulePort {
     );
   }
 
+  async onStepOpened(tx: TenantTransaction, context: StepHookContext): Promise<void> {
+    if (this.failOnStepOpened !== null) {
+      throw this.failOnStepOpened;
+    }
+    await this.duringStepOpened?.(tx, context);
+    this.hooks.push(`opened:${context.step.key}`);
+  }
+
+  onStepDecided(_tx: TenantTransaction, { step }: StepHookContext): Promise<void> {
+    this.hooks.push(`decided:${step.key}`);
+    return Promise.resolve();
+  }
+
   onClosed(_tx: TenantTransaction, event: ClosedEvent): Promise<undefined> {
     if (this.failOnClose !== null) {
       return Promise.reject(this.failOnClose);
@@ -172,6 +192,8 @@ export interface Harness {
   readonly templates: TemplateRepository;
   readonly module: FakeRecordModule;
   readonly database: Database;
+  /** What the engine logged about failed hooks. */
+  readonly logged: Record<string, unknown>[];
   /** Mutable test clock. */
   clock: { now: () => Date; at: Date };
   /** Who may act on each step key; a step not listed gets the reviewer. */
@@ -195,6 +217,7 @@ export function createHarness(postgres: WorkflowPostgres, options: HarnessOption
   const candidates = new Map<string, readonly ActorContext[]>();
   const templates = new TemplateRepository();
   const hooks: Pick<Harness, 'beforeResolve'> = { beforeResolve: null };
+  const logged: Record<string, unknown>[] = [];
   const engine = new WorkflowEngineService({
     instances: new InstanceRepository(),
     templates,
@@ -214,10 +237,11 @@ export function createHarness(postgres: WorkflowPostgres, options: HarnessOption
     },
     outbox: new Outbox(),
     audit: new AuditWriter(() => clock.at),
+    logger: { error: (fields) => void logged.push(fields) },
     clock,
     newId: randomUUID,
   });
-  return Object.assign(hooks, { engine, templates, module, database, clock, candidates });
+  return Object.assign(hooks, { engine, templates, module, database, clock, candidates, logged });
 }
 
 /** Rows every test needs: tenants, projects, and the grant and contract membership the class policies read. */
@@ -230,6 +254,16 @@ export async function seedWorld(postgres: WorkflowPostgres): Promise<void> {
   await adminPool.query(
     `insert into projects (id, tenant_id, name) values ($1, $4, 'A1'), ($2, $4, 'A2'), ($3, $5, 'B1')`,
     [IDS.projectA1, IDS.projectA2, IDS.projectB1, IDS.tenantA, IDS.tenantB],
+  );
+  // A decision on a stage gated record needs work to be under way.
+  await adminPool.query(
+    `insert into project_stage_transitions
+       (tenant_id, project_id, from_stage, to_stage, reason_code, reason, evidence_kind,
+        evidence_id)
+     select tenant_id, id, 'appointment', 'construction', 'opening', 'Work under way', 'contract',
+       gen_random_uuid()
+       from projects where id in ($1, $2)`,
+    [IDS.projectA1, IDS.projectA2],
   );
   // The actors take part in both projects of tenant A as active parties with a login, as every caller does in
   // production. The work-item functions and the class policies check it.

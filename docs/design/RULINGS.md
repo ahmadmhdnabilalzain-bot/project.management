@@ -623,3 +623,31 @@ These were sent in worker messages before the L-056 handover. They are recorded 
 
 - A test starts one attempt at a time when it expects each to fail. A promise that rejects before anyone listens fails the whole run.
 - A test that counts up to a limit per clock minute uses `holdClockDuringEachTest`.
+
+## 25. Rulings of 2026-12-22, eleventh round
+
+### Drawings
+
+- The file route takes `disposition`. `inline`, the default, needs `drawing:view`, lives a minute at most and serves only PDF, JPEG, PNG and WebP. `attachment` needs `drawing:download` within the drawing's discipline and area, and leaves an audit line.
+- A shop or as-built drawing is not published before its submittal is approved. The port is closed until submittals fill it.
+- Only a consultant party creates design drawings, unless `docs/product/PARTIES.md` says otherwise.
+- A company that joins a project or comes back gets published drawings through an explicit, repeatable step of the originator, never by itself. Until then the detail says that a published revision exists that this company was not given.
+- A suspended company never blocks a publish.
+
+### Signing a decision
+
+- A decision and its signature are one transaction. There is no route that signs a step without deciding it.
+- Lock order: the workflow instance and the record, then the challenge, and the tenant's audit lock last.
+- The minimum sign-in level comes from the template step, `pm-mfa` when the step does not say.
+- A second signature by the same person on the same step and cycle is refused.
+- The verifier compares the outcome, the intent, the kind and the signer's company, not only the step.
+
+### Forms
+
+- An idempotency record keeps the id of a version, not its document.
+- The list of forms to choose from shows active companies only. An issued version stays readable whatever became of its owner.
+- A save that changes nothing makes nobody the second person of a critical form.
+
+### Contracts
+
+- A project-management consultant records no contract or completion date in R1. A corrected date names the entry it corrects, and a terminated contract takes no new one.
