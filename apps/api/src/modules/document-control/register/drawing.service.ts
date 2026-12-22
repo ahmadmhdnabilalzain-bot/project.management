@@ -1,0 +1,406 @@
+import { randomUUID } from 'node:crypto';
+import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
+import { assertRowVersionMatches } from '../../../platform/concurrency/index.js';
+import type { Database } from '../../../platform/database/database.js';
+import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import type { RecordGrantService } from '../../../platform/grants/record-grant.service.js';
+import type { NumberingService } from '../../../platform/numbering/numbering.service.js';
+import { seriesOf } from '../document-control.numbering.js';
+import { mayMove, revisionCode, type RevisionAction } from './drawing-rules.js';
+import type { CreateDrawingRequest, CreateRevisionRequest } from './drawing.contract.js';
+import {
+  notFound,
+  referenceInvalid,
+  revisionInUse,
+  revisionStateInvalid,
+} from './drawing.errors.js';
+import * as repository from './drawing.repository.js';
+import type { DrawingFilter, DrawingRecord, RevisionRow } from './drawing.repository.js';
+import { type DrawingView, type RevisionView, toRevisionView } from './drawing.views.js';
+import { DRAWING_REVISION_RECORD_TYPE, type DrawingType } from './drawings.schema.js';
+
+/** The authenticated principal and the project of the route. Nothing here comes from a body. */
+export interface DrawingCaller {
+  readonly tenantId: string;
+  readonly projectId: string;
+  readonly userId: string;
+  readonly orgId: string;
+}
+
+export interface ListQuery extends Omit<DrawingFilter, 'after'> {
+  readonly cursor?: string | undefined;
+}
+
+export interface MoveBody {
+  readonly recipientOrgIds?: readonly string[] | undefined;
+  readonly reason?: string | undefined;
+}
+
+const TYPE_CODES: Record<DrawingType, string> = {
+  concept: 'CON',
+  schematic: 'SCH',
+  detailed_design: 'DD',
+  ifc: 'IFC',
+  shop_drawing: 'SD',
+  as_built: 'AB',
+};
+const TOKEN_CODE = /^[A-Z0-9]{1,16}$/;
+
+const encodeCursor = (ref: string): string => Buffer.from(ref, 'utf8').toString('base64url');
+const decodeCursor = (cursor: string): string => Buffer.from(cursor, 'base64url').toString('utf8');
+
+/**
+ * The drawing register (design 02 §2.3, §3.2). The register row is visible to the whole project; a
+ * revision only to the companies it was granted to, and its grants follow its container. Only the
+ * originating company changes a drawing.
+ */
+export class DrawingService {
+  constructor(
+    private readonly database: Pick<Database, 'withScope'>,
+    private readonly numbering: NumberingService,
+    private readonly grants: RecordGrantService,
+    private readonly audit: AuditWriter,
+  ) {}
+
+  async create(
+    caller: DrawingCaller,
+    body: CreateDrawingRequest,
+    tx?: TenantTransaction,
+  ): Promise<DrawingView> {
+    return this.inProject(caller, tx, async (scoped) => {
+      const disciplineToken = body.disciplineCode.toUpperCase();
+      const number = await this.numbering.allocateNumber(scoped, {
+        projectId: caller.projectId,
+        series: seriesOf('drawing'),
+        values: {
+          typeCode: TYPE_CODES[body.drawingType],
+          ...(TOKEN_CODE.test(disciplineToken) ? { disciplineCode: disciplineToken } : {}),
+        },
+      });
+      const id = randomUUID();
+      await repository.insertDrawing(scoped, {
+        id,
+        tenantId: caller.tenantId,
+        projectId: caller.projectId,
+        ownerOrgId: caller.orgId,
+        ref: number.formatted,
+        titleEn: body.titleEn ?? null,
+        titleAr: body.titleAr ?? null,
+        disciplineCode: body.disciplineCode,
+        drawingType: body.drawingType,
+        phase: body.phase ?? null,
+        locationNodeId: body.locationNodeId ?? null,
+        createdBy: caller.userId,
+        updatedBy: caller.userId,
+      });
+      await this.record(scoped, caller, 'drawing.created', 'drawing', id, {
+        ref: number.formatted,
+      });
+      return this.drawingView(await this.require(scoped, id), caller);
+    });
+  }
+
+  async list(
+    caller: DrawingCaller,
+    query: ListQuery,
+  ): Promise<{ items: DrawingView[]; nextCursor: string | null }> {
+    return this.inProject(caller, undefined, async (tx) => {
+      const { cursor, limit, ...filter } = query;
+      const rows = await repository.listDrawings(tx, {
+        ...filter,
+        limit: limit + 1,
+        ...(cursor === undefined ? {} : { after: decodeCursor(cursor) }),
+      });
+      const items = rows.slice(0, limit).map((row) => this.drawingView(row, caller));
+      const last = items.at(-1);
+      return {
+        items,
+        nextCursor: rows.length > limit && last !== undefined ? encodeCursor(last.ref) : null,
+      };
+    });
+  }
+
+  async get(
+    caller: DrawingCaller,
+    drawingId: string,
+  ): Promise<DrawingView & { revisions: RevisionView[] }> {
+    return this.inProject(caller, undefined, async (tx) => {
+      const drawing = await this.require(tx, drawingId);
+      const revisions = await repository.listRevisions(tx, drawingId);
+      return {
+        ...this.drawingView(drawing, caller),
+        revisions: revisions.map((row) => toRevisionView(row, caller.orgId)),
+      };
+    });
+  }
+
+  async createRevision(
+    caller: DrawingCaller,
+    drawingId: string,
+    body: CreateRevisionRequest,
+    tx?: TenantTransaction,
+  ): Promise<RevisionView> {
+    return this.inProject(caller, tx, async (scoped) => {
+      const drawing = await this.lockOwn(scoped, caller, drawingId);
+      // The originator holds a grant on every revision of its drawing, so this sees them all.
+      const revisions = await repository.listRevisions(scoped, drawingId);
+      if (revisions.some((row) => row.container === 'wip' || row.container === 'shared')) {
+        throw revisionInUse();
+      }
+      const id = randomUUID();
+      const seq = (revisions[0]?.seq ?? 0) + 1;
+      await repository.insertRevision(scoped, {
+        id,
+        tenantId: caller.tenantId,
+        projectId: caller.projectId,
+        drawingId,
+        ownerOrgId: caller.orgId,
+        seq,
+        code: revisionCode(drawing.revisionPhase, seq),
+        reasonForIssue: body.reasonForIssue,
+        statusCode: body.statusCode ?? null,
+        supersedesRevisionId: drawing.currentPublishedRevisionId,
+        createdBy: caller.userId,
+        updatedBy: caller.userId,
+      });
+      await this.grant(scoped, caller, id, caller.orgId, 'originator');
+      await this.record(
+        scoped,
+        caller,
+        'drawing_revision.created',
+        DRAWING_REVISION_RECORD_TYPE,
+        id,
+        {
+          drawingId,
+          seq,
+        },
+      );
+      return this.revisionView(scoped, caller, drawingId, id);
+    });
+  }
+
+  /** One move between containers; the grants change in the same transaction. */
+  async move(
+    caller: DrawingCaller,
+    drawingId: string,
+    revisionId: string,
+    action: RevisionAction,
+    expectedRowVersion: number,
+    body: MoveBody,
+  ): Promise<RevisionView> {
+    return this.inProject(caller, undefined, async (tx) => {
+      const drawing = await this.lockOwn(tx, caller, drawingId);
+      const revisions = await repository.listRevisions(tx, drawingId);
+      const revision = revisions.find((row) => row.id === revisionId);
+      if (revision === undefined) throw notFound();
+      assertRowVersionMatches(expectedRowVersion, revision.version);
+      const container = mayMove(action, revision.container);
+      if (container === undefined) throw revisionStateInvalid();
+
+      const others = (await repository.companiesWithLogin(tx, caller.projectId)).filter(
+        (orgId) => orgId !== caller.orgId,
+      );
+      const now = new Date();
+      switch (action) {
+        case 'share':
+          await this.share(tx, caller, revisionId, others, body.recipientOrgIds);
+          await repository.updateRevision(
+            tx,
+            revisionId,
+            { container, issuedAt: now, issuedBy: caller.userId },
+            caller.userId,
+          );
+          break;
+        case 'withdraw-to-wip':
+          for (const orgId of others) {
+            await this.grants.revoke(tx, caller, {
+              recordType: DRAWING_REVISION_RECORD_TYPE,
+              recordId: revisionId,
+              orgId,
+            });
+          }
+          await repository.updateRevision(tx, revisionId, { container }, caller.userId);
+          break;
+        case 'publish':
+          await this.publish(tx, caller, revision, revisions, others, now);
+          break;
+        case 'withdraw':
+          await repository.updateRevision(
+            tx,
+            revisionId,
+            { container, archiveReason: 'withdrawn', archivedAt: now },
+            caller.userId,
+          );
+          if (drawing.currentPublishedRevisionId === revisionId) {
+            await repository.setCurrentRevision(tx, drawingId, null, caller.userId);
+          }
+          break;
+      }
+      await this.record(
+        tx,
+        caller,
+        `drawing_revision.${action.replaceAll('-', '_')}`,
+        DRAWING_REVISION_RECORD_TYPE,
+        revisionId,
+        {
+          from: revision.container,
+          to: container,
+          ...(body.reason ? { reason: body.reason } : {}),
+        },
+      );
+      return this.revisionView(tx, caller, drawingId, revisionId);
+    });
+  }
+
+  private async share(
+    tx: TenantTransaction,
+    caller: DrawingCaller,
+    revisionId: string,
+    others: readonly string[],
+    recipients: readonly string[] | undefined,
+  ): Promise<void> {
+    if (!recipients?.length || recipients.some((orgId) => !others.includes(orgId))) {
+      throw referenceInvalid();
+    }
+    for (const orgId of new Set(recipients)) {
+      await this.grant(tx, caller, revisionId, orgId, 'reviewer');
+    }
+  }
+
+  /** Archives the published revision first: a drawing has one at a time. */
+  private async publish(
+    tx: TenantTransaction,
+    caller: DrawingCaller,
+    revision: RevisionRow,
+    revisions: readonly RevisionRow[],
+    others: readonly string[],
+    now: Date,
+  ): Promise<void> {
+    const previous = revisions.find((row) => row.container === 'published');
+    if (previous !== undefined) {
+      await repository.updateRevision(
+        tx,
+        previous.id,
+        {
+          container: 'archived',
+          archiveReason: 'superseded',
+          supersededByRevisionId: revision.id,
+          archivedAt: now,
+        },
+        caller.userId,
+      );
+    }
+    await repository.updateRevision(
+      tx,
+      revision.id,
+      { container: 'published', publishedAt: now },
+      caller.userId,
+    );
+    await repository.setCurrentRevision(tx, revision.drawingId, revision.id, caller.userId);
+    // A company that reviewed it already holds a role, and keeps it.
+    const held = await repository.holders(tx, DRAWING_REVISION_RECORD_TYPE, revision.id);
+    for (const orgId of others.filter((id) => !held.includes(id))) {
+      await this.grant(tx, caller, revision.id, orgId, 'copy');
+    }
+  }
+
+  private grant(
+    tx: TenantTransaction,
+    caller: DrawingCaller,
+    recordId: string,
+    orgId: string,
+    grantRole: 'originator' | 'reviewer' | 'copy',
+  ) {
+    return this.grants.grant(tx, caller, {
+      recordType: DRAWING_REVISION_RECORD_TYPE,
+      recordId,
+      orgId,
+      grantRole,
+    });
+  }
+
+  private record(
+    tx: TenantTransaction,
+    caller: DrawingCaller,
+    action: string,
+    recordType: string,
+    recordId: string,
+    after: Record<string, string | number>,
+  ) {
+    return this.audit.record(tx, {
+      actorType: 'user',
+      actorId: caller.userId,
+      action,
+      recordType,
+      recordId,
+      after,
+    });
+  }
+
+  private drawingView(row: DrawingRecord, caller: DrawingCaller): DrawingView {
+    const { drawing } = row;
+    return {
+      id: drawing.id,
+      ref: drawing.ref,
+      titleEn: drawing.titleEn,
+      titleAr: drawing.titleAr,
+      disciplineCode: drawing.disciplineCode,
+      drawingType: drawing.drawingType,
+      phase: drawing.phase,
+      locationNodeId: drawing.locationNodeId,
+      originatorOrgId: drawing.ownerOrgId,
+      originatorName: row.originatorName,
+      status: drawing.status,
+      currentRevision:
+        row.current === null
+          ? null
+          : { ...row.current, publishedAt: row.current.publishedAt?.toISOString() ?? null },
+      rowVersion: drawing.version,
+      updatedAt: drawing.updatedAt.toISOString(),
+      actions: drawing.ownerOrgId === caller.orgId ? ['add-revision'] : [],
+    };
+  }
+
+  private async require(tx: TenantTransaction, drawingId: string): Promise<DrawingRecord> {
+    const found = await repository.findDrawing(tx, drawingId);
+    if (found === undefined) throw notFound();
+    return found;
+  }
+
+  /** The drawing, locked, if it is the caller's company's; otherwise it does not exist for them. */
+  private async lockOwn(tx: TenantTransaction, caller: DrawingCaller, drawingId: string) {
+    const drawing = await repository.lockDrawing(tx, drawingId);
+    if (drawing?.ownerOrgId !== caller.orgId) throw notFound();
+    return drawing;
+  }
+
+  private async revisionView(
+    tx: TenantTransaction,
+    caller: DrawingCaller,
+    drawingId: string,
+    revisionId: string,
+  ): Promise<RevisionView> {
+    const rows = await repository.listRevisions(tx, drawingId);
+    const row = rows.find((candidate) => candidate.id === revisionId);
+    if (row === undefined) throw notFound();
+    return toRevisionView(row, caller.orgId);
+  }
+
+  /** Runs `fn` for a company that takes part in the project, in its own or the given transaction. */
+  private inProject<T>(
+    caller: DrawingCaller,
+    existing: TenantTransaction | undefined,
+    fn: (tx: TenantTransaction) => Promise<T>,
+  ): Promise<T> {
+    const run = async (tx: TenantTransaction): Promise<T> => {
+      if (!(await repository.takesPart(tx, caller.projectId, caller.orgId))) throw notFound();
+      return fn(tx);
+    };
+    return existing === undefined
+      ? this.database.withScope(
+          { tenantId: caller.tenantId, projectId: caller.projectId, partyOrgId: caller.orgId },
+          run,
+        )
+      : run(existing);
+  }
+}

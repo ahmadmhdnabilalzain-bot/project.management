@@ -11,6 +11,8 @@ const ALLOWED = new Set([
   'document-control.numbering.ts',
   // Declares the column; it writes nothing.
   'register/drawings.schema.ts',
+  // Stores the number NumberingService allocated, and copies it into the response.
+  'register/drawing.service.ts',
 ]);
 
 function sourceFiles(directory: string): string[] {

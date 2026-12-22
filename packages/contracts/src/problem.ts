@@ -75,6 +75,10 @@ export const PROBLEM_CODES = {
   rateLimited: 'RATE_LIMITED',
   /** 409: the request clashes with the current state of the resource (duplicate, illegal transition). */
   conflict: 'CONFLICT',
+  /** 422: the drawing already has a revision that is not yet published or withdrawn. */
+  revisionInUse: 'REVISION_IN_USE',
+  /** 422: the revision's container does not allow this action. */
+  revisionStateInvalid: 'REVISION_STATE_INVALID',
   /** 409: optimistic concurrency, the caller's `If-Match` row version is no longer current (spec 01 R-5, conventions section 5). */
   staleVersion: 'STALE_VERSION',
   /** 409: another request holds the same idempotency key and did not finish within the lock timeout (conventions section 4.4). */
