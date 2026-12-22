@@ -478,26 +478,27 @@ Open point: drizzle needs a snapshot per migration only for `drizzle-kit generat
 
 ## 6. Demo critical path
 
-The demo story ids, with the seed file and persona that show each one.
+The demo story ids, with the seed file and persona that show each one. Who clicks each step, and the
+permission it needs, is in `docs/design/demo-seed/23-demo-stories.yaml`, which the seed checker enforces.
 
 | Story | What the visitor does | Persona and seed |
 | --- | --- | --- |
 | DS-1 | Types a project name, picks party, company and role, lands on the dashboard (U-60) | `01-project.yaml`, `02-parties.yaml`, any persona |
-| DS-2 | Stamped review chain: submit with company stamp, main contractor forwards with a stamp, consultant reviews "approved with comments", comments become actions, resubmission blocked until closed (U-43 to U-47, U-60) | Lucia Mbeki (CCTV), Yusuf Takahashi (document controller), Anouk Farouk (lead consultant), `03-documents-submittals-rfis.yaml` |
+| DS-2 | Stamped review chain: submit with company stamp, main contractor forwards with a stamp, consultant reviews "approved with comments", comments become actions, resubmission blocked until closed (U-43 to U-47, U-60) | Priya Castellano (submits for the CCTV subcontractor), Tomas Haddad (site actions), Yusuf Takahashi (document controller), Anouk Farouk (lead consultant), `03-documents-submittals-rfis.yaml` |
 | DS-3 | Client oversight: 54.5% against 60.9%, slipping enclosure milestone, handover in 290 days, top delays, owner approvals (U-41, U-52, U-53) | Sami Al-Rahmani, `01-project.yaml` |
 | DS-4 | Consultant approves a tile sample, the client sees it in the approved gallery (U-100) | Anouk Farouk, then the client; `06-material-samples.yaml` (to rename) |
-| DS-5 | Device attendance: live on-site list, muster, late workers, headcounts for the consultant and developer, daily report manpower (item 36) | security supervisor, Sami, `11-provisional-attendance.yaml` |
-| DS-6 | Meetings, minutes, actions and blockers across parties (U-38, U-44) | Karim Ostrowski, Lucia Mbeki, Ibrahim Novak, `04-operations.yaml` |
+| DS-5 | Device attendance: live on-site list, muster, late workers, headcounts for the consultant and developer, daily report manpower (item 36) | Faris Delacroix, Haruna Vasquez, Nadia Voss, `11-provisional-attendance.yaml` |
+| DS-6 | Meetings, minutes, actions and blockers across parties (U-38, U-44) | Faris Delacroix, Tomas Haddad, Ibrahim Novak, `04-operations.yaml` |
 | DS-7 | Variation, deviation and EOT reach the owner for approval (U-64, U-65, EOT) | Tariq Bondarenko, Nadia Voss, `09-provisional-tender-and-variations.yaml` |
 | DS-8 | Authority approvals and inspections, authority-approved set (U-66, U-67) | Faris Delacroix, `08-provisional-approvals.yaml` |
-| DS-9 | Staff documents, PRO share, expiry calendar, organisation chart (U-61 to U-63, U-69, U-71) | Reema Fitzgerald, `06` and `07-provisional-*.yaml` |
+| DS-9 | Staff documents, PRO share, expiry calendar, organisation chart (U-61 to U-63, U-69, U-71) | Haruna Vasquez, Reema Fitzgerald, `06` and `07-provisional-*.yaml` |
 | DS-10 | Tender: bids, comparison, award (tender stage) | Nadia Voss, `09-provisional-tender-and-variations.yaml` |
 | DS-11 | Handover readiness meter and blocking list (U-68) | Sami Al-Rahmani, seed rows missing (r1-coverage U-68) |
 | DS-12 | Client decisions log, Monday brief (U-73, U-70) | Nadia Voss, seed rows missing |
 | DS-13 | Assistant widget answers five questions (assistant) | any persona, `10-provisional-assistant.yaml` |
 | DS-14 | AI hints on a planted-defect sheet (hints) | any uploader, seed sheets missing |
 | DS-15 | Record threads and chat (U-42) | seed conversation missing |
-| DS-16 | Role dashboard for a subcontractor (U-40) | Zaid Oyelaran |
+| DS-16 | One subcontractor's package dashboard, read by the main contractor (U-40) | Tomas Haddad |
 | DS-17 | NCR close with a back-charge decision (G-24) | Dina Karlsson, seed NCR missing |
 
 ### 6.1 Shortest ordered path to a clickable demo of the owner's anchor stories

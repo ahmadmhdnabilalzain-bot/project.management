@@ -34,3 +34,7 @@ The synthetic "Larkspur Heights Tower" project that every demo sandbox is cloned
 - Document, approval and officer numbers start with `999-`. Never use a realistic identifier: the checker refuses the Emirates ID layout and long digit runs.
 - Quote every free-text string. The files use a small YAML subset that `scripts/check_demo_seed.py` reads without PyYAML.
 - After any change run `python3 scripts/check_demo_seed.py` and `python3 -m unittest discover -s scripts/tests -p 'test_check_demo_seed.py'`.
+
+## What a passing check does not prove
+
+`23-demo-stories.yaml` names who takes each step of a demo story and with which permission. The checker confirms that the persona's role grants that permission in spec 01. It does **not** model attribute conditions (A1 to A8) or record scope, so a pass is not proof that the persona can act on that particular record. The end-to-end test of each story proves that.
