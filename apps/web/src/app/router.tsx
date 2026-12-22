@@ -2,6 +2,8 @@ import { createRootRoute, createRouter, Outlet, type RouterHistory } from '@tans
 import { AuthGate } from '../features/auth/auth-gate';
 import { NotFoundPage } from '../routes/not-found-page';
 import { AppShell } from '../shell/app-shell';
+import { ModuleSwitchGate } from '../shell/module-switch-gate';
+import { ModuleRouteGuard } from '../shell/module-switches';
 import { NavRegistryProvider } from '../shell/nav-registry';
 import { createAppNavRegistry } from './navigation';
 import { buildFeatureRoutes, discoverRouteEntries } from './route-entries';
@@ -18,11 +20,15 @@ const navRegistry = createAppNavRegistry();
 function RootLayout() {
   return (
     <AuthGate>
-      <NavRegistryProvider registry={navRegistry}>
-        <AppShell>
-          <Outlet />
-        </AppShell>
-      </NavRegistryProvider>
+      <ModuleSwitchGate statusPage={<Outlet />}>
+        <NavRegistryProvider registry={navRegistry}>
+          <AppShell>
+            <ModuleRouteGuard>
+              <Outlet />
+            </ModuleRouteGuard>
+          </AppShell>
+        </NavRegistryProvider>
+      </ModuleSwitchGate>
     </AuthGate>
   );
 }

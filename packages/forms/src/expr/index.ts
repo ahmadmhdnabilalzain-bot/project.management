@@ -6,6 +6,7 @@ export {
   evaluateCondition,
   type EvaluateOptions,
   type ExprEnv,
+  type ExprLookup,
   type StepMeter,
 } from './evaluate.js';
 export { FUNCTION_NAMES } from './functions.js';

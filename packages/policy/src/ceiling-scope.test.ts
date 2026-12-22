@@ -46,9 +46,10 @@ describe('party ceilings (spec 01 3.4.1)', () => {
     expect(run(principal([assignment('project_manager')]), 'project:view').effect).toBe('allow');
   });
 
-  it('does not apply to party types outside the four', () => {
+  it('refuses a party whose class has no ceiling, on a resource with a 3.4.1 row only', () => {
     const lab = principal([assignment('testing_laboratory_user')], 'third_party');
-    expect(run(lab, 'document:view').effect).toBe('allow');
+    expect(run(lab, 'document:view').reason).toBe(ReasonCode.PartyCeiling);
+    expect(run(lab, 'labtest:view').effect).toBe('allow');
   });
 
   it('exposes a ceiling for each of the nine party classes (spec 01 3.4.1)', () => {
