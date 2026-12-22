@@ -25,10 +25,25 @@ const SVG_ELEMENTS = new Set(
 );
 /** One whole tag, matched only where it starts (sticky). */
 const TAG = /<\/?([A-Za-z][\w:.-]*)((?:\s+[\w:.-]+\s*=\s*(?:"[^"<]*"|'[^'<]*'))*)\s*\/?>/y;
-/** Sticky: the attributes of a matched tag are read one after another, never from mid-word. */
-const ATTRIBUTE = /\s+([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/gy;
 /** The five built-in entities; anything else could spell a word the checks would not see. */
 const UNKNOWN_ENTITY = /&(?!(amp|lt|gt|quot|apos);)/;
+
+/**
+ * The name and value of each attribute of a tag that {@link TAG} matched, so every `=` is followed
+ * by a quoted value. Walked once, left to right.
+ */
+function attributesOf(source: string): [name: string, value: string][] {
+  const found: [string, string][] = [];
+  let at = 0;
+  for (let equals = source.indexOf('=', at); equals !== -1; equals = source.indexOf('=', at)) {
+    let open = equals + 1;
+    while (source.charAt(open).trim() === '') open += 1;
+    const close = source.indexOf(source.charAt(open), open + 1);
+    found.push([source.slice(at, equals).trim(), source.slice(open + 1, close)]);
+    at = close + 1;
+  }
+  return found;
+}
 
 function attributeProblem(name: string, value: string): string | undefined {
   const local = name.toLowerCase();
@@ -47,8 +62,8 @@ const NOT_SVG = 'is not an SVG file';
 function tagProblem([tag, element = '', attributes = '']: RegExpExecArray): string | undefined {
   if (UNKNOWN_ENTITY.test(tag)) return 'uses a character entity';
   if (!SVG_ELEMENTS.has(element.toLowerCase())) return `has the element "${element}"`;
-  for (const [, name = '', double, single] of attributes.matchAll(ATTRIBUTE)) {
-    const problem = attributeProblem(name, double ?? single ?? '');
+  for (const [name, value] of attributesOf(attributes)) {
+    const problem = attributeProblem(name, value);
     if (problem !== undefined) return problem;
   }
   return undefined;

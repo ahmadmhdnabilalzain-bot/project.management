@@ -157,6 +157,11 @@ describe('logo', () => {
     expect(svgProblem(svg(`<rect ${long}  onclick = 'a()'/>`))).toContain('onclick');
   });
 
+  it('reads values in either quote, with "=" or the other quote inside', () => {
+    expect(svgProblem(svg(`<rect  data-a = "x='1'" data-b='y="2"'  />`))).toBeUndefined();
+    expect(svgProblem(svg(`<rect data-a="x=" href='https://x.invalid'/>`))).toContain('outside');
+  });
+
   it('reads comments as comments, whatever they hold', () => {
     expect(svgProblem(svg('<!-- <script> & <!-- --><path d="M0 0"/>'))).toBeUndefined();
   });
