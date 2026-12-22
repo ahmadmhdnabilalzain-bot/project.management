@@ -13,7 +13,8 @@ export function refuse(ctx: z.RefinementCtx, code: AnswerCode): never {
 export const isRepeated = (items: readonly string[]): boolean =>
   new Set(items).size !== items.length;
 
-export const uuid = z.uuid();
+/** Lower case is the canonical form (RFC 9562): one id must never pass as two. */
+export const uuid = z.uuid().transform((id) => id.toLowerCase());
 
 /** An ordered list of distinct ids, at most `max`. */
 export function idList(max: number) {

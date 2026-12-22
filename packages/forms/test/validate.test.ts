@@ -274,3 +274,44 @@ describe('the ceiling of one pass', () => {
     expect(result.ok).toBe(false);
   });
 });
+
+describe('identifiers', () => {
+  const LOWER = '0000000a-000b-400c-800d-00000000000e';
+  const UPPER = LOWER.toUpperCase();
+  const form = compileForm(
+    formWith(
+      section('main', [
+        field('files', 'attachment'),
+        field('where', 'location', { allowPin: true }),
+        field('sign', 'signature', { methods: ['typed'], signerPermission: 'wir:inspect' }),
+      ]),
+      section('rows', [field('name', 'text')], { repeat: { min: 0, max: 5 } }),
+    ),
+  );
+  const run = (values: unknown) =>
+    validateAnswers(form, values, { mode: 'draft', notFuture: null });
+
+  it('are_one_identifier_in_any_letter_case', () => {
+    expect(run({ files: [LOWER, UPPER] }).issues.map((found) => found.code)).toEqual([
+      'FIELD_INVALID',
+    ]);
+    expect(run({ rows: [{ rowId: LOWER }, { rowId: UPPER }] }).issues).toEqual([
+      { code: 'ROW_ID_DUPLICATE', path: ['values', 'rows', LOWER], params: {} },
+    ]);
+  });
+
+  it('are_stored_in_lower_case', () => {
+    const result = run({
+      files: [UPPER],
+      where: { lbsNodeId: UPPER, drawingPinId: UPPER },
+      sign: { signatureEventId: UPPER },
+      rows: [{ rowId: UPPER }],
+    });
+    expect(result.values).toEqual({
+      files: [LOWER],
+      where: { lbsNodeId: LOWER, drawingPinId: LOWER },
+      sign: { signatureEventId: LOWER },
+      rows: [{ rowId: LOWER }],
+    });
+  });
+});
