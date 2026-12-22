@@ -22,15 +22,11 @@ const WITH_SCOPE_CALLERS = [
   'modules/attendance-devices/disabled-ingest.service.ts',
   'modules/attendance-devices/ingest-audit.ts',
   'modules/authority-approvals/refresh-requirements.job.ts',
-  // Submittals, class GRT: tenant and project of the route, and the principal's organisation.
-  'modules/document-control/submittals/submittal-draft.service.ts',
   // One person's feed: binds the principal's organisation and own user key (see below).
   'modules/platform/notifications/feed/notification-feed.ts',
   'modules/platform/workflow/timer-sweeper.ts',
   // An event consumer: tenant and project of the verified envelope. No user, so no party binding.
   'platform/events/consumers/run-consumer.ts',
-  // A project command's transaction: tenant, project and party exactly as its caller passed them.
-  'platform/idempotency/idempotency.service.ts',
   // Tenant and project of the route, no party binding. Changing and previewing a pattern check
   // first that the caller's organisation is the project's main contractor.
   'platform/numbering/numbering-scheme.service.ts',
@@ -41,12 +37,6 @@ const PARTY_BINDING_FILES = [
   'platform/database/scope-transaction.ts',
   // Binds the organisation of the principal the factory built, never one from the request.
   'modules/attendance-devices/attendance-device.service.ts',
-  // Binds the organisation of the authenticated principal, nothing from the request: on reads
-  // and edits directly, on create through the idempotency transaction.
-  'modules/document-control/submittals/submittal-draft.service.ts',
-  'modules/document-control/submittals/submittal.commands.ts',
-  // Passes on the scope its caller built, so a create and its key commit together.
-  'platform/idempotency/idempotency.service.ts',
   // Binds the organisation and user of the authenticated principal, nothing from the request.
   'modules/platform/notifications/feed/notification-feed.ts',
   // The engine's own columns and the scope it is handed; it takes no scope from a caller's input.

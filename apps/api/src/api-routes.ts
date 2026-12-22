@@ -16,12 +16,7 @@ import {
   revokeDeviceRoute,
   suspendDeviceRoute,
 } from './modules/attendance-devices/attendance-device.contract.js';
-import {
-  createSubmittalRoute,
-  getSubmittalRoute,
-  listSubmittalsRoute,
-  updateSubmittalRoute,
-} from './modules/document-control/submittals/submittal.contract.js';
+
 import {
   listNotificationsRoute,
   markAllReadRoute,
@@ -52,8 +47,4 @@ export const API_ROUTES: readonly RouteContract[] = [
   unreadCountRoute,
   markReadRoute,
   markAllReadRoute,
-  createSubmittalRoute,
-  listSubmittalsRoute,
-  getSubmittalRoute,
-  updateSubmittalRoute,
 ];

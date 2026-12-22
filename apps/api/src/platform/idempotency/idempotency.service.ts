@@ -38,13 +38,6 @@ export interface IdempotentRequest {
   readonly key: string;
   /** From `fingerprintRequest`. */
   readonly fingerprint: string;
-  /**
-   * Set when `work` touches project records: the transaction is then scoped to the project, as
-   * their row security requires. It must be the project the request was authorised on.
-   */
-  readonly projectId?: string;
-  /** The organisation the caller acts for, needed to write a record that is shared by grant. */
-  readonly partyOrgId?: string;
 }
 
 export interface IdempotencyResult {
@@ -68,7 +61,7 @@ export interface IdempotencyResult {
 @Injectable()
 export class IdempotencyService {
   constructor(
-    @Inject(Database) private readonly database: Pick<Database, 'withTenant' | 'withScope'>,
+    @Inject(Database) private readonly database: Pick<Database, 'withTenant'>,
     @InjectPinoLogger(IdempotencyService.name)
     private readonly logger: Pick<PinoLogger, 'info' | 'warn'>,
     @Optional()
@@ -92,7 +85,7 @@ export class IdempotencyService {
     // A lock wait inside `work` belongs to the business change and keeps its own error.
     const progress: { phase: 'claim' | 'work' } = { phase: 'claim' };
     try {
-      return await this.inTransaction(request, async (tx) => {
+      return await this.database.withTenant(request.tenantId, async (tx) => {
         const replay = await this.claim(tx, scope, request.fingerprint);
         progress.phase = 'work';
         if (replay !== null) {
@@ -110,17 +103,6 @@ export class IdempotencyService {
       }
       throw error;
     }
-  }
-
-  private inTransaction<T>(
-    { tenantId, projectId, partyOrgId }: IdempotentRequest,
-    work: (tx: TenantTransaction) => Promise<T>,
-  ): Promise<T> {
-    if (projectId === undefined) {
-      return this.database.withTenant(tenantId, work);
-    }
-    const party = partyOrgId === undefined ? {} : { partyOrgId };
-    return this.database.withScope({ tenantId, projectId, ...party }, work);
   }
 
   /** Returns the stored response to replay, or `null` when this request owns the key and must run. */
