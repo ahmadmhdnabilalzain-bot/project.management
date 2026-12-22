@@ -85,7 +85,10 @@ export const PRODUCT_MODULES = {
       'transmittal',
     ],
   },
-  health: core('Liveness and readiness probes.'),
+  health: {
+    ...core('Liveness and readiness probes, and what is installed.'),
+    resources: ['tenant'],
+  },
   'module-switches': core('Tells the web which modules are off.'),
   notifications: {
     ...core('Platform: every module notifies through it.'),

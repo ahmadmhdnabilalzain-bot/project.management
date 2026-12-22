@@ -145,7 +145,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   taxinvoice
   tbt
   tc
-  tenant
   tender
   tender_addendum
   tender_award

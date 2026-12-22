@@ -1,6 +1,5 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { buildOpenApiDocument, type OpenApiDocument } from '@pm/contracts';
-import { type AppConfig, APP_CONFIG } from '../../config/index.js';
+import { Injectable } from '@nestjs/common';
+import { API_CONTRACT_VERSION, buildOpenApiDocument, type OpenApiDocument } from '@pm/contracts';
 import { API_ROUTES } from '../../api-routes.js';
 
 /** Holds the OpenAPI 3.1 document, generated once at startup from the route contracts. */
@@ -8,10 +7,10 @@ import { API_ROUTES } from '../../api-routes.js';
 export class OpenApiService {
   readonly document: OpenApiDocument;
 
-  constructor(@Inject(APP_CONFIG) config: AppConfig) {
+  constructor() {
     this.document = buildOpenApiDocument(API_ROUTES, {
       title: 'Project Management API',
-      version: config.version,
+      version: API_CONTRACT_VERSION,
       description: 'UAE construction project-management platform.',
     });
   }

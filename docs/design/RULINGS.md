@@ -349,3 +349,38 @@ These were sent in worker messages before the L-056 handover. They are recorded 
 ### Key store, before the first client holds real data
 
 - The escrow-wrapped key set and the canary row of ADR-0019 D5.2 exist, a restore has been tested in the right order, and rotation commands write audit events.
+
+## 17. Rulings of 2026-12-22, third round
+
+### Counts of people shown to the client and the consultant
+
+- A company with 5 or more people deployed shows its exact count. Smaller companies appear only together, as "other employers", and only when that holds 5 or more.
+- Within a company, a trade with fewer than 5 people deployed goes into "other trades", which takes the next smallest trades until it holds 5. The threshold counts people deployed, not people present.
+- A total on their screens is the sum of the rows shown. When people are left out, one line says so, without the number.
+
+### Parties and records
+
+- The only originator of a record cannot be removed from the project (GR015) until the hand-over slice exists.
+- A suspended company gets 403 on every write, its own notices included. Only seats that give access count when the question is whether a company is suspended.
+- "Mark all read" names the company it is for; when the session acts for another company by then, the answer is 409.
+
+### People on site
+
+- A manual attendance entry needs a reason, stored as declared free text and never logged.
+- "Found" marks on the muster list are not recorded in R1, and the screen says that they stay on that phone.
+- "Waiting on others" is a second view of `GET /v1/me/work-items`.
+
+### Project stages
+
+- Safety records are never blocked by the project's stage. The stage reader binds the tenant and the project, and no party.
+
+### Reviews and signatures
+
+- While another approval of a chain is open, a review sheet does not say that work may proceed. It names the organisation whose approval is pending.
+- C and D need a comment (R-25). A sheet with code A and a comment that requires action is refused, and so is a B without any comment.
+- Seals are Ed25519. A compromise is marked at once, also while the key store is down; until a new key exists, nothing is sealed. Its time can be moved earlier, never later. A retired key verifies only what was signed up to its retirement, by the database's clock.
+
+### Processes
+
+- A log line carries its text in `message`. With nestjs-pino a second argument lands in `context`, so the text goes into the object.
+- A job that deletes files counts only, until an operator switches deletion on. After a database restore it is switched back first.

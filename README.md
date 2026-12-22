@@ -1,15 +1,31 @@
 # project.management
 
 A construction project-management platform for the UAE market, meant to be the
-one tool a construction site needs. Developers, consultants, contractors and
-subcontractors all work on the same project record, from tender to the end of
-the defects liability period. See [`docs/product/VISION.md`](docs/product/VISION.md).
+one tool a construction site needs. The client, its consultants and the main
+contractor work on the same project record, from tender to handover, each in
+their own portal. Subcontractors and labourers are on record, without a login.
+Every client gets its own copy and its own installation. See
+[`docs/product/VISION.md`](docs/product/VISION.md).
 
 It is built by an AI engineering team (a leading Claude session that delegates
 to Claude workers) under the owner's business direction.
 
-> **Status:** Phase 0 is complete. Phase 1 (product specification) and Phase 2
-> (architecture and scaffolding) are in progress. See [`docs/ROADMAP.md`](docs/ROADMAP.md).
+> **Status:** the product is specified and designed, and most of the platform
+> core is built. The first release is being built module by module. Little of it
+> can be clicked yet: the web app has the frame and its first screens. The first
+> story to work from end to end is a consultant's stamped review of a drawing.
+> See [`docs/HANDOVER.md`](docs/HANDOVER.md) for today's state.
+
+## What is in here
+
+| Path | What it holds |
+| --- | --- |
+| [`apps/api`](apps/api) | The server: sign-in, permissions, approvals, documents, notifications, attendance |
+| [`apps/web`](apps/web) | The web app, in English and Arabic |
+| [`packages`](packages) | Shared parts: permissions, rules, forms, charts, progress, signatures, document templates |
+| [`client`](client) | What makes a client's copy theirs: name, logo, colours, wording, modules |
+| [`infra`](infra) | Containers, the Helm chart, the key store and the demo environment |
+| [`docs`](docs) | Product, designs with mock-ups, decisions, security and runbooks |
 
 ## Start here
 
