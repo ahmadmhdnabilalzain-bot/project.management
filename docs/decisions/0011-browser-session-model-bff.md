@@ -507,3 +507,7 @@ Every external claim above was checked against the source below. Access date for
 ## Amendment 1 (2026-12-22): a logout token that ends nothing is logged, not audited
 
 D11 says every processed back-channel logout token is audited. A valid token that names no live session is now written to the log at `info`, with what it named (`sid` or `sub`), and no audit event. The provider posts such a token for every sign-out of our own, because D6 destroys the local session before it calls the provider; auditing it would add a second event to each sign-out. A token that ends a session is audited as before (`auth.session.revoked` and `auth.backchannel.accepted`), and a refused one as `auth.backchannel.rejected`.
+
+## Amendment 2 (2026-12-22): a step-up asks with `max_age=0`
+
+D5 says the step-up transaction sends `max_age`; the value is `0`. The callback accepts a step-up only when `authTime` is not older than the start of that transaction, and any larger value lets the provider answer from an earlier authentication, which would then be refused. The level asked travels as `acr_values`. The `maxAuthAgeSeconds` of an endpoint is judged by the API against `authTime`; it is not sent to the provider.
