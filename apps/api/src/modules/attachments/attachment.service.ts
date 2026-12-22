@@ -7,6 +7,7 @@ import {
   normaliseContentType,
   normaliseFilename,
 } from './attachment-filename.js';
+import { HashingSlots, underCompletionLease } from './attachment.completion-admission.js';
 import { assertTransition, type AttachmentStatus, isDownloadable } from './attachment-status.js';
 import {
   AttachmentConcurrentChangeError,
@@ -23,9 +24,9 @@ import { AttachmentRepository } from './attachment.repository.js';
 import {
   type AttachmentLogger,
   callStorage,
-  PENDING_STAGE,
+  pendingKeyFor,
   statusChange,
-  storageKeyFor,
+  assertOwnKey,
 } from './attachment.storage.js';
 import { UploadCompletion } from './attachment.upload-completion.js';
 
@@ -50,14 +51,17 @@ export interface DownloadLink {
 /**
  * Upload slots, upload confirmation, quarantine and downloads (ADR-0007, slice 1).
  *
- * Storage keys are `t/<tenantId>/<stage>/<uuid>`: tenant-prefixed, random, with no filename and
- * no content hash, so a key can never act as an existence oracle across or within tenants (D-16).
+ * Storage keys are `pending/<tenantId>/<uuid>` and `t/<tenantId>/stored/<uuid>`: random, naming
+ * their tenant, with no filename and no content hash, so a key can never act as an existence oracle across or within tenants (D-16).
  * The client can only write to the `pending` key. What is served is a `stored` copy under a key
  * made fresh for each confirmation attempt, checked against the uploader's SHA-256, so neither a
  * still-valid presigned URL nor another attempt can change it after the check.
  */
 @Injectable()
 export class AttachmentService {
+  /** One per service, so one per process. */
+  private readonly hashing: HashingSlots;
+
   constructor(
     @Inject(AttachmentRepository) private readonly repository: AttachmentRepository,
     @Inject(ObjectStorage) private readonly storage: ObjectStorage,
@@ -65,7 +69,9 @@ export class AttachmentService {
     @Inject(AttachmentRuntime) private readonly runtime: AttachmentRuntime,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     @InjectPinoLogger(AttachmentService.name) private readonly logger: AttachmentLogger,
-  ) {}
+  ) {
+    this.hashing = new HashingSlots(config.attachments.maxConcurrentCompletions);
+  }
 
   async requestUpload(caller: AttachmentCaller, request: UploadSlotRequest): Promise<UploadSlot> {
     const contentType = normaliseContentType(request.contentType);
@@ -88,7 +94,7 @@ export class AttachmentService {
     }
 
     const id = this.runtime.newId();
-    const storageKey = storageKeyFor(caller.tenantId, PENDING_STAGE, id);
+    const storageKey = pendingKeyFor(caller.tenantId, id);
     // Presigning is local computation: do it before the insert so a failure leaves no orphan row.
     const upload = await this.presignUpload(storageKey, contentType, request.sizeBytes);
     const attachment = await this.repository.insert(
@@ -129,9 +135,12 @@ export class AttachmentService {
     if (attachment.status !== 'pending_upload') {
       return attachment;
     }
-    return new UploadCompletion(this.repository, this.storage, this.runtime, this.logger).confirm(
-      attachment,
-      sha256,
+    const { repository, runtime, logger } = this;
+    const completion = new UploadCompletion(repository, this.storage, runtime, logger);
+    return this.hashing.use(attachment.sizeBytes, () =>
+      underCompletionLease({ repository, runtime, logger }, attachment, (leased) =>
+        completion.confirm(leased, sha256),
+      ),
     );
   }
 
@@ -184,6 +193,7 @@ export class AttachmentService {
     if (attachment === undefined || !(await this.policy.canView(caller, attachment))) {
       throw new AttachmentNotFoundError();
     }
+    assertOwnKey(attachment);
     return attachment;
   }
 
