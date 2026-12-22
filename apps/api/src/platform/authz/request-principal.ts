@@ -1,4 +1,4 @@
-import type { Principal } from '@pm/policy';
+import type { CompanySeat, Principal } from '@pm/policy';
 import type { FastifyRequest } from 'fastify';
 import type { RequestScope } from '../database/scope-transaction.js';
 
@@ -25,6 +25,8 @@ export interface AuthorisedActor {
  */
 export type PrincipalRequest = FastifyRequest & {
   principal?: RequestPrincipal;
+  /** The caller's company roles, on a company route only. */
+  company?: CompanySeat;
   /** The caller's scope for `withScope`, set together with `principal`. */
   scope?: RequestScope;
   actor?: AuthorisedActor;

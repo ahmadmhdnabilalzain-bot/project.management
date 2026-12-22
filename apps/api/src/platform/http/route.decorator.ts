@@ -10,7 +10,7 @@ const METHODS: Readonly<Record<HttpMethod, RequestMethod>> = {
 };
 
 /** OpenAPI `{id}` template -> Nest/Fastify `:id` parameter. */
-function toFrameworkPath(openApiPath: string): string {
+export function toFrameworkPath(openApiPath: string): string {
   return openApiPath.replaceAll(/\{(\w+)\}/g, ':$1');
 }
 

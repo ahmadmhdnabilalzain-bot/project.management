@@ -13,6 +13,8 @@ const MAY_DECLARE: Readonly<Record<string, string>> = {
     'The headcount is a count of the whole project: it has no discipline and no location.',
   'modules/forms/form-template.resource.ts':
     'a form template is a company library document: it belongs to no trade and no area',
+  'modules/platform/responsibility/responsibility.resource.ts':
+    'The matrix covers every trade and area of the project.',
   'modules/site/site.resource.ts':
     'site settings and weather, read or typed, belong to the whole project',
 };

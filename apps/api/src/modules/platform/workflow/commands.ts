@@ -1,3 +1,4 @@
+import type { HookLogger } from './record-hooks.js';
 import type { WorkflowDecisionOutcome } from '@pm/contracts';
 import type { Clock } from '../../../platform/events/clock.js';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
@@ -81,6 +82,8 @@ export type TimerOutcome =
   'fired' | 'not_due' | 'not_pending' | 'no_access' | 'busy' | 'deemed_withheld';
 
 export interface WorkflowEngineOptions {
+  /** Where a failed record hook is logged. */
+  readonly logger: HookLogger;
   readonly instances: InstanceRepository;
   readonly templates: TemplateRepository;
   readonly workItems: WorkItemGateway;

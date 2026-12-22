@@ -7,6 +7,7 @@ import {
   type ProblemDetails,
   problemTypeUri,
 } from '@pm/contracts';
+import { isStatementTimeout } from '../database/transaction-runner.js';
 import { DomainError } from '../errors/domain-error.js';
 
 export interface ProblemContext {
@@ -55,6 +56,10 @@ const TITLES: Readonly<Record<ProblemCode | ContractProblemCode, string>> = {
   [PROBLEM_CODES.deviceStateInvalid]: 'Device State Invalid',
   [PROBLEM_CODES.deviceRevoked]: 'Device Revoked',
   [PROBLEM_CODES.blockerProxyRequired]: 'Blocker Proxy Required',
+  [PROBLEM_CODES.blockerHolderUnresolved]: 'Blocker Holder Unresolved',
+  [PROBLEM_CODES.blockerHolderAmbiguous]: 'Blocker Holder Ambiguous',
+  [PROBLEM_CODES.responsibilityScopeTaken]: 'Responsibility Scope Taken',
+  [PROBLEM_CODES.responsibilityRowRetired]: 'Responsibility Row Retired',
   [PROBLEM_CODES.rateLimited]: 'Too Many Requests',
   [PROBLEM_CODES.unauthorized]: 'Unauthorized',
   [PROBLEM_CODES.forbidden]: 'Forbidden',
@@ -95,6 +100,11 @@ const TITLES: Readonly<Record<ProblemCode | ContractProblemCode, string>> = {
   [PROBLEM_CODES.previousInstanceContractMismatch]: 'Previous Instance Contract Mismatch',
   [PROBLEM_CODES.factMissing]: 'Fact Missing',
   [PROBLEM_CODES.numberingPatternInvalid]: 'Numbering Pattern Invalid',
+  [PROBLEM_CODES.documentTypeNotApplicable]: 'Document Type Not Applicable',
+  [PROBLEM_CODES.documentTypeLocked]: 'Document Type Locked',
+  [PROBLEM_CODES.documentTypeCodeDuplicate]: 'Document Type Code Duplicate',
+  [PROBLEM_CODES.requirementLocked]: 'Requirement Locked',
+  [PROBLEM_CODES.requirementDuplicate]: 'Requirement Duplicate',
   [PROBLEM_CODES.numberingPatternCollision]: 'Numbering Pattern Collision',
   [PROBLEM_CODES.numberingSchemeFrozen]: 'Numbering Scheme Frozen',
   [PROBLEM_CODES.numberingNumberTaken]: 'Numbering Number Taken',
@@ -116,6 +126,7 @@ const TITLES: Readonly<Record<ProblemCode | ContractProblemCode, string>> = {
   [PROBLEM_CODES.sessionExpired]: 'Session Expired',
   [PROBLEM_CODES.sessionRevoked]: 'Session Revoked',
   [PROBLEM_CODES.stepUpRequired]: 'Step-up Required',
+  [PROBLEM_CODES.companyNotChosen]: 'Company Not Chosen',
   [PROBLEM_CODES.csrfRejected]: 'CSRF Rejected',
   [PROBLEM_CODES.sessionStoreUnavailable]: 'Session Store Unavailable',
   [PROBLEM_CODES.identityProviderUnavailable]: 'Identity Provider Unavailable',
@@ -266,6 +277,10 @@ export function mapExceptionToProblem(exception: unknown, context: ProblemContex
   const clientStatus = clientStatusOf(exception);
   if (clientStatus !== undefined) {
     return clientProblem(clientStatus, stringProperty(exception, 'code'), context);
+  }
+  // A statement that ran out of time is worth retrying, unlike a defect. The filter logs it.
+  if (isStatementTimeout(exception)) {
+    return build(PROBLEM_CODES.serviceUnavailable, 503, GENERIC_SERVER_DETAIL, context);
   }
   return build(PROBLEM_CODES.internalError, 500, GENERIC_SERVER_DETAIL, context);
 }

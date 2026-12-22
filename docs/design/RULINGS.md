@@ -593,3 +593,95 @@ These were sent in worker messages before the L-056 handover. They are recorded 
 ### Drawings
 
 - Limits that the viewer adds to the PDF library are applied when the web app is built, and the build fails when the library no longer reads as expected. A file built to exhaust a device is a matter for the check at upload (P-SCAN).
+
+## 24. Rulings of 2026-12-22, tenth round
+
+### Companies and their roles
+
+- A company role on a project membership is ignored, and the database refuses to store one there (RULINGS §15).
+- A company role acts on records of the chosen company only. The one exception is the register of companies itself (`organisation:view`, `create`, `edit`), for the `tenant_admin` of the host.
+- A membership never moves to another company or person. Only the operator's database role sets the mark of the host company, and that company is never deleted.
+- The `organisation_admin` of a company manages its form templates. A seat on one project does not count, because a template serves all projects of the company.
+- A critical form version needs a second person. The same person in another role or company is not one.
+
+### Approvals, correction to §23
+
+- From an earlier cycle a maker-checker rule bars who submitted it, under any step name, and who decided a step of the name the rule gives. A template cannot say which other steps prepare a record, so their deciders are not barred.
+
+### Copies of drawings
+
+- Each uploaded PDF of a protected record gets one canonical copy. Review, stamp and signature all name the hash of that copy, and the original stays available for download.
+- The job row is GRT on the parent record, so that the reviewer can read how many layers are hidden. The answer has three states: made, still working, refused.
+- What a PDF library drops without a word (a truncated or missing content stream, a missing appearance) is found when the copy is made, and the uploader is told.
+- A colour profile that fails to load is a colour matter: a log line, no note on the sheet.
+
+### Site
+
+- A responsibility row whose company is no longer active on the project never routes a blocker. The database refuses two live rows for the same trade or work package and zone.
+
+### Tests
+
+- A test starts one attempt at a time when it expects each to fail. A promise that rejects before anyone listens fails the whole run.
+- A test that counts up to a limit per clock minute uses `holdClockDuringEachTest`.
+
+## 25. Rulings of 2026-12-22, eleventh round
+
+### Drawings
+
+- The file route takes `disposition`. `inline`, the default, needs `drawing:view`, lives a minute at most and serves only PDF, JPEG, PNG and WebP. `attachment` needs `drawing:download` within the drawing's discipline and area, and leaves an audit line.
+- A shop or as-built drawing is not published before its submittal is approved. The port is closed until submittals fill it.
+- Only a consultant party creates design drawings, unless `docs/product/PARTIES.md` says otherwise.
+- A company that joins a project or comes back gets published drawings through an explicit, repeatable step of the originator, never by itself. Until then the detail says that a published revision exists that this company was not given.
+- A suspended company never blocks a publish.
+
+### Signing a decision
+
+- A decision and its signature are one transaction. There is no route that signs a step without deciding it.
+- Lock order: the workflow instance and the record, then the challenge, and the tenant's audit lock last.
+- The minimum sign-in level comes from the template step, `pm-mfa` when the step does not say.
+- A second signature by the same person on the same step and cycle is refused.
+- The verifier compares the outcome, the intent, the kind and the signer's company, not only the step.
+
+### Forms
+
+- An idempotency record keeps the id of a version, not its document.
+- The list of forms to choose from shows active companies only. An issued version stays readable whatever became of its owner.
+- A save that changes nothing makes nobody the second person of a critical form.
+
+### Contracts
+
+- A project-management consultant records no contract or completion date in R1. A corrected date names the entry it corrects, and a terminated contract takes no new one.
+
+## 26. Rulings of 2026-12-22, twelfth round
+
+### Submittals
+
+- Each file of a revision has a role in `submittal_files`, frozen when the revision leaves draft. Submit names the missing roles and refuses a file without one.
+- `resolveReviewRoute` runs at submit and its result is stored: the main contractor's check, then the consultant whose discipline scope covers the submittal, otherwise the lead consultant. The person who submitted never reviews.
+- A step without anybody to do it refuses the submit and names the company and the missing role. A submittal never waits for nobody.
+- While a review is open the submitter sees the step, the company it waits for and since when. The outcome and the comment of a step appear outside the reviewing side only when the chain has finished or the submittal is returned. The contractor's internal check stays with the contractor.
+- The review projection stores the step id, the company and the code letter. The status is read from the engine.
+
+### The comment of a decision
+
+- It is a column on the three decision tables. Commercial comments follow the contract policy alone, like the decision row, and an amount in them is refused.
+- One function gives it its form: line breaks as LF, NFC, trimmed. What is stored is what is hashed, and stored text is never validated again.
+- Something must show. Direction overrides, half surrogates and control characters other than line break and tab are refused; the marks, joiners and isolates of Arabic stay.
+
+### Copies of drawings, addition to §24
+
+- The copy shows what a viewer shows on the screen: every annotation that is neither Hidden nor NoView, with or without the Print flag. A print-only mark, and a mark without the Print flag that has no appearance, are left out, counted and told to the uploader.
+- A dead reference that draws nothing does not refuse a file.
+
+### Sign-in
+
+- A read of a shared reference list signs in with the roles of the acting company and of the person's live seats, denies included.
+- Lists and settings of the whole installation are changed only by the administrator of the host company.
+- A route carries one kind of access. A company marker goes with a permission and nothing else.
+
+### Contract dates
+
+- One accepted claim extends a date once. A correction names the last entry it has seen and is refused when a newer one exists.
+- A correction replaces the date of the entry it names, and the accepted days of later entries are added on top again. A correction of the first entry also replaces the original date.
+- Only the employer side or the engineer of the contract records accepted time, in the database too. The contractor never does.
+- Date events have their own aggregate, `contract_dates`, with the entry number as version.

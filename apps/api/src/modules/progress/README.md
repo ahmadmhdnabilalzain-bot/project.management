@@ -1,0 +1,27 @@
+# progress
+
+Live progress: claims and their verification, and the live reads (overview and node list).
+Design: `docs/design/live-progress-report.md`.
+
+| File                                                                    | Holds                                  |
+| ----------------------------------------------------------------------- | -------------------------------------- |
+| `progress.controller.ts`, `progress.service.ts`, `progress.commands.ts` | The claim and verification writes      |
+| `progress-read.controller.ts`, `progress-read.service.ts`               | The overview and the node list         |
+| `progress.resource.ts`, `progress.scope-loader.ts`                      | What the policy decides on, per leaf   |
+| `*.repository.ts`                                                       | All SQL                                |
+| `demo-seed.ts`                                                          | The demo progress of the nine packages |
+
+## Reads
+
+Both reads probe the ledger and the planned curves node by node, so their cost follows the number
+of nodes and not the length of the history. A statement that still runs out of time answers
+`503 SERVICE_UNAVAILABLE` and is logged.
+
+## Demo seed
+
+`seedDemoProgress` writes the configuration, the weight set and the locked baseline, which the
+runtime role `pm_app` may not write: run it inside `withScope` on a provisioning connection.
+
+**It must never run on a live installation.** Nothing in this module stops that: the guard belongs
+to the demo loader (M01-2a), which has to refuse an installation that is not a demo before it
+calls this function.

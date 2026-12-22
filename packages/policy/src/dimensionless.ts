@@ -35,6 +35,10 @@ export const TYPES_WITHOUT_DIMENSIONS = {
     permissions: ['form_template:view'],
     reason: 'A form template is a company library document: it belongs to no trade and no area.',
   },
+  responsibility_row: {
+    permissions: ['responsibility:view', 'responsibility:edit'],
+    reason: 'The matrix is one table for the whole project, kept across every trade and area.',
+  },
   attendance_headcount: {
     permissions: ['attendance_headcount:view'],
     reason: 'A count of companies and trades across the whole project names no person or area.',

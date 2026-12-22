@@ -104,7 +104,7 @@ describe('notification routes', () => {
     expect(body.page.limit).toBe(50);
     expect(body.page.nextCursor).not.toBe('7');
     expect(response.headers.link).toBe(
-      `<${BASE}?limit=50&cursor=${body.page.nextCursor}>; rel="next"`,
+      `</api${BASE}?limit=50&cursor=${body.page.nextCursor}>; rel="next"`,
     );
     expect(feed.viewerFor).toHaveBeenCalledWith(member);
     expect(feed.list).toHaveBeenCalledWith(viewer, { limit: 50 });

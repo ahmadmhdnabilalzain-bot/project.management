@@ -71,6 +71,7 @@ async function openStep(run: Run, step: MutableStep, entry: FlatStep): Promise<v
   const { state, deps } = run;
   step.candidates = [
     ...(await deps.resolveCandidates(entry.step, {
+      recordType: state.recordType,
       instanceId: state.id,
       projectId: state.projectId,
       cycle: state.cycle,

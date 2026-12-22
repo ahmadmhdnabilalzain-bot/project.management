@@ -786,3 +786,22 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
   - The owner gets a short summary in plain words on return.
 - **Enforced in:** `docs/HANDOVER.md` (Active work).
 - **Status:** active
+
+### L-066 — 2026-12-22 — Keep going through the second night
+
+- **Source:** chat, session `session_01VEtrwmD8H1mTM4H1yxdRJH`
+- **Verbatim:** "I am going to sleep now, keep going"
+- **Interpretation:** as L-065. The build goes on, nothing is bought or put online, no business decision is changed, and the owner gets a short summary in plain words on return.
+- **Enforced in:** `docs/HANDOVER.md` (Active work).
+- **Status:** active
+
+### L-067 — 2026-12-22 — A detailed handover every 30 minutes, with the chat history
+
+- **Source:** chat, session `session_01VEtrwmD8H1mTM4H1yxdRJH`
+- **Verbatim:** "Update the handover of the repo every 30 minutes and make sure its really detailed and includes the chat history. I dont wanna repeat my self again if i use another account of claude"
+- **Interpretation:**
+  - The leader brings `docs/HANDOVER.md` up to date every 30 minutes while it works, in more detail than before. This adds to L-010.
+  - `docs/CHAT_HISTORY.md` holds the conversation: the owner's words, the answers and every promise. The ledger stays the authority on instructions.
+  - The repository is public for now (L-008). Personal data, account and billing matters, and anything about work outside this project stay out of both.
+- **Enforced in:** `CLAUDE.md` (rule 6); `docs/HANDOVER.md`; `docs/CHAT_HISTORY.md`.
+- **Status:** active
