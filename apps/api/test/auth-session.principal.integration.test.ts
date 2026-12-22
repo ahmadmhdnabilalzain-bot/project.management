@@ -36,23 +36,18 @@ interface Person {
 }
 
 /** A contractor project manager seated on `PROJECT`, linked to a sign-in. */
-/** The principals the session source builds, as the guard receives them. */
+/** The principals the session source puts on each request, as the guard receives them. */
 function capturePrincipals(): { latest: () => Principal; restore: () => void } {
-  const built: Principal[] = [];
-  const original = SessionPrincipalSource.prototype.authenticate;
-  const spy = vi
-    .spyOn(SessionPrincipalSource.prototype, 'authenticate')
-    .mockImplementation(async function (this: SessionPrincipalSource, request) {
-      await original.call(this, request);
-      if (request.principal !== undefined) built.push(request.principal);
-    });
+  const spy = vi.spyOn(SessionPrincipalSource.prototype, 'authenticate');
   return {
     latest: () => {
-      const principal = built.at(-1);
+      const principal = spy.mock.calls.at(-1)?.[0].principal;
       if (principal === undefined) throw new Error('no principal was built');
       return principal;
     },
-    restore: () => void spy.mockRestore(),
+    restore: () => {
+      spy.mockRestore();
+    },
   };
 }
 
