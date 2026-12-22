@@ -1,5 +1,5 @@
 import { GUARD_TABLE, MAGNITUDES, type GuardRow, type MagnitudeRow } from './guard-table.js';
-import { normaliseForMoneyScan } from './normalize.js';
+import { INVISIBLE_MARK, normaliseForMoneyScan, type NormalisedText } from './normalize.js';
 
 /** Where in the ORIGINAL text a rule hit, as a half-open UTF-16 range, and which table row did. */
 export interface MoneyMatch {
@@ -55,7 +55,7 @@ const anyCase = (word: string): string =>
   ).join('');
 
 /** Words that only soften the amount: "AED approx. 500". Matched whole, never letter by letter. */
-const APPROXIMATION = `(?:${anyCase('approx')}\\.?|${anyCase('circa')})`;
+const APPROXIMATION = `(?:${hideable(anyCase('approx'))}\\.?|${hideable(anyCase('circa'))})`;
 
 /**
  * The gap between a token and its number. When a glued dash is part of a code, the gap may not
@@ -103,7 +103,8 @@ const MAX_GAP = 16;
 function gapSource(row: GuardRow): string {
   // Each character of a gap must have exactly one way to match, or a near miss backtracks
   // exponentially. So "/-" and "/=" are one unit only where "/" cannot stand alone.
-  const slashes = row.bareDashMatches === false ? '/[-=]' : `[/_]|(?<=/)-|(?<!/)${TIGHT_DASH}`;
+  const slashes =
+    row.bareDashMatches === false ? `/${MARK}?[-=]` : `[/_]|(?<=/)-|(?<!/)${TIGHT_DASH}`;
   const marks = '[\\s\\u0001=+)\\]{}~\\u00b1\\u2243\\u2245\\u2248\\u223c\\u2264\\u2265<>#*"\']';
   return `(?:${marks}|${APPROXIMATION}|${slashes}){0,${String(MAX_GAP)}}`;
 }
@@ -119,7 +120,7 @@ function compileRow(row: GuardRow, magnitudes: readonly MagnitudeRow[]): RegExp 
   const token = tokenSource(row);
   const magnitude =
     magnitudes.length === 0 ? undefined : `(?:${magnitudes.map(magnitudeSource).join('|')})`;
-  const tokenThenNumber = `${token}${separatorSource(row)}(?:\\.(?=\\d))?${NUMBER}`;
+  const tokenThenNumber = `${token}${separatorSource(row)}(?:\\.(?=${MARK}?\\d)${MARK}?)?${NUMBER}`;
   // An opening bracket counts only when it closes round the token: "500 (AED)", not "2 (AED station)".
   const inside = `[\\s\\u0001*_"']{0,4}`;
   const closed = `(?:[(\\[{]${inside}${token}${inside}[)\\]}]|${token})`;
@@ -140,8 +141,7 @@ export function createMoneyScanner(
   magnitudes: readonly MagnitudeRow[] = MAGNITUDES,
 ): MoneyScanner {
   const compiled = rows.map((row) => ({ id: row.id, pattern: compileRow(row, magnitudes) }));
-  return (text: string): MoneyScanResult => {
-    const normalised = normaliseForMoneyScan(text);
+  const scanReading = (text: string, normalised: NormalisedText): MoneyScanResult => {
     if (!/\d/.test(normalised.text)) {
       return CLEAN;
     }
@@ -162,6 +162,15 @@ export function createMoneyScanner(
       return { clean: false, match: { ruleId: best.ruleId, start: 0, end: text.length } };
     }
     return { clean: false, match: { ruleId: best.ruleId, start, end } };
+  };
+  // Two readings, and either one refuses. The marked one sees an invisible character as a possible
+  // boundary; the joined one has none at all, so it cannot split any word, suffix or number.
+  return (text: string): MoneyScanResult => {
+    const marked = normaliseForMoneyScan(text);
+    const result = scanReading(text, marked);
+    return result.clean && marked.text.includes(INVISIBLE_MARK)
+      ? scanReading(text, normaliseForMoneyScan(text, ''))
+      : result;
   };
 }
 

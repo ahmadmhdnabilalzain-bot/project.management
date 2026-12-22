@@ -60,12 +60,12 @@ const REPEATABLE: ReadonlySet<string> = new Set([
 ]);
 
 /** The replacement for one code point: '' drops it, otherwise the text to emit. */
-function mapCodePoint(code: number, original: string): string {
+function mapCodePoint(code: number, original: string, invisibleAs: string): string {
   if (inRanges(code)) {
     return '';
   }
   if (INVISIBLE.test(original)) {
-    return INVISIBLE_MARK;
+    return invisibleAs;
   }
   if (code >= 0x0660 && code <= 0x0669) {
     return String.fromCharCode(0x30 + code - 0x0660); // Arabic-Indic digits
@@ -94,7 +94,10 @@ function mapCodePoint(code: number, original: string): string {
   return original;
 }
 
-export function normaliseForMoneyScan(input: string): NormalisedText {
+export function normaliseForMoneyScan(
+  input: string,
+  invisibleAs: typeof INVISIBLE_MARK | '' = INVISIBLE_MARK,
+): NormalisedText {
   // Collected in an array: reading the end of a growing string re-flattens it, which is quadratic.
   const units: string[] = [];
   const starts: number[] = [];
@@ -105,10 +108,16 @@ export function normaliseForMoneyScan(input: string): NormalisedText {
   };
   for (const character of input) {
     const code = character.codePointAt(0) ?? 0;
-    const mapped = mapCodePoint(code, character);
+    const mapped = mapCodePoint(code, character, invisibleAs);
     const end = index + character.length;
     const last = units.at(-1);
     if (REPEATABLE.has(mapped) && mapped === last) {
+      extendLast(end);
+    } else if (REPEATABLE.has(mapped) && last === INVISIBLE_MARK && units.at(-2) === mapped) {
+      // The same mark on both sides of a marker is still one run.
+      units.pop();
+      starts.pop();
+      ends.pop();
       extendLast(end);
     } else if (mapped === INVISIBLE_MARK && last === ' ') {
       // Beside a space the marker adds nothing, and taking turns with spaces must not pad a gap.

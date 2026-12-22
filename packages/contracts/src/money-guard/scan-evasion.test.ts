@@ -78,6 +78,21 @@ describe('ways round the guard that must be refused', () => {
     ['an invisible character inside a magnitude', '5 mil\u200blion AED'],
     ['an invisible character inside the Arabic sign', '\u062f\u200b.\u0625 500'],
     ['spaces and invisible characters taking turns', `500${' \u200b'.repeat(30)}AED`],
+    ['an invisible character inside approx', 'AED appr\u200box 500'],
+    ['an invisible character inside circa', '500 cir\u200bca AED'],
+    ['an invisible character after a leading stop', 'AED .\u200b75'],
+    ['an invisible character inside the suffix', '500/\u200b- Dh'],
+    ['approx split, beside a word glued to the code', 'xx\u200bAED appr\u200box 500'],
+    ['a leading stop split, beside a glued word', 'xx\u200bAED .\u200b75'],
+    ['the suffix split, beside a glued word', 'xx\u200b500/\u200b- Dh'],
+    ...['*', '_', '~', '=', '"', "'"].map((mark): [string, string] => [
+      `${mark} taking turns with invisible characters`,
+      `500 ${`${mark}\u200b`.repeat(30)} AED`,
+    ]),
+    ...['*', '_', '~'].map((mark): [string, string] => [
+      `${mark} taking turns, with a word glued by an invisible character`,
+      `fee\u200bAED ${`${mark}\u200b`.repeat(30)}500`,
+    ]),
   ])('refuses %s', (_label, text) => {
     expect(refused(text)).toBe(true);
   });
