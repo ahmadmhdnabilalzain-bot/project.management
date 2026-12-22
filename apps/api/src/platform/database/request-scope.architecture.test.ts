@@ -33,8 +33,8 @@ const WITH_SCOPE_CALLERS = [
   'modules/progress/progress.scope-loader.ts',
   // An event consumer: tenant and project of the verified envelope. No user, so no party binding.
   'platform/events/consumers/run-consumer.ts',
-  // The key row commits with the business row of a project table, under the tenant and project of
-  // the already authorised route. No party binding.
+  // Runs the key row and the work in the scope of an already authorised request: the project of
+  // the route, or the full scope its caller hands it, after checking that the tenant matches.
   'platform/idempotency/idempotency.service.ts',
   // Tenant and project of the route, no party binding. Changing and previewing a pattern check
   // first that the caller's organisation is the project's main contractor.
@@ -54,6 +54,9 @@ const PARTY_BINDING_FILES = [
   'modules/platform/workflow/persistence/row-writers.ts',
   'modules/platform/workflow/persistence/instance-repository.ts',
   'modules/platform/workflow/timer-sweeper.ts',
+  // Reads the organisation and participant of the seat scope the session built, to name the
+  // actor. It binds that scope unchanged: nothing from headers or body.
+  'modules/platform/workflow/step-decision.commands.ts',
 ];
 
 function filesMatching(pattern: RegExp): string[] {

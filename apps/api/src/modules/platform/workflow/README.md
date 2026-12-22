@@ -128,6 +128,19 @@ Fix the cause, then call `TimerSweeper.retry(scope, timerId)` with exactly the o
 participant of that row; any other scope gets `false`. The row holds a closed list of codes; the finer
 code is in the alert. A parked timer of a step that closes is cancelled.
 
+## The decision route
+
+`POST /v1/projects/{projectId}/workflow/steps/{stepId}/decisions`: `workflow-decision.controller.ts` → `step-decision.commands.ts` (headers, body, idempotency) → `step-decision.service.ts` (who may, and whether the outcome can be recorded yet) → the engine. The key row and the decision commit in one transaction, in the caller's party scope.
+
+The caller, their organisation and their participant come from the seat the session builds for the route's project, and the transaction runs in that seat's scope.
+
+Two parts are not connected yet. Each refuses with `503 SERVICE_UNAVAILABLE`, the log names it, and the module lists both at start-up. To connect one, override its provider (`workflow.tokens.ts`):
+
+| Token                        | What it supplies                           | Who connects it                       |
+| ---------------------------- | ------------------------------------------ | ------------------------------------- |
+| `WORKFLOW_MODULE_REGISTRY`   | The record module behind each record type  | The first module that submits records |
+| `WORKFLOW_ASSIGNEE_RESOLVER` | Who may act on a step when it opens        | The delegation slice                  |
+
 ## Troubleshooting
 
 - **`PREVIOUS_INSTANCE_REQUIRED`, `PREVIOUS_INSTANCE_NOT_CLOSED`,

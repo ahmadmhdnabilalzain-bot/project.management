@@ -95,16 +95,19 @@ export function worstOutcome(
 
 const ACTOR_OF_STEP = /^step:([a-z][A-Za-z0-9]*)\.actor$/;
 
-/** The users a reference such as `instance.submitter` or `step:prepare.actor` names right now; empty when nobody is named yet. */
+/**
+ * The users a reference such as `instance.submitter` or `step:prepare.actor` names right now; empty
+ * when nobody is named yet. Both read every cycle of the instance, so returning a record and
+ * sending it again never frees a maker to check it.
+ */
 export function resolveActorRef(state: WorkflowState, ref: string): readonly string[] {
   if (ref === 'instance.submitter') {
     return state.submitterIds;
   }
   const key = ACTOR_OF_STEP.exec(ref)?.[1];
-  const actor = state.steps.find(
-    (step) => step.key === key && step.status === 'decided',
-  )?.decidedBy;
-  return actor === undefined || actor === null ? [] : [actor];
+  return state.decisions.flatMap((decision) =>
+    decision.stepKey === key && decision.actorId !== null ? [decision.actorId] : [],
+  );
 }
 
 /** The maker-checker references that apply to a step: the template's plus the module's extra ones. */

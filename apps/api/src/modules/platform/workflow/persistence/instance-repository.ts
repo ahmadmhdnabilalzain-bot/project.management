@@ -126,6 +126,18 @@ export class InstanceRepository {
     return refFromRow(result.rows[0]);
   }
 
+  /** The instance a step of this project belongs to, as far as the caller's row security shows it. */
+  async findInstanceIdByStep(
+    tx: TenantTransaction,
+    projectId: string,
+    stepId: string,
+  ): Promise<string | null> {
+    const result = await tx.execute<{ instance_id: string }>(sql`
+      select instance_id from workflow_step_all where id = ${stepId} and project_id = ${projectId}
+    `);
+    return result.rows[0]?.instance_id ?? null;
+  }
+
   /** A consistent read without locks, for queries that do not change the instance. */
   load(tx: TenantTransaction, ref: InstanceRef): Promise<LoadedInstance> {
     return this.read(tx, ref, 'none');

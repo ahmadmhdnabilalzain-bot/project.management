@@ -3,6 +3,7 @@ import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { Type } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
+import { AUTHORISED_IN_SERVICE_KEY } from '../platform/authz/authorised-in-service.decorator.js';
 import { IS_PUBLIC_KEY } from '../platform/authz/public.decorator.js';
 import { OWN_DATA_KEY } from '../platform/authz/require-own-data.decorator.js';
 import {
@@ -45,10 +46,17 @@ const PUBLIC_ROUTES: Readonly<Record<string, string>> = {
   'OpenApiController.getDocument': 'The published API description, no tenant data.',
 };
 
+/** Signed-in routes whose permission depends on the record: where each one calls `decide()`. */
+const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
+  'WorkflowDecisionController.decide':
+    'StepDecisionService.authorise: the permission of the step and outcome, 404 when hidden.',
+};
+
 interface Route {
   readonly name: string;
   readonly isPublic: boolean;
   readonly hasPermission: boolean;
+  readonly inService: boolean;
 }
 
 function routesOf(controller: Type<unknown>): Route[] {
@@ -60,6 +68,7 @@ function routesOf(controller: Type<unknown>): Route[] {
     .map(({ key, handler }) => ({
       name: `${controller.name}.${key}`,
       isPublic: Reflect.getMetadata(IS_PUBLIC_KEY, handler) === true,
+      inService: Reflect.getMetadata(AUTHORISED_IN_SERVICE_KEY, handler) === true,
       hasPermission:
         Reflect.getMetadata(REQUIRE_PERMISSION_KEY, handler) !== undefined ||
         Reflect.getMetadata(REQUIRE_PERMISSION_KEY, controller) !== undefined ||
@@ -81,10 +90,16 @@ describe('route authorisation', () => {
 
   it('gives every route a permission or a reasoned public marker', () => {
     const undeclared = routes
-      .filter((route) => !route.hasPermission && !route.isPublic)
+      .filter((route) => !route.hasPermission && !route.isPublic && !route.inService)
       .map((route) => route.name);
 
     expect(undeclared).toEqual([]);
+  });
+
+  it('lists exactly the routes their service authorises, each with where it decides', () => {
+    const inService = routes.filter((route) => route.inService).map((route) => route.name);
+
+    expect(inService.sort()).toEqual(Object.keys(SERVICE_AUTHORISED_ROUTES).sort());
   });
 
   it('has every route that hands out a copy say so, by its permission or a mark', () => {

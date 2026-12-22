@@ -31,6 +31,7 @@ export const PROBLEM_CODES = {
    * record-only) has no users, so nobody can be seated for it and no record can be shared with it.
    */
   recordOnlyParticipant: 'RECORD_ONLY_PARTICIPANT',
+  decisionCommentUnavailable: 'DECISION_COMMENT_UNAVAILABLE',
   /** 422: a `clientId` was repeated with a different body (docs/api/conventions.md §4.5). */
   clientIdReused: 'CLIENT_ID_REUSED',
   /** 422: the record's state does not allow this transition (for example approving an active device). */

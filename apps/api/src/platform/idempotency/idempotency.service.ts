@@ -1,6 +1,7 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { Database } from '../database/database.js';
+import type { RequestScope } from '../database/scope-transaction.js';
 import type { TenantTransaction } from '../database/tenant-transaction.js';
 import {
   IdempotencyInProgressError,
@@ -44,12 +45,32 @@ export interface IdempotentRequest {
   readonly key: string;
   /** From `fingerprintRequest`. */
   readonly fingerprint: string;
+  /** For work on party-scoped tables: the key and the work then run in this scope. */
+  readonly scope?: RequestScope;
 }
 
 export interface IdempotencyResult {
   readonly response: StoredResponse;
   /** True when `response` is the stored answer of an earlier request and `work` did not run. */
   readonly replayed: boolean;
+}
+
+/** The scope the key row and the work run in, or undefined for a plain tenant transaction. */
+function requestScopeOf({
+  tenantId,
+  projectId,
+  scope,
+}: IdempotentRequest): RequestScope | undefined {
+  if (scope === undefined) {
+    return projectId === undefined ? undefined : { tenantId, projectId };
+  }
+  if (scope.tenantId !== tenantId) {
+    throw new Error('The request scope and the idempotency key name another tenant.');
+  }
+  if (projectId !== undefined && scope.projectId !== projectId) {
+    throw new Error('The request scope and the request name another project.');
+  }
+  return scope;
 }
 
 /**
@@ -81,6 +102,12 @@ export class IdempotencyService {
   async execute(
     request: IdempotentRequest,
     work: (tx: TenantTransaction) => Promise<StoredResponse>,
+    /**
+     * For permission that depends on the record, where no guard decided it: runs before the key is
+     * read, so a stored answer is never replayed to a caller who may no longer see it. It throws to
+     * refuse.
+     */
+    authorise?: (tx: TenantTransaction) => Promise<unknown>,
   ): Promise<IdempotencyResult> {
     const scope: IdempotencyScope = {
       tenantId: request.tenantId,
@@ -90,8 +117,14 @@ export class IdempotencyService {
     // Only a lock timeout during the claim means "another request holds this key".
     // A lock wait inside `work` belongs to the business change and keeps its own error.
     const progress: { phase: 'claim' | 'work' } = { phase: 'claim' };
+    const requestScope = requestScopeOf(request);
+    const transaction = <T>(fn: (tx: TenantTransaction) => Promise<T>): Promise<T> =>
+      requestScope === undefined
+        ? this.database.withTenant(request.tenantId, fn)
+        : this.database.withScope(requestScope, fn);
     try {
-      const inTransaction = async (tx: TenantTransaction): Promise<IdempotencyResult> => {
+      return await transaction(async (tx) => {
+        await authorise?.(tx);
         const replay = await this.claim(tx, scope, request.fingerprint);
         progress.phase = 'work';
         if (replay !== null) {
@@ -101,13 +134,7 @@ export class IdempotencyService {
         const response = this.toStorable(await work(tx));
         await this.store.record(tx, scope, response);
         return { response, replayed: false };
-      };
-      return request.projectId === undefined
-        ? await this.database.withTenant(request.tenantId, inTransaction)
-        : await this.database.withScope(
-            { tenantId: request.tenantId, projectId: request.projectId },
-            inTransaction,
-          );
+      });
     } catch (error) {
       if (progress.phase === 'claim' && isLockTimeout(error)) {
         this.logger.warn(this.logFields(request), 'Idempotency key is held by another request');

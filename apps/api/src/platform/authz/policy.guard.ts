@@ -16,6 +16,7 @@ import {
 } from '@pm/policy';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { DomainError } from '../errors/domain-error.js';
+import { AUTHORISED_IN_SERVICE_KEY } from './authorised-in-service.decorator.js';
 import { PRINCIPAL_SOURCE, type PrincipalSource } from './principal-source.js';
 import { ModuleDisabledError } from '../modules/module-disabled.error.js';
 import { MODULE_SWITCHES } from '../modules/module-switches.token.js';
@@ -108,6 +109,15 @@ export class PolicyGuard implements CanActivate {
         'Authorization decision',
       );
       throw forbidden();
+    }
+
+    // Handler only, and only for a signed-in caller: the service decides on the record itself.
+    if (
+      this.reflector.get<boolean | undefined>(AUTHORISED_IN_SERVICE_KEY, context.getHandler()) ===
+      true
+    ) {
+      request.actor = toActor(principal);
+      return true;
     }
     if (ownData !== undefined && requirement === undefined) {
       return this.allowOwnData(request, principal, ownData);
