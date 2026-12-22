@@ -5,6 +5,7 @@ import { sanitizeReturnTo } from './return-to';
 const MARK = 'step_up';
 const RETRY_IN = 'retry_in';
 const LEVEL_KEY = 'pm.stepUpLevel';
+const WAIT_KEY = 'pm.stepUpWaitUntil';
 /** The limits behind a wait are a minute long; anything far from that did not come from us. */
 const LONGEST_WAIT_MINUTES = 60;
 
@@ -47,5 +48,29 @@ export function rememberedLevel(storage: Storage): StepUpLevel {
     return storage.getItem(LEVEL_KEY) === 'pm-mfa' ? 'pm-mfa' : 'pm-password';
   } catch {
     return 'pm-password';
+  }
+}
+
+/**
+ * When a wait of this length ends, counted from the first time it was asked about, so that a reload
+ * does not start it again. A stored time further off than the wait itself did not come from it.
+ */
+export function waitEndsAt(storage: Storage, minutes: number, now: number): number {
+  const latest = now + minutes * 60_000;
+  try {
+    const stored = Number(storage.getItem(WAIT_KEY));
+    if (stored > 0 && stored <= latest) return stored;
+    storage.setItem(WAIT_KEY, String(latest));
+  } catch {
+    // A blocked storage only means that a reload starts the wait again.
+  }
+  return latest;
+}
+
+export function forgetWait(storage: Storage): void {
+  try {
+    storage.removeItem(WAIT_KEY);
+  } catch {
+    // Nothing was stored then either.
   }
 }

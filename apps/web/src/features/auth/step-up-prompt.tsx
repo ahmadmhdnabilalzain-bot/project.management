@@ -3,8 +3,9 @@ import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Dialog } from '../../components/ui';
 import { useAuthPlatform } from './platform';
-import { markOf, rememberedLevel, withoutMark } from './step-up-address';
+import { forgetWait, markOf, rememberedLevel, withoutMark } from './step-up-address';
 import { useStepUpSignIn } from './use-step-up-sign-in';
+import { useWaitIsOver } from './use-wait-is-over';
 
 /**
  * What a held-back action and a failed step-up say, over the page the person is on: one dialog at
@@ -34,6 +35,7 @@ export function StepUpPrompt() {
 
   const close = () => {
     cancel();
+    forgetWait(storage);
     if (isRequired) stepUp.dismiss();
     else clearMark();
   };
@@ -52,15 +54,22 @@ export function StepUpPrompt() {
     phase === 'stuck' ? 'stepUp.retry' : isRequired ? 'stepUp.continue' : 'stepUp.again';
 
   const onward = () => {
+    forgetWait(storage);
     void signIn(level ?? rememberedLevel(storage), page);
   };
   const state = isRequired ? 'required' : (mark?.kind ?? null);
+  const waitMinutes = state === 'wait' && mark?.kind === 'wait' ? mark.minutes : null;
+  const isWaitOver = useWaitIsOver(storage, waitMinutes);
+  // Until the time has passed, another try is only one more attempt against the limit.
+  const isWaiting = waitMinutes !== null && !isWaitOver;
   const words = {
     required: { title: t('stepUp.title'), body: t('stepUp.body') },
     failed: { title: t('stepUp.failedTitle'), body: t('stepUp.failedBody') },
     wait: {
-      title: t('stepUp.waitTitle'),
-      body: t('stepUp.waitBody', { count: mark?.kind === 'wait' ? mark.minutes : 1 }),
+      title: t(isWaitOver ? 'stepUp.waitOverTitle' : 'stepUp.waitTitle'),
+      body: isWaitOver
+        ? t('stepUp.waitOverBody')
+        : t('stepUp.waitBody', { count: waitMinutes ?? 1 }),
     },
   }[state ?? 'required'];
 
@@ -76,19 +85,32 @@ export function StepUpPrompt() {
       footer={
         <>
           {!isLeaving && (
-            <Button variant="ghost" onClick={close}>
+            // The same button before and after a wait, so that it keeps the focus.
+            <Button
+              key="close"
+              variant={isWaiting ? 'primary' : 'ghost'}
+              data-autofocus={isWaiting ? true : undefined}
+              onClick={close}
+            >
               {t(isRequired ? 'stepUp.later' : 'stepUp.close')}
             </Button>
           )}
-          <Button data-autofocus isLoading={phase === 'asking' || isLeaving} onClick={onward}>
-            {t(onwardLabel)}
-          </Button>
+          {!isWaiting && (
+            <Button
+              key="onward"
+              data-autofocus
+              isLoading={phase === 'asking' || isLeaving}
+              onClick={onward}
+            >
+              {t(onwardLabel)}
+            </Button>
+          )}
         </>
       }
     >
       {/* Always there, so that what appears in it is announced. */}
       <p role="status" className={progress === null ? 'sr-only' : 'text-text-muted'}>
-        {progress}
+        {progress ?? (isWaitOver ? words.title : null)}
       </p>
       {problem && (
         <p role="alert" className="text-critical">

@@ -113,6 +113,16 @@ project missing from the picker therefore has the same causes as a 404 on its ro
 or membership, or a participation that is not active or suspended. A person in several companies sees
 nothing until one is chosen.
 
+## Company routes (RULINGS 15)
+
+A route marked `@CompanyRoute()` acts for the company the session has chosen, with no project. It
+must be listed in `COMPANY_ROUTES` (`api-routes.ts`); a fitness test holds the list.
+
+- Rights come only from `organisation_member_roles`, judged by `decideCompany` against every party
+  type of the company. A record of a project is never decided there.
+- No company chosen: 409 `COMPANY_NOT_CHOSEN`, so the web can ask.
+- `GET /auth/session` returns `companyPermissions` for showing screens. It authorises nothing.
+
 ## Routes over the caller's own data
 
 A route marked `@RequireOwnData` names no project. Its principal carries the chosen company and no

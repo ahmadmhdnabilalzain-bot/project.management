@@ -5,6 +5,8 @@ Arabic (full RTL), server-side sign-in, typed API client. Stack and rationale:
 [ADR-0004](../../docs/decisions/0004-technology-stack-modular-monolith.md),
 [ADR-0005](../../docs/decisions/0005-tenancy-access-model-and-data-residency.md).
 > Sign-in is the server's (ADR-0011): the API runs it and keeps the session in an HttpOnly cookie, so the browser holds no token. `features/auth` asks `GET /api/auth/session`, sends a person without a session to `/api/auth/login?return_to=…`, and shows the company chooser, `/signed-out` and `/login-failed`. A project screen reads its name and permissions from `GET /api/auth/projects/{projectId}`.
+>
+> A step-up refused by a limit offers only "Close" until the wait has passed, then the sign-in again. The end of the wait is kept in session storage, so a reload does not start it again.
 
 Setup, configuration and troubleshooting: the **Web app** section of
 [docs/development.md](../../docs/development.md).
