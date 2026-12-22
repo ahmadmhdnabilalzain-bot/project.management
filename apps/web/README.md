@@ -81,7 +81,7 @@ export const navEntry: NavEntry = {
 | `PageHeader` | Title (`<h1>`), breadcrumbs, description and an actions slot. |
 | `Dialog` | Native `<dialog>`: modal, Escape and backdrop close, focus moves in and returns to the opener. The caller owns `isOpen`. |
 
-Design tokens are in `src/styles/index.css` (`@theme`): colour palette (every text pair meets WCAG 2.2 AA 4.5:1, control borders use `line-strong` for 3:1), 4px spacing step, type scale with line heights, radius and shadow roles, and a self-hosted Inter plus Noto Sans Arabic font stack. Use the tokens (`bg-brand-700`, `text-ink-muted`, `rounded-control`), not literals.
+Design tokens are in `src/styles/index.css` (`@theme`): colour palette (every text pair meets WCAG 2.2 AA 4.5:1, control borders use `line-strong` for 3:1), 4px spacing step, type scale with line heights, radius and shadow roles, and a self-hosted IBM Plex Sans plus Alexandria (Arabic) font stack. Use the tokens (`bg-brand-700`, `text-ink-muted`, `rounded-control`), not literals.
 
 ## Debugging
 

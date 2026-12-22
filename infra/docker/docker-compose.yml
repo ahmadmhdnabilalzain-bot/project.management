@@ -36,7 +36,7 @@ services:
 
   # Port 6379. Queues, schedules and SLA timers (BullMQ).
   valkey:
-    image: valkey/valkey:9.2.1-alpine@sha256:89a978dab433c98ba6dfcd06cb94a8adb57ccc465306d35e4e03bd3ce5083b66
+    image: valkey/valkey:9.2.2-alpine@sha256:ae04a5023e8dcdcf6aee74542ca38e1e55769bad888e7b2fb99c232b6a63b21a
     ports:
       - "127.0.0.1:6379:6379"
     volumes:
@@ -118,7 +118,7 @@ services:
 
   # SMTP on 1025, web UI on 8025. Catches all outgoing mail locally.
   mailpit:
-    image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
+    image: axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
     ports:
       - "127.0.0.1:1025:1025"
       - "127.0.0.1:8025:8025"
@@ -130,11 +130,11 @@ services:
 
   # HTTP API on host port 3001 (container 3000), so it does not clash with the API on 3000.
   gotenberg:
-    image: gotenberg/gotenberg:9.12.0@sha256:656d0a5d892ae228756cbbcddb7d17065ced9d2de7d030c91f72bcb77bb73fcf
+    image: gotenberg/gotenberg:9.14.0@sha256:8edd96f0388e01c5f6b1ea84fe53d5f98abcd68a444030260004551f84433cf9
     ports:
       - "127.0.0.1:3001:3000"
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://localhost:3000/api/health"]
+      test: ["CMD", "curl", "-fsS", "http://localhost:3000/health"]
       interval: 10s
       timeout: 5s
       retries: 12
