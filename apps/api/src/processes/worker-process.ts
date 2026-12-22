@@ -11,6 +11,7 @@ import {
   assertNoWorkForDisabledModules,
   createConsumerRegistry,
 } from '../platform/events/consumers/define-consumer.js';
+import { assertPoolFits } from '../platform/events/consumers/pool-fit.js';
 import { createOtelEventMetrics } from '../platform/events/observability/otel-metrics.js';
 import { BullmqEventTransport } from '../platform/events/relay/publisher.js';
 import { assertValkeyPolicy } from '../platform/events/relay/valkey.js';
@@ -35,6 +36,7 @@ export async function startWorkerProcess(
   companion: HealthProbes = { isAlive: () => true, checks: {} },
 ): Promise<RunningWorker> {
   assertNoWorkForDisabledModules(consumers, config.moduleSwitches);
+  assertPoolFits(consumers, config.database.poolMax);
   const logger = createProcessLogger(config, 'worker');
   const keys = new StaticVerifyKeys(config.verifyKeys);
   const pool = createPool(config.database, (error) => {

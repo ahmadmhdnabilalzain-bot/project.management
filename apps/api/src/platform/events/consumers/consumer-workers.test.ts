@@ -79,6 +79,9 @@ function harness(
       withTenant: (): never => {
         throw new Error('the database must not be reached');
       },
+      withScope: (): never => {
+        throw new Error('the database must not be reached');
+      },
     },
     keys: keys.verifyOnly(),
     clock: { now: () => new Date('2026-12-07T12:00:00.000Z') },

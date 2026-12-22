@@ -134,6 +134,9 @@ describe('runConsumerDelivery refusals before the database is touched', () => {
     withTenant: (): never => {
       throw new Error('the database must not be reached');
     },
+    withScope: (): never => {
+      throw new Error('the database must not be reached');
+    },
   };
   const runtime: ConsumerRuntime = {
     database,
