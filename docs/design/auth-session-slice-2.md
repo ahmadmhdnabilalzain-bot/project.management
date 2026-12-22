@@ -65,14 +65,20 @@ A user has at most one seat on a project (a unique index), so a project route ne
 
 ### 2.2 What the web reads (2b)
 
-| Route | Answers |
-| --- | --- |
-| `GET /auth/session` | `displayName`, `locale`, the caller's `organisations`, and `organisationId`: the only one, or the one chosen, else null |
-| `GET /auth/projects` | The seats of that company that give access, with `partyType` and `suspended`; empty while none is chosen |
-| `GET /auth/projects/{projectId}` | The same for one seat, plus `permissions`; 404 for any project that is not the caller's |
-| `POST /auth/organisation` | Chooses among the caller's own companies; CSRF checked; kept in the session |
+| Route                            | Answers                                                                                                                                            |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /auth/session`              | `displayName`, `locale`, the caller's `organisations` (never one on record only), and `organisationId`: the only one, or the one chosen, else null |
+| `GET /auth/projects`             | The seats of that company that give access, with `partyType` and `suspended`; empty while none is chosen                                           |
+| `GET /auth/projects/{projectId}` | The same for one seat, plus `organisationId` and `permissions`; 404 for any project that is not the caller's                                       |
+| `POST /auth/organisation`        | Chooses among the caller's own companies; CSRF checked; kept in the session                                                                        |
 
 The picker and the guard use the same factory, so the picker never offers what a route would refuse. The choice of company filters what is listed and adds no right: a project route never needs it (section 2.1).
+
+**Two companies, web rules.** A project fixes the company (one seat per person and project), so the server cannot mix two companies' records. The screens must keep that visible:
+
+- a project screen shows the company of the project (`organisationId` of its detail), other screens the chosen one;
+- cached data and drafts are keyed by company and project;
+- after a change of company the web drops its cache and leaves the project screen.
 
 `permissions` cover grants, party, scope, suspension and explicit denies, not the conditions of a single record. They decide what the screens show; every request is still decided on its own.
 

@@ -284,3 +284,57 @@ describe('the own-data routes in a browser', () => {
     expect((await readAll(browser)).statusCode).toBe(status);
   });
 });
+
+/** An appointment on record only has no login, also for a person who signs in for another company. */
+describe('a company on record only', () => {
+  async function loginAndRecordOnly() {
+    const person = await people.seat(TOWER);
+    const recordOnly = await people.secondCompany(person, MALL);
+    // The database allows no project seat on a record-only appointment: only the membership is left.
+    const seatOfSecond = `(select m.id from project_members m
+      join participants p on p.id = m.participant_id where p.organisation_id = $1)`;
+    await run(`delete from project_member_roles where project_member_id in ${seatOfSecond}`, [
+      recordOnly,
+    ]);
+    await run(`delete from project_members where id in ${seatOfSecond}`, [recordOnly]);
+    await run(`update organisations set party_types = '{testing_lab}' where id = $1`, [recordOnly]);
+    await run(
+      `update participants set party_type = 'testing_lab', access_mode = 'record_only'
+       where organisation_id = $1`,
+      [recordOnly],
+    );
+    return { person, recordOnly, browser: await signedIn(person) };
+  }
+
+  it('is not offered, and cannot be chosen', async () => {
+    const { browser, person, recordOnly } = await loginAndRecordOnly();
+
+    const user = await userOf(browser);
+
+    expect(user.organisations.map((organisation) => organisation.organisationId)).toEqual([
+      person.organisationId,
+    ]);
+    expect(user.organisationId).toBe(person.organisationId);
+    expect((await choose(browser, recordOnly)).statusCode).toBe(404);
+  });
+
+  it('gives no project and no principal on its appointment', async () => {
+    const { browser } = await loginAndRecordOnly();
+
+    expect((await projectsOf(browser)).map((project) => project.projectId)).toEqual([TOWER]);
+    expect((await browser.request('GET', `/api/auth/projects/${MALL}`)).statusCode).toBe(404);
+  });
+});
+
+describe('the company a project is worked in', () => {
+  it('is named with the project, whichever company is chosen', async () => {
+    const person = await people.seat(TOWER);
+    const second = await people.secondCompany(person, MALL);
+    const browser = await signedIn(person);
+    await choose(browser, second);
+
+    const response = await browser.request('GET', `/api/auth/projects/${TOWER}`);
+
+    expect(projectDetailSchema.parse(response.json()).organisationId).toBe(person.organisationId);
+  });
+});

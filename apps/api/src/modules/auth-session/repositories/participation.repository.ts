@@ -1,4 +1,5 @@
 import { and, asc, eq, isNull, type SQL } from 'drizzle-orm';
+import { notOnlyOnRecord } from '../../../platform/authz/index.js';
 import { findLocationPaths } from '../../../platform/database/location-paths.js';
 import {
   memberships,
@@ -128,6 +129,8 @@ export class ParticipationRepository {
           eq(memberships.userId, userId),
           eq(memberships.status, 'active'),
           isNull(memberships.deletedAt),
+          // A company on record only has no login (L-061), so it is never acted for.
+          notOnlyOnRecord,
         ),
       )
       .orderBy(asc(organisations.legalNameEn), asc(organisations.id));

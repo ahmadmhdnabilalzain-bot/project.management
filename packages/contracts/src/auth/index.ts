@@ -75,6 +75,8 @@ export type ProjectListResponse = z.infer<typeof projectListResponseSchema>;
 
 /** `permissions` decide what the screens show. Every request is still authorised on its own. */
 export const projectDetailSchema = sessionProjectSchema.extend({
+  /** The company the person acts for on this project; a screen shows this one, not the choice. */
+  organisationId: z.uuid(),
   permissions: z.array(z.string()),
 });
 export type ProjectDetail = z.infer<typeof projectDetailSchema>;

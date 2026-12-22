@@ -146,7 +146,6 @@ export class SessionService {
     }
   }
 
-  /** Every live session of the record's identity, oldest first. Index entries with no record are dropped. */
   /**
    * Whether another of the person's sessions lives on the same provider session. Ask after the
    * session in question is destroyed: ending the provider session would end those too.
@@ -158,6 +157,7 @@ export class SessionService {
     );
   }
 
+  /** Every live session of the record's identity, oldest first. Index entries with no record are dropped. */
   async listFor(record: SessionRecord): Promise<DeviceEntry[]> {
     const indexKey = storeKeys.userSessions(record.iss, record.sub);
     const members = await this.store.setMembers(indexKey);

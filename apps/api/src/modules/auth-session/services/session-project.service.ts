@@ -82,6 +82,7 @@ export class SessionProjectService implements ProfileReader {
       name,
       partyType: seat.partyType,
       suspended: principal.suspended === true,
+      organisationId: principal.orgId,
       permissions: heldPermissions(principal, id.data),
     };
   }

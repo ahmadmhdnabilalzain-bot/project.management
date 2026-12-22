@@ -67,8 +67,8 @@ nothing until one is chosen.
 A route marked `@RequireOwnData` names no project. Its principal carries the chosen company and no
 role, so it permits only what membership itself grants; the guard checks membership on each request.
 
-| Answer | Why | Where to look |
-| --- | --- | --- |
-| 401 `SESSION_REVOKED` | The user was removed | `services/removed-user-sessions.ts` |
-| 403 "Choose a company first." | Member of several companies, none chosen | `POST /auth/organisation` |
-| 403 on a change | Every seat of the company is suspended | `participants.status` |
+| Answer                        | Why                                      | Where to look                       |
+| ----------------------------- | ---------------------------------------- | ----------------------------------- |
+| 401 `SESSION_REVOKED`         | The user was removed                     | `services/removed-user-sessions.ts` |
+| 403 "Choose a company first." | Member of several companies, none chosen | `POST /auth/organisation`           |
+| 403 on a change               | Every seat of the company is suspended   | `participants.status`               |
