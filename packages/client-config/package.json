@@ -1,0 +1,35 @@
+{
+  "name": "@pm/client-config",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The client folder (L-059, L-060): schemas, loader and validation for the settings, labels, colours, logo and switched-off modules of one client copy.",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --coverage"
+  },
+  "dependencies": {
+    "saxes": "6.0.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@pm/config": "workspace:*",
+    "@types/node": "26.6.11",
+    "@vitest/coverage-v8": "5.1.2",
+    "eslint": "10.16.0",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}

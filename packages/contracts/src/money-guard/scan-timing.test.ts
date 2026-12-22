@@ -61,7 +61,18 @@ describe('running time on hostile input of the maximum length', () => {
       `\u1d43 \uff41 \u{1d41a} ${repeatTo(`${ALL_TOKENS}0" k=;`)}`,
     ],
     // One character that folds to eighteen, the largest expansion Unicode has.
-    ['the longest compatibility expansion', repeatTo('\ufdfa')],
+    // Just inside the folded limit: the most text that is still scanned.
+    ['the longest compatibility expansion', `${'\ufdfa'.repeat(550)} 1`],
+    ['dot runs after one token', `AED${repeatTo('. ')}x1`],
+    ['folded separators that match two ways', `AED${'\u2a74'.repeat(6_600)}x1`],
+    ['ellipses after one token', `Dh ${'\u2026'.repeat(6_600)}x1`],
+    [
+      'folded separators read in every letter form',
+      `AED\u1d43 \uff21ED${'\u2a74'.repeat(6_000)}x1`,
+    ],
+    ['approx with full stops', `AED ${repeatTo('approx.. ')}x1`],
+    ['full stops round site terms', repeatTo('1 approx.......... thousand....... in AED room ')],
+    ['many near site terms', repeatTo('1 | AED station in AED room DB/AED/1 AED-01 ')],
   ])('stays within the bound on %s', (_label, text) => {
     const hostile = text.slice(0, MONEY_GUARD_MAX_LENGTH);
     expect(hostile.length).toBeLessThanOrEqual(MONEY_GUARD_MAX_LENGTH);
