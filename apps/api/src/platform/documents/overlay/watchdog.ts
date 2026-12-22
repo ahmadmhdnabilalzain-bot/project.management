@@ -9,7 +9,7 @@ const WATCH = `const { workerData } = require('node:worker_threads');
 const end = Date.now() + workerData.timeoutMs;
 setInterval(() => {
   if (process.memoryUsage.rss() > workerData.maxMemoryBytes) process.kill(process.pid, 'SIGKILL');
-  if (Date.now() > end) process.kill(process.pid, 'SIGTERM');
+  if (Date.now() > end) process.kill(process.pid, 'SIGALRM');
 }, 5);`;
 
 export interface Watch {

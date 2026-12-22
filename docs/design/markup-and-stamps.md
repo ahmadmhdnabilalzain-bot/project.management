@@ -94,6 +94,10 @@ A source file is read once. After the upload, a job makes its **canonical copy**
 afresh, printable annotations and form fields are drawn into the page, open graphics states are
 closed, and everything interactive is removed.
 
+- Layers are fixed as the file opens them by default: each is on or off and locked, so that screen
+  and paper show the same. The job records how many are hidden, and the review screen tells the
+  consultant.
+
 - The viewer, the markup, the stamp and the signature all use the canonical copy. The reviewer never
   sees one file while another gets stamped. The upload is kept, and can be downloaded as it was.
 - The review signs the hash of the canonical copy beside the hash of the original. The statement of

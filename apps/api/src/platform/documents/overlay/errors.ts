@@ -11,6 +11,11 @@ export const OVERLAY_REFUSALS = {
     'The file has comments or fields that only its own program can draw. Use Print and "Save as PDF" and upload the new file.',
   SOURCE_UNSAFE_CONTENT:
     'The drawing instructions of the file are faulty and could hide a stamp. Use Print and "Save as PDF" and upload the new file.',
+  SOURCE_UNSUPPORTED_PAGE:
+    'A page of the file is turned by an odd angle or shows none of its sheet. Use Print and "Save as PDF" and upload the new file.',
+  SOURCE_UNKNOWN_CONTENT:
+    'The file holds a kind of content that is not yet supported. Use Print and "Save as PDF", upload the new file, and tell support.',
+  INTERRUPTED: 'The processing was interrupted. Try again.',
   TIME_LIMIT: 'The file takes too long to process. Upload it in smaller parts.',
   MEMORY_LIMIT: 'The file is too large to process. Upload it in smaller parts.',
   // Not the person's doing: defects of ours or of the installation.

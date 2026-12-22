@@ -3,7 +3,16 @@
  * content that a stream leaves open, or lets it restore what it never saved: either can move or
  * hide what is drawn afterwards, a stamp included.
  */
-import { OverlayError } from './errors.js';
+import { endOfInlineImage } from './inline-image.js';
+import {
+  endOfLine,
+  endOfRegular,
+  endOfString,
+  isDelimiter,
+  isSpace,
+  text,
+  unsafe,
+} from './syntax.js';
 
 const OPERATORS = new Set(
   (
@@ -15,10 +24,6 @@ const OPERATORS = new Set(
 const CLOSER = { q: 'Q', BT: 'ET', BMC: 'EMC' } as const;
 type Opener = keyof typeof CLOSER;
 const LITERALS = new Set(['true', 'false', 'null']);
-const SPACE = new Set([0, 9, 10, 12, 13, 32]);
-const DELIMITERS = new Set<number>(Buffer.from('()<>[]{}/%', 'latin1'));
-const isRegular = (byte: number) => !SPACE.has(byte) && !DELIMITERS.has(byte);
-
 const isDigit = (byte: number | undefined) => byte !== undefined && byte >= 0x30 && byte <= 0x39;
 
 /**
@@ -37,32 +42,6 @@ function isNumber(bytes: Uint8Array, from: number, end: number): boolean {
   return digits > 0 && points <= 1;
 }
 
-const unsafe = () => new OverlayError('SOURCE_UNSAFE_CONTENT');
-
-/** The position after the string that opens at `from`. */
-function endOfString(bytes: Uint8Array, from: number): number {
-  let depth = 0;
-  for (let i = from; i < bytes.length; i += 1) {
-    const byte = bytes[i];
-    if (byte === 0x5c) i += 1;
-    else if (byte === 0x28) depth += 1;
-    else if (byte === 0x29 && (depth -= 1) === 0) return i + 1;
-  }
-  throw unsafe();
-}
-
-function endOfRegular(bytes: Uint8Array, from: number): number {
-  let end = from;
-  while (end < bytes.length && isRegular(bytes[end] ?? 0)) end += 1;
-  return end;
-}
-
-function endOfLine(bytes: Uint8Array, from: number): number {
-  let end = from;
-  while (end < bytes.length && bytes[end] !== 10 && bytes[end] !== 13) end += 1;
-  return end;
-}
-
 /** The operators of a stream. Anything a reader might read another way is refused. */
 function* operators(bytes: Uint8Array): Generator<string> {
   // What closes each array or dictionary that is open, innermost last.
@@ -75,7 +54,7 @@ function* operators(bytes: Uint8Array): Generator<string> {
     const byte = bytes[i] ?? 0;
     const next = bytes[i + 1];
     const char = String.fromCharCode(byte);
-    if (SPACE.has(byte)) i += 1;
+    if (isSpace(byte)) i += 1;
     else if (char === '%') i = endOfLine(bytes, i);
     else if (char === '(') i = endOfString(bytes, i);
     else if (char === '/') i = endOfRegular(bytes, i + 1);
@@ -90,16 +69,18 @@ function* operators(bytes: Uint8Array): Generator<string> {
       const bracket = char === '>' ? '>>' : ']';
       closes(bracket);
       i += bracket.length;
-    } else if (DELIMITERS.has(byte)) throw unsafe();
+    } else if (isDelimiter(byte)) throw unsafe();
     else {
       const end = endOfRegular(bytes, i);
       const start = i;
       i = end;
       if (isNumber(bytes, start, end)) continue;
-      const word = Buffer.from(bytes.buffer, bytes.byteOffset + start, end - start).toString(
-        'latin1',
-      );
+      const word = text(bytes, start, end);
       if (LITERALS.has(word)) continue;
+      if (open.length === 0 && word === 'BI') {
+        i = endOfInlineImage(bytes, end);
+        continue;
+      }
       if (open.length > 0 || !OPERATORS.has(word)) throw unsafe();
       yield word;
     }

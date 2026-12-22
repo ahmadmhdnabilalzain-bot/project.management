@@ -53,6 +53,15 @@ function childrenOf(object: PDFObject): PDFObject[] {
   return [];
 }
 
+/** Other versions of a picture, and links to other files, that a printer may take instead. */
+const STREAM_KEYS_REMOVED = [...names('Alternates', 'Ref', 'OPI')];
+
+function dropSubstitutes(document: PDFDocument): void {
+  for (const [, object] of document.context.enumerateIndirectObjects()) {
+    if (object instanceof PDFStream) for (const key of STREAM_KEYS_REMOVED) object.dict.delete(key);
+  }
+}
+
 /** A removed key leaves its objects in the file: drop everything nothing points at. */
 function sweep(document: PDFDocument): void {
   const { context } = document;
@@ -79,5 +88,6 @@ export function sanitize(document: PDFDocument): void {
   keepOnly(document.catalog, CATALOG_KEYS);
   // Walked from the top: every list and page a viewer can reach.
   for (const node of pageTreeNodes(document)) keepOnly(node, PAGE_KEYS);
+  dropSubstitutes(document);
   sweep(document);
 }

@@ -12,89 +12,114 @@ const STRAY = 'Q 0 0 9 9 re f';
 const BOX = { BBox: [0, 0, 9, 9] };
 
 describe('what counts as drawn', () => {
-  /** Where a viewer would find a stream to draw, whatever the stream says of itself. */
-  const uses: readonly [string, (document: PDFDocument) => void][] = [
+  type Use = (document: PDFDocument) => void;
+  const stream = (document: PDFDocument, entries: Record<string, unknown> = {}) =>
+    document.context.register(document.context.stream(STRAY, entries as never));
+  const withResources = (document: PDFDocument, resources: Record<string, unknown>) => {
+    document.addPage().node.set(PDFName.of('Resources'), document.context.obj(resources as never));
+  };
+  const image = { Subtype: 'Image' };
+
+  /** Every key under which a viewer finds something to run, whatever the stream says of itself. */
+  const uses: readonly [string, Use][] = [
     [
       'a form without a box',
       (document) => {
-        const form = document.context.stream(STRAY, { Type: 'XObject', Subtype: 'Form' });
-        document.context.register(form);
+        const form = stream(document, { Type: 'XObject', Subtype: 'Form' });
+        withResources(document, { XObject: { F: form } });
       },
     ],
     [
       'a form that also claims to be a shading pattern',
       (document) => {
-        const entries = { ...BOX, Subtype: 'Form', PatternType: 2 };
-        document.context.register(document.context.stream(STRAY, entries));
+        const form = stream(document, { ...BOX, Subtype: 'Form', PatternType: 2 });
+        withResources(document, { XObject: { F: form } });
       },
     ],
     [
       'a stream that a page lists as an object to draw',
       (document) => {
-        const ref = document.context.register(document.context.stream(STRAY));
-        document.addPage().node.newXObject('F', ref);
+        document.addPage().node.newXObject('F', stream(document));
       },
     ],
     [
       'a glyph of a font written inside the resources',
       (document) => {
-        const glyph = document.context.register(document.context.stream(STRAY));
-        const font = { Type: 'Font', CharProcs: { a: glyph } };
-        document
-          .addPage()
-          .node.set(PDFName.of('Resources'), document.context.obj({ Font: { F: font } }));
-      },
-    ],
-  ];
-
-  const claimsImage = (document: PDFDocument) =>
-    document.context.register(document.context.stream(STRAY, { Subtype: 'Image' }));
-  const withResources = (document: PDFDocument, resources: Record<string, unknown>) => {
-    document.addPage().node.set(PDFName.of('Resources'), document.context.obj(resources as never));
-  };
-  const disguised: readonly [string, (document: PDFDocument) => void][] = [
-    [
-      'an appearance that claims to be an image',
-      (document) => {
-        const annotation = { Type: 'Annot', AP: { N: claimsImage(document) } };
-        document.context.register(document.context.obj(annotation));
+        const font = { Type: 'Font', CharProcs: { a: stream(document) } };
+        withResources(document, { Font: { F: font } });
       },
     ],
     [
       'a glyph that claims to be an image',
       (document) => {
-        withResources(document, { Font: { F: { CharProcs: { a: claimsImage(document) } } } });
+        withResources(document, { Font: { F: { CharProcs: { a: stream(document, image) } } } });
       },
     ],
     [
       'a tiling pattern that claims to be an image',
       (document) => {
-        withResources(document, { Pattern: { P: claimsImage(document) } });
+        withResources(document, { Pattern: { P: stream(document, image) } });
       },
     ],
     [
       'the group of a soft mask that says nothing of itself',
       (document) => {
-        const group = document.context.register(document.context.stream(STRAY));
-        withResources(document, { ExtGState: { G: { SMask: { S: 'Alpha', G: group } } } });
+        const mask = { SMask: { S: 'Alpha', G: stream(document) } };
+        withResources(document, { ExtGState: { G: mask } });
       },
     ],
-    [
-      'the group of a soft mask that claims to be a shading',
+    ...['Group', 'Image'].map((claim): [string, Use] => [
+      `the group of a soft mask that claims to be a ${claim}`,
       (document) => {
-        const entries = { ...BOX, ShadingType: 4 };
-        const group = document.context.register(document.context.stream(STRAY, entries));
-        withResources(document, { ExtGState: { G: { SMask: { G: group } } } });
+        const entries = claim === 'Image' ? image : { ...BOX, Group: { S: 'Transparency' } };
+        withResources(document, { ExtGState: { G: { SMask: { G: stream(document, entries) } } } });
+      },
+    ]),
+    [
+      'an image as an object that another place draws as a pattern',
+      (document) => {
+        const both = stream(document, image);
+        withResources(document, { XObject: { I: both }, Pattern: { P: both } });
       },
     ],
   ];
 
-  it.each([...uses, ...disguised])('checks %s', async (_name, use) => {
+  const run = (document: PDFDocument) => () => {
+    balanceContent(document);
+  };
+
+  it.each(uses)('checks %s', async (_name, use) => {
     const document = await PDFDocument.create();
     use(document);
-    expect(() => {
-      balanceContent(document);
-    }).toThrow(expect.objectContaining({ code: 'SOURCE_UNSAFE_CONTENT' }));
+    expect(run(document)).toThrow(expect.objectContaining({ code: 'SOURCE_UNSAFE_CONTENT' }));
+  });
+
+  it.each([
+    ['resources', 'Unheard'],
+    ['resources', 'constructor'],
+  ])('refuses a stream under a key of the %s that it does not know: %s', async (_where, key) => {
+    const document = await PDFDocument.create();
+    withResources(document, { [key]: { A: stream(document) } });
+    expect(run(document)).toThrow(expect.objectContaining({ code: 'SOURCE_UNKNOWN_CONTENT' }));
+  });
+
+  it('passes by what is data by the key it is used under', async () => {
+    const document = await PDFDocument.create();
+    const data = () => document.context.register(document.context.stream('Q Q (('));
+    const font = {
+      FontDescriptor: { FontFile2: data() },
+      ToUnicode: data(),
+      Encoding: data(),
+      DescendantFonts: [{ CIDToGIDMap: data(), FontDescriptor: { FontFile3: data() } }],
+    };
+    withResources(document, {
+      Font: { F: font },
+      ColorSpace: { C: ['ICCBased', data()] },
+      Shading: { S: data() },
+      Pattern: { P: { PatternType: 2, Shading: data() } },
+      ExtGState: { G: { TR: data(), HT: data() } },
+    });
+    expect(run(document)).not.toThrow();
   });
 
   it('leaves the soft mask of an image alone', async () => {
@@ -119,6 +144,25 @@ describe('what counts as drawn', () => {
 });
 
 describe('closing what a page leaves open', () => {
+  it.each([
+    ['a tiling pattern', 'Pattern', { PatternType: 1 }],
+    ['a form', 'XObject', { Subtype: 'Form' }],
+  ])('closes %s, keeping what its dictionary says', async (_name, key, entries) => {
+    const document = await PDFDocument.create();
+    const { context } = document;
+    const ref = context.register(context.flateStream('q 0 0 9 9 re f', entries));
+    const resources = context.obj({ [key]: { A: ref } });
+    document.addPage().node.set(PDFName.of('Resources'), resources);
+
+    balanceContent(document);
+
+    const closed = context.lookup(ref) as PDFRawStream;
+    expect(Buffer.from(decodePDFRawStream(closed).decode()).toString()).toBe('q 0 0 9 9 re f\nQ');
+    expect(closed.dict.keys().map((entry) => entry.decodeText())).toEqual(
+      expect.arrayContaining(Object.keys(entries)),
+    );
+  });
+
   it('leaves a stream that another page shares as it was', async () => {
     const document = await PDFDocument.create();
     const { context } = document;

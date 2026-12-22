@@ -52,7 +52,7 @@ afterAll(async () => {
 describe('flattening markup onto a drawing', () => {
   it('lands where it was drawn on rotated and cropped pages of a mixed-language sheet', async () => {
     const printed = await printPages(renderer, [{ ...A1_LANDSCAPE, body: DRAWING_BODY }]);
-    const source = await compositor.canonicalize(await drawingSet(printed));
+    const { canonical: source } = await compositor.canonicalize(await drawingSet(printed));
     const frames = await compositor.pageFrames(source);
     const overlay = await printPages(
       renderer,

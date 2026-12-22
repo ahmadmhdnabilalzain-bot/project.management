@@ -25,7 +25,7 @@ const OVER_THE_STAMP: [number, number, number, number] = [0, 0, 842, 595];
 
 async function flatten(document: PDFDocument, pageNumbers: readonly number[] = [1]) {
   // What the canonical copy is made of, without the qpdf rewrite before it.
-  const source = await flattenSource(await document.save());
+  const { canonical: source } = await flattenSource(await document.save());
   const frames = await readPageFrames(source);
   const overlay = await overlayPdf(
     frames.filter((_, index) => pageNumbers.includes(index + 1)),

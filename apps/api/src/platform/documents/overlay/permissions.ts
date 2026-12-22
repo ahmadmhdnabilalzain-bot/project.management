@@ -19,10 +19,11 @@ function readablePaths(entry: URL): string[] {
   }
 }
 
-export function permissionFlags(entry: URL): string[] {
+/** `also` names single files to read, such as the one being processed. */
+export function permissionFlags(entry: URL, also: readonly string[] = []): string[] {
   return [
     '--permission',
     '--allow-worker',
-    ...readablePaths(entry).map((path) => `--allow-fs-read=${path}`),
+    ...[...readablePaths(entry), ...also].map((path) => `--allow-fs-read=${path}`),
   ];
 }

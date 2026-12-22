@@ -40,19 +40,29 @@ class CanvasFactory {
 /** pdf.js looks for these as globals where there is no browser. */
 Object.assign(globalThis, { DOMMatrix, ImageData, Path2D });
 
-async function withPdfJs(pdf: Uint8Array, page: number): Promise<Picture> {
+async function paintWithPdfJs(
+  pdf: Uint8Array,
+  page: number,
+  intent: 'display' | 'print',
+): Promise<Picture> {
   const data = Uint8Array.from(pdf);
   const task = getDocument({ data, CanvasFactory, verbosity: VerbosityLevel.ERRORS });
   try {
-    const sheet = await (await task.promise).getPage(page);
+    const document = await task.promise;
+    const sheet = await document.getPage(page);
     const viewport = sheet.getViewport({ scale: 1 });
     const canvas = createCanvas(viewport.width, viewport.height);
-    await sheet.render({ canvas, viewport }).promise;
+    // Layers may be set otherwise for printing than for the screen.
+    const optionalContentConfigPromise = document.getOptionalContentConfig({ intent });
+    await sheet.render({ canvas, viewport, intent, optionalContentConfigPromise }).promise;
     return canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
   } finally {
     await task.destroy();
   }
 }
+
+const withPdfJs = (pdf: Uint8Array, page: number) => paintWithPdfJs(pdf, page, 'display');
+export const printedByPdfJs = (pdf: Uint8Array, page: number) => paintWithPdfJs(pdf, page, 'print');
 
 async function withPoppler(pdf: Uint8Array, page: number): Promise<Picture> {
   const folder = await mkdtemp(join(tmpdir(), 'pm-poppler-'));

@@ -1,13 +1,13 @@
 /**
  * The first reading of an upload. qpdf follows the file's cross-reference as viewers do and
- * writes it out afresh: one definition of each object, decoded streams without predictors, no
- * inline images. Everything after works on that rewrite.
+ * writes it out afresh: one definition of each object, decoded streams without predictors.
+ * Everything after works on that rewrite.
  */
 import { spawn } from 'node:child_process';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { OverlayError, type OverlayErrorCode } from './errors.js';
+import { withFolder } from './workspace.js';
 
 export interface QpdfOptions {
   readonly maxMemoryBytes: number;
@@ -28,8 +28,6 @@ const REWRITE = [
   '--compress-streams=y',
   '--object-streams=disable',
   '--coalesce-contents',
-  '--externalize-inline-images',
-  '--ii-min-bytes=0',
   '--deterministic-id',
 ];
 /** qpdf's exit status when it wrote the file and had something to remark. */
@@ -59,6 +57,8 @@ function refusalOf({ code, signal, stderr }: Exit): OverlayErrorCode {
     return 'MEMORY_LIMIT';
   }
   if (signal === 'SIGXCPU') return 'TIME_LIMIT';
+  // Stopped from outside, as at a shutdown: nothing is wrong with the file.
+  if (signal === 'SIGTERM' || signal === 'SIGINT') return 'INTERRUPTED';
   return code === 2 || code === WARNED ? 'SOURCE_DAMAGED' : 'FAILED';
 }
 
@@ -87,7 +87,8 @@ function run(command: string, args: string[], cwd: string, stop: AbortSignal): P
   });
 }
 
-export async function rewriteSource(
+/** Calls `use` with the path of the rewrite, which is removed when `use` is done. */
+export async function withRewrite<Result>(
   source: Uint8Array,
   {
     maxMemoryBytes,
@@ -97,12 +98,12 @@ export async function rewriteSource(
     prlimitPath = '/usr/bin/prlimit',
     signal: caller,
   }: QpdfOptions,
-): Promise<Uint8Array> {
+  use: (rewritten: string) => Promise<Result>,
+): Promise<Result> {
   caller?.throwIfAborted();
   const deadline = AbortSignal.timeout(timeoutMs);
   const stop = caller === undefined ? deadline : AbortSignal.any([caller, deadline]);
-  const folder = await mkdtemp(join(tmpdir(), 'pm-pdf-'));
-  try {
+  return withFolder(async (folder) => {
     await writeFile(join(folder, 'in.pdf'), source);
     const limits = [
       `--as=${String(maxMemoryBytes)}`,
@@ -120,8 +121,6 @@ export async function rewriteSource(
       const ended = `qpdf ended with ${String(exit.signal ?? exit.code)}`;
       throw new OverlayError(refusalOf(exit), { cause: new Error(ended) });
     }
-    return await readFile(join(folder, 'out.pdf'));
-  } finally {
-    await rm(folder, { recursive: true, force: true });
-  }
+    return use(join(folder, 'out.pdf'));
+  });
 }

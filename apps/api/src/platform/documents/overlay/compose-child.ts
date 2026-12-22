@@ -1,19 +1,28 @@
 /** Entry of the compositor process: one request, one answer, then it ends. */
+import { readFile } from 'node:fs/promises';
 import { composeOverlay } from './compose.js';
 import { OverlayError } from './errors.js';
 import { flattenSource } from './flatten.js';
 import { readPageFrames } from './load.js';
-import type { OverlayRequest, OverlayResponse } from './protocol.js';
+import type { OverlayRequest, OverlayResponse, OverlayValue } from './protocol.js';
 import { armWatchdog } from './watchdog.js';
 
-function work(request: OverlayRequest) {
+/** Refuses a result larger than the process that asked for it should hold. */
+function bounded(bytes: Uint8Array, limit: number): Uint8Array {
+  if (bytes.length > limit) throw new OverlayError('MEMORY_LIMIT');
+  return bytes;
+}
+
+async function work(request: OverlayRequest): Promise<OverlayValue> {
   switch (request.kind) {
-    case 'flatten':
-      return flattenSource(request.rewritten);
+    case 'flatten': {
+      const result = await flattenSource(await readFile(request.rewritten));
+      return { ...result, canonical: bounded(result.canonical, request.maxOutputBytes) };
+    }
     case 'frames':
       return readPageFrames(request.source);
     case 'compose':
-      return composeOverlay(request.job);
+      return bounded(await composeOverlay(request.job), request.maxOutputBytes);
   }
 }
 
@@ -23,7 +32,10 @@ async function answer(request: OverlayRequest): Promise<OverlayResponse> {
   } catch (error) {
     const code = error instanceof OverlayError ? error.code : 'FAILED';
     const cause = error instanceof OverlayError ? error.cause : error;
-    return { ok: false, code, causeName: cause instanceof Error ? cause.name : '' };
+    const causeName = cause instanceof Error ? cause.name : '';
+    // Only the message of this one refusal is ours from end to end.
+    const detail = code === 'SOURCE_UNKNOWN_CONTENT' ? (cause as Error).message : undefined;
+    return { ok: false, code, causeName, ...(detail !== undefined && { detail }) };
   }
 }
 

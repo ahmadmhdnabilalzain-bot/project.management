@@ -10,6 +10,7 @@ import {
   PDFName,
   PDFNumber,
   type PDFPage,
+  type PDFRawStream,
   PDFRef,
   PDFStream,
 } from '@cantoo/pdf-lib';
@@ -96,13 +97,18 @@ function printedOne(annotation: PDFDict, rotation: Rotation): Stamped | undefine
   const kind = dict.lookup(name('Subtype'));
   if (kind !== undefined && kind !== name('Form')) throw unflattenable();
 
-  dict.set(name('Type'), name('XObject'));
-  dict.set(name('Subtype'), name('Form'));
+  // A copy of its own: annotations may share an appearance and differ in their layer.
+  const copy = (annotation.context.lookup(form) as PDFRawStream).clone(annotation.context);
+  copy.dict.set(name('Type'), name('XObject'));
+  copy.dict.set(name('Subtype'), name('Form'));
   // An annotation on a hidden layer must stay hidden.
   const layer = annotation.get(name('OC'));
-  if (layer !== undefined) dict.set(name('OC'), layer);
+  if (layer !== undefined) copy.dict.set(name('OC'), layer);
   const upright = (flags & FLAG.noRotate) !== 0;
-  return { form, matrix: upright ? keepUpright(matrix, rect, rotation) : matrix };
+  return {
+    form: annotation.context.register(copy),
+    matrix: upright ? keepUpright(matrix, rect, rotation) : matrix,
+  };
 }
 
 /** The printed annotations of a page, in the order a viewer paints them. */

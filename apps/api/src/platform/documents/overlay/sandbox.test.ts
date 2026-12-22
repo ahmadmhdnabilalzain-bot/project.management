@@ -1,11 +1,18 @@
+import { fork } from 'node:child_process';
+import { mkdtemp, stat, utimes } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { PDFName } from '@cantoo/pdf-lib';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { addStandIn, buildCompositor } from '../../../../test/support/overlay-build.js';
 import { overlayPdf, seenText, sourcePdf } from '../../../../test/support/overlay-fixtures.js';
 import { createOverlayCompositor, type OverlayCompositor } from './sandbox.js';
+import { ABANDONED_AFTER_MS } from './workspace.js';
 
 const MiB = 1024 * 1024;
+/** The limits a process is given with its request. */
+const ALONE = { timeoutMs: 20_000, maxMemoryBytes: 400 * MiB, maxOutputBytes: 100 * MiB };
 let compositor: OverlayCompositor;
 let probes: URL;
 let orphaned: URL;
@@ -44,7 +51,7 @@ describe('the overlay compositor process', () => {
     expect(frames).toEqual([{ width: 842, height: 595 }]);
     const overlay = await overlayPdf(frames, [{ text: 'ANCHOR', across: 0.5, down: 0.5 }]);
     const out = await compositor.compose({
-      canonical: await compositor.canonicalize(source),
+      canonical: (await compositor.canonicalize(source)).canonical,
       overlay,
       pageNumbers: [1],
     });
@@ -102,6 +109,44 @@ describe('the overlay compositor process', () => {
       code: 'FAILED',
       cause: { message: expect.stringMatching(/ended with \S+$/) as string },
     });
+  });
+
+  it('says it was interrupted, not that the file is at fault, when stopped from outside', async () => {
+    await expect(fixture('terminated').pageFrames(new Uint8Array())).rejects.toMatchObject({
+      code: 'INTERRUPTED',
+    });
+  });
+
+  it('returns no file larger than the caller said it can hold', async () => {
+    const entry = await buildCompositor('sandbox-test');
+    const limits = { timeoutMs: 20_000, maxMemoryBytes: 400 * MiB, maxOutputBytes: 500 };
+    const bounded = createOverlayCompositor({ entry, limits });
+    await expect(bounded.canonicalize(await onePage())).rejects.toMatchObject({
+      code: 'MEMORY_LIMIT',
+    });
+  });
+
+  it('ends without answering when its parent has gone', async () => {
+    const child = fork(await buildCompositor('sandbox-test'), {
+      env: {},
+      stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+    });
+    const ended = new Promise((resolve) => child.once('exit', resolve));
+    const request = { kind: 'frames', source: await onePage(), ...ALONE };
+    child.send(request, () => {
+      child.disconnect();
+    });
+    await expect(ended).resolves.toBe(0);
+  });
+
+  it('clears away what a killed process left, before the first file', async () => {
+    const left = await mkdtemp(join(tmpdir(), 'pm-pdf-'));
+    const then = new Date(Date.now() - ABANDONED_AFTER_MS - 60_000);
+    await utimes(left, then, then);
+
+    await run(await buildCompositor('sandbox-test')).canonicalize(await onePage());
+
+    await expect(stat(left)).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
   it.each([

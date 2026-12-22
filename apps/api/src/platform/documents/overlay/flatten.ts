@@ -6,25 +6,35 @@
 import { assertDrawableForm, printedAnnotations } from './annotations.js';
 import { balanceContent } from './balance.js';
 import { OverlayError } from './errors.js';
+import { fixLayers } from './layers.js';
 import { frameOf, load, reading } from './load.js';
 import { redraw } from './redraw.js';
 import { sanitize } from './sanitize.js';
 
-export async function flattenSource(rewritten: Uint8Array): Promise<Uint8Array> {
+export interface Canonical {
+  readonly canonical: Uint8Array;
+  /** Layers that the file opens with hidden, and that therefore stay hidden. */
+  readonly hiddenLayers: number;
+}
+
+export async function flattenSource(rewritten: Uint8Array): Promise<Canonical> {
   const document = await load(rewritten);
   reading(() => {
     assertDrawableForm(document);
-    balanceContent(document);
   });
+  let hiddenLayers: number;
   try {
     for (const page of document.getPages()) {
       // Read before the drawing is embedded: that step rewrites the page's entries.
       const annotations = printedAnnotations(page, frameOf(page).rotation);
       if (annotations.length > 0) await redraw(document, page, annotations);
     }
+    hiddenLayers = fixLayers(document);
     sanitize(document);
+    // Last: everything a viewer will draw is now where it will be drawn from.
+    balanceContent(document);
   } catch (cause) {
     throw cause instanceof OverlayError ? cause : new OverlayError('SOURCE_UNREADABLE', { cause });
   }
-  return document.save({ updateFieldAppearances: false });
+  return { canonical: await document.save({ updateFieldAppearances: false }), hiddenLayers };
 }

@@ -1,18 +1,91 @@
-/** Runs the content check over everything in the document that a viewer draws from. */
+/**
+ * Runs the content check over everything a viewer can draw from. It walks from each page and
+ * knows a stream by the key it is used under, never by what the stream says of itself: what is
+ * known to be data is passed by, a use that is not known is refused, and all else is checked.
+ */
 import {
   decodePDFRawStream,
   PDFArray,
-  type PDFContext,
   PDFDict,
   type PDFDocument,
   PDFName,
-  PDFNumber,
   type PDFObject,
   PDFRawStream,
   PDFRef,
 } from '@cantoo/pdf-lib';
 import { closersFor } from './content-check.js';
 import { OverlayError } from './errors.js';
+
+/** What a value is, told by where it was found. `data` holds nothing that is ever executed. */
+type Use =
+  | 'drawing' // a content stream: form, appearance, tiling pattern, glyph, soft mask group
+  | 'xobject' // an object to draw: a drawing, unless it is an image
+  | 'pattern' // a tiling pattern (a stream) or a shading pattern (a dictionary)
+  | 'resources'
+  | 'font'
+  | 'graphicsState'
+  | 'softMask'
+  | 'data';
+
+/** A dictionary whose entries are all of one use, under names of the file's choosing. */
+interface Named {
+  readonly each: Use;
+}
+
+type Table = Readonly<Record<string, Use | Named>>;
+
+/**
+ * The entries of each dictionary that may lead to a stream. Any other entry may hold anything
+ * except a stream.
+ */
+const TABLES: Readonly<Record<'drawing' | Exclude<Use, 'data' | 'xobject' | 'pattern'>, Table>> = {
+  drawing: {
+    Resources: 'resources',
+    Group: 'data',
+    OC: 'data',
+    Metadata: 'data',
+    PieceInfo: 'data',
+    Measure: 'data',
+    PtData: 'data',
+    AF: 'data',
+    DecodeParms: 'data',
+  },
+  resources: {
+    XObject: { each: 'xobject' },
+    Pattern: { each: 'pattern' },
+    Font: { each: 'font' },
+    ExtGState: { each: 'graphicsState' },
+    ColorSpace: 'data',
+    Shading: 'data',
+    Properties: 'data',
+  },
+  font: {
+    CharProcs: { each: 'drawing' },
+    Resources: 'resources',
+    DescendantFonts: { each: 'font' },
+    FontDescriptor: 'data',
+    ToUnicode: 'data',
+    Encoding: 'data',
+    CIDToGIDMap: 'data',
+    CIDSystemInfo: 'data',
+    Metadata: 'data',
+  },
+  graphicsState: {
+    SMask: 'softMask',
+    Font: { each: 'font' },
+    BG: 'data',
+    BG2: 'data',
+    UCR: 'data',
+    UCR2: 'data',
+    TR: 'data',
+    TR2: 'data',
+    HT: 'data',
+  },
+  softMask: { G: 'drawing', TR: 'data' },
+};
+
+/** A shading pattern is a dictionary of its own. */
+const SHADING_PATTERN: Table = { Shading: 'data', ExtGState: 'graphicsState', Metadata: 'data' };
 
 const name = (value: string) => PDFName.of(value);
 
@@ -25,78 +98,86 @@ function decode(object: PDFObject | undefined): Uint8Array {
   }
 }
 
-/** A form or an appearance has a box; a tiling pattern is of type 1. A mesh shading is data. */
-function saysItIsDrawn({ dict }: PDFRawStream): boolean {
-  const pattern = dict.lookup(name('PatternType'));
-  if (pattern instanceof PDFNumber && pattern.asNumber() === 1) return true;
-  const subtype = dict.lookup(name('Subtype'));
-  if (subtype === name('Image')) return false;
-  return subtype === name('Form') || (dict.has(name('BBox')) && !dict.has(name('ShadingType')));
-}
+/** A key of the file, fit to be named in a log. */
+const fitToName = (key: string) => (/^[A-Za-z0-9]{1,32}$/.test(key) ? key : 'other');
 
-/**
- * The entries under which a viewer finds streams to draw, with how deep they lie: an appearance
- * may hold one stream for each of its states. Only an object to draw (`XObject`) is read by what
- * it says it is, so only there is a stream that says it is an image left alone.
- */
-const USES = [
-  { key: name('XObject'), depth: 2, images: true },
-  { key: name('Pattern'), depth: 2, images: false },
-  { key: name('CharProcs'), depth: 2, images: false },
-  { key: name('AP'), depth: 3, images: false },
-] as const;
+const unknownUse = (key: string) =>
+  new OverlayError('SOURCE_UNKNOWN_CONTENT', {
+    cause: new Error(`a stream under /${fitToName(key)}`),
+  });
 
-/** The streams at `value`, or in dictionaries down to `depth` under it. */
-function* streamsAt(context: PDFContext, value: PDFObject, depth: number): Generator<PDFRef> {
-  const target = context.lookup(value);
-  if (target instanceof PDFRawStream) {
-    if (value instanceof PDFRef) yield value;
-  } else if (target instanceof PDFDict && depth > 1) {
-    for (const item of target.values()) yield* streamsAt(context, item, depth - 1);
+class Walk {
+  /** What was already walked for a use: a stream with two uses is walked for each. */
+  private readonly seen = new Map<Use | 'streamless', Set<PDFObject>>();
+
+  constructor(private readonly document: PDFDocument) {}
+
+  private first(use: Use | 'streamless', object: PDFObject): boolean {
+    let objects = this.seen.get(use);
+    if (objects === undefined) this.seen.set(use, (objects = new Set()));
+    if (objects.has(object)) return false;
+    objects.add(object);
+    return true;
   }
-}
 
-const isImage = (context: PDFContext, ref: PDFRef): boolean =>
-  (context.lookup(ref) as PDFRawStream).dict.lookup(name('Subtype')) === name('Image');
-
-/** The group a soft mask is made from. The mask of an image is image data, not a dictionary. */
-function* softMaskGroup(context: PDFContext, dict: PDFDict): Generator<PDFRef> {
-  const mask = dict.lookup(name('SMask'));
-  const group = mask instanceof PDFDict ? mask.get(name('G')) : undefined;
-  if (group !== undefined) yield* streamsAt(context, group, 1);
-}
-
-/** The streams `object` draws with, through itself and the dictionaries written inside it. */
-function* streamsUsedBy(context: PDFContext, object: PDFObject): Generator<PDFRef> {
-  if (object instanceof PDFArray) {
-    for (const item of object.asArray()) yield* streamsUsedBy(context, item);
-    return;
+  private childrenOf(object: PDFObject): PDFObject[] {
+    if (object instanceof PDFArray) return object.asArray();
+    return object instanceof PDFDict ? object.values() : [];
   }
-  const dict = object instanceof PDFRawStream ? object.dict : object;
-  if (!(dict instanceof PDFDict)) return;
-  for (const { key, depth, images } of USES) {
-    const value = dict.get(key);
-    if (value === undefined) continue;
-    for (const ref of streamsAt(context, value, depth)) {
-      if (!images || !isImage(context, ref)) yield ref;
+
+  /** Refuses a stream found where no use for one is known. */
+  private assertStreamless(key: string, value: PDFObject): void {
+    const object = this.document.context.lookup(value);
+    if (object instanceof PDFRawStream) throw unknownUse(key);
+    if (object === undefined || !this.first('streamless', object)) return;
+    for (const child of this.childrenOf(object)) this.assertStreamless(key, child);
+  }
+
+  private entries(dict: PDFDict, table: Table): void {
+    for (const [key, value] of dict.entries()) {
+      const entry = key.decodeText();
+      // By its own entries only: a key of the file may be named `constructor`.
+      const rule = Object.hasOwn(table, entry) ? table[entry] : undefined;
+      // A way back up the tree, and nothing that is drawn.
+      if (key === name('Parent')) continue;
+      if (rule === undefined) this.assertStreamless(entry, value);
+      else if (typeof rule === 'string') this.visit(value, rule);
+      else this.each(value, rule.each);
     }
   }
-  yield* softMaskGroup(context, dict);
-  for (const value of dict.values()) yield* streamsUsedBy(context, value);
-}
 
-/**
- * Forms, appearances, patterns and glyphs: each runs on the state of what draws it. Taken both
- * from what a stream says it is and from where it is used, since a viewer goes by the use.
- */
-function drawnStreams(document: PDFDocument): Set<PDFRef> {
-  const { context } = document;
-  const drawn = new Set<PDFRef>();
-  for (const [ref, object] of context.enumerateIndirectObjects()) {
-    if (object instanceof PDFRawStream && saysItIsDrawn(object)) drawn.add(ref);
-    for (const used of streamsUsedBy(context, object)) drawn.add(used);
+  private each(value: PDFObject, use: Use): void {
+    const object = this.document.context.lookup(value);
+    if (object instanceof PDFRawStream) throw unknownUse('list');
+    if (object === undefined) return;
+    for (const child of this.childrenOf(object)) this.visit(child, use);
   }
-  return drawn;
+
+  visit(value: PDFObject, use: Use): void {
+    if (use === 'data') return;
+    const object = this.document.context.lookup(value);
+    if (object === undefined || !this.first(use, object)) return;
+    if (object instanceof PDFRawStream) this.stream(value, object, use);
+    else if (object instanceof PDFDict) this.dictionary(object, use);
+    // A font in a graphics state is a list of the font and its size.
+    else if (object instanceof PDFArray) for (const item of object.asArray()) this.visit(item, use);
+  }
+
+  private dictionary(dict: PDFDict, use: Exclude<Use, 'data'>): void {
+    if (use === 'pattern') this.entries(dict, SHADING_PATTERN);
+    else if (use === 'drawing' || use === 'xobject') throw new OverlayError('SOURCE_UNREADABLE');
+    else this.entries(dict, TABLES[use]);
+  }
+
+  private stream(value: PDFObject, stream: PDFRawStream, use: Exclude<Use, 'data'>): void {
+    // The one place where a viewer chooses by what the stream says of itself.
+    if (use === 'xobject' && stream.dict.lookup(name('Subtype')) === name('Image')) return;
+    if (use !== 'drawing' && use !== 'xobject' && use !== 'pattern') throw unknownUse(use);
+    if (!(value instanceof PDFRef)) throw new OverlayError('SOURCE_UNREADABLE');
+    const closers = closersFor(decode(stream));
+    if (closers !== '') close(this.document, value, closers);
+    this.entries(stream.dict, TABLES.drawing);
+  }
 }
 
 /** Writes the stream again with `closers` at its end, under the same reference. */
@@ -129,15 +210,14 @@ function balancePage(
 }
 
 /**
- * Refuses what restores state it never saved, and closes what was left open. Call on the file as
- * read, before anything wraps its drawing: a wrapper would take a stray `Q` for its own.
+ * Refuses what restores state it never saved, and closes what was left open. Call on the
+ * document as it is about to be written: what no page reaches by then is not drawn.
  */
 export function balanceContent(document: PDFDocument): void {
-  for (const ref of drawnStreams(document)) {
-    const closers = closersFor(decode(document.context.lookup(ref)));
-    if (closers !== '') close(document, ref, closers);
-  }
+  const walk = new Walk(document);
   for (const page of document.getPages()) {
+    const resources = page.node.Resources();
+    if (resources !== undefined) walk.visit(resources, 'resources');
     const before = page.node.get(name('Contents'));
     const after = balancePage(document, before);
     if (after !== undefined && after !== before) page.node.set(name('Contents'), after);

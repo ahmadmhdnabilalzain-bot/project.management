@@ -2,10 +2,14 @@
  * Files built to make the stamped copy differ from what was reviewed, or to hide the stamp.
  * Judged by what pdf.js and Poppler paint.
  */
-import { PDFDocument, rgb } from '@cantoo/pdf-lib';
+import { PDFDocument } from '@cantoo/pdf-lib';
 import { deflateSync } from 'node:zlib';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { buildCompositor } from '../../../../test/support/overlay-build.js';
+import {
+  expectDrawingAndStamp,
+  type StampHarness,
+  stampHarness,
+} from '../../../../test/support/overlay-stamping.js';
 import { colourAt, RENDERERS } from '../../../../test/support/overlay-pixels.js';
 import {
   appended,
@@ -16,46 +20,17 @@ import {
   SQUARE,
   stream,
 } from '../../../../test/support/overlay-raw.js';
-import { createOverlayCompositor, type OverlayCompositor } from './sandbox.js';
+import type { OverlayCompositor } from './sandbox.js';
 
+let harness: StampHarness;
 let compositor: OverlayCompositor;
+let stampFor: StampHarness['stampFor'];
+let stamped: StampHarness['stamped'];
 
 beforeAll(async () => {
-  compositor = createOverlayCompositor({ entry: await buildCompositor('hostile') });
+  harness = await stampHarness('hostile');
+  ({ compositor, stampFor, stamped } = harness);
 });
-
-/** A red stamp on the right half, 120 to 180 across and down on a 200 point page. */
-async function stampFor(frames: readonly { width: number; height: number }[]) {
-  const document = await PDFDocument.create();
-  for (const { width, height } of frames) {
-    document
-      .addPage([width, height])
-      .drawRectangle({ x: 120, y: 20, width: 60, height: 60, color: rgb(1, 0, 0) });
-  }
-  return document.save();
-}
-
-async function stamped(source: Uint8Array) {
-  const canonical = await compositor.canonicalize(source);
-  const frames = await compositor.pageFrames(canonical);
-  const out = await compositor.compose({
-    canonical,
-    overlay: await stampFor(frames),
-    pageNumbers: frames.map((_, i) => i + 1),
-  });
-  return { canonical, out, pages: frames.length };
-}
-
-/** The square, the stamp and the blank corner, as each renderer paints them. */
-async function expectDrawingAndStamp(out: Uint8Array, page = 1) {
-  for (const [name, render] of Object.entries(RENDERERS)) {
-    const picture = await render(out, page);
-    expect(colourAt(picture, 60, 140), `${name}: the drawing`).toBe('black');
-    expect(colourAt(picture, 122, 122), `${name}: the stamp`).toBe('red');
-    expect(colourAt(picture, 178, 178), `${name}: the stamp`).toBe('red');
-    expect(colourAt(picture, 100, 30), `${name}: blank paper`).toBe('white');
-  }
-}
 
 const form = (contents: string, entries = '') =>
   stream(contents, `/Type/XObject/Subtype/Form/BBox[0 0 200 200]${entries}`);
@@ -137,6 +112,15 @@ describe('a source that is merely unusual', () => {
     ...contents,
   });
 
+  it('stamps a sheet with nothing drawn on it', async () => {
+    const { out } = await stamped(rawPdf(onePage('')));
+    for (const render of Object.values(RENDERERS)) {
+      const picture = await render(out, 1);
+      expect(colourAt(picture, 60, 140)).toBe('white');
+      expect(colourAt(picture, 150, 150)).toBe('red');
+    }
+  });
+
   it.each([
     ['one page listed twice', twoPages('3 0 R', { 4: stream(SQUARE) })],
     [
@@ -162,7 +146,7 @@ describe('a source that is merely unusual', () => {
         5: '<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]/Resources<<>>/Contents 4 0 R>>',
       }),
     );
-    const canonical = await compositor.canonicalize(source);
+    const { canonical } = await compositor.canonicalize(source);
     const out = await compositor.compose({
       canonical,
       overlay: await stampFor([{ width: 200, height: 200 }]),
@@ -198,10 +182,6 @@ describe('a source that is merely unusual', () => {
         /(\d{10}) (00000 n \n)(?=\d{10} 00000 n \ntrailer)/,
         '0000000009 $2',
       ),
-    ],
-    [
-      'a form that draws an image without saying where it keeps it',
-      rawPdf(nested('q 9 0 0 9 0 0 cm BI /W 1 /H 1 /BPC 8 /CS /G ID a EI Q')),
     ],
   ])('refuses %s, which would be drawn in part', async (_name, source) => {
     await expect(compositor.canonicalize(source)).rejects.toMatchObject({
@@ -245,7 +225,7 @@ describe('a source that is merely unusual', () => {
       rawPdf({ ...onePage(''), 3: '<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>' }),
     ],
   ])('blames an overlay that %s on us, not on the source', async (_name, overlay) => {
-    const canonical = await compositor.canonicalize(rawPdf(onePage(SQUARE)));
+    const { canonical } = await compositor.canonicalize(rawPdf(onePage(SQUARE)));
     await expect(
       compositor.compose({ canonical, overlay, pageNumbers: [1] }),
     ).rejects.toMatchObject({ code: 'OVERLAY_UNUSABLE' });

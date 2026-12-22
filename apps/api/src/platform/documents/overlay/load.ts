@@ -1,5 +1,5 @@
 /** Reading a file into the library, after qpdf has rewritten it. */
-import { PDFDocument, type PDFPage } from '@cantoo/pdf-lib';
+import { PDFDocument, PDFName, type PDFPage, PDFRawStream } from '@cantoo/pdf-lib';
 import { OverlayError } from './errors.js';
 import { pageTreeNodes } from './page-tree.js';
 import {
@@ -18,6 +18,7 @@ export async function load(bytes: Uint8Array): Promise<PDFDocument> {
       throwOnInvalidObject: true,
       updateMetadata: false,
     });
+    plainEmptyStreams(document);
     pageTreeNodes(document);
     return document;
   } catch (cause) {
@@ -25,6 +26,19 @@ export async function load(bytes: Uint8Array): Promise<PDFDocument> {
     throw new OverlayError((await isEncrypted(bytes)) ? 'SOURCE_ENCRYPTED' : 'SOURCE_UNREADABLE', {
       cause,
     });
+  }
+}
+
+/**
+ * A stream that stores nothing may still name a filter, as qpdf writes it. The library cannot
+ * unpack zero bytes, so the filter is taken away.
+ */
+function plainEmptyStreams(document: PDFDocument): void {
+  for (const [, object] of document.context.enumerateIndirectObjects()) {
+    if (object instanceof PDFRawStream && object.contents.length === 0) {
+      object.dict.delete(PDFName.of('Filter'));
+      object.dict.delete(PDFName.of('DecodeParms'));
+    }
   }
 }
 
@@ -52,9 +66,17 @@ export function reading<Result>(read: () => Result): Result {
 }
 
 export function frameOf(page: PDFPage): { box: Box; rotation: Rotation; shown: Size } {
-  const box = visibleBox(page.getMediaBox(), page.getCropBox());
-  const rotation = rotationOf(page.getRotation().angle);
-  return { box, rotation, shown: displayedSize(box, rotation) };
+  try {
+    const box = visibleBox(page.getMediaBox(), page.getCropBox());
+    const rotation = rotationOf(page.getRotation().angle);
+    return { box, rotation, shown: displayedSize(box, rotation) };
+  } catch (cause) {
+    // The arithmetic says which pages it cannot place.
+    if (cause instanceof RangeError) {
+      throw new OverlayError('SOURCE_UNSUPPORTED_PAGE', { cause });
+    }
+    throw cause;
+  }
 }
 
 /** The size of every page as a reader sees it, in the page's own units: what to render onto. */
