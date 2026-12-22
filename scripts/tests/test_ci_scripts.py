@@ -241,14 +241,14 @@ class SmokeVerdictTests(unittest.TestCase):
         stubbed = ("check_image_users", "compose_images", "psql", "run_role_script", "wait_until", "check_app", "check_auth")
         with (
             mock.patch.multiple(smoke_images, **{name: mock.DEFAULT for name in stubbed}) as stubs,
-            mock.patch.object(smoke_images, "check_relay_login") as relay,
+            mock.patch.object(smoke_images, "check_event_processes") as processes,
             mock.patch.object(smoke_images, "check_login_is_refused") as refused,
             mock.patch.object(smoke_images, "docker", return_value="0\n"),
             contextlib.redirect_stdout(io.StringIO()),
         ):
             stubs["compose_images"].return_value = {"postgres": "p", "valkey": "v"}
             self.assertEqual(smoke_images.smoke(mock.Mock(), images), [])
-        relay.assert_called_once()
+        processes.assert_called_once()
         tried = [(call.args[3]["DATABASE_URL"].split(":")[1], call.args[4]) for call in refused.call_args_list]
         self.assertEqual(
             tried,

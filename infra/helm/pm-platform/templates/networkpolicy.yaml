@@ -91,6 +91,41 @@ spec:
         {{- include "pm.externalCidrs" . | nindent 8 }}
       ports:
         {{- include "pm.apiEgressPorts" . | nindent 8 }}
+{{- range $component := list "relay" "worker" }}
+---
+# No ingress: the only listener is the health port, which the kubelet reaches from the node.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "pm.fullname" $ }}-{{ $component }}
+  labels:
+    {{- include "pm.labels" $ | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "pm.selectorLabels" (dict "root" $ "component" $component) | nindent 6 }}
+  policyTypes:
+    - Ingress
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector: {}
+      ports:
+        {{- range $np.dnsPorts }}
+        - port: {{ . }}
+          protocol: UDP
+        - port: {{ . }}
+          protocol: TCP
+        {{- end }}
+    # PostgreSQL and Valkey are outside the cluster.
+    - to:
+        {{- include "pm.externalCidrs" $ | nindent 8 }}
+      ports:
+        - port: {{ $.Values.database.port }}
+          protocol: TCP
+        - port: {{ $.Values.valkey.port }}
+          protocol: TCP
+{{- end }}
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy

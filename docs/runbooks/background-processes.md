@@ -53,3 +53,20 @@ is redelivered.
 start-up. `INVALID_ENVELOPE_SIGNATURE` in the worker means its
 `EVENTS_VERIFY_PUBLIC_KEYS` lacks the relay's key, or an envelope was altered:
 treat the second as a security event.
+
+## Rotate the signing key
+
+The order matters: a worker must know a public key before the relay signs with it.
+No event is lost, because the worker accepts several public keys at once.
+
+1. Make a new pair and a new key id (command in `docs/development.md`, "Run the
+   relay and the worker"). Put the private half straight into the secret store.
+2. Add `newId:publicKey` to `EVENTS_VERIFY_PUBLIC_KEYS`, keeping the old entry,
+   and restart every worker (Helm: `events.verifyPublicKeys`, then upgrade).
+3. Give the relay the new `EVENTS_SIGNING_KEY_ID` and private key and restart it.
+4. Wait 35 days, so that no queued or dead-lettered event still carries the old id.
+5. Remove the old entry from `EVENTS_VERIFY_PUBLIC_KEYS` and restart the workers.
+
+If a private key may have been exposed, do steps 1 to 3 at once, then step 5
+without waiting. Events signed with the old key then fail with
+`INVALID_ENVELOPE_SIGNATURE` and need a security review before any requeue.

@@ -1,0 +1,157 @@
+{{- /*
+The relay and the worker (ADR-0013 D11): two processes of the API image. Each gets only its own
+login and keys, so they are written out rather than templated from the API. No Service: the only
+HTTP routes are the kubelet probes.
+*/}}
+{{- range $component := list "relay" "worker" }}
+{{- $cfg := index $.Values $component }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "pm.fullname" $ }}-{{ $component }}
+  labels:
+    {{- include "pm.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: {{ $component }}
+spec:
+  replicas: {{ $cfg.replicaCount }}
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      {{- include "pm.selectorLabels" (dict "root" $ "component" $component) | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "pm.labels" $ | nindent 8 }}
+        app.kubernetes.io/component: {{ $component }}
+      {{- with $cfg.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      serviceAccountName: {{ include "pm.serviceAccountName" $ }}
+      automountServiceAccountToken: false
+      {{- with $.Values.image.pullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- include "pm.podSecurityContext" $ | nindent 8 }}
+      # Above SHUTDOWN_TIMEOUT_MS (25 s), so the process ends its own work before it is killed.
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: {{ $component }}
+          image: {{ include "pm.image" (dict "root" $ "image" $.Values.image.api) | quote }}
+          imagePullPolicy: {{ $.Values.image.pullPolicy }}
+          command:
+            - node
+            - --import
+            - ./dist/platform/telemetry/register-{{ $component }}.js
+            - dist/{{ $component }}.js
+          securityContext:
+            {{- include "pm.containerSecurityContext" $ | nindent 12 }}
+          ports:
+            - name: health
+              containerPort: {{ $cfg.healthPort }}
+              protocol: TCP
+          env:
+            - name: NODE_ENV
+              value: production
+            - name: DEPLOYMENT_PROFILE
+              value: production
+            - name: HOST
+              value: 0.0.0.0
+            - name: APP_VERSION
+              value: {{ $.Chart.AppVersion | quote }}
+            - name: LOG_LEVEL
+              value: {{ $.Values.config.logLevel | quote }}
+            - name: TELEMETRY_MODE
+              value: {{ $.Values.config.telemetryMode | quote }}
+            - name: DATABASE_POOL_MAX
+              value: {{ $cfg.poolMax | quote }}
+            - name: VALKEY_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $.Values.valkey.urlSecretRef.name }}
+                  key: {{ $.Values.valkey.urlSecretRef.key }}
+            {{- if eq $component "relay" }}
+            - name: EVENTS_RELAY_HEALTH_PORT
+              value: {{ $cfg.healthPort | quote }}
+            - name: EVENTS_RELAY_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $.Values.database.relay.secretRef.name }}
+                  key: {{ $.Values.database.relay.secretRef.key }}
+            - name: EVENTS_SIGNING_KEY_ID
+              value: {{ $.Values.events.signingKey.id | quote }}
+            - name: EVENTS_SIGNING_PRIVATE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $.Values.events.signingKey.secretRef.name }}
+                  key: {{ $.Values.events.signingKey.secretRef.key }}
+            {{- else }}
+            - name: EVENTS_WORKER_HEALTH_PORT
+              value: {{ $cfg.healthPort | quote }}
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $.Values.database.app.secretRef.name }}
+                  key: {{ $.Values.database.app.secretRef.key }}
+            # Public keys, so plain values: the active one and every one not yet retired.
+            - name: EVENTS_VERIFY_PUBLIC_KEYS
+              value: {{ $.Values.events.verifyPublicKeys | quote }}
+            {{- end }}
+          # The process only, as liveness: an outage at start-up must restart nothing.
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: health
+            periodSeconds: 2
+            timeoutSeconds: 3
+            failureThreshold: 60
+          # Liveness never checks a dependency either.
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: health
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: health
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 2
+          resources:
+            {{- toYaml $cfg.resources | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+      {{- with $cfg.topologySpreadConstraints }}
+      topologySpreadConstraints:
+        {{- include "pm.topologySpread" (dict "root" $ "component" $component "constraints" .) | nindent 8 }}
+      {{- end }}
+      {{- with $cfg.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $cfg.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $cfg.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}

@@ -1,6 +1,7 @@
 /**
  * Entrypoint of the background-process test: the real relay or worker, with one consumer that
- * records what it handled. Run as a child process: `tsx test/support/process-entry.ts <role>`.
+ * records what it handled, or with none (`idle-relay`, `idle-worker`). Run as a child process:
+ * `tsx test/support/process-entry.ts <role>`.
  */
 import { sql } from 'drizzle-orm';
 import { defineConsumer } from '../../src/platform/events/consumers/define-consumer.js';
@@ -21,8 +22,11 @@ const recorder = defineConsumer({
   },
 });
 
-if (process.argv[2] === 'relay') {
-  runRelay([recorder]);
+const role = process.argv[2] ?? '';
+const consumers = role.startsWith('idle-') ? [] : [recorder];
+
+if (role.endsWith('relay')) {
+  runRelay(consumers);
 } else {
-  runWorker([recorder], []);
+  runWorker(consumers, []);
 }

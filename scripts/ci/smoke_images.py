@@ -7,8 +7,9 @@ What it does, in order:
   1. PostgreSQL and Valkey from the image pins in infra/docker/docker-compose.yml.
   2. A non-superuser database owner (as on Neon), then the REAL role scripts
      infra/neon/*.sql, run twice because the runbook says re-running rotates passwords.
-  3. `node migrate.mjs` from the API image, as the schema owner. The relay's own login
-     must then work against the migrated schema (no relay process ships yet).
+  3. `node migrate.mjs` from the API image, as the schema owner. The relay and the worker
+     then start from the same image, each with its own login, become ready and stop
+     cleanly on SIGTERM.
   4. The API image must refuse the owner's login and one that only inherits it. Then the API and web images as an arbitrary non-root uid with a read-only root
      filesystem, then HTTP checks through the web edge.
   5. Keycloak behind the auth edge: the public discovery document answers and the
@@ -368,10 +369,82 @@ def run_role_script(
         log(f"PASS: infra/neon/{script} ({attempt})")
 
 
-def check_relay_login(postgres: str, relay_password: str) -> None:
-    """The relay's own login works against the migrated schema. No relay process ships yet."""
-    psql(postgres, "pm_relay", relay_password, "app", "SELECT count(*) FROM outbox_event;")
-    log("PASS: pm_relay logs in with its own password and reads the outbox")
+# Ports of /healthz and /readyz, the defaults of apps/api/src/config/process-config.ts.
+RELAY_HEALTH_PORT = 3001
+WORKER_HEALTH_PORT = 3002
+# A throwaway signing pair for one run, made by the Node that ships in the image.
+KEY_PAIR_SCRIPT = (
+    "const {generateKeyPairSync}=require('node:crypto');"
+    "const k=generateKeyPairSync('ed25519');"
+    "const b=(key,type)=>key.export({format:'der',type}).toString('base64');"
+    "console.log(JSON.stringify([b(k.privateKey,'pkcs8'),b(k.publicKey,'spki')]))"
+)
+
+
+def process_command(entrypoint: str) -> tuple[str, ...]:
+    """The command of one background process, with its telemetry registration (as in the chart)."""
+    return (
+        "node",
+        "--import",
+        f"./dist/platform/telemetry/register-{entrypoint}.js",
+        f"dist/{entrypoint}.js",
+    )
+
+
+def check_event_processes(
+    stack: Stack, image: str, password: dict[str, str], failures: list[str]
+) -> None:
+    """Relay and worker start from the API image, become ready, and exit 0 on SIGTERM."""
+    private_key, public_key = json.loads(
+        docker("run", "--rm", image, "node", "-e", KEY_PAIR_SCRIPT).strip()
+    )
+    common = {
+        "NODE_ENV": "production",
+        "DEPLOYMENT_PROFILE": "demo",
+        "VALKEY_URL": "redis://valkey:6379",
+    }
+    processes = (
+        (
+            "relay",
+            RELAY_HEALTH_PORT,
+            {
+                "EVENTS_RELAY_DATABASE_URL": f"postgres://pm_relay:{password['relay']}@postgres:5432/app",
+                "EVENTS_SIGNING_KEY_ID": "smoke",
+                "EVENTS_SIGNING_PRIVATE_KEY": private_key,
+            },
+        ),
+        (
+            "worker",
+            WORKER_HEALTH_PORT,
+            {
+                "DATABASE_URL": f"postgres://pm_app:{password['app']}@postgres:5432/app",
+                "EVENTS_VERIFY_PUBLIC_KEYS": f"smoke:{public_key}",
+            },
+        ),
+    )
+    for entrypoint, port, env in processes:
+        name = stack.run(
+            entrypoint,
+            image,
+            *process_command(entrypoint),
+            env={**common, **env},
+            options=(*HARDENED, "--publish", f"127.0.0.1::{port}"),
+        )
+        url = stack.base_url(name, port)
+        wait_until(
+            f"{entrypoint} ready",
+            lambda: http_get(f"{url}/readyz")[0] == 200,
+            60,
+            lambda: stack.assert_running(name),
+        )
+        docker("stop", "--time", "30", name)
+        exit_code = stack.state(name, "{{.State.ExitCode}}")
+        check(
+            failures,
+            f"the {entrypoint} is ready and exits 0 on SIGTERM",
+            exit_code == "0",
+            f"exit {exit_code}",
+        )
 
 
 def check_login_is_refused(
@@ -424,7 +497,13 @@ def smoke(stack: Stack, images: argparse.Namespace) -> list[str]:
         "postgres", pins["postgres"], env={"POSTGRES_PASSWORD": password["superuser"]}
     )
     valkey = stack.run(
-        "valkey", pins["valkey"], "valkey-server", "--maxmemory-policy", "noeviction"
+        "valkey",
+        pins["valkey"],
+        "valkey-server",
+        "--maxmemory",
+        "256mb",
+        "--maxmemory-policy",
+        "noeviction",
     )
     # TCP on purpose: the image's init phase listens on the socket only.
     wait_until(
@@ -484,7 +563,7 @@ def smoke(stack: Stack, images: argparse.Namespace) -> list[str]:
     if exit_code != "0":
         raise SmokeError(f"migrate.mjs from the API image exited {exit_code}")
     log("PASS: migrations applied by the runner in the API image")
-    check_relay_login(postgres, password["relay"])
+    check_event_processes(stack, images.api_image, password, failures)
 
     # Keycloak is slow to start, so it starts now and is checked after the app.
     keycloak = stack.run(
