@@ -2,6 +2,8 @@ import type { CryptoConfig } from '../../config/crypto-config.js';
 import { CRYPTO_ERROR_REASONS, CryptoError } from './crypto.errors.js';
 import { DevelopmentKeyPort } from './development-key-port.js';
 import type { KeyPort, KeyRef, WrappedDataKey } from './key-port.js';
+import type { KeyStore } from './key-store/key-store.js';
+import { TransitKeyPort } from './transit-key-port.js';
 
 /** What `createKeyPort` needs to know about the process. A narrow slice of `AppConfig`. */
 export interface KeyPortSettings {
@@ -47,7 +49,7 @@ function notConfigured(): CryptoError {
  * variable name, and this is the second lock for a caller that builds settings by hand. This is the
  * same fail-closed pattern as the `DEPLOYMENT_PROFILE` check in `app-config.ts`.
  */
-export function createKeyPort(settings: KeyPortSettings): KeyPort {
+export function createKeyPort(settings: KeyPortSettings, keyStore?: KeyStore): KeyPort {
   const {
     provider,
     developmentRootKey,
@@ -55,6 +57,16 @@ export function createKeyPort(settings: KeyPortSettings): KeyPort {
   } = settings.crypto;
   if (provider === null) {
     return new UnconfiguredKeyPort();
+  }
+  if (provider === 'transit') {
+    const client = keyStore?.personData ?? null;
+    if (client === null) {
+      throw new CryptoError(
+        CRYPTO_ERROR_REASONS.providerNotConfigured,
+        'The transit key provider needs KEY_STORE_URL and DATA_KEY_STORE_TOKEN_FILE.',
+      );
+    }
+    return new TransitKeyPort(client);
   }
   if (settings.deploymentProfile === 'production') {
     throw new CryptoError(
