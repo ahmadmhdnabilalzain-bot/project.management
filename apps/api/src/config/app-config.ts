@@ -1,3 +1,4 @@
+import type { ClientSettings } from '@pm/client-config';
 import { z } from 'zod';
 import {
   type AttendanceConfig,
@@ -490,6 +491,8 @@ export interface AttachmentConfig {
 
 /** Typed, immutable configuration handed to the rest of the application. */
 export interface AppConfig {
+  /** The client folder's settings and switched-off modules (`client/`, L-059). */
+  readonly clientFolder: ClientSettings;
   readonly serviceName: 'api';
   readonly version: string;
   readonly nodeEnv: Env['NODE_ENV'];
@@ -637,7 +640,7 @@ function toAuth(env: Env): AuthConfig | null {
   };
 }
 
-export function toAppConfig(env: Env): AppConfig {
+export function toAppConfig(env: Env): Omit<AppConfig, 'clientFolder'> {
   const isProduction = env.NODE_ENV === 'production';
   return {
     serviceName: 'api',

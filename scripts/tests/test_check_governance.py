@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import io
+import os
 import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
 from datetime import date
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -103,6 +105,43 @@ class ValidTreeTests(TreeTestCase):
         v = self.check({"SECURITY.md": None, "CLAUDE.md": "# no import\n"})
         self.assertViolation(v, "SECURITY.md", "missing")
         self.assertViolation(v, "CLAUDE.md", "@docs/HANDOVER.md")
+
+
+class ClientFolderTests(unittest.TestCase):
+    MASTER = cg.MASTER_REPOSITORY
+
+    def violations(self, names: list[str], repository: str | None) -> list[str]:
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "client"
+            folder.mkdir()
+            for name in names:
+                (folder / name).write_text("x", encoding="utf-8")
+            return [v.path for v in cg.check_client_folder(Path(tmp), repository)]
+
+    def test_the_master_holds_only_the_guide(self) -> None:
+        self.assertEqual(self.violations(["README.md", ".DS_Store"], self.MASTER), [])
+
+    def test_a_manifest_does_not_let_client_files_into_the_master(self) -> None:
+        self.assertEqual(
+            self.violations(["README.md", "manifest.yaml", "settings.json"], self.MASTER),
+            ["client/manifest.yaml", "client/settings.json"],
+        )
+
+    def test_the_repository_name_is_compared_without_case(self) -> None:
+        self.assertEqual(
+            self.violations(["settings.json"], self.MASTER.upper()), ["client/settings.json"]
+        )
+
+    def test_a_client_copy_owns_its_folder(self) -> None:
+        self.assertEqual(self.violations(["settings.json"], "someone/acme"), [])
+        self.assertEqual(self.violations(["settings.json"], None), [])
+
+    def test_the_command_reads_the_repository_from_the_environment(self) -> None:
+        with mock.patch.dict(os.environ, {"GITHUB_REPOSITORY": self.MASTER}):
+            with mock.patch.object(cg, "run_all_checks", return_value=[]) as checks:
+                with redirect_stdout(io.StringIO()):
+                    cg.main([])
+        self.assertEqual(checks.call_args.kwargs["repository"], self.MASTER)
 
 
 class RequiredFilesTests(TreeTestCase):
