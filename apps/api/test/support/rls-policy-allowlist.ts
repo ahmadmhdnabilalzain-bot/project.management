@@ -28,7 +28,7 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     roles: ['pm_grant_definer'],
     command: 'SELECT',
     reason:
-      'Leader ruling section 3: grant_record_access checks that the grantee is a participant of the project. SELECT on five columns, tenant and project only.',
+      'Leader ruling section 3: grant_record_access and revoke_record_access check the participation of the caller and of the grantee. SELECT on six columns, tenant and project only.',
   },
   'public.outbox_event.relay_select': {
     roles: ['pm_relay'],

@@ -29,7 +29,7 @@ const REVOKE_FN = 'pm_grants.revoke_record_access(text, uuid, uuid)';
  */
 async function withMutation<T>(
   signature: string,
-  from: string,
+  from: string | RegExp,
   to: string,
   fn: () => Promise<T>,
 ): Promise<T> {
@@ -42,7 +42,8 @@ async function withMutation<T>(
   if (original === undefined) {
     throw new Error(`${signature} does not exist`);
   }
-  expect(original, `the mutation target "${from}" is no longer in ${signature}`).toContain(from);
+  const found = typeof from === 'string' ? original.includes(from) : from.test(original);
+  expect(found, `the mutation target "${String(from)}" is no longer in ${signature}`).toBe(true);
   await admin.query(original.replace(from, to));
   try {
     return await fn();
@@ -64,11 +65,20 @@ describe('mutating grant_record_access', () => {
     const stranger = () =>
       fixture.asParty(IDS.client, (tx) => tx.execute(grantSql(record, IDS.client, 'reviewer')));
 
-    await expect(stranger()).rejects.toMatchObject(sqlState('GR005'));
+    await expect(stranger()).rejects.toMatchObject(sqlState('GR004'));
     await withMutation(
       GRANT_FN,
-      "IF NOT v_controls AND (v_any OR p_grant_role <> 'originator' OR p_org_id <> v_caller) THEN",
-      'IF false THEN',
+      'IF NOT v_found OR NOT (v_holds OR v_first_claim) THEN',
+      'IF NOT v_found THEN',
+      async () => {
+        // The second check still refuses: a party that holds nothing does not control either.
+        await expect(stranger()).rejects.toMatchObject(sqlState('GR005'));
+      },
+    );
+    await withMutation(
+      GRANT_FN,
+      /IF NOT v_found OR NOT \(v_holds OR v_first_claim\)[\s\S]*?does not control the record' USING ERRCODE = 'GR005';\n\tEND IF;/,
+      '',
       async () => {
         await expect(stranger()).resolves.toBeDefined();
         expect(await fixture.visibleNotes(IDS.client)).toContain(record);
@@ -78,7 +88,7 @@ describe('mutating grant_record_access', () => {
       `delete from record_party_grant where record_id = $1 and org_id = $2`,
       [record, IDS.client],
     );
-    await expect(stranger()).rejects.toMatchObject(sqlState('GR005'));
+    await expect(stranger()).rejects.toMatchObject(sqlState('GR004'));
   });
 
   it('without the participant and login checks, a grant could name an organisation outside the project', async () => {
@@ -127,7 +137,7 @@ describe('mutating grant_record_access', () => {
       );
 
     await expect(attempt()).rejects.toMatchObject(sqlState('GR004'));
-    await withMutation(GRANT_FN, 'IF NOT v_found THEN', 'IF false THEN', async () => {
+    await withMutation(GRANT_FN, 'IF NOT v_found OR NOT', 'IF NOT', async () => {
       await expect(attempt()).resolves.toBeDefined();
     });
     await fixture.postgres.adminPool.query(`delete from record_party_grant where record_id = $1`, [
@@ -188,10 +198,15 @@ describe('mutating revoke_record_access', () => {
     const stranger = () =>
       fixture.asParty(IDS.client, (tx) => tx.execute(revokeSql(record, IDS.consultant)));
 
-    await expect(stranger()).rejects.toMatchObject(sqlState('GR005'));
-    await withMutation(REVOKE_FN, 'IF NOT v_controls THEN', 'IF false THEN', async () => {
-      await stranger();
-      expect(await fixture.visibleNotes(IDS.consultant)).not.toContain(record);
-    });
+    await expect(stranger()).rejects.toMatchObject(sqlState('GR004'));
+    await withMutation(
+      REVOKE_FN,
+      /IF NOT v_holds THEN[\s\S]*?does not control the record' USING ERRCODE = 'GR005';\n\tEND IF;/,
+      '',
+      async () => {
+        await stranger();
+        expect(await fixture.visibleNotes(IDS.consultant)).not.toContain(record);
+      },
+    );
   });
 });

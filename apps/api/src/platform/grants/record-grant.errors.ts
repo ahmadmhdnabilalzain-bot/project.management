@@ -12,6 +12,11 @@ export const RECORD_GRANT_REASONS = {
   invalidArgument: 'INVALID_ARGUMENT',
   /** The record type names no GRT table. A caller bug: the type is a constant of the module. */
   recordTypeNotDeclared: 'RECORD_TYPE_NOT_DECLARED',
+  /** REPEATABLE READ or stricter: the functions refuse it. A caller bug. */
+  isolationUnsupported: 'ISOLATION_UNSUPPORTED',
+  /** The calling organisation is not invited or active on the project with a login. */
+  callerNotLive: 'CALLER_NOT_LIVE',
+  /** The record is missing, or the caller holds no grant on it: one answer for both. */
   recordNotFound: 'RECORD_NOT_FOUND',
   notController: 'NOT_CONTROLLER',
   granteeNotParticipant: 'GRANTEE_NOT_PARTICIPANT',
@@ -43,6 +48,8 @@ export const SQLSTATE_REASONS: Readonly<Record<string, RecordGrantReason>> = {
   GR010: RECORD_GRANT_REASONS.identityChange,
   GR011: RECORD_GRANT_REASONS.recordIdReused,
   GR012: RECORD_GRANT_REASONS.granteeRecordOnly,
+  GR013: RECORD_GRANT_REASONS.isolationUnsupported,
+  GR014: RECORD_GRANT_REASONS.callerNotLive,
 };
 
 const HTTP_FORBIDDEN = 403;
@@ -52,8 +59,9 @@ const HTTP_INTERNAL = 500;
 
 /**
  * Problem code and status per reason. A grantee that is not a participant is a body reference
- * (422 `REFERENCE_INVALID`, ruling R3). A record the caller cannot find is 404. A record the caller
- * can see but does not control is 403. The caller-bug reasons are 500: the message is generic and the
+ * (422 `REFERENCE_INVALID`, ruling R3). A record that is missing, or that the caller holds
+ * no grant on, is 404. A record it holds a grant on but does not control is 403, as is a caller with
+ * no live participation. The caller-bug reasons are 500: the message is generic and the
  * cause goes to the log.
  */
 const REASON_PROBLEMS: Readonly<
@@ -83,6 +91,11 @@ const REASON_PROBLEMS: Readonly<
     code: PROBLEM_CODES.internalError,
     status: HTTP_INTERNAL,
   },
+  [RECORD_GRANT_REASONS.isolationUnsupported]: {
+    code: PROBLEM_CODES.internalError,
+    status: HTTP_INTERNAL,
+  },
+  [RECORD_GRANT_REASONS.callerNotLive]: { code: PROBLEM_CODES.forbidden, status: HTTP_FORBIDDEN },
   [RECORD_GRANT_REASONS.recordNotFound]: { code: PROBLEM_CODES.notFound, status: HTTP_NOT_FOUND },
   [RECORD_GRANT_REASONS.notController]: { code: PROBLEM_CODES.forbidden, status: HTTP_FORBIDDEN },
   [RECORD_GRANT_REASONS.granteeNotParticipant]: {
@@ -110,6 +123,9 @@ const REASON_MESSAGES: Readonly<Record<RecordGrantReason, string>> = {
   [RECORD_GRANT_REASONS.recordWithoutOriginator]: 'The record grant could not be processed.',
   [RECORD_GRANT_REASONS.identityChange]: 'The record grant could not be processed.',
   [RECORD_GRANT_REASONS.recordIdReused]: 'The record grant could not be processed.',
+  [RECORD_GRANT_REASONS.isolationUnsupported]: 'The record grant could not be processed.',
+  [RECORD_GRANT_REASONS.callerNotLive]:
+    'Your organisation has no active login participation on this project.',
   [RECORD_GRANT_REASONS.recordNotFound]: 'The record was not found.',
   [RECORD_GRANT_REASONS.notController]:
     'Your organisation does not control who can see this record.',

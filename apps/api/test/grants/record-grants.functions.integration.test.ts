@@ -48,17 +48,16 @@ describe('grant_record_access', () => {
     );
   });
 
-  it('refuses a party that neither owns the record nor holds its originator grant (GR005)', async () => {
+  it('refuses a grant holder that is not the originator (GR005), and hides the record from others (GR004)', async () => {
     const record = newId();
     await fixture.createNote(IDS.contractor, record);
     await grantAs(IDS.contractor, record, IDS.consultant, 'reviewer');
 
-    // A reviewer, a copy holder and a party with no grant at all cannot grant.
     await expect(grantAs(IDS.consultant, record, IDS.client, 'copy')).rejects.toMatchObject(
       sqlState('GR005'),
     );
     await expect(grantAs(IDS.client, record, IDS.client, 'originator')).rejects.toMatchObject(
-      sqlState('GR005'),
+      sqlState('GR004'),
     );
     expect(await grantRows(record)).toEqual(
       sorted([`${IDS.contractor}:originator`, `${IDS.consultant}:reviewer`]),
@@ -71,7 +70,7 @@ describe('grant_record_access', () => {
 
     await expect(
       grantAs(IDS.consultant, record, IDS.consultant, 'originator'),
-    ).rejects.toMatchObject(sqlState('GR005'));
+    ).rejects.toMatchObject(sqlState('GR004'));
   });
 
   it('refuses a grantee that is not a participant of the project (GR006)', async () => {
@@ -224,7 +223,7 @@ describe('revoke_record_access', () => {
     expect(await revokeAs(IDS.contractor, record, IDS.consultant)).toBe(false);
   });
 
-  it('refuses a party that does not hold the originator grant (GR005)', async () => {
+  it('refuses a grant holder that is not the originator (GR005), and hides the record from others (GR004)', async () => {
     const record = newId();
     await fixture.createNote(IDS.contractor, record);
     await grantAs(IDS.contractor, record, IDS.consultant, 'reviewer');
@@ -233,7 +232,7 @@ describe('revoke_record_access', () => {
       sqlState('GR005'),
     );
     await expect(revokeAs(IDS.client, record, IDS.consultant)).rejects.toMatchObject(
-      sqlState('GR005'),
+      sqlState('GR004'),
     );
     expect(await grantRows(record)).toHaveLength(2);
   });

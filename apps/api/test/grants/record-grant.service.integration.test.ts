@@ -83,7 +83,8 @@ describe('RecordGrantService', () => {
   });
 
   it.each([
-    ['a party that does not control the record', IDS.client, IDS.consultant, 'FORBIDDEN', 403],
+    ['a party with no grant on the record', IDS.client, IDS.consultant, 'NOT_FOUND', 404],
+    ['a caller with no participation', IDS.outsider, IDS.consultant, 'FORBIDDEN', 403],
     ['a grantee that is not a participant', IDS.contractor, IDS.outsider, 'REFERENCE_INVALID', 422],
   ] as const)('maps %s to its problem code', async (_label, caller, grantee, code, status) => {
     const record = newId();

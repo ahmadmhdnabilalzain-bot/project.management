@@ -24,6 +24,8 @@ describe('toRecordGrantError', () => {
     ['GR010', 'INTERNAL_ERROR', 500],
     ['GR011', 'INTERNAL_ERROR', 500],
     ['GR012', 'RECORD_ONLY_PARTICIPANT', 422],
+    ['GR013', 'INTERNAL_ERROR', 500],
+    ['GR014', 'FORBIDDEN', 403],
   ])('maps SQLSTATE %s to %s (%i)', (state, code, status) => {
     const mapped = toRecordGrantError(drizzleError(state));
 
@@ -52,7 +54,7 @@ describe('toRecordGrantError', () => {
 
     expect(mapped).toEqual(Object.values(RECORD_GRANT_REASONS).sort());
     expect(Object.keys(SQLSTATE_REASONS)).toEqual(
-      Array.from({ length: 12 }, (_, index) => `GR${String(index + 1).padStart(3, '0')}`),
+      Array.from({ length: 14 }, (_, index) => `GR${String(index + 1).padStart(3, '0')}`),
     );
   });
 });

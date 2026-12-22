@@ -23,7 +23,10 @@
 -- not control the record, GR006 grantee is not a participant, GR007 grantee already holds another
 -- role, GR008 the last originator cannot be removed, GR009 a record committed without an originator
 -- grant, GR010 a GRT record's identity changed, GR011 a record id reused while grants remain,
--- GR012 grantee is record-only (L-061: no login, so a grant would be read by nobody).
+-- GR012 grantee is record-only (L-061: no login, so a grant would be read by nobody), GR013 the
+-- transaction is not READ COMMITTED, GR014 the calling organisation has no live login participation.
+-- READ COMMITTED is required: under a stricter level the snapshot taken before the advisory lock hides
+-- a concurrent revoke, so two originators could revoke each other and leave the record without one.
 -- Data: the provisional table has no writer outside tests (pm_app holds SELECT only), so it is empty.
 -- If a row exists, ADD COLUMN ... NOT NULL fails and the whole migration rolls back.
 -- Rollback/restore: before any grant exists, drop the functions in pm_grants and
@@ -56,7 +59,9 @@ ALTER POLICY "grt_record_grant" ON "grt_workflow_decision" TO pm_app USING (exis
 ALTER POLICY "grt_record_grant" ON "grt_workflow_instance" TO pm_app USING (exists (select 1 from record_party_grant g where g.tenant_id = "grt_workflow_instance"."tenant_id" and g.record_type = "grt_workflow_instance"."record_type" and g.record_id = "grt_workflow_instance"."record_id" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid)) WITH CHECK (exists (select 1 from record_party_grant g where g.tenant_id = "grt_workflow_instance"."tenant_id" and g.record_type = "grt_workflow_instance"."record_type" and g.record_id = "grt_workflow_instance"."record_id" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid));--> statement-breakpoint
 ALTER POLICY "grt_record_grant" ON "grt_workflow_step" TO pm_app USING (exists (select 1 from record_party_grant g where g.tenant_id = "grt_workflow_step"."tenant_id" and g.record_type = "grt_workflow_step"."record_type" and g.record_id = "grt_workflow_step"."record_id" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid)) WITH CHECK (exists (select 1 from record_party_grant g where g.tenant_id = "grt_workflow_step"."tenant_id" and g.record_type = "grt_workflow_step"."record_type" and g.record_id = "grt_workflow_step"."record_id" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid));--> statement-breakpoint
 GRANT SELECT, INSERT, DELETE ON "record_party_grant" TO "pm_grant_definer";--> statement-breakpoint
--- The grantee check reads six participants columns through its own tenant+project policy.
+-- The caller and grantee checks read six participants columns through this tenant+project policy.
+-- Its project condition and the functions' own project filter cover each other (either alone is
+-- enough), and both stay: the policy is the backstop for a lookup written without the filter.
 GRANT SELECT ("tenant_id", "project_id", "organisation_id", "access_mode", "status", "deleted_at") ON "participants" TO "pm_grant_definer";--> statement-breakpoint
 CREATE POLICY "grant_definer_select" ON "participants" AS PERMISSIVE FOR SELECT TO "pm_grant_definer" USING ("participants"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "participants"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
 SET LOCAL ROLE pm_grant_definer;--> statement-breakpoint
@@ -127,6 +132,8 @@ DECLARE
 	v_found boolean;
 	v_controls boolean;
 	v_any boolean;
+	v_holds boolean;
+	v_first_claim boolean;
 	v_existing text;
 	v_participates boolean;
 	v_has_login boolean;
@@ -135,10 +142,21 @@ BEGIN
 	IF v_tenant IS NULL OR v_project IS NULL OR v_caller IS NULL THEN
 		RAISE EXCEPTION 'grant_record_access needs a tenant, project and party scoped transaction' USING ERRCODE = 'GR001';
 	END IF;
+	IF current_setting('transaction_isolation') <> 'read committed' THEN
+		RAISE EXCEPTION 'grant_record_access needs a read committed transaction' USING ERRCODE = 'GR013';
+	END IF;
 	IF p_record_type IS NULL OR p_record_type !~ '^[a-z][a-z0-9_]{0,62}$' OR p_record_id IS NULL
 		OR p_org_id IS NULL OR p_grant_role IS NULL
 		OR p_grant_role NOT IN ('originator', 'addressee', 'reviewer', 'copy') THEN
 		RAISE EXCEPTION 'grant_record_access: invalid argument' USING ERRCODE = 'GR002';
+	END IF;
+	-- Checked before the record is looked up, so the refusal says nothing about the record.
+	IF NOT EXISTS (
+		SELECT 1 FROM public.participants p
+		WHERE p.tenant_id = v_tenant AND p.project_id = v_project AND p.organisation_id = v_caller
+			AND p.status IN ('invited', 'active') AND p.access_mode = 'user' AND p.deleted_at IS NULL
+	) THEN
+		RAISE EXCEPTION 'grant_record_access: the calling organisation has no live participation with a login' USING ERRCODE = 'GR014';
 	END IF;
 	v_table := pm_grants.grt_record_table(p_record_type);
 	IF v_table IS NULL THEN
@@ -148,19 +166,23 @@ BEGIN
 	PERFORM pg_advisory_xact_lock(hashtextextended('pm.grants:' || v_tenant::text || ':' || p_record_type || ':' || p_record_id::text, 0));
 	EXECUTE format('SELECT EXISTS (SELECT 1 FROM %s r WHERE r.tenant_id = $1 AND r.project_id = $2 AND r.id = $3)', v_table)
 		INTO v_found USING v_tenant, v_project, p_record_id;
-	IF NOT v_found THEN
-		RAISE EXCEPTION 'grant_record_access: record not found' USING ERRCODE = 'GR004';
-	END IF;
 	SELECT
 		coalesce(bool_or(g.org_id = v_caller AND g.grant_role = 'originator'), false),
-		count(*) > 0
-	INTO v_controls, v_any
+		count(*) > 0,
+		coalesce(bool_or(g.org_id = v_caller), false)
+	INTO v_controls, v_any, v_holds
 	FROM public.record_party_grant g
 	WHERE g.tenant_id = v_tenant AND g.project_id = v_project
 		AND g.record_type = p_record_type AND g.record_id = p_record_id;
-	-- The caller holds the originator grant, or the record was inserted in this transaction and has
-	-- no grant yet (a committed record always has one) and the caller makes itself the originator.
-	IF NOT v_controls AND (v_any OR p_grant_role <> 'originator' OR p_org_id <> v_caller) THEN
+	-- The first originator claim: the record was inserted in this transaction and has no grant yet (a
+	-- committed record always has one) and the caller makes itself the originator.
+	v_first_claim := NOT v_any AND p_grant_role = 'originator' AND p_org_id = v_caller;
+	-- One answer for a record that is missing and one the caller holds no grant on (ADR-0005: hidden
+	-- is 404), so nobody can ask whether an id exists. One RAISE, so the two cannot drift apart.
+	IF NOT v_found OR NOT (v_holds OR v_first_claim) THEN
+		RAISE EXCEPTION 'grant_record_access: record not found' USING ERRCODE = 'GR004';
+	END IF;
+	IF NOT (v_controls OR v_first_claim) THEN
 		RAISE EXCEPTION 'grant_record_access: the calling organisation does not control the record' USING ERRCODE = 'GR005';
 	END IF;
 	-- L-061: a record-only participation has no users, so nobody would read its grant. One organisation
@@ -201,6 +223,7 @@ DECLARE
 	v_project uuid := nullif(current_setting('app.project_id', true), '')::uuid;
 	v_caller uuid := nullif(current_setting('app.party_org_id', true), '')::uuid;
 	v_controls boolean;
+	v_holds boolean;
 	v_originators integer;
 	v_target_role text;
 	v_deleted integer;
@@ -208,8 +231,19 @@ BEGIN
 	IF v_tenant IS NULL OR v_project IS NULL OR v_caller IS NULL THEN
 		RAISE EXCEPTION 'revoke_record_access needs a tenant, project and party scoped transaction' USING ERRCODE = 'GR001';
 	END IF;
+	IF current_setting('transaction_isolation') <> 'read committed' THEN
+		RAISE EXCEPTION 'revoke_record_access needs a read committed transaction' USING ERRCODE = 'GR013';
+	END IF;
 	IF p_record_type IS NULL OR p_record_type !~ '^[a-z][a-z0-9_]{0,62}$' OR p_record_id IS NULL OR p_org_id IS NULL THEN
 		RAISE EXCEPTION 'revoke_record_access: invalid argument' USING ERRCODE = 'GR002';
+	END IF;
+	-- Checked before the record is looked up, so the refusal says nothing about the record.
+	IF NOT EXISTS (
+		SELECT 1 FROM public.participants p
+		WHERE p.tenant_id = v_tenant AND p.project_id = v_project AND p.organisation_id = v_caller
+			AND p.status IN ('invited', 'active') AND p.access_mode = 'user' AND p.deleted_at IS NULL
+	) THEN
+		RAISE EXCEPTION 'revoke_record_access: the calling organisation has no live participation with a login' USING ERRCODE = 'GR014';
 	END IF;
 	IF pm_grants.grt_record_table(p_record_type) IS NULL THEN
 		RAISE EXCEPTION 'revoke_record_access: record type % is not a declared GRT table', p_record_type USING ERRCODE = 'GR003';
@@ -218,11 +252,16 @@ BEGIN
 	SELECT
 		coalesce(bool_or(g.org_id = v_caller AND g.grant_role = 'originator'), false),
 		count(*) FILTER (WHERE g.grant_role = 'originator'),
-		max(g.grant_role) FILTER (WHERE g.org_id = p_org_id)
-	INTO v_controls, v_originators, v_target_role
+		max(g.grant_role) FILTER (WHERE g.org_id = p_org_id),
+		coalesce(bool_or(g.org_id = v_caller), false)
+	INTO v_controls, v_originators, v_target_role, v_holds
 	FROM public.record_party_grant g
 	WHERE g.tenant_id = v_tenant AND g.project_id = v_project
 		AND g.record_type = p_record_type AND g.record_id = p_record_id;
+	-- As in grant_record_access: without a grant the record is not found, whether it exists or not.
+	IF NOT v_holds THEN
+		RAISE EXCEPTION 'revoke_record_access: record not found' USING ERRCODE = 'GR004';
+	END IF;
 	IF NOT v_controls THEN
 		RAISE EXCEPTION 'revoke_record_access: the calling organisation does not control the record' USING ERRCODE = 'GR005';
 	END IF;
