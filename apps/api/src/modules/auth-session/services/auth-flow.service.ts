@@ -21,7 +21,6 @@ import {
 import { safeReturnTo } from '../domain/return-to.js';
 import { nextRevalidationAt, type SessionRecord } from '../domain/session-record.js';
 import {
-  type IdentityClaims,
   IdTokenInvalidError,
   type IdpLogoutResult,
   type OidcClient,

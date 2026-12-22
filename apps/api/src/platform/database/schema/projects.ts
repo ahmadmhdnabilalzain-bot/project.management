@@ -1,3 +1,4 @@
+import { PROJECT_STAGES } from '@pm/policy';
 import { sql } from 'drizzle-orm';
 import {
   check,
@@ -10,6 +11,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { inList } from './common.js';
 import { currentTenantId } from './current-tenant.js';
 import { tenants } from './tenants.js';
 
@@ -30,12 +32,18 @@ export const projects = pgTable(
      */
     code: text('code'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    /**
+     * Where the project is (tender design section 2.1). Read by the policy guard; moved only by a
+     * row in `project_stage_transitions`, never by an update of this column.
+     */
+    stage: text('stage', { enum: PROJECT_STAGES }).notNull().default('appointment'),
   },
   (table) => [
     // Target of same-tenant composite foreign keys (tenant_id, project_id): a plain FK to id
     // alone would let a row of tenant A name tenant B's project, because FK checks bypass RLS.
     unique('projects_tenant_id_id_unique').on(table.tenantId, table.id),
     index('projects_tenant_id_idx').on(table.tenantId),
+    check('projects_stage_valid', inList(table.stage, PROJECT_STAGES)),
     check('projects_name_not_blank', sql`length(btrim(${table.name})) > 0`),
     check('projects_code_valid', sql`${table.code} is null or ${table.code} ~ '^[A-Z0-9]{2,16}$'`),
     // One code per tenant (upper-case, so `dxb1` and `DXB1` are one code). Partial: legacy rows have none.
