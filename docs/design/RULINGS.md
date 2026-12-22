@@ -39,6 +39,7 @@ rulings that sit between the two.
 - A definer is owned by a dedicated NOLOGIN role. Each table it reads or writes carries a policy `TO <that role>` with only the tenant predicate, plus the project predicate where the table has one, read from transaction settings. The role holds only the grants it needs. `pm_app` gets EXECUTE only. The pattern is ADR-0016 condition h.
 - Routine retention purges use a registered retention job role, never break-glass.
 - Amendment 2026-12-22: `pm_installation_definer` owns the three functions of the one-tenant guard (#214), the trigger on the tenant registry included. They take no tenant argument. They run before a tenant is bound, so the role alone has a policy `USING (true)` on the tenant registry, and each function is listed in the fitness registry with that reason.
+- Amendment 2026-12-22, second: `pm_installation_definer` also owns `installation_tenant_id()` (#262). It takes no argument and answers the one tenant of the installation, for processes that run before a tenant is bound.
 
 ## 4. API contract
 
@@ -551,3 +552,44 @@ These were sent in worker messages before the L-056 handover. They are recorded 
 - Only the client side, the consultants and the main contractor see the progress of the whole project. Another company sees the packages it owns.
 - A date after today is refused where a report is asked for as of a day.
 - A person whose current key is lost gets a new key version. Only the HR officer ends the employment of a worker.
+
+## 23. Rulings of 2026-12-22, ninth round
+
+### Approvals
+
+- The stage of the project is checked by one shared function, in the guard and in every service that authorises for itself. It runs after an allow and before a replay.
+- In the current cycle a maker-checker rule bars only the people who took the steps it names. From earlier cycles it also bars who submitted, and who decided a step that prepares the record. A review is not a preparation.
+- The engine exports a typed service for modules (`submit`, `resubmit`, `recall`, `withdraw`, `systemWithdraw`), which runs in the transaction of the caller.
+- The comment of a decision has 1 to 4,000 characters, is visible to who may read the record, and reaches the seal of a signature by its hash.
+- A timer refused with `MODULE_DISABLED` has not failed: it runs again once the module is switched on.
+
+### Submittals
+
+- The status of a submittal comes from the engine alone. Its register opens on "waiting for us" and filters by discipline and by several states.
+- A consultant's answer is the same, byte for byte, before and after the contractor starts a newer draft.
+
+### Signatures
+
+- `signed_at` is at most 5 seconds ahead of the database clock and at most 5 minutes behind it. The service chooses it, never the client.
+- The subject of a signature exists before the signature does, and matches the sealed statement.
+- To sign: step-up, then a challenge, then the commit. The service checks that the step-up event is in the audit chain. A chain conflict answers 409.
+
+### Contracts and numbers
+
+- A typed reference is not entered in the number register, where it could block another series. Typed and automatic numbers take the same lock, and the automatic one passes over at most 500 taken numbers.
+- A PMC manages for the developer and employs nobody. It creates and changes no contract.
+- A refusal of the database at commit is translated only when its constraint or hint is known. Anything else is a fault of ours and answers 500.
+
+### Sign-in and companies
+
+- Once the browser has been sent to the sign-in page, the prompt cannot be closed. After 15 seconds it offers another try. A dialog that asks a person to wait does not offer the same action as its main button.
+- A redirected navigation that failed on our side is logged as an error and counted, since its answer is a 302.
+- `principal.hostTenant` is derived by the session layer from the database at each request, never from the token or the client. When it is missing, the right is refused.
+
+### Progress
+
+- The project manager and the planner of the main contractor see the progress of the whole project. The same roles at another contractor see their own packages.
+
+### Drawings
+
+- Limits that the viewer adds to the PDF library are applied when the web app is built, and the build fails when the library no longer reads as expected. A file built to exhaust a device is a matter for the check at upload (P-SCAN).

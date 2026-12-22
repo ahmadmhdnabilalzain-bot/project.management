@@ -33,6 +33,9 @@ import {
   VirusScanner,
 } from '../../src/modules/attachments/scan/virus-scanner.js';
 import { TEST_INSTALLATION } from './installation-identity.js';
+import { throwawayEscrowKeyFile } from './escrow-key.js';
+
+const escrowKeyFile = throwawayEscrowKeyFile();
 
 export const TENANT_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 export const TENANT_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -104,12 +107,15 @@ export function testConfig(overrides: Record<string, string> = {}): AppConfig {
     S3_SECRET_ACCESS_KEY: 'test-secret-value',
     // Sign-in is mandatory outside the local profile (ADR-0011); the module itself is never started here.
     ...(overrides['DEPLOYMENT_PROFILE'] !== undefined && overrides['DEPLOYMENT_PROFILE'] !== 'local'
-      ? authTestEnvironment
+      ? // These tests may boot the whole application, which reads the escrow key file.
+        { ...authTestEnvironment, CRYPTO_ESCROW_KEY_FILE: escrowKeyFile }
       : {}),
     S3_UPLOAD_ACCESS_KEY_ID: 'upload-key-id',
     S3_UPLOAD_SECRET_ACCESS_KEY: 'upload-secret-value',
     // Some tests boot the whole app and there is no key store: only production requires one.
-    ...(overrides['DEPLOYMENT_PROFILE'] === 'demo' ? { CRYPTO_KEY_PROVIDER: '' } : {}),
+    ...(overrides['DEPLOYMENT_PROFILE'] === 'demo'
+      ? { CRYPTO_KEY_PROVIDER: '', CRYPTO_ESCROW_KEY_FILE: '' }
+      : {}),
     ...overrides,
   });
 }

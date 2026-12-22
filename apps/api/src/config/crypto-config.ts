@@ -64,6 +64,11 @@ export const cryptoEnvShape = {
    * Secrets, like the root key. Drop an entry only after `PersonDataKeys.rewrap` has moved every key off it.
    */
   CRYPTO_DEV_RETIRED_ROOT_KEYS: z.preprocess(blankToUndefined, retiredRootKeysVariable.optional()),
+  /**
+   * `escrow.key` from the key ceremony (ADR-0019 D5.2): the public key and the tag key. Every new
+   * data key also gets a copy under it. The private half is never on a server.
+   */
+  CRYPTO_ESCROW_KEY_FILE: z.preprocess(blankToUndefined, z.string().optional()),
 };
 
 type CryptoEnv = z.infer<z.ZodObject<typeof cryptoEnvShape>>;
@@ -80,6 +85,14 @@ export function checkCryptoEnv(
       path: ['CRYPTO_KEY_PROVIDER'],
       message:
         'must be "transit" in the production profile: unset, no personal data could be encrypted, and "development" derives every key from one environment variable (ADR-0012)',
+    });
+  }
+  if (profile === 'production' && env.CRYPTO_ESCROW_KEY_FILE === undefined) {
+    context.addIssue({
+      code: 'custom',
+      path: ['CRYPTO_ESCROW_KEY_FILE'],
+      message:
+        'is required in the production profile: without an escrow copy a lost key store loses all personal data (ADR-0019 D5.2)',
     });
   }
   if (env.CRYPTO_KEY_PROVIDER === 'development') {
@@ -110,6 +123,8 @@ export interface CryptoConfig {
   readonly developmentRootKey: Uint8Array | null;
   /** Earlier development root keys, newest first. Empty when none. */
   readonly developmentRetiredRootKeys: readonly Uint8Array[];
+  /** Null outside production when the installation has no escrow key. */
+  readonly escrowKeyFile: string | null;
 }
 
 export function toCryptoConfig(env: CryptoEnv): CryptoConfig {
@@ -117,5 +132,6 @@ export function toCryptoConfig(env: CryptoEnv): CryptoConfig {
     provider: env.CRYPTO_KEY_PROVIDER ?? null,
     developmentRootKey: env.CRYPTO_DEV_ROOT_KEY ?? null,
     developmentRetiredRootKeys: env.CRYPTO_DEV_RETIRED_ROOT_KEYS ?? [],
+    escrowKeyFile: env.CRYPTO_ESCROW_KEY_FILE ?? null,
   };
 }

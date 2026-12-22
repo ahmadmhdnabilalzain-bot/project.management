@@ -86,7 +86,7 @@ export function UserMenu() {
             )
           )}
           {(hasSignOutFailed || choose.error) && (
-            <p role="alert" className="max-w-56 px-3 py-2 text-sm text-danger">
+            <p role="alert" className="max-w-56 px-3 py-2 text-sm text-critical">
               {hasSignOutFailed ? t('signOutFailed', { ns: 'auth' }) : t('userMenu.companyFailed')}
             </p>
           )}

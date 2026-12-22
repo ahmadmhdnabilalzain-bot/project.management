@@ -58,6 +58,13 @@ export class TransitKeyPort implements KeyPort {
     return key;
   }
 
+  async holdsWrappingKey(wrappingKeyId: string): Promise<boolean> {
+    const latest = await this.client.checkMasterKey();
+    return Array.from({ length: latest }, (_, index) => wrappingKeyIdOf(index + 1)).includes(
+      wrappingKeyId,
+    );
+  }
+
   async rewrapDataKey(stored: WrappedDataKey, context: string): Promise<WrappedDataKey> {
     const before = this.ciphertextOf(stored);
     // The store authenticates the old ciphertext first, so a tampered key is never "current".
