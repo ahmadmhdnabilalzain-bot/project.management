@@ -13,6 +13,7 @@ import {
   scrubLogObject,
   scrubValue,
 } from './sensitive-data.js';
+import { activeTraceFields } from './trace-fields.js';
 
 export function processLoggerOptions(
   service: ServiceName,
@@ -30,6 +31,7 @@ export function processLoggerOptions(
       streamWrite: scrubLogLine,
     },
     base: stamp.base,
+    mixin: activeTraceFields,
     timestamp: () => `,"timestamp":"${new Date().toISOString()}"`,
     formatters: {
       level: (label) => ({ level: label }),
