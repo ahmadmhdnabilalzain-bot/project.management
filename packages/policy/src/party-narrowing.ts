@@ -141,6 +141,12 @@ function keeps(rule: PartyTypeRule, permission: Permission): boolean {
 
 const rulesByType = Object.entries(PARTY_TYPE_RULES);
 
+function classOf(type: string): PartyClassId {
+  const partyClass = PARTY_TYPE_CLASSES[type];
+  if (partyClass === undefined) throw new Error(`Party type ${type} has no class.`);
+  return partyClass;
+}
+
 /** Types that hold their whole class ceiling. Any other type needs a narrowing entry. */
 export const UNNARROWED_PARTY_TYPES: ReadonlySet<string> = new Set(
   rulesByType.filter(([, rule]) => rule.keep === 'all').map(([type]) => type),
@@ -154,7 +160,7 @@ export const PARTY_TYPE_NARROWING: Readonly<Record<string, PartyTypeNarrowing>> 
     rulesByType
       .filter(([, rule]) => rule.keep !== 'all')
       .map(([type, rule]) => {
-        const partyClass = PARTY_TYPE_CLASSES[type]!;
+        const partyClass = classOf(type);
         const permissions = PARTY_CEILINGS[partyClass].filter((p) => keeps(rule, p));
         return [type, { class: partyClass, permissions }];
       }),

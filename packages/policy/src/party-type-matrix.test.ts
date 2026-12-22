@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { exceedsPartyCeiling, roleOf } from './decision-rules.js';
+import { exceedsPartyCeiling } from './decision-rules.js';
 import { assignment, principal } from './fixtures.js';
 import { PARTY_CEILING_RESOURCES, PARTY_CEILINGS, type Permission } from './generated/catalogue.js';
+import { ROLE_GRANTS } from './generated/role-grants.js';
 import type { PartyType } from './model.js';
 import { PARTY_TYPE_CLASSES, PARTY_TYPE_NARROWING, PARTY_TYPE_RULES } from './party-narrowing.js';
 
@@ -23,9 +24,6 @@ const RECORD_ONLY = [
   'bonding_bank',
 ];
 
-const role = roleOf(assignment('site_engineer'));
-if (!role) throw new Error('site_engineer is a built-in role');
-
 /** What `decide` keeps of the class ceiling for a party type. */
 function cell(type: string, permission: Permission): 'x' | '-' | '.' {
   const partyType = PARTY_TYPE_CLASSES[type] ?? '';
@@ -33,7 +31,7 @@ function cell(type: string, permission: Permission): 'x' | '-' | '.' {
   const who = principal([assignment('site_engineer')], partyType as PartyType, {
     partyTypeId: type,
   });
-  return exceedsPartyCeiling(who, role as NonNullable<typeof role>, permission) ? '-' : 'x';
+  return exceedsPartyCeiling(who, ROLE_GRANTS.site_engineer, permission) ? '-' : 'x';
 }
 
 const kept = (type: string): Permission[] => COVERED.filter((p) => cell(type, p) === 'x');
