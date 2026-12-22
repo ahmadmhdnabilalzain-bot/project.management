@@ -22,8 +22,8 @@ describe('AttachmentController route marks', () => {
 });
 
 describe('AttachmentController idempotency', () => {
-  /** The fingerprint the controller claims the key with, for a caller of the given company. */
-  async function fingerprintFor(orgId: string): Promise<string> {
+  /** What the controller claims the key with, for a caller of the given company. */
+  async function claimFor(orgId: string): Promise<IdempotentRequest | undefined> {
     let claimed: IdempotentRequest | undefined;
     const idempotency = {
       execute: (request: IdempotentRequest) => {
@@ -52,11 +52,14 @@ describe('AttachmentController idempotency', () => {
         sizeBytes: 10,
       },
     );
-    expect(claimed?.partyOrgId).toBe(orgId);
-    return claimed?.fingerprint ?? '';
+    return claimed;
   }
 
-  it('claims a key for one company, so another never gets its replay', async () => {
-    expect(await fingerprintFor('org-a')).not.toBe(await fingerprintFor('org-b'));
+  it('claims the key in the scope of the caller’s company, so another never gets its replay', async () => {
+    expect((await claimFor('org-a'))?.scope).toEqual({
+      tenantId: TENANT,
+      projectId: PROJECT,
+      partyOrgId: 'org-a',
+    });
   });
 });

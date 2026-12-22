@@ -29,15 +29,8 @@ describe('fingerprintRequest', () => {
     ['another body value', { body: { code: 'A', nameEn: 'Beta', sortOrder: 1 } }],
     ['an extra body field', { body: { code: 'A', nameEn: 'Alpha', sortOrder: 1, nameAr: null } }],
     ['no body', { body: undefined }],
-    ['an acting company', { actingOrgId: 'org-a' }],
   ])('differs for %s', (_name, change) => {
     expect(fingerprintRequest({ ...BASE, ...change })).not.toBe(fingerprintRequest(BASE));
-  });
-
-  it('differs between two companies one person acts for', () => {
-    expect(fingerprintRequest({ ...BASE, actingOrgId: 'org-a' })).not.toBe(
-      fingerprintRequest({ ...BASE, actingOrgId: 'org-b' }),
-    );
   });
 
   it('treats a missing body and a null body alike, since neither carries data', () => {

@@ -6,11 +6,6 @@ export interface FingerprintInput {
   readonly routeTemplate: string;
   /** Path parameter values by name, so the same key on a different record is a different request. */
   readonly pathParams: Readonly<Record<string, string>>;
-  /**
-   * The company the caller acts for, where one person may act for several and the answer differs:
-   * the same key sent for another company is then a different request, never a replay.
-   */
-  readonly actingOrgId?: string;
   /** The parsed JSON body, or `undefined` when the request has none. */
   readonly body: unknown;
 }
@@ -29,7 +24,6 @@ export function fingerprintRequest(input: FingerprintInput): string {
       method: input.method.toUpperCase(),
       route: input.routeTemplate,
       params: { ...input.pathParams },
-      ...(input.actingOrgId === undefined ? {} : { actingOrgId: input.actingOrgId }),
       body: input.body === undefined ? null : input.body,
     }),
   );

@@ -151,13 +151,13 @@ export class AttachmentController {
         tenantId: caller.tenantId,
         userId: caller.userId,
         projectId,
-        partyOrgId: caller.principal.orgId,
+        // Binds the company for the protected insert, and ties the key to it.
+        scope: { tenantId: caller.tenantId, projectId, partyOrgId: caller.principal.orgId },
         key,
         fingerprint: fingerprintRequest({
           method: 'POST',
           routeTemplate: createAttachmentRoute.path,
           pathParams: { projectId },
-          actingOrgId: caller.principal.orgId,
           body,
         }),
       },
