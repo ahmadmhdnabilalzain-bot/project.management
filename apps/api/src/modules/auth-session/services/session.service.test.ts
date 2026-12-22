@@ -52,6 +52,44 @@ async function signIn(service: SessionService, overrides: Partial<SessionRecord>
   return { id, hash: sessionHash(id), rec, evicted };
 }
 
+/** Runs `other` once, right after the next read of the session record: another request in between. */
+function interleave(store: InMemorySessionStore, key: string, other: () => Promise<unknown>) {
+  const get = store.get.bind(store);
+  let pending = true;
+  store.get = async (asked: string) => {
+    const value = await get(asked);
+    if (pending && asked === key) {
+      pending = false;
+      await other();
+    }
+    return value;
+  };
+}
+
+describe('two requests writing one session', () => {
+  const company = '0f8fad5b-d9cb-469f-a165-70867728950e';
+
+  it('keeps a company choice made while another request refreshes the idle timer', async () => {
+    const { store, service } = build();
+    const { id, hash } = await signIn(service);
+    nowMs += 120_000;
+    interleave(store, storeKeys.session(hash), () => service.chooseOrganisation(hash, company));
+
+    expect((await service.resolve(id)).kind).toBe('active');
+
+    expect((await service.find(hash))?.activeOrganisationId).toBe(company);
+  });
+
+  it('does not report a choice on a session that was ended meanwhile', async () => {
+    const { store, service } = build();
+    const { hash, rec } = await signIn(service);
+    interleave(store, storeKeys.session(hash), () => service.revoke(hash, rec, 'admin'));
+
+    expect(await service.chooseOrganisation(hash, company)).toBe(false);
+    expect(await service.find(hash)).toBeNull();
+  });
+});
+
 describe('SessionService', () => {
   it('stores a session and its two indexes with the store-side deadline', async () => {
     const { store, service } = build();

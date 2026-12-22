@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PARTY_CLASS_IDS, PERMISSIONS } from './generated/catalogue.js';
-import { ROLE_IDS } from './generated/role-grants.js';
+import { ROLE_GRANTS, ROLE_IDS, type RoleId } from './generated/role-grants.js';
 import { heldPermissions } from './held-permissions.js';
 import { assignment, principal, PROJECT, resource, run } from './fixtures.js';
 import type { PartyType } from './model.js';
@@ -13,6 +13,11 @@ const favourable = resource({
 });
 
 const parties = [...PARTY_CLASS_IDS, 'other'] as PartyType[];
+
+const conditionedOnCrew = (roleId: RoleId): string[] =>
+  Object.entries<readonly string[]>(ROLE_GRANTS[roleId].conditions)
+    .filter(([, conditions]) => conditions.includes('A9'))
+    .map(([permission]) => permission);
 
 describe('heldPermissions', () => {
   // One test per role: the full cross product in one test outran the time limit under coverage.
@@ -66,4 +71,28 @@ describe('heldPermissions', () => {
     const denied = principal([assignment('project_manager', { deny: ['rfi:view'] })]);
     expect(heldPermissions(denied, PROJECT)).not.toContain('rfi:view');
   });
+
+  it('leaves out what a scope mark keeps from a project assignment', () => {
+    const atProject = principal([assignment('tenant_admin')], 'developer', { hostTenant: true });
+    const atTenant = principal(
+      [assignment('tenant_admin', { scope: { level: 'tenant' } })],
+      'developer',
+      { hostTenant: true },
+    );
+
+    expect(heldPermissions(atTenant, PROJECT)).toContain('organisation:admin');
+    expect(heldPermissions(atProject, PROJECT)).not.toContain('organisation:admin');
+  });
+
+  it.each(ROLE_IDS.filter((roleId) => conditionedOnCrew(roleId).length > 0))(
+    'leaves out what needs a crew from %s, which no decision can allow yet',
+    (roleId) => {
+      for (const party of parties) {
+        const held = heldPermissions(principal([assignment(roleId)], party), PROJECT);
+        expect(held.filter((permission) => conditionedOnCrew(roleId).includes(permission))).toEqual(
+          [],
+        );
+      }
+    },
+  );
 });

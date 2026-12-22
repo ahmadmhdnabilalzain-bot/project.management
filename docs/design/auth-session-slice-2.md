@@ -78,7 +78,8 @@ The picker and the guard use the same factory, so the picker never offers what a
 
 - a project screen shows the company of the project (`organisationId` of its detail), other screens the chosen one;
 - cached data and drafts are keyed by company and project;
-- after a change of company the web drops its cache and leaves the project screen.
+- after a change of company the web drops its cache and leaves the project screen;
+- "mark all read" sends the company the screen showed, and a mismatch answers 409.
 
 `permissions` cover grants, party, scope, suspension and explicit denies, not the conditions of a single record. They decide what the screens show; every request is still decided on its own.
 

@@ -70,7 +70,13 @@ export const sessionProjectSchema = z.object({
   suspended: z.boolean(),
 });
 export type SessionProject = z.infer<typeof sessionProjectSchema>;
-export const projectListResponseSchema = z.object({ projects: z.array(sessionProjectSchema) });
+/** The most seats one person can have listed. Beyond it the route fails instead of cutting. */
+export const MAX_SESSION_PROJECTS = 500;
+
+/** Ordered by project name, then project id. */
+export const projectListResponseSchema = z.object({
+  projects: z.array(sessionProjectSchema).max(MAX_SESSION_PROJECTS),
+});
 export type ProjectListResponse = z.infer<typeof projectListResponseSchema>;
 
 /** `permissions` decide what the screens show. Every request is still authorised on its own. */

@@ -5,11 +5,20 @@ import type { SessionStore } from '../ports/session-store.port.js';
 
 /** The idle timer is refreshed at most once a minute, so a busy page is not a write per request (ADR-0011 D5). */
 const TOUCH_INTERVAL_MS = 60_000;
+/** Each retry means another request wrote the same session in between. */
+const WRITE_ATTEMPTS = 5;
 
 export interface SessionLimits {
   readonly idleSeconds: number;
   readonly absoluteSeconds: number;
   readonly maxSessionsPerIdentity: number;
+}
+
+export class SessionWriteContendedError extends Error {
+  constructor() {
+    super('The session was changed by other requests too often; nothing was written.');
+    this.name = 'SessionWriteContendedError';
+  }
 }
 
 export type RevokeReason =
@@ -94,7 +103,7 @@ export class SessionService {
       await this.destroy(hash, record);
       return { kind: 'expired', limit: 'idle', record };
     }
-    return { kind: 'active', hash, record: await this.touch(hash, record) };
+    return { kind: 'active', hash, record: await this.touch(hash, raw, record) };
   }
 
   /** The stored record behind a session hash, without touching or expiry-checking it. */
@@ -111,18 +120,31 @@ export class SessionService {
     return record === null ? null : { hash, record };
   }
 
-  /** Keeps the person's choice of company. A session ended meanwhile is not brought back. */
-  async chooseOrganisation(
-    hash: string,
-    record: SessionRecord,
-    organisationId: string,
-  ): Promise<void> {
-    const chosen = { ...record, activeOrganisationId: organisationId };
-    await this.store.replaceIfExists(
-      storeKeys.session(hash),
-      JSON.stringify(chosen),
-      this.expiresAtMs(chosen),
-    );
+  /**
+   * Keeps the person's choice of company over whatever the record holds by then. `false` when the
+   * session has ended meanwhile: it is not brought back.
+   */
+  async chooseOrganisation(hash: string, organisationId: string): Promise<boolean> {
+    const key = storeKeys.session(hash);
+    for (let attempt = 0; attempt < WRITE_ATTEMPTS; attempt += 1) {
+      const raw = await this.store.get(key);
+      const record = raw === null ? null : parseSessionRecord(raw);
+      if (raw === null || record === null) return false;
+      const chosen = { ...record, activeOrganisationId: organisationId };
+      const written = await this.store.replaceIfUnchanged(
+        key,
+        raw,
+        JSON.stringify(chosen),
+        this.expiresAtMs(chosen),
+      );
+      if (written) return true;
+    }
+    throw new SessionWriteContendedError();
+  }
+
+  /** Why a session that is gone was ended, when something other than the user ended it. */
+  revocationReason(hash: string): Promise<string | null> {
+    return this.store.get(storeKeys.revoked(hash));
   }
 
   /** Removes the record and both index entries. Safe to call twice. */
@@ -217,16 +239,18 @@ export class SessionService {
     return evicted.map((entry) => entry.hash);
   }
 
-  private async touch(hash: string, record: SessionRecord): Promise<SessionRecord> {
+  private async touch(hash: string, raw: string, record: SessionRecord): Promise<SessionRecord> {
     const nowMs = this.now();
     if (nowMs - record.lastSeenAt < TOUCH_INTERVAL_MS) {
       return record;
     }
     const touched = { ...record, lastSeenAt: nowMs };
     const expireAt = this.expiresAtMs(touched);
-    // XX: a session destroyed meanwhile (logout, revoke) is not resurrected by a late touch.
-    const written = await this.store.replaceIfExists(
+    // Only over what was read: a session ended meanwhile is not resurrected, and a change another
+    // request made is not undone. The next request refreshes the timer then.
+    const written = await this.store.replaceIfUnchanged(
       storeKeys.session(hash),
+      raw,
       JSON.stringify(touched),
       expireAt,
     );

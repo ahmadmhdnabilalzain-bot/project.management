@@ -155,22 +155,30 @@ export class SessionPrincipalSource implements PrincipalSource {
       if (userId === null) return null;
       const profile = await this.deps.participations.findProfile(tx, userId);
       if (profile === null) return null;
-      return { userId, profile, seats: await this.deps.participations.listSeats(tx, userId) };
+      const orgId = activeOrganisation(session.record, profile);
+      const seats =
+        orgId === null ? [] : await this.deps.participations.listSeats(tx, userId, orgId);
+      return { userId, orgId, seats };
     });
     if (found === null) {
       return this.deps.removed.end(session, tenantId, caller);
     }
-    const orgId = activeOrganisation(session.record, found.profile);
+    const { userId, orgId } = found;
     if (orgId === null) {
       throw forbidden('Choose a company first.');
     }
-    const seats = found.seats.filter((seat) => seat.organisationId === orgId);
+    // A seat that gives no access says nothing about suspension.
+    const giving = found.seats.filter(
+      (seat) =>
+        principalFor({ tenantId, userId, ...seat, roles: [], locationPaths: new Map() }) !== null,
+    );
     return {
-      userId: found.userId,
+      userId,
       tenantId,
       orgId,
-      // Suspended everywhere: it may read its own data and change none of it.
-      suspended: seats.length > 0 && seats.every((seat) => seat.participantStatus === 'suspended'),
+      // Suspended everywhere: it may read its own data and change none of it (RULINGS §15).
+      suspended:
+        giving.length > 0 && giving.every((seat) => seat.participantStatus === 'suspended'),
       partyType: NO_PARTY,
       assignments: [],
     };
