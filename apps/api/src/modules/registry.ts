@@ -7,6 +7,7 @@ import { HealthModule } from './health/health.module.js';
 import { OpenApiModule } from './openapi/openapi.module.js';
 import { ProjectStructureModule } from './project-structure/project-structure.module.js';
 import { QualityModule } from './quality/quality.module.js';
+import { SiteModule } from './site/site.module.js';
 import { TenancyModule } from './tenancy/tenancy.module.js';
 
 /**
@@ -31,6 +32,7 @@ export const MODULES: readonly Type<unknown>[] = [
   OpenApiModule,
   ProjectStructureModule,
   QualityModule,
+  SiteModule,
   TenancyModule,
 ];
 

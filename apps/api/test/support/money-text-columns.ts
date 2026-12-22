@@ -13,7 +13,38 @@ export type TextColumnDeclaration =
   | { readonly notFreeText: string };
 
 /** Keyed `table.column`. */
-export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclaration>> = {};
+export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclaration>> = {
+  'site_project_settings.dsr_granularity': {
+    notFreeText: 'A closed list the table check enforces.',
+  },
+  'site_project_settings.time_zone': {
+    notFreeText: 'A closed list the table check enforces.',
+  },
+  'site_project_settings.weather_provider_key': {
+    notFreeText: 'A closed list the table check enforces.',
+  },
+  'site_project_settings.weather_station_id': {
+    guardedBy: 'updateSiteSettingsRequestSchema (@pm/contracts), field weatherStationId',
+  },
+  'weather_observations.events': {
+    notFreeText: 'A closed list the table check enforces.',
+  },
+  'weather_observations.heat_index_formula_version': {
+    notFreeText: "Written only from a weather provider's reading; no person types it.",
+  },
+  'weather_observations.raw_payload_hash': {
+    notFreeText: 'A SHA-256 in hex, which the table check enforces.',
+  },
+  'weather_observations.source': {
+    notFreeText: "The adapter's own key.",
+  },
+  'weather_observations.station_id': {
+    notFreeText: "Written only from a weather provider's reading; no person types it.",
+  },
+  'weather_observations.time_zone': {
+    notFreeText: 'A closed list the table check enforces.',
+  },
+};
 
 /**
  * Columns that existed before this rule and are not yet declared. This list only shrinks: a
