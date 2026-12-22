@@ -198,6 +198,18 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     reason:
       'RULINGS §3: the NOLOGIN owner of notification_muted_recipients reads only the transaction tenant; it cannot connect and holds SELECT on five columns. Mutation-tested in notifications-rls.integration.test.ts.',
   },
+  'public.project_person.roster_definer_read': {
+    roles: ['pm_roster_definer'],
+    command: 'SELECT',
+    reason:
+      'RULINGS §3: the NOLOGIN owner of roster_deployed_headcount reads the assignments of the transaction project across holders. It cannot connect, holds SELECT on eight columns and returns counts only. Mutation-tested in roster-headcount.integration.test.ts.',
+  },
+  'public.worker.roster_definer_read': {
+    roles: ['pm_roster_definer'],
+    command: 'SELECT',
+    reason:
+      'RULINGS §3: the NOLOGIN owner of roster_deployed_headcount reads which workers of the transaction tenant are offboarded. It holds SELECT on three columns, none of them a name. Mutation-tested in roster-headcount.integration.test.ts.',
+  },
   'public.notification_preference.recipient_only': {
     roles: ['pm_app'],
     command: 'SELECT',
