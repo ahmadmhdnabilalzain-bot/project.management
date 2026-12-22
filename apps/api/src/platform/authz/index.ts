@@ -10,8 +10,10 @@ export {
 export {
   getRequestActor,
   getRequestPrincipal,
+  getRequestScope,
   toActor,
   type AuthorisedActor,
   type PrincipalRequest,
   type RequestPrincipal,
 } from './request-principal.js';
+export { PRINCIPAL_SOURCE, type PrincipalSource } from './principal-source.js';

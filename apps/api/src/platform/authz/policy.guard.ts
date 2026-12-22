@@ -10,6 +10,7 @@ import { PROBLEM_CODES } from '@pm/contracts';
 import { decide, type DecideOptions } from '@pm/policy';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { DomainError } from '../errors/domain-error.js';
+import { PRINCIPAL_SOURCE, type PrincipalSource } from './principal-source.js';
 import { IS_PUBLIC_KEY } from './public.decorator.js';
 import { getRequestPrincipal, type PrincipalRequest, toActor } from './request-principal.js';
 import {
@@ -47,6 +48,7 @@ export class PolicyGuard implements CanActivate {
     @Inject(Reflector) private readonly reflector: Reflector,
     @InjectPinoLogger(PolicyGuard.name) private readonly logger: PinoLogger,
     @Optional() @Inject(AUTHZ_OPTIONS) private readonly options: DecideOptions = {},
+    @Optional() @Inject(PRINCIPAL_SOURCE) private readonly source?: PrincipalSource,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -57,6 +59,7 @@ export class PolicyGuard implements CanActivate {
       return true;
     }
     const request = context.switchToHttp().getRequest<PrincipalRequest>();
+    await this.source?.authenticate(request);
     const principal = getRequestPrincipal(request);
     if (principal === undefined) {
       throw new DomainError(

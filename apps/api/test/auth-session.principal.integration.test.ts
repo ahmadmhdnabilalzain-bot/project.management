@@ -1,0 +1,174 @@
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Database } from '../src/platform/database/database.js';
+import {
+  Browser,
+  closeAuthApps,
+  ISSUER,
+  startAuthApp,
+  type StartedAuthApp,
+} from './support/auth-session-harness.js';
+import { type MigratedPostgres, startMigratedPostgres } from './support/migrated-postgres.js';
+
+/** A signed-in browser on a business route, against the real tables and row-level security. */
+let fixture: MigratedPostgres;
+let database: Database;
+let app: StartedAuthApp;
+
+const TENANT = randomUUID();
+const OTHER_TENANT = randomUUID();
+const PROJECT = randomUUID();
+const OTHER_PROJECT = randomUUID();
+const FOREIGN_PROJECT = randomUUID();
+
+const run = (text: string, values: unknown[]) => fixture.adminPool.query(text, values);
+const devicesOf = (projectId: string) => `/api/v1/projects/${projectId}/attendance-devices`;
+
+interface Person {
+  readonly userId: string;
+  readonly participantId: string;
+  readonly subject: string;
+}
+
+/** A contractor project manager seated on `PROJECT`, linked to a sign-in. */
+async function seat(): Promise<Person> {
+  const identityId = randomUUID();
+  const userId = randomUUID();
+  const participantId = randomUUID();
+  const memberId = randomUUID();
+  const organisationId = randomUUID();
+  const subject = randomUUID();
+  await run(`insert into identity (identity_id, issuer, subject) values ($1, $2, $3)`, [
+    identityId,
+    ISSUER,
+    subject,
+  ]);
+  await run(
+    `insert into users (id, tenant_id, identity_id, display_name) values ($1, $2, $3, 'Person')`,
+    [userId, TENANT, identityId],
+  );
+  await run(`insert into identity_tenant (identity_id, tenant_id) values ($1, $2)`, [
+    identityId,
+    TENANT,
+  ]);
+  await run(
+    `insert into organisations (id, tenant_id, legal_name_en, party_types) values ($1, $2, 'Org', '{contractor}')`,
+    [organisationId, TENANT],
+  );
+  await run(`insert into memberships (tenant_id, user_id, organisation_id) values ($1, $2, $3)`, [
+    TENANT,
+    userId,
+    organisationId,
+  ]);
+  await run(
+    `insert into participants (id, tenant_id, project_id, organisation_id, party_type, status)
+     values ($1, $2, $3, $4, 'contractor', 'active')`,
+    [participantId, TENANT, PROJECT, organisationId],
+  );
+  await run(
+    `insert into project_members (id, tenant_id, project_id, user_id, participant_id) values ($1, $2, $3, $4, $5)`,
+    [memberId, TENANT, PROJECT, userId, participantId],
+  );
+  await run(
+    `insert into project_member_roles (tenant_id, project_member_id, role_key) values ($1, $2, 'project_manager')`,
+    [TENANT, memberId],
+  );
+  return { userId, participantId, subject };
+}
+
+async function signedIn(person: Person): Promise<Browser> {
+  const browser = new Browser(app);
+  await browser.signIn(person.subject);
+  return browser;
+}
+
+beforeAll(async () => {
+  fixture = await startMigratedPostgres();
+  database = fixture.createAppDatabase(4);
+  await run(`insert into tenants (id, name) values ($1, 'Host'), ($2, 'Other')`, [
+    TENANT,
+    OTHER_TENANT,
+  ]);
+  await run(
+    `insert into projects (id, tenant_id, name) values ($1, $2, 'Tower'), ($3, $2, 'Mall'), ($4, $5, 'Foreign')`,
+    [PROJECT, TENANT, OTHER_PROJECT, FOREIGN_PROJECT, OTHER_TENANT],
+  );
+  app = await startAuthApp({}, undefined, database);
+});
+
+afterAll(async () => {
+  await closeAuthApps();
+  await fixture.stop();
+});
+
+describe('a session on a project route', () => {
+  it('reaches the route with the rights of the seat', async () => {
+    const browser = await signedIn(await seat());
+
+    const response = await browser.request('GET', devicesOf(PROJECT));
+
+    expect(response.statusCode, response.body).toBe(200);
+  });
+
+  it.each([
+    ['a project with no seat', OTHER_PROJECT],
+    ['a project of another tenant', FOREIGN_PROJECT],
+    ['an unknown project', randomUUID()],
+    ['a malformed project id', 'not-a-uuid'],
+  ])('answers 404 for %s', async (_label, projectId) => {
+    const browser = await signedIn(await seat());
+
+    expect((await browser.request('GET', devicesOf(projectId))).statusCode).toBe(404);
+  });
+
+  it.each([
+    ['the participant is suspended', `update participants set status = 'suspended' where id = $1`],
+    [
+      'the seat is removed',
+      `update project_members set deleted_at = now() where participant_id = $1`,
+    ],
+  ])('answers 404 once %s, without a new sign-in', async (_label, statement) => {
+    const person = await seat();
+    const browser = await signedIn(person);
+    await run(statement, [person.participantId]);
+
+    expect((await browser.request('GET', devicesOf(PROJECT))).statusCode).toBe(404);
+  });
+
+  it('ends the session of a removed user', async () => {
+    const person = await seat();
+    const browser = await signedIn(person);
+    await run(`update users set deleted_at = now() where id = $1`, [person.userId]);
+
+    const first = await browser.request('GET', devicesOf(PROJECT));
+    const second = await browser.request('GET', devicesOf(PROJECT));
+
+    for (const response of [first, second]) {
+      expect(response.statusCode).toBe(401);
+      expect(response.json()).toMatchObject({ code: 'SESSION_REVOKED' });
+    }
+  });
+
+  it('refuses a bearer token even beside a valid cookie', async () => {
+    const browser = await signedIn(await seat());
+
+    const response = await browser.request('GET', devicesOf(PROJECT), {
+      authorization: 'Bearer anything',
+    });
+
+    expect(response.statusCode).toBe(401);
+  });
+
+  it('refuses an unsafe request without the CSRF header', async () => {
+    const browser = await signedIn(await seat());
+
+    const response = await browser.request('POST', devicesOf(PROJECT));
+
+    expect(response.statusCode).toBe(403);
+    expect(response.json()).toMatchObject({ code: 'CSRF_REJECTED' });
+  });
+
+  it('answers 401 to a visitor', async () => {
+    expect((await new Browser(app).request('GET', devicesOf(PROJECT))).statusCode).toBe(401);
+  });
+});

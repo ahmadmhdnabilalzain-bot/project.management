@@ -1,10 +1,10 @@
 import type { Principal } from '@pm/policy';
 import type { FastifyRequest } from 'fastify';
+import type { RequestScope } from '../database/scope-transaction.js';
 
 /**
- * The authenticated caller as the policy service sees it. The future
- * auth-session module (ADR-0011) builds this from the session and sets it on
- * the request before any guard runs; until then nothing populates it and every
+ * The authenticated caller as the policy service sees it. The `PrincipalSource` of the
+ * auth-session module (ADR-0011) sets it; where that module is off, nothing does and every
  * guarded route answers 401.
  */
 export type RequestPrincipal = Principal;
@@ -25,6 +25,8 @@ export interface AuthorisedActor {
  */
 export type PrincipalRequest = FastifyRequest & {
   principal?: RequestPrincipal;
+  /** The caller's scope for `withScope`, set together with `principal`. */
+  scope?: RequestScope;
   actor?: AuthorisedActor;
 };
 
@@ -35,6 +37,10 @@ export function getRequestActor(request: PrincipalRequest): AuthorisedActor | un
 
 export function toActor(principal: RequestPrincipal): AuthorisedActor {
   return { tenantId: principal.tenantId, actorUserId: principal.userId };
+}
+
+export function getRequestScope(request: PrincipalRequest): RequestScope | undefined {
+  return request.scope;
 }
 
 export function getRequestPrincipal(request: PrincipalRequest): RequestPrincipal | undefined {

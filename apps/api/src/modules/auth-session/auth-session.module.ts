@@ -2,6 +2,7 @@ import { type DynamicModule, Inject, Module, type OnApplicationShutdown } from '
 import { PinoLogger } from 'nestjs-pino';
 import type { AuthConfig } from '../../config/index.js';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
+import { PRINCIPAL_SOURCE } from '../../platform/authz/index.js';
 import { Database } from '../../platform/database/database.js';
 import { AuthController } from './auth.controller.js';
 import { AUTH_CONFIG } from './auth-session.tokens.js';
@@ -17,6 +18,7 @@ import {
   type SessionKeyProvider,
 } from './ports/session-key-provider.port.js';
 import { SESSION_STORE, type SessionStore } from './ports/session-store.port.js';
+import { ParticipationRepository } from './repositories/participation.repository.js';
 import { IdentityRepository } from './repositories/identity.repository.js';
 import { SessionKeyRepository } from './repositories/session-key.repository.js';
 import { AuthAuditService } from './services/auth-audit.service.js';
@@ -24,6 +26,7 @@ import { AuthFlowService } from './services/auth-flow.service.js';
 import { DataKeyService } from './services/data-key.service.js';
 import { RateLimiter } from './services/rate-limiter.js';
 import { SessionAccessService } from './services/session-access.service.js';
+import { SessionPrincipalSource } from './services/session-principal-source.js';
 import { SessionService } from './services/session.service.js';
 
 /**
@@ -32,7 +35,8 @@ import { SessionService } from './services/session.service.js';
  * only when the auth settings are configured (`config.auth !== null`), so existing
  * deployments and tests that do not use it are unchanged.
  *
- * Slice 1 stops before token refresh, tenant switching, step-up and the web swap.
+ * It also tells the policy guard who calls a business route (slice 2a-1). Token refresh, tenant
+ * switching, step-up and the web swap are later slices.
  */
 @Module({})
 export class AuthSessionModule implements OnApplicationShutdown {
@@ -41,6 +45,9 @@ export class AuthSessionModule implements OnApplicationShutdown {
   static register(auth: AuthConfig): DynamicModule {
     return {
       module: AuthSessionModule,
+      // `PolicyGuard` lives in `AuthzModule` and asks this module who is calling.
+      global: true,
+      exports: [PRINCIPAL_SOURCE],
       controllers: [AuthController],
       providers: [
         { provide: AUTH_CONFIG, useValue: auth },
@@ -157,6 +164,38 @@ export class AuthSessionModule implements OnApplicationShutdown {
           inject: [SessionService, AuthAuditService],
           useFactory: (sessions: SessionService, audit: AuthAuditService) =>
             new SessionAccessService(sessions, audit, auth.stepUpMaxAgeSeconds, auth.idleSeconds),
+        },
+        {
+          provide: PRINCIPAL_SOURCE,
+          inject: [
+            SessionAccessService,
+            SessionService,
+            IdentityRepository,
+            Database,
+            AuthAuditService,
+            PinoLogger,
+          ],
+          useFactory: (
+            access: SessionAccessService,
+            sessions: SessionService,
+            identities: IdentityRepository,
+            database: Database,
+            audit: AuthAuditService,
+            logger: PinoLogger,
+          ) => {
+            logger.setContext('SessionPrincipal');
+            return new SessionPrincipalSource({
+              access,
+              sessions,
+              identities,
+              participations: new ParticipationRepository(),
+              database,
+              audit,
+              publicOrigin: auth.publicOrigin,
+              ipPepper: auth.ipPepper,
+              log: logger,
+            });
+          },
         },
         {
           provide: AuthFlowService,
