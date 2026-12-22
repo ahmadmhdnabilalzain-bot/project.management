@@ -179,6 +179,7 @@ const OWN_BOOKS_RESOURCES: ReadonlySet<string> = new Set([
 // Internal money fields of resources that are not money as a whole.
 const OWN_BOOKS_PERMISSIONS: ReadonlySet<string> = new Set([
   'evm:view_cost',
+  'ipc:view_amount',
   'plant_hire:view_cost',
   'worker:view_wage',
 ]);
@@ -272,5 +273,42 @@ describe('the client and consultant sides see compliance counts only', () => {
 
   it.each(PROJECT_LEADS)('%s holds compliance_status:view_counts', (id) => {
     expect(ROLE_GRANTS[id].permissions).toContain('compliance_status:view_counts');
+  });
+});
+
+// L-062 and spec 05 section 5.0: `ipc:*` opens the claim status, and only the raising contractor's
+// money roles read the amount.
+describe('payment claim amounts stay with the raising contractor', () => {
+  const AMOUNT = 'ipc:view_amount';
+  const holders = ROLE_IDS.filter((id) =>
+    (ROLE_GRANTS[id].permissions as readonly string[]).includes(AMOUNT),
+  );
+
+  it('is held by the contractor money roles only', () => {
+    expect(holders).toEqual(['quantity_surveyor', 'commercial_manager']);
+  });
+
+  it.each(
+    ROLE_IDS.filter((id) =>
+      (ROLE_GRANTS[id].parties as readonly string[]).includes('subcontractor'),
+    ),
+  )('%s holds no payment claim permission', (id) => {
+    const held: readonly string[] = ROLE_GRANTS[id].permissions;
+
+    expect(held.filter((permission) => permission.startsWith('ipc:'))).toEqual([]);
+  });
+});
+
+// Labour on site reaches the client and consultant sides as counts, never as man-hour records.
+describe('project leads read labour on site as counts', () => {
+  it.each([
+    'project_director',
+    'developer_representative',
+    'lead_consultant_design_manager',
+    'resident_engineer',
+    'inspector',
+  ] as const)('%s holds attendance_headcount:view and not man_hours:view', (id) => {
+    expect(ROLE_GRANTS[id].permissions).toContain('attendance_headcount:view');
+    expect(ROLE_GRANTS[id].permissions).not.toContain('man_hours:view');
   });
 });
