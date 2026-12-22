@@ -65,7 +65,8 @@ async function visibleCandidates(
   // In turn: each `describe` takes a connection of its own while the delivery holds one.
   for (const candidate of candidates) {
     const { recipient, content } = candidate;
-    const key = `${recipient.userId}:${content.record.type}:${content.record.id}`;
+    const { userId, organisationId } = recipient;
+    const key = `${userId}:${organisationId}:${content.record.type}:${content.record.id}`;
     if (!answers.has(key)) {
       const locale = locales.get(recipient.userId);
       answers.set(key, await suppression(deps, candidate, tenantId, locale));

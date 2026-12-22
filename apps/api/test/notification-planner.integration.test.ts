@@ -268,6 +268,36 @@ describe('notification planner', () => {
     });
   });
 
+  it('declares that its deliveries need a second connection, so the worker sizes the pool', () => {
+    const consumer = notificationPlanner({
+      types: createNotificationTypeRegistry([workflowStepAssigned]),
+      describers: new Map(),
+      logger,
+    });
+    expect(consumer.needsSecondConnection).toBe(true);
+  });
+
+  it('asks again when the same person is named for another organisation', async () => {
+    const forOtherOrg = defineNotificationType({
+      ...workflowStepAssigned,
+      recipients: () =>
+        Promise.resolve([{ userId: IDS.userReviewer, organisationId: randomUUID() }]),
+    });
+    const asConsultant = second({
+      recipients: () =>
+        Promise.resolve([{ userId: IDS.userReviewer, organisationId: IDS.orgConsultant }]),
+    });
+    const onlyAsConsultant: DescribeRecords = (viewer, refs) =>
+      viewer.organisationId === IDS.orgConsultant
+        ? describeSubmittal(viewer, refs)
+        : Promise.resolve(new Map());
+    await deliver({
+      types: [forOtherOrg, asConsultant],
+      describers: new Map([['submittal', onlyAsConsultant]]),
+    });
+    expect((await rows()).map((row) => row['owner_org_id'])).toEqual([IDS.orgConsultant]);
+  });
+
   it('gives one notification when the same event is delivered twice at the same time', async () => {
     const eventId = randomUUID();
     const outcomes = await Promise.all([deliver({ eventId }), deliver({ eventId })]);
