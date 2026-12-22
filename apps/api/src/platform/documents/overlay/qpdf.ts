@@ -4,10 +4,8 @@
  * Everything after works on that rewrite.
  */
 import { spawn } from 'node:child_process';
-import { createReadStream } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
-import { createInterface } from 'node:readline';
+import { join } from 'node:path';
 import { OverlayError, type OverlayErrorCode } from './errors.js';
 import { withFolder } from './workspace.js';
 
@@ -119,45 +117,20 @@ async function qpdf(folder: string, args: string[], options: QpdfOptions): Promi
   }
 }
 
-/** Calls `use` with the path of the rewrite, which is removed when `use` is done. */
+/** The objects of the upload as qpdf finds them, for `assertNothingAbsent`. */
+const LISTING = ['--suppress-recovery', '--json=2', '--json-key=qpdf', '--json-stream-data=none'];
+
+/** Calls `use` with the rewrite and the listing, which are removed when `use` is done. */
 export async function withRewrite<Result>(
   source: Uint8Array,
   options: QpdfOptions,
-  use: (rewritten: string) => Promise<Result>,
+  use: (rewritten: string, listing: string) => Promise<Result>,
 ): Promise<Result> {
   options.signal?.throwIfAborted();
   return withFolder(async (folder) => {
     await writeFile(join(folder, 'in.pdf'), source);
     await qpdf(folder, [...REWRITE, 'in.pdf', 'out.pdf'], options);
-    return use(join(folder, 'out.pdf'));
+    await qpdf(folder, [...LISTING, 'in.pdf', 'objects.json'], options);
+    return use(join(folder, 'out.pdf'), join(folder, 'objects.json'));
   });
-}
-
-/** The two lines of qpdf's listing that say an object is referred to and is not in the file. */
-const OBJECT_LINE = /^ {6}"obj:\d+ \d+ R": \{$/;
-const ABSENT_LINE = '        "value": null';
-
-/**
- * Refuses a file that refers to an object it does not hold: a drawing, an image or a mark that is
- * gone. The rewrite drops such a reference without a word, so it is looked for in qpdf's listing
- * of the upload, which is read line by line: a text in the file cannot start a line of it.
- */
-export async function assertNothingAbsent(rewritten: string, options: QpdfOptions): Promise<void> {
-  const folder = dirname(rewritten);
-  const listing = ['--suppress-recovery', '--json=2', '--json-key=qpdf', '--json-stream-data=none'];
-  await qpdf(folder, [...listing, 'in.pdf', 'objects.json'], options);
-  const lines = createInterface({ input: createReadStream(join(folder, 'objects.json')) });
-  let inObject = false;
-  try {
-    for await (const line of lines) {
-      if (inObject && line === ABSENT_LINE) {
-        throw new OverlayError('SOURCE_DAMAGED', {
-          cause: new Error('the file refers to an object that it does not hold'),
-        });
-      }
-      inObject = OBJECT_LINE.test(line);
-    }
-  } finally {
-    lines.close();
-  }
 }

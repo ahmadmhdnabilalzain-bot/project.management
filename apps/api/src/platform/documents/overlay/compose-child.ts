@@ -1,5 +1,6 @@
 /** Entry of the compositor process: one request, one answer, then it ends. */
 import { readFile } from 'node:fs/promises';
+import { assertNothingAbsent } from './absent-objects.js';
 import { composeOverlay } from './compose.js';
 import { OverlayError } from './errors.js';
 import { flattenSource } from './flatten.js';
@@ -16,6 +17,7 @@ function bounded(bytes: Uint8Array, limit: number): Uint8Array {
 async function work(request: OverlayRequest): Promise<OverlayValue> {
   switch (request.kind) {
     case 'flatten': {
+      await assertNothingAbsent(request.listing);
       const result = await flattenSource(await readFile(request.rewritten));
       return { ...result, canonical: bounded(result.canonical, request.maxOutputBytes) };
     }

@@ -11,7 +11,7 @@ import { permissionFlags } from './permissions.js';
 import type { Size } from './placement.js';
 import type { Canonical } from './flatten.js';
 import type { OverlayRequest, OverlayResponse, OverlayValue, OverlayWork } from './protocol.js';
-import { assertNothingAbsent, withRewrite } from './qpdf.js';
+import { withRewrite } from './qpdf.js';
 import { sweepAbandoned } from './workspace.js';
 
 export interface OverlayLimits {
@@ -133,9 +133,9 @@ export function createOverlayCompositor({
         ...(qpdfPath !== undefined && { qpdfPath }),
         signal,
       };
-      return withRewrite(source, options, async (rewritten) => {
-        await assertNothingAbsent(rewritten, options);
-        const result = await run({ kind: 'flatten', rewritten }, signal, [rewritten]);
+      return withRewrite(source, options, async (rewritten, listing) => {
+        const work = { kind: 'flatten', rewritten, listing } as const;
+        const result = await run(work, signal, [rewritten, listing]);
         return result as Canonical;
       });
     },

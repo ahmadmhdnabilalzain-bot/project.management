@@ -10,6 +10,7 @@ M02-3a, printed by the renderer of ADR-0017) over it. Nothing calls it yet; the 
 | ------------------- | ---------------------------------------------------------------------------------------- |
 | `sandbox.ts`        | The only entry for callers: one set of processes per file, with limits.                  |
 | `qpdf.ts`           | The first reading of an upload, by [qpdf](https://qpdf.sourceforge.io/) (Apache-2.0).    |
+| `absent-objects.ts` | Refuses a file that refers to an object it does not hold.                                |
 | `workspace.ts`      | The temporary folder of a rewrite, and the sweep of abandoned ones.                      |
 | `compose-child.ts`  | The Node process that does everything else.                                              |
 | `flatten.ts`        | qpdf's rewrite to the canonical copy.                                                    |
