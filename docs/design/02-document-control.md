@@ -120,7 +120,7 @@ Spec §4.2 and R-39: numbers are assigned at issue, unique within scope, never r
 **What this module requires of the service** (the service's design owns the how; these are the acceptance criteria this module tests against it):
 
 1. The allocation runs in the caller's transaction and takes a row lock on the counter for its scope only, so a rollback undoes the number (gap-free, AC-44) and two scopes never block each other.
-2. A pattern may change at any time; a change applies only to new numbers and old numbers never change (AC-45). After the first number of a series the sequence scope stays and the sequence never restarts. A number that already exists is refused, never skipped. The pattern must contain exactly one `{SEQ:n}`. The numbering tables belong to the platform and are class WSH.
+2. A pattern may change at any time; a change applies only to new numbers and old numbers never change (AC-45). After the first number of a series the sequence scope stays and the sequence never restarts. A number that already exists in the project is refused, never skipped, whatever the series or the case. A pattern that could print what another series prints is refused (`NUMBERING_PATTERN_COLLISION`), and so is a code the records of the series cannot supply. `{YY}` is the year in Asia/Dubai. A record module allocates before it writes its audit entry. The pattern must contain exactly one `{SEQ:n}`. The numbering tables belong to the platform and are class WSH.
 3. Voiding keeps the number. A number is never reused.
 4. Permission to change a scheme is `drawing:manage_register` (spec §4.2). The catalogue has no `numbering_scheme` resource (CR-6).
 

@@ -40,19 +40,24 @@ const corrupt = (detail: string): NumberingError =>
 
 /**
  * The project's code and its stored pattern, or the default. RLS hides other tenants' projects.
- * `override` is a pattern being previewed.
+ * `override` is a pattern being previewed; `at` replaces the database clock for `{YY}`.
  */
 export async function readNumberingPlan(
   tx: TenantTransaction,
   projectId: string,
   series: string,
-  override?: { readonly pattern: string; readonly sequenceScope: SequenceScope },
+  options: {
+    readonly override?: { readonly pattern: string; readonly sequenceScope: SequenceScope };
+    readonly at?: Date | undefined;
+  } = {},
 ): Promise<NumberingPlan> {
+  const { override } = options;
+  const at = options.at?.toISOString() ?? null;
   const result = await tx.execute<PlanRow>(sql`
     select
       true as project_found,
       p.code,
-      to_char(now() at time zone 'Asia/Dubai', 'YY') as year,
+      to_char(coalesce(${at}::timestamptz, now()) at time zone 'Asia/Dubai', 'YY') as year,
       s.pattern,
       s.sequence_scope,
       s.version

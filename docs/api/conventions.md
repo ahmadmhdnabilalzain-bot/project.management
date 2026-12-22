@@ -280,6 +280,7 @@ Field errors: `path` is the dot-separated path in the request (`items.3.quantity
 | `REFERENCE_INVALID` | 422 | A body reference is missing or hidden | Main |
 | `PROJECT_CODE_MISSING` | 422 | The project has no code yet, so its records cannot be numbered (`NumberingService.allocateNumber`) | Main (numbering) |
 | `NUMBERING_PATTERN_INVALID` | 422 | A number pattern is outside the closed grammar (spec 02 §4.2) | Numbering |
+| `NUMBERING_PATTERN_COLLISION` | 422 | A number pattern could print the same reference as another series of the project | Numbering |
 | `NUMBERING_NUMBER_TAKEN` | 422 | The pattern would produce a number that already exists; change the pattern | Numbering |
 | `NUMBERING_SCHEME_FROZEN` | 422 | A number of the series has been issued, so its sequence scope cannot change | Numbering |
 | `NUMBERING_VALUE_MISSING` | 422 | The pattern or its sequence scope needs a code that was not supplied | Numbering |

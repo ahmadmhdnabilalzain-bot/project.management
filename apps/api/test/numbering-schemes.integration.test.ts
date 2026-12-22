@@ -17,6 +17,10 @@ const PROJECT = 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1';
 const CONTRACTOR = 'c0c0c0c0-c0c0-4c0c-8c0c-c0c0c0c0c0c0';
 const CONSULTANT = 'd0d0d0d0-d0d0-4d0d-8d0d-d0d0d0d0d0d0';
 const USER = 'e0e0e0e0-e0e0-4e0e-8e0e-e0e0e0e0e0e0';
+// Spare projects, for tests that need a series with nothing stored or issued.
+const SCOPED = 'a2a2a2a2-a2a2-4a2a-8a2a-a2a2a2a2a2a2';
+const LOCKS = 'a3a3a3a3-a3a3-4a3a-8a3a-a3a3a3a3a3a3';
+const REFERENCES = 'a4a4a4a4-a4a4-4a4a-8a4a-a4a4a4a4a4a4';
 
 const caller = { tenantId: TENANT, userId: USER, orgId: CONTRACTOR };
 
@@ -34,6 +38,11 @@ beforeAll(async () => {
     [PROJECT, TENANT],
   );
   await adminPool.query(
+    `insert into projects (id, tenant_id, name, code) values
+       ($1, $4, 'Scoped', 'SCP'), ($2, $4, 'Locks', 'LCK'), ($3, $4, 'References', 'REF')`,
+    [SCOPED, LOCKS, REFERENCES, TENANT],
+  );
+  await adminPool.query(
     `insert into organisations (id, tenant_id, legal_name_en, party_types) values
        ($1, $3, 'Main contractor', '{contractor}'), ($2, $3, 'Consultant', '{consultant}')`,
     [CONTRACTOR, CONSULTANT, TENANT],
@@ -42,6 +51,11 @@ beforeAll(async () => {
     `insert into participants (tenant_id, project_id, organisation_id, party_type, status) values
        ($1, $2, $3, 'contractor', 'active'), ($1, $2, $4, 'consultant', 'active')`,
     [TENANT, PROJECT, CONTRACTOR, CONSULTANT],
+  );
+  await adminPool.query(
+    `insert into participants (tenant_id, project_id, organisation_id, party_type, status)
+     select $1, p, $2, 'contractor', 'active' from unnest($3::uuid[]) as p`,
+    [TENANT, CONTRACTOR, [SCOPED, LOCKS, REFERENCES]],
   );
   database = postgres.createAppDatabase(20);
   schemes = new NumberingSchemeService(database, new AuditWriter(), { info: () => undefined });
@@ -56,17 +70,18 @@ const set = (
   pattern: string,
   ifMatch = 0,
   sequenceScope: 'project_type' | 'originator_org' | 'project_type_discipline' = 'project_type',
+  project = PROJECT,
 ) =>
-  schemes.set(caller, PROJECT, series, ifMatch, {
+  schemes.set(caller, project, series, ifMatch, {
     pattern,
     sequenceScope,
     reason: 'project numbering procedure',
   });
 
-const allocate = (series: string, values?: Record<string, string>) =>
-  database.withScope({ tenantId: TENANT, projectId: PROJECT }, (tx) =>
+const allocate = (series: string, values?: Record<string, string>, project = PROJECT) =>
+  database.withScope({ tenantId: TENANT, projectId: project }, (tx) =>
     numbering.allocateNumber(tx, {
-      projectId: PROJECT,
+      projectId: project,
       series,
       ...(values === undefined ? {} : { values }),
     }),
@@ -98,8 +113,8 @@ const issuedOf = async (series: string) => {
   return rows.map((row) => [row.number, Number(row.scheme_version)]);
 };
 
-const inProject = <T>(work: Parameters<Database['withScope']>[1]) =>
-  database.withScope({ tenantId: TENANT, projectId: PROJECT }, work) as Promise<T>;
+const inProject = <T>(work: Parameters<Database['withScope']>[1], project = PROJECT) =>
+  database.withScope({ tenantId: TENANT, projectId: project }, work) as Promise<T>;
 
 describe('a stored pattern', () => {
   it('forms the numbers of its series and is audited', async () => {
@@ -239,15 +254,15 @@ describe('a pattern changed after numbers were issued (AC-45)', () => {
   it('leaves no trace when the only allocation rolls back', async () => {
     await expect(
       database.withScope({ tenantId: TENANT, projectId: PROJECT }, async (tx) => {
-        await numbering.allocateNumber(tx, { projectId: PROJECT, series: 'WIR' });
+        await numbering.allocateNumber(tx, { projectId: PROJECT, series: 'SUB' });
         throw new Error('the record insert failed');
       }),
     ).rejects.toThrow('the record insert failed');
 
-    await set('WIR', 'W-{ORG}-{SEQ:4}', 0, 'originator_org');
+    await set('SUB', 'W-{ORG}-{SEQ:4}', 0, 'originator_org');
 
-    expect(await issuedOf('WIR')).toEqual([]);
-    expect((await allocate('WIR', { originatorCode: 'MEC' })).formatted).toBe('W-MEC-0001');
+    expect(await issuedOf('SUB')).toEqual([]);
+    expect((await allocate('SUB', { originatorCode: 'MEC' })).formatted).toBe('W-MEC-0001');
   });
 });
 
@@ -275,14 +290,18 @@ describe('a change and an issue at the same moment', () => {
   };
 
   // An allocation held open after its number is formed; the other side must queue behind it.
-  const holdIssue = async (series: string) => {
+  const holdIssue = async (series: string, values?: Record<string, string>, project = PROJECT) => {
     const { gate, release } = held();
     let issued: () => void = () => undefined;
     const hasNumber = new Promise<void>((resolve) => {
       issued = resolve;
     });
-    const issue = database.withScope({ tenantId: TENANT, projectId: PROJECT }, async (tx) => {
-      const number = await numbering.allocateNumber(tx, { projectId: PROJECT, series });
+    const issue = database.withScope({ tenantId: TENANT, projectId: project }, async (tx) => {
+      const number = await numbering.allocateNumber(tx, {
+        projectId: project,
+        series,
+        ...(values === undefined ? {} : { values }),
+      });
       issued();
       await gate;
       return number;
@@ -307,14 +326,111 @@ describe('a change and an issue at the same moment', () => {
   });
 
   it('a change of scope that arrives while the first number is being issued is refused', async () => {
-    const { issue, release } = await holdIssue('CAPA');
-    const change = reason(set('CAPA', 'C-{ORG}-{SEQ:4}', 0, 'originator_org'));
+    const { issue, release } = await holdIssue('RFI', undefined, LOCKS);
+    const change = reason(set('RFI', 'C-{ORG}-{SEQ:4}', 0, 'originator_org', LOCKS));
     await untilQueued();
     release();
 
     await issue;
     expect(await change).toBe(NUMBERING_ERROR_REASONS.schemeFrozen);
-    expect(await versionsOf('CAPA')).toEqual([]);
+    const { rows } = await postgres.adminPool.query(
+      `select 1 from record_numbering_scheme where project_id = $1`,
+      [LOCKS],
+    );
+    expect(rows).toEqual([]);
+  });
+
+  const withinTwoSeconds = <T>(promise: Promise<T>): Promise<T | 'blocked'> =>
+    Promise.race([
+      promise,
+      new Promise<'blocked'>((resolve) => {
+        setTimeout(() => {
+          resolve('blocked');
+        }, 2000);
+      }),
+    ]);
+
+  it('one originator never waits for another (design 02 section 2.2)', async () => {
+    await set('TMT', 'K-{ORG}-{SEQ:3}', 0, 'originator_org', LOCKS);
+    const { issue, release } = await holdIssue('TMT', { originatorCode: 'AAA' }, LOCKS);
+
+    const other = allocate('TMT', { originatorCode: 'BBB' }, LOCKS).then((n) => n.formatted);
+    const early = await withinTwoSeconds(other);
+    release();
+    await Promise.all([issue, other]);
+
+    expect(early).toBe('K-BBB-001');
+  });
+
+  it('a waiting change is not starved: later numbers queue behind it', async () => {
+    const { issue, release } = await holdIssue('EI', undefined, LOCKS);
+    const change = set('EI', 'L-{SEQ:4}', 0, 'project_type', LOCKS);
+    await untilQueued();
+    const later = allocate('EI', undefined, LOCKS);
+    for (let attempt = 0; attempt < 200 && (await waiters()) < 2; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    expect(await waiters()).toBe(2);
+    release();
+
+    await Promise.all([issue, change]);
+    expect((await later).formatted).toBe('L-0002');
+  });
+
+  it('a transaction that holds a number can take the change lock while a change waits', async () => {
+    const { gate, release } = held();
+    let issued: () => void = () => undefined;
+    const hasNumber = new Promise<void>((resolve) => {
+      issued = resolve;
+    });
+    const both = inProject(async (tx) => {
+      await numbering.allocateNumber(tx, { projectId: LOCKS, series: 'AI' });
+      issued();
+      await gate;
+      await tx.execute(`select pm_numbering_lock('${LOCKS}', 'AI')`);
+    }, LOCKS);
+    await hasNumber;
+    const change = set('AI', 'G-{SEQ:4}', 0, 'project_type', LOCKS);
+    await untilQueued();
+    release();
+
+    await expect(Promise.all([both, change])).resolves.toBeDefined();
+  });
+
+  it('a counter written past the service still queues on a change (database guard)', async () => {
+    const { gate, release } = held();
+    let written: () => void = () => undefined;
+    const hasWritten = new Promise<void>((resolve) => {
+      written = resolve;
+    });
+    const change = inProject(async (tx) => {
+      await tx.execute(`select pm_numbering_lock('${LOCKS}', 'PRM')`);
+      written();
+      await gate;
+    }, LOCKS);
+    await hasWritten;
+    const insert = inProject(
+      (tx) =>
+        tx.execute(
+          `insert into record_number_counter (tenant_id, project_id, series, next_value)
+           values ('${TENANT}', '${LOCKS}', 'PRM', 2)`,
+        ),
+      LOCKS,
+    );
+    await untilQueued();
+    release();
+
+    await Promise.all([change, insert]);
+  });
+
+  it('two editors with the same If-Match: one wins, the other is told it is stale', async () => {
+    const outcomes = await Promise.all(
+      ['E1-{SEQ:4}', 'E2-{SEQ:4}'].map((pattern) =>
+        reason(set('MEMO', pattern, 0, 'project_type', LOCKS)),
+      ),
+    );
+
+    expect([...outcomes].sort()).toEqual([NUMBERING_ERROR_REASONS.staleVersion, 'resolved']);
   });
 
   it('a number that arrives while the pattern is being changed uses the new pattern', async () => {
@@ -344,16 +460,18 @@ describe('a change and an issue at the same moment', () => {
 
 describe('scoped sequences', () => {
   it('counts per originating organisation and consumes nothing when a code is missing', async () => {
-    await set('SNAG', 'C-{ORG}-{SEQ:3}', 0, 'originator_org');
+    await set('LTR', 'C-{ORG}-{SEQ:3}', 0, 'originator_org', SCOPED);
 
-    expect(await reason(allocate('SNAG'))).toBe(NUMBERING_ERROR_REASONS.valueMissing);
-    expect((await allocate('SNAG', { originatorCode: 'MEC' })).formatted).toBe('C-MEC-001');
-    expect((await allocate('SNAG', { originatorCode: 'ARC' })).formatted).toBe('C-ARC-001');
-    expect((await allocate('SNAG', { originatorCode: 'MEC' })).formatted).toBe('C-MEC-002');
+    expect(await reason(allocate('LTR', undefined, SCOPED))).toBe(
+      NUMBERING_ERROR_REASONS.valueMissing,
+    );
+    expect((await allocate('LTR', { originatorCode: 'MEC' }, SCOPED)).formatted).toBe('C-MEC-001');
+    expect((await allocate('LTR', { originatorCode: 'ARC' }, SCOPED)).formatted).toBe('C-ARC-001');
+    expect((await allocate('LTR', { originatorCode: 'MEC' }, SCOPED)).formatted).toBe('C-MEC-002');
   });
 
   it('counts per type and discipline, gap-free under concurrency', async () => {
-    await set('DWG', '{TYPE}-{DISC}-{SEQ:4}', 0, 'project_type_discipline');
+    await set('DWG', 'D-{TYPE}-{DISC}-{SEQ:4}', 0, 'project_type_discipline');
     const issue = (disciplineCode: string) =>
       allocate('DWG', { typeCode: 'SD', disciplineCode }).then((number) => number.formatted);
 
@@ -364,9 +482,100 @@ describe('scoped sequences', () => {
     const expected = ['ARC', 'STR'].flatMap((discipline) =>
       Array.from(
         { length: 10 },
-        (_unused, i) => `SD-${discipline}-${String(i + 1).padStart(4, '0')}`,
+        (_unused, i) => `D-SD-${discipline}-${String(i + 1).padStart(4, '0')}`,
       ),
     );
     expect([...numbers].sort()).toEqual(expected);
+  });
+});
+
+describe('a reference is unique in a project across all series', () => {
+  const inReferences = (series: string, pattern: string) =>
+    set(series, pattern, 0, 'project_type', REFERENCES);
+
+  it('refuses a pattern that could print what another series prints, naming it', async () => {
+    await inReferences('RFI', 'X-{SEQ:4}');
+
+    await expect(inReferences('EI', 'X-{SEQ:2}')).rejects.toMatchObject({
+      reason: NUMBERING_ERROR_REASONS.patternCollision,
+      message: expect.stringContaining('RFI') as string,
+    });
+    // The default of a series that has stored nothing counts too.
+    await expect(inReferences('AI', 'TMT-{PROJ}-{SEQ:4}')).rejects.toMatchObject({
+      reason: NUMBERING_ERROR_REASONS.patternCollision,
+      message: expect.stringContaining('TMT') as string,
+    });
+  });
+
+  it('refuses one of two colliding changes made at the same moment', async () => {
+    const outcomes = await Promise.all(
+      ['LTR', 'PRM'].map((series) => reason(inReferences(series, 'Y-{SEQ:4}'))),
+    );
+
+    expect([...outcomes].sort()).toEqual([NUMBERING_ERROR_REASONS.patternCollision, 'resolved']);
+  });
+
+  it('is backed by the register, whatever the series and the case', async () => {
+    const insert = (series: string, number: string) =>
+      inProject(
+        (tx) =>
+          tx.execute(
+            `insert into record_number_issue (tenant_id, project_id, series, number)
+             values ('${TENANT}', '${REFERENCES}', '${series}', '${number}')`,
+          ),
+        REFERENCES,
+      );
+    await insert('WIR', 'imp-9');
+
+    await expect(insert('MIR', 'IMP-9')).rejects.toMatchObject({
+      cause: { constraint: 'record_number_issue_number_uq' },
+    });
+  });
+
+  it.each([
+    ['WIR', 'W-{ORG}-{SEQ:4}'],
+    ['ARQ', 'A-{DISC}-{SEQ:4}'],
+    ['ZZZ', 'Z-{ZONE}-{SEQ:4}'],
+  ])('refuses a code the records of %s cannot supply', async (series, pattern) => {
+    await expect(inReferences(series, pattern)).rejects.toMatchObject({
+      reason: NUMBERING_ERROR_REASONS.patternInvalid,
+    });
+  });
+});
+
+describe('the main contractor check', () => {
+  it.each([
+    ['removed', `status = 'removed'`],
+    ['soft-deleted', `deleted_at = now()`],
+  ])('refuses a participant that is %s', async (_name, change) => {
+    const where = `where project_id = '${REFERENCES}' and organisation_id = '${CONTRACTOR}'`;
+    await postgres.adminPool.query(`update participants set ${change} ${where}`);
+    try {
+      expect(await reason(schemes.preview(caller, REFERENCES, 'PIN', {}))).toBe(
+        NUMBERING_ERROR_REASONS.notMainContractor,
+      );
+    } finally {
+      await postgres.adminPool.query(
+        `update participants set status = 'active', deleted_at = null ${where}`,
+      );
+    }
+  });
+});
+
+describe('{YY} is the year in the project time zone (Asia/Dubai)', () => {
+  it.each([
+    ['2026-12-31T19:59:00Z', '26'],
+    ['2026-12-31T22:00:00Z', '27'],
+  ])('at %s it prints %s', async (instant, year) => {
+    const clocked = new NumberingService({ debug: () => undefined }, () => new Date(instant));
+    const series = `Y${year}`;
+    await set(series, `${series}-{YY}-{SEQ:2}`, 0, 'project_type', REFERENCES);
+
+    const { formatted } = await inProject<{ formatted: string }>(
+      (tx) => clocked.allocateNumber(tx, { projectId: REFERENCES, series }),
+      REFERENCES,
+    );
+
+    expect(formatted).toBe(`${series}-${year}-01`);
   });
 });

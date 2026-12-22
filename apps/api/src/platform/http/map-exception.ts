@@ -28,6 +28,7 @@ const TITLES: Readonly<Record<ProblemCode, string>> = {
   [PROBLEM_CODES.referenceInvalid]: 'Reference Invalid',
   [PROBLEM_CODES.projectCodeMissing]: 'Project Code Missing',
   [PROBLEM_CODES.numberingPatternInvalid]: 'Numbering Pattern Invalid',
+  [PROBLEM_CODES.numberingPatternCollision]: 'Numbering Pattern Collision',
   [PROBLEM_CODES.numberingSchemeFrozen]: 'Numbering Scheme Frozen',
   [PROBLEM_CODES.numberingNumberTaken]: 'Numbering Number Taken',
   [PROBLEM_CODES.numberingValueMissing]: 'Numbering Value Missing',
@@ -100,7 +101,7 @@ function build(
   status: number,
   detail: string,
   context: ProblemContext,
-  extra: Partial<Pick<ProblemDetails, 'errors'>> = {},
+  extra: Partial<Pick<ProblemDetails, 'errors' | 'params'>> = {},
 ): MappedProblem {
   return {
     problem: {
@@ -198,7 +199,11 @@ export function mapExceptionToProblem(exception: unknown, context: ProblemContex
     // storage invariant), so the client gets the fixed line, as for any other 5xx. The original
     // message stays in the log (`err` in the exception filter).
     const detail = exception.status >= 500 ? GENERIC_SERVER_DETAIL : exception.message;
-    return build(exception.code, exception.status, detail, context);
+    const { problemParams } = exception;
+    const params = exception.status < 500 && problemParams !== undefined;
+    return build(exception.code, exception.status, detail, context, {
+      ...(params ? { params: problemParams } : {}),
+    });
   }
   if (exception instanceof HttpException) {
     const status = exception.getStatus();

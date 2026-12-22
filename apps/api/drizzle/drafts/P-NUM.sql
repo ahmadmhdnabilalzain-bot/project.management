@@ -1,8 +1,9 @@
 -- P-NUM (spec 02 section 4.2, AC-45): versioned number patterns per project and record series, one
 -- counter per sequence scope, and a register of every number. A pattern may change at any time and
 -- applies to new numbers only. After the first number the sequence scope stays and the counter
--- never goes back. Both issue and change take one lock per (tenant, project, series), so a number
--- is always made by exactly one stored version.
+-- never goes back. A change takes the lock of its (tenant, project, series) exclusively and every
+-- issue shares it, so a number is made by exactly one stored version while the counters of one
+-- series do not wait for each other. A number is unique in its project whatever the series or case.
 -- Rollback/restore: before any number is issued through this migration, drop the triggers,
 -- functions, the two new tables and `scope_key`, and restore the three-column primary key. After
 -- that, restore the pre-migration backup instead.
@@ -55,7 +56,6 @@ CREATE TABLE "record_number_issue" (
 	"sequence_value" bigint,
 	"scheme_version" bigint,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "record_number_issue_number_uq" UNIQUE("tenant_id","project_id","series","number"),
 	CONSTRAINT "record_number_issue_series_valid" CHECK ("record_number_issue"."series" ~ '^[A-Z][A-Z0-9]{1,9}$'),
 	CONSTRAINT "record_number_issue_number_length" CHECK (char_length("record_number_issue"."number") between 1 and 200),
 	CONSTRAINT "record_number_issue_origin_complete" CHECK (("record_number_issue"."sequence_value" is null) = ("record_number_issue"."scheme_version" is null))
@@ -73,11 +73,24 @@ CREATE POLICY "tenant_project_scope" ON "record_number_issue" AS PERMISSIVE FOR 
 --> statement-breakpoint
 GRANT SELECT, INSERT ON "record_number_issue" TO "pm_app";
 --> statement-breakpoint
--- Held until the transaction ends. Invoker's rights: it reads nothing.
+CREATE UNIQUE INDEX "record_number_issue_number_uq" ON "record_number_issue" ("tenant_id", "project_id", upper("number"));
+--> statement-breakpoint
+-- Held until the transaction ends. Invoker's rights: they read nothing. A change locks, an issue
+-- shares. PostgreSQL queues a new share behind a waiting change, so a change is not starved.
+CREATE FUNCTION "pm_numbering_key"("p_project" uuid, "p_series" text) RETURNS bigint
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
+	SELECT hashtextextended(
+		'pm.numbering:' || coalesce(current_setting('app.tenant_id', true), '') || ':' || p_project::text || ':' || p_series, 0)
+$$;
+--> statement-breakpoint
 CREATE FUNCTION "pm_numbering_lock"("p_project" uuid, "p_series" text) RETURNS void
-LANGUAGE sql SET search_path = pg_catalog, pg_temp AS $$
-	SELECT pg_advisory_xact_lock(hashtextextended(
-		'pm.numbering:' || coalesce(current_setting('app.tenant_id', true), '') || ':' || p_project::text || ':' || p_series, 0))
+LANGUAGE sql SET search_path = pg_catalog, public, pg_temp AS $$
+	SELECT pg_advisory_xact_lock(public.pm_numbering_key(p_project, p_series))
+$$;
+--> statement-breakpoint
+CREATE FUNCTION "pm_numbering_share_lock"("p_project" uuid, "p_series" text) RETURNS void
+LANGUAGE sql SET search_path = pg_catalog, public, pg_temp AS $$
+	SELECT pg_advisory_xact_lock_shared(public.pm_numbering_key(p_project, p_series))
 $$;
 --> statement-breakpoint
 -- Both sides of the race. After waiting for the lock, a read must see the other side's commit,
@@ -88,7 +101,7 @@ BEGIN
 	IF current_setting('transaction_isolation') <> 'read committed' THEN
 		RAISE EXCEPTION 'record numbers are issued only under READ COMMITTED';
 	END IF;
-	PERFORM public.pm_numbering_lock(NEW.project_id, NEW.series);
+	PERFORM public.pm_numbering_share_lock(NEW.project_id, NEW.series);
 	RETURN NEW;
 END
 $$;

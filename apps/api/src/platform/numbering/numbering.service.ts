@@ -29,13 +29,16 @@ interface AllocationRow extends Record<string, unknown> {
  * - **Gap-free:** the counter is bumped in the CALLER's transaction. If the caller rolls
  *   back, so does the counter, and the number is handed out again. The service never opens
  *   a transaction of its own and never commits.
- * - **Serialised per project and series:** a transaction lock (`pm_numbering_lock`) is taken
- *   before the project's pattern is read, so concurrent allocators of one series queue on it and
- *   a pattern change cannot slip in between. Other series and projects do not wait.
+ * - **Serialised per sequence scope:** the counter row is the queue, so two scopes of one series
+ *   never wait for each other. Every allocator shares the series lock and a pattern change takes it
+ *   exclusively, so a change cannot slip in between reading the pattern and using it.
+ * - **Allocate before audit:** call this before the caller's `AuditWriter.record`. The audit chain
+ *   is one lock per tenant and a pattern change holds the series lock while it audits, so the other
+ *   order can deadlock (40P01). A test checks the modules.
  * - **Pattern:** the project's latest stored pattern, else the default. A change applies to new
  *   numbers only; after the first number the database keeps the sequence scope (migration P-NUM).
  * - **Unique:** every number goes into `record_number_issue` with the pattern version that made
- *   it. A pattern that would repeat a number, or hit an imported one, fails the allocation with
+ *   it. A pattern that would repeat a number of the project, or hit an imported one, fails the allocation with
  *   `NUMBER_TAKEN`: nothing is consumed and nothing is skipped. Changing the pattern clears it.
  * - **A number may contain `/`.** Build URLs and file names with `encodeRecordNumber`.
  * - **No tenant argument:** the tenant comes from the transaction setting `withScope`
@@ -51,7 +54,11 @@ interface AllocationRow extends Record<string, unknown> {
  * in one series are not reachable, and the CHECK on `next_value` keeps the column sane.
  */
 export class NumberingService {
-  constructor(private readonly logger: Pick<PinoLogger, 'debug'>) {}
+  constructor(
+    private readonly logger: Pick<PinoLogger, 'debug'>,
+    /** A test's instant for `{YY}`; without it the database clock is used. */
+    private readonly clock?: () => Date,
+  ) {}
 
   async allocateNumber(tx: TenantTransaction, input: AllocateNumberInput): Promise<RecordNumber> {
     const parsed = allocateNumberInputSchema.safeParse(input);
@@ -65,11 +72,11 @@ export class NumberingService {
     const { projectId, series } = parsed.data;
     const values: TokenValues = parsed.data.values ?? {};
 
-    // Takes the series lock in the same statement; the plan is read by a LATER statement, so it
+    // Shares the series lock in the same statement; the plan is read by a LATER statement, so it
     // sees whatever committed while this one waited.
     const scope = await tx.execute<{ project_id: string | null }>(
       sql`select nullif(current_setting('app.project_id', true), '') as project_id,
-        pm_numbering_lock(${projectId}, ${series})`,
+        pm_numbering_share_lock(${projectId}, ${series})`,
     );
     const boundProject = scope.rows[0]?.project_id ?? null;
     if (boundProject?.toLowerCase() !== projectId.toLowerCase()) {
@@ -79,7 +86,7 @@ export class NumberingService {
       );
     }
 
-    const plan = await readNumberingPlan(tx, projectId, series);
+    const plan = await readNumberingPlan(tx, projectId, series, { at: this.clock?.() });
     const scopeKey = scopeKeyOf(plan.sequenceScope, values);
     const formatValues = { ...values, projectCode: plan.projectCode, year: plan.year };
     // Checked before the counter is touched, so nothing is consumed on failure.

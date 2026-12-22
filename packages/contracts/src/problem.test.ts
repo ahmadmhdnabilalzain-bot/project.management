@@ -23,6 +23,7 @@ describe('PROBLEM_CODES', () => {
     ['preconditionRequired', 'PRECONDITION_REQUIRED'],
     ['projectCodeMissing', 'PROJECT_CODE_MISSING'],
     ['numberingPatternInvalid', 'NUMBERING_PATTERN_INVALID'],
+    ['numberingPatternCollision', 'NUMBERING_PATTERN_COLLISION'],
     ['numberingSchemeFrozen', 'NUMBERING_SCHEME_FROZEN'],
     ['numberingNumberTaken', 'NUMBERING_NUMBER_TAKEN'],
     ['numberingValueMissing', 'NUMBERING_VALUE_MISSING'],

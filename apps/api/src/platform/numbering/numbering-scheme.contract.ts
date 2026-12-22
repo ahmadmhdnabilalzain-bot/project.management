@@ -15,7 +15,12 @@ export const setSchemeRequestSchema = z.strictObject({
   pattern,
   sequenceScope: z.enum(SEQUENCE_SCOPES).default('project_type'),
   /** Why the pattern is set or changed; kept with the version. */
-  reason: z.string().trim().min(1).max(500),
+  reason: z
+    .string()
+    .trim()
+    .min(1)
+    .max(500)
+    .refine((value) => !/\p{Cc}/u.test(value), 'Control characters are not allowed.'),
 });
 export type SetSchemeRequest = z.infer<typeof setSchemeRequestSchema>;
 
@@ -85,7 +90,9 @@ export const setSchemeRoute = defineRoute({
   responses: {
     200: { description: 'The stored pattern.', schema: schemeSchema },
     409: problem('STALE_VERSION: If-Match does not match.'),
-    422: problem('NUMBERING_PATTERN_INVALID or NUMBERING_SCHEME_FROZEN.'),
+    422: problem(
+      'NUMBERING_PATTERN_INVALID, NUMBERING_PATTERN_COLLISION or NUMBERING_SCHEME_FROZEN.',
+    ),
     428: problem('PRECONDITION_REQUIRED: If-Match is missing.'),
   },
 });

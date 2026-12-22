@@ -119,6 +119,32 @@ describe('number pattern HTTP API', () => {
     expect(codeOf(response)).toBe(code);
   });
 
+  it('tells a stale editor the current version', async () => {
+    await put('PIN', 'P-{SEQ:4}', '"0"');
+    const stale = await put('PIN', 'N-{SEQ:4}', '"0"');
+
+    expect(stale.json()).toMatchObject({
+      code: 'STALE_VERSION',
+      params: { currentRowVersion: 1 },
+    });
+  });
+
+  it.each([
+    ['a NUL', 0x00],
+    ['a bell', 0x07],
+    ['a delete', 0x7f],
+  ])('refuses %s in the reason as invalid input, not a server error', async (_label, code) => {
+    const response = await app.inject({
+      method: 'PUT',
+      url: `${BASE}/AI`,
+      payload: { pattern: 'AI-{SEQ:4}', reason: `before${String.fromCharCode(code)}after` },
+      headers: { 'if-match': '"0"' },
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect(codeOf(response)).toBe('VALIDATION_FAILED');
+  });
+
   it('refuses a series code that is not one', async () => {
     expect((await get('/rfi')).statusCode).toBe(400);
   });

@@ -7,7 +7,7 @@ import {
   pgTable,
   text,
   timestamp,
-  unique,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { currentProjectId } from './current-scope.js';
@@ -16,8 +16,8 @@ import { projects } from './projects.js';
 import { tenants } from './tenants.js';
 
 /**
- * Every record number of a project, append-only. The unique index refuses a number that exists,
- * whichever pattern or import produced it. `sequenceValue` and `schemeVersion` (0 is the default
+ * Every record number of a project, append-only. The unique index refuses a number that exists in
+ * the project, whatever the series, the case, or the pattern or import that produced it. `sequenceValue` and `schemeVersion` (0 is the default
  * pattern) are null for a number brought in from outside.
  */
 export const recordNumberIssue = pgTable(
@@ -35,11 +35,10 @@ export const recordNumberIssue = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
-    unique('record_number_issue_number_uq').on(
+    uniqueIndex('record_number_issue_number_uq').on(
       table.tenantId,
       table.projectId,
-      table.series,
-      table.number,
+      sql`upper(${table.number})`,
     ),
     foreignKey({
       name: 'record_number_issue_project_fk',

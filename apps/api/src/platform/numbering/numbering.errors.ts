@@ -13,6 +13,7 @@ export const NUMBERING_ERROR_REASONS = {
   scopeMismatch: 'SCOPE_MISMATCH',
   valueMissing: 'VALUE_MISSING',
   patternInvalid: 'PATTERN_INVALID',
+  patternCollision: 'PATTERN_COLLISION',
   schemeFrozen: 'SCHEME_FROZEN',
   numberTaken: 'NUMBER_TAKEN',
   staleVersion: 'STALE_VERSION',
@@ -69,6 +70,10 @@ export const NUMBERING_REASON_PROBLEMS: Readonly<
     code: PROBLEM_CODES.numberingPatternInvalid,
     status: HTTP_UNPROCESSABLE,
   },
+  [NUMBERING_ERROR_REASONS.patternCollision]: {
+    code: PROBLEM_CODES.numberingPatternCollision,
+    status: HTTP_UNPROCESSABLE,
+  },
   [NUMBERING_ERROR_REASONS.schemeFrozen]: {
     code: PROBLEM_CODES.numberingSchemeFrozen,
     status: HTTP_UNPROCESSABLE,
@@ -99,7 +104,7 @@ export class NumberingError extends DomainError {
   constructor(
     readonly reason: NumberingErrorReason,
     message: string,
-    options?: { readonly cause?: unknown },
+    options?: ConstructorParameters<typeof DomainError>[3],
   ) {
     const { code, status } = NUMBERING_REASON_PROBLEMS[reason];
     super(code, status, message, options);

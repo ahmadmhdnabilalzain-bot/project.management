@@ -8,12 +8,15 @@ import { isCheckViolation } from '../database/pg-errors.js';
 import {
   formatPattern,
   parseNumberPattern,
+  type PatternPart,
   SEQUENCE_SCOPES,
   scopeKeyOf,
   type SequenceScope,
 } from './number-pattern.js';
 import { numberTaken, NUMBERING_ERROR_REASONS, NumberingError } from './numbering.errors.js';
 import { readNumberingPlan } from './numbering-plan.js';
+import { assertNoCollision } from './pattern-collision.js';
+import { unsuppliedTokens } from './series-tokens.js';
 import type {
   PreviewQuery,
   SchemeResponse,
@@ -30,11 +33,24 @@ type SchemeRow = typeof recordNumberingScheme.$inferSelect;
 
 const FROZEN_CONSTRAINT = 'record_numbering_scheme_frozen';
 
-const stale = (): NumberingError =>
+/** The lock under which a project's patterns are compared. No series code can equal it. */
+const ALL_PATTERNS_LOCK = '#patterns';
+
+const stale = (currentRowVersion?: number): NumberingError =>
   new NumberingError(
     NUMBERING_ERROR_REASONS.staleVersion,
     'The number pattern changed since you read it. Read it again and repeat.',
+    currentRowVersion === undefined ? undefined : { params: { currentRowVersion } },
   );
+
+function assertSupplied(series: string, parts: readonly PatternPart[]): void {
+  const missing = unsuppliedTokens(series, parts);
+  if (missing.length === 0) return;
+  throw new NumberingError(
+    NUMBERING_ERROR_REASONS.patternInvalid,
+    `The records of series ${series} cannot supply ${missing.map((token) => `{${token}}`).join(' ')}.`,
+  );
+}
 
 /**
  * A project's number patterns (spec 02 section 4.2). Reading is open to whoever holds the route's
@@ -91,17 +107,20 @@ export class NumberingSchemeService {
         `The number pattern is not valid: ${parsed.problem}.`,
       );
     }
+    assertSupplied(series, parsed.parts);
     let stored: { readonly row: SchemeRow; readonly isScopeFrozen: boolean };
     try {
       stored = await this.database.withScope(
         { tenantId: caller.tenantId, projectId },
         async (tx) => {
           await this.assertMainContractor(tx, caller, projectId);
-          await readNumberingPlan(tx, projectId, series);
-          // Taken before the version is read, so two editors and an issue queue here.
-          await tx.execute(sql`select pm_numbering_lock(${projectId}, ${series})`);
+          const { projectCode } = await readNumberingPlan(tx, projectId, series);
+          // Taken before anything is read, so two editors and two series that would collide queue
+          // here. The database takes the series lock as the version is inserted.
+          await tx.execute(sql`select pm_numbering_lock(${projectId}, ${ALL_PATTERNS_LOCK})`);
           const before = await this.find(tx, projectId, series);
-          if ((before?.version ?? 0) !== ifMatch) throw stale();
+          if ((before?.version ?? 0) !== ifMatch) throw stale(before?.version ?? 0);
+          await assertNoCollision(tx, { projectId, projectCode, series, parts: parsed.parts });
           const row = await this.append(tx, caller, projectId, series, input, ifMatch + 1);
           await this.record(tx, caller, row, before);
           const issued = await this.issuedSeries(tx, projectId);
@@ -137,9 +156,12 @@ export class NumberingSchemeService {
         pattern === undefined && sequenceScope === undefined
           ? stored
           : await readNumberingPlan(tx, projectId, series, {
-              pattern: pattern ?? stored.pattern,
-              sequenceScope: sequenceScope ?? stored.sequenceScope,
+              override: {
+                pattern: pattern ?? stored.pattern,
+                sequenceScope: sequenceScope ?? stored.sequenceScope,
+              },
             });
+      if (pattern !== undefined) assertSupplied(series, plan.parts);
       const scopeKey = scopeKeyOf(plan.sequenceScope, values);
       const sequence =
         scopeKey === undefined ? 1 : await this.nextValue(tx, projectId, series, scopeKey);
@@ -155,7 +177,7 @@ export class NumberingSchemeService {
           'The number pattern needs a code that was not supplied.',
         );
       }
-      if (await this.isIssued(tx, projectId, series, next)) throw numberTaken(next);
+      if (await this.isIssued(tx, projectId, next)) throw numberTaken(next);
       return next;
     });
   }
@@ -231,12 +253,11 @@ export class NumberingSchemeService {
   private async isIssued(
     tx: TenantTransaction,
     projectId: string,
-    series: string,
     number: string,
   ): Promise<boolean> {
     const result = await tx.execute(sql`
       select 1 from record_number_issue
-      where project_id = ${projectId} and series = ${series} and number = ${number}
+      where project_id = ${projectId} and upper(number) = upper(${number})
     `);
     return result.rows.length > 0;
   }

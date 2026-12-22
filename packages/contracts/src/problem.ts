@@ -17,6 +17,8 @@ export const PROBLEM_CODES = {
   projectCodeMissing: 'PROJECT_CODE_MISSING',
   /** 422: a number pattern is outside the closed grammar (spec 02 section 4.2). */
   numberingPatternInvalid: 'NUMBERING_PATTERN_INVALID',
+  /** 422: the pattern could print the same reference as another series of the project. */
+  numberingPatternCollision: 'NUMBERING_PATTERN_COLLISION',
   /** 422: a number of this series has been issued, so its pattern can no longer change. */
   numberingSchemeFrozen: 'NUMBERING_SCHEME_FROZEN',
   numberingNumberTaken: 'NUMBERING_NUMBER_TAKEN',
@@ -119,6 +121,8 @@ export const problemDetailsSchema = z.object({
   code: z.string(),
   requestId: z.string(),
   errors: z.array(problemFieldErrorSchema).optional(),
+  /** Rule-specific machine values, for example `currentRowVersion` (conventions section 6). */
+  params: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
 });
 export type ProblemDetails = z.infer<typeof problemDetailsSchema>;
 
