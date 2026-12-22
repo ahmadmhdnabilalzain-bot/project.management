@@ -17,7 +17,8 @@ export const SEAL_SIGNATURE_LENGTH = 64;
 
 /**
  * The encodings of the points of small order, without the sign bit (the list libsodium refuses).
- * As a public key such a point verifies signatures that nobody made.
+ * As a public key such a point verifies signatures that nobody made. Some builds of the crypto
+ * library accept such a key and some refuse it, which is why we refuse it ourselves.
  */
 const SMALL_ORDER_POINTS: ReadonlySet<string> = new Set([
   '0000000000000000000000000000000000000000000000000000000000000000',
