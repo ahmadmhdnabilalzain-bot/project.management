@@ -15,6 +15,11 @@ const auth = {
   AUTH_IP_PEPPER: 'a-pepper-of-sixteen-chars-or-more',
 };
 
+const keyStore = {
+  KEY_STORE_URL: 'https://key-store.example.test:8200',
+  SESSION_KEY_STORE_TOKEN_FILE: '/run/secrets/session-key-token',
+};
+
 describe('browser session configuration (ADR-0011)', () => {
   it('leaves the module off when no variable is set', () => {
     expect(loadConfig(base).auth).toBeNull();
@@ -131,9 +136,9 @@ describe('browser session configuration (ADR-0011)', () => {
       ).toThrow(/OIDC_ISSUER_URL.*https/);
     });
 
-    it('refuses the local key provider in production, naming ADR-0011 and the missing managed adapter', () => {
+    it('refuses the local key provider in production, naming ADR-0011 and what to set instead', () => {
       const attempt = () => loadConfig({ ...demo, DEPLOYMENT_PROFILE: 'production' });
-      expect(attempt).toThrow(/SESSION_KEY_PROVIDER.*ADR-0011.*managed key adapter/);
+      expect(attempt).toThrow(/SESSION_KEY_PROVIDER.*ADR-0011.*KEY_STORE_URL/);
       expect(() =>
         loadConfig({
           ...demo,
@@ -141,6 +146,7 @@ describe('browser session configuration (ADR-0011)', () => {
           // Production has no default for telemetry (ADR-0018).
           TELEMETRY_MODE: 'off',
           SESSION_KEY_PROVIDER: 'managed',
+          ...keyStore,
           OIDC_CLIENT_SECRET: 'a-real-production-client-secret',
         }),
       ).not.toThrow();
@@ -150,7 +156,8 @@ describe('browser session configuration (ADR-0011)', () => {
     it('needs the key-encryption key only for the local provider', () => {
       const { SESSION_LOCAL_KEK: _k, ...noKek } = demo;
       expect(() => loadConfig(noKek)).toThrow(/SESSION_LOCAL_KEK.*required when/);
-      expect(() => loadConfig({ ...noKek, SESSION_KEY_PROVIDER: 'managed' })).not.toThrow();
+      const managed = { ...noKek, SESSION_KEY_PROVIDER: 'managed', ...keyStore };
+      expect(() => loadConfig(managed)).not.toThrow();
     });
 
     it('refuses the dev client secret in production', () => {

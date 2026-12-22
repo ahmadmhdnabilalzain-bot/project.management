@@ -12,6 +12,9 @@ export const authTestEnvironment = {
   SESSION_VALKEY_URL: 'redis://valkey.example.test:6379',
   // `managed` so production-profile configs validate (the `local` provider is refused there).
   SESSION_KEY_PROVIDER: 'managed',
+  // Never contacted: loading a configuration reads neither the store nor the token file.
+  KEY_STORE_URL: 'https://key-store.example.test:8200',
+  SESSION_KEY_STORE_TOKEN_FILE: '/run/secrets/session-key-token',
   SESSION_LOCAL_KEK: randomBytes(32).toString('base64'),
   AUTH_IP_PEPPER: 'config-test-pepper-of-sixteen-chars',
 } as const;

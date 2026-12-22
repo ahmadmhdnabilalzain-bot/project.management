@@ -6,12 +6,13 @@ import { DEVELOPMENT_ROOT_KEY_BYTES } from '../platform/crypto/development-key-p
  * composes them, like the telemetry settings: the shape goes into the environment schema,
  * `checkCryptoEnv` adds the profile rules and `toCryptoConfig` builds the typed block.
  *
- * Only the `development` provider exists today. A managed adapter (AWS KMS first) adds its own
- * value to `KEY_PROVIDERS` and its own settings here. Unset means no provider: the crypto module
- * loads, and every key operation fails with `PROVIDER_NOT_CONFIGURED` instead of guessing.
+ * `transit` is the managed provider (OpenBao, settings in `key-store-config.ts`); `development` is
+ * for local runs and the demo. A later adapter (AWS KMS) adds its own value to `KEY_PROVIDERS`.
+ * Unset means no provider: the crypto module loads, and every key operation fails with
+ * `PROVIDER_NOT_CONFIGURED` instead of guessing.
  */
 
-export const KEY_PROVIDERS = ['development'] as const;
+export const KEY_PROVIDERS = ['development', 'transit'] as const;
 export type KeyProviderName = (typeof KEY_PROVIDERS)[number];
 
 type Profile = 'local' | 'demo' | 'production';

@@ -6,12 +6,12 @@ serves a row.
 
 ## What is here
 
-| Path | Job |
-| --- | --- |
-| `domain/notification-class.ts` | The classes and their locks (ADR-0015 D4). |
-| `domain/notification-type.ts` | `defineNotificationType` and the registry. A bad declaration fails start-up. |
-| `ports.ts` | What a registering module supplies: its recipients and `describe`. |
-| `persistence/notification.schema.ts` | The tables and their row security. |
+| Path                                 | Job                                                                          |
+| ------------------------------------ | ---------------------------------------------------------------------------- |
+| `domain/notification-class.ts`       | The classes and their locks (ADR-0015 D4).                                   |
+| `domain/notification-type.ts`        | `defineNotificationType` and the registry. A bad declaration fails start-up. |
+| `ports.ts`                           | What a registering module supplies: its recipients and `describe`.           |
+| `persistence/notification.schema.ts` | The tables and their row security.                                           |
 
 ## Rules a type must keep
 
@@ -31,11 +31,11 @@ both, the database returns nothing.
 
 ## Troubleshooting
 
-| Symptom | Cause and fix |
-| --- | --- |
-| Start-up fails with `Notification type "..."` | The message names the rule that the declaration breaks. |
-| A recipient sees an empty feed | The scope lacks `partyOrgId` or the `user:` key, or the person now acts for another organisation than the row was made for. |
-| Permission denied on update | Only `read_at` may change. |
+| Symptom                                       | Cause and fix                                                                                                               |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Start-up fails with `Notification type "..."` | The message names the rule that the declaration breaks.                                                                     |
+| A recipient sees an empty feed                | The scope lacks `partyOrgId` or the `user:` key, or the person now acts for another organisation than the row was made for. |
+| Permission denied on update                   | Only `read_at` may change.                                                                                                  |
 
 ## Test
 

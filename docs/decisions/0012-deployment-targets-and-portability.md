@@ -164,3 +164,17 @@ Provider choice belongs to the client. Our job is to say what each choice costs 
   - A fault or a breach in one installation cannot reach another client.
   - Every release must be rolled out once per client. Repeatable installation, upgrades, monitoring and backups therefore matter more, and the cost grows with each client.
   - The more a client copy differs from the master, the harder each upgrade is. That is why adjustments go into configuration first.
+
+## Amendment 1 (2026-12-22): the managed key adapter is OpenBao transit
+
+A client installation needs a managed key adapter before it can start. Nothing paid may be needed, and each client has its own server (L-059, L-064).
+
+- **Adapter.** One client of the Vault Transit HTTP API, run against OpenBao 2.7 (licence MPL-2.0, checked in the project's `LICENSE` file on 2026-12-22). AWS KMS and the other cloud adapters come later behind the same ports.
+- **Two keys, two policies.** `pm-session-kek` for browser sessions and `pm-person-data-kek` for person data, each `aes256-gcm96` and **derived**. The API holds one token per policy, read from a mounted file and renewed hourly. Policies: `infra/key-store/policies/`.
+- **Binding the owner.** The owner context is the transit `context` of a derived key, not `associated_data`: OpenBao's `rewrap` refuses a ciphertext sealed with associated data. The store ignores the context of a key that is not derived, so the API refuses to use such a key.
+- **No upsert.** The global key setting `disable_upsert` is on and the policies grant `update` on use paths, so using a missing key never creates one.
+- **Fails closed.** A sealed or unreachable store, a refused token or a timeout (3 s, one retry for a network or server error) fails the operation with a `KEY_STORE_*` reason. The process still starts, so that an operator can unseal the store, and readiness reports `keyStore: down`. A missing token file stops the start.
+- **Rotation.** Rotate the key in the store; old versions stay readable. Person keys: `keys:rewrap <tenant>`. Session keys: `keys:rotate-session`, then restart the API. An erased person has no wrapped key, so no rotation brings one back.
+- **Erasure and backups.** A database backup taken before an erasure still holds the wrapped key until it expires (ADR-0019 D10.4). After a rewrap and the end of the backup retention, raising the key's `min_decryption_version` and trimming older versions makes old wrapped keys unreadable, for everyone in those backups.
+
+Packaging, unsealing after a restart, and backup of the store with the database follow in the deployment slice.
