@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  bigint,
   check,
   date,
   foreignKey,
@@ -18,8 +19,8 @@ import { PPM_FULL, projectScopePolicy } from './progress-scope.js';
 import { progressWeightSet } from './progress.js';
 
 /**
- * The baseline programme the plan is read from (design `live-progress-report.md` §8.3). Import,
- * acknowledgement and the leaf-level items are slice M04-3a. Immutable once `locked_at` is set.
+ * The baseline programme the plan is read from (design `live-progress-report.md` §8.3). Immutable
+ * once `locked_at` is set; so are its items and curve points.
  */
 export const baselineProgramme = pgTable(
   'baseline_programme',
@@ -98,6 +99,50 @@ export const plannedCurveOverride = pgTable(
       'planned_curve_override_ppm',
       sql`${table.plannedPpm} between 0 and ${sql.raw(String(PPM_FULL))}`,
     ),
+    projectScopePolicy(table),
+  ],
+).enableRLS();
+
+/**
+ * A leaf's dates in one baseline. Without a curve of its own the leaf is planned linearly over the
+ * working days between them (design §3.3 rule 2).
+ */
+export const baselineProgrammeItem = pgTable(
+  'baseline_programme_item',
+  {
+    tenantId: uuid('tenant_id').notNull(),
+    projectId: uuid('project_id').notNull(),
+    baselineId: uuid('baseline_id').notNull(),
+    wbsNodeId: uuid('wbs_node_id').notNull(),
+    plannedStart: date('planned_start').notNull(),
+    plannedFinish: date('planned_finish').notNull(),
+    plannedWorkingDays: integer('planned_working_days').notNull(),
+    effortMilliHours: bigint('effort_milli_hours', { mode: 'bigint' }),
+    totalFloatDays: integer('total_float_days'),
+    responsibleOrgId: uuid('responsible_org_id'),
+  },
+  (table) => [
+    primaryKey({
+      name: 'baseline_programme_item_pk',
+      columns: [table.tenantId, table.baselineId, table.wbsNodeId],
+    }),
+    foreignKey({
+      name: 'baseline_programme_item_baseline_fk',
+      columns: [table.tenantId, table.projectId, table.baselineId],
+      foreignColumns: [
+        baselineProgramme.tenantId,
+        baselineProgramme.projectId,
+        baselineProgramme.id,
+      ],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'baseline_programme_item_node_fk',
+      columns: [table.tenantId, table.projectId, table.wbsNodeId],
+      foreignColumns: [wbsNodes.tenantId, wbsNodes.projectId, wbsNodes.id],
+    }).onDelete('restrict'),
+    check('baseline_programme_item_dates', sql`${table.plannedFinish} >= ${table.plannedStart}`),
+    check('baseline_programme_item_working_days', sql`${table.plannedWorkingDays} >= 0`),
+    check('baseline_programme_item_effort', sql`${table.effortMilliHours} >= 0`),
     projectScopePolicy(table),
   ],
 ).enableRLS();

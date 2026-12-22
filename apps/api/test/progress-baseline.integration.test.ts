@@ -83,6 +83,15 @@ async function twoSessions(
   }
 }
 
+/** One leaf's dates, for the baseline `$1`. */
+const INSERT_ITEM = `
+  insert into baseline_programme_item
+    (tenant_id, project_id, baseline_id, wbs_node_id, planned_start, planned_finish,
+     planned_working_days)
+  select tenant_id, project_id, id, '${packageNode('wp-facade')}', date '2026-03-02',
+         date '2026-03-13', 10
+  from baseline_programme where id = $1`;
+
 describe('two writers at once', () => {
   it('holds a point back until the lock commits, then refuses it', async () => {
     const baseline = await draftBaseline();
@@ -107,6 +116,20 @@ describe('two writers at once', () => {
       await writer.query('commit');
       await lock;
       await locker.query('commit');
+    });
+  });
+
+  it('holds a programme item back until the lock commits, then refuses it', async () => {
+    const baseline = await draftBaseline();
+    await twoSessions(async (locker, writer) => {
+      await locker.query(LOCK, [baseline]);
+      const insert = writer.query(INSERT_ITEM, [baseline]);
+      const refused = expect(insert).rejects.toMatchObject({
+        constraint: 'progress_baseline_locked',
+      });
+      await expect(blockedOrDone(writer, insert)).resolves.toBe('blocked');
+      await locker.query('commit');
+      await refused;
     });
   });
 

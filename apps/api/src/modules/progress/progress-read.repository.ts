@@ -1,7 +1,9 @@
+import type { LeafPlan } from '@pm/progress';
 import { and, desc, eq, gt, isNotNull, isNull, lte, sql } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import {
   baselineProgramme,
+  baselineProgrammeItem,
   locationNodes,
   plannedCurveOverride,
   progressEntry,
@@ -36,7 +38,7 @@ export interface ActiveWeights {
 
 export interface LockedBaseline {
   readonly versionNo: number;
-  readonly curves: ReadonlyMap<string, readonly { readonly date: string; readonly ppm: number }[]>;
+  readonly plans: ReadonlyMap<string, LeafPlan>;
 }
 
 /**
@@ -74,6 +76,21 @@ async function curvePointsAround(
     ) p
     order by p.point_date`);
   return result.rows;
+}
+
+/** The linear plan of each node that has dates in the baseline, by the items' primary key. */
+async function programmeDates(
+  tx: TenantTransaction,
+  baselineId: string,
+  nodeIds: readonly string[],
+): Promise<[string, LeafPlan][]> {
+  if (nodeIds.length === 0) return [];
+  const t = baselineProgrammeItem;
+  const rows = await tx
+    .select({ nodeId: t.wbsNodeId, plannedStart: t.plannedStart, plannedFinish: t.plannedFinish })
+    .from(t)
+    .where(and(eq(t.baselineId, baselineId), sql`${t.wbsNodeId} = any(${uuidArray(nodeIds)})`));
+  return rows.map(({ nodeId, ...dates }) => [nodeId, { kind: 'linear', ...dates }]);
 }
 
 /** A list of ids as one bound parameter. */
@@ -138,6 +155,10 @@ export class ProgressReadRepository {
     };
   }
 
+  /**
+   * The newest locked baseline and the plan in it of each of `nodeIds`. A planner's curve wins over
+   * the dates of the programme item (design §3.3).
+   */
   async lockedBaseline(
     tx: TenantTransaction,
     projectId: string,
@@ -157,7 +178,9 @@ export class ProgressReadRepository {
       curve.push({ date: point.pointDate, ppm: point.plannedPpm });
       curves.set(point.wbsNodeId, curve);
     }
-    return { versionNo: baseline.versionNo, curves };
+    const plans = new Map<string, LeafPlan>(await programmeDates(tx, baseline.id, nodeIds));
+    for (const [nodeId, points] of curves) plans.set(nodeId, { kind: 'override', points });
+    return { versionNo: baseline.versionNo, plans };
   }
 
   /** The live values, from the derived row of each leaf (design DD-7). */

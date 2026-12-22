@@ -254,7 +254,7 @@ The planner of the **preparing party** locks the baseline once the **approving p
 Spec 03 R-14 says `Planned%(t) = Σ W_i × planned_i(t)`. R1 has no schedule, so each leaf's `planned_i(t)` comes from one of two sources, in this order:
 
 1. **A planner-entered curve** (`planned_curve_override`), cumulative ppm at dated points, linear between points. Use it for activities that are visibly not linear (for example concrete pours).
-2. **Linear distribution over working days** between the leaf's baseline `planned_start` and `planned_finish`. Working days come from the project calendar (spec 01 `calendar`, UAE working week and holidays as data, not code).
+2. **Linear distribution over working days** between the leaf's baseline `planned_start` and `planned_finish`. Working days come from the project calendar (spec 01 `calendar`, UAE working week and holidays as data, not code). R1 holds one calendar per tenant, so every project of an installation plans over the same one.
 
 Linear rule: let `N` be the number of working days from start to finish inclusive, and `k` the number of working days from start to `t` inclusive. Then `planned_ppm(t) = 0` before the start, `roundHalfUpDiv(k × 10^6, N)` during the activity, and `10^6` from the finish on. A non-working day carries the previous value.
 

@@ -9,7 +9,7 @@ import {
   startProgressDemo,
   TODAY,
 } from './support/progress-demo.js';
-import { insertNode, ORG } from './support/progress-scenario.js';
+import { insertNode, ORG, PEOPLE } from './support/progress-scenario.js';
 
 /**
  * The live reads over the demo data: the nine packages of the demo tower, seeded on a
@@ -220,5 +220,76 @@ describe('the node list', () => {
     expect((await list('client')).statusCode).toBe(404);
     expect((await harness.get('client', 'overview')).statusCode).toBe(404);
     await participantStatus(ORG.client, 'active');
+  });
+});
+
+describe('a leaf planned by its programme dates', () => {
+  const sql = (text: string) => harness.postgres.adminPool.query(text);
+  const package_ = () => packageNode('wp-facade');
+
+  /** Replaces the demo baseline by a locked one that plans the facade from dates alone. */
+  beforeAll(async () => {
+    await sql(`
+      with next as (
+        insert into baseline_programme (tenant_id, project_id, kind, version_no, weight_set_id)
+        select tenant_id, project_id, 'revised', 3, weight_set_id from baseline_programme
+        where version_no = 1
+        returning tenant_id, project_id, id
+      )
+      insert into baseline_programme_item
+        (tenant_id, project_id, baseline_id, wbs_node_id, planned_start, planned_finish,
+         planned_working_days)
+      select tenant_id, project_id, id, '${package_()}', date '2026-03-02', date '2026-03-13', 10
+      from next`);
+    // A second package has dates and a curve of its own: the curve wins.
+    const curved = packageNode('wp-blockwork');
+    await sql(`
+      with item as (
+        insert into baseline_programme_item
+          (tenant_id, project_id, baseline_id, wbs_node_id, planned_start, planned_finish,
+           planned_working_days)
+        select tenant_id, project_id, id, '${curved}', date '2026-03-02', date '2026-03-13', 10
+        from baseline_programme where version_no = 3
+        returning tenant_id, project_id, baseline_id, wbs_node_id
+      )
+      insert into planned_curve_override
+      select tenant_id, project_id, baseline_id, wbs_node_id, date '2026-03-06', 120000 from item`);
+    await sql(`update baseline_programme set locked_at = now(), locked_by = '${PEOPLE.manager.userId}'
+               where version_no = 3`);
+  });
+
+  const plannedOn = async (date: string, node = package_()) =>
+    (await overview(`?asOf=${date}`)).packages.find((item) => item.wbsNodeId === node)?.plannedBp;
+
+  // Monday 2 to Friday 13 March 2026; the default week ends on Saturday and Sunday.
+  it.each([
+    ['2026-03-01', 0],
+    ['2026-03-02', 1000],
+    ['2026-03-06', 5000],
+    ['2026-03-08', 5000],
+    ['2026-03-09', 6000],
+    ['2026-03-13', 10_000],
+  ])('is planned over working days: %s', async (date, plannedBp) => {
+    await expect(plannedOn(date)).resolves.toBe(plannedBp);
+  });
+
+  it('takes a curve of the planner before the dates', async () => {
+    await expect(plannedOn('2026-03-06', packageNode('wp-blockwork'))).resolves.toBe(1200);
+  });
+
+  it('gives no project plan while a weighted package has none', async () => {
+    await expect(overview('?asOf=2026-03-06')).resolves.toMatchObject({
+      baselineVersion: 3,
+      plannedBp: null,
+    });
+  });
+
+  it.each([
+    'update baseline_programme_item set planned_finish = planned_finish + 1',
+    'delete from baseline_programme_item',
+    `update baseline_programme_item set baseline_id =
+       (select id from baseline_programme where version_no = 1)`,
+  ])('is frozen once locked: %s', async (statement) => {
+    await expect(sql(statement)).rejects.toMatchObject({ constraint: 'progress_baseline_locked' });
   });
 });

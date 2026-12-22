@@ -8,6 +8,7 @@ import { IdempotencyModule } from '../../platform/idempotency/idempotency.module
 import { IdempotencyService } from '../../platform/idempotency/index.js';
 import { openProgressGate, PROGRESS_GATE, type ProgressGate } from './progress-gate.js';
 import { ProgressCommands } from './progress.commands.js';
+import { CalendarService } from '../../platform/calendar/index.js';
 import { ProgressController } from './progress.controller.js';
 import { ProgressRepository } from './progress.repository.js';
 import { setScopeLoaders } from './progress.resource.js';
@@ -30,9 +31,13 @@ const CLOCK = Symbol('PROGRESS_CLOCK');
     { provide: ProgressReadRepository, useFactory: () => new ProgressReadRepository() },
     {
       provide: ProgressReadService,
-      inject: [Database, ProgressReadRepository, CLOCK],
-      useFactory: (database: Database, repository: ProgressReadRepository, clock: Clock) =>
-        new ProgressReadService({ database, repository, clock }),
+      inject: [Database, ProgressReadRepository, CalendarService, CLOCK],
+      useFactory: (
+        database: Database,
+        repository: ProgressReadRepository,
+        calendar: CalendarService,
+        clock: Clock,
+      ) => new ProgressReadService({ database, repository, calendar, clock }),
     },
     {
       provide: ProgressCommands,
