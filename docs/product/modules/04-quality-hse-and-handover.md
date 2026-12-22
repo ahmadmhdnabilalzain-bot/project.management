@@ -6,6 +6,8 @@
 - **Ledger:** L-016, L-023 (also relies on L-026 for access control and L-012 for standards). Also L-042 and L-049 (scope ends at handover: no unit sales, no post-handover phase for now) and L-045 (owner and developer are one party type)
 - **Status:** Draft
 
+**Record-only subcontractors (L-061, RULINGS §14).** Subcontractors and suppliers have no user. Wherever this document has a subcontractor or supplier, or one of their roles or personas, sign in, act, read or be notified, the main contractor does it instead and names that organisation on the record. Nothing is sent to it. This paragraph prevails over the text below.
+
 ## 1. Purpose and outcomes
 
 This module group turns the paper trail of quality, safety and taking over into
@@ -356,7 +358,7 @@ stateDiagram-v2
 ```mermaid
 stateDiagram-v2
     [*] --> Draft
-    Draft --> Submitted: contractor or subcontractor submits (checklist complete)
+    Draft --> Submitted: contractor submits (checklist complete)
     Submitted --> Scheduled: consultant inspector accepts and sets slot
     Submitted --> Returned: consultant returns as incomplete
     Returned --> Draft: requester corrects
@@ -374,7 +376,7 @@ stateDiagram-v2
 
 | Transition | Who | SLA (default) | Notification |
 | --- | --- | --- | --- |
-| Submit | Contractor or subcontractor foreman/engineer (`wir:submit`) | Must be submitted at least the notice hours set on the ITP point before the planned inspection | Assigned consultant inspector (by discipline and location) |
+| Submit | Contractor foreman or engineer (`wir:submit`) | Must be submitted at least the notice hours set on the ITP point before the planned inspection | Assigned consultant inspector (by discipline and location) |
 | Accept / schedule | Consultant inspector | Acknowledge in 4 working hours | Requester |
 | Record result | Consultant inspector (`wir:inspect`; hold point also needs `wir:release_hold`) | Inspect on or before requested slot, otherwise flagged overdue | Requester, QA/QC manager, developer if hold point and delayed more than 24 hours |
 | Resubmit | Requester | none | Same inspector by default |
@@ -461,7 +463,7 @@ stateDiagram-v2
 
 | Transition | Who | SLA / timing | Writes |
 | --- | --- | --- | --- |
-| Request | Permit holder (contractor or subcontractor, `ptw:submit`) | At least the project's lead time before work (default: previous day for lifting and deep excavation) | Hazards, controls, team list |
+| Request | Permit holder (contractor, naming the subcontractor doing the work, `ptw:submit`) | At least the project's lead time before work (default: previous day for lifting and deep excavation) | Hazards, controls, team list |
 | Issue | Permit issuer (`ptw:issue`) | 2 working hours | Check results snapshot |
 | Authorise | Permit authoriser (`ptw:authorise`) | Same day | Signature |
 | Renew | Issuer with permit holder (`ptw:renew`) | Before the first work of each day. Unrenewed permits expire at end of validity | Conditions re-confirmed, gas test or weather re-read for confined space and lifting |
@@ -691,7 +693,7 @@ for phones; offline capture arrives in R2 with native apps.
 | Journey | Steps | Screens |
 | --- | --- | --- |
 | Request and pass an inspection (contractor, consultant) | 1. Site engineer opens the ITP point from the activity or scans the QR at the location (the scan opens sign-in and shows nothing to an anonymous visitor). 2. System shows the current drawing revision and the checklist. 3. Engineer completes the checklist, attaches photos and submits. 4. Inspector gets the request in My Work with location and slot. 5. Inspector walks the area, fills the checklist, and sets the result with signature. 6. If hold point, release is recorded and the dependent activity unlocks. | ITP point list, WIR form with checklist, inspector queue (map view by location), result and signature sheet |
-| Raise and close an NCR | 1. Inspector rejects a WIR and raises an NCR, or raises from a lab failure. 2. Subcontractor receives the NCR, adds root cause and CAPA. 3. Consultant accepts or rejects. 4. Rectification is done and a re-inspection WIR passes. 5. NCR closes and the back-charge decision is recorded. | NCR register with ageing filters, NCR detail with timeline, CAPA editor, back-charge link panel |
+| Raise and close an NCR | 1. Inspector rejects a WIR and raises an NCR, or raises from a lab failure. 2. The main contractor receives the NCR, names the subcontractor and adds root cause and CAPA. 3. Consultant accepts or rejects. 4. Rectification is done and a re-inspection WIR passes. 5. NCR closes and the back-charge decision is recorded. | NCR register with ageing filters, NCR detail with timeline, CAPA editor, back-charge link panel |
 | Cube register | 1. Pour card WIR creates the cube set. 2. Lab technician sees the due-date calendar. 3. Result is entered or uploaded by the lab. 4. Pass or fail shows against the specification. | Lab calendar, cube set detail, result entry, certificate attach |
 | Daily permit to work | 1. Foreman requests a PTW for the day. 2. System checks prerequisites and shows blockers. 3. Issuer signs, authoriser signs. 4. Next morning the permit asks for renewal with a re-check. 5. At end of work the holder hands back. | PTW request wizard by type, issuer queue, renewal sheet, live permit board by location |
 | Midday-break compliance | 1. At the start of the season the HSE manager confirms the project schedule from the rule pack. 2. Each day the board shows ban start and any scheduled outdoor work in the window. 3. Exemptions are approved with their basis. 4. Evidence photos are attached and the day is closed. | Midday board, exemption form, daily compliance log |

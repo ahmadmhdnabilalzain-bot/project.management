@@ -7,6 +7,8 @@
 - **Builds on:** the blocker register (`docs/design/blocker-register.md`), the organisation chart (`docs/design/staff-and-company-documents.md` §2.8 and §7), `docs/design/RULINGS.md` (R1 to R10), and the gap analysis lines for U-39 (`docs/product/gap-analysis-L041.md` §5.5).
 - **Not covered:** the blocker lifecycle itself (the register owns it), the review chains of document control (section 1.2 says what they must adopt), cost claims (spec 05, CON), and UI layouts.
 
+**Record-only subcontractors (L-061, RULINGS §14).** Subcontractors and suppliers have no user. Wherever this document has a subcontractor or supplier, or one of their roles or personas, sign in, act, read or be notified, the main contractor does it instead and names that organisation on the record. Nothing is sent to it. This paragraph prevails over the text below.
+
 ## 1. Scope
 
 The owner's sign-off row says blockers "reach someone by name without hand-routing". The register as written lets the raiser pick the blocking organisation by hand (`blocker-register.md` §1.2). This design closes that gap with one rule: **routing is by matrix, with a manual override.**

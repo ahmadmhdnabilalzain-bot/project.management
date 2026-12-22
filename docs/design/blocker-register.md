@@ -7,6 +7,8 @@
 - **Leader rulings applied (2026-12-07):** R1 camelCase JSON, R2 `If-Match` and `rowVersion`, R3 409 only for the concurrent-change family, R4 404 and `REFERENCE_INVALID`, R5 project routes, R6 the platform idempotency store (`docs/api/conventions.md`, PR #71), R7 no money outside CON records, R8 one shared piece per job.
 - **Not covered:** the dashboard widgets themselves (the dashboards design owns them, section 6.3 lists what they read), the responsibility matrix itself (`docs/design/responsibility-matrix.md`), cost claims arising from a blocker (spec 05, CON), UI layouts.
 
+**Record-only subcontractors (L-061, RULINGS §14).** Subcontractors and suppliers have no user. The main contractor raises, edits, confirms and closes a blocker on their behalf and names the subcontractor as the blocked or blocking party. Nothing is sent to the subcontractor. Where this design has a subcontractor user acting, listing or being notified, read the main contractor. This paragraph prevails over the text below.
+
 ## 1. Scope
 
 ### 1.1 In scope for R1

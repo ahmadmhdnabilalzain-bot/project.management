@@ -8,6 +8,8 @@
 
 This is a technical design, not a spec and not an ADR. It changes no spec, ADR, catalogue or other design. Everything it needs from them is listed in section 13 as a request, and every decision it needs from the leader is in section 14. No permission string or event is used as if it existed: a string that is not in spec 01 §3.3 today is written as a request in section 13.4.
 
+**Record-only subcontractors (L-061, RULINGS §14).** Subcontractors and suppliers have no user. Wherever this document has a subcontractor or supplier, or one of their roles or personas, sign in, act, read or be notified, the main contractor does it instead and names that organisation on the record. Nothing is sent to it. This paragraph prevails over the text below.
+
 ## 0. Decisions in one page
 
 | # | Decision | Why |
@@ -447,13 +449,13 @@ forecastReadyOn = today + ceil(remaining / rate_per_day)               -- null w
 stateDiagram-v2
     [*] --> draft: item created or generated
     draft --> in_review: provider (a contractor) submits a round
-    draft --> with_contractor: provider (a subcontractor) submits to the main contractor
+    draft --> with_contractor: main contractor enters the subcontractor's item (L-061)
     with_contractor --> in_review: main contractor approves and forwards
     note right of with_contractor: a main-contractor return and a resubmission stay inside with_contractor and write nothing on the item
     in_review --> accepted: consultant approves
     in_review --> returned: consultant returns
     returned --> in_review: provider (a contractor) resubmits a new round
-    returned --> with_contractor: provider (a subcontractor) resubmits after a consultant return
+    returned --> with_contractor: main contractor reworks it after a consultant return
     accepted --> reopened: consultant reopens with a reason
     reopened --> in_review: provider resubmits a new round
     draft --> waived: waiver approved
