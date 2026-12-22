@@ -6,8 +6,16 @@ import {
 } from './document-control/problem-codes.js';
 import { QUALITY_PROBLEM_CODES, QUALITY_PROBLEM_STATUS } from './quality/problem-codes.js';
 
+describe('contract problem codes', () => {
+  it('gives_every_code_a_status_of_422_but_the_hidden_value', () => {
+    for (const code of Object.values(CONTRACT_PROBLEM_CODES)) {
+      const hidden = code === CONTRACT_PROBLEM_CODES.contractValueNotShown;
+      expect(CONTRACT_PROBLEM_STATUS[code], code).toBe(hidden ? 403 : 422);
+    }
+  });
+});
+
 describe.each([
-  ['contract', CONTRACT_PROBLEM_CODES, CONTRACT_PROBLEM_STATUS],
   ['document control', DOCUMENT_CONTROL_PROBLEM_CODES, DOCUMENT_CONTROL_PROBLEM_STATUS],
   ['quality', QUALITY_PROBLEM_CODES, QUALITY_PROBLEM_STATUS],
 ] as const)('%s problem codes', (_name, codes, statuses) => {

@@ -1,6 +1,6 @@
 # Plan: contract register routes (P-CON-2)
 
-- **Status:** Plan for the leader to read. Nothing here is built.
+- **Status:** Steps 1 to 4 are built. The leader's answers are below.
 - **Builds on:** `contracts-minimal.md` (sections 5, 8, 9, 10 and 10a) and P-CON-1.
   Where this page and that design differ, the questions below say so.
 
@@ -8,9 +8,11 @@
 
 1. No route, event, log line, error or audit entry carries an amount, except the body of
    `GET` and `PUT .../commercial`.
-2. Those two routes need `contract:view_value` as well as `contract:view` or `contract:edit`,
-   and the row is the database's to give: only the employer and the contractor of that
-   contract get it. Every other caller gets `404`, the same as for a row that does not exist.
+2. Those two routes, and `GET` and `PUT .../authority/{participantId}` (the approval limit is
+   an amount), need `contract:view_value` as well as `contract:view` or `contract:edit`, from
+   the employer or the contractor of that contract. A caller who sees the header and not the
+   money gets `403 CONTRACT_VALUE_NOT_SHOWN`, whether or not anything was entered. Each read is
+   audited, never with the amount.
 3. No route returns or adds up a payment claim amount. The register holds none.
 4. No route returns a total over contracts, so no consultant sees a contract total.
 5. `reference` and `title` go through `MoneyGuard` before any write (`MONEY_IN_TEXT`).
@@ -29,20 +31,26 @@ Each step is one reviewable commit group with its tests. All under
 | 5 | `contract_date_entries` (draft migration), `ContractDates`, the date routes, event `contract_date.adjusted.v1` | AC-CON-14 |
 | 6 | Demo seed of the 15 contracts through the service, and the end-to-end demo test | AC-CON-19 |
 
-## Open questions
+## Answers
 
-| Id | Question | My recommendation |
+| Id | Question | Answer (leader) |
 | --- | --- | --- |
-| Q1 | The stage gate lets the `contracts` family be written only in `award`, `construction` and `handover` (and `design` to `award` on a project with early works). A consultant is appointed in design. May the register be written earlier? | Allow `contract` from `design` on, and leave `contract_notice`, `contract_event` and `subcontract` as they are. It is a change of the stage gate, so it is your call. |
-| Q2 | On a `consultancy` contract the consultant is the contractor side, and the database lets it read its own fee. No consultant role holds `contract:view_value`, so no route would show it. Is that the intent of "no consultant sees a contract total"? | Keep it so in R1: no route shows a consultant any amount. Also correct the sentence in `contracts-minimal.md` section 10a, which says no organisation of the consultant class reads a value. |
-| Q3 | Who may write a value: the employer side only (Q-CON-5 of the design)? | Yes, as the database already enforces. |
-| Q4 | `developer_representative` holds `contract:view` and not `contract:view_value`, so the client's representative sees headers only. Intended? | Keep it. Amounts are for the commercial and finance roles. |
-| Q5 | Ending an appointment of a participant that holds a role on another employer's contract (Q-CON-6). P-CON-1 does not refuse it; the row stays and reads nothing once the participant is removed. Is the planned `422` still wanted? | No. #253 and section 10a already close the access; a refusal would block a removal. |
-| Q6 | Is step 5 (contract dates) part of this PR? It adds a table and a migration, while steps 1 to 4 add none. | A PR of its own after steps 1 to 4, so the routes do not wait in the number queue. |
-| Q7 | The seed gives amounts for subcontracts. The client and the consultant must never see them: may the seed load them? | Yes. The database hides them; the seed test reads as the client and as the consultant and finds nothing. |
+| Q1 | May the register be written before `award`? | `contract` is writable in every stage, and before `award` only the kind `consultancy`. The service checks the kind with the project row locked. Other kinds answer `STAGE_GATE_CLOSED`. |
+| Q2 | May a consultant read its own fee through a route? | No. No route shows a consultant any amount in R1. |
+| Q3 | Who writes a value? | The employer side only. |
+| Q4 | Does the client's representative see amounts? | No, headers only. |
+| Q5 | Is ending an appointment refused while the holder has a role on another employer's contract? | Yes, `422 APPOINTMENT_HAS_FOREIGN_CONTRACT_ROLES` (RULINGS section 3). A suspension is never held up. |
+| Q6 | Are contract dates part of this PR? | No, a PR of their own. |
+| Q7 | May the demo seed load subcontract amounts? | Yes, with a test that the client, the consultant and an unrelated contractor find none. |
+
+## Open after the build
+
+| Id | Question | Recommendation |
+| --- | --- | --- |
+| Q8 | No developer role holds `contract:create` or `contract:edit` (spec 01 section 3.3), yet the developer creates the main contract and appoints consultants (`PARTIES.md` 6.1). Which role gets them? Until then those routes answer `403` to the developer. | Give `contract:view`, `create`, `edit` and `view_value` to `developer_finance` in R1. Demo steps and step 6 need it. |
+| Q9 | A main contractor that employs subcontracts holds a role on the developer's main contract, so the developer cannot end its appointment (Q5), and R1 has no way to close a contract. | Keep it for R1; suspension closes access. Contract closure lifts it in R2. |
 
 ## Unverified
 
-- That `NumberingService` can allocate `CTR-` references with the number patterns now on
-  `main`. Step 3 checks it first.
+- A generated `CTR` reference needs the project to have a code, else `422 PROJECT_CODE_MISSING`.
 - The audit view's filter for `CON` entries (UV-6 of the design).

@@ -37,6 +37,24 @@ export const contractForbidden = (cause?: unknown): ContractError =>
 export const contractNotFound = (): ContractError =>
   new ContractError(PROBLEM_CODES.notFound, HTTP_NOT_FOUND, 'Contract not found.');
 
+export const staleContract = (): ContractError =>
+  new ContractError(
+    PROBLEM_CODES.staleVersion,
+    HTTP_CONFLICT,
+    'The contract has changed. Read it again and retry.',
+  );
+
+/** For a caller who sees the header: says nothing about whether a value was entered. */
+export const contractValueNotShown = (): ContractError =>
+  new ContractError(
+    CONTRACT_PROBLEM_CODES.contractValueNotShown,
+    HTTP_FORBIDDEN,
+    'The value of this contract is not shown to you or your company.',
+  );
+
+export const contractValueNotEntered = (): ContractError =>
+  new ContractError(PROBLEM_CODES.notFound, HTTP_NOT_FOUND, 'No value has been entered.');
+
 export const staleContractValue = (): ContractError =>
   new ContractError(
     PROBLEM_CODES.staleVersion,
@@ -55,6 +73,9 @@ const HINT_CODES: ReadonlySet<string> = new Set(Object.values(CONTRACT_PROBLEM_C
 
 const CONSTRAINT_CODES: Readonly<Record<string, ContractProblemCode>> = {
   contract_commercial_aed_match: CONTRACT_PROBLEM_CODES.contractAedAmountMismatch,
+  contract_reference_uq: CONTRACT_PROBLEM_CODES.contractReferenceTaken,
+  contract_party_pk: CONTRACT_PROBLEM_CODES.contractPartyTaken,
+  contract_party_contracting_uq: CONTRACT_PROBLEM_CODES.contractRoleConflict,
 };
 
 interface PostgresFields {

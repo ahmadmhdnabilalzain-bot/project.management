@@ -37,7 +37,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   code_basis
   commitment
   competency_requirement
-  contract
   contract_event
   contract_notice
   ct

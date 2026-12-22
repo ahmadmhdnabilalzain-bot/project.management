@@ -19,7 +19,10 @@ export const context: ActorContext = { tenantId: TENANT, actorUserId: ACTOR };
 /** A Database whose `withTenant` runs `fn` with a stub transaction and records the tenant it was given. */
 export function createFakeDatabase() {
   const tenants: string[] = [];
-  const transaction = createStub<TenantTransaction>({});
+  // `execute` answers no rows: the raw statements of a service find nothing to refuse.
+  const transaction = createStub<TenantTransaction>({
+    execute: () => Promise.resolve({ rows: [] }),
+  });
   const database = createStub<Database>({
     client: createStub<Database['client']>({}),
     withTenant: (tenantId: string, fn: (tx: TenantTransaction) => Promise<unknown>) => {

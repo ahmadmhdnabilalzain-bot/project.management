@@ -29,6 +29,9 @@ const WITH_SCOPE_CALLERS = [
   'modules/blockers/blocker.controller.ts',
   // The path of the location a raise names, for the permission check: tenant and project only.
   'modules/blockers/blockers.module.ts',
+  // Both bind the participant scope the session built for the route's project, unchanged.
+  'modules/contracts/contract-money.controller.ts',
+  'modules/contracts/contract.controller.ts',
   // The stage gate: tenant and project of a resource `decide` has already allowed, reads only, no
   // party binding.
   'platform/authz/project-stage-reader.ts',
