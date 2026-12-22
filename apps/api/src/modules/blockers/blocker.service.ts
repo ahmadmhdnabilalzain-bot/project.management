@@ -9,30 +9,19 @@ import {
   blockerForbidden,
   blockerNotFound,
   clientIdReused,
-  proxyRequired,
   referenceInvalid,
 } from './blocker.errors.js';
 import type { Blocker, BlockerViewer, RaiseBlocker, RaisedBlocker } from './blocker.model.js';
-import type {
-  BlockerFilter,
-  BlockerRepository,
-  ProjectMember,
-  SourceKey,
-} from './blocker.repository.js';
-import {
-  blockingAppointment,
-  causeOf,
-  dubaiDate,
-  insertGuarded,
-  newRow,
-  raiseFingerprint,
-} from './blocker.rules.js';
+import { type Parties, partiesOf } from './blocker.parties.js';
+import type { BlockerFilter, BlockerRepository, SourceKey } from './blocker.repository.js';
+import { causeOf, dubaiDate, insertGuarded, newRow, raiseFingerprint } from './blocker.rules.js';
 import {
   type BlockerVisibility,
   may,
   mayAnywhere,
   type Standing,
   standingOf,
+  visibilityOf,
 } from './blocker.visibility.js';
 import { Blockers, type BlockerSources } from './blockers.port.js';
 
@@ -51,11 +40,6 @@ export interface BlockerServiceDependencies {
   readonly audit: AuditWriter;
   readonly clock: Clock;
   readonly logger: Pick<PinoLogger, 'info'>;
-}
-
-interface Parties {
-  readonly blocking: ProjectMember;
-  readonly proxyOrgId: string | null;
 }
 
 interface Authorised {
@@ -84,18 +68,18 @@ export class BlockerService extends Blockers {
     // Before the reference checks: a location removed since must not lose a saved blocker.
     const replay = await this.replayed(tx, viewer, input);
     if (replay !== null) return replay;
-    await this.checkPermissionToRaise(tx, viewer, standing, input);
+    const path = await this.checkPermissionToRaise(tx, viewer, standing, input);
     this.deps.moneyGuard.checkAll({
       titleEn: input.titleEn,
       titleAr: input.titleAr,
       description: input.description,
     });
     this.checkNeededBy(input.neededBy);
-    await this.checkSource(tx, viewer, input);
+    const discipline = await this.disciplineOf(tx, viewer, input, path);
     const converged = await this.converged(tx, viewer, standing, input);
     if (converged !== null) return converged;
-    const parties = await this.parties(tx, viewer, input);
-    return this.create(tx, viewer, input, parties);
+    const parties = await partiesOf(this.deps.repository, tx, viewer, input);
+    return this.create(tx, viewer, input, { ...parties, discipline });
   }
 
   async canView(
@@ -155,21 +139,14 @@ export class BlockerService extends Blockers {
     viewer: BlockerViewer,
     standing: Standing,
   ): Promise<BlockerVisibility> {
-    const { orgId } = viewer.principal;
+    const reach = { orgId: viewer.principal.orgId, oversees: standing.oversees };
     const places = await this.deps.repository.placesWithin(
       tx,
       viewer.projectId,
-      orgId,
-      standing.oversees,
+      reach.orgId,
+      reach.oversees,
     );
-    return {
-      orgId,
-      oversees: standing.oversees,
-      locationIds: places
-        .filter((place) => may(viewer, 'blocker:view', place.path))
-        .map((place) => place.locationId),
-      unlocated: may(viewer, 'blocker:view'),
-    };
+    return visibilityOf(viewer, reach, places);
   }
 
   /** The standing of a caller with a part in the project, else `404`. */
@@ -190,14 +167,15 @@ export class BlockerService extends Blockers {
     viewer: BlockerViewer,
     standing: Standing,
     input: RaiseBlocker,
-  ): Promise<void> {
+  ): Promise<string | null> {
     const { repository } = this.deps;
     let path: string | null = null;
     if (input.locationId !== undefined) {
       path = await repository.locationPath(tx, viewer.projectId, input.locationId);
       if (path === null) throw referenceInvalid('locationId');
     }
-    if (!may(viewer, 'blocker:create', path)) throw blockerForbidden();
+    const placement = { locationPath: path, discipline: input.discipline };
+    if (!may(viewer, 'blocker:create', placement)) throw blockerForbidden();
     // Refused before any organisation is looked up, so the answer says nothing about the party.
     if (input.blockedOrgId !== viewer.principal.orgId && !standing.oversees) {
       throw blockerForbidden();
@@ -208,6 +186,7 @@ export class BlockerService extends Blockers {
     ) {
       throw referenceInvalid('wbsNodeId');
     }
+    return path;
   }
 
   private checkNeededBy(neededBy: string): void {
@@ -216,15 +195,24 @@ export class BlockerService extends Blockers {
     }
   }
 
-  private async checkSource(
+  /**
+   * The source record must be visible to the raiser. Its discipline, when it has one, is the
+   * blocker's: the raiser may not choose another, and must be allowed to raise in it.
+   */
+  private async disciplineOf(
     tx: TenantTransaction,
     viewer: BlockerViewer,
-    { source }: RaiseBlocker,
-  ): Promise<void> {
-    if (source.refType === undefined || source.refId === undefined) return;
-    if (!(await this.deps.sources.canSee(tx, viewer, source.refType, source.refId))) {
-      throw referenceInvalid('source');
-    }
+    { source, discipline: chosen }: RaiseBlocker,
+    locationPath: string | null,
+  ): Promise<string | null> {
+    if (source.refType === undefined || source.refId === undefined) return chosen ?? null;
+    const seen = await this.deps.sources.view(tx, viewer, source.refType, source.refId);
+    if (seen === null) throw referenceInvalid('source');
+    const { discipline } = seen;
+    if (discipline === null) return chosen ?? null;
+    if (chosen !== undefined && chosen !== discipline) throw referenceInvalid('discipline');
+    if (!may(viewer, 'blocker:create', { locationPath, discipline })) throw blockerForbidden();
+    return discipline;
   }
 
   /**
@@ -281,29 +269,11 @@ export class BlockerService extends Blockers {
     throw referenceInvalid('source');
   }
 
-  private async parties(
-    tx: TenantTransaction,
-    { principal, projectId }: BlockerViewer,
-    { blockedOrgId, blockingOrgId }: RaiseBlocker,
-  ): Promise<Parties> {
-    const { repository } = this.deps;
-    const members = await repository.members(tx, projectId, [blockedOrgId, blockingOrgId]);
-    if (!members.some((member) => member.organisationId === blockedOrgId)) {
-      throw referenceInvalid('blockedOrgId');
-    }
-    const blocking = blockingAppointment(members, blockingOrgId);
-    if (blocking === undefined) throw referenceInvalid('blockingOrgId');
-    if (blocking.hasLogin) return { blocking: blocking.member, proxyOrgId: null };
-    const proxyOrgId = await repository.actingMainContractor(tx, projectId, principal.orgId);
-    if (proxyOrgId === null || proxyOrgId === blockingOrgId) throw proxyRequired();
-    return { blocking: blocking.member, proxyOrgId };
-  }
-
   private async create(
     tx: TenantTransaction,
     viewer: BlockerViewer,
     input: RaiseBlocker,
-    { blocking, proxyOrgId }: Parties,
+    { blocking, proxyOrgId, discipline }: Parties & { readonly discipline: string | null },
   ): Promise<RaisedBlocker> {
     const { principal, projectId } = viewer;
     const { repository, numbering, audit, clock } = this.deps;
@@ -316,6 +286,7 @@ export class BlockerService extends Blockers {
     const blockerId = await insertGuarded(() =>
       repository.insert(tx, {
         ...newRow(input),
+        discipline,
         tenantId: principal.tenantId,
         projectId,
         ref,

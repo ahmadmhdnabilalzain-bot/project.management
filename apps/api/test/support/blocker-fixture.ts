@@ -63,7 +63,7 @@ export const principalOf = (company: Company, roles: RoleAssignment[]): Principa
   userId: company.userId,
   tenantId: TENANT_A,
   orgId: company.orgId,
-  partyType: 'contractor',
+  partyType: PARTY_TYPE_CATALOGUE[company.partyType].class,
   assignments: roles,
 });
 
@@ -123,7 +123,12 @@ export async function provisionBlockerFixture(poolMax = 8): Promise<BlockerFixtu
     company,
     as: (who, work, options = {}) => {
       const projectId = options.projectId ?? PROJECT_A1;
-      const roles = options.roles ?? [role('project_manager', {}, projectId)];
+      // Each party class gets a role it can hold; the consultant's is limited by place and trade.
+      const roles = options.roles ?? [
+        PARTY_TYPE_CATALOGUE[who.partyType].class === 'consultant'
+          ? role('resident_engineer', { disciplines: ['MEP'], locationPrefixes: [tower.path] })
+          : role('project_manager', {}, projectId),
+      ];
       return db.database.withScope({ tenantId: TENANT_A, projectId, partyOrgId: who.orgId }, (tx) =>
         work(tx, { principal: principalOf(who, roles), projectId }),
       );

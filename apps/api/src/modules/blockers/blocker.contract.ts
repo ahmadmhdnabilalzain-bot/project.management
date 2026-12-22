@@ -25,6 +25,9 @@ const SOURCE_TYPES = Object.keys(BLOCKER_SOURCE_TYPES) as [
   ...BlockerSourceType[],
 ];
 
+/** The same shape as the CHECK constraint `blockers_discipline_valid`. */
+const disciplineCode = z.string().regex(/^[A-Za-z0-9_-]{1,32}$/);
+
 const title = z.string().trim().min(1).max(MAX_TITLE);
 
 export const sourceSchema = z
@@ -52,6 +55,7 @@ export const raiseBlockerRequestSchema = z
     lang: z.enum(['en', 'ar']).optional(),
     locationId: z.uuid().optional(),
     wbsNodeId: z.uuid().optional(),
+    discipline: disciplineCode.optional(),
     neededBy: z.iso.date(),
     impactLevel: z.enum(BLOCKER_IMPACT_LEVELS),
     crewIdleCount: z.number().int().min(0).max(100_000).optional(),
@@ -108,6 +112,7 @@ export const blockerSchema = z.object({
   lang: z.string().nullable(),
   locationId: z.uuid().nullable(),
   wbsNodeId: z.uuid().nullable(),
+  discipline: z.string().nullable(),
   impactLevel: z.enum(BLOCKER_IMPACT_LEVELS),
   crewIdleCount: z.number().int().nullable(),
   estimatedDelayDays: z.number().nullable(),

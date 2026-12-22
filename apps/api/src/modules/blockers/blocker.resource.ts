@@ -1,11 +1,11 @@
-import type { Principal } from '@pm/policy';
+import { decide, type Principal } from '@pm/policy';
 import {
   getRequestPrincipal,
   type PrincipalRequest,
   type ResourceResolver,
 } from '../../platform/authz/index.js';
 import { idParamSchema } from './blocker.contract.js';
-import { anywhere, blockerResource } from './blocker.visibility.js';
+import { anywhere, blockerResources } from './blocker.visibility.js';
 
 /** Loads the path of a live location of the project. Set by the module on start-up. */
 type LocationLoader = (
@@ -37,13 +37,26 @@ export const readResource: ResourceResolver = (request) => {
 export const raiseResource: ResourceResolver = async (request) => {
   const at = target(request);
   if (at === null) return undefined;
-  const { locationId } = (request.body ?? {}) as { locationId?: unknown };
+  const { locationId, discipline } = (request.body ?? {}) as {
+    locationId?: unknown;
+    discipline?: unknown;
+  };
   const id = idParamSchema.safeParse(locationId);
   const path =
     id.success && loadLocation !== undefined
       ? await loadLocation(at.principal.tenantId, at.projectId, id.data)
       : null;
-  return path === null
-    ? anywhere(at.principal, at.projectId, 'blocker:create')
-    : blockerResource(at.principal, at.projectId, path);
+  if (path === null) return anywhere(at.principal, at.projectId, 'blocker:create');
+  // A discipline taken from the source record is not known here; the service checks it.
+  const readings = blockerResources(at.principal, at.projectId, {
+    locationPath: path,
+    discipline: typeof discipline === 'string' ? discipline : null,
+  });
+  return (
+    readings.find(
+      (resource) =>
+        decide({ principal: at.principal, permission: 'blocker:create', resource }).effect ===
+        'allow',
+    ) ?? readings[0]
+  );
 };

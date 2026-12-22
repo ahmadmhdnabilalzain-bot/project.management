@@ -7,6 +7,8 @@
 - **Leader rulings applied (2026-12-07):** R1 camelCase JSON, R2 `If-Match` and `rowVersion`, R3 409 only for the concurrent-change family, R4 404 and `REFERENCE_INVALID`, R5 project routes, R6 the platform idempotency store (`docs/api/conventions.md`, PR #71), R7 no money outside CON records, R8 one shared piece per job.
 - **Not covered:** the dashboard widgets themselves (the dashboards design owns them, section 6.3 lists what they read), the responsibility matrix itself (`docs/design/responsibility-matrix.md`), cost claims arising from a blocker (spec 05, CON), UI layouts.
 
+**Two main contractors.** Participants do not record who appointed whom, so the proxy for a record-only party is the raiser when it is a main contractor, else the longest appointed. Once participants record it, the appointment decides.
+
 **Record-only subcontractors (L-061, RULINGS §14).** Subcontractors and suppliers have no user. The main contractor raises, edits, confirms and closes a blocker on their behalf and names the subcontractor as the blocked or blocking party. Nothing is sent to the subcontractor. Where this design has a subcontractor user acting, listing or being notified, read the main contractor. This paragraph prevails over the text below.
 
 ## 1. Scope
@@ -179,6 +181,8 @@ The database enforces tenant and project (WSH). Party scope is enforced by the p
 | A record-only party | Nothing. It never logs in. Its proxy sees and acts | L-040, L-042 to L-044 |
 
 Location scope (A4) and trade (A3) narrow what a user sees inside an organisation exactly as for other records.
+
+**Discipline** (leader ruling of 2026-12-22). A blocker has an optional discipline: the source record's when it has one, else chosen by the raiser from the disciplines they may act in. A blocker without a discipline concerns everyone at its location: a discipline-limited role passes the discipline check for it and is still held to its locations. One with a discipline is seen and raised only by roles of that discipline or without a limit. A role that must be limited and lists no discipline sees nothing (fails closed). The rule lives in the blocker resource alone (`blocker.visibility.ts`); `decide()` is unchanged, and the SQL filter is built from the same check.
 
 ### 3.1 Acceptance tests (required in the slice that ships the read side)
 

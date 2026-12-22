@@ -67,6 +67,7 @@ const columns = {
   lang: blockers.lang,
   locationId: blockers.locationId,
   wbsNodeId: blockers.wbsNodeId,
+  discipline: blockers.discipline,
   impactLevel: blockers.impactLevel,
   crewIdleCount: blockers.crewIdleCount,
   estimatedDelayDays: blockers.estimatedDelayDays,

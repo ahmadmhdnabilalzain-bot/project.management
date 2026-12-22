@@ -35,6 +35,8 @@ export interface RaiseBlocker {
   readonly lang?: 'en' | 'ar' | undefined;
   readonly locationId?: string | undefined;
   readonly wbsNodeId?: string | undefined;
+  /** A role's discipline code. A source record with one decides it. */
+  readonly discipline?: string | undefined;
   /** A calendar date in Asia/Dubai, `YYYY-MM-DD`. */
   readonly neededBy: string;
   readonly impactLevel: BlockerImpact;
@@ -69,6 +71,7 @@ export interface Blocker {
   readonly lang: string | null;
   readonly locationId: string | null;
   readonly wbsNodeId: string | null;
+  readonly discipline: string | null;
   readonly impactLevel: BlockerImpact;
   readonly crewIdleCount: number | null;
   readonly estimatedDelayDays: number | null;

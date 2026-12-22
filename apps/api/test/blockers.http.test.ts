@@ -117,6 +117,7 @@ describe('blocker routes', () => {
       'createdAt',
       'crewIdleCount',
       'description',
+      'discipline',
       'estimatedDelayDays',
       'expectedClearDate',
       'hasCost',

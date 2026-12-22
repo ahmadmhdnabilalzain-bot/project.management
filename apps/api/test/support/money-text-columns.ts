@@ -27,6 +27,7 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'blockers.cause_authority_kind': { notFreeText: 'CHECK list' },
   'blockers.cause_class': { notFreeText: 'CHECK list' },
   'blockers.client_fingerprint': { notFreeText: 'SHA-256 in hex (CHECK constraint)' },
+  'blockers.discipline': { notFreeText: 'a discipline code (CHECK constraint)' },
   'blockers.description': { guardedBy: 'BlockerService.raise: MoneyGuard.checkAll' },
   'blockers.impact_level': { notFreeText: 'CHECK list' },
   'blockers.lang': { notFreeText: 'CHECK list' },
