@@ -21,6 +21,16 @@ export const PROBLEM_CODES = {
   projectCodeMissing: 'PROJECT_CODE_MISSING',
   /** 422: a number pattern is outside the closed grammar (spec 02 section 4.2). */
   numberingPatternInvalid: 'NUMBERING_PATTERN_INVALID',
+  /** 422: the document type does not apply to this subject or row (staff documents). */
+  documentTypeNotApplicable: 'DOCUMENT_TYPE_NOT_APPLICABLE',
+  /** 422: a locked field of a document type, or deactivating a type a requirement still uses. */
+  documentTypeLocked: 'DOCUMENT_TYPE_LOCKED',
+  /** 422: the tenant already has a document type with this code. */
+  documentTypeCodeDuplicate: 'DOCUMENT_TYPE_CODE_DUPLICATE',
+  /** 422: a requirement that states a law cannot be removed, deactivated or relaxed. */
+  requirementLocked: 'REQUIREMENT_LOCKED',
+  /** 422: an active requirement already exists for this role, type, emirate and regime. */
+  requirementDuplicate: 'REQUIREMENT_DUPLICATE',
   /** 422: the pattern could print the same reference as another series of the project. */
   numberingPatternCollision: 'NUMBERING_PATTERN_COLLISION',
   /** 422: a number of this series has been issued, so its pattern can no longer change. */

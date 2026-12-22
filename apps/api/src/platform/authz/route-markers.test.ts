@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { AuthorisedInService } from './authorised-in-service.decorator.js';
 import { CompanyRoute } from './company-route.decorator.js';
 import { Public } from './public.decorator.js';
+import { RequireReference } from './require-reference.decorator.js';
 import { RequirePermission, TakesACopy } from './require-permission.decorator.js';
 import { conflictingRouteMarkers } from './route-markers.js';
 
@@ -36,6 +37,12 @@ class Routes {
   @CompanyRoute()
   alsoCompany(): string {
     return 'alsoCompany';
+  }
+
+  @AuthorisedInService()
+  @RequireReference('document_type:view')
+  alsoReference(): string {
+    return 'alsoReference';
   }
 }
 
@@ -79,6 +86,7 @@ describe('markers of a route its service authorises', () => {
     ['takesACopy', 'a takes-a-copy marker'],
     ['alsoRequiring', 'a permission'],
     ['alsoCompany', 'a company marker'],
+    ['alsoReference', 'a reference permission'],
   ] as const)('%s is refused: it also carries %s', (route, other) => {
     expect(conflictOf(route)).toContain(other);
   });

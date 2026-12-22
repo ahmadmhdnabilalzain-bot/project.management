@@ -108,6 +108,7 @@ export {
   formVersionDraft,
 } from '../../../modules/forms/persistence/schema/form-templates.schema.js';
 export {
+  complianceSettings,
   documentRequirements,
   documentTypes,
   staffRoles,

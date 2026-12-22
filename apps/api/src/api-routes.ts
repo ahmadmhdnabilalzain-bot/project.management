@@ -69,6 +69,18 @@ import {
   markReadRoute,
   unreadCountRoute,
 } from './modules/platform/notifications/http/notification.contract.js';
+import {
+  createDocumentTypeRoute,
+  createRequirementRoute,
+  deleteRequirementRoute,
+  getSettingsRoute,
+  listDocumentTypesRoute,
+  listRequirementsRoute,
+  listStaffRolesRoute,
+  patchDocumentTypeRoute,
+  patchRequirementRoute,
+  putSettingsRoute,
+} from './modules/staff-documents/staff-documents.routes.js';
 
 import {
   addPersonRoute,
@@ -146,6 +158,16 @@ export const API_ROUTES: readonly RouteContract[] = [
   unreadCountRoute,
   markReadRoute,
   markAllReadRoute,
+  listDocumentTypesRoute,
+  createDocumentTypeRoute,
+  patchDocumentTypeRoute,
+  listStaffRolesRoute,
+  listRequirementsRoute,
+  createRequirementRoute,
+  patchRequirementRoute,
+  deleteRequirementRoute,
+  getSettingsRoute,
+  putSettingsRoute,
   listPeopleRoute,
   addPersonRoute,
   changePersonRoute,

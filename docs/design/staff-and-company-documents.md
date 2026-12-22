@@ -166,7 +166,8 @@ Unique `(tenant_id, staff_role_id, document_type_id, emirate_profile, applies_to
 - a `law` row cannot be removed, deactivated or relaxed (`422 REQUIREMENT_LOCKED`). A `practice` or `unverified` row may change severity or be deactivated. A tenant may add rows (`origin = tenant`);
 - the type must apply to the row's subject (`DOCUMENT_TYPE_NOT_APPLICABLE`), and a duplicate is `REQUIREMENT_DUPLICATE`;
 - every write carries `If-Match`, and every write is audited in the same transaction (`compliance.requirement_changed`, section 10): ids, the kind of change and a hash of the row before and after, never a value, and a failed audit write fails the edit;
-- a catalogue upgrade never overwrites a row the tenant changed and never reactivates a row the tenant deactivated;
+- a catalogue upgrade never overwrites a row the tenant changed and never reactivates a row the tenant deactivated, **except where the catalogue states a law: a law row wins.** The row the tenant holds for the same role, type, emirate and regime (or the seeded row that the catalogue now calls law) becomes the law row, never weaker than the severity it had; it is versioned, audited and named in the seed report. A newer version that states a law row already held as stricter, or from another source, updates it the same way, never to a weaker severity; one that repeats it writes nothing;
+- a requirement an upgrade adds for a type the tenant switched off is added **inactive** and reported. A law requirement instead switches the type on again, which is audited and reported;
 - **a catalogue upgrade is a matrix write.** For every requirement row it adds or changes, the upgrade step takes the same locks, writes the version of the row's scope and emits EV-S7, in the transaction that changes the row (section 4.6). A migration that changes rows without both fails the seed test;
 - **a change re-evaluates the people it touches** (section 4.6).
 
@@ -657,6 +658,8 @@ A transaction that refreshes a page of people holds **one role**. The consumer t
 3. For each (organisation, project, role) it opens **one transaction** per keyset page of up to 200 people in ascending id (locks as above), sets the three variables from the organisation and project rows (never from a request, section 4.2), and calls `refresh_person_site_status(person, project)` for each. It does **not** refresh counts here. It checkpoints `(eventId, organisationId, projectId, staffRoleId, lastPersonId)`, so a crashed run resumes where it stopped. After all employers are done, it calls `refresh_status_counts(project)` once per project, in a separate transaction with the **host** organisation as `app.party_org_id` (section 2.5).
 4. The function recomputes from the current rows, so the run is **idempotent**. A redelivered event, or a second edit during a run, ends in the state of the newest matrix.
 
+**Before the consumer exists** (slices before SD-4b) matrix writes answer `pending`: nothing is queued. When the consumer ships it **catches up from the version stamps** (every person or company whose status is older than the version that applies to it), not from old EV-S7 events, which may no longer be retained. **Where a law row and an advisory row both apply to one person for one type, the strictest severity wins**; the evaluation never picks by row order.
+
 **What a change does to a person.**
 
 | Change | Effect on a person the row applies to |
@@ -877,8 +880,8 @@ All routes follow `docs/api/conventions.md` and the leader rulings. JSON is came
 | `GET /v1/compliance/document-types` | `document_type:view` | Filters `subjectKind`, `domain`, `active`. Any signed-in member |
 | `POST /v1/compliance/document-types` | `document_type:edit` | A tenant type (`origin = tenant`) |
 | `PATCH /v1/compliance/document-types/{documentTypeId}` | `document_type:edit` | `If-Match`. `422 DOCUMENT_TYPE_LOCKED` for a locked field of a system type, or for deactivating a type with an active requirement row |
-| `GET /v1/compliance/requirements` and `GET /v1/compliance/staff-roles` | `document_requirement:view` | |
-| `POST /v1/compliance/requirements`, `PATCH`, `DELETE .../{requirementId}` | `document_requirement:edit` (tenant administrator only) | `PATCH` and `DELETE` need `If-Match` (`428`, `409 STALE_VERSION`). `422 REQUIREMENT_LOCKED` for a `law` row, `422 REQUIREMENT_DUPLICATE`, `422 DOCUMENT_TYPE_NOT_APPLICABLE`. `DELETE` deactivates (section 2.3). The `200` or `201` answer carries `reevaluation: { state: "queued" }`, and the re-evaluation runs after the response (section 4.6) |
+| `GET /v1/compliance/requirements` and `GET /v1/compliance/staff-roles` | `document_requirement:view` | A role held on one project is enough: the matrix names no project |
+| `POST /v1/compliance/requirements`, `PATCH`, `DELETE .../{requirementId}` | `document_requirement:edit` (tenant administrator only) | `PATCH` and `DELETE` need `If-Match` (`428`, `409 STALE_VERSION`). `422 REQUIREMENT_LOCKED` for a `law` row, `422 REQUIREMENT_DUPLICATE`, `422 DOCUMENT_TYPE_NOT_APPLICABLE`. `DELETE` deactivates (section 2.3). A `200` or `201` answer that changes a status input carries `reevaluation: { state: "pending" }` while no consumer exists, and `"queued"` once the consumer of section 4.6 does |
 | `GET`, `PUT /v1/compliance/settings` | `compliance_settings:view`, `compliance_settings:edit` | `PUT` replaces the singleton. `If-Match` |
 | `GET`, `PUT /v1/organisations/{organisationId}/compliance-settings` | `compliance_settings:view`, `compliance_settings:edit` | The organisation's own offsets |
 
@@ -973,8 +976,8 @@ Nothing here is used as a permission until it is added.
 | `company_document` | `view`, `create`, `edit` | R1 | org-owned | |
 | `compliance_status` | `view`, `view_counts` | R1 | (G) project | `view` reads named GRT rows and needs a grant. `view_counts` reads the WSH counts and company flags |
 | `compliance_settings` | `view`, `edit` | R1 | (T) | Tenant and organisation settings |
-| `document_type` | `view`, `edit` | R1 | (T) | |
-| `document_requirement` | `view`, `edit` | R1 | (T) | `edit` is held by the tenant administrator only (section 2.3). Request: add `document_requirement:edit` to the `tenant_admin` role and `view` to the HR officer, HSE manager and project manager roles |
+| `document_type` | `view`, `edit` | R1 | `edit` (T) | `view` is baseline: every signed-in member reads the names, which hold no personal data |
+| `document_requirement` | `view`, `edit` | R1 | `edit` (T) | `edit` is held by the tenant administrator only (section 2.3). Request: add `document_requirement:edit` to the `tenant_admin` role and `view` to the HR officer, HSE manager and project manager roles |
 | `pro_case` | `view`, `create`, `edit`, `process`, `assign` | R1 | org-owned | |
 | `expiry_watch` | `view` | R1 | (G) | The calendar. What a caller sees is decided by each row's class |
 | `org_chart` | `view` | R1 | (G) | Baseline grant to every login party type |
