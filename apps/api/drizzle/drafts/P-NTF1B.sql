@@ -38,6 +38,10 @@ GRANT EXECUTE ON FUNCTION "workflow_step_assignees"(uuid) TO "pm_app";
 -- POLICY "recipient_only" ON "notification_preference" and ON "notification_user_settings";
 -- REVOKE SELECT ON "notification_preference" FROM "pm_notification_definer".
 
+-- The ALTERs change nothing (row security is already on). They name the tables whose policies
+-- change here, so the snapshot check knows this draft describes them (RULINGS §11).
+ALTER TABLE "notification_preference" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "notification_user_settings" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE POLICY "recipient_only" ON "notification_preference" AS RESTRICTIVE FOR SELECT TO "pm_app" USING ('user:' || "notification_preference"."user_id"::text = any(string_to_array(nullif(current_setting('app.principal_keys', true), ''), ',')));--> statement-breakpoint
 CREATE POLICY "recipient_only" ON "notification_user_settings" AS RESTRICTIVE FOR SELECT TO "pm_app" USING ('user:' || "notification_user_settings"."user_id"::text = any(string_to_array(nullif(current_setting('app.principal_keys', true), ''), ',')));--> statement-breakpoint
 GRANT SELECT ("tenant_id", "user_id", "class", "channel", "enabled")
