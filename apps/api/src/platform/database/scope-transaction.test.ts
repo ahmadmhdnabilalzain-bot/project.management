@@ -87,6 +87,23 @@ describe('withScope', () => {
     });
   });
 
+  it('binds the system writer a job acts as, and refuses any it does not know', async () => {
+    const { database, statements } = createFakeDatabase();
+    const scope = { tenantId: TENANT_ID, systemWriter: 'file_generator' } as const;
+
+    await withScope(database, scope, () => Promise.resolve(), OPTIONS);
+
+    expect(settings(statements)).toMatchObject({ 'app.system_writer': 'file_generator' });
+    await expect(
+      withScope(
+        database,
+        { tenantId: TENANT_ID, systemWriter: 'anything' as 'file_generator' },
+        () => Promise.resolve(),
+        OPTIONS,
+      ),
+    ).rejects.toMatchObject({ field: 'systemWriter' });
+  });
+
   it('leaves a setting the scope does not provide unset, so policies read NULL and fail closed', async () => {
     const { database, statements } = createFakeDatabase();
 
