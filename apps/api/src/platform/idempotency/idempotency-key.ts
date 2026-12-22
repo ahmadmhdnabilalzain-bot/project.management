@@ -21,6 +21,14 @@ export type IdempotencyMode = 'required' | 'optional';
  */
 export function parseIdempotencyKey(
   header: string | readonly string[] | undefined,
+  mode: 'required',
+): string;
+export function parseIdempotencyKey(
+  header: string | readonly string[] | undefined,
+  mode: IdempotencyMode,
+): string | undefined;
+export function parseIdempotencyKey(
+  header: string | readonly string[] | undefined,
   mode: IdempotencyMode,
 ): string | undefined {
   if (header === undefined) {

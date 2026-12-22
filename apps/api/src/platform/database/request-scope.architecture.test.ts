@@ -76,6 +76,8 @@ const WITH_SCOPE_CALLERS = [
 const PARTY_BINDING_FILES = [
   'modules/auth-session/domain/participation.ts', // the factory
   'platform/database/scope-transaction.ts',
+  // Gives the idempotency service the principal's organisation, never one from the request.
+  'modules/document-control/register/drawing.controller.ts',
   // Binds the organisation of the principal, never one from the request.
   'modules/document-control/register/drawing.service.ts',
   // Passes on the principal's organisation its caller gave it.

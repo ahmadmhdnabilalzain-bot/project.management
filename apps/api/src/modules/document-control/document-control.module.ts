@@ -1,9 +1,26 @@
 import { Module } from '@nestjs/common';
+import { AuditWriter } from '../../platform/audit/audit-writer.js';
+import { Database } from '../../platform/database/database.js';
+import { RecordGrantService } from '../../platform/grants/record-grant.service.js';
+import { IdempotencyModule } from '../../platform/idempotency/idempotency.module.js';
+import { NumberingService } from '../../platform/numbering/numbering.service.js';
+import { DrawingController } from './register/drawing.controller.js';
+import { DrawingService } from './register/drawing.service.js';
 
 /**
- * Document control (spec 02, design `docs/design/02-document-control.md`). Skeleton only: it has no
- * controllers, services or tables yet. Slices DC-1 onward add them inside this directory, and a
- * table adds its class to `document-control.table-classes.ts`. Registered in `modules/registry.ts`.
+ * Document control (spec 02, design `docs/design/02-document-control.md`). It holds the drawing
+ * register so far; a table adds its class to `document-control.table-classes.ts`.
  */
-@Module({})
+@Module({
+  imports: [IdempotencyModule],
+  controllers: [DrawingController],
+  providers: [
+    {
+      provide: DrawingService,
+      inject: [Database, NumberingService, AuditWriter],
+      useFactory: (database: Database, numbering: NumberingService, audit: AuditWriter) =>
+        new DrawingService(database, numbering, new RecordGrantService(audit), audit),
+    },
+  ],
+})
 export class DocumentControlModule {}

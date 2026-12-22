@@ -187,8 +187,9 @@ export class DrawingService {
     action: RevisionAction,
     expectedRowVersion: number,
     body: MoveBody,
+    existing?: TenantTransaction,
   ): Promise<RevisionView> {
-    return this.inProject(caller, undefined, async (tx) => {
+    return this.inProject(caller, existing, async (tx) => {
       const drawing = await this.lockOwn(tx, caller, drawingId);
       const revisions = await repository.listRevisions(tx, drawingId);
       const revision = revisions.find((row) => row.id === revisionId);
@@ -212,13 +213,7 @@ export class DrawingService {
           );
           break;
         case 'withdraw-to-wip':
-          for (const orgId of others) {
-            await this.grants.revoke(tx, caller, {
-              recordType: DRAWING_REVISION_RECORD_TYPE,
-              recordId: revisionId,
-              orgId,
-            });
-          }
+          await this.revokeAllButOwn(tx, caller, revisionId);
           await repository.updateRevision(tx, revisionId, { container }, caller.userId);
           break;
         case 'publish':
@@ -264,6 +259,25 @@ export class DrawingService {
     }
     for (const orgId of new Set(recipients)) {
       await this.grant(tx, caller, revisionId, orgId, 'reviewer');
+    }
+  }
+
+  /**
+   * From whoever holds a grant, not from today's participants: a company removed since the share
+   * would otherwise keep it and see the revision again when it is added back.
+   */
+  private async revokeAllButOwn(
+    tx: TenantTransaction,
+    caller: DrawingCaller,
+    revisionId: string,
+  ): Promise<void> {
+    const held = await repository.holders(tx, DRAWING_REVISION_RECORD_TYPE, revisionId);
+    for (const orgId of held.filter((id) => id !== caller.orgId)) {
+      await this.grants.revoke(tx, caller, {
+        recordType: DRAWING_REVISION_RECORD_TYPE,
+        recordId: revisionId,
+        orgId,
+      });
     }
   }
 
