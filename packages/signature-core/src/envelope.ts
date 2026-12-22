@@ -18,7 +18,7 @@ export const ENVELOPE_VERSION = 1;
 /** ACR levels ordered weakest first (ADR-0011 D5). An unknown ACR ranks below all of them. */
 export const ACR_ORDER = ['pm-password', 'pm-mfa'] as const;
 
-export const SEAL_ALGORITHM = 'ES256';
+export const SEAL_ALGORITHM = 'EdDSA';
 
 const acrSchema = z.string().regex(/^pm-[a-z0-9-]{1,48}$/, 'platform ACR value');
 

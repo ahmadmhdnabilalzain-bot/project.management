@@ -12,13 +12,19 @@ import {
 import { SignatureCoreError } from './errors.js';
 import {
   checkSeal,
-  ecPublicJwkSchema,
+  sealPublicJwkSchema,
   sealEnvelope,
   sealMessage,
   SEAL_DOMAIN,
   type SealKeyPort,
 } from './seal.js';
 import { KEY_ID, makeFixture } from './test-support.js';
+
+function withSignBit(hex: string): string {
+  const bytes = Buffer.from(hex, 'hex');
+  bytes[31] = (bytes[31] ?? 0) | 0x80;
+  return bytes.toString('hex');
+}
 
 describe('sealMessage', () => {
   it('prefixes_the_domain_then_a_zero_byte_then_the_raw_digest', () => {
@@ -55,50 +61,80 @@ describe('sealEnvelope and checkSeal', () => {
 
   it('rejects_a_seal_made_without_the_domain_prefix', async () => {
     const { envelope, publicKey } = await makeFixture();
-    const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+    const { privateKey } = generateKeyPairSync('ed25519');
     const { sign } = await import('node:crypto');
-    const bare = new Uint8Array(
-      sign('sha256', evidenceDigest(envelope), { key: privateKey, dsaEncoding: 'ieee-p1363' }),
-    );
+    const bare = new Uint8Array(sign(null, evidenceDigest(envelope), privateKey));
     expect(checkSeal(publicKey, evidenceDigest(envelope), bare).ok).toBe(false);
   });
 
-  it('rejects_a_der_encoded_signature_as_malformed', async () => {
-    const { envelope, publicKey } = await makeFixture();
-    const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
-    const { sign } = await import('node:crypto');
-    const der = new Uint8Array(sign('sha256', sealMessage(evidenceDigest(envelope)), privateKey));
-    expect(checkSeal(publicKey, evidenceDigest(envelope), der)).toEqual({
+  it('rejects_a_signature_that_is_not_64_bytes_as_malformed', async () => {
+    const { envelope, port, publicKey } = await makeFixture();
+    const sealed = await sealEnvelope(port, envelope);
+    const short = sealed.sealSignature.slice(0, 63);
+    expect(checkSeal(publicKey, evidenceDigest(envelope), short)).toEqual({
       ok: false,
       reason: 'SIGNATURE_MALFORMED',
     });
   });
 
-  it('reports_a_malformed_or_off_curve_key_instead_of_throwing', async () => {
+  it('accepts_only_an_ed25519_public_key', async () => {
     const { envelope, port } = await makeFixture();
     const sealed = await sealEnvelope(port, envelope);
     const digest = evidenceDigest(envelope);
-    expect(checkSeal({ kty: 'RSA' }, digest, sealed.sealSignature)).toEqual({
+    const p256 = generateKeyPairSync('ec', { namedCurve: 'P-256' }).publicKey;
+    for (const key of [{ kty: 'RSA' }, p256.export({ format: 'jwk' }), { kty: 'OKP' }]) {
+      expect(checkSeal(key, digest, sealed.sealSignature)).toEqual({
+        ok: false,
+        reason: 'KEY_MALFORMED',
+      });
+    }
+  });
+
+  // The points of small order, which verify signatures nobody made: with the identity as the key,
+  // the signature `R = identity, S = 0` holds for every message.
+  const SMALL_ORDER = [
+    '0000000000000000000000000000000000000000000000000000000000000000',
+    '0100000000000000000000000000000000000000000000000000000000000000',
+    '26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05',
+    'c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a',
+    'ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f',
+    'edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f',
+    'eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f',
+  ];
+  const jwkOf = (hex: string) => ({
+    kty: 'OKP',
+    crv: 'Ed25519',
+    x: Buffer.from(hex, 'hex').toString('base64url'),
+  });
+
+  it.each(SMALL_ORDER.flatMap((hex) => [hex, withSignBit(hex)]))(
+    'refuses_the_small_order_public_key_%s',
+    (hex) => {
+      expect(sealPublicJwkSchema.safeParse(jwkOf(hex)).success).toBe(false);
+    },
+  );
+
+  // With the identity point as the key, the signature `R = identity, S = 0` holds for every
+  // message on some runtimes. The verifier refuses the key itself, whatever the runtime does.
+  it('refuses_the_seal_nobody_made', () => {
+    const forged = Buffer.concat([Buffer.from(SMALL_ORDER[1] ?? '', 'hex'), Buffer.alloc(32)]);
+    expect(checkSeal(jwkOf(SMALL_ORDER[1] ?? ''), new Uint8Array(32), forged)).toEqual({
       ok: false,
       reason: 'KEY_MALFORMED',
     });
-    const offCurve = ecPublicJwkSchema.parse({
-      kty: 'EC',
-      crv: 'P-256',
-      x: 'A'.repeat(43),
-      y: 'A'.repeat(43),
-    });
-    expect(checkSeal(offCurve, digest, sealed.sealSignature)).toEqual({
-      ok: false,
-      reason: 'KEY_MALFORMED',
-    });
+  });
+
+  it('reports_a_key_of_the_right_shape_that_did_not_sign_as_a_mismatch', async () => {
+    const { envelope, port } = await makeFixture();
+    const sealed = await sealEnvelope(port, envelope);
+    const other = generateKeyPairSync('ed25519').publicKey.export({ format: 'jwk' });
+    expect(checkSeal(other, evidenceDigest(envelope), sealed.sealSignature).ok).toBe(false);
   });
 
   it('wraps_a_key_port_failure_with_the_cause', async () => {
     const { envelope } = await makeFixture();
     const failing: SealKeyPort = {
       sign: () => Promise.reject(new Error('kms down')),
-      publicKey: () => Promise.reject(new Error('kms down')),
     };
     const error = await sealEnvelope(failing, envelope).catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(SignatureCoreError);
@@ -110,7 +146,6 @@ describe('sealEnvelope and checkSeal', () => {
     const { envelope } = await makeFixture();
     const der: SealKeyPort = {
       sign: () => Promise.resolve(new Uint8Array(71)),
-      publicKey: () => Promise.reject(new Error('unused')),
     };
     await expect(sealEnvelope(der, envelope)).rejects.toThrow(/raw 64-byte/);
   });

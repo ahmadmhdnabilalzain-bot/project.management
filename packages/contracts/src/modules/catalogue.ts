@@ -59,6 +59,12 @@ export const PRODUCT_MODULES = {
     resources: ['authority_inspection', 'noc'],
     recordTypes: ['authority_inspection', 'authority_requirement'],
   },
+  blockers: {
+    kind: 'switchable',
+    requires: [],
+    resources: ['blocker'],
+    recordTypes: ['blocker'],
+  },
   'document-control': {
     kind: 'switchable',
     requires: [],
@@ -117,6 +123,7 @@ export const PRODUCT_MODULES = {
     resources: ['itp', 'mir', 'ncr', 'snag', 'wir'],
     recordTypes: ['capa', 'mir', 'ncr', 'snag', 'wir'],
   },
+  signatures: core('Platform: approvals and stamps are sealed with it.'),
   'staff-documents': {
     kind: 'switchable',
     requires: [],
