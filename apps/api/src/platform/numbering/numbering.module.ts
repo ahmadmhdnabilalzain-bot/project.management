@@ -5,6 +5,7 @@ import { Database } from '../database/database.js';
 import { NumberingSchemeController } from './numbering-scheme.controller.js';
 import { NumberingSchemeService } from './numbering-scheme.service.js';
 import { NumberingService } from './numbering.service.js';
+import { PartyShortCodes } from './party-short-codes.js';
 
 /**
  * The shared record-number allocator. Global, like the audit writer: every record module
@@ -30,6 +31,7 @@ import { NumberingService } from './numbering.service.js';
         return new NumberingSchemeService(database, audit, logger);
       },
     },
+    { provide: PartyShortCodes, useFactory: () => new PartyShortCodes() },
     {
       provide: NumberingService,
       inject: [PinoLogger],
@@ -39,6 +41,6 @@ import { NumberingService } from './numbering.service.js';
       },
     },
   ],
-  exports: [NumberingService],
+  exports: [NumberingService, PartyShortCodes],
 })
 export class NumberingModule {}
