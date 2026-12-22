@@ -6,6 +6,9 @@ import type { Authentication, SignableRecord } from '../ports.js';
 /** How old an authentication may be when a signature is committed (design 4.4). */
 export const FRESHNESS_SECONDS = 300;
 
+/** How far ahead of the database clock the sign-in clock may be. */
+export const CLOCK_SKEW_SECONDS = 60;
+
 /** Who is asking, as the session and its seat say. Nothing here comes from a request body. */
 export interface Signer {
   readonly userId: string;
@@ -14,7 +17,6 @@ export interface Signer {
 }
 
 export interface Challenge extends Signer {
-  readonly expectedVersion: number;
   readonly subjectSha256: string;
   readonly intentCode: IntentCode;
   readonly expiresAt: Date;
@@ -49,6 +51,8 @@ export function subjectDigest(record: SignableRecord, intentCode: IntentCode): s
     canonicalBytes({
       recordType: record.recordType,
       recordId: record.recordId,
+      ref: record.ref,
+      projectId: record.projectId,
       rowVersion: record.rowVersion,
       snapshotSchemaVersion: record.snapshotSchemaVersion,
       snapshotSha256: sha256Hex(record.snapshot),
@@ -60,9 +64,11 @@ export function subjectDigest(record: SignableRecord, intentCode: IntentCode): s
 }
 
 function isFresh({ authentication, minimumAcr, now }: CommitFacts): boolean {
+  if (authentication === null) return false;
+  const age = now.getTime() - authentication.authTime.getTime();
   return (
-    authentication !== null &&
-    now.getTime() - authentication.authTime.getTime() <= FRESHNESS_SECONDS * 1000 &&
+    age <= FRESHNESS_SECONDS * 1000 &&
+    age >= -CLOCK_SKEW_SECONDS * 1000 &&
     acrRank(authentication.acr) >= acrRank(minimumAcr)
   );
 }

@@ -28,7 +28,14 @@ export interface SignableRecord {
   readonly intents: readonly IntentCode[];
 }
 
-/** Registered per record type by the module that owns the record. */
+/**
+ * Registered per record type by the module that owns the record.
+ *
+ * The owner guarantees that the snapshot covers everything the signature stands for. For a review
+ * that is the submitted fields and also the outcome code, the reviewer's comment text and the hash
+ * of the markup and stamp set, so that none of them can change between the challenge and the
+ * commit. `expectReviewSnapshotCovers` in the test support checks a port for it.
+ */
 export interface SignableRecordPort {
   readonly recordType: string;
   /**

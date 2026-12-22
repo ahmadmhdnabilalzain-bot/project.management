@@ -25,7 +25,6 @@ const now = new Date('2026-12-22T10:00:00.000Z');
 const ago = (seconds: number) => new Date(now.getTime() - seconds * 1000);
 const challenge: Challenge = {
   ...person,
-  expectedVersion: 4,
   subjectSha256: subjectDigest(record, 'approve_record'),
   intentCode: 'approve_record',
   expiresAt: new Date(now.getTime() + 1000),
@@ -92,6 +91,28 @@ describe('committing a signature', () => {
     expect(check({ authentication: { ...authentication, acr: 'tenant-gold' } })).toBe(
       'STEP_UP_REQUIRED',
     );
+  });
+
+  it('allows a sign-in clock at most a minute ahead of the database', () => {
+    const signedInAt = (secondsAhead: number) =>
+      check({
+        authentication: {
+          authTime: ago(-secondsAhead),
+          acr: 'pm-password',
+          amr: [],
+          stepupRef: null,
+        },
+      });
+    expect(signedInAt(60)).toBeNull();
+    expect(signedInAt(61)).toBe('STEP_UP_REQUIRED');
+  });
+
+  it.each([
+    ['its reference', { ref: 'SUB-0013' }],
+    ['its project', { projectId: '66666666-6666-4666-8666-666666666666' }],
+    ['its schema', { snapshotSchemaVersion: 2 }],
+  ])('counts %s as part of what the signer was shown', (_name, change) => {
+    expect(changed(change)).toBe('STALE_VERSION');
   });
 
   it('gives the same digest however the files are listed', () => {
