@@ -83,6 +83,8 @@ One `documents` sub-feature, **document generation**, produces every PDF, XLSX a
 | Formal Arabic (legal letters, certificates), optional | Amiri | OFL 1.1 (`google/fonts` `ofl/amiri/OFL.txt`) | Traditional Naskh style |
 | Alternatives, not bundled | Noto Naskh Arabic (OFL 1.1), IBM Plex Sans Arabic (OFL 1.1, Reserved Font Name "Plex"), Cairo (OFL 1.1) | the same repository and `IBM/plex` | Only if a client brand requires. Never modify a Reserved-Font-Name font. Do not subset or convert it ourselves |
 
+**Amendment (2026-12-22, L-063).** Documents use the same typefaces as the app, so that print and screen match. The default pair is IBM Plex Sans for Latin and Alexandria for Arabic, both OFL 1.1. Noto Sans and Noto Sans Arabic stay bundled as the fallback for missing glyphs, and Amiri stays the optional formal face. This replaces the default pair in the table above. The font files stay unmodified: "Plex" is a Reserved Font Name.
+
 Fonts are pinned by SHA-256 in the repo, their licence files live next to them in `third_party/fonts/`, and a CI check fails if a font file lacks its licence file. Chromium subsets the fonts it embeds in the PDF.
 
 - **Missing glyphs are detected, not discovered by a customer.** Before rendering, a check compares every code point in the data against the bundled fonts' coverage. A gap logs `DOCGEN_GLYPH_MISSING` at `warn` with the job and field name, never the text, and the template's font stack falls back to the second bundled font.

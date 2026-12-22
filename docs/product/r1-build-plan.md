@@ -57,6 +57,7 @@ What each module needs, and what is still missing on `main`. `Main` means merged
 | P-CAT | One PR that lands every permission string and role-template change the designs request (the CR-xx lists of designs 02, 03, 04, 06, blocker, dashboards, authority, staff documents, variations, tender, handover, material samples, forms, attendance), regenerated | designs | M | spec 01 §3.3 and §3.4, `packages/policy/generated`. Leader or one worker, not parallel |
 | P-WEB2 | Web auth swap to the BFF session, cookie client without a bearer token, project route group `/projects/$projectId/...`, picker | #122, P-HOT | M | `apps/web/src/features/auth`, `apps/web/src/api` |
 | P-ENG2 | Engine slice 2: decision routes under `/v1/projects/{id}`, delegation, clarification, project template publish, the `WorkItem` read for My Work, first consumer registration (the M02 submittal template) | #134 | L | `apps/api/src/modules/platform/workflow` |
+| P-NUM | A stored number pattern per project and record type, set through a permission and frozen by the first issued number (AC-45), in `NumberingService` | PL-3 | S | `apps/api/src/platform/numbering` |
 | P-NTF1 | ADR-0015 slices 1 to 3: registry, planner consumer, in-app list and unread count | PL-3 | L | `apps/api/src/modules/platform/notifications` |
 | P-NTF2 | ADR-0015 slices 5 and 6: My Work read side, `WorkItemSource` port | P-NTF1, P-ENG2 | M | same |
 | P-NTF3 | ADR-0015 slices 7 and 8: `EmailTransport`, SMTP adapter, sandbox-only mail for the demo (T-22 of demo design), EN and AR templates | P-NTF1 | M | same, `packages/` templates |
@@ -88,7 +89,7 @@ Design slice ids stay in brackets so a worker can open the design section. Order
 | Id | Design § | Delivers | Needs | Cov | Demo | Class | Size |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | M02-1 | §8 DC-0 | Module skeleton, problem codes, registry entries, `NumberingService` registrations, ref-write static check | main | U-45 | - | WSH | S |
-| M02-2a | DC-1 | `drawings`, `drawing_revisions`, containers, revision codes, publish transaction, watermark and print renditions through the document port, seed of 8 drawings | M02-1, #123, P-GRT, P-DOC1 | U-45 | DS-2 | GRT | L |
+| M02-2a | DC-1 | `drawings`, `drawing_revisions`, containers, revision codes, publish transaction, watermark and print renditions through the document port, seed of 8 drawings, and a database guard so that only `NumberingService` writes `ref` | M02-1, P-NUM, #123, P-GRT, P-DOC1 | U-45 | DS-2 | GRT | L |
 | M02-3a | DC-2 | `markup_layers`, annotations, `review_comments`, `submittal_stamp_events`, the stamp port (fake until M03-8), sealing triggers, flatten job | M02-2a | U-46, U-47 | DS-2 | GRT | M |
 | M02-4a | DC-3 | `submittals`, revisions, review steps, kinds MAS and shop drawing, default chain `02.submittal_review`, submit, recall, register query, seed of 12 submittals in every state | M02-1, P-ENG2, P-GRT | U-45 | DS-2 | GRT | L |
 | M02-5a | DC-4 | `review_actions`, close and verify, the resubmission gate `RESUBMISSION_ACTIONS_OPEN`, review code labels | M02-4a | U-46 | DS-2 | GRT | M |
