@@ -14,6 +14,7 @@ import {
   startValkey,
   type ValkeyFixture,
 } from './support/infrastructure.js';
+import { TEST_INSTALLATION } from './support/installation-identity.js';
 import { installationDriver } from './support/installation.js';
 
 /**
@@ -70,6 +71,7 @@ const relayConfig = (profile: Profile) =>
   loadRelayConfig({
     NODE_ENV: 'test',
     DEPLOYMENT_PROFILE: profile,
+    ...TEST_INSTALLATION,
     TELEMETRY_MODE: 'off',
     LOG_LEVEL: 'silent',
     VALKEY_URL: valkey.url,
@@ -85,6 +87,7 @@ const workerConfig = (profile: Profile) => {
     {
       NODE_ENV: 'test',
       DEPLOYMENT_PROFILE: profile,
+      ...TEST_INSTALLATION,
       TELEMETRY_MODE: 'off',
       LOG_LEVEL: 'silent',
       VALKEY_URL: valkey.url,
@@ -266,6 +269,7 @@ describe('a second tenant appearing while a process serves', () => {
           PATH: process.env['PATH'] ?? '',
           NODE_ENV: 'test',
           DEPLOYMENT_PROFILE: 'production',
+          ...TEST_INSTALLATION,
           TELEMETRY_MODE: 'off',
           HOST: '127.0.0.1',
           VALKEY_URL: valkey.url,
