@@ -189,9 +189,13 @@ describe('form template storage (TEN)', () => {
     await version(id, { project: PROJECT, derivedFrom: base });
   });
 
-  it('is born published', async () => {
+  it('is born published, with no status history', async () => {
     const id = await definition();
     expect(await refusal(version(id, { status: 'retired' }))).toBe('form_version_born_published');
+    const explained = run(sql`insert into form_version (tenant_id, definition_id, number, document,
+        document_sha256, dsl_schema, status_reason)
+      values (${TENANT}, ${id}, 1, '{}'::jsonb, ${HASH}, 1, 'born with a reason')`);
+    expect(await refusal(explained)).toBe('form_version_born_published');
   });
 
   it('gives the application no way to rewrite or delete a published version', async () => {
@@ -238,6 +242,113 @@ describe('form template storage (TEN)', () => {
       retired_by = null, revoked_at = now(), revoked_by = ${USER}, status_reason = 'x'
       where id = ${id}`;
     expect(await refusal(run(erase))).toBe('form_version_transition');
+  });
+
+  it('lets a revocation neither invent a retirement nor rewrite one', async () => {
+    const revokeWith = (id: string, extra: SQL): SQL =>
+      sql`update form_version set status = 'revoked', revoked_at = now(), revoked_by = ${USER},
+          status_reason = 'x', ${extra} where id = ${id}`;
+    const published = await version(await definition());
+    const invented = run(revokeWith(published, sql`retired_at = now(), retired_by = ${USER}`));
+    expect(await refusal(invented)).toBe('form_version_transition');
+
+    const retired = await version(await definition());
+    await run(retire(retired));
+    const rewritten = run(revokeWith(retired, sql`retired_by = ${OTHER_ORG}`));
+    expect(await refusal(rewritten)).toBe('form_version_transition');
+  });
+
+  it('stamps the retirement and revocation times itself', async () => {
+    const id = await version(await definition());
+    const backdated = '2001-01-01T00:00:00Z';
+    const times = async (): Promise<boolean> =>
+      (
+        await run(sql`select (retired_at > now() - interval '1 minute'
+            and coalesce(revoked_at, now()) > now() - interval '1 minute') as recent
+          from form_version where id = ${id}`)
+      )[0]?.['recent'] === true;
+    await run(sql`update form_version set status = 'retired', retired_at = ${backdated},
+                  retired_by = ${USER} where id = ${id}`);
+    expect(await times()).toBe(true);
+    await run(sql`update form_version set status = 'revoked', revoked_at = ${backdated},
+                  revoked_by = ${USER}, status_reason = 'x' where id = ${id}`);
+    expect(await times()).toBe(true);
+  });
+
+  it.each([
+    ['change a definition', 'update form_definition set key = key'],
+    [
+      'move a definition to another owner',
+      'update form_definition set owner_org_id = owner_org_id',
+    ],
+    ['move a draft to another form', 'update form_version_draft set definition_id = definition_id'],
+    ['move a draft to another project', 'update form_version_draft set project_id = project_id'],
+    ['delete a counter', 'delete from form_version_counter'],
+    ['delete a definition', 'delete from form_definition'],
+  ])('gives the application no way to %s', async (_name, statement) => {
+    expect(await refusal(run(sql.raw(statement)))).toBe('42501');
+  });
+
+  it('has every key and unique constraint the design relies on', async () => {
+    const { rows } = await postgres.adminPool.query<{ name: string }>(
+      `select conname as name from pg_constraint
+         where conrelid = any($1::regclass[]) and contype in ('p', 'u', 'f', 'c')
+       union all
+       select indexname from pg_indexes
+         where tablename = any($1::text[]) and indexname = 'form_version_seed_uq'`,
+      [TABLES],
+    );
+    expect(rows.map((row) => row.name).sort()).toEqual([
+      'form_definition_key_uq',
+      'form_definition_key_valid',
+      'form_definition_kind_valid',
+      'form_definition_origin_valid',
+      'form_definition_owner_fk',
+      'form_definition_pkey',
+      'form_definition_row_version_positive',
+      'form_definition_tenant_id_tenants_id_fk',
+      'form_definition_tenant_id_uq',
+      'form_version_counter_definition_fk',
+      'form_version_counter_next_positive',
+      'form_version_counter_project_fk',
+      'form_version_counter_scope_uq',
+      'form_version_counter_tenant_id_tenants_id_fk',
+      'form_version_definition_fk',
+      'form_version_derived_fk',
+      'form_version_document_size',
+      'form_version_draft_definition_fk',
+      'form_version_draft_derived_fk',
+      'form_version_draft_document_size',
+      'form_version_draft_pkey',
+      'form_version_draft_project_fk',
+      'form_version_draft_row_version_positive',
+      'form_version_draft_scope_uq',
+      'form_version_draft_tenant_id_tenants_id_fk',
+      'form_version_dsl_schema_positive',
+      'form_version_hash_valid',
+      'form_version_number_positive',
+      'form_version_number_uq',
+      'form_version_pkey',
+      'form_version_project_fk',
+      'form_version_reason_length',
+      'form_version_retired_recorded',
+      'form_version_revoked_recorded',
+      'form_version_seed_uq',
+      'form_version_seed_version_positive',
+      'form_version_status_valid',
+      'form_version_tenant_definition_id_uq',
+      'form_version_tenant_id_tenants_id_fk',
+    ]);
+  });
+
+  it('seeds a shipped version of a definition once', async () => {
+    const id = await definition();
+    const seeded = (number: number): Promise<unknown> =>
+      run(sql`insert into form_version (tenant_id, definition_id, number, document,
+          document_sha256, dsl_schema, seed_version)
+        values (${TENANT}, ${id}, ${number}, '{}'::jsonb, ${HASH}, 1, 3)`);
+    await seeded(1);
+    expect(await refusal(seeded(2))).toBe('form_version_seed_uq');
   });
 
   it('records who and when for each status, and why for a revocation', async () => {

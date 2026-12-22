@@ -89,7 +89,7 @@ The forms builder does **not** replace typed records that other specs own: the D
 
 Attachments are not a forms table. They are `attachment_link` rows owned by ADR-0007, and for a `contract` form `con_attachment_link` rows with `contract_id NOT NULL` (section 2.4.6). Signatures are `signature_event` rows owned by U-14, and for a `contract` form `con_signature_*` rows (section 2.4.5). **One class per table (ruling R9):** CON-derived rows always live in sibling tables, never in a table with a nullable `contract_id` and a conditional policy. The idempotency store is the single platform store of `docs/api/conventions.md` (PR #71), section 5.3.
 
-Every table has `tenant_id` as the first column of each unique index and each foreign key, composite foreign keys, `ENABLE` plus `FORCE ROW LEVEL SECURITY`, and the common envelope of design 02 §2.1 (`id`, audit columns, `row_version`). The fitness tests for RLS and the registry apply unchanged.
+Every table has `tenant_id` as the first column of each unique index and each foreign key, composite foreign keys, `ENABLE` plus `FORCE ROW LEVEL SECURITY`, and the common envelope of design 02 §2.1 (`id`, audit columns, `row_version`), with these exceptions: a version has no `row_version` and no update columns (it cannot change), and the counter is only its scope and next number. The fitness tests for RLS and the registry apply unchanged.
 
 ### 2.3 Versions, scope, publish, retire
 
@@ -115,7 +115,7 @@ stateDiagram-v2
 
 **Immutability is enforced in three places.** The application never updates a published row. The application role has `INSERT` and `SELECT` on `form_version` and `UPDATE` only on the status columns, by a column grant. A trigger rejects a row that is not born `published`, any `UPDATE` that changes a column other than `status`, `retired_at`, `retired_by`, `revoked_at`, `revoked_by` and `status_reason`, any status change other than published to retired or revoked and retired to revoked, and every `DELETE` and `TRUNCATE`. It holds for the schema owner too. `UPDATE` of a published definition returns `422 FORM_VERSION_IMMUTABLE` (AC-45).
 
-**No `SECURITY DEFINER` function changes the status** (changed in M18-3a). The column grant and the trigger give the same limits, with no new database role to create in every installation and no definer to audit.
+**No `SECURITY DEFINER` function changes the status** (changed in M18-3a). The column grant and the trigger give the same limits, with no new database role to create in every installation and no definer to audit. So **the database checks no permission**: who may publish, retire or revoke, and whose template it is, is decided by the service alone. The database holds tenant isolation and immutability, and stamps the retirement and revocation times itself.
 
 **Version numbers** are gap-free per definition and scope, taken under the row lock of `form_version_counter` in the publishing transaction, the same pattern as design 02 §2.2.
 

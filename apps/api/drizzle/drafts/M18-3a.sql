@@ -172,6 +172,12 @@ BEGIN
 		RAISE EXCEPTION 'a form version is only retired or revoked, once'
 			USING ERRCODE = 'check_violation', CONSTRAINT = 'form_version_transition';
 	END IF;
+	-- The database's clock, whatever the caller sent: a status time cannot be backdated.
+	IF NEW.status = 'retired' THEN
+		NEW.retired_at := now();
+	ELSE
+		NEW.revoked_at := now();
+	END IF;
 	RETURN NEW;
 END
 $$;
