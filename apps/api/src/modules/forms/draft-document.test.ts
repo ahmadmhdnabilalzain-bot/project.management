@@ -49,3 +49,16 @@ describe('what may be stored as a draft', () => {
     expect(messageOf(input)).toContain(path);
   });
 });
+
+describe('the size a document takes in jsonb', () => {
+  it.each<[string, unknown]>([
+    ['huge numbers, which jsonb writes out in full', Array<number>(2000).fill(1e300)],
+    ['tiny numbers, likewise', Array<number>(2000).fill(1e-300)],
+  ])('refuses %s', (_name, padding) => {
+    expect(messageOf({ ...document, padding })).toContain('stored');
+  });
+
+  it('accepts the same count of ordinary numbers', () => {
+    expect(messageOf({ ...document, padding: Array<number>(2000).fill(1.5) })).toBe('accepted');
+  });
+});

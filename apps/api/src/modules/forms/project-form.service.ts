@@ -28,7 +28,7 @@ export class ProjectFormService {
         .from(projects)
         .where(eq(projects.id, projectId));
       if (project === undefined) throw formNotFound();
-      const rows = await this.repository.resolveForProject(tx, projectId, {
+      const rows = await this.repository.resolveForProject(tx, projectId, actor, {
         limit: query.limit + 1,
         after: query.cursor,
       });

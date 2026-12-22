@@ -15,7 +15,10 @@ import { startMigratedPostgres, type MigratedPostgres } from './migrated-postgre
 export const TENANT_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const TENANT_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 export const PROJECT = 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1';
-const ORG = 'c0c0c0c0-c0c0-4c0c-8c0c-c0c0c0c0c0c0';
+export const ORG = 'c0c0c0c0-c0c0-4c0c-8c0c-c0c0c0c0c0c0';
+export const HOST_ORG = 'c1c1c1c1-c1c1-4c1c-8c1c-c1c1c1c1c1c1';
+export const RIVAL_ORG = 'c2c2c2c2-c2c2-4c2c-8c2c-c2c2c2c2c2c2';
+export const CONSULTANT_ORG = 'c3c3c3c3-c3c3-4c3c-8c3c-c3c3c3c3c3c3';
 const AUTHOR = 'e0e0e0e0-e0e0-4e0e-8e0e-e0e0e0e0e0e0';
 const PUBLISHER = 'f0f0f0f0-f0f0-4f0f-8f0f-f0f0f0f0f0f0';
 const OUTSIDER = 'd0d0d0d0-d0d0-4d0d-8d0d-d0d0d0d0d0d0';
@@ -27,6 +30,7 @@ const principalOf = (
   tenantId: string,
   roleId: RoleAssignment['roleId'] = 'project_manager',
   scope: RoleAssignment['scope'] = { level: 'tenant' },
+  organisation: Partial<Principal> = {},
 ): Principal => ({
   userId,
   tenantId,
@@ -34,6 +38,7 @@ const principalOf = (
   partyType: 'contractor',
   partyTypeId: 'main_contractor',
   assignments: [{ roleId, scope }],
+  ...organisation,
 });
 
 export const author = principalOf(AUTHOR, TENANT_A);
@@ -43,6 +48,29 @@ export const withoutPermission = principalOf(AUTHOR, TENANT_A, 'contractor_docum
 export const projectOnly = principalOf(AUTHOR, TENANT_A, 'project_manager', {
   level: 'project',
   projectId: PROJECT,
+});
+const HOST: Partial<Principal> = {
+  orgId: HOST_ORG,
+  partyType: 'developer',
+  partyTypeId: 'developer',
+  hostTenant: true,
+};
+const tenantWide: RoleAssignment['scope'] = { level: 'tenant' };
+export const hostAdmin = principalOf(AUTHOR, TENANT_A, 'tenant_admin', tenantWide, HOST);
+/** A second main contractor, with the same tenant-wide role as `author`. */
+export const rival = principalOf(PUBLISHER, TENANT_A, 'project_manager', tenantWide, {
+  orgId: RIVAL_ORG,
+});
+export const consultant = principalOf(
+  PUBLISHER,
+  TENANT_A,
+  'consultant_document_controller',
+  tenantWide,
+  { orgId: CONSULTANT_ORG, partyType: 'consultant', partyTypeId: 'lead_consultant' },
+);
+/** A guest holding the host's own administrator role: the role's party does not fit it. */
+export const guestAsAdmin = principalOf(PUBLISHER, TENANT_A, 'tenant_admin', tenantWide, {
+  orgId: RIVAL_ORG,
 });
 let principal = author;
 
@@ -78,6 +106,12 @@ export async function startFormsApi(): Promise<void> {
     `insert into users (id, tenant_id, display_name) values
        ($1, $4, 'Author'), ($2, $4, 'Publisher'), ($3, $5, 'Outsider')`,
     [AUTHOR, PUBLISHER, OUTSIDER, TENANT_A, TENANT_B],
+  );
+  await postgres.adminPool.query(
+    `insert into organisations (id, tenant_id, legal_name_en, party_types) values
+       ($1, $5, 'Contractor', '{main_contractor}'), ($2, $5, 'Host', '{developer}'),
+       ($3, $5, 'Rival', '{main_contractor}'), ($4, $5, 'Consultant', '{lead_consultant}')`,
+    [ORG, HOST_ORG, RIVAL_ORG, CONSULTANT_ORG, TENANT_A],
   );
   const config = testConfig();
   const database = postgres.createAppDatabase(4);
@@ -164,6 +198,13 @@ export const count = async (sql: string, values: unknown[] = []) =>
 export const insertRows = async (sql: string, values: unknown[]): Promise<void> => {
   await postgres.adminPool.query(sql, values);
 };
+/** An active participation of an organisation in a project. */
+export const participate = (projectId: string, orgId: string, partyType: string): Promise<void> =>
+  insertRows(
+    `insert into participants (tenant_id, project_id, organisation_id, party_type, status)
+       values ($1, $2, $3, $4, 'active')`,
+    [TENANT_A, projectId, orgId, partyType],
+  );
 export const insertProject = (id: string, code: string): Promise<void> =>
   insertRows(`insert into projects (id, tenant_id, name, code) values ($1, $2, $3, $3)`, [
     id,

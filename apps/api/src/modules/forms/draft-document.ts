@@ -14,7 +14,7 @@ export type DraftDocument = Readonly<Record<string, unknown>> & {
 /** The DSL nests six levels (sections, fields, options, label); the rest is headroom. */
 export const MAX_DOCUMENT_DEPTH = 16;
 const PROTOTYPE_KEYS: ReadonlySet<string> = new Set(['__proto__', 'constructor', 'prototype']);
-const KEY_PATTERN = /^[a-z][a-z0-9_.]{0,63}$/;
+export const KEY_PATTERN = /^[a-z][a-z0-9_.]{0,63}$/;
 const KIND_PATTERN = /^[a-z][a-z0-9_]{0,63}$/;
 
 const refuse = (path: string, message: string): RequestValidationError =>
@@ -22,6 +22,39 @@ const refuse = (path: string, message: string): RequestValidationError =>
 
 /** `jsonb` stores neither NUL nor half a surrogate pair; refuse them here, not as a 500. */
 const storable = (text: string): boolean => !text.includes('\u0000') && text.isWellFormed();
+
+/** `form_version_draft_document_size` and `form_version_document_size` in the database. */
+const MAX_STORED_BYTES = 524_288;
+
+/** Digits of a number as `jsonb` writes it: in full, never with an exponent. */
+function plainNumberLength(value: number): number {
+  const [mantissa = '', exponent] = String(value).split('e');
+  return exponent === undefined ? mantissa.length : mantissa.length + Math.abs(Number(exponent));
+}
+
+/** An upper bound on the bytes of `document::text`, which spaces separators apart. */
+function storedBytes(root: unknown): number {
+  let bytes = 0;
+  const pending: unknown[] = [root];
+  while (pending.length > 0) {
+    const value = pending.pop();
+    if (typeof value === 'number') bytes += plainNumberLength(value);
+    else if (typeof value !== 'object' || value === null) {
+      bytes += Buffer.byteLength(JSON.stringify(value), 'utf8');
+    } else {
+      bytes += 2;
+      for (const [name, child] of Object.entries(value)) {
+        // `, ` before an item, and `"name": ` before an object's.
+        const label = Array.isArray(value)
+          ? 0
+          : Buffer.byteLength(JSON.stringify(name), 'utf8') + 2;
+        bytes += 2 + label;
+        pending.push(child);
+      }
+    }
+  }
+  return bytes;
+}
 
 /** Iterative, so a hostile nesting cannot overflow the stack. */
 function assertSafeTree(root: unknown): void {
@@ -56,6 +89,12 @@ export function parseDraftDocument(document: Readonly<Record<string, unknown>>):
     throw refuse(
       'document',
       `A definition holds at most ${String(DEFAULT_FORM_LIMITS.maxDocumentBytes)} bytes.`,
+    );
+  }
+  if (storedBytes(document) > MAX_STORED_BYTES) {
+    throw refuse(
+      'document',
+      `A definition takes at most ${String(MAX_STORED_BYTES)} bytes once stored.`,
     );
   }
   const { key, kind } = document;

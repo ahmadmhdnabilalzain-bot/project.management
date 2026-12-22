@@ -1,5 +1,6 @@
 import { defineRoute, PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '@pm/contracts';
 import { z } from 'zod';
+import { KEY_PATTERN } from './draft-document.js';
 import { formVersionSchema, formVersionSummarySchema } from './form-version.contract.js';
 
 // TODO(P3-contracts): move to `@pm/contracts` with the other module contracts.
@@ -12,7 +13,7 @@ export const definitionIdParamSchema = z.uuid();
 export const listDefinitionsQuerySchema = z.strictObject({
   limit: z.coerce.number().int().min(1).max(MAX_LIST_LIMIT).default(DEFAULT_LIST_LIMIT),
   /** The key of the last item of the previous page. */
-  cursor: z.string().min(1).max(64).optional(),
+  cursor: z.string().regex(KEY_PATTERN).optional(),
 });
 export type ListDefinitionsQuery = z.infer<typeof listDefinitionsQuerySchema>;
 
@@ -27,6 +28,9 @@ export const formDefinitionSchema = z.object({
   key: z.string(),
   kind: z.string(),
   origin: z.enum(['system', 'tenant']),
+  ownerOrgId: z.uuid(),
+  /** The host's templates serve every project; another organisation's, those it takes part in. */
+  ownerIsHost: z.boolean(),
   createdAt: z.iso.datetime(),
 });
 export type FormDefinitionResponse = z.infer<typeof formDefinitionSchema>;

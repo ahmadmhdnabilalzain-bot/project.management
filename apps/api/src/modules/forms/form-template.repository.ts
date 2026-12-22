@@ -1,11 +1,14 @@
-import { and, asc, desc, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, exists, gt, inArray, isNull, or, sql } from 'drizzle-orm';
+import { participants } from '../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
+import type { TemplateRef } from './form-template.resource.js';
 import {
   formDefinition,
   formVersion,
   formVersionCounter,
   formVersionDraft,
 } from './persistence/schema/form-templates.schema.js';
+import type { TemplateOwner, Viewer } from './template-access.js';
 
 export type DefinitionRow = typeof formDefinition.$inferSelect;
 export type DraftRow = typeof formVersionDraft.$inferSelect;
@@ -14,7 +17,7 @@ export type NewVersion = Omit<typeof formVersion.$inferInsert, 'number'>;
 
 export type ResolvedRow = Awaited<ReturnType<FormTemplateRepository['resolveForProject']>>[number];
 
-export interface Actor {
+export interface Actor extends Viewer {
   readonly tenantId: string;
   readonly userId: string;
 }
@@ -36,6 +39,8 @@ export class FormTemplateRepository {
         ...input,
         tenantId: actor.tenantId,
         origin: 'tenant',
+        ownerOrgId: actor.orgId,
+        ownerIsHost: actor.isHost,
         createdBy: actor.userId,
         updatedBy: actor.userId,
       })
@@ -48,27 +53,73 @@ export class FormTemplateRepository {
     return row;
   }
 
+  /** The owner of a definition, or of the definition a tenant version belongs to. */
+  async findOwner(tx: TenantTransaction, ref: TemplateRef): Promise<TemplateOwner | undefined> {
+    const owner = {
+      ownerOrgId: formDefinition.ownerOrgId,
+      ownerIsHost: formDefinition.ownerIsHost,
+    };
+    const [row] =
+      'definitionId' in ref
+        ? await tx.select(owner).from(formDefinition).where(eq(formDefinition.id, ref.definitionId))
+        : await tx
+            .select(owner)
+            .from(formDefinition)
+            .innerJoin(formVersion, eq(formVersion.definitionId, formDefinition.id))
+            .where(eq(formVersion.id, ref.versionId));
+    return row;
+  }
+
+  /** Those `maySee` allows, so that paging counts only what the viewer gets. */
   listDefinitions(
     tx: TenantTransaction,
+    viewer: Viewer,
     page: { readonly limit: number; readonly after?: string | undefined },
   ): Promise<DefinitionRow[]> {
     return tx
       .select()
       .from(formDefinition)
-      .where(page.after === undefined ? undefined : gt(formDefinition.key, page.after))
+      .where(
+        and(
+          viewer.isHost
+            ? undefined
+            : or(formDefinition.ownerIsHost, eq(formDefinition.ownerOrgId, viewer.orgId)),
+          page.after === undefined ? undefined : gt(formDefinition.key, page.after),
+        ),
+      )
       .orderBy(asc(formDefinition.key))
       .limit(page.limit);
   }
 
   /**
    * One published version per definition, ordered by key: the project's newest override,
-   * otherwise the newest tenant version. A definition with neither is left out.
+   * otherwise the newest tenant version. A definition with neither is left out, and so is another
+   * organisation's unless it takes part in the project: a guest gets the host's and its own, the
+   * host also those of every participant.
    */
   resolveForProject(
     tx: TenantTransaction,
     projectId: string,
+    viewer: Viewer,
     page: { readonly limit: number; readonly after?: string | undefined },
   ) {
+    const ownerTakesPart = exists(
+      tx
+        .select({ one: sql`1` })
+        .from(participants)
+        .where(
+          and(
+            eq(participants.projectId, projectId),
+            eq(participants.organisationId, formDefinition.ownerOrgId),
+            eq(participants.status, 'active'),
+            isNull(participants.deletedAt),
+          ),
+        ),
+    );
+    const usable = or(
+      formDefinition.ownerIsHost,
+      and(ownerTakesPart, viewer.isHost ? undefined : eq(formDefinition.ownerOrgId, viewer.orgId)),
+    );
     return tx
       .selectDistinctOn([formDefinition.key], {
         definitionId: formDefinition.id,
@@ -83,6 +134,7 @@ export class FormTemplateRepository {
       .innerJoin(formVersion, eq(formVersion.definitionId, formDefinition.id))
       .where(
         and(
+          usable,
           eq(formVersion.status, 'published'),
           or(isNull(formVersion.projectId), eq(formVersion.projectId, projectId)),
           page.after === undefined ? undefined : gt(formDefinition.key, page.after),

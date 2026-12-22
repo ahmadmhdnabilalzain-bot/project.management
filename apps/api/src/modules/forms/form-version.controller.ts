@@ -3,7 +3,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import { RequirePermission } from '../../platform/authz/index.js';
 import { Route } from '../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
-import { formTemplateResource } from './form-template.resource.js';
+import { versionResource } from './form-template.resource.js';
 import {
   type FormVersionResponse,
   getVersionRoute,
@@ -25,7 +25,7 @@ export class FormVersionController {
   constructor(@Inject(FormVersionService) private readonly versions: FormVersionService) {}
 
   @Route(getVersionRoute)
-  @RequirePermission('form_template:view', formTemplateResource)
+  @RequirePermission('form_template:view', versionResource)
   async get(
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
@@ -38,7 +38,7 @@ export class FormVersionController {
 
   @Route(retireVersionRoute)
   @HttpCode(200)
-  @RequirePermission('form_template:retire', formTemplateResource)
+  @RequirePermission('form_template:retire', versionResource)
   retire(
     @Req() request: FastifyRequest,
     @Param('versionId', idPipe) versionId: string,
@@ -49,7 +49,7 @@ export class FormVersionController {
 
   @Route(revokeVersionRoute)
   @HttpCode(200)
-  @RequirePermission('form_template:retire', formTemplateResource)
+  @RequirePermission('form_template:retire', versionResource)
   revoke(
     @Req() request: FastifyRequest,
     @Param('versionId', idPipe) versionId: string,

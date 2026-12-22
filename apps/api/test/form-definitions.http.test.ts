@@ -197,6 +197,27 @@ describe('a definition that must not be published', () => {
     ],
     ['a contract form, which needs contract-class tables', { commercialScope: 'contract' }],
     ['an unknown property', { script: 'alert(1)' }],
+    [
+      'a computed field, which this release does not run',
+      {
+        sections: [
+          {
+            key: 'main',
+            title: text('Main'),
+            fields: [
+              { key: 'length', type: 'number', label: text('Length') },
+              {
+                key: 'twice',
+                type: 'computed',
+                result: 'number',
+                label: text('Twice'),
+                expr: 'length * 2',
+              },
+            ],
+          },
+        ],
+      },
+    ],
   ])('refuses %s', async (_name, over) => {
     const id = await create(`hostile.k${nextKey().slice(-12)}`, over);
     const linted = await send('POST', `${DEFINITIONS}/${id}/lint`);
@@ -234,15 +255,43 @@ describe('a definition that must not be published', () => {
   });
 });
 
-describe('a publish request', () => {
-  it('ignores a body, however deeply nested', async () => {
-    const id = await create('quality.with_body');
-    const response = await send('POST', `${DEFINITIONS}/${id}/versions`, {
-      as: publisher,
+describe('input that must not reach the database as a server error', () => {
+  // `jsonb` writes 1e300 out in full, so 14 KB of these is past the table's size limit.
+  const expanding = Array<number>(2000).fill(1e300);
+
+  it('refuses a document that is small to send and too large to store', async () => {
+    const created = await send('POST', DEFINITIONS, {
+      payload: { document: definition('hostile.expanding', { padding: expanding }) },
+    });
+    const id = await create('hostile.expanding_save');
+    const saved = await send('PUT', `${DEFINITIONS}/${id}/draft`, {
       ifMatch: '"1"',
-      payload: { deep: JSON.parse(`${'['.repeat(40)}${']'.repeat(40)}`) as unknown },
+      payload: { document: definition('hostile.expanding_save', { padding: expanding }) },
     });
 
-    expect(response.statusCode).toBe(201);
+    expect([created.statusCode, codeOf(created)]).toEqual([400, 'VALIDATION_FAILED']);
+    expect([saved.statusCode, codeOf(saved)]).toEqual([400, 'VALIDATION_FAILED']);
+  });
+
+  it.each(['%00', 'Not-A-Key'])('refuses the cursor %s', async (cursor) => {
+    const response = await send('GET', `${DEFINITIONS}?cursor=${cursor}`);
+
+    expect([response.statusCode, codeOf(response)]).toEqual([400, 'VALIDATION_FAILED']);
+  });
+
+  it('refuses a deeply nested body, on a route that ignores its body too', async () => {
+    let deep: unknown = 1;
+    for (let level = 0; level < 40; level += 1) deep = [deep];
+    const id = await create('hostile.deep_publish');
+    for (const [url, ifMatch] of [
+      [DEFINITIONS, undefined],
+      [`${DEFINITIONS}/${id}/versions`, '"1"'],
+    ] as const) {
+      const response = await send('POST', url, {
+        payload: { document: deep },
+        ...(ifMatch === undefined ? {} : { ifMatch }),
+      });
+      expect([response.statusCode, codeOf(response)]).toEqual([400, 'VALIDATION_FAILED']);
+    }
   });
 });

@@ -17,6 +17,8 @@ export const toDefinition = (row: DefinitionRow): FormDefinitionResponse => ({
   key: row.key,
   kind: row.kind,
   origin: row.origin,
+  ownerOrgId: row.ownerOrgId,
+  ownerIsHost: row.ownerIsHost,
   createdAt: row.createdAt.toISOString(),
 });
 

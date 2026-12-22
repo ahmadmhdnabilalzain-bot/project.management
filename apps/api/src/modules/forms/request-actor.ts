@@ -10,5 +10,10 @@ export function actorOf(request: FastifyRequest): Actor {
   if (principal === undefined) {
     throw new DomainError(PROBLEM_CODES.unauthorized, 401, 'Authentication is required.');
   }
-  return { tenantId: principal.tenantId, userId: principal.userId };
+  return {
+    tenantId: principal.tenantId,
+    userId: principal.userId,
+    orgId: principal.orgId,
+    isHost: principal.hostTenant === true,
+  };
 }

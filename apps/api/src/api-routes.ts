@@ -73,8 +73,4 @@ export const API_ROUTES: readonly RouteContract[] = [
   retireVersionRoute,
   revokeVersionRoute,
   listProjectFormsRoute,
-  listNotificationsRoute,
-  unreadCountRoute,
-  markReadRoute,
-  markAllReadRoute,
 ];

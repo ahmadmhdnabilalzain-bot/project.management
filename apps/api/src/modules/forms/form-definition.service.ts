@@ -61,7 +61,7 @@ export class FormDefinitionService {
 
   async list(actor: Actor, query: ListDefinitionsQuery): Promise<DefinitionListResponse> {
     const rows = await this.database.withTenant(actor.tenantId, (tx) =>
-      this.repository.listDefinitions(tx, { limit: query.limit + 1, after: query.cursor }),
+      this.repository.listDefinitions(tx, actor, { limit: query.limit + 1, after: query.cursor }),
     );
     const page = rows.slice(0, query.limit);
     return {

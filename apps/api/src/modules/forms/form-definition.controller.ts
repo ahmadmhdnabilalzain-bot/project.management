@@ -15,7 +15,6 @@ import { formatRowVersionEtag, parseIfMatch } from '../../platform/concurrency/i
 import { Route } from '../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
 import { IdempotencyService } from '../../platform/idempotency/index.js';
-import { parseDraftDocument } from './draft-document.js';
 import {
   createDefinitionRoute,
   type DefinitionListResponse,
@@ -37,7 +36,7 @@ import {
 } from './form-definition.contract.js';
 import { FormDefinitionService } from './form-definition.service.js';
 import { FormPublishService } from './form-publish.service.js';
-import { formTemplateResource } from './form-template.resource.js';
+import { definitionResource, formTemplateResource } from './form-template.resource.js';
 import type { FormVersionResponse } from './form-version.contract.js';
 import { createOnce } from './idempotent-create.js';
 import { actorOf } from './request-actor.js';
@@ -71,8 +70,6 @@ export class FormDefinitionController {
     @Body(documentPipe) body: SaveDocumentRequest,
   ): Promise<FormDefinitionResponse> {
     const actor = actorOf(request);
-    // Before the idempotency layer hashes the body, which refuses deep nesting with a 500.
-    parseDraftDocument(body.document);
     return createOnce(this.idempotency, request, reply, {
       actor,
       routeTemplate: createDefinitionRoute.path,
@@ -83,7 +80,7 @@ export class FormDefinitionController {
   }
 
   @Route(getDefinitionRoute)
-  @RequirePermission('form_template:view', formTemplateResource)
+  @RequirePermission('form_template:view', definitionResource)
   get(
     @Req() request: FastifyRequest,
     @Param('definitionId', idPipe) definitionId: string,
@@ -92,7 +89,7 @@ export class FormDefinitionController {
   }
 
   @Route(getDraftRoute)
-  @RequirePermission('form_template:edit', formTemplateResource)
+  @RequirePermission('form_template:edit', definitionResource)
   async getDraft(
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
@@ -104,7 +101,7 @@ export class FormDefinitionController {
   }
 
   @Route(saveDraftRoute)
-  @RequirePermission('form_template:edit', formTemplateResource)
+  @RequirePermission('form_template:edit', definitionResource)
   async saveDraft(
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
@@ -124,7 +121,7 @@ export class FormDefinitionController {
 
   @Route(lintDraftRoute)
   @HttpCode(200)
-  @RequirePermission('form_template:edit', formTemplateResource)
+  @RequirePermission('form_template:edit', definitionResource)
   lint(
     @Req() request: FastifyRequest,
     @Param('definitionId', idPipe) definitionId: string,
@@ -133,7 +130,7 @@ export class FormDefinitionController {
   }
 
   @Route(publishDraftRoute)
-  @RequirePermission('form_template:publish', formTemplateResource)
+  @RequirePermission('form_template:publish', definitionResource)
   publish(
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,

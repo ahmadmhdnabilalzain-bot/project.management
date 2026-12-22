@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Inject, Module, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { Database } from '../../platform/database/database.js';
@@ -8,6 +8,7 @@ import { FormDefinitionController } from './form-definition.controller.js';
 import { FormDefinitionService } from './form-definition.service.js';
 import { FormPublishService } from './form-publish.service.js';
 import { FormTemplateRepository } from './form-template.repository.js';
+import { setTemplateOwnerLoader } from './form-template.resource.js';
 import { FormVersionController } from './form-version.controller.js';
 import { FormVersionService } from './form-version.service.js';
 import { ProjectFormController } from './project-form.controller.js';
@@ -69,4 +70,19 @@ import { ProjectFormService } from './project-form.service.js';
     },
   ],
 })
-export class FormsModule {}
+export class FormsModule implements OnModuleInit, OnModuleDestroy {
+  constructor(
+    @Inject(Database) private readonly database: Database,
+    @Inject(FormTemplateRepository) private readonly repository: FormTemplateRepository,
+  ) {}
+
+  onModuleInit(): void {
+    setTemplateOwnerLoader((tenantId, ref) =>
+      this.database.withTenant(tenantId, (tx) => this.repository.findOwner(tx, ref)),
+    );
+  }
+
+  onModuleDestroy(): void {
+    setTemplateOwnerLoader(undefined);
+  }
+}
