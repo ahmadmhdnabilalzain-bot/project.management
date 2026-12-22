@@ -96,7 +96,7 @@ async function repeat(count: number, run: () => Promise<unknown>): Promise<void>
 beforeAll(async () => {
   keys.rotateTo('k1');
   fixture = await startEventsFixture();
-  transport = new BullmqEventTransport(fixture.connection);
+  transport = new BullmqEventTransport(fixture.connection, { warn: () => undefined });
   queue = new Queue(queueNameFor(CONSUMER), { connection: fixture.connection });
 });
 

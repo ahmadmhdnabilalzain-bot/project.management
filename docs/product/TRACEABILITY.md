@@ -217,8 +217,8 @@ This file maps every item of the owner's blueprint (ledger L-014) to the module 
 
 | BP ID | Item | Module spec | Release | Status |
 | --- | --- | --- | --- | --- |
-| BP-16.0.1 | RERA (Dubai) / DMT (Abu Dhabi) Escrow Management | [05](modules/05-commercial-and-contracts.md) | R4 | specified |
-| BP-16.0.1a | Linking construction milestone completion (certified by independent project engineer/consultant) directly to escrow | [05](modules/05-commercial-and-contracts.md) | R4 | specified |
+| BP-16.0.1 | RERA (Dubai) / DMT (Abu Dhabi) Escrow Management | [05](modules/05-commercial-and-contracts.md) | TBD | pending |
+| BP-16.0.1a | Linking construction milestone completion (certified by independent project engineer/consultant) directly to escrow | [05](modules/05-commercial-and-contracts.md) | TBD | pending |
 | BP-16.0.1b | Tracking off-plan unit sales collections against construction progress milestones. | [05](modules/05-commercial-and-contracts.md) | TBD | pending |
 | BP-16.0.2 | Unit Customization & Buyer Handover | [05](modules/05-commercial-and-contracts.md) | TBD | pending |
 

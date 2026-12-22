@@ -348,7 +348,6 @@ export class AuthController {
       sidHash: sidHashPrefix(current.hash),
       iss: current.record.iss,
       sub: current.record.sub,
-      identityId: current.record.identityId,
       tenantId: current.record.activeTenantId,
       userId: current.record.userId,
       ipHash: caller.ipHash,

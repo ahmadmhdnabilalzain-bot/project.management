@@ -160,7 +160,7 @@ describe('runRelayLoop', () => {
             ticks += 1;
             return Promise.resolve<TickOutcome>({ kind: 'idle' });
           },
-        } as unknown as EventRelay,
+        },
         settings: { pollIntervalMs: 1 },
         logger: { info: () => undefined, warn: () => undefined, error: () => undefined },
         sleep: () => Promise.resolve(),

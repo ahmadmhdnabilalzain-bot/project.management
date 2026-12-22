@@ -66,14 +66,26 @@ describe('event transport configuration (ADR-0013)', () => {
     expect(result).toEqual([expect.stringContaining('EVENTS_RELAY_LEASE_SECONDS')]);
   });
 
-  it('accepts a lease with exactly the 5 second margin', () => {
+  it('accepts a lease with the 5 second margin and one second to claim in', () => {
     const config = loadConfig({
       ...base,
       EVENTS_RELAY_LEASE_SECONDS: '10',
-      EVENTS_RELAY_PUBLISH_TIMEOUT_MS: '5000',
+      EVENTS_RELAY_PUBLISH_TIMEOUT_MS: '4000',
     });
 
     expect(config.events.relay.leaseSeconds).toBe(10);
+  });
+
+  it('rejects a lease one millisecond short of that, naming both settings', () => {
+    const [problem, ...others] = problems({
+      ...base,
+      EVENTS_RELAY_LEASE_SECONDS: '10',
+      EVENTS_RELAY_PUBLISH_TIMEOUT_MS: '4001',
+    });
+
+    expect(others).toEqual([]);
+    expect(problem).toContain('EVENTS_RELAY_LEASE_SECONDS');
+    expect(problem).toContain('EVENTS_RELAY_PUBLISH_TIMEOUT_MS');
   });
 
   it('rejects out-of-range tuning values instead of clamping them', () => {
