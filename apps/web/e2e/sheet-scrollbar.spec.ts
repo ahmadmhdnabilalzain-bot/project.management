@@ -33,7 +33,7 @@ async function openSheetOf(page: Page, pdf: Buffer): Promise<Locator> {
     (url) => url.pathname.startsWith(`/api/v1/projects/${PROJECT.projectId}/drawings`),
     (route) =>
       route.fulfill({
-        json: route.request().url().endsWith('/file')
+        json: new URL(route.request().url()).pathname.endsWith('/file')
           ? {
               url: new URL(FILE, route.request().url()).href,
               expiresAt: '2026-12-22T12:00:00.000Z',

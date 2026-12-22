@@ -2,10 +2,9 @@ import type { DrawingDetail, DrawingRevision } from '@pm/contracts';
 import { lazy, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, ErrorState, PHONE_QUERY, Skeleton, useMediaQuery } from '../../components/ui';
-import { useCan } from '../../shell/permissions';
 import { useSignedInUser } from '../auth/session-context';
 import { useSheetLink } from './drawing-queries';
-import { DOWNLOAD_PERMISSION, isRefusal, refusalKey } from './file-access';
+import { isRefusal, refusalKey } from './file-access';
 import { SheetRefusedError } from './sheet-source';
 import { Statement } from './sheet-statement';
 
@@ -21,14 +20,12 @@ interface SheetPanelProps {
 /** The sheet of the revision shown, or a plain statement of why there is none. */
 export function SheetPanel(props: SheetPanelProps) {
   const { t } = useTranslation('document-control');
-  const can = useCan();
   const isPhone = useMediaQuery(PHONE_QUERY);
   // A dense sheet is slow on a phone (design §8), so there it is drawn only when asked for. Once
   // shown it stays: narrowing the window must not throw away the page and zoom.
   const [isShown, setShown] = useState(!isPhone);
   if (!isPhone && !isShown) setShown(true);
 
-  if (!can(DOWNLOAD_PERMISSION)) return <Statement>{t('drawing.downloadRefused')}</Statement>;
   if (!isShown) {
     return (
       <Button

@@ -262,6 +262,20 @@ test.describe('a large sheet zoomed in', () => {
   });
 });
 
+test('shows the sheet to a role that may view it and not download it', async ({ page }) => {
+  file = cleanSheet();
+  const asked: string[] = [];
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (url.pathname.endsWith('/file')) asked.push(url.search);
+  });
+  await openDrawing(page, edge.origin, storage, ['drawing:view']);
+
+  await expectInk(page, [[0.25, 0.75]], []);
+  expect(asked).toEqual(['?disposition=inline']);
+  await expect(page.getByRole('button', { name: /^Download/ })).toHaveCount(0);
+});
+
 test('cannot read a file from an origin the policy does not name', async ({ page }) => {
   const closed = await startEdge(app.dir, await contentSecurityPolicy(''));
   try {

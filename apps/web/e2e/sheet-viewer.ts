@@ -5,13 +5,18 @@ import { fakeServer, PROJECT } from './support';
 
 // The sheet viewer on a page served by the edge: opening a drawing and reading what it drew.
 
-export async function openDrawing(page: Page, origin: string, storage: Storage) {
-  await fakeServer(page, { signedIn: true, permissions: ['drawing:view', 'drawing:download'] });
+export async function openDrawing(
+  page: Page,
+  origin: string,
+  storage: Storage,
+  permissions = ['drawing:view', 'drawing:download'],
+) {
+  await fakeServer(page, { signedIn: true, permissions });
   await page.route(
     (url) => url.pathname.startsWith(`/api/v1/projects/${PROJECT.projectId}/drawings`),
     (route) =>
       route.fulfill({
-        json: route.request().url().endsWith('/file')
+        json: new URL(route.request().url()).pathname.endsWith('/file')
           ? {
               url: `${storage.origin}/sheet.pdf?t=${storage.token}`,
               expiresAt: '2026-12-22T12:00:00.000Z',

@@ -52,8 +52,14 @@ async function open(
   const app = await renderApp({ path, apiClient: drawings.client, permissions });
   const asked = (operationId: string) =>
     drawings.call.mock.calls.filter(([route]) => route.operationId === operationId).length;
-  return { ...app, server, asked };
+  return { ...app, server, asked, call: drawings.call };
 }
+
+/** The query of each request for a file, in the order asked. */
+const queries = (app: Awaited<ReturnType<typeof open>>) =>
+  app.call.mock.calls
+    .filter(([route]) => route.operationId === getDrawingRevisionFileRoute.operationId)
+    .map(([, options]) => options?.query);
 
 const ready = () => screen.findByText('Page 1 of 2');
 const toNextPage = () => userEvent.click(screen.getByRole('button', { name: 'Next page' }));
@@ -99,13 +105,16 @@ describe('an open sheet', () => {
     expect(app.asked(getDrawingRoute.operationId)).toBeGreaterThan(before);
   });
 
-  it('is_never_asked_for_without_the_download_permission', async () => {
+  it('is_read_inline_by_a_role_that_may_view_and_not_download', async () => {
     const app = await open({ detail: detail() }, base, ['drawing:view']);
-    expect(
-      await screen.findByText('This file is not available to your company or your role.'),
-    ).toBeInTheDocument();
-    expect(app.asked(getDrawingRevisionFileRoute.operationId)).toBe(0);
-    expect(openSheet).not.toHaveBeenCalled();
+    await ready();
+    expect(queries(app)).toEqual([{ disposition: 'inline' }]);
+    expect(screen.queryByRole('button', { name: /Download/ })).not.toBeInTheDocument();
+
+    act(() => {
+      hooks.onProblem('omitted');
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent('Ask a colleague who can download it');
   });
 
   it('belongs_to_one_revision', async () => {
@@ -284,6 +293,7 @@ describe('an open sheet', () => {
     await waitFor(() => {
       expect(clicked).toEqual([{ href: 'https://files.example/drawing.pdf', rel: 'noreferrer' }]);
     });
+    expect(queries(app).at(-1)).toEqual({ disposition: 'attachment' });
     expect(app.assign).not.toHaveBeenCalled();
   });
 });

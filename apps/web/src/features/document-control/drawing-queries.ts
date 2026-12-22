@@ -13,6 +13,13 @@ import { isTransient } from '../../api/query-client';
 import { projectQueryKeys, type ProjectScope } from '../../api/query-keys';
 import { MIN_SEARCH_LENGTH, type RegisterFilters } from './register-filters';
 
+/**
+ * How the server is to hand over a revision's file. `inline` needs `drawing:view`, so whoever may
+ * open the register may read a sheet; `attachment` saves it and needs `drawing:download`.
+ */
+const VIEW = { disposition: 'inline' } as const;
+const DOWNLOAD = { disposition: 'attachment' } as const;
+
 /** Under the project's key, so it is dropped with the project's own answers. */
 const drawingsKey = (scope: ProjectScope, projectId: string) =>
   [...projectQueryKeys.detail(scope, projectId), 'drawings'] as const;
@@ -90,6 +97,7 @@ export function useDrawingFile(projectId: string, drawingId: string) {
     mutationFn: async (revisionId: string): Promise<DrawingFile> => {
       const { data, status } = await client.call(getDrawingRevisionFileRoute, {
         params: { projectId, drawingId, revisionId },
+        query: DOWNLOAD,
       });
       if (!('url' in data)) throw unexpected(getDrawingRevisionFileRoute.operationId, status);
       return data;
@@ -123,6 +131,7 @@ export function useSheetLink(
       const { data, status } = await client.call(getDrawingRevisionFileRoute, {
         signal,
         params: { projectId, drawingId, revisionId: revision.id },
+        query: VIEW,
       });
       if (!('url' in data)) throw unexpected(getDrawingRevisionFileRoute.operationId, status);
       return data;

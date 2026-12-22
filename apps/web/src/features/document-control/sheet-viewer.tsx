@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useCan } from '../../shell/permissions';
+import { DOWNLOAD_PERMISSION } from './file-access';
 import { Button, ErrorState, Skeleton } from '../../components/ui';
 import type { DrawnPage } from './sheet-renderer';
 import { Statement } from './sheet-statement';
@@ -25,6 +27,8 @@ interface SheetViewerProps {
 /** One sheet, read only: fit, zoom and pages. Scrolls in both directions when zoomed. */
 export function SheetViewer({ url, label, renewUrl, refusal }: SheetViewerProps) {
   const { t } = useTranslation('document-control');
+  // A reader who may not download is not told to.
+  const canDownload = useCan()(DOWNLOAD_PERMISSION);
   const { sheet, failure, problem, report, reopen } = useSheet(url, renewUrl);
   const [asked, setPage] = useState(1);
   const [zoom, setZoom] = useState(0);
@@ -127,7 +131,7 @@ export function SheetViewer({ url, label, renewUrl, refusal }: SheetViewerProps)
         // The page and zoom stay; the sheet read so far stays under this.
         <ErrorState
           title={t('viewer.failed')}
-          description={t('viewer.failedBody')}
+          description={t(canDownload ? 'viewer.failedBody' : 'viewer.failedBodyViewOnly')}
           onRetry={reopen}
         />
       )}
@@ -156,7 +160,13 @@ export function SheetViewer({ url, label, renewUrl, refusal }: SheetViewerProps)
           className="flex flex-wrap items-center gap-2 border-b border-critical-line bg-critical-tint p-3 font-medium text-critical"
         >
           <p className="min-w-0 flex-1 basis-60">
-            {t(problem === 'decoder-not-loaded' ? 'viewer.partialRetry' : 'viewer.partial')}
+            {t(
+              problem === 'decoder-not-loaded'
+                ? 'viewer.partialRetry'
+                : canDownload
+                  ? 'viewer.partial'
+                  : 'viewer.partialViewOnly',
+            )}
           </p>
           {problem === 'decoder-not-loaded' && (
             <Button variant="secondary" size="sm" onClick={reopen}>
