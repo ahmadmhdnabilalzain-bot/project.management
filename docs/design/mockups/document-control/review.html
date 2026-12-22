@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Reviewer screen mock-up</title>
-    <link rel="stylesheet" href="mock.css" />
+    <link rel="stylesheet" href="../shared/mock.css" />
     <style>
       [dir='rtl'] svg.icon {
         --flip: -1;
@@ -59,13 +59,13 @@
         <div class="head">
           <h1 data-ar="دورات مياه الطابق الخامس">Level 5 toilet core</h1>
           <span class="badge"><bdi>SUB-MT-SHD-0014 · R1</bdi></span
-          ><span class="badge warn" data-state="review stamp" data-ar="المتبقي يومان"
+          ><span class="badge warn" data-state="default stamp" data-ar="المتبقي يومان"
             >2 days left</span
           ><span class="badge ok" data-state="stamped" data-ar="الرمز &#x2066;B&#x2069;، لدى المالك"
             >Code B, with the client</span
           >
         </div>
-        <details class="strip" open data-state="review stamp">
+        <details class="strip" open data-state="default stamp">
           <summary
             data-ar="الخطوة &#x2066;2&#x2069; من &#x2066;3&#x2069; · لديكم · &#x2066;12&#x2069; من &#x2066;14&#x2069; يومًا"
           >
@@ -156,7 +156,7 @@
               aria-label="Drawing tools"
               data-ar-label="أدوات المخطط"
             >
-              <div class="group desktop" data-state="review stamp">
+              <div class="group desktop" data-state="default stamp">
                 <button
                   type="button"
                   class=""
@@ -311,7 +311,7 @@
                 </button>
               </div>
             </div>
-            <div data-state="review stamp" style="display: contents">
+            <div data-state="default stamp" style="display: contents">
               <svg
                 class="drawing"
                 viewBox="0 0 1200 848"
@@ -3120,7 +3120,7 @@
                     Riser access door D05 swings into the wheelchair turning space. Use a sliding
                     panel, or move it to the lobby side.
                   </div>
-                  <span class="badge warn" data-state="review stamp" data-ar="تتطلب إجراءً"
+                  <span class="badge warn" data-state="default stamp" data-ar="تتطلب إجراءً"
                     >Needs action</span
                   ><span
                     class="badge"
@@ -3149,7 +3149,7 @@
                   <div data-ar="يُرجى بيان منسوب الأرضية وتفصيلة العتبة عند هذا الباب.">
                     Show the floor level and the threshold detail at this door.
                   </div>
-                  <span class="badge warn" data-state="review stamp" data-ar="تتطلب إجراءً"
+                  <span class="badge warn" data-state="default stamp" data-ar="تتطلب إجراءً"
                     >Needs action</span
                   ><span
                     class="badge"
@@ -3160,7 +3160,7 @@
                 </div>
               </li>
             </ol>
-            <div class="decide" data-state="review stamp">
+            <div class="decide" data-state="default stamp">
               <div
                 class="saved muted"
                 role="status"
@@ -4367,6 +4367,6 @@
         </div>
       </div>
     </div>
-    <script src="mock.js"></script>
+    <script src="../shared/mock.js"></script>
   </body>
 </html>

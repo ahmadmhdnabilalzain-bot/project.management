@@ -81,3 +81,28 @@ export const CATALOGUE: LintCatalogue = {
 };
 
 export const OPTIONS: LintOptions = { catalogue: CATALOGUE, computedFieldsEnabled: true };
+
+/** A minimal valid definition around the given sections, for tests about one behaviour. */
+export function formWith(...sections: JsonObject[]): JsonObject {
+  return {
+    schema: 1,
+    key: 'test.form',
+    title: bilingual('Test'),
+    kind: 'checklist',
+    bind: { mode: 'standalone' },
+    audience: { parties: ['contractor'] },
+    sections,
+  };
+}
+
+export function bilingual(text: string): { en: string; ar: string } {
+  return { en: text, ar: 'نص' };
+}
+
+export function section(key: string, fields: JsonObject[], extra: JsonObject = {}): JsonObject {
+  return { key, title: bilingual(key), fields, ...extra };
+}
+
+export function field(key: string, type: string, extra: JsonObject = {}): JsonObject {
+  return { key, type, label: bilingual(key), ...extra };
+}

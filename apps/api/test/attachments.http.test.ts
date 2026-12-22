@@ -19,6 +19,7 @@ import type { DomainError } from '../src/platform/errors/domain-error.js';
 import { AttachmentRepository } from '../src/modules/attachments/attachment.repository.js';
 import { InMemorySessionStore } from '../src/modules/auth-session/adapters/in-memory-session-store.js';
 import { SESSION_KEY_PROVIDER } from '../src/modules/auth-session/ports/session-key-provider.port.js';
+import { KEY_STORE } from '../src/platform/crypto/key-store/key-store.js';
 import { SESSION_STORE } from '../src/modules/auth-session/ports/session-store.port.js';
 import { Database } from '../src/platform/database/database.js';
 import { InMemoryObjectStorage, ObjectStorage } from '../src/platform/storage/index.js';
@@ -56,6 +57,8 @@ async function start(options: { wired: boolean; env?: Record<string, string> }) 
     // auth module's store and key provider are replaced so nothing connects or refuses to start.
     .overrideProvider(SESSION_STORE)
     .useValue(new InMemorySessionStore())
+    .overrideProvider(KEY_STORE)
+    .useValue({ sessions: null, personData: null })
     .overrideProvider(SESSION_KEY_PROVIDER)
     .useValue({})
     .overrideProvider(Database)
