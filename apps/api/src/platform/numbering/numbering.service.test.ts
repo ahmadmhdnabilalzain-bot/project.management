@@ -49,13 +49,13 @@ describe('NumberingService.allocateNumber', () => {
     expect(number).toEqual({ value: 42, formatted: 'WIR-DXB123-0042' });
   });
 
-  it('checks the scope first, then runs one allocation statement with the project id and series bound, not interpolated', async () => {
+  it('checks the scope first, reads the pattern, then allocates with the project id and series bound, not interpolated', async () => {
     const { service, tx, execute } = setup({ project_found: true, code: 'DXB123', value: 1 });
 
     await service.allocateNumber(tx, { projectId: PROJECT_ID, series: 'NCR' });
 
-    expect(execute).toHaveBeenCalledTimes(2);
-    const { queryChunks } = execute.mock.calls[1]?.[0] as {
+    expect(execute).toHaveBeenCalledTimes(3);
+    const { queryChunks } = execute.mock.calls[2]?.[0] as {
       queryChunks: ({ value: string[] } | string)[];
     };
     // Drizzle keeps SQL text as `{ value: string[] }` chunks and bound parameters as bare values.
@@ -67,7 +67,7 @@ describe('NumberingService.allocateNumber', () => {
     expect(text).toContain('on conflict');
     expect(text).not.toContain('NCR');
     expect(text).not.toContain(PROJECT_ID);
-    expect(parameters).toEqual([PROJECT_ID, 'NCR']);
+    expect(parameters).toEqual(['NCR', '', PROJECT_ID]);
   });
 
   it('refuses a transaction with no project bound (withTenant) before the counter is touched', async () => {

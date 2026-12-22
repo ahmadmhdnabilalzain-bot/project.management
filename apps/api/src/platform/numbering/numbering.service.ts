@@ -3,17 +3,20 @@ import type { PinoLogger } from 'nestjs-pino';
 import type { TenantTransaction } from '../database/tenant-transaction.js';
 import { NUMBERING_ERROR_REASONS, NumberingError } from './numbering.errors.js';
 import {
+  formatPattern,
+  type FormatValues,
+  type PatternPart,
+  scopeKeyOf,
+  type TokenValues,
+} from './number-pattern.js';
+import { readNumberingPlan } from './numbering-plan.js';
+import {
   type AllocateNumberInput,
   allocateNumberInputSchema,
-  PROJECT_CODE_PATTERN,
   type RecordNumber,
-  formatRecordNumber,
 } from './record-number.js';
 
-/** What the single allocation statement returns: always exactly one row. */
 interface AllocationRow extends Record<string, unknown> {
-  readonly project_found: boolean | null;
-  readonly code: string | null;
   readonly value: string | number | null;
 }
 
@@ -25,9 +28,11 @@ interface AllocationRow extends Record<string, unknown> {
  * - **Gap-free:** the counter is bumped in the CALLER's transaction. If the caller rolls
  *   back, so does the counter, and the number is handed out again. The service never opens
  *   a transaction of its own and never commits.
- * - **Serialised per project and series:** `INSERT ... ON CONFLICT DO UPDATE` takes the
- *   counter row's lock, so concurrent allocators of one series queue on it. Other series
- *   and other projects do not wait.
+ * - **Serialised per project and series:** a transaction lock (`pm_numbering_lock`) is taken
+ *   before the project's pattern is read, so concurrent allocators of one series queue on it and
+ *   a pattern change cannot slip in between. Other series and projects do not wait.
+ * - **Pattern:** the project's stored pattern and sequence scope, else the default. The database
+ *   freezes them at the first number (migration P-NUM).
  * - **No tenant argument:** the tenant comes from the transaction setting `withScope`
  *   binds. The project is read through RLS, so a project of another tenant is not found.
  * - **The transaction must be scoped to the project being numbered.** `record_number_counter`
@@ -53,9 +58,13 @@ export class NumberingService {
       );
     }
     const { projectId, series } = parsed.data;
+    const values: TokenValues = parsed.data.values ?? {};
 
+    // Takes the series lock in the same statement; the plan is read by a LATER statement, so it
+    // sees whatever committed while this one waited.
     const scope = await tx.execute<{ project_id: string | null }>(
-      sql`select nullif(current_setting('app.project_id', true), '') as project_id`,
+      sql`select nullif(current_setting('app.project_id', true), '') as project_id,
+        pm_numbering_lock(${projectId}, ${series})`,
     );
     const boundProject = scope.rows[0]?.project_id ?? null;
     if (boundProject?.toLowerCase() !== projectId.toLowerCase()) {
@@ -65,55 +74,48 @@ export class NumberingService {
       );
     }
 
-    // One statement: read the project (RLS hides other tenants'), bump its counter only when
-    // it has a code, and always return one row that says which of the three outcomes happened.
-    // The first allocation inserts next_value = 2 and returns 1; later ones add 1 and return
-    // the value before the bump (`next_value - 1`).
-    const result = await tx.execute<AllocationRow>(sql`
-      with project as (
-        select id, tenant_id, code from projects where id = ${projectId}
-      ),
-      counter as (
-        insert into record_number_counter (tenant_id, project_id, series, next_value)
-        select tenant_id, id, ${series}, 2 from project where code is not null
-        on conflict (tenant_id, project_id, series) do update
-          set next_value = record_number_counter.next_value + 1,
-              row_version = record_number_counter.row_version + 1,
-              updated_at = now()
-        returning next_value - 1 as value
-      )
-      select
-        (select true from project) as project_found,
-        (select code from project) as code,
-        (select value from counter) as value
-    `);
+    const plan = await readNumberingPlan(tx, projectId, series);
+    const scopeKey = scopeKeyOf(plan.sequenceScope, values);
+    const formatValues = { ...values, projectCode: plan.projectCode, year: plan.year };
+    // Checked before the counter is touched, so nothing is consumed on failure.
+    format(plan.parts, { ...formatValues, sequence: 1 });
+    if (scopeKey === undefined) throw valueMissing();
 
-    const row = result.rows[0];
-    if (row?.project_found !== true) {
-      throw new NumberingError(
-        NUMBERING_ERROR_REASONS.projectNotFound,
-        'The project was not found.',
-      );
-    }
-    if (row.code === null || row.value === null) {
-      throw new NumberingError(
-        NUMBERING_ERROR_REASONS.projectCodeMissing,
-        'The project has no code yet, so its records cannot be numbered.',
-      );
-    }
-    const value = Number(row.value);
-    if (!Number.isSafeInteger(value) || value < 1 || !PROJECT_CODE_PATTERN.test(row.code)) {
+    const result = await tx.execute<AllocationRow>(sql`
+      insert into record_number_counter (tenant_id, project_id, series, scope_key, next_value)
+      select tenant_id, id, ${series}, ${scopeKey}, 2 from projects where id = ${projectId}
+      on conflict (tenant_id, project_id, series, scope_key) do update
+        set next_value = record_number_counter.next_value + 1,
+            row_version = record_number_counter.row_version + 1,
+            updated_at = now()
+      returning next_value - 1 as value
+    `);
+    const value = Number(result.rows[0]?.value);
+    if (!Number.isSafeInteger(value) || value < 1) {
       // The database CHECKs make this unreachable. If it ever fires, the data is corrupt:
       // fail the caller's transaction rather than hand out a malformed number.
       throw new NumberingError(
         NUMBERING_ERROR_REASONS.storageInvariant,
         'The record number could not be formed.',
-        { cause: new Error(`allocation row out of range: value=${String(row.value)}`) },
+        { cause: new Error(`allocation row out of range: value=${String(result.rows[0]?.value)}`) },
       );
     }
+    const formatted = format(plan.parts, { ...formatValues, sequence: value });
 
     // Identifiers only, never record content (Standards §5).
     this.logger.debug({ series, projectId, value }, 'Record number allocated');
-    return { value, formatted: formatRecordNumber(series, row.code, value) };
+    return { value, formatted };
   }
+}
+
+const valueMissing = (): NumberingError =>
+  new NumberingError(
+    NUMBERING_ERROR_REASONS.valueMissing,
+    'The number pattern of this project needs a code that was not supplied.',
+  );
+
+function format(parts: readonly PatternPart[], values: FormatValues): string {
+  const formatted = formatPattern(parts, values);
+  if (formatted === undefined) throw valueMissing();
+  return formatted;
 }

@@ -1,0 +1,92 @@
+import { sql } from 'drizzle-orm';
+import type { TenantTransaction } from '../database/tenant-transaction.js';
+import {
+  defaultPattern,
+  parseNumberPattern,
+  type PatternPart,
+  SEQUENCE_SCOPES,
+  type SequenceScope,
+} from './number-pattern.js';
+import { NUMBERING_ERROR_REASONS, NumberingError } from './numbering.errors.js';
+import { PROJECT_CODE_PATTERN } from './record-number.js';
+
+/** How the next number of a series is to be formed. */
+export interface NumberingPlan {
+  readonly projectCode: string;
+  /** Two-digit year in the UAE (Asia/Dubai), for `{YY}`. */
+  readonly year: string;
+  readonly pattern: string;
+  readonly sequenceScope: SequenceScope;
+  readonly parts: readonly PatternPart[];
+}
+
+interface PlanRow extends Record<string, unknown> {
+  readonly project_found: boolean | null;
+  readonly code: string | null;
+  readonly year?: string | null;
+  readonly pattern?: string | null;
+  readonly sequence_scope?: string | null;
+}
+
+const corrupt = (detail: string): NumberingError =>
+  new NumberingError(
+    NUMBERING_ERROR_REASONS.storageInvariant,
+    'The record number could not be formed.',
+    { cause: new Error(detail) },
+  );
+
+/**
+ * The project's code and its stored pattern, or the default. RLS hides other tenants' projects.
+ * `override` is a pattern being previewed.
+ */
+export async function readNumberingPlan(
+  tx: TenantTransaction,
+  projectId: string,
+  series: string,
+  override?: { readonly pattern: string; readonly sequenceScope: SequenceScope },
+): Promise<NumberingPlan> {
+  const result = await tx.execute<PlanRow>(sql`
+    select
+      true as project_found,
+      p.code,
+      to_char(now() at time zone 'Asia/Dubai', 'YY') as year,
+      s.pattern,
+      s.sequence_scope
+    from projects p
+    left join record_numbering_scheme s
+      on s.tenant_id = p.tenant_id and s.project_id = p.id and s.series = ${series}
+    where p.id = ${projectId}
+  `);
+  const row = result.rows[0];
+  if (row?.project_found !== true) {
+    throw new NumberingError(NUMBERING_ERROR_REASONS.projectNotFound, 'The project was not found.');
+  }
+  if (row.code === null) {
+    throw new NumberingError(
+      NUMBERING_ERROR_REASONS.projectCodeMissing,
+      'The project has no code yet, so its records cannot be numbered.',
+    );
+  }
+  if (!PROJECT_CODE_PATTERN.test(row.code)) throw corrupt('project code out of range');
+  const pattern = override?.pattern ?? row.pattern ?? defaultPattern(series);
+  const stored = override?.sequenceScope ?? row.sequence_scope ?? 'project_type';
+  const sequenceScope = SEQUENCE_SCOPES.find((candidate) => candidate === stored);
+  if (sequenceScope === undefined) throw corrupt(`unknown sequence scope ${stored}`);
+  const parsed = parseNumberPattern(pattern, sequenceScope);
+  if (!parsed.ok) {
+    if (override !== undefined) {
+      throw new NumberingError(
+        NUMBERING_ERROR_REASONS.patternInvalid,
+        `The number pattern is not valid: ${parsed.problem}.`,
+      );
+    }
+    throw corrupt(`stored pattern refused: ${parsed.problem}`);
+  }
+  return {
+    projectCode: row.code,
+    year: row.year ?? '',
+    pattern,
+    sequenceScope,
+    parts: parsed.parts,
+  };
+}
