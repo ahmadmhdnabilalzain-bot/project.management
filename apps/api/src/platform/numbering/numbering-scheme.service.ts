@@ -1,3 +1,4 @@
+import type { PartyTypeId } from '../database/schema/tenancy-enums.js';
 import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
 import type { PinoLogger } from 'nestjs-pino';
 import type { AuditWriter } from '../audit/audit-writer.js';
@@ -52,6 +53,9 @@ function assertSupplied(series: string, parts: readonly PatternPart[]): void {
     `The records of series ${series} cannot supply ${missing.map((token) => `{${token}}`).join(' ')}.`,
   );
 }
+
+/** Typed, so that a rename in the party catalogue fails to compile instead of matching nobody. */
+const MAIN_CONTRACTOR: PartyTypeId = 'main_contractor';
 
 /**
  * A project's number patterns (spec 02 section 4.2). Reading is open to whoever holds the route's
@@ -196,7 +200,7 @@ export class NumberingSchemeService {
         and(
           eq(participants.projectId, projectId),
           eq(participants.organisationId, caller.orgId),
-          eq(participants.partyType, 'main_contractor'),
+          eq(participants.partyType, MAIN_CONTRACTOR),
           eq(participants.status, 'active'),
           isNull(participants.deletedAt),
         ),
