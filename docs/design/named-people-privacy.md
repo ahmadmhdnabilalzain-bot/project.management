@@ -13,7 +13,7 @@ with.
 | Table                                          | Exists | Class                 | Holds                             | Rule                                |
 | ---------------------------------------------- | ------ | --------------------- | --------------------------------- | ----------------------------------- |
 | `attendance_ingest`                            | yes    | WSH                   | worker reference, time, direction | No process reads the person columns |
-| `person_data_key`                              | yes    | TEN                   | opaque subject id, wrapped key    | No name or status. See §6           |
+| `person_data_key`                              | yes    | TEN                   | opaque subject id, wrapped key    | Holder only. See §6                 |
 | `person_record`, `person_document`             | no     | PRV                   | identity and documents            | Holder only                         |
 | `worker`, `project_person`                     | yes    | PRV                   | name, roster                      | Holder only                         |
 | `attendance_event`, `_day`, `_review`          | no     | GRT                   | presence                          | Grant guard, §3                     |
@@ -93,16 +93,25 @@ come with attendance.
 The threshold is five deployed people. It is applied when the rows are written, not by the
 route, so a raw read shows no more than the route does.
 
-- A company with five or more has a row, and its total is exact.
-- Inside it, trades under five go into *other trades*. That pool takes the next smallest
-  trades until it holds five, which is always possible because the company has five or
-  more. No person is lost from the total and no hidden cell can be worked out.
-- Companies under five fold into *other employers* (spec 06 AC-56). It has no trades. It is
-  shown only if at least five remain after taking away the largest share one holding
-  organisation put into it: otherwise that holder subtracts its own people and learns a
-  small count of another. Record-only companies count with their holder.
-- A project total is the sum of the published rows. When people are left out, the screen
-  says so without giving the number.
+**A line is published only when it holds at least five, and either one holding organisation put
+all of it there, or at least five remain after taking away the largest holder's share.** A holder
+knows its own part, so with two or more holders and a smaller remainder it could subtract its
+own and learn a small count of another. With one holder there is nobody else to learn about.
+The answer never says which of the two cases it is, or how many holders there are. A company
+has more than one holder when two main contractors hold people of one record-only company.
+
+The rule is the same for every line:
+
+- **A company** that passes it has a line, and its total is exact.
+- **A trade** of that company that does not pass goes into *other trades*. That pool takes the
+  next smallest trades until it passes too, which is always possible because the company does.
+  No person is lost from the total and no hidden cell can be worked out.
+- **Companies without a line** fold into *other employers* (spec 06 AC-56). It has no trades,
+  and is shown only if it passes. Record-only companies are held by a main contractor.
+- A project total is the sum of the published lines. When people are left out, the screen says
+  so without giving the number.
+- A second holder joining a pool can make it disappear: the reader may learn that somebody
+  joined, never how many.
 - Left open: comparing two readings (two days, or before and after a change) can give the
   exact count of a small company, or of a small trade in a company. Two holders comparing notes
   can learn the same about a third. Both are accepted without damping (leader, 22 December):
@@ -118,10 +127,11 @@ Worked example:
 | D (4)   | steel 4                                       | in *other employers*         |
 | E (4)   | carpenters 4                                  | in *other employers*         |
 
-The screen shows A 14, B 12, *other employers* 11 and a total of 37. In B, the three small
-trades hold only 3, so the pool takes the masons too. Without company E, *other employers*
-would hold 7 and company C could subtract its 3 to learn that D has 4: it is not shown, the
-total is 26, and the screen says some people are not counted.
+Here each company holds its own people. The screen shows A 14, B 12, *other employers* 11 and a
+total of 37. In B, the three small trades hold only 3, so the pool takes the masons too. Without
+company E, *other employers* would hold 7 and company C could subtract its 3 to learn that D has
+4: it is not shown, the total is 26, and the screen says some people are not counted. Were C and
+D record-only and held by one main contractor, *other employers* would show their 7.
 
 ## 6. What this slice enforces now
 
@@ -145,5 +155,7 @@ The guard is a fitness rule over the real catalogue (`named-person-rules.ts`):
 So a mistaken grant or a new table without the policy fails CI.
 
 Not covered: a definer function that returns names (the definer registry and RULINGS §3
-apply), and `person_data_key`, whose subject ids let any party of the installation count
-people without naming them. Giving it a holder belongs to the key store's next change.
+apply).
+
+`person_data_key` is registered too: its subject ids would let any party count people, so
+each key row names the holding organisation (`owner_org_id`, `prv_owner_org`).

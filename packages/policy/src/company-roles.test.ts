@@ -1,0 +1,168 @@
+import { describe, expect, it } from 'vitest';
+import {
+  COMPANY_ROLE_IDS,
+  companyRolesFor,
+  decideCompany,
+  heldCompanyPermissions,
+  HOST_ONLY_COMPANY_ROLES,
+  type CompanySeat,
+} from './company-roles.js';
+import { ORG, resource, TENANT } from './fixtures.js';
+import type { Permission } from './generated/catalogue.js';
+import { PARTY_TYPE_CLASSES } from './party-narrowing.js';
+
+const contractor = { id: 'main_contractor', class: 'contractor' } as const;
+const laboratory = { id: 'testing_lab', class: 'verifier' } as const;
+const developer = { id: 'developer', class: 'developer' } as const;
+
+const seat = (extra: Partial<CompanySeat> = {}): CompanySeat => ({
+  userId: 'user-1',
+  tenantId: TENANT,
+  orgId: ORG,
+  hostTenant: false,
+  partyTypes: [contractor],
+  roles: ['organisation_admin'],
+  ...extra,
+});
+
+const own = resource({ projectId: undefined, ownerOrgId: ORG });
+
+/** Claim amounts, wages, staff documents and subcontract money (RULINGS 15). */
+const NEVER: readonly Permission[] = [
+  'ipc:view_amount',
+  'worker:view_wage',
+  'man_hours:view',
+  'person_document:view',
+  'subcontract:view',
+  'subcontract_payment:view',
+  'rate_buildup:view',
+];
+
+describe('company roles (RULINGS 15)', () => {
+  it('are a closed list, of which only organisation_admin is open to every company', () => {
+    expect(COMPANY_ROLE_IDS).toEqual(['tenant_admin', 'read_only_auditor', 'organisation_admin']);
+    expect(HOST_ONLY_COMPANY_ROLES).toEqual(['tenant_admin', 'read_only_auditor']);
+  });
+
+  it('drops a host-only role from a company that is not the host', () => {
+    expect(companyRolesFor(false, ['tenant_admin', 'organisation_admin', 'site_engineer'])).toEqual(
+      ['organisation_admin'],
+    );
+    expect(companyRolesFor(true, ['tenant_admin', 'organisation_admin', 'site_engineer'])).toEqual([
+      'tenant_admin',
+      'organisation_admin',
+    ]);
+  });
+
+  it('lets an organisation admin edit the own company', () => {
+    expect(heldCompanyPermissions(seat())).toContain('organisation:edit');
+    expect(decideCompany(seat(), 'organisation:edit', own).effect).toBe('allow');
+  });
+
+  // A project is decided by the seat alone, whatever else the resource says.
+  it.each(COMPANY_ROLE_IDS)('gives %s nothing on a record of a project', (role) => {
+    const holder = seat({ hostTenant: true, roles: [role] });
+    const ofProject = resource({ ownerOrgId: ORG });
+
+    for (const permission of heldCompanyPermissions(holder)) {
+      expect(decideCompany(holder, permission, ofProject)).toMatchObject({
+        effect: 'deny',
+        visibility: 'hidden',
+      });
+    }
+    expect(heldCompanyPermissions(holder)).not.toEqual([]);
+  });
+
+  it('never reaches another company', () => {
+    const other = resource({ projectId: undefined, ownerOrgId: 'org-other' });
+
+    expect(decideCompany(seat(), 'organisation:edit', other).effect).toBe('deny');
+  });
+
+  /** The company register: the one thing a host administrator does on another company's record. */
+  const REGISTER: readonly Permission[] = [
+    'organisation:view',
+    'organisation:create',
+    'organisation:edit',
+  ];
+
+  it.each(HOST_ONLY_COMPANY_ROLES)('keeps %s of the host out of a guest company', (role) => {
+    const host = seat({ hostTenant: true, roles: [role], partyTypes: [developer] });
+    const guests = resource({ projectId: undefined, ownerOrgId: 'org-other' });
+    const held = heldCompanyPermissions(host);
+
+    const allowed = held.filter((one) => decideCompany(host, one, guests).effect === 'allow');
+
+    expect(allowed).toEqual(
+      role === 'tenant_admin' ? held.filter((p) => REGISTER.includes(p)) : [],
+    );
+    expect(held.length).toBeGreaterThan(allowed.length);
+  });
+
+  it('lets the host administrator keep the company register', () => {
+    const host = seat({ hostTenant: true, roles: ['tenant_admin'], partyTypes: [developer] });
+    const guests = resource({ projectId: undefined, ownerOrgId: 'org-other' });
+
+    for (const permission of REGISTER) {
+      expect(decideCompany(host, permission, guests).effect).toBe('allow');
+    }
+  });
+
+  it('refuses a record that names no company, outside the register', () => {
+    const unowned = resource({ projectId: undefined, ownerOrgId: undefined });
+
+    expect(decideCompany(seat(), 'participant:view', unowned).effect).toBe('deny');
+  });
+
+  it('refuses when any party type of the company is refused', () => {
+    const one = heldCompanyPermissions(seat({ partyTypes: [contractor] }));
+    const two = new Set(heldCompanyPermissions(seat({ partyTypes: [laboratory] })));
+    const onlyContractor = one.find((permission) => !two.has(permission));
+    if (onlyContractor === undefined) throw new Error('the two types no longer differ');
+
+    expect(decideCompany(seat(), onlyContractor, own).effect).toBe('allow');
+    for (const partyTypes of [
+      [contractor, laboratory],
+      [laboratory, contractor],
+    ]) {
+      expect(decideCompany(seat({ partyTypes }), onlyContractor, own).effect).toBe('deny');
+    }
+  });
+
+  it('refuses everything when no party type can sign in, or no role is held', () => {
+    expect(heldCompanyPermissions(seat({ partyTypes: [] }))).toEqual([]);
+    expect(heldCompanyPermissions(seat({ roles: [] }))).toEqual([]);
+    expect(decideCompany(seat({ partyTypes: [] }), 'organisation:view', own).effect).toBe('deny');
+  });
+
+  it('allows only what every party type of the company may do', () => {
+    const one = new Set(heldCompanyPermissions(seat({ partyTypes: [contractor] })));
+    const two = new Set(heldCompanyPermissions(seat({ partyTypes: [laboratory] })));
+    const both = heldCompanyPermissions(seat({ partyTypes: [contractor, laboratory] }));
+
+    expect(both).toEqual([...one].filter((permission) => two.has(permission)));
+    expect(both.length).toBeLessThan(one.size);
+  });
+
+  it('makes a host-only role count for the host company alone', () => {
+    const roles = ['tenant_admin'] as const;
+
+    expect(heldCompanyPermissions(seat({ roles, hostTenant: false }))).toEqual([]);
+    expect(heldCompanyPermissions(seat({ roles, hostTenant: true }))).not.toEqual([]);
+  });
+
+  it.each(Object.entries(PARTY_TYPE_CLASSES))(
+    'no company role of a %s company opens private money or staff data',
+    (id, partyClass) => {
+      const held = heldCompanyPermissions(
+        seat({
+          hostTenant: true,
+          partyTypes: [{ id, class: partyClass }],
+          roles: COMPANY_ROLE_IDS,
+        }),
+      );
+
+      expect(NEVER.filter((permission) => held.includes(permission))).toEqual([]);
+    },
+  );
+});

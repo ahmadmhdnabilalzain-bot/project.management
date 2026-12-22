@@ -1,0 +1,172 @@
+import { problemDetailsSchema, PROBLEM_CONTENT_TYPE } from '../problem.js';
+import { defineRoute, type ResponseContract } from '../route-contract.js';
+import {
+  contractAuthorityListSchema,
+  contractListSchema,
+  contractPartyListSchema,
+  contractPartySchema,
+  contractSchema,
+  contractValueSchema,
+} from './schemas.js';
+
+const problem = (description: string): ResponseContract => ({
+  description,
+  schema: problemDetailsSchema,
+  contentType: PROBLEM_CONTENT_TYPE,
+});
+
+const readProblems = {
+  401: problem('Authentication required.'),
+  404: problem('The project or the contract does not exist for the caller.'),
+};
+
+const writeProblems = {
+  400: problem('Bad body, `If-Match` or `Idempotency-Key`.'),
+  401: problem('Authentication required.'),
+  403: problem('The caller may not do this.'),
+  404: problem('The project or the contract does not exist for the caller.'),
+  409: problem('`STALE_VERSION`, or the same `Idempotency-Key` is still in progress.'),
+  422: problem('A business rule refused the change; see `code`.'),
+};
+
+const notShown = problem('`CONTRACT_VALUE_NOT_SHOWN`: the value is not shown to this caller.');
+const tags = ['contracts'];
+const BASE = '/v1/projects/{projectId}/contracts';
+
+export const listContractsRoute = defineRoute({
+  operationId: 'listContracts',
+  method: 'get',
+  path: BASE,
+  summary: 'The contract register of a project: headers only, no amounts',
+  tags,
+  responses: {
+    200: { description: 'One page of headers.', schema: contractListSchema },
+    ...readProblems,
+  },
+});
+
+export const getContractRoute = defineRoute({
+  operationId: 'getContract',
+  method: 'get',
+  path: `${BASE}/{contractId}`,
+  summary: 'One contract header',
+  tags,
+  responses: {
+    200: { description: 'The header.', schema: contractSchema },
+    ...readProblems,
+  },
+});
+
+export const listContractPartiesRoute = defineRoute({
+  operationId: 'listContractParties',
+  method: 'get',
+  path: `${BASE}/{contractId}/parties`,
+  summary: 'Who holds which role on a contract',
+  tags,
+  responses: {
+    200: { description: 'The parties.', schema: contractPartyListSchema },
+    ...readProblems,
+  },
+});
+
+export const createContractRoute = defineRoute({
+  operationId: 'createContract',
+  method: 'post',
+  path: BASE,
+  summary: 'Create a contract with its parties and, optionally, its value',
+  tags,
+  responses: {
+    201: { description: 'The header as stored.', schema: contractSchema },
+    ...writeProblems,
+  },
+});
+
+export const updateContractRoute = defineRoute({
+  operationId: 'updateContract',
+  method: 'patch',
+  path: `${BASE}/{contractId}`,
+  summary: "Change a contract's header (`If-Match`)",
+  tags,
+  responses: {
+    200: { description: 'The header as stored.', schema: contractSchema },
+    ...writeProblems,
+    428: problem('`If-Match` is missing.'),
+  },
+});
+
+export const addContractPartyRoute = defineRoute({
+  operationId: 'addContractParty',
+  method: 'post',
+  path: `${BASE}/{contractId}/parties`,
+  summary: 'Give a participant a non-contracting role',
+  tags,
+  responses: {
+    201: { description: 'The role as given.', schema: contractPartySchema },
+    ...writeProblems,
+  },
+});
+
+export const removeContractPartyRoute = defineRoute({
+  operationId: 'removeContractParty',
+  method: 'delete',
+  path: `${BASE}/{contractId}/parties/{participantId}/roles/{role}`,
+  summary: 'Take a non-contracting role from a participant (`If-Match` of the contract)',
+  tags,
+  responses: {
+    200: { description: 'The role as taken away.', schema: contractPartySchema },
+    ...writeProblems,
+    428: problem('`If-Match` is missing.'),
+  },
+});
+
+export const getContractValueRoute = defineRoute({
+  operationId: 'getContractValue',
+  method: 'get',
+  path: `${BASE}/{contractId}/commercial`,
+  summary: 'The value of a contract, for its two contracting parties. The read is audited',
+  tags,
+  responses: {
+    200: { description: 'The value.', schema: contractValueSchema },
+    403: notShown,
+    ...readProblems,
+  },
+});
+
+export const putContractValueRoute = defineRoute({
+  operationId: 'putContractValue',
+  method: 'put',
+  path: `${BASE}/{contractId}/commercial`,
+  summary: "Record the value, or change it (`If-Match` once it exists); the employer's side only",
+  tags,
+  responses: {
+    200: { description: 'The value as stored.', schema: contractValueSchema },
+    ...writeProblems,
+  },
+});
+
+export const getContractAuthorityRoute = defineRoute({
+  operationId: 'getContractAuthority',
+  method: 'get',
+  path: `${BASE}/{contractId}/authority/{participantId}`,
+  summary: "A PMC's or PQS's delegation and approval limit. The read is audited",
+  tags,
+  responses: {
+    200: { description: 'The delegations.', schema: contractAuthorityListSchema },
+    403: notShown,
+    ...readProblems,
+  },
+});
+
+export const putContractAuthorityRoute = defineRoute({
+  operationId: 'putContractAuthority',
+  method: 'put',
+  path: `${BASE}/{contractId}/authority/{participantId}`,
+  summary:
+    "Set a delegation and approval limit (`If-Match` of the contract); the employer's side only",
+  tags,
+  responses: {
+    200: { description: 'The delegations.', schema: contractAuthorityListSchema },
+    ...writeProblems,
+    428: problem('`If-Match` is missing.'),
+  },
+});

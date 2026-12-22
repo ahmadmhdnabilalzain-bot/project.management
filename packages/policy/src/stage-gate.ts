@@ -51,6 +51,8 @@ const EARLY_WORKS_STAGES: ReadonlySet<ProjectStage> = new Set(['design', 'tender
 /** Every resource of the catalogue, once. A new resource does not compile until it is placed. */
 export const STAGE_FAMILY_RESOURCES = {
   always: [
+    // A consultant is appointed in any stage; the contract register refuses the other kinds itself.
+    'contract',
     'tenant',
     'organisation',
     'user',
@@ -214,7 +216,9 @@ export const STAGE_FAMILY_RESOURCES = {
     'tender_price',
     'tender_award',
   ],
-  contracts: ['contract', 'contract_notice', 'contract_event', 'subcontract'],
+  // `contract` is under `always`, so `contract:approve` and `contract:close` are not gated here
+  // either: the route that first uses one checks the stage itself (contract-stage-gate.test.ts).
+  contracts: ['contract_notice', 'contract_event', 'subcontract'],
   submissions: ['submittal', 'rfi', 'itp', 'approved_sample'],
   programme: ['schedule', 'baseline'],
   site: [

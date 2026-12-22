@@ -116,6 +116,17 @@ const timerIdsOf = async (instanceId: string): Promise<string[]> =>
     )
   ).rows.map((r) => r.id);
 
+describe('the timer tick and the record hooks', () => {
+  it('tells the module about a deemed decision', async () => {
+    const { state } = await submit(DEEMED);
+    const seen = harness.module.hooks.length;
+    advance(4);
+    await sweepFor(await timerIdsOf(state.id));
+
+    expect(harness.module.hooks.slice(seen)).toContain('decided:review');
+  });
+});
+
 describe('the timer tick', () => {
   it('fires a reminder, then the breach, then the escalation, each once and in order', async () => {
     const { state } = await submit(SLA);

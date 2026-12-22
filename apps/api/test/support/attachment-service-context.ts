@@ -1,3 +1,4 @@
+import type { ModuleSwitches } from '@pm/contracts';
 import { type Mock, vi } from 'vitest';
 import { AttachmentScanService } from '../../src/modules/attachments/attachment-scan.service.js';
 import { AttachmentTransitions } from '../../src/modules/attachments/attachment-transitions.js';
@@ -8,6 +9,7 @@ import {
 } from '../../src/modules/attachments/attachment.service.js';
 import { InMemoryObjectStorage, type ObjectStorage } from '../../src/platform/storage/index.js';
 import {
+  ALL_MODULES_ON,
   callerA1,
   FixedRuntime,
   InMemoryAttachmentRepository,
@@ -35,7 +37,7 @@ export interface ServiceContext {
   readonly memory: InMemoryObjectStorage;
   readonly scanner: ScriptedScanner;
   readonly policy: StubPolicy;
-  readonly logger: { readonly info: Mock; readonly warn: Mock };
+  readonly logger: { readonly debug: Mock; readonly info: Mock; readonly warn: Mock };
 }
 
 export function setup(
@@ -43,6 +45,7 @@ export function setup(
     env?: Record<string, string>;
     storage?: ObjectStorage;
     runtime?: AttachmentRuntime;
+    switches?: Pick<ModuleSwitches, 'isRecordTypeEnabled'>;
   } = {},
 ): ServiceContext {
   const repository = new InMemoryAttachmentRepository();
@@ -52,7 +55,7 @@ export function setup(
   const scanner = new ScriptedScanner();
   const runtime = options.runtime ?? new FixedRuntime();
   const config = testConfig(options.env);
-  const logger = { info: vi.fn(), warn: vi.fn() };
+  const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn() };
   const transitions = new AttachmentTransitions(repository, runtime);
   const scans = new AttachmentScanService(
     storage,
@@ -71,6 +74,7 @@ export function setup(
     config,
     scans,
     logger,
+    options.switches ?? ALL_MODULES_ON,
   );
   return { service, scans, transitions, repository, memory, scanner, policy, logger };
 }

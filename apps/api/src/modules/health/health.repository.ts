@@ -7,6 +7,7 @@ import {
   type KeyStore,
   keyStoreClients,
 } from '../../platform/crypto/key-store/key-store.js';
+import { KeyProof } from '../../platform/crypto/key-proof.js';
 import { Database } from '../../platform/database/database.js';
 
 /** Raised (and logged) when a dependency does not answer within the readiness bound. */
@@ -25,6 +26,7 @@ export class HealthRepository {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     @InjectPinoLogger(HealthRepository.name) private readonly logger: PinoLogger,
     @Inject(KEY_STORE) private readonly keyStore: KeyStore,
+    @Inject(KeyProof) private readonly keyProof: KeyProof,
   ) {}
 
   /** The last one-tenant check; undefined where none runs. */
@@ -42,21 +44,25 @@ export class HealthRepository {
     return this.probe('database', () => this.database.ping());
   }
 
-  /** Undefined where nothing uses the key store. */
+  /**
+   * Undefined where nothing uses the key store. Down also while its keys are not proven to open
+   * the installation's data: the proof runs on the first successful contact.
+   */
   async checkKeyStore(): Promise<DependencyStatus | undefined> {
     const clients = keyStoreClients(this.keyStore);
     if (clients.length === 0) {
       return undefined;
     }
-    return this.probe('keyStore', () =>
-      Promise.all(
+    return this.probe('keyStore', async () => {
+      await Promise.all(
         clients.flatMap(({ use, client }) => [
           client.checkMasterKey(),
           // Signatures are made with the person data token.
           ...(use === 'personData' ? [client.checkSigningMount()] : []),
         ]),
-      ),
-    );
+      );
+      await this.keyProof.ensure();
+    });
   }
 
   private async probe(

@@ -6,14 +6,19 @@ import {
 } from './document-control/problem-codes.js';
 import { QUALITY_PROBLEM_CODES, QUALITY_PROBLEM_STATUS } from './quality/problem-codes.js';
 
+/** Every code that is not a `422`. A new one needs its line here. */
+const NOT_422: Readonly<Record<string, number>> = {
+  [CONTRACT_PROBLEM_CODES.contractValueNotShown]: 403,
+};
+
 describe.each([
   ['contract', CONTRACT_PROBLEM_CODES, CONTRACT_PROBLEM_STATUS],
   ['document control', DOCUMENT_CONTROL_PROBLEM_CODES, DOCUMENT_CONTROL_PROBLEM_STATUS],
   ['quality', QUALITY_PROBLEM_CODES, QUALITY_PROBLEM_STATUS],
 ] as const)('%s problem codes', (_name, codes, statuses) => {
-  it('gives_every_code_a_status_of_422', () => {
+  it('gives_every_code_a_status_of_422_unless_listed', () => {
     for (const code of Object.values<string>(codes)) {
-      expect(statuses[code as keyof typeof statuses], code).toBe(422);
+      expect(statuses[code as keyof typeof statuses], code).toBe(NOT_422[code] ?? 422);
     }
     expect(Object.keys(statuses).sort()).toEqual(Object.values<string>(codes).sort());
   });

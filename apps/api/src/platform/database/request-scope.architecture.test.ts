@@ -33,6 +33,9 @@ const WITH_SCOPE_CALLERS = [
   'modules/blockers/blocker.describe.ts',
   // The path of the location a raise names, for the permission check: tenant and project only.
   'modules/blockers/blockers.module.ts',
+  // Both bind the participant scope the session built for the route's project, unchanged.
+  'modules/contracts/contract-money.controller.ts',
+  'modules/contracts/contract.controller.ts',
   // Provisioning of the demo roster: binds the demo project and the holder it derived from the
   // participant rows, never anything from a request.
   'modules/roster/demo-seed.ts',
@@ -48,8 +51,14 @@ const WITH_SCOPE_CALLERS = [
   'modules/tenancy/services/participant.service.ts',
   // The project-stage routes: tenant and project of the route the guard allowed, no party binding.
   'platform/project-stages/project-stage.service.ts',
+  // Drawings: tenant and project of the route and the organisation of the principal.
+  'modules/document-control/register/drawing.service.ts',
   // One person's feed: binds the principal's organisation and own user key (see below).
   'modules/platform/notifications/feed/notification-feed.ts',
+  // Demo provisioning binds the demo project and the main contractor, nothing from a request.
+  'modules/platform/responsibility/demo-seed.ts',
+  // The matrix: tenant and project of the route and the organisation of the principal.
+  'modules/platform/responsibility/responsibility.controller.ts',
   'modules/platform/workflow/timer-sweeper.ts',
   // Progress: tenant and project of the route, no party binding (its tables are project scoped).
   // Reads the caller's participation and the leaf's attributes for the route guard, which has
@@ -68,29 +77,58 @@ const WITH_SCOPE_CALLERS = [
   'modules/site/weather/weather.service.ts',
   // An event consumer: tenant and project of the verified envelope. No user, so no party binding.
   'platform/events/consumers/run-consumer.ts',
+  // Installation-wide key jobs: one scope per holding organisation, never one from a request.
+  'platform/crypto/key-holders.ts',
   // Runs the key row and the work in the scope of an already authorised request: the project of
   // the route, or the full scope its caller hands it, after checking that the tenant matches.
   'platform/idempotency/idempotency.service.ts',
   // Tenant and project of the route, no party binding. Changing and previewing a pattern check
   // first that the caller's organisation is the project's main contractor.
   'platform/numbering/numbering-scheme.service.ts',
+  // Drawings: reads the drawing a route is decided on, in the principal's own scope.
+  'modules/document-control/register/drawing.resource.ts',
+  // Drawing files: the scope the attachment policy passes, with the principal's organisation.
+  'modules/document-control/register/drawing.attachments.ts',
+  // The demo drawings: the holder of each sheet, derived from the participant rows.
+  'modules/document-control/register/demo-seed.ts',
 ];
 
 const PARTY_BINDING_FILES = [
   'modules/auth-session/domain/participation.ts', // the factory
   'platform/database/scope-transaction.ts',
+  // Gives the idempotency service the principal's organisation, never one from the request.
+  'modules/document-control/register/drawing.controller.ts',
+  // Binds the organisation of the principal, never one from the request.
+  'modules/document-control/register/drawing.service.ts',
+  // Passes on the principal's organisation its caller gave it.
+  'platform/idempotency/idempotency.service.ts',
   // Binds the organisation of the principal the factory built, never one from the request.
   'modules/attendance-devices/attendance-device.service.ts',
   // Binds the organisation of the principal the factory built, never one from the request.
   'modules/blockers/blocker.controller.ts',
+  // The matrix binds the tenant and project of the route and the organisation of the principal.
+  'modules/platform/responsibility/responsibility.controller.ts',
+  // Binds the demo main contractor the provisioning caller names.
+  'modules/platform/responsibility/demo-seed.ts',
   // Binds the organisation and user of the authenticated principal, nothing from the request.
   'modules/platform/notifications/feed/notification-feed.ts',
+  // Names the columns it compares with the setting; binds nothing.
+  'platform/crypto/person-data-keys.ts', // names the setting it demands; binds nothing
+  'platform/crypto/person-key-material.ts', // reads the setting to demand it; binds nothing
+  'platform/crypto/key-holders.ts',
   // The engine's own columns and the scope it is handed; it takes no scope from a caller's input.
   'modules/platform/workflow/service-support.ts',
   'modules/platform/workflow/persistence/schema/timer-tables.ts',
   'modules/platform/workflow/persistence/row-writers.ts',
   'modules/platform/workflow/persistence/instance-repository.ts',
   'modules/platform/workflow/timer-sweeper.ts',
+  // Attachments on grant-protected records: the company is always the authenticated principal's
+  // (`caller.principal.orgId`), passed down and carried on the row; never a request value.
+  'modules/attachments/attachable-record-registry.ts',
+  'modules/attachments/attachment.controller.ts',
+  'modules/attachments/attachment.repository.ts',
+  'modules/attachments/attachment.service.ts',
+  'modules/attachments/parent-record-access.policy.ts',
   // Puts the principal's organisation into the idempotency scope, never one from the request.
   'modules/site/meetings/meeting.commands.ts',
   // Meetings are readable by record grant: these bind the principal's organisation, never one
@@ -100,9 +138,6 @@ const PARTY_BINDING_FILES = [
   // Reads the organisation and participant of the seat scope the session built, to name the
   // actor. It binds that scope unchanged: nothing from headers or body.
   'modules/platform/workflow/step-decision.commands.ts',
-  // Puts the organisation of the scope it is handed into the stored fingerprint, so that a key
-  // answers for one company. It binds the scope unchanged.
-  'platform/idempotency/idempotency.service.ts',
   // Manual weather entries belong to one organisation: these bind the principal's, so the row
   // policies decide which entries it reads and writes. Nothing comes from the request.
   'modules/site/weather/weather-entry.service.ts',
@@ -112,6 +147,10 @@ const PARTY_BINDING_FILES = [
   // Binds the organisation of the authenticated principal, never one from the request. The
   // controller hands the same scope to the idempotency service.
   'modules/roster/roster.service.ts',
+  // The drawing resolvers bind the principal's organisation to read the drawing they decide on.
+  'modules/document-control/register/drawing.resource.ts',
+  // The demo drawings: the holder of each sheet, derived from the participant rows.
+  'modules/document-control/register/demo-seed.ts',
 ];
 
 /**
@@ -136,6 +175,10 @@ function filesMatching(pattern: RegExp): string[] {
 describe('who may bind a request scope', () => {
   it('only reviewed files open a scoped transaction', () => {
     expect(filesMatching(/\bwithScope(<[^(]*)?\(/)).toEqual([...WITH_SCOPE_CALLERS].sort());
+  });
+
+  it('no file yet binds the writer of generated files: only the worker ever may', () => {
+    expect(filesMatching(/file_generator/)).toEqual([]);
   });
 
   it('only platform/database sets an app.* setting by hand', () => {

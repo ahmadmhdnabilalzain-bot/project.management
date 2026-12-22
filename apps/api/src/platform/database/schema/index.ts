@@ -3,6 +3,9 @@ export {
   ATTACHMENT_SWEEPER_ROLE,
   type AttachmentStatus,
   attachments,
+  ATTACHMENT_ORIGINS,
+  grtAttachments,
+  type AttachmentOrigin,
 } from './attachments.js';
 export { auditEvents } from './audit-events.js';
 export {
@@ -62,6 +65,7 @@ export { sessionKey } from './session-key.js';
 export { tenants } from './tenants.js';
 export { installation } from './installation.js';
 export { memberships } from './memberships.js';
+export { organisationMemberRoles } from './organisation-member-roles.js';
 export { organisations } from './organisations.js';
 export { participants } from './participants.js';
 export { projectMembers, projectMemberRoles } from './project-members.js';
@@ -70,8 +74,15 @@ export { userInvitations } from './user-invitations.js';
 export { inboxEvent } from '../../events/inbox.schema.js';
 export { outboxEvent } from '../../events/outbox.schema.js';
 export { idempotencyKey } from '../../idempotency/idempotency-key.schema.js';
-export { personDataKey } from '../../crypto/person-data-key.schema.js';
+export { keyCanary, personDataKey } from '../../crypto/person-data-key.schema.js';
 export { signatureKey } from '../../../modules/signatures/signature-key.schema.js';
+export {
+  grtSignatureChallenge,
+  grtSignatureEvent,
+  grtSignatureSupersession,
+  grtSignedSubject,
+} from '../../../modules/signatures/signature-evidence.schema.js';
+export { prvSignatureDetail } from '../../../modules/signatures/signature-detail.schema.js';
 export { recordPartyGrant } from '../../grants/record-party-grant.schema.js';
 export { blockers, blockerUpdates } from './blockers.js';
 export * from '../../../modules/platform/workflow/persistence/schema/index.js';
@@ -97,7 +108,17 @@ export {
   formVersionDraft,
 } from '../../../modules/forms/persistence/schema/form-templates.schema.js';
 export {
+  complianceSettings,
   documentRequirements,
   documentTypes,
   staffRoles,
 } from '../../../modules/staff-documents/staff-documents.schema.js';
+export {
+  drawingRevisions,
+  drawings,
+} from '../../../modules/document-control/register/drawings.schema.js';
+export {
+  RESPONSIBILITY_KINDS,
+  RESPONSIBILITY_STATUSES,
+  responsibilityRows,
+} from './responsibility.js';

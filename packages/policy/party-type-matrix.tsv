@@ -24,8 +24,8 @@ closeout:submit	.	.	.	.	.	.	.	x	x	-	-	.	.	.	.	.	.	.	.	.	.	.
 closeout:view	x	x	-	x	x	x	x	x	x	-	-	.	.	.	.	.	.	.	.	.	.	.
 contract:approve	x	x	-	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.
 contract:close	x	x	-	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
-contract:create	x	x	-	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
-contract:edit	x	x	-	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
+contract:create	x	-	-	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
+contract:edit	x	-	-	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 contract:view	x	x	-	x	x	x	x	x	x	-	-	.	.	.	.	.	.	.	.	.	.	.
 contract:view_value	x	-	-	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 correspondence:acknowledge	x	x	x	x	x	x	x	x	x	-	-	-	-	x	x	x	.	.	.	.	x	.
@@ -167,6 +167,9 @@ progress_report:export	x	x	-	x	x	x	x	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 progress_report:record_submission	.	.	.	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 progress_report:submit	.	.	.	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 progress_report:view	x	x	-	x	x	x	x	x	x	-	-	.	.	.	.	.	.	.	.	.	.	.
+project_stage:admin	x	x	-	x	-	-	-	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.
+project_stage:reopen	x	x	-	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.
+project_stage:view	x	x	x	x	x	x	x	x	x	-	-	-	-	x	x	x	-	-	-	-	x	-
 ptw:authorise	.	.	.	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 ptw:close	.	.	.	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 ptw:create	.	.	.	.	.	.	.	x	x	-	-	.	.	.	.	.	.	.	.	.	.	.

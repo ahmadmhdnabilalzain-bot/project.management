@@ -212,11 +212,20 @@ describe('who may change the catalogue', () => {
       .filter((role) => (role.permissions as readonly string[]).includes(permission))
       .map((role) => role.id);
 
-  it.each(['document_type:edit', 'document_requirement:edit', 'document_type:view'])(
+  it.each(['document_type:edit', 'document_requirement:edit'])(
     'gives %s to the tenant administrator alone',
     (permission) => {
       expect(PERMISSIONS).toContain(permission);
       expect(holders(permission)).toEqual(['tenant_admin']);
     },
   );
+
+  it('lets every role of the installation read the names of the document types', () => {
+    const without = Object.keys(ROLE_GRANTS).filter(
+      (role) => !holders('document_type:view').includes(role),
+    );
+
+    // The operator plane holds no baseline: it is not a member of any installation.
+    expect(without).toEqual(['platform_administrator']);
+  });
 });

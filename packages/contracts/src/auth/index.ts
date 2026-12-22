@@ -51,6 +51,11 @@ export const sessionResponseSchema = z.discriminatedUnion('authenticated', [
       organisations: z.array(sessionOrganisationSchema),
       /** The company the screens show: the only one, or the one chosen; null until then. */
       organisationId: z.uuid().nullable(),
+      /**
+       * What the roles held in that company permit, for showing screens. Empty without a chosen
+       * company. A project permission comes from the project's own route, never from here.
+       */
+      companyPermissions: z.array(z.string()),
     }),
     idleExpiresAt: timestamp,
     absoluteExpiresAt: timestamp,

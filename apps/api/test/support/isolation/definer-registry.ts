@@ -7,6 +7,14 @@ import type { DefinerEntry } from './types.js';
  */
 export const DEFINER_REGISTRY: readonly DefinerEntry[] = [
   {
+    signature: 'pm_grants.attachment_status_of_key(text)',
+    owner: 'pm_grant_definer',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_attachment_sweeper', 'pm_migrator'],
+    reason:
+      "RULINGS section 6: the orphan sweep acts for no company and must not remove a file a grant-protected row still names. Returns one status, within the transaction's tenant and project only.",
+  },
+  {
     signature: 'public.register_identity_tenant(uuid)',
     owner: 'pm_migrator',
     callers: ['pm_app'],
@@ -73,6 +81,14 @@ export const DEFINER_REGISTRY: readonly DefinerEntry[] = [
     // pm_migrator is a member of the owner, so that later migrations can change the function.
     callers: ['pm_app', 'pm_migrator', 'pm_relay'],
     reason: 'L-059 startup guard: says none, one or many, never an id or a name.',
+  },
+  {
+    signature: 'public.installation_tenant_id()',
+    owner: 'pm_installation_definer',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_app', 'pm_migrator'],
+    reason:
+      "ADR-0019 D5.2: the API proves its keys against the installation's canary before any tenant is bound. Returns the id of the only tenant, or NULL.",
   },
   {
     signature: 'public.installation_allows_many_tenants()',

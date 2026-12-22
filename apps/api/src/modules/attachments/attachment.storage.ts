@@ -1,3 +1,4 @@
+import { rowAddress } from './attachment.repository.js';
 import type { PinoLogger } from 'nestjs-pino';
 import type { AttachmentRecord } from './attachment.model.js';
 import type { AttachmentTransition } from './attachment.repository.js';
@@ -18,11 +19,27 @@ interface KeyScope {
   readonly projectId: string;
 }
 
-export const pendingKeyFor = ({ tenantId, projectId }: KeyScope, id: string): string =>
-  `${PENDING_PREFIX}${tenantId}/${projectId}/${id}`;
+/**
+ * Marks the keys of grant-protected files. A process that cannot ask about their rows must still
+ * know such an object when it sees one, so the database requires the mark (migration P-GRTA).
+ */
+const PROTECTED_MARK = 'protected-';
 
-export const storedKeyFor = ({ tenantId, projectId }: KeyScope, id: string): string =>
-  `t/${tenantId}/${projectId}/stored/${id}`;
+interface KeyOwner extends KeyScope {
+  readonly protectedFor?: string;
+}
+
+const nameOf = ({ protectedFor }: KeyOwner, id: string): string =>
+  protectedFor === undefined ? id : `${PROTECTED_MARK}${id}`;
+
+export const pendingKeyFor = (owner: KeyOwner, id: string): string =>
+  `${PENDING_PREFIX}${owner.tenantId}/${owner.projectId}/${nameOf(owner, id)}`;
+
+export const storedKeyFor = (owner: KeyOwner, id: string): string =>
+  `t/${owner.tenantId}/${owner.projectId}/stored/${nameOf(owner, id)}`;
+
+export const isProtectedKey = (key: string): boolean =>
+  key.slice(key.lastIndexOf('/') + 1).startsWith(PROTECTED_MARK);
 
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 /**
@@ -31,7 +48,7 @@ const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
  * "t/<uuid>/<uuid>/stored/<uuid>"; rejects "pending/<uuid>/<uuid>".
  */
 const UPLOAD_KEY = new RegExp(
-  `^(?:pending/(${UUID})/(${UUID})|t/(${UUID})/(${UUID})/stored)/${UUID}$`,
+  `^(?:pending/(${UUID})/(${UUID})|t/(${UUID})/(${UUID})/stored)/(?:${PROTECTED_MARK})?${UUID}$`,
 );
 
 /** The scope a key was built for, or `undefined` if uploads do not write keys of that shape. */
@@ -65,8 +82,7 @@ export function statusChange(
   storageKey?: string,
 ): AttachmentTransition {
   return {
-    tenantId: attachment.tenantId,
-    projectId: attachment.projectId,
+    ...rowAddress(attachment),
     id: attachment.id,
     from: attachment.status,
     expectedRowVersion: attachment.rowVersion,

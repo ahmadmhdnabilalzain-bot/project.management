@@ -37,7 +37,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   code_basis
   commitment
   competency_requirement
-  contract
   contract_event
   contract_notice
   ct
@@ -118,7 +117,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   report
   report_profile
   report_schedule
-  responsibility
   revenue
   review_action
   rfq

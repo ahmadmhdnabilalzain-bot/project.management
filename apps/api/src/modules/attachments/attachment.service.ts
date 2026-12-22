@@ -1,6 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { PROBLEM_CODES } from '@pm/contracts';
+import { type ModuleSwitches, PROBLEM_CODES } from '@pm/contracts';
 import { ReasonCode } from '@pm/policy';
+import { ModuleDisabledError } from '../../platform/modules/module-disabled.error.js';
+import { MODULE_SWITCHES } from '../../platform/modules/module-switches.token.js';
 import { DomainError } from '../../platform/errors/domain-error.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
@@ -23,7 +25,8 @@ import {
 } from './attachment.errors.js';
 import type { AttachmentCaller, AttachmentRecord, RecordReference } from './attachment.model.js';
 import { AttachmentAccessPolicy, AttachmentRuntime } from './attachment.ports.js';
-import { AttachmentRepository } from './attachment.repository.js';
+import { type Admission, AttachmentRepository, type RecordPage } from './attachment.repository.js';
+import type { InstantPosition } from '../../platform/http/instant-cursor.js';
 import { assertOwnKey, pendingKeyFor } from './attachment.storage.js';
 import { UploadCompletion } from './attachment.upload-completion.js';
 import { callStorage } from './storage-call.js';
@@ -46,7 +49,16 @@ export interface DownloadLink {
   readonly download: PresignedRequest;
 }
 
-type ServiceLogger = Pick<PinoLogger, 'info' | 'warn'>;
+type ServiceLogger = Pick<PinoLogger, 'debug' | 'info' | 'warn'>;
+
+/** What the service itself decides, in the guard's log shape (RULINGS section 19). */
+interface Decision {
+  readonly caller: AttachmentCaller;
+  readonly permission: 'attachment:view' | 'attachment:add';
+  readonly record: RecordReference;
+  /** The attachment asked for, or the parent record when none is named. */
+  readonly resourceId: string;
+}
 
 /**
  * Upload slots, upload confirmation, quarantine and downloads (ADR-0007).
@@ -68,6 +80,8 @@ export class AttachmentService {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     @Inject(AttachmentScanService) private readonly scans: AttachmentScanService,
     @InjectPinoLogger(AttachmentService.name) private readonly logger: ServiceLogger,
+    @Inject(MODULE_SWITCHES)
+    private readonly switches: Pick<ModuleSwitches, 'isRecordTypeEnabled'>,
   ) {
     this.hashing = new HashingSlots(config.attachments.maxConcurrentCompletions);
   }
@@ -101,7 +115,13 @@ export class AttachmentService {
     await this.requireAttachable(caller, record, new AttachmentRecordInvalidError());
 
     const id = this.runtime.newId();
-    const storageKey = pendingKeyFor(caller, id);
+    const protectedFor = this.policy.isGrantProtected(record.recordType)
+      ? caller.principal.orgId
+      : undefined;
+    const storageKey = pendingKeyFor(
+      { ...caller, ...(protectedFor === undefined ? {} : { protectedFor }) },
+      id,
+    );
     // Presigning is local computation: do it before the insert so a failure leaves no orphan row.
     const upload = await callStorage(() =>
       this.storage.presignPut({
@@ -117,6 +137,7 @@ export class AttachmentService {
         tenantId: caller.tenantId,
         projectId: caller.projectId,
         ...record,
+        ...(protectedFor === undefined ? {} : { protectedFor }),
         uploadedBy: caller.userId,
         originalFilename: filename,
         declaredContentType: contentType,
@@ -127,6 +148,7 @@ export class AttachmentService {
       },
       this.runtime.now(),
       tx,
+      protectedFor === undefined ? undefined : this.admissionOf(caller, record),
     );
     this.logger.info(
       { attachmentId: id, recordType: record.recordType, sizeBytes: request.sizeBytes },
@@ -148,7 +170,11 @@ export class AttachmentService {
   ): Promise<AttachmentRecord> {
     const attachment = await this.requireVisible(caller, id);
     await this.requireAttachable(caller, attachment, new AttachmentNotFoundError());
-    if (attachment.uploadedBy !== caller.userId) {
+    // A protected file is its uploading company's: the same person in a session for another
+    // company is not its uploader, and row security would refuse the update.
+    const otherCompany =
+      attachment.protectedFor !== undefined && attachment.uploadedOrgId !== caller.principal.orgId;
+    if (attachment.uploadedBy !== caller.userId || otherCompany) {
       throw new AttachmentNotFoundError();
     }
     // Hashing and scanning both read the whole file, so both run inside the slot.
@@ -156,14 +182,52 @@ export class AttachmentService {
       return this.hashing.use(attachment.sizeBytes, () => this.scans.scan(attachment));
     }
     const { repository, runtime, logger } = this;
+    // Asked again where the file joins the record: it may have been submitted since the slot.
+    const admit =
+      attachment.protectedFor === undefined ? undefined : this.admissionOf(caller, attachment);
     const completion = new UploadCompletion(repository, this.storage, runtime, logger);
     return this.hashing.use(attachment.sizeBytes, async () =>
       this.scans.scan(
         await underCompletionLease({ repository, runtime, logger }, attachment, (leased) =>
-          completion.confirm(leased, sha256),
+          completion.confirm(leased, sha256, admit),
         ),
       ),
     );
+  }
+
+  /**
+   * The files of one record, newest first. A record the caller cannot read answers 404, whether
+   * or not it exists.
+   */
+  async listForRecord(
+    caller: AttachmentCaller,
+    record: RecordReference,
+    page: RecordPage,
+  ): Promise<{ items: AttachmentRecord[]; next: InstantPosition | null }> {
+    await this.requireView({
+      caller,
+      permission: 'attachment:view',
+      record,
+      resourceId: record.recordId,
+    });
+    const rows = await this.repository.listByRecord(
+      {
+        tenantId: caller.tenantId,
+        projectId: caller.projectId,
+        ...(this.policy.isGrantProtected(record.recordType)
+          ? { protectedFor: caller.principal.orgId }
+          : {}),
+      },
+      record,
+      page,
+    );
+    const items = rows.slice(0, page.limit);
+    const last = items.at(-1);
+    return {
+      items,
+      next:
+        rows.length > page.limit && last !== undefined ? { at: last.createdAt, id: last.id } : null,
+    };
   }
 
   /** Metadata for one attachment; hidden and missing attachments are both 404 (D-04). */
@@ -174,6 +238,7 @@ export class AttachmentService {
   /** A short-lived link to a clean file. Anything not clean (including infected) is reported as not found. */
   async requestDownload(caller: AttachmentCaller, id: string): Promise<DownloadLink> {
     const attachment = await this.requireVisible(caller, id);
+    this.requireGeneralDownload(caller, attachment);
     if (!isDownloadable(attachment.status)) {
       throw new AttachmentNotFoundError();
     }
@@ -190,6 +255,23 @@ export class AttachmentService {
     return { filename: attachment.originalFilename, download };
   }
 
+  /** Some records serve their own files; the caller may see this one, so the answer is 403. */
+  private requireGeneralDownload(caller: AttachmentCaller, attachment: AttachmentRecord): void {
+    if (this.policy.allowsGeneralDownload(attachment.recordType)) return;
+    const decision: Decision = {
+      caller,
+      permission: 'attachment:view',
+      record: attachment,
+      resourceId: attachment.id,
+    };
+    this.logDecision(decision, 'deny', ReasonCode.NoGrant, 'visible');
+    throw new DomainError(
+      PROBLEM_CODES.forbidden,
+      403,
+      'Download this file from the record it belongs to.',
+    );
+  }
+
   /**
    * Adding a file needs a write action on the parent record (spec 01 3.3.1). A caller who sees the
    * record but may not add to it gets 403; one who cannot see it gets `hidden`, the same answer as
@@ -201,25 +283,23 @@ export class AttachmentService {
     hidden: Error,
   ): Promise<void> {
     const record = { recordType, recordId };
+    const decision: Decision = {
+      caller,
+      permission: 'attachment:add',
+      record,
+      resourceId: recordId,
+    };
     if (await this.policy.canAttach(caller, record)) {
+      this.requireModuleOn(decision);
+      this.logDecision(decision, 'allow', ReasonCode.Allowed);
       return;
     }
     if (!(await this.policy.canView(caller, record))) {
+      this.logDecision(decision, 'deny', ReasonCode.NoGrant, 'hidden');
       throw hidden;
     }
-    // The guard never decides this case, so log it in the guard's shape: identifiers and reason only.
-    this.logger.info(
-      {
-        principalId: caller.userId,
-        permission: 'attachment:add',
-        resourceType: 'attachment',
-        resourceId: recordId,
-        effect: 'deny',
-        visibility: 'visible',
-        reason: ReasonCode.NoGrant,
-      },
-      'Authorization decision',
-    );
+    this.requireModuleOn(decision);
+    this.logDecision(decision, 'deny', ReasonCode.NoGrant, 'visible');
     throw new DomainError(
       PROBLEM_CODES.forbidden,
       403,
@@ -227,14 +307,78 @@ export class AttachmentService {
     );
   }
 
-  private async requireVisible(caller: AttachmentCaller, id: string): Promise<AttachmentRecord> {
-    const attachment = await this.repository.findById(
-      { tenantId: caller.tenantId, projectId: caller.projectId },
-      id,
-    );
-    if (attachment === undefined || !(await this.policy.canView(caller, attachment))) {
+  /** A caller who may not know of the record learns nothing about its module either. */
+  private async requireView(decision: Decision): Promise<void> {
+    if (!(await this.policy.canView(decision.caller, decision.record))) {
+      this.logDecision(decision, 'deny', ReasonCode.NoGrant, 'hidden');
       throw new AttachmentNotFoundError();
     }
+    this.requireModuleOn(decision);
+    this.logDecision(decision, 'allow', ReasonCode.Allowed);
+  }
+
+  private requireModuleOn(decision: Decision): void {
+    if (!this.switches.isRecordTypeEnabled(decision.record.recordType)) {
+      this.logDecision(decision, 'deny', 'MODULE_DISABLED', 'visible');
+      throw new ModuleDisabledError();
+    }
+  }
+
+  /** Identifiers and reason only: never a file name or a hash. */
+  private logDecision(
+    { caller, permission, resourceId }: Decision,
+    effect: 'allow' | 'deny',
+    reason: string,
+    visibility: 'visible' | 'hidden' = 'visible',
+  ): void {
+    this.logger[effect === 'allow' ? 'debug' : 'info'](
+      {
+        principalId: caller.userId,
+        permission,
+        resourceType: 'attachment',
+        resourceId,
+        effect,
+        visibility,
+        reason,
+      },
+      'Authorization decision',
+    );
+  }
+
+  private admissionOf(caller: AttachmentCaller, record: RecordReference): Admission {
+    return (tx) => this.policy.assertAdmits(tx, caller, record);
+  }
+
+  private async requireVisible(caller: AttachmentCaller, id: string): Promise<AttachmentRecord> {
+    const attachment = await this.repository.findById(
+      {
+        tenantId: caller.tenantId,
+        projectId: caller.projectId,
+        partyOrgId: caller.principal.orgId,
+      },
+      id,
+    );
+    if (attachment === undefined) {
+      this.logger.info(
+        {
+          principalId: caller.userId,
+          permission: 'attachment:view',
+          resourceType: 'attachment',
+          resourceId: id,
+          effect: 'deny',
+          visibility: 'hidden',
+          reason: ReasonCode.NoGrant,
+        },
+        'Authorization decision',
+      );
+      throw new AttachmentNotFoundError();
+    }
+    await this.requireView({
+      caller,
+      permission: 'attachment:view',
+      record: attachment,
+      resourceId: id,
+    });
     assertOwnKey(attachment);
     return attachment;
   }

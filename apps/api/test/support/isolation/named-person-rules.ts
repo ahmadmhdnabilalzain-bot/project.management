@@ -9,6 +9,7 @@ export type NamedPersonProtection = 'unreadable' | 'owner-only';
 
 export const NAMED_PERSON_TABLES: Readonly<Record<string, NamedPersonProtection>> = {
   'public.attendance_ingest': 'unreadable',
+  'public.person_data_key': 'owner-only',
   'public.project_person': 'owner-only',
   'public.worker': 'owner-only',
 };
@@ -19,11 +20,13 @@ export const NAMED_PERSON_TABLES: Readonly<Record<string, NamedPersonProtection>
  */
 export const NAMED_PERSON_EXEMPT: Readonly<Record<string, string>> = {
   'public.users.mobile': "a signed-in user's own contact number, not a worker's record",
+  'public.grt_signature_event.subject_id':
+    'the id of the grt_signed_subject row, the record that was signed, not of a person',
 };
 
 /** A column that names a worker or carries their contact or identity data. */
 const PERSON_COLUMN = [
-  '^([a-z_]*_)?(worker|person|project_person|person_record|employee|labourer)_(ref|id|name)$',
+  '^([a-z_]*_)?(worker|person|project_person|person_record|employee|labourer|subject)_(ref|id|name)$',
   '^full_name(_[a-z]{2})?$',
   '^([a-z_]*_)?(mobile|phone)(_(number|no))?$',
   'date_of_birth|birth_date|emirates_id|passport|labour_card',
