@@ -60,6 +60,9 @@ describe('the real schema, before any GRT table exists', () => {
       grt_record_table: false,
       grt_reject_reused_id: false,
       grt_require_originator: false,
+      // The named-person grant guard is a trigger; the event function is called by the ingest.
+      guard_named_person_grant: false,
+      record_attendance_event: true,
       revoke_grants_of_removed_party: false,
       revoke_record_access: true,
     });
@@ -322,6 +325,8 @@ describe('the grant functions in the definer registry', () => {
       // One status of a file in the caller's own tenant and project; no row.
       'pm_grants.attachment_status_of_key(text)': 'text',
       'pm_grants.grant_record_access(text, uuid, uuid, text)': 'boolean',
+      // The id of the event made, or null; never a row of anybody.
+      'pm_grants.record_attendance_event(uuid, bigint)': 'uuid',
       'pm_grants.revoke_record_access(text, uuid, uuid)': 'boolean',
       // A trigger: nobody can call it, so it returns no row to anyone.
       'pm_grants.revoke_grants_of_removed_party()': 'trigger',

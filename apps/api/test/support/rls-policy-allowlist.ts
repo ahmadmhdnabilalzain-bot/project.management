@@ -276,6 +276,36 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     reason:
       'RULINGS §3: the NOLOGIN owner of notification_muted_recipients reads only the transaction tenant; it cannot connect and holds SELECT on five columns. Mutation-tested in notifications-rls.integration.test.ts.',
   },
+  'public.attendance_event.attendance_definer_insert': {
+    roles: ['pm_grant_definer'],
+    command: 'INSERT',
+    reason:
+      'RULINGS §3: record_attendance_event is the only writer of events; inside the transaction tenant and project only.',
+  },
+  'public.attendance_ingest.attendance_definer_read': {
+    roles: ['pm_grant_definer'],
+    command: 'SELECT',
+    reason:
+      'RULINGS §3: record_attendance_event reads the inbox row it turns into an event, in the transaction project only.',
+  },
+  'public.attendance_devices.attendance_definer_read': {
+    roles: ['pm_grant_definer'],
+    command: 'SELECT',
+    reason:
+      'RULINGS §3: record_attendance_event reads the owner and mode of the device, in the transaction project only.',
+  },
+  'public.worker.attendance_definer_read': {
+    roles: ['pm_grant_definer'],
+    command: 'SELECT',
+    reason:
+      'RULINGS §3: record_attendance_event reads who holds a worker of the transaction tenant; three columns, none of them a name.',
+  },
+  'public.project_person.attendance_definer_read': {
+    roles: ['pm_grant_definer'],
+    command: 'SELECT',
+    reason:
+      'RULINGS §3: record_attendance_event reads the assignments of the transaction project, to resolve a reference.',
+  },
   'public.project_person.roster_definer_read': {
     roles: ['pm_roster_definer'],
     command: 'SELECT',

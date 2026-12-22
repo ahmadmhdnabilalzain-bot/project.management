@@ -15,6 +15,14 @@ export const DEFINER_REGISTRY: readonly DefinerEntry[] = [
       "RULINGS section 6: the orphan sweep acts for no company and must not remove a file a grant-protected row still names. Returns one status, within the transaction's tenant and project only.",
   },
   {
+    signature: 'pm_grants.record_attendance_event(uuid, bigint)',
+    owner: 'pm_grant_definer',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_app', 'pm_migrator'],
+    reason:
+      "M10-2a: makes the attendance event and its grants from an inbox row of the transaction's project. Takes a device and a sequence number only, and returns an id.",
+  },
+  {
     signature: 'public.register_identity_tenant(uuid)',
     owner: 'pm_migrator',
     callers: ['pm_app'],

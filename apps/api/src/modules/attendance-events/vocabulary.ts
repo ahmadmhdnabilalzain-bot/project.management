@@ -1,0 +1,26 @@
+/** Closed lists of attendance events (design `docs/design/06-site-attendance.md` section 2.5). */
+
+/** Why an event is not yet counted. The first that applies wins, in this order. */
+export const UNVERIFIED_REASONS = [
+  'WORKER_UNMAPPED',
+  'WORKER_NOT_DEPLOYED',
+  'MANUAL_PENDING_COSIGN',
+  'LIST_STALE',
+  'LATE_FROM_REVOKED_DEVICE',
+  'CLOCK_SKEW',
+  'SEQ_GAP',
+  'EMPLOYER_INACTIVE',
+] as const;
+export type UnverifiedReason = (typeof UNVERIFIED_REASONS)[number];
+
+export const VERIFICATION_STATES = ['verified', 'unverified'] as const;
+export type VerificationState = (typeof VERIFICATION_STATES)[number];
+
+/** What the method proves about who was there. A hand-marked entry proves nothing. */
+export const ASSURANCE_LEVELS = [
+  'device_verified',
+  'attended_qr',
+  'unattended_qr',
+  'vendor_asserted',
+] as const;
+export type Assurance = (typeof ASSURANCE_LEVELS)[number];

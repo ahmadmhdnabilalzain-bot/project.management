@@ -138,6 +138,17 @@ Unique `(tenant_id, project_id, serial_no)` where `serial_no` is not null. A dev
 
 #### `attendance_events`
 
+**Built in M10-2a as `attendance_event`.** Where the code differs from this table, the code
+and [named-people-privacy.md](named-people-privacy.md) section 3 win:
+
+- The holder of the worker is the `originator`, not the device owner (AQ-11, leader ruling).
+- `pm_grants.record_attendance_event(device, seq)`, owned by `pm_grant_definer`, makes the
+  event and both grants. There is no `pm_attendance_def` role and no registered grant source.
+- The reference is the platform worker id. The vendor map is M10-4a.
+- Not yet built: `ref`, `source`, `verification_hint`, `debounced`, `VELOCITY_FLAG`,
+  `TIME_AFTER_SEND`, signatures, `confidence`, `batch_id`, `import_id`, `cosigned_by`, the
+  per-event audit line and the headcount refresh.
+
 | Column | Notes |
 | --- | --- |
 | `id`, `tenant_id`, `project_id`, `ref` | `ATT-<project>-<seq>` |

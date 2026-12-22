@@ -63,7 +63,10 @@ function toRow(
   };
 }
 
-/** Turns one authenticated, parsed batch into inbox rows and one result per event. */
+/**
+ * Turns one authenticated, parsed batch into inbox rows, their attendance events and one result
+ * per event.
+ */
 export class IngestBatchApplier {
   constructor(
     private readonly repository: AttendanceDeviceRepository,
@@ -144,6 +147,7 @@ export class IngestBatchApplier {
           quarantined: route === 'quarantine',
         }),
       );
+      await this.repository.recordEvent(tx, record.deviceId, event.deviceSeq);
       accepted += 1;
       highestSeq = Math.max(highestSeq, event.deviceSeq);
       results.set(event.deviceSeq, {

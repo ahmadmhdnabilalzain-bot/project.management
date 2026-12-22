@@ -35,6 +35,8 @@ import { users } from './users.js';
  * `Database.withScope`), so a request with no project sees no row.
  */
 const pmApp = pgRole('pm_app').existing();
+/** Owns the function that makes attendance events from the inbox. It reads ids, never a name. */
+const pmGrantDefiner = pgRole('pm_grant_definer').existing();
 
 export const DEVICE_KINDS = [
   'kiosk',
@@ -217,6 +219,11 @@ export const attendanceDevices = pgTable(
       using: sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`,
       withCheck: sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`,
     }),
+    pgPolicy('attendance_definer_read', {
+      for: 'select',
+      to: pmGrantDefiner,
+      using: sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`,
+    }),
   ],
 ).enableRLS();
 
@@ -363,6 +370,11 @@ export const attendanceIngest = pgTable(
       to: pmApp,
       using: sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`,
       withCheck: sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`,
+    }),
+    pgPolicy('attendance_definer_read', {
+      for: 'select',
+      to: pmGrantDefiner,
+      using: sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`,
     }),
   ],
 ).enableRLS();

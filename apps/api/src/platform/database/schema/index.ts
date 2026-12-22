@@ -92,6 +92,7 @@ export {
   notifications,
   notificationUserSettings,
 } from '../../../modules/platform/notifications/persistence/notification.schema.js';
+export { attendanceEvents } from '../../../modules/attendance-events/attendance-event.schema.js';
 export { projectPeople, trades, workers } from '../../../modules/roster/roster.schema.js';
 export {
   contract,

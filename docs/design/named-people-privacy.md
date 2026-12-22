@@ -16,7 +16,8 @@ with.
 | `person_data_key`                              | yes    | TEN                   | opaque subject id, wrapped key    | Holder only. See §6                 |
 | `person_record`, `person_document`             | no     | PRV                   | identity and documents            | Holder only                         |
 | `worker`, `project_person`                     | yes    | PRV                   | name, roster                      | Holder only                         |
-| `attendance_event`, `_day`, `_review`          | no     | GRT                   | presence                          | Grant guard, §3                     |
+| `attendance_event`                             | yes    | GRT                   | presence                          | Grant guard, §3                     |
+| `attendance_day`, `_review`                    | no     | GRT                   | presence                          | Grant guard, §3                     |
 | `person_site_status`, `person_induction_state` | no     | GRT                   | status                            | Grant guard, §3                     |
 
 ## 2. Row security rests on who holds the record
@@ -42,12 +43,14 @@ writes those people as its own (§14), and nobody else does.
 
 ## 3. The granted tables
 
-Attendance events keep two grantees (the device owner and the employer). The database
-must refuse the wrong grantee when the grant is written: a trigger on
-`record_party_grant` rejects a named-person record type for a grantee whose participant
-class is developer or consultant. It runs with the writer's rights and is not a definer.
-The grant writer exists (#158); the trigger lands with the first named record type
-(M10-2a). Until then there is no such record type.
+An attendance event is granted to the **holder of the worker** as originator, and to the
+company acting for the device as addressee. The acting company is the device owner, or the
+main contractor when the owner is record-only. The database refuses the wrong grantee when
+the grant is written: a trigger on `record_party_grant` rejects a named-person record type
+for a developer or consultant **unless that company holds the worker**. An event of nobody
+on the project has no worker, and goes to the company acting for the device; it shows the
+reference and the device, never a guess at a person. The trigger runs with the writer's
+rights, is not a definer, and refuses what it cannot justify (SQLSTATE GR015).
 
 ## 4. Counts without rows
 
@@ -135,9 +138,11 @@ D record-only and held by one main contractor, *other employers* would show thei
 
 ## 6. What this slice enforces now
 
+M10-2a created `attendance_event` and the grant guard of section 3. The presence counts are
+still to come (the third slice of M10-2a).
+
 The roster (M11-4a) created `worker` and `project_person` with the policies of §2; the other
-tables of §1 marked "no" do not exist yet. The grant guard of §3 comes with M10-2a, and so do
-the presence counts. M11-4b added the deployed counts and their route (section 4).
+tables of §1 marked "no" do not exist yet.  M11-4b added the deployed counts and their route (section 4).
 
 The attendance table with named workers gives no running process
 `SELECT` on a person column; it can insert, and it can compare the stored payload hash.
@@ -147,6 +152,8 @@ The guard is a fitness rule over the real catalogue (`named-person-rules.ts`):
 
 - every column that names a worker belongs to a registered table, views included;
 - an `unreadable` table gives no running role `SELECT` on a person column;
+- a `grant-guarded` table is a GRT table no running role writes, with the grant trigger of
+  section 3 enabled for its record type;
 - an `owner-only` table has the RESTRICTIVE `prv_owner_org` policy with exactly
   `owner_org_id = app.party_org_id`, binding every running role that can read it;
 - a column that matches the name pattern and names no worker is exempted by name, with the
