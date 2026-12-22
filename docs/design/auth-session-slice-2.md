@@ -10,44 +10,42 @@ Builds on ADR-0011 and slice 1 (#198). Binding rules: RULINGS §12 to §14. Orde
 
 | PR | Delivers | Needs |
 | --- | --- | --- |
-| 2a-1 Principal | Section 2.1: the session cookie becomes the request principal and scope | #198 |
-| 2a-2 Bearer and revalidation | The mobile bearer path (both credentials refused); periodic revalidation of sessions | 2a-1 |
-| 2b Picker | `GET /auth/tenants`, `POST /auth/tenant` (rotates the session id), `displayName`, `locale` and permissions | 2a-1 |
+| 2a-1 Principal | Section 2.1: the session cookie becomes the request principal and scope | #198, #161 |
+| 2b Picker | A project picker; `displayName`, `locale`, permissions. No tenant list or switch (one tenant per installation, RULINGS §13). A person in two organisations chooses one explicitly, kept in the session | 2a-1 |
 | 2c-1 Invitation | Section 4, with a sign-in against a real Keycloak in CI | 2a-1, #162 |
 | 2c-2 First administrator | The one-time, audited operator command | 2c-1 |
-| 2d Tenant guard | Section 5. Independent | main |
 | 2e-1 Token life | Refresh and back-channel logout | 2a-1 |
+| 2a-2 Bearer and revalidation | The mobile bearer path (both credentials refused); periodic revalidation | 2a-1 |
 | 2e-2 Step-up | `idp-events` and step-up | 2e-1 |
 | 2f Operations | Managed key adapter (production cannot start without it), rotation, memory alert, streams | 2e-1 |
 
+The one-tenant guard (section 5) is built by its own slice, outside this plan.
+
+The demo sandboxes are the only place with several tenants: the persona entry creates that session itself.
+
 ### 2.1 The request principal (2a-1)
 
-`PolicyGuard` asks one `PrincipalSource` for the caller before it decides. The port lives in `platform/authz`, and the auth-session module provides it, so platform code imports no module and the order of guards never matters. Where the module is off, nothing sets a principal and every guarded route answers 401, as before.
+`PolicyGuard` asks one `PrincipalSource` for the caller before it decides. The port lives in `platform/authz` and the auth-session module provides it. Where the module is off, every guarded route answers 401.
 
-For each guarded request, in this order:
+**The project comes from the route path** (`/projects/{projectId}/...`). No header or body names it.
 
-1. An `Authorization` header is refused with 401 until 2a-2; it never falls through to the cookie (ADR-0011 D8).
-2. Unsafe methods pass the CSRF check (D4) before the session store is read.
-3. The session must be active (idle and absolute limits).
-4. The tenant is the session's active tenant. An installation serves one tenant (RULINGS §13), so no project-to-tenant index is needed: a project of another tenant is invisible under RLS.
-5. The user row, the seat on the project named by the route, its participant, its organisation membership and its roles are read under RLS **on every request**. Nothing about permissions is cached in the session.
+Per request, in this order: an `Authorization` header is refused until 2a-2; unsafe methods pass CSRF; the session must be active (one store read and touch); then one transaction bound to the session's tenant runs **one indexed statement** that reads the user, the seat on the project, its participation, the membership of the participation's organisation and the role keys. Nothing is cached, so removal and suspension apply on the next request.
 
-| Finding | Answer |
+| Caller | Answer |
 | --- | --- |
-| No live user row for the identity | The session is revoked (`user_disabled`), 401 |
-| No tenant chosen, or a route that names no project | 403 |
-| Project id malformed or unknown, no seat, participant not `active`, membership not `active` | 404, the same for all (D-04) |
-| A record-only party (`subcontractor`, `supplier`) | 404 (L-061) |
+| No live user row | Session revoked (`user_disabled`), 401 |
+| Unknown, malformed or other tenant's project; no seat; no live membership; participation `invited`, `removed`, deleted or record only | 404, identical in every case |
+| Participation `suspended`, read | As the roles allow |
+| Participation `suspended`, write | 403 `FORBIDDEN` |
+| Route that names no project | 403 |
 
-The request also carries a `RequestScope` (tenant, project, party organisation, participant, keys `user:<id>` and `participant:<id>`) for `withScope` and record grants.
+A seat fixes the organisation (one seat per user and project), so a project route never needs an organisation choice.
 
-**Fail closed, and still open:**
+**Suspended is read only, enforced twice.** The principal carries the participation state: the policy refuses every action that is not read-like, and the guard refuses unsafe methods. A test walks every guarded unsafe route of the running application, so a new route cannot forget it.
 
-- A role key the catalogue does not know is ignored.
-- A role with any `abacConditions` is ignored: no value format is defined yet, and ignoring a condition would widen access. A later slice defines the format.
-- `role:` principal keys are not sent: what the id names is not settled.
-- No principal is marked host tenant and none has clearances: the schema records neither.
-- Tenant-level roles have no table, so routes without a project answer 403. Routes that find their project through a record (attachments) need a resolver of their own.
+**One factory binds the party settings.** Only it may build a scope that sets `app.party_org_id`, `app.participant_id` or principal keys. A fitness test allows `withScope` only with that scope or in the named system contexts (relay, worker, timers, device ingest). Services that build their own scope today (device registry) take the request's.
+
+**Fail closed, and still open:** unknown role keys and roles with any `abacConditions` are ignored and logged (no value format exists); `role:` principal keys are not sent; no principal is marked host tenant or has clearances; routes that find their project through a record (attachments) need a resolver of their own.
 
 ## 3. Portals (RULINGS §14)
 
