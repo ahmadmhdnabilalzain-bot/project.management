@@ -51,6 +51,7 @@ describe('registered sensitive values', () => {
     'VALKEY_URL',
     'SESSION_VALKEY_URL',
     'DATABASE_MIGRATION_URL',
+    'ATTACHMENT_SWEEPER_DATABASE_URL',
   ])('take the password of %s, in every encoding', (variable) => {
     const password = `${variable} pw@1`;
     registerSensitiveEnvironment({

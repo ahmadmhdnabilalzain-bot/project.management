@@ -17,7 +17,7 @@ export interface ActiveMembership {
  * True unless every live appointment of the organisation is record-only (L-061). One that is not
  * appointed to any project, such as a new host organisation, is not on record.
  */
-const notOnlyOnRecord = sql`(
+export const notOnlyOnRecord = sql`(
   select coalesce(bool_or(${participants.accessMode} <> 'record_only'), true)
   from ${participants}
   where ${participants.organisationId} = ${memberships.organisationId}

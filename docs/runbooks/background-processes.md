@@ -91,3 +91,11 @@ No event is lost, because the worker accepts several public keys at once.
 If a private key may have been exposed, do steps 1 to 3 at once, then step 5
 without waiting. Events signed with the old key then fail with
 `INVALID_ENVELOPE_SIGNATURE` and need a security review before any requeue.
+
+## Requests wait for a database connection
+
+Alert when `db.client.connection.pending_requests` stays above 0 for some minutes. Either the pool
+is too small for the load or a query hangs. Look at `db.client.connection.count` for the same
+`pm.db.pool.role`: all connections `used` while `db.client.operation.duration` records few
+completions means queries are stuck, so look for locks and long statements in PostgreSQL. Many
+completions mean load: raise the pool size. Only the API exports these metrics today.

@@ -148,6 +148,14 @@ services:
       # device enrolment answers 503. Keep a copy: see the runbook, "Attendance sealing key".
       - key: ATTENDANCE_DEVICE_SECRET_SEALING_KEY
         sync: false
+      # Demo only: the local signature scanner recognises just the EICAR test string and calls
+      # everything else clean, so the demo can serve uploads (synthetic data only). It is NOT an
+      # antivirus, and the production profile refuses it at startup.
+      - key: ATTACHMENT_SCANNER
+        value: local-signature
+      # The signature scanner reads a whole file into memory: one at a time on a small instance.
+      - key: ATTACHMENT_MAX_CONCURRENT_COMPLETIONS
+        value: '1'
 
   # -------------------------------------------------------------------- Auth edge
   # The only public door to Keycloak (Keycloak reverse-proxy guide: expose /realms/,

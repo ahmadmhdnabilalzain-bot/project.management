@@ -124,6 +124,32 @@ describe('own-data routes', () => {
     expect(controllers.flatMap(findOwnDataViolations)).toEqual([]);
   });
 
+  it('excepts_one_route_and_one_field_from_the_names_it_refuses', () => {
+    const body = new ZodValidationPipe(
+      z.strictObject({ organisationId: z.uuid(), recipientUserId: z.uuid() }),
+    );
+    @Controller('v1/me')
+    class NotificationController {
+      @Post('read-all')
+      @RequireOwnData('notification:view')
+      markAllRead(@Body(body) _body: unknown): string {
+        return 'served';
+      }
+
+      @Post('other')
+      @RequireOwnData('notification:view')
+      other(@Body(body) _body: unknown): string {
+        return 'served';
+      }
+    }
+
+    expect(findOwnDataViolations(NotificationController).sort()).toEqual([
+      'NotificationController.markAllRead: takes recipientUserId',
+      'NotificationController.other: takes organisationId',
+      'NotificationController.other: takes recipientUserId',
+    ]);
+  });
+
   it('accepts_a_me_route_with_checked_input', () => {
     expect(findOwnDataViolations(Fine)).toEqual([]);
   });

@@ -21,6 +21,9 @@ const WITH_SCOPE_CALLERS = [
   // Device ingest while attendance is off: reads the one device its key names, writes nothing.
   'modules/attendance-devices/disabled-ingest.service.ts',
   'modules/attendance-devices/ingest-audit.ts',
+  // Files are class WSH: tenant and project of the route (the orphan sweep takes them from the
+  // storage key). No party binding: the parent record's permissions decide who reaches a file.
+  'modules/attachments/attachment.repository.ts',
   'modules/authority-approvals/refresh-requirements.job.ts',
   // One person's feed: binds the principal's organisation and own user key (see below).
   'modules/platform/notifications/feed/notification-feed.ts',
@@ -30,7 +33,8 @@ const WITH_SCOPE_CALLERS = [
   'modules/progress/progress.scope-loader.ts',
   // An event consumer: tenant and project of the verified envelope. No user, so no party binding.
   'platform/events/consumers/run-consumer.ts',
-  // Runs a command in the tenant, or tenant and project, its caller names. No party binding.
+  // The key row commits with the business row of a project table, under the tenant and project of
+  // the already authorised route. No party binding.
   'platform/idempotency/idempotency.service.ts',
   // Tenant and project of the route, no party binding. Changing and previewing a pattern check
   // first that the caller's organisation is the project's main contractor.
