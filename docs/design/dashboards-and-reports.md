@@ -106,7 +106,7 @@ Legend. Data class: L live, R read model, S snapshot. Scope: WSH shared on the p
 | W15 | Variations: register, status, days and owner decision. **No money in R1** (L-062: the owner is asked about variation prices when that work is planned). Never a subcontract amount (L-039) | table | L (contracts module port, per contract at read time) | CON | `variation:view` | R1 (L-045), valuation into IPCs R2 |
 | W17 | Retention and bonds | table | R | CON. Retention for the raising contractor only, because it reveals the gross claim (L-062). Bonds as CON | `bond:view` | R2 |
 | W18 | Subcontract status | table | R | CON | `subcontract:view` | R2 |
-| W19 | Manpower and attendance | tile, trend | R | WSH (A2 own organisation) | `man_hours:view` (own organisation), `attendance_headcount:view` (counts by trade and company) | R1 |
+| W19 | Manpower and attendance | tile, trend | R | WSH (A2 own organisation) | `man_hours:view` (own organisation), `attendance_headcount:view` (counts by company and trade, each cell of fewer than 5 people folded) | R1 |
 | W20 | Deliveries and orders | table | R | CON | `po:view` | R3 |
 | W21 | Handover documents | list | L | WSH (A1, A2) | `document:view` | R1 |
 | W22 | Meetings and actions | list | L | WSH (A1, A2) | `meeting_action:view` | R1 |
@@ -146,7 +146,7 @@ Notes on the new widgets:
 
 ### 2.4 Default dashboards for the R1 login parties
 
-The R1 login parties are the developer, PMC, cost consultant (PQS), lead consultant, supervision consultant, invited design sub-consultants, the enabling contractor and the main contractor (L-044, L-061). Subcontractors and suppliers have no user and so no dashboard. They are grouped into three portals (client side, consultant, main contractor), each with its own navigation, landing dashboard and widget set. Testing labs, TPI agencies, authorities, the master developer, insurer, bonding bank and escrow bank are record-only in R1 and have **no dashboard**. There are no resident or facility-management dashboards (L-042).
+The R1 login parties are the developer, PMC, cost consultant (PQS), lead consultant, supervision consultant, invited design sub-consultants, the enabling contractor and the main contractor (L-044, L-061). Subcontractors and suppliers have no user and so no dashboard. They are grouped into three portals (client side, consultant, main contractor), each with its own navigation, landing dashboard and widget set. Testing labs, TPI agencies, authorities, the master developer, insurer, bonding bank are record-only in R1 and have **no dashboard**. There are no resident or facility-management dashboards (L-042).
 
 The template for each type starts from PARTIES.md section 2 and keeps only the widgets whose data exists in R1 (section 2.3). The commercial widgets (W13 to W18, W20, W29, W30) are in each template **from the release in which they exist**: a template lists them, and the landing rule hides them until their permission exists. Adding them later is therefore a registry change, not a template rewrite.
 
