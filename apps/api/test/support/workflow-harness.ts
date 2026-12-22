@@ -6,6 +6,7 @@ import type { RequestScope } from '../../src/platform/database/scope-transaction
 import type { TenantTransaction } from '../../src/platform/database/tenant-transaction.js';
 import { Outbox } from '../../src/platform/events/outbox.js';
 import {
+  type RecordPolicyAttributes,
   type ActorContext,
   type BusinessCalendar,
   type ClosedEvent,
@@ -19,9 +20,12 @@ import {
   WorkflowEngineService,
   type WorkflowModulePort,
   WorkItemGateway,
+  WorkflowRuleError,
+  WORKFLOW_RULES,
 } from '../../src/modules/platform/workflow/index.js';
 import { everyDayCalendar } from '../../src/modules/platform/workflow/domain/testing.js';
 import type { WorkflowPostgres } from './workflow-postgres.js';
+import type { BusinessCalendarSource } from '../../src/modules/platform/workflow/index.js';
 
 /** Two tenants, two projects in tenant A, three organisations in tenant A: the minimum that shows every class boundary. */
 export const IDS = {
@@ -113,6 +117,10 @@ export class FakeRecordModule implements WorkflowModulePort {
   readonly closed: ClosedEvent[] = [];
   readonly classes = new Map<string, RecordClassification>();
   failOnClose: Error | null = null;
+  /** These users can no longer read any record. */
+  unreadableFor: readonly string[] = [];
+  /** When set, records are confidential and only these users are on the access list. */
+  confidentialFor: readonly string[] | null = null;
   /** False lets two commands on one record run side by side, to prove the database backstop. */
   locks = true;
   /** Runs before the record lock, so a test can hold two commands at the same point. */
@@ -134,8 +142,19 @@ export class FakeRecordModule implements WorkflowModulePort {
     return Promise.resolve(this.classes.get(record.id) ?? { recordClass: 'wsh', contractId: null });
   }
 
-  assertCanRead(): Promise<void> {
-    return Promise.resolve();
+  assertCanRead(_tx: TenantTransaction, _record: RecordRef, who: ActorContext): Promise<void> {
+    return this.unreadableFor.includes(who.userId)
+      ? Promise.reject(new WorkflowRuleError(WORKFLOW_RULES.notFound, 'The record was not found.'))
+      : Promise.resolve();
+  }
+
+  policyResource(): Promise<RecordPolicyAttributes> {
+    const attributes = { discipline: 'GEN', locationPath: '/site/b1' };
+    return Promise.resolve(
+      this.confidentialFor === null
+        ? { ...attributes, confidential: false }
+        : { ...attributes, confidential: true, accessList: this.confidentialFor },
+    );
   }
 
   onClosed(_tx: TenantTransaction, event: ClosedEvent): Promise<undefined> {
@@ -162,6 +181,8 @@ export interface Harness {
 
 export interface HarnessOptions {
   readonly calendar?: BusinessCalendar;
+  /** The real source, when a test reads the tenant's calendar from the database. */
+  readonly calendars?: BusinessCalendarSource;
   readonly poolMax?: number;
 }
 
@@ -187,7 +208,9 @@ export function createHarness(postgres: WorkflowPostgres, options: HarnessOption
         }));
       },
     },
-    calendar: options.calendar ?? everyDayCalendar,
+    calendars: options.calendars ?? {
+      forTransaction: () => Promise.resolve(options.calendar ?? everyDayCalendar),
+    },
     outbox: new Outbox(),
     audit: new AuditWriter(() => clock.at),
     clock,

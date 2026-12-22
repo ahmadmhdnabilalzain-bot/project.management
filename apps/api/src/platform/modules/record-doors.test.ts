@@ -6,7 +6,15 @@ import { type DoorStatus, RECORD_DOORS } from './record-doors.js';
 const API_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 
 /** The doors the module-switch design names. Removing one needs a change here, in review. */
-const DESIGNED_DOORS = ['attachments', 'exports', 'my-work', 'notifications', 'search', 'widgets'];
+const DESIGNED_DOORS = [
+  'attachments',
+  'exports',
+  'my-work',
+  'notifications',
+  'search',
+  'widgets',
+  'workflow-decision',
+];
 
 /** A wired door has a test file that exercises `isRecordTypeEnabled`. */
 function findDoorProblems(

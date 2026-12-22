@@ -140,7 +140,7 @@ describe('a caller that no longer takes part (GR014)', () => {
     return { org, record };
   }
 
-  // The last column: how many originators are left. Removal revokes the party's grants (P-GRTX).
+  // The last column: how many originators are left. Removal revokes the party's grants.
   it.each([
     ['invited', `status = 'invited'`, 2],
     ['suspended', `status = 'suspended'`, 2],

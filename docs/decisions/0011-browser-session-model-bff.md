@@ -503,3 +503,7 @@ Every external claim above was checked against the source below. Access date for
 | Render, Key Value | <https://render.com/docs/key-value> | `noeviction` is a selectable maxmemory policy; paid instances have disk-backed persistence (journal plus snapshot mode), free instances do not |
 | BullMQ, Going to production | <https://docs.bullmq.io/guide/going-to-production> | `noeviction` required; AOF persistence advised |
 | Valkey, persistence and eviction | <https://valkey.io/topics/persistence/>, <https://valkey.io/topics/lru-cache/> | AOF description; `noeviction` behaviour |
+
+## Amendment 1 (2026-12-22): a logout token that ends nothing is logged, not audited
+
+D11 says every processed back-channel logout token is audited. A valid token that names no live session is now written to the log at `info`, with what it named (`sid` or `sub`), and no audit event. The provider posts such a token for every sign-out of our own, because D6 destroys the local session before it calls the provider; auditing it would add a second event to each sign-out. A token that ends a session is audited as before (`auth.session.revoked` and `auth.backchannel.accepted`), and a refused one as `auth.backchannel.rejected`.

@@ -440,6 +440,9 @@ describe('removal and a concurrent change', () => {
       () => grantHelpers(fixture).grantAs(IDS.contractor, note, IDS.consultant, 'reviewer'),
     );
     expect(result).toMatchObject({ cause: { code: 'GR006' } });
+    await expect(grantHelpers(fixture).grantRows(note)).resolves.toEqual([
+      `${IDS.contractor}:originator`,
+    ]);
     await change("status = 'active'");
   });
 

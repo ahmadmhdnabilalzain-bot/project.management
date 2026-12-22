@@ -4,7 +4,7 @@ The synthetic "Larkspur Heights Tower" project that every demo sandbox is cloned
 
 | File | Content |
 | --- | --- |
-| `01-project.yaml` | Project, weighted work packages, milestones |
+| `01-project.yaml` | Project and its opening stage, weighted work packages, milestones |
 | `02-parties.yaml` | Companies and personas (people a visitor can sign in as) |
 | `03-documents-submittals-rfis.yaml` | Drawings, specifications, submittals in every state, RFIs |
 | `04-operations.yaml` | Meetings, actions, inspections, deliveries, stock, tasks, cross-party blockers |
@@ -27,6 +27,7 @@ The synthetic "Larkspur Heights Tower" project that every demo sandbox is cloned
 | `22-provisional-quality.yaml` | **Provisional.** Four NCRs in every cost state and their cost rows (G-24) |
 | `24-provisional-document-exchange.yaml` | **Provisional.** Company and review stamps and the transmittals of the CCTV submittal and drawings (U-43, U-47) |
 | `25-provisional-pre-submission.yaml` | **Provisional.** The specification section index, one specification submittal, the check settings and a draft the checks block (U-48a, U-49a) |
+| `26-provisional-site-weather.yaml` | **Provisional.** Site reporting times and a week of invented weather, with two hot days and a sandstorm (slice M06-1a) |
 | `27-provisional-calendar.yaml` | **Provisional.** The coordination meeting and the main contractor's open subcontract tender behind the combined calendar (U-44). Slot 26 is left for the site weather records |
 | `seed.schema.json` | JSON Schema for the merged dataset. Its `party_type` enum must follow `docs/product/PARTIES.md` |
 | `deny-list.txt` | Real UAE firms and authorities that must never appear |

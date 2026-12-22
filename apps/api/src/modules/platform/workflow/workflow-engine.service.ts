@@ -93,7 +93,7 @@ export class WorkflowEngineService {
     // Always the current published version: a caller cannot pick an older, weaker one.
     const template = await this.options.templates.load(tx, command.templateKey);
     const now = this.clock.now();
-    const deps = engineDeps(tx, now, this.options, this.newId);
+    const deps = await engineDeps(tx, now, this.options, this.newId);
     const tenantId = await boundSetting(tx, 'app.tenant_id');
     const projectId = await boundSetting(tx, 'app.project_id');
     const transition = await startWorkflow(
@@ -143,6 +143,7 @@ export class WorkflowEngineService {
           signatureEventId: command.signatureEventId,
           expectedStepRowVersion: command.expectedStepRowVersion,
           hasText: command.hasText,
+          assertRecordable: command.assertRecordable,
         },
         deps,
       ),
@@ -220,7 +221,7 @@ export class WorkflowEngineService {
       loaded.state,
       template.definition,
       command.reasonCode,
-      engineDeps(tx, now, this.options, this.newId),
+      await engineDeps(tx, now, this.options, this.newId),
     );
     await this.options.instances.save(tx, loaded.key, loaded.state, transition.state, null, now);
     await this.finisher.finish(tx, {
@@ -291,7 +292,7 @@ export class WorkflowEngineService {
       loaded.state,
       template.definition,
       timerId,
-      engineDeps(tx, now, this.options, this.newId),
+      await engineDeps(tx, now, this.options, this.newId),
       { accessLost },
     );
     const withheld = transition.effects.some((effect) => effect.type === 'deemed_withheld');
@@ -357,7 +358,11 @@ export class WorkflowEngineService {
       templates === 'pinned' ? loaded.state.templateVersion : undefined,
     );
     const now = this.clock.now();
-    const transition = await run(loaded, template, engineDeps(tx, now, this.options, this.newId));
+    const transition = await run(
+      loaded,
+      template,
+      await engineDeps(tx, now, this.options, this.newId),
+    );
     await this.options.instances.save(
       tx,
       loaded.key,

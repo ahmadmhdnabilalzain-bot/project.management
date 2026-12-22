@@ -35,6 +35,8 @@ const worker = {
   ...shared,
   DATABASE_URL: database,
   EVENTS_VERIFY_PUBLIC_KEYS: 'k1:a2V5',
+  // These tests are about who the installation is: no store needed.
+  ATTACHMENT_ORPHAN_SWEEP: 'off',
 };
 
 const loaders = {

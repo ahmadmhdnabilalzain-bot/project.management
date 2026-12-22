@@ -17,15 +17,14 @@ function (`moduleSwitchesFor`).
 
 | Core | Switchable |
 | --- | --- |
-| attachments, auth-session, health, module-switches, notifications, openapi, project-structure, tenancy, workflow | attendance, authority-approvals, document-control, quality |
+| attachments, auth-session, health, module-switches, notifications, openapi, project-structure, tenancy, workflow | attendance, authority-approvals, document-control, forms, quality, site |
 
 Start-up stops, naming `MODULES_DISABLED` and the reason, for an empty or repeated entry, an
 unknown id, a core module, or a module switched off while a module that requires it stays on. Each process logs the set it applied.
 
 `requires` covers imports and the functional needs the designs state. Today: quality requires
 document-control, because inspections check the drawing revision and the approved submittal, and
-snags sit on drawing pins (design 04). When the forms module lands, quality also requires it for
-checklists. Authority approvals only links softly to other modules, so it requires none.
+snags sit on drawing pins (design 04). It also requires forms, for its checklists. Authority approvals only links softly to other modules, so it requires none.
 
 ## What off means
 
