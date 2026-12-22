@@ -158,7 +158,7 @@ const baseEnvSchema = z.object({
   SESSION_MAX_PER_IDENTITY: integerVariable(1, 50).default(5),
   STEP_UP_MAX_AGE_SECONDS: integerVariable(30, 3_600).default(300),
   CLOCK_LEEWAY_SECONDS: integerVariable(0, 60).default(30),
-  MAX_PENDING_LOGIN_TX: integerVariable(10, 1_000_000).default(10_000),
+  MAX_PENDING_LOGIN_TX: integerVariable(10, 1_000_000).default(50_000),
 });
 
 /** Setting any of these switches the auth-session module on, so all of AUTH_REQUIRED_KEYS must then be set. */

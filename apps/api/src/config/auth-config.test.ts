@@ -30,6 +30,7 @@ describe('browser session configuration (ADR-0011)', () => {
       maxSessionsPerIdentity: 5,
       stepUpMaxAgeSeconds: 300,
       clockLeewaySeconds: 30,
+      maxPendingLoginTransactions: 50_000,
       keyProvider: 'local',
     });
     expect(config.auth?.localKeyEncryptionKey).toHaveLength(32);
@@ -99,6 +100,8 @@ describe('browser session configuration (ADR-0011)', () => {
       S3_BUCKET: 'pm-files',
       S3_ACCESS_KEY_ID: 'test-key-id',
       S3_SECRET_ACCESS_KEY: 'test-secret-value',
+      S3_UPLOAD_ACCESS_KEY_ID: 'test-upload-key-id',
+      S3_UPLOAD_SECRET_ACCESS_KEY: 'test-upload-secret-value',
       PUBLIC_ORIGIN: 'https://demo.example.test',
       OIDC_ISSUER_URL: 'https://idp.example.test/realms/pm',
     };
