@@ -1,0 +1,205 @@
+/**
+ * The real chain on the real image: template, renderer, PDF/A, and what is inside the file.
+ * The conformance verdict comes from a separate veraPDF container, not from the renderer.
+ */
+import { createHash } from 'node:crypto';
+import { BUNDLED_FONTS, MAX_ITEMS, transmittalV1 } from '@pm/doc-templates';
+import { SAMPLE_THEME_EN, SAMPLE_TRANSMITTAL_EN } from '@pm/doc-templates/fixtures';
+import { GenericContainer, type StartedTestContainer } from 'testcontainers';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { RenderedDocument } from '../src/platform/documents/renderer/index.js';
+import { rendererFor, requestFor, sampleBundle } from './support/document-samples.js';
+import { inspectPdf, type PdfPage, rightToLeftLines } from './support/pdf-inspect.js';
+import { type RendererFixture, startRenderer } from './support/renderer.js';
+
+/** veraPDF 1.30.4, used as a test tool only and never shipped (GPLv3+ or MPLv2+). */
+const VERAPDF_IMAGE =
+  'verapdf/cli@sha256:63368707c56282f201d51c04b6697e0f25ba80fae48a855955cecb31512f2d88';
+
+let fixture: RendererFixture;
+let validator: StartedTestContainer;
+let english: RenderedDocument;
+let arabic: RenderedDocument;
+let arabicPage: PdfPage;
+
+async function verdictOf(pdf: Uint8Array, name: string): Promise<string> {
+  await validator.copyContentToContainer([
+    { content: Buffer.from(pdf), target: `/tmp/${name}.pdf`, mode: 0o644 },
+  ]);
+  const result = await validator.exec([
+    '/opt/verapdf/verapdf',
+    '-f',
+    '2u',
+    '--format',
+    'text',
+    `/tmp/${name}.pdf`,
+  ]);
+  return result.output.trim().split(/\s+/)[0] ?? '';
+}
+
+beforeAll(async () => {
+  [fixture, validator] = await Promise.all([
+    // An arbitrary UID in group 0, as OpenShift's restricted profile assigns.
+    startRenderer({ user: '1000680000:0' }),
+    new GenericContainer(VERAPDF_IMAGE).withEntrypoint(['sleep']).withCommand(['600']).start(),
+  ]);
+  const renderer = rendererFor(fixture);
+  english = await renderer.render(requestFor(sampleBundle('en')));
+  arabic = await renderer.render(requestFor(sampleBundle('ar')));
+  const [page] = await inspectPdf(arabic.pdf);
+  if (!page) throw new Error('the Arabic sample has no page');
+  arabicPage = page;
+}, 600_000);
+
+afterAll(async () => {
+  await Promise.all([fixture.stop(), validator.stop()]);
+});
+
+describe('archival output', () => {
+  it.each([
+    ['en', () => english],
+    ['ar', () => arabic],
+  ])('is_pdfa_2u_in_%s_according_to_an_independent_validator', async (locale, document) => {
+    await expect(verdictOf(document().pdf, locale)).resolves.toBe('PASS');
+  });
+
+  it('is_told_apart_from_an_unremediated_file_by_that_validator', async () => {
+    const plain = await rendererFor(fixture).render(
+      requestFor({ ...sampleBundle('en'), archivalProfile: 'plain' }),
+    );
+    await expect(verdictOf(plain.pdf, 'plain')).resolves.toBe('FAIL');
+  });
+
+  it('carries_the_title_and_the_jobs_date_and_not_the_renderers_clock', () => {
+    const text = Buffer.from(english.pdf).toString('latin1');
+    expect(text).toContain('D:20260317080000');
+    expect(text).toContain('(MubinFlow)');
+    expect(english.sha256).toBe(createHash('sha256').update(english.pdf).digest('hex'));
+    expect(english.pageCount).toBe(1);
+  });
+});
+
+describe('arabic and fonts', () => {
+  it('embeds_only_the_bundled_fonts_footer_included', async () => {
+    for (const document of [english, arabic]) {
+      const fonts = (await inspectPdf(document.pdf)).flatMap((page) => page.fonts);
+      expect(fonts.filter((font) => !font.isEmbedded)).toEqual([]);
+      const families = new Set(fonts.map((font) => font.name.replace(/^[A-Z]{6}\+/, '')));
+      for (const family of families) expect(family).toMatch(/^NotoSans(Arabic)?-(Regular|Bold)$/);
+      expect(families).toContain('NotoSansArabic-Regular');
+    }
+  });
+
+  it('draws_joined_letter_forms_and_the_lam_alef_ligature', () => {
+    const raw = arabicPage.items.map((item) => item.text).join('');
+    // Presentation forms (U+FE70 to U+FEFF) appear only when the text was shaped.
+    expect(raw.match(/[\ufe70-\ufefc]/g)?.length ?? 0).toBeGreaterThan(100);
+    expect(raw).toMatch(/[\ufef5-\ufefc]/);
+  });
+
+  it.each([
+    'إشعار إرسال مستندات',
+    'ميريديان للاستشارات الهندسية',
+    'فالكون ريدج للمقاولات',
+    'الغرض من الإصدار',
+    'المهندس المقيم',
+  ])('reads_right_to_left_as_%s', (phrase) => {
+    expect(rightToLeftLines(arabicPage).some((found) => found.includes(phrase))).toBe(true);
+  });
+
+  it('keeps_identifiers_in_their_own_order_inside_the_arabic_page', () => {
+    const text = arabicPage.items.map((item) => item.text).join('');
+    expect(text).toContain('MEC-TR-000148');
+    expect(text).toContain('HGR/MC/2025/007');
+  });
+
+  it('draws_a_document_number_left_to_right_in_its_cell', () => {
+    const row = arabicPage.items.find((item) => item.text.includes('1-0101'));
+    const drawn = arabicPage.items
+      .filter((item) => Math.abs(item.y - (row?.y ?? 0)) < 1 && item.x > arabicPage.width / 2)
+      .sort((a, b) => a.x - b.x)
+      .map((item) => item.text)
+      .join('');
+    expect(drawn).toContain('HGR-FRC-SD-ST-P1-0101');
+  });
+
+  it('mirrors_the_layout', async () => {
+    const [englishPage] = await inspectPdf(english.pdf);
+    const at = (page: PdfPage | undefined): number =>
+      page?.items.find((item) => item.text.includes('FRC'))?.x ?? Number.NaN;
+    expect(at(englishPage)).toBeLessThan((englishPage?.width ?? 0) / 2);
+    expect(at(arabicPage)).toBeGreaterThan(arabicPage.width / 2);
+  });
+
+  it('keeps_the_footers_installed_fonts_identical_to_the_bundled_ones', async () => {
+    for (const font of BUNDLED_FONTS) {
+      const result = await fixture.container.exec([
+        'sha256sum',
+        `/usr/share/fonts/truetype/noto/${font.name}`,
+      ]);
+      expect(result.output).toContain(font.sha256);
+    }
+  });
+});
+
+describe('long and large input', () => {
+  it('wraps_unbroken_text_inside_the_page', async () => {
+    const long = 'W'.repeat(200);
+    const bundle = transmittalV1.compose({
+      data: {
+        ...SAMPLE_TRANSMITTAL_EN,
+        subject: long,
+        to: { organisation: long.slice(0, 160) },
+        items: [{ documentNumber: 'W'.repeat(60), title: long, revision: 'A', copies: 999 }],
+      },
+      theme: SAMPLE_THEME_EN,
+      locale: 'en',
+    });
+    const pages = await inspectPdf((await rendererFor(fixture).render(requestFor(bundle))).pdf);
+    for (const page of pages) {
+      // Blank runs are spacing the PDF does not draw.
+      for (const item of page.items.filter((run) => run.text.trim() !== '')) {
+        expect(item.x + item.width).toBeLessThanOrEqual(page.width);
+      }
+    }
+  });
+
+  it('renders_the_largest_allowed_transmittal_and_repeats_the_table_head', async () => {
+    const items = Array.from({ length: MAX_ITEMS }, (_, i) => ({
+      documentNumber: `HGR-DOC-${String(i + 1).padStart(4, '0')}`,
+      title: 'Reinforcement layout',
+      revision: 'A',
+      copies: 1,
+    }));
+    const bundle = transmittalV1.compose({
+      data: { ...SAMPLE_TRANSMITTAL_EN, items },
+      theme: SAMPLE_THEME_EN,
+      locale: 'en',
+    });
+    const result = await rendererFor(fixture).render(requestFor(bundle));
+    const pages = await inspectPdf(result.pdf);
+    expect(result.pageCount).toBeGreaterThan(10);
+    const listPages = pages.filter((page) => page.items.some((i) => i.text.startsWith('HGR-DOC-')));
+    for (const page of listPages) {
+      expect(page.items.some((item) => item.text === 'Document No.')).toBe(true);
+    }
+  });
+});
+
+describe('access to the render instance', () => {
+  it('refuses_a_caller_without_credentials', async () => {
+    const url = new URL('forms/chromium/convert/html', fixture.url);
+    const response = await fetch(url, { method: 'POST', body: new FormData() });
+    expect(response.status).toBe(401);
+  });
+
+  it('has_no_office_conversion_route', async () => {
+    const credentials = Buffer.from(`${fixture.username}:${fixture.password}`).toString('base64');
+    const response = await fetch(new URL('forms/libreoffice/convert', fixture.url), {
+      method: 'POST',
+      body: new FormData(),
+      headers: { authorization: `Basic ${credentials}` },
+    });
+    expect(response.status).toBe(404);
+  });
+});

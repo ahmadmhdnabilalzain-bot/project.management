@@ -1,0 +1,73 @@
+/**
+ * Visual golden pages (ADR-0017 D5): what the sample transmittal looks like, pixel by pixel, on
+ * the pinned renderer. To change one on purpose: `UPDATE_GOLDENS=1 pnpm exec vitest run
+ * document-visual`, look at the new image, and say in the PR why it changed.
+ */
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import pixelmatch from 'pixelmatch';
+import { PNG } from 'pngjs';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { rendererFor, requestFor, sampleBundle } from './support/document-samples.js';
+import { type RendererFixture, startRenderer } from './support/renderer.js';
+
+const GOLDENS = fileURLToPath(new URL('./goldens/documents/', import.meta.url));
+const FAILURES = fileURLToPath(new URL('../coverage/document-diffs/', import.meta.url));
+/** Anti-aliasing may differ by a few pixels between CPUs. A moved line is thousands. */
+const MAX_DIFFERENT_PIXELS = 200;
+
+let fixture: RendererFixture;
+
+async function rasterise(pdf: Uint8Array): Promise<Buffer> {
+  const form = new FormData();
+  form.append('files', new Blob([new Uint8Array(pdf)]), 'document.pdf');
+  form.set('dpi', '72');
+  const credentials = Buffer.from(`${fixture.username}:${fixture.password}`).toString('base64');
+  const response = await fetch(new URL('forms/pdf/render', fixture.url), {
+    method: 'POST',
+    body: form,
+    headers: { authorization: `Basic ${credentials}` },
+  });
+  expect(response.status).toBe(200);
+  return Buffer.from(await response.arrayBuffer());
+}
+
+beforeAll(async () => {
+  fixture = await startRenderer();
+}, 600_000);
+
+afterAll(async () => {
+  await fixture.stop();
+});
+
+describe('visual goldens', () => {
+  it.each(['en', 'ar'] as const)('keeps_the_transmittal_page_in_%s', async (locale) => {
+    const { pdf } = await rendererFor(fixture).render(requestFor(sampleBundle(locale)));
+    const actual = await rasterise(pdf);
+    const golden = `${GOLDENS}transmittal-v1.${locale}.png`;
+    if (process.env['UPDATE_GOLDENS'] === '1') {
+      await mkdir(GOLDENS, { recursive: true });
+      await writeFile(golden, actual);
+    }
+    const expected = PNG.sync.read(await readFile(golden));
+    const found = PNG.sync.read(actual);
+    expect([found.width, found.height]).toEqual([expected.width, expected.height]);
+    const diff = new PNG({ width: expected.width, height: expected.height });
+    const different = pixelmatch(
+      expected.data,
+      found.data,
+      diff.data,
+      expected.width,
+      expected.height,
+      {
+        threshold: 0.1,
+      },
+    );
+    if (different > MAX_DIFFERENT_PIXELS) {
+      await mkdir(FAILURES, { recursive: true });
+      await writeFile(`${FAILURES}${locale}.actual.png`, actual);
+      await writeFile(`${FAILURES}${locale}.diff.png`, PNG.sync.write(diff));
+    }
+    expect(different, `see ${FAILURES}`).toBeLessThanOrEqual(MAX_DIFFERENT_PIXELS);
+  });
+});
