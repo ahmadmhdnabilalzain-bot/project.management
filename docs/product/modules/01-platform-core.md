@@ -616,6 +616,8 @@ Masking is done server-side. A masked field never reaches the browser.
 
 A **party class** is the ceiling column in 3.4.1. A **party type** is the specific appointment on a project (`participant.party_type`). Each type belongs to exactly one class, inherits its ceiling and may only narrow it (R-55, R-58). Each type also has one of four **tiers** (`ownership`, `consultancy`, `execution`, `verification`), the owner's permission hierarchy (L-040). The tier is a dashboard and reporting attribute derived from the type. It grants nothing by itself: permissions come from the class ceiling, the narrowing and the role templates. Specialisms and authority kinds are attributes, not types.
 
+**Type exclusions.** Where a party type never holds a permission of its class (`contract:view_value` for `pmc` and `cost_consultant`), a principal without a known party type of its class is refused that permission.
+
 **Why PMC and PQS are in the `developer` class (L-040).** They never see the amount of a contractor's payment claim: they confirm its step only (L-062, spec 05 section 5.0). They act for the client and approve budgets, IPCs, variations and milestones under the client's **delegated authority**. Putting them in the `consultant` class would cap them at reviewer powers. In the `developer` class they inherit the client ceiling, and their narrowing and the delegation record (section 4.6) keep them inside what the client delegated. The client keeps final approval wherever the contract says so (an approval-engine step addressed to the client's own participant). A type never exceeds its class ceiling, and the PMC and PQS never gain the `contractor` or `consultant` design powers.
 
 | Party type | Tier | Class | Narrowing of the class ceiling | Attribute |

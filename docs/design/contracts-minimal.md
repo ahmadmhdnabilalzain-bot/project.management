@@ -250,6 +250,8 @@ Permissions: spec 01 section 3.3 lists the `contract` resource as release R2. Th
 
 Spec 01 now has them in R1, with `contract:view_value` for the amounts: only the employer's and the contractor's commercial roles of the contract, never a consultant role. The commercial routes that return or change an amount require it as well as `contract:view` or `contract:edit`; `contract:view` alone is the register without amounts.
 
+**The principal must carry `partyTypeId`.** PMC and cost consultant are in the developer class and never read a value, so `decide` refuses `contract:view_value` with `PARTY_TYPE_REQUIRED` when the type is missing, unknown or of another class. The slice that builds principals sets it.
+
 ## 9. Demo records (Larkspur Heights Tower)
 
 The existing `contracts:` block of `docs/design/demo-seed/05-money-and-permits.yaml` uses its own kind names and has no parents. The seeder maps it as below. Company ids are those of `02-parties.yaml`. **This design edits no seed file**: the leader or the seed owner applies the table (section 11, SEED-1).

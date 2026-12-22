@@ -5,7 +5,11 @@ import {
   PERMISSIONS,
   type Permission,
 } from './generated/catalogue.js';
-import { PARTY_TYPE_EXCLUSIONS, PARTY_TYPE_NARROWING } from './party-narrowing.js';
+import {
+  PARTY_TYPE_CLASSES,
+  PARTY_TYPE_EXCLUSIONS,
+  PARTY_TYPE_NARROWING,
+} from './party-narrowing.js';
 import { ROLE_GRANTS } from './generated/role-grants.js';
 import { type Principal, ReasonCode, type ResourceContext, type RoleAssignment } from './model.js';
 import { isWithinPrefix } from './location.js';
@@ -18,6 +22,7 @@ export const READ_ACTIONS = new Set(['view', 'read', 'query']);
 const STAGES = [
   ReasonCode.NoGrant,
   ReasonCode.PartyCeiling,
+  ReasonCode.PartyTypeRequired,
   ReasonCode.TenantScopeRequired,
   ReasonCode.GroupScopeUnsupported,
   ReasonCode.OperatorPlaneOnly,
@@ -97,6 +102,24 @@ export function exceedsPartyCeiling(
   return exceedsPartyTypeNarrowing(principal, permission);
 }
 
+/** The id is in spec 01 3.7 and belongs to the principal's class. */
+function isKnownPartyType({ partyTypeId: id, partyType }: Principal): boolean {
+  return (
+    id !== undefined &&
+    Object.hasOwn(PARTY_TYPE_CLASSES, id) &&
+    PARTY_TYPE_CLASSES[id] === partyType
+  );
+}
+
+/**
+ * A permission that some party type never holds needs a known type: a missing field must not
+ * read as "not excluded".
+ */
+export function lacksRequiredPartyType(principal: Principal, permission: Permission): boolean {
+  const gated = Object.values(PARTY_TYPE_EXCLUSIONS).some((list) => list.includes(permission));
+  return gated && !isKnownPartyType(principal);
+}
+
 function isExcludedForPartyType(principal: Principal, permission: Permission): boolean {
   const id = principal.partyTypeId;
   if (id === undefined || !Object.hasOwn(PARTY_TYPE_EXCLUSIONS, id)) return false;
@@ -106,7 +129,9 @@ function isExcludedForPartyType(principal: Principal, permission: Permission): b
 /** A party type only narrows its class ceiling. Unknown ids and class mismatches fail closed. */
 function exceedsPartyTypeNarrowing(principal: Principal, permission: Permission): boolean {
   if (principal.partyTypeId === undefined) return false;
-  if (!Object.hasOwn(PARTY_TYPE_NARROWING, principal.partyTypeId)) return true;
+  if (!Object.hasOwn(PARTY_TYPE_NARROWING, principal.partyTypeId)) {
+    return !isKnownPartyType(principal);
+  }
   const narrowing = PARTY_TYPE_NARROWING[principal.partyTypeId];
   return narrowing?.class !== principal.partyType || !narrowing.permissions.includes(permission);
 }

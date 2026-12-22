@@ -26,3 +26,29 @@ export const PARTY_TYPE_EXCLUSIONS: Readonly<Record<string, readonly Permission[
   pmc: ['contract:view_value'],
   cost_consultant: ['contract:view_value'],
 };
+
+/** Party types and their class (spec 01 3.7). A test keeps this equal to the spec table. */
+export const PARTY_TYPE_CLASSES: Readonly<Record<string, PartyClassId>> = {
+  developer: 'developer',
+  pmc: 'developer',
+  cost_consultant: 'developer',
+  lead_consultant: 'consultant',
+  mep_consultant: 'consultant',
+  design_subconsultant: 'consultant',
+  supervision_consultant: 'consultant',
+  enabling_contractor: 'contractor',
+  main_contractor: 'contractor',
+  nominated_subcontractor: 'subcontractor',
+  domestic_subcontractor: 'subcontractor',
+  supplier: 'supplier',
+  manpower_agency: 'supplier',
+  testing_lab: 'verifier',
+  tpi_agency: 'verifier',
+  commissioning_agent: 'verifier',
+  authority: 'authority',
+  master_developer: 'authority',
+  insurer_broker: 'financier',
+  bonding_bank: 'financier',
+  hotel_operator: 'verifier',
+  fm_operator: 'operator',
+};

@@ -13,6 +13,7 @@ import {
   KNOWN,
   READ_ACTIONS,
   exceedsPartyCeiling,
+  lacksRequiredPartyType,
   grants,
   isReadLike,
   locationOk,
@@ -114,6 +115,7 @@ function evaluate(
 ): Failure | null {
   const role = roleOf(assignment);
   if (role === undefined || !grants(assignment, permission)) return ReasonCode.NoGrant;
+  if (lacksRequiredPartyType(principal, permission)) return ReasonCode.PartyTypeRequired;
   if (exceedsPartyCeiling(principal, role, permission)) return ReasonCode.PartyCeiling;
   const markFailure = scopeMarkFailure(assignment, permission);
   if (markFailure !== null) return markFailure;

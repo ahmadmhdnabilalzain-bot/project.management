@@ -41,6 +41,7 @@ describe('party type narrowing hook', () => {
     vi.doMock('./party-narrowing.js', () => ({
       PARTY_TYPE_NARROWING: { narrow: entry },
       PARTY_TYPE_EXCLUSIONS: {},
+      PARTY_TYPE_CLASSES: {},
     }));
   };
   const p = principal([assignment('site_engineer')], 'contractor', { partyTypeId: 'narrow' });
@@ -75,6 +76,7 @@ describe('party type exclusions beat a narrowing entry', () => {
         [partyTypeId]: { class: 'developer', permissions: ['contract:view_value'] },
       },
       PARTY_TYPE_EXCLUSIONS: exclusions.PARTY_TYPE_EXCLUSIONS,
+      PARTY_TYPE_CLASSES: exclusions.PARTY_TYPE_CLASSES,
     }));
     const { exceedsPartyCeiling } = await import('./decision-rules.js');
     const { ROLE_GRANTS } = await import('./generated/role-grants.js');
