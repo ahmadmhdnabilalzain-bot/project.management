@@ -43,13 +43,14 @@ const without = (source: Plain, defaults: Plain): Plain =>
 
 const asSet = (items: readonly string[]): string[] => [...new Set(items)].sort();
 
-/** `040.00` and `40` are one bound. */
-const decimal = (value: string): string =>
-  value
-    .replace(/^(-?)0+(?=\d)/, '$1')
-    .replace(/(\.\d*?)0+$/, '$1')
-    .replace(/\.$/, '')
-    .replace(/^-0$/, '0');
+/** `040.00` and `40` are one bound. A loop, because a regex for trailing zeros backtracks. */
+function decimal(value: string): string {
+  const [whole = '', fraction = ''] = value.replace(/^(-?)0+(?=\d)/, '$1').split('.');
+  let end = fraction.length;
+  while (fraction[end - 1] === '0') end -= 1;
+  const text = end === 0 ? whole : `${whole}.${fraction.slice(0, end)}`;
+  return text === '-0' ? '0' : text;
+}
 
 /** The syntax tree without positions: spacing, brackets and `and`/`&&` do not change it. */
 function meaning(node: Node): unknown {

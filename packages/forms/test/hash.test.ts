@@ -123,6 +123,18 @@ describe('contentHash', () => {
     return found;
   };
 
+  it.each([
+    ['6.50', '6.5'],
+    ['-0.0', '0'],
+    ['10.000', '10'],
+    ['-007.0100', '-7.01'],
+  ])('reads the bound %s as %s', (written, plainly) => {
+    const bounded = (min: string) =>
+      formWith(section('main', [field('size', 'number', { min, max: '40' })]));
+    expect(hashOf(bounded(written))).toBe(hashOf(bounded(plainly)));
+    expect(hashOf(bounded(written))).not.toBe(hashOf(bounded('1')));
+  });
+
   it.each(sameMeaning)('is the same for %s', (_name, change) => {
     const changed = plain();
     change(changed);
