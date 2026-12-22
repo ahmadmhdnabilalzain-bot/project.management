@@ -1,0 +1,172 @@
+import { and, desc, eq, isNull, ne } from 'drizzle-orm';
+import {
+  locationNodes,
+  submittalRevisions,
+  submittals,
+} from '../../../platform/database/schema/index.js';
+import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import type { RecordGrantService } from '../../../platform/grants/record-grant.service.js';
+import type {
+  ActorContext,
+  AssigneeResolver,
+  ClosedEvent,
+  RecordPolicyAttributes,
+  RecordRef,
+  ReturnedEvent,
+  StepHookContext,
+  WorkflowModulePort,
+} from '../../platform/workflow/ports.js';
+import type { AssigneeContext, Candidate, StepDefinition } from '../../platform/workflow/index.js';
+import { isReviewStepKey, REVIEW_STEPS } from './domain/review-chain.js';
+import type { SubmittalState } from './domain/submittal-state.js';
+import { stateAfterEngine } from './domain/submittal-state.js';
+import { notFound } from './submittal.errors.js';
+import type { SubmittalReviewersRepository } from './submittal-reviewers.repository.js';
+import { SUBMITTAL_RECORD_TYPE, SUBMITTAL_REVISION_RECORD_TYPE } from './submittal.schema.js';
+
+/**
+ * What a submittal gives the approval engine (ADR-0014): its row lock, its attributes, who may take
+ * a step, and what each transition does to it. The record of an instance is the submittal; the
+ * revision it runs on carries the instance and cycle.
+ */
+export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
+  constructor(
+    private readonly grants: Pick<RecordGrantService, 'grantToOpenStep'>,
+    private readonly reviewers: Pick<SubmittalReviewersRepository, 'holders'>,
+  ) {}
+
+  /** The first lock of every path: the submittal row. A company that cannot read it gets 404. */
+  async lockRecord(tx: TenantTransaction, record: RecordRef): Promise<void> {
+    const rows = await tx
+      .select({ id: submittals.id })
+      .from(submittals)
+      .where(and(eq(submittals.id, record.id), isNull(submittals.deletedAt)))
+      .for('update');
+    if (rows.length === 0) throw notFound();
+  }
+
+  classify(): Promise<{ readonly recordClass: 'grt'; readonly contractId: null }> {
+    return Promise.resolve({ recordClass: 'grt', contractId: null });
+  }
+
+  /** Row security already hides what the company holds no grant on. */
+  async assertCanRead(
+    tx: TenantTransaction,
+    record: RecordRef,
+    _actor: ActorContext,
+  ): Promise<void> {
+    await this.current(tx, record.id);
+  }
+
+  async policyResource(tx: TenantTransaction, record: RecordRef): Promise<RecordPolicyAttributes> {
+    const current = await this.current(tx, record.id);
+    return {
+      confidential: false,
+      ownerOrgId: current.ownerOrgId,
+      ...(current.disciplineCode === null ? {} : { discipline: current.disciplineCode }),
+      ...(current.locationPath === null ? {} : { locationPath: current.locationPath }),
+    };
+  }
+
+  /** The people of the company the submit chose for this step who hold its permission. */
+  async resolve(
+    tx: TenantTransaction,
+    step: StepDefinition,
+    context: AssigneeContext,
+  ): Promise<readonly Candidate[]> {
+    if (!isReviewStepKey(step.key)) return [];
+    const { fact, permission } = REVIEW_STEPS[step.key];
+    const organisationId = context.factsPublic[fact];
+    if (typeof organisationId !== 'string') return [];
+    const users = await this.reviewers.holders(tx, context.projectId, organisationId, permission);
+    return users.map((userId) => ({ userId, organisationId }));
+  }
+
+  /** The company of an open step is shown the submittal and the revision under review. */
+  async onStepOpened(tx: TenantTransaction, context: StepHookContext): Promise<void> {
+    const current = await this.current(tx, context.record.id);
+    const actor =
+      context.cause.kind === 'person'
+        ? { userId: context.cause.userId }
+        : ('workflow_timer' as const);
+    for (const [recordType, recordId] of [
+      [SUBMITTAL_RECORD_TYPE, context.record.id],
+      [SUBMITTAL_REVISION_RECORD_TYPE, current.revisionId],
+    ] as const) {
+      await this.grants.grantToOpenStep(tx, actor, {
+        stepId: context.step.id,
+        recordType,
+        recordId,
+      });
+    }
+  }
+
+  async onReturned(tx: TenantTransaction, event: ReturnedEvent): Promise<void> {
+    await this.settle(
+      tx,
+      event,
+      stateAfterEngine({
+        status: 'awaiting_resubmission',
+        closeOutcome: null,
+        decisiveOutcome: event.outcome,
+      }),
+    );
+  }
+
+  async onClosed(tx: TenantTransaction, event: ClosedEvent): Promise<undefined> {
+    await this.settle(
+      tx,
+      event,
+      stateAfterEngine({
+        status: 'closed',
+        closeOutcome: event.outcome,
+        decisiveOutcome: event.decisiveOutcome,
+      }),
+    );
+  }
+
+  /** The revision on this instance and cycle takes the state the chain ended in. */
+  private async settle(
+    tx: TenantTransaction,
+    at: { readonly instanceId: string; readonly cycle: number },
+    state: SubmittalState,
+  ): Promise<void> {
+    const updated = await tx
+      .update(submittalRevisions)
+      .set({ state, updatedAt: new Date() })
+      .where(
+        and(
+          eq(submittalRevisions.workflowInstanceId, at.instanceId),
+          eq(submittalRevisions.workflowCycle, at.cycle),
+        ),
+      )
+      .returning({ id: submittalRevisions.id });
+    if (updated.length !== 1) {
+      throw new Error(
+        `No revision of a submittal runs on instance ${at.instanceId}, cycle ${String(at.cycle)}.`,
+      );
+    }
+  }
+
+  private async current(tx: TenantTransaction, submittalId: string) {
+    const [row] = await tx
+      .select({
+        revisionId: submittalRevisions.id,
+        ownerOrgId: submittalRevisions.ownerOrgId,
+        disciplineCode: submittalRevisions.disciplineCode,
+        locationPath: locationNodes.path,
+      })
+      .from(submittalRevisions)
+      .leftJoin(locationNodes, eq(locationNodes.id, submittalRevisions.locationNodeId))
+      .where(
+        and(
+          eq(submittalRevisions.submittalId, submittalId),
+          ne(submittalRevisions.state, 'discarded'),
+        ),
+      )
+      .orderBy(desc(submittalRevisions.revisionNo))
+      .limit(1);
+    if (row === undefined) throw notFound();
+    return row;
+  }
+}

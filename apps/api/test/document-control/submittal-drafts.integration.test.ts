@@ -47,7 +47,9 @@ beforeAll(async () => {
     clock,
     silent,
   );
-  commands = new SubmittalCommands(drafts, new IdempotencyService(fixture.database, silent));
+  commands = new SubmittalCommands(drafts, new IdempotencyService(fixture.database, silent), {
+    submitIn: () => Promise.reject(new Error('Drafts are never sent here.')),
+  });
 });
 
 afterAll(async () => {
@@ -58,6 +60,7 @@ const everything: SubmittalAccess = {
   mayView: () => true,
   mayCreate: () => true,
   mayEdit: () => true,
+  maySubmit: () => true,
 };
 const contractor: SubmittalCaller = {
   tenantId: IDS.tenantA,

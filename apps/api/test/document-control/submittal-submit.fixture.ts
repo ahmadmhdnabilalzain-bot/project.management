@@ -1,0 +1,233 @@
+import { randomUUID } from 'node:crypto';
+import { sql } from 'drizzle-orm';
+import { DEFAULT_SUBMITTAL_CHAIN } from '../../src/modules/document-control/submittals/domain/review-chain.js';
+import { SubmittalReviewersRepository } from '../../src/modules/document-control/submittals/submittal-reviewers.repository.js';
+import { SubmittalSubmitService } from '../../src/modules/document-control/submittals/submittal-submit.service.js';
+import type {
+  SubmittalAccess,
+  SubmittalCaller,
+} from '../../src/modules/document-control/submittals/submittal.model.js';
+import { SubmittalRepository } from '../../src/modules/document-control/submittals/submittal.repository.js';
+import { SubmittalWorkflow } from '../../src/modules/document-control/submittals/submittal.workflow.js';
+import {
+  type ActorContext,
+  InstanceRepository,
+  TemplateRepository,
+  WorkflowEngineService,
+  WorkflowRegistry,
+  WorkItemGateway,
+} from '../../src/modules/platform/workflow/index.js';
+import { everyDayCalendar } from '../../src/modules/platform/workflow/domain/testing.js';
+import { AuditWriter } from '../../src/platform/audit/audit-writer.js';
+import { Outbox } from '../../src/platform/events/outbox.js';
+import { NumberingService } from '../../src/platform/numbering/numbering.service.js';
+import { type GrantsFixture, IDS, startGrantsFixture } from '../grants/grants-fixture.js';
+
+/** The people of the story: who prepares, who checks for the contractor, who reviews. */
+const PEOPLE = {
+  engineer: { org: IDS.contractor, role: 'site_engineer' },
+  checker: { org: IDS.contractor, role: 'contractor_document_controller' },
+  resident: { org: IDS.consultant, role: 'resident_engineer' },
+  developer: { org: IDS.client, role: 'developer_representative' },
+} as const;
+export type Person = keyof typeof PEOPLE;
+
+export const users = Object.fromEntries(
+  Object.keys(PEOPLE).map((name) => [name, randomUUID()]),
+) as Record<Person, string>;
+export const actors = {} as Record<Person, ActorContext>;
+
+const BYTE_SIZE = 10;
+const SHA256_HEX_LENGTH = 64;
+
+export type FileStatus = 'pending_upload' | 'quarantined' | 'clean' | 'scan_failed' | 'infected';
+export const silent = {
+  debug: () => undefined,
+  info: () => undefined,
+  warn: () => undefined,
+  error: () => undefined,
+};
+export const everything: SubmittalAccess = {
+  mayView: () => true,
+  mayCreate: () => true,
+  mayEdit: () => true,
+  maySubmit: () => true,
+};
+
+export let fixture: GrantsFixture;
+export let service: SubmittalSubmitService;
+let templates: TemplateRepository;
+
+/** A user with one seat on the project and one role on it. */
+async function seat(name: Person): Promise<void> {
+  const admin = fixture.postgres.adminPool;
+  const { org, role } = PEOPLE[name];
+  const [identity, userId] = [randomUUID(), users[name]];
+  await admin.query(`insert into identity (identity_id, issuer, subject) values ($1, 'test', $2)`, [
+    identity,
+    name,
+  ]);
+  await admin.query(
+    `insert into users (id, tenant_id, identity_id, display_name) values ($1, $2, $3, $4)`,
+    [userId, IDS.tenantA, identity, name],
+  );
+  const member = await admin.query<{ id: string; participant_id: string }>(
+    `insert into project_members (tenant_id, project_id, user_id, participant_id)
+     select tenant_id, project_id, $1, id from participants
+      where project_id = $2 and organisation_id = $3 returning id, participant_id`,
+    [userId, IDS.projectA1, org],
+  );
+  await admin.query(
+    `insert into project_member_roles (tenant_id, project_member_id, role_key)
+     values ($1, $2, $3)`,
+    [IDS.tenantA, member.rows[0]?.id, role],
+  );
+  actors[name] = {
+    userId,
+    organisationId: org,
+    participantId: member.rows[0]?.participant_id ?? '',
+  };
+}
+
+/** Database, people with seats, the published chain and the service under test. */
+export async function startSubmitFixture(): Promise<void> {
+  fixture = await startGrantsFixture();
+  await Promise.all((Object.keys(PEOPLE) as Person[]).map(seat));
+
+  templates = new TemplateRepository();
+  await fixture.asParty(IDS.contractor, (tx) =>
+    templates.publish(tx, {
+      tenantId: IDS.tenantA,
+      templateKey: '02.submittal_review',
+      definition: DEFAULT_SUBMITTAL_CHAIN,
+      publishedBy: null,
+    }),
+  );
+  const reviewers = new SubmittalReviewersRepository();
+  const workflow = new SubmittalWorkflow(fixture.grants, reviewers);
+  const registry = new WorkflowRegistry(['submittal'], () => true);
+  registry.register({ recordType: 'submittal', module: workflow, resolver: workflow });
+  const engine = new WorkflowEngineService({
+    instances: new InstanceRepository(),
+    templates,
+    workItems: new WorkItemGateway(),
+    modules: registry,
+    resolver: registry,
+    calendars: { forTransaction: () => Promise.resolve(everyDayCalendar) },
+    outbox: new Outbox(),
+    audit: new AuditWriter(),
+    logger: silent,
+    clock: { now: () => new Date() },
+    newId: randomUUID,
+  });
+  service = new SubmittalSubmitService({
+    repository: new SubmittalRepository(),
+    reviewers,
+    workflow,
+    engine,
+    numbering: new NumberingService(silent),
+    audit: new AuditWriter(),
+    clock: { now: () => new Date() },
+    logger: silent,
+  });
+}
+
+/** Takes a new upload to `status` along the only steps the database allows. */
+async function move(id: string, status: FileStatus): Promise<void> {
+  const admin = fixture.postgres.adminPool;
+  const set = (next: FileStatus) =>
+    admin.query(`update grt_attachments set status = $2 where id = $1`, [id, next]);
+  if (status === 'pending_upload') return;
+  await admin.query(
+    `update grt_attachments set status = 'quarantined', sha256 = $2 where id = $1`,
+    [id, 'a'.repeat(SHA256_HEX_LENGTH)],
+  );
+  if (status !== 'quarantined') await set(status);
+}
+
+/** A draft of the contractor, complete unless `bare`, with its two required files named. */
+export async function draft(options: { bare?: boolean } = {}) {
+  const [submittalId, revisionId] = [randomUUID(), randomUUID()];
+  const admin = fixture.postgres.adminPool;
+  const [discipline, section, country] =
+    options.bare === true ? [null, null, null] : ['ARC', '09 30 00', 'AE'];
+  await fixture.asParty(IDS.contractor, async (tx) => {
+    await tx.execute(sql`
+      insert into submittals (id, tenant_id, project_id, owner_org_id, kind, handler_user_id)
+      values (${submittalId}, ${IDS.tenantA}, ${IDS.projectA1}, ${IDS.contractor}, 'mas',
+        ${users.engineer})`);
+    await tx.execute(sql`
+      insert into submittal_revisions (id, tenant_id, project_id, owner_org_id, submittal_id,
+        revision_no, title_en, discipline_code, spec_section, country_of_origin)
+      values (${revisionId}, ${IDS.tenantA}, ${IDS.projectA1}, ${IDS.contractor}, ${submittalId},
+        1, 'Stone', ${discipline}, ${section}, ${country})`);
+    const grant = (type: string, id: string) =>
+      tx.execute(sql`
+        select pm_grants.grant_record_access(${type}::text, ${id}::uuid, ${IDS.contractor}::uuid,
+          'originator')`);
+    await grant('submittal', submittalId);
+    await grant('submittal_revision', revisionId);
+  });
+  const file = async (role: string | null, status: FileStatus = 'clean') => {
+    const id = randomUUID();
+    await admin.query(
+      `insert into grt_attachments (id, tenant_id, project_id, record_type, record_id,
+         uploaded_org_id, uploaded_by, original_filename, declared_content_type, size_bytes,
+         storage_key)
+       values ($1, $2, $3, 'submittal_revision', $4, $5, $6, 'a.pdf', 'application/pdf', $7, $8)`,
+      [
+        id,
+        IDS.tenantA,
+        IDS.projectA1,
+        revisionId,
+        IDS.contractor,
+        users.engineer,
+        BYTE_SIZE,
+        `test/protected-${id}`,
+      ],
+    );
+    await move(id, status);
+    if (role !== null) {
+      await admin.query(
+        `insert into submittal_files (tenant_id, project_id, submittal_revision_id, attachment_id,
+           role, created_by)
+         values ($1, $2, $3, $4, $5, $6)`,
+        [IDS.tenantA, IDS.projectA1, revisionId, id, role, users.engineer],
+      );
+    }
+    return id;
+  };
+  if (options.bare !== true) {
+    await file('datasheet');
+    await file('compliance_statement');
+  }
+  return { submittalId, revisionId, file };
+}
+
+export const send = (submittalId: string, who: Person = 'engineer', version = 1) => {
+  const actor = actors[who];
+  const caller: SubmittalCaller = {
+    tenantId: IDS.tenantA,
+    userId: actor.userId,
+    orgId: actor.organisationId,
+  };
+  return fixture.database.withScope(
+    {
+      tenantId: IDS.tenantA,
+      projectId: IDS.projectA1,
+      partyOrgId: actor.organisationId,
+      participantId: actor.participantId,
+    },
+    (tx) =>
+      service.submitIn(tx, caller, actor, IDS.projectA1, everything, {
+        id: submittalId,
+        expectedRowVersion: version,
+      }),
+  );
+};
+
+export const seen = (org: string, submittalId: string) =>
+  fixture.asParty(org, async (tx) => {
+    const found = await tx.execute(sql`select 1 from submittals where id = ${submittalId}`);
+    return found.rows.length;
+  });

@@ -29,6 +29,7 @@
     "RECORD_STATE_INVALID": "This record is not at a stage that allows this.",
     "REVISION_IN_REVIEW": "This revision is being reviewed and cannot be changed.",
     "SUBMITTAL_FILES_NOT_READY": "A file is still uploading or being checked. Try again when it is ready.",
+    "SUBMITTAL_NO_REVIEWER": "Nobody can review this yet. Ask your project administrator to add a reviewer.",
     "SUBMITTAL_INCOMPLETE": "Some required details or files are missing. Complete them and submit again.",
     "DEVICE_STATE_INVALID": "The device is not in a state that allows this.",
     "MEETING_STATE_INVALID": "The meeting is not at a stage that allows this.",

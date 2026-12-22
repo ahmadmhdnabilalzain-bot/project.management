@@ -11,6 +11,7 @@ import {
   removeSubmittalFileRoute,
   setSubmittalFileRequestSchema,
   setSubmittalFileRoute,
+  submitSubmittalRoute,
   type SetSubmittalFileRequest,
   type SubmittalDetail,
   type SubmittalListResponse,
@@ -22,6 +23,7 @@ import { z } from 'zod';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import {
   getRequestPrincipal,
+  getRequestScope,
   RequirePermission,
   type RequestPrincipal,
 } from '../../../platform/authz/index.js';
@@ -185,5 +187,29 @@ export class SubmittalController {
     const submittal = await this.files.removeFile(caller, projectId, access, target);
     reply.header('etag', formatRowVersionEtag(submittal.rowVersion));
     return toSubmittalDetail(submittal, { caller, access });
+  }
+
+  @Route(submitSubmittalRoute)
+  @RequirePermission('submittal:submit', submittalRouteResource('submittal:submit'))
+  async submit(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', projectPipe) projectId: string,
+    @Param('submittalId', submittalPipe) submittalId: string,
+    @Headers(IDEMPOTENCY_KEY_HEADER) keyHeader: string | undefined,
+    @Headers('if-match') ifMatch: string | undefined,
+  ): Promise<SubmittalDetail> {
+    const scope = getRequestScope(request);
+    if (scope === undefined) throw new Error('A project route has no request scope.');
+    const sent = await this.commands.submit({
+      ...contextOf(request, projectId),
+      scope,
+      projectId,
+      submittalId,
+      keyHeader,
+      ifMatch,
+    });
+    reply.status(sent.status).headers(sent.headers);
+    return sent.body;
   }
 }

@@ -182,6 +182,7 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   'SubmittalController.create',
   'SubmittalController.removeFile',
   'SubmittalController.setFile',
+  'SubmittalController.submit',
   'SubmittalController.update',
 ];
 

@@ -60,4 +60,5 @@ export interface SubmittalAccess {
   mayView(record: SubmittalAttributes): boolean;
   mayCreate(record: SubmittalAttributes): boolean;
   mayEdit(record: SubmittalAttributes): boolean;
+  maySubmit(record: SubmittalAttributes): boolean;
 }

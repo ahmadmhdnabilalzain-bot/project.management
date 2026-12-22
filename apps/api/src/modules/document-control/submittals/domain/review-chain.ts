@@ -1,0 +1,51 @@
+/**
+ * The review chain of a submittal (design 02 §2.4.6): the main contractor checks, then the
+ * consultant reviews. Who exactly is decided at submit and kept in the instance's facts.
+ */
+import type { Permission } from '@pm/policy';
+
+export const SUBMITTAL_TEMPLATE_KEY = '02.submittal_review';
+
+export const REVIEW_STEPS = {
+  contractorCheck: {
+    party: 'main_contractor',
+    fact: 'contractorOrg',
+    permission: 'submittal:check',
+  },
+  consultantReview: {
+    party: 'lead_consultant',
+    fact: 'consultantOrg',
+    permission: 'submittal:review',
+  },
+} as const satisfies Record<
+  string,
+  { readonly party: string; readonly fact: string; readonly permission: Permission }
+>;
+export type ReviewStepKey = keyof typeof REVIEW_STEPS;
+
+export const isReviewStepKey = (key: string): key is ReviewStepKey =>
+  Object.hasOwn(REVIEW_STEPS, key);
+
+/** The default template a project starts with. A published version is never edited. */
+export const DEFAULT_SUBMITTAL_CHAIN = {
+  stages: [
+    {
+      step: {
+        key: 'contractorCheck',
+        label: { en: 'Contractor check', ar: 'تدقيق المقاول' },
+        permission: REVIEW_STEPS.contractorCheck.permission,
+        outcomes: ['approved', 'revise_and_resubmit'],
+        assigneeRule: { kind: 'role', role: 'contractor_document_controller' },
+      },
+    },
+    {
+      step: {
+        key: 'consultantReview',
+        label: { en: 'Consultant review', ar: 'مراجعة الاستشاري' },
+        permission: REVIEW_STEPS.consultantReview.permission,
+        outcomes: ['approved', 'approved_with_comments', 'revise_and_resubmit', 'rejected'],
+        assigneeRule: { kind: 'role', role: 'resident_engineer' },
+      },
+    },
+  ],
+} as const;

@@ -1,0 +1,180 @@
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { SubmittalCommands } from '../../src/modules/document-control/submittals/submittal.commands.js';
+import { IdempotencyService } from '../../src/platform/idempotency/index.js';
+import { IDS } from '../grants/grants-fixture.js';
+import {
+  actors,
+  draft,
+  everything,
+  type FileStatus,
+  fixture,
+  seen,
+  send,
+  service,
+  silent,
+  startSubmitFixture,
+  users,
+} from './submittal-submit.fixture.js';
+
+const STALE_VERSION = 7;
+const HTTP_CONFLICT = 409;
+const HTTP_UNPROCESSABLE = 422;
+
+beforeAll(startSubmitFixture);
+
+afterAll(async () => {
+  await fixture.stop();
+});
+
+describe('sending a submittal for review', () => {
+  it('numbers it, opens the contractor check and shows it to nobody outside yet', async () => {
+    const { submittalId, revisionId } = await draft();
+
+    const sent = await send(submittalId);
+
+    // Series, project code and sequence: matches 'SUB-AAA1-0001', not 'SUB-0001'.
+    expect(sent.ref).toMatch(/^SUB-AAA1-\d{4}$/);
+    expect(sent.state).toBe('in_review');
+    const step = await fixture.postgres.adminPool.query(
+      `select s.step_key, s.status from workflow_step_all s
+         join submittal_revisions r on r.workflow_instance_id = s.instance_id
+        where r.id = $1 and s.status = 'open'`,
+      [revisionId],
+    );
+    expect(step.rows).toEqual([{ step_key: 'contractorCheck', status: 'open' }]);
+    await expect(seen(IDS.consultant, submittalId)).resolves.toBe(0);
+    await expect(seen(IDS.client, submittalId)).resolves.toBe(0);
+  });
+
+  it('keeps with the instance which company takes each step', async () => {
+    const { submittalId, revisionId } = await draft();
+
+    await send(submittalId);
+
+    const facts = await fixture.postgres.adminPool.query<{ facts_public: unknown }>(
+      `select i.facts_public from workflow_instance_all i
+         join submittal_revisions r on r.workflow_instance_id = i.id where r.id = $1`,
+      [revisionId],
+    );
+    expect(facts.rows[0]?.facts_public).toEqual({
+      contractorOrg: IDS.contractor,
+      consultantOrg: IDS.consultant,
+    });
+  });
+
+  it('names every missing field and file role at once, and sends nothing', async () => {
+    const { submittalId, file } = await draft({ bare: true });
+    const unnamed = await file(null);
+
+    await expect(send(submittalId)).rejects.toMatchObject({
+      code: 'SUBMITTAL_INCOMPLETE',
+      status: HTTP_UNPROCESSABLE,
+      fieldErrors: expect.arrayContaining(
+        [
+          'disciplineCode',
+          'specSection',
+          'countryOfOrigin',
+          'datasheet',
+          'compliance_statement',
+        ].map(
+          (field) =>
+            expect.objectContaining({ path: expect.stringContaining(field) as string }) as unknown,
+        ),
+      ) as unknown,
+    });
+    await expect(send(submittalId)).rejects.toMatchObject({
+      fieldErrors: expect.arrayContaining([
+        expect.objectContaining({ path: `files.${unnamed}` }),
+      ]) as unknown,
+    });
+  });
+
+  it.each<FileStatus>(['pending_upload', 'quarantined', 'scan_failed', 'infected'])(
+    'waits for a file that is %s',
+    async (status) => {
+      const { submittalId, file } = await draft();
+      await file('supporting', status);
+
+      await expect(send(submittalId)).rejects.toMatchObject({
+        code: 'SUBMITTAL_FILES_NOT_READY',
+      });
+    },
+  );
+
+  it('refuses a stale version and a second send', async () => {
+    const { submittalId } = await draft();
+
+    await expect(send(submittalId, 'engineer', STALE_VERSION)).rejects.toMatchObject({
+      status: HTTP_CONFLICT,
+    });
+    const sent = await send(submittalId);
+    await expect(send(submittalId, 'engineer', sent.rowVersion)).rejects.toMatchObject({
+      code: 'RECORD_STATE_INVALID',
+    });
+  });
+
+  it('refuses while a step would have nobody but the sender', async () => {
+    const { submittalId } = await draft();
+    const seats = `update project_members set deleted_at = case when $2 then now() end
+      where user_id = $1`;
+    await fixture.postgres.adminPool.query(seats, [users.resident, true]);
+    try {
+      await expect(send(submittalId)).rejects.toMatchObject({
+        code: 'SUBMITTAL_NO_REVIEWER',
+        // The company, then the right: matches 'Consultant has nobody … "submittal:review"'.
+        message: expect.stringMatching(/Consultant .*submittal:review/) as string,
+      });
+      await expect(send(submittalId, 'checker')).rejects.toMatchObject({
+        code: 'SUBMITTAL_NO_REVIEWER',
+      });
+    } finally {
+      await fixture.postgres.adminPool.query(seats, [users.resident, false]);
+    }
+    const left = await fixture.postgres.adminPool.query<{ ref: string | null }>(
+      `select ref from submittals where id = $1`,
+      [submittalId],
+    );
+    expect(left.rows[0]?.ref).toBeNull();
+  });
+
+  it('refuses the only person who could check what they sent themselves', async () => {
+    const { submittalId } = await draft();
+
+    await expect(send(submittalId, 'checker')).rejects.toMatchObject({
+      code: 'SUBMITTAL_NO_REVIEWER',
+      message: expect.stringContaining('submittal:check') as string,
+    });
+  });
+
+  it('answers a retried send with the first answer, and issues one number', async () => {
+    const { submittalId } = await draft();
+    const actor = actors.engineer;
+    const commands = new SubmittalCommands(
+      { createIn: () => Promise.reject(new Error('Nothing is created here.')) },
+      new IdempotencyService(fixture.database, silent),
+      service,
+    );
+    const request = {
+      caller: { tenantId: IDS.tenantA, userId: actor.userId, orgId: actor.organisationId },
+      scope: {
+        tenantId: IDS.tenantA,
+        projectId: IDS.projectA1,
+        partyOrgId: actor.organisationId,
+        participantId: actor.participantId,
+      },
+      projectId: IDS.projectA1,
+      submittalId,
+      access: everything,
+      keyHeader: `"${randomUUID()}"`,
+      ifMatch: '"1"',
+    };
+
+    const first = await commands.submit(request);
+    const again = await commands.submit(request);
+
+    expect(again.body).toEqual(first.body);
+    expect(again.headers['idempotent-replayed']).toBe('true');
+    expect(first.body.ref).toBe(again.body.ref);
+  });
+});

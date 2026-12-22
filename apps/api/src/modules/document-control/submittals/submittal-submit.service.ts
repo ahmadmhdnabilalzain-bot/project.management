@@ -1,0 +1,202 @@
+import { and, eq, ne } from 'drizzle-orm';
+import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
+import { StaleVersionError } from '../../../platform/concurrency/index.js';
+import {
+  grtAttachments,
+  submittalRevisions,
+  submittals,
+} from '../../../platform/database/schema/index.js';
+import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import type { Clock } from '../../../platform/events/clock.js';
+import type { NumberingService } from '../../../platform/numbering/numbering.service.js';
+import type { ActorContext } from '../../platform/workflow/ports.js';
+import type { WorkflowEngineService } from '../../platform/workflow/index.js';
+import { seriesOf } from '../document-control.numbering.js';
+import { REVIEW_STEPS, SUBMITTAL_TEMPLATE_KEY } from './domain/review-chain.js';
+import { missingFields } from './domain/submittal-requirements.js';
+import { checkCommand, stateAfterEngine } from './domain/submittal-state.js';
+import {
+  notAllowed,
+  notFound,
+  SUBMITTAL_ERROR_REASONS,
+  SubmittalError,
+  submittalIncomplete,
+} from './submittal.errors.js';
+import { toAuditSnapshot } from './submittal.mapper.js';
+import type { Submittal, SubmittalAccess, SubmittalCaller } from './submittal.model.js';
+import type { SubmittalReviewersRepository } from './submittal-reviewers.repository.js';
+import type { SubmittalRepository } from './submittal.repository.js';
+import { SUBMITTAL_RECORD_TYPE, SUBMITTAL_REVISION_RECORD_TYPE } from './submittal.schema.js';
+import type { SubmittalWorkflow } from './submittal.workflow.js';
+
+export interface SubmitTarget {
+  readonly id: string;
+  readonly expectedRowVersion: number;
+}
+
+export interface SubmitDependencies {
+  readonly repository: Pick<SubmittalRepository, 'find'>;
+  readonly reviewers: Pick<SubmittalReviewersRepository, 'party' | 'holders'>;
+  readonly workflow: Pick<SubmittalWorkflow, 'lockRecord'>;
+  readonly engine: Pick<WorkflowEngineService, 'submit'>;
+  readonly numbering: Pick<NumberingService, 'allocateNumber'>;
+  readonly audit: Pick<AuditWriter, 'record'>;
+  readonly clock: Clock;
+  readonly logger: { info(fields: Record<string, unknown>, message: string): void };
+}
+
+/** Sends a complete draft for review: number, chain, state and grants in one transaction. */
+export class SubmittalSubmitService {
+  constructor(private readonly dependencies: SubmitDependencies) {}
+
+  async submitIn(
+    tx: TenantTransaction,
+    caller: SubmittalCaller,
+    actor: ActorContext,
+    projectId: string,
+    access: SubmittalAccess,
+    target: SubmitTarget,
+  ): Promise<Submittal> {
+    const { workflow, engine, audit, clock, logger } = this.dependencies;
+    // The record lock first, as on every path: an edit or a second submit queues here.
+    await workflow.lockRecord(tx, { type: SUBMITTAL_RECORD_TYPE, id: target.id });
+    const draft = await this.draft(tx, projectId, access, target);
+    // Also locks the revision against a change of its files or a late upload.
+    await tx
+      .select({ id: submittalRevisions.id })
+      .from(submittalRevisions)
+      .where(eq(submittalRevisions.id, draft.revisionId))
+      .for('update');
+    await this.assertComplete(tx, draft);
+    const facts = await this.chooseReviewers(tx, projectId, actor);
+    await this.number(tx, projectId, draft);
+    const snapshot = await engine.submit(tx, {
+      actor,
+      record: { type: SUBMITTAL_RECORD_TYPE, id: draft.id },
+      templateKey: SUBMITTAL_TEMPLATE_KEY,
+      factsPublic: facts,
+    });
+    const at = clock.now();
+    await tx
+      .update(submittalRevisions)
+      .set({
+        state: stateAfterEngine(snapshot.state),
+        submittedAt: at,
+        workflowInstanceId: snapshot.state.id,
+        workflowCycle: snapshot.state.cycle,
+        updatedBy: caller.userId,
+        updatedAt: at,
+      })
+      .where(eq(submittalRevisions.id, draft.revisionId));
+    const sent = await this.dependencies.repository.find(tx, projectId, draft.id);
+    if (sent === null) throw new Error('The submittal just sent cannot be read back.');
+    await audit.record(tx, {
+      actorType: 'user',
+      actorId: caller.userId,
+      action: 'submittal.submit',
+      recordType: SUBMITTAL_RECORD_TYPE,
+      recordId: sent.id,
+      before: toAuditSnapshot(draft),
+      after: toAuditSnapshot(sent),
+    });
+    logger.info(
+      { projectId, submittalId: sent.id, instanceId: snapshot.state.id },
+      'Submittal sent for review',
+    );
+    return sent;
+  }
+
+  private async draft(
+    tx: TenantTransaction,
+    projectId: string,
+    access: SubmittalAccess,
+    { id, expectedRowVersion }: SubmitTarget,
+  ): Promise<Submittal> {
+    const draft = await this.dependencies.repository.find(tx, projectId, id);
+    if (draft === null || !access.mayView(draft)) throw notFound();
+    if (!access.maySubmit(draft)) throw notAllowed();
+    if (draft.rowVersion !== expectedRowVersion) {
+      throw new StaleVersionError(expectedRowVersion, draft.rowVersion);
+    }
+    // A later revision is sent again on its instance, which arrives with `startRevision`.
+    const verdict = checkCommand('submit', {
+      state: draft.state,
+      previousRevision: 'none',
+      hasDecision: false,
+    });
+    if (!verdict.ok || draft.revisionNo !== 1) {
+      throw new SubmittalError(SUBMITTAL_ERROR_REASONS.stateInvalid, 'Only a draft can be sent.');
+    }
+    return draft;
+  }
+
+  /** Every file is ready and named, and every field the kind needs is filled in. */
+  private async assertComplete(tx: TenantTransaction, draft: Submittal): Promise<void> {
+    const files = await tx
+      .select({ id: grtAttachments.id, status: grtAttachments.status })
+      .from(grtAttachments)
+      .where(
+        and(
+          eq(grtAttachments.recordType, SUBMITTAL_REVISION_RECORD_TYPE),
+          eq(grtAttachments.recordId, draft.revisionId),
+          ne(grtAttachments.status, 'deleted'),
+          ne(grtAttachments.status, 'rejected'),
+        ),
+      );
+    // Fails closed: only a scanned, clean file goes to a reviewer.
+    if (files.some((file) => file.status !== 'clean')) {
+      throw new SubmittalError(
+        SUBMITTAL_ERROR_REASONS.filesNotReady,
+        'A file is still being checked, or did not pass. Wait, or delete it and upload it again.',
+      );
+    }
+    const ready = new Set(files.map((file) => file.id));
+    const named = draft.files.filter((file) => ready.has(file.attachmentId));
+    const namedIds = new Set(named.map((file) => file.attachmentId));
+    const missing = [
+      ...missingFields(draft.kind, { ...draft, fileRoles: named.map((file) => file.role) }),
+      ...[...ready].filter((id) => !namedIds.has(id)).map((id) => `files.${id}`),
+    ];
+    if (missing.length > 0) throw submittalIncomplete(missing);
+  }
+
+  /** The company of each step, kept with the instance. No step is ever left without a person. */
+  private async chooseReviewers(
+    tx: TenantTransaction,
+    projectId: string,
+    actor: ActorContext,
+  ): Promise<Record<string, string>> {
+    const facts: Record<string, string> = {};
+    for (const step of Object.values(REVIEW_STEPS)) {
+      const party = await this.dependencies.reviewers.party(tx, projectId, step.party);
+      const holders =
+        party === null
+          ? []
+          : await this.dependencies.reviewers.holders(
+              tx,
+              projectId,
+              party.organisationId,
+              step.permission,
+            );
+      if (party === null || holders.every((userId) => userId === actor.userId)) {
+        const who = party?.name ?? `The project's ${step.party.replace('_', ' ')}`;
+        throw new SubmittalError(
+          SUBMITTAL_ERROR_REASONS.noReviewer,
+          `${who} has nobody but you who may do "${step.permission}" on this project.`,
+        );
+      }
+      facts[step.fact] = party.organisationId;
+    }
+    return facts;
+  }
+
+  /** The number is issued at the first submit and never changes. */
+  private async number(tx: TenantTransaction, projectId: string, draft: Submittal): Promise<void> {
+    if (draft.ref !== null) return;
+    const { formatted } = await this.dependencies.numbering.allocateNumber(tx, {
+      projectId,
+      series: seriesOf(SUBMITTAL_RECORD_TYPE),
+    });
+    await tx.update(submittals).set({ ref: formatted }).where(eq(submittals.id, draft.id));
+  }
+}

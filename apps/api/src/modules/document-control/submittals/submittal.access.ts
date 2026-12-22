@@ -35,6 +35,8 @@ export function submittalAccess(principal: Principal, projectId: string): Submit
       }),
     mayCreate: (record) =>
       own(record) && allows('submittal:create', submittalResourceOf(principal, projectId, record)),
+    maySubmit: (record) =>
+      own(record) && allows('submittal:submit', submittalResourceOf(principal, projectId, record)),
     mayEdit: (record) =>
       own(record) && allows('submittal:edit', submittalResourceOf(principal, projectId, record)),
   };

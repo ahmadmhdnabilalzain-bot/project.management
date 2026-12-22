@@ -180,7 +180,12 @@ describe('what each file of a revision is', () => {
     );
     const service = new SubmittalFileService(drafts, repository);
     const caller = { tenantId: IDS.tenantA, userId: HANDLER, orgId: IDS.contractor };
-    const access = { mayView: () => true, mayCreate: () => true, mayEdit: () => true };
+    const access = {
+      mayView: () => true,
+      mayCreate: () => true,
+      mayEdit: () => true,
+      maySubmit: () => true,
+    };
     const target = { id: rows[0]?.submittal_id ?? '', attachmentId: file, version: 1 };
     const name = (version: number, role: SubmittalFileRole) =>
       service.setFile(caller, IDS.projectA1, access, { ...target, version }, role);

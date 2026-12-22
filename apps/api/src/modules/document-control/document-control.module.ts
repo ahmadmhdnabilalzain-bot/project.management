@@ -13,6 +13,16 @@ import { submittalRevisionFiles } from './submittals/submittal-attachments.js';
 import { SubmittalRepository } from './submittals/submittal.repository.js';
 import { SubmittalFileRepository } from './submittals/submittal-file.repository.js';
 import { SubmittalFileService } from './submittals/submittal-file.service.js';
+import { NumberingService } from '../../platform/numbering/numbering.service.js';
+import {
+  WorkflowEngineService,
+  WorkflowModule,
+  WorkflowRegistry,
+} from '../platform/workflow/index.js';
+import { SubmittalReviewersRepository } from './submittals/submittal-reviewers.repository.js';
+import { SubmittalSubmitService } from './submittals/submittal-submit.service.js';
+import { SubmittalWorkflow } from './submittals/submittal.workflow.js';
+import { SUBMITTAL_RECORD_TYPE } from './submittals/submittal.schema.js';
 import { SubmittalDraftService } from './submittals/submittal-draft.service.js';
 
 const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
@@ -24,7 +34,7 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
  * and the register.
  */
 @Module({
-  imports: [IdempotencyModule, AttachmentsModule],
+  imports: [IdempotencyModule, AttachmentsModule, WorkflowModule],
   controllers: [SubmittalController],
   providers: [
     { provide: CLOCK, useValue: systemClock },
@@ -50,11 +60,52 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
       useFactory: (drafts: SubmittalDraftService) =>
         new SubmittalFileService(drafts, new SubmittalFileRepository()),
     },
+    { provide: SubmittalReviewersRepository, useFactory: () => new SubmittalReviewersRepository() },
+    {
+      provide: SubmittalWorkflow,
+      inject: [RecordGrantService, SubmittalReviewersRepository],
+      useFactory: (grants: RecordGrantService, reviewers: SubmittalReviewersRepository) =>
+        new SubmittalWorkflow(grants, reviewers),
+    },
+    {
+      provide: SubmittalSubmitService,
+      inject: [
+        SubmittalRepository,
+        SubmittalReviewersRepository,
+        SubmittalWorkflow,
+        WorkflowEngineService,
+        AuditWriter,
+        CLOCK,
+        PinoLogger,
+      ],
+      useFactory: (
+        repository: SubmittalRepository,
+        reviewers: SubmittalReviewersRepository,
+        workflow: SubmittalWorkflow,
+        engine: WorkflowEngineService,
+        audit: AuditWriter,
+        clock: Clock,
+        logger: PinoLogger,
+      ) =>
+        new SubmittalSubmitService({
+          repository,
+          reviewers,
+          workflow,
+          engine,
+          numbering: new NumberingService(logger),
+          audit,
+          clock,
+          logger,
+        }),
+    },
     {
       provide: SubmittalCommands,
-      inject: [SubmittalDraftService, IdempotencyService],
-      useFactory: (drafts: SubmittalDraftService, idempotency: IdempotencyService) =>
-        new SubmittalCommands(drafts, idempotency),
+      inject: [SubmittalDraftService, IdempotencyService, SubmittalSubmitService],
+      useFactory: (
+        drafts: SubmittalDraftService,
+        idempotency: IdempotencyService,
+        sending: SubmittalSubmitService,
+      ) => new SubmittalCommands(drafts, idempotency, sending),
     },
   ],
 })
@@ -62,9 +113,16 @@ export class DocumentControlModule implements OnModuleInit {
   constructor(
     @Inject(AttachableRecordRegistry) private readonly files: AttachableRecordRegistry,
     @Inject(Database) private readonly database: Database,
+    @Inject(WorkflowRegistry) private readonly workflows: WorkflowRegistry,
+    @Inject(SubmittalWorkflow) private readonly submittalWorkflow: SubmittalWorkflow,
   ) {}
 
   onModuleInit(): void {
     this.files.register(submittalRevisionFiles(this.database));
+    this.workflows.register({
+      recordType: SUBMITTAL_RECORD_TYPE,
+      module: this.submittalWorkflow,
+      resolver: this.submittalWorkflow,
+    });
   }
 }
