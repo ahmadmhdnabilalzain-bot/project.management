@@ -155,6 +155,7 @@ describe('the opening move', () => {
     await open(opened, 'design');
     const moved = await db.newProject();
     await db.advance(moved, 'design');
+    await db.advance(moved, 'tender');
 
     await expect(open(opened, 'construction')).rejects.toBeInstanceOf(ProjectStageMoveError);
     await expect(open(moved, 'construction')).rejects.toBeInstanceOf(ProjectStageMoveError);
