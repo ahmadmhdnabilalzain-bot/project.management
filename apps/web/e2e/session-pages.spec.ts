@@ -3,6 +3,7 @@ import {
   askForStepUp,
   COMPANY,
   fakeServer,
+  outsideTheViewport,
   PROJECT,
   SECOND_COMPANY,
   seriousViolations,
@@ -109,23 +110,6 @@ const screens: readonly {
     },
   },
 ];
-
-/**
- * Controls cut off at a side. Scroll width alone misses this in right-to-left and for open panels.
- * The navigation row scrolls on purpose, so it is left out.
- */
-async function outsideTheViewport(page: Page): Promise<string[]> {
-  return page.evaluate(() =>
-    [...document.querySelectorAll('button, a, h1, p')]
-      .filter((element) => !element.closest('nav') && element.getClientRects().length > 0)
-      .filter((element) => {
-        const box = element.getBoundingClientRect();
-        // 1px wide: visually hidden text such as the skip link.
-        return box.width > 1 && (box.left < -0.5 || box.right > window.innerWidth + 0.5);
-      })
-      .map((element) => element.textContent.trim()),
-  );
-}
 
 const shots = process.env['SCREENSHOT_DIR'];
 

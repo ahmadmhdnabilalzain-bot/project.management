@@ -62,6 +62,16 @@ export function ClipboardCheckIcon({ className = small }: IconProps) {
   );
 }
 
+/** A drawing sheet with its title block. */
+export function SheetIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M3 4h18v16H3z" />
+      <path d="M14 20v-6h7M7 8h6M7 12h3" />
+    </Svg>
+  );
+}
+
 export function PersonIcon({ className = small }: IconProps) {
   return (
     <Svg className={className}>
@@ -96,10 +106,34 @@ export function ChevronIcon({ className = small }: IconProps) {
   );
 }
 
+export function PlusIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M12 5v14M5 12h14" />
+    </Svg>
+  );
+}
+
+export function MinusIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M5 12h14" />
+    </Svg>
+  );
+}
+
 export function ChevronDownIcon({ className = small }: IconProps) {
   return (
     <Svg className={className}>
       <path d="m6 9 6 6 6-6" />
+    </Svg>
+  );
+}
+
+export function MoreIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M5 12h.01M12 12h.01M19 12h.01" strokeWidth="3" />
     </Svg>
   );
 }

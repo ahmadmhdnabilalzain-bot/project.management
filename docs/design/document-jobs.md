@@ -78,6 +78,10 @@ in as `pm_app`. **Decided:** no new role yet. The GRT policy limits rows to gran
 see everything on the sheet anyway, no route returns a snapshot, and an architecture test keeps
 the table inside the jobs module. ADR-0017 D7 is amended to say so.
 
+**The job table of canonical copies is GRT, not PRV** (leader, 22 December; M02-3a).
+`grt_document_jobs` is matched on the parent record like the file, because the reviewer must read
+how many layers the copy keeps hidden. A company reads it through the attachment only.
+
 ### 2.4 Filing the PDF
 
 D7 files a GRT record's output through an attachments `grt_` sibling, never the TEN table, and

@@ -52,6 +52,23 @@ const RULES = new Map(
   ),
 );
 
+/** The items of a list of filters or of parameters; a value on its own is not a list. */
+const listed = (value: string | undefined): string[] | undefined =>
+  value?.startsWith('[') === true
+    ? (value.slice(1, -1).match(/\/[A-Za-z0-9]+|null|<<[^>]*>>/g) ?? [])
+    : undefined;
+
+/**
+ * Parameters stand beside their filters: one for one, both listed or neither. Viewers differ on
+ * any other shape, and the image as written again would settle it its own way.
+ */
+function assertParallel(entries: Entries): void {
+  const filter = entries.get('/F') ?? entries.get('/Filter');
+  const parameters = entries.get('/DP') ?? entries.get('/DecodeParms');
+  if (parameters === undefined) return;
+  if (filter === undefined || listed(filter)?.length !== listed(parameters)?.length) throw unsafe();
+}
+
 /** Past any real value: the longest is a palette of 256 colours written as escaped text. */
 const MAX_VALUE_LENGTH = 8192;
 
@@ -59,6 +76,7 @@ export function assertPlainEntries(entries: Entries): void {
   for (const [key, value] of entries) {
     if (value.length > MAX_VALUE_LENGTH || RULES.get(key)?.test(value) !== true) throw unsafe();
   }
+  assertParallel(entries);
   // By both names at once: viewers differ on which wins.
   for (const { names } of KEYS) {
     if (names.filter((name) => entries.has(name)).length > 1) throw unsafe();

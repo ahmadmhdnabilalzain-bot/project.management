@@ -91,8 +91,14 @@ shows as marked up when nothing was drawn.
 
 A source file is read once. After the upload, a job makes its **canonical copy**
 (`apps/api/src/platform/documents/overlay/`): qpdf follows the file's cross-reference and writes it
-afresh, printable annotations and form fields are drawn into the page, open graphics states are
-closed, and everything interactive is removed.
+afresh, the annotations and form fields a viewer shows are drawn into the page, open graphics
+states are closed, and everything interactive is removed.
+
+- **The copy shows what a viewer shows on the screen.** Every annotation that is neither hidden nor
+  marked as not for viewing is drawn, whether or not it is marked for printing. Left out and
+  counted: a mark only for printing, a mark not for printing that has nothing to draw it with, and a
+  link border that no appearance draws. A mark for printing without an appearance refuses the file.
+  The job records the count beside the hidden layers, and the review screen tells the consultant.
 
 - Layers are fixed as the file opens them by default: each is on or off and locked, so that screen
   and paper show the same. The job records how many are hidden, and the review screen tells the

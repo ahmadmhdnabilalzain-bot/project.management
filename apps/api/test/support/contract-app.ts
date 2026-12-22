@@ -56,7 +56,7 @@ export const USER = Object.fromEntries(
   Object.keys(SEATS).map((seat) => [seat, userId(seat as Seat)]),
 ) as Record<Seat, string>;
 
-function seatRequest(seat: Seat, withoutRole: boolean) {
+function seatRequest(seat: Seat, withoutRole: boolean, suspended: boolean) {
   const [party, partyType, roleId] = SEATS[seat];
   const principal: Principal = {
     userId: USER[seat],
@@ -64,6 +64,7 @@ function seatRequest(seat: Seat, withoutRole: boolean) {
     orgId: PARTY[party],
     partyType,
     partyTypeId: PARTY_TYPE_IDS[party] ?? '',
+    suspended,
     assignments: withoutRole ? [] : [{ roleId, scope: { level: 'project', projectId: PROJECT } }],
   };
   return { principal, scope: { ...scopeOf(PARTY[party]), partyOrgId: PARTY[party] } };
@@ -95,13 +96,16 @@ export async function startContractApp() {
   await configureHttpApp(app, config);
   /** Seats whose role has since been taken away: the next request is built without it. */
   const withoutRole = new Set<Seat>();
+  /** Seats whose company the session now holds as suspended. */
+  const suspended = new Set<Seat>();
   app
     .getHttpAdapter()
     .getInstance()
     .addHook('onRequest', (request, _reply, done) => {
       const target: PrincipalRequest = request;
       const seat = request.headers['x-test-seat'] as Seat | undefined;
-      if (seat !== undefined) Object.assign(target, seatRequest(seat, withoutRole.has(seat)));
+      if (seat !== undefined)
+        Object.assign(target, seatRequest(seat, withoutRole.has(seat), suspended.has(seat)));
       done();
     });
   await app.init();
@@ -165,5 +169,5 @@ export async function startContractApp() {
     }
   }
 
-  return { postgres, database, app, stop, call, rows, setStage, withoutRole };
+  return { postgres, database, app, stop, call, rows, setStage, withoutRole, suspended };
 }

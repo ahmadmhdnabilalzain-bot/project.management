@@ -1,0 +1,236 @@
+import type { DrawingDetail, DrawingRevision } from '@pm/contracts';
+import { Link, useParams, useSearch } from '@tanstack/react-router';
+import { useTranslation } from 'react-i18next';
+import { ApiError } from '../../api/errors';
+import { Badge, Button, buttonStyles, ErrorState, PageHeader, Skeleton } from '../../components/ui';
+import { NotFoundPage } from '../../routes/not-found-page';
+import { useCan } from '../../shell/permissions';
+import { useDocumentTitle } from '../../shell/use-document-title';
+import { useProjectId } from '../../shell/use-project-id';
+import { useSignedInUser } from '../auth/session-context';
+import { useDrawing, useDrawingFile } from './drawing-queries';
+import { Details, Revisions } from './drawing-side';
+import { useDrawingText } from './drawing-text';
+import { revisionState, revisionTone } from './revision-state';
+import { DOWNLOAD_PERMISSION, isRefusal, refusalKey, saveFile } from './file-access';
+import { SheetPanel } from './sheet-panel';
+import { Statement } from './sheet-statement';
+
+const DRAWING_PATH = '/projects/$projectId/document-control/drawings/$drawingId';
+
+/** One drawing: whether what you see is current, and its revisions. */
+export function DrawingPage() {
+  const projectId = useProjectId() ?? '';
+  const { drawingId = '' }: { drawingId?: string } = useParams({ strict: false });
+  const user = useSignedInUser();
+  const { data, error, refetch } = useDrawing(user, projectId, drawingId);
+  const { t } = useTranslation('document-control');
+
+  if (data) return <Drawing projectId={projectId} drawing={data} />;
+  // Hidden and missing look the same: the server does not say which.
+  if (error instanceof ApiError && (error.status === 404 || error.status === 403)) {
+    return <NotFoundPage />;
+  }
+  if (error) {
+    return (
+      <ErrorState title={t('drawing.errorTitle')} error={error} onRetry={() => void refetch()} />
+    );
+  }
+  return <Skeleton />;
+}
+
+/** The one the address asks for, else the published one, else the newest. */
+function shownRevision(drawing: DrawingDetail, asked: unknown): DrawingRevision | undefined {
+  const byId = (id: unknown) => drawing.revisions.find((revision) => revision.id === id);
+  return byId(asked) ?? byId(drawing.currentRevision?.id) ?? drawing.revisions[0];
+}
+
+function Drawing({
+  projectId,
+  drawing,
+}: {
+  readonly projectId: string;
+  readonly drawing: DrawingDetail;
+}) {
+  const { t } = useTranslation('document-control');
+  const text = useDrawingText();
+  const search: { rev?: unknown } = useSearch({ strict: false });
+  const revision = shownRevision(drawing, search.rev);
+  // The register is open to the whole project; a revision is open only to those it was granted to.
+  const current = drawing.currentRevision;
+  const isListed = (id: unknown) => drawing.revisions.some((entry) => entry.id === id);
+  const canOpenCurrent = current !== null && isListed(current.id);
+  const askedIsClosed = search.rev !== undefined && !isListed(search.rev);
+  // One message, and what to do about it.
+  const originator = drawing.originatorName;
+  const closedMessage = askedIsClosed
+    ? t('drawing.askedNotOpen', { originator })
+    : drawing.publishedRevisionWithheld
+      ? t('drawing.publishedWithheld')
+      : current && !canOpenCurrent
+        ? t('drawing.currentNotOpen', { code: current.code, originator })
+        : drawing.revisions.length === 0
+          ? t('drawing.noRevisions', { originator })
+          : undefined;
+  const title = text.title(drawing);
+  useDocumentTitle(title);
+
+  return (
+    <>
+      <PageHeader
+        title={title}
+        breadcrumbs={[
+          { label: t('register.title'), to: `/projects/${projectId}/document-control` },
+        ]}
+        subtitle={
+          <p className="flex flex-wrap items-center gap-3">
+            <bdi className="text-lg font-semibold">{drawing.ref}</bdi>
+            {/* With a revision withheld and none to show, "not published" would be untrue. */}
+            {(revision !== undefined || !drawing.publishedRevisionWithheld) && (
+              <StateBadge revision={revision} currentCode={current?.code} />
+            )}
+          </p>
+        }
+        {...(revision === undefined
+          ? {}
+          : {
+              actions: (
+                <Download projectId={projectId} drawingId={drawing.id} revision={revision} />
+              ),
+            })}
+      />
+      {closedMessage && revision && <Note>{closedMessage}</Note>}
+      {revision?.container === 'archived' && (
+        <NotCurrentWarning
+          projectId={projectId}
+          drawing={drawing}
+          revision={revision}
+          canOpenCurrent={canOpenCurrent}
+        />
+      )}
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
+        {revision ? (
+          <SheetPanel
+            // A revision superseded while open starts afresh: its unmarked sheet must go.
+            key={`${revision.id}:${revision.container}`}
+            projectId={projectId}
+            drawing={drawing}
+            revision={revision}
+          />
+        ) : (
+          // One message, with who to ask, where the sheet would be.
+          <Statement>{closedMessage ?? t('viewer.nothing')}</Statement>
+        )}
+        <div className="flex flex-col gap-4">
+          {drawing.revisions.length > 0 && (
+            <Revisions projectId={projectId} drawing={drawing} shownId={revision?.id} />
+          )}
+          <Details drawing={drawing} />
+        </div>
+      </div>
+    </>
+  );
+}
+
+/** A refusal is how the project works, not a failure: it is stated, not alarmed. */
+function Note({ children }: { readonly children: string }) {
+  return (
+    <p role="status" className="mb-4 rounded-card border border-info-line bg-info-tint p-4">
+      {children}
+    </p>
+  );
+}
+
+/** The one format for a revision and its state, as on the register. */
+function StateBadge({
+  revision,
+  currentCode,
+}: {
+  readonly revision: DrawingRevision | undefined;
+  readonly currentCode: string | undefined;
+}) {
+  const { t } = useTranslation('document-control');
+  const code = revision?.code ?? currentCode;
+  if (code === undefined) return <Badge>{t('register.notPublished')}</Badge>;
+  return (
+    // With no revision to show, the code is the current one's.
+    <Badge tone={revision ? revisionTone(revision) : 'success'}>
+      {/* One text node with one separator: the badge spaces its children apart. */}
+      <span>
+        <bdi>{code}</bdi> · {t(`state.${revision ? revisionState(revision) : 'current'}`)}
+      </span>
+    </Badge>
+  );
+}
+
+function NotCurrentWarning({
+  projectId,
+  drawing,
+  revision,
+  canOpenCurrent,
+}: {
+  readonly projectId: string;
+  readonly drawing: DrawingDetail;
+  readonly revision: DrawingRevision;
+  readonly canOpenCurrent: boolean;
+}) {
+  const { t } = useTranslation('document-control');
+  const current = drawing.currentRevision;
+  return (
+    <div
+      role="alert"
+      className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-card border border-critical-line bg-critical-tint p-4 font-medium text-critical"
+    >
+      <p>
+        {current && revision.archiveReason === 'superseded'
+          ? t('drawing.superseded', { code: current.code })
+          : t('drawing.notCurrent')}
+      </p>
+      {current && canOpenCurrent && (
+        <Link
+          to={DRAWING_PATH}
+          params={{ projectId, drawingId: drawing.id }}
+          className={buttonStyles('secondary', 'sm')}
+        >
+          {t('drawing.openCurrent', { code: current.code })}
+        </Link>
+      )}
+    </div>
+  );
+}
+
+function Download({
+  projectId,
+  drawingId,
+  revision,
+}: {
+  readonly projectId: string;
+  readonly drawingId: string;
+  readonly revision: DrawingRevision;
+}) {
+  const { t } = useTranslation('document-control');
+  const can = useCan();
+  const file = useDrawingFile(projectId, drawingId);
+  if (!can(DOWNLOAD_PERMISSION)) return null;
+  const isRefused = isRefusal(file.error);
+
+  const download = () => {
+    file.mutate(revision.id, {
+      onSuccess: saveFile,
+    });
+  };
+
+  return (
+    <>
+      <Button variant="secondary" isLoading={file.isPending} onClick={download}>
+        {revision.container === 'archived'
+          ? t('drawing.downloadMarked')
+          : t('drawing.download', { code: revision.code })}
+      </Button>
+      {isRefused && <Note>{t(refusalKey(revision))}</Note>}
+      {file.error && !isRefused && (
+        <ErrorState title={t('drawing.downloadFailed')} error={file.error} />
+      )}
+    </>
+  );
+}
