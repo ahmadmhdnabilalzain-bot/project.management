@@ -101,11 +101,11 @@ async function measureLiveGrowth<T>(work: () => Promise<T>) {
 
 describe('hashing a file of the maximum size', () => {
   it('streams it instead of holding it in memory', async () => {
-    const expected = await putRandomFile('large');
+    const expected = await putRandomFile('t/large');
     const storage = new S3ObjectStorage(minio.config);
 
     const { result, samples, before, growth } = await measureLiveGrowth(() =>
-      storage.digest({ key: 'large', maxBytes: MAX_SIZE, timeoutMs: 60_000 }),
+      storage.digest({ key: 't/large', maxBytes: MAX_SIZE, timeoutMs: 60_000 }),
     );
 
     process.stdout.write(

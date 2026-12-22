@@ -47,6 +47,8 @@ const DOCUMENTED_VALUES: Readonly<Record<string, string>> = {
   S3_BUCKET: 'pm-demo-attachments',
   S3_ACCESS_KEY_ID: 'example-key-id',
   S3_SECRET_ACCESS_KEY: 'example-value',
+  S3_UPLOAD_ACCESS_KEY_ID: 'example-upload-key-id',
+  S3_UPLOAD_SECRET_ACCESS_KEY: 'example-upload-value',
   // `openssl rand -base64 32`, generated per run: no key is ever committed.
   ATTENDANCE_DEVICE_SECRET_SEALING_KEY: randomBytes(32).toString('base64'),
 };
@@ -59,6 +61,8 @@ const MANDATORY = [
   'S3_BUCKET',
   'S3_ACCESS_KEY_ID',
   'S3_SECRET_ACCESS_KEY',
+  'S3_UPLOAD_ACCESS_KEY_ID',
+  'S3_UPLOAD_SECRET_ACCESS_KEY',
 ] as const;
 
 /** The environment of the running API process: the image's ENV, then the Blueprint. */
