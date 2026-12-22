@@ -42,6 +42,8 @@ export interface DecisionState {
   readonly stepKey: string;
   readonly cycle: number;
   readonly actorId: string | null;
+  /** The organisation the actor decided for; null with a null actor. */
+  readonly actorOrganisationId: string | null;
   readonly outcome: WorkflowStepOutcome;
   readonly signatureEventId: string | null;
   readonly hasText: boolean;
@@ -55,7 +57,8 @@ export interface TimerState {
   /** 0 for reminders and the breach, the escalation level (1 and up) otherwise. */
   readonly level: number;
   readonly fireAt: Date;
-  readonly status: 'pending' | 'fired' | 'cancelled';
+  /** `failed`: parked by the tick after repeated failures; it has not happened. */
+  readonly status: 'pending' | 'fired' | 'cancelled' | 'failed';
 }
 
 /** Whether a step applies to this cycle: decided once from the facts at start, or when its stage becomes next. */
@@ -88,6 +91,8 @@ export interface WorkflowState {
   readonly closeReasonCode: WorkflowSystemWithdrawReason | null;
   readonly submitterId: string;
   readonly submitterOrganisationId: string;
+  /** Everyone who submitted any cycle of this instance or of the revisions before it. */
+  readonly submitterIds: readonly string[];
   readonly factsPublic: Readonly<Record<string, Scalar>>;
   readonly plan: Readonly<Record<string, PlanEntry>>;
   readonly extraConstraints: readonly ExtraConstraint[];

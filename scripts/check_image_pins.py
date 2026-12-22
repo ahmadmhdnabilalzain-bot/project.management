@@ -13,7 +13,7 @@ a tag can move, and these images are deployed.
   * Keycloak: infra/docker/docker-compose.yml, infra/render/keycloak/Dockerfile
   * Valkey:   infra/docker/docker-compose.yml, apps/api/test/support/infrastructure.ts
   * Caddy:    apps/web/Dockerfile, infra/render/auth-edge/Dockerfile,
-              .github/workflows/ci.yml (job edge-config)
+              .github/workflows/ci.yml (job images)
 
 A pin of any of them in another Dockerfile (also Dockerfile.*), compose file,
 chart, workflow or API test file is refused, with or without a registry prefix,

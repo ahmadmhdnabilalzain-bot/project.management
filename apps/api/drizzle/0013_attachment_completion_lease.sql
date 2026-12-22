@@ -1,1 +1,0 @@
-ALTER TABLE "attachments" ADD COLUMN "completion_lease_until" timestamp with time zone;

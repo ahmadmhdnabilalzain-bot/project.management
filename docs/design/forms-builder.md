@@ -6,6 +6,8 @@
 - **Ledger:** L-016 (attachments on every record), L-023 (every party is first class), L-026 (RBAC plus ABAC), L-041 (everything about a project lives in the app; the leader's addendum adds that a submitted form is a record, can be routed through the approval engine, takes attachments, works offline with queued submission and idempotency, and feeds role dashboards), L-042 (scope ends at handover: no resident, occupant or facilities-management forms; forms are filled by R1 login parties only) and L-043 (the host of a project is the consultant or the project owner, and contractors and other parties are guests). L-041 to L-044 are in `docs/LEDGER.md`. The leader's addendum on forms came by message and is the source for the offline and dashboard requirements.
 - **Not covered:** the builder's visual layout (it follows spec 01 §8.7 and the web frame), the signature image and stamp format (the digital-signatures design owns it), the engine internals (ADR-0014), the report and dashboard engine (spec 01 §9), the offline sync technology (the R2 spike ADR).
 
+**Record-only subcontractors (L-061, RULINGS §14).** Subcontractors and suppliers have no user. Wherever this document has a subcontractor or supplier, or one of their roles or personas, sign in, act, read or be notified, the main contractor does it instead and names that organisation on the record. Nothing is sent to it. This paragraph prevails over the text below.
+
 ## 0. Decisions at a glance
 
 | ID | Decision | Why | Section |

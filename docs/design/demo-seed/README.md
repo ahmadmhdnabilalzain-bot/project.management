@@ -22,7 +22,7 @@ The synthetic "Larkspur Heights Tower" project that every demo sandbox is cloned
 | `19-provisional-decisions.yaml` | **Provisional.** Two client decisions and the owner Monday brief inputs (U-73, U-70) |
 | `20-provisional-ai-hints.yaml` | **Provisional.** Planted-defect sheets and the hints they produce |
 | `21-provisional-chat.yaml` | **Provisional.** A record thread, a channel and the demo-only reach rule (U-42) |
-| `22-provisional-quality.yaml` | **Provisional.** One open NCR against the CCTV subcontractor (G-24) |
+| `22-provisional-quality.yaml` | **Provisional.** Four NCRs in every cost state and their cost rows (G-24) |
 | `seed.schema.json` | JSON Schema for the merged dataset. Its `party_type` enum must follow `docs/product/PARTIES.md` |
 | `deny-list.txt` | Real UAE firms and authorities that must never appear |
 

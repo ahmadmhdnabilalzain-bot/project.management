@@ -6,6 +6,8 @@
 
 This is a technical design, not a spec. It changes no spec, catalogue or integration-map file. Every `resource:action` below exists in spec 01 §3.3. Every event is an E-id of the integration map. Anything missing is a request in section 10.
 
+**Record-only subcontractors (L-061, RULINGS §14).** Subcontractors and suppliers have no user. Wherever this document has a subcontractor or supplier, or one of their roles or personas, sign in, act, read or be notified, the main contractor does it instead and names that organisation on the record. Nothing is sent to it. This paragraph prevails over the text below.
+
 ## 0. Decisions in one page
 
 | # | Decision | Why |

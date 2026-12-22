@@ -7,6 +7,8 @@
 
 This is a technical design, not a spec. It decides how spec 04's R1 quality scope is built. It does not change the spec, the catalogue or the integration map. Anything it needs from them is listed in section 9 as a request. No permission string or event is invented: every `resource:action` below exists in spec 01 §3.3, and every event is an E-id in the integration map.
 
+**Record-only subcontractors (L-061, RULINGS §14).** Subcontractors and suppliers have no user. Wherever this document has a subcontractor or supplier, or one of their roles or personas, sign in, act, read or be notified, the main contractor does it instead and names that organisation on the record. Nothing is sent to it. The cost rules do not change: the consultant and the client side still read no subcontract cost. This paragraph prevails over the text below.
+
 ## 0. Decisions in one page
 
 | # | Decision | Why |
@@ -582,16 +584,16 @@ Acceptance criteria. AC-NC numbers are local to this design. Each is testable, a
   - **Delegation on the close.** A closer who acts for A or B is refused with `403 FORBIDDEN`.
   - **Where the check reads.** The close check reads `ncr_cost_deciders` and `ncrs`, never the CON row, so a consultant closer is checked without reading the money. A failed insert into `ncr_cost_deciders` fails the decision. A mutation that removes the raiser check, the history check or the delegation reading fails the test, and so does one that writes the history in another transaction.
 
-**Seed records for the seed worker.** Today the seed holds one provisional NCR, `ncr-001` (`docs/design/demo-seed/22-provisional-quality.yaml`). `u-dina` raised it, so they cannot decide its cost, and it cannot carry the demo story. `ncr-301` to `ncr-304` below replace it (PR #165). This design does not edit the seed. The seed worker adds an `ncrs` list to `04-operations.yaml` and these records, in the same small YAML subset:
+**Seed records.** `ncr-301` to `ncr-304` are in the `ncrs` list of `docs/design/demo-seed/22-provisional-quality.yaml`. They replaced the single earlier NCR, which `u-dina` had raised and so could not have decided. The records are:
 
 | Seed id | Story | Fields |
 | --- | --- | --- |
 | `ncr-301` | **The G-24 story.** Raised from the failed `wir-203` (L9 waterproofing, wet areas) against `dom-tidemark-wp`, **open and `pending_decision`**. Dina Karlsson (`u-dina`, `gc-ironbark`, QA/QC engineer) records the decision live in the demo, and Ibrahim Novak (`u-ibrahim`, resident engineer) then closes it. He holds `ncr:close` (resident engineer role) and is neither the raiser nor the CAPA proposer, so the separation-of-duties check in close check 3 passes. Dina (`u-dina`) recorded the decision, so she is neither the raiser (`u-salma`) nor the closer (`u-ibrahim`) | `source: wir-203`, `raised_by: u-salma` (the inspector of `wir-203`, who holds `ncr:create` and `ncr:issue`), `responsible: dom-tidemark-wp`, `severity: major`, `status: rectified`, `reinspection: passed`, `cost_state: pending_decision`, `has_cost: false` |
-| `ncr-302` | A **closed** NCR with an estimate, so the closed state and `has_cost` show | `responsible: dom-meadowlark-ceilings`, `status: closed`, `cost_state: decided`, `has_cost: true`, `backcharge_decision: estimated`. The cost row in file 05 holds an invented `estimated_cost_aed: 18500` |
-| `ncr-303` | A **closed** NCR with a no-back-charge decision | `responsible: dom-glasswing-facade`, `status: closed`, `cost_state: decided`, `has_cost: false`, `backcharge_decision: none_required`, `no_backcharge_basis: rework_at_own_cost` (the cost row in file 05 holds the decision and no amount) |
+| `ncr-302` | A **closed** NCR with an estimate, so the closed state and `has_cost` show | `responsible: dom-meadowlark-ceilings`, `status: closed`, `cost_state: decided`, `has_cost: true`, `backcharge_decision: estimated`. Its cost row in `ncr_costs` holds an invented `estimated_cost_aed: 18500` |
+| `ncr-303` | A **closed** NCR with a no-back-charge decision | `responsible: dom-glasswing-facade`, `status: closed`, `cost_state: decided`, `has_cost: false`, `backcharge_decision: none_required`, `no_backcharge_basis: rework_at_own_cost` (its cost row in `ncr_costs` holds the decision and no amount) |
 | `ncr-304` | An NCR with **no contract** (a supplier) | `responsible: sup-coral-boards`, `status: issued`, `cost_state: none` |
 
-The cost rows go in `05-money-and-permits.yaml` under a new `ncr_costs` list. Their keys are:
+The cost rows are in the `ncr_costs` list beside the NCRs, in the same file, until the money file (`05-money-and-permits.yaml`) takes that list. Their keys are:
 
 | Cost row key | `ncr` | `contract` | Content |
 | --- | --- | --- | --- |
@@ -600,7 +602,7 @@ The cost rows go in `05-money-and-permits.yaml` under a new `ncr_costs` list. Th
 
 `ncr-301` has no cost row until the demo user records the decision, and `ncr-304` never has one.
 
-The contract ids come from `05-money-and-permits.yaml` (`con-tidemark`, `con-meadowlark`, `con-glasswing`). The cost rows of `ncr-301` to `ncr-303` go with the other contract money in that file, in `ncr_costs` form, so `scripts/check_demo_seed.py` can confirm that the consultant and developer personas can read none of them. The seed checker (`scripts/check_demo_seed.py`) gains these rules, each with a test in `scripts/tests/` that feeds a violating seed and expects failure: an NCR with `has_cost: true` has exactly one cost row with decision `estimated`. An NCR with `cost_state: pending_decision` has none. An NCR with `cost_state: decided` and no `no_contract_basis` has exactly one cost row. **The exception:** an NCR with `no_contract_basis` set is `cost_state: decided`, has **no** cost row and has `has_cost: false`, and `no_contract_basis` is set on no other NCR. Every `decided` NCR names a `cost_decided_by` persona who is neither its `raised_by` nor its closer. This design does not edit the script, which the seed worker owns.
+The contract ids come from `05-money-and-permits.yaml` (`con-tidemark`, `con-meadowlark`, `con-glasswing`). Every cost row is visible to the contract parties only, so the consultant and developer personas read none. The seed checker (`scripts/check_demo_seed.py`) enforces these rules, each with a test in `scripts/tests/` that feeds a violating seed and expects failure: an NCR with `has_cost: true` has exactly one cost row with decision `estimated`. An NCR with `cost_state: pending_decision` has none. An NCR with `cost_state: decided` and no `no_contract_basis` has exactly one cost row. **The exception:** an NCR with `no_contract_basis` set is `cost_state: decided`, has **no** cost row and has `has_cost: false`, and `no_contract_basis` is set on no other NCR. Every `decided` NCR names a `cost_decided_by` persona who is neither its `raised_by` nor its closer. On the contract path the decider belongs to the contract's employer (on a main contract also the PMC acting for the developer). On the no-contract path the decider belongs to the organisation that appointed the subcontractor. The decider holds the role `developer_representative` on the developer's side and `qa_qc_manager` or `qa_qc_engineer` on a contractor's. An NCR names the contract on file for the responsible party. A closed NCR has a passed re-inspection and a closer who did not raise it, and a `none_required` row states its basis.
 
 ### 3.4 Snag
 
