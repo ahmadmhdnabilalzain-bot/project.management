@@ -13,6 +13,7 @@ import type { TenantAuditChain } from '../ports/auth-audit.port.js';
 import type { AuthAuditService } from './auth-audit.service.js';
 import { CsrfRejectedError, NotSignedInError } from './auth-errors.js';
 import type { CallerContext } from './auth-flow.service.js';
+import type { RemovedUserSessions } from './removed-user-sessions.js';
 import { readInTenant } from './tenant-read.js';
 import type { ActiveSession, SessionAccessService } from './session-access.service.js';
 
@@ -36,6 +37,7 @@ export class SessionPrincipalSource implements PrincipalSource {
   constructor(
     private readonly deps: {
       readonly access: SessionAccessService;
+      readonly removed: RemovedUserSessions;
       readonly identities: IdentityRepository;
       readonly participations: ParticipationRepository;
       readonly database: Database;
@@ -111,7 +113,7 @@ export class SessionPrincipalSource implements PrincipalSource {
     });
 
     if (found.userId === null) {
-      return this.deps.access.endForRemovedUser(session, tenantId, caller);
+      return this.deps.removed.end(session, tenantId, caller);
     }
     if (projectId === undefined) {
       throw forbidden('You are not permitted to perform this action.');

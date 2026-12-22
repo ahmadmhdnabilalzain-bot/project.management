@@ -1,5 +1,4 @@
 import type { SessionResponse } from '@pm/contracts';
-import { sidHashPrefix } from '../domain/ids.js';
 import { activeOrganisation } from '../domain/organisation.js';
 import type { SessionRecord } from '../domain/session-record.js';
 import type { StoredProfile } from '../repositories/participation.repository.js';
@@ -9,6 +8,7 @@ import {
   SessionExpiredError,
   SessionRevokedError,
 } from './auth-errors.js';
+import type { RemovedUserSessions } from './removed-user-sessions.js';
 import type { AuthAuditService } from './auth-audit.service.js';
 import type { CallerContext } from './auth-flow.service.js';
 import type { SessionService } from './session.service.js';
@@ -31,6 +31,7 @@ export class SessionAccessService {
     private readonly stepUpMaxAgeSeconds: number,
     private readonly idleSeconds: number,
     private readonly profiles: ProfileReader,
+    private readonly removed: RemovedUserSessions,
     private readonly now: () => number = () => Date.now(),
   ) {}
 
@@ -92,26 +93,6 @@ export class SessionAccessService {
     }
   }
 
-  /** A removed user keeps no session: this request and the next learn why. */
-  async endForRemovedUser(
-    session: ActiveSession,
-    tenantId: string,
-    caller: CallerContext,
-  ): Promise<never> {
-    await this.sessions.revoke(session.hash, session.record, 'user_disabled');
-    await this.audit.record({
-      name: 'auth.session.revoked',
-      sidHash: sidHashPrefix(session.hash),
-      identityId: session.record.identityId,
-      tenantId,
-      userId: session.record.userId,
-      ipHash: caller.ipHash,
-      requestId: caller.requestId,
-      detail: { reason: 'user_disabled' },
-    });
-    throw new SessionRevokedError('user_disabled');
-  }
-
   private async profileOf(session: ActiveSession, caller: CallerContext) {
     const { activeTenantId: tenantId, userId } = session.record;
     if (tenantId === null || userId === null) {
@@ -119,7 +100,7 @@ export class SessionAccessService {
     }
     const profile = await this.profiles.find(tenantId, userId);
     if (profile === null) {
-      return this.endForRemovedUser(session, tenantId, caller);
+      return this.removed.end(session, tenantId, caller);
     }
     return {
       displayName: profile.displayName,

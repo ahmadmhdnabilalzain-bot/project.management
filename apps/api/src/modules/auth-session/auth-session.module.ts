@@ -29,6 +29,7 @@ import { AuthAuditService } from './services/auth-audit.service.js';
 import { AuthFlowService } from './services/auth-flow.service.js';
 import { DataKeyService } from './services/data-key.service.js';
 import { RateLimiter } from './services/rate-limiter.js';
+import { RemovedUserSessions } from './services/removed-user-sessions.js';
 import { SessionAccessService } from './services/session-access.service.js';
 import { SessionPrincipalSource } from './services/session-principal-source.js';
 import { SessionProjectService } from './services/session-project.service.js';
@@ -173,19 +174,35 @@ export class AuthSessionModule implements OnApplicationShutdown {
           useFactory: (store: SessionStore) => new RateLimiter(store),
         },
         {
+          provide: RemovedUserSessions,
+          inject: [SessionService, AuthAuditService],
+          useFactory: (sessions: SessionService, audit: AuthAuditService) =>
+            new RemovedUserSessions(sessions, audit),
+        },
+        {
           provide: SessionProjectService,
-          inject: [Database],
-          useFactory: (database: Database) =>
-            new SessionProjectService({ participations: new ParticipationRepository(), database }),
+          inject: [Database, SessionService, RemovedUserSessions],
+          useFactory: (
+            database: Database,
+            sessions: SessionService,
+            removed: RemovedUserSessions,
+          ) =>
+            new SessionProjectService({
+              participations: new ParticipationRepository(),
+              database,
+              sessions,
+              removed,
+            }),
         },
         AuthRequestChecks,
         {
           provide: SessionAccessService,
-          inject: [SessionService, AuthAuditService, SessionProjectService],
+          inject: [SessionService, AuthAuditService, SessionProjectService, RemovedUserSessions],
           useFactory: (
             sessions: SessionService,
             audit: AuthAuditService,
             profiles: SessionProjectService,
+            removed: RemovedUserSessions,
           ) =>
             new SessionAccessService(
               sessions,
@@ -193,12 +210,14 @@ export class AuthSessionModule implements OnApplicationShutdown {
               auth.stepUpMaxAgeSeconds,
               auth.idleSeconds,
               profiles,
+              removed,
             ),
         },
         {
           provide: PRINCIPAL_SOURCE,
           inject: [
             SessionAccessService,
+            RemovedUserSessions,
             IdentityRepository,
             Database,
             AuthAuditService,
@@ -207,6 +226,7 @@ export class AuthSessionModule implements OnApplicationShutdown {
           ],
           useFactory: (
             access: SessionAccessService,
+            removed: RemovedUserSessions,
             identities: IdentityRepository,
             database: Database,
             audit: AuthAuditService,
@@ -216,6 +236,7 @@ export class AuthSessionModule implements OnApplicationShutdown {
             logger.setContext('SessionPrincipal');
             return new SessionPrincipalSource({
               access,
+              removed,
               identities,
               participations: new ParticipationRepository(),
               database,

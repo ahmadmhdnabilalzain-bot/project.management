@@ -2,16 +2,17 @@ import { PROBLEM_CODES, type ProjectDetail, type SessionProject } from '@pm/cont
 import { heldPermissions } from '@pm/policy';
 import { z } from 'zod';
 import type { Database } from '../../../platform/database/database.js';
+import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { DomainError } from '../../../platform/errors/domain-error.js';
 import { activeOrganisation } from '../domain/organisation.js';
 import { principalFor } from '../domain/participation.js';
-import type { ParticipationRepository } from '../repositories/participation.repository.js';
-import type { CallerContext } from './auth-flow.service.js';
 import type {
-  ActiveSession,
-  ProfileReader,
-  SessionAccessService,
-} from './session-access.service.js';
+  ParticipationRepository,
+  StoredProfile,
+} from '../repositories/participation.repository.js';
+import type { CallerContext } from './auth-flow.service.js';
+import type { RemovedUserSessions } from './removed-user-sessions.js';
+import type { ActiveSession, ProfileReader } from './session-access.service.js';
 import type { SessionService } from './session.service.js';
 import { readInTenant } from './tenant-read.js';
 
@@ -27,6 +28,8 @@ export class SessionProjectService implements ProfileReader {
     private readonly deps: {
       readonly participations: ParticipationRepository;
       readonly database: Database;
+      readonly sessions: SessionService;
+      readonly removed: RemovedUserSessions;
     },
   ) {}
 
@@ -37,22 +40,14 @@ export class SessionProjectService implements ProfileReader {
   }
 
   /** The projects of the chosen company; none while a person of several has not chosen. */
-  async list(
-    session: ActiveSession,
-    access: SessionAccessService,
-    caller: CallerContext,
-  ): Promise<SessionProject[]> {
+  async list(session: ActiveSession, caller: CallerContext): Promise<SessionProject[]> {
     const { tenantId, userId } = seatedUser(session);
     if (tenantId === null || userId === null) return [];
-    const found = await readInTenant(this.deps.database, tenantId, async (tx) => ({
-      profile: await this.deps.participations.findProfile(tx, userId),
-      seats: await this.deps.participations.listSeats(tx, userId),
-    }));
-    if (found.profile === null) {
-      return access.endForRemovedUser(session, tenantId, caller);
-    }
-    const organisationId = activeOrganisation(session.record, found.profile);
-    return found.seats
+    const { profile, value: seats } = await this.asLiveUser(session, caller, (tx) =>
+      this.deps.participations.listSeats(tx, userId),
+    );
+    const organisationId = activeOrganisation(session.record, profile);
+    return seats
       .filter((seat) => seat.organisationId === organisationId)
       .filter(
         (seat) =>
@@ -67,20 +62,25 @@ export class SessionProjectService implements ProfileReader {
   }
 
   /** One seat with what it permits. Any reason it is not the caller's answers the same 404. */
-  async describe(session: ActiveSession, projectId: unknown): Promise<ProjectDetail> {
+  async describe(
+    session: ActiveSession,
+    caller: CallerContext,
+    projectId: unknown,
+  ): Promise<ProjectDetail> {
     const { tenantId, userId } = seatedUser(session);
     const id = z.uuid().safeParse(projectId);
     if (tenantId === null || userId === null || !id.success) throw notFound();
-    const found = await readInTenant(this.deps.database, tenantId, async (tx) => ({
+    const { value } = await this.asLiveUser(session, caller, async (tx) => ({
       seat: await this.deps.participations.loadParticipation(tx, tenantId, userId, id.data),
       name: await this.deps.participations.findProjectName(tx, id.data),
     }));
-    const principal = found.seat === null ? null : principalFor(found.seat)?.principal;
-    if (found.seat === null || principal == null || found.name === null) throw notFound();
+    const { seat, name } = value;
+    const principal = seat === null ? null : principalFor(seat)?.principal;
+    if (seat === null || principal == null || name === null) throw notFound();
     return {
       projectId: id.data,
-      name: found.name,
-      partyType: found.seat.partyType,
+      name,
+      partyType: seat.partyType,
       suspended: principal.suspended === true,
       permissions: heldPermissions(principal, id.data),
     };
@@ -89,15 +89,36 @@ export class SessionProjectService implements ProfileReader {
   /** Accepts only a company the person is an active member of. */
   async chooseOrganisation(
     session: ActiveSession,
-    sessions: SessionService,
+    caller: CallerContext,
     organisationId: string,
   ): Promise<void> {
-    const { tenantId, userId } = seatedUser(session);
-    const profile = tenantId === null || userId === null ? null : await this.find(tenantId, userId);
-    if (!profile?.organisations.some((own) => own.organisationId === organisationId)) {
+    const { profile } = await this.asLiveUser(session, caller, () => Promise.resolve(null));
+    if (!profile.organisations.some((own) => own.organisationId === organisationId)) {
       throw notFound();
     }
-    await sessions.chooseOrganisation(session.hash, session.record, organisationId);
+    await this.deps.sessions.chooseOrganisation(session.hash, session.record, organisationId);
+  }
+
+  /**
+   * Every answer of this service comes through here: the profile and the caller's read in one
+   * transaction, and a user who was removed loses the session before anything is returned.
+   */
+  private async asLiveUser<T>(
+    session: ActiveSession,
+    caller: CallerContext,
+    read: (tx: TenantTransaction) => Promise<T>,
+  ): Promise<{ readonly profile: StoredProfile; readonly value: T }> {
+    const { tenantId, userId } = seatedUser(session);
+    if (tenantId === null || userId === null) throw notFound();
+    const found = await readInTenant(this.deps.database, tenantId, async (tx) => ({
+      profile: await this.deps.participations.findProfile(tx, userId),
+      value: await read(tx),
+    }));
+    const { profile, value } = found;
+    if (profile === null) {
+      return this.deps.removed.end(session, tenantId, caller);
+    }
+    return { profile, value };
   }
 }
 

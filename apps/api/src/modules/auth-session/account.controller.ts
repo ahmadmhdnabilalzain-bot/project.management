@@ -18,7 +18,6 @@ import { AuthAuditService } from './services/auth-audit.service.js';
 import type { LimitedEndpoint } from './services/rate-limiter.js';
 import { SessionAccessService } from './services/session-access.service.js';
 import { SessionProjectService } from './services/session-project.service.js';
-import { SessionService } from './services/session.service.js';
 
 /**
  * What the signed-in person can open. `@Public()` to the policy guard because no project is in
@@ -28,7 +27,6 @@ import { SessionService } from './services/session.service.js';
 export class AccountController {
   constructor(
     @Inject(SessionAccessService) private readonly access: SessionAccessService,
-    @Inject(SessionService) private readonly sessions: SessionService,
     @Inject(SessionProjectService) private readonly projects: SessionProjectService,
     @Inject(AuthRequestChecks) private readonly checks: AuthRequestChecks,
     @Inject(AuthAuditService) private readonly audit: AuthAuditService,
@@ -41,7 +39,7 @@ export class AccountController {
     @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<ProjectListResponse> {
     const { session, caller } = await this.signedIn('projects', request, reply);
-    return { projects: await this.projects.list(session, this.access, caller) };
+    return { projects: await this.projects.list(session, caller) };
   }
 
   @Public()
@@ -50,9 +48,9 @@ export class AccountController {
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<ProjectDetail> {
-    const { session } = await this.signedIn('projects', request, reply);
+    const { session, caller } = await this.signedIn('projects', request, reply);
     const { projectId } = request.params as { projectId?: string };
-    return this.projects.describe(session, projectId);
+    return this.projects.describe(session, caller, projectId);
   }
 
   @Public()
@@ -65,7 +63,7 @@ export class AccountController {
     await this.checks.requireCsrf(request, this.checks.callerOf(request));
     const { session, caller } = await this.signedIn('organisation', request, reply);
     const body = chooseOrganisationBodySchema.parse(request.body);
-    await this.projects.chooseOrganisation(session, this.sessions, body.organisationId);
+    await this.projects.chooseOrganisation(session, caller, body.organisationId);
     await this.audit.record({
       name: 'auth.organisation.chosen',
       sidHash: sidHashPrefix(session.hash),

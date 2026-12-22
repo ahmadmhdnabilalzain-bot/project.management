@@ -202,3 +202,20 @@ describe('a person in two companies', () => {
     expect((await userOf(browser)).organisationId).not.toBe(second);
   });
 });
+
+describe('a removed user', () => {
+  it.each([
+    ['the project list', (browser: Browser) => browser.request('GET', '/api/auth/projects')],
+    ['one project', (browser: Browser) => browser.request('GET', `/api/auth/projects/${TOWER}`)],
+    ['choosing a company', (browser: Browser) => choose(browser, randomUUID())],
+  ])('loses the session at %s', async (_label, ask) => {
+    const person = await people.seat(TOWER);
+    const browser = await signedIn(person);
+    await run(`update users set deleted_at = now() where id = $1`, [person.userId]);
+
+    const response = await ask(browser);
+
+    expect(response.statusCode, response.body).toBe(401);
+    expect(response.json()).toMatchObject({ code: 'SESSION_REVOKED' });
+  });
+});
