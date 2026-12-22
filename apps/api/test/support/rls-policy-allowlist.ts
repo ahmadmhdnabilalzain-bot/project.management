@@ -90,4 +90,28 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     reason:
       'ADR-0014 D4: the tick role lists due timers across tenants (pending and fire_at <= now() only) and holds no privilege on any other table or any write. Same documented exception as outbox_event for pm_relay.',
   },
+  'public.grt_workflow_timer.timer_due_for_tick': {
+    roles: ['pm_timer'],
+    command: 'SELECT',
+    reason:
+      'ADR-0014 D4: the same tick read as on workflow_timer (pending and due rows only, no write), for this record class.',
+  },
+  'public.con_workflow_timer.timer_due_for_tick': {
+    roles: ['pm_timer'],
+    command: 'SELECT',
+    reason:
+      'ADR-0014 D4: the same tick read as on workflow_timer (pending and due rows only, no write), for this record class.',
+  },
+  'public.workflow_timer_attempt.timer_own_scope': {
+    roles: ['pm_app'],
+    command: 'ALL',
+    reason:
+      'ADR-0014 D4: only the organisation and participant that scheduled a timer may read or write its bookkeeping, so nobody else can postpone or park it. RESTRICTIVE, ANDed with the tenant and project scope.',
+  },
+  'public.workflow_timer_attempt.timer_attempt_for_tick': {
+    roles: ['pm_timer'],
+    command: 'SELECT',
+    reason:
+      'ADR-0014 D4: the tick orders its queue by retry time. The row holds ids, counts and a code, no deadline and no record or instance id; pm_timer cannot write.',
+  },
 };

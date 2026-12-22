@@ -58,7 +58,7 @@ export interface TimerState {
   readonly level: number;
   readonly fireAt: Date;
   /** `failed`: parked by the tick after repeated failures; it has not happened. */
-  readonly status: 'pending' | 'fired' | 'cancelled' | 'failed';
+  readonly status: 'pending' | 'fired' | 'cancelled';
 }
 
 /** Whether a step applies to this cycle: decided once from the facts at start, or when its stage becomes next. */

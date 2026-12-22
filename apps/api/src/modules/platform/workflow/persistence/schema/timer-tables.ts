@@ -1,0 +1,195 @@
+import { WORKFLOW_TIMER_KINDS } from '@pm/contracts';
+import { sql } from 'drizzle-orm';
+import {
+  type AnyPgColumn,
+  bigint,
+  check,
+  foreignKey,
+  index,
+  integer,
+  pgPolicy,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import { inList, tenantIdColumn } from '../../../../../platform/database/schema/common.js';
+import { currentParticipantId } from '../../../../../platform/database/schema/current-scope.js';
+import { projects } from '../../../../../platform/database/schema/projects.js';
+import { conWorkflowInstance, grtWorkflowInstance, workflowInstance } from './instance-tables.js';
+import { TIMER_ERROR_CODES } from '../timer-error-codes.js';
+import {
+  conClassPolicy,
+  currentPartyOrgId,
+  grtClassPolicy,
+  pmApp,
+  pmTimer,
+  tenantProjectScope,
+} from './scope.js';
+
+/**
+ * Timers are rows, not in-memory jobs (ADR-0014 D4), so a restart loses nothing and a tick is
+ * idempotent. One family per record class, like steps (rule R9): `workflow_timer` (WSH),
+ * `grt_workflow_timer` (GRT) and `con_workflow_timer` (CON), so a timer's deadline and ids are
+ * readable exactly by whoever can read its instance. A timer holds ids, a kind and a date, never
+ * an amount.
+ *
+ * `party_org_id` and `participant_id` are the scope the tick runs under when it fires the timer,
+ * so the instance is read through its own class policy and the tick needs no SECURITY DEFINER
+ * function (R10). A timer whose scope has lost access to the instance fails closed.
+ */
+const timerColumns = () => ({
+  id: uuid('id').primaryKey().defaultRandom(),
+  tenantId: tenantIdColumn(),
+  projectId: uuid('project_id').notNull(),
+  instanceId: uuid('instance_id').notNull(),
+  stepId: uuid('step_id').notNull(),
+  kind: text('kind').notNull(),
+  level: integer('level').notNull().default(0),
+  fireAt: timestamp('fire_at', { withTimezone: true }).notNull(),
+  status: text('status').notNull().default('pending'),
+  partyOrgId: uuid('party_org_id').notNull(),
+  participantId: uuid('participant_id').notNull(),
+  firedAt: timestamp('fired_at', { withTimezone: true }),
+  rowVersion: bigint('row_version', { mode: 'number' }).notNull().default(1),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+type TimerColumns = { readonly [K in keyof ReturnType<typeof timerColumns>]: AnyPgColumn };
+
+const timerConstraints = (prefix: string, table: TimerColumns) => [
+  check(`${prefix}_kind_valid`, inList(table.kind, WORKFLOW_TIMER_KINDS)),
+  check(`${prefix}_status_valid`, inList(table.status, ['pending', 'fired', 'cancelled'])),
+  check(`${prefix}_level_valid`, sql`${table.level} >= 0`),
+  // One timer per step, kind and level: replanning can never double-schedule.
+  unique(`${prefix}_step_kind_level_uq`).on(table.tenantId, table.stepId, table.kind, table.level),
+  // The tick's query: pending timers in fire order.
+  index(`${prefix}_due_idx`)
+    .on(table.fireAt)
+    .where(sql`${table.status} = 'pending'`),
+  foreignKey({
+    name: `${prefix}_project_fk`,
+    columns: [table.tenantId, table.projectId],
+    foreignColumns: [projects.tenantId, projects.id],
+  }).onDelete('restrict'),
+  tenantProjectScope(table),
+  // The tick role finds due timers across tenants; it can read nothing else and write nothing (D4).
+  pgPolicy('timer_due_for_tick', {
+    as: 'permissive',
+    for: 'select',
+    to: pmTimer,
+    using: sql`${table.status} = 'pending' and ${table.fireAt} <= now()`,
+  }),
+];
+
+export const workflowTimer = pgTable('workflow_timer', timerColumns(), (table) => [
+  foreignKey({
+    name: 'workflow_timer_instance_fk',
+    columns: [table.tenantId, table.instanceId],
+    foreignColumns: [workflowInstance.tenantId, workflowInstance.id],
+  }).onDelete('restrict'),
+  ...timerConstraints('workflow_timer', table),
+]).enableRLS();
+
+export const grtWorkflowTimer = pgTable(
+  'grt_workflow_timer',
+  {
+    ...timerColumns(),
+    recordType: text('record_type').notNull(),
+    recordId: uuid('record_id').notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'grt_workflow_timer_instance_fk',
+      columns: [table.tenantId, table.instanceId, table.recordType, table.recordId],
+      foreignColumns: [
+        grtWorkflowInstance.tenantId,
+        grtWorkflowInstance.id,
+        grtWorkflowInstance.recordType,
+        grtWorkflowInstance.recordId,
+      ],
+    }).onDelete('restrict'),
+    ...timerConstraints('grt_workflow_timer', table),
+    grtClassPolicy(table),
+  ],
+).enableRLS();
+
+export const conWorkflowTimer = pgTable(
+  'con_workflow_timer',
+  { ...timerColumns(), contractId: uuid('contract_id').notNull() },
+  (table) => [
+    foreignKey({
+      name: 'con_workflow_timer_instance_fk',
+      columns: [table.tenantId, table.instanceId, table.contractId],
+      foreignColumns: [
+        conWorkflowInstance.tenantId,
+        conWorkflowInstance.id,
+        conWorkflowInstance.contractId,
+      ],
+    }).onDelete('restrict'),
+    ...timerConstraints('con_workflow_timer', table),
+    conClassPolicy(table),
+  ],
+).enableRLS();
+
+/**
+ * What the tick remembers about a timer that did not fire. Kept apart from the timer so that the
+ * timer's own scope can still defer and park it after it loses sight of the instance. It holds no
+ * deadline, no instance or step id and no text. The database creates the row with its timer and
+ * removes it with it (triggers, no single foreign key can name the three timer tables).
+ *
+ * Table class WSH with one restrictive policy: only the organisation AND participant that
+ * scheduled the timer read or write the row, so nobody else can postpone or park it.
+ */
+export const workflowTimerAttempt = pgTable(
+  'workflow_timer_attempt',
+  {
+    timerId: uuid('timer_id').notNull(),
+    tenantId: tenantIdColumn(),
+    projectId: uuid('project_id').notNull(),
+    partyOrgId: uuid('party_org_id').notNull(),
+    participantId: uuid('participant_id').notNull(),
+    attempts: integer('attempts').notNull().default(0),
+    /** Empty until the first failure; after it, the tick leaves the timer alone until then. */
+    nextAttemptAt: timestamp('next_attempt_at', { withTimezone: true }),
+    parkedAt: timestamp('parked_at', { withTimezone: true }),
+    /** One of a closed list: never a message. */
+    lastErrorCode: text('last_error_code'),
+  },
+  (table) => [
+    primaryKey({
+      name: 'workflow_timer_attempt_pk',
+      columns: [table.tenantId, table.timerId],
+    }),
+    check('workflow_timer_attempt_attempts_valid', sql`${table.attempts} >= 0`),
+    check(
+      'workflow_timer_attempt_error_code_valid',
+      sql`${table.lastErrorCode} is null or ${inList(table.lastErrorCode, TIMER_ERROR_CODES)}`,
+    ),
+    index('workflow_timer_attempt_retry_idx')
+      .on(table.nextAttemptAt)
+      .where(sql`${table.nextAttemptAt} is not null and ${table.parkedAt} is null`),
+    foreignKey({
+      name: 'workflow_timer_attempt_project_fk',
+      columns: [table.tenantId, table.projectId],
+      foreignColumns: [projects.tenantId, projects.id],
+    }).onDelete('restrict'),
+    tenantProjectScope(table),
+    pgPolicy('timer_own_scope', {
+      as: 'restrictive',
+      for: 'all',
+      to: pmApp,
+      using: sql`${table.partyOrgId} = ${currentPartyOrgId} and ${table.participantId} = ${currentParticipantId}`,
+      withCheck: sql`${table.partyOrgId} = ${currentPartyOrgId} and ${table.participantId} = ${currentParticipantId}`,
+    }),
+    // The tick reads ids and retry times only, to order its queue.
+    pgPolicy('timer_attempt_for_tick', {
+      as: 'permissive',
+      for: 'select',
+      to: pmTimer,
+      using: sql`true`,
+    }),
+  ],
+).enableRLS();

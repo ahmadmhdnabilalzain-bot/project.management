@@ -449,6 +449,17 @@ Added after a review of engine slice 1. It adds to D2, D3, D4 and D8.
 
 **Decided: the submitter has left** (leader, 2026-12-22). Recall and withdraw are also allowed to a holder of the dedicated permission `workflow:withdraw_for_organisation`, held by the organisation's administrator role, for their own organisation's submissions only, and audited under that person. Not built yet: it is a named item of P-ENG2 and must be in place before a module goes live with the engine. Until then nobody can recall or withdraw such a submission. Resubmission is not affected: any member of the submitting organisation may resubmit.
 
+## Amendment 3 (2026-12-22): a timer is as private as its instance
+
+`workflow_timer` was one WSH table, so anyone on the project could read the deadline and ids of a GRT or CON timer. Decided by the leader: no exception to the ban on `OR` in policies; split the table instead (R9).
+
+- **One timer table per class**, like steps: `workflow_timer` (WSH), `grt_workflow_timer` (GRT) and `con_workflow_timer` (CON, `contract_id NOT NULL`), each with its class policy and a composite foreign key to its instance. `workflow_timer_all` is the `security_invoker` read view.
+- **The tick's bookkeeping is apart**, in `workflow_timer_attempt`: tries, retry time, parked time and an error code from a closed list. It holds no deadline, no instance or step id and no text. A trigger creates the row with its timer and removes it with it. Its retry time is empty until the first failure.
+- **Only the timer's own scope** reads or writes that row (restrictive policy `timer_own_scope`: the organisation and the participant that scheduled it). So a scope that can no longer see its timer can still defer and park it, and nobody else can. `TimerSweeper.retry` needs that scope.
+- **A parked timer** stays `pending` with `parked_at` set; the `failed` status of Amendment 2 is gone, and so is its exemption from the open-instance guard.
+- **A scope that lost its record grant or contract membership** can no longer read its timers, not even whether they are due: the tick answers `no_access`.
+- **The tick** (`pm_timer`) reads the three timer tables (pending and due rows only) and the bookkeeping, and writes nothing. Its queue keeps the order "retry time, otherwise fire time" through one indexed branch per table.
+
 ## Sources
 
 All pages were read on 2026-12-07.
