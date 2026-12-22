@@ -63,7 +63,13 @@ export const GRANT_DEFINER_PRIVILEGES: Readonly<Record<string, readonly string[]
     'SELECT(status)',
     'SELECT(tenant_id)',
   ],
-  'public.submittal_revisions': ['SELECT(id)', 'SELECT(project_id)', 'SELECT(tenant_id)'],
+  // `submittal_id`: a revision is a part of its submittal (`grt_declare_record_parent`).
+  'public.submittal_revisions': [
+    'SELECT(id)',
+    'SELECT(project_id)',
+    'SELECT(submittal_id)',
+    'SELECT(tenant_id)',
+  ],
   'public.submittals': ['SELECT(id)', 'SELECT(project_id)', 'SELECT(tenant_id)'],
 };
 

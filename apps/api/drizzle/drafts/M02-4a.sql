@@ -118,6 +118,7 @@ ALTER TABLE "submittals" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 SELECT public.grt_declare_table('submittals'::regclass, 'submittal');--> statement-breakpoint
 ALTER TABLE "submittal_revisions" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 SELECT public.grt_declare_table('submittal_revisions'::regclass, 'submittal_revision');--> statement-breakpoint
+SELECT public.grt_declare_record_parent('submittal_revision', 'submittal', 'submittal_id');--> statement-breakpoint
 CREATE TRIGGER "submittals_bump_row_version" BEFORE UPDATE ON "submittals"
 FOR EACH ROW EXECUTE FUNCTION "bump_row_version"();--> statement-breakpoint
 CREATE TRIGGER "submittal_revisions_bump_row_version" BEFORE UPDATE ON "submittal_revisions"

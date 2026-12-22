@@ -174,13 +174,13 @@ describe('submittal tables', () => {
     const { submittal, revision } = await createSubmittal();
     const other = await createSubmittal();
 
-    for (const set of [
-      sql`revision_no = 7`,
-      sql`submittal_id = ${other.submittal}`,
-      sql`owner_org_id = ${IDS.consultant}`,
-    ]) {
+    for (const set of [sql`revision_no = 7`, sql`owner_org_id = ${IDS.consultant}`]) {
       expect(await change(IDS.contractor, set, revision)).toContain('stays with its submittal');
     }
+    // The declared parent refuses this one first.
+    expect(
+      await change(IDS.contractor, sql`submittal_id = ${other.submittal}`, revision),
+    ).toContain('the parent of a part of a GRT');
     await fixture.asParty(IDS.contractor, (tx) =>
       tx.execute(sql`update submittals set ref = 'SUB-AAA1-0100' where id = ${submittal}`),
     );
