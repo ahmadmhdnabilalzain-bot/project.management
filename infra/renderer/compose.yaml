@@ -11,6 +11,17 @@ services:
     tmpfs:
       - /tmp:mode=1777
       - /home/gotenberg:mode=1777
+      # The image's fonts are covered by empty mounts, so every glyph comes from a font sent
+      # with the request and nothing stands in for a bundled face that is missing. One
+      # symbols-only face stays (truetype/libreoffice): with none, Chromium prints no text.
+      - /usr/share/fonts/X11:ro,mode=0555
+      - /usr/share/fonts/opentype:ro,mode=0555
+      - /usr/share/fonts/type1:ro,mode=0555
+      - /usr/share/fonts/truetype/crosextra:ro,mode=0555
+      - /usr/share/fonts/truetype/dejavu:ro,mode=0555
+      - /usr/share/fonts/truetype/liberation:ro,mode=0555
+      - /usr/share/fonts/truetype/noto:ro,mode=0555
+      - /usr/local/share/fonts:ro,mode=0555
     cap_drop:
       - ALL
     security_opt:

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
+import { markSystemWriter } from '../src/platform/grants/system-writer.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { definition, serial, step } from '../src/modules/platform/workflow/domain/fixtures.js';
 import {
@@ -74,7 +75,7 @@ describe('the work-item functions', () => {
     try {
       await expect(open()).rejects.toHaveProperty(
         'cause.message',
-        expect.stringMatching(/not a party to the contract/),
+        expect.stringMatching(/no access to open the work item of step/),
       );
     } finally {
       await setStatus('active');
@@ -84,6 +85,63 @@ describe('the work-item functions', () => {
       );
     }
   });
+
+  // The organisation stays active through another appointment: only the contract's own one counts.
+  it.each([
+    ['suspended', `status = 'suspended'`, false],
+    ['removed', `status = 'removed'`, true],
+    ['soft-deleted', `deleted_at = now()`, true],
+    ['record-only', `access_mode = 'record_only', party_type = 'domestic_subcontractor'`, true],
+  ])(
+    'name the item when the appointment on the contract is %s',
+    async (_name, change, tickRefused) => {
+      await admin(`delete from contract_party where participant_id = $1`, [
+        IDS.participantConsultant,
+      ]);
+      await joinContract(postgres, IDS.participantConsultant);
+      const run = (statement: SQL, asTick = false) =>
+        harness.database.withScope(scopeFor(actor.reviewer), async (tx) => {
+          if (asTick) {
+            await markSystemWriter(tx, 'workflow_timer');
+          }
+          return tx.execute(statement);
+        });
+      const noAccess = (verb: string): unknown =>
+        expect.stringMatching(new RegExp(`no access to ${verb} the work item of step`));
+      const stepId = randomUUID();
+      const close = sql`select ${sql.identifier(CLOSE)}(${stepId}::uuid, 'closed')`;
+      await run(openItem('con', IDS.contract, stepId));
+      await admin(
+        `insert into participants (tenant_id, project_id, organisation_id, party_type, status)
+         values ($1, $2, $3, 'supervision_consultant', 'active')`,
+        [IDS.tenantA, IDS.projectA1, IDS.orgConsultant],
+      );
+      const set = (assignment: string) =>
+        admin(`update participants set ${assignment} where id = $1`, [IDS.participantConsultant]);
+      try {
+        await set(change);
+        await expect(run(openItem('con', IDS.contract))).rejects.toHaveProperty(
+          'cause.message',
+          noAccess('open'),
+        );
+        await expect(run(close)).rejects.toHaveProperty('cause.code', 'WF001');
+        // A suspended party's timer still runs; every other state refuses the tick too.
+        if (tickRefused) {
+          await expect(run(close, true)).rejects.toHaveProperty('cause.message', noAccess('close'));
+        } else {
+          await expect(run(close, true)).resolves.toBeDefined();
+        }
+      } finally {
+        await set(
+          `status = 'active', deleted_at = null, access_mode = 'user', party_type = 'main_contractor'`,
+        );
+        await admin(
+          `delete from participants where organisation_id = $1 and party_type = 'supervision_consultant'`,
+          [IDS.orgConsultant],
+        );
+      }
+    },
+  );
 
   it.each([
     ['invited', `status = 'invited'`],

@@ -35,7 +35,6 @@ export class TransitKeyPort implements KeyPort {
 
   async publicKey(keyRef: KeyRef): Promise<Uint8Array> {
     const name = signingKeyName(keyRef);
-    await this.client.createSigningKey(name);
     return new Uint8Array(Buffer.from(await this.client.publicKey(name), 'base64'));
   }
 

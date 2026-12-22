@@ -302,6 +302,18 @@
           "email": {
             "$ref": "#/$defs/email"
           },
+          "conditions": {
+            "type": "object",
+            "properties": {
+              "disciplines": {
+                "const": "all"
+              },
+              "locations": {
+                "const": "all"
+              }
+            },
+            "additionalProperties": false
+          },
           "extra_roles": {
             "type": "array",
             "items": {

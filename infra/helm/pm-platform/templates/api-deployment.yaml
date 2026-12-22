@@ -136,11 +136,19 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.session.valkeyUrlSecretRef.name }}
                   key: {{ .Values.session.valkeyUrlSecretRef.key }}
-            - name: SESSION_LOCAL_KEK
-              valueFrom:
-                secretKeyRef:
-                  name: {{ .Values.session.keyEncryptionKeySecretRef.name }}
-                  key: {{ .Values.session.keyEncryptionKeySecretRef.key }}
+            # Master keys stay in the key store; the tokens to use them are files, never variables.
+            - name: SESSION_KEY_PROVIDER
+              value: managed
+            - name: CRYPTO_KEY_PROVIDER
+              value: transit
+            - name: KEY_STORE_URL
+              value: {{ include "pm.keyStoreUrl" . | quote }}
+            - name: KEY_STORE_CA_FILE
+              value: /var/run/key-store/ca/ca.crt
+            - name: SESSION_KEY_STORE_TOKEN_FILE
+              value: /var/run/key-store/session/token
+            - name: DATA_KEY_STORE_TOKEN_FILE
+              value: /var/run/key-store/data/token
             - name: AUTH_IP_PEPPER
               valueFrom:
                 secretKeyRef:
@@ -196,10 +204,29 @@ spec:
           volumeMounts:
             - name: tmp
               mountPath: /tmp
+            {{- range list "ca" "session" "data" }}
+            - name: key-store-{{ . }}
+              mountPath: /var/run/key-store/{{ . }}
+              readOnly: true
+            {{- end }}
       volumes:
         - name: tmp
           emptyDir:
             sizeLimit: 64Mi
+        {{- with .Values.keyStore }}
+        - name: key-store-ca
+          secret:
+            secretName: {{ .caSecretRef.name }}
+            items: [{key: {{ .caSecretRef.key }}, path: ca.crt}]
+        - name: key-store-session
+          secret:
+            secretName: {{ .sessionTokenSecretRef.name }}
+            items: [{key: {{ .sessionTokenSecretRef.key }}, path: token}]
+        - name: key-store-data
+          secret:
+            secretName: {{ .dataTokenSecretRef.name }}
+            items: [{key: {{ .dataTokenSecretRef.key }}, path: token}]
+        {{- end }}
       {{- with .Values.api.topologySpreadConstraints }}
       topologySpreadConstraints:
         {{- include "pm.topologySpread" (dict "root" $ "component" "api" "constraints" .) | nindent 8 }}

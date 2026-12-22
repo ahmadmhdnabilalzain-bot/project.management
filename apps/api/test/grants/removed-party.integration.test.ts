@@ -77,6 +77,74 @@ describe('an organisation that leaves a project', () => {
     await change("status = 'active'");
   });
 
+  const appointment = async (): Promise<string> => {
+    const { rows } = await fixture.postgres.adminPool.query<{ id: string }>(
+      `select id from participants
+       where project_id = $1 and organisation_id = $2 and party_type = 'lead_consultant'`,
+      [IDS.projectA1, IDS.consultant],
+    );
+    return rows[0]?.id ?? '';
+  };
+
+  it.each([
+    [
+      'moved to another project',
+      `project_id = '${IDS.projectA2}', party_type = 'supervision_consultant'`,
+    ],
+    ['given to another organisation', `organisation_id = '${IDS.outsider}'`],
+  ])('loses them when its only appointment is %s', async (_name, move) => {
+    const note = await sharedNote();
+    const id = await appointment();
+    await fixture.postgres.adminPool.query(`update participants set ${move} where id = $1`, [id]);
+    try {
+      await expect(grantHelpers(fixture).grantRows(note)).resolves.toEqual([
+        `${IDS.contractor}:originator`,
+      ]);
+    } finally {
+      await fixture.postgres.adminPool.query(
+        `update participants set project_id = $1, organisation_id = $2, party_type = 'lead_consultant' where id = $3`,
+        [IDS.projectA1, IDS.consultant, id],
+      );
+    }
+  });
+
+  it('loses them when the appointment row is deleted', async () => {
+    const note = await sharedNote();
+    await fixture.postgres.adminPool.query(`delete from participants where id = $1`, [
+      await appointment(),
+    ]);
+    try {
+      await expect(grantHelpers(fixture).grantRows(note)).resolves.toEqual([
+        `${IDS.contractor}:originator`,
+      ]);
+    } finally {
+      await fixture.postgres.adminPool.query(
+        `insert into participants (tenant_id, project_id, organisation_id, party_type, status)
+         values ($1, $2, $3, 'lead_consultant', 'active')`,
+        [IDS.tenantA, IDS.projectA1, IDS.consultant],
+      );
+    }
+  });
+
+  it('leaves the tenant and project of the changing transaction as they were', async () => {
+    const client = await fixture.postgres.adminPool.connect();
+    try {
+      await client.query('begin');
+      await client.query(
+        `select set_config('app.tenant_id', $1, true), set_config('app.project_id', $2, true)`,
+        [IDS.tenantB, IDS.projectB1],
+      );
+      await removeAppointment(client, 'lead_consultant');
+      const { rows } = await client.query(
+        `select current_setting('app.tenant_id') as tenant, current_setting('app.project_id') as project`,
+      );
+      expect(rows).toEqual([{ tenant: IDS.tenantB, project: IDS.projectB1 }]);
+    } finally {
+      await client.query('rollback');
+      client.release();
+    }
+  });
+
   // A record with no grant at all would be taken as new, and anyone could claim it.
   it('is refused while it is the only originator of a record, and keeps everything', async () => {
     const note = newId();
