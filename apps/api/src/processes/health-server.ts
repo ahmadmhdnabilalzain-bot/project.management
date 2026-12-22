@@ -11,6 +11,8 @@ export interface HealthProbes {
   readonly isAlive: () => boolean;
   /** Named readiness checks; one that rejects or times out is `down`. */
   readonly checks: Readonly<Record<string, () => Promise<void>>>;
+  /** Statuses reported beside the checks that never turn readiness off. */
+  readonly details?: Readonly<Record<string, () => 'up' | 'down'>>;
 }
 
 export interface HealthServerOptions extends HealthProbes {
@@ -62,7 +64,12 @@ export async function startHealthServer(options: HealthServerOptions): Promise<H
     const ok = !draining && results.every(([, up]) => up);
     send(response, ok ? 200 : 503, {
       status: ok ? 'ready' : 'not_ready',
-      checks: Object.fromEntries(results.map(([name, up]) => [name, up ? 'up' : 'down'])),
+      checks: {
+        ...Object.fromEntries(results.map(([name, up]) => [name, up ? 'up' : 'down'])),
+        ...Object.fromEntries(
+          Object.entries(options.details ?? {}).map(([name, status]) => [name, status()]),
+        ),
+      },
     });
   };
 

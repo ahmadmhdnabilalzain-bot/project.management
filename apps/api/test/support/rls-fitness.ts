@@ -16,6 +16,8 @@ export type RlsAllowlist = Readonly<Record<string, string>>;
  * reviewer accepted it. Adding an entry is a security decision.
  */
 export const RLS_ALLOWLIST: RlsAllowlist = {
+  'public.installation':
+    'Global single-row setting of the installation (L-059): holds no tenant data. No runtime role has a grant; only the installation_* SECURITY DEFINER functions reach it.',
   'public.identity_tenant':
     "Global login index (ADR-0005 Amendment 1): sign-in must find an identity's tenants before any tenant is known. Owned by the migrator with no grants to the runtime role; only the SECURITY DEFINER functions register_identity_tenant, unregister_identity_tenant and tenants_for_identity reach it.",
   'public.session_key':
@@ -28,6 +30,10 @@ export const RLS_ALLOWLIST: RlsAllowlist = {
  * table, or one of these missing from its grants and added as a wider one, is a violation.
  */
 export const RLS_ALLOWLIST_GRANTS: Readonly<Record<string, readonly string[]>> = {
+  'public.installation': [
+    'pm_installation_definer:SELECT',
+    'pm_installation_definer:UPDATE(singleton)',
+  ],
   'public.session_key': ['pm_app:INSERT', 'pm_app:SELECT', 'pm_app:UPDATE(retired_at)'],
 };
 
