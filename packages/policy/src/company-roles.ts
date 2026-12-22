@@ -1,0 +1,107 @@
+import { decide } from './decide.js';
+import { ReasonCode } from './model.js';
+import type { Decision, PartyType, Principal, ResourceContext } from './model.js';
+import type { Permission } from './generated/catalogue.js';
+import type { RoleId } from './generated/role-grants.js';
+import { heldAtCompany } from './held-permissions.js';
+
+/** The roles a person can hold in a company, outside any project (RULINGS 15). A closed list. */
+export const COMPANY_ROLE_IDS = [
+  'tenant_admin',
+  'read_only_auditor',
+  'organisation_admin',
+] as const satisfies readonly RoleId[];
+export type CompanyRoleId = (typeof COMPANY_ROLE_IDS)[number];
+
+/** Held in the host company only. */
+export const HOST_ONLY_COMPANY_ROLES = [
+  'tenant_admin',
+  'read_only_auditor',
+] as const satisfies readonly CompanyRoleId[];
+
+/** True for a key that is held in a company, and so is never a role of a project seat. */
+export function isCompanyRole(key: string): key is CompanyRoleId {
+  return (COMPANY_ROLE_IDS as readonly string[]).includes(key);
+}
+
+/** The company register: all a host administrator does on another company's record. */
+const COMPANY_REGISTER: readonly Permission[] = [
+  'organisation:view',
+  'organisation:create',
+  'organisation:edit',
+];
+
+/** A person acting for one company, with no project. */
+export interface CompanySeat {
+  readonly userId: string;
+  readonly tenantId: string;
+  readonly orgId: string;
+  /** The company is the one that owns this installation. */
+  readonly hostTenant: boolean;
+  /** The company's own party types that can sign in; record-only types are left out. */
+  readonly partyTypes: readonly { readonly id: string; readonly class: PartyType }[];
+  readonly roles: readonly CompanyRoleId[];
+}
+
+/** The role keys that count for this company: unknown keys and misplaced host roles are dropped. */
+export function companyRolesFor(hostTenant: boolean, keys: readonly string[]): CompanyRoleId[] {
+  const hostOnly: readonly string[] = HOST_ONLY_COMPANY_ROLES;
+  return COMPANY_ROLE_IDS.filter(
+    (role) => keys.includes(role) && (hostTenant || !hostOnly.includes(role)),
+  );
+}
+
+/** One principal for each party type of the company: the policy judges one type at a time. */
+function principals(seat: CompanySeat): Principal[] {
+  const assignments = companyRolesFor(seat.hostTenant, seat.roles).map((roleId) => ({
+    roleId,
+    scope: { level: 'tenant' as const },
+  }));
+  return seat.partyTypes.map((type) => ({
+    userId: seat.userId,
+    tenantId: seat.tenantId,
+    orgId: seat.orgId,
+    partyType: type.class,
+    partyTypeId: type.id,
+    ...(seat.hostTenant ? { hostTenant: true } : {}),
+    assignments,
+  }));
+}
+
+/** A company role reaches the chosen company's own records, and the register for an admin. */
+function reaches(seat: CompanySeat, permission: Permission, resource: ResourceContext): boolean {
+  if (resource.ownerOrgId === seat.orgId) return true;
+  const roles = companyRolesFor(seat.hostTenant, seat.roles);
+  return roles.includes('tenant_admin') && COMPANY_REGISTER.includes(permission);
+}
+
+/**
+ * Allowed only when it is allowed for every party type of the company; no type means no. A record
+ * of a project is never the company's to decide: there the seat alone counts, so no role is held.
+ * A record of another company, or of none, is refused outside the company register.
+ */
+export function decideCompany(
+  seat: CompanySeat,
+  permission: Permission,
+  resource: ResourceContext,
+): Decision {
+  const ofProject = resource.projectId !== undefined;
+  const decisions = principals(ofProject ? { ...seat, roles: [] } : seat).map((principal) =>
+    decide({ principal, permission, resource }),
+  );
+  const refused = decisions.find((decision) => decision.effect !== 'allow');
+  const decision = refused ?? decisions[0];
+  if (decision === undefined) {
+    return { effect: 'deny', visibility: 'hidden', reason: ReasonCode.NoGrant, maskedFields: [] };
+  }
+  // The same 404 as a record that does not exist, whatever the policy would tell a seat.
+  return ofProject || !reaches(seat, permission, resource)
+    ? { ...decision, effect: 'deny', visibility: 'hidden', reason: ReasonCode.OutOfScope }
+    : decision;
+}
+
+/** For showing or hiding company screens. Never an authorisation. */
+export function heldCompanyPermissions(seat: CompanySeat): Permission[] {
+  const [first = [], ...others] = principals(seat).map(heldAtCompany);
+  return first.filter((permission) => others.every((held) => held.includes(permission)));
+}

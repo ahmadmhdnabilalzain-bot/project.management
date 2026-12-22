@@ -5,6 +5,7 @@ import type {
   WorkflowSystemWithdrawReason,
   WorkflowStepStatus,
   WorkflowTimerKind,
+  WorkflowDecisionOutcome,
 } from '@pm/contracts';
 import type { BusinessCalendar } from './calendar.js';
 import type { Scalar } from './conditions.js';
@@ -48,6 +49,8 @@ export interface DecisionState {
   readonly actorOrganisationId: string | null;
   readonly outcome: WorkflowStepOutcome;
   readonly signatureEventId: string | null;
+  /** Free text: never in a log, an event or an audit payload. */
+  readonly comment: string | null;
   readonly hasText: boolean;
   readonly decidedAt: Date;
 }
@@ -149,9 +152,13 @@ export interface AssigneeContext {
 export interface SignatureCheck {
   readonly signatureEventId: string;
   readonly actorId: string;
+  /** The company the actor decides for: the signature must be made for the same one. */
+  readonly actorOrganisationId: string;
   readonly instanceId: string;
   readonly stepId: string;
   readonly cycle: number;
+  /** What is being decided: a signature for one outcome never carries another. */
+  readonly outcome: WorkflowDecisionOutcome;
 }
 
 /** What the pure core needs from the outside. Everything here is injected so a test is deterministic. */

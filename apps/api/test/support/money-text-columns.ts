@@ -67,6 +67,9 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'contract.reference': {
     guardedBy: 'createContractSchema and updateContractSchema (@pm/contracts)',
   },
+  'contract_date_entries.contract_kind': { notFreeText: "always 'main' (CHECK)" },
+  'contract_date_entries.kind': { notFreeText: 'a closed list (CHECK constraint)' },
+  'contract_date_entries.reason': { guardedBy: 'appendContractDateSchema.reason (moneyFreeText)' },
   'contract.title': { guardedBy: 'createContractSchema and updateContractSchema (@pm/contracts)' },
   'project_early_works.evidence_kind': {
     notFreeText:
@@ -79,6 +82,14 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'project_stage_transitions.reason': { guardedBy: 'ProjectStages.open and reopenDesign' },
   'project_stage_transitions.reason_code': { notFreeText: 'A closed list (CHECK constraint).' },
   'project_stage_transitions.to_stage': { notFreeText: 'One of the six stages (CHECK).' },
+  'responsibility_rows.kind': { notFreeText: 'A closed list (CHECK constraint).' },
+  'responsibility_rows.note': {
+    guardedBy: 'ResponsibilityService.create and change: MoneyGuard.checkAll',
+  },
+  'responsibility_rows.retired_reason': {
+    guardedBy: 'ResponsibilityService.retire: MoneyGuard.checkAll',
+  },
+  'responsibility_rows.status': { notFreeText: 'A closed list (CHECK constraint).' },
   'record_number_counter.scope_key': {
     notFreeText: 'Built by the numbering service from validated codes.',
   },
@@ -128,6 +139,8 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'grt_workflow_instance.prior_actors': {
     notFreeText: 'Step keys and user ids, written once by the engine from earlier decisions.',
   },
+  'workflow_decision.comment': { guardedBy: 'WorkflowEngineService.decide (moneyGuard)' },
+  'grt_workflow_decision.comment': { guardedBy: 'WorkflowEngineService.decide (moneyGuard)' },
   'workflow_instance.prior_actors': {
     notFreeText: 'Step keys and user ids, written once by the engine from earlier decisions.',
   },
@@ -225,6 +238,22 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'weather_observations.time_zone': {
     notFreeText: 'A closed list the table check enforces.',
   },
+  'drawings.discipline_code': { guardedBy: 'createDrawingRequestSchema.disciplineCode' },
+  'drawings.drawing_type': { notFreeText: 'A closed list (CHECK constraint).' },
+  'drawings.phase': { guardedBy: 'createDrawingRequestSchema.phase' },
+  'drawings.ref': {
+    notFreeText: 'Issued by NumberingService; the database refuses any other value.',
+  },
+  'drawings.revision_phase': { notFreeText: 'A closed list (CHECK constraint).' },
+  'drawings.status': { notFreeText: 'A closed list (CHECK constraint).' },
+  'drawings.title_ar': { guardedBy: 'createDrawingRequestSchema.titleAr' },
+  'drawings.title_en': { guardedBy: 'createDrawingRequestSchema.titleEn' },
+  'drawing_revisions.archive_reason': { notFreeText: 'A closed list (CHECK constraint).' },
+  'drawing_revisions.code': { notFreeText: 'Generated from the revision sequence.' },
+  'drawing_revisions.container': { notFreeText: 'A closed list (CHECK constraint).' },
+  'drawing_revisions.file_sha256': { notFreeText: 'Copied from the stored attachment.' },
+  'drawing_revisions.reason_for_issue': { guardedBy: 'createRevisionRequestSchema.reasonForIssue' },
+  'drawing_revisions.status_code': { guardedBy: 'createRevisionRequestSchema.statusCode' },
 };
 
 /**

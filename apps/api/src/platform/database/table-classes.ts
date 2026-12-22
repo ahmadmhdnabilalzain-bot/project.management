@@ -1,5 +1,6 @@
 import { tableClasses as attachments } from '../../modules/attachments/attachments.table-classes.js';
 import { tableClasses as attendanceDevices } from '../../modules/attendance-devices/attendance-devices.table-classes.js';
+import { tableClasses as authz } from '../authz/authz.table-classes.js';
 import { tableClasses as authorityApprovals } from '../../modules/authority-approvals/authority-approvals.table-classes.js';
 import { tableClasses as blockers } from '../../modules/blockers/blockers.table-classes.js';
 import { tableClasses as calendar } from '../calendar/calendar.table-classes.js';
@@ -14,6 +15,7 @@ import { tableClasses as workflow } from '../../modules/platform/workflow/workfl
 import { tableClasses as progress } from '../../modules/progress/progress.table-classes.js';
 import { tableClasses as staffDocuments } from '../../modules/staff-documents/staff-documents.table-classes.js';
 import { tableClasses as quality } from '../../modules/quality/quality.table-classes.js';
+import { tableClasses as responsibility } from '../../modules/platform/responsibility/responsibility.table-classes.js';
 import { tableClasses as roster } from '../../modules/roster/roster.table-classes.js';
 import { tableClasses as crypto } from '../crypto/crypto.table-classes.js';
 import { tableClasses as grants } from '../grants/grants.table-classes.js';
@@ -64,6 +66,7 @@ export const TABLE_CLASS_AREAS: readonly TableClassArea[] = [
   { area: 'attachments', tableClasses: attachments },
   { area: 'attendance-devices', tableClasses: attendanceDevices },
   { area: 'authority-approvals', tableClasses: authorityApprovals },
+  { area: 'authz', tableClasses: authz },
   { area: 'blockers', tableClasses: blockers },
   { area: 'calendar', tableClasses: calendar },
   { area: 'contracts', tableClasses: contracts },
@@ -77,6 +80,7 @@ export const TABLE_CLASS_AREAS: readonly TableClassArea[] = [
   { area: 'progress', tableClasses: progress },
   { area: 'project-stages', tableClasses: projectStages },
   { area: 'quality', tableClasses: quality },
+  { area: 'responsibility', tableClasses: responsibility },
   { area: 'roster', tableClasses: roster },
   { area: 'signatures', tableClasses: signatures },
   { area: 'site', tableClasses: site },

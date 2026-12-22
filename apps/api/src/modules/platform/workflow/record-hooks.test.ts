@@ -53,7 +53,7 @@ const decided = (
       actorOrganisationId: 'org-a',
       stepId: stepOf(transition.state, key).id,
       outcome,
-      hasText: true,
+      comment: 'Wrong grid.',
     },
     makeDeps(),
   );

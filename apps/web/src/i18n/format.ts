@@ -38,11 +38,15 @@ export function createFormatters({
   timeZone = DEFAULT_TIME_ZONE,
 }: FormatterOptions): Formatters {
   const locale = localeTag(language, digits);
+  // Arabic spells the month out: the medium style prints digits only, which is easy to misread.
+  const dateStyle: Intl.DateTimeFormatOptions =
+    language === 'ar'
+      ? { day: 'numeric', month: 'long', year: 'numeric' }
+      : { dateStyle: 'medium' };
   return {
     locale,
     number: (value, options) => new Intl.NumberFormat(locale, options).format(value),
-    date: (value) =>
-      new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone }).format(value),
+    date: (value) => new Intl.DateTimeFormat(locale, { ...dateStyle, timeZone }).format(value),
     dateTime: (value) =>
       new Intl.DateTimeFormat(locale, {
         dateStyle: 'medium',

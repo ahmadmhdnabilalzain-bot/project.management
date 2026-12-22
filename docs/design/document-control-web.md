@@ -93,7 +93,7 @@ Landing list: contractor and consultant open on *With us*, sorted by due date; c
 ## 5. Arabic, phone, keyboard
 
 - **Arabic.** Layout mirrors through logical utilities: side panel moves to the other side, tables read right to left, back arrows flip. The drawing sheet, zoom controls' plus and minus, and codes never mirror. Numbers, references and revision codes are isolated left to right (`<bdi>`). Alexandria, with 1.7 line height; a 36 px row still fits.
-- **Phone (390 px), for site use.** Registers become a list: number, current revision badge, title, held by. Search first, filters in a sheet. The sheet fills the first screen, opened on the marked area; the decision is a fixed bar at the bottom; revisions and details follow below. The stamp dialog opens zoomed on the stamp. A reviewer can read, comment on a page or pin, and decide; freehand markup and the transmittal builder are offered from 768 px up. Touch targets 44 px.
+- **Phone (390 px), for site use.** Registers become a list: number, current revision badge, title, held by. Search first, filters in a sheet. The sheet fills the first screen, opened on the marked area; the decision is a fixed bar at the bottom; revisions and details follow below. The stamp dialog opens zoomed on the stamp. A reviewer can read, comment on a page or pin, and decide; freehand markup and the transmittal builder are offered from 768 px up. The viewer's toolbar is one row there: previous, page, next and zoom, with the rest under a menu button. Touch targets 44 px.
 - **Keyboard.** Every action is reachable by Tab with the one focus ring. In a focused table: arrows move, Enter opens. In a focused viewer: plus, minus, 0 (fit), Page Up and Down, arrows pan, Esc leaves. A comment or pin can be placed and moved without a mouse. No single-key shortcut works outside its focused region. The toolbar is one Tab stop with arrow keys inside it, and an open dialog holds the focus.
 
 **Dates and days.** A date shows day, month name and year (`8 Dec 2026`, `8 ديسمبر 2026`), with Latin digits, through the app's formatter. Its `en-AE` medium style already does this; its `ar-AE` medium style prints `8‏/12‏/2026`, which a site with many nationalities can misread, so M02-11b changes the formatter to the long month name for Arabic. Step allowances follow design 02: the consultant, client and RFI-free review steps count **calendar days** (14 for shop drawings and materials, 7 for method statements and RAMS), and the contractor's check counts **working days**. *Days used* is today minus the day the step opened; *days left* is the due date minus today. The mock-ups take every figure from `mockups/document-control/data.py`, and `check.py` fails when a page disagrees with it.
@@ -149,6 +149,30 @@ pdf.js 6.5.438 in Chromium 159, one page of A1 size made of random strokes plus 
 | 300,000 | phone | 9.1 s | 4.5 s | 4.3 s | 1.0 GB |
 
 The library adds about 515 KB gzip (136 KB main, 379 KB worker), loaded only with the viewer. **Decision:** pdf.js for laptops. It is not enough on a phone for dense sheets, and random strokes are kinder than real CAD output (no hatches, images or fills). So the phone gets a server-rendered image of the page first (an ADR-0017 document job), with sharper tiles for the zoomed area; M02-11b measures the demo sheets on a real mid-range phone against a budget of 2 s to first paint.
+
+**Pictures too large for the device.** The viewer draws no picture over 40 million pixels (an A0 scan at 300 dpi is 139 million), and the same limit holds for a picture's soft mask or mask. The library checks only the picture itself, so the web build adds the check on masks, and checks a JPEG 2000 picture against the size its own data states. The limit is there so that a real oversized scan does not exhaust a tablet. It is not a defence against a file built to do that: a check of the file at upload is the place for it. The checks are in `apps/web/vite-plugins/pdfjs-size-limits.ts`, and the build fails if an upgrade of the library no longer allows it. Such sheets get a server-made image later, with the same document jobs.
+
+**A newer revision not given.** Where a newer published revision exists that the company has not been given, the page says so in one calm line and names the consultant to ask. It never then calls the drawing unpublished. The register list cannot say this yet: the list answer has no such field.
+
+**Reading and saving are two rights.** The viewer asks for the file `inline`, which needs `drawing:view`, so whoever opens the register can read a sheet, a foreman included. Download asks for it as an `attachment`, which needs `drawing:download`; without it there is no button, and no sentence tells the reader to download. A sheet on the screen can still be copied off it: the second right is about the file, not about what was read.
+
+**CMYK and spot colours** are converted through the profile that ships with the library (CC0; its licence is served beside it). If the profile does not load, the sheet is drawn with approximate colours, with no note and one log line. The same holds for any colour profile the library cannot use. **Today that is every installation:** the edge's policy (`script-src 'self'`) does not let the library's colour engine, which is WebAssembly, start. Allowing `'wasm-unsafe-eval'` would turn it on; that is a change to the security policy, not made here.
+
+**What the sheet says when something may be missing.** The library leaves things out without telling its caller; it only warns, in words that change between releases. So every warning, from its worker or from the page's thread, puts a note on the sheet, except a short list of harmless ones, each with its reason (`sheet-dropped.ts`). A reworded or unknown warning then shows a note too many, never one too few. The note is about the file, not the page, and offers the file; where a decoder did not load, it offers to try again. The log gets the kind of each warning once per file, never its content.
+
+Two limits. Some losses raise no warning at all: damage inside a fax-coded (JBIG2) picture, a compressed page stream that is cut short, a missing second content stream and a missing annotation appearance. The server's check at upload is the place to find these. A broken picture that draws as rubbish gets no note either: it is visibly wrong.
+
+Measured in headless Chromium at 800 x 1280 and a pixel ratio of 2: resident memory of the page and graphics processes, peak while drawing one page-filling picture and zooming to 300%. It is not a measurement on a tablet, which is still to be done.
+
+| Picture | Peak |
+| --- | --- |
+| 0.007 million pixels (the starting point) | 0.50 GB |
+| 10 million, grey | 0.59 GB |
+| 39 million, black and white | 0.93 GB |
+| 39 million, grey | 0.98 GB |
+| 39 million, colour | 1.03 GB |
+
+The limit is for each picture. A page of many pictures can add up to more.
 
 ## 9. Open points
 

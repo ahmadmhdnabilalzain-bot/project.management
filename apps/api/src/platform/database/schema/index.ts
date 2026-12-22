@@ -39,6 +39,7 @@ export {
   VERIFICATION_STATUSES,
   type VerificationStatus,
 } from './progress-ledger.js';
+export * from './progress-plan.js';
 export {
   PROGRESS_METHODS,
   type ProgressMethod,
@@ -64,6 +65,7 @@ export { sessionKey } from './session-key.js';
 export { tenants } from './tenants.js';
 export { installation } from './installation.js';
 export { memberships } from './memberships.js';
+export { organisationMemberRoles } from './organisation-member-roles.js';
 export { organisations } from './organisations.js';
 export { participants } from './participants.js';
 export { projectMembers, projectMemberRoles } from './project-members.js';
@@ -98,6 +100,7 @@ export {
   contractParty,
   contractPartyAuthority,
 } from '../../../modules/contracts/persistence/schema.js';
+export { contractDateEntries } from '../../../modules/contracts/persistence/date-schema.js';
 export {
   FORM_DEFINITION_ORIGINS,
   FORM_VERSION_STATUSES,
@@ -107,7 +110,17 @@ export {
   formVersionDraft,
 } from '../../../modules/forms/persistence/schema/form-templates.schema.js';
 export {
+  complianceSettings,
   documentRequirements,
   documentTypes,
   staffRoles,
 } from '../../../modules/staff-documents/staff-documents.schema.js';
+export {
+  drawingRevisions,
+  drawings,
+} from '../../../modules/document-control/register/drawings.schema.js';
+export {
+  RESPONSIBILITY_KINDS,
+  RESPONSIBILITY_STATUSES,
+  responsibilityRows,
+} from './responsibility.js';

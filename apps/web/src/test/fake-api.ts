@@ -32,6 +32,7 @@ export function testUser(changes: Partial<SignedInUser> = {}): SignedInUser {
     locale: 'en',
     organisations: [{ organisationId: TEST_ORGANISATION_ID, name: 'Gulf Build' }],
     organisationId: TEST_ORGANISATION_ID,
+    companyPermissions: [],
     ...changes,
   };
 }

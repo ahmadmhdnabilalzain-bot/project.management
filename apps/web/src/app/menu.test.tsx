@@ -45,7 +45,7 @@ describe('project front page', () => {
       'href',
       `${path}/quality`,
     );
-    expect(within(sections).queryByRole('link', { name: /Document control/ })).toBeNull();
+    expect(within(sections).queryByRole('link', { name: /Drawings/ })).toBeNull();
     expect(screen.getByRole('main')).toHaveTextContent(TEST_PROJECT.code ?? '');
     expect(screen.getByRole('main')).toHaveTextContent('Main contractor');
     expect(screen.getByRole('main')).toHaveTextContent('Gulf Build');

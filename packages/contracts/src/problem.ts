@@ -21,6 +21,16 @@ export const PROBLEM_CODES = {
   projectCodeMissing: 'PROJECT_CODE_MISSING',
   /** 422: a number pattern is outside the closed grammar (spec 02 section 4.2). */
   numberingPatternInvalid: 'NUMBERING_PATTERN_INVALID',
+  /** 422: the document type does not apply to this subject or row (staff documents). */
+  documentTypeNotApplicable: 'DOCUMENT_TYPE_NOT_APPLICABLE',
+  /** 422: a locked field of a document type, or deactivating a type a requirement still uses. */
+  documentTypeLocked: 'DOCUMENT_TYPE_LOCKED',
+  /** 422: the tenant already has a document type with this code. */
+  documentTypeCodeDuplicate: 'DOCUMENT_TYPE_CODE_DUPLICATE',
+  /** 422: a requirement that states a law cannot be removed, deactivated or relaxed. */
+  requirementLocked: 'REQUIREMENT_LOCKED',
+  /** 422: an active requirement already exists for this role, type, emirate and regime. */
+  requirementDuplicate: 'REQUIREMENT_DUPLICATE',
   /** 422: the pattern could print the same reference as another series of the project. */
   numberingPatternCollision: 'NUMBERING_PATTERN_COLLISION',
   /** 422: a number of this series has been issued, so its pattern can no longer change. */
@@ -35,8 +45,8 @@ export const PROBLEM_CODES = {
    * record-only) has no users, so nobody can be seated for it and no record can be shared with it.
    */
   recordOnlyParticipant: 'RECORD_ONLY_PARTICIPANT',
-  /** 422: the outcome needs a reason, and decision comments are not stored yet. */
-  decisionCommentUnavailable: 'DECISION_COMMENT_UNAVAILABLE',
+  /** 422: the outcome may not be recorded without a comment that says why. */
+  decisionCommentRequired: 'DECISION_COMMENT_REQUIRED',
   /** 422: a `clientId` was repeated with a different body (docs/api/conventions.md §4.5). */
   clientIdReused: 'CLIENT_ID_REUSED',
   /** 422: the record's state does not allow this transition (for example approving an active device). */
@@ -45,6 +55,14 @@ export const PROBLEM_CODES = {
   deviceRevoked: 'DEVICE_REVOKED',
   /** A record-only blocking party has no main contractor to act for it (blocker register). */
   blockerProxyRequired: 'BLOCKER_PROXY_REQUIRED',
+  /** 422: a raise names no holder and the responsibility matrix suggests none. */
+  blockerHolderUnresolved: 'BLOCKER_HOLDER_UNRESOLVED',
+  /** 422: the matrix names several companies equally; the raiser must choose. */
+  blockerHolderAmbiguous: 'BLOCKER_HOLDER_AMBIGUOUS',
+  /** 422: an active matrix row already covers this kind, scope and zone. */
+  responsibilityScopeTaken: 'RESPONSIBILITY_SCOPE_TAKEN',
+  /** 422: a retired matrix row cannot be changed or retired again. */
+  responsibilityRowRetired: 'RESPONSIBILITY_ROW_RETIRED',
   /** 401: no or invalid credentials. */
   unauthorized: 'UNAUTHORIZED',
   /**
@@ -79,6 +97,14 @@ export const PROBLEM_CODES = {
   rateLimited: 'RATE_LIMITED',
   /** 409: the request clashes with the current state of the resource (duplicate, illegal transition). */
   conflict: 'CONFLICT',
+  /** 422: the drawing already has a revision that is not yet published or withdrawn. */
+  revisionInUse: 'REVISION_IN_USE',
+  /** 422: the revision has no file yet. */
+  revisionFileRequired: 'REVISION_FILE_REQUIRED',
+  /** 422: the newest file of the revision has not passed the scan. */
+  revisionFileNotReady: 'REVISION_FILE_NOT_READY',
+  /** 422: the revision's container does not allow this action. */
+  revisionStateInvalid: 'REVISION_STATE_INVALID',
   /** 409: optimistic concurrency, the caller's `If-Match` row version is no longer current (spec 01 R-5, conventions section 5). */
   staleVersion: 'STALE_VERSION',
   /** 409: another request holds the same idempotency key and did not finish within the lock timeout (conventions section 4.4). */
@@ -95,6 +121,12 @@ export const PROBLEM_CODES = {
   signatureRequired: 'SIGNATURE_REQUIRED',
   /** 422: a field of the record being signed is hidden from the signer. */
   signatureSubjectNotVisible: 'SIGNATURE_SUBJECT_NOT_VISIBLE',
+  /** 422: the signing challenge is older than five minutes. */
+  signatureChallengeExpired: 'SIGNATURE_CHALLENGE_EXPIRED',
+  /** 422: the signing challenge was already used. */
+  signatureChallengeUsed: 'SIGNATURE_CHALLENGE_USED',
+  /** 503: the key store cannot seal, so nothing was recorded. */
+  signatureKeyUnavailable: 'SIGNATURE_KEY_UNAVAILABLE',
   /** 422: a decision exists, so the record can no longer be recalled. */
   recallNotAllowed: 'RECALL_NOT_ALLOWED',
   /** 422: a workflow template failed publish validation. */
@@ -144,6 +176,8 @@ export const PROBLEM_CODES = {
   sessionRevoked: 'SESSION_REVOKED',
   /** 401: the action needs a more recent or stronger authentication than the session has (ADR-0011 D5). */
   stepUpRequired: 'STEP_UP_REQUIRED',
+  /** 409: the person belongs to several companies and has not chosen which to act for. */
+  companyNotChosen: 'COMPANY_NOT_CHOSEN',
   /** 403: a cookie-authenticated, state-changing request failed the CSRF checks (ADR-0011 D4). */
   csrfRejected: 'CSRF_REJECTED',
   /** 503: the session store is unreachable or refused a write. Never treated as anonymous (ADR-0011 D2). */

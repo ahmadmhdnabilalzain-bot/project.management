@@ -1,3 +1,4 @@
+import { MoneyGuard } from '../../src/platform/money-guard/money-guard.service.js';
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import type pg from 'pg';
@@ -219,6 +220,7 @@ export function createHarness(postgres: WorkflowPostgres, options: HarnessOption
   const hooks: Pick<Harness, 'beforeResolve'> = { beforeResolve: null };
   const logged: Record<string, unknown>[] = [];
   const engine = new WorkflowEngineService({
+    moneyGuard: new MoneyGuard({ warn: () => undefined }),
     instances: new InstanceRepository(),
     templates,
     workItems: new WorkItemGateway(),

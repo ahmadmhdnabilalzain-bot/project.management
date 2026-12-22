@@ -3,6 +3,7 @@ import {
   askForStepUp,
   COMPANY,
   fakeServer,
+  outsideTheViewport,
   PROJECT,
   SECOND_COMPANY,
   seriousViolations,
@@ -96,24 +97,19 @@ const screens: readonly {
       await expect(page.getByRole('dialog')).toBeVisible();
     },
   },
+  {
+    name: 'step-up-wait-over',
+    open: async (page) => {
+      await page.clock.install();
+      await fakeServer(page, { signedIn: true });
+      await page.goto(`/projects/${PROJECT.projectId}?step_up=wait&retry_in=2`);
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await page.clock.fastForward('02:00');
+      const onward = /Sign in again|تسجيل الدخول مرة أخرى/;
+      await expect(page.getByRole('dialog').getByRole('button', { name: onward })).toBeVisible();
+    },
+  },
 ];
-
-/**
- * Controls cut off at a side. Scroll width alone misses this in right-to-left and for open panels.
- * The navigation row scrolls on purpose, so it is left out.
- */
-async function outsideTheViewport(page: Page): Promise<string[]> {
-  return page.evaluate(() =>
-    [...document.querySelectorAll('button, a, h1, p')]
-      .filter((element) => !element.closest('nav') && element.getClientRects().length > 0)
-      .filter((element) => {
-        const box = element.getBoundingClientRect();
-        // 1px wide: visually hidden text such as the skip link.
-        return box.width > 1 && (box.left < -0.5 || box.right > window.innerWidth + 0.5);
-      })
-      .map((element) => element.textContent.trim()),
-  );
-}
 
 const shots = process.env['SCREENSHOT_DIR'];
 

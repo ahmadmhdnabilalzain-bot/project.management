@@ -7,12 +7,62 @@ import {
   WORKFLOW_STEP_STATUSES,
 } from './vocabulary.js';
 
+export const DECISION_COMMENT_MAX_LENGTH = 4000;
+
+/** What shows nothing on a screen or a printed sheet. */
+const INVISIBLE = /[\p{Default_Ignorable_Code_Point}\p{White_Space}\p{Cc}\p{Cf}\u2800]/gu;
+
 /**
- * A decision on one step. Strict: a field the engine cannot store yet (`comment`, `formData`) is
- * refused, never silently dropped.
+ * What cannot be kept: half a surrogate pair, a direction override (it makes a sentence read
+ * differently from what is stored) and control characters other than line break and tab. The
+ * marks, joiners and isolates that Arabic needs stay.
+ */
+const REFUSED = /[\p{Surrogate}\u202D\u202E]|(?![\n\t])\p{Cc}/u;
+
+/**
+ * The reason a person writes with a decision, in the one form that is stored and hashed: line
+ * breaks as `\n`, NFC, trimmed. The stored row can never be corrected, so something must show.
+ */
+export const decisionCommentSchema = z
+  .string()
+  .overwrite((value) => value.replace(/\r\n?/g, '\n').normalize('NFC').trim())
+  .min(1)
+  .max(DECISION_COMMENT_MAX_LENGTH)
+  .refine((value) => !REFUSED.test(value), 'A control or direction character is not allowed.')
+  .refine((value) => value.replace(INVISIBLE, '') !== '', 'The comment shows no text.');
+
+/** The outcomes that may not be recorded without a comment. */
+export const COMMENT_REQUIRED_OUTCOMES: readonly (typeof WORKFLOW_DECISION_OUTCOMES)[number][] = [
+  'approved_with_comments',
+  'revise_and_resubmit',
+  'rejected',
+];
+
+/**
+ * A decision as a module shows it in its own record response, after its own read check.
+ * `comment` is free text: it never goes in a log, an event or an audit payload.
+ */
+export const workflowDecisionSchema = z.object({
+  stepId: z.uuid(),
+  stepKey: z.string(),
+  cycle: z.int().positive(),
+  outcome: z.enum(WORKFLOW_STEP_OUTCOMES),
+  /** Null only for the system's `deemed_accepted`. */
+  actorUserId: z.uuid().nullable(),
+  organisationId: z.uuid().nullable(),
+  decidedAt: z.iso.datetime(),
+  hasComment: z.boolean(),
+  comment: z.string().nullable(),
+});
+export type WorkflowDecision = z.infer<typeof workflowDecisionSchema>;
+
+/**
+ * A decision on one step. Strict: a field the engine cannot store yet (`formData`) is refused,
+ * never silently dropped.
  */
 export const stepDecisionRequestSchema = z.strictObject({
   outcome: z.enum(WORKFLOW_DECISION_OUTCOMES),
+  comment: decisionCommentSchema.optional(),
   signatureEventId: z.uuid().optional(),
 });
 export type StepDecisionBody = z.infer<typeof stepDecisionRequestSchema>;
