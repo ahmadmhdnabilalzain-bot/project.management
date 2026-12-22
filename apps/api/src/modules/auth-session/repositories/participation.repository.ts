@@ -89,7 +89,12 @@ export class ParticipationRepository {
       })
       .from(projectMemberRoles)
       .where(eq(projectMemberRoles.projectMemberId, seat.memberId));
-    const { memberId: _memberId, projectName: _projectName, projectCode: _projectCode, ...fields } = seat;
+    const {
+      memberId: _memberId,
+      projectName: _projectName,
+      projectCode: _projectCode,
+      ...fields
+    } = seat;
     return { tenantId, userId, ...fields, roles };
   }
 
