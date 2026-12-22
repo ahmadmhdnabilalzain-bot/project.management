@@ -188,7 +188,7 @@ export class InstanceRepository {
         ? []
         : (
             await tx.execute<Row>(sql`
-              select * from workflow_timer
+              select * from ${sql.identifier(family.timer)}
                where step_id in (${sql.join(
                  stepIds.map((id) => sql`${id}`),
                  sql`, `,
@@ -314,7 +314,7 @@ export class InstanceRepository {
         await insertTimer(tx, key, after, timer, scope);
       } else if (previous.status !== timer.status) {
         await tx.execute(sql`
-          update workflow_timer
+          update ${sql.identifier(family.timer)}
              set status = ${timer.status},
                  fired_at = ${timer.status === 'fired' ? at : null},
                  row_version = row_version + 1
