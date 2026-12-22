@@ -8,7 +8,9 @@ import {
   type ListDefinitionsQuery,
 } from './form-definition.contract.js';
 import { projectFormsResource } from './form-template.resource.js';
+import { type FormVersionResponse, versionIdParamSchema } from './form-version.contract.js';
 import {
+  getProjectFormRoute,
   listProjectFormsRoute,
   type ProjectFormListResponse,
   projectIdParamSchema,
@@ -29,5 +31,15 @@ export class ProjectFormController {
     @Query(new ZodValidationPipe(listDefinitionsQuerySchema)) query: ListDefinitionsQuery,
   ): Promise<ProjectFormListResponse> {
     return this.forms.list(actorOf(request), projectId, query);
+  }
+
+  @Route(getProjectFormRoute)
+  @RequirePermission('form_template:view', projectFormsResource)
+  get(
+    @Req() request: FastifyRequest,
+    @Param('projectId', new ZodValidationPipe(projectIdParamSchema)) projectId: string,
+    @Param('versionId', new ZodValidationPipe(versionIdParamSchema)) versionId: string,
+  ): Promise<FormVersionResponse> {
+    return this.forms.get(actorOf(request), projectId, versionId);
   }
 }

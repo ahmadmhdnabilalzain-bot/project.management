@@ -116,3 +116,41 @@ describe('the forms a project uses', () => {
     expect(unknown.statusCode).toBe(404);
   });
 });
+
+// Filling in is project work, so the issued document is read on a project route: the routes
+// without a project are for the people who maintain a company's library.
+describe('the issued version of a form', () => {
+  const issued = (versionId: string, projectId = PROJECT) =>
+    send('GET', `/api/v1/projects/${projectId}/forms/${versionId}`);
+
+  it('is read through the project, with its document, also after it is retired', async () => {
+    const { versionId } = await published('issued.one');
+    await send('POST', `${VERSIONS}/${versionId}/retire`, { payload: { reason: 'Replaced' } });
+    const response = await issued(versionId);
+
+    expect(response.statusCode).toBe(200);
+    expect(body(response)).toMatchObject({
+      id: versionId,
+      status: 'retired',
+      document: { key: 'issued.one' },
+    });
+  });
+
+  it('of another project is not there', async () => {
+    const { definitionId } = await published('issued.override');
+    await override(definitionId, OTHER_PROJECT, 2);
+    const id = await formWith('issued.override', `/api/v1/projects/${OTHER_PROJECT}/forms`);
+
+    expect((await issued(id?.versionId ?? '', OTHER_PROJECT)).statusCode).toBe(200);
+    expect((await issued(id?.versionId ?? '')).statusCode).toBe(404);
+  });
+
+  it('is not there for another tenant, and needs the permission', async () => {
+    const { versionId } = await published('issued.guarded');
+    const url = `/api/v1/projects/${PROJECT}/forms/${versionId}`;
+    const foreign = await send('GET', url, { as: otherCompany });
+    const refused = await send('GET', url, { as: withoutPermission });
+
+    expect([foreign.statusCode, refused.statusCode]).toEqual([404, 404]);
+  });
+});

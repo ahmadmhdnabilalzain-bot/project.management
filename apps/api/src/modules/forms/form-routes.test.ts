@@ -47,6 +47,7 @@ describe('the permission of each forms route', () => {
       'version.retire': 'form_template:retire',
       'version.revoke': 'form_template:retire',
       'project.list': 'form_template:view',
+      'project.get': 'form_template:view',
     });
   });
 });

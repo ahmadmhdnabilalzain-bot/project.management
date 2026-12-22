@@ -63,7 +63,10 @@ import {
   retireVersionRoute,
   revokeVersionRoute,
 } from './modules/forms/form-version.contract.js';
-import { listProjectFormsRoute } from './modules/forms/project-form.contract.js';
+import {
+  getProjectFormRoute,
+  listProjectFormsRoute,
+} from './modules/forms/project-form.contract.js';
 
 import {
   listNotificationsRoute,
@@ -157,4 +160,5 @@ export const API_ROUTES: readonly RouteContract[] = [
   retireVersionRoute,
   revokeVersionRoute,
   listProjectFormsRoute,
+  getProjectFormRoute,
 ];

@@ -3,8 +3,9 @@ import type { Database } from '../../platform/database/database.js';
 import { projects } from '../../platform/database/schema/index.js';
 import type { ListDefinitionsQuery } from './form-definition.contract.js';
 import { formNotFound } from './form-template.errors.js';
-import { toProjectForm } from './form-template.mapper.js';
+import { toProjectForm, toVersion } from './form-template.mapper.js';
 import type { Actor, FormTemplateRepository } from './form-template.repository.js';
+import type { FormVersionResponse } from './form-version.contract.js';
 import type { ProjectFormListResponse } from './project-form.contract.js';
 
 /**
@@ -16,6 +17,14 @@ export class ProjectFormService {
     private readonly database: Pick<Database, 'withTenant'>,
     private readonly repository: FormTemplateRepository,
   ) {}
+
+  get(actor: Actor, projectId: string, versionId: string): Promise<FormVersionResponse> {
+    return this.database.withTenant(actor.tenantId, async (tx) => {
+      const version = await this.repository.findIssuedVersion(tx, projectId, actor, versionId);
+      if (version === undefined) throw formNotFound();
+      return toVersion(version);
+    });
+  }
 
   list(
     actor: Actor,

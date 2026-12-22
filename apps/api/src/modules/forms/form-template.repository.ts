@@ -23,6 +23,30 @@ export interface Actor extends Viewer {
 }
 
 /**
+ * The definitions a project may use: the host's, and those of an organisation that takes part in
+ * it, of which a guest gets its own only.
+ */
+function usableIn(tx: TenantTransaction, projectId: string, viewer: Viewer) {
+  const ownerTakesPart = exists(
+    tx
+      .select({ one: sql`1` })
+      .from(participants)
+      .where(
+        and(
+          eq(participants.projectId, projectId),
+          eq(participants.organisationId, formDefinition.ownerOrgId),
+          eq(participants.status, 'active'),
+          isNull(participants.deletedAt),
+        ),
+      ),
+  );
+  return or(
+    formDefinition.ownerIsHost,
+    and(ownerTakesPart, viewer.isHost ? undefined : eq(formDefinition.ownerOrgId, viewer.orgId)),
+  );
+}
+
+/**
  * Tenant-wide form templates. Every query runs in the caller's tenant transaction, so row
  * security keeps other tenants out. Only `resolveForProject` reads project override rows
  * (`project_id`); creating and reading them one by one is a later slice.
@@ -103,23 +127,7 @@ export class FormTemplateRepository {
     viewer: Viewer,
     page: { readonly limit: number; readonly after?: string | undefined },
   ) {
-    const ownerTakesPart = exists(
-      tx
-        .select({ one: sql`1` })
-        .from(participants)
-        .where(
-          and(
-            eq(participants.projectId, projectId),
-            eq(participants.organisationId, formDefinition.ownerOrgId),
-            eq(participants.status, 'active'),
-            isNull(participants.deletedAt),
-          ),
-        ),
-    );
-    const usable = or(
-      formDefinition.ownerIsHost,
-      and(ownerTakesPart, viewer.isHost ? undefined : eq(formDefinition.ownerOrgId, viewer.orgId)),
-    );
+    const usable = usableIn(tx, projectId, viewer);
     return tx
       .selectDistinctOn([formDefinition.key], {
         definitionId: formDefinition.id,
@@ -146,6 +154,30 @@ export class FormTemplateRepository {
         desc(formVersion.number),
       )
       .limit(page.limit);
+  }
+
+  /**
+   * One version a project may use, whatever its status: what was filled in stays readable.
+   * Undefined when it belongs to another project or to a definition the project may not use.
+   */
+  async findIssuedVersion(
+    tx: TenantTransaction,
+    projectId: string,
+    viewer: Viewer,
+    versionId: string,
+  ): Promise<VersionRow | undefined> {
+    const [row] = await tx
+      .select({ version: formVersion })
+      .from(formVersion)
+      .innerJoin(formDefinition, eq(formVersion.definitionId, formDefinition.id))
+      .where(
+        and(
+          eq(formVersion.id, versionId),
+          or(isNull(formVersion.projectId), eq(formVersion.projectId, projectId)),
+          usableIn(tx, projectId, viewer),
+        ),
+      );
+    return row?.version;
   }
 
   async insertDraft(

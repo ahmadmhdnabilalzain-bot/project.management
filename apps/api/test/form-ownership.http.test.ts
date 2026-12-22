@@ -219,3 +219,41 @@ describe('the host flag of a template', () => {
     expect(await count(`form_definition where key = 'flag.missing'`)).toBe(0);
   });
 });
+
+// A company route counts company roles only, so a company manages its library as its own
+// administrator: a project role such as project manager is no company role.
+describe("a guest company's administrator", () => {
+  const admin = {
+    ...rival,
+    assignments: [{ roleId: 'organisation_admin', scope: { level: 'tenant' } }],
+  } as const;
+
+  it("creates and publishes its own company's template", async () => {
+    const created = await send('POST', DEFINITIONS, {
+      as: admin,
+      payload: { document: definition('company.own') },
+    });
+    const { id, ownerIsHost } = body<Definition>(created);
+    const published = await send('POST', `${DEFINITIONS}/${id}/versions`, {
+      as: admin,
+      ifMatch: '"1"',
+    });
+
+    expect([created.statusCode, ownerIsHost, published.statusCode]).toEqual([201, false, 201]);
+  });
+
+  it("changes nothing of the host's", async () => {
+    const hosted = await send('POST', DEFINITIONS, {
+      as: hostAdmin,
+      payload: { document: definition('company.hosted') },
+    });
+    const response = await send('PUT', `${DEFINITIONS}/${body<Definition>(hosted).id}/draft`, {
+      as: admin,
+      ifMatch: '"1"',
+      payload: { document: definition('company.hosted') },
+    });
+
+    // The role reads its own organisation only, so the host's is not there for it.
+    expect(response.statusCode).toBe(404);
+  });
+});

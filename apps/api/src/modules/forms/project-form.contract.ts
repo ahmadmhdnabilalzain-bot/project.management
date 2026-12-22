@@ -1,5 +1,6 @@
 import { defineRoute, PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '@pm/contracts';
 import { z } from 'zod';
+import { formVersionSchema } from './form-version.contract.js';
 
 export const projectIdParamSchema = z.uuid();
 
@@ -39,5 +40,20 @@ export const listProjectFormsRoute = defineRoute({
     401: problem('Authentication is required.'),
     403: problem('The role does not allow this.'),
     404: problem('No such project.'),
+  },
+});
+
+export const getProjectFormRoute = defineRoute({
+  operationId: 'getProjectForm',
+  method: 'get',
+  path: '/v1/projects/{projectId}/forms/{versionId}',
+  summary: 'Read one issued form version the project may use, to fill it in or read it back.',
+  tags: ['project-forms'],
+  responses: {
+    200: { description: 'The version with its document and status.', schema: formVersionSchema },
+    400: problem('Not an id.'),
+    401: problem('Authentication is required.'),
+    403: problem('The role does not allow this.'),
+    404: problem('No such form for this project.'),
   },
 });
