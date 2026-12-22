@@ -100,6 +100,16 @@ describe('createApiClient', () => {
     expect(fetchFn).toHaveBeenCalledTimes(1);
   });
 
+  it('sends_only_the_query_values_that_are_set_and_encodes_them', async () => {
+    const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(json(200, { status: 'ok' }));
+
+    await clientWith(fetchFn).call(livenessRoute, {
+      query: { q: 'a&b c', cursor: '', limit: undefined },
+    });
+
+    expect(fetchFn.mock.calls[0]?.[0]).toBe(`/api${livenessRoute.path}?q=a%26b+c`);
+  });
+
   it('reports_every_401_to_the_one_place_that_handles_a_lost_session', async () => {
     const onUnauthorized = vi.fn();
     const fetchFn = vi
