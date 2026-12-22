@@ -205,7 +205,7 @@ export async function makeFixture(
     columns: { status: 'ok', value: { hmacKey: HMAC_KEY, storedBytes: columnBytes } },
     key: {
       status: 'ok',
-      value: { kid: KEY_ID, publicKey, status: 'active', compromisedAt: null },
+      value: { kid: KEY_ID, publicKey, status: 'active', retiredAt: null, compromisedAt: null },
     },
     chain: { status: 'ok', value: [] },
     subjectSnapshot: { status: 'ok', value: new TextEncoder().encode('snapshot-bytes') },

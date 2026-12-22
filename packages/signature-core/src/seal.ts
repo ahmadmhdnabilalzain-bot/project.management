@@ -15,11 +15,34 @@ import { evidenceDigest, hashEnvelope, type Envelope } from './envelope.js';
 export const SEAL_DOMAIN = 'pm.signature.v1';
 export const SEAL_SIGNATURE_LENGTH = 64;
 
+/**
+ * The encodings of the points of small order, without the sign bit (the list libsodium refuses).
+ * As a public key such a point verifies signatures that nobody made.
+ */
+const SMALL_ORDER_POINTS: ReadonlySet<string> = new Set([
+  '0000000000000000000000000000000000000000000000000000000000000000',
+  '0100000000000000000000000000000000000000000000000000000000000000',
+  '26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05',
+  'c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a',
+  'ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f',
+  'edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f',
+  'eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f',
+]);
+
+function isSmallOrder(x: string): boolean {
+  const point = Buffer.from(x, 'base64url');
+  point[31] = (point[31] ?? 0) & 0x7f;
+  return SMALL_ORDER_POINTS.has(point.toString('hex'));
+}
+
 /** RFC 8037: an Ed25519 public key as a JWK. `x` is the 32 raw bytes, base64url. */
 export const sealPublicJwkSchema = z.strictObject({
   kty: z.literal('OKP'),
   crv: z.literal('Ed25519'),
-  x: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+  x: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{43}$/)
+    .refine((x) => !isSmallOrder(x), 'is a point of small order'),
 });
 
 export type SealPublicJwk = z.infer<typeof sealPublicJwkSchema>;

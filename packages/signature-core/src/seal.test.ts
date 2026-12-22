@@ -1,4 +1,4 @@
-import { generateKeyPairSync } from 'node:crypto';
+import { createPublicKey, generateKeyPairSync, verify } from 'node:crypto';
 
 import { describe, expect, it } from 'vitest';
 
@@ -19,6 +19,12 @@ import {
   type SealKeyPort,
 } from './seal.js';
 import { KEY_ID, makeFixture } from './test-support.js';
+
+function withSignBit(hex: string): string {
+  const bytes = Buffer.from(hex, 'hex');
+  bytes[31] = (bytes[31] ?? 0) | 0x80;
+  return bytes.toString('hex');
+}
 
 describe('sealMessage', () => {
   it('prefixes_the_domain_then_a_zero_byte_then_the_raw_digest', () => {
@@ -84,10 +90,40 @@ describe('sealEnvelope and checkSeal', () => {
     }
   });
 
+  // The points of small order, which verify signatures nobody made: with the identity as the key,
+  // the signature `R = identity, S = 0` holds for every message.
+  const SMALL_ORDER = [
+    '0000000000000000000000000000000000000000000000000000000000000000',
+    '0100000000000000000000000000000000000000000000000000000000000000',
+    '26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05',
+    'c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a',
+    'ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f',
+    'edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f',
+    'eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f',
+  ];
+  const jwkOf = (hex: string) => ({
+    kty: 'OKP',
+    crv: 'Ed25519',
+    x: Buffer.from(hex, 'hex').toString('base64url'),
+  });
+
+  it.each(SMALL_ORDER.flatMap((hex) => [hex, withSignBit(hex)]))(
+    'refuses_the_small_order_public_key_%s',
+    (hex) => {
+      expect(sealPublicJwkSchema.safeParse(jwkOf(hex)).success).toBe(false);
+    },
+  );
+
+  it('would_otherwise_accept_a_seal_nobody_made', () => {
+    const identity = createPublicKey({ key: jwkOf(SMALL_ORDER[1] ?? ''), format: 'jwk' });
+    const forged = Buffer.concat([Buffer.from(SMALL_ORDER[1] ?? '', 'hex'), Buffer.alloc(32)]);
+    expect(verify(null, Buffer.from('any message'), identity, forged)).toBe(true);
+  });
+
   it('reports_a_key_of_the_right_shape_that_did_not_sign_as_a_mismatch', async () => {
     const { envelope, port } = await makeFixture();
     const sealed = await sealEnvelope(port, envelope);
-    const other = sealPublicJwkSchema.parse({ kty: 'OKP', crv: 'Ed25519', x: 'A'.repeat(43) });
+    const other = generateKeyPairSync('ed25519').publicKey.export({ format: 'jwk' });
     expect(checkSeal(other, evidenceDigest(envelope), sealed.sealSignature).ok).toBe(false);
   });
 

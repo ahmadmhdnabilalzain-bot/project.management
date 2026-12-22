@@ -89,7 +89,7 @@ node packages/signature-core/dist/cli.js evidence-bundle.json --trust trust.json
 ```
 
 It checks integrity, the chain and the seal against a **pinned trusted key set** that the verifier obtains out of
-band (`--trust`, JSON `{ keys: [{ kid, publicKey, status, compromisedAt }], requirement: { levelMin, acrMin } }`, where the requirement is the template minimum the verifier demands). Keys, key status,
+band (`--trust`, JSON `{ keys: [{ kid, publicKey, status, retiredAt, compromisedAt }], requirement: { levelMin, acrMin } }`, where the requirement is the template minimum the verifier demands). Keys, key status,
 the requirement and the anchor verdict are claims by whoever made it, so they are ignored: a bundle
 forged with its own key fails as `KEY_UNKNOWN` or `SEAL_INVALID`, and the anchor step is reported as
 skipped, so **a good bundle is `indeterminate`, not `valid`** (exit 3).
