@@ -6,9 +6,22 @@ import { Database } from '../../platform/database/database.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { Caller } from './caller.js';
 import type { PutSettings, SettingsResponse } from './staff-documents.contract.js';
-import { complianceSettings } from './staff-documents.schema.js';
+import {
+  complianceSettings,
+  DEFAULT_ALERT_OFFSETS_DAYS,
+  DEFAULT_EXPIRED_REPEAT_DAYS,
+  DEFAULT_STATUS_STALE_AFTER_HOURS,
+} from './staff-documents.schema.js';
 
 type SettingsRow = typeof complianceSettings.$inferSelect;
+
+/** The column defaults and the first row version, so a later first write matches the ETag. */
+const DEFAULTS: SettingsResponse = {
+  defaultAlertOffsetsDays: [...DEFAULT_ALERT_OFFSETS_DAYS],
+  expiredRepeatDays: DEFAULT_EXPIRED_REPEAT_DAYS,
+  statusStaleAfterHours: DEFAULT_STATUS_STALE_AFTER_HOURS,
+  rowVersion: 1,
+};
 
 const toResponse = (row: SettingsRow): SettingsResponse => ({
   defaultAlertOffsetsDays: row.defaultAlertOffsetsDays,
@@ -17,7 +30,7 @@ const toResponse = (row: SettingsRow): SettingsResponse => ({
   rowVersion: row.rowVersion,
 });
 
-/** The tenant's alert defaults: one row, created with the column defaults on first use. */
+/** The tenant's alert defaults: one row, created with the column defaults at the first write. */
 @Injectable()
 export class ComplianceSettingsService {
   constructor(
@@ -26,10 +39,12 @@ export class ComplianceSettingsService {
     @InjectPinoLogger(ComplianceSettingsService.name) private readonly logger: PinoLogger,
   ) {}
 
+  /** A read neither writes nor locks: without a row, the answer is what the row would hold. */
   async get(caller: Caller): Promise<SettingsResponse> {
-    return this.database.withTenant(caller.tenantId, async (tx) =>
-      toResponse(await this.lock(tx, caller.tenantId)),
-    );
+    return this.database.withTenant(caller.tenantId, async (tx) => {
+      const [row] = await tx.select().from(complianceSettings);
+      return row === undefined ? DEFAULTS : toResponse(row);
+    });
   }
 
   async replace(caller: Caller, expected: number, input: PutSettings): Promise<SettingsResponse> {

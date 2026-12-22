@@ -10,7 +10,7 @@ import type { TenantTransaction } from '../../platform/database/tenant-transacti
 import { IdempotencyService, type IdempotentRequest } from '../../platform/idempotency/index.js';
 import type { Caller } from './caller.js';
 import { SEED_CATALOGUE } from './catalogue.js';
-import { decodeCursor, pageOf } from './cursor.js';
+import { cursorCode, decodeCursor, pageOf } from './cursor.js';
 import {
   type CreateDocumentType,
   type DocumentTypeListResponse,
@@ -19,39 +19,13 @@ import {
   lockedFieldsIn,
   type PatchDocumentType,
 } from './staff-documents.contract.js';
+import { documentTypeResponse, type TypeRow } from './responses.js';
 import { notFound, typeCodeDuplicate, typeLocked } from './staff-documents.errors.js';
 import { documentRequirements, documentTypes } from './staff-documents.schema.js';
 
-type TypeRow = typeof documentTypes.$inferSelect;
-
 const HTTP_CREATED = 201;
 const CODE_UNIQUE = 'document_type_tenant_code_unique';
-const cursorKey = z.tuple([z.string()]);
-
-const toResponse = (row: TypeRow): DocumentTypeResponse => ({
-  id: row.id,
-  code: row.code,
-  nameEn: row.nameEn,
-  nameAr: row.nameAr,
-  origin: row.origin as DocumentTypeResponse['origin'],
-  subjectKind: row.subjectKind as DocumentTypeResponse['subjectKind'],
-  domain: row.domain as DocumentTypeResponse['domain'],
-  statusCategory: row.statusCategory as DocumentTypeResponse['statusCategory'],
-  sensitivity: row.sensitivity as DocumentTypeResponse['sensitivity'],
-  health: row.health,
-  hasNumber: row.hasNumber,
-  numberRequired: row.numberRequired,
-  hasExpiry: row.hasExpiry,
-  expirySource: row.expirySource,
-  externalOwner: row.externalOwner,
-  defaultAlertOffsetsDays: row.defaultAlertOffsetsDays,
-  alertAudience: row.alertAudience,
-  emirateProfile: row.emirateProfile as DocumentTypeResponse['emirateProfile'],
-  legalBasis: row.legalBasis as DocumentTypeResponse['legalBasis'],
-  sourceRef: row.sourceRef,
-  active: row.active,
-  rowVersion: row.rowVersion,
-});
+const cursorKey = z.tuple([cursorCode]);
 
 /** The tenant's document types: the seeded catalogue and the tenant's own additions. */
 @Injectable()
@@ -82,7 +56,7 @@ export class DocumentTypeService {
         .limit(query.limit + 1),
     );
     const { data, page } = pageOf(rows, query.limit, (row) => [row.code]);
-    return { data: data.map(toResponse), page };
+    return { data: data.map(documentTypeResponse), page };
   }
 
   /** Creates a tenant type once per idempotency key. */
@@ -97,7 +71,7 @@ export class DocumentTypeService {
       return {
         status: HTTP_CREATED,
         headers: { 'content-type': 'application/json' },
-        body: toResponse(row),
+        body: documentTypeResponse(row),
       };
     });
     const created = response.body as DocumentTypeResponse;
@@ -141,7 +115,7 @@ export class DocumentTypeService {
       return after;
     });
     this.logger.info({ documentTypeId, rowVersion: row.rowVersion }, 'Document type changed');
-    return toResponse(row);
+    return documentTypeResponse(row);
   }
 
   private async insert(
@@ -210,8 +184,8 @@ export class DocumentTypeService {
       action,
       recordType: 'document_type',
       recordId: after.id,
-      ...(before === undefined ? {} : { before: toResponse(before) }),
-      after: toResponse(after),
+      ...(before === undefined ? {} : { before: documentTypeResponse(before) }),
+      after: documentTypeResponse(after),
     });
   }
 }

@@ -9,6 +9,7 @@ import {
   REQUIRE_PERMISSION_KEY,
   TAKES_A_COPY_KEY,
 } from '../platform/authz/require-permission.decorator.js';
+import { REFERENCE_KEY } from '../platform/authz/require-reference.decorator.js';
 import { allControllers as controllers } from '../../test/support/all-controllers.js';
 
 /**
@@ -59,7 +60,8 @@ function routesOf(controller: Type<unknown>): Route[] {
       hasPermission:
         Reflect.getMetadata(REQUIRE_PERMISSION_KEY, handler) !== undefined ||
         Reflect.getMetadata(REQUIRE_PERMISSION_KEY, controller) !== undefined ||
-        Reflect.getMetadata(OWN_DATA_KEY, handler) !== undefined,
+        Reflect.getMetadata(OWN_DATA_KEY, handler) !== undefined ||
+        Reflect.getMetadata(REFERENCE_KEY, handler) !== undefined,
     }));
 }
 

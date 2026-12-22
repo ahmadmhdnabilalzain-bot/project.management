@@ -3,7 +3,7 @@ import { asc, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { Database } from '../../platform/database/database.js';
 import type { Caller } from './caller.js';
-import { decodeCursor, pageOf } from './cursor.js';
+import { cursorCode, cursorSortOrder, decodeCursor, pageOf } from './cursor.js';
 import type {
   ListStaffRolesQuery,
   StaffRoleListResponse,
@@ -11,7 +11,7 @@ import type {
 } from './staff-documents.contract.js';
 import { staffRoles } from './staff-documents.schema.js';
 
-const cursorKey = z.tuple([z.int(), z.string()]);
+const cursorKey = z.tuple([cursorSortOrder, cursorCode]);
 
 /** The one role list of the tenant. Read only in this slice: the catalogue seeds it. */
 @Injectable()

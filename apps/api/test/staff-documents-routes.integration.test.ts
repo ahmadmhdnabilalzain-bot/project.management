@@ -113,9 +113,9 @@ describe('who may write', () => {
     // Hidden: the tenant settings are not their organisation's.
     expect(put.status).toBe(404);
     expect((await post('/requirements', {})).status).toBe(403);
-    // They may not see document types at all, so the refusal does not confirm anything (404).
-    expect((await post('/document-types', newType('X-NO'))).status).toBe(404);
-    expect((await call('GET', '/document-types')).status).toBe(404);
+    // Every member reads the type names, so the refusal of a write says forbidden.
+    expect((await post('/document-types', newType('X-NO'))).status).toBe(403);
+    expect((await call('GET', '/document-types')).status).toBe(200);
     session.principal = admin();
     expect((await call('GET', '/settings')).body).toEqual(current.body);
   });

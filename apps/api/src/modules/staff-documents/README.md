@@ -72,6 +72,15 @@ Rules that are easy to miss:
 - Nothing consumes `compliance.requirement_changed.v1` yet: the re-evaluation consumer (design
   section 4.6) comes with the person records.
 
+## Who reads
+
+`document_type:view` and `document_requirement:view` lists use `@RequireReference`, not a resource:
+they belong to no project, so `decideReference` (`@pm/policy`) answers. Type names: every active
+member. Matrix and staff roles: whoever holds the permission through any role.
+
+A later catalogue version that states a law wins over the tenant's row (`seed-law-rows.ts`); the
+seed report lists `lawRows`, `inactiveRequirements` and `reactivatedTypes`.
+
 ## Troubleshooting
 
 | Symptom                                                      | Look at                                                                                                       |

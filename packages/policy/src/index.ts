@@ -7,6 +7,12 @@ export {
   type OwnDataPermission,
 } from './decide-own-data.js';
 export {
+  decideReference,
+  REFERENCE_PERMISSIONS,
+  type ReferenceInput,
+  type ReferencePermission,
+} from './decide-reference.js';
+export {
   BASELINE_PERMISSIONS,
   PARTY_CEILING_RESOURCES,
   PARTY_CLASS_IDS,

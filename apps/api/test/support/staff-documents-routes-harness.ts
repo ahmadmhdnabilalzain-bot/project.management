@@ -51,6 +51,7 @@ let app: NestFastifyApplication;
 export interface Reply {
   readonly status: number;
   readonly etag: string | undefined;
+  readonly link: string | undefined;
   readonly body: Body;
 }
 
@@ -80,6 +81,7 @@ export async function call(
   return {
     status: response.statusCode,
     etag: response.headers.etag,
+    link: response.headers.link as string | undefined,
     body: response.json<Body>(),
   };
 }
@@ -176,6 +178,16 @@ export async function startHarness(): Promise<void> {
   await adminPool.query(
     `insert into users (id, tenant_id, display_name) values ($1, $2, 'Admin')`,
     [USER, TENANT],
+  );
+  await adminPool.query(
+    `insert into organisations (id, tenant_id, legal_name_en, party_types)
+     values ($1, $3, 'Host', '{developer}'), ($2, $3, 'Guest', '{main_contractor}')`,
+    [HOST_ORG, GUEST_ORG, TENANT],
+  );
+  await adminPool.query(
+    `insert into memberships (tenant_id, user_id, organisation_id, status)
+     values ($1, $2, $3, 'active'), ($1, $2, $4, 'active')`,
+    [TENANT, USER, HOST_ORG, GUEST_ORG],
   );
   provisioning = new Database(adminPool, 10_000, { requireRestrictedRole: false });
   for (const tenant of [TENANT, OTHER_TENANT]) {

@@ -12,7 +12,9 @@ import {
   type DecideOptions,
   type Decision,
   decideOwnData,
+  decideReference,
   type OwnDataPermission,
+  type ReferencePermission,
 } from '@pm/policy';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { DomainError } from '../errors/domain-error.js';
@@ -28,6 +30,7 @@ import {
   toActor,
 } from './request-principal.js';
 import { OWN_DATA_KEY } from './require-own-data.decorator.js';
+import { REFERENCE_KEY } from './require-reference.decorator.js';
 import {
   type PermissionRequirement,
   REQUIRE_PERMISSION_KEY,
@@ -107,16 +110,25 @@ export class PolicyGuard implements CanActivate {
       OWN_DATA_KEY,
       context.getHandler(),
     );
-    if (ownData !== undefined && requirement === undefined) {
-      return this.allowOwnData(request, principal, ownData);
-    }
-    if (requirement === undefined || ownData !== undefined) {
+    const reference = this.reflector.get<ReferencePermission | undefined>(
+      REFERENCE_KEY,
+      context.getHandler(),
+    );
+    const declared = [requirement, ownData, reference].filter((value) => value !== undefined);
+    if (declared.length !== 1 || (reference !== undefined && !SAFE_METHODS.has(request.method))) {
       this.logger.error(
         { route: context.getHandler().name },
-        'Route needs exactly one of @Public, @RequirePermission and @RequireOwnData',
+        'Route needs exactly one of @Public, @RequirePermission, @RequireOwnData and, for reads, @RequireReference',
       );
       throw forbidden();
     }
+    if (ownData !== undefined) {
+      return this.allowByMembership(request, principal, ownData, decideOwnData);
+    }
+    if (reference !== undefined) {
+      return this.allowByMembership(request, principal, reference, decideReference);
+    }
+    if (requirement === undefined) throw forbidden();
     this.assertModuleOn(principal, requirement.permission);
     const resource = await requirement.resolve(request);
     if (resource === undefined) {
@@ -164,19 +176,27 @@ export class PolicyGuard implements CanActivate {
     throw decision.visibility === 'hidden' ? notFound() : forbidden();
   }
 
-  /** No resource: the route serves the principal's own data, and membership is what grants it. */
-  private async allowOwnData(
+  /**
+   * No resource to judge: the route serves the principal's own data or a shared reference list,
+   * and a live membership is what the decision starts from.
+   */
+  private async allowByMembership<P extends string>(
     request: PrincipalRequest,
     principal: RequestPrincipal,
-    permission: OwnDataPermission,
+    permission: P,
+    judge: (input: {
+      principal: RequestPrincipal;
+      permission: P;
+      activeMember: boolean;
+    }) => Decision,
   ): Promise<boolean> {
     this.assertModuleOn(principal, permission);
     if (this.membership === undefined) {
-      this.logger.error({ permission }, 'No membership check is wired for own-data routes');
+      this.logger.error({ permission }, 'No membership check is wired for this route');
       throw forbidden();
     }
     const activeMember = await this.membership.isActive(principal);
-    const decision = decideOwnData({ principal, permission, activeMember });
+    const decision = judge({ principal, permission, activeMember });
     this.logDecision(principal, permission, decision);
     if (decision.effect !== 'allow') {
       throw forbidden();
@@ -199,7 +219,7 @@ export class PolicyGuard implements CanActivate {
 
   private logDecision(
     principal: RequestPrincipal,
-    permission: OwnDataPermission,
+    permission: string,
     { effect, reason }: Decision,
   ): void {
     this.logger[effect === 'allow' ? 'debug' : 'info'](

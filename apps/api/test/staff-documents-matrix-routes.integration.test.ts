@@ -35,7 +35,7 @@ describe('the matrix', () => {
     const before = await roleVersion('crane_operator');
     const { row } = await craneRow();
 
-    expect(row).toMatchObject({ reevaluation: { state: 'queued' }, origin: 'tenant' });
+    expect(row).toMatchObject({ reevaluation: { state: 'pending' }, origin: 'tenant' });
     expect((await roleVersion('crane_operator'))?.getTime()).toBeGreaterThan(
       before?.getTime() ?? 0,
     );

@@ -1,5 +1,6 @@
 import { moneyFreeText } from '@pm/contracts';
 import { z } from 'zod';
+import { CODE_PATTERN } from './cursor.js';
 import {
   ALERT_AUDIENCES,
   DOCUMENT_DOMAINS,
@@ -65,7 +66,7 @@ const SENSITIVE_DOMAINS: ReadonlySet<string> = new Set([
 
 export const createDocumentTypeSchema = z
   .strictObject({
-    code: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/),
+    code: z.string().regex(CODE_PATTERN),
     nameEn: text(200),
     nameAr: text(200),
     subjectKind: z.enum(SUBJECT_KINDS),
@@ -231,7 +232,7 @@ export type RequirementListResponse = z.infer<typeof requirementListSchema>;
 
 /** The answer to a matrix write. `reevaluation` is present when statuses have to be recomputed. */
 export const requirementWriteSchema = requirementSchema.extend({
-  reevaluation: z.object({ state: z.literal('queued') }).optional(),
+  reevaluation: z.object({ state: z.literal('pending') }).optional(),
 });
 export type RequirementWriteResponse = z.infer<typeof requirementWriteSchema>;
 

@@ -1,6 +1,7 @@
 export { AuthzModule } from './authz.module.js';
 export { ACTIVE_MEMBERSHIP, type ActiveMembership } from './active-membership.js';
 export { OWN_DATA_KEY, RequireOwnData } from './require-own-data.decorator.js';
+export { REFERENCE_KEY, RequireReference } from './require-reference.decorator.js';
 export { Public } from './public.decorator.js';
 export { AUTHZ_OPTIONS, PolicyGuard } from './policy.guard.js';
 export {

@@ -178,6 +178,10 @@ export const staffRoles = pgTable(
   ],
 ).enableRLS();
 
+export const DEFAULT_ALERT_OFFSETS_DAYS: readonly number[] = [90, 60, 30, 7];
+export const DEFAULT_EXPIRED_REPEAT_DAYS = 7;
+export const DEFAULT_STATUS_STALE_AFTER_HOURS = 36;
+
 /**
  * One row per tenant: the alert defaults and the two versions of the matrix that are not per role
  * (design sections 2.3 and 4.6). `row_version` moves only when a client-writable field changes
@@ -193,9 +197,13 @@ export const complianceSettings = pgTable(
     defaultAlertOffsetsDays: integer('default_alert_offsets_days')
       .array()
       .notNull()
-      .default(sql`'{90,60,30,7}'`),
-    expiredRepeatDays: integer('expired_repeat_days').notNull().default(7),
-    statusStaleAfterHours: integer('status_stale_after_hours').notNull().default(36),
+      .default(sql.raw(`'{${DEFAULT_ALERT_OFFSETS_DAYS.join(',')}}'`)),
+    expiredRepeatDays: integer('expired_repeat_days')
+      .notNull()
+      .default(DEFAULT_EXPIRED_REPEAT_DAYS),
+    statusStaleAfterHours: integer('status_stale_after_hours')
+      .notNull()
+      .default(DEFAULT_STATUS_STALE_AFTER_HOURS),
     /** Version of the baseline requirement rows. Server-written only. */
     requirementsChangedAt: timestamp('requirements_changed_at', { withTimezone: true }),
     /** Version of the company-document requirement rows. Server-written only. */

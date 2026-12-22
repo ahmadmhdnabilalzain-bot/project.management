@@ -1,10 +1,11 @@
 import { Body, Controller, Headers, Inject, Param, Query, Req, Res } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { RequirePermission } from '../../platform/authz/index.js';
+import { RequirePermission, RequireReference } from '../../platform/authz/index.js';
 import { formatRowVersionEtag, parseIfMatch } from '../../platform/concurrency/index.js';
 import { Route } from '../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
 import { callerOf } from './caller.js';
+import { setNextLink } from './cursor.js';
 import { DocumentTypeService } from './document-type.service.js';
 import { idempotentRequestOf } from './idempotent-request.js';
 import {
@@ -39,12 +40,15 @@ export class ComplianceCatalogueController {
   ) {}
 
   @Route(listDocumentTypesRoute)
-  @RequirePermission('document_type:view', readReference)
+  @RequireReference('document_type:view')
   async listTypes(
     @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
     @Query(new ZodValidationPipe(listDocumentTypesQuerySchema)) query: ListDocumentTypesQuery,
   ): Promise<DocumentTypeListResponse> {
-    return this.types.list(callerOf(request), query);
+    const result = await this.types.list(callerOf(request), query);
+    setNextLink(reply, request.url, query, result.page.nextCursor);
+    return result;
   }
 
   @Route(createDocumentTypeRoute)
@@ -84,11 +88,14 @@ export class ComplianceCatalogueController {
   }
 
   @Route(listStaffRolesRoute)
-  @RequirePermission('document_requirement:view', readReference)
+  @RequireReference('document_requirement:view')
   async listRoles(
     @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
     @Query(new ZodValidationPipe(listStaffRolesQuerySchema)) query: ListStaffRolesQuery,
   ): Promise<StaffRoleListResponse> {
-    return this.roles.list(callerOf(request), query);
+    const result = await this.roles.list(callerOf(request), query);
+    setNextLink(reply, request.url, query, result.page.nextCursor);
+    return result;
   }
 }

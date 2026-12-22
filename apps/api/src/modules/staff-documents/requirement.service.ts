@@ -24,10 +24,10 @@ import type {
   ListRequirementsQuery,
   PatchRequirement,
   RequirementListResponse,
-  RequirementResponse,
   RequirementWriteResponse,
 } from './staff-documents.contract.js';
 import { changeKindOf, differs } from './requirement-changes.js';
+import { requirementResponse, type RequirementRow } from './responses.js';
 import {
   notFound,
   referenceInvalid,
@@ -37,8 +37,6 @@ import {
 } from './staff-documents.errors.js';
 import { documentRequirements, documentTypes, staffRoles } from './staff-documents.schema.js';
 
-type RequirementRow = typeof documentRequirements.$inferSelect;
-
 const HTTP_CREATED = 201;
 const LAW_LOCK = 'document_requirement_law_locked';
 const DUPLICATES = [
@@ -46,21 +44,6 @@ const DUPLICATES = [
   'document_requirement_active_baseline_unique',
 ];
 const cursorKey = z.tuple([z.uuid()]);
-
-const toResponse = (row: RequirementRow): RequirementResponse => ({
-  id: row.id,
-  staffRoleId: row.staffRoleId,
-  documentTypeId: row.documentTypeId,
-  origin: row.origin as RequirementResponse['origin'],
-  severity: row.severity as RequirementResponse['severity'],
-  basis: row.basis as RequirementResponse['basis'],
-  emirateProfile: row.emirateProfile as RequirementResponse['emirateProfile'],
-  appliesToRegime: row.appliesToRegime as RequirementResponse['appliesToRegime'],
-  active: row.active,
-  sourceRef: row.sourceRef,
-  note: row.note,
-  rowVersion: row.rowVersion,
-});
 
 /** Translates the two refusals the database owns. Anything else keeps propagating. */
 function asRuleError(error: unknown): unknown {
@@ -98,7 +81,7 @@ export class RequirementService {
         .limit(query.limit + 1),
     );
     const { data, page } = pageOf(rows, query.limit, (row) => [row.id]);
-    return { data: data.map(toResponse), page };
+    return { data: data.map(requirementResponse), page };
   }
 
   /** Creates a tenant row once per idempotency key. */
@@ -133,7 +116,7 @@ export class RequirementService {
         await lockMatrixScopes(tx, caller.tenantId, [scope]);
         const before = await this.lockRow(tx, requirementId);
         assertRowVersionMatches(expected, before.rowVersion);
-        if (!differs(before, patch)) return toResponse(before);
+        if (!differs(before, patch)) return requirementResponse(before);
         const active = patch.active ?? before.active;
         if (active && (!before.active || patch.appliesToRegime !== undefined)) {
           await this.applicableType(tx, before.documentTypeId, before.staffRoleId, {
@@ -143,13 +126,17 @@ export class RequirementService {
         const after = await this.write(tx, caller, before, patch);
         const changeKind = changeKindOf(before, after);
         await this.record(tx, caller, changeKind ?? 'annotated', after, before);
-        if (changeKind === null) return toResponse(after);
+        if (changeKind === null) return requirementResponse(after);
         await this.publish(tx, caller, after, changeKind, scope);
-        return { ...toResponse(after), reevaluation: { state: 'queued' as const } };
+        return { ...requirementResponse(after), reevaluation: { state: 'pending' as const } };
       },
     );
     this.logger.info(
-      { requirementId, rowVersion: result.rowVersion, queued: result.reevaluation !== undefined },
+      {
+        requirementId,
+        rowVersion: result.rowVersion,
+        reevaluationPending: result.reevaluation !== undefined,
+      },
       'Document requirement written',
     );
     return result;
@@ -186,7 +173,7 @@ export class RequirementService {
     if (row === undefined) throw new Error('An insert returned no requirement row.');
     await this.record(tx, caller, 'added', row, undefined);
     await this.publish(tx, caller, row, 'added', scope);
-    return { ...toResponse(row), reevaluation: { state: 'queued' } };
+    return { ...requirementResponse(row), reevaluation: { state: 'pending' } };
   }
 
   private async write(
@@ -312,8 +299,8 @@ export class RequirementService {
       action: `compliance.requirement_changed.${changeKind}`,
       recordType: 'document_requirement',
       recordId: after.id,
-      ...(before === undefined ? {} : { before: toResponse(before) }),
-      after: toResponse(after),
+      ...(before === undefined ? {} : { before: requirementResponse(before) }),
+      after: requirementResponse(after),
     });
   }
 }

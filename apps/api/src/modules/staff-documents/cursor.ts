@@ -1,3 +1,4 @@
+import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { RequestValidationError } from '../../platform/errors/request-validation.error.js';
 
@@ -23,6 +24,31 @@ export function decodeCursor<T>(cursor: string, shape: z.ZodType<T>): T {
     );
   }
   return parsed.data;
+}
+
+/** A cursor is the caller's text: every part of it is held to what the column can take. */
+export const CODE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
+export const cursorCode = z.string().regex(CODE_PATTERN);
+export const cursorSortOrder = z.int().min(0).max(2_147_483_647);
+
+/** The `Link` header of a list (conventions section 2), keeping the caller's filters. */
+export function setNextLink(
+  reply: FastifyReply,
+  url: string,
+  query: Readonly<Record<string, string | number | undefined>>,
+  nextCursor: string | null,
+): void {
+  if (nextCursor === null) return;
+  const parameters = new URLSearchParams();
+  const all: [string, string | number | undefined][] = Object.entries({
+    ...query,
+    cursor: nextCursor,
+  });
+  for (const [name, value] of all) {
+    if (value !== undefined) parameters.set(name, String(value));
+  }
+  const path = url.split('?', 1)[0] ?? url;
+  reply.header('link', `<${path}?${parameters.toString()}>; rel="next"`);
 }
 
 /** Turns `limit + 1` rows into one page and the cursor of the next. */
