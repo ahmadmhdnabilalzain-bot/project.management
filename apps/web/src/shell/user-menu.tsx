@@ -7,6 +7,7 @@ import { useSession } from '../features/auth/use-session';
 import { ThemeSwitch } from '../theme/theme-switch';
 import { Avatar } from './avatar';
 import { LanguageSwitch } from './language-switch';
+import { SelectedMark } from './selected-mark';
 
 /** Disclosure-style account menu: a button that reveals the company and "Sign out". Escape and outside clicks close it. */
 export function UserMenu() {
@@ -62,7 +63,7 @@ export function UserMenu() {
                   <li key={company.organisationId}>
                     <button
                       type="button"
-                      className="min-h-11 w-full rounded-control px-3 py-2 text-start hover:bg-surface-2 aria-[current=true]:bg-accent-soft aria-[current=true]:text-accent-text md:min-h-9"
+                      className="flex min-h-11 w-full items-center justify-between gap-2 rounded-control px-3 py-2 text-start hover:bg-surface-2 aria-[current=true]:bg-accent-soft aria-[current=true]:text-accent-text md:min-h-9"
                       aria-current={company.organisationId === organisationId ? 'true' : undefined}
                       onClick={() => {
                         if (!choose.isPending && company.organisationId !== organisationId) {
@@ -71,6 +72,7 @@ export function UserMenu() {
                       }}
                     >
                       <bdi>{company.name}</bdi>
+                      <SelectedMark isSelected={company.organisationId === organisationId} />
                     </button>
                   </li>
                 ))}
@@ -88,9 +90,15 @@ export function UserMenu() {
               {hasSignOutFailed ? t('signOutFailed', { ns: 'auth' }) : t('userMenu.companyFailed')}
             </p>
           )}
-          <div className="flex flex-col items-start gap-2 border-b border-divider px-3 py-2">
-            <ThemeSwitch />
-            <LanguageSwitch />
+          <div className="flex flex-col gap-2 border-b border-divider px-3 py-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs text-text-muted">{t('userMenu.theme')}</span>
+              <ThemeSwitch />
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs text-text-muted">{t('userMenu.language')}</span>
+              <LanguageSwitch />
+            </div>
           </div>
           <button
             type="button"

@@ -71,6 +71,14 @@ export function PersonIcon({ className = small }: IconProps) {
   );
 }
 
+export function CheckIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="m5 12 5 5 9-10" />
+    </Svg>
+  );
+}
+
 export function CloseIcon({ className = small }: IconProps) {
   return (
     <Svg className={className}>

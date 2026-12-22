@@ -8,7 +8,9 @@
     "label": "Account menu for {{name}}",
     "signOut": "Sign out",
     "company": "Company",
-    "companyFailed": "The company could not be changed. Try again."
+    "companyFailed": "The company could not be changed. Try again.",
+    "theme": "Theme",
+    "language": "Language"
   },
   "nav": {
     "label": "Main navigation",

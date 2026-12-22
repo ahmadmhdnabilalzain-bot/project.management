@@ -123,6 +123,8 @@ describe('user menu', () => {
 
     expect(screen.getByRole('group', { name: 'Colour theme' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Switch language to/ })).toBeInTheDocument();
+    expect(screen.getByText('Theme')).toBeInTheDocument();
+    expect(screen.getByText('Language')).toBeInTheDocument();
   });
 
   it('opens_closes_with_escape_returning_focus_and_signs_out', async () => {

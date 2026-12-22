@@ -126,6 +126,10 @@ describe('the company', () => {
     });
     expect(operations(api.call)).toContain('chooseSessionOrganisation');
     expect(queryClient.getQueryData(['any-feature'])).toBeUndefined();
+    const markOf = (name: string) =>
+      within(companies).getByRole('button', { name }).querySelector('svg')?.getAttribute('class');
+    expect(markOf('Harbour Consult')).not.toContain('invisible');
+    expect(markOf('Gulf Build')).toContain('invisible');
   });
 
   it('says_so_when_the_account_belongs_to_no_company_and_still_lets_them_sign_out', async () => {

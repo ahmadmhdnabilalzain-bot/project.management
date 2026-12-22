@@ -180,6 +180,11 @@ describe('ProjectSwitcher', () => {
       'aria-current',
       'true',
     );
+    // The mark, not only the colour, tells the chosen row apart.
+    const markOf = (name: RegExp) =>
+      screen.getByRole('button', { name }).querySelector('svg')?.getAttribute('class');
+    expect(markOf(/Palm Villas/)).not.toContain('invisible');
+    expect(markOf(/Marina Tower/)).toContain('invisible');
     await userEvent.click(screen.getByRole('button', { name: /Marina Tower/ }));
 
     expect(onSelect).toHaveBeenCalledWith('p1');
