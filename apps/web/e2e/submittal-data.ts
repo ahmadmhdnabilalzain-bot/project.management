@@ -72,6 +72,7 @@ export function submittals(language: 'en' | 'ar'): readonly SubmittalDetail[] {
     rowVersion: 5,
     createdAt: '2026-12-01T06:00:00.000Z',
     updatedAt: '2026-12-13T06:00:00.000Z',
+    files: [],
     revisions: [
       {
         id: id('0f102'),

@@ -12,6 +12,9 @@
     "503": "The service is not available right now. Try again shortly."
   },
   "code": {
+    "FILES_UNCLASSIFIED": "Some files are not classified yet. Classify them and try again.",
+    "CLASSIFICATION_LOCKED": "The classification can no longer be changed at this stage.",
+    "REVIEW_STAMP_REQUIRED": "This decision needs your company stamp, and there is none.",
     "BAD_REQUEST": "The request could not be read.",
     "VALIDATION_FAILED": "Some values are not accepted. Check them and try again.",
     "IDEMPOTENCY_KEY_REQUIRED": "This request could not be sent safely. Reload the page and try again.",
@@ -26,6 +29,11 @@
     "SEGREGATION_OF_DUTIES": "One person cannot do both steps. Ask someone else to do this one.",
     "RECORD_ONLY_PARTICIPANT": "This company is on record only and has no users.",
     "CLIENT_ID_REUSED": "This entry was already sent with different content.",
+    "RECORD_STATE_INVALID": "This record is not at a stage that allows this.",
+    "REVISION_IN_REVIEW": "This revision is being reviewed and cannot be changed.",
+    "SUBMITTAL_FILES_NOT_READY": "A file is still uploading or being checked. Try again when it is ready.",
+    "SUBMITTAL_NO_REVIEWER": "Nobody can review this yet. Ask your project administrator to add a reviewer.",
+    "SUBMITTAL_INCOMPLETE": "Some required details or files are missing. Complete them and submit again.",
     "DEVICE_STATE_INVALID": "The device is not in a state that allows this.",
     "MEETING_STATE_INVALID": "The meeting is not at a stage that allows this.",
     "ATTENDANCE_INCOMPLETE": "Record who attended before closing the meeting.",
