@@ -208,6 +208,52 @@ const overstatedJpx = () => {
 export const understatedJpxSheet = () =>
   document([withBox(picture('JPXDecode', 8, overstatedJpx()))]);
 
+/** An 8 by 8 JPEG in CMYK, solid cyan. Made with Pillow. */
+const CMYK_JPEG =
+  '/9j/7gAOQWRvYmUAZAAAAAAA/9sAQwAQCwwODAoQDg0OEhEQExgoGhgWFhgxIyUdKDozPTw5Mzg3QEhcTkBEV0U3OF' +
+  'BtUVdfYmdoZz5NcXlwZHhcZWdj/8AAFAgACAAIBEMRAE0RAFkRAEsRAP/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgME' +
+  'BQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJCh' +
+  'YXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqi' +
+  'o6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/aAA4EQwBNAFkASw' +
+  'AAPwDz+vQK9Ar0Cv/Z';
+
+/** Black in CMYK, as vector line work. */
+export const cmykVectorSheet = () => single([SIDE, SIDE], '0 0 0 1 k 20 20 60 60 re f');
+
+/** A CMYK picture, as a logo in a title block often is, beside a box. */
+export const cmykJpegSheet = () =>
+  document([
+    withBox({
+      content: Buffer.from(`q ${String(SIDE / 4)} 0 0 ${String(SIDE / 4)} 120 20 cm /Im0 Do Q`),
+      resources: (image) => `<< /XObject << /Im0 ${String(image)} 0 R >> >>`,
+      resource: stream(
+        '/Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceCMYK ' +
+          '/BitsPerComponent 8 /Filter /DCTDecode',
+        Buffer.from(CMYK_JPEG, 'base64'),
+      ),
+    }),
+  ]);
+
+/** A named spot colour, shown through CMYK where the ink itself is not at hand. */
+export const spotColourSheet = () =>
+  document([
+    {
+      content: Buffer.from('/CS0 cs 1 scn 20 20 60 60 re f'),
+      resources: () => '<< /ColorSpace << /CS0 [/Separation /Gold /DeviceCMYK 5 0 R] >> >>',
+      resource: object('<< /FunctionType 2 /Domain [0 1] /C0 [0 0 0 0] /C1 [0 0 0 1] /N 1 >>'),
+    },
+  ]);
+
+/** A colour space with an embedded profile, as most exports have; this one cannot be read. */
+export const iccColourSheet = () =>
+  document([
+    {
+      content: Buffer.from('/CS0 cs 0 0 0 1 scn 20 20 60 60 re f'),
+      resources: () => '<< /ColorSpace << /CS0 [/ICCBased 5 0 R] >> >>',
+      resource: stream('/N 4', Buffer.from('not a profile')),
+    },
+  ]);
+
 /** A page on which nothing is missing. */
 export const cleanSheet = () => single([SIDE, SIDE], '0 g 20 20 60 60 re f');
 

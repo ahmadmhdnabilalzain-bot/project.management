@@ -4,10 +4,22 @@
  * incomplete, except those listed below. An unknown or reworded warning then shows a note too many,
  * never one too few. Tests draw damaged files with the real library.
  *
- * Damage inside the data of a fax-coded (JBIG2) picture can decode to a blank with no warning at
- * all, which no rule about warnings can see.
+ * Some losses raise no warning at all, so no rule about warnings can see them: damage inside the
+ * data of a fax-coded (JBIG2) picture, a compressed page stream that is cut short, a second content
+ * stream that is missing, and an annotation whose appearance is missing. Checking the file when it
+ * is uploaded, on the server, is the place to find these.
  */
+/**
+ * How the library says that it converts colours itself: a profile did not load or cannot be read,
+ * or the security policy does not let its colour engine (WebAssembly) start.
+ */
+const COLOUR_FALLBACKS = ['CMYK fallback:', 'ICCBased color space'];
+
 const HARMLESS: readonly { readonly starts: string; readonly because: string }[] = [
+  ...COLOUR_FALLBACKS.map((starts) => ({
+    starts,
+    because: 'everything is drawn; only the colours are approximate',
+  })),
   {
     starts: '#getWasmInstance:',
     because: 'the JavaScript decoder is loaded instead, and its own failure warns',
@@ -40,6 +52,10 @@ export function problemOf(warning: string): SheetProblem | undefined {
   if (HARMLESS.some(({ starts }) => text.startsWith(starts))) return undefined;
   return text.startsWith('#getJsInstance:') ? 'decoder-not-loaded' : 'omitted';
 }
+
+/** Nothing is missing, but the colours are not the profile's: worth one line in the log. */
+export const isColourFallback = (warning: string): boolean =>
+  COLOUR_FALLBACKS.some((starts) => textOf(warning).startsWith(starts));
 
 /**
  * What may be logged of a warning: the library's own words up to the first thing it quotes from

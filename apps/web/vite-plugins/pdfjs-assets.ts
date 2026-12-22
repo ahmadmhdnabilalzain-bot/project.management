@@ -8,6 +8,8 @@ import type { Plugin } from 'vite';
 
 const FOLDERS = {
   wasm: /^(jbig2|openjpeg|qcms)/,
+  // The profile that CMYK colours are read through, with its licence.
+  iccs: /\.icc$|^LICENSE/,
   cmaps: /\.bcmap$/,
   standard_fonts: /\.(pfb|ttf)$|^LICENSE/,
 } as const;

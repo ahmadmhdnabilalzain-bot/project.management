@@ -1,5 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
-import { DETAIL } from './drawing-data';
+import { expect, test } from '@playwright/test';
 import {
   buildApp,
   contentSecurityPolicy,
@@ -25,7 +24,7 @@ import {
   stencilSheet,
   unembeddedFontSheet,
 } from './sheet-fixtures';
-import { fakeServer, PROJECT } from './support';
+import { expectInk, note, openDrawing } from './sheet-viewer';
 
 // The sheet viewer as an installation runs it: the built app under the edge's own content
 // security policy, the file on another origin.
@@ -50,60 +49,6 @@ test.beforeEach(() => {
   storage.token = '1';
   storage.served.length = 0;
 });
-
-async function openDrawing(page: Page, origin: string) {
-  await fakeServer(page, { signedIn: true, permissions: ['drawing:view', 'drawing:download'] });
-  await page.route(
-    (url) => url.pathname.startsWith(`/api/v1/projects/${PROJECT.projectId}/drawings`),
-    (route) =>
-      route.fulfill({
-        json: route.request().url().endsWith('/file')
-          ? {
-              url: `${storage.origin}/sheet.pdf?t=${storage.token}`,
-              expiresAt: '2026-12-22T12:00:00.000Z',
-              filename: 'sheet.pdf',
-              contentType: 'application/pdf',
-            }
-          : DETAIL,
-      }),
-  );
-  await page.goto(`${origin}/projects/${PROJECT.projectId}/document-control/drawings/${DETAIL.id}`);
-}
-
-/** The grey level, 0 black to 255 white, at a point given as fractions of the sheet. */
-const greyAt = (page: Page, x: number, y: number) =>
-  page.getByRole('img', { name: /^Sheet of/ }).evaluate(
-    (canvas: HTMLCanvasElement, point) => {
-      const context = canvas.getContext('2d');
-      if (!context || canvas.width < 300) return -1;
-      const [red, , , alpha] = context.getImageData(
-        Math.floor(point.x * canvas.width),
-        Math.floor(point.y * canvas.height),
-        1,
-        1,
-      ).data;
-      return alpha === 0 ? -1 : (red ?? -1);
-    },
-    { x, y },
-  );
-
-async function expectInk(page: Page, dark: readonly number[][], light: readonly number[][]) {
-  for (const [x = 0, y = 0] of dark) {
-    // Nothing drawn yet reads as -1, so both ends are waited for.
-    await expect
-      .poll(
-        async () => {
-          const grey = await greyAt(page, x, y);
-          return grey >= 0 && grey < 60;
-        },
-        `dark at ${String(x)},${String(y)}`,
-      )
-      .toBe(true);
-  }
-  for (const [x = 0, y = 0] of light) {
-    expect(await greyAt(page, x, y), `light at ${String(x)},${String(y)}`).toBeGreaterThan(200);
-  }
-}
 
 const QUARTERS_DARK = [
   [0.25, 0.25],
@@ -144,7 +89,7 @@ for (const kind of [
 ]) {
   test(`draws ${kind.name} under the edge's policy`, async ({ page }) => {
     file = kind.make();
-    await openDrawing(page, edge.origin);
+    await openDrawing(page, edge.origin, storage);
     await expectInk(page, kind.dark, kind.light);
     // A warning would follow the picture by a moment. The edge's policy blocks WebAssembly, so
     // this also shows that the warning for that is passed over.
@@ -152,10 +97,6 @@ for (const kind of [
     await expect(note(page)).toHaveCount(0);
   });
 }
-
-/** The note that something in the file may not be on the screen. */
-const note = (page: Page) =>
-  page.getByRole('alert').filter({ hasText: 'This is about the whole file' });
 
 // Damaged files of the kinds that the library leaves a part out of, drawn by the real library.
 // The rest of each page is still drawn, so nothing but the note tells the reader of the gap.
@@ -180,7 +121,7 @@ for (const [name, make, dark, reason] of [
     file = make();
     const logged: string[] = [];
     page.on('console', (message) => logged.push(message.text()));
-    await openDrawing(page, edge.origin);
+    await openDrawing(page, edge.origin, storage);
     await expect(note(page)).toBeVisible();
     await expectInk(page, dark, []);
     // For the size cases, that it is the limit that left the picture out and nothing else.
@@ -194,7 +135,7 @@ test('offers to try again when a decoder does not load, and draws the sheet then
   file = stencilSheet();
   const decoders = /\/assets\/pdfjs-[^/]+\/wasm\//;
   await page.route(decoders, (route) => route.abort());
-  await openDrawing(page, edge.origin);
+  await openDrawing(page, edge.origin, storage);
   await expect(note(page)).toBeVisible();
 
   await page.unroute(decoders);
@@ -210,7 +151,7 @@ test('shows an error with a retry when the worker file cannot be fetched', async
   file = cleanSheet();
   const worker = /\/assets\/sheet\.worker-[^/]+\.js$/;
   await page.route(worker, (route) => route.fulfill({ status: 404, body: 'Not Found' }));
-  await openDrawing(page, edge.origin);
+  await openDrawing(page, edge.origin, storage);
   await expect(page.getByText('The sheet could not be shown')).toBeVisible();
 
   await page.unroute(worker);
@@ -221,7 +162,7 @@ test('shows an error with a retry when the worker file cannot be fetched', async
 
 test('renews an expired link and carries on at the same page and zoom', async ({ page }) => {
   file = longSheet();
-  await openDrawing(page, edge.origin);
+  await openDrawing(page, edge.origin, storage);
   await expectInk(page, CIRCLE_DARK, CORNERS);
   await page.getByRole('button', { name: 'Zoom in' }).click();
   const width = () => page.getByRole('img', { name: /^Sheet of/ }).evaluate((c) => c.clientWidth);
@@ -279,7 +220,7 @@ test.describe('a large sheet zoomed in', () => {
     page,
   }) => {
     file = hairlineSheet();
-    await openDrawing(page, edge.origin);
+    await openDrawing(page, edge.origin, storage);
     const whole = page.getByRole('img', { name: /^Sheet of/ });
     const detail = page.getByTestId('sheet-detail');
     const frame = page.getByRole('region', { name: /^Sheet of/ });
@@ -325,7 +266,7 @@ test('cannot read a file from an origin the policy does not name', async ({ page
   const closed = await startEdge(app.dir, await contentSecurityPolicy(''));
   try {
     file = unembeddedFontSheet();
-    await openDrawing(page, closed.origin);
+    await openDrawing(page, closed.origin, storage);
     await expect(page.getByText('The sheet could not be shown')).toBeVisible();
     expect(storage.served).toEqual([]);
   } finally {

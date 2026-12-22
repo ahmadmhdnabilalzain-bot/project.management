@@ -40,6 +40,22 @@ describe('watchWarnings', () => {
     stop();
   });
 
+  it('logs a colour fallback once and reports nothing missing', () => {
+    const logged = vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
+    const onProblem = vi.fn();
+    const worker = port();
+    const stop = watchWarnings(worker, onProblem);
+
+    tell(worker, 'Warning: CMYK fallback: DeviceCMYK');
+    tell(worker, 'Warning: CMYK fallback: DeviceCMYK');
+
+    expect(onProblem).not.toHaveBeenCalled();
+    expect(logged.mock.calls.map(([message]) => message)).toEqual([
+      'The sheet’s colours are approximate.',
+    ]);
+    stop();
+  });
+
   it('leaves the console and the worker as they were', () => {
     const onProblem = vi.fn();
     const worker = port();

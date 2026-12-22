@@ -1,5 +1,6 @@
 import { logger } from '../../observability/logger';
 import {
+  isColourFallback,
   problemOf,
   reportedWarning,
   WARNING_PREFIX,
@@ -16,15 +17,18 @@ export function watchWarnings(
   onProblem: (problem: SheetProblem) => void,
 ): () => void {
   const logged = new Set<string>();
+  // Once for each kind in a file, and never the file's content.
+  const log = (message: string, warning: string) => {
+    const kind = warningKind(warning);
+    if (logged.has(kind)) return;
+    logged.add(kind);
+    logger.warn(message, { kind });
+  };
   const heed = (warning: string) => {
+    if (isColourFallback(warning)) log('The sheet’s colours are approximate.', warning);
     const problem = problemOf(warning);
     if (!problem) return;
-    const kind = warningKind(warning);
-    // Once for each kind in a file, and never the file's content.
-    if (!logged.has(kind)) {
-      logged.add(kind);
-      logger.warn('The sheet may be incomplete.', { kind });
-    }
+    log('The sheet may be incomplete.', warning);
     onProblem(problem);
   };
   const onMessage = (event: MessageEvent) => {

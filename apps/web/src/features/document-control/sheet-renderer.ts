@@ -71,6 +71,7 @@ function loadingTask(
     cMapPacked: true,
     standardFontDataUrl: assets('standard_fonts'),
     wasmUrl: assets('wasm'),
+    iccUrl: assets('iccs'),
     // The same substitute fonts on every machine, not whatever is installed.
     useSystemFonts: false,
   };
