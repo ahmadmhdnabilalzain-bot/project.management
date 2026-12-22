@@ -198,6 +198,39 @@ class SmokeRelayPublishTests(unittest.TestCase):
                 self.run_check(state)
 
 
+class SmokeWorkerConsumeTests(unittest.TestCase):
+    """The smoke run must fail when a relayed event is not consumed by the worker."""
+
+    def run_check(self, rows: str) -> str:
+        statements: list[str] = []
+
+        def fake_psql(postgres, user, password, database, sql, env=None):
+            statements.append(sql)
+            return rows if "FROM inbox_event" in sql else ""
+
+        clock = iter(range(0, 10_000, 30))
+        with (
+            mock.patch.object(smoke_images, "psql", fake_psql),
+            mock.patch.object(smoke_images.time, "monotonic", lambda: next(clock)),
+            mock.patch.object(smoke_images.time, "sleep", lambda seconds: None),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            smoke_images.check_event_is_consumed("postgres", "pw", lambda: None)
+        return "\n".join(statements)
+
+    def test_a_consumed_event_passes(self):
+        self.assertIn("INSERT INTO outbox_event", self.run_check("WORKER_CONSUMED"))
+
+    def test_an_event_without_an_inbox_row_fails_the_run(self):
+        with self.assertRaises(smoke_images.SmokeError):
+            self.run_check("(0 rows)")
+
+    def test_the_mounted_consumer_is_the_one_the_query_looks_for(self):
+        source = smoke_images.SMOKE_CONSUMER.read_text(encoding="utf-8")
+        self.assertIn("name: 'smoke.consumer'", source)
+        self.assertIn("consumer = 'smoke.consumer'", smoke_images.CONSUMED_SQL)
+
+
 class SmokeVerdictTests(unittest.TestCase):
     def run_main(self, ok: bool) -> int:
         def fake_smoke(stack, images):
