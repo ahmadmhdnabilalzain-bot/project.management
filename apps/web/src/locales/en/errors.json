@@ -70,6 +70,14 @@
     "CSRF_REJECTED": "The request was blocked for safety. Reload the page and try again.",
     "SESSION_STORE_UNAVAILABLE": "Sign-in is not available right now. Try again shortly.",
     "SESSION_KEY_UNAVAILABLE": "Sign-in is not available right now. Try again shortly.",
-    "LOGIN_BUSY": "Too many sign-ins are waiting. Try again in a minute."
+    "LOGIN_BUSY": "Too many sign-ins are waiting. Try again in a minute.",
+    "PROGRESS_NODE_NOT_LEAF": "Progress is recorded on the lowest items only. Choose one of the items under this one.",
+    "PROGRESS_NODE_HAS_ENTRIES": "Progress is already recorded on this item, so items cannot be added under it.",
+    "PROGRESS_NODE_NOT_CONFIGURED": "How progress is measured has not been set for this item yet.",
+    "PROGRESS_STEP_ORDER_INVALID": "These steps are done in order. Complete the earlier step first.",
+    "PROGRESS_CLAIM_BELOW_CERTIFIED": "This is less than what was last certified. Give the reason for the correction.",
+    "PROGRESS_CLAIM_SUPERSEDED": "A later correction replaced this claim, so it can only be rejected.",
+    "PROGRESS_VERIFICATION_COMMENT_REQUIRED": "Add a comment to explain why the claim is adjusted or rejected.",
+    "PROGRESS_HOLD_POINT_BLOCKED": "A hold point has not been released yet."
   }
 }
