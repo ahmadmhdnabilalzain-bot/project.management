@@ -1,6 +1,6 @@
-import { DRAWING_CONTAINERS, DRAWING_TYPES, type Drawing } from '@pm/contracts';
+import type { Drawing } from '@pm/contracts';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
-import { useState, type SyntheticEvent } from 'react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Badge,
@@ -10,9 +10,7 @@ import {
   ErrorState,
   PageHeader,
   PHONE_QUERY,
-  Select,
   Skeleton,
-  TextField,
   useMediaQuery,
   type DataTableColumn,
 } from '../../components/ui';
@@ -22,6 +20,7 @@ import { useProjectId } from '../../shell/use-project-id';
 import { useSignedInUser } from '../auth/session-context';
 import { useDrawingRegister } from './drawing-queries';
 import { useDrawingText } from './drawing-text';
+import { RegisterFilterBar } from './register-filter-bar';
 import { readFilters, type RegisterFilters } from './register-filters';
 
 const DRAWING_PATH = '/projects/$projectId/document-control/drawings/$drawingId';
@@ -44,8 +43,8 @@ export function RegisterPage() {
 
   return (
     <>
-      <PageHeader title={t('register.title')} description={t('register.description')} />
-      <Filters key={filters.q ?? ''} filters={filters} onChange={apply} />
+      <PageHeader title={t('register.title')} />
+      <RegisterFilterBar filters={filters} onChange={apply} />
       {register.error && (
         <ErrorState
           title={t('register.errorTitle')}
@@ -108,80 +107,29 @@ export function RegisterPage() {
   );
 }
 
-function Filters({
-  filters,
-  onChange,
+/** Current or not published; with the code where there is no revision column beside it. */
+function CurrentBadge({
+  drawing,
+  hasCode = false,
 }: {
-  readonly filters: RegisterFilters;
-  readonly onChange: (next: RegisterFilters) => void;
+  readonly drawing: Drawing;
+  readonly hasCode?: boolean;
 }) {
   const { t } = useTranslation('document-control');
-  const [text, setText] = useState(filters.q ?? '');
-  const [discipline, setDiscipline] = useState(filters.disciplineCode ?? '');
-
-  const submit = (event: SyntheticEvent) => {
-    event.preventDefault();
-    onChange({ ...filters, q: text, disciplineCode: discipline });
-  };
-
+  if (drawing.status === 'void') return <Badge>{t('register.void')}</Badge>;
+  if (!drawing.currentRevision) return <Badge>{t('register.notPublished')}</Badge>;
   return (
-    <form role="search" onSubmit={submit} className="mb-4 flex flex-wrap items-end gap-3">
-      <TextField
-        type="search"
-        label={t('filter.search')}
-        value={text}
-        maxLength={200}
-        onChange={(event) => {
-          setText(event.target.value);
-        }}
-        className="min-w-56 flex-1"
-      />
-      <TextField
-        label={t('filter.discipline')}
-        value={discipline}
-        maxLength={32}
-        onChange={(event) => {
-          setDiscipline(event.target.value);
-        }}
-        className="w-32"
-      />
-      <Select
-        label={t('filter.type')}
-        value={filters.drawingType ?? ''}
-        placeholder={t('filter.all')}
-        options={DRAWING_TYPES.map((value) => ({ value, label: t(`type.${value}`) }))}
-        onChange={(event) => {
-          onChange({
-            ...filters,
-            drawingType: event.target.value as RegisterFilters['drawingType'],
-          });
-        }}
-      />
-      <Select
-        label={t('filter.status')}
-        value={filters.container ?? ''}
-        placeholder={t('filter.all')}
-        options={DRAWING_CONTAINERS.map((value) => ({ value, label: t(`container.${value}`) }))}
-        onChange={(event) => {
-          onChange({ ...filters, container: event.target.value as RegisterFilters['container'] });
-        }}
-      />
-      <Button type="submit" variant="secondary">
-        {t('filter.apply')}
-      </Button>
-    </form>
-  );
-}
-
-function CurrentBadge({ drawing }: { readonly drawing: Drawing }) {
-  const { t } = useTranslation('document-control');
-  if (drawing.status === 'void') return <Badge tone="danger">{t('register.void')}</Badge>;
-  return drawing.currentRevision ? (
     <Badge tone="success">
-      <bdi>{drawing.currentRevision.code}</bdi> · {t('register.current')}
+      {/* One text node with one separator: the badge spaces its children apart. */}
+      <span>
+        {hasCode && (
+          <>
+            <bdi>{drawing.currentRevision.code}</bdi> ·{' '}
+          </>
+        )}
+        {t('register.current')}
+      </span>
     </Badge>
-  ) : (
-    <Badge>{t('register.notPublished')}</Badge>
   );
 }
 
@@ -189,8 +137,8 @@ interface ResultsProps {
   readonly projectId: string;
   readonly rows: readonly Drawing[];
   readonly isLoading: boolean;
-  readonly empty: React.ReactNode;
-  readonly footer: React.ReactNode;
+  readonly empty: ReactNode;
+  readonly footer: ReactNode;
 }
 
 /** A table from tablet width up; on a phone a list with number, revision, title and discipline. */
@@ -204,7 +152,7 @@ function Results({ projectId, rows, isLoading, empty, footer }: ResultsProps) {
     <Link
       to={DRAWING_PATH}
       params={{ projectId, drawingId: drawing.id }}
-      className="inline-flex min-h-6 items-center font-medium whitespace-nowrap text-accent-text underline max-md:min-h-11"
+      className="inline-flex min-h-6 items-center font-semibold whitespace-nowrap text-accent-text hover:underline max-md:min-h-11 max-md:underline"
     >
       <bdi>{drawing.ref}</bdi>
     </Link>
@@ -214,19 +162,19 @@ function Results({ projectId, rows, isLoading, empty, footer }: ResultsProps) {
     if (isLoading) return <Skeleton />;
     if (rows.length === 0) return empty;
     return (
-      <div className="rounded-card border border-card-line bg-surface">
+      <div className="overflow-hidden rounded-card border border-card-line bg-surface">
         <ul aria-label={t('register.tableCaption')}>
           {rows.map((drawing) => (
             <li key={drawing.id} className="border-b border-divider p-3 last:border-b-0">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 {number(drawing)}
-                <CurrentBadge drawing={drawing} />
+                <CurrentBadge drawing={drawing} hasCode />
               </div>
               <p>
                 <bdi>{text.title(drawing)}</bdi>
               </p>
               <p className="text-sm text-text-muted">
-                <bdi>{drawing.disciplineCode}</bdi> · {text.type(drawing.drawingType)}
+                <bdi>{text.discipline(drawing.disciplineCode)}</bdi>
               </p>
             </li>
           ))}
@@ -246,22 +194,17 @@ function Results({ projectId, rows, isLoading, empty, footer }: ResultsProps) {
     {
       key: 'discipline',
       header: t('column.discipline'),
-      cell: (row) => <bdi>{row.disciplineCode}</bdi>,
-    },
-    {
-      key: 'type',
-      header: t('column.type'),
-      cell: (row) => <span className="whitespace-nowrap">{text.type(row.drawingType)}</span>,
+      cell: (row) => <bdi className="whitespace-nowrap">{text.discipline(row.disciplineCode)}</bdi>,
     },
     {
       key: 'revision',
       header: t('column.revision'),
-      cell: (row) => <CurrentBadge drawing={row} />,
+      cell: (row) => <bdi>{row.currentRevision?.code ?? '–'}</bdi>,
     },
     {
-      key: 'originator',
-      header: t('column.originator'),
-      cell: (row) => <bdi className="whitespace-nowrap">{row.originatorName}</bdi>,
+      key: 'status',
+      header: t('column.status'),
+      cell: (row) => <CurrentBadge drawing={row} />,
     },
     {
       key: 'updated',

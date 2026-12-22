@@ -8,6 +8,6 @@ SCREENSHOT_DIR=<folder> pnpm --filter @pm/web exec playwright test drawings --tr
 ```
 
 - `register-<language>-<theme>-<width>.png`: the register.
-- `drawing-en-light-desktop.png`: a drawing on its current revision.
-- `superseded-ar-light-phone.png`: a superseded revision.
+- `drawing-<language>-<theme>-<width>.png`: a drawing on its current revision, with its sheet.
+- `superseded-<language>-<theme>-<width>.png`: a superseded revision.
 - `closed-en-light-desktop.png`: a drawing whose current revision is not open to the company.

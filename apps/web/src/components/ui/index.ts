@@ -32,6 +32,7 @@ export {
   MenuIcon,
   PersonIcon,
   PulseIcon,
+  SheetIcon,
   type IconComponent,
   type IconProps,
 } from './icons';

@@ -29,7 +29,8 @@ describe('drawing register', () => {
     const table = await screen.findByRole('table', { name: 'Drawing register' });
     const first = await within(table).findByRole('row', { name: /MT-AR-L05-202/ });
     expect(first).toHaveTextContent('Level 5 toilet core layout');
-    expect(first).toHaveTextContent('C02 · Current');
+    expect(first).toHaveTextContent('C02');
+    expect(first).toHaveTextContent('Current');
     expect(first).toHaveTextContent('12 Dec 2026');
     expect(within(table).getByRole('row', { name: /MT-ST-L05-110/ })).toHaveTextContent(
       'Not published',
@@ -54,6 +55,29 @@ describe('drawing register', () => {
     await waitFor(() => {
       expect(sentQuery(drawings)).toMatchObject({ q: 'slab' });
     });
+  });
+
+  it('applies_a_select_at_once_and_the_search_after_a_pause', async () => {
+    const { router } = await open();
+    await userEvent.selectOptions(await screen.findByLabelText('Discipline'), 'Structure');
+    await waitFor(() => {
+      expect(router.state.location.search).toEqual({ disciplineCode: 'structure' });
+    });
+    await userEvent.type(screen.getByLabelText('Search number or title'), 'slab');
+    await waitFor(() => {
+      expect(router.state.location.search).toEqual({ disciplineCode: 'structure', q: 'slab' });
+    });
+  });
+
+  it('keeps_the_filters_in_a_sheet_on_a_phone_and_counts_the_active_ones', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(max-width: 767px)',
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    await open({}, `${PATH}?container=published`);
+    expect(await screen.findByRole('button', { name: 'Filters (1)' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Discipline')).not.toBeInTheDocument();
   });
 
   it('loads_the_next_page_and_says_how_many_are_loaded', async () => {

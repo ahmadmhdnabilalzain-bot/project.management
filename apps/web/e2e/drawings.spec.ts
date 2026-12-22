@@ -1,84 +1,95 @@
 import { expect, test, type Page } from '@playwright/test';
+import { DETAIL, id, ROWS, sheetPdf } from './drawing-data';
 import { fakeServer, outsideTheViewport, PROJECT, seriousViolations } from './support';
 
 // The drawing register and one drawing, over a fake API with synthetic drawings. With
 // SCREENSHOT_DIR set, the same run also writes the pictures used in the pull request.
 
-const id = (tail: string) => `0190c7a1-0000-7000-8000-0000000${tail}`;
-const published = '2026-12-12T06:00:00.000Z';
+const SHEET_URL = '/e2e-sheet.pdf';
+let sheet: Buffer;
 
-const row = (
-  index: number,
-  ref: string,
-  titleEn: string,
-  titleAr: string,
-  discipline: string,
-  code: string | null,
-) => ({
-  id: id(`0d00${String(index)}`),
-  ref,
-  titleEn,
-  titleAr,
-  disciplineCode: discipline,
-  drawingType: 'shop_drawing',
-  phase: null,
-  locationNodeId: null,
-  originatorOrgId: id('0000a'),
-  originatorName: 'Gulf Build',
-  status: 'active',
-  currentRevision: code
-    ? { id: id('0c202'), code, statusCode: 'IFC', publishedAt: published }
-    : null,
-  rowVersion: 1,
-  updatedAt: published,
-  actions: [],
+test.beforeAll(async ({ browser }) => {
+  sheet = await sheetPdf(browser);
 });
-
-const ROWS = [
-  row(1, 'MT-AR-L05-202', 'Level 5 toilet core layout', 'دورات المياه، الطابق 5', 'AR', 'C02'),
-  row(2, 'MT-ST-L05-110', 'Level 5 slab reinforcement', 'تسليح بلاطة الطابق 5', 'ST', 'C01'),
-  row(3, 'MT-ME-B01-034', 'Basement chilled water layout', 'المياه المبردة، القبو', 'ME', null),
-];
-
-const revision = (seq: number, container: string, reason: string) => ({
-  id: id(`0c20${String(seq)}`),
-  drawingId: ROWS[0]?.id,
-  seq,
-  code: `C0${String(seq)}`,
-  container,
-  statusCode: 'IFC',
-  reasonForIssue: reason,
-  issuedAt: published,
-  publishedAt: published,
-  archivedAt: null,
-  archiveReason: container === 'archived' ? 'superseded' : null,
-  supersededByRevisionId: null,
-  rowVersion: 1,
-  actions: [],
-});
-
-const DETAIL = {
-  ...ROWS[0],
-  revisions: [
-    revision(2, 'published', 'Issued for construction'),
-    revision(1, 'archived', 'Issued for construction'),
-  ],
-};
 
 async function serveDrawings(page: Page) {
   await fakeServer(page, { signedIn: true, permissions: ['drawing:view', 'drawing:download'] });
+  // The file is served from the app's own origin, as the content security policy requires.
+  await page.route(
+    (url) => url.pathname === SHEET_URL,
+    (route) => route.fulfill({ contentType: 'application/pdf', body: sheet }),
+  );
   await page.route(
     (url) => url.pathname.startsWith(`/api/v1/projects/${PROJECT.projectId}/drawings`),
     (route) => {
-      const path = new URL(route.request().url()).pathname;
-      if (!/drawings\/[^/]+$/.test(path)) {
-        return route.fulfill({ json: { items: ROWS, nextCursor: 'next' } });
+      const url = new URL(route.request().url());
+      if (url.pathname.endsWith('/file')) {
+        return route.fulfill({
+          json: {
+            url: `${url.origin}${SHEET_URL}`,
+            expiresAt: '2026-12-22T12:00:00.000Z',
+            filename: 'MT-AR-L05-202.pdf',
+            contentType: 'application/pdf',
+          },
+        });
+      }
+      if (!/drawings\/[^/]+$/.test(url.pathname)) {
+        return route.fulfill({ json: { items: ROWS, nextCursor: null } });
       }
       // A drawing whose revisions this company was not granted.
       return route.fulfill({
-        json: path.endsWith('/closed') ? { ...DETAIL, revisions: [] } : DETAIL,
+        json: url.pathname.endsWith('/closed') ? { ...DETAIL, revisions: [] } : DETAIL,
       });
     },
+  );
+}
+
+/** Waits until the first page of the sheet has been painted on the canvas. */
+async function sheetDrawn(page: Page) {
+  // The pages control appears only once the file is open.
+  await expect(page.getByText(/^(Page 1 of 2|الصفحة 1 من 2)$/)).toBeVisible();
+  const canvas = page.getByRole('img', { name: /MT-AR-L05-202/ });
+  await expect(canvas).toBeVisible();
+  await expect
+    .poll(() =>
+      canvas.evaluate((element: HTMLCanvasElement) => {
+        const context = element.getContext('2d');
+        if (!context || element.width < 400) return false;
+        const { data } = context.getImageData(0, 0, element.width, element.height);
+        for (let i = 0; i < data.length; i += 4) {
+          if ((data[i + 3] ?? 0) > 0 && (data[i] ?? 255) < 100) return true;
+        }
+        return false;
+      }),
+    )
+    .toBe(true);
+}
+
+/** Controls that sit side by side in the filter row must share their bottom edge. */
+async function unevenFilterBottoms(page: Page): Promise<string[]> {
+  return page.getByTestId('register-filters').evaluate((row) => {
+    const boxes = [...row.querySelectorAll('input, select, button')]
+      .filter((element) => !element.closest('dialog'))
+      .map((element) => element.getBoundingClientRect());
+    return boxes.flatMap((a, i) =>
+      boxes
+        .slice(i + 1)
+        .filter((b) => a.top < b.bottom && b.top < a.bottom && Math.abs(a.bottom - b.bottom) > 0.5)
+        .map((b) => `${String(a.bottom)} and ${String(b.bottom)}`),
+    );
+  });
+}
+
+/** A rounded card that holds rows must clip them, or their background squares off its corners. */
+async function unclippedCards(page: Page): Promise<string[]> {
+  return page.evaluate(() =>
+    [...document.querySelectorAll('[class*="rounded-card"]')]
+      .filter((card) => card.querySelector(':scope > ol, :scope > ul, :scope > div > table'))
+      .filter((card) => {
+        const style = getComputedStyle(card);
+        return style.overflowX === 'visible' || style.overflowY === 'visible';
+      })
+      .map((card) => card.outerHTML.slice(0, 120)),
   );
 }
 
@@ -131,11 +142,22 @@ for (const language of ['en', 'ar'] as const) {
             );
             expect(overflow).toBeLessThanOrEqual(0);
             expect(await outsideTheViewport(page)).toEqual([]);
+            expect(await unclippedCards(page)).toEqual([]);
+            if (screen.name === 'register') expect(await unevenFilterBottoms(page)).toEqual([]);
+            if (screen.name === 'drawing' || screen.name === 'superseded') {
+              // A phone draws the sheet only when asked.
+              const show = page.getByRole('button', { name: /^(Show the sheet|عرض المخطط)$/ });
+              if (size.name === 'phone') await show.click();
+              await sheetDrawn(page);
+              expect(await seriousViolations(page)).toEqual([]);
+            }
             if (shots) {
+              // A full-page capture resizes the window for a moment; the sheet must survive it.
               await page.screenshot({
                 path: `${shots}/${screen.name}-${language}-${scheme}-${size.name}.png`,
                 fullPage: true,
               });
+              if (screen.name === 'drawing' || screen.name === 'superseded') await sheetDrawn(page);
             }
           });
         }

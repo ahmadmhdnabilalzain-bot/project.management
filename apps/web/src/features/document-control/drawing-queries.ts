@@ -82,3 +82,30 @@ export function useDrawingFile(projectId: string, drawingId: string) {
     },
   });
 }
+
+/**
+ * The link the viewer reads the sheet from. It expires, so it is kept only as long as the page
+ * shows it, and not asked for again while it does.
+ */
+export function useSheetLink(
+  scope: ProjectScope,
+  projectId: string,
+  drawingId: string,
+  revisionId: string,
+) {
+  const client = useApiClient();
+  const query = useQuery({
+    queryKey: [...drawingsKey(scope, projectId), drawingId, 'file', revisionId],
+    staleTime: Infinity,
+    gcTime: 0,
+    queryFn: async ({ signal }): Promise<DrawingFile> => {
+      const { data, status } = await client.call(getDrawingRevisionFileRoute, {
+        signal,
+        params: { projectId, drawingId, revisionId },
+      });
+      if (!('url' in data)) throw unexpected(getDrawingRevisionFileRoute.operationId, status);
+      return data;
+    },
+  });
+  return { ...query, data: unlessRefused(query.data, query.error) };
+}

@@ -1,7 +1,6 @@
 {
   "register": {
     "title": "Drawings",
-    "description": "The drawings of this project and which revision is current.",
     "tableCaption": "Drawing register",
     "emptyTitle": "No drawings yet",
     "emptyBody": "Drawings appear here once they are added to the register.",
@@ -16,20 +15,25 @@
   },
   "filter": {
     "search": "Search number or title",
-    "discipline": "Discipline code",
+    "discipline": "Discipline",
     "type": "Type",
     "status": "Status",
-    "all": "All",
-    "apply": "Search"
+    "allDisciplines": "All disciplines",
+    "allTypes": "All types",
+    "allStatuses": "All statuses",
+    "open": "Filters",
+    "openCount": "Filters ({{count}})",
+    "done": "Done"
   },
   "column": {
     "number": "Number",
     "title": "Title",
     "discipline": "Discipline",
     "type": "Type",
-    "revision": "Current revision",
+    "revision": "Rev",
     "originator": "Originator",
-    "updated": "Updated"
+    "updated": "Updated",
+    "status": "Status"
   },
   "type": {
     "concept": "Concept",
@@ -40,16 +44,16 @@
     "as_built": "As built"
   },
   "container": {
-    "wip": "In progress",
-    "shared": "Shared",
-    "published": "Published",
-    "archived": "Archived"
+    "wip": "Not published: in progress",
+    "shared": "Not published: shared",
+    "published": "Current",
+    "archived": "Superseded"
   },
   "currency": {
-    "published": "Current (rev {{code}})",
-    "shared": "Shared, not published (rev {{code}})",
-    "wip": "In progress, only your company (rev {{code}})",
-    "archived": "Not current (rev {{code}})"
+    "current": "Current (rev {{code}})",
+    "superseded": "Superseded (rev {{code}})",
+    "notPublished": "Not published (rev {{code}})",
+    "withdrawn": "Withdrawn (rev {{code}})"
   },
   "drawing": {
     "errorTitle": "The drawing could not be loaded",
@@ -60,12 +64,49 @@
     "downloadMarked": "Download watermarked copy",
     "downloadFailed": "The file could not be downloaded",
     "revisions": "Revisions",
-    "noRevisions": "No revision is open to your company.",
+    "noRevisions": "No revision is open to your company yet. Ask {{originator}} for it.",
     "details": "Details",
     "phase": "Phase",
     "currentIs": "Current revision: {{code}}",
-    "currentNotOpen": "Revision {{code}} is not open to your company.",
-    "askedNotOpen": "The revision you asked for is not open to your company.",
-    "downloadRefused": "This file is not available to your company or your role."
+    "currentNotOpen": "Revision {{code}} is not open to your company. Ask {{originator}} for it.",
+    "askedNotOpen": "The revision you asked for is not open to your company. Ask {{originator}} for it.",
+    "downloadRefused": "This file is not available to your company or your role.",
+    "none": "No revisions to show.",
+    "wip": "In progress, only your company",
+    "shared": "Shared for review"
+  },
+  "state": {
+    "current": "Current",
+    "superseded": "Superseded",
+    "notPublished": "Not published",
+    "withdrawn": "Withdrawn"
+  },
+  "discipline": {
+    "architecture": "Architecture",
+    "structure": "Structure",
+    "mep": "MEP",
+    "mechanical": "Mechanical",
+    "electrical": "Electrical",
+    "plumbing": "Plumbing",
+    "fire": "Fire protection",
+    "elv": "Extra-low voltage",
+    "civil": "Civil",
+    "landscape": "Landscape",
+    "interiors": "Interiors"
+  },
+  "viewer": {
+    "label": "Sheet of {{ref}}, revision {{code}}",
+    "page": "Page {{page}} of {{pages}}",
+    "previous": "Previous page",
+    "next": "Next page",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "fit": "Fit width",
+    "show": "Show the sheet",
+    "failed": "The sheet could not be shown",
+    "loading": "Loading the sheet",
+    "nothing": "No sheet to show.",
+    "notPdf": "This kind of file cannot be shown here: {{name}}",
+    "failedBody": "Download the file to read it, or try again later."
   }
 }

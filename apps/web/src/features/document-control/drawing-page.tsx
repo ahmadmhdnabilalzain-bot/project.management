@@ -1,6 +1,5 @@
 import type { DrawingDetail, DrawingRevision } from '@pm/contracts';
 import { Link, useParams, useSearch } from '@tanstack/react-router';
-import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../api/errors';
 import {
@@ -9,22 +8,22 @@ import {
   buttonStyles,
   Card,
   ErrorState,
-  Heading,
   PageHeader,
   Skeleton,
-  type BadgeTone,
 } from '../../components/ui';
-import { useFormatters } from '../../i18n/use-formatters';
 import { NotFoundPage } from '../../routes/not-found-page';
 import { useCan } from '../../shell/permissions';
 import { useDocumentTitle } from '../../shell/use-document-title';
 import { useProjectId } from '../../shell/use-project-id';
 import { useSignedInUser } from '../auth/session-context';
 import { useDrawing, useDrawingFile } from './drawing-queries';
+import { Details, Revisions } from './drawing-side';
 import { useDrawingText } from './drawing-text';
+import { revisionState, revisionTone } from './revision-state';
+import { DOWNLOAD_PERMISSION, isRefusal } from './file-access';
+import { SheetPanel } from './sheet-panel';
 
 const DRAWING_PATH = '/projects/$projectId/document-control/drawings/$drawingId';
-const DOWNLOAD_PERMISSION = 'drawing:download';
 
 /** One drawing: whether what you see is current, and its revisions. */
 export function DrawingPage() {
@@ -53,13 +52,6 @@ function shownRevision(drawing: DrawingDetail, asked: unknown): DrawingRevision 
   return byId(asked) ?? byId(drawing.currentRevision?.id) ?? drawing.revisions[0];
 }
 
-const CURRENCY_TONE: Record<DrawingRevision['container'], BadgeTone> = {
-  published: 'success',
-  shared: 'info',
-  wip: 'neutral',
-  archived: 'danger',
-};
-
 function Drawing({
   projectId,
   drawing,
@@ -76,6 +68,15 @@ function Drawing({
   const isListed = (id: unknown) => drawing.revisions.some((entry) => entry.id === id);
   const canOpenCurrent = current !== null && isListed(current.id);
   const askedIsClosed = search.rev !== undefined && !isListed(search.rev);
+  // One message, and what to do about it.
+  const originator = drawing.originatorName;
+  const closedMessage = askedIsClosed
+    ? t('drawing.askedNotOpen', { originator })
+    : current && !canOpenCurrent
+      ? t('drawing.currentNotOpen', { code: current.code, originator })
+      : drawing.revisions.length === 0
+        ? t('drawing.noRevisions', { originator })
+        : undefined;
   const title = text.title(drawing);
   useDocumentTitle(title);
 
@@ -85,8 +86,23 @@ function Drawing({
         title={title}
         breadcrumbs={[
           { label: t('register.title'), to: `/projects/${projectId}/document-control` },
-          { label: drawing.ref },
         ]}
+        subtitle={
+          <p className="flex flex-wrap items-center gap-3">
+            <bdi className="text-lg font-semibold">{drawing.ref}</bdi>
+            {revision ? (
+              <Badge tone={revisionTone(revision)}>
+                {t(`currency.${revisionState(revision)}`, { code: revision.code })}
+              </Badge>
+            ) : (
+              <Badge>
+                {current
+                  ? t('drawing.currentIs', { code: current.code })
+                  : t('register.notPublished')}
+              </Badge>
+            )}
+          </p>
+        }
         {...(revision === undefined
           ? {}
           : {
@@ -95,24 +111,7 @@ function Drawing({
               ),
             })}
       />
-      <p className="mb-4 flex flex-wrap items-center gap-2">
-        <Badge>
-          <bdi>{drawing.ref}</bdi>
-        </Badge>
-        {revision ? (
-          <Badge tone={CURRENCY_TONE[revision.container]}>
-            {t(`currency.${revision.container}`, { code: revision.code })}
-          </Badge>
-        ) : (
-          <Badge>
-            {current ? t('drawing.currentIs', { code: current.code }) : t('register.notPublished')}
-          </Badge>
-        )}
-      </p>
-      {askedIsClosed && <Note>{t('drawing.askedNotOpen')}</Note>}
-      {current && !canOpenCurrent && (
-        <Note>{t('drawing.currentNotOpen', { code: current.code })}</Note>
-      )}
+      {closedMessage && <Note>{closedMessage}</Note>}
       {revision?.container === 'archived' && (
         <NotCurrentWarning
           projectId={projectId}
@@ -121,9 +120,23 @@ function Drawing({
           canOpenCurrent={canOpenCurrent}
         />
       )}
-      <div className="grid gap-4 lg:grid-cols-[2fr_1fr] lg:items-start">
-        <Revisions projectId={projectId} drawing={drawing} shownId={revision?.id} />
-        <Details drawing={drawing} />
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
+        {revision ? (
+          <SheetPanel
+            key={revision.id}
+            projectId={projectId}
+            drawing={drawing}
+            revision={revision}
+          />
+        ) : (
+          <Card className="grid min-h-48 place-items-center text-center text-text-muted">
+            {t('viewer.nothing')}
+          </Card>
+        )}
+        <div className="flex flex-col gap-4">
+          <Revisions projectId={projectId} drawing={drawing} shownId={revision?.id} />
+          <Details drawing={drawing} />
+        </div>
       </div>
     </>
   );
@@ -187,8 +200,7 @@ function Download({
   const can = useCan();
   const file = useDrawingFile(projectId, drawingId);
   if (!can(DOWNLOAD_PERMISSION)) return null;
-  const isRefused =
-    file.error instanceof ApiError && (file.error.status === 403 || file.error.status === 404);
+  const isRefused = isRefusal(file.error);
 
   const download = () => {
     file.mutate(revision.id, {
@@ -210,97 +222,5 @@ function Download({
         <ErrorState title={t('drawing.downloadFailed')} error={file.error} />
       )}
     </>
-  );
-}
-
-function Revisions({
-  projectId,
-  drawing,
-  shownId,
-}: {
-  readonly projectId: string;
-  readonly drawing: DrawingDetail;
-  readonly shownId: string | undefined;
-}) {
-  const { t } = useTranslation('document-control');
-  const format = useFormatters();
-  const headingId = useId();
-  return (
-    <section aria-labelledby={headingId}>
-      <Heading level={2} id={headingId} className="mb-3 text-lg">
-        {t('drawing.revisions')}
-      </Heading>
-      {drawing.revisions.length === 0 ? (
-        <p className="text-text-muted">{t('drawing.noRevisions')}</p>
-      ) : (
-        <ol className="rounded-card border border-card-line bg-surface">
-          {drawing.revisions.map((revision) => {
-            const date = revision.publishedAt ?? revision.issuedAt;
-            return (
-              <li key={revision.id} className="border-b border-divider last:border-b-0">
-                <Link
-                  to={DRAWING_PATH}
-                  params={{ projectId, drawingId: drawing.id }}
-                  search={{ rev: revision.id }}
-                  aria-current={revision.id === shownId ? 'true' : undefined}
-                  className="flex flex-col gap-1 p-3 hover:bg-surface-2 aria-[current=true]:bg-surface-2"
-                >
-                  <span className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-medium">
-                      <bdi>{revision.code}</bdi>
-                    </span>
-                    <Badge tone={CURRENCY_TONE[revision.container]}>
-                      {t(`container.${revision.container}`)}
-                    </Badge>
-                  </span>
-                  <span>
-                    <bdi>{revision.reasonForIssue}</bdi>
-                  </span>
-                  {(revision.statusCode !== null || date !== null) && (
-                    <span className="flex flex-wrap gap-x-2 text-sm text-text-muted">
-                      {revision.statusCode !== null && <bdi>{revision.statusCode}</bdi>}
-                      {date !== null && <span>{format.date(new Date(date))}</span>}
-                    </span>
-                  )}
-                </Link>
-              </li>
-            );
-          })}
-        </ol>
-      )}
-    </section>
-  );
-}
-
-function Details({ drawing }: { readonly drawing: DrawingDetail }) {
-  const { t } = useTranslation('document-control');
-  const text = useDrawingText();
-  const format = useFormatters();
-  const headingId = useId();
-  const rows: readonly (readonly [string, string])[] = [
-    [t('column.discipline'), drawing.disciplineCode],
-    [t('column.type'), text.type(drawing.drawingType)],
-    [t('column.originator'), drawing.originatorName],
-    ...(drawing.phase === null ? [] : [[t('drawing.phase'), drawing.phase] as const]),
-    [t('column.updated'), format.date(new Date(drawing.updatedAt))],
-  ];
-  return (
-    <section aria-labelledby={headingId}>
-      <Heading level={2} id={headingId} className="mb-3 text-lg">
-        {t('drawing.details')}
-      </Heading>
-      <Card>
-        <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
-          {rows.map(([label, value]) => (
-            <div key={label} className="contents">
-              <dt className="text-text-muted">{label}</dt>
-              <dd>
-                <bdi>{value}</bdi>
-              </dd>
-            </div>
-          ))}
-        </dl>
-      </Card>
-    </section>
   );
 }

@@ -10,6 +10,8 @@ const API_DEV_ORIGIN = 'http://127.0.0.1:3000';
 export default defineConfig({
   // The client folder first: it edits the stylesheet before Tailwind compiles it.
   plugins: [clientFolder(), react(), tailwindcss()],
+  // Imported only by a lazy chunk, so the dev server would otherwise find it late and reload.
+  optimizeDeps: { include: ['pdfjs-dist'] },
   server: {
     host: '127.0.0.1',
     port: WEB_DEV_PORT,
