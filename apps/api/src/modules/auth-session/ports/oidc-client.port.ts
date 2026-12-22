@@ -10,6 +10,12 @@ export interface IdentityClaims {
   readonly authTimeSeconds: number;
 }
 
+/** `invalid_grant` is the provider's final answer; `unavailable` is anything that may pass. */
+export type TokenRefreshResult =
+  | { readonly kind: 'ok'; readonly refreshToken: string; readonly expiresInSeconds: number }
+  | { readonly kind: 'invalid_grant' }
+  | { readonly kind: 'unavailable' };
+
 export type IdpLogoutResult = 'ended' | 'failed' | 'already_ended';
 
 /** The provider answered, but not with a usable token response. */
@@ -49,7 +55,14 @@ export interface OidcClient {
     readonly code: string;
     readonly codeVerifier: string;
     readonly redirectUri: string;
-  }): Promise<{ readonly idToken: string; readonly refreshToken: string }>;
+  }): Promise<{
+    readonly idToken: string;
+    readonly refreshToken: string;
+    /** Life of the access token issued with them. */
+    readonly expiresInSeconds: number;
+  }>;
+  /** Spends the refresh token and returns its successor. One attempt, explicit timeout, never throws. */
+  refresh(refreshToken: string): Promise<TokenRefreshResult>;
   /** Verifies signature, issuer, audience, expiry and nonce; returns the identity claims. */
   verifyIdToken(idToken: string, expected: { readonly nonce: string }): Promise<IdentityClaims>;
   /** The one place that calls the Keycloak logout endpoint (ADR-0011 D6 caveat). Never throws. */

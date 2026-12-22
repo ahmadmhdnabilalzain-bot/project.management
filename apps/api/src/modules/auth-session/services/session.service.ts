@@ -125,19 +125,34 @@ export class SessionService {
    * session has ended meanwhile: it is not brought back.
    */
   async chooseOrganisation(hash: string, organisationId: string): Promise<boolean> {
+    const chosen = await this.amend(hash, (record) => ({
+      ...record,
+      activeOrganisationId: organisationId,
+    }));
+    return chosen !== null;
+  }
+
+  /**
+   * Changes a stored session over what it holds now, so that a change another request made is not
+   * undone. `null` when the session has ended meanwhile: it is not brought back.
+   */
+  async amend(
+    hash: string,
+    change: (record: SessionRecord) => SessionRecord,
+  ): Promise<SessionRecord | null> {
     const key = storeKeys.session(hash);
     for (let attempt = 0; attempt < WRITE_ATTEMPTS; attempt += 1) {
       const raw = await this.store.get(key);
       const record = raw === null ? null : parseSessionRecord(raw);
-      if (raw === null || record === null) return false;
-      const chosen = { ...record, activeOrganisationId: organisationId };
+      if (raw === null || record === null) return null;
+      const next = change(record);
       const written = await this.store.replaceIfUnchanged(
         key,
         raw,
-        JSON.stringify(chosen),
-        this.expiresAtMs(chosen),
+        JSON.stringify(next),
+        this.expiresAtMs(next),
       );
-      if (written) return true;
+      if (written) return next;
     }
     throw new SessionWriteContendedError();
   }

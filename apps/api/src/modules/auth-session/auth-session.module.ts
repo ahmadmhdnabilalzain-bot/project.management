@@ -33,6 +33,7 @@ import { RemovedUserSessions } from './services/removed-user-sessions.js';
 import { SessionAccessService } from './services/session-access.service.js';
 import { SessionPrincipalSource } from './services/session-principal-source.js';
 import { SessionProjectService } from './services/session-project.service.js';
+import { SessionRevalidationService } from './services/session-revalidation.service.js';
 import { SessionService } from './services/session.service.js';
 
 /**
@@ -196,13 +197,52 @@ export class AuthSessionModule implements OnApplicationShutdown {
         },
         AuthRequestChecks,
         {
+          provide: SessionRevalidationService,
+          inject: [
+            SESSION_STORE,
+            SessionService,
+            OIDC_CLIENT,
+            DataKeyService,
+            AuthAuditService,
+            PinoLogger,
+          ],
+          useFactory: (
+            store: SessionStore,
+            sessions: SessionService,
+            oidc: OidcClient,
+            dataKeys: DataKeyService,
+            audit: AuthAuditService,
+            logger: PinoLogger,
+          ) => {
+            logger.setContext('SessionRevalidation');
+            return new SessionRevalidationService({
+              store,
+              sessions,
+              oidc,
+              dataKeys,
+              audit,
+              refreshed: (result) => {
+                logger.info({ result }, 'Session revalidated against the identity provider');
+              },
+              log: logger,
+            });
+          },
+        },
+        {
           provide: SessionAccessService,
-          inject: [SessionService, AuthAuditService, SessionProjectService, RemovedUserSessions],
+          inject: [
+            SessionService,
+            AuthAuditService,
+            SessionProjectService,
+            RemovedUserSessions,
+            SessionRevalidationService,
+          ],
           useFactory: (
             sessions: SessionService,
             audit: AuthAuditService,
             profiles: SessionProjectService,
             removed: RemovedUserSessions,
+            revalidation: SessionRevalidationService,
           ) =>
             new SessionAccessService(
               sessions,
@@ -211,6 +251,7 @@ export class AuthSessionModule implements OnApplicationShutdown {
               auth.idleSeconds,
               profiles,
               removed,
+              revalidation,
             ),
         },
         {

@@ -35,6 +35,9 @@ export class FakeIdp {
   readonly requests: { url: string; body: URLSearchParams | null }[] = [];
   failTokenEndpoint = false;
   failLogoutWith: 'down' | 'invalid_grant' | null = null;
+  failRefreshWith: 'down' | 'server_error' | null = null;
+  /** How long a refresh call takes, so that a test can overlap two of them. */
+  refreshDelayMs = 0;
   private readonly codes = new Map<string, IssuedCode>();
   private readonly keys = generateKeyPairSync('rsa', { modulusLength: 2048 });
   private readonly kid = randomUUID();
@@ -93,6 +96,58 @@ export class FakeIdp {
     return `${head}.${body}.${signature.toString('base64url')}`;
   }
 
+  /** A back-channel logout token; a claim set to `undefined` in `claims` is left out. */
+  logoutToken(claims: Record<string, unknown> = {}, header: Record<string, unknown> = {}): string {
+    const nowS = Math.floor(this.options.now() / 1000);
+    const head = Buffer.from(
+      JSON.stringify({ alg: 'RS256', kid: this.kid, typ: 'logout+jwt', ...header }),
+    ).toString('base64url');
+    const body = Buffer.from(
+      JSON.stringify({
+        iss: this.options.issuer,
+        aud: this.options.clientId,
+        iat: nowS,
+        exp: nowS + 120,
+        jti: randomUUID(),
+        events: { 'http://schemas.openid.net/event/backchannel-logout': {} },
+        ...claims,
+      }),
+    ).toString('base64url');
+    const signature = sign('RSA-SHA256', Buffer.from(`${head}.${body}`), this.keys.privateKey);
+    return `${head}.${body}.${signature.toString('base64url')}`;
+  }
+
+  /** The provider ends a session on its own: its refresh tokens stop working. */
+  revokeAllRefreshTokens(): void {
+    this.refreshTokens.clear();
+  }
+
+  private async refresh(
+    body: URLSearchParams,
+    json: (value: unknown, status?: number) => Response,
+  ): Promise<Response> {
+    if (this.refreshDelayMs > 0) {
+      await new Promise((resolve) => setTimeout(resolve, this.refreshDelayMs));
+    }
+    if (this.failRefreshWith === 'down') {
+      throw new Error('connection refused');
+    }
+    if (this.failRefreshWith === 'server_error') {
+      return json({ error: 'server_error' }, 503);
+    }
+    const presented = body.get('refresh_token') ?? '';
+    const owner = this.refreshTokens.get(presented);
+    const ended = this.endedRefreshTokens.includes(presented);
+    if (owner === undefined || ended || body.get('client_secret') === null) {
+      return json({ error: 'invalid_grant' }, 400);
+    }
+    // Rotation: the presented token is spent.
+    this.refreshTokens.delete(presented);
+    const next = `rt-${randomUUID()}`;
+    this.refreshTokens.set(next, owner);
+    return json({ refresh_token: next, expires_in: 300, token_type: 'Bearer' });
+  }
+
   /** Drop-in for `fetch`. */
   readonly fetch = (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
@@ -108,6 +163,9 @@ export class FakeIdp {
       return Promise.resolve(json({ keys: [this.jwk] }));
     }
     if (url.endsWith('/protocol/openid-connect/token')) {
+      if (body?.get('grant_type') === 'refresh_token') {
+        return this.refresh(body, json);
+      }
       if (this.failTokenEndpoint || body === null) {
         return Promise.resolve(json({ error: 'invalid_grant' }, 400));
       }
@@ -135,6 +193,7 @@ export class FakeIdp {
                 : { authTime: issued.authTime }),
           }),
           refresh_token: refreshToken,
+          expires_in: 300,
           token_type: 'Bearer',
         }),
       );

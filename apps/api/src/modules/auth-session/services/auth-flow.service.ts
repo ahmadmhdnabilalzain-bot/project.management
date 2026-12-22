@@ -18,7 +18,7 @@ import {
   loginTransactionSchema,
 } from '../domain/login-transaction.js';
 import { safeReturnTo } from '../domain/return-to.js';
-import { type SessionRecord } from '../domain/session-record.js';
+import { nextRevalidationAt, type SessionRecord } from '../domain/session-record.js';
 import {
   IdTokenInvalidError,
   type IdpLogoutResult,
@@ -316,7 +316,7 @@ export class AuthFlowService {
         authTime: claims.authTimeSeconds * 1000,
         acr: claims.acr,
         rev: 0,
-        nextRevalidateAt: nowMs + 300_000,
+        nextRevalidateAt: nextRevalidationAt(nowMs, tokens.expiresInSeconds),
         deviceLabel: input.userAgentLabel,
         ipHash: caller.ipHash,
         refreshTokenEnc: encryptRefreshToken(tokens.refreshToken, dataKey.key, dataKey.kid, hash),

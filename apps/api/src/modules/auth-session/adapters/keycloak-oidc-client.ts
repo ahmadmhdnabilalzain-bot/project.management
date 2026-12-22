@@ -4,6 +4,7 @@ import { JwtVerificationError, verifyRs256Jwt } from '../domain/jwt.js';
 import {
   type IdentityClaims,
   type IdpLogoutResult,
+  type TokenRefreshResult,
   IdTokenInvalidError,
   type OidcClient,
   TokenExchangeError,
@@ -22,10 +23,15 @@ export interface KeycloakOidcConfig {
   readonly clockLeewaySeconds: number;
 }
 
+/** The realm's own setting; used only when a response leaves `expires_in` out. */
+const DEFAULT_ACCESS_TOKEN_SECONDS = 300;
+
 const tokenResponseSchema = z.object({
   id_token: z.string().min(1),
   refresh_token: z.string().min(1),
+  expires_in: z.number().int().positive().default(DEFAULT_ACCESS_TOKEN_SECONDS),
 });
+const refreshResponseSchema = tokenResponseSchema.omit({ id_token: true });
 const jwksSchema = z.object({ keys: z.array(z.record(z.string(), z.unknown())) });
 
 type FetchLike = typeof fetch;
@@ -79,7 +85,7 @@ export class KeycloakOidcClient implements OidcClient {
     code: string;
     codeVerifier: string;
     redirectUri: string;
-  }): Promise<{ idToken: string; refreshToken: string }> {
+  }): Promise<{ idToken: string; refreshToken: string; expiresInSeconds: number }> {
     let response: Response;
     try {
       response = await this.fetchImpl(this.endpoint('token'), {
@@ -110,7 +116,48 @@ export class KeycloakOidcClient implements OidcClient {
     if (!parsed.success) {
       throw new TokenExchangeError('The token response had no ID token or refresh token.');
     }
-    return { idToken: parsed.data.id_token, refreshToken: parsed.data.refresh_token };
+    return {
+      idToken: parsed.data.id_token,
+      refreshToken: parsed.data.refresh_token,
+      expiresInSeconds: parsed.data.expires_in,
+    };
+  }
+
+  async refresh(refreshToken: string): Promise<TokenRefreshResult> {
+    try {
+      const response = await this.fetchImpl(this.endpoint('token'), {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/x-www-form-urlencoded',
+          accept: 'application/json',
+        },
+        body: new URLSearchParams({
+          grant_type: 'refresh_token',
+          refresh_token: refreshToken,
+          client_id: this.config.clientId,
+          client_secret: this.config.clientSecret,
+        }),
+        redirect: 'error',
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+      const body: unknown = await response.json().catch(() => null);
+      if (
+        response.status === 400 &&
+        (body as { error?: unknown } | null)?.error === 'invalid_grant'
+      ) {
+        return { kind: 'invalid_grant' };
+      }
+      const parsed = refreshResponseSchema.safeParse(body);
+      return response.ok && parsed.success
+        ? {
+            kind: 'ok',
+            refreshToken: parsed.data.refresh_token,
+            expiresInSeconds: parsed.data.expires_in,
+          }
+        : { kind: 'unavailable' };
+    } catch {
+      return { kind: 'unavailable' };
+    }
   }
 
   async verifyIdToken(idToken: string, expected: { nonce: string }): Promise<IdentityClaims> {

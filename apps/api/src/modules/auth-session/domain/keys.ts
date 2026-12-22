@@ -15,6 +15,10 @@ export const storeKeys = {
   /** The set of one identity's session hashes (cap, device list, revoke). */
   userSessions: (issuer: string, subject: string): string =>
     `pm:usess:${sha256Hex(`${issuer}|${subject}`)}`,
+  /** Held by the one request that is refreshing this session (ADR-0011 D5). */
+  refreshLock: (sessionHash: string): string => `pm:lock:${sessionHash}`,
+  /** Set for a few seconds after a failed refresh, so a provider that is down is not hammered. */
+  refreshBackOff: (sessionHash: string): string => `pm:refail:${sessionHash}`,
   pendingLoginsGlobal: 'pm:tx:pending',
   pendingLoginsFor: (ipHash: string): string => `pm:tx:pending:ip:${ipHash}`,
   rateWindow: (endpoint: string, scope: 'ip' | 'client', id: string, windowIndex: number): string =>
