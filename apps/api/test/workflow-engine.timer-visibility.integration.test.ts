@@ -91,7 +91,7 @@ describe('the timer of a contract record', () => {
     expect(
       await run(
         scopeFor(actor.reviewer),
-        sql`update workflow_timer_attempt set next_attempt_at = now() where timer_id = ${timerId}`,
+        sql`update workflow_timer_attempt set last_error_code = 'UNEXPECTED' where timer_id = ${timerId}`,
       ),
     ).toBe(0);
   });
@@ -105,10 +105,9 @@ describe('the timer of a contract record', () => {
       it.each([
         ['cancelled', `update con_workflow_timer set status = 'cancelled' where id = `],
         [
-          'postponed',
-          `update workflow_timer_attempt set next_attempt_at = now() + interval '100 years' where timer_id = `,
+          'delayed or parked',
+          `update workflow_timer_attempt set last_error_code = 'UNEXPECTED' where timer_id = `,
         ],
-        ['parked', `update workflow_timer_attempt set parked_at = now() where timer_id = `],
       ])('cannot be %s', async (_, statement) => {
         const before = await snapshotOf(timerId);
         expect(await run(scope(), sql`${sql.raw(statement)}${timerId}`)).toBe(0);

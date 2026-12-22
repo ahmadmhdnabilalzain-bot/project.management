@@ -87,8 +87,8 @@ const timerConstraints = (prefix: string, table: TimerColumns) => [
 export const workflowTimer = pgTable('workflow_timer', timerColumns(), (table) => [
   foreignKey({
     name: 'workflow_timer_instance_fk',
-    columns: [table.tenantId, table.instanceId],
-    foreignColumns: [workflowInstance.tenantId, workflowInstance.id],
+    columns: [table.tenantId, table.projectId, table.instanceId],
+    foreignColumns: [workflowInstance.tenantId, workflowInstance.projectId, workflowInstance.id],
   }).onDelete('restrict'),
   ...timerConstraints('workflow_timer', table),
 ]).enableRLS();
@@ -103,9 +103,16 @@ export const grtWorkflowTimer = pgTable(
   (table) => [
     foreignKey({
       name: 'grt_workflow_timer_instance_fk',
-      columns: [table.tenantId, table.instanceId, table.recordType, table.recordId],
+      columns: [
+        table.tenantId,
+        table.projectId,
+        table.instanceId,
+        table.recordType,
+        table.recordId,
+      ],
       foreignColumns: [
         grtWorkflowInstance.tenantId,
+        grtWorkflowInstance.projectId,
         grtWorkflowInstance.id,
         grtWorkflowInstance.recordType,
         grtWorkflowInstance.recordId,
@@ -122,9 +129,10 @@ export const conWorkflowTimer = pgTable(
   (table) => [
     foreignKey({
       name: 'con_workflow_timer_instance_fk',
-      columns: [table.tenantId, table.instanceId, table.contractId],
+      columns: [table.tenantId, table.projectId, table.instanceId, table.contractId],
       foreignColumns: [
         conWorkflowInstance.tenantId,
+        conWorkflowInstance.projectId,
         conWorkflowInstance.id,
         conWorkflowInstance.contractId,
       ],
@@ -141,7 +149,9 @@ export const conWorkflowTimer = pgTable(
  * removes it with it (triggers, no single foreign key can name the three timer tables).
  *
  * Table class WSH with one restrictive policy: only the organisation AND participant that
- * scheduled the timer read or write the row, so nobody else can postpone or park it.
+ * scheduled the timer touch the row, so nobody else can postpone or park it. Even they write only
+ * the error code and read only ids: a trigger counts, delays and parks, because a count or a time
+ * would tell a scope that lost sight of the timer when it fell due.
  */
 export const workflowTimerAttempt = pgTable(
   'workflow_timer_attempt',
@@ -161,7 +171,7 @@ export const workflowTimerAttempt = pgTable(
   (table) => [
     primaryKey({
       name: 'workflow_timer_attempt_pk',
-      columns: [table.tenantId, table.timerId],
+      columns: [table.tenantId, table.participantId, table.timerId],
     }),
     check('workflow_timer_attempt_attempts_valid', sql`${table.attempts} >= 0`),
     check(

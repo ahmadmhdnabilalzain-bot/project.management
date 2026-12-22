@@ -9,7 +9,8 @@ const branches = Object.values(TABLE_FAMILIES).flatMap(({ timer }) => [
   `(select t.id, t.tenant_id, t.project_id, t.party_org_id, t.participant_id,
            t.fire_at as due_at, t.fire_at
       from ${timer} t
-      join workflow_timer_attempt a on a.tenant_id = t.tenant_id and a.timer_id = t.id
+      join workflow_timer_attempt a
+        on a.tenant_id = t.tenant_id and a.participant_id = t.participant_id and a.timer_id = t.id
      where t.status = 'pending' and t.fire_at <= now()
        and a.next_attempt_at is null and a.parked_at is null
      order by t.fire_at
@@ -17,7 +18,8 @@ const branches = Object.values(TABLE_FAMILIES).flatMap(({ timer }) => [
   `(select t.id, t.tenant_id, t.project_id, t.party_org_id, t.participant_id,
            a.next_attempt_at as due_at, t.fire_at
       from workflow_timer_attempt a
-      join ${timer} t on t.id = a.timer_id and t.tenant_id = a.tenant_id
+      join ${timer} t
+        on t.id = a.timer_id and t.tenant_id = a.tenant_id and t.participant_id = a.participant_id
      where a.next_attempt_at is not null and a.next_attempt_at <= now() and a.parked_at is null
        and t.status = 'pending' and t.fire_at <= now()
      order by a.next_attempt_at

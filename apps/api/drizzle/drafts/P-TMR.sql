@@ -68,22 +68,30 @@ CREATE TABLE "workflow_timer_attempt" (
 	"next_attempt_at" timestamp with time zone,
 	"parked_at" timestamp with time zone,
 	"last_error_code" text,
-	CONSTRAINT "workflow_timer_attempt_pk" PRIMARY KEY("tenant_id","timer_id"),
+	CONSTRAINT "workflow_timer_attempt_pk" PRIMARY KEY("tenant_id","participant_id","timer_id"),
 	CONSTRAINT "workflow_timer_attempt_attempts_valid" CHECK ("workflow_timer_attempt"."attempts" >= 0),
 	CONSTRAINT "workflow_timer_attempt_error_code_valid" CHECK ("workflow_timer_attempt"."last_error_code" is null or "workflow_timer_attempt"."last_error_code" in ('NO_ACCESS', 'INSTANCE_BUSY', 'DATABASE_ERROR', 'UNEXPECTED'))
 );
 --> statement-breakpoint
 ALTER TABLE "workflow_timer_attempt" ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
+-- The project is part of each instance key, so that a timer written from another project gets the
+-- same refusal for an instance that exists as for one that does not.
+ALTER TABLE "workflow_instance" ADD CONSTRAINT "workflow_instance_project_uq" UNIQUE("tenant_id","project_id","id");
+--> statement-breakpoint
+ALTER TABLE "grt_workflow_instance" ADD CONSTRAINT "grt_workflow_instance_project_uq" UNIQUE("tenant_id","project_id","id","record_type","record_id");
+--> statement-breakpoint
+ALTER TABLE "con_workflow_instance" ADD CONSTRAINT "con_workflow_instance_project_uq" UNIQUE("tenant_id","project_id","id","contract_id");
+--> statement-breakpoint
 ALTER TABLE "con_workflow_timer" ADD CONSTRAINT "con_workflow_timer_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;
 --> statement-breakpoint
-ALTER TABLE "con_workflow_timer" ADD CONSTRAINT "con_workflow_timer_instance_fk" FOREIGN KEY ("tenant_id","instance_id","contract_id") REFERENCES "public"."con_workflow_instance"("tenant_id","id","contract_id") ON DELETE restrict ON UPDATE no action;
+ALTER TABLE "con_workflow_timer" ADD CONSTRAINT "con_workflow_timer_instance_fk" FOREIGN KEY ("tenant_id","project_id","instance_id","contract_id") REFERENCES "public"."con_workflow_instance"("tenant_id","project_id","id","contract_id") ON DELETE restrict ON UPDATE no action;
 --> statement-breakpoint
 ALTER TABLE "con_workflow_timer" ADD CONSTRAINT "con_workflow_timer_project_fk" FOREIGN KEY ("tenant_id","project_id") REFERENCES "public"."projects"("tenant_id","id") ON DELETE restrict ON UPDATE no action;
 --> statement-breakpoint
 ALTER TABLE "grt_workflow_timer" ADD CONSTRAINT "grt_workflow_timer_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;
 --> statement-breakpoint
-ALTER TABLE "grt_workflow_timer" ADD CONSTRAINT "grt_workflow_timer_instance_fk" FOREIGN KEY ("tenant_id","instance_id","record_type","record_id") REFERENCES "public"."grt_workflow_instance"("tenant_id","id","record_type","record_id") ON DELETE restrict ON UPDATE no action;
+ALTER TABLE "grt_workflow_timer" ADD CONSTRAINT "grt_workflow_timer_instance_fk" FOREIGN KEY ("tenant_id","project_id","instance_id","record_type","record_id") REFERENCES "public"."grt_workflow_instance"("tenant_id","project_id","id","record_type","record_id") ON DELETE restrict ON UPDATE no action;
 --> statement-breakpoint
 ALTER TABLE "grt_workflow_timer" ADD CONSTRAINT "grt_workflow_timer_project_fk" FOREIGN KEY ("tenant_id","project_id") REFERENCES "public"."projects"("tenant_id","id") ON DELETE restrict ON UPDATE no action;
 --> statement-breakpoint
@@ -139,7 +147,8 @@ DECLARE
 BEGIN
   SELECT count(*) INTO orphans FROM workflow_timer t
    WHERE NOT EXISTS (SELECT 1 FROM workflow_instance_all i
-                      WHERE i.instance_class = t.instance_class AND i.tenant_id = t.tenant_id AND i.id = t.instance_id);
+                      WHERE i.instance_class = t.instance_class AND i.tenant_id = t.tenant_id
+                        AND i.project_id = t.project_id AND i.id = t.instance_id);
   IF orphans > 0 THEN
     RAISE EXCEPTION '% workflow timer(s) have no instance, so their contract or record is unknown', orphans
       USING ERRCODE = 'check_violation', CONSTRAINT = 'workflow_timer_move_needs_instance';
@@ -154,7 +163,7 @@ SELECT id, tenant_id, project_id, party_org_id, participant_id, attempts, next_a
        CASE
          WHEN last_error_code IS NULL THEN NULL
          WHEN last_error_code IN ('NO_ACCESS', 'INSTANCE_BUSY') THEN last_error_code
-         WHEN last_error_code ~ '^[0-9][0-9A-Z]{4}$' THEN 'DATABASE_ERROR'
+         WHEN last_error_code ~ '^([0-9][0-9A-Z]|F0|HV|P0|XX)[0-9A-Z]{3}$' THEN 'DATABASE_ERROR'
          ELSE 'UNEXPECTED'
        END
   FROM "workflow_timer";
@@ -175,7 +184,7 @@ SELECT t.id, t.tenant_id, t.project_id, t.instance_id, t.step_id, t.kind, t.leve
 --> statement-breakpoint
 DELETE FROM "workflow_timer" WHERE instance_class <> 'wsh';
 --> statement-breakpoint
-ALTER TABLE "workflow_timer" ADD CONSTRAINT "workflow_timer_instance_fk" FOREIGN KEY ("tenant_id","instance_id") REFERENCES "public"."workflow_instance"("tenant_id","id") ON DELETE restrict ON UPDATE no action;
+ALTER TABLE "workflow_timer" ADD CONSTRAINT "workflow_timer_instance_fk" FOREIGN KEY ("tenant_id","project_id","instance_id") REFERENCES "public"."workflow_instance"("tenant_id","project_id","id") ON DELETE restrict ON UPDATE no action;
 --> statement-breakpoint
 ALTER TABLE "workflow_timer" DROP COLUMN "instance_class";
 --> statement-breakpoint
@@ -196,11 +205,44 @@ BEGIN
     INSERT INTO public.workflow_timer_attempt (timer_id, tenant_id, project_id, party_org_id, participant_id)
     VALUES (NEW.id, NEW.tenant_id, NEW.project_id, NEW.party_org_id, NEW.participant_id);
   ELSE
-    DELETE FROM public.workflow_timer_attempt WHERE tenant_id = OLD.tenant_id AND timer_id = OLD.id;
+    DELETE FROM public.workflow_timer_attempt
+     WHERE tenant_id = OLD.tenant_id AND participant_id = OLD.participant_id AND timer_id = OLD.id;
   END IF;
   RETURN NULL;
 END;
 $$;
+--> statement-breakpoint
+-- The application names a failure and nothing else: the database counts, delays and parks. So it
+-- needs no read of the count or the times, which would tell a scope that lost sight of its timer
+-- when that timer fell due. A null code asks for a parked timer to be tried again. The limits:
+-- 8 tries, 60 seconds doubling to 1 hour.
+CREATE FUNCTION "workflow_timer_attempt_count"() RETURNS trigger
+  LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF current_user <> 'pm_app' THEN
+    RETURN NEW;
+  END IF;
+  IF NEW.last_error_code IS NULL THEN
+    IF OLD.parked_at IS NULL THEN
+      RETURN NULL;
+    END IF;
+    NEW.attempts := 0;
+    NEW.next_attempt_at := NULL;
+    NEW.parked_at := NULL;
+    RETURN NEW;
+  END IF;
+  IF OLD.parked_at IS NOT NULL THEN
+    RETURN NULL;
+  END IF;
+  NEW.attempts := OLD.attempts + 1;
+  NEW.next_attempt_at := now() + make_interval(secs => least(60 * power(2, OLD.attempts), 3600));
+  NEW.parked_at := CASE WHEN NEW.attempts >= 8 THEN now() END;
+  RETURN NEW;
+END;
+$$;
+--> statement-breakpoint
+CREATE TRIGGER "workflow_timer_attempt_count" BEFORE UPDATE ON "workflow_timer_attempt"
+  FOR EACH ROW EXECUTE FUNCTION "workflow_timer_attempt_count"();
 --> statement-breakpoint
 CREATE TRIGGER "workflow_timer_bookkeeping" AFTER INSERT OR DELETE ON "workflow_timer"
   FOR EACH ROW EXECUTE FUNCTION "workflow_timer_bookkeeping"();
@@ -234,11 +276,15 @@ ALTER TABLE "con_workflow_timer" FORCE ROW LEVEL SECURITY;
 --> statement-breakpoint
 ALTER TABLE "workflow_timer_attempt" FORCE ROW LEVEL SECURITY;
 --> statement-breakpoint
-GRANT SELECT, INSERT ON "grt_workflow_timer", "con_workflow_timer", "workflow_timer_attempt" TO "pm_app";
+GRANT SELECT, INSERT ON "grt_workflow_timer", "con_workflow_timer" TO "pm_app";
+--> statement-breakpoint
+GRANT INSERT ON "workflow_timer_attempt" TO "pm_app";
+--> statement-breakpoint
+GRANT SELECT ("timer_id", "tenant_id", "project_id", "party_org_id", "participant_id") ON "workflow_timer_attempt" TO "pm_app";
 --> statement-breakpoint
 GRANT UPDATE ("status", "fired_at", "row_version") ON "grt_workflow_timer", "con_workflow_timer" TO "pm_app";
 --> statement-breakpoint
-GRANT UPDATE ("attempts", "next_attempt_at", "parked_at", "last_error_code") ON "workflow_timer_attempt" TO "pm_app";
+GRANT UPDATE ("last_error_code") ON "workflow_timer_attempt" TO "pm_app";
 --> statement-breakpoint
 GRANT SELECT ON "grt_workflow_timer", "con_workflow_timer", "workflow_timer_attempt" TO "pm_timer";
 --> statement-breakpoint

@@ -57,7 +57,6 @@ export interface TimerState {
   /** 0 for reminders and the breach, the escalation level (1 and up) otherwise. */
   readonly level: number;
   readonly fireAt: Date;
-  /** `failed`: parked by the tick after repeated failures; it has not happened. */
   readonly status: 'pending' | 'fired' | 'cancelled';
 }
 

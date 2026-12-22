@@ -5,6 +5,7 @@ import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import pg from 'pg';
 import { createPool } from '../../src/platform/database/create-pool.js';
 import { Database } from '../../src/platform/database/database.js';
+import { closablePool } from './close-pool.js';
 import { startMigratedPostgres, type MigratedPostgres } from './migrated-postgres.js';
 
 /**
@@ -51,11 +52,12 @@ export async function startWorkflowPostgres(): Promise<WorkflowPostgres> {
     password: 'pm_timer_dev',
     max: 2,
   });
+  const closeTimerPool = closablePool(timerPool);
   return {
     ...postgres,
     timerPool,
     async stop() {
-      await timerPool.end();
+      await closeTimerPool();
       await postgres.stop();
     },
   };

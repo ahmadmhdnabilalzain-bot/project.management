@@ -44,6 +44,25 @@ export class DueTimerFinder {
       },
     }));
   }
+
+  /** What the database counted for a timer. Only `pm_timer` can read it. */
+  async attemptState({ timerId, scope }: DueTimer): Promise<AttemptState> {
+    const result = await this.timerPool.query<AttemptState>(
+      `select attempts, parked_at is not null as parked from workflow_timer_attempt
+        where tenant_id = $1 and participant_id = $2 and timer_id = $3`,
+      [scope.tenantId, scope.participantId, timerId],
+    );
+    const [state] = result.rows;
+    if (state === undefined) {
+      throw new Error('A counted timer has no bookkeeping row.');
+    }
+    return state;
+  }
+}
+
+export interface AttemptState {
+  readonly attempts: number;
+  readonly parked: boolean;
 }
 
 export interface ScopedRunner {
@@ -62,7 +81,8 @@ export interface FailedSweep {
 
 const NO_ACCESS = 'NO_ACCESS';
 const CODE = /^[A-Z0-9_]{1,64}$/;
-const SQLSTATE = /^[0-9][0-9A-Z]{4}$/;
+/** The standard classes start with a digit; PL/pgSQL, internal and wrapper errors do not. */
+const SQLSTATE = /^(?:[0-9][0-9A-Z]|F0|HV|P0|XX)[0-9A-Z]{3}$/;
 
 /** A short code for the alert. Messages can carry data, so they never leave the result. */
 function errorCodeOf(error: unknown): string {
@@ -123,23 +143,25 @@ export class TimerSweeper {
     return this.runner.withScope(scope, (tx) => retryParkedTimer(tx, timerId));
   }
 
-  private async defer({ timerId, scope }: DueTimer, errorCode: string): Promise<void> {
+  private async defer(timer: DueTimer, errorCode: string): Promise<void> {
+    const { timerId, scope } = timer;
     const about = { timerId, tenantId: scope.tenantId, projectId: scope.projectId };
-    let recorded;
+    let state;
     try {
-      recorded = await this.runner.withScope(scope, (tx) =>
+      const counted = await this.runner.withScope(scope, (tx) =>
         recordTimerFailure(tx, timerId, storedCodeOf(errorCode)),
       );
+      if (!counted) {
+        return;
+      }
+      state = await this.finder.attemptState(timer);
     } catch (error) {
-      // The pass goes on: the timer stays as it was and the alert says nothing was counted.
+      // The pass goes on, and the alert says that the count is not known.
       this.alerts.failed({ ...about, attempts: null, errorCode: errorCodeOf(error) });
       return;
     }
-    if (recorded === null) {
-      return;
-    }
-    const alert = { ...about, attempts: recorded.attempts, errorCode };
-    if (recorded.parked) {
+    const alert = { ...about, attempts: state.attempts, errorCode };
+    if (state.parked) {
       this.alerts.parked(alert);
     } else {
       this.alerts.failed(alert);

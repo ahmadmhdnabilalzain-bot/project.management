@@ -98,14 +98,17 @@ deemed acceptance has not happened.** `TimerAlerts.parked` logs `workflow.timer_
 wire `loggingTimerAlerts` where the tick is scheduled.
 
 The count lives in `workflow_timer_attempt`, not on the timer, so the timer's own scope can still
-write it after losing sight of the timer (ADR-0014 Amendment 3).
+report on it after losing sight of the timer (ADR-0014 Amendment 3). That scope writes only the error
+code and can read neither the count nor the times; the trigger `workflow_timer_attempt_count` sets
+them, and holds the limits.
 
 ```sql
 -- as the owner or admin role: what is parked or retrying, and why
 select t.instance_class, t.id, a.tenant_id, a.project_id, a.party_org_id, a.participant_id,
        t.kind, a.attempts, a.parked_at, a.last_error_code
   from workflow_timer_attempt a
-  join workflow_timer_all t on t.id = a.timer_id and t.tenant_id = a.tenant_id
+  join workflow_timer_all t
+    on t.id = a.timer_id and t.tenant_id = a.tenant_id and t.participant_id = a.participant_id
  where a.parked_at is not null or a.attempts > 0;
 ```
 
