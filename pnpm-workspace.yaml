@@ -13,6 +13,12 @@ allowBuilds:
   protobufjs: false
   ssh2: false
 
+# A native drawing library that the PDF parsers offer for rendering pages to images. We only
+# read page counts (unpdf, at run time) and text (pdfjs-dist, in tests), and it would put a
+# 35 MB native binary into the API image.
+ignoredOptionalDependencies:
+  - '@napi-rs/canvas'
+
 # Transitive security fixes where no parent release exists yet. Scoped
 # `parent>child` so each override is dropped (and is easy to find) when the
 # parent ships its own fix. Remove an entry once `pnpm audit` is clean without it.
