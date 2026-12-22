@@ -83,6 +83,8 @@ One `documents` sub-feature, **document generation**, produces every PDF, XLSX a
 | Formal Arabic (legal letters, certificates), optional | Amiri | OFL 1.1 (`google/fonts` `ofl/amiri/OFL.txt`) | Traditional Naskh style |
 | Alternatives, not bundled | Noto Naskh Arabic (OFL 1.1), IBM Plex Sans Arabic (OFL 1.1, Reserved Font Name "Plex"), Cairo (OFL 1.1) | the same repository and `IBM/plex` | Only if a client brand requires. Never modify a Reserved-Font-Name font. Do not subset or convert it ourselves |
 
+**Amendment (2026-12-22, L-063).** Documents use the same typefaces as the app, so that print and screen match. The default pair is IBM Plex Sans for Latin and Alexandria for Arabic, both OFL 1.1. Noto Sans and Noto Sans Arabic stay bundled as the fallback for missing glyphs, and Amiri stays the optional formal face. This replaces the default pair in the table above. The font files stay unmodified: "Plex" is a Reserved Font Name.
+
 Fonts are pinned by SHA-256 in the repo, their licence files live next to them in `third_party/fonts/`, and a CI check fails if a font file lacks its licence file. Chromium subsets the fonts it embeds in the PDF.
 
 - **Missing glyphs are detected, not discovered by a customer.** Before rendering, a check compares every code point in the data against the bundled fonts' coverage. A gap logs `DOCGEN_GLYPH_MISSING` at `warn` with the job and field name, never the text, and the template's font stack falls back to the second bundled font.
@@ -333,7 +335,7 @@ All facts below were read from the sources listed on 2026-12-07 unless marked.
 - Gotenberg is MIT licensed (repository `LICENSE`). Version 9 uses one PDF engine ("litho") and a `stages` list, and PDF/A is applied by a final `remediate` stage (Gotenberg 9 docs, "Upgrade from 8.x" and "Make a PDF conform").
 - The flags and environment variables in D1: from the 9.x Configuration, Secure, Restrict outbound requests, Limit resources and Run in production pages. The chromium shared browser context default is off. The default Chromium deny list is `^file:(?!//\/tmp/).*`.
 - Gotenberg 9 has `validate`, `sign`, `timestamp`, `render` (page images) and text extraction routes, and the request headers `Gotenberg-Trace`, `traceparent` and `Gotenberg-Output-Filename` (9.x docs pages).
-- Fonts are OFL 1.1: Noto Sans, Noto Sans Arabic, Noto Naskh Arabic, Amiri, Cairo (`google/fonts` OFL files) and IBM Plex (`IBM/plex` licence, Reserved Font Name "Plex"). The OFL permits embedding in documents, and bundling with software but not selling the font alone (OFL FAQ).
+- Fonts are OFL 1.1: Noto Sans, Noto Sans Arabic, Noto Naskh Arabic, Amiri, Cairo, Alexandria (`google/fonts` OFL files) and IBM Plex (`IBM/plex` licence, Reserved Font Name "Plex"). The OFL permits embedding in documents, and bundling with software but not selling the font alone (OFL FAQ).
 - Libraries: ExcelJS 4.4.0 MIT, last published 2023-10-19, has a streaming `WorkbookWriter` in its README. `write-excel-file` 4.1.8 MIT. SheetJS `xlsx` 0.18.5 on npm is Apache-2.0, published 2022-03-24, and its docs direct users to a CDN tarball for 0.20.3. `csv-stringify` 6.9.0 MIT. `pixelmatch` 8.0.0 ISC. veraPDF is dual licensed GPLv3+ and MPLv2+ (npm registry and repository `README`).
 - CSV injection guidance and the characters to neutralise, including the Excel re-save caveat (OWASP "CSV Injection"). CSV quoting (RFC 4180).
 - Node v22.23.5 ICU: `ar-AE` defaults to Latin digits, `ar-SA` and `ar-EG` to Arabic-Indic (run locally).

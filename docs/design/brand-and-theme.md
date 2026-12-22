@@ -126,7 +126,7 @@ Three levels, `shadow-elev-1` to `shadow-elev-3`. In light they are soft layered
 
 ## 5. Typography
 
-- **Families:** IBM Plex Sans for Latin and IBM Plex Sans Arabic for Arabic, the same families as the MubinFlow app, self-hosted through exact-pinned `@fontsource` packages (`@fontsource/ibm-plex-sans`, `@fontsource/ibm-plex-sans-arabic`, both 5.3.0). The font stack is `'IBM Plex Sans', 'IBM Plex Sans Arabic', system-ui, ...`, so the browser picks the right family glyph by glyph in mixed text. Only the Latin and Arabic subsets at weights 400 and 500 are loaded. There is no font CDN.
+- **Families:** IBM Plex Sans for Latin and Alexandria for Arabic (the owner's choice, L-063: it was drawn to go with Montserrat, the logo's typeface), self-hosted through exact-pinned `@fontsource` packages (`@fontsource/ibm-plex-sans`, `@fontsource/alexandria`, both 5.3.0). The font stack is `'IBM Plex Sans', 'Alexandria', system-ui, ...`, so the browser picks the right family glyph by glyph in mixed text. Only the Latin and Arabic subsets at weights 400 and 500 are loaded. There is no font CDN. Only fonts whose licence allows commercial use are bundled (L-063). Both are under the SIL Open Font License 1.1, and their licence texts ship with the app in `apps/web/public/licences/`.
 - **Scale:** caption 12, secondary 13, body 15, headline 17, title 22, large title 28, display 56 (`text-xs` to `text-3xl`). Weights are 400 and 500 only. Headings are 500, never bold.
 - **Numerals:** tabular figures in tables and numeric columns, so columns align. Numbers and dates go through `src/i18n/format.ts` (Latin digits by default).
 - **Mixed direction:** wrap an embedded Latin code, a reference number or a time in `<bdi>` or `<time>` so it does not reorder inside Arabic text. The base styles isolate both.
@@ -171,7 +171,7 @@ The same test also holds the design rules: the accent's hue stays in the green-b
 - **Mirroring:** the layout, the nav and the dividers mirror for free. A directional icon (an arrow, a chevron) must flip. A symmetric icon, a logo or a number must not.
 - **The wordmark does not flip.** The Latin wordmark stays as it is in the Arabic interface (see the logo rules below).
 - **Numbers and codes** keep their own direction through `<bdi>` and `<time>`.
-- **Type:** IBM Plex Sans Arabic covers Arabic glyphs, and body line heights are tall enough for its marks.
+- **Type:** Alexandria covers Arabic, its marks and digits, Persian and Urdu, and body line heights are tall enough for its marks.
 - **Check:** the end-to-end suite switches to Arabic and runs axe in both directions.
 
 ## 10. Logo and name
