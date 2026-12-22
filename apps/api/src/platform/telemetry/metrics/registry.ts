@@ -235,6 +235,12 @@ export const METRIC_REGISTRY = {
     description: 'Orphaned upload objects, by what the sweep did with them',
     attributes: ['pm.sweep.outcome'],
   },
+  'pm.auth.refresh': {
+    kind: 'counter',
+    unit: '{refresh}',
+    description: 'Session refreshes against the identity provider, by result',
+    attributes: ['pm.refresh.result'],
+  },
   'pm.auth.failures': {
     kind: 'counter',
     unit: '{attempt}',

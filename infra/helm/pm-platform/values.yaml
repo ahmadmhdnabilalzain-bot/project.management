@@ -424,6 +424,9 @@ networkPolicy:
     namespaceSelector:
       matchLabels:
         network.openshift.io/policy-group: ingress
+  # -- The identity provider, when its calls arrive from inside the cluster: a namespaceSelector,
+  # podSelector or ipBlock allowed to reach the API pods for back-channel logout. Empty: none.
+  identityProviderFrom: {}
   # -- Ports of the cluster DNS service (53 on most clusters, 5353 on OpenShift).
   dnsPorts: [53, 5353]
   egress:
