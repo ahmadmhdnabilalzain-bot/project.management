@@ -27,7 +27,9 @@ planner is not registered with a worker yet either.
 
 For each event it asks every type of that event for its recipients, then drops a person who was
 removed, muted that optional class, or may not see the record (`describe` of the record type,
-registered by the owning module; no port means nobody). Two types for one person make one row, of
+registered by the owning module; no port means nobody). Build the ports with
+`createRecordDescribers(recordTypes, ports)`: a registered record type with no port stops start-up.
+An event for a type it does not know is counted (`no_describer`) and logged by type only. Two types for one person make one row, of
 the stronger class. If `describe` fails, the delivery fails and is retried.
 
 The worker registers `notificationPlanner({ types, describers, metrics })` once a module supplies a
