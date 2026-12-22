@@ -61,10 +61,32 @@ export let engine: WorkflowEngineService;
 let templates: TemplateRepository;
 
 /** A user with one seat on the project and one role on it. */
+/** Takes a person's roles away again, so a later test does not count them. */
+export async function unseat(name: Person): Promise<void> {
+  await fixture.postgres.adminPool.query(
+    `delete from project_member_roles r using project_members m
+      where r.project_member_id = m.id and m.user_id = $1`,
+    [users[name]],
+  );
+}
+
+async function grantRole(memberId: string | undefined, role: string): Promise<void> {
+  await fixture.postgres.adminPool.query(
+    `insert into project_member_roles (tenant_id, project_member_id, role_key)
+     values ($1, $2, $3)`,
+    [IDS.tenantA, memberId, role],
+  );
+}
+
 export async function seat(name: Person): Promise<void> {
   const admin = fixture.postgres.adminPool;
   const { org, role } = PEOPLE[name];
   const [identity, userId] = [randomUUID(), users[name]];
+  const known = await admin.query<{ id: string }>(
+    `select id from project_members where user_id = $1`,
+    [users[name]],
+  );
+  if (known.rows[0] !== undefined) return grantRole(known.rows[0].id, role);
   await admin.query(`insert into identity (identity_id, issuer, subject) values ($1, 'test', $2)`, [
     identity,
     name,
@@ -79,11 +101,7 @@ export async function seat(name: Person): Promise<void> {
       where project_id = $2 and organisation_id = $3 returning id, participant_id`,
     [userId, IDS.projectA1, org],
   );
-  await admin.query(
-    `insert into project_member_roles (tenant_id, project_member_id, role_key)
-     values ($1, $2, $3)`,
-    [IDS.tenantA, member.rows[0]?.id, role],
-  );
+  await grantRole(member.rows[0]?.id, role);
   actors[name] = {
     userId,
     organisationId: org,
@@ -173,7 +191,11 @@ export async function draft(options: { bare?: boolean; preparedBy?: Person } = {
     await grant('submittal', submittalId);
     await grant('submittal_revision', revisionId);
   });
-  const file = async (role: string | null, status: FileStatus = 'clean') => {
+  const file = async (
+    role: string | null,
+    status: FileStatus = 'clean',
+    uploadedBy: Person = 'engineer',
+  ) => {
     const id = randomUUID();
     await admin.query(
       `insert into grt_attachments (id, tenant_id, project_id, record_type, record_id,
@@ -186,7 +208,7 @@ export async function draft(options: { bare?: boolean; preparedBy?: Person } = {
         IDS.projectA1,
         revisionId,
         IDS.contractor,
-        users.engineer,
+        users[uploadedBy],
         BYTE_SIZE,
         `test/protected-${id}`,
       ],

@@ -153,9 +153,13 @@ LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
 	IF TG_OP = 'INSERT' THEN
 		NEW.contributor_ids := array_remove(ARRAY[NEW.created_by, NEW.updated_by], NULL);
-	ELSIF OLD.state = 'draft' AND NEW.updated_by IS NOT NULL
-		AND NOT (NEW.updated_by = ANY (OLD.contributor_ids)) THEN
-		NEW.contributor_ids := OLD.contributor_ids || NEW.updated_by;
+	ELSIF OLD.state = 'draft' THEN
+		-- A draft's list only grows: what was there, what a trigger adds, and who writes now.
+		NEW.contributor_ids := ARRAY(
+			SELECT DISTINCT person
+			FROM unnest(OLD.contributor_ids || NEW.contributor_ids || NEW.updated_by) AS person
+			WHERE person IS NOT NULL
+		);
 	ELSE
 		NEW.contributor_ids := OLD.contributor_ids;
 	END IF;
@@ -295,4 +299,19 @@ $$;
 CREATE TRIGGER "submittal_files_follow_revision" BEFORE INSERT OR UPDATE OR DELETE ON "submittal_files"
 FOR EACH ROW EXECUTE FUNCTION "submittal_file_follows_its_revision"();
 --> statement-breakpoint
+-- Uploading a file is preparing too, even when somebody else names it.
+CREATE FUNCTION "submittal_file_counts_its_uploader"() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+	UPDATE public.submittal_revisions r
+	SET contributor_ids = r.contributor_ids || a.uploaded_by
+	FROM public.grt_attachments a
+	WHERE r.tenant_id = NEW.tenant_id AND r.id = NEW.submittal_revision_id
+		AND a.tenant_id = NEW.tenant_id AND a.id = NEW.attachment_id
+		AND NOT (a.uploaded_by = ANY (r.contributor_ids));
+	RETURN NULL;
+END;
+$$;--> statement-breakpoint
+CREATE TRIGGER "submittal_files_count_uploader" AFTER INSERT ON "submittal_files"
+	FOR EACH ROW EXECUTE FUNCTION "submittal_file_counts_its_uploader"();--> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON "submittal_files" TO "pm_app";
