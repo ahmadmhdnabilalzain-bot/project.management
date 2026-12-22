@@ -1,0 +1,66 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  A,
+  B,
+  startTenancyDatabase,
+  type TenancyDatabase,
+  TENANT_A,
+} from './support/tenancy-database.js';
+
+let fixture: TenancyDatabase;
+
+beforeAll(async () => {
+  fixture = await startTenancyDatabase();
+});
+
+afterAll(async () => {
+  await fixture.stop();
+});
+
+const admin = (text: string, values: unknown[] = []) => fixture.adminPool.query(text, values);
+const grant = (roleKey: string) =>
+  admin(
+    `insert into organisation_member_roles (tenant_id, membership_id, role_key) values ($1, $2, $3)`,
+    [TENANT_A, A.membership, roleKey],
+  );
+const owned = (value: boolean, organisationId = A.organisation) =>
+  admin(`update organisations set tenant_owned = $1 where id = $2`, [value, organisationId]);
+
+// Run in order: each step builds on the company of the one before.
+describe('company roles in the database (RULINGS 15)', () => {
+  it('holds a closed list of role keys', async () => {
+    await expect(grant('site_engineer')).rejects.toMatchObject({
+      constraint: 'organisation_member_roles_role_key_valid',
+    });
+    await expect(grant('organisation_admin')).resolves.toBeDefined();
+    await expect(grant('organisation_admin')).rejects.toMatchObject({
+      constraint: 'organisation_member_roles_member_role_unique',
+    });
+  });
+
+  it('gives a host-only role in the host company alone', async () => {
+    await expect(grant('tenant_admin')).rejects.toMatchObject({
+      constraint: 'organisation_member_roles_host_only',
+    });
+    await owned(true);
+    await expect(grant('tenant_admin')).resolves.toBeDefined();
+    await expect(grant('read_only_auditor')).resolves.toBeDefined();
+  });
+
+  it('marks one host company per tenant and never takes the mark back', async () => {
+    const other = '7a000000-0000-4000-8000-000000000001';
+    await admin(
+      `insert into organisations (id, tenant_id, legal_name_en, party_types) values ($1, $2, 'Second', '{main_contractor}')`,
+      [other, TENANT_A],
+    );
+
+    await expect(owned(true, other)).rejects.toMatchObject({
+      constraint: 'organisations_one_tenant_owned',
+    });
+    await expect(owned(false)).rejects.toMatchObject({
+      constraint: 'organisations_tenant_owned_stays',
+    });
+    // Another tenant has its own host.
+    await expect(owned(true, B.organisation)).resolves.toBeDefined();
+  });
+});

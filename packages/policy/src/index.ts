@@ -1,5 +1,14 @@
 export { decide } from './decide.js';
 export { heldPermissions } from './held-permissions.js';
+export {
+  COMPANY_ROLE_IDS,
+  companyRolesFor,
+  decideCompany,
+  heldCompanyPermissions,
+  HOST_ONLY_COMPANY_ROLES,
+  type CompanyRoleId,
+  type CompanySeat,
+} from './company-roles.js';
 export { TYPES_WITHOUT_DIMENSIONS, type DimensionlessType } from './dimensionless.js';
 export {
   decideOwnData,

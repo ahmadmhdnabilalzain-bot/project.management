@@ -64,6 +64,7 @@ export { sessionKey } from './session-key.js';
 export { tenants } from './tenants.js';
 export { installation } from './installation.js';
 export { memberships } from './memberships.js';
+export { organisationMemberRoles } from './organisation-member-roles.js';
 export { organisations } from './organisations.js';
 export { participants } from './participants.js';
 export { projectMembers, projectMemberRoles } from './project-members.js';
