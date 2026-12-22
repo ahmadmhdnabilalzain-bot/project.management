@@ -276,3 +276,16 @@ Demo story: Tomas Haddad (`u-tomas`, site engineer, for the CCTV subcontractor) 
 | `docs/design/blocker-register.md` §5 | The `raise` input gains `tradeId?` and an optional `blockingOrgId`. Done in slice RM2, request MR-2 |
 | Spec 01 §3.3 and §4.2 | Add the `responsibility` resource and the `responsibility_row` entity (MR-1). Leader's pass |
 | `docs/product/gap-analysis-L041.md` U-38 line 2 | "Escalates to the next contact in the responsibility matrix" is met by the `escalation_contact` rows (section 2.3). No edit needed |
+
+## 14. As built in M05-3a
+
+What M05-3a builds differently from the text above, and why. Where this section and the text differ, this section holds until the slice that closes the gap.
+
+| Point | As built | Why |
+| --- | --- | --- |
+| `position_id` (§2.2) | Not built. A row names a company, not a seat | The organisation chart (`project_position`) is not on `main`. The column and its foreign key come with the chart slice |
+| Who reads (§7) | Client side, consultant side and the main contractor read every row. Any other company reads the rows that name it | The same reach as the blocker register, so a list never shows a company that the register would hide |
+| Who writes (§5) | `responsibility:edit`, held by a `main_contractor` or a `lead_consultant` that is active on the project | As designed. A record-only company has no login: its rows are written by those two |
+| Notices | A row changes who a later raise is routed to, and so who is told. It tells nobody by itself and moves no open blocker | R-RM-5 |
+| `escalation_contact`, `default_reviewer` | Stored and served by the resolver, read by nothing yet | They name a seat, which needs the chart |
+| Leaving a project (R-RM-6) | Not built | It is slice RM3, with the work item and the screens |
