@@ -201,6 +201,9 @@ export const GRT_SATELLITE_TABLES: ReadonlySet<string> = new Set([
   'public.grt_workflow_step',
   'public.grt_workflow_decision',
   'public.grt_workflow_timer',
+  'public.agenda_items',
+  'public.meeting_attendees',
+  'public.meeting_series_invitees',
 ]);
 
 /** A satellite predicate must tie the caller's grant to the row's own record. */

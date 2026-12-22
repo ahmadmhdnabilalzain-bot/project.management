@@ -12,6 +12,7 @@ export const NO_LOGIN_ROLES = [
   'pm_identity',
   'pm_installation_definer',
   'pm_notification_definer',
+  'pm_roster_definer',
 ] as const;
 export const REQUIRED_ROLES = [...LOGIN_ROLES, ...NO_LOGIN_ROLES] as const;
 
