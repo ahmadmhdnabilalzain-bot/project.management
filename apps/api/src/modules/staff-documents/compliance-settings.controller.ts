@@ -1,6 +1,6 @@
 import { Body, Controller, Headers, Inject, Req, Res } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { RequirePermission } from '../../platform/authz/index.js';
+import { CompanyRoute, RequirePermission } from '../../platform/authz/index.js';
 import { formatRowVersionEtag, parseIfMatch } from '../../platform/concurrency/index.js';
 import { Route } from '../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
@@ -22,6 +22,7 @@ export class ComplianceSettingsController {
   ) {}
 
   @Route(getSettingsRoute)
+  @CompanyRoute()
   @RequirePermission('compliance_settings:view', readReference)
   async get(
     @Req() request: FastifyRequest,
@@ -33,6 +34,7 @@ export class ComplianceSettingsController {
   }
 
   @Route(putSettingsRoute)
+  @CompanyRoute()
   @RequirePermission('compliance_settings:edit', writeTenantSettings)
   async replace(
     @Req() request: FastifyRequest,

@@ -10,6 +10,7 @@ import { contractPartyChangedV1 } from './contract/contract-party-changed.v1.js'
 import { progressEntryRecordedV1 } from './progress/progress-entry-recorded.v1.js';
 import { progressNodeCertifiedV1 } from './progress/progress-node-certified.v1.js';
 import { weatherObservedV1 } from './site/weather-observed.v1.js';
+import { formVersionPublishedV1 } from './forms/form-version-published.v1.js';
 import { workflowClosedV1 } from './workflow/workflow-closed.v1.js';
 import { workflowReturnedV1 } from './workflow/workflow-returned.v1.js';
 import { workflowSlaBreachedV1 } from './workflow/workflow-sla-breached.v1.js';
@@ -37,6 +38,7 @@ export { documentCanonicalCopyRequestedV1 } from './documents/document-canonical
 export { blockerRaisedV1 } from './blockers/blocker-raised.v1.js';
 export { blockerStatusChangedV1 } from './blockers/blocker-status-changed.v1.js';
 export { weatherObservedV1 } from './site/weather-observed.v1.js';
+export { formVersionPublishedV1 } from './forms/form-version-published.v1.js';
 export { workflowClosedV1 } from './workflow/workflow-closed.v1.js';
 export { workflowReturnedV1 } from './workflow/workflow-returned.v1.js';
 export { workflowSlaBreachedV1 } from './workflow/workflow-sla-breached.v1.js';
@@ -61,6 +63,7 @@ export const EVENT_CONTRACTS: readonly EventContract[] = [
   blockerStatusChangedV1,
   documentCanonicalCopyRequestedV1,
   weatherObservedV1,
+  formVersionPublishedV1,
   workflowClosedV1,
   workflowReturnedV1,
   workflowSlaBreachedV1,

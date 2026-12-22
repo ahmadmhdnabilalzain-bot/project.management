@@ -3,9 +3,9 @@ import {
   PROBLEM_CODES,
   type DocumentControlProblemCode,
   type ProblemCode,
+  type ProblemFieldError,
 } from '@pm/contracts';
 import { DomainError } from '../../../platform/errors/domain-error.js';
-import { RequestValidationError } from '../../../platform/errors/request-validation.error.js';
 
 /** Why a submittal operation is refused (Standards §5): one reason, one code and status. */
 export const SUBMITTAL_ERROR_REASONS = {
@@ -15,6 +15,7 @@ export const SUBMITTAL_ERROR_REASONS = {
   referenceInvalid: 'SUBMITTAL_REFERENCE_INVALID',
   filesNotReady: 'SUBMITTAL_FILES_NOT_READY',
   noReviewer: 'SUBMITTAL_NO_REVIEWER',
+  incomplete: 'SUBMITTAL_INCOMPLETE',
 } as const;
 export type SubmittalErrorReason =
   (typeof SUBMITTAL_ERROR_REASONS)[keyof typeof SUBMITTAL_ERROR_REASONS];
@@ -36,6 +37,10 @@ const PROBLEMS: Readonly<
     code: DOCUMENT_CONTROL_PROBLEM_CODES.submittalNoReviewer,
     status: 422,
   },
+  [SUBMITTAL_ERROR_REASONS.incomplete]: {
+    code: DOCUMENT_CONTROL_PROBLEM_CODES.submittalIncomplete,
+    status: 422,
+  },
   [SUBMITTAL_ERROR_REASONS.referenceInvalid]: {
     code: PROBLEM_CODES.referenceInvalid,
     status: 422,
@@ -46,10 +51,11 @@ export class SubmittalError extends DomainError {
   constructor(
     readonly reason: SubmittalErrorReason,
     message: string,
+    fieldErrors?: readonly ProblemFieldError[],
   ) {
     const { code, status } = PROBLEMS[reason];
     // A module code is a `code` of the problem body like a shared one (ruling R3).
-    super(code as ProblemCode, status, message);
+    super(code as ProblemCode, status, message, fieldErrors && { fieldErrors });
   }
 }
 
@@ -76,13 +82,8 @@ export const badReference = (what: string) =>
 
 /** A submit of a draft that lacks something: every missing field at once, in `errors[]`. */
 export const submittalIncomplete = (fields: readonly string[]) =>
-  new RequestValidationError(
+  new SubmittalError(
+    SUBMITTAL_ERROR_REASONS.incomplete,
+    'The submittal is not complete.',
     fields.map((path) => ({ path, message: 'Required before this can be submitted.' })),
-    {
-      problem: {
-        code: DOCUMENT_CONTROL_PROBLEM_CODES.submittalIncomplete as string as ProblemCode,
-        status: 422,
-        message: 'The submittal is not complete.',
-      },
-    },
   );

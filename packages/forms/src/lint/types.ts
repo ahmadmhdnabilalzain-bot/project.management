@@ -36,6 +36,11 @@ export interface LintOptions {
    * the leader's decision (design §1.2, FQ-1), so the caller states it explicitly.
    */
   readonly computedFieldsEnabled: boolean;
+  /**
+   * False where the caller has no contract-class storage yet, so a `contract` form is refused
+   * (ruling R9). Defaults to true.
+   */
+  readonly contractFormsAllowed?: boolean;
   readonly limits?: FormLimits;
   readonly exprLimits?: ExprLimits;
   /** Every earlier published version of this definition, retired ones included (§2.4.1). */
