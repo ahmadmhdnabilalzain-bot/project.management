@@ -18,6 +18,8 @@ UPDATE "user_invitations" i SET "revoked_at" = now()
     WHERE newer."tenant_id" = i."tenant_id" AND newer."user_id" = i."user_id" AND newer."used_at" IS NULL
       AND (newer."created_at", newer."id") > (i."created_at", i."id"));--> statement-breakpoint
 CREATE UNIQUE INDEX "user_invitations_one_live" ON "user_invitations" USING btree ("tenant_id","user_id") WHERE "user_invitations"."used_at" is null and "user_invitations"."revoked_at" is null;--> statement-breakpoint
+-- Already forced (0018). Said again because a draft names every table it changes, a policy included.
+ALTER TABLE "identity" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE POLICY "identity_create" ON "identity" AS PERMISSIVE FOR INSERT TO "pm_identity" WITH CHECK (true);--> statement-breakpoint
 GRANT INSERT ("issuer", "subject") ON "identity" TO "pm_identity";--> statement-breakpoint
 GRANT SELECT ("tenant_id", "token_hash", "user_id", "organisation_id", "email_hash", "used_at", "revoked_at", "expires_at") ON "user_invitations" TO "pm_identity";--> statement-breakpoint
