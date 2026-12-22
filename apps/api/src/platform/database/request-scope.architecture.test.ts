@@ -35,7 +35,6 @@ const PARTY_BINDING_FILES = [
   // The engine's own columns and the scope it is handed; it takes no scope from a caller's input.
   'modules/platform/workflow/service-support.ts',
   'modules/platform/workflow/persistence/schema/timer-and-work-item-tables.ts',
-  'modules/platform/workflow/persistence/schema/party-scope-tables.ts',
   'modules/platform/workflow/persistence/row-writers.ts',
   'modules/platform/workflow/persistence/instance-repository.ts',
   'modules/platform/workflow/timer-sweeper.ts',

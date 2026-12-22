@@ -1,16 +1,11 @@
-import { fileURLToPath } from 'node:url';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import pg from 'pg';
 import { createPool } from '../../src/platform/database/create-pool.js';
 import { Database } from '../../src/platform/database/database.js';
 import { POSTGRES_IMAGE } from './postgres-image.js';
+import { POSTGRES_INIT_FILES } from './postgres-init-scripts.js';
 import { createPoolShutdownGuard } from './pool-shutdown.js';
 import { applyAllMigrations } from './apply-migrations.js';
-
-/** Keep in sync with infra/docker/docker-compose.yml. */
-const ROLES_SCRIPT = fileURLToPath(
-  new URL('../../../../infra/docker/postgres/init/01-roles.sql', import.meta.url),
-);
 
 const POOL_TIMEOUT_MS = 10_000;
 const CONNECT_TIMEOUT_MS = 5_000;
@@ -28,9 +23,7 @@ export interface MigratedPostgres {
 export async function startMigratedPostgres(): Promise<MigratedPostgres> {
   const container: StartedPostgreSqlContainer = await new PostgreSqlContainer(POSTGRES_IMAGE)
     .withDatabase('pm')
-    .withCopyFilesToContainer([
-      { source: ROLES_SCRIPT, target: '/docker-entrypoint-initdb.d/01-roles.sql' },
-    ])
+    .withCopyFilesToContainer([...POSTGRES_INIT_FILES])
     .start();
   const urlFor = (role: string, password: string): string =>
     `postgres://${role}:${password}@${container.getHost()}:${String(container.getPort())}/${container.getDatabase()}`;

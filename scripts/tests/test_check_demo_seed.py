@@ -396,6 +396,12 @@ class RuleTests(unittest.TestCase):
                 found = run(lambda d, r=extra: by_id(d, "personas", "u-nadia").update(extra_roles=[r]))
                 self.assertTrue(has(found, "PARTY", f"role '{extra}' is not allowed"))
 
+    def test_party_keeps_the_tender_runner_role_to_consultants(self) -> None:
+        for persona in ("u-faris", "u-tariq"):  # main contractor, PMC (developer class)
+            with self.subTest(persona):
+                found = run(lambda d, p=persona: by_id(d, "personas", p).update(extra_roles=["tender_runner"]))
+                self.assertTrue(has(found, "PARTY", "role 'tender_runner' is not allowed"))
+
     def test_script_checks_the_permission_of_every_scripted_observer(self) -> None:
         found = run(lambda d: d["provisional_attendance"]["scenario"]["steps"][5].update(observer="u-tomas"))
         self.assertTrue(has(found, "SCRIPT", "u-tomas does not hold attendance_event:view"))
@@ -403,7 +409,7 @@ class RuleTests(unittest.TestCase):
     def test_money_rejects_a_claim_amount_written_with_a_scale(self) -> None:
         amount = next(p["amount_aed"] for p in DOC["payments"] if p["amount_aed"] == 6600000)
         self.assertEqual(6600000, amount)
-        for text in ("AED 6.6 million", "6.6 million dirhams", "AED 6.6m", "Dh 6600k", "6600 thousand", "6.60 mn"):
+        for text in ("AED 6.6 million", "6.6 million dirhams", "AED 6.6m", "Dh 6600k", "6600 thousand", "6.60 mn", "AED 6,600k", "6,600 thousand"):
             with self.subTest(text):
                 found = run(lambda d, s=text: d["rfis"][0].update(subject=f"Claim of {s}"))
                 self.assertTrue(has(found, "MONEY", "payment claim amount"))
@@ -1572,6 +1578,73 @@ class QualityTests(unittest.TestCase):
         self.assertTrue(has(found, "REF", "source"))
         found = run(lambda d: prov_item(d, QUAL, "ncrs", "ncr-302").update(closed_by="u-nobody"))
         self.assertTrue(has(found, "REF", "closed_by"))
+
+
+class ResponsibilityTests(unittest.TestCase):
+    def test_rows_must_match_parties_seats_and_packages(self) -> None:
+        for change, message in (({"work_package": "wp-nowhere"}, "unknown wp-nowhere"), ({"seat": "pos-gc-pm"}, "is not a seat of")):
+            with self.subTest(message):
+                found = run(lambda d, c=change: d["provisional_responsibility"]["rows"][0].update(c))
+                self.assertTrue(has(found, "PROV-RESPONSIBILITY", message))
+
+    def test_one_active_row_per_scope(self) -> None:
+        found = run(lambda d: d["provisional_responsibility"]["rows"][-1].update(status="active", seat="pos-meadowlark-ceilings-pm"))
+        self.assertTrue(has(found, "PROV-RESPONSIBILITY", "one active row"))
+
+    def test_a_seeded_blocker_agrees_with_the_matrix(self) -> None:
+        found = run(lambda d: by_id(d, "blockers", "blk-001").update(blocking_company="mep-palmcool"))
+        self.assertTrue(has(found, "PROV-RESPONSIBILITY", "the matrix gives wp-ceilings"))
+
+
+class EmergencyTests(unittest.TestCase):
+    def entry(self, d: dict, kind: str) -> dict:
+        return next(e for e in d["provisional_emergency"]["entries"] if e["entry_kind"] == kind)
+
+    def test_no_number_in_the_seed_can_ring(self) -> None:
+        for number in ("+971 50 123 4567", "+971501234567", "00971 4 123 4567", "+971 00 123"):
+            with self.subTest(number):
+                found = run(lambda d, n=number: self.entry(d, "position").update(phone=n))
+                self.assertTrue(has(found, "PROV-EMERGENCY", "+971 00 000 NNNN"))
+        found = run(lambda d: d["rfis"][0].update(subject="Call +971 50 123 4567"))
+        self.assertTrue(has(found, "PROV-EMERGENCY", "could ring"))
+        ringing = ("050 123 4567", "04 123 4567", "0501234567", "+971 (50) 123 4567", "00 971 50 123 4567", "+971.50.123.4567",
+                   "+971 (0) 50 123 4567", "971 50 123 4567", "Gate 12 050-123-4567", "\u0660\u0665\u0660 123 4567", "+44 20 7946 0958")
+        for number in ringing:
+            with self.subTest(number):
+                found = run(lambda d, n=number: d["rfis"][0].update(subject=f"Call {n}"))
+                self.assertTrue(has(found, "PROV-EMERGENCY", "could ring"))
+
+    def test_the_guard_leaves_ordinary_numbers_alone(self) -> None:
+        for text in ("Call 997", "+971 00 000 0101", "AED 6,600,000", "Ref 999-PRM-0005", "Levels 07 to 09", "Issued 2026-12-07"):
+            with self.subTest(text):
+                found = run(lambda d, s=text: d["rfis"][0].update(subject=s))
+                self.assertFalse(has(found, "PROV-EMERGENCY", "could ring"))
+
+    def test_the_employer_of_a_named_contact_is_a_company(self) -> None:
+        found = run(lambda d: self.entry(d, "named_contact").update(employer="nope"))
+        self.assertTrue(has(found, "PROV-EMERGENCY", "not a company"))
+
+    def test_every_poster_text_has_its_arabic(self) -> None:
+        found = run(lambda d: self.entry(d, "position").pop("role_label_ar"))
+        self.assertTrue(has(found, "PROV-EMERGENCY", "come together"))
+
+    def test_an_entry_carries_exactly_the_fields_of_its_kind(self) -> None:
+        found = run(lambda d: self.entry(d, "external").update(phone="+971 00 000 0999"))
+        self.assertTrue(has(found, "PROV-EMERGENCY", "has exactly"))
+
+    def test_the_lists_and_the_public_numbers_are_complete(self) -> None:
+        def drop_list(d: dict) -> None:
+            section = d["provisional_emergency"]
+            section["entries"] = [e for e in section["entries"] if e["emergency_kind"] != "security"]
+        self.assertTrue(has(run(drop_list), "PROV-EMERGENCY", "each of the lists"))
+        found = run(lambda d: d["provisional_emergency"]["public_numbers"][0].update(phone="112"))
+        self.assertTrue(has(found, "PROV-EMERGENCY", "police 999"))
+        found = run(lambda d: self.entry(d, "position").update(position="pos-mep-pm"))
+        self.assertTrue(has(found, "PROV-EMERGENCY", "main contractor"))
+
+    def test_a_named_contact_is_a_person_of_their_own(self) -> None:
+        found = run(lambda d: self.entry(d, "named_contact").update(contact_name="Faris Delacroix"))
+        self.assertTrue(has(found, "UNIQUE", "already used"))
 
 
 class AttendanceTests(unittest.TestCase):

@@ -5,6 +5,7 @@ import {
   MONEY_IN_TEXT_MESSAGE,
   moneyFreeText,
   moneyGuardRuleOf,
+  TEXT_TOO_LONG_MESSAGE,
 } from './zod.js';
 import { MONEY_GUARD_MAX_LENGTH } from './scan.js';
 
@@ -65,6 +66,15 @@ describe('moneyFreeText', () => {
 });
 
 describe('moneyFreeText and the length of a field', () => {
+  it('says_too_long_and_not_amount_for_a_text_that_only_unfolds_past_the_limit', () => {
+    const schema = z.object({ title: moneyFreeText(z.string().max(MONEY_GUARD_MAX_LENGTH)) });
+
+    const result = schema.safeParse({ title: '\ufdfa'.repeat(2000) });
+
+    expect(result.error?.issues.map((issue) => issue.message)).toEqual([TEXT_TOO_LONG_MESSAGE]);
+    expect(result.error?.issues.some(isMoneyGuardIssue)).toBe(false);
+  });
+
   it.each([
     ['no maximum', z.string()],
     ['a maximum above the guard limit', z.string().max(MONEY_GUARD_MAX_LENGTH + 1)],
