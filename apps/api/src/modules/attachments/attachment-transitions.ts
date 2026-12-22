@@ -3,13 +3,14 @@ import { Inject, Injectable } from '@nestjs/common';
 import { AttachmentConcurrentChangeError } from './attachment.errors.js';
 import type { AttachmentRecord } from './attachment.model.js';
 import { AttachmentRuntime } from './attachment.ports.js';
-import { AttachmentRepository } from './attachment.repository.js';
+import { type Admission, AttachmentRepository } from './attachment.repository.js';
 import { assertTransition, type AttachmentStatus } from './attachment-status.js';
 
 export interface TransitionExtras {
   readonly storageKey?: string;
   readonly countScanAttempt?: boolean;
   readonly scannedAt?: Date;
+  readonly after?: Admission;
 }
 
 /**

@@ -12,6 +12,7 @@ import {
   StubPolicy,
   testConfig,
   UPLOADED_SHA256,
+  NO_CANONICAL_COPIES,
 } from '../../../test/support/attachments-fixtures.js';
 import { InMemoryObjectStorage, ObjectStorageError } from '../../platform/storage/index.js';
 import { createLoggerOptions } from '../../platform/logging/logger-options.js';
@@ -48,6 +49,7 @@ describe('warnings about stored objects', () => {
         new FixedRuntime(),
         config,
         repository,
+        NO_CANONICAL_COPIES,
         pino({ ...createLoggerOptions(config), level: 'trace' }, sink),
       ),
       pino({ ...createLoggerOptions(config), level: 'trace' }, sink),

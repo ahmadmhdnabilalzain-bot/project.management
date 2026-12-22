@@ -49,9 +49,9 @@ describe('the worker composition', () => {
     let held: DeferredDatabase | undefined;
     let consumers: readonly ConsumerDefinition[] = [];
 
-    const worker = await startWorker(config, (logger, switches, database) => {
+    const worker = await startWorker(config, (logger, switches, database, documents) => {
       held = database;
-      consumers = registeredConsumers(logger, switches, database);
+      consumers = registeredConsumers(logger, switches, database, documents);
       return consumers;
     });
 

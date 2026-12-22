@@ -1,6 +1,7 @@
 import { blockerRaisedV1, workflowStepOpenedV1 } from '@pm/contracts';
 import { describe, expect, it, vi } from 'vitest';
 import { switchesWithOff } from '../../../test/support/module-switches.js';
+import { deferredDocumentJobs } from '../documents/jobs/deferred-document-jobs.js';
 import { deferredDatabase } from '../database/deferred-database.js';
 import { assertPoolFits } from './consumers/pool-fit.js';
 import { registeredConsumers } from './registered-consumers.js';
@@ -9,16 +10,35 @@ const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 
 describe('registeredConsumers', () => {
   it('runs the notification planner, for the events of the notification types', () => {
-    const planner = registeredConsumers(logger, switchesWithOff(), deferredDatabase()).find(
-      ({ name }) => name === 'notifications.planner',
-    );
+    const planner = registeredConsumers(
+      logger,
+      switchesWithOff(),
+      deferredDatabase(),
+      deferredDocumentJobs(),
+    ).find(({ name }) => name === 'notifications.planner');
 
     expect(planner?.subscribes).toEqual([workflowStepOpenedV1.type, blockerRaisedV1.type]);
   });
 
+  it('makes canonical copies, unless document control is off', () => {
+    const names = (...off: Parameters<typeof switchesWithOff>) =>
+      registeredConsumers(
+        logger,
+        switchesWithOff(...off),
+        deferredDatabase(),
+        deferredDocumentJobs(),
+      ).map(({ name }) => name);
+
+    expect(names()).toContain('documents.canonical-copy');
+    expect(names('quality', 'document-control')).not.toContain('documents.canonical-copy');
+  });
+
   it('fits the smallest pool a deployment uses', () => {
     expect(() => {
-      assertPoolFits(registeredConsumers(logger, switchesWithOff(), deferredDatabase()), 5);
+      assertPoolFits(
+        registeredConsumers(logger, switchesWithOff(), deferredDatabase(), deferredDocumentJobs()),
+        5,
+      );
     }).not.toThrow();
   });
 });

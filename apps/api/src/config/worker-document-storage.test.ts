@@ -1,0 +1,112 @@
+import { describe, expect, it } from 'vitest';
+import { ConfigValidationError } from './load-config.js';
+import { loadWorkerConfig } from './process-config.js';
+
+const WORKER = {
+  NODE_ENV: 'production',
+  DEPLOYMENT_PROFILE: 'production',
+  TELEMETRY_MODE: 'off',
+  CLIENT_NAME: 'test-client',
+  APP_VERSION: 'v1.2.3',
+  APP_COMMIT: '0123abc',
+  VALKEY_URL: 'redis://valkey:6379',
+  DATABASE_URL: 'postgres://pm_app:app-pass@db:5432/pm',
+  EVENTS_VERIFY_PUBLIC_KEYS: 'k1:cHVibGlj',
+  ATTACHMENT_ORPHAN_SWEEP: 'off',
+};
+const BUCKET = { S3_REGION: 'me-central-1', S3_BUCKET: 'files' };
+const DOCUMENT = {
+  S3_DOCUMENT_ACCESS_KEY_ID: 'documents',
+  S3_DOCUMENT_SECRET_ACCESS_KEY: 'documents-secret-value',
+};
+const SWEEP = { S3_ACCESS_KEY_ID: 'sweeper', S3_SECRET_ACCESS_KEY: 'sweeper-secret-value' };
+
+const load = (env: Record<string, string | undefined>) =>
+  loadWorkerConfig(env, { withRelay: false });
+
+const refused = (env: Record<string, string | undefined>): string[] => {
+  try {
+    load(env);
+  } catch (error) {
+    if (error instanceof ConfigValidationError) {
+      return error.issues.map((issue) => issue.variable).sort();
+    }
+    throw error;
+  }
+  return [];
+};
+
+describe('the storage identity of the document jobs', () => {
+  it('is its own, and needs none of the orphan sweep', () => {
+    const config = load({ ...WORKER, ...BUCKET, ...DOCUMENT });
+
+    expect(config.documentStorage).toMatchObject({
+      bucket: 'files',
+      accessKeyId: 'documents',
+    });
+    expect(config.storage).toBeNull();
+  });
+
+  it('stands beside the one of the sweep', () => {
+    const config = load({
+      ...WORKER,
+      ATTACHMENT_ORPHAN_SWEEP: 'dry-run',
+      ...BUCKET,
+      ...DOCUMENT,
+      ...SWEEP,
+    });
+
+    expect(config.documentStorage?.accessKeyId).toBe('documents');
+    expect(config.storage?.accessKeyId).toBe('sweeper');
+  });
+
+  it('is required outside local use', () => {
+    expect(refused({ ...WORKER, ...BUCKET })).toEqual([
+      'S3_DOCUMENT_ACCESS_KEY_ID',
+      'S3_DOCUMENT_SECRET_ACCESS_KEY',
+    ]);
+    expect(refused({ ...WORKER, ...DOCUMENT })).toEqual(['S3_BUCKET', 'S3_REGION']);
+  });
+
+  it('is not asked for while the module is off', () => {
+    const config = load({ ...WORKER, MODULES_DISABLED: 'quality,document-control' });
+
+    expect(config.documentStorage).toBeNull();
+  });
+
+  it('may be left out locally, and then the worker has none', () => {
+    const local = {
+      ...WORKER,
+      NODE_ENV: 'development',
+      DEPLOYMENT_PROFILE: 'local',
+    };
+
+    expect(load(local).documentStorage).toBeNull();
+    expect(refused({ ...local, ...BUCKET, S3_DOCUMENT_ACCESS_KEY_ID: 'documents' })).toEqual([
+      'S3_DOCUMENT_SECRET_ACCESS_KEY',
+    ]);
+  });
+
+  it('is never the identity of the sweep', () => {
+    expect(
+      refused({
+        ...WORKER,
+        ...BUCKET,
+        ...SWEEP,
+        S3_DOCUMENT_ACCESS_KEY_ID: SWEEP.S3_ACCESS_KEY_ID,
+        S3_DOCUMENT_SECRET_ACCESS_KEY: SWEEP.S3_SECRET_ACCESS_KEY,
+      }),
+    ).toEqual(['S3_DOCUMENT_ACCESS_KEY_ID', 'S3_DOCUMENT_SECRET_ACCESS_KEY']);
+  });
+
+  it('refuses a development secret outside local use', () => {
+    const env = {
+      ...WORKER,
+      ...BUCKET,
+      ...DOCUMENT,
+      S3_DOCUMENT_SECRET_ACCESS_KEY: 'minio_document_dev_password',
+    };
+
+    expect(refused(env)).toEqual(['S3_DOCUMENT_SECRET_ACCESS_KEY']);
+  });
+});
