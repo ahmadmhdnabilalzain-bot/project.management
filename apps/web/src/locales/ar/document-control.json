@@ -7,11 +7,17 @@
     "noMatchTitle": "لا توجد نتائج مطابقة لعوامل التصفية",
     "clear": "مسح التصفية",
     "errorTitle": "تعذر تحميل السجل",
-    "loaded": "المخططات المحمّلة: {{count}}",
     "loadMore": "تحميل المزيد",
     "current": "ساري",
     "notPublished": "غير منشور",
-    "void": "ملغى"
+    "void": "ملغى",
+    "showing": "المعروض: {{count}}",
+    "count_zero": "لا مخططات",
+    "count_one": "مخطط واحد",
+    "count_two": "مخططان",
+    "count_few": "{{count}} مخططات",
+    "count_many": "{{count}} مخططًا",
+    "count_other": "{{count}} مخطط"
   },
   "filter": {
     "search": "ابحث بالرقم أو العنوان",

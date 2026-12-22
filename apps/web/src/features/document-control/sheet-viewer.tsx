@@ -1,6 +1,14 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, ChevronIcon, ErrorState, IconButton, Skeleton } from '../../components/ui';
+import {
+  Button,
+  ChevronIcon,
+  ErrorState,
+  IconButton,
+  MinusIcon,
+  PlusIcon,
+  Skeleton,
+} from '../../components/ui';
 import { describeError, logger } from '../../observability/logger';
 import { openSheet, type Sheet } from './sheet-renderer';
 import { SheetRefusedError } from './sheet-source';
@@ -137,7 +145,7 @@ export function SheetViewer({ url, label, renewUrl, refusal }: SheetViewerProps)
           <>
             <IconButton
               label={t('viewer.previous')}
-              icon={<ChevronIcon className="size-5 -scale-x-100 rtl:scale-x-100" />}
+              icon={<ChevronIcon className="size-5 shrink-0 -scale-x-100 rtl:scale-x-100" />}
               disabled={page === 1}
               onClick={() => {
                 turn(-1);
@@ -146,7 +154,7 @@ export function SheetViewer({ url, label, renewUrl, refusal }: SheetViewerProps)
             <span className="text-sm">{t('viewer.page', { page, pages })}</span>
             <IconButton
               label={t('viewer.next')}
-              icon={<ChevronIcon className="size-5 rtl:-scale-x-100" />}
+              icon={<ChevronIcon className="size-5 shrink-0 rtl:-scale-x-100" />}
               disabled={page === pages}
               onClick={() => {
                 turn(1);
@@ -166,7 +174,7 @@ export function SheetViewer({ url, label, renewUrl, refusal }: SheetViewerProps)
                 zoomBy(-1);
               }}
             >
-              −
+              <MinusIcon />
             </Button>
             <Button variant="ghost" size="sm" onClick={fit}>
               {t('viewer.fit')}
@@ -180,7 +188,7 @@ export function SheetViewer({ url, label, renewUrl, refusal }: SheetViewerProps)
                 zoomBy(1);
               }}
             >
-              +
+              <PlusIcon />
             </Button>
           </span>
         </span>

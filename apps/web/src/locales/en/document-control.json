@@ -7,11 +7,13 @@
     "noMatchTitle": "Nothing matches these filters",
     "clear": "Clear filters",
     "errorTitle": "The register could not be loaded",
-    "loaded": "Drawings loaded: {{count}}",
     "loadMore": "Load more",
     "current": "Current",
     "notPublished": "Not published",
-    "void": "Void"
+    "void": "Void",
+    "showing": "Showing {{count}}",
+    "count_one": "{{count}} drawing",
+    "count_other": "{{count}} drawings"
   },
   "filter": {
     "search": "Search number or title",

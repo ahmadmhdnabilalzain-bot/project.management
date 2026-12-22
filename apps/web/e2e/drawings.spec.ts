@@ -16,7 +16,18 @@ test.beforeAll(async ({ browser }) => {
   markedSheet = await sheetPdf(browser, SUPERSEDED_COPY);
 });
 
-async function serveDrawings(page: Page) {
+async function serveDrawings(page: Page, language: 'en' | 'ar' = 'en') {
+  // The purpose of issue is free text the party types, so the Arabic pictures carry it in Arabic.
+  const detail =
+    language === 'ar'
+      ? {
+          ...DETAIL,
+          revisions: DETAIL.revisions.map((revision) => ({
+            ...revision,
+            reasonForIssue: 'صادر للتنفيذ',
+          })),
+        }
+      : DETAIL;
   await fakeServer(page, {
     signedIn: true,
     permissions: ['drawing:view', 'drawing:download'],
@@ -50,7 +61,7 @@ async function serveDrawings(page: Page) {
       }
       // A drawing whose revisions this company was not granted.
       return route.fulfill({
-        json: url.pathname.endsWith('/closed') ? { ...DETAIL, revisions: [] } : DETAIL,
+        json: url.pathname.endsWith('/closed') ? { ...detail, revisions: [] } : detail,
       });
     },
   );
@@ -117,6 +128,15 @@ async function zoomGap(page: Page): Promise<number> {
   });
 }
 
+/** Every icon of the toolbar at its full size: a padded button can squeeze one. */
+const toolbarIconSizes = (page: Page) =>
+  page.getByTestId('sheet-toolbar').evaluate((toolbar) =>
+    [...toolbar.querySelectorAll('svg')].map((icon) => {
+      const box = icon.getBoundingClientRect();
+      return `${String(box.width)}x${String(box.height)}`;
+    }),
+  );
+
 const register = `/projects/${PROJECT.projectId}/document-control`;
 const screens = [
   { name: 'register', path: register, ready: 'MT-ST-L05-110' },
@@ -150,7 +170,7 @@ for (const language of ['en', 'ar'] as const) {
 
         for (const screen of screens) {
           test(`${screen.name}: accessible and no sideways scroll`, async ({ page }) => {
-            await serveDrawings(page);
+            await serveDrawings(page, language);
             await page.goto(screen.path);
             await expect(page.locator('html')).toHaveAttribute(
               'dir',
@@ -175,6 +195,7 @@ for (const language of ['en', 'ar'] as const) {
               await sheetDrawn(page);
               // The toolbar's own padding, and nothing more.
               expect(await zoomGap(page)).toBeLessThanOrEqual(9);
+              expect(await toolbarIconSizes(page)).toEqual(Array(4).fill('20x20'));
               expect(await seriousViolations(page)).toEqual([]);
             }
             if (shots) {

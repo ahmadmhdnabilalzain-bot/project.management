@@ -86,7 +86,9 @@ export function RegisterPage() {
             rows.length > 0 && (
               <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
                 <p role="status" className="text-text-muted">
-                  {t('register.loaded', { count: rows.length })}
+                  {t(register.hasNextPage ? 'register.showing' : 'register.count', {
+                    count: rows.length,
+                  })}
                 </p>
                 {register.hasNextPage && (
                   <Button

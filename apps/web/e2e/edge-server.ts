@@ -96,7 +96,7 @@ export interface Storage extends Server {
   readonly served: string[];
 }
 
-/** Serves one file with ranges and the CORS rule of infra/storage/cors.json. */
+/** Serves one file with ranges and the CORS rule of infra/storage/cors.template.json. */
 export async function startStorage(file: () => Buffer): Promise<Storage> {
   const storage = { token: '1', served: [] as string[] };
   const server = await listen((request, response) => {

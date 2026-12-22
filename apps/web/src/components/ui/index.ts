@@ -29,6 +29,8 @@ export {
   CloseIcon,
   HomeIcon,
   InboxIcon,
+  MinusIcon,
+  PlusIcon,
   MenuIcon,
   PersonIcon,
   PulseIcon,

@@ -2,7 +2,7 @@
   "CORSRules": [
     {
       "AllowedOrigins": [
-        "https://app.client.example"
+        "__WEB_ORIGIN__"
       ],
       "AllowedMethods": [
         "GET"

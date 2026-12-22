@@ -82,9 +82,9 @@ describe('drawing register', () => {
 
   it('loads_the_next_page_and_says_how_many_are_loaded', async () => {
     await open({ pages: [[drawing()], [SECOND]] });
-    expect(await screen.findByText('Drawings loaded: 1')).toBeInTheDocument();
+    expect(await screen.findByText('Showing 1')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
-    expect(await screen.findByText('Drawings loaded: 2')).toBeInTheDocument();
+    expect(await screen.findByText('2 drawings')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument();
   });
 

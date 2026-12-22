@@ -106,6 +106,22 @@ export function ChevronIcon({ className = small }: IconProps) {
   );
 }
 
+export function PlusIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M12 5v14M5 12h14" />
+    </Svg>
+  );
+}
+
+export function MinusIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M5 12h14" />
+    </Svg>
+  );
+}
+
 export function ChevronDownIcon({ className = small }: IconProps) {
   return (
     <Svg className={className}>
