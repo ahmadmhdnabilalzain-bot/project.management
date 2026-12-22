@@ -4,7 +4,7 @@ The synthetic "Larkspur Heights Tower" project that every demo sandbox is cloned
 
 | File | Content |
 | --- | --- |
-| `01-project.yaml` | Project, weighted work packages, milestones |
+| `01-project.yaml` | Project and its opening stage, weighted work packages, milestones |
 | `02-parties.yaml` | Companies and personas (people a visitor can sign in as) |
 | `03-documents-submittals-rfis.yaml` | Drawings, specifications, submittals in every state, RFIs |
 | `04-operations.yaml` | Meetings, actions, inspections, deliveries, stock, tasks, cross-party blockers |

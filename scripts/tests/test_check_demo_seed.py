@@ -630,6 +630,28 @@ class ReferenceProjectTests(unittest.TestCase):
         self.assertTrue(has(found, "PARTY", "only a subcontractor has a system"))
 
 
+class OpeningStageTests(unittest.TestCase):
+    """The demo joins under way: without its opening move the stage gate refuses every story."""
+
+    def test_the_demo_project_opens_at_construction(self) -> None:
+        self.assertEqual("construction", DOC["project"]["opening"]["stage"])
+
+    def test_an_opening_is_required(self) -> None:
+        self.assertIn("SCHEMA", rules(run(lambda d: d["project"].pop("opening"))))
+
+    def test_the_evidence_must_be_the_main_contract(self) -> None:
+        def mutate(doc: dict) -> None:
+            other = next(c for c in doc["contracts"] if c["kind"] != "main_contract")
+            doc["project"]["opening"]["contract"] = other["id"]
+
+        self.assertEqual({"STAGE"}, rules(run(mutate)))
+
+    def test_the_opening_falls_between_the_start_and_today(self) -> None:
+        for day in (DOC["project"]["start_day"] - 1, 1):
+            found = run(lambda d, day=day: d["project"]["opening"].update(day=day))
+            self.assertEqual({"STAGE"}, rules(found), day)
+
+
 class IdentifierTests(unittest.TestCase):
     def test_a_realistic_emirates_id_is_refused_anywhere(self) -> None:
         found = run(lambda d: by_id(d, "rfis", "rfi-001").update(subject="Check ID 784-1990-1234567-1 on the permit"))

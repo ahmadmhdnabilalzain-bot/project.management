@@ -95,8 +95,30 @@
         "host_company": {
           "$ref": "#/$defs/id"
         },
+        "opening": {
+          "$ref": "#/$defs/opening"
+        },
         "host_persona": {
           "$ref": "#/$defs/id"
+        },
+        "opening": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "const": "construction"
+            },
+            "day": {
+              "$ref": "#/$defs/day"
+            },
+            "reason": {
+              "$ref": "#/$defs/text"
+            },
+            "contract": {
+              "$ref": "#/$defs/id"
+            }
+          },
+          "required": ["stage", "day", "reason", "contract"],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -111,7 +133,8 @@
         "handover_day",
         "currency",
         "host_company",
-        "host_persona"
+        "host_persona",
+        "opening"
       ],
       "additionalProperties": false
     },
