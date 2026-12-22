@@ -6,10 +6,7 @@ import type { TenantTransaction } from '../database/tenant-transaction.js';
 
 /** Why a caller may not administer a project's stage; goes to the log, never to the caller. */
 export type StageRefusal =
-  | 'NO_PERMISSION'
-  | 'NOT_THE_HOST_CONSULTANT'
-  | 'HOST_NOT_ACTIVE'
-  | 'DEVELOPER_SIDE_APPOINTED';
+  'NO_PERMISSION' | 'NOT_THE_HOST_CONSULTANT' | 'HOST_NOT_ACTIVE' | 'DEVELOPER_SIDE_APPOINTED';
 
 export interface StageAuthorityQuestion {
   readonly principal: Principal;
