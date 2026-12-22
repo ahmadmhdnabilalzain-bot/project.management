@@ -131,7 +131,7 @@ async function publishedBy(as: Principal): Promise<{ key: string; versionId: str
 
 async function keysListed(as: Principal, url = FORMS): Promise<string[]> {
   const response = await send('GET', `${url}?limit=100`, { as });
-  return body<{ items: { key: string }[] }>(response).items.map((item) => item.key);
+  return body<{ data: { key: string }[] }>(response).data.map((item) => item.key);
 }
 
 const setParticipant = (orgId: string, status: string) =>

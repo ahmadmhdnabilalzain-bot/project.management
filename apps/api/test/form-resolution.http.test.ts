@@ -34,7 +34,7 @@ beforeAll(async () => {
 });
 afterAll(stopFormsApi);
 
-const formsOf = async (url = FORMS) => body<{ items: ProjectForm[] }>(await send('GET', url)).items;
+const formsOf = async (url = FORMS) => body<{ data: ProjectForm[] }>(await send('GET', url)).data;
 const formWith = async (key: string, url?: string) =>
   (await formsOf(url)).find((form) => form.key === key);
 
@@ -95,14 +95,15 @@ describe('the forms a project uses', () => {
   it('pages by key', async () => {
     await published('resolve.page_a');
     await published('resolve.page_b');
-    const first = body<{ items: ProjectForm[]; nextCursor: string }>(
-      await send('GET', `${FORMS}?limit=1`),
-    );
-    const next = body<{ items: ProjectForm[] }>(
-      await send('GET', `${FORMS}?limit=1&cursor=${first.nextCursor}`),
-    );
+    interface Page { data: ProjectForm[]; page: { limit: number; nextCursor: string | null } }
+    const response = await send('GET', `${FORMS}?limit=1`);
+    const first = body<Page>(response);
+    const cursor = first.page.nextCursor ?? '';
+    const next = body<Page>(await send('GET', `${FORMS}?limit=1&cursor=${cursor}`));
 
-    expect(next.items[0]?.key.localeCompare(first.items[0]?.key ?? '')).toBe(1);
+    expect(first.page).toEqual({ limit: 1, nextCursor: first.data[0]?.key });
+    expect(response.headers.link).toBe(`<${FORMS}?limit=1&cursor=${cursor}>; rel="next"`);
+    expect(next.data[0]?.key.localeCompare(first.data[0]?.key ?? '')).toBe(1);
   });
 
   it("answers 404 for another company's project, and hides the list from a role without the permission", async () => {

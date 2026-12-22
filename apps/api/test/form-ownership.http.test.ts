@@ -80,7 +80,7 @@ async function manage(as: Principal, id: string, versionId: string, key: string)
 }
 
 const listed = async (as: Principal, url = DEFINITIONS) =>
-  body<{ items: { key: string }[] }>(await send('GET', url, { as })).items.map((item) => item.key);
+  body<{ data: { key: string }[] }>(await send('GET', url, { as })).data.map((item) => item.key);
 
 describe('who owns a template', () => {
   it("is the creator's organisation, and records whether that is the host", async () => {

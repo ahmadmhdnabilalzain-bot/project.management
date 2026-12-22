@@ -93,7 +93,7 @@ describe('form templates through a real session', () => {
 
     expect(ownerOrgId).toBe(person.organisationId);
     expect(published.statusCode, published.body).toBe(201);
-    expect(listed.json<{ items: { id: string }[] }>().items.map((item) => item.id)).toEqual([id]);
+    expect(listed.json<{ data: { id: string }[] }>().data.map((item) => item.id)).toEqual([id]);
   });
 
   it('give a project seat nothing, though it is a project manager', async () => {

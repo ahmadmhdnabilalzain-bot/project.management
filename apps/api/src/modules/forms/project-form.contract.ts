@@ -1,5 +1,6 @@
 import { defineRoute, PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '@pm/contracts';
 import { z } from 'zod';
+import { listPageSchema } from './list-page.js';
 import { formVersionSchema } from './form-version.contract.js';
 
 export const projectIdParamSchema = z.uuid();
@@ -16,10 +17,7 @@ export const projectFormSchema = z.object({
 });
 export type ProjectFormResponse = z.infer<typeof projectFormSchema>;
 
-export const projectFormListSchema = z.object({
-  items: z.array(projectFormSchema),
-  nextCursor: z.string().nullable(),
-});
+export const projectFormListSchema = listPageSchema(projectFormSchema);
 export type ProjectFormListResponse = z.infer<typeof projectFormListSchema>;
 
 const problem = (description: string) => ({

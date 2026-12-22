@@ -8,6 +8,7 @@ import { isUniqueViolation } from '../../platform/database/pg-errors.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { RequestValidationError } from '../../platform/errors/request-validation.error.js';
 import type { MoneyGuard } from '../../platform/money-guard/index.js';
+import { listPage } from './list-page.js';
 import { withAssignedKey } from './definition-key.js';
 import { type DraftDocument, parseDraftDocument } from './draft-document.js';
 import type {
@@ -74,11 +75,7 @@ export class FormDefinitionService {
     const rows = await this.database.withTenant(actor.tenantId, (tx) =>
       this.repository.listDefinitions(tx, actor, { limit: query.limit + 1, after: query.cursor }),
     );
-    const page = rows.slice(0, query.limit);
-    return {
-      items: page.map(toDefinition),
-      nextCursor: rows.length > query.limit ? (page.at(-1)?.key ?? null) : null,
-    };
+    return listPage(rows, query.limit, toDefinition);
   }
 
   get(actor: Actor, id: string): Promise<FormDefinitionDetailResponse> {

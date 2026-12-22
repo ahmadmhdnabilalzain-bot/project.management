@@ -46,7 +46,7 @@ describe('form definitions', () => {
     expect(saved.headers.etag).toBe('"2"');
     expect([stale.statusCode, codeOf(stale)]).toEqual([409, 'STALE_VERSION']);
     expect(missing.statusCode).toBe(428);
-    expect(body<{ items: { key: string }[] }>(list).items.map((item) => item.key)).toContain(
+    expect(body<{ data: { key: string }[] }>(list).data.map((item) => item.key)).toContain(
       'quality.rebar',
     );
   });

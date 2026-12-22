@@ -1,5 +1,6 @@
 import { defineRoute, PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '@pm/contracts';
 import { z } from 'zod';
+import { listPageSchema } from './list-page.js';
 import { KEY_PATTERN } from './draft-document.js';
 import { formVersionSchema, formVersionSummarySchema } from './form-version.contract.js';
 
@@ -41,10 +42,7 @@ export const formDefinitionDetailSchema = formDefinitionSchema.extend({
 });
 export type FormDefinitionDetailResponse = z.infer<typeof formDefinitionDetailSchema>;
 
-export const definitionListSchema = z.object({
-  items: z.array(formDefinitionSchema),
-  nextCursor: z.string().nullable(),
-});
+export const definitionListSchema = listPageSchema(formDefinitionSchema);
 export type DefinitionListResponse = z.infer<typeof definitionListSchema>;
 
 export const formDraftSchema = z.object({

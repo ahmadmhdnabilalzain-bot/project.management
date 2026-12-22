@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 import type { Database } from '../../platform/database/database.js';
 import { projects } from '../../platform/database/schema/index.js';
+import { listPage } from './list-page.js';
 import type { ListDefinitionsQuery } from './form-definition.contract.js';
 import { formNotFound } from './form-template.errors.js';
 import { toProjectForm, toVersion } from './form-template.mapper.js';
@@ -41,11 +42,7 @@ export class ProjectFormService {
         limit: query.limit + 1,
         after: query.cursor,
       });
-      const page = rows.slice(0, query.limit);
-      return {
-        items: page.map(toProjectForm),
-        nextCursor: rows.length > query.limit ? (page.at(-1)?.key ?? null) : null,
-      };
+      return listPage(rows, query.limit, toProjectForm);
     });
   }
 }

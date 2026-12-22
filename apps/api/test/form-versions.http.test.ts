@@ -63,7 +63,7 @@ describe('who may reach a definition', () => {
     const list = await send('GET', DEFINITIONS, { as: otherCompany });
 
     expect(answers.map((response) => response.statusCode)).toEqual([404, 404, 404]);
-    expect(body<{ items: unknown[] }>(list).items).toEqual([]);
+    expect(body<{ data: unknown[] }>(list).data).toEqual([]);
   });
 
   it.each([

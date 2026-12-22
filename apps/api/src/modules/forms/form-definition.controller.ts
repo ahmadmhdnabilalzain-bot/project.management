@@ -41,6 +41,7 @@ import type { FormVersionResponse } from './form-version.contract.js';
 import { FormVersionService } from './form-version.service.js';
 import { createOnce } from './idempotent-create.js';
 import { actorOf } from './request-actor.js';
+import { nextLink } from '../../platform/http/next-link.js';
 
 const idPipe = new ZodValidationPipe(definitionIdParamSchema);
 const documentPipe = new ZodValidationPipe(saveDocumentRequestSchema);
@@ -58,11 +59,17 @@ export class FormDefinitionController {
   @Route(listDefinitionsRoute)
   @CompanyRoute()
   @RequirePermission('form_template:view', formTemplateResource)
-  list(
+  async list(
     @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
     @Query(new ZodValidationPipe(listDefinitionsQuerySchema)) query: ListDefinitionsQuery,
   ): Promise<DefinitionListResponse> {
-    return this.definitions.list(actorOf(request), query);
+    const list = await this.definitions.list(actorOf(request), query);
+    const { limit, nextCursor } = list.page;
+    if (nextCursor !== null) {
+      reply.header('link', nextLink(listDefinitionsRoute.path, { limit, cursor: nextCursor }));
+    }
+    return list;
   }
 
   @Route(createDefinitionRoute)
