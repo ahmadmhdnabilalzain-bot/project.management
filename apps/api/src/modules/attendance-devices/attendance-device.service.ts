@@ -25,6 +25,8 @@ import {
   assertCanRevoke,
   assertCanSuspend,
   enrolFingerprint,
+  hasNobodyToManage,
+  isActiveOnProject,
   overseenOrgIds,
 } from './device-rules.js';
 
@@ -59,8 +61,9 @@ export class AttendanceDeviceService {
     projectId: string,
     input: EnrolDeviceRequest,
   ): Promise<EnrolResult> {
+    // `partyOrgId` is the acting organisation the database checks before a device write.
     const result = await this.database.withScope(
-      { tenantId: caller.tenantId, projectId },
+      { tenantId: caller.tenantId, projectId, partyOrgId: caller.orgId },
       async (tx) => {
         await this.assertProject(tx, projectId);
         if (!(await this.repository.locationExists(tx, projectId, input.locationId))) {
@@ -70,10 +73,21 @@ export class AttendanceDeviceService {
           );
         }
         const ownerOrgId = input.ownerOrganisationId ?? caller.orgId;
-        // The policy decided on the caller's own organisation (`projectResource`), so the device may
-        // only be owned by it until the party catalogue lets a host enrol for another organisation.
+        // The policy decided on the caller's own organisation (`projectResource`). Beyond it, only
+        // the main contractor may enrol, for an organisation that is on record only on the project.
+        const forAnother = ownerOrgId !== caller.orgId;
+        const parties = forAnother ? await this.repository.projectParties(tx, projectId) : [];
+        if (forAnother && hasNobodyToManage(parties, ownerOrgId)) {
+          throw new AttendanceDeviceError(
+            DEVICE_ERROR_REASONS.noMainContractor,
+            'This project has no main contractor, so no organisation can manage devices for another.',
+          );
+        }
+        const mayEnrolFor =
+          overseenOrgIds(parties, caller.orgId).has(ownerOrgId) &&
+          isActiveOnProject(parties, ownerOrgId);
         if (
-          ownerOrgId !== caller.orgId ||
+          (forAnother && !mayEnrolFor) ||
           !(await this.repository.organisationExists(tx, ownerOrgId))
         ) {
           throw new AttendanceDeviceError(
@@ -141,10 +155,10 @@ export class AttendanceDeviceService {
     ifMatch: number,
   ): Promise<AttendanceDevice> {
     return this.transition(caller, projectId, deviceId, ifMatch, 'device.enrol_approved', {
-      mainContractorMayAct: true,
       check: (device) => {
         assertCanApprove(device, caller.userId);
       },
+      needsActiveEmployer: true,
       changes: (now) => ({ status: 'active', approvedBy: caller.userId, approvedAt: now }),
     });
   }
@@ -157,7 +171,6 @@ export class AttendanceDeviceService {
     reason: DeviceReason,
   ): Promise<AttendanceDevice> {
     return this.transition(caller, projectId, deviceId, ifMatch, 'device.suspended', {
-      mainContractorMayAct: false,
       check: assertCanSuspend,
       changes: (now) => ({
         status: 'suspended',
@@ -176,7 +189,6 @@ export class AttendanceDeviceService {
     reason: DeviceReason,
   ): Promise<AttendanceDevice> {
     return this.transition(caller, projectId, deviceId, ifMatch, 'device.revoked', {
-      mainContractorMayAct: false,
       check: assertCanRevoke,
       changes: (now) => ({
         status: 'revoked',
@@ -279,14 +291,13 @@ export class AttendanceDeviceService {
   }
 
   /**
-   * Defence in depth behind the route guard: a role without an own-organisation condition must
-   * still not change another organisation's device.
+   * Defence in depth behind the route guard: only the owning organisation, or the main contractor
+   * of a subcontractor that owns the device, may change it.
    */
   private async assertMayChange(
     tx: TenantTransaction,
     caller: DeviceCaller,
     device: AttendanceDevice,
-    mainContractorMayAct: boolean,
   ): Promise<void> {
     if (device.ownerOrgId === caller.orgId) {
       return;
@@ -294,12 +305,6 @@ export class AttendanceDeviceService {
     const overseen = await this.overseen(tx, caller, device.projectId);
     if (!overseen.has(device.ownerOrgId)) {
       throw this.deviceNotFound();
-    }
-    if (!mainContractorMayAct) {
-      throw new AttendanceDeviceError(
-        DEVICE_ERROR_REASONS.notOwner,
-        'Only the organisation that owns the device may do this.',
-      );
     }
   }
 
@@ -310,20 +315,30 @@ export class AttendanceDeviceService {
     ifMatch: number,
     action: string,
     step: {
-      /** Approval may also come from the main contractor of a subcontractor that owns the device. */
-      readonly mainContractorMayAct: boolean;
       readonly check: (device: AttendanceDevice) => void;
+      /** Another organisation's device may only be stopped while that employer is not active. */
+      readonly needsActiveEmployer?: boolean;
       readonly changes: (now: Date) => DeviceChanges;
       readonly afterUpdate?: ((tx: TenantTransaction, now: Date) => Promise<void>) | undefined;
     },
   ): Promise<AttendanceDevice> {
     const updated = await this.database.withScope(
-      { tenantId: caller.tenantId, projectId },
+      { tenantId: caller.tenantId, projectId, partyOrgId: caller.orgId },
       async (tx) => {
         const device = await this.findDevice(tx, projectId, deviceId);
         // Before state and version, so a hidden device reveals neither.
-        await this.assertMayChange(tx, caller, device, step.mainContractorMayAct);
+        await this.assertMayChange(tx, caller, device);
         step.check(device);
+        if (
+          step.needsActiveEmployer === true &&
+          device.ownerOrgId !== caller.orgId &&
+          !device.ownerActive
+        ) {
+          throw new AttendanceDeviceError(
+            DEVICE_ERROR_REASONS.stateInvalid,
+            "The device's employer is not active on this project: it can only be suspended or revoked.",
+          );
+        }
         const now = this.clock.now();
         const next = await this.repository.updateDevice(
           tx,
@@ -411,6 +426,14 @@ export class AttendanceDeviceService {
   ): Promise<void> {
     // Identifiers and hashes only (D-14): `after` is hashed by the writer and never stored. It
     // carries both people of a two-person activation, so the hash commits to them.
+    // The audit store keeps no organisation column: the hash commits to both organisations, and the
+    // log line makes a main contractor's action on another organisation's device searchable.
+    if (device.ownerOrgId !== caller.orgId) {
+      this.logger.info(
+        { action, deviceId: device.id, actingOrgId: caller.orgId, ownerOrgId: device.ownerOrgId },
+        'Attendance device managed for a record-only organisation',
+      );
+    }
     await this.audit.record(tx, {
       actorType: 'user',
       actorId: caller.userId,
@@ -422,6 +445,8 @@ export class AttendanceDeviceService {
         rowVersion: device.rowVersion,
         enrolledBy: device.enrolledBy,
         approvedBy: device.approvedBy,
+        actingOrgId: caller.orgId,
+        ownerOrgId: device.ownerOrgId,
       },
     });
   }

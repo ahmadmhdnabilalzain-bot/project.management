@@ -764,3 +764,25 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
   - Only fonts whose licence allows free commercial use may be bundled, in the app, in documents and in every client's copy. Their licence texts ship with them.
 - **Enforced in:** `apps/web/src/styles/tokens.css`; `apps/web/src/theme/font-licences.test.ts`; `docs/design/brand-and-theme.md`; ADR-0017 D2 (amendment).
 - **Status:** active
+
+### L-064 — 2026-12-22 — A virus scanner in every installation, if it is free
+
+- **Source:** chat, session `session_01VEtrwmD8H1mTM4H1yxdRJH`, the owner's answer to the leader's question "Should every client installation include the virus scanner, at about $28 to $44 a month?"
+- **Verbatim:** "if free yea"
+- **Interpretation:**
+  - Every client installation includes the free scanner ClamAV. It runs on the server the installation already has. No paid scanner, paid signatures or separate paid machine.
+  - The amounts in the question were an estimate for extra server memory, not for the program. The slice makes the scanner as small as it can and measures it. The leader tells the owner from which server size on it costs nothing extra, before the first client installation.
+  - Nothing is bought on the strength of this answer. If a client's server is too small, the owner is asked again.
+- **Enforced in:** `docs/design/RULINGS.md` §15; `docs/HANDOVER.md` (Active work, uploads).
+- **Status:** active
+
+### L-065 — 2026-12-22 — Work through the night without waiting for the owner
+
+- **Source:** chat, session `session_01VEtrwmD8H1mTM4H1yxdRJH`
+- **Verbatim:** "I am gonna go sleep for few hours and leave you running. So dont expect me to reply. Keep building and upgrading"
+- **Interpretation:**
+  - The leader keeps building the next slices of the plan and merges what is reviewed and green (L-007). It asks nothing that needs an answer.
+  - It buys nothing, puts nothing online and changes none of the owner's business decisions. A question only the owner can answer is written down, and the work goes on around it.
+  - The owner gets a short summary in plain words on return.
+- **Enforced in:** `docs/HANDOVER.md` (Active work).
+- **Status:** active

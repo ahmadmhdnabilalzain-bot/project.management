@@ -1,3 +1,4 @@
+import type { ClientSettings } from '@pm/client-config';
 import { z } from 'zod';
 import {
   type AttendanceConfig,
@@ -148,7 +149,52 @@ const baseEnvSchema = z.object({
   /** The relay stops publishing while any consumer queue has more waiting jobs than this. */
   EVENTS_QUEUE_WAITING_LIMIT: integerVariable(100, 1_000_000).default(5_000),
   EVENTS_VALKEY_POLICY_CHECK_INTERVAL_MS: integerVariable(1_000, 3_600_000).default(300_000),
+  // Browser session (ADR-0011). All-or-nothing: setting any module-specific variable (see
+  // AUTH_SWITCH_KEYS) requires all seven below, and a partial set is refused at startup.
+  // OIDC_ISSUER_URL, OIDC_CLIENT_ID and OIDC_CLIENT_SECRET alone (as the Helm chart sets them
+  // today) leave the module off.
+  /** The one public origin of the web app and the API, e.g. `https://app.example.com`. No path. */
+  PUBLIC_ORIGIN: z.preprocess(blankToUndefined, z.url({ protocol: /^https?$/ }).optional()),
+  OIDC_ISSUER_URL: z.preprocess(blankToUndefined, z.url({ protocol: /^https?$/ }).optional()),
+  OIDC_CLIENT_ID: optionalText,
+  OIDC_CLIENT_SECRET: optionalText,
+  /** The Valkey instance that holds sessions: `noeviction` and AOF (ADR-0011 provider requirements). */
+  SESSION_VALKEY_URL: z.preprocess(blankToUndefined, z.url({ protocol: /^rediss?$/ }).optional()),
+  /**
+   * `local`: a key-encryption key from the environment (local and demo only; refused in production).
+   * `managed`: a KMS or Vault Transit port. No adapter exists yet (ADR-0011 slice 2), so the API
+   * refuses to start with it: production stays undeployable until one lands.
+   */
+  SESSION_KEY_PROVIDER: z.enum(['local', 'managed']).default('local'),
+  /** Base64 of 32 random bytes: the local provider's key-encryption key. Never commit one. */
+  SESSION_LOCAL_KEK: optionalText,
+  /** Pepper for the keyed hash of client addresses in audit events (ADR-0011 D11). */
+  AUTH_IP_PEPPER: optionalText,
+  SESSION_IDLE_SECONDS: integerVariable(60, 86_400).default(1_800),
+  SESSION_ABSOLUTE_SECONDS: integerVariable(300, 604_800).default(43_200),
+  SESSION_MAX_PER_IDENTITY: integerVariable(1, 50).default(5),
+  STEP_UP_MAX_AGE_SECONDS: integerVariable(30, 3_600).default(300),
+  CLOCK_LEEWAY_SECONDS: integerVariable(0, 60).default(30),
+  MAX_PENDING_LOGIN_TX: integerVariable(10, 1_000_000).default(50_000),
 });
+
+/** Setting any of these switches the auth-session module on, so all of AUTH_REQUIRED_KEYS must then be set. */
+const AUTH_SWITCH_KEYS = [
+  'PUBLIC_ORIGIN',
+  'SESSION_VALKEY_URL',
+  'SESSION_LOCAL_KEK',
+  'AUTH_IP_PEPPER',
+] as const;
+
+/** Variables that must all be set once the module is switched on. */
+const AUTH_REQUIRED_KEYS = [
+  'PUBLIC_ORIGIN',
+  'OIDC_ISSUER_URL',
+  'OIDC_CLIENT_ID',
+  'OIDC_CLIENT_SECRET',
+  'SESSION_VALKEY_URL',
+  'AUTH_IP_PEPPER',
+] as const;
 
 const S3_REQUIRED_KEYS = [
   'S3_REGION',
@@ -166,6 +212,8 @@ export const DEV_DEFAULT_PASSWORDS = new Set([
   'postgres_dev',
 ]);
 const DEV_DEFAULT_STORAGE_SECRETS = new Set(['minio_dev_password', 'minio_api_dev_password']);
+/** The dev-only client secret shipped in `.env.example`; production must never use it. */
+const DEV_DEFAULT_OIDC_SECRETS = new Set(['pm-web-dev-client-secret']);
 const MIGRATION_OWNER_ROLE = 'pm_migrator';
 const EVENT_RELAY_ROLE = 'pm_relay';
 
@@ -193,6 +241,7 @@ export const envSchema = baseEnvSchema.superRefine((env, context) => {
       }
     }
   }
+  checkAuthConfig(env, context);
   checkTelemetryEnv(env, effectiveProfile(env), context);
   checkUploadIdentity(env, storageRequired, context);
   checkUploadProvider(env, effectiveProfile(env) === 'production', context);
@@ -249,6 +298,124 @@ export const envSchema = baseEnvSchema.superRefine((env, context) => {
     });
   }
 });
+
+function checkAuthConfig(env: Env, context: z.core.$RefinementCtx): void {
+  const anyAuth = AUTH_SWITCH_KEYS.some((key) => env[key] !== undefined);
+  // Like object storage, sign-in is mandatory outside the local profile (and always under
+  // NODE_ENV=production): a demo or production deployment with the module silently off would
+  // serve an API nobody can sign in to.
+  const authRequired = env.NODE_ENV === 'production' || effectiveProfile(env) !== 'local';
+  if (!anyAuth && !authRequired) {
+    return;
+  }
+  for (const key of AUTH_REQUIRED_KEYS) {
+    if (env[key] === undefined) {
+      context.addIssue({
+        code: 'custom',
+        path: [key],
+        message: authRequired
+          ? 'is required in every profile except local: the browser-session module must be configured (ADR-0011)'
+          : 'is required: set the browser-session variables together (ADR-0011)',
+      });
+    }
+  }
+  if (
+    authRequired &&
+    env.SESSION_VALKEY_URL !== undefined &&
+    env.SESSION_VALKEY_URL === env.VALKEY_URL
+  ) {
+    context.addIssue({
+      code: 'custom',
+      path: ['SESSION_VALKEY_URL'],
+      message:
+        'must be a different Valkey instance from VALKEY_URL outside the local profile: sessions need maxmemory-policy noeviction and must not share memory with queues (ADR-0011)',
+    });
+  }
+  if (env.SESSION_KEY_PROVIDER === 'local' && env.SESSION_LOCAL_KEK === undefined) {
+    context.addIssue({
+      code: 'custom',
+      path: ['SESSION_LOCAL_KEK'],
+      message: 'is required when SESSION_KEY_PROVIDER is "local"',
+    });
+  }
+  if (env.PUBLIC_ORIGIN !== undefined) {
+    const origin = new URL(env.PUBLIC_ORIGIN);
+    if (origin.origin !== env.PUBLIC_ORIGIN) {
+      context.addIssue({
+        code: 'custom',
+        path: ['PUBLIC_ORIGIN'],
+        message:
+          'must be an origin only: scheme, host and optional port, with no path or trailing slash',
+      });
+    }
+    if (origin.protocol !== 'https:' && effectiveProfile(env) !== 'local') {
+      context.addIssue({
+        code: 'custom',
+        path: ['PUBLIC_ORIGIN'],
+        message: 'must use https outside the local profile',
+      });
+    }
+  }
+  // Checked only once browser sessions are configured; without them the issuer is not used.
+  if (
+    env.PUBLIC_ORIGIN !== undefined &&
+    env.OIDC_ISSUER_URL !== undefined &&
+    new URL(env.OIDC_ISSUER_URL).protocol !== 'https:' &&
+    effectiveProfile(env) !== 'local'
+  ) {
+    context.addIssue({
+      code: 'custom',
+      path: ['OIDC_ISSUER_URL'],
+      message: 'must use https outside the local profile',
+    });
+  }
+  if (
+    env.SESSION_LOCAL_KEK !== undefined &&
+    Buffer.from(env.SESSION_LOCAL_KEK, 'base64').length !== 32
+  ) {
+    context.addIssue({
+      code: 'custom',
+      path: ['SESSION_LOCAL_KEK'],
+      message: 'must be base64 of exactly 32 bytes',
+    });
+  }
+  if (env.AUTH_IP_PEPPER !== undefined && env.AUTH_IP_PEPPER.length < 16) {
+    context.addIssue({
+      code: 'custom',
+      path: ['AUTH_IP_PEPPER'],
+      message: 'must be at least 16 characters',
+    });
+  }
+  if (env.SESSION_IDLE_SECONDS > env.SESSION_ABSOLUTE_SECONDS) {
+    context.addIssue({
+      code: 'custom',
+      path: ['SESSION_IDLE_SECONDS'],
+      message: 'must not exceed SESSION_ABSOLUTE_SECONDS',
+    });
+  }
+  if (effectiveProfile(env) === 'production') {
+    // ADR-0011 provider requirement 4: the key-encryption key must not sit in process memory in
+    // production. No managed adapter exists yet, so production stays undeployable (fail closed).
+    if (env.SESSION_KEY_PROVIDER === 'local') {
+      context.addIssue({
+        code: 'custom',
+        path: ['SESSION_KEY_PROVIDER'],
+        message:
+          'must not be "local" in the production profile (ADR-0011 provider requirement 4): the managed key adapter (KMS or Vault Transit port) is not implemented yet, so production cannot start',
+      });
+    }
+    if (
+      env.OIDC_CLIENT_SECRET !== undefined &&
+      DEV_DEFAULT_OIDC_SECRETS.has(env.OIDC_CLIENT_SECRET)
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['OIDC_CLIENT_SECRET'],
+        message: 'must not use a local-development default secret in production',
+      });
+    }
+  }
+}
 
 /**
  * The image bakes in NODE_ENV=production, so every process must be told its profile: an unset one
@@ -370,6 +537,8 @@ export interface AttachmentConfig {
 
 /** Typed, immutable configuration handed to the rest of the application. */
 export interface AppConfig {
+  /** The client folder's settings and switched-off modules (`client/`, L-059). */
+  readonly clientFolder: ClientSettings;
   readonly serviceName: 'api';
   readonly version: string;
   readonly nodeEnv: Env['NODE_ENV'];
@@ -402,6 +571,8 @@ export interface AppConfig {
   };
   /** Generic S3-compatible storage, or null when none is configured (only allowed in the `local` profile). */
   readonly objectStorage: ObjectStorageConfig | null;
+  /** Browser-session (BFF) settings, or null when the auth-session module is not configured. */
+  readonly auth: AuthConfig | null;
   readonly attachments: AttachmentConfig;
   /** Device attendance ingest (ADR-0010, L-053). */
   readonly attendance: AttendanceConfig;
@@ -420,6 +591,29 @@ export interface AppConfig {
       readonly valkeyPolicyCheckIntervalMs: number;
     };
   };
+}
+
+/** Browser-session settings (ADR-0011). `null` in `AppConfig` when the auth-session module is off. */
+export interface AuthConfig {
+  /** Exact origin, no trailing slash; the redirect URI and the CSRF `Origin` check use it. */
+  readonly publicOrigin: string;
+  readonly oidc: {
+    readonly issuer: string;
+    readonly clientId: string;
+    readonly clientSecret: string;
+  };
+  readonly sessionValkeyUrl: string;
+  readonly keyProvider: 'local' | 'managed';
+  /** Raw 32-byte key-encryption key of the local provider. */
+  /** Set only for the `local` provider. */
+  readonly localKeyEncryptionKey: Buffer | null;
+  readonly ipPepper: string;
+  readonly idleSeconds: number;
+  readonly absoluteSeconds: number;
+  readonly maxSessionsPerIdentity: number;
+  readonly stepUpMaxAgeSeconds: number;
+  readonly clockLeewaySeconds: number;
+  readonly maxPendingLoginTransactions: number;
 }
 
 export interface ObjectStorageConfig {
@@ -474,7 +668,44 @@ function toAttachments(env: Env): AttachmentConfig {
   };
 }
 
-export function toAppConfig(env: Env): AppConfig {
+function toAuth(env: Env): AuthConfig | null {
+  const {
+    PUBLIC_ORIGIN,
+    OIDC_ISSUER_URL,
+    OIDC_CLIENT_ID,
+    OIDC_CLIENT_SECRET,
+    SESSION_VALKEY_URL,
+    SESSION_LOCAL_KEK,
+    AUTH_IP_PEPPER,
+  } = env;
+  if (
+    PUBLIC_ORIGIN === undefined ||
+    OIDC_ISSUER_URL === undefined ||
+    OIDC_CLIENT_ID === undefined ||
+    OIDC_CLIENT_SECRET === undefined ||
+    SESSION_VALKEY_URL === undefined ||
+    AUTH_IP_PEPPER === undefined
+  ) {
+    return null;
+  }
+  return {
+    publicOrigin: PUBLIC_ORIGIN,
+    oidc: { issuer: OIDC_ISSUER_URL, clientId: OIDC_CLIENT_ID, clientSecret: OIDC_CLIENT_SECRET },
+    sessionValkeyUrl: SESSION_VALKEY_URL,
+    keyProvider: env.SESSION_KEY_PROVIDER,
+    localKeyEncryptionKey:
+      SESSION_LOCAL_KEK === undefined ? null : Buffer.from(SESSION_LOCAL_KEK, 'base64'),
+    ipPepper: AUTH_IP_PEPPER,
+    idleSeconds: env.SESSION_IDLE_SECONDS,
+    absoluteSeconds: env.SESSION_ABSOLUTE_SECONDS,
+    maxSessionsPerIdentity: env.SESSION_MAX_PER_IDENTITY,
+    stepUpMaxAgeSeconds: env.STEP_UP_MAX_AGE_SECONDS,
+    clockLeewaySeconds: env.CLOCK_LEEWAY_SECONDS,
+    maxPendingLoginTransactions: env.MAX_PENDING_LOGIN_TX,
+  };
+}
+
+export function toAppConfig(env: Env): Omit<AppConfig, 'clientFolder'> {
   const isProduction = env.NODE_ENV === 'production';
   return {
     serviceName: 'api',
@@ -500,6 +731,7 @@ export function toAppConfig(env: Env): AppConfig {
       statementTimeoutMs: env.DATABASE_STATEMENT_TIMEOUT_MS,
     },
     objectStorage: toObjectStorage(env),
+    auth: toAuth(env),
     attachments: toAttachments(env),
     attendance: toAttendanceConfig(env),
     events: {

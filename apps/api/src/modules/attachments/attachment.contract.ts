@@ -1,4 +1,9 @@
-import { defineRoute, PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '@pm/contracts';
+import {
+  defineRoute,
+  moneyFreeText,
+  PROBLEM_CONTENT_TYPE,
+  problemDetailsSchema,
+} from '@pm/contracts';
 import { z } from 'zod';
 import { ATTACHMENT_STATUSES } from '../../platform/database/schema/index.js';
 
@@ -13,7 +18,8 @@ export const createAttachmentRequestSchema = z.strictObject({
   recordType: z.string().regex(RECORD_TYPE_PATTERN),
   recordId: z.uuid(),
   /** Display name only. It is normalised on the server and never used in a storage key. */
-  filename: z.string().min(1).max(1024),
+  // Typed by a person and shown project-wide, so it may not carry a price (conventions 7.8).
+  filename: moneyFreeText(z.string().min(1).max(1024)),
   /** Declared type. It is checked against an allow-list and re-checked after upload. */
   contentType: z.string().min(3).max(255),
   sizeBytes: z.number().int().positive(),

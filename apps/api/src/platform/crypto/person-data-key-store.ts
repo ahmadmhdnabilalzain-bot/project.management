@@ -30,6 +30,10 @@ export interface DestroyResult {
  * Persistence of person data keys. Every method takes the caller's transaction and never opens
  * one (the tenant comes from the transaction setting, and RLS confines every statement to it).
  * The interface exists so `PersonDataKeys` is tested without a database.
+ *
+ * Invariant: a person with a live key has a current row. `PersonDataKeys.rotate` guarantees it, by
+ * wrapping the new key before it retires the old one and inserting it in the same transaction; no
+ * other code calls `retireCurrent`. The database does not enforce it, so `destroy` does not rely on it.
  */
 export interface PersonDataKeyStore {
   /** The person's current key row (live or tombstoned), or null when the person has none. */
@@ -58,9 +62,9 @@ export interface PersonDataKeyStore {
     wrapped: { readonly wrappingKeyId: string; readonly bytes: Uint8Array },
   ): Promise<boolean>;
   /**
-   * Tombstones every version of the person in one step: live keys are destroyed, a person who never
-   * had a key gets a tombstone row (so no key can be created for them later), destroyed keys are
-   * left alone.
+   * Tombstones every version of the person in one step: every live key is destroyed, a person with
+   * no current row gets a tombstone row (so no key can be created for them later), destroyed keys
+   * are left alone. `tombstoned_without_key` means there was no live key to destroy.
    */
   destroy(tx: TenantTransaction, subjectId: string): Promise<DestroyResult>;
 }
@@ -194,24 +198,24 @@ export class DrizzlePersonDataKeyStore implements PersonDataKeyStore {
 
   async destroy(tx: TenantTransaction, subjectId: string): Promise<DestroyResult> {
     await lockSubject(tx, subjectId);
-    // First claim the current row as a tombstone. If the person has no current row, this is the
-    // erasure; if one exists (live or not), or a concurrent first use holds it, the insert waits
-    // and does nothing.
-    const created = await tx
+    // Claim the current row as a tombstone when the person has none. If one exists (live or not),
+    // or a concurrent first use holds it, the insert waits and does nothing.
+    const [tombstone] = await tx
       .insert(personDataKey)
       .values({ tenantId: sql`${currentTenantId}`, subjectId, destroyedAt: sql`now()` })
       .onConflictDoNothing(CURRENT_TARGET)
       .returning({ keyId: personDataKey.keyId });
-    if (created[0] !== undefined) {
-      return { outcome: 'tombstoned_without_key', keyIds: [created[0].keyId] };
-    }
+    // Always, whatever the insert did: a live earlier version must not survive an erasure.
     const destroyed = await tx
       .update(personDataKey)
       .set({ wrappedKey: null, wrappingKeyId: null, destroyedAt: sql`now()` })
       .where(and(eq(personDataKey.subjectId, subjectId), isNull(personDataKey.destroyedAt)))
       .returning({ keyId: personDataKey.keyId });
-    return destroyed.length === 0
+    if (destroyed.length > 0) {
+      return { outcome: 'destroyed', keyIds: destroyed.map((row) => row.keyId) };
+    }
+    return tombstone === undefined
       ? { outcome: 'already_destroyed', keyIds: [] }
-      : { outcome: 'destroyed', keyIds: destroyed.map((row) => row.keyId) };
+      : { outcome: 'tombstoned_without_key', keyIds: [tombstone.keyId] };
   }
 }

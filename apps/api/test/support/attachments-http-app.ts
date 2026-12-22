@@ -6,6 +6,9 @@ import { configureHttpApp, createFastifyAdapter } from '../../src/bootstrap/conf
 import { AttachableRecordRegistry } from '../../src/modules/attachments/attachable-record-registry.js';
 import { AttachmentRuntime } from '../../src/modules/attachments/attachment.ports.js';
 import { AttachmentRepository } from '../../src/modules/attachments/attachment.repository.js';
+import { InMemorySessionStore } from '../../src/modules/auth-session/adapters/in-memory-session-store.js';
+import { SESSION_KEY_PROVIDER } from '../../src/modules/auth-session/ports/session-key-provider.port.js';
+import { SESSION_STORE } from '../../src/modules/auth-session/ports/session-store.port.js';
 import { VirusScanner } from '../../src/modules/attachments/scan/virus-scanner.js';
 import type { PrincipalRequest } from '../../src/platform/authz/request-principal.js';
 import { Database } from '../../src/platform/database/database.js';
@@ -60,6 +63,11 @@ export async function start(options: { env?: Record<string, string> } = {}) {
   const scanner = new ScriptedScanner();
   const idempotencyStore = new FakeIdempotencyStore();
   const moduleRef = await Test.createTestingModule({ imports: [AppModule.register(config)] })
+    // Sign-in is mandatory outside the local profile and is not exercised here: nothing connects.
+    .overrideProvider(SESSION_STORE)
+    .useValue(new InMemorySessionStore())
+    .overrideProvider(SESSION_KEY_PROVIDER)
+    .useValue({})
     .overrideProvider(Database)
     .useValue({}) // never queried: the repository and the idempotency service are replaced
     .overrideProvider(IdempotencyService)

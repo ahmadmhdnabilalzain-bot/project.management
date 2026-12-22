@@ -157,7 +157,7 @@ describe('inserting with a mismatched tenant_id is refused', () => {
           tenantId: TENANT_B,
           projectId: A.project,
           organisationId: A.organisation,
-          partyType: 'consultant',
+          partyType: 'lead_consultant',
         }),
     ],
     [
@@ -211,7 +211,7 @@ describe('cross-tenant references are impossible even for the table owner', () =
     ],
     [
       'a participant pointing at another tenant project',
-      `insert into participants (tenant_id, project_id, organisation_id, party_type) values ('${TENANT_A}', '${B.project}', '${A.organisation}', 'consultant')`,
+      `insert into participants (tenant_id, project_id, organisation_id, party_type) values ('${TENANT_A}', '${B.project}', '${A.organisation}', 'lead_consultant')`,
     ],
     [
       'an organisation whose parent belongs to another tenant',

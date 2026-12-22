@@ -83,6 +83,26 @@ export const MUTATIONS: readonly Mutation[] = [
     expected: [['allowlisted-table-granted', 'public.identity_tenant']],
   },
   {
+    name: 'a grant beyond the reviewed ones on an allow-listed table',
+    setup: 'grant delete on public.session_key to pm_app',
+    teardown: 'revoke delete on public.session_key from pm_app',
+    expected: [['allowlisted-table-granted', 'public.session_key']],
+  },
+  {
+    name: 'a whole-table grant where only one column was reviewed',
+    setup: 'grant update on public.session_key to pm_app',
+    // Revoking the table privilege revokes the column privilege too, so it is granted again.
+    teardown:
+      'revoke update on public.session_key from pm_app; grant update (retired_at) on public.session_key to pm_app',
+    expected: [['allowlisted-table-granted', 'public.session_key']],
+  },
+  {
+    name: 'a reviewed grant given to another runtime role',
+    setup: 'grant select on public.session_key to pm_relay',
+    teardown: 'revoke select on public.session_key from pm_relay',
+    expected: [['allowlisted-table-granted', 'public.session_key']],
+  },
+  {
     name: 'a column grant on the allow-listed table',
     setup: 'grant update (tenant_id) on public.identity_tenant to pm_relay',
     teardown: 'revoke update (tenant_id) on public.identity_tenant from pm_relay',

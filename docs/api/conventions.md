@@ -314,6 +314,7 @@ Field errors: `path` is the dot-separated path in the request (`items.3.quantity
 | `REVIEW_STAMP_REQUIRED` | 422 | A review decision needs a stamp (forwarding or review) that is missing, stale or bound to another step or decider | Document control (PR #69) |
 | `REVIEW_STAMP_CODE_MISMATCH` | 422 | The review stamp shows another code than the decided outcome | Document control |
 | `PRE_SUBMISSION_CHECK_FAILED` | 422 | A blocking pre-submission rule check failed. Carries `errors[]` with the item codes `TITLE_BLOCK_FIELD_MISSING`, `REVISION_NOT_IN_SCHEME`, `REVISION_UNEXPECTED`, `FILE_NAME_PATTERN_MISMATCH` and `STAMP_NOT_AVAILABLE`, path `checks.<checkKey>.files.<n>.<field>` | Document control |
+| `RECORD_ONLY_PARTICIPANT` | 422 | The participant is record-only (an authority, a master developer, an FM operator, or any party set record-only), so no user can be seated for it | Tenancy (P-PTY) |
 | `SPEC_SECTION_UNKNOWN` | 422 | The specification section number is not in the project's section index | Document control |
 | `TRANSMITTAL_AUTOMATIC_IMMUTABLE` | 422 | An automatic transmittal cannot be edited or voided | Document control |
 | `CLASSIFICATION_LOCKED` | 422 | The classification can no longer be changed in the record's current stage | Document control (PR #69) |
@@ -432,8 +433,25 @@ Anything derived from a contract-scoped (CON) record is itself CON, with its `co
 - **The money guard (leader ruling).** There is **one platform guard**, `MoneyGuard.check(field, text)`, and it owns `MONEY_IN_TEXT`:
   - It runs on every write to a free-text field of a WSH, GRT or TND table: titles, descriptions, comments, minutes text, chat sent to a non-contract channel, and bidder-authored text.
   - It rejects with `422 MONEY_IN_TEXT` and `params.field`, **before any state change**.
-  - **Detection:** a currency marker (`AED`, `Dhs`, `Dh`, the Arabic dirham sign, `USD`, `EUR`, `GBP`, `$`, `€`, `£`) adjacent to a number, or a number followed by a currency word. Quantities and dimensions without a currency marker pass. The marker list is configuration with tests, not module code.
+  - **Detection:** a currency code, word or sign next to a number, in either order, with an optional magnitude (`50k`, `3 million`). The list of currencies is `GUARD_TABLE` in `@pm/contracts`, data with tests, not module code. Quantities and dimensions without a currency pass. A line break never joins a number and a currency.
+  - **Length.** A guarded contract field declares `.max()` of at most 10,000 characters, and `moneyFreeText` refuses a schema without one. A longer text is refused and never scanned.
+  - **Coverage.** Every text or JSON column that the application can write on a WSH, GRT or TND table is declared as guarded, or as not free text with a reason (`apps/api/test/support/money-text-columns.ts`). Columns older than the rule are on a list that only shrinks.
+  - **Spelling.** Accented letters, curly and angle quotation marks, a run of dots and a plural `AEDs` do not hide an amount. A text that folds to more than twice the length limit is refused unread.
+  - **The defibrillator and codes.** "AED" is also a defibrillator and part of codes. These shapes pass, and no others (`site-terms.ts`): a code numbered with a leading zero (`PTW-AED-0012`, `AED-01`), a distribution-board path (`DB/AED/1`; also `MDB`, `SMDB`, `EDB`, `LP`, `PP`, `MCC`), "in" or a table bar before a place (`in AED room`, `| AED station`, `in Dh zone`), and `cabinet in AED 1` with one digit. Each needs one line, and none passes when an amount is written just before: three digits or more, a grouped or decimal number, or a magnitude word (`15,000 in AED box`). `AEDs` counts defibrillators beside a number under 100 with no magnitude word (`2 AEDs`, but not `50k AEDs`).
   - **CON fields are exempt.** Modules call the guard. They never write their own check or their own code.
+- **The guard is an aid, not the wall.** Table classes and permissions keep prices from a caller. The guard does **not** catch:
+  - an amount in words ("five thousand dirhams");
+  - a share of the contract ("3% of the contract sum");
+  - a number with no currency, or a currency spelled another way (`Rs`, `ر.س`, `A E D`, look-alike letters of another alphabet);
+  - a code whose letters are written in two unusual forms with a third kind glued on;
+  - a small or metre-like amount worded like a place (`50 in AED room`, `5m in AED room`) or like a code (`AED-050`); a number beside `AEDs` with only a lone `m` (`3m AEDs`);
+  - HTML entities, and amounts in pictures, scans or attachments;
+  - number first with sentence punctuation or a spaced dash before the currency (`500, AED`, `500 - AED`), which reads like `Level 2 - AED cabinet`;
+  - a number and its currency on two lines.
+- **Known false refusals,** and the way out for the person writing:
+  - `DH 12 rev C`, a drawing or door code written with a space: write it with a dash (`DH-12`);
+  - `2 AED units at gate 3`, where `AED` is a defibrillator: write "defibrillator" or `2 AEDs`;
+  - any real currency code beside a number, such as `5 SAR` for five search and rescue teams: write the words out.
 
 ### 7.9 One class per table (leader ruling R9)
 

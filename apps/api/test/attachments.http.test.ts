@@ -38,6 +38,20 @@ describe('attachments HTTP API: deny by default', () => {
     expect(problemDetailsSchema.parse(response.json())).toMatchObject({ code: 'UNAUTHORIZED' });
   });
 
+  it('refuses a filename that carries an amount: the record is project-wide (conventions 7.8)', async () => {
+    const running = await start();
+
+    const response = await running.app.inject({
+      method: 'POST',
+      url: base(),
+      headers: engineer,
+      payload: { ...BODY, filename: 'Invoice AED 5,000.pdf' },
+    });
+
+    expect(response.statusCode).toBe(422);
+    expect(response.json()).toMatchObject({ code: 'MONEY_IN_TEXT', params: { field: 'filename' } });
+  });
+
   it('refuses the removed unversioned routes', async () => {
     const { app: running } = await start();
 
