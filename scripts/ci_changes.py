@@ -61,6 +61,7 @@ TEST_READ_DOCS = (
     "docs/decisions/0018-observability.md",
     "docs/design/02-document-control.md",
     "docs/design/blocker-register.md",
+    "docs/design/demo-seed/",
     "docs/product/modules/01-platform-core.md",
 )
 
