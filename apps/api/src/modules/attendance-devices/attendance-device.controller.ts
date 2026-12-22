@@ -40,12 +40,7 @@ import {
 } from './attendance-device.contract.js';
 import { toDeviceResponse } from './attendance-device.mapper.js';
 import type { DeviceCaller } from './attendance-device.model.js';
-import {
-  deviceResource,
-  deviceViewPolicy,
-  overseenDeviceResource,
-  projectResource,
-} from './attendance-device.resource.js';
+import { deviceResource, deviceViewPolicy, projectResource } from './attendance-device.resource.js';
 import { AttendanceDeviceService } from './attendance-device.service.js';
 import { parseIfMatch } from './device-rules.js';
 
@@ -109,7 +104,7 @@ export class AttendanceDeviceController {
   }
 
   @Route(getDeviceRoute)
-  @RequirePermission('attendance_device:view', overseenDeviceResource)
+  @RequirePermission('attendance_device:view', deviceResource)
   async get(
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
@@ -128,7 +123,7 @@ export class AttendanceDeviceController {
 
   @Route(approveDeviceRoute)
   @HttpCode(200)
-  @RequirePermission('attendance_device:approve', overseenDeviceResource)
+  @RequirePermission('attendance_device:approve', deviceResource)
   async approve(
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,

@@ -370,7 +370,8 @@ describe('clientId is unique per tenant, across projects', () => {
 
 describe('organisation scope against the real database', () => {
   it('lists own and overseen devices only, filtered before the page is cut', async () => {
-    const subDevice = await devices.enrol(SUB_A, PROJECT_A1, {
+    const subDevice = await devices.enrol(ENROL_A, PROJECT_A1, {
+      ownerOrganisationId: ORG_A_SUB,
       clientId: clientId(),
       name: 'Sub gate',
       kind: 'turnstile',
@@ -386,11 +387,12 @@ describe('organisation scope against the real database', () => {
     expect(own).toMatchObject({ items: [{ id: subDevice.device.id }], nextCursor: null });
     expect(main.items.map((device) => device.id)).toContain(subDevice.device.id);
     await expect(
-      devices.suspend(APPROVE_A, PROJECT_A1, subDevice.device.id, 1, 'other'),
-    ).rejects.toMatchObject({ status: 403 });
-    await expect(
       devices.approve(APPROVE_A, PROJECT_A1, subDevice.device.id, 1),
     ).resolves.toMatchObject({ status: 'active' });
+    // A subcontractor has no login, so the main contractor manages its devices.
+    await expect(
+      devices.suspend(APPROVE_A, PROJECT_A1, subDevice.device.id, 2, 'other'),
+    ).resolves.toMatchObject({ status: 'suspended', ownerOrgId: ORG_A_SUB });
   });
 });
 

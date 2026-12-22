@@ -64,23 +64,27 @@ export interface ProjectParty {
 }
 
 /**
- * The organisations whose devices `orgId` oversees as main contractor: the project's
- * subcontractors, and only when `orgId` is a contractor on that project. An organisation that is
- * also a contractor there is nobody's subcontractor for this purpose. Participants carry no parent
- * yet, so every contractor on the project (enabling and main) oversees every subcontractor.
+ * The organisations whose devices `orgId` manages beyond its own: the project's record-only
+ * subcontractors, and only when `orgId` is its **main** contractor (RULINGS §12: not an enabling
+ * contractor). An organisation that is also a contractor there logs in and is nobody's
+ * subcontractor for this purpose. Participants carry no parent yet, so every main contractor on the
+ * project oversees every subcontractor; contract parties narrow it (P-CON-1).
  */
 export function overseenOrgIds(
   parties: readonly ProjectParty[],
   orgId: string,
 ): ReadonlySet<string> {
+  const isMain = parties.some(
+    (party) => party.organisationId === orgId && party.partyType === 'main_contractor',
+  );
+  if (!isMain) {
+    return new Set();
+  }
   const contractors = new Set(
     parties
       .filter((party) => partyClassOf(party.partyType) === 'contractor')
       .map((party) => party.organisationId),
   );
-  if (!contractors.has(orgId)) {
-    return new Set();
-  }
   return new Set(
     parties
       .filter((party) => partyClassOf(party.partyType) === 'subcontractor')

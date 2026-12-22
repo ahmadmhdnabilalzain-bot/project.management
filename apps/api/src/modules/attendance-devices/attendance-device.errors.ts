@@ -14,7 +14,6 @@ export const DEVICE_ERROR_REASONS = {
   ownerOrganisationInvalid: 'OWNER_ORGANISATION_INVALID',
   clientIdReused: 'CLIENT_ID_REUSED',
   separationOfDuties: 'SEPARATION_OF_DUTIES',
-  notOwner: 'NOT_DEVICE_OWNER',
   stateInvalid: 'DEVICE_STATE_INVALID',
   preconditionRequired: 'PRECONDITION_REQUIRED',
   ifMatchInvalid: 'IF_MATCH_INVALID',
@@ -41,7 +40,6 @@ const PROBLEMS: Readonly<
     code: PROBLEM_CODES.segregationOfDuties,
     status: 422,
   },
-  [DEVICE_ERROR_REASONS.notOwner]: { code: PROBLEM_CODES.forbidden, status: 403 },
   [DEVICE_ERROR_REASONS.stateInvalid]: { code: PROBLEM_CODES.deviceStateInvalid, status: 422 },
   [DEVICE_ERROR_REASONS.preconditionRequired]: {
     code: PROBLEM_CODES.preconditionRequired,

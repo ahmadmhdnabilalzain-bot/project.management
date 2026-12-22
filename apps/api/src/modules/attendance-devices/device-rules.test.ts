@@ -145,6 +145,15 @@ describe('oversight of subcontractor devices', () => {
     expect([...overseenOrgIds(parties, 'main')]).toEqual(['sub']);
   });
 
+  it('gives an enabling contractor nothing to oversee', () => {
+    const withEnabling: ProjectParty[] = [
+      ...parties,
+      { organisationId: 'enabling', partyType: 'enabling_contractor' },
+    ];
+
+    expect([...overseenOrgIds(withEnabling, 'enabling')]).toEqual([]);
+  });
+
   it.each(['sub', 'developer', 'stranger'])('gives %s nothing to oversee', (orgId) => {
     expect([...overseenOrgIds(parties, orgId)]).toEqual([]);
   });

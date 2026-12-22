@@ -70,10 +70,11 @@ export class AttendanceDeviceService {
           );
         }
         const ownerOrgId = input.ownerOrganisationId ?? caller.orgId;
-        // The policy decided on the caller's own organisation (`projectResource`), so the device may
-        // only be owned by it until the party catalogue lets a host enrol for another organisation.
+        // The policy decided on the caller's own organisation (`projectResource`). Beyond it, only a
+        // main contractor may enrol, for a subcontractor of the project, which has no login.
         if (
-          ownerOrgId !== caller.orgId ||
+          (ownerOrgId !== caller.orgId &&
+            !(await this.overseen(tx, caller, projectId)).has(ownerOrgId)) ||
           !(await this.repository.organisationExists(tx, ownerOrgId))
         ) {
           throw new AttendanceDeviceError(
@@ -141,7 +142,6 @@ export class AttendanceDeviceService {
     ifMatch: number,
   ): Promise<AttendanceDevice> {
     return this.transition(caller, projectId, deviceId, ifMatch, 'device.enrol_approved', {
-      mainContractorMayAct: true,
       check: (device) => {
         assertCanApprove(device, caller.userId);
       },
@@ -157,7 +157,6 @@ export class AttendanceDeviceService {
     reason: DeviceReason,
   ): Promise<AttendanceDevice> {
     return this.transition(caller, projectId, deviceId, ifMatch, 'device.suspended', {
-      mainContractorMayAct: false,
       check: assertCanSuspend,
       changes: (now) => ({
         status: 'suspended',
@@ -176,7 +175,6 @@ export class AttendanceDeviceService {
     reason: DeviceReason,
   ): Promise<AttendanceDevice> {
     return this.transition(caller, projectId, deviceId, ifMatch, 'device.revoked', {
-      mainContractorMayAct: false,
       check: assertCanRevoke,
       changes: (now) => ({
         status: 'revoked',
@@ -279,14 +277,13 @@ export class AttendanceDeviceService {
   }
 
   /**
-   * Defence in depth behind the route guard: a role without an own-organisation condition must
-   * still not change another organisation's device.
+   * Defence in depth behind the route guard: only the owning organisation, or the main contractor
+   * of a subcontractor that owns the device, may change it.
    */
   private async assertMayChange(
     tx: TenantTransaction,
     caller: DeviceCaller,
     device: AttendanceDevice,
-    mainContractorMayAct: boolean,
   ): Promise<void> {
     if (device.ownerOrgId === caller.orgId) {
       return;
@@ -294,12 +291,6 @@ export class AttendanceDeviceService {
     const overseen = await this.overseen(tx, caller, device.projectId);
     if (!overseen.has(device.ownerOrgId)) {
       throw this.deviceNotFound();
-    }
-    if (!mainContractorMayAct) {
-      throw new AttendanceDeviceError(
-        DEVICE_ERROR_REASONS.notOwner,
-        'Only the organisation that owns the device may do this.',
-      );
     }
   }
 
@@ -310,8 +301,6 @@ export class AttendanceDeviceService {
     ifMatch: number,
     action: string,
     step: {
-      /** Approval may also come from the main contractor of a subcontractor that owns the device. */
-      readonly mainContractorMayAct: boolean;
       readonly check: (device: AttendanceDevice) => void;
       readonly changes: (now: Date) => DeviceChanges;
       readonly afterUpdate?: ((tx: TenantTransaction, now: Date) => Promise<void>) | undefined;
@@ -322,7 +311,7 @@ export class AttendanceDeviceService {
       async (tx) => {
         const device = await this.findDevice(tx, projectId, deviceId);
         // Before state and version, so a hidden device reveals neither.
-        await this.assertMayChange(tx, caller, device, step.mainContractorMayAct);
+        await this.assertMayChange(tx, caller, device);
         step.check(device);
         const now = this.clock.now();
         const next = await this.repository.updateDevice(
