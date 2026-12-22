@@ -48,7 +48,8 @@ export interface TimerRow {
 export async function readTimer(tx: TenantTransaction, timerId: string): Promise<TimerRow | null> {
   const result = await tx.execute(sql`
     select instance_id, status, fire_at, party_org_id, participant_id
-      from workflow_timer_all where id = ${timerId}
+      from workflow_timer_all
+     where id = ${timerId}
   `);
   const row = result.rows[0];
   if (row === undefined) {

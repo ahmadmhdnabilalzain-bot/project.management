@@ -9,6 +9,7 @@ export const navEntry: NavEntry = {
   icon: InboxIcon,
   to: '/projects/$projectId/document-control',
   scope: 'project',
+  descriptionKey: 'section.documentControl',
   requiredPermission: DOCUMENT_CONTROL_PERMISSIONS.viewRegister,
   order: NAV_ORDER.module,
 };

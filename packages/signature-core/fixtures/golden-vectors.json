@@ -1,10 +1,9 @@
 {
   "keyId": "golden-key-1",
   "publicKey": {
-    "kty": "EC",
-    "crv": "P-256",
-    "x": "ulZJ881SYrIQQ4LRAXp_NZgKu5ByfDkm50ddOB-I9iY",
-    "y": "qKKTzULA7tc-yowOlhWqGhe3XP0qE0s8LG4GE5jnJl4"
+    "kty": "OKP",
+    "crv": "Ed25519",
+    "x": "djMO8-TfdB_u1IBffm0WgjJ6cIeI0hVItPX9RUWIpQU"
   },
   "vectors": [
     {
@@ -150,14 +149,14 @@
         },
         "prevEvidenceSha256": null,
         "seal": {
-          "alg": "ES256",
+          "alg": "EdDSA",
           "kid": "golden-key-1"
         }
       },
-      "canonicalEnvelope": "{\"auth\":{\"acr\":\"pm-mfa\",\"authTime\":\"2026-12-07T14:01:00.000Z\",\"issuerClass\":\"platform\",\"stepupRef\":null},\"channelSha256\":\"9a65387167ea4ec85e69edba1544032282e3fc1b680b08ae850d03ed83b8f004\",\"columnsHmac\":{\"deviceTime\":\"4a191740c057d9467dd4e0a47f71e6459a2ce4295da704ce0bc5f898133f965e\",\"geoEnc\":null,\"installIdHmac\":\"1e142e6277b12b7e1110478a24caee8f006a9349e86970c890203d6266209463\",\"ipEnc\":\"bb9af5d1915da1fbc132ced081325efcd2e63e4804f96890f42e9739677237a4\",\"ipTrunc\":\"7486a4db46bc3fdb75b83094bf232615a4e6d39618cd2c6f9bb7345876d7b1a0\",\"signerSnapshotEnc\":\"16a0eeb0791b6c92451fd284dd9f599e0a7dbe7f6ebea6e2d2d06c7f74aec112\"},\"prevEvidenceSha256\":null,\"seal\":{\"alg\":\"ES256\",\"kid\":\"golden-key-1\"},\"statementSha256\":\"6fd50e2bc954ae2e98440ff390d9856cc45a3958b0f31c0926fb80d23cf4a166\",\"v\":1}",
-      "evidenceSha256": "3ff8fe7c03655b387a026da150f53da16265804cb6a14121c76081e56e727b66",
-      "sealMessageHex": "706d2e7369676e61747572652e7631003ff8fe7c03655b387a026da150f53da16265804cb6a14121c76081e56e727b66",
-      "sealSignature": "HSFA6-r5rhl3IvWR8fSNMWTHvPVbpXX3jtCfZVnn5mAxQNnLPZnTntA2Oy3yoE3rh0S3HAlnDu93zEn8Fd85Xw"
+      "canonicalEnvelope": "{\"auth\":{\"acr\":\"pm-mfa\",\"authTime\":\"2026-12-07T14:01:00.000Z\",\"issuerClass\":\"platform\",\"stepupRef\":null},\"channelSha256\":\"9a65387167ea4ec85e69edba1544032282e3fc1b680b08ae850d03ed83b8f004\",\"columnsHmac\":{\"deviceTime\":\"4a191740c057d9467dd4e0a47f71e6459a2ce4295da704ce0bc5f898133f965e\",\"geoEnc\":null,\"installIdHmac\":\"1e142e6277b12b7e1110478a24caee8f006a9349e86970c890203d6266209463\",\"ipEnc\":\"bb9af5d1915da1fbc132ced081325efcd2e63e4804f96890f42e9739677237a4\",\"ipTrunc\":\"7486a4db46bc3fdb75b83094bf232615a4e6d39618cd2c6f9bb7345876d7b1a0\",\"signerSnapshotEnc\":\"16a0eeb0791b6c92451fd284dd9f599e0a7dbe7f6ebea6e2d2d06c7f74aec112\"},\"prevEvidenceSha256\":null,\"seal\":{\"alg\":\"EdDSA\",\"kid\":\"golden-key-1\"},\"statementSha256\":\"6fd50e2bc954ae2e98440ff390d9856cc45a3958b0f31c0926fb80d23cf4a166\",\"v\":1}",
+      "evidenceSha256": "12bd10a08db5f73a879d04636d3d184e0ad571b6239dcaab879734d483a49ef7",
+      "sealMessageHex": "706d2e7369676e61747572652e76310012bd10a08db5f73a879d04636d3d184e0ad571b6239dcaab879734d483a49ef7",
+      "sealSignature": "wX39-Hx1bJqzf1hN7cY_CCRfwkPb10eCy4aceIxEnjVFJY2gG3fxNFtUVWyfikL409O_ULqmZzBHu0k0y0VADw"
     },
     {
       "name": "contractCertificationArabic",
@@ -292,14 +291,14 @@
         },
         "prevEvidenceSha256": "c362f8e2f39bb44286c7c76e5ad495f79363d3f44ae96c320a5938290075d5ff",
         "seal": {
-          "alg": "ES256",
+          "alg": "EdDSA",
           "kid": "golden-key-1"
         }
       },
-      "canonicalEnvelope": "{\"auth\":{\"acr\":\"pm-mfa\",\"authTime\":\"2026-12-07T14:01:00.000Z\",\"issuerClass\":\"platform\",\"stepupRef\":null},\"channelSha256\":\"9a65387167ea4ec85e69edba1544032282e3fc1b680b08ae850d03ed83b8f004\",\"columnsHmac\":{\"deviceTime\":\"4a191740c057d9467dd4e0a47f71e6459a2ce4295da704ce0bc5f898133f965e\",\"geoEnc\":null,\"installIdHmac\":\"1e142e6277b12b7e1110478a24caee8f006a9349e86970c890203d6266209463\",\"ipEnc\":\"bb9af5d1915da1fbc132ced081325efcd2e63e4804f96890f42e9739677237a4\",\"ipTrunc\":\"7486a4db46bc3fdb75b83094bf232615a4e6d39618cd2c6f9bb7345876d7b1a0\",\"signerSnapshotEnc\":\"16a0eeb0791b6c92451fd284dd9f599e0a7dbe7f6ebea6e2d2d06c7f74aec112\"},\"prevEvidenceSha256\":\"c362f8e2f39bb44286c7c76e5ad495f79363d3f44ae96c320a5938290075d5ff\",\"seal\":{\"alg\":\"ES256\",\"kid\":\"golden-key-1\"},\"statementSha256\":\"d66566751b428bfc2eaea91dd1e6df221b8bb14189ba996c7f0cce2af2cd405a\",\"v\":1}",
-      "evidenceSha256": "5dfd363b38a514a3f4779facb4b5882cc2d3eb3b53016f532e48e7c0cd6af5e7",
-      "sealMessageHex": "706d2e7369676e61747572652e7631005dfd363b38a514a3f4779facb4b5882cc2d3eb3b53016f532e48e7c0cd6af5e7",
-      "sealSignature": "rMK2qNIZcddJLDC7gAy5jkaJ42iCbrflh_onxD5YCweMrxIDVLVgxqH91RXoyEWFK41pm1E0nuXlVy_F4kJKiQ"
+      "canonicalEnvelope": "{\"auth\":{\"acr\":\"pm-mfa\",\"authTime\":\"2026-12-07T14:01:00.000Z\",\"issuerClass\":\"platform\",\"stepupRef\":null},\"channelSha256\":\"9a65387167ea4ec85e69edba1544032282e3fc1b680b08ae850d03ed83b8f004\",\"columnsHmac\":{\"deviceTime\":\"4a191740c057d9467dd4e0a47f71e6459a2ce4295da704ce0bc5f898133f965e\",\"geoEnc\":null,\"installIdHmac\":\"1e142e6277b12b7e1110478a24caee8f006a9349e86970c890203d6266209463\",\"ipEnc\":\"bb9af5d1915da1fbc132ced081325efcd2e63e4804f96890f42e9739677237a4\",\"ipTrunc\":\"7486a4db46bc3fdb75b83094bf232615a4e6d39618cd2c6f9bb7345876d7b1a0\",\"signerSnapshotEnc\":\"16a0eeb0791b6c92451fd284dd9f599e0a7dbe7f6ebea6e2d2d06c7f74aec112\"},\"prevEvidenceSha256\":\"c362f8e2f39bb44286c7c76e5ad495f79363d3f44ae96c320a5938290075d5ff\",\"seal\":{\"alg\":\"EdDSA\",\"kid\":\"golden-key-1\"},\"statementSha256\":\"d66566751b428bfc2eaea91dd1e6df221b8bb14189ba996c7f0cce2af2cd405a\",\"v\":1}",
+      "evidenceSha256": "db66839eba393e992300ae556b91f351fb07fe5a68dc24b724351255c6ef2520",
+      "sealMessageHex": "706d2e7369676e61747572652e763100db66839eba393e992300ae556b91f351fb07fe5a68dc24b724351255c6ef2520",
+      "sealSignature": "SczNtLuedt4Sx7QiKhckfzsbq2yPNUwn7yUqItXl18nKbKTEChDHpZYAsOiwVXN0UAezvnZImy2eksLd9mP4CA"
     },
     {
       "name": "stampApplication",
@@ -436,14 +435,14 @@
         },
         "prevEvidenceSha256": "839cbfc48de94342ae9bdb972299b9d60804e97faf9adb620139e7d7334ebb53",
         "seal": {
-          "alg": "ES256",
+          "alg": "EdDSA",
           "kid": "golden-key-1"
         }
       },
-      "canonicalEnvelope": "{\"auth\":{\"acr\":\"pm-mfa\",\"authTime\":\"2026-12-07T14:01:00.000Z\",\"issuerClass\":\"platform\",\"stepupRef\":null},\"channelSha256\":\"9a65387167ea4ec85e69edba1544032282e3fc1b680b08ae850d03ed83b8f004\",\"columnsHmac\":{\"deviceTime\":\"4a191740c057d9467dd4e0a47f71e6459a2ce4295da704ce0bc5f898133f965e\",\"geoEnc\":null,\"installIdHmac\":\"1e142e6277b12b7e1110478a24caee8f006a9349e86970c890203d6266209463\",\"ipEnc\":\"bb9af5d1915da1fbc132ced081325efcd2e63e4804f96890f42e9739677237a4\",\"ipTrunc\":\"7486a4db46bc3fdb75b83094bf232615a4e6d39618cd2c6f9bb7345876d7b1a0\",\"signerSnapshotEnc\":\"16a0eeb0791b6c92451fd284dd9f599e0a7dbe7f6ebea6e2d2d06c7f74aec112\"},\"prevEvidenceSha256\":\"839cbfc48de94342ae9bdb972299b9d60804e97faf9adb620139e7d7334ebb53\",\"seal\":{\"alg\":\"ES256\",\"kid\":\"golden-key-1\"},\"statementSha256\":\"c8af81d39192dcb0ccd305ee7909c08acbc8009e4d1d6da438552b2f8743abf5\",\"v\":1}",
-      "evidenceSha256": "260225163120fca2f9dc1b7077e40d8be7e06d96f603ab26ef7dd767a014a316",
-      "sealMessageHex": "706d2e7369676e61747572652e763100260225163120fca2f9dc1b7077e40d8be7e06d96f603ab26ef7dd767a014a316",
-      "sealSignature": "rWu8-c8MBx_1lQDO-_50Zan8jqSSc2c8JoBZCfkcZNaiH1t2WplJunEs200ivZVe3NEs8itrUMXaWd4EAmDGzQ"
+      "canonicalEnvelope": "{\"auth\":{\"acr\":\"pm-mfa\",\"authTime\":\"2026-12-07T14:01:00.000Z\",\"issuerClass\":\"platform\",\"stepupRef\":null},\"channelSha256\":\"9a65387167ea4ec85e69edba1544032282e3fc1b680b08ae850d03ed83b8f004\",\"columnsHmac\":{\"deviceTime\":\"4a191740c057d9467dd4e0a47f71e6459a2ce4295da704ce0bc5f898133f965e\",\"geoEnc\":null,\"installIdHmac\":\"1e142e6277b12b7e1110478a24caee8f006a9349e86970c890203d6266209463\",\"ipEnc\":\"bb9af5d1915da1fbc132ced081325efcd2e63e4804f96890f42e9739677237a4\",\"ipTrunc\":\"7486a4db46bc3fdb75b83094bf232615a4e6d39618cd2c6f9bb7345876d7b1a0\",\"signerSnapshotEnc\":\"16a0eeb0791b6c92451fd284dd9f599e0a7dbe7f6ebea6e2d2d06c7f74aec112\"},\"prevEvidenceSha256\":\"839cbfc48de94342ae9bdb972299b9d60804e97faf9adb620139e7d7334ebb53\",\"seal\":{\"alg\":\"EdDSA\",\"kid\":\"golden-key-1\"},\"statementSha256\":\"c8af81d39192dcb0ccd305ee7909c08acbc8009e4d1d6da438552b2f8743abf5\",\"v\":1}",
+      "evidenceSha256": "acac621ab095127db594c23d6bcc5fbdfec6437d57ace5b49934279cf9b3aca8",
+      "sealMessageHex": "706d2e7369676e61747572652e763100acac621ab095127db594c23d6bcc5fbdfec6437d57ace5b49934279cf9b3aca8",
+      "sealSignature": "-7-nlR3QJoXqJAaJReig0wRLknAnWBlPqbXoFktsbnbAekhQxsD2zRdnxFFQsHA31fUSSyunVjq5RQtyYWPRBQ"
     }
   ]
 }

@@ -1,0 +1,42 @@
+# PROVISIONAL: the combined calendar (U-44) is designed, not built, so every field name here may change.
+# The records that fill the upcoming weeks and show the calendar's privacy rule
+# (docs/design/dashboards-and-reports.md section 11.8). The meeting joins the meetings of
+# 04-operations.yaml and obeys the same rules. The open tender is a subcontract tender of the
+# main contractor: the client, the PMC and the consultants never learn that it exists (L-039, tender.md
+# section 4.2). It carries no price or estimate, and no bid exists before the deadline.
+# The other records of section 11.8 are already seeded (mir-301, the inspection requests, ai-002).
+provisional_calendar:
+  meetings:
+    - id: 'mtg-016'
+      number: 'MOM-FC-COR-001'
+      title: 'CCTV coordination with the ceilings subcontractor'
+      status: 'scheduled'
+      held_day: null
+      scheduled_day: 3
+      minutes_status: null
+      chair: 'u-tomas'
+      attendees:
+        - 'u-tomas'
+        - 'u-dina'
+        - 'u-faris'
+  open_tenders:
+    - id: 'tnd-002'
+      kind: 'subcontract'
+      parent_contract: 'con-main'
+      scope_label: 'Landscape'
+      title: 'Landscape and external works package'
+      status: 'issued'
+      employer_company: 'gc-ironbark'
+      run_by_company: 'gc-ironbark'
+      runner: 'u-faris'
+      issued_day: -7
+      clarification_deadline_day: 7
+      bid_deadline_day: 14
+      # Landscape firms known only by name: they are not on the project and have no login (L-061).
+      invited_bidders:
+        - id: 'inv-001'
+          name: 'Juniper Shade Landscaping LLC'
+        - id: 'inv-002'
+          name: 'Saltbush Grounds and Gardens LLC'
+        - id: 'inv-003'
+          name: 'Pebblewell Landscape Works LLC'

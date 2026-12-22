@@ -16,6 +16,8 @@ export interface DueTimer {
   readonly timerId: string;
   /** A timer always belongs to a project. */
   readonly scope: RequestScope & { readonly projectId: string };
+  /** An earlier try was refused because the scope could not see the instance. */
+  readonly accessLost: boolean;
 }
 
 /**
@@ -38,6 +40,7 @@ export class DueTimerFinder {
       project_id: string;
       party_org_id: string;
       participant_id: string;
+      access_lost: boolean;
     }>(DUE_TIMERS_SQL, [limit]);
     return result.rows.map((row) => ({
       timerId: row.id,
@@ -47,13 +50,17 @@ export class DueTimerFinder {
         partyOrgId: row.party_org_id,
         participantId: row.participant_id,
       },
+      accessLost: row.access_lost,
     }));
   }
 
   /** What the database counted for a timer. Only `pm_timer` can read it. */
   async attemptState({ timerId, scope }: DueTimer): Promise<AttemptState> {
     const result = await this.timerPool.query<AttemptState>(
-      `select attempts, parked_at is not null as parked from workflow_timer_attempt
+      `select attempts, error_attempts as "errorAttempts", parked_at is not null as parked,
+              access_lost_at is not null as "accessLost",
+              limit_crossed_by::text as "limitCrossedBy"
+         from workflow_timer_attempt
         where tenant_id = $1 and participant_id = $2 and timer_id = $3`,
       [scope.tenantId, scope.participantId, timerId],
     );
@@ -66,9 +73,26 @@ export class DueTimerFinder {
 }
 
 export interface AttemptState {
+  /** Every counted try, whatever its cause. */
   readonly attempts: number;
+  /** The tries that failed for another cause than lost access. Only these park a timer. */
+  readonly errorAttempts: number;
   readonly parked: boolean;
+  /** A try of this timer was once refused for lost access. */
+  readonly accessLost: boolean;
+  /** The transaction whose try reached a limit, or null. */
+  readonly limitCrossedBy: string | null;
 }
+
+/** A failure that was counted: what the bookkeeping held before, and the counting transaction. */
+interface Counted {
+  readonly before: AttemptState;
+  readonly transactionId: string;
+}
+
+/** The tries of one cause: lost access, or anything else. */
+const triesOf = (state: AttemptState, lostAccess: boolean): number =>
+  lostAccess ? state.attempts - state.errorAttempts : state.errorAttempts;
 
 export interface ScopedRunner {
   withScope<T>(scope: RequestScope, fn: (transaction: TenantTransaction) => Promise<T>): Promise<T>;
@@ -85,6 +109,11 @@ export interface FailedSweep {
 }
 
 const NO_ACCESS = 'NO_ACCESS';
+const SETTLING_OUTCOMES: ReadonlySet<TimerOutcome> = new Set([
+  'fired',
+  'deemed_withheld',
+  'not_pending',
+]);
 const CODE = /^[A-Z0-9_]{1,64}$/;
 /** The standard classes start with a digit; PL/pgSQL, internal and wrapper errors do not. */
 const SQLSTATE = /^(?:[0-9][0-9A-Z]|F0|HV|P0|XX)[0-9A-Z]{3}$/;
@@ -112,9 +141,17 @@ function storedCodeOf(code: string): TimerErrorCode {
  * One pass of the tick: list the due timers, then fire each in its own transaction under its own
  * scope, so one bad timer never blocks the rest and a rolled-back timer stays pending. A failure is
  * then counted in a transaction of its own and the timer waits longer before each new try, so failing
- * timers do not hold up others on later passes either; after the limit it is parked and alerted. A failure is returned in the result list, never swallowed.
+ * timers do not hold up others on later passes either; after the limit it is parked and alerted,
+ * or, when its scope cannot see the instance, alerted once and tried hourly. A failure is returned in the result list, never swallowed.
  */
 export class TimerSweeper {
+  /**
+   * Refusals for lost access that could not be written down. A deemed outcome is contractual, so
+   * the next try is told of the loss from here and withholds it. Held in memory: a restart while
+   * the database still refuses the write loses it.
+   */
+  private readonly unrecordedLosses = new Set<string>();
+
   constructor(
     private readonly finder: DueTimerFinder,
     private readonly runner: ScopedRunner,
@@ -126,17 +163,7 @@ export class TimerSweeper {
     const due = await this.finder.findDue(limit);
     const results: (SweepResult | FailedSweep)[] = [];
     for (const timer of due) {
-      const { timerId, scope } = timer;
-      try {
-        const outcome = await this.runAsTimer(scope, (tx) => this.engine.fireTimer(tx, timerId));
-        if (outcome === 'no_access') {
-          await this.defer(timer, NO_ACCESS);
-        }
-        results.push({ timerId, outcome });
-      } catch (error) {
-        await this.defer(timer, errorCodeOf(error));
-        results.push({ timerId, error });
-      }
+      results.push(await this.fire(timer));
     }
     return results;
   }
@@ -157,37 +184,114 @@ export class TimerSweeper {
     });
   }
 
+  private async fire(timer: DueTimer): Promise<SweepResult | FailedSweep> {
+    const { timerId, scope } = timer;
+    const accessLost = timer.accessLost || this.unrecordedLosses.has(timerId);
+    const refusal = { seen: false };
+    try {
+      const { outcome, counted } = await this.runAsTimer(scope, async (tx) => {
+        const outcome = await this.engine.fireTimer(tx, timerId, {
+          accessLost,
+          // Another tick may have recorded a loss since this one listed the timer.
+          recheck: async () => (await this.finder.attemptState(timer)).accessLost,
+        });
+        if (outcome !== 'no_access') {
+          return { outcome, counted: null };
+        }
+        refusal.seen = true;
+        // The refusal and the record of it commit together or not at all.
+        return { outcome, counted: await this.count(tx, timer, NO_ACCESS) };
+      });
+      this.settleLoss(timerId, outcome, counted !== null);
+      if (counted !== null) {
+        await this.report(timer, NO_ACCESS, counted);
+      }
+      if (outcome === 'deemed_withheld') {
+        const { tenantId, projectId } = scope;
+        this.alerts.deemedWithheld({ timerId, tenantId, projectId });
+      }
+      return { timerId, outcome };
+    } catch (error) {
+      if (refusal.seen) {
+        this.unrecordedLosses.add(timerId);
+      }
+      await this.defer(timer, refusal.seen ? NO_ACCESS : errorCodeOf(error));
+      return { timerId, error };
+    }
+  }
+
+  /**
+   * Forgets a remembered loss only once it cannot matter any more: it is written down, or the
+   * timer is finished. A busy or early try leaves it for the next one.
+   */
+  private settleLoss(timerId: string, outcome: TimerOutcome, recorded: boolean): void {
+    if (recorded || SETTLING_OUTCOMES.has(outcome)) {
+      this.unrecordedLosses.delete(timerId);
+    } else if (outcome === 'no_access') {
+      this.unrecordedLosses.add(timerId);
+    }
+  }
+
+  private async count(
+    tx: TenantTransaction,
+    timer: DueTimer,
+    errorCode: string,
+  ): Promise<Counted | null> {
+    // Read first: the application may not read the count in the transaction that adds to it.
+    const before = await this.finder.attemptState(timer);
+    const transactionId = await recordTimerFailure(tx, timer.timerId, storedCodeOf(errorCode));
+    return transactionId === null ? null : { before, transactionId };
+  }
+
+  /** Counts a failure whose own transaction rolled back, in a transaction of its own. */
   private async defer(timer: DueTimer, errorCode: string): Promise<void> {
     const { timerId, scope } = timer;
-    const about = { timerId, tenantId: scope.tenantId, projectId: scope.projectId };
-    let before;
-    let state;
+    let counted;
     try {
-      // Read first: the application may not read the count in the transaction that adds to it.
-      before = await this.finder.attemptState(timer);
-      const counted = await this.runAsTimer(scope, (tx) =>
-        recordTimerFailure(tx, timerId, storedCodeOf(errorCode)),
-      );
-      if (!counted) {
-        return;
-      }
+      counted = await this.runAsTimer(scope, (tx) => this.count(tx, timer, errorCode));
     } catch (error) {
       // Nothing was counted. The pass goes on, and the alert says that the count is not known.
-      this.alerts.failed({ ...about, attempts: null, errorCode: errorCodeOf(error) });
+      const { tenantId, projectId } = scope;
+      const code = errorCodeOf(error);
+      this.alerts.failed({ timerId, tenantId, projectId, attempts: null, errorCode: code });
       return;
     }
-    try {
-      state = await this.finder.attemptState(timer);
-    } catch {
-      // The count is stored, so the alert must still go out, a parked one above all: it is raised
-      // once. What the count now is follows from what it was.
-      const attempts = before.attempts + 1;
-      state = { attempts, parked: attempts >= MAX_TIMER_ATTEMPTS };
+    if (counted !== null) {
+      if (errorCode === NO_ACCESS) {
+        this.unrecordedLosses.delete(timerId);
+      }
+      await this.report(timer, errorCode, counted);
     }
-    const alert = { ...about, attempts: state.attempts, errorCode };
-    if (state.parked) {
-      this.alerts.parked(alert);
-    } else {
+  }
+
+  /** Raises the alert of a counted failure. A limit is announced by the try that reached it. */
+  private async report(timer: DueTimer, errorCode: string, counted: Counted): Promise<void> {
+    const { timerId, scope } = timer;
+    const lostAccess = errorCode === NO_ACCESS;
+    let attempts;
+    let parked;
+    let crossed;
+    try {
+      const state = await this.finder.attemptState(timer);
+      attempts = triesOf(state, lostAccess);
+      parked = state.parked;
+      crossed = state.limitCrossedBy === counted.transactionId;
+    } catch {
+      // The count is stored, so the alert must still go out, one raised only once above all.
+      // What the count now is follows from what it was.
+      attempts = triesOf(counted.before, lostAccess) + 1;
+      parked = !lostAccess && attempts >= MAX_TIMER_ATTEMPTS;
+      crossed = parked || (lostAccess && attempts === MAX_TIMER_ATTEMPTS);
+    }
+    const { tenantId, projectId } = scope;
+    const alert = { timerId, tenantId, projectId, attempts, errorCode };
+    if (crossed) {
+      if (lostAccess) {
+        this.alerts.blocked(alert);
+      } else {
+        this.alerts.parked(alert);
+      }
+    } else if (!parked && !(lostAccess && attempts >= MAX_TIMER_ATTEMPTS)) {
       this.alerts.failed(alert);
     }
   }

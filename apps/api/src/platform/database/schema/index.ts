@@ -66,7 +66,9 @@ export { inboxEvent } from '../../events/inbox.schema.js';
 export { outboxEvent } from '../../events/outbox.schema.js';
 export { idempotencyKey } from '../../idempotency/idempotency-key.schema.js';
 export { keyCanary, personDataKey } from '../../crypto/person-data-key.schema.js';
+export { signatureKey } from '../../../modules/signatures/signature-key.schema.js';
 export { recordPartyGrant } from '../../grants/record-party-grant.schema.js';
+export { blockers, blockerUpdates } from './blockers.js';
 export * from '../../../modules/platform/workflow/persistence/schema/index.js';
 export { authorityRequirements } from '../../../modules/authority-approvals/authority-requirements.schema.js';
 export {

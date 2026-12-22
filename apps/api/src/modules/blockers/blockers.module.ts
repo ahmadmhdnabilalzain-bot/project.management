@@ -1,0 +1,75 @@
+import { Inject, Module, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
+import { AuditWriter } from '../../platform/audit/audit-writer.js';
+import { Database } from '../../platform/database/database.js';
+import { systemClock } from '../../platform/events/clock.js';
+import { MoneyGuard } from '../../platform/money-guard/index.js';
+import { NumberingService } from '../../platform/numbering/index.js';
+import { BlockerController } from './blocker.controller.js';
+import { BlockerRepository } from './blocker.repository.js';
+import { setLocationLoader } from './blocker.resource.js';
+import { BlockerService } from './blocker.service.js';
+import { Blockers, BlockerSources } from './blockers.port.js';
+
+/**
+ * The cross-party blocker register (design `docs/design/blocker-register.md`, slice M05-1a).
+ * Other modules use the `Blockers` port and register their source records on `BlockerSources`;
+ * none touches the tables. Registered in `modules/registry.ts`.
+ */
+@Module({
+  controllers: [BlockerController],
+  providers: [
+    { provide: BlockerRepository, useFactory: () => new BlockerRepository() },
+    { provide: BlockerSources, useFactory: () => new BlockerSources() },
+    {
+      provide: BlockerService,
+      inject: [
+        BlockerRepository,
+        BlockerSources,
+        NumberingService,
+        MoneyGuard,
+        AuditWriter,
+        PinoLogger,
+      ],
+      useFactory: (
+        repository: BlockerRepository,
+        sources: BlockerSources,
+        numbering: NumberingService,
+        moneyGuard: MoneyGuard,
+        audit: AuditWriter,
+        logger: PinoLogger,
+      ): BlockerService => {
+        logger.setContext(BlockerService.name);
+        return new BlockerService({
+          repository,
+          sources,
+          numbering,
+          moneyGuard,
+          audit,
+          clock: systemClock,
+          logger,
+        });
+      },
+    },
+    { provide: Blockers, useExisting: BlockerService },
+  ],
+  exports: [Blockers, BlockerSources],
+})
+export class BlockersModule implements OnModuleInit, OnModuleDestroy {
+  constructor(
+    @Inject(Database) private readonly database: Database,
+    @Inject(BlockerRepository) private readonly repository: BlockerRepository,
+  ) {}
+
+  onModuleInit(): void {
+    setLocationLoader((tenantId, projectId, locationId) =>
+      this.database.withScope({ tenantId, projectId }, (tx) =>
+        this.repository.locationPath(tx, projectId, locationId),
+      ),
+    );
+  }
+
+  onModuleDestroy(): void {
+    setLocationLoader(undefined);
+  }
+}

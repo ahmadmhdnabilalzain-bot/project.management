@@ -6,7 +6,11 @@
   },
   "userMenu": {
     "label": "Account menu for {{name}}",
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "company": "Company",
+    "companyFailed": "The company could not be changed. Try again.",
+    "theme": "Theme",
+    "language": "Language"
   },
   "nav": {
     "label": "Main navigation",
@@ -16,7 +20,8 @@
     "home": "Home",
     "toggle": "Collapsible navigation",
     "documentControl": "Document control",
-    "quality": "Quality"
+    "quality": "Quality",
+    "open": "Menu"
   },
   "projects": {
     "none": "No project selected",
@@ -28,5 +33,42 @@
     "system": "System",
     "light": "Light",
     "dark": "Dark"
+  },
+  "project": {
+    "suspended": "Access to this project is suspended. Ask the project administrator.",
+    "errorTitle": "The project could not be loaded",
+    "code": "Project code",
+    "company": "Your company",
+    "role": "Role on this project",
+    "sections": "Sections",
+    "noSections": "No section of this project is open to you yet."
+  },
+  "section": {
+    "documentControl": "Drawings and their revisions.",
+    "quality": "Inspection requests and their results."
+  },
+  "partyType": {
+    "developer": "Developer",
+    "pmc": "Project management consultant",
+    "cost_consultant": "Cost consultant",
+    "lead_consultant": "Lead consultant",
+    "mep_consultant": "MEP consultant",
+    "design_subconsultant": "Design sub-consultant",
+    "supervision_consultant": "Supervision consultant",
+    "main_contractor": "Main contractor",
+    "enabling_contractor": "Enabling works contractor",
+    "nominated_subcontractor": "Nominated subcontractor",
+    "domestic_subcontractor": "Domestic subcontractor",
+    "supplier": "Supplier",
+    "manpower_agency": "Manpower agency",
+    "testing_lab": "Testing laboratory",
+    "tpi_agency": "Third-party inspection agency",
+    "commissioning_agent": "Commissioning agent",
+    "hotel_operator": "Hotel operator",
+    "insurer_broker": "Insurer or broker",
+    "bonding_bank": "Bonding bank",
+    "authority": "Authority",
+    "master_developer": "Master developer",
+    "fm_operator": "Facilities management operator"
   }
 }
