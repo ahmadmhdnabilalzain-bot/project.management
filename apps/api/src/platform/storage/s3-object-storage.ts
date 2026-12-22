@@ -5,15 +5,18 @@ import {
   DeleteObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
+  ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
   S3ServiceException,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import type { ObjectStorageConfig } from '../../config/index.js';
+import type { ObjectStorageConfig, StorageIdentity } from '../../config/index.js';
 import {
   type CopyInput,
   type DigestInput,
+  type ListInput,
+  type ObjectListing,
   type ObjectDigest,
   type ObjectHead,
   ObjectChangedError,
@@ -26,13 +29,45 @@ import {
   type PresignPutInput,
 } from './object-storage.js';
 
-/** Upper bound for one provider round trip; presigning is local and needs none. */
+/** Time to connect. A slower round trip is also logged by the SDK, which does not abort it. */
 const REQUEST_TIMEOUT_MS = 10_000;
+/**
+ * A connection with no traffic for this long is destroyed, so a silent provider cannot hold a
+ * caller (and its hashing slot) for ever. It limits silence, not the length of a large copy or read.
+ */
+const SOCKET_IDLE_TIMEOUT_MS = 60_000;
+
+export interface S3Timeouts {
+  readonly socketIdleTimeoutMs?: number;
+}
 
 function isStatus(error: unknown, ...statuses: number[]): boolean {
   return (
     error instanceof S3ServiceException && statuses.includes(error.$metadata.httpStatusCode ?? 0)
   );
+}
+
+function s3Client(
+  config: ObjectStorageConfig,
+  identity: StorageIdentity,
+  socketTimeout: number,
+): S3Client {
+  return new S3Client({
+    region: config.region,
+    ...(config.endpoint === undefined ? {} : { endpoint: config.endpoint }),
+    forcePathStyle: config.forcePathStyle,
+    credentials: { accessKeyId: identity.accessKeyId, secretAccessKey: identity.secretAccessKey },
+    // Default CRC32 checksums are added to presigned URLs and are rejected by several
+    // S3-compatible providers; compute them only where the operation requires one.
+    requestChecksumCalculation: 'WHEN_REQUIRED',
+    responseChecksumValidation: 'WHEN_REQUIRED',
+    requestHandler: {
+      requestTimeout: REQUEST_TIMEOUT_MS,
+      connectionTimeout: REQUEST_TIMEOUT_MS,
+      socketTimeout,
+    },
+    maxAttempts: 3,
+  });
 }
 
 /**
@@ -42,24 +77,20 @@ function isStatus(error: unknown, ...statuses: number[]): boolean {
  */
 export class S3ObjectStorage extends ObjectStorage {
   private readonly client: S3Client;
+  /** Signs uploads with an identity that can do nothing else. */
+  private readonly uploadSigner: S3Client;
   private readonly bucket: string;
 
-  constructor(config: ObjectStorageConfig, now: () => Date = () => new Date()) {
+  constructor(
+    config: ObjectStorageConfig,
+    now: () => Date = () => new Date(),
+    { socketIdleTimeoutMs = SOCKET_IDLE_TIMEOUT_MS }: S3Timeouts = {},
+  ) {
     super();
     this.now = now;
     this.bucket = config.bucket;
-    this.client = new S3Client({
-      region: config.region,
-      ...(config.endpoint === undefined ? {} : { endpoint: config.endpoint }),
-      forcePathStyle: config.forcePathStyle,
-      credentials: { accessKeyId: config.accessKeyId, secretAccessKey: config.secretAccessKey },
-      // Default CRC32 checksums are added to presigned URLs and are rejected by several
-      // S3-compatible providers; compute them only where the operation requires one.
-      requestChecksumCalculation: 'WHEN_REQUIRED',
-      responseChecksumValidation: 'WHEN_REQUIRED',
-      requestHandler: { requestTimeout: REQUEST_TIMEOUT_MS, connectionTimeout: REQUEST_TIMEOUT_MS },
-      maxAttempts: 3,
-    });
+    this.client = s3Client(config, config, socketIdleTimeoutMs);
+    this.uploadSigner = s3Client(config, config.upload, socketIdleTimeoutMs);
   }
 
   private readonly now: () => Date;
@@ -76,7 +107,7 @@ export class S3ObjectStorage extends ObjectStorage {
       'content-length': String(input.sizeBytes),
     };
     try {
-      const url = await getSignedUrl(this.client, command, {
+      const url = await getSignedUrl(this.uploadSigner, command, {
         expiresIn: input.expiresInSeconds,
         // Sign both headers so the provider refuses a different type or length.
         signableHeaders: new Set(Object.keys(headers)),
@@ -184,6 +215,30 @@ export class S3ObjectStorage extends ObjectStorage {
       throw new ObjectStorageError('digest', { cause: error });
     } finally {
       clearTimeout(timer);
+    }
+  }
+
+  async list(input: ListInput): Promise<ObjectListing> {
+    try {
+      const output = await this.client.send(
+        new ListObjectsV2Command({
+          Bucket: this.bucket,
+          Prefix: input.prefix,
+          StartAfter: input.startAfter,
+          MaxKeys: input.limit,
+        }),
+      );
+      return {
+        objects: (output.Contents ?? []).map(({ Key, LastModified }) => {
+          if (Key === undefined || LastModified === undefined) {
+            throw new Error('The provider omitted Key or LastModified from a listing.');
+          }
+          return { key: Key, lastModified: LastModified };
+        }),
+        truncated: output.IsTruncated === true,
+      };
+    } catch (error) {
+      throw new ObjectStorageError('list', { cause: error });
     }
   }
 

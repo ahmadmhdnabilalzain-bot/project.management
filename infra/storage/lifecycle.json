@@ -1,0 +1,11 @@
+{
+  "Rules": [
+    {
+      "ID": "expire-pending-uploads",
+      "Status": "Enabled",
+      "Filter": { "Prefix": "pending/" },
+      "Expiration": { "Days": 2 },
+      "NoncurrentVersionExpiration": { "NoncurrentDays": 2 }
+    }
+  ]
+}

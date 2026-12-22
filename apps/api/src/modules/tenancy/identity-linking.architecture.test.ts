@@ -53,8 +53,10 @@ describe('identity linking', () => {
     expect(userServiceSource).toContain(
       'async acceptInvitation(principal: VerifiedPrincipal, invitationToken: string)',
     );
-    expect(userServiceSource).toContain('this.users.linkIdentity(tx, userId, principal.sub)');
-    expect(userServiceSource).toContain('this.users.registerIdentity(tx, principal.sub)');
+    expect(userServiceSource).toContain(
+      'this.users.linkIdentity(tx, userId, principal.identityId)',
+    );
+    expect(userServiceSource).toContain('this.users.registerIdentity(tx, principal.identityId)');
   });
 
   it('builds a VerifiedPrincipal only in the auth layer', () => {

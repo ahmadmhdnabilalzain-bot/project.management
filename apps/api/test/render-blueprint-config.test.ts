@@ -47,8 +47,17 @@ const DOCUMENTED_VALUES: Readonly<Record<string, string>> = {
   S3_BUCKET: 'pm-demo-attachments',
   S3_ACCESS_KEY_ID: 'example-key-id',
   S3_SECRET_ACCESS_KEY: 'example-value',
+  S3_UPLOAD_ACCESS_KEY_ID: 'example-upload-key-id',
+  S3_UPLOAD_SECRET_ACCESS_KEY: 'example-upload-value',
   // `openssl rand -base64 32`, generated per run: no key is ever committed.
   ATTENDANCE_DEVICE_SECRET_SEALING_KEY: randomBytes(32).toString('base64'),
+  PUBLIC_ORIGIN: 'https://pm-demo-web.example.test',
+  OIDC_ISSUER_URL: 'https://pm-demo-auth.example.test/realms/pm-demo',
+  OIDC_CLIENT_SECRET: 'example-value',
+  SESSION_VALKEY_URL: 'redis://pm-demo-session-valkey:6379',
+  SESSION_LOCAL_KEK: randomBytes(32).toString('base64'),
+  // Render generates it (`generateValue`), so the runbook asks nothing of the operator.
+  AUTH_IP_PEPPER: 'example-pepper-of-sixteen-or-more',
 };
 
 /** Without any one of these the API must refuse to start (runbook, "Every value to set"). */
@@ -59,6 +68,8 @@ const MANDATORY = [
   'S3_BUCKET',
   'S3_ACCESS_KEY_ID',
   'S3_SECRET_ACCESS_KEY',
+  'S3_UPLOAD_ACCESS_KEY_ID',
+  'S3_UPLOAD_SECRET_ACCESS_KEY',
 ] as const;
 
 /** The environment of the running API process: the image's ENV, then the Blueprint. */

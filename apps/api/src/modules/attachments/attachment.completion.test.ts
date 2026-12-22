@@ -19,6 +19,13 @@ async function ready() {
   return { context, attachment, complete, status };
 }
 
+/** As if the attempt holding the attachment had outlived its lease. */
+function expireLease({ repository }: ReturnType<typeof setup>): void {
+  repository.rows.forEach((row, id) => {
+    repository.rows.set(id, { ...row, completionLeaseUntil: new Date(0) });
+  });
+}
+
 describe('completeUpload when a step fails', () => {
   it.each(['copy', 'digest'] as const)(
     'keeps the upload pending and retryable when %s fails, leaving no copy',
@@ -102,6 +109,7 @@ describe('completeUpload when a step fails', () => {
     let winner: Awaited<ReturnType<typeof complete>> | undefined;
     vi.spyOn(context.memory, 'digest').mockImplementationOnce(async (input) => {
       const digest = await realDigest(input);
+      expireLease(context);
       winner = await complete();
       return digest;
     });
@@ -114,6 +122,7 @@ describe('completeUpload when a step fails', () => {
     const realDigest = context.memory.digest.bind(context.memory);
     vi.spyOn(context.memory, 'digest').mockImplementationOnce(async (input) => {
       const digest = await realDigest(input);
+      expireLease(context);
       await expect(complete('1'.repeat(64))).rejects.toBeInstanceOf(
         AttachmentUploadContentMismatchError,
       );
