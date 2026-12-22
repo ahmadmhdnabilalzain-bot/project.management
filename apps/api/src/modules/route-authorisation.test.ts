@@ -2,10 +2,13 @@ import 'reflect-metadata';
 import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { Type } from '@nestjs/common';
+import { isStageGated } from '@pm/policy';
 import { describe, expect, it } from 'vitest';
+import { AUTHORISED_IN_SERVICE_KEY } from '../platform/authz/authorised-in-service.decorator.js';
 import { IS_PUBLIC_KEY } from '../platform/authz/public.decorator.js';
 import { OWN_DATA_KEY } from '../platform/authz/require-own-data.decorator.js';
 import {
+  type PermissionRequirement,
   REQUIRE_PERMISSION_KEY,
   TAKES_A_COPY_KEY,
 } from '../platform/authz/require-permission.decorator.js';
@@ -47,10 +50,17 @@ const PUBLIC_ROUTES: Readonly<Record<string, string>> = {
   'OpenApiController.getDocument': 'The published API description, no tenant data.',
 };
 
+/** Signed-in routes whose permission depends on the record: where each one calls `decide()`. */
+const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
+  'WorkflowDecisionController.decide':
+    'StepDecisionService.authorise: the permission of the step and outcome, 404 when hidden.',
+};
+
 interface Route {
   readonly name: string;
   readonly isPublic: boolean;
   readonly hasPermission: boolean;
+  readonly inService: boolean;
 }
 
 function routesOf(controller: Type<unknown>): Route[] {
@@ -62,6 +72,7 @@ function routesOf(controller: Type<unknown>): Route[] {
     .map(({ key, handler }) => ({
       name: `${controller.name}.${key}`,
       isPublic: Reflect.getMetadata(IS_PUBLIC_KEY, handler) === true,
+      inService: Reflect.getMetadata(AUTHORISED_IN_SERVICE_KEY, handler) === true,
       hasPermission:
         Reflect.getMetadata(REQUIRE_PERMISSION_KEY, handler) !== undefined ||
         Reflect.getMetadata(REQUIRE_PERMISSION_KEY, controller) !== undefined ||
@@ -83,10 +94,16 @@ describe('route authorisation', () => {
 
   it('gives every route a permission or a reasoned public marker', () => {
     const undeclared = routes
-      .filter((route) => !route.hasPermission && !route.isPublic)
+      .filter((route) => !route.hasPermission && !route.isPublic && !route.inService)
       .map((route) => route.name);
 
     expect(undeclared).toEqual([]);
+  });
+
+  it('lists exactly the routes their service authorises, each with where it decides', () => {
+    const inService = routes.filter((route) => route.inService).map((route) => route.name);
+
+    expect(inService.sort()).toEqual(Object.keys(SERVICE_AUTHORISED_ROUTES).sort());
   });
 
   it('has every route that hands out a copy say so, by its permission or a mark', () => {
@@ -116,5 +133,41 @@ describe('route authorisation', () => {
     const publicRoutes = routes.filter((route) => route.isPublic).map((route) => route.name);
 
     expect(publicRoutes.sort()).toEqual(Object.keys(PUBLIC_ROUTES).sort());
+  });
+});
+
+/**
+ * Tender design section 2.2: the routes the project stage can refuse. A new write route either
+ * appears here, after checking that its family in `stage-gate.ts` is right, or needs no gate.
+ */
+const STAGE_GATED_ROUTES: readonly string[] = [
+  // Blockers are site records.
+  'BlockerController.raise',
+  // Progress is a site record: from construction, or from early works.
+  'ProgressController.record',
+  'ProgressController.verify',
+  // Its permission (`dsr:edit`) is gated, but it writes typed weather only, which the gate exempts
+  // by record type. `site-weather-entries.integration.test.ts` writes at `appointment`.
+  'SiteController.putEntry',
+];
+
+describe('the stage gate over the routes', () => {
+  const gated = controllers.flatMap((controller) =>
+    routesOf(controller)
+      .filter(({ name }) => {
+        const handler = Reflect.get(
+          controller.prototype as object,
+          name.split('.')[1] ?? '',
+        ) as object;
+        const requirement = (Reflect.getMetadata(REQUIRE_PERMISSION_KEY, handler) ??
+          Reflect.getMetadata(REQUIRE_PERMISSION_KEY, controller)) as
+          PermissionRequirement | undefined;
+        return requirement !== undefined && isStageGated(requirement.permission);
+      })
+      .map(({ name }) => name),
+  );
+
+  it('lists every route the stage can refuse', () => {
+    expect([...gated].sort()).toEqual(STAGE_GATED_ROUTES);
   });
 });

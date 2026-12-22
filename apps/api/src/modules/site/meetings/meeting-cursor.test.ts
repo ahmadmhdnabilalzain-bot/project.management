@@ -28,3 +28,8 @@ describe('meeting cursor', () => {
     expect(pageOf(rows, 3, (row) => row).nextCursor).toBeNull();
   });
 });
+
+it('refuses_a_time_the_database_cannot_hold', () => {
+  const forged = Buffer.from('v1:999999999999999:aaaaaaaa-0000-4000-8000-000000000001');
+  expect(() => decodeMeetingCursor(forged.toString('base64url'))).toThrow(RequestValidationError);
+});

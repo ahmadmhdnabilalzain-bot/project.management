@@ -67,16 +67,16 @@ export async function readTimer(tx: TenantTransaction, timerId: string): Promise
 }
 
 /** The pure core's injected dependencies for one command, bound to the caller's transaction. */
-export function engineDeps(
+export async function engineDeps(
   tx: TenantTransaction,
   now: Date,
   options: WorkflowEngineOptions,
   newId: () => string,
-): EngineDeps {
+): Promise<EngineDeps> {
   const verifier = options.signatures;
   return {
     now,
-    calendar: options.calendar,
+    calendar: await options.calendars.forTransaction(tx),
     newId,
     resolveCandidates: (step, context) => options.resolver.resolve(tx, step, context),
     ...(verifier === undefined ? {} : { verifySignature: (check) => verifier.verify(tx, check) }),

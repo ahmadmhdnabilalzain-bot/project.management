@@ -553,13 +553,22 @@ starts:
   `/opt/keycloak/bin/kcadm.sh` against `http://localhost:10000` (UNVERIFIED: the
   Dashboard shell was not tried here).
 - A demo whose realm was imported before the web app moved to server-side sign-in still
-  has the public browser client. Recreate its `keycloak` database (above), or change
-  `pm-web` in the console: confidential, redirect URI `WEB/api/auth/callback`, the same
-  secret as the API.
-- A realm imported before sign-in began to follow the identity provider needs, in the console:
-  **Realm settings > Tokens > Revoke refresh token** on with 0 reuses, and on `pm-web` the
-  back-channel logout URL `http://<pm-demo-api host:port>/api/auth/backchannel-logout` with
-  "session required". Recreating the `keycloak` database does the same.
+  has the public browser client. Recreate its `keycloak` database (above).
+- A realm imported before sign-in began to follow the identity provider needs rotating refresh
+  tokens and the back-channel logout address. Recreating the `keycloak` database does it. To
+  keep the realm, run this in the shell above (`<api host:port>` is `DEMO_API_HOSTPORT`; the
+  commands were run against the pinned image, the Dashboard shell was not tried):
+
+  ```bash
+  K=/opt/keycloak/bin/kcadm.sh
+  $K config credentials --server http://localhost:10000 --realm master \
+    --user demo-admin --password "$KC_BOOTSTRAP_ADMIN_PASSWORD"
+  $K update realms/pm-demo -s revokeRefreshToken=true -s refreshTokenMaxReuse=0
+  ID=$($K get clients -r pm-demo -q clientId=pm-web --fields id --format csv --noquotes)
+  $K update "clients/$ID" -r pm-demo \
+    -s 'attributes."backchannel.logout.url"=http://<api host:port>/api/auth/backchannel-logout' \
+    -s 'attributes."backchannel.logout.session.required"=true'
+  ```
 
 ## Step 5: Smoke test
 
@@ -726,6 +735,11 @@ service running `node dist/worker.js --with-relay` (with `DATABASE_MIGRATION_URL
 unset in its start command, as for the API), which needs the owner's approval
 first and was listed at **7** per month for 512 MB on <https://render.com/pricing>,
 read **2026-12-21**.
+
+That worker also needs `ATTACHMENT_ORPHAN_SWEEP=off`, or it refuses to start: the demo relies on
+the bucket's lifecycle rule. To run the sweep instead, give it `S3_ENDPOINT`, `S3_REGION`,
+`S3_BUCKET` and its own `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY` (never the API's upload
+pair); it starts as a dry run.
 
 To trim cost, `pm-demo-valkey` could use the `free` Key Value plan (25 MB, not
 persistent) while nothing uses queues yet; the Blueprint keeps `256mb` so BullMQ

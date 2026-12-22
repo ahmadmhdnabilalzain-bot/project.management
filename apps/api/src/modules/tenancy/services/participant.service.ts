@@ -8,6 +8,8 @@ import {
 } from '@pm/contracts';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { Database } from '../../../platform/database/database.js';
+import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import { ProjectStages } from '../../../platform/project-stages/project-stages.js';
 import type { ActorContext } from '../domain/actor-context.js';
 import {
   referenceInvalid,
@@ -36,6 +38,7 @@ export class ParticipantService {
     @Inject(Database) private readonly database: Database,
     @Inject(ParticipantRepository) private readonly participants: ParticipantRepository,
     @Inject(OrganisationRepository) private readonly organisations: OrganisationRepository,
+    @Inject(ProjectStages) private readonly stages: ProjectStages,
     @InjectPinoLogger(ParticipantService.name) private readonly logger: PinoLogger,
   ) {}
 
@@ -136,7 +139,9 @@ export class ParticipantService {
     action: ParticipantTransition,
   ): Promise<Participant> {
     const { from, to } = PARTICIPANT_TRANSITIONS[action];
-    const updated = await this.database.withTenant(context.tenantId, async (tx) => {
+    const { projectId } = await this.get(context, id);
+    const scope = { tenantId: context.tenantId, projectId };
+    const updated = await this.database.withScope(scope, async (tx) => {
       const current = await this.participants.findById(tx, id);
       if (current === undefined) {
         throw new TenancyNotFoundError('Participant');
@@ -157,12 +162,34 @@ export class ParticipantService {
         to,
         context.actorUserId,
       );
-      return row ?? refuse();
+      if (row === undefined) {
+        return refuse();
+      }
+      await this.meetStageGuards(tx, context, row);
+      return row;
     });
     this.logger.info(
       { tenantId: context.tenantId, participantId: id, action, status: updated.status },
       'Participant status changed',
     );
     return updated;
+  }
+
+  /** G1 (tender design 2.1): an active lead consultant means the design stage has started. */
+  private async meetStageGuards(
+    tx: TenantTransaction,
+    context: ActorContext,
+    participant: Participant,
+  ): Promise<void> {
+    if (participant.partyType !== 'lead_consultant' || participant.status !== 'active') {
+      return;
+    }
+    await this.stages.advance(tx, {
+      tenantId: context.tenantId,
+      projectId: participant.projectId,
+      to: 'design',
+      evidence: { kind: 'participant', id: participant.id },
+      actorId: context.actorUserId,
+    });
   }
 }

@@ -88,4 +88,11 @@ export class MeetingConflictError extends DomainError {
     super(PROBLEM_CODES.conflict, 409, message);
     this.cause = cause;
   }
+
+  static codeTaken(cause?: unknown): MeetingConflictError {
+    return new MeetingConflictError(
+      'Your organisation already uses this code on this project.',
+      cause,
+    );
+  }
 }

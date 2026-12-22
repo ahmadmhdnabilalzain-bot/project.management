@@ -1,7 +1,9 @@
+import { randomUUID } from 'node:crypto';
 import { meetingDetailSchema, meetingListSchema, myMeetingsSchema } from '@pm/contracts';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   actAs,
+  app,
   codeOf,
   createSeries,
   get,
@@ -101,6 +103,21 @@ describe('a company that changes during a series', () => {
     });
     const next = await following(missed);
     await opens(next.id, next.date);
+  });
+
+  it('is_granted_at_agenda_issue_when_it_got_its_login_since', async () => {
+    let meeting = await createSeries('ISS');
+    await whileSeat(
+      INVITED,
+      `party_type = 'testing_lab', access_mode = 'record_only'`,
+      async () => {
+        meeting = await createSeries('ISL', { invitees: [{ organisationId: INVITED }] });
+      },
+    );
+    meeting = await run(meeting, 'agenda-items', { titleEn: 'One' });
+    meeting = await run(meeting, 'issue-agenda');
+    actAs(principalOf(INVITED));
+    expect((await get(`${P}/meetings/${meeting.id}`)).statusCode).toBe(200);
   });
 
   it('reads_the_issued_agenda_while_suspended_and_writes_nothing', async () => {
@@ -271,5 +288,49 @@ describe('paging', () => {
     }
     actAs(principalOf(OUTSIDER));
     expect(meetingListSchema.parse((await get(`${P}/meetings`)).json()).items).toEqual([]);
+  });
+});
+
+describe('a repeated request', () => {
+  const key = () => `"${randomUUID()}"`;
+  const colleague = () => ({ ...principalOf(OUTSIDER), userId: USERS[INVITED] ?? '' });
+
+  it('gets_the_stored_answer_and_does_nothing_twice', async () => {
+    const used = key();
+    const send = () => post(`${P}/meeting-series`, series('IDM'), undefined, used);
+    const [first, second] = [await send(), await send()];
+    expect([first.statusCode, second.statusCode]).toEqual([201, 201]);
+    expect(second.json()).toEqual(first.json());
+    expect(second.headers['idempotent-replayed']).toBe('true');
+    expect(second.headers.etag).toBe(first.headers.etag);
+    const made = meetingDetailSchema.parse(first.json());
+    const stored = await get(`${P}/meetings?seriesId=${made.seriesId}`);
+    expect(meetingListSchema.parse(stored.json()).items).toHaveLength(1);
+  });
+
+  it('repeats_a_command_although_its_version_is_old_by_then', async () => {
+    let meeting = await createSeries('IDC');
+    meeting = await run(meeting, 'agenda-items', { titleEn: 'One' });
+    const used = key();
+    const issue = () =>
+      post(`${P}/meetings/${meeting.id}/issue-agenda`, {}, `"${meeting.rowVersion}"`, used);
+    const [first, second] = [await issue(), await issue()];
+    expect([first.statusCode, second.statusCode]).toEqual([200, 200]);
+    expect(second.json()).toEqual(first.json());
+  });
+
+  it('is_never_answered_to_another_company_and_needs_its_key', async () => {
+    const used = key();
+    actAs(principalOf(INVITED));
+    const send = () => post(`${P}/meeting-series`, series('IDX'), undefined, used);
+    expect((await send()).statusCode).toBe(201);
+    actAs(colleague());
+    expect(answer(await send())).toEqual([422, 'IDEMPOTENCY_KEY_REUSED']);
+    const bare = await app.inject({
+      method: 'POST',
+      url: `${P}/meeting-series`,
+      payload: series('IDK'),
+    });
+    expect(answer(bare)).toEqual([400, 'IDEMPOTENCY_KEY_REQUIRED']);
   });
 });

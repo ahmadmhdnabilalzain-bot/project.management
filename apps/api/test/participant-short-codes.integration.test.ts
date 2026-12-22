@@ -15,6 +15,9 @@ const COMPANIES: Record<string, string> = {
   oneWord: 'Palmcool',
   arabic: '----',
   other: 'Keystone Site Supervision',
+  accented: 'Société Générale',
+  racerOne: 'Quartz Works',
+  racerTwo: 'Quarry Wardens',
 };
 const id = (key: string): string =>
   `bbbbbbbb-0000-4000-8000-${String(Object.keys(COMPANIES).indexOf(key)).padStart(12, '0')}`;
@@ -34,11 +37,13 @@ const codesOf = async (key: string): Promise<string[]> => {
   );
   return rows.map((row) => row.short_code);
 };
+/** Changes one appointment only, so the other one has to be brought along by the database. */
 const rename = (key: string, code: string) =>
-  postgres.adminPool.query(`update participants set short_code = $2 where organisation_id = $1`, [
-    id(key),
-    code,
-  ]);
+  postgres.adminPool.query(
+    `update participants set short_code = $2
+     where organisation_id = $1 and party_type = 'main_contractor'`,
+    [id(key), code],
+  );
 const issue = (key: string) =>
   database.withScope({ tenantId: TENANT_A, projectId: PROJECT_A1, partyOrgId: id(key) }, (tx) =>
     new PartyShortCodes().issue(tx, { projectId: PROJECT_A1, organisationId: id(key) }),
@@ -66,6 +71,35 @@ describe('a company short code on a project', () => {
     expect(await appoint('iron', 'main_contractor')).toBe('IC2');
     expect(await appoint('oneWord', 'main_contractor')).toBe('PAL');
     expect(await appoint('arabic', 'main_contractor')).toBe('CO');
+  });
+
+  it('folds_accents_before_taking_the_letters', async () => {
+    expect(await appoint('accented', 'main_contractor')).toBe('SG');
+  });
+
+  it('gives_two_companies_appointed_at_once_different_codes', async () => {
+    const insert = `insert into participants (tenant_id, project_id, organisation_id, party_type, access_mode, status)
+       values ($1, $2, $3, 'main_contractor', 'user', 'active') returning short_code`;
+    const first = await postgres.adminPool.connect();
+    try {
+      await first.query('begin');
+      const one = await first.query<{ short_code: string }>(insert, [
+        TENANT_A,
+        PROJECT_A1,
+        id('racerOne'),
+      ]);
+      const second = postgres.adminPool.query<{ short_code: string }>(insert, [
+        TENANT_A,
+        PROJECT_A1,
+        id('racerTwo'),
+      ]);
+      // Long enough for the second insert to reach the lock, or to finish without one.
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      await first.query('commit');
+      expect([one.rows[0]?.short_code, (await second).rows[0]?.short_code]).toEqual(['QW', 'QW2']);
+    } finally {
+      first.release();
+    }
   });
 
   it('is_one_for_the_organisation_across_its_appointments', async () => {

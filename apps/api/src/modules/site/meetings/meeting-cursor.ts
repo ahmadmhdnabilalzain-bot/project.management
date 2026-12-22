@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { RequestValidationError } from '../../../platform/errors/request-validation.error.js';
 
 /** The position in a list ordered by start time, then id. Opaque to clients. */
@@ -16,10 +17,15 @@ export function decodeMeetingCursor(cursor: string | undefined): MeetingPosition
   if (cursor === undefined) return undefined;
   const match = SHAPE.exec(Buffer.from(cursor, 'base64url').toString('utf8'));
   const scheduledAt = new Date(Number(match?.[1]));
-  if (match?.[2] === undefined || Number.isNaN(scheduledAt.getTime())) {
-    throw new RequestValidationError([
-      { path: 'query.cursor', message: 'must be a cursor from a previous page' },
-    ]);
+  // A year past 9999 is a valid Date that the database refuses.
+  if (
+    match?.[2] === undefined ||
+    Number.isNaN(scheduledAt.getTime()) ||
+    scheduledAt.getUTCFullYear() > 9999
+  ) {
+    throw RequestValidationError.fromZod(
+      new z.ZodError([{ code: 'custom', path: ['cursor'], message: 'CURSOR_INVALID' }]),
+    );
   }
   return { scheduledAt, id: match[2] };
 }

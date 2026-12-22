@@ -16,7 +16,6 @@ const service = (upcoming: boolean) => {
     hasUpcoming: vi.fn().mockResolvedValue(upcoming),
   };
   const subject = new MeetingSeriesService(
-    { withScope: vi.fn() },
     meetings as unknown as MeetingRepository,
     generator as unknown as MeetingGenerator,
     { find: vi.fn().mockResolvedValue({ timeZone: 'Asia/Dubai' }), projectExists: vi.fn() },

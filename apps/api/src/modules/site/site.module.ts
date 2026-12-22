@@ -10,6 +10,8 @@ import { SiteController } from './site.controller.js';
 import { WeatherEntryRepository } from './weather/weather-entry.repository.js';
 import { CalendarService } from '../../platform/calendar/index.js';
 import { RecordGrantService } from '../../platform/grants/index.js';
+import { IdempotencyModule, IdempotencyService } from '../../platform/idempotency/index.js';
+import { MeetingCommands } from './meetings/meeting.commands.js';
 import { NumberingService, PartyShortCodes } from '../../platform/numbering/index.js';
 import { MeetingController } from './meetings/meeting.controller.js';
 import { MeetingGenerator } from './meetings/meeting-generator.js';
@@ -30,6 +32,7 @@ import { WeatherService } from './weather/weather.service.js';
  * `WeatherDays` port (P-11).
  */
 @Module({
+  imports: [IdempotencyModule],
   controllers: [SiteController, MeetingController, MyMeetingsController],
   providers: [
     { provide: SiteSettingsRepository, useFactory: () => new SiteSettingsRepository() },
@@ -64,9 +67,14 @@ import { WeatherService } from './weather/weather.service.js';
         new MeetingGenerator(repository, numbering, grants, audit, calendar, shortCodes),
     },
     {
+      provide: MeetingCommands,
+      inject: [IdempotencyService, MeetingService],
+      useFactory: (idempotency: IdempotencyService, meetings: MeetingService): MeetingCommands =>
+        new MeetingCommands(idempotency, meetings),
+    },
+    {
       provide: MeetingSeriesService,
       inject: [
-        Database,
         MeetingRepository,
         MeetingGenerator,
         SiteSettingsRepository,
@@ -74,7 +82,6 @@ import { WeatherService } from './weather/weather.service.js';
         PinoLogger,
       ],
       useFactory: (
-        database: Database,
         repository: MeetingRepository,
         generator: MeetingGenerator,
         settings: SiteSettingsRepository,
@@ -82,7 +89,7 @@ import { WeatherService } from './weather/weather.service.js';
         logger: PinoLogger,
       ): MeetingSeriesService => {
         logger.setContext(MeetingSeriesService.name);
-        return new MeetingSeriesService(database, repository, generator, settings, audit, logger);
+        return new MeetingSeriesService(repository, generator, settings, audit, logger);
       },
     },
     {

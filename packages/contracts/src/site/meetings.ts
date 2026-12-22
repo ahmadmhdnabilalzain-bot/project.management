@@ -187,14 +187,18 @@ export const createMeetingSeriesRoute = defineRoute({
   operationId: 'createMeetingSeries',
   method: 'post',
   path: `${BASE}/meeting-series`,
-  summary: "Start a meeting series chaired by the caller's organisation, with its first meeting",
+  summary:
+    "Start a meeting series chaired by the caller's organisation, with its first meeting (Idempotency-Key required)",
   tags: ['site'],
   responses: {
     201: { description: 'The first meeting.', schema: meetingDetailSchema },
     403: COMMAND_ERRORS[403],
     404: NOT_FOUND,
-    409: problem('CONFLICT: the code is already used by your organisation.'),
-    422: problem('MONEY_IN_TEXT.'),
+    400: problem('The body or the `Idempotency-Key` is missing or not valid.'),
+    409: problem(
+      'CONFLICT: the code is already used by your organisation, or the key is in progress.',
+    ),
+    422: problem('MONEY_IN_TEXT, or the key was reused.'),
   },
 });
 export const listMeetingsRoute = defineRoute({
@@ -271,7 +275,7 @@ const command = <const P extends string>(
     operationId,
     method,
     path: `${BASE}/meetings/{meetingId}${path}`,
-    summary,
+    summary: method === 'post' ? `${summary} (Idempotency-Key required)` : summary,
     tags: ['site'],
     responses: { ...meetingResult, ...COMMAND_ERRORS },
   });

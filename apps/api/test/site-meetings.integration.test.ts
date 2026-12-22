@@ -22,6 +22,7 @@ import {
   principalOf,
   PROJECT_A1,
   RECORD_ONLY,
+  SECOND_CHAIR,
   run,
   series,
   startMeetingApp,
@@ -174,7 +175,7 @@ describe('who can know a meeting exists', () => {
   });
 
   it('lets_a_second_chair_use_the_same_code_and_learn_nothing', async () => {
-    actAs(principalOf(INVITED));
+    actAs(principalOf(SECOND_CHAIR));
     const mine = await createSeries('ISO', { invitees: [{ organisationId: ORG_A }] });
     expect(mine.sequenceNo).toBe(1);
     // The same code and sequence, and still one number for one meeting.
@@ -183,6 +184,27 @@ describe('who can know a meeting exists', () => {
     expect(mine.ref).not.toBe(meeting.ref);
     const again = await post(`${P}/meeting-series`, series('ISO'));
     expect([again.statusCode, codeOf(again)]).toEqual([409, 'CONFLICT']);
+  });
+
+  it('refuses_to_remove_a_chair_until_its_records_are_handed_over', async () => {
+    const remove = () =>
+      postgres.adminPool.query(
+        `update participants set status = 'removed' where organisation_id = $1`,
+        [SECOND_CHAIR],
+      );
+    await expect(remove()).rejects.toMatchObject({ code: 'GR015' });
+    // What the hand-over will do: another company becomes the originator of each record.
+    await postgres.adminPool.query(
+      `delete from record_party_grant g using record_party_grant theirs
+       where theirs.org_id = $1 and theirs.grant_role = 'originator'
+         and g.record_id = theirs.record_id and g.org_id = $2`,
+      [SECOND_CHAIR, ORG_A],
+    );
+    await postgres.adminPool.query(
+      `update record_party_grant set org_id = $2 where org_id = $1 and grant_role = 'originator'`,
+      [SECOND_CHAIR, ORG_A],
+    );
+    await expect(remove()).resolves.toMatchObject({ rowCount: 1 });
   });
 
   it.each([
@@ -278,7 +300,6 @@ describe('my meetings', () => {
   });
 
   it.each([
-    ['removed', `update participants set status = 'removed' where organisation_id = $1`],
     ['suspended', `update participants set status = 'suspended' where organisation_id = $1`],
   ])('follows_the_seat_of_a_%s_company', async (status, change) => {
     actAs(principalOf(INVITED));
@@ -295,12 +316,14 @@ describe('my meetings', () => {
   });
 
   it('drops_a_meeting_once_the_person_is_taken_off_the_list', async () => {
+    actAs(principalOf(ORG_A));
+    const own = await createSeries('DRP', {
+      invitees: [{ organisationId: INVITED, userId: USERS[INVITED] }],
+    });
     actAs(principalOf(INVITED));
-    expect(await named()).toContain(meeting.id);
-    await postgres.adminPool.query(`delete from meeting_attendees where record_id = $1`, [
-      meeting.id,
-    ]);
-    expect(await named()).not.toContain(meeting.id);
+    expect(await named()).toContain(own.id);
+    await postgres.adminPool.query(`delete from meeting_attendees where record_id = $1`, [own.id]);
+    expect(await named()).not.toContain(own.id);
   });
 
   it('refuses_an_explicit_deny_a_former_member_and_an_unbounded_period', async () => {
@@ -314,5 +337,16 @@ describe('my meetings', () => {
     expect((await get('/api/v1/me/meetings?from=2026-01-01&to=2028-01-01')).statusCode).toBe(400);
     actAs({ ...base, userId: USERS[ORG_A] ?? '' });
     expect((await get(`/api/v1/me/meetings?${window()}`)).statusCode).toBe(403);
+  });
+
+  // Last: a removed company loses its grants, and coming back does not return them.
+  it('follows_the_seat_of_a_removed_company', async () => {
+    actAs(principalOf(INVITED));
+    expect(await named()).toContain(meeting.id);
+    await postgres.adminPool.query(
+      `update participants set status = 'removed' where organisation_id = $1`,
+      [INVITED],
+    );
+    expect(await named()).not.toContain(meeting.id);
   });
 });

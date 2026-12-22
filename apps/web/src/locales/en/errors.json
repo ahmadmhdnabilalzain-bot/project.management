@@ -33,6 +33,7 @@
     "BLOCKER_PROXY_REQUIRED": "This company has no login and nobody is on record to act for it. Add the main contractor first.",
     "UNAUTHORIZED": "You need to sign in.",
     "FORBIDDEN": "You do not have permission to do this.",
+    "NO_ACCESS": "You can no longer act on this step.",
     "NOT_FOUND": "This does not exist, or you cannot see it.",
     "MODULE_DISABLED": "This part of the product is not switched on here.",
     "UPLOAD_INCOMPLETE": "The file has not finished uploading.",
@@ -50,6 +51,7 @@
     "STEP_NOT_OPEN": "This step is not open.",
     "OUTCOME_NOT_ALLOWED": "That decision is not allowed at this step.",
     "SIGNATURE_REQUIRED": "A signature is required.",
+    "DECISION_COMMENT_UNAVAILABLE": "This decision needs a reason, which cannot be recorded yet. Choose another outcome.",
     "RECALL_NOT_ALLOWED": "This can no longer be recalled.",
     "TEMPLATE_INVALID": "The workflow template is not valid.",
     "NO_APPLICABLE_STEP": "No step of the workflow applies here.",
@@ -82,6 +84,8 @@
     "PROGRESS_CLAIM_BELOW_CERTIFIED": "This is less than what was last certified. Give the reason for the correction.",
     "PROGRESS_CLAIM_SUPERSEDED": "A later correction replaced this claim, so it can only be rejected.",
     "PROGRESS_VERIFICATION_COMMENT_REQUIRED": "Add a comment to explain why the claim is adjusted or rejected.",
-    "PROGRESS_HOLD_POINT_BLOCKED": "A hold point has not been released yet."
+    "PROGRESS_HOLD_POINT_BLOCKED": "A hold point has not been released yet.",
+    "STAGE_GATE_CLOSED": "This cannot be done at the stage the project is at now.",
+    "STAGE_TRANSITION_BLOCKED": "The project cannot move to that stage from where it is now."
   }
 }

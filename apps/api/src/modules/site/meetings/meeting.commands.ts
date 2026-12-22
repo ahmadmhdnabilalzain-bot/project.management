@@ -1,0 +1,125 @@
+import type { MeetingDetailResponse } from '@pm/contracts';
+import type { Principal } from '@pm/policy';
+import { formatRowVersionEtag } from '../../../platform/concurrency/index.js';
+import { isUniqueViolation } from '../../../platform/database/pg-errors.js';
+import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import {
+  DEFAULT_IDEMPOTENCY_OPTIONS,
+  fingerprintRequest,
+  IDEMPOTENCY_KEY_HEADER,
+  type IdempotencyService,
+  parseIdempotencyKey,
+} from '../../../platform/idempotency/index.js';
+import { MeetingConflictError } from '../site.errors.js';
+import type { MeetingDetail } from './meeting-reader.js';
+import { toDetail } from './meeting-view.js';
+import type { MeetingService } from './meeting.service.js';
+
+export interface MeetingCommand {
+  readonly principal: Principal;
+  readonly projectId: string;
+  readonly routeTemplate: string;
+  readonly pathParams: Readonly<Record<string, string>>;
+  readonly headers: Readonly<Record<string, string | string[] | undefined>>;
+  readonly body: unknown;
+  readonly status: 200 | 201;
+}
+
+export interface MeetingCommandResponse {
+  readonly status: number;
+  readonly headers: Readonly<Record<string, string>>;
+  readonly body: MeetingDetailResponse;
+}
+
+/** Kept instead of an answer too large to store: a repeat then reads the meeting again. */
+interface Pointer {
+  readonly readAgain: string;
+}
+
+const isPointer = (body: unknown): body is Pointer =>
+  typeof body === 'object' && body !== null && 'readAgain' in body;
+
+const answerOf = (detail: MeetingDetail) => ({
+  body: toDetail(detail),
+  etag: formatRowVersionEtag(detail.meeting.rowVersion),
+});
+
+/** What the database refused because another request got there first. */
+function conflictOf(error: unknown): unknown {
+  if (isUniqueViolation(error, 'meeting_series_code_uq')) {
+    return MeetingConflictError.codeTaken(error);
+  }
+  if (isUniqueViolation(error, 'meetings_occurrence_uq')) {
+    return new MeetingConflictError('The series already has a meeting on that date.', error);
+  }
+  return error;
+}
+
+/**
+ * Every POST on meetings runs once per `Idempotency-Key` (docs/api/conventions.md section 4). The
+ * key row and the change commit together, in the scope of the caller's company, so two companies
+ * never share a stored answer.
+ */
+export class MeetingCommands {
+  constructor(
+    private readonly idempotency: Pick<IdempotencyService, 'execute'>,
+    private readonly meetings: Pick<MeetingService, 'get'>,
+  ) {}
+
+  async run(
+    command: MeetingCommand,
+    work: (tx: TenantTransaction) => Promise<MeetingDetail>,
+    authorise: (tx: TenantTransaction) => Promise<unknown>,
+  ): Promise<MeetingCommandResponse> {
+    const { principal, projectId, headers } = command;
+    const { tenantId, userId, orgId } = principal;
+    const key = parseIdempotencyKey(headers[IDEMPOTENCY_KEY_HEADER], 'required');
+    if (key === undefined) throw new Error('A required idempotency key is never undefined.');
+    let fresh: ReturnType<typeof answerOf> | undefined;
+    const result = await this.idempotency
+      .execute(
+        {
+          tenantId,
+          userId,
+          key,
+          fingerprint: fingerprintRequest({
+            method: 'POST',
+            routeTemplate: command.routeTemplate,
+            pathParams: command.pathParams,
+            body: command.body,
+          }),
+          scope: { tenantId, projectId, partyOrgId: orgId },
+        },
+        async (tx) => {
+          fresh = answerOf(await work(tx));
+          const size = Buffer.byteLength(JSON.stringify(fresh.body), 'utf8');
+          return {
+            status: command.status,
+            headers: { etag: fresh.etag, 'content-type': 'application/json' },
+            body:
+              size > DEFAULT_IDEMPOTENCY_OPTIONS.maxBodyBytes
+                ? { readAgain: fresh.body.id }
+                : fresh.body,
+          };
+        },
+        authorise,
+      )
+      .catch((error: unknown) => {
+        throw conflictOf(error);
+      });
+    const { status, body } = result.response;
+    const replayed = result.replayed ? { 'idempotent-replayed': 'true' } : {};
+    if (fresh !== undefined && !result.replayed) {
+      return { status, headers: { etag: fresh.etag }, body: fresh.body };
+    }
+    if (isPointer(body)) {
+      const now = answerOf(await this.meetings.get(principal, projectId, body.readAgain));
+      return { status, headers: { etag: now.etag, ...replayed }, body: now.body };
+    }
+    return {
+      status,
+      headers: { ...result.response.headers, ...replayed },
+      body: body as MeetingDetailResponse,
+    };
+  }
+}

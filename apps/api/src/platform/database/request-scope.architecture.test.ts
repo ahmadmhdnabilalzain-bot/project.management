@@ -29,6 +29,14 @@ const WITH_SCOPE_CALLERS = [
   'modules/blockers/blocker.controller.ts',
   // The path of the location a raise names, for the permission check: tenant and project only.
   'modules/blockers/blockers.module.ts',
+  // The stage gate: tenant and project of a resource `decide` has already allowed, reads only, no
+  // party binding.
+  'platform/authz/project-stage-reader.ts',
+  // Tenant and project of an appointment already read under the tenant, no party binding: a
+  // change of status may meet a stage guard, which writes the project's stage history.
+  'modules/tenancy/services/participant.service.ts',
+  // The project-stage routes: tenant and project of the route the guard allowed, no party binding.
+  'platform/project-stages/project-stage.service.ts',
   // One person's feed: binds the principal's organisation and own user key (see below).
   'modules/platform/notifications/feed/notification-feed.ts',
   'modules/platform/workflow/timer-sweeper.ts',
@@ -39,7 +47,6 @@ const WITH_SCOPE_CALLERS = [
   // of the authenticated principal (see below); ingest is a system context with no party binding.
   // Meetings: tenant and project of the route with the principal's organisation; "my meetings"
   // binds the same for each project where that organisation has a live seat.
-  'modules/site/meetings/meeting-series.service.ts',
   'modules/site/meetings/meeting.service.ts',
   'modules/site/meetings/my-meetings.service.ts',
   'modules/site/site-settings.service.ts',
@@ -48,8 +55,8 @@ const WITH_SCOPE_CALLERS = [
   'modules/site/weather/weather.service.ts',
   // An event consumer: tenant and project of the verified envelope. No user, so no party binding.
   'platform/events/consumers/run-consumer.ts',
-  // The key row commits with the business row of a project table, under the tenant and project of
-  // the already authorised route. No party binding.
+  // Runs the key row and the work in the scope of an already authorised request: the project of
+  // the route, or the full scope its caller hands it, after checking that the tenant matches.
   'platform/idempotency/idempotency.service.ts',
   // Tenant and project of the route, no party binding. Changing and previewing a pattern check
   // first that the caller's organisation is the project's main contractor.
@@ -73,9 +80,16 @@ const PARTY_BINDING_FILES = [
   'modules/platform/workflow/timer-sweeper.ts',
   // Meetings are readable by record grant: these bind the principal's organisation, never one
   // from the request.
-  'modules/site/meetings/meeting-series.service.ts',
+  // Puts the principal's organisation into the idempotency scope, never one from the request.
+  'modules/site/meetings/meeting.commands.ts',
   'modules/site/meetings/meeting.service.ts',
   'modules/site/meetings/my-meetings.service.ts',
+  // Reads the organisation and participant of the seat scope the session built, to name the
+  // actor. It binds that scope unchanged: nothing from headers or body.
+  'modules/platform/workflow/step-decision.commands.ts',
+  // Puts the organisation of the scope it is handed into the stored fingerprint, so that a key
+  // answers for one company. It binds the scope unchanged.
+  'platform/idempotency/idempotency.service.ts',
   // Manual weather entries belong to one organisation: these bind the principal's, so the row
   // policies decide which entries it reads and writes. Nothing comes from the request.
   'modules/site/weather/weather-entry.service.ts',

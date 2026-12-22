@@ -1,6 +1,34 @@
+import { PROBLEM_CODES } from '@pm/contracts';
 import { sql } from 'drizzle-orm';
+import { DomainError } from '../../../../platform/errors/domain-error.js';
 import type { TenantTransaction } from '../../../../platform/database/tenant-transaction.js';
 import type { ClassKey } from './tables.js';
+
+/** SQLSTATE of the work-item functions: the caller's appointment on the contract no longer counts. */
+const NO_ACCESS_STATE = 'WF001';
+const HTTP_FORBIDDEN = 403;
+
+/** The timer's queue stores `code`, so a tick that loses access is told apart from a fault. */
+export class WorkItemAccessError extends DomainError {
+  constructor(
+    readonly stepId: string,
+    options: { readonly cause: unknown },
+  ) {
+    super(PROBLEM_CODES.noAccess, HTTP_FORBIDDEN, 'You can no longer act on this step.', options);
+  }
+}
+
+async function namingNoAccess<T>(stepId: string, run: () => PromiseLike<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    const { code, cause } = error as { code?: unknown; cause?: { code?: unknown } };
+    if (code === NO_ACCESS_STATE || cause?.code === NO_ACCESS_STATE) {
+      throw new WorkItemAccessError(stepId, { cause: error });
+    }
+    throw error;
+  }
+}
 
 export interface OpenWorkItemInput {
   readonly key: ClassKey;
@@ -23,13 +51,15 @@ export interface OpenWorkItemInput {
  */
 export class WorkItemGateway {
   async open(tx: TenantTransaction, input: OpenWorkItemInput): Promise<void> {
-    await tx.execute(sql`
-      select workflow_work_item_open(
-        ${input.key.recordClass}, ${input.instanceId}::uuid, ${input.stepId}::uuid, ${input.stepKey},
-        ${input.recordType}, ${input.recordId}::uuid, ${input.key.contractId}::uuid,
-        ${input.ownerOrganisationId}::uuid, ${input.ownerUserId}::uuid, ${input.dueAt}::timestamptz
-      )
-    `);
+    await namingNoAccess(input.stepId, () =>
+      tx.execute(sql`
+        select workflow_work_item_open(
+          ${input.key.recordClass}, ${input.instanceId}::uuid, ${input.stepId}::uuid, ${input.stepKey},
+          ${input.recordType}, ${input.recordId}::uuid, ${input.key.contractId}::uuid,
+          ${input.ownerOrganisationId}::uuid, ${input.ownerUserId}::uuid, ${input.dueAt}::timestamptz
+        )
+      `),
+    );
   }
 
   /** Closes every open item of a step; returns how many changed. */
@@ -38,8 +68,10 @@ export class WorkItemGateway {
     stepId: string,
     status: 'closed' | 'cancelled',
   ): Promise<number> {
-    const result = await tx.execute<{ closed: number }>(
-      sql`select workflow_work_item_close(${stepId}::uuid, ${status}) as closed`,
+    const result = await namingNoAccess(stepId, () =>
+      tx.execute<{ closed: number }>(
+        sql`select workflow_work_item_close(${stepId}::uuid, ${status}) as closed`,
+      ),
     );
     return result.rows[0]?.closed ?? 0;
   }

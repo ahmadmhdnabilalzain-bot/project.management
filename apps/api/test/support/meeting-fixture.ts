@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
 import {
@@ -20,17 +21,20 @@ import { startMigratedPostgres, type MigratedPostgres } from './migrated-postgre
 
 export const INVITED = 'aaaaaaaa-0000-4000-8000-000000000001';
 export const OUTSIDER = 'aaaaaaaa-0000-4000-8000-000000000002';
+/** Chairs a series of its own, so that removing the invited company is not refused. */
+export const SECOND_CHAIR = 'aaaaaaaa-0000-4000-8000-000000000004';
 export const RECORD_ONLY = 'aaaaaaaa-0000-4000-8000-000000000003';
 export const USERS: Record<string, string> = {
   [ORG_A]: '11111111-1111-4111-8111-111111111111',
   [INVITED]: '11111111-1111-4111-8111-222222222222',
   [OUTSIDER]: '11111111-1111-4111-8111-333333333333',
+  [SECOND_CHAIR]: '11111111-1111-4111-8111-444444444444',
 };
 export const P = `/api/v1/projects/${PROJECT_A1}`;
 
 export let postgres: MigratedPostgres;
 export let database: Database;
-let app: NestFastifyApplication;
+export let app: NestFastifyApplication;
 let caller: Principal;
 
 /** Who the next requests come from. */
@@ -70,12 +74,14 @@ export const series = (code: string, overrides: object = {}) => ({
   ...overrides,
 });
 
-export const post = (url: string, payload: object = {}, ifMatch?: string) =>
+/** A fresh key, as a client sends for each new operation. */
+export const newKey = (): string => `"${randomUUID()}"`;
+export const post = (url: string, payload: object = {}, ifMatch?: string, key = newKey()) =>
   app.inject({
     method: 'POST',
     url,
     payload,
-    headers: ifMatch === undefined ? {} : { 'if-match': ifMatch },
+    headers: { 'idempotency-key': key, ...(ifMatch === undefined ? {} : { 'if-match': ifMatch }) },
   });
 export const get = (url: string) => app.inject({ method: 'GET', url });
 export const codeOf = (response: { json: () => unknown }) =>
@@ -101,7 +107,7 @@ export async function run(
     method,
     url: `${P}/meetings/${meeting.id}/${step}`,
     payload,
-    headers: { 'if-match': `"${meeting.rowVersion}"` },
+    headers: { 'if-match': `"${meeting.rowVersion}"`, 'idempotency-key': newKey() },
   });
   expect(response.statusCode, response.body).toBeLessThan(300);
   return meetingDetailSchema.parse(response.json());
@@ -124,6 +130,7 @@ export async function startMeetingApp(): Promise<void> {
   for (const [id, name] of [
     [INVITED, 'Invited Consultant'],
     [OUTSIDER, 'Uninvited Contractor'],
+    [SECOND_CHAIR, 'Second Chair Contractor'],
     [RECORD_ONLY, 'Paper Only Supplier'],
   ]) {
     await postgres.adminPool.query(
@@ -145,6 +152,7 @@ export async function startMeetingApp(): Promise<void> {
     [ORG_A, 'main_contractor', 'user'],
     [INVITED, 'lead_consultant', 'user'],
     [OUTSIDER, 'main_contractor', 'user'],
+    [SECOND_CHAIR, 'main_contractor', 'user'],
     [RECORD_ONLY, 'supplier', 'record_only'],
   ]) {
     await postgres.adminPool.query(

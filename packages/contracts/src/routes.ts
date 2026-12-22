@@ -8,6 +8,7 @@ import { disabledModulesResponseSchema } from './modules/switches-response.js';
 import { openApiDocumentSchema } from './openapi-document.js';
 import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from './problem.js';
 import { defineRoute, type ResponseContract, type RouteContract } from './route-contract.js';
+import { WORKFLOW_ROUTES } from './workflow/decision.js';
 
 // Contract files import these from './route-contract.js', never from here: this file imports them.
 export * from './route-contract.js';
@@ -88,4 +89,5 @@ export const ALL_ROUTES: readonly RouteContract[] = [
   openApiRoute,
   disabledModulesRoute,
   ...AUTH_ROUTES,
+  ...WORKFLOW_ROUTES,
 ];

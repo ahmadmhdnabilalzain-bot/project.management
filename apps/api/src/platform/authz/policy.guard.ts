@@ -12,10 +12,16 @@ import {
   type DecideOptions,
   type Decision,
   decideOwnData,
+  isExemptFromStageGate,
+  isStageGated,
   type OwnDataPermission,
+  type Permission,
+  type ResourceContext,
+  stageAllows,
 } from '@pm/policy';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { DomainError } from '../errors/domain-error.js';
+import { AUTHORISED_IN_SERVICE_KEY } from './authorised-in-service.decorator.js';
 import { PRINCIPAL_SOURCE, type PrincipalSource } from './principal-source.js';
 import { ModuleDisabledError } from '../modules/module-disabled.error.js';
 import { MODULE_SWITCHES } from '../modules/module-switches.token.js';
@@ -33,6 +39,8 @@ import {
   REQUIRE_PERMISSION_KEY,
   TAKES_A_COPY_KEY,
 } from './require-permission.decorator.js';
+import { PROJECT_STAGE_READER, type ProjectStageReader } from './project-stage-reader.js';
+import { StageGateClosedError } from './stage-gate-closed.error.js';
 
 export const AUTHZ_OPTIONS = Symbol('AUTHZ_OPTIONS');
 
@@ -61,6 +69,7 @@ const takesACopy = (permission: string): boolean => /:(download|export)$/.test(p
  * Allow passes. Hidden (the caller may not see the record, or it does not
  * exist) answers 404 and deny on a visible record answers 403 (threat model
  * D-04). A route without the decorator is refused: deny by default.
+ * An allowed write is then checked against the project's stage (`STAGE_GATE_CLOSED`).
  * Every decision is logged with identifiers and the reason only, never data.
  */
 @Injectable()
@@ -71,6 +80,7 @@ export class PolicyGuard implements CanActivate {
     @Inject(MODULE_SWITCHES) private readonly switches: ModuleSwitches,
     @Optional() @Inject(AUTHZ_OPTIONS) private readonly options: DecideOptions = {},
     @Optional() @Inject(ACTIVE_MEMBERSHIP) private readonly membership?: ActiveMembership,
+    @Optional() @Inject(PROJECT_STAGE_READER) private readonly stages?: ProjectStageReader,
     @Optional() @Inject(PRINCIPAL_SOURCE) private readonly source?: PrincipalSource,
   ) {}
 
@@ -109,15 +119,28 @@ export class PolicyGuard implements CanActivate {
       );
       throw forbidden();
     }
+
+    // Handler only, and only for a signed-in caller: the service decides on the record itself.
+    if (
+      this.reflector.get<boolean | undefined>(AUTHORISED_IN_SERVICE_KEY, context.getHandler()) ===
+      true
+    ) {
+      // A second way named on the handler or the class would be silently ignored, so it is refused.
+      if (
+        requirement !== undefined ||
+        this.reflector.getAllAndOverride<OwnDataPermission | undefined>(OWN_DATA_KEY, targets) !==
+          undefined
+      ) {
+        throw this.misconfigured(context);
+      }
+      request.actor = toActor(principal);
+      return true;
+    }
     if (ownData !== undefined && requirement === undefined) {
       return this.allowOwnData(request, principal, ownData);
     }
     if (requirement === undefined || ownData !== undefined) {
-      this.logger.error(
-        { route: context.getHandler().name },
-        'Route needs exactly one of @Public, @RequirePermission and @RequireOwnData',
-      );
-      throw forbidden();
+      throw this.misconfigured(context);
     }
     this.assertModuleOn(principal, requirement.permission);
     const resource = await requirement.resolve(request);
@@ -152,6 +175,7 @@ export class PolicyGuard implements CanActivate {
       'Authorization decision',
     );
     if (decision.effect === 'allow') {
+      await this.assertStageAllows(principal, requirement.permission, resource);
       // Written before the copy leaves: if it cannot be written, nothing is handed out.
       const marked = this.reflector.get<boolean | undefined>(
         TAKES_A_COPY_KEY,
@@ -164,6 +188,14 @@ export class PolicyGuard implements CanActivate {
       return true;
     }
     throw decision.visibility === 'hidden' ? notFound() : forbidden();
+  }
+
+  private misconfigured(context: ExecutionContext): DomainError {
+    this.logger.error(
+      { route: context.getHandler().name },
+      'Route needs exactly one of @Public, @RequirePermission, @RequireOwnData and @AuthorisedInService',
+    );
+    return forbidden();
   }
 
   /** No resource: the route serves the principal's own data, and membership is what grants it. */
@@ -185,6 +217,43 @@ export class PolicyGuard implements CanActivate {
     }
     request.actor = toActor(principal);
     return true;
+  }
+
+  /** Fails closed: a gated write needs a project and a way to read its stage. */
+  private async assertStageAllows(
+    principal: RequestPrincipal,
+    permission: Permission,
+    { projectId, resourceType }: ResourceContext,
+  ): Promise<void> {
+    if (!isStageGated(permission) || isExemptFromStageGate(permission, resourceType)) {
+      return;
+    }
+    if (projectId === undefined || this.stages === undefined) {
+      this.logger.error(
+        { permission, hasProject: projectId !== undefined },
+        'A stage-gated permission needs a project and a stage reader',
+      );
+      throw forbidden();
+    }
+    const state = await this.stages.stateOf({ tenantId: principal.tenantId, projectId });
+    if (state === undefined) {
+      throw notFound();
+    }
+    const { stage, earlyWorks } = state;
+    if (stageAllows(permission, stage, earlyWorks)) {
+      return;
+    }
+    this.logger.info(
+      {
+        principalId: principal.userId,
+        permission,
+        stage,
+        effect: 'deny',
+        reason: 'STAGE_GATE_CLOSED',
+      },
+      'Authorization decision',
+    );
+    throw new StageGateClosedError(permission.split(':')[0] ?? '', stage);
   }
 
   /** A core route can still ask for a permission of a module that is off. */

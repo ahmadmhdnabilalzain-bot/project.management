@@ -385,7 +385,10 @@ BEGIN
 		SELECT string_agg(left(w.word, 1), '' ORDER BY w.n), string_agg(w.word, '' ORDER BY w.n)
 		INTO v_base, v_candidate
 		FROM public.organisations o,
-			regexp_split_to_table(regexp_replace(upper(o.legal_name_en), '[^A-Z0-9 ]+', ' ', 'g'), ' +')
+			regexp_split_to_table(regexp_replace(
+				-- Accents are folded first: the letter stays and only its mark goes.
+				regexp_replace(normalize(upper(o.legal_name_en), NFD), '[\u0300-\u036f]', '', 'g'),
+				'[^A-Z0-9 ]+', ' ', 'g'), ' +')
 				WITH ORDINALITY AS w(word, n)
 		WHERE o.tenant_id = NEW.tenant_id AND o.id = NEW.organisation_id
 			AND w.word NOT IN ('', 'LLC', 'LTD', 'AND', 'THE', 'CO', 'FZE', 'FZCO', 'PJSC');

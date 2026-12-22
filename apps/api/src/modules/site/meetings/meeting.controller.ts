@@ -18,7 +18,6 @@ import {
   meetingInvitationRoute,
   type MeetingDetailResponse,
   type MeetingListResponse,
-  type MeetingResponse,
   openMeetingRoute,
   type RecordAttendanceRequest,
   recordAttendanceRequestSchema,
@@ -36,71 +35,33 @@ import { ZodValidationPipe } from '../../../platform/http/zod-validation.pipe.js
 import { callerOf, principalOf } from '../site-request.js';
 import { meetingResource } from '../site.resource.js';
 import { invitationIcs } from './invitation-ics.js';
-import type { MeetingRow } from './meeting.repository.js';
+import { MeetingCommands } from './meeting.commands.js';
+import { toDetail, toMeeting } from './meeting-view.js';
+import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { MeetingDetail } from './meeting-reader.js';
 import { MeetingSeriesService } from './meeting-series.service.js';
 import { MeetingService } from './meeting.service.js';
 
 const idPipe = new ZodValidationPipe(z.uuid());
 
-const toMeeting = (meeting: MeetingRow): MeetingResponse => ({
-  id: meeting.id,
-  seriesId: meeting.seriesId,
-  ref: meeting.ref,
-  sequenceNo: meeting.sequenceNo,
-  date: meeting.occurrenceDate,
-  scheduledAt: meeting.scheduledAt.toISOString(),
-  status: meeting.status as MeetingResponse['status'],
-  needsMove: meeting.needsMove,
-  cancelReason: meeting.cancelReason,
-  venueText: meeting.venueText,
-  onlineLink: meeting.onlineLink,
-  chairOrganisationId: meeting.ownerOrgId,
-  rowVersion: meeting.rowVersion,
-});
-
-const toDetail = (detail: MeetingDetail): MeetingDetailResponse => ({
-  ...toMeeting(detail.meeting),
-  titleEn: detail.series.titleEn,
-  titleAr: detail.series.titleAr,
-  agenda: detail.agenda.map(({ id, seq, titleEn, titleAr, timeMin }) => ({
-    id,
-    seq,
-    titleEn,
-    titleAr,
-    timeMin,
-  })),
-  attendees: detail.attendees.map(({ id, organisationId, userId, roleLabel, attendance }) => ({
-    id,
-    organisationId,
-    userId,
-    roleLabel,
-    attendance: attendance as MeetingDetailResponse['attendees'][number]['attendance'],
-  })),
-});
-
 const respond = (reply: FastifyReply, detail: MeetingDetail): MeetingDetailResponse => {
   reply.header('etag', formatRowVersionEtag(detail.meeting.rowVersion));
   return toDetail(detail);
 };
 
-const command = (
-  request: FastifyRequest,
-  projectId: string,
-  meetingId: string,
-  ifMatch: string | undefined,
-) => ({
-  principal: principalOf(request),
-  projectId,
-  meetingId,
-  expectedVersion: parseIfMatch(ifMatch),
-});
+interface Target {
+  readonly principal: ReturnType<typeof principalOf>;
+  readonly projectId: string;
+  readonly meetingId: string;
+  readonly expectedVersion: number;
+}
 
 @Controller()
 export class MeetingController {
   constructor(
     @Inject(MeetingService) private readonly meetings: MeetingService,
     @Inject(MeetingSeriesService) private readonly series: MeetingSeriesService,
+    @Inject(MeetingCommands) private readonly commands: MeetingCommands,
   ) {}
 
   @Route(createMeetingSeriesRoute)
@@ -112,8 +73,22 @@ export class MeetingController {
     @Body(new ZodValidationPipe(createMeetingSeriesRequestSchema))
     body: CreateMeetingSeriesRequest,
   ): Promise<MeetingDetailResponse> {
-    const detail = await this.series.createSeries(principalOf(request), projectId, body);
-    return respond(reply, detail);
+    const principal = principalOf(request);
+    const response = await this.commands.run(
+      {
+        principal,
+        projectId,
+        routeTemplate: createMeetingSeriesRoute.path,
+        pathParams: { projectId },
+        headers: request.headers,
+        body,
+        status: 201,
+      },
+      (tx) => this.series.createSeries(tx, principal, projectId, body),
+      (tx) => this.series.assertMayCreate(tx, projectId, principal.orgId),
+    );
+    void reply.status(response.status).headers(response.headers);
+    return response.body;
   }
 
   @Route(listMeetingsRoute)
@@ -172,8 +147,14 @@ export class MeetingController {
     @Headers('if-match') ifMatch: string | undefined,
     @Body(new ZodValidationPipe(addAgendaItemRequestSchema)) body: AddAgendaItemRequest,
   ): Promise<MeetingDetailResponse> {
-    const target = command(request, projectId, meetingId, ifMatch);
-    return respond(reply, await this.meetings.addAgendaItem(target, body));
+    return this.change(
+      request,
+      reply,
+      addAgendaItemRoute,
+      { projectId, meetingId },
+      (tx, target) => this.meetings.addAgendaItem(tx, target(), body),
+      ifMatch,
+    );
   }
 
   @Route(issueAgendaRoute)
@@ -185,8 +166,14 @@ export class MeetingController {
     @Param('meetingId', idPipe) meetingId: string,
     @Headers('if-match') ifMatch: string | undefined,
   ): Promise<MeetingDetailResponse> {
-    const target = command(request, projectId, meetingId, ifMatch);
-    return respond(reply, await this.meetings.issueAgenda(target));
+    return this.change(
+      request,
+      reply,
+      issueAgendaRoute,
+      { projectId, meetingId },
+      (tx, target) => this.meetings.issueAgenda(tx, target()),
+      ifMatch,
+    );
   }
 
   @Route(openMeetingRoute)
@@ -198,10 +185,17 @@ export class MeetingController {
     @Param('meetingId', idPipe) meetingId: string,
     @Headers('if-match') ifMatch: string | undefined,
   ): Promise<MeetingDetailResponse> {
-    const target = command(request, projectId, meetingId, ifMatch);
-    return respond(reply, await this.meetings.open(target));
+    return this.change(
+      request,
+      reply,
+      openMeetingRoute,
+      { projectId, meetingId },
+      (tx, target) => this.meetings.open(tx, target()),
+      ifMatch,
+    );
   }
 
+  /** A PUT: idempotent by method, so it takes no key. */
   @Route(recordAttendanceRoute)
   @RequirePermission('meeting:edit', meetingResource)
   async recordAttendance(
@@ -212,8 +206,17 @@ export class MeetingController {
     @Headers('if-match') ifMatch: string | undefined,
     @Body(new ZodValidationPipe(recordAttendanceRequestSchema)) body: RecordAttendanceRequest,
   ): Promise<MeetingDetailResponse> {
-    const target = command(request, projectId, meetingId, ifMatch);
-    return respond(reply, await this.meetings.recordAttendance(target, body));
+    const detail = await this.meetings.putAttendance(
+      {
+        principal: principalOf(request),
+        projectId,
+        meetingId,
+        expectedVersion: parseIfMatch(ifMatch),
+      },
+      body,
+    );
+    reply.header('etag', formatRowVersionEtag(detail.meeting.rowVersion));
+    return toDetail(detail);
   }
 
   @Route(closeMeetingRoute)
@@ -225,8 +228,14 @@ export class MeetingController {
     @Param('meetingId', idPipe) meetingId: string,
     @Headers('if-match') ifMatch: string | undefined,
   ): Promise<MeetingDetailResponse> {
-    const target = command(request, projectId, meetingId, ifMatch);
-    return respond(reply, await this.meetings.close(target));
+    return this.change(
+      request,
+      reply,
+      closeMeetingRoute,
+      { projectId, meetingId },
+      (tx, target) => this.meetings.close(tx, target()),
+      ifMatch,
+    );
   }
 
   @Route(cancelMeetingRoute)
@@ -239,8 +248,14 @@ export class MeetingController {
     @Headers('if-match') ifMatch: string | undefined,
     @Body(new ZodValidationPipe(cancelMeetingRequestSchema)) body: CancelMeetingRequest,
   ): Promise<MeetingDetailResponse> {
-    const target = command(request, projectId, meetingId, ifMatch);
-    return respond(reply, await this.meetings.cancel(target, body));
+    return this.change(
+      request,
+      reply,
+      cancelMeetingRoute,
+      { projectId, meetingId },
+      (tx, target) => this.meetings.cancel(tx, target(), body),
+      ifMatch,
+    );
   }
 
   @Route(rescheduleMeetingRoute)
@@ -253,7 +268,41 @@ export class MeetingController {
     @Headers('if-match') ifMatch: string | undefined,
     @Body(new ZodValidationPipe(rescheduleMeetingRequestSchema)) body: RescheduleMeetingRequest,
   ): Promise<MeetingDetailResponse> {
-    const target = command(request, projectId, meetingId, ifMatch);
-    return respond(reply, await this.meetings.reschedule(target, body));
+    return this.change(
+      request,
+      reply,
+      rescheduleMeetingRoute,
+      { projectId, meetingId },
+      (tx, target) => this.meetings.reschedule(tx, target(), body),
+      ifMatch,
+    );
+  }
+
+  /** One command on one meeting. `If-Match` is read inside, so a repeat gets the stored answer. */
+  private async change(
+    request: FastifyRequest,
+    reply: FastifyReply,
+    route: { readonly path: string },
+    ids: { readonly projectId: string; readonly meetingId: string },
+    work: (tx: TenantTransaction, target: () => Target) => Promise<MeetingDetail>,
+    ifMatch: string | undefined,
+  ): Promise<MeetingDetailResponse> {
+    const principal = principalOf(request);
+    const target = (): Target => ({ principal, ...ids, expectedVersion: parseIfMatch(ifMatch) });
+    const response = await this.commands.run(
+      {
+        principal,
+        projectId: ids.projectId,
+        routeTemplate: route.path,
+        pathParams: ids,
+        headers: request.headers,
+        body: request.body ?? null,
+        status: 200,
+      },
+      (tx) => work(tx, target),
+      (tx) => this.meetings.assertMayChange(tx, principal, ids.projectId, ids.meetingId),
+    );
+    void reply.status(response.status).headers(response.headers);
+    return response.body;
   }
 }

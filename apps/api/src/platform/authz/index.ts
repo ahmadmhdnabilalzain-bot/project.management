@@ -1,3 +1,4 @@
+export { AuthorisedInService } from './authorised-in-service.decorator.js';
 export { AuthzModule } from './authz.module.js';
 export { ACTIVE_MEMBERSHIP, type ActiveMembership, notOnlyOnRecord } from './active-membership.js';
 export { OWN_DATA_KEY, RequireOwnData } from './require-own-data.decorator.js';

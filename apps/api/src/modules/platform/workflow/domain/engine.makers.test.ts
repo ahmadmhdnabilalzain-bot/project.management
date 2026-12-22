@@ -195,3 +195,32 @@ describe('the organisation a decision is made for', () => {
     expect(decided.state.decisions[0]?.actorOrganisationId).toBe('org-a');
   });
 });
+
+describe('maker-checker naming the actor of an earlier step', () => {
+  const chain = definition(
+    serial(step('prepare'), step('review', { constraints: { actorNot: ['step:prepare.actor'] } })),
+  );
+  const people: TestDepsOptions = {
+    candidates: { prepare: ['first', 'second'], review: ['first', 'second', 'third'] },
+  };
+
+  it('bars whoever acted on that step in any cycle, not only in this one', async () => {
+    const opened = await start(chain, people);
+    const returned = await decide(opened.state, chain, 'prepare', {
+      actorId: 'first',
+      outcome: 'rejected',
+    });
+    const next = await resubmitWorkflow(returned.state, chain, input(), makeDeps(people));
+    const prepared = await decide(next.state, chain, 'prepare', { actorId: 'second' }, people);
+
+    const refused = (actorId: string) =>
+      decide(prepared.state, chain, 'review', { actorId }, people).then(
+        () => null,
+        (error: unknown) => (error as { code: string }).code,
+      );
+
+    expect(await refused('first')).toBe('SEGREGATION_OF_DUTIES');
+    expect(await refused('second')).toBe('SEGREGATION_OF_DUTIES');
+    expect(await refused('third')).toBeNull();
+  });
+});
