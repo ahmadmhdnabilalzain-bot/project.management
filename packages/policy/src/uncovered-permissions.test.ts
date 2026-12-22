@@ -13,6 +13,8 @@ import {
 const HARMLESS: Readonly<Record<string, string>> = {
   'search:query': 'Each result is filtered by the permission on its own record.',
   'my_work:read': 'Own data: the items addressed to the person.',
+  'notification:view':
+    'Own data: rows addressed to the person, each re-checked against its record.',
   'notification_pref:view': 'Own data.',
   'notification_pref:edit': 'Own data.',
   'attachment:view': 'Limited by the parent record, whose loader decides who reaches it.',

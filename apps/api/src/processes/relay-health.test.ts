@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TickOutcome } from '../platform/events/relay/relay.js';
-import { RelayHealth, STALL_LIMIT_MS } from './relay-health.js';
+import { FAILED_TICK_LIMIT, RelayHealth, STALL_LIMIT_MS } from './relay-health.js';
 
 const published = (claimed: number, marked: number): TickOutcome => ({
   kind: 'published',
@@ -11,9 +11,13 @@ const published = (claimed: number, marked: number): TickOutcome => ({
 });
 
 function setup(outcome: TickOutcome = { kind: 'idle' }) {
-  const state = { now: 0, outcome, ready: true, stopping: false };
+  const state = { now: 0, outcome, ready: true, stopping: false, broken: false };
   const health = new RelayHealth({
-    relay: { tick: () => Promise.resolve(state.outcome), isReady: () => state.ready },
+    relay: {
+      tick: () =>
+        state.broken ? Promise.reject(new Error('denied')) : Promise.resolve(state.outcome),
+      isReady: () => state.ready,
+    },
     isStopping: () => state.stopping,
     now: () => state.now,
   });
@@ -21,7 +25,8 @@ function setup(outcome: TickOutcome = { kind: 'idle' }) {
   const run = async (ms: number): Promise<boolean> => {
     for (let elapsed = 0; elapsed < ms; elapsed += 1_000) {
       state.now += 1_000;
-      await health.tick();
+      // The relay loop catches a failing tick and backs off.
+      await health.tick().catch(() => undefined);
     }
     return Promise.all(Object.values(health.probes.checks).map((check) => check())).then(
       () => true,
@@ -47,9 +52,29 @@ describe('the health of the relay loop', () => {
     await expect(setup(outcome).run(STALL_LIMIT_MS)).resolves.toBe(false);
   });
 
+  it('is not ready before its first successful tick', async () => {
+    const { state, run } = setup();
+    await expect(run(0)).resolves.toBe(false);
+
+    state.broken = true;
+    await expect(run(1_000)).resolves.toBe(false);
+  });
+
+  it(`turns unready after ${String(FAILED_TICK_LIMIT)} failed ticks in a row, and recovers`, async () => {
+    const { state, run } = setup();
+    await run(1_000);
+    state.broken = true;
+    await expect(run((FAILED_TICK_LIMIT - 1) * 1_000)).resolves.toBe(true);
+    await expect(run(1_000)).resolves.toBe(false);
+
+    state.broken = false;
+    await expect(run(1_000)).resolves.toBe(true);
+  });
+
   it('turns unready when no tick completes, and recovers with the next one', async () => {
     const { state, run } = setup();
-    state.now = STALL_LIMIT_MS;
+    await run(1_000);
+    state.now += STALL_LIMIT_MS;
 
     await expect(run(0)).resolves.toBe(false);
     await expect(run(1_000)).resolves.toBe(true);

@@ -50,6 +50,11 @@ database:
     secretRef:
       name: ""
       key: DATABASE_MIGRATION_URL
+  relay:
+    # -- Login of the event relay (role pm_relay). Goes to the relay only. REQUIRED.
+    secretRef:
+      name: ""
+      key: EVENTS_RELAY_DATABASE_URL
   # -- TCP port of the PostgreSQL server in the URLs above. Only the NetworkPolicy
   # reads it (egress to this port); the URLs themselves live in the Secrets.
   port: 5432
@@ -98,6 +103,20 @@ valkey:
     # -- Secret holding the Valkey URL (redis:// or rediss://, with password). REQUIRED.
     name: ""
     key: VALKEY_URL
+
+events:
+  # Event envelopes are signed by the relay and checked by the worker (ADR-0013 D3).
+  # Ed25519, base64 DER; see "Run the relay and the worker" in docs/development.md.
+  signingKey:
+    # -- Id of the active key, stamped on every envelope.
+    id: k1
+    secretRef:
+      # -- Secret holding the PKCS#8 private key. Goes to the relay only. REQUIRED.
+      name: ""
+      key: EVENTS_SIGNING_PRIVATE_KEY
+  # -- `keyId:base64SpkiPublicKey`, comma separated: the active key and every one not yet
+  # retired. Public, so a plain value. REQUIRED.
+  verifyPublicKeys: ""
 
 # Browser sessions (ADR-0011). All of it is REQUIRED: the API refuses to start in a deployed
 # profile without it, so sign-in is never silently off.
@@ -237,6 +256,56 @@ api:
     minReplicas: 2
     maxReplicas: 6
     targetCPUUtilizationPercentage: 75
+
+# -- Publishes outbox rows. Two replicas never claim the same row.
+relay:
+  replicaCount: 2
+  # -- Port of /healthz and /readyz. Only the kubelet calls it.
+  healthPort: 3011
+  # -- Connections in its database pool.
+  poolMax: 5
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 512Mi
+  topologySpreadConstraints:
+    - maxSkew: 1
+      topologyKey: kubernetes.io/hostname
+      whenUnsatisfiable: ScheduleAnyway
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  podDisruptionBudget:
+    maxUnavailable: 1
+
+# -- Runs the event consumers.
+worker:
+  replicaCount: 2
+  # -- Port of /healthz and /readyz. Only the kubelet calls it.
+  healthPort: 3012
+  # -- Connections in its database pool.
+  poolMax: 10
+  resources:
+    requests:
+      cpu: 250m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 768Mi
+  topologySpreadConstraints:
+    - maxSkew: 1
+      topologyKey: kubernetes.io/hostname
+      whenUnsatisfiable: ScheduleAnyway
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  podDisruptionBudget:
+    maxUnavailable: 1
 
 web:
   replicaCount: 2
