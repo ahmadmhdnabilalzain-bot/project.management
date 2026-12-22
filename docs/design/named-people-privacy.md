@@ -46,27 +46,54 @@ The grant writer exists (#158); the trigger lands with the first named record ty
 ## 4. Counts without rows
 
 `pm_app` never aggregates named rows for another party. Counts are stored in tables with no
-person column (`attendance_headcount`, `org_status_count`), keyed by day, employer and
-trade, and written when the named rows change.
+person column, keyed by day, employer and trade, and written when the named rows change:
+`attendance_headcount` (design 06 §2.6, which gains `trade_code`) for presence, and
+`org_status_count` (staff documents) for compliance statuses.
 
 - One employer has one holder, so its cells are counted in the holder's own context.
 - The pooled row spans holders. It needs a definer owned by a NOLOGIN role (RULINGS §3),
   designed and registered in the roster slice.
 
+### The counts route
+
+`GET /v1/projects/{projectId}/attendance/headcount`, permission `attendance_headcount:view`.
+It reads `attendance_headcount` only, so no request by any party can turn it into a list of
+people.
+
+| Field        | Meaning                                                                    |
+| ------------ | -------------------------------------------------------------------------- |
+| `day`        | The project day counted                                                    |
+| `state`      | `current`, or `updating` while a recount is pending; no old figure then    |
+| `companies`  | One per published employer: `organisationId`, the three counts, `trades`   |
+| `trades`     | Per company: `tradeCode` (`null` for the remainder) and the three counts   |
+| `others`     | The pooled small employers: the three counts, or absent                    |
+| `total`      | The sum of `companies` and `others`                                        |
+
+The three counts are on site now, present today and deployed. A consultant or client gets
+*not found* from every route that returns a person.
+
 ## 5. Small counts
 
-- A company-and-trade cell of fewer than five people is not published. It folds into
-  "other trades" of that company, shown only if it has at least five.
-- Companies with fewer than five people fold into "other employers", shown only if it has
-  at least five.
-- A published total is the sum of the published rows, never the true total. Subtracting
-  therefore cannot recover a hidden cell.
+The threshold is five deployed people. It is applied when the rows are written, not by the
+route, so a raw read shows no more than the route does.
+
+- An employer with fewer than five has no row. Small employers are counted together as
+  *Other employers*, written only if that holds at least five.
+- A published employer's total is exact. A trade of fewer than five has no cell of its own:
+  it goes into the remainder, which takes the next smallest trades until it holds five, so
+  no cell can be worked out by subtraction.
+- The project total adds the published rows only. Subtracting therefore cannot recover an
+  unpublished employer.
 - Left open: comparing two days can show that one person arrived in a published cell. It
   names nobody.
 
 ## 6. What this slice enforces now
 
-No migration. The one existing table with named workers already gives no running process
+The tables of §1 marked "no" do not exist yet. The roster (M11-4a) creates them, with the
+policies of §2; the grant guard of §3 comes with M10-2a; the counts and their route come
+with the slice that first writes a counted row.
+
+No migration here. The one existing table with named workers already gives no running process
 `SELECT` on a person column; it can insert, and it can compare the stored payload hash.
 A restrictive policy there would break replay detection, which has no party bound.
 
