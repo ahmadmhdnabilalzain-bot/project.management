@@ -10,6 +10,7 @@ import { ProblemDetailsFilter } from '../http/problem-details.filter.js';
 import type { ActorContext } from '../../modules/tenancy/domain/actor-context.js';
 import { AuthzModule } from './authz.module.js';
 import { PolicyGuard } from './policy.guard.js';
+import { PRINCIPAL_SOURCE, type PrincipalSource } from './principal-source.js';
 import { Public } from './public.decorator.js';
 import { RequirePermission } from './require-permission.decorator.js';
 import { getRequestActor, type PrincipalRequest } from './request-principal.js';
@@ -240,5 +241,80 @@ describe('PolicyGuard as the global guard (AuthzModule)', () => {
     const server = await startGlobal(undefined);
     const response = await server.inject({ method: 'GET', url: '/open/rfi' });
     expect(response.statusCode).toBe(HTTP.unauthorized);
+  });
+});
+
+describe('a suspended party taking a copy of something', () => {
+  const recordSuspendedRead = vi.fn<PrincipalSource['recordSuspendedRead']>(() =>
+    Promise.resolve(),
+  );
+  const source: PrincipalSource = { authenticate: () => Promise.resolve(), recordSuspendedRead };
+
+  @Controller('documents')
+  class DocumentController {
+    @Get(':id/download')
+    @RequirePermission('document:download', resolveRfi)
+    download(): { ok: true } {
+      return { ok: true };
+    }
+
+    @Get(':id')
+    @RequirePermission('document:view', resolveRfi)
+    view(): { ok: true } {
+      return { ok: true };
+    }
+  }
+
+  async function get(url: string, suspended: boolean) {
+    const moduleRef = await Test.createTestingModule({
+      controllers: [DocumentController],
+      providers: [PolicyGuard, { provide: PRINCIPAL_SOURCE, useValue: source }],
+    })
+      .useMocker((token) => (token === getLoggerToken(PolicyGuard.name) ? logs : undefined))
+      .compile();
+    const started = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
+    started.useGlobalGuards(started.get(PolicyGuard));
+    const manager: Principal = {
+      userId: 'user-1',
+      tenantId: TENANT,
+      orgId: ORG,
+      partyType: 'contractor',
+      suspended,
+      assignments: [{ roleId: 'project_manager', scope: { level: 'project', projectId: PROJECT } }],
+    };
+    started
+      .getHttpAdapter()
+      .getInstance()
+      .addHook('onRequest', (request, _reply, done) => {
+        (request as PrincipalRequest).principal = manager;
+        done();
+      });
+    await started.init();
+    await started.getHttpAdapter().getInstance().ready();
+    app = started;
+    return started.inject({ method: 'GET', url });
+  }
+
+  afterEach(() => recordSuspendedRead.mockClear());
+
+  it('is allowed and recorded', async () => {
+    const response = await get('/documents/rfi-1/download', true);
+
+    expect(response.statusCode, response.body).toBe(HTTP.ok);
+    expect(recordSuspendedRead).toHaveBeenCalledWith(expect.anything(), 'document:download');
+  });
+
+  it.each([
+    ['a plain view by a suspended party', '/documents/rfi-1', true],
+    ['a download by an active party', '/documents/rfi-1/download', false],
+  ])('leaves %s unrecorded', async (_label, url, suspended) => {
+    expect((await get(url, suspended)).statusCode).toBe(HTTP.ok);
+    expect(recordSuspendedRead).not.toHaveBeenCalled();
+  });
+
+  it('gets nothing when the record cannot be written', async () => {
+    recordSuspendedRead.mockRejectedValueOnce(new Error('audit down'));
+
+    expect((await get('/documents/rfi-1/download', true)).statusCode).toBeGreaterThanOrEqual(500);
   });
 });

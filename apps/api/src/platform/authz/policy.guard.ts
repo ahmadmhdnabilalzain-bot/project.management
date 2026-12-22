@@ -36,6 +36,8 @@ const notFound = (): DomainError =>
   new DomainError(PROBLEM_CODES.notFound, NOT_FOUND, 'The requested resource was not found.');
 
 const SAFE_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'OPTIONS']);
+/** Reads with effects: a file or a link leaves the system. */
+const takesACopy = (permission: string): boolean => /:(download|export)$/.test(permission);
 
 /**
  * Enforces `@RequirePermission` through the policy service (`decide`).
@@ -121,6 +123,10 @@ export class PolicyGuard implements CanActivate {
       'Authorization decision',
     );
     if (decision.effect === 'allow') {
+      // Written before the copy leaves: if it cannot be written, nothing is handed out.
+      if (principal.suspended === true && takesACopy(requirement.permission)) {
+        await this.source?.recordSuspendedRead(request, requirement.permission);
+      }
       request.actor = toActor(principal);
       return true;
     }

@@ -2,6 +2,8 @@ import { PROBLEM_CODES } from '@pm/contracts';
 import { z } from 'zod';
 import type { PrincipalRequest, PrincipalSource } from '../../../platform/authz/index.js';
 import type { Database } from '../../../platform/database/database.js';
+import { isDatabaseUnavailable } from '../../../platform/database/unavailable.js';
+import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { DomainError } from '../../../platform/errors/domain-error.js';
 import { parseCookieHeader, SESSION_COOKIE } from '../domain/cookies.js';
 import { checkCsrf } from '../domain/csrf.js';
@@ -9,6 +11,7 @@ import { ipHashOf, sidHashPrefix } from '../domain/ids.js';
 import { principalFor, type SeatPrincipal } from '../domain/participation.js';
 import type { IdentityRepository } from '../repositories/identity.repository.js';
 import type { ParticipationRepository } from '../repositories/participation.repository.js';
+import type { TenantAuditChain } from '../ports/auth-audit.port.js';
 import type { AuthAuditService } from './auth-audit.service.js';
 import { CsrfRejectedError, NotSignedInError, SessionRevokedError } from './auth-errors.js';
 import type { CallerContext } from './auth-flow.service.js';
@@ -40,6 +43,8 @@ export class SessionPrincipalSource implements PrincipalSource {
       readonly participations: ParticipationRepository;
       readonly database: Database;
       readonly audit: AuthAuditService;
+      /** Written directly, so that a failure reaches the caller instead of only the log. */
+      readonly chain: TenantAuditChain;
       readonly publicOrigin: string;
       readonly ipPepper: string;
       readonly log: { warn(fields: Record<string, unknown>, message: string): void };
@@ -64,6 +69,37 @@ export class SessionPrincipalSource implements PrincipalSource {
     request.scope = seat.scope;
   }
 
+  /** A database that cannot be reached is a 503: nobody is signed out by an outage. */
+  private async read<T>(
+    tenantId: string,
+    query: (tx: TenantTransaction) => Promise<T>,
+  ): Promise<T> {
+    try {
+      return await this.deps.database.withTenant(tenantId, query);
+    } catch (error) {
+      if (!isDatabaseUnavailable(error)) throw error;
+      throw new DomainError(
+        PROBLEM_CODES.serviceUnavailable,
+        503,
+        'The service is temporarily unavailable. Try again shortly.',
+        { cause: error },
+      );
+    }
+  }
+
+  async recordSuspendedRead(request: PrincipalRequest, permission: string): Promise<void> {
+    const { principal } = request;
+    if (principal === undefined) return;
+    await this.deps.chain.record(principal.tenantId, {
+      name: 'auth.suspended.read',
+      tenantId: principal.tenantId,
+      userId: principal.userId,
+      ipHash: ipHashOf(request.ip, this.deps.ipPepper),
+      requestId: request.id,
+      detail: { permission, path: request.url.split('?')[0] ?? '' },
+    });
+  }
+
   private reportIgnoredRoles(roleKeys: readonly string[]): void {
     const unreported = roleKeys.filter((key) => !this.reportedRoles.has(key));
     if (unreported.length === 0) return;
@@ -86,7 +122,7 @@ export class SessionPrincipalSource implements PrincipalSource {
     const { projectId } = request.params as { projectId?: string };
     const project = projectIdSchema.safeParse(projectId);
 
-    const found = await this.deps.database.withTenant(tenantId, async (tx) => {
+    const found = await this.read(tenantId, async (tx) => {
       const userId = await this.deps.identities.findUserIdInTenant(tx, identityId);
       if (userId === null || !project.success) {
         return { userId, seat: null };

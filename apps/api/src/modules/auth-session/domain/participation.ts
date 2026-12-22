@@ -1,3 +1,4 @@
+import { PARTY_TYPES, partyClassOf } from '@pm/contracts';
 import { type Principal, ROLE_IDS, type RoleId } from '@pm/policy';
 import type { RequestScope } from '../../../platform/database/scope-transaction.js';
 
@@ -8,7 +9,9 @@ export interface Participation {
   readonly projectId: string;
   readonly participantId: string;
   readonly organisationId: string;
+  /** The party type id of the participation, from the party catalogue. */
   readonly partyType: string;
+  readonly accessMode: string;
   readonly participantStatus: string;
   /** Null when the user has no live membership of the participant's organisation. */
   readonly membershipStatus: string | null;
@@ -22,8 +25,6 @@ export interface SeatPrincipal {
   readonly ignoredRoles: readonly string[];
 }
 
-/** Subcontractors and suppliers are records only and never sign in (L-061), so they are not listed. */
-const LOGIN_PARTY_TYPES = ['developer', 'consultant', 'contractor'] as const;
 const ROLES: ReadonlySet<string> = new Set(ROLE_IDS);
 
 /** `withScope` takes at most 64 keys; two of them are the user and the participation. */
@@ -52,9 +53,11 @@ function principalKeys(userId: string, participantId: string, roles: readonly st
  * the seat gives no access. Row security trusts the scope as it comes, so nothing else may set it.
  */
 export function principalFor(seat: Participation): SeatPrincipal | null {
-  const partyType = LOGIN_PARTY_TYPES.find((type) => type === seat.partyType);
+  const partyTypeId = PARTY_TYPES.find((type) => type === seat.partyType);
+  // A record-only party never yields a principal (L-061).
   if (
-    partyType === undefined ||
+    partyTypeId === undefined ||
+    seat.accessMode !== 'user' ||
     (seat.participantStatus !== 'active' && seat.participantStatus !== 'suspended') ||
     seat.membershipStatus !== 'active'
   ) {
@@ -75,7 +78,8 @@ export function principalFor(seat: Participation): SeatPrincipal | null {
       userId,
       tenantId,
       orgId: organisationId,
-      partyType,
+      partyType: partyClassOf(partyTypeId),
+      partyTypeId,
       assignments,
       ...(seat.participantStatus === 'suspended' ? { suspended: true } : {}),
     },

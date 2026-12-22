@@ -173,6 +173,7 @@ export class AuthSessionModule implements OnApplicationShutdown {
             IdentityRepository,
             Database,
             AuthAuditService,
+            AuditWriter,
             PinoLogger,
           ],
           useFactory: (
@@ -181,6 +182,7 @@ export class AuthSessionModule implements OnApplicationShutdown {
             identities: IdentityRepository,
             database: Database,
             audit: AuthAuditService,
+            writer: AuditWriter,
             logger: PinoLogger,
           ) => {
             logger.setContext('SessionPrincipal');
@@ -191,6 +193,7 @@ export class AuthSessionModule implements OnApplicationShutdown {
               participations: new ParticipationRepository(),
               database,
               audit,
+              chain: new DatabaseTenantAuditChain(database, writer),
               publicOrigin: auth.publicOrigin,
               ipPepper: auth.ipPepper,
               log: logger,

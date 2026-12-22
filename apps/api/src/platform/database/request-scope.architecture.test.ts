@@ -14,7 +14,7 @@ const WITH_SCOPE_CALLERS = [
   'platform/database/database.ts',
   'platform/database/scope-transaction.ts',
   'platform/database/tenant-transaction.ts',
-  // Takes the party binding of the request (`DeviceCaller.scope`).
+  // Tenant and project of the route; writes add the acting organisation (see below).
   'modules/attendance-devices/attendance-device.service.ts',
   // System contexts: device ingest, a job, the timer sweeper. No user, so no party binding.
   'modules/attendance-devices/attendance-ingest.service.ts',
@@ -26,6 +26,8 @@ const WITH_SCOPE_CALLERS = [
 const PARTY_BINDING_FILES = [
   'modules/auth-session/domain/participation.ts', // the factory
   'platform/database/scope-transaction.ts',
+  // Binds the organisation of the principal the factory built, never one from the request.
+  'modules/attendance-devices/attendance-device.service.ts',
   // The engine's own columns and the scope it is handed; it takes no scope from a caller's input.
   'modules/platform/workflow/service-support.ts',
   'modules/platform/workflow/persistence/schema/timer-and-work-item-tables.ts',

@@ -33,15 +33,19 @@ Per request, in this order: an `Authorization` header is refused until 2a-2; uns
 
 | Caller | Answer |
 | --- | --- |
-| No live user row | Session revoked (`user_disabled`), 401 |
+| No live user row (removed from the installation) | Session revoked (`user_disabled`), 401 |
+| Seat removed on one project | 404 there; other projects unaffected |
+| Session store or database unreachable | 503; the session is kept |
 | Unknown, malformed or other tenant's project; no seat; no live membership; participation `invited`, `removed`, deleted or record only | 404, identical in every case |
 | Participation `suspended`, read | As the roles allow |
 | Participation `suspended`, write | 403 `FORBIDDEN` |
 | Route that names no project | 403 |
 
-A seat fixes the organisation (one seat per user and project), so a project route never needs an organisation choice.
+A user has at most one seat on a project (a unique index), so a project route never needs a choice and rights are never merged.
 
-**Suspended is read only, enforced twice.** The principal carries the participation state: the policy refuses every action that is not read-like or `download`, and the guard refuses unsafe methods. A test walks every guarded unsafe route of the running application, so a new route cannot forget it.
+**Party type.** The principal carries the class and the type id of the participation row. The policy refuses a type without an entry in `PARTY_TYPE_NARROWING`, so each type that can sign in has one.
+
+**Suspended is read only, enforced twice.** The principal carries the participation state: the policy refuses every action that is not read-like, `download` or `export`, and the guard refuses unsafe methods. A test walks every guarded unsafe route of the running application, so a new route cannot forget it. A download or export by a suspended party is written to the tenant audit chain first; if that fails, nothing is handed out.
 
 **One factory binds the party settings.** Only it may build a scope that sets `app.party_org_id`, `app.participant_id` or principal keys. A fitness test allows `withScope` only with that scope or in the named system contexts (relay, worker, timers, device ingest). Services that build their own scope today (device registry) take the request's.
 

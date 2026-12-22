@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Database } from '../src/platform/database/database.js';
 import {
   Browser,
@@ -54,7 +54,7 @@ async function seat(): Promise<Person> {
     TENANT,
   ]);
   await run(
-    `insert into organisations (id, tenant_id, legal_name_en, party_types) values ($1, $2, 'Org', '{contractor}')`,
+    `insert into organisations (id, tenant_id, legal_name_en, party_types) values ($1, $2, 'Org', '{main_contractor}')`,
     [organisationId, TENANT],
   );
   await run(`insert into memberships (tenant_id, user_id, organisation_id) values ($1, $2, $3)`, [
@@ -64,7 +64,7 @@ async function seat(): Promise<Person> {
   ]);
   await run(
     `insert into participants (id, tenant_id, project_id, organisation_id, party_type, status)
-     values ($1, $2, $3, $4, 'contractor', 'active')`,
+     values ($1, $2, $3, $4, 'main_contractor', 'active')`,
     [participantId, TENANT, PROJECT, organisationId],
   );
   await run(
@@ -76,6 +76,24 @@ async function seat(): Promise<Person> {
     [TENANT, memberId],
   );
   return { userId, participantId, subject };
+}
+
+async function seatElsewhere(person: Person): Promise<void> {
+  const participantId = randomUUID();
+  const memberId = randomUUID();
+  await run(
+    `insert into participants (id, tenant_id, project_id, organisation_id, party_type, status)
+     select $1, tenant_id, $2, organisation_id, party_type, 'active' from participants where id = $3`,
+    [participantId, OTHER_PROJECT, person.participantId],
+  );
+  await run(
+    `insert into project_members (id, tenant_id, project_id, user_id, participant_id) values ($1, $2, $3, $4, $5)`,
+    [memberId, TENANT, OTHER_PROJECT, person.userId, participantId],
+  );
+  await run(
+    `insert into project_member_roles (tenant_id, project_member_id, role_key) values ($1, $2, 'project_manager')`,
+    [TENANT, memberId],
+  );
 }
 
 async function signedIn(person: Person): Promise<Browser> {
@@ -158,6 +176,46 @@ describe('a session on a project route', () => {
       expect(response.statusCode, `${method} ${path}: ${response.body}`).toBe(403);
       expect(response.json()).toMatchObject({ code: 'FORBIDDEN' });
     }
+  });
+
+  it('takes one seat away without touching the seat on another project', async () => {
+    const person = await seat();
+    await seatElsewhere(person);
+    const browser = await signedIn(person);
+    await run(`update project_members set deleted_at = now() where participant_id = $1`, [
+      person.participantId,
+    ]);
+
+    expect((await browser.request('GET', devicesOf(PROJECT))).statusCode).toBe(404);
+    expect((await browser.request('GET', devicesOf(OTHER_PROJECT))).statusCode).toBe(200);
+  });
+
+  it('answers 503, not 401, while the session store is down, and keeps the session', async () => {
+    const browser = await signedIn(await seat());
+    app.store.failWith(new Error('connect ECONNREFUSED'));
+
+    const during = await browser.request('GET', devicesOf(PROJECT));
+    app.store.failWith(null);
+    const after = await browser.request('GET', devicesOf(PROJECT));
+
+    expect(during.statusCode, during.body).toBe(503);
+    expect(after.statusCode).toBe(200);
+  });
+
+  it('answers 503, not 401, while the database is down, and keeps the session', async () => {
+    const browser = await signedIn(await seat());
+    const down = vi
+      .spyOn(database, 'withTenant')
+      .mockRejectedValue(
+        Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' }),
+      );
+
+    const during = await browser.request('GET', devicesOf(PROJECT));
+    down.mockRestore();
+    const after = await browser.request('GET', devicesOf(PROJECT));
+
+    expect(during.statusCode, during.body).toBe(503);
+    expect(after.statusCode).toBe(200);
   });
 
   it('ends the session of a removed user', async () => {

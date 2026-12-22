@@ -23,6 +23,7 @@ export class ParticipationRepository {
         participantId: participants.id,
         organisationId: participants.organisationId,
         partyType: participants.partyType,
+        accessMode: participants.accessMode,
         participantStatus: participants.status,
         membershipStatus: memberships.status,
       })

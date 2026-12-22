@@ -13,4 +13,7 @@ export interface PrincipalSource {
    * or 404 that answers the request. A request with no credentials is left without a principal.
    */
   authenticate(request: PrincipalRequest): Promise<void>;
+
+  /** Writes the audit record of a read with effects (download, export) by a suspended party. */
+  recordSuspendedRead(request: PrincipalRequest, permission: string): Promise<void>;
 }

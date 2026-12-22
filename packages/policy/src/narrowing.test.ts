@@ -18,9 +18,13 @@ describe('party classes are data (L-038)', () => {
     expect([...PARTY_CLASS_IDS].sort()).toEqual(Object.keys(PARTY_CEILINGS).sort());
   });
 
-  it('the shipped narrowing table is empty, so a party type changes nothing', async () => {
+  it('every shipped entry keeps the whole ceiling of its class, so no type is narrowed yet', async () => {
     const { PARTY_TYPE_NARROWING } = await import('./party-narrowing.js');
-    expect(Object.keys(PARTY_TYPE_NARROWING)).toEqual([]);
+    const entries = Object.entries(PARTY_TYPE_NARROWING);
+    expect(entries.length).toBeGreaterThan(0);
+    for (const [type, entry] of entries) {
+      expect(entry.permissions, type).toEqual(PARTY_CEILINGS[entry.class]);
+    }
   });
 
   it('a principal without a party type id is judged by its class alone', async () => {

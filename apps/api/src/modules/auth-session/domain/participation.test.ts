@@ -12,7 +12,8 @@ const ids = {
 
 const participation = (overrides: Partial<Participation> = {}): Participation => ({
   ...ids,
-  partyType: 'contractor',
+  partyType: 'main_contractor',
+  accessMode: 'user',
   participantStatus: 'active',
   membershipStatus: 'active',
   roles: [{ roleKey: 'project_manager', abacConditions: {} }],
@@ -27,6 +28,7 @@ describe('principalFor', () => {
         tenantId: ids.tenantId,
         orgId: ids.organisationId,
         partyType: 'contractor',
+        partyTypeId: 'main_contractor',
         assignments: [
           { roleId: 'project_manager', scope: { level: 'project', projectId: ids.projectId } },
         ],
@@ -51,11 +53,21 @@ describe('principalFor', () => {
     ['a removed participant', { participantStatus: 'removed' }],
     ['an inactive membership', { membershipStatus: 'inactive' }],
     ['no membership', { membershipStatus: null }],
-    ['a subcontractor, which has no login', { partyType: 'subcontractor' }],
-    ['a supplier, which has no login', { partyType: 'supplier' }],
+    ['a participation on record only', { accessMode: 'record_only' }],
     ['a party type this code does not know', { partyType: 'owner' }],
   ])('gives nothing for %s', (_label, overrides) => {
     expect(principalFor(participation(overrides))).toBeNull();
+  });
+
+  it.each([
+    ['pmc', 'developer'],
+    ['cost_consultant', 'developer'],
+    ['supervision_consultant', 'consultant'],
+  ])('carries the type %s of the row beside its class %s', (partyType, partyClass) => {
+    expect(principalFor(participation({ partyType }))?.principal).toMatchObject({
+      partyType: partyClass,
+      partyTypeId: partyType,
+    });
   });
 
   it('marks a suspended participant read only', () => {
