@@ -1,8 +1,19 @@
-import { and, eq, inArray, isNull, lt, or, type SQL, sql } from 'drizzle-orm';
+import {
+  and,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  notInArray,
+  or,
+  type SQL,
+  sql,
+} from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { blockers } from '../../platform/database/schema/index.js';
 import type { BlockerFilter, SourceKey } from './blocker.repository.js';
-import type { BlockerVisibility } from './blocker.visibility.js';
+import type { BlockerVisibility, VisiblePlaces } from './blocker.visibility.js';
 
 /** The organisation half of the visibility contract (design section 3). */
 export function partyReach(orgId: string, oversees: boolean): SQL | undefined {
@@ -15,17 +26,31 @@ export function partyReach(orgId: string, oversees: boolean): SQL | undefined {
   );
 }
 
-export function visible(projectId: string, visibility: BlockerVisibility): SQL | undefined {
-  const places = [
-    ...(visibility.locationIds.length > 0
-      ? [inArray(blockers.locationId, [...visibility.locationIds])]
+/** One discipline's rows at the places it is visible; nothing when it is visible nowhere. */
+function within(discipline: SQL | undefined, places: VisiblePlaces): SQL | undefined {
+  const at = [
+    ...(places.locationIds.length > 0
+      ? [inArray(blockers.locationId, [...places.locationIds])]
       : []),
-    ...(visibility.unlocated ? [isNull(blockers.locationId)] : []),
+    ...(places.unlocated ? [isNull(blockers.locationId)] : []),
   ];
+  return at.length === 0 ? sql`false` : and(discipline, or(...at));
+}
+
+export function visible(projectId: string, visibility: BlockerVisibility): SQL | undefined {
+  const { own, other, undisciplined } = visibility;
+  const another = and(
+    isNotNull(blockers.discipline),
+    own.size === 0 ? undefined : notInArray(blockers.discipline, [...own.keys()]),
+  );
   return and(
     eq(blockers.projectId, projectId),
     partyReach(visibility.orgId, visibility.oversees),
-    places.length > 0 ? or(...places) : sql`false`,
+    or(
+      within(isNull(blockers.discipline), undisciplined),
+      ...[...own].map(([code, places]) => within(eq(blockers.discipline, code), places)),
+      within(another, other),
+    ),
   );
 }
 

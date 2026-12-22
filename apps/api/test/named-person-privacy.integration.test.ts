@@ -113,6 +113,10 @@ describe('the named-person fitness rule', () => {
       [`create policy prv_owner_org on roster as restrictive using (${HOLDER} or true)`],
     ],
     [
+      'writes left open by its WITH CHECK',
+      [`create policy prv_owner_org on roster as restrictive using (${HOLDER}) with check (true)`],
+    ],
+    [
       'a holder policy that does not bind the reader',
       [`create policy prv_owner_org on roster as restrictive to pm_relay using (${HOLDER})`],
     ],

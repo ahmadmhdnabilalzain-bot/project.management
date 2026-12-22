@@ -153,4 +153,12 @@ export const DEFINER_REGISTRY: readonly DefinerEntry[] = [
     reason:
       'ADR-0005 Amendment 4: the deferred trigger that refuses a contract without an employer and a contractor, whatever the writer may see.',
   },
+  {
+    signature: 'public.roster_deployed_headcount()',
+    owner: 'pm_roster_definer',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_app', 'pm_migrator'],
+    reason:
+      "named-people-privacy.md sections 4 and 5: counts of the people deployed on the transaction's project across holders, under the small-count rule; company ids, trade codes and numbers only.",
+  },
 ];
