@@ -18,6 +18,7 @@ let principal: Principal;
 let contractor: Principal;
 let otherContractor: Principal;
 let consultant: Principal;
+let hrOfficer: Principal;
 let developer: Principal;
 let recordOnlyOrg: string;
 let base: string;
@@ -31,9 +32,10 @@ const PARTY_TYPES: Readonly<Partial<Record<Principal['partyType'], string>>> = {
 async function principalOf(
   roleId: RoleAssignment['roleId'],
   partyType: Principal['partyType'],
+  ofOrgId?: string,
 ): Promise<Principal> {
   const partyTypeId = PARTY_TYPES[partyType] ?? '';
-  const orgId = await fixture.company({ partyType: partyTypeId });
+  const orgId = ofOrgId ?? (await fixture.company({ partyType: partyTypeId }));
   const userId = randomUUID();
   await fixture.postgres.adminPool.query(
     `insert into users (id, tenant_id, display_name) values ($1, $2, 'Tester')`,
@@ -54,6 +56,8 @@ beforeAll(async () => {
   contractor = await principalOf('timekeeper_hr', 'contractor');
   otherContractor = await principalOf('timekeeper_hr', 'contractor');
   consultant = await principalOf('resident_engineer', 'consultant');
+  // The one role that may end an assignment; the same company as the contractor's timekeeper.
+  hrOfficer = await principalOf('hr_officer', 'contractor', contractor.orgId);
   developer = await principalOf('developer_representative', 'developer');
   recordOnlyOrg = await fixture.company({
     partyType: 'domestic_subcontractor',
@@ -105,6 +109,16 @@ const as = (who: Principal) => {
         url: `${base}/${id}`,
         payload,
         headers: ifMatch === undefined ? {} : { 'if-match': ifMatch },
+      }),
+    end: (id: string, ifMatch?: string, toDate = '2026-02-01', key: string = randomUUID()) =>
+      app.inject({
+        method: 'POST',
+        url: `${base}/${id}/end`,
+        payload: { toDate },
+        headers: {
+          'idempotency-key': `"${key}"`,
+          ...(ifMatch === undefined ? {} : { 'if-match': ifMatch }),
+        },
       }),
   };
 };
@@ -165,11 +179,7 @@ describe('the roster HTTP API', () => {
     const entry = await added(contractor, person('Hidden From Others'));
 
     const list = await as(who()).get(`${base}?limit=100`);
-    const change = await as(who()).change(
-      entry.id,
-      { status: 'ended', toDate: '2026-02-01' },
-      '"1"',
-    );
+    const change = await as(who()).change(entry.id, { tradeCode: 'plumber' }, '"1"');
 
     for (const response of [list, change]) {
       expect(response.body).not.toContain('Hidden From Others');
@@ -300,7 +310,7 @@ describe('the roster HTTP API', () => {
     const again = { workerId: entry.workerId, tradeCode: 'plumber', fromDate: '2026-03-01' };
 
     const conflict = await as(contractor).add(again);
-    await as(contractor).change(entry.id, { status: 'ended', toDate: '2026-02-01' }, '"1"');
+    await as(hrOfficer).end(entry.id, '"1"');
     const after = await as(contractor).add(again);
 
     expect(conflict.statusCode).toBe(409);
@@ -313,18 +323,61 @@ describe('the roster HTTP API', () => {
     const none = await as(contractor).change(entry.id, { tradeCode: 'plumber' });
     const changed = await as(contractor).change(entry.id, { tradeCode: 'plumber' }, '"1"');
     const stale = await as(contractor).change(entry.id, { tradeCode: 'mason' }, '"1"');
-    const ended = await as(contractor).change(
-      entry.id,
-      { status: 'ended', toDate: '2026-02-01' },
-      '"2"',
-    );
-    const revived = await as(contractor).change(entry.id, { status: 'active' }, '"3"');
 
     expect([none.statusCode, changed.statusCode, stale.statusCode]).toEqual([428, 200, 409]);
     expect(changed.headers.etag).toBe('"2"');
     expect(codeOf(stale)).toBe('STALE_VERSION');
-    expect(ended.statusCode).toBe(200);
-    expect(revived.statusCode).toBe(422);
+  });
+
+  it('ends an assignment for someone who may offboard, once per key', async () => {
+    const entry = await added(contractor);
+    const key = randomUUID();
+
+    const noMatch = await as(hrOfficer).end(entry.id);
+    const ended = await as(hrOfficer).end(entry.id, '"1"', '2026-02-01', key);
+    const retry = await as(hrOfficer).end(entry.id, '"1"', '2026-02-01', key);
+    const again = await as(hrOfficer).end(entry.id, '"2"');
+    const revived = await as(contractor).change(entry.id, { status: 'active' }, '"2"');
+
+    expect(noMatch.statusCode).toBe(428);
+    expect(ended.statusCode, ended.body).toBe(200);
+    expect(bodyOf(ended)).toMatchObject({ status: 'ended', toDate: '2026-02-01', rowVersion: 2 });
+    expect(ended.headers.etag).toBe('"2"');
+    expect(retry.headers['idempotent-replayed']).toBe('true');
+    expect([again.statusCode, revived.statusCode]).toEqual([422, 422]);
+  });
+
+  it('does not let worker:edit end an assignment, by either route', async () => {
+    const entry = await added(contractor);
+
+    const byRoute = await as(contractor).end(entry.id, '"1"');
+    const byStatus = await as(contractor).change(entry.id, { status: 'ended' }, '"1"');
+    const byDate = await as(contractor).change(entry.id, { toDate: '2026-02-01' }, '"1"');
+    const planned = await as(contractor).change(entry.id, { toDate: '2099-01-01' }, '"1"');
+
+    expect([403, 404]).toContain(byRoute.statusCode);
+    expect([byStatus.statusCode, byDate.statusCode]).toEqual([400, 422]);
+    expect(planned.statusCode, planned.body).toBe(200);
+    expect(bodyOf(planned)).toMatchObject({ status: 'active' });
+  });
+
+  it('lists the trades in use by code, a page at a time, for a holder', async () => {
+    const trades = `/api/v1/projects/${fixture.projectIds.main}/trades`;
+
+    const first = await as(contractor).get(`${trades}?limit=10`);
+    const next = /^<([^>]+)>; rel="next"$/.exec(String(first.headers.link))?.[1] ?? '';
+    const second = await as(contractor).get(next);
+    const codes = [first, second].flatMap((response) =>
+      (bodyOf(response) as { data: { code: string }[] }).data.map((trade) => trade.code),
+    );
+
+    expect(codes).toHaveLength(17);
+    expect(codes).toEqual([...codes].sort());
+    expect(second.headers.link).toBeUndefined();
+    expect((await as(consultant).get(trades)).statusCode).not.toBe(200);
+    expect((await as(contractor).get(`${trades}?cursor=nonsense`)).body).toContain(
+      'CURSOR_INVALID',
+    );
   });
 
   it('answers 404 to an assignment that does not exist', async () => {

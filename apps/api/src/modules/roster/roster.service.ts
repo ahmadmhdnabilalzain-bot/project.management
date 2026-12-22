@@ -1,4 +1,5 @@
 import type { PinoLogger } from 'nestjs-pino';
+import { dubaiDateOf } from '../../platform/calendar/civil-date.js';
 import type { AuditWriter } from '../../platform/audit/audit-writer.js';
 import type { Database } from '../../platform/database/database.js';
 import type { RequestScope } from '../../platform/database/scope-transaction.js';
@@ -6,9 +7,13 @@ import type { TenantTransaction } from '../../platform/database/tenant-transacti
 import {
   type AddPersonRequest,
   type ChangePersonRequest,
+  type EndPersonRequest,
   type ListPeopleQuery,
+  type ListTradesQuery,
   type RosterEntry,
   type RosterPerson,
+  type Trade,
+  tradeCodeSchema,
 } from './roster.contract.js';
 import { decodeRosterCursor, encodeRosterCursor } from './roster.cursor.js';
 import { refusedAsRosterError, ROSTER_ERROR_REASONS, RosterError } from './roster.errors.js';
@@ -104,27 +109,18 @@ export class RosterService {
     ifMatch: number,
     input: ChangePersonRequest,
   ): Promise<RosterEntry> {
+    // A past last day takes the person off the site, which is `end`'s to do (`worker:offboard`).
+    if (typeof input.toDate === 'string' && input.toDate < dubaiDateOf(new Date())) {
+      throw new RosterError(ROSTER_ERROR_REASONS.endNeedsOffboard);
+    }
     const entry = await this.database.withScope(rosterScope(caller, projectId), async (tx) => {
-      const current = await this.requireEntry(tx, projectId, projectPersonId);
-      if (current.rowVersion !== ifMatch) {
-        throw new RosterError(ROSTER_ERROR_REASONS.staleVersion);
-      }
-      if (current.status === 'ended') {
-        throw new RosterError(ROSTER_ERROR_REASONS.assignmentEnded);
-      }
       const { tradeCode, ...fields } = input;
+      await this.requireOpen(tx, projectId, projectPersonId, ifMatch);
       const changes: AssignmentChanges = {
         ...fields,
         ...(tradeCode === undefined ? {} : { tradeId: await this.requireTrade(tx, tradeCode) }),
       };
-      const changed = await refusedAsRosterError(() =>
-        this.repository.updateAssignment(tx, projectPersonId, ifMatch, {
-          ...changes,
-          updatedBy: caller.userId,
-        }),
-      );
-      if (!changed) throw new RosterError(ROSTER_ERROR_REASONS.staleVersion);
-      const next = await this.requireEntry(tx, projectId, projectPersonId);
+      const next = await this.apply(tx, caller, projectId, projectPersonId, ifMatch, changes);
       await this.record(tx, caller, 'roster.person.changed', next);
       return next;
     });
@@ -133,6 +129,78 @@ export class RosterService {
       'Roster assignment changed',
     );
     return entry;
+  }
+
+  /** The person has left the site. Runs inside the caller's idempotent transaction. */
+  async endIn(
+    tx: TenantTransaction,
+    caller: RosterCaller,
+    projectId: string,
+    projectPersonId: string,
+    ifMatch: number,
+    { toDate }: EndPersonRequest,
+  ): Promise<RosterEntry> {
+    await this.requireOpen(tx, projectId, projectPersonId, ifMatch);
+    const entry = await this.apply(tx, caller, projectId, projectPersonId, ifMatch, {
+      status: 'ended',
+      toDate,
+    });
+    await this.record(tx, caller, 'roster.person.ended', entry);
+    return entry;
+  }
+
+  async listTrades(
+    caller: RosterCaller,
+    projectId: string,
+    { cursor, limit }: ListTradesQuery,
+  ): Promise<{ items: Trade[]; nextCursor: string | null }> {
+    const after = cursor === undefined ? undefined : decodeRosterCursor(cursor, tradeCodeSchema);
+    const rows = await this.database.withScope(rosterScope(caller, projectId), (tx) =>
+      this.repository.listTrades(tx, {
+        limit: limit + 1,
+        ...(after === undefined ? {} : { after }),
+      }),
+    );
+    const items = rows.slice(0, limit);
+    const last = items.at(-1);
+    return {
+      items,
+      nextCursor: rows.length > limit && last !== undefined ? encodeRosterCursor(last.code) : null,
+    };
+  }
+
+  /** The assignment as the caller last read it, and not yet ended. */
+  private async requireOpen(
+    tx: TenantTransaction,
+    projectId: string,
+    projectPersonId: string,
+    ifMatch: number,
+  ): Promise<void> {
+    const current = await this.requireEntry(tx, projectId, projectPersonId);
+    if (current.rowVersion !== ifMatch) {
+      throw new RosterError(ROSTER_ERROR_REASONS.staleVersion);
+    }
+    if (current.status === 'ended') {
+      throw new RosterError(ROSTER_ERROR_REASONS.assignmentEnded);
+    }
+  }
+
+  private async apply(
+    tx: TenantTransaction,
+    caller: RosterCaller,
+    projectId: string,
+    projectPersonId: string,
+    ifMatch: number,
+    changes: AssignmentChanges,
+  ): Promise<RosterEntry> {
+    const changed = await refusedAsRosterError(() =>
+      this.repository.updateAssignment(tx, projectPersonId, ifMatch, {
+        ...changes,
+        updatedBy: caller.userId,
+      }),
+    );
+    if (!changed) throw new RosterError(ROSTER_ERROR_REASONS.staleVersion);
+    return this.requireEntry(tx, projectId, projectPersonId);
   }
 
   private async workerFor(

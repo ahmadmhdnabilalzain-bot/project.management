@@ -10,6 +10,7 @@ export const ROSTER_ERROR_REASONS = {
   alreadyAssigned: 'ALREADY_ASSIGNED',
   datesInvalid: 'DATES_INVALID',
   assignmentEnded: 'ASSIGNMENT_ENDED',
+  endNeedsOffboard: 'END_NEEDS_OFFBOARD',
   staleVersion: 'STALE_VERSION',
 } as const;
 
@@ -52,6 +53,11 @@ const PROBLEMS: Readonly<Record<RosterErrorReason, Problem>> = {
     code: PROBLEM_CODES.validationFailed,
     status: 422,
     detail: 'An ended assignment is not changed. Add a new one.',
+  },
+  END_NEEDS_OFFBOARD: {
+    code: PROBLEM_CODES.validationFailed,
+    status: 422,
+    detail: 'A last day in the past means the person has left. End the assignment instead.',
   },
   STALE_VERSION: {
     code: PROBLEM_CODES.staleVersion,

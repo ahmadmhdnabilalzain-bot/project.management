@@ -1,6 +1,6 @@
 import { and, asc, eq, gt, sql } from 'drizzle-orm';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
-import type { ListPeopleQuery, RosterEntry, RosterPerson } from './roster.contract.js';
+import type { ListPeopleQuery, RosterEntry, RosterPerson, Trade } from './roster.contract.js';
 import { projectPeople, trades, workers } from './roster.schema.js';
 
 /**
@@ -34,6 +34,21 @@ export interface HeadcountRow {
 }
 
 export class RosterRepository {
+  /** Trades in use, by code. A tenant's list: no project or party limits it. */
+  async listTrades(
+    tx: TenantTransaction,
+    { limit, after }: { limit: number; after?: string },
+  ): Promise<Trade[]> {
+    return tx
+      .select({ code: trades.code, nameEn: trades.nameEn, nameAr: trades.nameAr })
+      .from(trades)
+      .where(
+        and(eq(trades.status, 'active'), after === undefined ? undefined : gt(trades.code, after)),
+      )
+      .orderBy(asc(trades.code))
+      .limit(limit);
+  }
+
   /** Counts only, across holders, under the small-count rule: the database function applies it. */
   async readHeadcount(tx: TenantTransaction): Promise<{ day: string; rows: HeadcountRow[] }> {
     const today = await tx.execute<{ day: string }>(

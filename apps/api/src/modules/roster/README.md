@@ -17,11 +17,14 @@ section 2.5 and [`named-people-privacy.md`](../../../../../docs/design/named-peo
 | `GET /people`                            | `worker:view`               | The caller's own people, with names |
 | `POST /people`                           | `worker:create`             | The new assignment, ids only        |
 | `PATCH /people/{projectPersonId}`        | `worker:edit`               | The changed assignment, ids only    |
+| `POST /people/{id}/end`                  | `worker:offboard`           | The person has left the site        |
+| `GET /trades`                            | `worker:view`               | Trades in use, by code              |
 | `GET /attendance/headcount`              | `attendance_headcount:view` | Deployed today by company and trade |
 
 Only the list carries names, so that no name is kept in the idempotency store. Audit events
-(`roster.person.added`, `roster.person.changed`) hold ids, dates and codes. Nothing deletes:
-an assignment is ended.
+(`roster.person.added`, `roster.person.changed`, `roster.person.ended`) hold ids, dates and codes. Nothing deletes:
+an assignment is ended, and ending asks for `worker:offboard`, so `PATCH` (`worker:edit`) takes
+neither `status: ended` nor a `toDate` in the past.
 
 The headcount route belongs to the attendance module (`modules/attendance-headcount`), so it is
 off when attendance is off; its data comes from `roster_deployed_headcount()`, which applies the threshold of five in
@@ -41,6 +44,13 @@ of another company's people, whatever permission it has.
 A company that is record-only on a project but has a login on another cannot be put on the
 first project at all: the worker rule wants it to hold its own people, the assignment rule
 does not let it. This fails closed.
+
+The triggers lock the appointments they read, so a change of access mode or status waits. An
+appointment **inserted** at the same moment is not locked. One on the same project is caught by
+`project_person_holder_rule` if it commits before the assignment is written, and otherwise by the
+next write of that assignment (ending it is always allowed). One on another project is not caught
+until the next new worker of that company (`worker_holder_rule`): the same state as an appointment
+added later, where records the main contractor already holds stay with it.
 
 ## Troubleshooting
 

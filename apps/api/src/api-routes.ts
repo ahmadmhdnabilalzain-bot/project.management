@@ -31,7 +31,9 @@ import {
 import {
   addPersonRoute,
   changePersonRoute,
+  endPersonRoute,
   listPeopleRoute,
+  listTradesRoute,
 } from './modules/roster/roster.contract.js';
 import { headcountRoute } from './modules/attendance-headcount/headcount.contract.js';
 
@@ -60,6 +62,8 @@ export const API_ROUTES: readonly RouteContract[] = [
   listPeopleRoute,
   addPersonRoute,
   changePersonRoute,
+  endPersonRoute,
+  listTradesRoute,
   headcountRoute,
   recordProgressEntryRoute,
   verifyProgressEntryRoute,
