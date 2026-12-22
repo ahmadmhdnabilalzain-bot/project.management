@@ -471,6 +471,39 @@ describe("a record-only organisation's devices and the database", () => {
     }
   });
 
+  it("keeps a manpower agency's workers on the main contractor's devices: the agency owns none", async () => {
+    const agency = 'a6a6a6a6-6a6a-46a6-86a6-a6a6a6a6a6a6';
+    await fixture.adminExec(
+      `insert into organisations (id, tenant_id, legal_name_en, party_types)
+       values ($1, $2, 'Org A labour supply', '{manpower_agency}')`,
+      [agency, TENANT_A],
+    );
+    await fixture.adminExec(
+      `insert into participants (tenant_id, project_id, organisation_id, party_type, access_mode, status)
+       values ($1, $2, $3, 'manpower_agency', 'record_only', 'active')`,
+      [TENANT_A, PROJECT_A1, agency],
+    );
+    // The gate the agency's workers clock in on: the main contractor's own device.
+    const gate = await activeDevice();
+
+    await expect(devices.get(APPROVE_A, PROJECT_A1, gate.id)).resolves.toMatchObject({
+      ownerOrgId: ORG_A,
+    });
+    expect(await count('attendance_devices', `owner_org_id = '${agency}'`)).toBe(0);
+    await expect(
+      database
+        .withScope({ tenantId: TENANT_A, projectId: PROJECT_A1, partyOrgId: agency }, (tx) =>
+          tx.execute(sql`update attendance_devices set status = 'suspended',
+            suspended_by = ${APPROVER_A}, suspended_at = now(), suspend_reason = 'other'
+            where id = ${gate.id}`),
+        )
+        .then(
+          () => 'written',
+          () => 'refused',
+        ),
+    ).resolves.toBe('refused');
+  });
+
   it('refuses the main contractor for an organisation that has its own login', async () => {
     await expect(
       devices.enrol(ENROL_A, PROJECT_A1, {
