@@ -121,6 +121,12 @@ export const PROBLEM_CODES = {
   signatureRequired: 'SIGNATURE_REQUIRED',
   /** 422: a field of the record being signed is hidden from the signer. */
   signatureSubjectNotVisible: 'SIGNATURE_SUBJECT_NOT_VISIBLE',
+  /** 422: the signing challenge is older than five minutes. */
+  signatureChallengeExpired: 'SIGNATURE_CHALLENGE_EXPIRED',
+  /** 422: the signing challenge was already used. */
+  signatureChallengeUsed: 'SIGNATURE_CHALLENGE_USED',
+  /** 503: the key store cannot seal, so nothing was recorded. */
+  signatureKeyUnavailable: 'SIGNATURE_KEY_UNAVAILABLE',
   /** 422: a decision exists, so the record can no longer be recalled. */
   recallNotAllowed: 'RECALL_NOT_ALLOWED',
   /** 422: a workflow template failed publish validation. */

@@ -105,9 +105,11 @@ export async function decideStep(
     await deps.verifySignature({
       signatureEventId: input.signatureEventId,
       actorId: input.actorId,
+      actorOrganisationId: input.actorOrganisationId,
       instanceId: current.id,
       stepId: existing.id,
       cycle: current.cycle,
+      outcome: input.outcome,
     });
   }
   const state = draft(current);
