@@ -25,8 +25,14 @@ const WITH_SCOPE_CALLERS = [
   // One person's feed: binds the principal's organisation and own user key (see below).
   'modules/platform/notifications/feed/notification-feed.ts',
   'modules/platform/workflow/timer-sweeper.ts',
+  // Progress: tenant and project of the route, no party binding (its tables are project scoped).
+  // The route guard has checked, through the scope loader, that the organisation takes part.
+  'modules/progress/progress-read.service.ts',
+  'modules/progress/progress.scope-loader.ts',
   // An event consumer: tenant and project of the verified envelope. No user, so no party binding.
   'platform/events/consumers/run-consumer.ts',
+  // Runs a command in the tenant, or tenant and project, its caller names. No party binding.
+  'platform/idempotency/idempotency.service.ts',
   // Tenant and project of the route, no party binding. Changing and previewing a pattern check
   // first that the caller's organisation is the project's main contractor.
   'platform/numbering/numbering-scheme.service.ts',
