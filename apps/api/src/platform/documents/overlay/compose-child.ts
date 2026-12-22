@@ -17,7 +17,10 @@ function bounded(bytes: Uint8Array, limit: number): Uint8Array {
 async function work(request: OverlayRequest): Promise<OverlayValue> {
   switch (request.kind) {
     case 'flatten': {
-      await assertNothingAbsent(await readFile(request.upload));
+      await assertNothingAbsent(
+        await readFile(request.upload),
+        await readFile(request.xref, 'utf8'),
+      );
       const result = await flattenSource(await readFile(request.rewritten));
       return { ...result, canonical: bounded(result.canonical, request.maxOutputBytes) };
     }

@@ -46,7 +46,8 @@ M02-3a, printed by the renderer of ADR-0017) over it. Nothing calls it yet; the 
 - One reading of the source. qpdf follows the cross-reference, as viewers do, and everything after
   works on its rewrite. What the reviewer sees is what gets stamped.
 - A file whose pages refer to an object it does not hold (a drawing, an image, a mark) is
-  refused. qpdf drops such a reference in silence, so the upload itself is read for them. An
+  refused. qpdf drops such a reference in silence, so the upload itself is read for them, and an
+  object that a later save deleted counts as absent. An
   annotation in a state its appearances do not have is refused too, except `Off`.
 - qpdf does not repair: a file it could only read in part is refused. The one warning that loses
   nothing (a page listed twice) passes.

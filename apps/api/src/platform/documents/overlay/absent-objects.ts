@@ -31,35 +31,45 @@ function entriesOf(value: unknown, kind: Kind): [unknown, Kind][] {
     });
 }
 
-function absentUnder(document: PDFDocument): boolean {
-  const seen = new Set<PDFRef>();
+/** The lines of `qpdf --show-xref` begin with `number/generation:`. */
+function liveObjects(xref: string): Set<string> {
+  return new Set(Array.from(xref.matchAll(/^(\d+)\/(\d+):/gm), ([, n, g]) => `${n} ${g}`));
+}
+
+function absentUnder(document: PDFDocument, live: ReadonlySet<string>): boolean {
+  // One object may be reached in two ways that follow different keys.
+  const seen = { page: new Set<PDFRef>(), annotation: new Set<PDFRef>(), other: new Set<PDFRef>() };
   const open: [unknown, Kind][] = [[document.catalog.get(PDFName.of('Pages')), 'page']];
   for (let next = open.pop(); next !== undefined; next = open.pop()) {
-    let [value, kind] = next;
-    if (value instanceof PDFRef) {
-      if (seen.has(value)) continue;
-      seen.add(value);
-      value = document.context.lookup(value);
-      if (value === undefined) return true;
+    const [entry, kind] = next;
+    let value = entry;
+    if (entry instanceof PDFRef) {
+      if (seen[kind].has(entry)) continue;
+      seen[kind].add(entry);
+      value = document.context.lookup(entry);
+      // Its bytes may still be there after a later save deleted it.
+      const deleted = !live.has(`${String(entry.objectNumber)} ${String(entry.generationNumber)}`);
+      if (value === undefined || deleted) return true;
     }
-    for (const entry of entriesOf(value, kind)) open.push(entry);
+    for (const child of entriesOf(value, kind)) open.push(child);
   }
   return false;
 }
 
-export async function assertNothingAbsent(upload: Uint8Array): Promise<void> {
+export async function assertNothingAbsent(upload: Uint8Array, xref: string): Promise<void> {
+  let protectedFile: boolean;
   let absent: boolean;
   try {
     const document = await PDFDocument.load(upload, {
       ignoreEncryption: true,
       updateMetadata: false,
     });
-    // A protected file is refused as such by the next step.
-    if (document.isEncrypted) return;
-    absent = absentUnder(document);
+    protectedFile = document.isEncrypted;
+    absent = !protectedFile && absentUnder(document, liveObjects(xref));
   } catch (cause) {
     throw new OverlayError('SOURCE_UNREADABLE', { cause });
   }
+  if (protectedFile) throw new OverlayError('SOURCE_ENCRYPTED');
   if (absent) {
     const cause = new Error('a page refers to an object that the file does not hold');
     throw new OverlayError('SOURCE_DAMAGED', { cause });

@@ -4,7 +4,7 @@
  * Everything after works on that rewrite.
  */
 import { spawn } from 'node:child_process';
-import { writeFile } from 'node:fs/promises';
+import { open, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { OverlayError, type OverlayErrorCode } from './errors.js';
 import { withFolder } from './workspace.js';
@@ -62,18 +62,24 @@ function refusalOf({ code, signal, stderr }: Exit): OverlayErrorCode {
   return code === 2 || code === WARNED ? 'SOURCE_DAMAGED' : 'FAILED';
 }
 
-function run(command: string, args: string[], cwd: string, stop: AbortSignal): Promise<Exit> {
+function run(
+  command: string,
+  args: string[],
+  cwd: string,
+  stop: AbortSignal,
+  stdout: number | 'ignore',
+): Promise<Exit> {
   const child = spawn(command, args, {
     cwd,
     env: {},
-    stdio: ['ignore', 'ignore', 'pipe'],
+    stdio: ['ignore', stdout, 'pipe'],
     signal: stop,
     killSignal: 'SIGKILL',
   });
   return new Promise((resolve, reject) => {
     let stderr = '';
     let failure: Error | undefined;
-    child.stderr.on('data', (chunk: Buffer) => {
+    child.stderr?.on('data', (chunk: Buffer) => {
       stderr = (stderr + chunk.toString('utf8')).slice(0, STDERR_LIMIT);
     });
     child.on('error', (error) => {
@@ -88,7 +94,12 @@ function run(command: string, args: string[], cwd: string, stop: AbortSignal): P
 }
 
 /** One run of qpdf in `folder`, with the limits; returns only when nothing was left out. */
-async function qpdf(folder: string, args: string[], options: QpdfOptions): Promise<void> {
+async function qpdf(
+  folder: string,
+  args: string[],
+  options: QpdfOptions,
+  stdout: number | 'ignore' = 'ignore',
+): Promise<void> {
   const {
     maxMemoryBytes,
     maxOutputBytes = 256 * 1024 * 1024,
@@ -105,7 +116,7 @@ async function qpdf(folder: string, args: string[], options: QpdfOptions): Promi
     `--cpu=${String(Math.ceil(timeoutMs / 1000))}`,
   ];
   const command = [...limits, '--', qpdfPath, ...args];
-  const exit = await run(prlimitPath, command, folder, stop).catch((cause: unknown) => {
+  const exit = await run(prlimitPath, command, folder, stop, stdout).catch((cause: unknown) => {
     throw new OverlayError('FAILED', { cause });
   });
   caller?.throwIfAborted();
@@ -117,16 +128,34 @@ async function qpdf(folder: string, args: string[], options: QpdfOptions): Promi
   }
 }
 
-/** Calls `use` with the rewrite and the upload, which are removed when `use` is done. */
+export interface Rewrite {
+  readonly rewritten: string;
+  readonly upload: string;
+  /** The objects of the upload that its cross-reference holds as live, as qpdf reads it. */
+  readonly xref: string;
+}
+
+/** Calls `use` with the paths of one upload's files, which are removed when `use` is done. */
 export async function withRewrite<Result>(
   source: Uint8Array,
   options: QpdfOptions,
-  use: (rewritten: string, upload: string) => Promise<Result>,
+  use: (files: Rewrite) => Promise<Result>,
 ): Promise<Result> {
   options.signal?.throwIfAborted();
   return withFolder(async (folder) => {
     await writeFile(join(folder, 'in.pdf'), source);
     await qpdf(folder, [...REWRITE, 'in.pdf', 'out.pdf'], options);
-    return use(join(folder, 'out.pdf'), join(folder, 'in.pdf'));
+    // A file, not a pipe: the size limit applies to it.
+    const listing = await open(join(folder, 'xref.txt'), 'w');
+    try {
+      await qpdf(folder, ['--suppress-recovery', '--show-xref', 'in.pdf'], options, listing.fd);
+    } finally {
+      await listing.close();
+    }
+    return use({
+      rewritten: join(folder, 'out.pdf'),
+      upload: join(folder, 'in.pdf'),
+      xref: join(folder, 'xref.txt'),
+    });
   });
 }

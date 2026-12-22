@@ -91,6 +91,24 @@ describe('a part that the file names and does not hold', () => {
   });
 });
 
+/** A later save that deletes object 4: its old bytes stay, and nothing may draw them. */
+function withObjectDeleted(pdf: Buffer): Buffer {
+  const previous = /startxref\n(\d+)\n%%EOF\n$/.exec(pdf.toString('latin1'))?.[1] ?? '';
+  const update =
+    'xref\n0 1\n0000000004 65535 f \n4 1\n0000000000 00001 f \n' +
+    `trailer\n<</Size 5/Root 1 0 R/Prev ${previous}>>\nstartxref\n${String(pdf.length)}\n%%EOF\n`;
+  return Buffer.concat([pdf, Buffer.from(update)]);
+}
+
+describe('a part that a later save deleted', () => {
+  it('is refused, although its bytes are still in the file', async () => {
+    const source = withObjectDeleted(rawPdf(onePage(SQUARE)));
+    await expect(harness.compositor.canonicalize(source)).rejects.toMatchObject({
+      code: 'SOURCE_DAMAGED',
+    });
+  });
+});
+
 describe('what only looks like a missing part', () => {
   it.each<[string, Objects]>([
     ['a blank page', page('/Resources<<>>')],

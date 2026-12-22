@@ -2,7 +2,7 @@ import { fork } from 'node:child_process';
 import { mkdtemp, stat, utimes, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { PDFName } from '@cantoo/pdf-lib';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -123,15 +123,17 @@ describe('the overlay compositor process', () => {
     const entry = await buildCompositor('sandbox-test');
     const rewritten = join(await mkdtemp(join(tmpdir(), 'overlay-bound-')), 'in.pdf');
     await writeFile(rewritten, await onePage());
+    const xref = join(dirname(rewritten), 'xref.txt');
+    await writeFile(xref, '1/0:\n2/0:\n3/0:\n4/0:\n5/0:\n6/0:\n');
     const child = fork(fileURLToPath(entry), {
       env: {},
-      execArgv: permissionFlags(entry, [rewritten]),
+      execArgv: permissionFlags(entry, [rewritten, xref]),
       serialization: 'advanced',
       stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
     });
     const limits = { timeoutMs: 20_000, maxMemoryBytes: 400 * MiB, maxOutputBytes: 10 };
     const answer = new Promise((resolve) => child.once('message', resolve));
-    child.send({ kind: 'flatten', rewritten, upload: rewritten, ...limits });
+    child.send({ kind: 'flatten', rewritten, upload: rewritten, xref, ...limits });
     expect(await answer).toMatchObject({ ok: false, code: 'MEMORY_LIMIT' });
   });
 
