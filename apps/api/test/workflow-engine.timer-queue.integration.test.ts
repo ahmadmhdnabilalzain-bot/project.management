@@ -66,6 +66,8 @@ describe('the queue of due timers', () => {
       new TimerSweeper(new DueTimerFinder(postgres.timerPool), harness.database, harness.engine, {
         failed: () => undefined,
         parked: () => undefined,
+        blocked: () => undefined,
+        deemedWithheld: () => undefined,
       });
 
     const passes = await Promise.all([sweeper().sweep(10), sweeper().sweep(10)]);
