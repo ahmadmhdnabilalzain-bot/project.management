@@ -38,9 +38,9 @@ const submittal = (change: Partial<Submittal> = {}): Submittal => ({
   ...change,
 });
 
-const viewer = (orgId: string, mayEdit: boolean) => ({
+const viewer = (orgId: string, mayEdit: boolean, maySubmit = false) => ({
   caller: { orgId },
-  access: { mayEdit: () => mayEdit },
+  access: { mayEdit: () => mayEdit, maySubmit: () => maySubmit },
 });
 
 describe('toSubmittalDetail', () => {
@@ -53,6 +53,16 @@ describe('toSubmittalDetail', () => {
   it('names the handler to the owning company only', () => {
     expect(toSubmittalDetail(submittal(), viewer(OWNER, true)).handlerUserId).toBe(ID);
     expect(toSubmittalDetail(submittal(), viewer(READER, false)).handlerUserId).toBeNull();
+  });
+
+  it('offers submit on a first draft to a caller who may submit', () => {
+    expect(toSubmittalDetail(submittal(), viewer(OWNER, true, true)).actions).toEqual([
+      'edit',
+      'submit',
+    ]);
+    expect(
+      toSubmittalDetail(submittal({ revisionNo: 2 }), viewer(OWNER, false, true)).actions,
+    ).toEqual([]);
   });
 
   it('offers edit on a draft to a caller who may edit, and nothing otherwise', () => {

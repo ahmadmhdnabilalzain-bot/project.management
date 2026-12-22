@@ -12,7 +12,7 @@ import type { Submittal, SubmittalAccess, SubmittalCaller } from './submittal.mo
 /** Who the response is for: some fields and every action depend on it. */
 export interface SubmittalViewer {
   readonly caller: Pick<SubmittalCaller, 'orgId'>;
-  readonly access: Pick<SubmittalAccess, 'mayEdit'>;
+  readonly access: Pick<SubmittalAccess, 'mayEdit' | 'maySubmit'>;
 }
 
 const OUTCOME_OF_STATE: Readonly<Partial<Record<SubmittalState, SubmittalOutcome>>> = {
@@ -30,9 +30,14 @@ function outcomeOf(state: SubmittalState) {
   };
 }
 
-/** Only the commands this API serves. Submit and the rest join with their routes. */
+/** Only the commands this API serves. Recall and the rest join with their routes. */
 function actionsOf(submittal: Submittal, { access }: SubmittalViewer): SubmittalAction[] {
-  return submittal.state === 'draft' && access.mayEdit(submittal) ? ['edit'] : [];
+  if (submittal.state !== 'draft') return [];
+  return [
+    ...(access.mayEdit(submittal) ? (['edit'] as const) : []),
+    // A later revision is sent again on its instance, which arrives with `startRevision`.
+    ...(submittal.revisionNo === 1 && access.maySubmit(submittal) ? (['submit'] as const) : []),
+  ];
 }
 
 export function toSubmittalResponse(
