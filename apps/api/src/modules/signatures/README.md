@@ -44,6 +44,13 @@ module registers a record to sign.
 | `SIGNATURE_CHALLENGE_EXPIRED` | The challenge is older than five minutes                                               |
 | `SIGNATURE_KEY_UNAVAILABLE`   | No active seal key, or the key store did not seal (see the cause). Nothing is recorded |
 
+A failure of the signer's person key answers with that module's own code, not
+`SIGNATURE_KEY_UNAVAILABLE`, and nothing is recorded either.
+
+**Lock order of a decision.** The workflow instance and the record first, then the challenge, and
+the tenant's audit lock last. So whoever calls `commit` for a step decision takes the engine's lock
+on the instance before it: otherwise a recall at the same time can deadlock with the signer.
+
 ## Troubleshooting
 
 | Symptom                                     | Cause and fix                                                                                                       |

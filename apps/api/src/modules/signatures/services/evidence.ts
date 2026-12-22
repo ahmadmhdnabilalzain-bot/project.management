@@ -3,6 +3,7 @@ import {
   buildEnvelope,
   buildStatement,
   canonicalBytes,
+  type ChannelFields,
   hashChannelFields,
   type IntentText,
   hmacSha256Hex,
@@ -22,7 +23,7 @@ import { SignatureRefusedError } from '../signature.errors.js';
 
 /** What the client says of itself. Kept sealed or classified, never trusted for a decision. */
 export interface SigningClient {
-  readonly channel: 'web_bff' | 'mobile';
+  readonly channel: ChannelFields['channel'];
   readonly appVersion: string;
   readonly platformClass: string;
   readonly browserFamily: string;

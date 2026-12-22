@@ -79,7 +79,7 @@ export async function buildEvidence(options: EvidenceOptions) {
     signatureEventId: eventId,
     ownerOrgId: organisationId,
     snapshot,
-    channel: 'web_bff',
+    channel: 'web_bff' as const,
     appVersion: '1.0.0',
     clientPlatformClass: 'desktop',
     browserFamily: 'chromium',

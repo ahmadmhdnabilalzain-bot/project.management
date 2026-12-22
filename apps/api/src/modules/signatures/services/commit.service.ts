@@ -157,6 +157,12 @@ export class CommitService {
       await insertSignature(tx, rows);
     } catch (error) {
       const constraint = (error as { cause?: { constraint?: string } }).cause?.constraint;
+      if (constraint === 'signature_challenge_expired') {
+        // It ran out between the check and the write, while the seal was made.
+        throw new SignatureRefusedError('challengeExpired', 'The signing request expired.', {
+          cause: error,
+        });
+      }
       if (constraint === undefined || !CHAIN_CONFLICTS.has(constraint)) throw error;
       throw new SignatureRefusedError(
         'staleVersion',
