@@ -28,6 +28,8 @@ const PUBLIC_ROUTES: Readonly<Record<string, string>> = {
   'BackchannelLogoutController.backchannelLogout':
     'The identity provider calls it: the signed logout token is the authority.',
   'AuthController.login': 'Starts sign-in, so there is no principal yet; rate limited.',
+  'AuthController.stepUp':
+    "Raises the caller's own session; requires an active one itself; rate limited.",
   'AuthController.callback':
     'The identity provider returns here; checked against the single-use login transaction.',
   'AuthController.getSession': "Reports the caller's own session; checks the cookie itself.",

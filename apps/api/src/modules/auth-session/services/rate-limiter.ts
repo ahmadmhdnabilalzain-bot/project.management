@@ -18,6 +18,7 @@ export interface EndpointLimit {
 export const AUTH_LIMITS = {
   login: { perIp: 300, perClient: 5 },
   callback: { perIp: 300, perClient: 5 },
+  stepUp: { perIp: 20, perClient: 3 },
   session: { perIp: 3_000, perClient: 60 },
   logout: { perIp: 200, perClient: 5 },
   sessions: { perIp: 300, perClient: 20 },

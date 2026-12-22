@@ -34,6 +34,12 @@ export const sessionRecordSchema = z.object({
   absoluteExpiresAt: timeMs,
   authTime: timeMs,
   acr: z.string(),
+  /** Absent on sessions written before step-up; those satisfy no step-up requirement. */
+  amr: z.array(z.string()).optional(),
+  /** Server-made id of the audit event that set `authTime`: evidence points to it. */
+  authEventId: z.string().optional(),
+  /** The tenant in whose audit chain that event was written; absent when it is in none. */
+  authEventTenantId: z.string().optional(),
   /** Revision for compare-and-set (token refresh, slice 2). */
   rev: z.number().int().nonnegative(),
   nextRevalidateAt: timeMs,

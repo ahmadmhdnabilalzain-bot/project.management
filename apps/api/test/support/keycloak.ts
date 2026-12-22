@@ -25,6 +25,8 @@ export interface KeycloakFixture {
   readonly clientSecret: string;
   /** Signs the test user in through the real login form; returns the authorization code. */
   authorize(authorizationUrl: string): Promise<string>;
+  /** A browser that keeps the provider's cookies: the same session asked again. */
+  browser(): { authorize(authorizationUrl: string): Promise<string> };
   /** An administrator ends one session, as in the admin console. */
   endSession(sid: string): Promise<void>;
   /** The next logout token the provider posts to the back-channel URL. */
@@ -71,6 +73,8 @@ function realm(clientSecret: string, password: string, backchannelUrl: string): 
     realm: 'pm',
     enabled: true,
     accessTokenLifespan: 300,
+    // As the dev and demo realms: the names step-up compares.
+    attributes: { 'acr.loa.map': JSON.stringify({ 'pm-password': 1, 'pm-mfa': 2 }) },
     // Rotation with reuse detection, as ADR-0011 expects of the realm.
     revokeRefreshToken: true,
     refreshTokenMaxReuse: 0,
@@ -143,30 +147,49 @@ export async function startKeycloak(): Promise<KeycloakFixture> {
     });
   const base = `http://${container.getHost()}:${String(container.getMappedPort(PORT))}`;
 
+  function providerBrowser() {
+    const jar = new Map<string, string>();
+    const keep = (response: Response) => {
+      for (const line of response.headers.getSetCookie()) {
+        const [pair = ''] = line.split(';');
+        const eq = pair.indexOf('=');
+        jar.set(pair.slice(0, eq), pair.slice(eq + 1));
+      }
+    };
+    const cookie = () => [...jar].map(([name, value]) => `${name}=${value}`).join('; ');
+    return {
+      async authorize(authorizationUrl: string): Promise<string> {
+        const page = await fetch(authorizationUrl, {
+          redirect: 'manual',
+          headers: { cookie: cookie() },
+        });
+        keep(page);
+        let location = page.headers.get('location');
+        if (location === null) {
+          await ok(page, 'The login page');
+          const action = /action="([^"]+)"/.exec(await page.text())?.[1]?.replaceAll('&amp;', '&');
+          if (action === undefined) throw new Error('The login page had no form');
+          const posted = await fetch(action, {
+            method: 'POST',
+            redirect: 'manual',
+            headers: { cookie: cookie(), 'content-type': 'application/x-www-form-urlencoded' },
+            body: new URLSearchParams({ username: USERNAME, password }),
+          });
+          keep(posted);
+          location = posted.headers.get('location');
+        }
+        const code = new URL(location ?? base).searchParams.get('code');
+        if (code === null) throw new Error('Sign-in ended with no code');
+        return code;
+      },
+    };
+  }
+
   return {
     issuer: `${base}/realms/pm`,
     clientSecret,
-    async authorize(authorizationUrl) {
-      const page = await ok(
-        await fetch(authorizationUrl, { redirect: 'manual' }),
-        'The login page',
-      );
-      const cookie = page.headers
-        .getSetCookie()
-        .map((line) => line.split(';')[0])
-        .join('; ');
-      const action = /action="([^"]+)"/.exec(await page.text())?.[1]?.replaceAll('&amp;', '&');
-      if (action === undefined) throw new Error('The login page had no form');
-      const posted = await fetch(action, {
-        method: 'POST',
-        redirect: 'manual',
-        headers: { cookie, 'content-type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({ username: USERNAME, password }),
-      });
-      const code = new URL(posted.headers.get('location') ?? base).searchParams.get('code');
-      if (code === null) throw new Error(`Sign-in answered ${String(posted.status)} with no code`);
-      return code;
-    },
+    authorize: (authorizationUrl) => providerBrowser().authorize(authorizationUrl),
+    browser: providerBrowser,
     async endSession(sid) {
       const granted = await ok(
         await fetch(`${base}/realms/master/protocol/openid-connect/token`, {
