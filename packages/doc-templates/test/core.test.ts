@@ -1,3 +1,4 @@
+import { projectReviewCodes, REVIEW_CODES } from '../src/core/review-codes.js';
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -164,5 +165,18 @@ describe('the footer of one page as it reads', () => {
     ['arab', 'P1 · TR-1 صفحة ٢ من ١٣'],
   ] as const)('counts_pages_in_%s_digits', (digits, text) => {
     expect(footerText({ ...footer, digits }, 2, 13)).toBe(text);
+  });
+});
+
+describe('the labels of a project', () => {
+  const codes = (labels: string[]) =>
+    Object.fromEntries(REVIEW_CODES.map((code, i) => [code, { letter: `${i}`, label: labels[i] }]));
+
+  it.each([
+    [['A', 'B', 'C', 'D'], true],
+    [['Approved', 'approved', 'C', 'D'], false],
+    [['A', 'B', 'Same', 'Same'], false],
+  ])('must_differ_%j', (labels, accepted) => {
+    expect(projectReviewCodes.safeParse(codes(labels)).success).toBe(accepted);
   });
 });

@@ -13,6 +13,7 @@ import {
   scrubLogObject,
   scrubValue,
 } from './sensitive-data.js';
+import { activeTraceFields } from './trace-fields.js';
 
 /** Paths never written to logs, whatever a caller passes (Standards §5: redact at the logger). */
 export const LOG_REDACTED_PATHS = [
@@ -63,7 +64,8 @@ function serializeResponse(response: ServerResponse | LoggedResponse): LoggedRes
 /**
  * Structured JSON logging (Standards §5): one object per line with an ISO-8601
  * UTC `timestamp`, a `level` label, `service`, `client`, `version`, `commit`, `message`, and
- * the `requestId` / `tenantId` of the current request.
+ * the `requestId` / `tenantId` of the current request. Inside a span, `trace_id`, `span_id` and
+ * `trace_flags` too.
  */
 export function createLoggerOptions(config: AppConfig): Options {
   const stamp = logStamp(config.serviceName, config);
@@ -101,6 +103,7 @@ export function createLoggerOptions(config: AppConfig): Options {
       const { requestId, clientIp, tenantId } = getRequestContext() ?? {};
       const isSecurityEvent = (mergeObject as { stream?: unknown }).stream === SECURITY_STREAM;
       return {
+        ...activeTraceFields(),
         ...(requestId !== undefined && { requestId }),
         ...(tenantId !== undefined && { tenantId }),
         ...(config.securityLogClientIp &&

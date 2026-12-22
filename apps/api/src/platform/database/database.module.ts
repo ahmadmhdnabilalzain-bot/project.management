@@ -1,3 +1,4 @@
+import { observePool } from '../telemetry/metrics/db-pool-metrics.js';
 import { Global, Module } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { type AppConfig, APP_CONFIG } from '../../config/index.js';
@@ -15,6 +16,7 @@ import { Database } from './database.js';
         const pool = createPool(config.database, (error) => {
           logger.error({ err: error }, 'Database client error');
         });
+        observePool(pool, 'app');
         return new Database(pool, config.database.statementTimeoutMs, {
           logger,
           requireRestrictedRole: config.deploymentProfile !== 'local',
