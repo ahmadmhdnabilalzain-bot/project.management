@@ -351,6 +351,8 @@ class DevStackScanTests(unittest.TestCase):
         self.assertRegex(triggers["schedule"][0]["cron"], r"^\d+ \d+ \* \* \*$")
         inputs = [
             "infra/docker/docker-compose.yml",
+            # The dev compose file extends it, so the renderer image is pinned there.
+            "infra/renderer/compose.yaml",
             ".github/workflows/images-dev-stack.yml",
             ".github/actions/fetch-tool/**",
             "scripts/ci/fetch_tool.py",
