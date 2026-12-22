@@ -247,6 +247,23 @@ describe('submittal drafts', () => {
     expect(await found({ q: 'narrow', 'filter[kind]': ['shop_drawing'] })).toEqual([]);
   });
 
+  it('gives no sign of a matching record the caller may not view', async () => {
+    const shown = await create('Probe shown');
+    const hidden = await create('Probe hidden', { disciplineCode: 'MEP' });
+    const narrow: SubmittalAccess = {
+      ...everything,
+      mayView: (record) => record.id !== hidden.body.id,
+    };
+    const search = (q: string) => drafts.list(contractor, IDS.projectA1, narrow, { limit: 1, q });
+
+    // The hidden record is newer, so it is read first; neither a page nor a cursor may show it.
+    await expect(search('Probe')).resolves.toMatchObject({
+      items: [{ id: shown.body.id }],
+      nextCursor: null,
+    });
+    await expect(search('Probe hidden')).resolves.toEqual({ items: [], nextCursor: null });
+  });
+
   it('refuses the filter it cannot answer yet instead of ignoring it', async () => {
     await expect(
       drafts.list(contractor, IDS.projectA1, everything, {
@@ -308,22 +325,27 @@ describe('submittal drafts', () => {
     await expect(withWorker(IDS.subcontractor)).resolves.toMatchObject({ status: 201 });
   });
 
-  it('logs a page the policy left empty before the end of the register', async () => {
-    const info = vi.spyOn(silent, 'info');
-    const nothing = { ...everything, mayView: () => false };
-    // More records than one request reads: five database pages of one.
-    for (const title of ['Deep-1', 'Deep-2', 'Deep-3', 'Deep-4', 'Deep-5', 'Deep-6']) {
-      await create(title);
-    }
+  it('reads on past hidden rows to the end of the register, however many batches', async () => {
+    const oldest = await create('Deep-shown');
+    for (const title of ['Deep-1', 'Deep-2', 'Deep-3']) await create(title);
+    const only: SubmittalAccess = {
+      ...everything,
+      mayView: (record) => record.id === oldest.body.id,
+    };
+    const readPage = Reflect.get(
+      SubmittalRepository.prototype,
+      'page',
+    ) as SubmittalRepository['page'];
+    const oneRowBatches = vi
+      .spyOn(SubmittalRepository.prototype, 'page')
+      .mockImplementation(function (this: SubmittalRepository, tx, projectId, filter) {
+        return readPage.call(this, tx, projectId, { ...filter, limit: 1 });
+      });
 
-    const page = await list(contractor, 1, undefined, nothing);
-
-    expect(page).toMatchObject({ items: [] });
-    expect(page.nextCursor).not.toBeNull();
-    expect(info).toHaveBeenCalledWith(
-      { projectId: IDS.projectA1 },
-      'Submittal register page empty but not at its end',
-    );
-    info.mockRestore();
+    await expect(
+      drafts.list(contractor, IDS.projectA1, only, { limit: 1, q: 'Deep' }),
+    ).resolves.toMatchObject({ items: [{ id: oldest.body.id }], nextCursor: null });
+    expect(oneRowBatches.mock.calls.length).toBeGreaterThanOrEqual(4);
+    oneRowBatches.mockRestore();
   });
 });

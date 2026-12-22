@@ -22,7 +22,8 @@ import type { Submittal, SubmittalAccess, SubmittalCaller } from './submittal.mo
 import type { RevisionFields, SubmittalRepository } from './submittal.repository.js';
 
 /** The most database pages one register request reads while it skips rows the caller may not see. */
-const MAX_PAGES_PER_REQUEST = 5;
+/** Rows read per query while a register page is filled; above the largest page. */
+const REGISTER_BATCH = 200;
 
 export interface SubmittalPage {
   readonly items: readonly Submittal[];
@@ -150,9 +151,8 @@ export class SubmittalDraftService {
   }
 
   /**
-   * One page of the register. Rows the policy hides (another discipline or zone) are skipped and
-   * the next database page is read, so a page is short only when the register ends or after
-   * `MAX_PAGES_PER_REQUEST`; the cursor always moves past every row read.
+   * One page of the register. Rows the policy hides (another discipline or zone) are skipped, so
+   * a page is short only when the register ends, and nothing in the answer comes from a hidden row.
    */
   async list(
     caller: SubmittalCaller,
@@ -171,29 +171,26 @@ export class SubmittalDraftService {
     };
     let after = cursor === undefined ? undefined : decodeSubmittalCursor(cursor);
     return this.inScope(caller, projectId, async (tx) => {
-      const items: Submittal[] = [];
-      for (let read = 0; read < MAX_PAGES_PER_REQUEST; read += 1) {
+      // One more than asked for: only a row the caller may view proves there is a next page, and
+      // only such a row goes into a cursor. Otherwise a search would answer about hidden records.
+      const visible: Submittal[] = [];
+      for (;;) {
         const page = await this.repository.page(tx, projectId, {
-          limit,
+          limit: REGISTER_BATCH,
           ...criteria,
           ...(after === undefined ? {} : { after }),
         });
-        for (const [index, row] of page.items.entries()) {
-          if (access.mayView(row)) items.push(row);
-          after = row;
-          if (items.length === limit) {
-            const more = page.more || index < page.items.length - 1;
-            return { items, nextCursor: more ? encodeSubmittalCursor(row) : null };
-          }
-        }
-        if (!page.more) return { items, nextCursor: null };
+        visible.push(...page.items.filter((row) => access.mayView(row)));
+        after = page.items.at(-1);
+        if (visible.length > limit || !page.more) break;
       }
-      if (items.length === 0) {
-        // Conventions say an empty page has no cursor. A register that hits this often needs the
-        // discipline and location conditions in SQL.
-        this.logger.info({ projectId }, 'Submittal register page empty but not at its end');
-      }
-      return { items, nextCursor: after === undefined ? null : encodeSubmittalCursor(after) };
+      const items = visible.slice(0, limit);
+      const last = items.at(-1);
+      return {
+        items,
+        nextCursor:
+          visible.length > limit && last !== undefined ? encodeSubmittalCursor(last) : null,
+      };
     });
   }
 
