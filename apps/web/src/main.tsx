@@ -10,6 +10,7 @@ import { ConfigError, loadRuntimeConfig, type AppConfig } from './config/env';
 import { AuthPlatformProvider, type AuthPlatform } from './features/auth/platform';
 import { reloadWhenRestored } from './features/auth/restored-page';
 import { createSessionLossHandler } from './features/auth/session';
+import { createStepUpRequests } from './features/auth/step-up-requests';
 import { createI18n } from './i18n';
 import { browserPreferenceStorage } from './i18n/browser-storage';
 import { describeError, logger } from './observability/logger';
@@ -47,9 +48,11 @@ async function start(): Promise<void> {
     root: document.documentElement,
   });
   const queryClient = createQueryClient();
+  const stepUp = createStepUpRequests();
   const apiClient = createApiClient({
     baseUrl: config.apiBasePath,
     onUnauthorized: createSessionLossHandler(queryClient),
+    onStepUpRequired: stepUp.request,
   });
   const platform: AuthPlatform = {
     apiBasePath: config.apiBasePath,
@@ -57,6 +60,7 @@ async function start(): Promise<void> {
       window.location.assign(url);
     },
     storage: window.sessionStorage,
+    stepUp,
   };
   const router = createAppRouter();
   reloadWhenRestored(window, () => {

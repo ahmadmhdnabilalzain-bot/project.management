@@ -327,7 +327,8 @@ The rest of the required changes are in the table in Consequences.
 | `auth.refresh.failure`                             | A refresh did not succeed                                                 | `invalid_grant` or `unavailable`                                                                                                     |
 | `auth.csrf.rejected`                               | D4 check fails                                                            | `reason`                                                                                                                             |
 | `auth.stepup.requested`                            | `STEP_UP_REQUIRED` returned or step-up started                            | `minAcr`, `maxAge`                                                                                                                   |
-| `auth.stepup.success`                              | Step-up callback accepted                                                 | `acr`                                                                                                                                |
+| `auth.stepup.reauthenticated` (Amendment 2)        | A step-up callback proved a new authentication                            | `acr`                                                                                                                                |
+| `auth.stepup.success`                              | The session was raised                                                    | `acr`                                                                                                                                |
 | `auth.stepup.failure`                              | Step-up callback refused                                                  | `code`                                                                                                                               |
 | `auth.sessions.listed`                             | `GET /sessions` served                                                    | `count`                                                                                                                              |
 | `auth.tenants.listed`                              | `GET /tenants` served                                                     | `count`                                                                                                                              |
@@ -515,7 +516,8 @@ D5 says the step-up transaction sends `max_age`; the value is `0`. The callback 
 
 Evidence names an audit row, so three rules hold as well:
 
-- The `auth.login.success` and `auth.stepup.success` entries of the tenant chain carry the event id as their record id (`record_type` `auth_event`), and hash the whole session hash, the form the evidence carries.
+- The `auth.login.success` and `auth.stepup.reauthenticated` entries of the tenant chain carry the event id as their record id (`record_type` `auth_event`), and hash the whole session hash, the form the evidence carries.
+- `auth.stepup.reauthenticated` says only that the person signed in again. `auth.stepup.success` follows it once the session has been raised, and `auth.stepup.failure` when it has not.
 - A step-up of a session with a tenant is accepted only when that entry was appended; otherwise it is refused and the session stays as it was.
 - The session remembers the tenant whose chain holds the entry. `StepUpCheck` accepts only an event chained in the tenant acted for, and answers `STEP_UP_REQUIRED` otherwise.
 
