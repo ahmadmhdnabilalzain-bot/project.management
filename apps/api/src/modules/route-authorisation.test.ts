@@ -123,7 +123,11 @@ describe('route authorisation', () => {
  * Tender design section 2.2: the routes the project stage can refuse. A new write route either
  * appears here, after checking that its family in `stage-gate.ts` is right, or needs no gate.
  */
-const STAGE_GATED_ROUTES: readonly string[] = [];
+const STAGE_GATED_ROUTES: readonly string[] = [
+  // Progress is a site record: from construction, or from early works.
+  'ProgressController.record',
+  'ProgressController.verify',
+];
 
 describe('the stage gate over the routes', () => {
   const gated = controllers.flatMap((controller) =>
