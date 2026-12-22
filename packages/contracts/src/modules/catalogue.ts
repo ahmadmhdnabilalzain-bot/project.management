@@ -130,6 +130,10 @@ export const PRODUCT_MODULES = {
     resources: ['itp', 'mir', 'ncr', 'snag', 'wir'],
     recordTypes: ['capa', 'mir', 'ncr', 'snag', 'wir'],
   },
+  roster: {
+    ...core('Who works on a project: attendance and staff documents build on it.'),
+    resources: ['worker'],
+  },
   site: {
     kind: 'switchable',
     requires: [],

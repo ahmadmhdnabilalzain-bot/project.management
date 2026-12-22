@@ -3,6 +3,7 @@ import { Module, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common'
 import { Inject } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { type AppConfig, APP_CONFIG } from '../../config/index.js';
+import { HeadcountController } from '../attendance-headcount/headcount.controller.js';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { SECRET_SEALER, type SecretSealer } from '../../platform/crypto/secret-sealer.js';
 import { Database } from '../../platform/database/database.js';
@@ -34,7 +35,8 @@ const PRE_AUTH_REQUESTS_PER_MINUTE = 600;
  * Valkey-backed platform limiter.
  */
 @Module({
-  controllers: [AttendanceDeviceController, AttendanceIngestController],
+  // The headcount lives in its own directory: it is the roster's data, not the devices'.
+  controllers: [AttendanceDeviceController, AttendanceIngestController, HeadcountController],
   providers: [
     { provide: CLOCK, useValue: systemClock },
     attendanceSecretSealer,

@@ -1,5 +1,6 @@
 import { Body, Controller, Inject, Param, Query, Req, Res } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
+import { formatRowVersionEtag } from '../../platform/concurrency/index.js';
 import {
   getRequestPrincipal,
   RequirePermission,
@@ -11,9 +12,18 @@ import { RequestValidationError } from '../../platform/errors/request-validation
 import { Route } from '../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
 import {
+  type AcknowledgeRequest,
+  acknowledgeBlockerRoute,
+  acknowledgeRequestSchema,
+  confirmBlockerRoute,
+  escalateBlockerRoute,
+  reopenBlockerRoute,
+  reopenRequestSchema,
+  resolveBlockerRoute,
+  type StepRequest,
+  stepRequestSchema,
   type BlockerListResponse,
   type BlockerResponse,
-  blockerSchema,
   getBlockerRoute,
   idParamSchema,
   listBlockersQuerySchema,
@@ -23,21 +33,19 @@ import {
   type RaiseBlockerRequest,
   raiseBlockerRoute,
 } from './blocker.contract.js';
+import {
+  type BlockerCommandRequest,
+  type BlockerCommandResult,
+  BlockerCommands,
+  toResponse,
+} from './blocker.commands.js';
 import { blockerForbidden } from './blocker.errors.js';
-import type { Blocker, BlockerViewer, RaisedBlocker } from './blocker.model.js';
-import { raiseResource, readResource } from './blocker.resource.js';
+import type { BlockerViewer, RaisedBlocker } from './blocker.model.js';
+import type { BlockerStep } from './blocker.lifecycle.rules.js';
+import { closeResource, editResource, raiseResource, readResource } from './blocker.resource.js';
 import { BlockerService } from './blocker.service.js';
 
 const idPipe = new ZodValidationPipe(idParamSchema);
-
-export function toResponse(blocker: Blocker): BlockerResponse {
-  // `parse` strips anything the response schema does not name.
-  return blockerSchema.parse({
-    ...blocker,
-    createdAt: blocker.createdAt.toISOString(),
-    updatedAt: blocker.updatedAt.toISOString(),
-  });
-}
 
 export function encodeCursor(at: { createdAt: Date; id: string }): string {
   return Buffer.from(`${at.createdAt.toISOString()}|${at.id}`).toString('base64url');
@@ -58,6 +66,7 @@ export class BlockerController {
   constructor(
     @Inject(BlockerService) private readonly service: BlockerService,
     @Inject(Database) private readonly database: Database,
+    @Inject(BlockerCommands) private readonly commands: BlockerCommands,
   ) {}
 
   @Route(listBlockersRoute)
@@ -89,14 +98,10 @@ export class BlockerController {
     const blocker = await this.scoped(request, projectId, (tx, viewer) =>
       this.service.get(tx, viewer, blockerId),
     );
-    reply.header('etag', `"${String(blocker.rowVersion)}"`);
+    reply.header('etag', formatRowVersionEtag(blocker.rowVersion));
     return toResponse(blocker);
   }
 
-  /**
-   * Replay safety is the body's `clientId`, not the platform idempotency store: that store runs
-   * its work in a tenant transaction, which cannot write a project-scoped (WSH) row.
-   */
   @Route(raiseBlockerRoute)
   @RequirePermission('blocker:create', raiseResource)
   async raise(
@@ -105,12 +110,97 @@ export class BlockerController {
     @Param('projectId', idPipe) projectId: string,
     @Body(new ZodValidationPipe(raiseBlockerRequestSchema)) body: RaiseBlockerRequest,
   ): Promise<RaisedBlocker> {
-    const raised = await this.scoped(request, projectId, (tx, viewer) =>
-      this.service.raise(tx, viewer, body),
-    );
-    reply.status(raised.created ? 201 : 200);
-    if (!raised.created) reply.header('idempotent-replayed', 'true');
-    return raised;
+    return this.answer(reply, await this.commands.raise(this.caller(request, projectId), body));
+  }
+
+  @Route(acknowledgeBlockerRoute)
+  @RequirePermission('blocker:edit', editResource)
+  acknowledge(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('blockerId', idPipe) blockerId: string,
+    @Body(new ZodValidationPipe(acknowledgeRequestSchema)) body: AcknowledgeRequest,
+  ): Promise<BlockerResponse> {
+    return this.step('acknowledge', { request, reply, projectId, blockerId }, body);
+  }
+
+  @Route(resolveBlockerRoute)
+  @RequirePermission('blocker:edit', editResource)
+  resolve(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('blockerId', idPipe) blockerId: string,
+    @Body(new ZodValidationPipe(stepRequestSchema)) body: StepRequest,
+  ): Promise<BlockerResponse> {
+    return this.step('resolve', { request, reply, projectId, blockerId }, body);
+  }
+
+  @Route(confirmBlockerRoute)
+  @RequirePermission('blocker:close', closeResource)
+  confirm(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('blockerId', idPipe) blockerId: string,
+    @Body(new ZodValidationPipe(stepRequestSchema)) body: StepRequest,
+  ): Promise<BlockerResponse> {
+    return this.step('confirm', { request, reply, projectId, blockerId }, body);
+  }
+
+  @Route(reopenBlockerRoute)
+  @RequirePermission('blocker:close', closeResource)
+  reopen(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('blockerId', idPipe) blockerId: string,
+    @Body(new ZodValidationPipe(reopenRequestSchema)) body: StepRequest,
+  ): Promise<BlockerResponse> {
+    return this.step('reopen', { request, reply, projectId, blockerId }, body);
+  }
+
+  @Route(escalateBlockerRoute)
+  @RequirePermission('blocker:edit', editResource)
+  escalate(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('blockerId', idPipe) blockerId: string,
+    @Body(new ZodValidationPipe(stepRequestSchema)) body: StepRequest,
+  ): Promise<BlockerResponse> {
+    return this.step('escalate', { request, reply, projectId, blockerId }, body);
+  }
+
+  /** One life cycle step: the key and `If-Match` in, the blocker and its new `ETag` out. */
+  private async step(
+    step: BlockerStep,
+    at: { request: FastifyRequest; reply: FastifyReply; projectId: string; blockerId: string },
+    body: AcknowledgeRequest,
+  ): Promise<BlockerResponse> {
+    const caller = this.caller(at.request, at.projectId);
+    return this.answer(at.reply, await this.commands.step(caller, step, at.blockerId, body));
+  }
+
+  private answer<T>(reply: FastifyReply, result: BlockerCommandResult<T>): T {
+    reply.status(result.status);
+    void reply.headers(result.headers);
+    return result.body;
+  }
+
+  private caller(request: FastifyRequest, projectId: string): BlockerCommandRequest {
+    const principal: RequestPrincipal | undefined = getRequestPrincipal(request);
+    // The guard answers 401 first; this only protects a route wired without it.
+    if (principal === undefined) throw blockerForbidden();
+    const { tenantId, orgId: partyOrgId } = principal;
+    const scope = { tenantId, projectId, partyOrgId };
+    return {
+      viewer: { principal, projectId },
+      scope,
+      headers: request.headers,
+      transaction: (work) => this.database.withScope(scope, work),
+    };
   }
 
   private scoped<T>(
@@ -118,12 +208,7 @@ export class BlockerController {
     projectId: string,
     work: (tx: TenantTransaction, viewer: BlockerViewer) => Promise<T>,
   ): Promise<T> {
-    const principal: RequestPrincipal | undefined = getRequestPrincipal(request);
-    // The guard answers 401 first; this only protects a route wired without it.
-    if (principal === undefined) throw blockerForbidden();
-    const { tenantId, orgId: partyOrgId } = principal;
-    return this.database.withScope({ tenantId, projectId, partyOrgId }, (tx) =>
-      work(tx, { principal, projectId }),
-    );
+    const { transaction, viewer } = this.caller(request, projectId);
+    return transaction((tx) => work(tx, viewer));
   }
 }

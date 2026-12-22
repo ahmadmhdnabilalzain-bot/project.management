@@ -1,3 +1,5 @@
+import { blockerRaisedV1 } from './blockers/blocker-raised.v1.js';
+import { blockerStatusChangedV1 } from './blockers/blocker-status-changed.v1.js';
 import type { EventContract } from './contract.js';
 import { progressEntryRecordedV1 } from './progress/progress-entry-recorded.v1.js';
 import { progressNodeCertifiedV1 } from './progress/progress-node-certified.v1.js';
@@ -16,6 +18,8 @@ export * from './contract.js';
 export * from './envelope.js';
 export { progressEntryRecordedV1 } from './progress/progress-entry-recorded.v1.js';
 export { progressNodeCertifiedV1 } from './progress/progress-node-certified.v1.js';
+export { blockerRaisedV1 } from './blockers/blocker-raised.v1.js';
+export { blockerStatusChangedV1 } from './blockers/blocker-status-changed.v1.js';
 export { weatherObservedV1 } from './site/weather-observed.v1.js';
 export { workflowClosedV1 } from './workflow/workflow-closed.v1.js';
 export { workflowReturnedV1 } from './workflow/workflow-returned.v1.js';
@@ -32,6 +36,8 @@ export { workflowStepReminderDueV1 } from './workflow/workflow-step-reminder-due
 export const EVENT_CONTRACTS: readonly EventContract[] = [
   progressEntryRecordedV1,
   progressNodeCertifiedV1,
+  blockerRaisedV1,
+  blockerStatusChangedV1,
   weatherObservedV1,
   workflowClosedV1,
   workflowReturnedV1,

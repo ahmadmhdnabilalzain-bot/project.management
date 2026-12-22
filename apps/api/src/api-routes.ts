@@ -42,6 +42,11 @@ import {
   getBlockerRoute,
   listBlockersRoute,
   raiseBlockerRoute,
+  acknowledgeBlockerRoute,
+  resolveBlockerRoute,
+  confirmBlockerRoute,
+  reopenBlockerRoute,
+  escalateBlockerRoute,
 } from './modules/blockers/blocker.contract.js';
 
 import {
@@ -51,6 +56,14 @@ import {
   unreadCountRoute,
 } from './modules/platform/notifications/http/notification.contract.js';
 
+import {
+  addPersonRoute,
+  changePersonRoute,
+  endPersonRoute,
+  listPeopleRoute,
+  listTradesRoute,
+} from './modules/roster/roster.contract.js';
+import { headcountRoute } from './modules/attendance-headcount/headcount.contract.js';
 import {
   getStageRoute,
   markEarlyWorksRoute,
@@ -96,10 +109,21 @@ export const API_ROUTES: readonly RouteContract[] = [
   listBlockersRoute,
   getBlockerRoute,
   raiseBlockerRoute,
+  acknowledgeBlockerRoute,
+  resolveBlockerRoute,
+  confirmBlockerRoute,
+  reopenBlockerRoute,
+  escalateBlockerRoute,
   listNotificationsRoute,
   unreadCountRoute,
   markReadRoute,
   markAllReadRoute,
+  listPeopleRoute,
+  addPersonRoute,
+  changePersonRoute,
+  endPersonRoute,
+  listTradesRoute,
+  headcountRoute,
   recordProgressEntryRoute,
   verifyProgressEntryRoute,
   getStageRoute,

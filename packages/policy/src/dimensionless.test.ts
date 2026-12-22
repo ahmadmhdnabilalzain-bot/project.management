@@ -21,6 +21,7 @@ const run = (p: Principal, r: ResourceContext, permission: Permission = 'dsr:vie
 describe('the list of record types without dimensions', () => {
   it('holds exactly these, so that adding one is a reviewed change', () => {
     expect(Object.keys(TYPES_WITHOUT_DIMENSIONS).sort()).toEqual([
+      'attendance_headcount',
       'meeting',
       'site_settings',
       'weather_entry',
