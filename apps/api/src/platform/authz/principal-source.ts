@@ -8,7 +8,10 @@ export interface RouteKind {
   readonly ownData: boolean;
   /** Declared with `@CompanyRoute`: the source also sets `request.company`. */
   readonly company: boolean;
-  /** A shared reference list: the source also gives the roles that may open it. */
+  /**
+   * A shared reference list is judged: it is read, or a company route's refusals follow it. The
+   * source also gives the roles that may open the list.
+   */
   readonly reference: boolean;
 }
 

@@ -1,7 +1,10 @@
 import { MAX_SESSION_PROJECTS } from '@pm/contracts';
-import { and, asc, eq, isNull, type SQL } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, type SQL } from 'drizzle-orm';
 import { notOnlyOnRecord } from '../../../platform/authz/index.js';
-import { findLocationPaths } from '../../../platform/database/location-paths.js';
+import {
+  findLocationPaths,
+  findLocationPathsByProject,
+} from '../../../platform/database/location-paths.js';
 import {
   memberships,
   organisationMemberRoles,
@@ -131,14 +134,33 @@ export class ParticipationRepository {
     organisationId: string,
   ): Promise<Participation[]> {
     const seats = await this.listSeats(tx, userId, organisationId);
-    const found: Participation[] = [];
-    for (const { memberId, projectName: _name, projectCode: _code, ...seat } of seats) {
-      const roles = await this.findRoles(tx, memberId);
-      const ids = locationIdsOf(roles);
-      const locationPaths = await this.findLocationPaths(tx, seat.projectId, ids);
-      found.push({ tenantId, userId, ...seat, roles, locationPaths });
-    }
-    return found;
+    if (seats.length === 0) return [];
+    const rows = await tx
+      .select({
+        memberId: projectMemberRoles.projectMemberId,
+        roleKey: projectMemberRoles.roleKey,
+        abacConditions: projectMemberRoles.abacConditions,
+      })
+      .from(projectMemberRoles)
+      .where(
+        inArray(
+          projectMemberRoles.projectMemberId,
+          seats.map((seat) => seat.memberId),
+        ),
+      );
+    const roles = Map.groupBy(rows, (row) => row.memberId);
+    const paths = await findLocationPathsByProject(
+      tx,
+      seats.map((seat) => seat.projectId),
+      locationIdsOf(rows),
+    );
+    return seats.map(({ memberId, projectName: _name, projectCode: _code, ...seat }) => ({
+      tenantId,
+      userId,
+      ...seat,
+      roles: (roles.get(memberId) ?? []).map(({ memberId: _memberId, ...role }) => role),
+      locationPaths: paths.get(seat.projectId) ?? new Map<string, string>(),
+    }));
   }
 
   private findRoles(tx: TenantTransaction, memberId: string) {

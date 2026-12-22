@@ -95,6 +95,7 @@ export async function fireTimer(
       actorOrganisationId: null,
       outcome: 'deemed_accepted',
       signatureEventId: null,
+      comment: null,
       hasText: false,
       decidedAt: deps.now,
     });

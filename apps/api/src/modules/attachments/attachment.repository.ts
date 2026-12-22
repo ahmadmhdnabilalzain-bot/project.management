@@ -6,6 +6,7 @@ import { Database } from '../../platform/database/database.js';
 import { attachments, grtAttachments, tenants } from '../../platform/database/schema/index.js';
 import type { AttachmentRecord } from './attachment.model.js';
 import type { AttachmentStatus } from './attachment-status.js';
+import { addedByPeople } from './record-files.js';
 
 export type NewAttachment = Omit<
   AttachmentRecord,
@@ -41,6 +42,8 @@ export interface AttachmentTransition extends RowAddress {
   readonly sha256?: string;
   /** Runs first, in the same transaction; a throw leaves the row as it was. */
   readonly admit?: Admission;
+  /** Runs last, in the same transaction, only if the row changed; a throw undoes the change. */
+  readonly after?: Admission;
   readonly id: string;
   /** The update applies only if the row still has this status and version (optimistic concurrency). */
   readonly from: AttachmentStatus;
@@ -180,6 +183,8 @@ export class DrizzleAttachmentRepository extends AttachmentRepository {
             eq(files.recordType, recordType),
             eq(files.recordId, recordId),
             notInArray(files.status, ['rejected', 'deleted']),
+            // Only this table holds what the platform makes of a file.
+            address.protectedFor === undefined ? undefined : addedByPeople,
             after === undefined
               ? undefined
               : or(
@@ -282,7 +287,7 @@ export class DrizzleAttachmentRepository extends AttachmentRepository {
     const hash = change.protectedFor === undefined ? undefined : change.sha256;
     const [row] = await this.database.withScope(scopeOfRow(change), async (tx) => {
       await change.admit?.(tx);
-      return tx
+      const changed = await tx
         .update(attachments)
         .set({
           ...(hash === undefined ? {} : ({ sha256: hash } as object)),
@@ -304,6 +309,10 @@ export class DrizzleAttachmentRepository extends AttachmentRepository {
           ),
         )
         .returning();
+      if (changed.length > 0) {
+        await change.after?.(tx);
+      }
+      return changed;
     });
     return withAddress(row, change);
   }

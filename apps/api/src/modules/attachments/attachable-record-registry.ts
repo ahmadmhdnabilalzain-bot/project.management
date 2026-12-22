@@ -63,6 +63,11 @@ interface AttachableRecordBase {
    */
   readonly parentWritePermission: Permission;
   /**
+   * Set when a file of this record must not leave through the attachment download: the record's own
+   * module decides which copy may be fetched, and serves it.
+   */
+  readonly generalDownload?: 'refused';
+  /**
    * Loads the record's attributes (tenant, project, owner organisation, discipline, location, ...;
    * never field values) so the policy service can decide on it. Runs under the request's row-level
    * security. Resolve to `undefined` when the record does not exist or the database hides it.
@@ -76,8 +81,13 @@ interface AttachableRecordBase {
 /** A grant-protected type must say whether a record takes files: there is no default "yes". */
 export type AttachableRecordType = AttachableRecordBase &
   (
-    | { readonly recordClass: 'WSH'; readonly admitFile?: never }
-    | { readonly recordClass: 'GRT'; readonly admitFile: AdmitFile }
+    | { readonly recordClass: 'WSH'; readonly admitFile?: never; readonly canonicalCopy?: never }
+    | {
+        readonly recordClass: 'GRT';
+        readonly admitFile: AdmitFile;
+        /** Each uploaded PDF of this record gets a canonical copy once it is clean. */
+        readonly canonicalCopy?: boolean;
+      }
   );
 
 const RECORD_TYPE_PATTERN = /^[a-z][a-z0-9_]{1,62}$/;

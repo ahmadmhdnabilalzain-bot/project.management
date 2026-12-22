@@ -16,6 +16,8 @@ const WORKER = {
   ...BASE,
   DATABASE_URL: 'postgres://pm_app:app-pass@db:5432/pm',
   EVENTS_VERIFY_PUBLIC_KEYS: 'k1:cHVibGlj',
+  // These tests are about the sweep's identity; the document jobs have their own file.
+  MODULES_DISABLED: 'quality,document-control',
 };
 const STORAGE = {
   S3_REGION: 'me-central-1',

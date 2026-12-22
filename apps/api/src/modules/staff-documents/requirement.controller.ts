@@ -47,7 +47,7 @@ export class RequirementController {
   }
 
   @Route(createRequirementRoute)
-  @CompanyRoute()
+  @CompanyRoute({ visibleTo: 'document_requirement:view' })
   @RequirePermission('document_requirement:edit', readReference)
   async create(
     @Req() request: FastifyRequest,
@@ -65,7 +65,7 @@ export class RequirementController {
   }
 
   @Route(patchRequirementRoute)
-  @CompanyRoute()
+  @CompanyRoute({ visibleTo: 'document_requirement:view' })
   @RequirePermission('document_requirement:edit', readReference)
   async update(
     @Req() request: FastifyRequest,
@@ -78,7 +78,7 @@ export class RequirementController {
   }
 
   @Route(deleteRequirementRoute)
-  @CompanyRoute()
+  @CompanyRoute({ visibleTo: 'document_requirement:view' })
   @RequirePermission('document_requirement:edit', readReference)
   async deactivate(
     @Req() request: FastifyRequest,

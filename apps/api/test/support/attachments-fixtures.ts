@@ -1,3 +1,5 @@
+import { Outbox } from '../../src/platform/events/outbox.js';
+import { CanonicalCopyOnClean } from '../../src/modules/attachments/attachment.canonical-copy.js';
 import { createHash } from 'node:crypto';
 import { type Principal, ROLE_GRANTS, type RoleAssignment, type RoleId } from '@pm/policy';
 import { authTestEnvironment } from '../../src/config/auth-test-environment.js';
@@ -263,6 +265,10 @@ export class FixedRuntime extends AttachmentRuntime {
 export const ALL_MODULES_ON = { isRecordTypeEnabled: (): boolean => true };
 
 export class StubPolicy extends AttachmentAccessPolicy {
+  allowsGeneralDownload(): boolean {
+    return true;
+  }
+
   isGrantProtected(): boolean {
     return false;
   }
@@ -327,3 +333,9 @@ export function rfiRegistry(): AttachableRecordRegistry {
   });
   return registry;
 }
+
+/** For tests whose record types ask for no canonical copy. */
+export const NO_CANONICAL_COPIES = new CanonicalCopyOnClean(
+  new AttachableRecordRegistry(),
+  new Outbox(),
+);

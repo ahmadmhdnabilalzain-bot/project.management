@@ -218,11 +218,49 @@ describe('what else differs from screen to paper', () => {
     });
   });
 
-  it('refuses a kind of content it does not know, and names it', async () => {
+  it('refuses a kind of content it does not know', async () => {
     const objects = drawing(BLOT, '/Unheard<</A 5 0 R>>', { 5: stream(BLOT) });
     await expect(harness.compositor.canonicalize(rawPdf(objects))).rejects.toMatchObject({
       code: 'SOURCE_UNKNOWN_CONTENT',
-      cause: { message: 'a stream under /Unheard' },
     });
+  });
+});
+
+describe('a form inside a form', () => {
+  it('is checked as deep as it lies', async () => {
+    const form = (contents: string, resources: string) =>
+      stream(contents, `/Type/XObject/Subtype/Form/BBox[0 0 200 200]/Resources<<${resources}>>`);
+    const source = rawPdf(
+      drawing(`${SQUARE} /F Do`, '/XObject<</F 5 0 R>>', {
+        5: form('/G Do', '/XObject<</G 6 0 R>>'),
+        6: form(HIDE, ''),
+      }),
+    );
+    await expect(harness.compositor.canonicalize(source)).rejects.toMatchObject({
+      code: 'SOURCE_UNSAFE_CONTENT',
+    });
+  });
+});
+
+describe('a stream under a key that is not known', () => {
+  const causeFor = async (key: string): Promise<string> => {
+    const source = drawing(`${SQUARE} /F Do`, '/XObject<</F 5 0 R>>', {
+      5: stream('0 0 9 9 re f', `/Type/XObject/Subtype/Form/BBox[0 0 9 9]/${key} 6 0 R`),
+      6: stream('x'),
+    });
+    const error = await harness.compositor.canonicalize(rawPdf(source)).then(
+      () => undefined,
+      (caught: unknown) => caught as Error,
+    );
+    expect(error).toMatchObject({ code: 'SOURCE_UNKNOWN_CONTENT' });
+    return (error?.cause as Error).message;
+  };
+
+  it('is not quoted: the name is file content', async () => {
+    expect(await causeFor('AcmeTowerBid')).not.toContain('Acme');
+  });
+
+  it('is named when it is a key of the PDF format', async () => {
+    expect(await causeFor('Thumb')).toContain('/Thumb');
   });
 });

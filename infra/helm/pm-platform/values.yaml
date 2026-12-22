@@ -69,6 +69,11 @@ database:
 objectStorage:
   # -- S3 API endpoint URL. Leave empty for AWS S3 (the SDK picks the regional endpoint).
   endpoint: ""
+  # -- The origin browsers use to read files, i.e. the origin of the signed links, for the web
+  # app's content security policy: e.g. https://files.client.example. One origin, no wildcard, no
+  # path. With virtual-hosted addressing it includes the bucket. Empty: no file opens in the app.
+  # The bucket also needs the CORS rule in infra/storage/cors.template.json.
+  publicOrigin: ""
   # -- Bucket name. REQUIRED. The bucket needs object lock for the audit anchor (ADR-0012).
   bucket: ""
   # -- Region. REQUIRED (any non-empty value for providers that ignore it).
@@ -96,6 +101,13 @@ objectStorage:
     name: ""
     accessKeyIdKey: S3_ACCESS_KEY_ID
     secretAccessKeyKey: S3_SECRET_ACCESS_KEY
+  documentCredentialsSecretRef:
+    # -- Secret holding a FOURTH access key pair, the worker's, for the document jobs. REQUIRED
+    # unless worker.documentJobs is false. Give its identity infra/storage/document-policy.json: it
+    # may only read stored files and write new ones under `stored/`.
+    name: ""
+    accessKeyIdKey: S3_DOCUMENT_ACCESS_KEY_ID
+    secretAccessKeyKey: S3_DOCUMENT_SECRET_ACCESS_KEY
 
 oidc:
   # -- OIDC issuer URL, e.g. https://id.client.example/realms/pm. REQUIRED. The origin is
@@ -357,13 +369,19 @@ worker:
   # `off` schedules nothing. Read the dry run's counts before `delete`, and keep it off `delete`
   # after restoring the database from a backup (runbook "Recurring jobs").
   orphanSweep: dry-run
+  # -- Makes the copies of uploaded drawings. Set false only for a client copy with the
+  # document-control module switched off.
+  documentJobs: true
+  # -- Room in /tmp: the copy of one file is made there.
+  tmpSizeLimit: 512Mi
   resources:
     requests:
       cpu: 250m
       memory: 256Mi
     limits:
       cpu: "1"
-      memory: 768Mi
+      # One file is read into memory, and its copy made in a child of up to 768 MiB.
+      memory: 1280Mi
   topologySpreadConstraints:
     - maxSkew: 1
       topologyKey: kubernetes.io/hostname

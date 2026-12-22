@@ -42,6 +42,7 @@ export function toDecision(row: Row): DecisionState {
     actorOrganisationId: row['actor_organisation_id'] as string | null,
     outcome: row['outcome'] as DecisionState['outcome'],
     signatureEventId: row['signature_event_id'] as string | null,
+    comment: row['comment'] as string | null,
     hasText: row['has_text'] as boolean,
     decidedAt: new Date(row['decided_at'] as string | Date),
   };

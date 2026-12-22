@@ -224,6 +224,35 @@ This page and the detailed handover are the answer.
 - The test run on GitHub had outgrown its 20 minutes. It now runs in four parallel parts; no test was
   removed.
 
+**20:50 to 21:13, the leader** (the owner sleeps and has not written)
+
+- The batch of five is on main at 20:52. The test run takes about 8 minutes instead of up to 19.
+- Told the owner the rules set for contract dates: one approved claim moves the date once, a
+  correction never drops approved days, and a contractor never grants itself time.
+- Told the owner the privacy rules for attendance: names go to the company responsible for the worker
+  and to the contractor whose gate was used. The client and the consultants see numbers only, and
+  those follow every 15 minutes, so that nobody can watch one person arrive.
+- Built one piece itself: who may move a project to its next stage. A security check raised a doubt
+  about it; there was no gap, and a test now guards it.
+- Gave the first part of the subcontract tenders to a worker. The client and the consultants cannot
+  see that such a tender exists.
+- The site checklists wait: their worker was refused a machine.
+
+**21:13 to 21:43, the leader** (the owner sleeps and has not written)
+
+- The drawing register and its screens are on main: the first part of the demo story can be clicked.
+  Still to come: sending a drawing for review, its screens, signing, stamping and sending it back.
+- The base for signing, the comment on a decision, copies of uploaded drawings and the completion
+  dates of contracts are on main in one pull request. They have no screens yet.
+- Sending a drawing for review is built and under independent review.
+- Told the owner how the first administrator of an installation gets in: by an invitation only the
+  right person can accept. Nobody can attach a login to another person's account by hand.
+- Told the owner about a gap that is being closed: a second contractor on a project could record
+  progress on the work of the main contractor.
+- The staff documents fix was reviewed: no way in, four corrections. Its worker was refused a machine
+  twice, so the leader has them made itself.
+- A rule is proposed for when the roles of a guest company end.
+
 ## Arabic wording that needs a native reader
 
 - "Superseded": the drafts say ملغاة and "ملغى بإصدار أحدث"; the proposal is مُستبدلة.

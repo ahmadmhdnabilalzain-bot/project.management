@@ -36,6 +36,8 @@ const WORKER_ENV = {
   S3_BUCKET: 'files',
   S3_ACCESS_KEY_ID: 'sweeper',
   S3_SECRET_ACCESS_KEY: 'sweeper-secret',
+  S3_DOCUMENT_ACCESS_KEY_ID: 'documents',
+  S3_DOCUMENT_SECRET_ACCESS_KEY: 'documents-secret',
 };
 
 const problems = (load: () => unknown): string[] => {

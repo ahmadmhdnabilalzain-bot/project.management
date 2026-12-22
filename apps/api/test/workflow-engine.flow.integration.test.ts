@@ -193,6 +193,7 @@ describe('submit, decide and close', () => {
         instanceId: state.id,
         stepId: first.id,
         outcome: 'revise_and_resubmit',
+        comment: 'As noted.',
       }),
     );
     expect(returned.state.status).toBe('awaiting_resubmission');
@@ -314,6 +315,7 @@ describe('submit, decide and close', () => {
         instanceId: state.id,
         stepId: stepAt(state, 0).id,
         outcome: 'revise_and_resubmit',
+        comment: 'As noted.',
       }),
     );
     // A tighter version 2 is published while the record is with its author.

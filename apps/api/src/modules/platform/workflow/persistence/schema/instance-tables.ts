@@ -330,8 +330,9 @@ export const conWorkflowStep = pgTable(
 ).enableRLS();
 
 /**
- * Decisions are append-only metadata (ADR-0014 D7): who, what outcome, when, whether text and a
- * signature exist. The comment and form data of a decision are not stored here (slice 2). A
+ * Decisions are append-only (ADR-0014 D7): who, what outcome, when, whether text and a
+ * signature exist, and the comment. A commercial instance keeps its rows in the CON family, so its
+ * comments are read by the contract's parties only. Form data is not stored yet. A
  * trigger in the migration refuses UPDATE and DELETE for every role, and the application role
  * holds INSERT and SELECT only.
  */
@@ -349,6 +350,8 @@ const decisionColumns = () => ({
   actorOrganisationId: uuid('actor_organisation_id'),
   outcome: text('outcome').notNull(),
   hasText: boolean('has_text').notNull().default(false),
+  /** Why, in the decider's words. As visible as the row, and as fixed. */
+  comment: text('comment'),
   signatureEventId: uuid('signature_event_id'),
   decidedAt: timestamp('decided_at', { withTimezone: true }).notNull(),
 });
@@ -366,6 +369,10 @@ const decisionChecks = (prefix: string, table: DecisionColumns) => [
     sql`(${table.actorId} is null) = (${table.outcome} = 'deemed_accepted')`,
   ),
   check(`${prefix}_cycle_positive`, sql`${table.cycle} >= 1`),
+  check(
+    `${prefix}_comment_length`,
+    sql`${table.comment} is null or (${table.hasText} and char_length(${table.comment}) between 1 and 4000)`,
+  ),
   // A step is decided once: the unique key is what makes a double decision impossible even by a race.
   uniqueIndex(`${prefix}_step_uq`).on(table.tenantId, table.stepId),
   // A signature event signs one decision: a replay of it on another step is refused at the database.

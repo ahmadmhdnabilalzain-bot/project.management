@@ -45,8 +45,8 @@ export const PROBLEM_CODES = {
    * record-only) has no users, so nobody can be seated for it and no record can be shared with it.
    */
   recordOnlyParticipant: 'RECORD_ONLY_PARTICIPANT',
-  /** 422: the outcome needs a reason, and decision comments are not stored yet. */
-  decisionCommentUnavailable: 'DECISION_COMMENT_UNAVAILABLE',
+  /** 422: the outcome may not be recorded without a comment that says why. */
+  decisionCommentRequired: 'DECISION_COMMENT_REQUIRED',
   /** 422: a `clientId` was repeated with a different body (docs/api/conventions.md §4.5). */
   clientIdReused: 'CLIENT_ID_REUSED',
   /** 422: the record's state does not allow this transition (for example approving an active device). */
@@ -95,8 +95,24 @@ export const PROBLEM_CODES = {
   attendanceIncomplete: 'ATTENDANCE_INCOMPLETE',
   /** 429: too many requests; `Retry-After` is set. */
   rateLimited: 'RATE_LIMITED',
+  /** 422: the form definition fails the publish checks; `errors[]` names each problem (design forms-builder §2.6). */
+  formDefinitionInvalid: 'FORM_DEFINITION_INVALID',
+  /** 422: another form definition of this tenant already has the key. */
+  formKeyTaken: 'FORM_KEY_TAKEN',
+  /** 422: only a published form version can be retired. */
+  formVersionNotPublished: 'FORM_VERSION_NOT_PUBLISHED',
+  /** 422: the form version is revoked, which is final. */
+  formVersionRevoked: 'FORM_VERSION_REVOKED',
   /** 409: the request clashes with the current state of the resource (duplicate, illegal transition). */
   conflict: 'CONFLICT',
+  /** 422: the drawing already has a revision that is not yet published or withdrawn. */
+  revisionInUse: 'REVISION_IN_USE',
+  /** 422: the revision has no file yet. */
+  revisionFileRequired: 'REVISION_FILE_REQUIRED',
+  /** 422: the newest file of the revision has not passed the scan. */
+  revisionFileNotReady: 'REVISION_FILE_NOT_READY',
+  /** 422: the revision's container does not allow this action. */
+  revisionStateInvalid: 'REVISION_STATE_INVALID',
   /** 409: optimistic concurrency, the caller's `If-Match` row version is no longer current (spec 01 R-5, conventions section 5). */
   staleVersion: 'STALE_VERSION',
   /** 409: another request holds the same idempotency key and did not finish within the lock timeout (conventions section 4.4). */
@@ -113,6 +129,12 @@ export const PROBLEM_CODES = {
   signatureRequired: 'SIGNATURE_REQUIRED',
   /** 422: a field of the record being signed is hidden from the signer. */
   signatureSubjectNotVisible: 'SIGNATURE_SUBJECT_NOT_VISIBLE',
+  /** 422: the signing challenge is older than five minutes. */
+  signatureChallengeExpired: 'SIGNATURE_CHALLENGE_EXPIRED',
+  /** 422: the signing challenge was already used. */
+  signatureChallengeUsed: 'SIGNATURE_CHALLENGE_USED',
+  /** 503: the key store cannot seal, so nothing was recorded. */
+  signatureKeyUnavailable: 'SIGNATURE_KEY_UNAVAILABLE',
   /** 422: a decision exists, so the record can no longer be recalled. */
   recallNotAllowed: 'RECALL_NOT_ALLOWED',
   /** 422: a workflow template failed publish validation. */

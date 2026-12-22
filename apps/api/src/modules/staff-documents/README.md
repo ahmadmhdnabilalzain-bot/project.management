@@ -81,7 +81,9 @@ member. Matrix and staff roles: whoever holds the permission through any role, a
 role on any of the person's project seats for the acting company.
 
 Type and requirement writes and the settings are company routes (`@CompanyRoute`): they act for the
-chosen company, where project roles count for nothing.
+chosen company, where project roles count for nothing. A refused type or requirement write answers
+403 to whoever may read that list and 404 to everyone else (`@CompanyRoute({ visibleTo })`,
+AC-SD-32); the settings keep the company decision's own answer.
 
 A later catalogue version that states a law wins over the tenant's row (`seed-law-rows.ts`).
 A newer version that states a held law row stricter or from another source updates it too, never to

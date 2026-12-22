@@ -2,6 +2,7 @@ import { HttpException } from '@nestjs/common';
 import {
   CONTRACT_PROBLEM_CODES,
   type ContractProblemCode,
+  DOCUMENT_CONTROL_PROBLEM_CODES,
   PROBLEM_CODES,
   type ProblemCode,
   type ProblemDetails,
@@ -9,7 +10,6 @@ import {
 } from '@pm/contracts';
 import { isStatementTimeout } from '../database/transaction-runner.js';
 import { DomainError } from '../errors/domain-error.js';
-import { RequestValidationError } from '../errors/request-validation.error.js';
 
 export interface ProblemContext {
   readonly requestId: string;
@@ -23,7 +23,13 @@ export interface MappedProblem {
   readonly logLevel: 'error' | 'warn';
 }
 
-const TITLES: Readonly<Record<ProblemCode | ContractProblemCode, string>> = {
+/** A module code gets its title with the slice that first raises it. */
+type TitledCode =
+  | ProblemCode
+  | ContractProblemCode
+  | (typeof DOCUMENT_CONTROL_PROBLEM_CODES)['resubmissionActionsOpen'];
+
+const TITLES: Readonly<Record<TitledCode, string>> = {
   [CONTRACT_PROBLEM_CODES.contractRoleInvalid]: 'Contract Role Invalid',
   [CONTRACT_PROBLEM_CODES.contractRoleFixed]: 'Contract Role Fixed',
   [CONTRACT_PROBLEM_CODES.contractRoleConflict]: 'Contract Role Conflict',
@@ -39,6 +45,13 @@ const TITLES: Readonly<Record<ProblemCode | ContractProblemCode, string>> = {
   [CONTRACT_PROBLEM_CODES.contractAedAmountMismatch]: 'Dirham Amounts Differ',
   [CONTRACT_PROBLEM_CODES.contractReferenceTaken]: 'Contract Reference Taken',
   [CONTRACT_PROBLEM_CODES.contractPartyTaken]: 'Role Already Held',
+  [CONTRACT_PROBLEM_CODES.contractDateNotMain]: 'Date Needs A Main Contract',
+  [CONTRACT_PROBLEM_CODES.contractDateNotSet]: 'Completion Date Not Set',
+  [CONTRACT_PROBLEM_CODES.contractDateAlreadySet]: 'Completion Date Already Set',
+  [CONTRACT_PROBLEM_CODES.contractDateCorrectionInvalid]: 'Correction Entry Invalid',
+  [CONTRACT_PROBLEM_CODES.contractDateClaimApplied]: 'Claim Already Applied',
+  [CONTRACT_PROBLEM_CODES.contractDateOutOfRange]: 'Completion Date Out Of Range',
+  [CONTRACT_PROBLEM_CODES.contractTerminated]: 'Contract Is Over',
   [CONTRACT_PROBLEM_CODES.contractValueNotShown]: 'Contract Value Not Shown',
   [CONTRACT_PROBLEM_CODES.appointmentHasForeignContractRoles]: 'Appointment Holds Contract Roles',
 
@@ -52,7 +65,7 @@ const TITLES: Readonly<Record<ProblemCode | ContractProblemCode, string>> = {
   [PROBLEM_CODES.projectCodeMissing]: 'Project Code Missing',
   [PROBLEM_CODES.segregationOfDuties]: 'Segregation Of Duties',
   [PROBLEM_CODES.recordOnlyParticipant]: 'Record Only Participant',
-  [PROBLEM_CODES.decisionCommentUnavailable]: 'Decision Comment Unavailable',
+  [PROBLEM_CODES.decisionCommentRequired]: 'Decision Comment Required',
   [PROBLEM_CODES.clientIdReused]: 'Client Id Reused',
   [PROBLEM_CODES.deviceStateInvalid]: 'Device State Invalid',
   [PROBLEM_CODES.deviceRevoked]: 'Device Revoked',
@@ -70,6 +83,10 @@ const TITLES: Readonly<Record<ProblemCode | ContractProblemCode, string>> = {
   [PROBLEM_CODES.moneyInText]: 'Money In Text',
   [PROBLEM_CODES.meetingStateInvalid]: 'Meeting State Invalid',
   [PROBLEM_CODES.attendanceIncomplete]: 'Attendance Incomplete',
+  [PROBLEM_CODES.formDefinitionInvalid]: 'Form Definition Invalid',
+  [PROBLEM_CODES.formKeyTaken]: 'Form Key Taken',
+  [PROBLEM_CODES.formVersionNotPublished]: 'Form Version Not Published',
+  [PROBLEM_CODES.formVersionRevoked]: 'Form Version Revoked',
   [PROBLEM_CODES.uploadIncomplete]: 'Upload incomplete',
   [PROBLEM_CODES.uploadContentMismatch]: 'Upload content mismatch',
   [PROBLEM_CODES.attachmentStateChanged]: 'Attachment state changed',
@@ -77,6 +94,11 @@ const TITLES: Readonly<Record<ProblemCode | ContractProblemCode, string>> = {
   [PROBLEM_CODES.grantRoleConflict]: 'Grant role conflict',
   [PROBLEM_CODES.lastOriginator]: 'Last originator',
   [PROBLEM_CODES.conflict]: 'Conflict',
+  [PROBLEM_CODES.revisionInUse]: 'Revision In Use',
+  [PROBLEM_CODES.revisionFileRequired]: 'Revision File Required',
+  [DOCUMENT_CONTROL_PROBLEM_CODES.resubmissionActionsOpen]: 'Approval Required',
+  [PROBLEM_CODES.revisionFileNotReady]: 'Revision File Not Ready',
+  [PROBLEM_CODES.revisionStateInvalid]: 'Revision State Invalid',
   [PROBLEM_CODES.staleVersion]: 'Stale Version',
   [PROBLEM_CODES.idempotencyInProgress]: 'Idempotency Request In Progress',
   [PROBLEM_CODES.idempotencyKeyReused]: 'Idempotency Key Reused',
@@ -85,6 +107,9 @@ const TITLES: Readonly<Record<ProblemCode | ContractProblemCode, string>> = {
   [PROBLEM_CODES.outcomeNotAllowed]: 'Outcome Not Allowed',
   [PROBLEM_CODES.signatureRequired]: 'Signature Required',
   [PROBLEM_CODES.signatureSubjectNotVisible]: 'Signature Subject Not Visible',
+  [PROBLEM_CODES.signatureChallengeExpired]: 'Signing Request Expired',
+  [PROBLEM_CODES.signatureChallengeUsed]: 'Signing Request Used',
+  [PROBLEM_CODES.signatureKeyUnavailable]: 'Signing Unavailable',
   [PROBLEM_CODES.recallNotAllowed]: 'Recall Not Allowed',
   [PROBLEM_CODES.templateInvalid]: 'Template Invalid',
   [PROBLEM_CODES.noApplicableStep]: 'No Applicable Step',
@@ -250,11 +275,6 @@ function clientStatusOf(exception: unknown): number | undefined {
  * generic 500. Internals stay in the logs.
  */
 export function mapExceptionToProblem(exception: unknown, context: ProblemContext): MappedProblem {
-  if (exception instanceof RequestValidationError) {
-    return build(exception.code, exception.status, exception.message, context, {
-      errors: [...exception.fieldErrors],
-    });
-  }
   if (exception instanceof DomainError) {
     // A 5xx is our fault, not the caller's: its wording may name internals (a scope helper, a
     // storage invariant), so the client gets the fixed line, as for any other 5xx. The original
@@ -262,13 +282,11 @@ export function mapExceptionToProblem(exception: unknown, context: ProblemContex
     const detail = exception.status >= 500 ? GENERIC_SERVER_DETAIL : exception.message;
     // `clientParams` are values the throwing code chose for the client, so a 5xx never carries them.
     const params = exception.status >= 500 ? undefined : exception.clientParams;
-    return build(
-      exception.code,
-      exception.status,
-      detail,
-      context,
-      params === undefined ? {} : { params },
-    );
+    const errors = exception.status >= 500 ? undefined : exception.fieldErrors;
+    return build(exception.code, exception.status, detail, context, {
+      ...(params === undefined ? {} : { params }),
+      ...(errors === undefined ? {} : { errors: [...errors] }),
+    });
   }
   if (exception instanceof HttpException) {
     const status = exception.getStatus();

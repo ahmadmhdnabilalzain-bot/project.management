@@ -7,6 +7,9 @@ import {
   listContractPartiesRoute,
   listContractsRoute,
   putContractAuthorityRoute,
+  getProjectContractDatesRoute,
+  getContractDatesRoute,
+  appendContractDateRoute,
   putContractValueRoute,
   removeContractPartyRoute,
   updateContractRoute,
@@ -32,6 +35,9 @@ import {
   recordProgressEntryRoute,
   type RouteContract,
   verifyProgressEntryRoute,
+  getDrawingRevisionFileRoute,
+  getDrawingRoute,
+  listDrawingsRoute,
   getProgressOverviewRoute,
   listProgressNodesRoute,
 } from '@pm/contracts';
@@ -62,7 +68,33 @@ import {
   reopenBlockerRoute,
   escalateBlockerRoute,
 } from './modules/blockers/blocker.contract.js';
+import {
+  createDefinitionRoute,
+  getDefinitionRoute,
+  getDraftRoute,
+  lintDraftRoute,
+  listDefinitionsRoute,
+  publishDraftRoute,
+  saveDraftRoute,
+} from './modules/forms/form-definition.contract.js';
+import {
+  getVersionRoute,
+  retireVersionRoute,
+  revokeVersionRoute,
+} from './modules/forms/form-version.contract.js';
+import {
+  getProjectFormRoute,
+  listProjectFormsRoute,
+} from './modules/forms/project-form.contract.js';
 
+import {
+  createDrawingRoute,
+  createRevisionRoute,
+  publishRevisionRoute,
+  shareRevisionRoute,
+  withdrawRevisionRoute,
+  withdrawToWipRoute,
+} from './modules/document-control/register/drawing.contract.js';
 import {
   listNotificationsRoute,
   markAllReadRoute,
@@ -115,6 +147,16 @@ export const COMPANY_ROUTES: readonly RouteContract[] = [
   deleteRequirementRoute,
   getSettingsRoute,
   putSettingsRoute,
+  listDefinitionsRoute,
+  createDefinitionRoute,
+  getDefinitionRoute,
+  getDraftRoute,
+  saveDraftRoute,
+  lintDraftRoute,
+  publishDraftRoute,
+  getVersionRoute,
+  retireVersionRoute,
+  revokeVersionRoute,
 ];
 
 /**
@@ -123,6 +165,15 @@ export const COMPANY_ROUTES: readonly RouteContract[] = [
  */
 export const API_ROUTES: readonly RouteContract[] = [
   ...ALL_ROUTES,
+  createDrawingRoute,
+  listDrawingsRoute,
+  getDrawingRevisionFileRoute,
+  getDrawingRoute,
+  createRevisionRoute,
+  shareRevisionRoute,
+  withdrawToWipRoute,
+  publishRevisionRoute,
+  withdrawRevisionRoute,
   createAttachmentRoute,
   listAttachmentsRoute,
   completeAttachmentRoute,
@@ -194,6 +245,18 @@ export const API_ROUTES: readonly RouteContract[] = [
   getStageRoute,
   openStageRoute,
   markEarlyWorksRoute,
+  listDefinitionsRoute,
+  createDefinitionRoute,
+  getDefinitionRoute,
+  getDraftRoute,
+  saveDraftRoute,
+  lintDraftRoute,
+  publishDraftRoute,
+  getVersionRoute,
+  retireVersionRoute,
+  revokeVersionRoute,
+  listProjectFormsRoute,
+  getProjectFormRoute,
   listContractsRoute,
   getContractRoute,
   listContractPartiesRoute,
@@ -205,4 +268,7 @@ export const API_ROUTES: readonly RouteContract[] = [
   putContractValueRoute,
   getContractAuthorityRoute,
   putContractAuthorityRoute,
+  getProjectContractDatesRoute,
+  getContractDatesRoute,
+  appendContractDateRoute,
 ];

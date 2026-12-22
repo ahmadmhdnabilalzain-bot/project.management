@@ -85,6 +85,8 @@ describe('resubmission and signatures', () => {
         instanceId: IDS.instance,
         stepId: firstStepId(state),
         cycle: 1,
+        actorOrganisationId: reviewer.organisationId,
+        outcome: 'approved',
       },
     ]);
     expect(calls.some((call) => call === 'instance.save' || call.startsWith('audit.'))).toBe(false);

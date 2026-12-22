@@ -9,6 +9,33 @@
       "if": {
         "required": ["worker"],
         "properties": {
+          "worker": { "required": ["documentJobs"], "properties": { "documentJobs": { "const": false } } }
+        }
+      },
+      "else": {
+        "properties": {
+          "objectStorage": {
+            "required": ["documentCredentialsSecretRef"],
+            "properties": {
+              "documentCredentialsSecretRef": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["name", "accessKeyIdKey", "secretAccessKeyKey"],
+                "properties": {
+                  "name": { "$ref": "#/$defs/k8sName" },
+                  "accessKeyIdKey": { "$ref": "#/$defs/secretKey" },
+                  "secretAccessKeyKey": { "$ref": "#/$defs/secretKey" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": ["worker"],
+        "properties": {
           "worker": { "required": ["orphanSweep"], "properties": { "orphanSweep": { "const": "off" } } }
         }
       },
@@ -100,6 +127,8 @@
         "healthPort": { "$ref": "#/$defs/port" },
         "poolMax": { "type": "integer", "minimum": 1, "maximum": 100 },
         "orphanSweep": { "type": "string", "enum": ["delete", "dry-run", "off"] },
+        "documentJobs": { "type": "boolean" },
+        "tmpSizeLimit": { "type": "string", "pattern": "^[0-9]+(Mi|Gi)$" },
         "resources": { "$ref": "#/$defs/resources" },
         "topologySpreadConstraints": { "type": "array", "items": { "type": "object" } },
         "podAnnotations": { "type": "object", "additionalProperties": { "type": "string" } },
@@ -252,6 +281,7 @@
       ],
       "properties": {
         "endpoint": { "type": "string", "pattern": "^(https?://[^\\s]+)?$" },
+        "publicOrigin": { "type": "string", "pattern": "^(https?://[A-Za-z0-9.-]+(:[0-9]+)?)?$" },
         "bucket": { "$ref": "#/$defs/nonEmpty" },
         "region": { "$ref": "#/$defs/nonEmpty" },
         "forcePathStyle": { "type": "boolean" },
@@ -276,7 +306,8 @@
             "secretAccessKeyKey": { "$ref": "#/$defs/secretKey" }
           }
         },
-        "sweepCredentialsSecretRef": { "type": "object" }
+        "sweepCredentialsSecretRef": { "type": "object" },
+        "documentCredentialsSecretRef": { "type": "object" }
       }
     },
     "oidc": {

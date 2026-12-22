@@ -2,12 +2,15 @@ import { complianceRequirementChangedV1 } from './compliance/requirement-changed
 import { blockerRaisedV1 } from './blockers/blocker-raised.v1.js';
 import { blockerStatusChangedV1 } from './blockers/blocker-status-changed.v1.js';
 import type { EventContract } from './contract.js';
+import { documentCanonicalCopyRequestedV1 } from './documents/document-canonical-copy-requested.v1.js';
 import { contractCommercialChangedV1 } from './contract/contract-commercial-changed.v1.js';
 import { contractCreatedV1 } from './contract/contract-created.v1.js';
+import { contractDateAdjustedV1 } from './contract/contract-date-adjusted.v1.js';
 import { contractPartyChangedV1 } from './contract/contract-party-changed.v1.js';
 import { progressEntryRecordedV1 } from './progress/progress-entry-recorded.v1.js';
 import { progressNodeCertifiedV1 } from './progress/progress-node-certified.v1.js';
 import { weatherObservedV1 } from './site/weather-observed.v1.js';
+import { formVersionPublishedV1 } from './forms/form-version-published.v1.js';
 import { workflowClosedV1 } from './workflow/workflow-closed.v1.js';
 import { workflowReturnedV1 } from './workflow/workflow-returned.v1.js';
 import { workflowSlaBreachedV1 } from './workflow/workflow-sla-breached.v1.js';
@@ -21,6 +24,7 @@ export * from './contract-rules.js';
 export * from './contract.js';
 export * from './envelope.js';
 export { contractCommercialChangedV1 } from './contract/contract-commercial-changed.v1.js';
+export { contractDateAdjustedV1 } from './contract/contract-date-adjusted.v1.js';
 export { contractCreatedV1 } from './contract/contract-created.v1.js';
 export { contractPartyChangedV1 } from './contract/contract-party-changed.v1.js';
 export {
@@ -30,9 +34,11 @@ export {
 } from './compliance/requirement-changed.v1.js';
 export { progressEntryRecordedV1 } from './progress/progress-entry-recorded.v1.js';
 export { progressNodeCertifiedV1 } from './progress/progress-node-certified.v1.js';
+export { documentCanonicalCopyRequestedV1 } from './documents/document-canonical-copy-requested.v1.js';
 export { blockerRaisedV1 } from './blockers/blocker-raised.v1.js';
 export { blockerStatusChangedV1 } from './blockers/blocker-status-changed.v1.js';
 export { weatherObservedV1 } from './site/weather-observed.v1.js';
+export { formVersionPublishedV1 } from './forms/form-version-published.v1.js';
 export { workflowClosedV1 } from './workflow/workflow-closed.v1.js';
 export { workflowReturnedV1 } from './workflow/workflow-returned.v1.js';
 export { workflowSlaBreachedV1 } from './workflow/workflow-sla-breached.v1.js';
@@ -48,13 +54,16 @@ export { workflowStepReminderDueV1 } from './workflow/workflow-step-reminder-due
 export const EVENT_CONTRACTS: readonly EventContract[] = [
   contractCommercialChangedV1,
   contractCreatedV1,
+  contractDateAdjustedV1,
   contractPartyChangedV1,
   complianceRequirementChangedV1,
   progressEntryRecordedV1,
   progressNodeCertifiedV1,
   blockerRaisedV1,
   blockerStatusChangedV1,
+  documentCanonicalCopyRequestedV1,
   weatherObservedV1,
+  formVersionPublishedV1,
   workflowClosedV1,
   workflowReturnedV1,
   workflowSlaBreachedV1,

@@ -12,6 +12,10 @@
 # Runtime configuration (environment variables, read when Caddy starts):
 #   PORT            listen port; Render sets 10000
 #   API_UPSTREAM    private API address with scheme, e.g. http://pm-demo-api:3000
+#   STORAGE_PUBLIC_ORIGIN
+#                   the one origin browsers use to read files from object storage (the origin of
+#                   the signed links), e.g. https://files.client.example. No wildcard, no path.
+#                   Empty: the app may call its own origin only, and no sheet can be shown.
 #
 # Client address: the chain is browser -> Render load balancer -> this Caddy -> API.
 # Render's docs say a web service is "not directly reachable via the public internet",
@@ -84,8 +88,8 @@
 			Referrer-Policy "no-referrer"
 			Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
 			Cross-Origin-Opener-Policy "same-origin"
-			# Scripts only from this origin; the SPA talks to itself (/api) and to Keycloak.
-			Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'self'; frame-ancestors 'none'"
+			# Scripts only from this origin; the SPA talks to itself (/api) and reads files from storage.
+			Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' {$STORAGE_PUBLIC_ORIGIN}; form-action 'self'; base-uri 'self'; frame-ancestors 'none'"
 		}
 
 		root * /srv

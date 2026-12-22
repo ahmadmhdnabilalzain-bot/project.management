@@ -1,3 +1,5 @@
+import { decisionComment } from './decision-comment.js';
+import type { WorkflowDecision } from '@pm/contracts';
 import { randomUUID } from 'node:crypto';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { type Clock, systemClock } from '../../../platform/events/clock.js';
@@ -136,6 +138,7 @@ export class WorkflowEngineService {
   }
 
   async decide(tx: TenantTransaction, command: DecideCommand): Promise<WorkflowSnapshot> {
+    const comment = this.checkedComment(command.comment);
     return this.mutate(tx, command, 'workflow.decide', (loaded, template, deps) =>
       decideStep(
         loaded.state,
@@ -147,12 +150,37 @@ export class WorkflowEngineService {
           outcome: command.outcome,
           signatureEventId: command.signatureEventId,
           expectedStepRowVersion: command.expectedStepRowVersion,
-          hasText: command.hasText,
-          assertRecordable: command.assertRecordable,
+          comment,
         },
         deps,
       ),
     );
+  }
+
+  /** Every decision of every cycle of an instance, oldest first, for a module's own response. */
+  async decisionsOf(tx: TenantTransaction, instanceId: string): Promise<WorkflowDecision[]> {
+    const { state } = await this.get(tx, instanceId);
+    return state.decisions.map((decision) => ({
+      stepId: decision.stepId,
+      stepKey: decision.stepKey,
+      cycle: decision.cycle,
+      outcome: decision.outcome,
+      actorUserId: decision.actorId,
+      organisationId: decision.actorOrganisationId,
+      decidedAt: decision.decidedAt.toISOString(),
+      hasComment: decision.comment !== null,
+      comment: decision.comment,
+    }));
+  }
+
+  /** The route has checked this already; a module's call is checked here. */
+  private checkedComment(comment: string | undefined): string | undefined {
+    if (comment === undefined) {
+      return undefined;
+    }
+    const { text } = decisionComment(comment);
+    this.options.moneyGuard.check('comment', text);
+    return text;
   }
 
   async recall(tx: TenantTransaction, command: InstanceCommand): Promise<WorkflowSnapshot> {

@@ -62,6 +62,14 @@ export interface ObjectDigest {
   readonly sha256: string;
 }
 
+export interface PutInput {
+  readonly key: string;
+  readonly contentType: string;
+  readonly body: Uint8Array;
+  /** Stops the call, for a caller that has given up on it. */
+  readonly signal?: AbortSignal;
+}
+
 export interface ListInput {
   readonly prefix: string;
   /** Returns only keys that sort after this one. */
@@ -94,11 +102,21 @@ export abstract class ObjectStorage {
   /** Idempotent: deleting a missing object succeeds. */
   abstract delete(key: string): Promise<void>;
   /**
+   * Stores bytes this process made itself; an upload goes through {@link presignPut}. It
+   * OVERWRITES, so a job that runs again writes the same object.
+   */
+  abstract put(input: PutInput): Promise<void>;
+  /**
    * The whole object, for in-process scanning. Refuses an object larger than `maxBytes` with
    * {@link ObjectTooLargeError} before reading it, so one big file cannot exhaust memory.
    * A missing object throws {@link ObjectStorageError}.
    */
-  abstract readBytes(key: string, maxBytes: number): Promise<Uint8Array>;
+  abstract readBytes(
+    key: string,
+    maxBytes: number,
+    /** Stops the download, for a caller that has given up on it. */
+    signal?: AbortSignal,
+  ): Promise<Uint8Array>;
 }
 
 /** The provider failed or could not be reached. `cause` carries the SDK error (never logged to clients). */

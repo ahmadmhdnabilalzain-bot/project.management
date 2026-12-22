@@ -74,6 +74,12 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
     'ContractCommands.addParty: contract:edit, then ContractRegisterService.writable.',
   'ContractController.removeParty':
     'ContractRegisterService.writable: contract:edit as the active employer, 404 for no contract.',
+  'ContractDateController.ofProject':
+    'contractRequest: any participant of the project reads the completion date, no amount.',
+  'ContractDateController.ofContract':
+    'contractRequest: any participant of the project reads the completion date, no amount.',
+  'ContractDateController.append':
+    'ContractCommands.appendDate: contract:edit, then ContractRegisterService.writable.',
   'ContractMoneyController.value':
     'ContractMoneyService.assertShown: a contracting role and contract:view_value.',
   'ContractMoneyController.setValue':
@@ -207,6 +213,13 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   'BlockerController.raise',
   'BlockerController.reopen',
   'BlockerController.resolve',
+  // Drawings are design work: registering and every move, from the design stage.
+  'DrawingController.create',
+  'DrawingController.createRevision',
+  'DrawingController.publish',
+  'DrawingController.share',
+  'DrawingController.withdraw',
+  'DrawingController.withdrawToWip',
   // Progress is a site record: from construction, or from early works.
   'ProgressController.record',
   'ProgressController.verify',

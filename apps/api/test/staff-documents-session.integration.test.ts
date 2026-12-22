@@ -23,6 +23,7 @@ let people: ReturnType<typeof seatsOn>;
 
 const TENANT = randomUUID();
 const PROJECT = randomUUID();
+const SECOND_PROJECT = randomUUID();
 const BASE = '/api/v1/compliance';
 const LISTS = ['document-types', 'staff-roles', 'requirements'];
 
@@ -38,7 +39,9 @@ async function person(options: {
   const trigger = 'trigger organisations_tenant_owned_stays';
   if (options.host === true) {
     await run(`alter table organisations disable ${trigger}`, []);
-    await run(`update organisations set tenant_owned = (id = $1)`, [made.organisationId]);
+    // Two statements: the one-host index is checked row by row.
+    await run(`update organisations set tenant_owned = false where tenant_owned`, []);
+    await run(`update organisations set tenant_owned = true where id = $1`, [made.organisationId]);
     await run(`alter table organisations enable ${trigger}`, []);
   }
   await run(
@@ -71,7 +74,7 @@ const read = async (browser: Browser, path: string) =>
 
 const write = (
   browser: Browser,
-  method: 'POST' | 'PUT',
+  method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   path: string,
   body: object,
   etag = '"v1"',
@@ -116,10 +119,10 @@ beforeAll(async () => {
   fixture = await startMigratedPostgres();
   database = fixture.createAppDatabase(4);
   await run(`insert into tenants (id, name) values ($1, 'Host')`, [TENANT]);
-  await run(`insert into projects (id, tenant_id, name) values ($1, $2, 'Tower')`, [
-    PROJECT,
-    TENANT,
-  ]);
+  await run(
+    `insert into projects (id, tenant_id, name) values ($1, $3, 'Tower'), ($2, $3, 'Mall')`,
+    [PROJECT, SECOND_PROJECT, TENANT],
+  );
   const provisioning = new Database(fixture.adminPool, 10_000, { requireRestrictedRole: false });
   await provisioning.withTenant(TENANT, (tx) => seedStaffDocumentCatalogue(tx, TENANT));
   people = seatsOn(run, TENANT);
@@ -146,10 +149,109 @@ describe('the reference lists for a signed-in person', () => {
     expect(await read(browser, 'requirements')).toBe(403);
   });
 
+  it("opens every list to the host's tenant administrator, who holds no seat role", async () => {
+    const browser = await signedIn(await person({ host: true, company: ['tenant_admin'] }));
+
+    for (const list of LISTS) expect([list, await read(browser, list)]).toEqual([list, 200]);
+  });
+
+  // The matrix gives the auditor no `document_requirement:view`: the type names are all they read.
+  it("gives the host's auditor the type names only", async () => {
+    const browser = await signedIn(await person({ host: true, company: ['read_only_auditor'] }));
+
+    expect(await read(browser, 'document-types')).toBe(200);
+    expect(await read(browser, 'staff-roles')).toBe(403);
+    expect(await read(browser, 'requirements')).toBe(403);
+  });
+
   it("opens them to a guest company's administrator, who holds no seat role", async () => {
     const browser = await signedIn(await person({ company: ['organisation_admin'] }));
 
     for (const list of LISTS) expect([list, await read(browser, list)]).toEqual([list, 200]);
+  });
+});
+
+describe('a person with seats in two companies', () => {
+  it('reads with the seats of the chosen company only', async () => {
+    const who = await person({});
+    const second = await people.secondCompany(who, SECOND_PROJECT);
+    const browser = await signedIn(who);
+    const choose = async (organisationId: string) =>
+      (await browser.csrfJson('POST', '/api/auth/organisation', { organisationId })).statusCode;
+
+    expect(await choose(who.organisationId)).toBe(200);
+    expect(await read(browser, 'requirements')).toBe(403);
+
+    expect(await choose(second)).toBe(200);
+    expect(await read(browser, 'requirements')).toBe(200);
+  });
+});
+
+describe('a seat or a membership that gives no access', () => {
+  const participant = (set: string) => (who: Person) =>
+    run(`update participants set ${set} where id = $1`, [who.participantId]);
+  const membership = (set: string) => (who: Person) =>
+    run(`update memberships set ${set} where user_id = $1`, [who.userId]);
+
+  it.each([
+    ['a removed participant', participant(`status = 'removed'`)],
+    ['an invited participant', participant(`status = 'invited'`)],
+    ['a deleted participant', participant(`deleted_at = now()`)],
+    ['an inactive membership', membership(`status = 'inactive'`)],
+    ['a deleted membership', membership(`deleted_at = now()`)],
+  ])('lends no role: %s', async (_what, end) => {
+    const who = await person({ project: ['project_manager'] });
+    const browser = await signedIn(who);
+    expect(await read(browser, 'requirements')).toBe(200);
+
+    await end(who);
+
+    expect(await read(browser, 'requirements')).toBe(403);
+  });
+});
+
+describe('a write by someone who can read the list but may not change it', () => {
+  const rowOf = async (table: string) => {
+    const { rows } = await fixture.adminPool.query<{ id: string }>(
+      `select id from ${table} where tenant_id = $1 order by id limit 1`,
+      [TENANT],
+    );
+    return rows[0]?.id ?? '';
+  };
+  const statuses = async (browser: Browser) => {
+    const type = await rowOf('document_type');
+    const requirement = await rowOf('document_requirement');
+    const calls = [
+      ['POST', 'document-types', newType()],
+      ['PATCH', `document-types/${type}`, { nameEn: 'Other' }],
+      ['POST', 'requirements', {}],
+      ['PATCH', `requirements/${requirement}`, { severity: 'advisory' }],
+      ['DELETE', `requirements/${requirement}`, {}],
+    ] as const;
+    const found: number[] = [];
+    for (const [method, path, body] of calls) {
+      found.push((await write(browser, method, path, body)).statusCode);
+    }
+    return found;
+  };
+
+  it.each(['project_manager', 'hr_officer', 'hse_manager'])(
+    'answers 403 to a %s, who gets 200 on the reads',
+    async (role) => {
+      const browser = await signedIn(await person({ project: [role] }));
+
+      expect(await read(browser, 'document-types')).toBe(200);
+      expect(await read(browser, 'requirements')).toBe(200);
+      expect(await statuses(browser)).toEqual([403, 403, 403, 403, 403]);
+    },
+  );
+
+  it('answers 403 on the types and 404 on the matrix to a host member without a role', async () => {
+    const browser = await signedIn(await person({ host: true }));
+
+    expect(await read(browser, 'document-types')).toBe(200);
+    expect(await read(browser, 'requirements')).toBe(403);
+    expect(await statuses(browser)).toEqual([403, 403, 404, 404, 404]);
   });
 });
 
@@ -181,7 +283,8 @@ describe('the installation-wide writes for a signed-in person', () => {
       403,
       404,
     ],
-    ['a project manager', { project: ['project_manager'] }, 404, 404],
+    // They read the types, so a refused write is a 403; they see no settings, so those stay hidden.
+    ['a project manager', { project: ['project_manager'] }, 403, 404],
   ] as const)('refuses %s', async (_who, roles, typeStatus, settingsStatus) => {
     const browser = await signedIn(await person(roles));
 

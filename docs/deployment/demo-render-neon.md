@@ -381,7 +381,11 @@ migrates the database and then fails.
    `S3_ACCEPT_UNRESTRICTED_UPLOAD_IDENTITY=true`.
 
 3. In the bucket's **Settings**, add an **object lifecycle rule**: prefix `pending/`, delete
-   objects 2 days after upload (the rule in `infra/storage/lifecycle.json`).
+   objects 2 days after upload (the rule in `infra/storage/lifecycle.json`). There too, add
+   the **CORS policy** of `infra/storage/cors.template.json`, replacing `__WEB_ORIGIN__` with `WEB`
+   by hand (whoever sets up the demo does this; no script applies the file): the app
+   reads drawings straight from the bucket. Then set `STORAGE_PUBLIC_ORIGIN` on `pm-demo-web`
+   to `https://<ACCOUNT_ID>.r2.cloudflarestorage.com`.
 4. Values for the API service:
 
 | Variable | Value |
@@ -755,6 +759,10 @@ That worker also needs `ATTACHMENT_ORPHAN_SWEEP=off`, or it refuses to start: th
 the bucket's lifecycle rule. To run the sweep instead, give it `S3_ENDPOINT`, `S3_REGION`,
 `S3_BUCKET` and its own `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY` (never the API's upload
 pair); it starts as a dry run.
+
+While `document-control` is on, it also needs `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET` and the
+identity of the document jobs, `S3_DOCUMENT_ACCESS_KEY_ID` and `S3_DOCUMENT_SECRET_ACCESS_KEY`
+(a further R2 token, never the API's or the upload one), or it refuses to start.
 
 To trim cost, `pm-demo-valkey` could use the `free` Key Value plan (25 MB, not
 persistent) while nothing uses queues yet; the Blueprint keeps `256mb` so BullMQ

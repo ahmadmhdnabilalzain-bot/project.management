@@ -52,7 +52,7 @@ export class ComplianceCatalogueController {
   }
 
   @Route(createDocumentTypeRoute)
-  @CompanyRoute()
+  @CompanyRoute({ visibleTo: 'document_type:view' })
   @RequirePermission('document_type:edit', readReference)
   async createType(
     @Req() request: FastifyRequest,
@@ -70,7 +70,7 @@ export class ComplianceCatalogueController {
   }
 
   @Route(patchDocumentTypeRoute)
-  @CompanyRoute()
+  @CompanyRoute({ visibleTo: 'document_type:view' })
   @RequirePermission('document_type:edit', readReference)
   async updateType(
     @Req() request: FastifyRequest,

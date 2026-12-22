@@ -28,7 +28,7 @@ export class CanonicalJsonError extends Error {
   }
 }
 
-const MAX_DEPTH = 32;
+export const MAX_DEPTH = 32;
 
 export function canonicalJson(value: unknown): string {
   return serialise(value, 0, '$');

@@ -1,4 +1,4 @@
-import type { ProblemCode, ProblemParams } from '@pm/contracts';
+import type { ProblemCode, ProblemFieldError, ProblemParams } from '@pm/contracts';
 
 /**
  * Base class for expected, typed failures (Standards §4). The `message` is
@@ -13,17 +13,24 @@ export class DomainError extends Error {
    * 3): never free text or ids it may not see. A subclass's own diagnostic fields stay server-side.
    */
   readonly clientParams: ProblemParams | undefined;
+  /** The problem's `errors[]`: one entry per offending field. Same rule: safe text only. */
+  readonly fieldErrors: readonly ProblemFieldError[] | undefined;
 
   constructor(
     code: ProblemCode,
     status: number,
     message: string,
-    options?: { readonly cause?: unknown; readonly clientParams?: ProblemParams },
+    options?: {
+      readonly cause?: unknown;
+      readonly clientParams?: ProblemParams;
+      readonly fieldErrors?: readonly ProblemFieldError[];
+    },
   ) {
     super(message, options?.cause === undefined ? undefined : { cause: options.cause });
     this.name = new.target.name;
     this.code = code;
     this.status = status;
     this.clientParams = options?.clientParams;
+    this.fieldErrors = options?.fieldErrors;
   }
 }

@@ -59,7 +59,17 @@ const words = (text: string): string[] =>
     });
 /** On a `none` form: no money-family unit and no field whose key or label looks like money. */
 export const commercialRule: LintRule = ({ definition, options, sites }) => {
-  if (definition.commercialScope === 'contract') return [];
+  if (definition.commercialScope === 'contract') {
+    if (options.contractFormsAllowed !== false) return [];
+    return [
+      issue(
+        LINT_CODES.contractScopeUnavailable,
+        ['commercialScope'],
+        'Contract forms cannot be published yet',
+        {},
+      ),
+    ];
+  }
   const issues: LintIssue[] = [];
   for (const site of sites) {
     const { field } = site;

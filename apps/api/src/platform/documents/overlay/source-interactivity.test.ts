@@ -97,7 +97,6 @@ describe('annotations, forms and scripts of the source', () => {
   it.each([
     ['hidden', PRINT | HIDDEN],
     ['not viewable', PRINT | NO_VIEW],
-    ['not printed', 0],
   ])('drops an annotation that is %s', async (_name, flags) => {
     const document = await sheet();
     await annotate(document, 0, { text: 'SECRETNOTE', rect: [10, 10, 200, 60], flags });
@@ -105,6 +104,16 @@ describe('annotations, forms and scripts of the source', () => {
     const out = await flatten(document);
 
     expect(await texts(out)).toEqual(['SOURCE1', 'STAMP']);
+    await expect(interactiveParts(out)).resolves.toMatchObject({ annotations: 0 });
+  });
+
+  it('draws an annotation that only the screen shows', async () => {
+    const document = await sheet();
+    await annotate(document, 0, { text: 'SCREENNOTE', rect: [10, 10, 200, 60], flags: 0 });
+
+    const out = await flatten(document);
+
+    expect(await texts(out)).toEqual(['SOURCE1', 'SCREENNOTE', 'STAMP']);
     await expect(interactiveParts(out)).resolves.toMatchObject({ annotations: 0 });
   });
 

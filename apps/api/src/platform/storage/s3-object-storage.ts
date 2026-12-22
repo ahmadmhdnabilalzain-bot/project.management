@@ -27,6 +27,7 @@ import {
   type PresignedRequest,
   type PresignGetInput,
   type PresignPutInput,
+  type PutInput,
 } from './object-storage.js';
 
 /** Time to connect. A slower round trip is also logged by the SDK, which does not abort it. */
@@ -69,6 +70,10 @@ function s3Client(
     maxAttempts: 3,
   });
 }
+
+/** The SDK's request option for a caller that may give up. */
+const stopOn = (signal: AbortSignal | undefined) =>
+  signal === undefined ? {} : { abortSignal: signal };
 
 /**
  * S3-compatible adapter built on the AWS SDK v3. Uses only the common subset of the S3 API
@@ -133,10 +138,11 @@ export class S3ObjectStorage extends ObjectStorage {
     }
   }
 
-  async head(key: string): Promise<ObjectHead | undefined> {
+  async head(key: string, signal?: AbortSignal): Promise<ObjectHead | undefined> {
     try {
       const output = await this.client.send(
         new HeadObjectCommand({ Bucket: this.bucket, Key: key }),
+        stopOn(signal),
       );
       if (output.ContentLength === undefined || output.ETag === undefined) {
         throw new Error('The provider omitted ContentLength or ETag from a HEAD response.');
@@ -242,9 +248,9 @@ export class S3ObjectStorage extends ObjectStorage {
     }
   }
 
-  async readBytes(key: string, maxBytes: number): Promise<Uint8Array> {
+  async readBytes(key: string, maxBytes: number, signal?: AbortSignal): Promise<Uint8Array> {
     // Size first, so an oversized object is refused without downloading it.
-    const head = await this.head(key);
+    const head = await this.head(key, signal);
     if (head === undefined) {
       throw new ObjectStorageError('readBytes', { cause: new Error('The object does not exist.') });
     }
@@ -254,6 +260,7 @@ export class S3ObjectStorage extends ObjectStorage {
     try {
       const output = await this.client.send(
         new GetObjectCommand({ Bucket: this.bucket, Key: key, IfMatch: head.etag }),
+        stopOn(signal),
       );
       if (output.Body === undefined) {
         throw new Error('The provider returned no body.');
@@ -261,6 +268,22 @@ export class S3ObjectStorage extends ObjectStorage {
       return await output.Body.transformToByteArray();
     } catch (error) {
       throw new ObjectStorageError('readBytes', { cause: error });
+    }
+  }
+
+  async put({ key, contentType, body, signal }: PutInput): Promise<void> {
+    try {
+      await this.client.send(
+        new PutObjectCommand({
+          Bucket: this.bucket,
+          Key: key,
+          Body: body,
+          ContentType: contentType,
+        }),
+        stopOn(signal),
+      );
+    } catch (error) {
+      throw new ObjectStorageError('put', { cause: error });
     }
   }
 

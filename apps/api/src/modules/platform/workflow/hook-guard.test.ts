@@ -11,6 +11,7 @@ const engine = new WorkflowEngineService(
     outbox: createStub({}),
     workItems: createStub({}),
     logger: createStub({}),
+    moneyGuard: createStub({}),
     clock: createStub({}),
     newId: () => 'id',
   }),
