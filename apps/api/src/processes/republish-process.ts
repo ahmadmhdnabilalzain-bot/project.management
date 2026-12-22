@@ -58,7 +58,10 @@ export interface RepublishArguments {
 const time = z.iso.datetime({ offset: true });
 const reason = z.enum(REPUBLISH_REASONS);
 
-export function parseRepublishArguments(args: readonly string[]): RepublishArguments {
+export function parseRepublishArguments(
+  args: readonly string[],
+  now: Date = new Date(),
+): RepublishArguments {
   const values = readFlags(args);
   const readTime = (flag: 'since' | 'until'): Date | undefined => {
     const value = values[flag];
@@ -87,6 +90,9 @@ export function parseRepublishArguments(args: readonly string[]): RepublishArgum
       throw new RepublishUsageError('--execute needs --reason');
     }
     execute = { reason: reason.parse(values.reason) };
+  }
+  if (until === undefined && !(since < now)) {
+    throw new RepublishUsageError('--since is in the future');
   }
   return { consumer: values.consumer, since, ...(until === undefined ? {} : { until }), execute };
 }
