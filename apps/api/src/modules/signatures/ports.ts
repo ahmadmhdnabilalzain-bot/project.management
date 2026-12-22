@@ -27,6 +27,7 @@ export interface SignableRecord {
     readonly workflowInstanceId: string | null;
     readonly stepId: string | null;
     readonly cycle: number | null;
+    /** For a step decision: the engine's `WorkflowDecisionOutcome`, or no decision can use it. */
     readonly outcome: string | null;
   };
   /** The acts this record accepts a signature for, now. */

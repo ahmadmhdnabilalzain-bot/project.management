@@ -30,8 +30,9 @@ can be sealed until the same command, or the scheduled run, makes it.
 a signature: in the signer's scope, one transaction writes the signed subject, the sealed event,
 the private row and the `signature.created` audit event, and uses up the challenge. Its caller
 passes what `StepUpCheck.require` returned for the request. `StepSignatureVerifier` is what the
-workflow engine asks before a decision carries a signature: the actor's own, made for that step of
-that cycle, at most five minutes old (else `REFERENCE_INVALID`). No route calls these yet, and no
+workflow engine asks before a decision carries a signature: the actor's own, made for the company
+they decide for, a signature (not an acknowledgement or a stamp) for that step, cycle and outcome
+with an intent that fits the outcome, at most five minutes old (else `REFERENCE_INVALID`). No route calls these yet, and no
 module registers a record to sign.
 
 | Refusal                       | Cause                                                                                  |

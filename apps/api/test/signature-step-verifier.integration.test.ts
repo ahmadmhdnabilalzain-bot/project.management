@@ -8,21 +8,43 @@ import { actor, type ActorContext, IDS, inScope } from './support/workflow-harne
 /** The engine's question before a decision carries a signature (ADR-0014 D6). */
 useSignatureDatabase();
 
-async function signedStep(signedAt = new Date()) {
+interface Signed {
+  readonly outcome?: string | null;
+  readonly kind?: string;
+  readonly intent?: string;
+  readonly signedAt?: Date;
+}
+
+async function signedStep(change: Signed = {}): Promise<SignatureCheck> {
   const step = { instanceId: randomUUID(), stepId: randomUUID(), cycle: 2 };
   const evidence = await sign({
     recordId: await newRecord(),
-    signedAt,
+    signedAt: change.signedAt ?? new Date(),
+    // The database holds the columns to the sealed statement.
+    tamper: {
+      ...(change.kind === undefined ? {} : { kind: change.kind }),
+      ...(change.intent === undefined ? {} : { intentCode: change.intent }),
+    },
     editStatement: (statement) => {
       statement['context'] = {
         workflowInstanceId: step.instanceId,
         stepId: step.stepId,
         cycle: step.cycle,
-        outcome: 'approve',
+        outcome: change.outcome === undefined ? 'approved' : change.outcome,
       };
+      if (change.kind !== undefined) statement['kind'] = change.kind;
+      if (change.intent !== undefined) {
+        statement['intent'] = { ...(statement['intent'] as object), code: change.intent };
+      }
     },
   });
-  return { ...step, signatureEventId: evidence.eventId, actorId: IDS.userReviewer };
+  return {
+    ...step,
+    signatureEventId: evidence.eventId,
+    actorId: IDS.userReviewer,
+    actorOrganisationId: IDS.orgConsultant,
+    outcome: 'approved',
+  };
 }
 
 const verify = (check: SignatureCheck, who: ActorContext = actor.reviewer) =>
@@ -41,8 +63,28 @@ describe('a signature on a step decision', () => {
     ['another step', { stepId: randomUUID() }],
     ['another cycle', { cycle: 1 }],
     ['an unknown signature', { signatureEventId: randomUUID() }],
+    ['another outcome', { outcome: 'rejected' as const }],
+    ['another company of the signer', { actorOrganisationId: IDS.orgContractor }],
   ])('is refused for %s', async (_name, change) => {
     await expect(verify({ ...(await signedStep()), ...change })).rejects.toMatchObject(refused);
+  });
+
+  it.each([
+    ['no outcome', { outcome: null }],
+    ['an acknowledgement', { kind: 'acknowledgement', intent: 'acknowledge_receipt' }],
+    ['the intent to reject, on an approval', { intent: 'reject_record' }],
+  ])('is refused when it was signed with %s', async (_name, signed) => {
+    await expect(verify(await signedStep(signed))).rejects.toMatchObject(refused);
+  });
+
+  it.each([
+    ['rejected', 'reject_record'],
+    ['revise_and_resubmit', 'reject_record'],
+    ['approved_with_comments', 'certify'],
+    ['for_information', 'countersign'],
+  ] as const)('accepts the outcome %s signed as %s', async (outcome, intent) => {
+    const check = await signedStep({ outcome, intent });
+    await expect(verify({ ...check, outcome })).resolves.toBeUndefined();
   });
 
   it('is refused for a company that cannot see the record', async () => {
@@ -50,7 +92,7 @@ describe('a signature on a step decision', () => {
   });
 
   it('is refused once it is older than five minutes', async () => {
-    const check = await signedStep(new Date(Date.now() - 299_000));
+    const check = await signedStep({ signedAt: new Date(Date.now() - 299_000) });
     await expect(verify(check)).resolves.toBeUndefined();
 
     await new Promise((done) => setTimeout(done, 1_500));

@@ -100,6 +100,8 @@ describe('decision checks and their order', () => {
         instanceId: state.id,
         stepId: target.id,
         cycle: 1,
+        actorOrganisationId: 'org-a',
+        outcome: 'approved',
       },
     ]);
   });
