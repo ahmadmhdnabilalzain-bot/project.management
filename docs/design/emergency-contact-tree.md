@@ -7,6 +7,8 @@
 - **Builds on:** the organisation chart (`docs/design/staff-and-company-documents.md` §2.8 and §7), HSE core (`docs/design/04-hse-core.md`), HSE incidents (`docs/design/04-hse-incidents.md` §2 on authority notice), site attendance and the kiosk (`docs/design/06-site-attendance.md` §8, ADR-0010), ADR-0017 (document jobs), ADR-0015 (notifications), `docs/design/RULINGS.md`.
 - **Not covered:** incident reporting and the authority notice clock (HSE incidents owns them), the muster list (attendance owns it), alarm hardware, a call-out or paging system, and UI layouts.
 
+**Record-only subcontractors (L-061, RULINGS §14).** Subcontractors and suppliers have no user. Wherever this document has a subcontractor or supplier, or one of their roles or personas, sign in, act, read or be notified, the main contractor does it instead and names that organisation on the record. Nothing is sent to it. This paragraph prevails over the text below.
+
 ## 1. Scope
 
 A site needs one page that answers "who do I call, in what order, for this emergency". The owner's list row says "Everyone knows who does what in an emergency". This design gives each project a tree: for each kind of emergency, an ordered list of calls to make, built on the project organisation chart (U-61) and a short list of external services.

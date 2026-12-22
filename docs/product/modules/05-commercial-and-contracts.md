@@ -3,19 +3,23 @@
 - **Spec owner:** worker session (Sonnet)
 - **Blueprint coverage:** sections §2, §11, §14, §16 of `docs/product/source/uae-construction-pm-module-blueprint.md`
 - **Upgrades covered:** U-24, U-25, U-26 (`docs/product/UPGRADES.md`)
-- **Ledger:** L-016, L-020, L-021, L-023, L-025, L-026 (every party is first-class, role plus context access, attachments on every record), L-039 (subcontract money is hidden from the client and the consultant), L-042 (scope ends at handover), L-045 (variations, deviations and EOT records in R1), L-049 (no unit sales, no post-handover close-out for now)
+- **Ledger:** L-016, L-020, L-021, L-023, L-025, L-026 (every party is first-class, role plus context access, attachments on every record), L-039 (subcontract money is hidden from the client and the consultant), L-042 (scope ends at handover), L-045 (variations, deviations and EOT records in R1), L-049 (no unit sales, no post-handover close-out for now), L-055 m (no subcontract money for the client side or the consultant), L-061 (subcontractors on record, payment notifications), L-062 (no payment claim amounts for the client or the consultant)
 - **Status:** Draft
 
 ## 1. Purpose and outcomes
 
-This module group takes a project from the first feasibility sum and tender, through contract administration, variations, extensions of time and payment certification, to disputes and, for developers, escrow. It stops at handover (L-042). Selling units to buyers is not part of the platform (L-049), and neither is the close-out after handover for now (section 2). All four parties work on the same contract record and each sees only what its role and context allow (L-023, L-026).
+This module group takes a project from the first feasibility sum and tender, through contract administration, variations, extensions of time and payment certification, to disputes and, for developers, escrow. It stops at handover (L-042). Selling units to buyers is not part of the platform (L-049), and neither is the close-out after handover for now (section 2). The client side, the consultant and the main contractor work on the same contract record and each sees only what its role and context allow (L-023, L-026).
+
+**Record-only parties (L-061, RULINGS §14).** Subcontractors and suppliers have no user. Wherever this spec says a subcontractor or supplier creates, submits, sees or is notified of something, the main contractor does it on its behalf, names it on the record, and nothing is sent to it. Bidders at tender stage keep their limited login.
+
+**Payment claim amounts (L-062).** Neither the client side nor the consultant sees the amount of a contractor's payment claim. Section 5.0 is the rule and prevails over any other sentence of this spec.
 
 | Party | What this module group does for them | Measurable outcome (target to validate in the R2 pilot) |
 | --- | --- | --- |
-| **Developer / client** | Approves or rejects variations, specification deviations and extension-of-time decisions that the contract reserves to the owner (from R1), and IPCs (from R2). Sees certified cost, committed cost and cash-flow forecast. Tracks bonds and insurance of the contractor. In R4: feasibility pro-forma and escrow drawdowns | Every record waiting for the owner has a visible clock. Zero IPCs approved with an arithmetic error. Bond and insurance expiries flagged at least 60 days ahead |
-| **Consultant / PMC** | Reviews quantities against inspected progress, certifies IPCs, assesses variations and EOT claims, and certifies completion percentages for escrow | IPC review time falls against the pilot baseline. Every certified line shows its evidence trail (WIR, progress record, measurement sheet) |
+| **Developer / client** | Approves or rejects variations, specification deviations and extension-of-time decisions that the contract reserves to the owner (from R1), and confirms the payment step of claims (status from R1, certificates from R2; never an amount, L-062). Sees committed cost and cash-flow from its own books only. Tracks bonds and insurance of the contractor. In R4: feasibility pro-forma and escrow drawdowns | Every record waiting for the owner has a visible clock. Zero IPCs approved with an arithmetic error. Bond and insurance expiries flagged at least 60 days ahead |
+| **Consultant / PMC** | Reviews quantities against inspected progress, confirms the certification step of claims (no amounts, L-062), assesses variations and EOT claims, and certifies completion percentages for escrow | IPC review time falls against the pilot baseline. Every certified line shows its evidence trail (WIR, progress record, measurement sheet) |
 | **Main / EPC contractor** | Builds tenders from first principles, converts won tenders to budgets, prepares IPCs automatically from measured progress, manages subcontracts, back-charges, claims, bonds, insurance and risk | IPC preparation time falls against the pilot baseline. No time-barred claim for lack of a notice clock. Cash-flow forecast available monthly |
-| **Subcontractor** | Submits payment applications against its own subcontract, sees its certified amount, retention, back-charges and pay-when-paid status, and submits its own variations and claims | Own subcontract balance and status visible in one place. Disputed deductions carry evidence |
+| **Subcontractor** | No user (L-061). The main contractor enters its payment applications, variations and claims | The main contractor's per-subcontract balance and status are visible in one place. Disputed deductions carry evidence |
 
 Outcomes that are common to all parties:
 
@@ -49,7 +53,8 @@ Release assignment follows the table in `VISION.md`, as changed by L-045 and L-0
 | IPC input: materials on site (MOS) | BP-11.1.2b | R2 | MOS percentage is a contract parameter. Needs verified storage, insurance and an approved MIR (spec 04) |
 | IPC input: approved variation orders | BP-11.1.2c | R2 | Only VOs in status Approved (or Instructed with provisional value, if the contract allows) |
 | IPC deductions: advance recovery, retention, previous certificates, client back-charges | BP-11.1.2d | R2 | Exact formulas in section 6.1 |
-| Certification cycle: contractor → consultant → developer, with payment due date and late-payment alerts | BP-11.1.2e | R2 | Workflow 5.3. Payment period and suspension notice period come from the contract, not code |
+| Payment claim status: stage, due date, days late, holder, notifications (L-061, L-062) | BP-11.1.2e | R1 | Section 5.0. The amount is private to the contractor |
+| Certification cycle: contractor → consultant → developer, with payment due date and late-payment alerts | BP-11.1.2e | R2 | Workflow 5.3. Consultant and client confirm steps and dates, never amounts (L-062). Payment period and suspension notice period come from the contract, not code |
 | Subcontract agreements: lump sum, re-measured, labour-only, with scope matrix | BP-11.2.1 | R2 | Scope matrix says who supplies materials, scaffolding, cranage and power |
 | Subcontract payment certificates with retention, advance recovery and pay-when-paid linkage | BP-11.2.2 | R2 | Workflow 5.4. Pay-when-paid enforceability is UNVERIFIED (UAE-11), so the feature is off by default |
 | Contra-charges (back-charges) with automated deduction | BP-11.2.3 | R2 | Workflow 5.7. Links NCR, DSR, material issue note and safety fines |
@@ -84,33 +89,35 @@ Permissions are `resource:action` entries (ADR-0005). The role grants the action
 
 Legend: **C** create, **V** view, **E** edit (own drafts), **S** submit, **R** review or assess, **A** approve, reject, certify or instruct (`ipc:certify` and `variation:instruct` are the only non-standard actions, adopted into spec 01 section 3.3), **X** close, **Ex** export, **–** no access. "own" means the actor's own organisation's records. Rows marked **P** are project-scoped and rows marked **O** are organisation-scoped.
 
-| Resource | Scope | Developer | Consultant | Contractor | Subcontractor |
-| --- | --- | --- | --- | --- | --- |
-| `contract` register | P | V, A (own approval steps) | V | C, E, V, X | V (own subcontract only) |
-| `ipc` (client IPC) | P | V, A (payment approval), Ex | V, R, A (certify), Ex | C, E, S, V, Ex | – |
-| `subcontract` | P | – | – | C, E, A, V, X | V (own) |
-| `subcontract_payment` (SPC) | P | – | – | C, R, A | C, E, S, V (own) |
-| `variation` (PV, VI, VO) | P | V, A (owner steps only) | V, R, A (instruct and assess) | C, E, S, V | C, E, S, V (own subcontract) |
-| `eot_claim` | P | V, A (owner acceptance) | V, R, A (assess) | C, E, S, V | C, E, S, V (own subcontract, R2) |
-| `back_charge` | P | – | V | C, E, A, X | V (own), dispute |
-| `bond` | P | V (beneficiary view) | V | C, E, V | – |
-| `insurance_policy` | P | V | V | C, E, V | V (own policy) |
-| `risk` | P | V, C, E (own risks) | V, C, E | C, E, V | – |
-| `tender` and `rate_buildup` | O | – | – | C, E, V, A (bid approval) | – |
-| `rfq` | O | – | – | C, E, V, A | V, S quotation (invited only) |
-| `bid_decision` | O | – | – | C, E, V, A | – |
-| `feasibility_model` | O | C, E, V, A | – | – | – |
-| `escrow_account` and drawdown | P | C, E, S, V, A | V, R, A (certify completion) | V (milestones only) | – |
-| `dispute_matter` | P | C, E, V (own side) | V (if party) | C, E, V (own side) | V (own side) |
-| `jv_venture` | O | – | – | C, E, V, A (per partner) | – |
-| `cashflow_forecast` | O or P | V (developer forecast) | – | C, E, V | – |
+| Resource | Scope | Developer | Consultant | Contractor |
+| --- | --- | --- | --- | --- |
+| `contract` register | P | V, A (own approval steps) | V | C, E, V, X |
+| `ipc` (client IPC) | P | V (status), A (payment step), Ex (status) | V (status), A (certification step), Ex (status) | C, E, S, V, Ex |
+| `subcontract` | P | – | – | C, E, A, V, X |
+| `subcontract_payment` (SPC) | P | – | – | C, R, A |
+| `variation` (PV, VI, VO) | P | V, A (owner steps only) | V, R, A (instruct and assess) | C, E, S, V |
+| `eot_claim` | P | V, A (owner acceptance) | V, R, A (assess) | C, E, S, V |
+| `back_charge` | P | – | V (main-contract back-charges only) | C, E, A, X |
+| `bond` | P | V (beneficiary view) | V | C, E, V |
+| `insurance_policy` | P | V | V | C, E, V |
+| `risk` | P | V, C, E (own risks) | V, C, E | C, E, V |
+| `tender` and `rate_buildup` | O | – | – | C, E, V, A (bid approval) |
+| `rfq` | O | – | – | C, E, V, A |
+| `bid_decision` | O | – | – | C, E, V, A |
+| `feasibility_model` | O | C, E, V, A | – | – |
+| `escrow_account` and drawdown | P | C, E, S, V, A | V, R, A (certify completion) | V (milestones only) |
+| `dispute_matter` | P | C, E, V (own side) | V (if party) | C, E, V (own side) |
+| `jv_venture` | O | – | – | C, E, V, A (per partner) |
+| `cashflow_forecast` | O or P | V (developer forecast) | – | C, E, V |
 
 Notes:
 
+- There is no subcontractor column: subcontractors have no user (L-061).
+- `ipc:certify` and `ipc:approve` confirm a step of a payment claim. Neither gives any access to its amount (section 5.0).
 - A reviewer acts only on a record in review that is assigned to them (workflow-state condition).
 - Developer and consultant approval and certification of variations, deviations and EOT decisions are first-class from R1, and of IPCs from R2 (L-023, L-045). They use the platform approval engine (U-03).
 - The developer's approval step exists only when the contract requires it: above the Engineer's authority limit, in an owner-reserved category, or where no limit has been entered (section 5.5, R-48).
-- Subcontract money is hidden from the developer and the consultant (L-039). A subcontract variation or payment is visible only to the subcontractor and the main contractor, so the developer and consultant columns for `subcontract`, `subcontract_payment` and the subcontract side of `variation` and `eot_claim` hold no access.
+- Subcontract money is hidden from the developer and the consultant (L-039). A subcontract variation or payment is visible only to the main contractor (the subcontractor has no user), so the developer and consultant columns for `subcontract`, `subcontract_payment` and the subcontract side of `variation` and `eot_claim` hold no access.
 - Delegation is allowed with an expiry and is audited.
 
 ### 3.2 Attribute conditions (ABAC)
@@ -118,26 +125,27 @@ Notes:
 | Condition | Applies to | Effect |
 | --- | --- | --- |
 | Project membership | All project-scoped resources | No access outside the projects a user belongs to |
-| Organisation | `subcontract`, `subcontract_payment`, `rfq`, `back_charge` | A subcontractor or invited supplier sees only its own records |
-| Discipline or trade | `variation`, `eot_claim`, IPC line review | A consultant's MEP reviewer assesses only MEP lines |
-| Location scope | IPC measurement lines, variations | Reviewer sees lines for assigned zones, buildings or floors |
+| Organisation | `subcontract`, `subcontract_payment`, `rfq`, `back_charge` | Only the owning organisation reads them. A record-only subcontractor or supplier has no user (L-061). A bidder sees only its own |
+| Discipline or trade | `variation`, `eot_claim` | A consultant's MEP reviewer assesses only MEP lines |
+| Location scope | Variations | Reviewer sees lines for assigned zones, buildings or floors |
 | Record ownership | Drafts | Only the author edits a draft |
 | Workflow state | All workflows | Actions only exist in the allowed states (section 5) |
-| Value threshold | `ipc`, `variation`, bonds, PO-linked awards | Approval steps scale by amount. Thresholds are tenant configuration |
+| Value threshold | `variation`, bonds, PO-linked awards, and the contractor's own internal claim approval | Approval steps scale by amount. Thresholds are tenant configuration. No client-side or consultant step of a payment claim has a value tier, because a tier reveals the amount band (L-062) |
 | Sensitivity level | Fields (section 3.3) | Field is hidden or masked unless the permission is held |
 
 ### 3.3 Field sensitivity
 
 | Class | Examples | Who may see | Handling |
 | --- | --- | --- | --- |
-| **S2 Commercial** (class from spec 01 section 3.5) | Contract rates, IPC lines and amounts, VO values, subcontract rates and values, back-charge amounts, supplier quotes, bond numbers, escrow account details | Roles with commercial clearance, inside their organisation or contract scope | Masked (`••••`) otherwise. Every view of an S2 export is logged |
+| **S2 Commercial** (class from spec 01 section 3.5) | Contract rates, IPC lines and amounts (raising contractor only, L-062), VO values, subcontract rates and values, back-charge amounts, supplier quotes, bond numbers, escrow account details | Roles with commercial clearance, inside their organisation or contract scope | Masked (`••••`) otherwise. Every view of an S2 export is logged |
 | **S1 Party-internal** (class from spec 01 section 3.5) | Tender margin, profit percentage, head-office overhead, internal rate build-up and its cost inputs, bid/no-bid scores, other bidders' prices, JV partner internal costs, notes marked internal | Owning organisation only. Margin fields also need `margin:view` (defined in spec 01 section 3.3, owned by spec 07) | Hidden from the developer, consultant and subcontractor. Never exported with client reports. Access is logged |
 | **S0 Public within project** | Status, dates, EOT days, bond and insurance expiry dates | Anyone with `view` on the record | Normal audit |
 
 Rules for handling:
 
-- The client sees contract rates (S1). It does not see how they were built (S1). A rate build-up is owned by the contractor tenant and never joins the shared project record.
-- **Subcontract money is never shown to the developer or the consultant (L-039).** That covers prices, rates, contract sums, payment applications, certified amounts, back-charge amounts, and any total or chart from which the main contractor's margin on a subcontract could be worked out. It applies to lists, dashboards, reports, exports, search and notifications. The contract has no switch that turns it off. A subcontractor's delay is a site fact, not money: the time effect (days, cause, responsible party) reaches the consultant and the client under their normal permissions. A record that carries both time and money is split, and the cost part is contract-scoped. A nominated subcontractor, whom the client picks and may pay at actual price plus a percentage, is open (owner question m, section 13.1). Until the owner decides, a nominated subcontract is hidden like any other.
+- **A contractor's payment claim amount is readable only by the contractor that raised it (L-062).** That covers claimed, certified and paid figures, claim lines, and any attached document that shows them. No total, percentage, export, search result, notification or assistant answer that another party can read is derived from them (section 5.0).
+- The client sees contract rates (S1). It does not see how they were built (S1). So the client can estimate a claim from rates and visible progress. That is an accepted limit: an estimate, never the claim. A rate build-up is owned by the contractor tenant and never joins the shared project record.
+- **Subcontract money is never shown to the developer or the consultant (L-039).** That covers prices, rates, contract sums, payment applications, certified amounts, back-charge amounts, and any total or chart from which the main contractor's margin on a subcontract could be worked out. It applies to lists, dashboards, reports, exports, search and notifications. The contract has no switch that turns it off. A subcontractor's delay is a site fact, not money: the time effect (days, cause, responsible party) reaches the consultant and the client under their normal permissions. A record that carries both time and money is split, and the cost part is contract-scoped. A nominated subcontractor is treated the same: the client side and the consultants see none of its money (L-055 m).
 - Excel and PDF exports respect field masks. A report built from S1 or S2 fields requires `report:export` plus the commercial clearance or ownership that unmasks those fields, and is watermarked with user and time.
 - Attachments inherit the sensitivity of the parent record (ADR-0007).
 
@@ -171,7 +179,7 @@ Conventions that apply to every entity below:
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `feasibility_model` | `contracts` | `FSB-<tenant>-<seq>` | land cost, fee schedule, revenue plan, scenario set, outputs (ROI, IRR, NPV) | Yes | Yes | Plot | Yes |
 | `tender` | `boq` | `TND-<tenant>-<seq>` | client, closing date, bond requirement, status, bid score, outcome | Yes | Yes | – | Yes |
-| `boq_import` and `boq_item` | `boq` | `BOQ-<tender or contract>-<item no.>` | source file, format, item no., description, `uom`, quantity, `rate_minor`, `amount_minor`, section, `wbs_node_id` | Yes | Yes | Yes | Yes |
+| `boq_import` and `boq_item` | `boq` | `BOQ-<tender or contract>-<item no.>` | Consultant roles read items and quantities only: rates and amounts sit in a separate row they cannot read. Source file, format, item no., description, `uom`, quantity, `rate_minor`, `amount_minor`, section, `wbs_node_id` | Yes | Yes | Yes | Yes |
 | `rate_build_up` and `rate_component` | `boq` | `RBU-<boq item>` | component type (labour, material, plant, subcontract), quantity or hours per `uom`, `unit_cost_minor`, wastage, burden, trade (`trade_id`) | Yes | Yes | – | Yes |
 | `rfq` | `boq` | `RFQ-<scope>-<seq>` (scope is the tender or project code) | `purpose` (`tender`, `purchase` or `subcontract`), scope lines, deadline, status | Yes | Yes | – | Yes |
 | `rfq_invite` | `boq` | Part of its `rfq` | invited organisation (`organisation_id`), invite and response dates, compliance flag | Yes | Yes | – | Yes |
@@ -202,6 +210,8 @@ Conventions that apply to every entity below:
 | `escrow_account` and `escrow_drawdown` | `contracts` | `ESC-<project>`, `ESD-<project>-<seq>` | emirate, account trustee, account reference, stage schedule (each stage references a spec 03 `milestone_id`), certified completion (`progress_report_id` and `milestone_id`), requested and released amounts | Yes | Yes | Plot | Yes |
 | `jv_venture` and `jv_share` | `contracts` | `JV-<tenant>-<seq>` | partners, share percentages (sum 100%), lead partner, liability type | Yes | Yes | – | Yes |
 | `cashflow_forecast` | `contracts` | `CFF-<scope>-<ver>` | monthly inflows and outflows, assumptions, scenario, version | – | Yes | – | Yes |
+
+**Claim chain visibility (L-062).** `ipc`, `ipc_line`, `mos_entry`, the recovery entries of `advance_payment` and `retention_ledger` are derived from a claim, so they are private to the raising contractor (PRV). Retention alone would give away the gross claim. The other parties read the claim's status record (`payment_claim`, section 5.0) and the contract terms, which include the advance amount and its guarantee. Where this section or the permission matrix gives another party a view or a step on an `ipc`, it means the status record.
 
 The three variation tables above are the entity view of this spec. The variations design (`docs/design/variations-and-deviations.md`, PR #83) replaces them in R1 with one `variation` record that has a visible part (WSH) and a contract-scoped part (CON), so the variation's existence and days reach the project while its amounts stay contract-scoped. Where the two differ, the design wins and this table follows when the design merges (question Q-T21). The specification-deviation tables and the owner-approval policy are defined there too.
 
@@ -274,6 +284,29 @@ General rules for every workflow below:
 - SLA clocks use contract parameters (for example "certification period"). The product ships no statutory default for them. A contract cannot be activated until the parameters it needs are entered. Reminders fire at 50%, 80% and 100% of a clock and escalate to the named escalation role on breach. These reminder percentages are product behaviour, not legal values.
 - Notifications use the hub (U-09): in-app and email in R2, push and WhatsApp when available.
 
+### 5.0 Payment claim status (R1, L-061, L-062)
+
+R1 has a light tracker of the contractor's payment claims. It records steps and dates. The certificate itself (measurement, deductions, certified amount) stays R2, and certifying and paying an amount happens outside the product.
+
+| Part | Holds | Table class | Who reads it |
+| --- | --- | --- | --- |
+| `payment_claim` | number, period, stage, due date, current holder, and each step with who did it and when | GRT, granted to the client side, the consultants on the contract and the contractor that raised it | The granted parties. Another contractor on the project reads nothing |
+| `payment_claim_amount` | the claimed amount, any claim lines and any attached document that shows them | PRV, owner organisation = the raising contractor | The raising contractor only |
+
+- Stages follow workflow 5.3: Draft, Submitted, UnderReview (with the consultant), Certified (with the client), ClientQuery, ClientApproved, Returned and Paid. `Overdue` is derived from the due date.
+- Days late = today minus the due date, in the project time zone, while the claim is not `Paid`. The holder is the role and organisation that must act next.
+- The due date is entered by hand in R1. From R2 it is computed from the contract term (R-13).
+- Permissions: `ipc:view` (status), `ipc:submit` (contractor), `ipc:certify` (consultant step), `ipc:approve` (client step). None of them opens the amount row. The database enforces this with the table class, not the screen.
+- Notifications go to the client side, the consultant and the main contractor a set number of days before the due date (project setting, default 7) and on the first day late. A late or stuck claim names the step and the holder. No notification carries an amount.
+- No value derived from a claim amount appears in any total, percentage, chart, export, search result, assistant answer or audit view that another party can read.
+- The client side and the consultant see that a claim exists even before it has an amount.
+- A claim is raised by a contractor under its own contract with the client. A claim is never a subcontract claim.
+- The contractor records that a claim was paid and on which date. The other parties have no paid step.
+- A person can still type an amount into a chat message, a letter or a note. The control is the platform money guard (`MoneyGuard.check`, `docs/api/conventions.md`), which refuses an amount with a currency marker in free text on shared records. It does not catch a number with no currency marker, an amount written in words, or an amount inside an attached file or image.
+- A certificate or document rendered for another party (ADR-0017) contains no amount.
+- A tax invoice shows the claim amount, so `taxinvoice` records are read by the issuing organisation only. An invoice for a claim reaches the client outside the product, or as an entry the client's finance staff make in their own books. The product never shows the contractor's row to another party.
+- The developer cash flow forecast (section 6.6) takes nothing from a claim amount. It uses the developer's own entries and the contract terms.
+
 ### 5.1 Tender, bid/no-bid and award (R2)
 
 ```mermaid
@@ -333,6 +366,8 @@ Quotation comparison matrix: rows are scope lines, columns are vendors, and cell
 
 ### 5.3 IPC certification: contractor → consultant → developer (R2)
 
+The consultant and the client confirm steps and dates in this workflow. They never enter, see or receive an amount (L-062, section 5.0). The computation in section 6.1 runs for the contractor alone.
+
 ```mermaid
 stateDiagram-v2
     [*] --> Draft
@@ -355,31 +390,31 @@ stateDiagram-v2
 
 | Transition | Role allowed | SLA clock (contract parameter) | Notifications | Audit detail |
 | --- | --- | --- | --- | --- |
-| Draft → Submitted | Contractor QS (`ipc:submit`) | Submission by the contract's valuation date | Consultant QS | Calculation inputs, rule-pack and term versions, totals hash |
-| Submitted → UnderReview or Returned | Consultant QS | Acceptance check clock (if the contract has one) | Contractor QS | Reason when returned |
-| UnderReview → Certified | Consultant (`ipc:certify`) | Certification period from receipt (clause per contract) | Contractor QS, developer | Line-by-line certified quantity and value, reasons for every reduction |
-| UnderReview → Returned | Consultant | As above | Contractor | Reasons per line |
-| Certified → ClientApproved | Developer finance (`ipc:approve`) | Developer internal approval target | Contractor commercial manager | Approver, approved net amount |
+| Draft → Submitted | Contractor QS (`ipc:submit`) | Submission by the contract's valuation date | Certifier (consultant) | Period, step, and in the contractor's private record the calculation inputs, rule-pack and term versions and totals hash |
+| Submitted → UnderReview or Returned | Certifier (consultant) | Acceptance check clock (if the contract has one) | Contractor QS | Reason when returned |
+| UnderReview → Certified | Consultant (`ipc:certify`) | Certification period from receipt (clause per contract) | Contractor QS, developer | Step, date, actor. No amount |
+| UnderReview → Returned | Consultant | As above | Contractor | Reason |
+| Certified → ClientApproved | Developer finance (`ipc:approve`) | Developer internal approval target | Contractor commercial manager | Approver and date |
 | Certified → ClientQuery | Developer | Pauses the developer clock only if the contract says so | Consultant | Query text |
-| Certified (event) | System | Immediate | Spec 07 (event E-42 `ipc.certified`) | Event payload as fixed in the integration map (E-42): amounts as `*_minor` integers with `currency`, lines, VAT-relevant components, `due_basis`, `due_date` and the rule-pack version. Spec 07 creates the tax-invoice draft and runs its own 14-day clock from the date of supply |
-| Certified or ClientApproved → Overdue | System | Due date per contract term `due_basis` (certificate date by default, or invoice receipt if the contract says so) plus the payment period | Contractor, developer, consultant | Overdue days, accrued late-payment charge if the contract has one |
-| Certified, ClientApproved or Overdue → Paid | System, on E-65 `payment.recorded` from spec 07 (direction receipt, `record_ref` this IPC) | None | All parties | Receipt reference, bank, value date, amount. Nobody sets `Paid` by hand, because spec 07 owns payment and PDC records |
+| Certified (event) | System, once the contractor has recorded the certified figures in its private record | Immediate | Spec 07 (event E-42 `ipc.certified`) | The event carries ids, the stage and dates, and never an amount (integration map E-42). A consumer that needs figures reads the private row under its own access. Spec 07 creates the tax-invoice draft and runs its own 14-day clock from the date of supply |
+| Certified or ClientApproved → Overdue | System | Due date per contract term `due_basis` (certificate date by default, or invoice receipt if the contract says so) plus the payment period | Contractor, developer, consultant (no amount) | Overdue days. A late-payment charge stays in the contractor's private record |
+| Certified, ClientApproved or Overdue → Paid | System, on E-65 `payment.recorded` from spec 07 (direction receipt, `record_ref` this IPC) | None | All parties (no amount) | Receipt reference, bank, value date and amount stay in the contractor's books. Nobody sets `Paid` by hand in R2, because spec 07 owns payment and PDC records |
 
-Approvals on the IPC run on the platform approval engine (template `05.ipc_certification`, section 5.12). The IPC states track certification and payment only. The tax invoice is a linked spec 07 `TaxInvoice` with its own status. Its timing is owned by spec 07, and nothing in this workflow waits for the invoice. The invoice status is shown on the IPC as a read-only link.
+Approvals on the IPC run on the platform approval engine (template `05.ipc_certification`, section 5.12). The IPC states track certification and payment only. The tax invoice is a linked spec 07 `TaxInvoice` with its own status. Its timing is owned by spec 07, and nothing in this workflow waits for the invoice. The invoice status is shown to the contractor as a read-only link.
 
 Late-payment alerts (BP-11.1.2e):
 
 - **Pre-due warning** to the developer at the tenant-configured number of days before the due date.
 - **Overdue alert** on the day after the due date, then repeating at the configured cadence.
 - **Contractual-right notice clock**: where the contract gives the contractor a right to suspend or to claim financing charges after non-payment, the system starts a clock using the notice period from the contract (the FIDIC suspension clause number is UNVERIFIED, UAE-13). The system alerts the contractor when a notice can be served. It never serves one automatically.
-- The accrued late-payment charge is shown only if the contract term exists. The legal interest position is UNVERIFIED (UAE-12).
+- The accrued late-payment charge is shown to the contractor only, and only if the contract term exists. The legal interest position is UNVERIFIED (UAE-12).
 
 ### 5.4 Subcontractor payment certificate (R2)
 
 ```mermaid
 stateDiagram-v2
     [*] --> Draft
-    Draft --> Submitted: subcontractor submits
+    Draft --> Submitted: main contractor enters and submits
     Submitted --> Measured: contractor QS measures
     Measured --> Certified: contractor PM certifies
     Measured --> Returned: dispute or corrections
@@ -393,12 +428,12 @@ stateDiagram-v2
 
 | Transition | Role allowed | SLA clock | Notifications | Audit detail |
 | --- | --- | --- | --- | --- |
-| Draft → Submitted | Subcontractor QS (`subcontract_payment:submit`) | Submission by the subcontract valuation date | Contractor QS | Quantities claimed, evidence |
-| Submitted → Measured | Contractor QS | Measurement period per subcontract | Subcontractor | Measured quantities, differences with reasons |
-| Measured → Certified | Contractor PM or commercial manager | Certification period per subcontract | Subcontractor, finance | Gross, deductions, net, back-charges applied. Publishes E-43 `spc.certified`. An award or an amendment of the subcontract publishes E-47 `subcontract.changed` |
-| Certified → AwaitingClient | System | Starts only if pay-when-paid mode is not `none` | Subcontractor | Linked IPC, expected condition |
-| AwaitingClient → Payable | System | E-65 receipt on the linked IPC, or the long-stop date | Subcontractor, finance | Event that released it (receipt reference or long-stop) |
-| Payable → Paid | System, on E-65 `payment.recorded` from spec 07 (direction payment, `record_ref` this certificate) | Payment period per subcontract | Subcontractor | Payment or PDC reference (spec 07) |
+| Draft → Submitted | Contractor QS (`subcontract_payment:submit`), for the named subcontractor | Submission by the subcontract valuation date | Contractor QS | Quantities claimed, evidence |
+| Submitted → Measured | Contractor QS | Measurement period per subcontract | None (record-only party) | Measured quantities, differences with reasons |
+| Measured → Certified | Contractor PM or commercial manager | Certification period per subcontract | Contractor finance | Gross, deductions, net, back-charges applied. Publishes E-43 `spc.certified`. An award or an amendment of the subcontract publishes E-47 `subcontract.changed` |
+| Certified → AwaitingClient | System | Starts only if pay-when-paid mode is not `none` | Contractor finance | Linked IPC, expected condition |
+| AwaitingClient → Payable | System | E-65 receipt on the linked IPC, or the long-stop date | Contractor finance | Event that released it (receipt reference or long-stop) |
+| Payable → Paid | System, on E-65 `payment.recorded` from spec 07 (direction payment, `record_ref` this certificate) | Payment period per subcontract | Contractor finance | Payment or PDC reference (spec 07) |
 
 Certification check (cross-module integrity): on `Measured → Certified` the system checks the subcontractor's trade licence and tax registration number status. Rule R-21 implements spec 07 R-30: certification is warned or blocked per tenant policy when the licence has expired or the TRN status is `INVALID`. There is no separate hold state. An expired insurance certificate (spec 06) or an open stop-work notice (spec 04) shows as a warning on the certificate and does not change this rule.
 
@@ -424,7 +459,7 @@ stateDiagram-v2
 
 | Transition | Role allowed | SLA clock | Notifications | Audit detail |
 | --- | --- | --- | --- | --- |
-| New → PotentialVariation | Any contractor or consultant user with `variation:create`, or a subcontractor for its subcontract | In R2, a notice clock starts at awareness. The period comes from the contract term register and is never a code value (R-46). In R1 the awareness date is a plain field | Contractor commercial manager, consultant | Awareness date, cause, estimated impact |
+| New → PotentialVariation | Any contractor or consultant user with `variation:create`, or the main contractor on behalf of a named subcontractor (L-061) | In R2, a notice clock starts at awareness. The period comes from the contract term register and is never a code value (R-46). In R1 the awareness date is a plain field | Contractor commercial manager, consultant | Awareness date, cause, estimated impact |
 | PotentialVariation → Instructed | Consultant or developer with `variation:instruct` | None | Contractor | Instruction reference, scope |
 | Instructed → ProposalSubmitted | Contractor commercial manager | Proposal period per contract | Consultant | Cost build-up, time impact |
 | ProposalSubmitted → Assessed | Consultant QS | Assessment period per contract | Developer | Assessed value, assessed days, reasons |
@@ -477,7 +512,7 @@ stateDiagram-v2
     [*] --> Raised
     Raised --> NoticeIssued: notice to subcontractor
     NoticeIssued --> Agreed: subcontractor agrees
-    NoticeIssued --> Disputed: subcontractor disputes
+    NoticeIssued --> Disputed: contractor records the subcontractor's dispute
     NoticeIssued --> Deemed: response window ends
     Disputed --> Agreed: resolved
     Disputed --> Withdrawn: dropped
@@ -489,10 +524,10 @@ stateDiagram-v2
 
 | Transition | Role allowed | SLA clock | Notifications | Audit detail |
 | --- | --- | --- | --- | --- |
-| Raised → NoticeIssued | Contractor site manager or QS | Notice period per subcontract | Subcontractor, consultant (view) | Cause, evidence (photos, NCR, DSR, material issue note), costed amount and its basis |
-| NoticeIssued → Agreed or Disputed | Subcontractor | Response window per subcontract | Contractor QS | Response and comments |
-| NoticeIssued → Deemed | System | Window ends | Both | `Deemed` status needs a subcontract term that allows it. Otherwise the record stays open |
-| Agreed or Deemed → Applied | System at SPC certification | Next SPC | Subcontractor | Amount deducted, SPC reference. Publishes E-46 `backcharge.applied` |
+| Raised → NoticeIssued | Contractor site manager or QS | Notice period per subcontract | None (the consultant sees the delay, never the charge) | Cause, evidence (photos, NCR, DSR, material issue note), costed amount and its basis |
+| NoticeIssued → Agreed or Disputed | Contractor QS, recording the subcontractor's answer | Response window per subcontract | Contractor commercial manager | Response and comments |
+| NoticeIssued → Deemed | System | Window ends | Main contractor | `Deemed` status needs a subcontract term that allows it. Otherwise the record stays open |
+| Agreed or Deemed → Applied | System at SPC certification | Next SPC | Contractor finance | Amount deducted, SPC reference. Publishes E-46 `backcharge.applied` |
 
 ### 5.8 Bond lifecycle (R2)
 
@@ -584,10 +619,10 @@ Every approval above runs on the platform approval engine (glossary C-21). The r
 | Record type | Template key | States covered | Acting roles | Status |
 | --- | --- | --- | --- | --- |
 | IPC | `05.ipc_certification` | Submitted, UnderReview, Certified, ClientApproved, ClientQuery | Contractor submits, consultant QS certifies (`ipc:certify`), developer approves payment, consultant answers a client query | Declared |
-| Subcontract payment certificate | `05.spc_certification` | Submitted, Measured, Certified | Subcontractor submits, contractor QS measures, contractor PM certifies. The pay-when-paid wait is a business condition and not a step | Proposed |
+| Subcontract payment certificate | `05.spc_certification` | Submitted, Measured, Certified | The contractor enters the subcontractor's application, the contractor QS measures, the contractor PM certifies. The pay-when-paid wait is a business condition and not a step | Proposed |
 | Variation (PV, VI, VO) | `05.variation` | Instructed, ProposalSubmitted, Assessed, Approved | Consultant or developer instructs, contractor proposes, consultant assesses, developer approves | Declared |
 | EOT claim | `05.eot` | ClaimSubmitted, UnderAssessment, Determined, Accepted | Contractor commercial manager, consultant determines, developer accepts. Serial, with notice-window clocks | Declared |
-| Back-charge | `05.backcharge` | NoticeIssued, Agreed, Disputed, Deemed | Contractor issues, subcontractor responds. Response window with deemed acceptance | Proposed |
+| Back-charge | `05.backcharge` | NoticeIssued, Agreed, Disputed, Deemed | Contractor issues and records the subcontractor's answer. Response window with deemed acceptance | Proposed |
 | Bond acceptance and release | `05.bond` | Issued, Accepted, Released | Beneficiary (developer). Single step | Proposed |
 | Tender bid or no-bid, award | `05.bid_decision` | BidNoBid, MarkupReview | Approver inside the contractor organisation. Single step, internal visibility | Proposed |
 | Escrow drawdown | `05.escrow_drawdown` | CompletionCertified, RequestDrafted | Consultant certifies completion (escrow is out of scope, L-055: no permission string), developer drafts and approves. Serial | Proposed (R4) |
@@ -707,8 +742,8 @@ Rules marked **(X)** are cross-module integrity rules (principle 9 in `VISION.md
 | R-8 | Retention never exceeds the cap. When a retention bond is accepted, cash retention is reduced by the bond's covered amount | Vector 2 and a bond acceptance test |
 | R-9 | Advance recovery never exceeds the advance outstanding, and recovery never starts before the advance is paid | Pay no advance, expect `ARcum` = 0 |
 | R-10 | A certified IPC is immutable. A correction is a new IPC or an adjustment in the next IPC, never an edit | Try to edit a certified IPC, expect rejection |
-| R-11 | The consultant may reduce any line but must give a reason. The system keeps the contractor's claimed figure beside the certified figure | Certify with a reduction without a reason, expect rejection |
-| R-12 | The developer can approve payment only on a `Certified` IPC, and only for an amount no higher than certified | Approve above certified, expect rejection |
+| R-11 | The consultant confirms certification or returns the claim with a reason. It records no amount and no line figure (L-062) | Return without a reason, expect rejection. Read the claim amount as a consultant, expect 404 |
+| R-12 | The developer can confirm payment approval only on a `Certified` claim. It records the step and date, never an amount (L-062) | Approve a claim that is not `Certified`, expect rejection |
 | R-13 | `Due date = base date + payment period`, where the base date is the certificate date unless the contract term `due_basis` names another event (for example invoice receipt, read from the linked spec 07 invoice). Overdue alerts follow section 5.3. Invoice status and PDC maturities are read through port P-08. The IPC never waits for an invoice to be certified or approved | Move the clock and check alerts |
 | R-14 **(X)** | A performance bond valid until at least the required validity must exist before the first IPC is certified, if the contract requires one (warn or block per contract) | Certify without a bond |
 | R-15 | An EOT in status `Applied` revises the completion date. The system then lists every bond and policy whose validity ends before the revised date plus the defects notification period | Apply an EOT and check the list |
@@ -754,9 +789,10 @@ Rules added by the research corrections (L-039, L-045, L-049):
 | R-46 | Notice periods, detailed-claim periods and every other contractual time period are contract terms with a clause reference. No period is hard-coded. The FIDIC 2017 84-day detailed claim and the FIDIC 1999 28 and 42 days are examples in this spec only | Search the code for a numeric notice period, expect none. Activate a contract with no notice term, expect a configuration task (R-30) |
 | R-47 | A `contract_notice` records its clause reference, its served date and **who was served**, including the employer (Art. 816(3) and Art. 828(1), UAE-19). The system records notice dates as facts. It never decides that a claim is time-barred, and no screen, alert or export says a claim is barred | Serve a notice on the Engineer only and check the record shows the employer was not served. Let a window pass, expect `Lapsed` with the dates and no 'barred' wording |
 | R-48 | The Engineer's authority limit and the owner-approval threshold for variations are contract data. A variation or deviation needs the owner step when its value is above the limit, its cause is reserved to the owner, or no limit is entered (fail closed). A lower assessment cannot remove an owner step that the contractor's own figure triggered | Variation above, at and below the limit. Contract with no limit entered |
-| R-49 | A subcontract's money is visible only to its parties. The developer and the consultant never see a subcontract price, payment, back-charge amount or any total that exposes the main contractor's margin, and no contract switch changes this (L-039). A subcontractor's delay (days, cause, responsible party) is visible to them | Open a subcontract variation as a consultant, expect 404. Read the dashboard totals, expect no subcontract amount |
+| R-49 | A subcontract's money is visible only to its parties. The developer and the consultant never see a subcontract price, payment, back-charge amount or any total that exposes the main contractor's margin, and no contract switch changes this (L-039, L-055 m). A subcontractor's delay (days, cause, responsible party) is visible to them | Open a subcontract variation as a consultant, expect 404. Read the dashboard totals, expect no subcontract amount |
 | R-50 | A delay cause class is one of the classes in section 6.9. Weather is evidence. Time entitlement is decided only in the EOT record, never by the delay class or the weather reading | Log a weather delay, expect no automatic days. Decide days in an EOT record |
 | R-51 | A contractor's programme is accepted with a **notice of no-objection** from the Engineer, and the wording on screen is 'notice of no-objection'. The period after which no-objection is deemed given is a contract term (`programme.no_objection_deemed_days`) and is never a code value. Spec 03 owns the programme record. This spec owns the term | Submit a programme, let the contract's period pass, check the deemed state follows the term |
+| R-52 | A contractor's payment claim amount, its lines and any attachment showing it are readable only by the contractor that raised it, and no value derived from them reaches another party (L-062) | As client and consultant, read, export and search a claim, expect status only. Read the row directly as their database scope, expect nothing |
 
 ### 6.5 EOT and prolongation formulas
 
@@ -865,24 +901,22 @@ Verified on **2026-12-07** unless stated otherwise. "Rule pack" means the value 
 4. Review the live computation panel (gross, retention, advance recovery, back-charges, net) and the checks from R-4, R-7 and R-14.
 5. Attach the measurement sheets and photos, sign (U-14) and submit. The record turns to "ball in court: consultant QS".
 
-### 8.2 Consultant QS: review and certify (R2)
+### 8.2 Consultant QS: confirm a claim step
 
-1. My Work (U-04) lists IPCs due, with the clock.
-2. Open the IPC. Each line shows claimed against previous, with the linked evidence and a map pin of where the work is.
-3. Reduce or accept per line with a reason. The totals recompute with the same engine.
-4. Certify with a signature. The developer is notified.
+1. My Work (U-04) lists the claims waiting for the consultant, with the due date and days late. No amount is shown.
+2. Open the claim. It shows the period, the stage, who holds it and the steps so far. Site evidence (WIRs, progress) is read where it lives, under its own permissions.
+3. Confirm certification, or return the claim with a reason. The measurement and the certified amount are agreed outside the product (L-062).
+4. The developer and the contractor are notified.
 
-### 8.3 Developer finance and project director: approve and monitor (R2)
+### 8.3 Developer finance and project director: approve and monitor
 
-1. Receive the certified IPC with the consultant's reductions highlighted.
-2. Approve payment, or query. A query returns the item to the consultant.
-3. Watch the commercial dashboard: contract value, approved variations, certified to date, paid, retention held, bonds and insurance expiring, cash-flow forecast (U-10, U-24). From R1 the owner also has one queue of variations, deviations and EOT decisions that wait for the owner, with the contract clock (variations design, section 7).
+1. Receive the claim marked certified, with no amount.
+2. Confirm payment approval, or query. A query returns the item to the consultant.
+3. Watch claim status (due date, days late, holder) on the dashboard, and the owner's queue of variations, deviations and EOT decisions that wait for the owner, with the contract clock (variations design, section 7). Contract value, retention held, bonds, insurance and cash flow are shown from the developer's own records only.
 
-### 8.4 Subcontractor: payment application (R2)
+### 8.4 Subcontractor: payment application (withdrawn)
 
-1. Log in through the party portal (U-08) and see only its own subcontract.
-2. Enter quantities for its subcontract, attach evidence, and submit.
-3. Track measured, certified, deducted (with back-charge evidence) and payable amounts, and the pay-when-paid status where it applies.
+Withdrawn under L-061: a subcontractor has no user. The main contractor enters the application (section 5.4). The number 8.4 is kept so that references stay stable.
 
 ### 8.5 Estimator: tender (R2)
 
@@ -917,12 +951,12 @@ Withdrawn under L-049: selling units and handing them to buyers is not part of t
 
 | Report | Audience | Contents and filters | Format | Language | Official format |
 | --- | --- | --- | --- | --- | --- |
-| IPC statement and valuation sheet | Consultant, developer, contractor | Summary, BOQ lines, MOS, VOs, deductions, net, previous, retention and advance ledgers | PDF and Excel | Bilingual | Contract-specific form. Template is configurable per contract. No official government form is assumed |
-| IPC register and payment ageing | All parties | Status, ball in court, due dates, overdue days by contract and party | PDF and Excel | Bilingual | – |
+| IPC statement and valuation sheet | Contractor only (L-062) | Summary, BOQ lines, MOS, VOs, deductions, net, previous, retention and advance ledgers | PDF and Excel | Bilingual | Contract-specific form. Template is configurable per contract. No official government form is assumed |
+| IPC register and payment ageing | Client side, consultant, contractor | Status, stage, holder, due dates, days late by contract and party. No amount (L-062) | PDF and Excel | Bilingual | – |
 | Contract register | Contractor, developer | Key terms, dates, values, notice periods, bonds and insurance linked | Excel and PDF | Bilingual | – |
 | Variation and claims register | All parties (scoped) | PV, VI, VO and EOT status, days, owner decision and ageing from R1. Values and clocks from the contract-scoped part, to parties on the contract only (L-039). Notice clocks from R2 | Excel and PDF | Bilingual | – |
 | EOT claim bundle | Consultant, developer | Notice, delay events, evidence chain, fragnet, calculations | PDF | Bilingual | – |
-| Subcontract payment statement | Contractor, subcontractor | SPC details, deductions, back-charges, pay-when-paid status | PDF and Excel | Bilingual | – |
+| Subcontract payment statement | Contractor (issued to the subcontractor outside the product) | SPC details, deductions, back-charges, pay-when-paid status | PDF and Excel | Bilingual | – |
 | Subcontract commitments and exposure | Contractor | Value, certified, paid, retention, back-charges, remaining | Excel | English | – |
 | Bond and insurance expiry schedule | All parties (scoped) | Expiries, values, required validity, alerts, extension status | PDF and Excel | Bilingual | – |
 | Risk register and heat map | Project team | Matrix, top risks, EMV, contingency use | PDF and Excel | English | – |
@@ -934,7 +968,7 @@ Withdrawn under L-049: selling units and handing them to buyers is not part of t
 | Weekly meeting extract (commercial) | Site meeting chair (spec 03) | Open IPCs, variations, EOT claims, back-charges and expiring bonds or policies for the meeting date. Provided through port P-06 `AgendaSourceProvider` and filtered by the viewer's permissions | In the meeting agenda | Bilingual | – |
 | Dispute chronology and bundle | Legal | Notices, events, evidence index, delay analysis | PDF | English and Arabic | Forum rules UNVERIFIED (UAE-7, UAE-8) |
 
-Dashboards (U-10): commercial KPI (value, certified, paid, retention, variations pending), the owner's queue of variations, deviations and EOT decisions (R1), ball-in-court by party, clock board, bond and insurance calendar, cash-flow chart, bid pipeline and hit rate. No dashboard, total or export shows a subcontract amount to the developer or the consultant (R-49).
+Dashboards (U-10): payment claim status (stage, days late, holder; no amount) for the client side and the consultant, commercial KPI (value, certified, paid, retention, variations pending) from the reader's own records, the owner's queue of variations, deviations and EOT decisions (R1), ball-in-court by party, clock board, bond and insurance calendar, cash-flow chart, bid pipeline and hit rate. No dashboard, total or export shows a subcontract amount to the developer or the consultant (R-49).
 
 ## 10. Integrations
 
@@ -1033,11 +1067,11 @@ The commercial core starts in R2. The variation, deviation and EOT records start
 - **AC-6 Contract register.** Given a new contract of form "FIDIC 2017 Yellow", when the user tries to activate it without a payment period, then activation is refused and names the missing term (R-1).
 - **AC-7 IPC engine.** Given the inputs of vector 1, when the IPC is computed, then `Net(3)` is 1,394,199.03, and given vector 2 then retention is 515,000.00 and advance recovery is 873,786.41 (R-2, R-8).
 - **AC-8 Evidence limits.** Given approved WIRs covering 100 m³ of concrete in a zone, when the contractor claims 120 m³ in blocking mode, then the line is rejected with the limit shown (R-4).
-- **AC-9 Three-party cycle.** Given a submitted IPC, when the consultant certifies with one line reduced and gives a reason, then the developer sees both figures, approves payment, and each step is audited with role and device (R-11, R-12).
+- **AC-9 Three-party cycle.** Given a submitted claim, when the consultant confirms certification and the developer confirms payment approval, then both see the stage, due date, days late and holder and never an amount, and each step is audited with role and device (R-11, R-12, L-062).
 - **AC-9a Payment by event.** Given a certified IPC, when spec 07 records a receipt and publishes E-65 for it, then the IPC becomes `Paid`, and a user cannot set `Paid` by hand.
 - **AC-10 Late payment.** Given a certified IPC with a contract payment period and base date, when the due date passes without receipt, then the next morning the contractor, developer and consultant receive an overdue alert and the IPC shows `Overdue` with the days late (R-13).
 - **AC-11 Immutability.** Given a certified IPC, when any user tries to edit it, then the edit is refused and the user is offered an adjustment in the next IPC (R-10).
-- **AC-12a Subcontractor refused.** Given a subcontractor user, when they request the main-contract IPC by URL or API, then the response is 403 and an audit entry records the user, the record and the refusal.
+- **AC-12a Claim amount refused.** Given a consultant or client user, when they request a claim amount, a claim line or an attached document that shows one, by URL, API, export or search, then nothing is returned and an audit entry records the refusal (L-062).
 - **AC-12b Certify without permission.** Given a consultant user who lacks `ipc:certify`, when they try `UnderReview → Certified`, then the action is refused, the IPC stays `UnderReview`, and the refusal is audited.
 - **AC-12 Field masks.** Given an IPC export requested by a consultant, when subcontract names and rates are in the data, then those columns are absent or masked (R-35).
 
@@ -1079,6 +1113,14 @@ The commercial core starts in R2. The variation, deviation and EOT records start
 - **AC-35 Subcontract money hidden.** Given a subcontract variation, when a consultant or developer user requests it by URL or API, then the response is 404 and no total, count or notification in their views reveals its amount. The subcontractor's delay days still appear on the project delay register (R-49).
 - **AC-36 Delay cause and weather.** Given a delay logged with cause class authority and one logged as neutral weather, when each is linked to an EOT record, then no days are granted until the consultant decides them in the EOT record (R-50).
 
+### 12.7 R1: payment claim status
+
+- **AC-37 Status without amount.** Given a submitted claim, when a developer or consultant user opens it, then they see number, period, stage, due date, days late and holder, and no amount (L-062).
+- **AC-38 Database enforced.** Given a claim with an amount and an attachment that shows it, when a query runs under a client or consultant scope, then no amount row and no such attachment is returned, whatever the screen asks for (R-52).
+- **AC-39 Due and late notices.** Given a claim with a due date and the default setting, when the date is 7 days away, and again on the first day late, then the client side, the consultant and the contractor are notified once each time, naming the step and holder, with no amount.
+- **AC-40 No derived value.** Given priced claims, when a consultant reads every dashboard, export, search result, notification and assistant answer, then no amount and no sum of amounts appears.
+- **AC-41 Own contract only.** Given a second contractor on the project, when it lists or opens another contractor's claim, then it gets nothing. A claim cannot be raised under a subcontract.
+
 ## 13. Open questions
 
 ### 13.1 Business questions for the owner
@@ -1091,7 +1133,8 @@ The commercial core starts in R2. The variation, deviation and EOT records start
 | Q-B4 | Is the claims method (site and head-office prolongation) agreed per contract, or should the product recommend one? | Decides whether section 6.5 methods stay configurable or get a default |
 | Q-B5 | Is pay-when-paid a feature you want to offer before a UAE lawyer has confirmed its enforceability? | The spec ships it off by default (UAE-11) |
 | Q-B6 | Does a target customer need escrow management earlier than R4? | VISION puts it in R4. The pilot may argue otherwise. Unit sales are out of scope (L-049) |
-| Q-B7 | Owner question m: should the client and the consultant see a nominated subcontractor's contract value and payments (the client picks it and often pays actual price plus a percentage), or keep them hidden like any subcontract (L-039)? | Until the owner decides, a nominated subcontract is hidden (section 3.3) |
+| Q-B7 | Owner question m on nominated subcontractor money. **Closed (L-055 m):** the client side and the consultants never see it | Section 3.3 |
+| Q-B8 | Who records that a payment claim was paid, in R1? | Closed (leader ruling): the contractor |
 
 ### 13.2 Proposed changes and technical questions for the leader
 

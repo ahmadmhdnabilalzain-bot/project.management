@@ -12,6 +12,8 @@
 - **Leader rulings applied (2026-12-07):** R1 camelCase JSON, snake_case columns. R2 `row_version` in `If-Match`, `rowVersion` and an `ETag` in responses, `409 STALE_VERSION`. R3 409 only for `STALE_VERSION`, `STEP_NOT_OPEN` and `IDEMPOTENCY_IN_PROGRESS`, every other rule is 422 with its own code. R4 a missing or hidden id in the path or a scoping query is `404 NOT_FOUND`, in the body `422 REFERENCE_INVALID`, authorisation failures `403 FORBIDDEN`. R5 routes under `/v1/projects/{projectId}`. R6 one platform idempotency store. R7 CON-derived data is CON, and WSH and GRT rows carry no amounts and no CON ids. R8 shared pieces only. R9 one class per table, derived rows in a sibling table, no `OR` in policies. No temporary fallbacks (CLAUDE.md).
 - **Not covered:** UI layouts (section 7.6 lists the screens), the signature and stamp format (signatures design), the engine internals (ADR-0014), a machine comparison of photos, supplier logins (R3).
 
+**Record-only subcontractors (L-061, RULINGS §14).** Subcontractors and suppliers have no user. Wherever this document has a subcontractor or supplier, or one of their roles or personas, sign in, act, read or be notified, the main contractor does it instead and names that organisation on the record. Nothing is sent to it. This paragraph prevails over the text below.
+
 ## 0. Decisions in one page
 
 | # | Decision | Why |
