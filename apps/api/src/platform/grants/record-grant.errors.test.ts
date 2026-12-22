@@ -54,7 +54,10 @@ describe('toRecordGrantError', () => {
 
     expect(mapped).toEqual(Object.values(RECORD_GRANT_REASONS).sort());
     expect(Object.keys(SQLSTATE_REASONS)).toEqual(
-      Array.from({ length: 14 }, (_, index) => `GR${String(index + 1).padStart(3, '0')}`),
+      // GR015 belongs to the removal of a party, which is not a call of this service.
+      [...Array.from({ length: 18 }, (_, index) => index + 1).filter((n) => n !== 15)].map(
+        (n) => `GR${String(n).padStart(3, '0')}`,
+      ),
     );
   });
 });

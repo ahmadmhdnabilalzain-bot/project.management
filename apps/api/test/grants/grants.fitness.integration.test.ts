@@ -52,7 +52,9 @@ describe('the real schema, before any GRT table exists', () => {
     );
     expect(Object.fromEntries(rows.map((row) => [row.proname, row.app]))).toEqual({
       grant_record_access: true,
+      grant_step_reviewer_access: true,
       grt_forbid_identity_change: false,
+      grt_forbid_parent_change: false,
       grt_record_table: false,
       grt_reject_reused_id: false,
       grt_require_originator: false,
@@ -304,20 +306,25 @@ describe('GRT fitness: the rules fire on a bad table', () => {
 // ---------------------------------------------------------------------------------------------
 
 describe('the grant functions in the definer registry', () => {
-  it('are the only definers of pm_grants, and each returns a boolean, never rows of another party', async () => {
+  it('are the only definers of pm_grants, and none returns a row of another party', async () => {
     const signatures = DEFINER_REGISTRY.map((entry) => entry.signature).filter((signature) =>
       signature.startsWith('pm_grants.'),
     );
-    expect(signatures).toEqual([
-      'pm_grants.grant_record_access(text, uuid, uuid, text)',
-      'pm_grants.revoke_record_access(text, uuid, uuid)',
-    ]);
+    // The step grant names the organisation of the open step, which the caller reads on the step
+    // anyway, so that the audit event can name who was let in.
+    const returns: Record<string, string> = {
+      'pm_grants.grant_record_access(text, uuid, uuid, text)': 'boolean',
+      'pm_grants.revoke_record_access(text, uuid, uuid)': 'boolean',
+      'pm_grants.grant_step_reviewer_access(uuid, text, uuid)':
+        'TABLE(o_org_id uuid, o_changed boolean)',
+    };
+    expect([...signatures].sort()).toEqual(Object.keys(returns).sort());
     for (const signature of signatures) {
       const { rows } = await postgres.adminPool.query<{ returns: string }>(
-        `select format_type(prorettype, null) as returns from pg_proc where oid = to_regprocedure($1)`,
+        `select pg_get_function_result(to_regprocedure($1)) as returns`,
         [signature],
       );
-      expect(rows).toEqual([{ returns: 'boolean' }]);
+      expect(rows).toEqual([{ returns: returns[signature] }]);
     }
   });
 });
