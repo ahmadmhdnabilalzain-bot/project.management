@@ -13,8 +13,10 @@ export const encodeInstantCursor = ({ at, id }: InstantPosition): string =>
 export function decodeInstantCursor(cursor: string): InstantPosition {
   const [instant = '', id = ''] = Buffer.from(cursor, 'base64url').toString('utf8').split('|');
   const at = new Date(instant);
-  if (Number.isNaN(at.getTime()) || !z.uuid().safeParse(id).success) {
-    throw new RequestValidationError([{ path: 'cursor', message: 'Not a cursor of this list.' }]);
+  // Four-digit years from 1: what a date can hold reaches far past what the database can.
+  const year = at.getUTCFullYear();
+  if (!(year >= 1 && year <= 9999) || !z.uuid().safeParse(id).success) {
+    throw new RequestValidationError([{ path: 'cursor', message: 'CURSOR_INVALID' }]);
   }
   return { at, id };
 }

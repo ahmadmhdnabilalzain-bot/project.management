@@ -11,7 +11,6 @@ const SOURCE = fileURLToPath(new URL('../../', import.meta.url));
 
 const WITH_SCOPE_CALLERS = [
   // Binds the tenant and project read from a storage key, as the sweeper role; no company.
-  'modules/attachments/sweeper/protected-file.lookup.ts',
   // The mechanism itself.
   'platform/database/database.ts',
   'platform/database/scope-transaction.ts',

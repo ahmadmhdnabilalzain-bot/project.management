@@ -50,6 +50,7 @@ interface FileInput {
   readonly status?: AttachmentStatus;
   readonly origin?: string;
   readonly sha256?: string | null;
+  readonly scanned?: boolean;
   readonly systemWriter?: string;
   readonly recordType?: string;
 }
@@ -64,11 +65,11 @@ async function addFile(recordId: string, input: FileInput = {}): Promise<string>
     await tx.execute(sql`
       insert into grt_attachments (id, tenant_id, project_id, record_type, record_id, uploaded_by,
         uploaded_org_id, origin, original_filename, declared_content_type, size_bytes, status,
-        storage_key, sha256)
+        storage_key, sha256, scanned_at)
       values (${id}, ${IDS.tenantA}, ${IDS.projectA1}, ${input.recordType ?? SAMPLE_RECORD_TYPE},
         ${recordId}, ${IDS.user}, ${input.uploadedOrg ?? as}, ${input.origin ?? 'uploaded'},
         'plan.pdf', 'application/pdf', 10, ${input.status ?? 'pending_upload'}, ${`k/protected-${id}`},
-        ${input.sha256 ?? null})
+        ${input.sha256 ?? null}, ${input.scanned === true ? sql`now()` : sql`null`})
     `);
   });
   return id;
@@ -338,5 +339,78 @@ describe('the orphan sweep, which has no company', () => {
 
   it('keeps the lookup from the role the API and the worker log in with', async () => {
     await expect(lookUp(fixture.database, 'k/unknown')).rejects.toMatchObject(RLS);
+  });
+});
+
+describe('a new pending upload', () => {
+  it.each([
+    ['a hash', { sha256: 'a'.repeat(64) }],
+    ['a scan time', { scanned: true }],
+  ])('cannot arrive with %s', async (_what, input) => {
+    await expect(addFile(await note(), input)).rejects.toMatchObject(sqlState('AT003'));
+  });
+
+  it.each(['rejected', 'deleted'])('keeps its stored key on the way to %s', async (status) => {
+    const file = await addFile(await note());
+
+    await expect(
+      update(IDS.contractor, file, sql`status = ${status}, storage_key = ${`s/protected-${file}`}`),
+    ).rejects.toMatchObject(sqlState('AT001'));
+  });
+});
+
+describe('the sweeper role on the table itself', () => {
+  const scope = { tenantId: IDS.tenantA, projectId: IDS.projectA1 };
+
+  /** A file of the contractor, taken through the states that lead to `status`. */
+  async function fileIn(status: 'pending_upload' | 'quarantined' | 'clean'): Promise<string> {
+    const file = await addFile(await note());
+    if (status !== 'pending_upload') {
+      await update(IDS.contractor, file, sql`status = 'quarantined', sha256 = ${'a'.repeat(64)}`);
+    }
+    if (status === 'clean') {
+      await update(IDS.contractor, file, sql`status = 'clean'`);
+    }
+    return file;
+  }
+
+  const statusOf = async (id: string) => {
+    const { rows } = await fixture.postgres.adminPool.query<{ status: string }>(
+      'select status from grt_attachments where id = $1',
+      [id],
+    );
+    return rows[0]?.status;
+  };
+
+  it('sees pending uploads, and no quarantined or clean file', async () => {
+    const [pending, quarantined, clean] = [
+      await fileIn('pending_upload'),
+      await fileIn('quarantined'),
+      await fileIn('clean'),
+    ];
+
+    const { rows } = await sweeper.withScope(scope, (tx) =>
+      tx.execute<{ id: string }>(sql`select id from grt_attachments`),
+    );
+    const seen = rows.map((row) => row.id);
+
+    expect(seen).toContain(pending);
+    expect(seen).not.toContain(quarantined);
+    expect(seen).not.toContain(clean);
+  });
+
+  it('moves pending uploads only, even in a statement that reads no column', async () => {
+    const pending = await fileIn('pending_upload');
+    const quarantined = await fileIn('quarantined');
+    const clean = await fileIn('clean');
+
+    // Without a WHERE clause the select policy plays no part: the update policy stands alone.
+    await sweeper.withScope(scope, (tx) =>
+      tx.execute(sql`update grt_attachments set status = 'deleted'`),
+    );
+
+    expect(await statusOf(pending)).toBe('deleted');
+    expect(await statusOf(quarantined)).toBe('quarantined');
+    expect(await statusOf(clean)).toBe('clean');
   });
 });

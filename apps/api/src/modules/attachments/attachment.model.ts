@@ -28,6 +28,8 @@ export interface AttachmentRecord {
    * statement about the row binds. Its presence says which of the two tables holds the row.
    */
   readonly protectedFor?: string;
+  /** The company whose file a grant-protected one is: only it changes the row. */
+  readonly uploadedOrgId?: string;
 }
 
 /**

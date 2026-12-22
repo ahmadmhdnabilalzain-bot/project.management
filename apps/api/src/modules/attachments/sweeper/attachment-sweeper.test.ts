@@ -45,7 +45,7 @@ const upload = (n: number): AbandonedUpload => ({
 
 function setup(rows: AbandonedUpload[], env: Record<string, string> = {}) {
   const store = new FakeStore(rows);
-  const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+  const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
   const config = loadSweeperConfig({
     ATTACHMENT_SWEEPER_DATABASE_URL: 'postgres://pm_attachment_sweeper:pw@localhost:5432/pm',
     NODE_ENV: 'test',

@@ -254,6 +254,8 @@ export class FixedRuntime extends AttachmentRuntime {
 }
 
 /** A policy the test controls; defaults to allowing everything. */
+export const ALL_MODULES_ON = { isRecordTypeEnabled: (): boolean => true };
+
 export class StubPolicy extends AttachmentAccessPolicy {
   isGrantProtected(): boolean {
     return false;

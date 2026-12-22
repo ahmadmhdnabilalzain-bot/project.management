@@ -11,6 +11,7 @@ import { InMemoryObjectStorage } from '../../src/platform/storage/index.js';
 import { IDS, newId, startGrantsFixture, type GrantsFixture } from '../grants/grants-fixture.js';
 import { SAMPLE_RECORD_TYPE, SAMPLE_TABLE } from '../grants/sample-grt-table.js';
 import {
+  ALL_MODULES_ON,
   callerFor,
   FixedRuntime,
   principalFor,
@@ -87,7 +88,7 @@ beforeAll(async () => {
   const repository = new DrizzleAttachmentRepository(fixture.database);
   const runtime = new FixedRuntime();
   const config = testConfig();
-  const logger = { info: vi.fn(), warn: vi.fn() };
+  const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn() };
   storage = new InMemoryObjectStorage();
   const scans = new AttachmentScanService(
     storage,
@@ -106,6 +107,7 @@ beforeAll(async () => {
     config,
     scans,
     logger,
+    ALL_MODULES_ON,
   );
 });
 
@@ -412,5 +414,36 @@ describe('the files of one record', () => {
     await expect(
       service.listForRecord(consultant(), recordOf(recordId), { limit: 50 }),
     ).rejects.toMatchObject(notFound);
+  });
+});
+
+describe('a user who acts for another company than the file’s uploader', () => {
+  /** The contractor's uploader, in a session for the consultant, which also holds the record. */
+  const sameUserElsewhere = () => callerOf(IDS.consultant, IDS.user);
+
+  it('cannot confirm the upload, and is told there is no such file', async () => {
+    const record = await note();
+    const file = await pendingSlot(record);
+    await share(record);
+
+    await expect(
+      service.completeUpload(sameUserElsewhere(), file.id, zeroesSha256(SIZE)),
+    ).rejects.toMatchObject(notFound);
+    expect(await statusOf(file.id)).toBe('pending_upload');
+  });
+
+  it('cannot have a quarantined file scanned again', async () => {
+    const record = await note();
+    const file = await pendingSlot(record);
+    await share(record);
+    await fixture.postgres.adminPool.query(
+      `update grt_attachments set status = 'quarantined', sha256 = $2 where id = $1`,
+      [file.id, zeroesSha256(SIZE)],
+    );
+
+    await expect(
+      service.completeUpload(sameUserElsewhere(), file.id, zeroesSha256(SIZE)),
+    ).rejects.toMatchObject(notFound);
+    expect(await statusOf(file.id)).toBe('quarantined');
   });
 });

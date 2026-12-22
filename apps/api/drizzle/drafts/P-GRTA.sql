@@ -91,7 +91,8 @@ CREATE FUNCTION "public"."grt_attachments_guard"() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
 	IF TG_OP = 'INSERT' THEN
-		IF NEW.origin = 'uploaded' AND NEW.status = 'pending_upload' THEN
+		IF NEW.origin = 'uploaded' AND NEW.status = 'pending_upload'
+			AND NEW.sha256 IS NULL AND NEW.scanned_at IS NULL THEN
 			RETURN NEW;
 		END IF;
 		-- A generated file is finished and unscanned, so only the worker's binding may add one.
@@ -109,9 +110,9 @@ BEGIN
 		(OLD.id, OLD.tenant_id, OLD.project_id, OLD.record_type, OLD.record_id, OLD.uploaded_by,
 			OLD.uploaded_org_id, OLD.origin, OLD.original_filename, OLD.declared_content_type,
 			OLD.size_bytes, OLD.created_at)
-		-- The bytes move to their stored key, and get their hash, in the one update that takes the
-		-- upload out of pending, and in no other.
-		OR (NOT (OLD.status = 'pending_upload' AND NEW.status <> 'pending_upload')
+		-- The bytes move to their stored key, and get their hash, in the one update that confirms
+		-- the upload, and in no other: not the one that rejects or deletes it.
+		OR (NOT (OLD.status = 'pending_upload' AND NEW.status = 'quarantined')
 			AND (NEW.storage_key, NEW.sha256) IS DISTINCT FROM (OLD.storage_key, OLD.sha256)) THEN
 		RAISE EXCEPTION 'grt_attachments: a file never changes its parent, uploader or content'
 			USING ERRCODE = 'AT001';

@@ -2,6 +2,7 @@ import { Writable } from 'node:stream';
 import { pino } from 'pino';
 import { describe, expect, it } from 'vitest';
 import {
+  ALL_MODULES_ON,
   callerA1,
   FixedRuntime,
   InMemoryAttachmentRepository,
@@ -57,6 +58,7 @@ describe('attachment logging', () => {
         logger,
       ),
       logger,
+      ALL_MODULES_ON,
     );
 
     const { attachment, upload } = await service.requestUpload(callerA1, {
