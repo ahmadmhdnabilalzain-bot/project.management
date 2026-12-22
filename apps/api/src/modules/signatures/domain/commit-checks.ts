@@ -83,7 +83,6 @@ export function checkCommit(facts: CommitFacts): CommitRefusal | null {
   if (now >= challenge.expiresAt) return 'SIGNATURE_CHALLENGE_EXPIRED';
   if (!record.fullyVisible) return 'SIGNATURE_SUBJECT_NOT_VISIBLE';
   if (
-    record.rowVersion !== challenge.expectedVersion ||
     !record.intents.includes(challenge.intentCode) ||
     subjectDigest(record, challenge.intentCode) !== challenge.subjectSha256
   ) {
