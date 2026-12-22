@@ -54,4 +54,3 @@ describe('bound values of a failed query', () => {
     );
   });
 });
-
