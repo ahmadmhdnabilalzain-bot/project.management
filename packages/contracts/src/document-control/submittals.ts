@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { moneyFreeText } from '../money-guard/index.js';
 import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
 import { defineRoute } from '../route-contract.js';
+import { typedLine } from '../typed-line.js';
 import { WORKFLOW_STEP_STATUSES } from '../workflow/vocabulary.js';
 
 /**
@@ -54,26 +54,15 @@ export const outcomeCodeSchema = z.string().regex(/^[A-Z0-9]{1,3}$/);
 export const DEFAULT_SUBMITTAL_LIST_LIMIT = 50;
 export const MAX_SUBMITTAL_LIST_LIMIT = 200;
 
-/** A line of text a person types: shown on screens and printed on the review sheet. */
-const line = (max: number) =>
-  moneyFreeText(
-    z
-      .string()
-      .trim()
-      .min(1)
-      .max(max)
-      .refine((value) => !/\p{Cc}/u.test(value), 'must not contain control characters'),
-  );
-
 const editableFields = {
-  titleEn: line(200),
-  titleAr: line(200),
+  titleEn: typedLine(200),
+  titleAr: typedLine(200),
   disciplineCode: z.string().regex(/^[A-Z0-9]{1,10}$/),
   wbsNodeId: z.uuid(),
   locationNodeId: z.uuid(),
-  specSection: line(60),
+  specSection: typedLine(60),
   countryOfOrigin: z.string().regex(/^[A-Z]{2}$/),
-  drawingRef: line(100),
+  drawingRef: typedLine(100),
   subcontractorOrganisationId: z.uuid(),
 };
 
@@ -106,6 +95,14 @@ export type UpdateSubmittalRequest = z.infer<typeof updateSubmittalRequestSchema
 /** Submit, recall, withdraw and start a revision take no input: `If-Match` names what was read. */
 export const submittalCommandRequestSchema = z.strictObject({});
 
+/** `filter[<field>]=a,b` means any of them (`docs/api/conventions.md` section 3). */
+const anyOf = <T extends z.ZodType<unknown, string>>(value: T) =>
+  z
+    .string()
+    .max(500)
+    .transform((text) => text.split(','))
+    .pipe(z.array(value).min(1).max(50));
+
 export const listSubmittalsQuerySchema = z.strictObject({
   limit: z.coerce
     .number()
@@ -114,8 +111,13 @@ export const listSubmittalsQuerySchema = z.strictObject({
     .max(MAX_SUBMITTAL_LIST_LIMIT)
     .default(DEFAULT_SUBMITTAL_LIST_LIMIT),
   cursor: z.string().min(1).max(200).optional(),
-  'filter[kind]': z.enum(SUBMITTAL_KINDS).optional(),
-  'filter[state]': z.enum(SUBMITTAL_STATES).optional(),
+  /** Part of the reference or of either title. Results stay newest first. */
+  q: z.string().trim().min(2).max(100).optional(),
+  'filter[kind]': anyOf(z.enum(SUBMITTAL_KINDS)).optional(),
+  'filter[state]': anyOf(z.enum(SUBMITTAL_STATES)).optional(),
+  'filter[disciplineCode]': anyOf(editableFields.disciplineCode).optional(),
+  /** `me`: a step of the caller's company is open. The register's "what waits for us". */
+  'filter[waitingOn]': z.literal('me').optional(),
 });
 export type ListSubmittalsQuery = z.infer<typeof listSubmittalsQuerySchema>;
 
@@ -144,6 +146,12 @@ export const submittalReviewStepSchema = z.object({
 });
 export type SubmittalReviewStep = z.infer<typeof submittalReviewStepSchema>;
 
+/**
+ * One submittal as this caller sees it. `state`, `outcome`, `revisionNo`, `rowVersion`,
+ * `updatedAt`, `actions` and every revision field follow the latest revision the caller's company
+ * may read. A company that may not see a newer draft learns nothing of it: its answer does not
+ * change by a byte when one is started or edited.
+ */
 export const submittalSchema = z.object({
   id: z.uuid(),
   /** Null until the first submit. */
@@ -284,12 +292,13 @@ const command = <const P extends string>(
     tags,
     responses: {
       [ok.status]: { description: ok.description, schema: submittalDetailSchema },
-      400: problem('Something required to submit is missing, or a header is not valid'),
+      400: problem('The request or a header is not valid'),
       403: forbidden,
       404: hidden,
       409: problem('Changed by someone else, or the same key is in progress'),
       422: problem(
-        'The state does not allow it, a file is not ready, or the project stage refuses',
+        'The draft is incomplete (`errors[]` names every missing field), a file is not ready, or ' +
+          'the state or the project stage refuses',
       ),
       428: problem('`If-Match` is missing'),
     },
