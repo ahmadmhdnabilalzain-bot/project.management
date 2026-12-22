@@ -124,6 +124,8 @@ Spec §4.2 and R-39: numbers are assigned at issue, unique within scope, never r
 3. Voiding keeps the number. A number is never reused.
 4. Permission to change a scheme is `drawing:manage_register` (spec §4.2). The catalogue has no `numbering_scheme` resource (CR-6).
 
+The pattern routes use `drawing` permissions, so an installation with document control switched off cannot change patterns (`MODULE_DISABLED`); numbers issued by other modules keep their default pattern.
+
 **Unique index per record table:** `UNIQUE (tenant_id, project_id, ref) WHERE ref IS NOT NULL AND deleted_at IS NULL`, together with `CHECK (deleted_at IS NULL OR ref IS NULL)`. The leader ruling says soft-deleted rows leave through partial unique indexes `WHERE deleted_at IS NULL`. Numbers are never reused, so only an unnumbered draft can be soft-deleted, and an issued record is voided, not deleted. Both rules hold. `ref` is written only from the return value of `allocateNumber`, and a static check forbids any other writer.
 
 **Drawings** can import the consultant's numbers (project option `drawing_number_source = imported`). The same unique index applies and the pattern check is skipped. **Drafts** show `draft_ref` (`DRAFT-` plus the first eight characters of the id) until issue.
