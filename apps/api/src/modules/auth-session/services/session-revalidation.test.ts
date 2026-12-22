@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { sessionHash } from '../domain/ids.js';
-import { buildFlowHarness, signIn, type FlowHarness } from '../testing/flow-harness.js';
+import { buildFlowHarness, type FlowHarness, ISSUER, signIn } from '../testing/flow-harness.js';
+import { BackchannelLogoutService } from './backchannel-logout.service.js';
 import { IdentityProviderUnavailableError, SessionExpiredError } from './auth-errors.js';
 import { SessionRevalidationService } from './session-revalidation.service.js';
 
@@ -214,5 +215,67 @@ describe('session revalidation (ADR-0011 D5)', () => {
     });
 
     expect(await h.sessions.find(session.hash)).toBeNull();
+  });
+
+  // Back-channel logout against a refresh of the same session: it must stay ended either way.
+  describe('and a back-channel logout of the same session', () => {
+    const logout = (h: FlowHarness, sid: string) =>
+      new BackchannelLogoutService({
+        store: h.store,
+        sessions: h.sessions,
+        oidc: h.oidc,
+        audit: h.audit,
+        issuer: ISSUER,
+        log: { warn: () => undefined },
+        now: h.now,
+      }).handle(h.idp.logoutToken({ sid }), caller);
+
+    const ended = async (h: FlowHarness, hash: string) => {
+      expect(await h.sessions.find(hash)).toBeNull();
+      expect(await h.sessions.revocationReason(hash)).toBe('backchannel');
+    };
+
+    it('stays ended when the logout arrives while the provider is answering', async () => {
+      const { h, service } = setup();
+      const session = await signedIn(h);
+      later(h, 270);
+      h.idp.refreshDelayMs = 30;
+
+      const pending = service().revalidate(session, caller);
+      pending.catch(() => undefined);
+      expect(await logout(h, session.record.kcSid ?? '')).toBe(true);
+
+      await expect(pending).rejects.toMatchObject({ reason: 'backchannel' });
+      await ended(h, session.hash);
+    });
+
+    it('stays ended when the logout lands between the read and the write of the rotation', async () => {
+      const { h, service } = setup();
+      const session = await signedIn(h);
+      later(h, 270);
+      const write = h.store.replaceIfUnchanged.bind(h.store);
+      vi.spyOn(h.store, 'replaceIfUnchanged').mockImplementationOnce(async (...args) => {
+        await logout(h, session.record.kcSid ?? '');
+        return write(...args);
+      });
+
+      await expect(service().revalidate(session, caller)).rejects.toMatchObject({
+        reason: 'backchannel',
+      });
+      await ended(h, session.hash);
+    });
+
+    it('asks the provider nothing when the logout came first', async () => {
+      const { h, service } = setup();
+      const session = await signedIn(h);
+      later(h, 270);
+      await logout(h, session.record.kcSid ?? '');
+
+      await expect(service().revalidate(session, caller)).rejects.toMatchObject({
+        reason: 'backchannel',
+      });
+      expect(refreshCalls(h)).toBe(0);
+      await ended(h, session.hash);
+    });
   });
 });

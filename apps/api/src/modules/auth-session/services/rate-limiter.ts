@@ -26,8 +26,9 @@ export const AUTH_LIMITS = {
   // The web reads these on every page change.
   projects: { perIp: 3_000, perClient: 60 },
   organisation: { perIp: 300, perClient: 10 },
-  // Called by the identity provider only; there is no session to count.
-  backchannel: { perIp: 60, perClient: null },
+  // Every call comes from one address, the identity provider's, one per session it ends. Signing a
+  // company or the realm out must not be throttled: a refused call is not sent again.
+  backchannel: { perIp: 3_000, perClient: null },
 } as const satisfies Record<string, EndpointLimit>;
 export type LimitedEndpoint = keyof typeof AUTH_LIMITS;
 

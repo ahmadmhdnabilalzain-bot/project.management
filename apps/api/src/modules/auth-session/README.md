@@ -51,6 +51,8 @@ for the design and the "Not in this slice" list below for what is missing.
   logout session required" on. The web edge answers 404 for it. With the Helm chart, set
   `networkPolicy.identityProviderFrom` so the provider can reach the API pods. A refusal is logged
   with its reason and audited as `auth.backchannel.rejected`.
+- **A lost logout call.** The provider does not send it again. The session then ends at its next
+  refresh, which the provider refuses: within the life of the access token (5 minutes).
 
 ## Not in this slice
 

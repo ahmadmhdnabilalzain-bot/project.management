@@ -126,6 +126,30 @@ describe('back-channel logout (ADR-0011 D6)', () => {
     expect((await notify(s, '')).statusCode).toBe(400);
   });
 
+  // Signing out a company or the realm sends one call per session, all from the provider's address.
+  it('ends every session when the provider sends 200 logouts in one minute', async () => {
+    const s = await startAuthApp();
+    const browsers: Browser[] = [];
+    for (let i = 0; i < 200; i += 1) {
+      const subject = `sub-many-${String(i)}`;
+      s.identities.link(subject, [randomUUID()]);
+      const browser = new Browser(s);
+      await browser.signIn(subject);
+      browsers.push(browser);
+    }
+
+    const answers = new Set<number>();
+    for (const sid of s.idp.issuedSids) {
+      answers.add((await notify(s, s.idp.logoutToken({ sid }))).statusCode);
+    }
+
+    expect(s.idp.issuedSids).toHaveLength(200);
+    expect([...answers]).toEqual([200]);
+    for (const browser of browsers) {
+      expect(await state(browser)).toMatchObject({ code: 'SESSION_REVOKED' });
+    }
+  }, 60_000);
+
   it('limits one address', async () => {
     const s = await startAuthApp();
     let last = 0;
