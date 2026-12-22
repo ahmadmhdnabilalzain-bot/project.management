@@ -41,8 +41,12 @@ export const SUBMITTAL_OUTCOMES = [
 ] as const;
 export type SubmittalOutcome = (typeof SUBMITTAL_OUTCOMES)[number];
 
-export const SUBMITTAL_REVISION_STATUSES = ['draft', 'submitted', 'closed'] as const;
-export type SubmittalRevisionStatus = (typeof SUBMITTAL_REVISION_STATUSES)[number];
+export const DEFAULT_SUBMITTAL_OUTCOME_CODES: Readonly<Record<SubmittalOutcome, string>> = {
+  approved: 'A',
+  approved_with_comments: 'B',
+  revise_and_resubmit: 'C',
+  rejected: 'D',
+};
 
 /** The review code a person reads (A to D by default; a project may relabel). */
 export const outcomeCodeSchema = z.string().regex(/^[A-Z0-9]{1,3}$/);
@@ -177,7 +181,8 @@ export type SubmittalResponse = z.infer<typeof submittalSchema>;
 export const submittalRevisionSchema = z.object({
   id: z.uuid(),
   revisionNo: z.number().int(),
-  status: z.enum(SUBMITTAL_REVISION_STATUSES),
+  /** Each revision keeps the state it reached; the submittal shows the latest one you may read. */
+  state: z.enum(SUBMITTAL_STATES),
   outcome: z.enum(SUBMITTAL_OUTCOMES).nullable(),
   outcomeCode: outcomeCodeSchema.nullable(),
   submittedAt: z.iso.datetime().nullable(),
