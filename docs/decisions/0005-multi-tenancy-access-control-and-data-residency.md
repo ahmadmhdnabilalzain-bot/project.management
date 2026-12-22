@@ -1077,3 +1077,9 @@ GRANT EXECUTE ON FUNCTION remove_contract_party(uuid, uuid, text) TO pm_app;
 - **Context:** in L-059 the owner decided that clients never share an installation.
 - **Decision:** production has one tenant per installation. The tenant column, its keys and its policies stay as they are, because party scope, contract visibility and private rows are built on them. The identity discovery across tenants in Amendment 1 is not extended further.
 - **Consequences:** row-level security now mainly separates the companies on one client's projects. That separation keeps its full test obligations. The physical separation of installations protects clients from each other.
+
+### Amendment 6: no escrow bank, and record-only subcontractors (2026-12-22)
+
+- **Context:** in L-055 the owner put escrow out of scope, and in L-061 the owner decided that subcontractors and suppliers have no login.
+- **Decision:** the escrow bank bullet of Amendment 4 no longer applies: there is no escrow bank party, access or projection. The classes `subcontractor` and `supplier` join the record-only parties of that amendment. The main contractor enters and submits their records.
+- **Consequences:** a record-only organisation has no membership, project seat or session. RULINGS §8 and §14 hold the detailed rules.

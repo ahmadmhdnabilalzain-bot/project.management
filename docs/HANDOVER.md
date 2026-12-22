@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2026-12-22, 00:25 UTC. The leader is `session_01VEtrwmD8H1mTM4H1yxdRJH`. It audited the whole repository, and **batch A**, the ten fix sessions that followed (L-058), is complete and merged. The next round is running: see Active work. Everything you need is in the repository: this page, `docs/LEDGER.md` (L-001 to L-063), `docs/design/RULINGS.md` (§1 to §14), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9.
+**Last updated:** 2026-12-22, 01:40 UTC. The leader is `session_01VEtrwmD8H1mTM4H1yxdRJH`. It audited the whole repository, and **batch A**, the ten fix sessions that followed (L-058), is complete and merged. The next round is running: see Active work. Everything you need is in the repository: this page, `docs/LEDGER.md` (L-001 to L-063), `docs/design/RULINGS.md` (§1 to §14), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9.
 
 This page lets a fresh Claude account resume with no other context. It follows
 SBAR (Situation, Background, Assessment, Recommendation), the handoff format
@@ -46,7 +46,7 @@ History belongs in git and the ledger, not here.
 - Phases 2 and 3 (architecture, platform core) are mostly on main.
 - Phases 4 and 5 (the R1 module build) started with wave 0 and wave 1 of `docs/product/r1-build-plan.md`.
 
-### On main (as of the merge of #189)
+### On main (as of the merge of #193)
 
 - **Specs, upgrades and the sign-off.**
   - Specs 01 to 07 and the v2 party model (`docs/product/PARTIES.md`).
@@ -58,9 +58,11 @@ History belongs in git and the ledger, not here.
 - **Designs** for every R1 module are in `docs/design/`. The index is the R1 coverage matrix. Contracts are in `docs/design/contracts-minimal.md`.
 - **Code: API core.** Policy service, scope platform (`withScope`, table-class fitness rules), outbox with consumers and the dead-letter queue, idempotency store, `NumberingService`, attachments slice 1, redaction, and observability slices 1 and 2.
 - **Code: device attendance slice 1** (#132, migration 0010).
-- **Code: approval and workflow engine slice 1** (#134, migration 0011). No module may use it before its hardening (#185) is merged.
+- **Code: approval and workflow engine slice 1** (#134, migration 0011) and its hardening (#185, migration 0014).
+- **Code: person data keys and column encryption** (#162, migration 0013). No module may encrypt before the `destroy` fix in #161 is merged.
+- **Code: notification registry and tables** (#195, migration 0015), and the event relay and worker as processes (#191).
 - **Code: authority rule data and generator** (#157, migration 0012), and the document control and quality skeletons (#155).
-- **Batch A:** a startup guard and safe transactions (#176), one source for database roles (#170), isolation fitness rules (#173), attendance fixes (#171, #178), upload integrity (#175), the permission catalogue with own-organisation limits (#149, #182, #188), and CI that builds, scans and starts the images we ship (#172, #174).
+- **Batch A:** a startup guard and safe transactions (#176), one source for database roles (#170), isolation fitness rules (#173), attendance fixes (#171, #178), upload integrity (#175), the permission catalogue with own-organisation limits (#149, #182, #188, #199), and CI that builds, scans and starts the images we ship (#172, #174, #192).
 - **Code: `@pm/signature-core`** (#148, #183).
 - **Code: `@pm/progress`** (#150). The progress API slice adds the `PROGRESS_*` codes to the catalogue.
 - **Code: web.** The web frame with the MubinFlow theme (#97, #119), the Render and Neon demo and the Helm chart.
@@ -114,7 +116,7 @@ History belongs in git and the ledger, not here.
 - A CI rerun reuses the old merge ref. After main moves, the PR must merge main and push.
 - The governance check keeps ADR numbers contiguous.
 - Cloud containers have no Docker, so Testcontainers tests run only in CI. `turbo` cannot spawn, so run package checks one package at a time.
-- Migrations are numbered in merge order, and the journal `when` must strictly increase (RULINGS §7). Main ends at **0012**.
+- Migrations are numbered in merge order, and the journal `when` must strictly increase (RULINGS §7). Main ends at **0015**. A PR keeps its migration in `apps/api/drizzle/drafts/` and gets its number at the merge with `scripts/renumber_migrations`.
 
 ### Sessions from the old account (assume unreachable)
 
@@ -146,29 +148,18 @@ No business question is open.
 
 ## Recommendation
 
-1. **Clear the PR queue** in the table below. Each migration takes the next free number when it merges, so whichever approved PR is green first goes first. Three orders are fixed: #162 before #161, the upload storage follow-ups before #123, and #185 before any module uses the engine. After each merge, tell stacked and migration PRs to merge main.
-2. **Fold L-055, L-057 and L-059 to L-062 into the designs.** In progress: #186, then a second PR by the same session (see Active work). Do not dispatch another worker for it. A module slice that starts before they merge reads both PRs first, because L-061 changes who signs in. Together they apply RULINGS §8, §10, §13 and §14:
-   - remove what is left of the shared server (L-059): threat model, data classification, spec 01, the onboarding design and the build plan;
-   - ADR-0020 and the chat design: `canStartConversation`;
-   - remove escrow everywhere: PARTIES, `escrow_bank`, the `escrow` milestone kind and `escrow_stage_flag` in `docs/design/live-progress-report.md`, the reserved escrow report names, and the "developer escrow" item in VISION R4 and ROADMAP Phase 9;
-   - spec 05: subcontractor money hidden from the client side and consultants, enforced by CON policies;
-   - ADR-0010 and the attendance design: vendor adapters are post-R1;
-   - `docs/design/ai-review-hints.md`: no co-signer, the larger evaluation set, class (b) unblocked;
-   - `docs/design/staff-and-company-documents.md`: remove `verification_mode`, peer and self-attested modes, and add the `DocumentFieldCheck` notes;
-   - L-061: PARTIES and VISION (record-only subcontractors), the review chain, the three portals and sign-in page, the payment status tracker, the authority visit window, fines, U-40 and the demo personas;
-   - L-062: spec 05 (payment certificates without amounts for the client side and the consultant), spec 07, the role grants in spec 01 and the permission catalogue, the commercial widgets, and the visibility matrix in PARTIES;
-   - a line-by-line check of L-061 against the specs and `docs/product/r1-coverage.md`, with the missing items added to the build plan;
-   - `docs/product/r1-coverage.md`: update the affected rows.
+1. **Clear the PR queue** in the table below. Each migration takes the next free number when it merges, so whichever approved PR is green first goes first. Fixed orders: #161 before #158, #200 before #123, and the timer family before any CON module. After each merge, tell stacked and migration PRs to merge main.
+2. **Finish the owner decisions in code.** The designs are done (#186, #193). What is left: the catalogue follow-up (#201 row), the demo seed (#161 row), and the record-only slice L61-RECORD in the build plan. Before the money modules (R2) are planned, ask the owner one question: may the client's own cost consultant see the contract total? Until then no consultant sees it.
 3. **Keep the build moving** (L-054) with the next slices from `docs/product/r1-build-plan.md`:
    - P-CON-1, after #161;
    - P-WEB2, after #198 and the first two parts of sign-in slice 2;
-   - P-ENG2, after #185;
+   - P-ENG2, after the timer family;
    - P-NTF1 and P-DOC1, both in Active work;
-   - the M02 document-control chain, the critical path to the stamped review demo. The skeleton is on main (#155). Next is P-NUM, then M02-2a, after #123, #158 and P-DOC1;
+   - the M02 document-control chain, the critical path to the stamped review demo. The skeleton is on main (#155). Next is P-NUM (#201), then M02-2a, after #123, #158 and P-DOC1;
    - M11-4a roster, then M10-2a. Design first how the database, not only the permission, keeps named people and statuses from a consultant or client host, and the counts route by trade and company (RULINGS §14);
    - the one-tenant startup guard (RULINGS §13);
    - the module on/off switch on the registry, designed before the next module slices (RULINGS §13);
-   - a release, client-copy and upgrade runbook, before the first client signs (RULINGS §13);
+   - the tooling of #203, before the first client signs (RULINGS §13);
    - observability slice 4: the route-class hook, pg pool and runtime metrics, and pino correlation;
    - **remove `escrow_bank` from the demo seed and from `scripts/check_demo_seed.py`** (L-055). Then drop the matching exemption in #161's seed cross-check test;
    - seed wave 2: U-39 (slot 12), U-86 (slot 13), U-43, U-47, U-48a, U-49a, U-51, plus the records in `docs/design/deliveries-and-site-stock.md` §9.1 and `docs/design/dashboards-and-reports.md` §11.8;
@@ -183,7 +174,7 @@ No business question is open.
    Also check the CodeQL "remote property injection" alert on `apps/api/src/modules/attendance-devices/strict-json.ts`. The code uses `Object.fromEntries`, so dismiss the alert as a false positive with that reason, or add a null-prototype guard and a test.
 6. **Review notes from the merged #143, #146, #152, #153 and #155** (non-blocking, give them to the next slice that touches the area):
    - #146: assert the attendance tables in `table-classes.test.ts`. When #198 lands, `AuthSessionModule` goes into `MODULES`, or into `DYNAMIC_MODULES` with a reason. The first project module must add a way into a project, since project nav entries show only when the URL names one.
-   - #152: add a CI guard that fails on `--diff-filter=MDR` for numbered migrations, snapshots and existing journal entries. Make the renumber script write the snapshot and journal to temp files before renaming. After the first real renumber with the script, change RULINGS §7 from "hand renumbering" to the script. Until then they are renumbered by hand, each taking the next free number when it merges (Recommendation 1).
+   - #152: add a CI guard that fails on `--diff-filter=MDR` for numbered migrations, snapshots and existing journal entries. Make the renumber script write the snapshot and journal to temp files before renaming.
    - #143: the test pinning the default `onDropped` as a no-op asserts little. Slice 3b (#160) replaces it. A client can put an IP in `Host`, and it is exported as `server.address` on inbound spans. It is the client's own value, so this is accepted.
    - #160 (observability slice 3b): `isAllowedSegment` in `span-name.ts` still accepts letter-first raw ids such as `user_12345678`. Reject segments containing four or more digits in a row, with a test. Also assert that the `pm.telemetry.export_failures` point carries only `pm.telemetry.signal`.
    - #155: add `PRICING_NOT_AVAILABLE` to the code-ownership disjointness test when the commercial module lands. The inspections repository slice must use `inspectionVisibilityWithin`, or the equivalent SQL AND with `canView` and `withScope`.
@@ -196,9 +187,8 @@ No business question is open.
    - **Database and engine (from the #176 and #134 reviews):** `TransactionRolledBackError.cause` should record only errors that carry a SQLSTATE. Add `pm_timer` to `RUNTIME_ROLES` in `isolation-fitness.ts` when it gets a login.
    - **Record-only employers (from the #182 and #139 reviews):** `owner_org_id` is defined as the employing organisation, but for a record-only employer the main contractor owns the records. The expiry rows of the staff-document design must name the main contractor's members as recipients. row security on PRV tables keys on `owner_org_id`, so the record-only slice must decide how the main contractor reads and writes their people. The project expiry watch passes the caller's organisation as the list's owner.
    - **Attendance:** a `deviceId` that is not a UUID reaches the database query in `attendance-device.resource.ts`, because the resolver runs before the validation pipe. Validate it first and add a test.
-   - **CodeQL on `main`:** docs-only merges skip the analysis, so the next PR shows a neutral CodeQL result ("configuration not found"). Run it on every push to `main`.
+   - **CodeQL "neutral":** it comes from a leftover configuration on `main`, not from a missing run. The clean-up is in Part C of `docs/research/local-session-brief.md`.
    - **Authority approvals (from the #157 review):** AA-2 stores `obtained_by_reason` for every pick by a person, moves a project to a newer rule pack only by an explicit, audited step, keeps old and new values readable for an auditor (the audit log keeps hashes), names the rule pack pin in the audit event, and lets the main contractor act for subcontractors (L-061). In AA-3 the waiver locks its row before it writes the audit event.
-   - before #158 merges, add `pm_grant_definer` to `REQUIRED_ROLES` and to the Neon role script (from #170);
    - the domain-error 5xx detail for `CryptoError`;
    - the threat-model wording from ADR-0012;
    - the idempotency `Retry-After` and `params.currentRowVersion` items from #107.
@@ -220,22 +210,21 @@ Status words:
 
 | PR / branch | Slice | Status | What is left |
 | --- | --- | --- | --- |
-| #162 `claude/p3-key-port` | P-KEY keys and column encryption | REVIEW of the fix round at 7810d33, session `session_01VEtrwo1qBYCnfUauqx8BGL` | First priority: its fix to `schema-snapshot.test.ts` unblocks #161, #195 and P-NUM. The migration is `drafts/P-KEY.sql`; it gets its number at the merge. |
-| #161 `claude/p3-party-catalogue` | P-PTY party catalogue v2 | FIX, same session, push after #162 | Prepared locally: subcontractors, suppliers and manpower agencies are record-only (L-061), and the main contractor manages the devices of a record-only employer. Not in it: the personas in the demo seed (its next slice) and the subcontractor roles (record-only slice). At the merge, run `scripts/renumber_migrations P-PTY` (`docs/development.md`). Must replace `LOGIN_PARTY_TYPES` of #158. P-CON-1 waits for this PR. |
-| #165 `claude/p1-seed-ncr-checker` | Seed checker NCR rules | REVIEW of the fix round at d066f24, session `session_01VEtrwjne6wgE2cj7GzE5fS` | Green. |
-| #185 `claude/p1-adr-devices-qr` | Approval engine hardening, migration 0013 | REVIEW of the fix round at e9bc35c, session `session_01VEtrwngCUxJYMWpcYXVXz7` | Goes before #158, #154 and the sign-in PR, which also hold 0013 for now. Must merge before any module uses the engine. P-ENG2 adds `workflow:withdraw_for_organisation` for a submitter who has left. |
-| #158 `claude/p3-record-grants` | P-GRT record grants | REVIEW at eefafc9, session `session_01VEtrwjne6wgE2cj7GzE5fS` | Security review. It rewrites three policies of the engine, so check it against #185. |
-| #154 `claude/p3-money-guard-calendar` | P-MG and P-CAL | REVIEW at c02fe66, session `session_01VEtrwkW8CNZb6ShXjFguDm` | |
-| #191 `claude/pa-db-safety` | Relay and worker as running processes, part 1 | FIX, session `session_01VEtrwmHELibYzHxitvAMdF` | Reviewed at 73882a3: a lease of 10 seconds passes validation and stops all delivery without a sign; five test gaps. Part 2 (images, Helm, compose, smoke test) is ready locally, part 3 is the timer tick after #185. The operator CLI of ADR-0013 D5 is still open. The demo needs a paid Render worker for it: ask the owner when the first consumer needs it. |
-| #195 `claude/p4-authority-rules` | P-NTF1 part 1, notification registry and tables | FIX, session `session_01VEtrwoDYPRN3DGujx3hLGU` | Reviewed at b576eb2: no leak; two test gaps, a closed list of parameter kinds, protected preferences. Red until #162 merges. Parts 2 (planner) and 3 (list, unread count) wait locally. |
-| #198 `claude/pa-attendance-ingest`, replaces #122 | Auth-session BFF slice 1 (ADR-0011) | REVIEW at 35bf0a9 (security), session `session_01VEtrwn466G23Fyoq83k1cS` | Close #122 after the merge. |
-| #186 `claude/pc-owner-decisions`, then #193 `claude/pc-installation-and-scope` | Recommendation 2: L-055, L-057, L-059 to L-062 in the designs | FIX, session `session_01VEtrwjAzVG6oPJUNyJWEvU` | #186 was reviewed at 1fd2167 with six blocking points; the fix round is being pushed. #193 is stacked on it and reviewed after its merge. |
-| #196 `claude/pa-attendance-staff` | P-DOC1, PDF renderer, ADR-0017 S1 to S3 | DRAFT, session `session_01VEtrwkrbFzZmUVKtkGMEgH` | |
-| #192 `claude/pa-ci-images` | Tool downloads in CI with retry, checksum and cache; CodeQL on every push to main; fewer jobs per run | DRAFT, session `session_01VEtrwjVCMzr2NeFBti2MSt` | The worker reports jobs and minutes before and after. |
-| #200 `claude/pa-uploads` | Upload storage follow-ups: a separate upload identity, an orphan sweep, limits on concurrent completions | DRAFT, session `session_01VEtrwjWE8WgNJVdcaLrkL9` | Must merge before #123. The sweep is scheduled once the worker process exists. |
-| #199 `claude/p3-permission-catalogue`, then a new PR | Party ceilings for `ipc` and `taxinvoice`, then P-NUM | REVIEW at 416d988, session `session_01VEtrwnewaHQH6QpSsB34SK` | P-NUM waits for #162 to go green. M02-2a needs it. |
-| #123 `claude/p3-attachments-storage` | Attachments slice 2 | Held until the sign-in PR, #158 and the upload follow-ups merge | Merge main and give the migration the next free number. After #175: pass `sha256` on completion, give `copy()` a `contentType`, and add `digest()` to the storage test doubles. Once the scanner works, remove the local-only `mark-clean` route and give tests a scanner double. |
-| Merged this round | leader | #132, #136, #137, #138, #140, #141, #142, #143, #147, #160, #163, #144, #145, #146, #151, #152, #153, #155, #156, #159, then #169 to #176, #178, #179, #181 to #183, #187, #134, #139, #148, #149, #150, #157, #168, #180, #184, #188, #189, #190, #194 | Done. The old sessions are left for the old account to archive. |
+| #200 `claude/pa-uploads` | Safer uploads: separate upload identity, orphan sweep, limits on concurrent completions | MERGE after one last push, session `session_01VEtrwjWE8WgNJVdcaLrkL9` | Approved at 4a79174. The push adds a storage idle timeout, a paging test and a runbook note, and takes migration **0016**. Must merge before #123. |
+| #198 `claude/pa-attendance-ingest`, replaces #122 | Sign-in BFF slice 1 (ADR-0011), draft migration P-AUTH | FIX, session `session_01VEtrwn466G23Fyoq83k1cS` | Security review of 403697b: no bypass. Blocking: a non-Latin `return_to` gives a 500, and session revocations miss the tenant audit chain. Also in the push: cross-site lockout, limits for an office behind one address, two missing tests. Close #122 after the merge. |
+| #161 `claude/p3-party-catalogue` | P-PTY party catalogue v2, draft migration | FIX, session `session_01VEtrwo1qBYCnfUauqx8BGL` | Security review of 63034c0. Blocking: devices of a removed record-only employer cannot be stopped, and a record-only organisation can keep logins. The push also carries the fix of `PersonDataKeyStore.destroy` (#162), which must be on main before any module encrypts. Merges **before** #158. |
+| #158 `claude/p3-record-grants` | P-GRT record grants, draft migration | REVIEW at eefafc9, session `session_01VEtrwjne6wgE2cj7GzE5fS` | The merge with main and #161 is prepared locally: the login check uses `access_mode`. It rewrites three policies of the engine (#185). P-CON-1 follows, same session; its plan is approved. |
+| #154 `claude/p3-money-guard-calendar` | P-MG and P-CAL | FIX, session `session_01VEtrwkW8CNZb6ShXjFguDm` | Reviewed at c02fe66. Its migration moves to the draft lane. CodeQL must be green. |
+| #201 `claude/p3-permission-catalogue` | P-NUM document numbers, draft migration | REVIEW at e3b725d, session `session_01VEtrwnewaHQH6QpSsB34SK` | M02-2a needs it. Next, same session: the catalogue follow-up (remove the second-person checks, escrow, unit sales and operator rows; close the party ceilings for custom roles; `contract:view/create/edit` to R1 without amounts). |
+| #196 `claude/pa-attendance-staff` | P-DOC1 PDF renderer, ADR-0017 S1 to S3 | DRAFT, session `session_01VEtrwkrbFzZmUVKtkGMEgH` | Two green test runs, then review. The renderer needs a writable `HOME`. Follow-up: a render fails when text or a glyph is missing. |
+| #203 `claude/pa-ci-images` | Releases, client copies and upgrades (L-059, L-060), design | FIX, session `session_01VEtrwjVCMzr2NeFBti2MSt` | Reviewed at c81384f, seven points. Next, same session: settings, labels, theme and switched-off modules read from `client/`. |
+| `claude/p1-adr-devices-qr`, no PR yet | Workflow timers as a table family with separate bookkeeping | building, session `session_01VEtrwngCUxJYMWpcYXVXz7` | Closes reads of a hidden CON timer; must merge before any CON module. Then P-ENG2 in the order 2a decisions, 2c My Work, 2b delegation, 2d first consumer. |
+| `claude/pa-db-safety`, no PR yet | Relay and worker, part 2 (images, Helm, compose, smoke test), then part 3 (timer tick and the two attachment sweeps on one scheduler) | building, session `session_01VEtrwmHELibYzHxitvAMdF` | The operator CLI of ADR-0013 D5 is still open. The demo needs a paid Render worker for it: ask the owner when the first consumer needs it. |
+| #205 `claude/p4-authority-rules` | P-NTF1 part 2 (planner), draft migration; then part 3 (list, unread count) | REVIEW at 8614a10 (security), session `session_01VEtrwoDYPRN3DGujx3hLGU` | Preferences become readable by their owner only; the planner asks one definer function. The Neon role script runs before its migration. |
+| `claude/pc-installation-and-scope`, no PR yet | Web design of document control with a mock-up | building, session `session_01VEtrwjAzVG6oPJUNyJWEvU` | Closes risk 7 of the build plan. |
+| #123 `claude/p3-attachments-storage` | Attachments slice 2 | Held until #198, #158 and #200 merge, session `session_01VEtrwjWE8WgNJVdcaLrkL9` | Prepared by the session of #200. The production profile refuses to start without a real scanner; the scanner is its own slice (P-SCAN), with its cost per installation given to the owner first. Once the scanner works, remove the local-only `mark-clean` route and give tests a scanner double. |
+| Demo seed, record-only companies | Personas and stories for L-055, L-061 and L-062 | ready locally, session of #161 | Its own PR after #161. |
+| Merged this round | leader | #165, #197, #186, #162, #199, #185, #192, #195, #191, #202, #193 | Done. The old sessions are left for the old account to archive. |
 
 ## How to resume
 
