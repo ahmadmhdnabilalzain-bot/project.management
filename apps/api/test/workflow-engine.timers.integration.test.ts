@@ -69,6 +69,7 @@ beforeAll(async () => {
     new DueTimerFinder(postgres.timerPool),
     harness.database,
     harness.engine,
+    { failed: () => undefined, parked: () => undefined },
   );
 });
 

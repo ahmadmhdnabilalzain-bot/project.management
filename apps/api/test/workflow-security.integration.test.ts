@@ -112,8 +112,8 @@ describe('append-only tables', () => {
     );
     await expect(
       postgres.adminPool.query(
-        `insert into workflow_decision (tenant_id, project_id, instance_id, step_id, step_key, cycle, actor_id, outcome, decided_at)
-         values ($1, $2, $3, $4, $5, $6, $7, 'approved', now())`,
+        `insert into workflow_decision (tenant_id, project_id, instance_id, step_id, step_key, cycle, actor_id, actor_organisation_id, outcome, decided_at)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, 'approved', now())`,
         [
           IDS.tenantA,
           IDS.projectA1,
@@ -122,6 +122,7 @@ describe('append-only tables', () => {
           row.step_key,
           row.cycle,
           IDS.userReviewer,
+          IDS.orgConsultant,
         ],
       ),
     ).rejects.toThrow(/workflow_decision_step_uq/);
@@ -135,9 +136,18 @@ describe('append-only tables', () => {
     );
     const insert = (actorId: string | null, outcome: string) =>
       postgres.adminPool.query(
-        `insert into workflow_decision (id, tenant_id, project_id, instance_id, step_id, step_key, cycle, actor_id, outcome, decided_at)
-         values ($1, $2, $3, $4, $5, 'review', 1, $6, $7, now())`,
-        [randomUUID(), IDS.tenantA, IDS.projectA1, instanceId, step.id, actorId, outcome],
+        `insert into workflow_decision (id, tenant_id, project_id, instance_id, step_id, step_key, cycle, actor_id, actor_organisation_id, outcome, decided_at)
+         values ($1, $2, $3, $4, $5, 'review', 1, $6, $7, $8, now())`,
+        [
+          randomUUID(),
+          IDS.tenantA,
+          IDS.projectA1,
+          instanceId,
+          step.id,
+          actorId,
+          actorId === null ? null : IDS.orgConsultant,
+          outcome,
+        ],
       );
     await expect(insert(IDS.userReviewer, 'deemed_accepted')).rejects.toThrow(/system_iff_deemed/);
     await expect(insert(null, 'approved')).rejects.toThrow(/system_iff_deemed/);
@@ -160,9 +170,17 @@ describe('signature events', () => {
     };
     const decide = (who: { instanceId: string; stepId: string }) =>
       postgres.adminPool.query(
-        `insert into workflow_decision (tenant_id, project_id, instance_id, step_id, step_key, cycle, actor_id, outcome, signature_event_id, decided_at)
-         values ($1, $2, $3, $4, 'review', 1, $5, 'approved', $6, now())`,
-        [IDS.tenantA, IDS.projectA1, who.instanceId, who.stepId, IDS.userReviewer, signature],
+        `insert into workflow_decision (tenant_id, project_id, instance_id, step_id, step_key, cycle, actor_id, actor_organisation_id, outcome, signature_event_id, decided_at)
+         values ($1, $2, $3, $4, 'review', 1, $5, $6, 'approved', $7, now())`,
+        [
+          IDS.tenantA,
+          IDS.projectA1,
+          who.instanceId,
+          who.stepId,
+          IDS.userReviewer,
+          IDS.orgConsultant,
+          signature,
+        ],
       );
     await decide(await openStepOfNewInstance());
     await expect(decide(await openStepOfNewInstance())).rejects.toThrow(
@@ -175,8 +193,8 @@ describe('integrity constraints', () => {
   it('refuses an instance whose template version does not exist', async () => {
     await expect(
       postgres.adminPool.query(
-        `insert into workflow_instance (tenant_id, project_id, record_type, record_id, template_key, template_version, submitter_id, submitter_organisation_id)
-         values ($1, $2, 'submittal', $3, 'no.such', 1, $4, $5)`,
+        `insert into workflow_instance (tenant_id, project_id, record_type, record_id, template_key, template_version, submitter_id, submitter_organisation_id, submitter_ids)
+         values ($1, $2, 'submittal', $3, 'no.such', 1, $4, $5, jsonb_build_array($4::uuid))`,
         [IDS.tenantA, IDS.projectA1, randomUUID(), IDS.userAuthor, IDS.orgContractor],
       ),
     ).rejects.toThrow(/template_fk/);

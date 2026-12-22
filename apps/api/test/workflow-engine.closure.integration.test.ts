@@ -260,8 +260,8 @@ describe.each(FAMILIES)('the children of a closed %s instance', (recordClass, pr
     expect(
       await refusedBy(
         asApp(sql`
-          insert into ${decisions} (tenant_id, project_id, instance_id, step_id, step_key, cycle, actor_id, outcome, decided_at${extraKey})
-          select tenant_id, project_id, instance_id, ${stepByKey(closed.state, 'approve').id}, step_key, cycle, actor_id, outcome, decided_at${extraKey}
+          insert into ${decisions} (tenant_id, project_id, instance_id, step_id, step_key, cycle, actor_id, actor_organisation_id, outcome, decided_at${extraKey})
+          select tenant_id, project_id, instance_id, ${stepByKey(closed.state, 'approve').id}, step_key, cycle, actor_id, actor_organisation_id, outcome, decided_at${extraKey}
             from ${decisions} where instance_id = ${id} limit 1`),
       ),
     ).toBe(`${prefix}workflow_decision_parent_open`);

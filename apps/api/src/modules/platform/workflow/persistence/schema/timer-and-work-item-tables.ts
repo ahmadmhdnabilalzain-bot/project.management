@@ -54,14 +54,24 @@ export const workflowTimer = pgTable(
     partyOrgId: uuid('party_org_id').notNull(),
     participantId: uuid('participant_id').notNull(),
     firedAt: timestamp('fired_at', { withTimezone: true }),
+    /** Failed tries of the tick since the timer was scheduled or last retried. */
+    attempts: integer('attempts').notNull().default(0),
+    /** After a failure the tick leaves the timer alone until this moment. */
+    nextAttemptAt: timestamp('next_attempt_at', { withTimezone: true }),
+    /** A code or error class, never a message. */
+    lastErrorCode: text('last_error_code'),
     rowVersion: bigint('row_version', { mode: 'number' }).notNull().default(1),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     check('workflow_timer_class_valid', inList(table.instanceClass, WORKFLOW_RECORD_CLASSES)),
     check('workflow_timer_kind_valid', inList(table.kind, WORKFLOW_TIMER_KINDS)),
-    check('workflow_timer_status_valid', inList(table.status, ['pending', 'fired', 'cancelled'])),
+    check(
+      'workflow_timer_status_valid',
+      inList(table.status, ['pending', 'fired', 'cancelled', 'failed']),
+    ),
     check('workflow_timer_level_valid', sql`${table.level} >= 0`),
+    check('workflow_timer_attempts_valid', sql`${table.attempts} >= 0`),
     // One timer per step, kind and level: replanning can never double-schedule.
     unique('workflow_timer_step_kind_level_uq').on(
       table.tenantId,

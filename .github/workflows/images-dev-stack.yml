@@ -1,0 +1,155 @@
+name: Dev stack images
+
+# Informational scan of the third-party images in the compose file. They change only with
+# that file and the renderer file it extends, so it runs when either or the scan changes, and
+# once a day for new findings.
+# Not a required check.
+on:
+  pull_request:
+    paths:
+      - infra/docker/docker-compose.yml
+      - infra/renderer/compose.yaml
+      - .github/workflows/images-dev-stack.yml
+      - .github/actions/fetch-tool/**
+      - scripts/ci/fetch_tool.py
+  push:
+    branches: [main]
+    paths:
+      - infra/docker/docker-compose.yml
+      - infra/renderer/compose.yaml
+      - .github/workflows/images-dev-stack.yml
+      - .github/actions/fetch-tool/**
+      - scripts/ci/fetch_tool.py
+  schedule:
+    - cron: "23 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # Must match ci.yml and the Makefile.
+  TRIVY_VERSION: 0.77.0
+  TRIVY_SHA256: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # INFORMATIONAL, and must never be a required check. These six images are
+  # third-party, dev-only and never shipped. Their findings clear only when the
+  # upstream maintainers rebuild, and they change daily, so a blocking gate
+  # would flap red and teach people to ignore red. Results go to code scanning
+  # (Security tab) and the job summary. The blocking `images` job in ci.yml
+  # covers the images we build ourselves (see docs/development.md).
+  compose-images:
+    name: compose-images
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.list.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The list comes from the compose file, so a new service is scanned
+      # without touching this workflow. An empty list fails instead of passing.
+      - name: List compose images
+        id: list
+        env:
+          COMPOSE_FILE: infra/docker/docker-compose.yml
+        run: |
+          set -euo pipefail
+          matrix="$(docker compose -f "${COMPOSE_FILE}" config --images | sort -u \
+            | jq -R -s -c 'split("\n") | map(select(length > 0)) | map({image: ., name: (sub("[@:].*$"; "") | gsub("[/.]"; "-"))})')"
+          if [ "$(jq 'length' <<<"${matrix}")" -eq 0 ]; then
+            echo "::error::No images found in ${COMPOSE_FILE}; refusing to pass an empty scan."
+            exit 1
+          fi
+          echo "matrix=${matrix}" >> "${GITHUB_OUTPUT}"
+      # The scan jobs below start together. Fetching here first fills the cache once.
+      - name: Fetch Trivy
+        id: fetch-trivy
+        uses: ./.github/actions/fetch-tool
+        with:
+          name: trivy
+          version: ${{ env.TRIVY_VERSION }}
+          url: ${{ format('https://github.com/aquasecurity/trivy/releases/download/v{0}/trivy_{0}_Linux-64bit.tar.gz', env.TRIVY_VERSION) }}
+          sha256: ${{ env.TRIVY_SHA256 }}
+
+  image-scan-dev-stack:
+    name: image-scan-dev-stack
+    needs: compose-images
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write # upload SARIF results to code scanning
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.compose-images.outputs.matrix) }}
+    env:
+      IMAGE: ${{ matrix.image }}
+      IMAGE_NAME: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Fetch Trivy
+        id: fetch-trivy
+        uses: ./.github/actions/fetch-tool
+        with:
+          name: trivy
+          version: ${{ env.TRIVY_VERSION }}
+          url: ${{ format('https://github.com/aquasecurity/trivy/releases/download/v{0}/trivy_{0}_Linux-64bit.tar.gz', env.TRIVY_VERSION) }}
+          sha256: ${{ env.TRIVY_SHA256 }}
+      - name: Install Trivy
+        env:
+          ARCHIVE: ${{ steps.fetch-trivy.outputs.path }}
+        run: |
+          set -euo pipefail
+          mkdir "${RUNNER_TEMP}/trivy"
+          tar -xzf "${ARCHIVE}" -C "${RUNNER_TEMP}/trivy" trivy
+      # exit-code 0: findings never fail this job. A pull or scan error still
+      # does (a failed scan must not look like a clean one).
+      - name: Scan image (fixable HIGH and CRITICAL, informational)
+        run: |
+          set -euo pipefail
+          "${RUNNER_TEMP}/trivy/trivy" image --no-progress \
+            --severity HIGH,CRITICAL --ignore-unfixed --exit-code 0 \
+            --format json --output "${RUNNER_TEMP}/result.json" "${IMAGE}"
+          "${RUNNER_TEMP}/trivy/trivy" convert --format sarif \
+            --output "${RUNNER_TEMP}/result.sarif" "${RUNNER_TEMP}/result.json"
+      - name: Summarise
+        env:
+          ALERTS_URL: ${{ github.server_url }}/${{ github.repository }}/security/code-scanning?query=is%3Aopen+tool%3ATrivy
+        run: |
+          set -euo pipefail
+          python3 - <<'PY' >> "${GITHUB_STEP_SUMMARY}"
+          import json, os
+          from collections import Counter
+          with open(os.environ["RUNNER_TEMP"] + "/result.json", encoding="utf-8") as handle:
+              report = json.load(handle)
+          counts = Counter(
+              vuln["Severity"]
+              for result in report.get("Results") or []
+              for vuln in result.get("Vulnerabilities") or []
+          )
+          print("| Image | CRITICAL | HIGH | Alerts |")
+          print("| --- | --- | --- | --- |")
+          print(f"| `{os.environ['IMAGE']}` | {counts['CRITICAL']} | {counts['HIGH']} | [code scanning]({os.environ['ALERTS_URL']}) |")
+          PY
+      # Fork PRs and Dependabot-triggered runs get a read-only GITHUB_TOKEN
+      # (GitHub docs: "Troubleshooting Dependabot on GitHub Actions"), so they
+      # cannot upload. The summary above still runs for them.
+      - name: Upload SARIF to code scanning
+        if: >-
+          github.actor != 'dependabot[bot]' &&
+          (github.event_name != 'pull_request' ||
+          github.event.pull_request.head.repo.full_name == github.repository)
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: ${{ runner.temp }}/result.sarif
+          category: trivy-dev-stack/${{ matrix.name }}

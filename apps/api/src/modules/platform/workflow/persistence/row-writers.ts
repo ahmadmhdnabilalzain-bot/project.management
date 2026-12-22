@@ -50,6 +50,7 @@ export async function insertDecision(
     step_key: decision.stepKey,
     cycle: decision.cycle,
     actor_id: decision.actorId,
+    actor_organisation_id: decision.actorOrganisationId,
     outcome: decision.outcome,
     has_text: decision.hasText,
     signature_event_id: decision.signatureEventId,
