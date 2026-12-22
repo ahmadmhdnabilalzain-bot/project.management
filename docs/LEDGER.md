@@ -775,3 +775,14 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
   - Nothing is bought on the strength of this answer. If a client's server is too small, the owner is asked again.
 - **Enforced in:** `docs/design/RULINGS.md` §15; `docs/HANDOVER.md` (Active work, uploads).
 - **Status:** active
+
+### L-065 — 2026-12-22 — Work through the night without waiting for the owner
+
+- **Source:** chat, session `session_01VEtrwmD8H1mTM4H1yxdRJH`
+- **Verbatim:** "I am gonna go sleep for few hours and leave you running. So dont expect me to reply. Keep building and upgrading"
+- **Interpretation:**
+  - The leader keeps building the next slices of the plan and merges what is reviewed and green (L-007). It asks nothing that needs an answer.
+  - It buys nothing, puts nothing online and changes none of the owner's business decisions. A question only the owner can answer is written down, and the work goes on around it.
+  - The owner gets a short summary in plain words on return.
+- **Enforced in:** `docs/HANDOVER.md` (Active work).
+- **Status:** active
