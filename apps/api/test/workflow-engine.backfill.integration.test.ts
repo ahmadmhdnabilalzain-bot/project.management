@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { applyAllMigrations } from './support/apply-migrations.js';
 import { startPostgres, type PostgresFixture } from './support/infrastructure.js';
 
-/** Migration 0014 on a database that already holds workflow rows written under 0011. */
+/** Migrations 0014 and 0046 on a database that already holds workflow rows written under 0011. */
 const DRIZZLE_DIR = fileURLToPath(new URL('../drizzle', import.meta.url));
 const AUTHOR = randomUUID();
 const SECOND = randomUUID();
@@ -51,11 +51,14 @@ async function databaseAt0011(candidates: readonly { organisationId: string }[],
   rmSync(join(drizzleDir, 'drafts'), { recursive: true, force: true });
   const journalPath = join(drizzleDir, 'meta', '_journal.json');
   const journal = readFileSync(journalPath, 'utf8');
-  const parsed = JSON.parse(journal) as { entries: { idx: number }[] };
-  parsed.entries = parsed.entries.filter((entry) => entry.idx <= 11);
-  writeFileSync(journalPath, JSON.stringify(parsed));
-  await applyAllMigrations(owner, { drizzleDir });
-  writeFileSync(journalPath, journal);
+  const migrateTo = async (last: number): Promise<void> => {
+    const parsed = JSON.parse(journal) as { entries: { idx: number }[] };
+    parsed.entries = parsed.entries.filter((entry) => entry.idx <= last);
+    writeFileSync(journalPath, JSON.stringify(parsed));
+    await applyAllMigrations(owner, { drizzleDir });
+    writeFileSync(journalPath, journal);
+  };
+  await migrateTo(11);
 
   const [tenant, project, record, first, second, step] = Array.from({ length: 6 }, () =>
     randomUUID(),
@@ -98,6 +101,8 @@ async function databaseAt0011(candidates: readonly { organisationId: string }[],
   await instance(second, SECOND, first ?? null);
   return {
     admin,
+    ids: { first, second, step },
+    migrateTo,
     migrate: () => applyAllMigrations(owner, { drizzleDir }),
     close: () => Promise.all([owner.end(), admin.end()]),
   };
@@ -161,6 +166,69 @@ describe('migration 0014 on existing rows', () => {
       // The whole migration rolled back.
       const added = await database.admin.query(
         `select 1 from information_schema.columns where column_name in ('submitter_ids', 'actor_organisation_id')`,
+      );
+      expect(added.rows).toEqual([]);
+    } finally {
+      await database.close();
+    }
+  });
+});
+
+describe('migration 0046 on existing rows', () => {
+  it('fills the template version of each step and who acted in the instances before', async () => {
+    const database = await databaseAt0011([{ organisationId: ORG }]);
+    try {
+      await database.migrate();
+      const steps = await database.admin.query(`select template_version from workflow_step`);
+      expect(steps.rows).toEqual([{ template_version: 1 }]);
+      const instances = await database.admin.query(
+        `select id, prior_actors from workflow_instance order by previous_instance_id nulls first`,
+      );
+      expect(instances.rows).toEqual([
+        { id: database.ids.first, prior_actors: [] },
+        {
+          id: database.ids.second,
+          prior_actors: [
+            { stepKey: 'review', actorId: REVIEWER },
+            { stepKey: null, actorId: AUTHOR },
+          ],
+        },
+      ]);
+      // The window the backfill opened is shut again, for all three table families.
+      const guards = await database.admin.query(
+        `select (select count(*)::int from pg_class where relforcerowsecurity
+                    and relname ~ '^(grt_|con_)?workflow_(instance|step|decision)$') as forced,
+                (select count(*)::int from pg_trigger where tgenabled = 'O'
+                    and tgname ~ '^(grt_|con_)?workflow_(instance_closed_terminal|step_parent_open)$') as guarded`,
+      );
+      expect(guards.rows).toEqual([{ forced: 9, guarded: 6 }]);
+    } finally {
+      await database.close();
+    }
+  });
+
+  it('stops when a step of an earlier cycle does not say which version it ran on', async () => {
+    const database = await databaseAt0011([{ organisationId: ORG }]);
+    try {
+      await database.migrateTo(45);
+      await database.admin.query(
+        `insert into workflow_step (id, tenant_id, project_id, instance_id, step_key, stage_index, cycle, status,
+           candidates, opened_at, outcome, decided_by, decided_at, row_version)
+         select gen_random_uuid(), tenant_id, project_id, $1, step_key, stage_index, 1, status,
+                candidates, opened_at, outcome, decided_by, decided_at, row_version
+           from workflow_step where id = $2`,
+        [database.ids.second, database.ids.step],
+      );
+      await database.admin.query(`update workflow_instance set cycle = 2 where id = $1`, [
+        database.ids.second,
+      ]);
+      await expect(database.migrate()).rejects.toHaveProperty(
+        'cause.message',
+        expect.stringMatching(/template_version/),
+      );
+      // The whole migration rolled back.
+      const added = await database.admin.query(
+        `select 1 from information_schema.columns where column_name = 'prior_actors'`,
       );
       expect(added.rows).toEqual([]);
     } finally {
