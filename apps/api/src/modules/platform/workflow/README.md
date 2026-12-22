@@ -27,6 +27,9 @@ The class of the **record** decides which family holds its instance (ADR-0005 Am
 | GRT   | `grt_workflow_instance`, `grt_workflow_step`, `grt_workflow_decision` | Organisations holding a `record_party_grant` on the record (store owned by `platform/grants`) |
 | CON   | `con_workflow_instance`, `con_workflow_step`, `con_workflow_decision` | Participants on the contract (`contract_party`)                                               |
 
+Timers follow the same split (`workflow_timer`, `grt_workflow_timer`, `con_workflow_timer`, read
+together through `workflow_timer_all`), so a deadline is as private as its instance.
+
 Read across classes only through the `security_invoker` views `workflow_instance_all`,
 `workflow_step_all`, `workflow_decision_all` and `work_item_all`: each branch applies the caller's own
 class policy. Money exists only in `con_workflow_instance.facts_commercial` (reserved; slice 1 stores
@@ -51,95 +54,105 @@ proves it against Postgres (25 decide-versus-recall races, exactly one winner, n
 
 ## One record, one chain of instances
 
-* At most one instance of a record is not closed. Closed is terminal: no command and no SQL changes
+- At most one instance of a record is not closed. Closed is terminal: no command and no SQL changes
   the row (a trigger refuses the update).
-* A new revision after a close calls `submit` with `previousInstanceId`, the latest closed instance.
+- A new revision after a close calls `submit` with `previousInstanceId`, the latest closed instance.
   The chain has one first instance and each instance has at most one successor. The revision keeps the
   template key of the instance it follows.
-* `systemWithdraw` closes an open or returned instance for the owning module, with a reason from
+- `systemWithdraw` closes an open or returned instance for the owning module, with a reason from
   `WORKFLOW_SYSTEM_WITHDRAW_REASONS`. It takes no actor and checks no permission, so the module
   authorises the person first and records them in its own audit event.
-* `submit` takes an optional `submitter` for when the person acting is not the one the instance is
+- `submit` takes an optional `submitter` for when the person acting is not the one the instance is
   for (a reassignment keeps the raiser as submitter).
 
 ## Rules worth knowing before you call the service
 
-* **Template version**: `submit` and `resubmit` always run on the current published version.
-* **Maker-checker**: `instance.submitter` names everyone who submitted any cycle of the instance or of
+- **Template version**: `submit` and `resubmit` always run on the current published version.
+- **Maker-checker**: `instance.submitter` names everyone who submitted any cycle of the instance or of
   the revisions before it, both the person acting and the person it was submitted for
   (`submitter_ids`). Recall and withdraw stay with the current submitter only.
-* **Extra constraints** only tighten: an instance keeps them for every later cycle, so a resubmission
+- **Extra constraints** only tighten: an instance keeps them for every later cycle, so a resubmission
   adds to them and need not repeat them. A new revision is a new instance: pass them again on `submit`.
   A reference must be `instance.submitter` or a step of an earlier stage: anything else (the same step,
   a later one, a parallel sibling) could never take effect and is refused.
-* **Recall and withdraw** need the current submitter, acting for the organisation they submitted for.
+- **Recall and withdraw** need the current submitter, acting for the organisation they submitted for.
   If that person has left, nobody can do either yet (an administrator permission is decided
   for P-ENG2: ADR-0014, Amendment 2).
-* **`stepUp`** cannot be published yet: nothing enforces a fresh sign-in until its evidence is carried.
-* **Organisation**: a decider must be a candidate as that person *and* for that organisation. The
+- **`stepUp`** cannot be published yet: nothing enforces a fresh sign-in until its evidence is carried.
+- **Organisation**: a decider must be a candidate as that person _and_ for that organisation. The
   decision row records it (`actor_organisation_id`).
-* **Resubmission** runs on the **then-current published** template version (ADR-0014 D3); the caller
+- **Resubmission** runs on the **then-current published** template version (ADR-0014 D3); the caller
   cannot name an older one. Only a member of the submitting organisation may resubmit (`FORBIDDEN`
   otherwise), and recall and withdraw need the submitter themselves.
-* **Signatures**: a decision that carries `signatureEventId` is checked by the `SignatureVerifier`
+- **Signatures**: a decision that carries `signatureEventId` is checked by the `SignatureVerifier`
   port (actor, step, cycle, unused; a missing or hidden event is `REFERENCE_INVALID`). With no
   verifier configured the decision is refused, never trusted. A unique index also lets a signature
   event sign one decision only. The signature service itself lands with U-14.
-* **Commercial block**: accepted only for a record of class CON.
+- **Commercial block**: accepted only for a record of class CON.
 
 ## Timers that fail
 
 The tick counts a failed try (an error, or a scope that lost sight of the instance), then waits 1
-minute, doubling up to 1 hour. At 8 tries the timer is parked as `failed`: **its reminder, breach,
-escalation or deemed acceptance has not happened.** `TimerAlerts.parked` logs
-`workflow.timer_parked` as an error; wire `loggingTimerAlerts` where the tick is scheduled.
+minute, doubling up to 1 hour. At 8 tries the timer is parked: **its reminder, breach, escalation or
+deemed acceptance has not happened.** `TimerAlerts.parked` logs `workflow.timer_parked` as an error;
+wire `loggingTimerAlerts` where the tick is scheduled.
+
+The count lives in `workflow_timer_attempt`, not on the timer, so the timer's own scope can still
+report on it after losing sight of the timer (ADR-0014 Amendment 3). That scope writes only the error
+code and can read neither the count nor the times; the trigger `workflow_timer_attempt_count` sets
+them, and holds the limits.
 
 ```sql
 -- as the owner or admin role: what is parked or retrying, and why
-select id, tenant_id, project_id, party_org_id, participant_id, kind, attempts, last_error_code
-  from workflow_timer where status = 'failed' or attempts > 0;
+select t.instance_class, t.id, a.tenant_id, a.project_id, a.party_org_id, a.participant_id,
+       t.kind, a.attempts, a.parked_at, a.last_error_code
+  from workflow_timer_attempt a
+  join workflow_timer_all t
+    on t.id = a.timer_id and t.tenant_id = a.tenant_id and t.participant_id = a.participant_id
+ where a.parked_at is not null or a.attempts > 0;
 ```
 
-Fix the cause, then call `TimerSweeper.retry(scope, timerId)` with the scope from that row (any other
-scope is refused for an instance it cannot see). A parked
-timer of a step that closes is cancelled.
+Fix the cause, then call `TimerSweeper.retry(scope, timerId)` with exactly the organisation and
+participant of that row; any other scope gets `false`. The row holds a closed list of codes; the finer
+code is in the alert. A parked timer of a step that closes is cancelled.
 
 ## Troubleshooting
 
-* **`PREVIOUS_INSTANCE_REQUIRED`, `PREVIOUS_INSTANCE_NOT_CLOSED`,
+- **`PREVIOUS_INSTANCE_REQUIRED`, `PREVIOUS_INSTANCE_NOT_CLOSED`,
   `PREVIOUS_INSTANCE_ALREADY_FOLLOWED`, `INSTANCE_ALREADY_OPEN`** on `submit`: read the chain with
   `select id, status, previous_instance_id from workflow_instance_all where record_type = $1 and
-  record_id = $2` (inside `withScope`). Name the one closed row that nothing points back to.
-* **`PREVIOUS_INSTANCE_CONTRACT_MISMATCH`**: the record moved to another contract since the named
+record_id = $2` (inside `withScope`). Name the one closed row that nothing points back to.
+- **`PREVIOUS_INSTANCE_CONTRACT_MISMATCH`**: the record moved to another contract since the named
   instance closed.
-* **`SEGREGATION_OF_DUTIES` for someone who did not submit this cycle**: read `submitter_ids` on the
+- **`SEGREGATION_OF_DUTIES` for someone who did not submit this cycle**: read `submitter_ids` on the
   instance; an earlier cycle or revision counts. A step where every candidate is in it is
   `unassignable`: no command reassigns a step yet.
-* **`TEMPLATE_INVALID` on `resubmit`**: the current template version dropped a step that one of the
+- **`TEMPLATE_INVALID` on `resubmit`**: the current template version dropped a step that one of the
   instance's `extra_constraints` names. Publish a version that keeps the step.
-* **403 on `decide` for a listed candidate**: compare the organisation the session acts for with the
+- **403 on `decide` for a listed candidate**: compare the organisation the session acts for with the
   one in `workflow_step.candidates`; a person who moved organisation is no longer that candidate.
-* **`REFERENCE_INVALID` on a revision** (`PREVIOUS_INSTANCE_TEMPLATE_MISMATCH`): `templateKey` differs
+- **`REFERENCE_INVALID` on a revision** (`PREVIOUS_INSTANCE_TEMPLATE_MISMATCH`): `templateKey` differs
   from the previous instance's `template_key`.
-* **`..._parent_open`** (database error): something wrote a step, decision or timer of a closed, or
+- **`..._parent_open`** (database error): something wrote a step, decision or timer of a closed, or
   hidden, instance. `InstanceRepository.save` therefore writes the instance row last.
-* **Why was it withdrawn?** `close_reason_code` on the instance, set only for a system withdrawal.
-* **`INSTANCE_CLOSED`**: `systemWithdraw` on an instance that is already closed.
-* **`STEP_NOT_OPEN` (409)**: the step is not open (decided, cancelled, or never opened) or the instance
+- **Why was it withdrawn?** `close_reason_code` on the instance, set only for a system withdrawal.
+- **`INSTANCE_CLOSED`**: `systemWithdraw` on an instance that is already closed.
+- **`STEP_NOT_OPEN` (409)**: the step is not open (decided, cancelled, or never opened) or the instance
   is closed or returned. Look at `workflow_step.status` and `workflow_instance.status`.
-* **`STALE_VERSION` (409)**: the `row_version` the caller sent no longer matches. Compare it with
+- **`STALE_VERSION` (409)**: the `row_version` the caller sent no longer matches. Compare it with
   `workflow_instance.row_version` or `workflow_step.row_version`.
-* **404 on a record you can see in the admin database**: a class policy hides it from this caller. Check
+- **404 on a record you can see in the admin database**: a class policy hides it from this caller. Check
   `record_party_grant` (GRT) or `contract_party` (CON) for the caller's organisation or participant, and
   that the transaction was opened with `withScope`, not `withTenant`.
-* **A timer that never fires**: `select * from workflow_timer where status in ('pending', 'failed')`.
-  The tick lists only pending rows with `fire_at` and `next_attempt_at` in the past. `NO_ACCESS` in
-  `last_error_code` means the timer's scope lost access to its instance; fix the grant or contract
-  membership.
-* **No notification arrived**: the engine sends none. Look for the event in `outbox_event`
+- **A timer that never fires**: look it up in `workflow_timer_all` and its row in
+  `workflow_timer_attempt`. The tick lists only pending timers whose `fire_at` and `next_attempt_at`
+  are past and that are not parked. `NO_ACCESS` means the timer's scope lost access to its instance;
+  fix the grant or contract membership. A hand-inserted timer without its bookkeeping row is never
+  listed (the trigger makes the row, so this means the trigger is missing).
+- **No notification arrived**: the engine sends none. Look for the event in `outbox_event`
   (`workflow.step_opened.v1`, ...) and then at the ADR-0015 planner.
-* **No event for a commercial instance**: by design in slice 1, see the PR notes.
-* A `permission denied` on `work_item` means a code path tried to write it directly. Use
+- **No event for a commercial instance**: by design in slice 1, see the PR notes.
+- A `permission denied` on `work_item` means a code path tried to write it directly. Use
   `WorkItemGateway`.
 
 ## Running the integration tests without Docker

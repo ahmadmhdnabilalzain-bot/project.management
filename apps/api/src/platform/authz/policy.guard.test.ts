@@ -307,6 +307,7 @@ describe('a suspended party taking a copy of something', () => {
       tenantId: TENANT,
       orgId: ORG,
       partyType: 'contractor',
+      partyTypeId: 'main_contractor',
       suspended,
       assignments: [{ roleId: 'project_manager', scope: { level: 'project', projectId: PROJECT } }],
     };

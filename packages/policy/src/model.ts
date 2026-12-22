@@ -12,6 +12,7 @@ export const ReasonCode = {
   OutOfScope: 'OUT_OF_SCOPE',
   PartyRoleMismatch: 'PARTY_ROLE_MISMATCH',
   PartyCeiling: 'PARTY_CEILING',
+  PartyTypeRequired: 'PARTY_TYPE_REQUIRED',
   TenantScopeRequired: 'TENANT_SCOPE_REQUIRED',
   GroupScopeUnsupported: 'GROUP_SCOPE_UNSUPPORTED',
   OperatorPlaneOnly: 'OPERATOR_PLANE_ONLY',

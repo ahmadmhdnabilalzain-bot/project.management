@@ -22,9 +22,10 @@ provisional_assistant:
             op: 'lte'
             value: 7
       expected_ids:
+        - 'mir-301'
         - 'wir-204'
         - 'wir-205'
-      expected_answer: 'Yes, two. WIR-FC-204 (MEP ceiling void, L7 to L9) is booked for day 2 and WIR-FC-205 (L10 electrical first fix) for day 6.'
+      expected_answer: 'Yes, three. MIR-FC-301 (chilled water pipe DN100 delivery) is booked for day 1, WIR-FC-204 (MEP ceiling void, L7 to L9) is booked for day 2 and WIR-FC-205 (L10 electrical first fix) for day 6.'
     - id: 'aq-002'
       asker: 'u-nadia'
       question: 'What is holding up the CCTV installation?'

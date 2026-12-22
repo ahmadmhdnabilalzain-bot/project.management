@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { definition, serial, step } from '../src/modules/platform/workflow/domain/fixtures.js';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   DueTimerFinder,
   type TimerAlert,
@@ -14,20 +13,18 @@ import {
   type Harness,
   IDS,
   inScope,
-  joinContract,
   only,
-  publishTemplate,
   scopeFor,
   seedWorld,
   stepByKey,
 } from './support/workflow-harness.js';
 import { startWorkflowPostgres, type WorkflowPostgres } from './support/workflow-postgres.js';
+import { instanceWithTimer, publishSlaTemplate, TIMER_TABLES } from './support/workflow-timers.js';
 
 let postgres: WorkflowPostgres;
 let harness: Harness;
 let sweeper: TimerSweeper;
 
-const SLA = 'wf.timer_failures';
 const DAY = 86_400_000;
 const failures: TimerAlert[] = [];
 const parked: TimerAlert[] = [];
@@ -39,17 +36,7 @@ beforeAll(async () => {
   await seedWorld(postgres);
   harness = createHarness(postgres);
   harness.clock.at = new Date(Date.now() - 30 * DAY);
-  await publishTemplate(
-    harness,
-    SLA,
-    definition(
-      serial(
-        step('review', {
-          sla: { due: { unit: 'calendar_days', amount: 2 }, reminders: [], escalation: [] },
-        }),
-      ),
-    ),
-  );
+  await publishSlaTemplate(harness);
   const lock = harness.module.lockRecord.bind(harness.module);
   vi.spyOn(harness.module, 'lockRecord').mockImplementation(async (tx, record) => {
     if (broken.has(record.id)) {
@@ -77,35 +64,20 @@ afterEach(async () => {
   failures.length = 0;
   parked.length = 0;
   harness.clock.at = new Date(Date.now() - 30 * DAY);
-  await postgres.adminPool.query(`delete from workflow_timer`);
+  await postgres.adminPool.query(`delete from ${TIMER_TABLES.grt}`);
+  await postgres.adminPool.query(`delete from ${TIMER_TABLES.wsh}`);
 });
 
 /** One instance with one breach timer, `daysAgo` days before the others' clock. */
-async function instanceWithTimer(options: { recordId?: string } = {}) {
-  const recordId = options.recordId ?? randomUUID();
-  const snapshot = await inScope(harness, actor.author, (tx) =>
-    harness.engine.submit(tx, {
-      actor: actor.author,
-      record: { type: 'submittal', id: recordId },
-      templateKey: SLA,
-      factsPublic: {},
-    }),
-  );
+async function madeTimer(recordClass: 'wsh' | 'grt' = 'wsh', recordId: string = randomUUID()) {
+  const made = await instanceWithTimer(postgres, harness, recordClass, recordId);
   harness.clock.at = new Date(harness.clock.at.getTime() + 3600_000);
-  const timer = only(
-    (
-      await postgres.adminPool.query<{ id: string }>(
-        `select id from workflow_timer where instance_id = $1`,
-        [snapshot.state.id],
-      )
-    ).rows,
-  );
-  return { recordId, snapshot, timerId: timer.id };
+  return made;
 }
 
 async function brokenTimer() {
   const recordId = randomUUID();
-  const made = await instanceWithTimer({ recordId });
+  const made = await madeTimer('wsh', recordId);
   broken.add(recordId);
   return made;
 }
@@ -116,7 +88,7 @@ async function hiddenTimer() {
   harness.module.register(recordId, { recordClass: 'grt', contractId: null });
   await grant(postgres, 'submittal', recordId, IDS.orgContractor);
   await grant(postgres, 'submittal', recordId, IDS.orgConsultant);
-  const made = await instanceWithTimer({ recordId });
+  const made = await madeTimer('grt', recordId);
   await postgres.adminPool.query(`delete from record_party_grant where record_id = $1`, [recordId]);
   return made;
 }
@@ -132,12 +104,14 @@ const rowOf = async (timerId: string) =>
       await postgres.adminPool.query<{
         status: string;
         attempts: number;
+        parked: boolean;
         last_error_code: string | null;
         delay: string;
       }>(
-        `select status, attempts, last_error_code,
-                round(extract(epoch from next_attempt_at - now())) as delay
-           from workflow_timer where id = $1`,
+        `select t.status, a.attempts, a.parked_at is not null as parked, a.last_error_code,
+                round(extract(epoch from a.next_attempt_at - now())) as delay
+           from workflow_timer_all t join workflow_timer_attempt a on a.timer_id = t.id
+          where t.id = $1`,
         [timerId],
       )
     ).rows,
@@ -146,13 +120,13 @@ const rowOf = async (timerId: string) =>
 /** Brings every waiting retry forward, as time passing would. */
 const elapse = () =>
   postgres.adminPool.query(
-    `update workflow_timer set next_attempt_at = now() - interval '1 second' where next_attempt_at is not null`,
+    `update workflow_timer_attempt set next_attempt_at = now() - interval '1 second' where next_attempt_at is not null`,
   );
 
 describe('a timer that keeps failing', () => {
   it('does not hold up the timers behind it, however many fail or are out of sight', async () => {
     const stuck = [await brokenTimer(), await hiddenTimer(), await hiddenTimer()];
-    const healthy = await instanceWithTimer();
+    const healthy = await madeTimer();
     later();
 
     await sweeper.sweep(2);
@@ -178,8 +152,8 @@ describe('a timer that keeps failing', () => {
     expect([first.attempts, second.attempts]).toEqual([1, 2]);
     expect(Number(first.delay)).toBeGreaterThanOrEqual(55);
     expect(Number(second.delay)).toBeGreaterThanOrEqual(115);
-    expect(second.last_error_code).toBe('TypeError');
-    expect(second.status).toBe('pending');
+    expect(second.last_error_code).toBe('UNEXPECTED');
+    expect(second).toMatchObject({ status: 'pending', parked: false });
   });
 
   it('is parked after the limit with an alert, and fires once retried', async () => {
@@ -190,7 +164,11 @@ describe('a timer that keeps failing', () => {
       await elapse();
     }
 
-    expect(await rowOf(stuck.timerId)).toMatchObject({ status: 'failed', attempts: 8 });
+    expect(await rowOf(stuck.timerId)).toMatchObject({
+      status: 'pending',
+      parked: true,
+      attempts: 8,
+    });
     expect(parked).toEqual([
       {
         timerId: stuck.timerId,
@@ -228,7 +206,11 @@ describe('a timer that keeps failing', () => {
       await elapse();
     }
 
-    expect(await rowOf(hidden.timerId)).toMatchObject({ status: 'failed', attempts: 8 });
+    expect(await rowOf(hidden.timerId)).toMatchObject({
+      status: 'pending',
+      parked: true,
+      attempts: 8,
+    });
     expect(await sweeper.retry(scopeFor(actor.author), hidden.timerId)).toBe(true);
   });
 
@@ -257,43 +239,4 @@ describe('a timer that keeps failing', () => {
       ),
     ).rejects.toHaveProperty('cause.constraint', 'workflow_timer_parent_open');
   });
-});
-
-/**
- * The timer row is visible to the whole project, its CON instance only to the contract. Postponing
- * or parking it would stop an SLA action, so only the timer's own scope may do that unseen.
- */
-describe('the timer of an instance the writer cannot see', () => {
-  const outsiders = {
-    'a party outside the contract': () => scopeFor(actor.client),
-    'its own organisation as another participant': () => ({
-      ...scopeFor(actor.author),
-      participantId: IDS.participantClient,
-    }),
-    'a scope that names no party': () => ({ tenantId: IDS.tenantA, projectId: IDS.projectA1 }),
-  };
-  const writes = {
-    postponed: sql.raw(`next_attempt_at = now() + interval '100 years'`),
-    'marked failed': sql.raw(`status = 'failed'`),
-  };
-  let timerId: string;
-
-  beforeAll(async () => {
-    await joinContract(postgres, IDS.participantContractor);
-  });
-
-  beforeEach(async () => {
-    const recordId = randomUUID();
-    harness.module.register(recordId, { recordClass: 'con', contractId: IDS.contract });
-    timerId = (await instanceWithTimer({ recordId })).timerId;
-  });
-
-  for (const [who, scope] of Object.entries(outsiders)) {
-    it.each(Object.entries(writes))(`cannot be %s by ${who}`, async (_, assignment) => {
-      const write = harness.database.withScope(scope(), (tx) =>
-        tx.execute(sql`update workflow_timer set ${assignment} where id = ${timerId}`),
-      );
-      await expect(write).rejects.toHaveProperty('cause.constraint', 'workflow_timer_parent_open');
-    });
-  }
 });
