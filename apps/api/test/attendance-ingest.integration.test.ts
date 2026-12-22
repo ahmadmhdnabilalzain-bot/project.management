@@ -50,7 +50,7 @@ beforeAll(async () => {
   );
   location = (await createNode(fixture.locations, ctxA, PROJECT_A1, null, 'plot', 'GATE')).id;
 
-  const quiet = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+  const quiet = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
   const repository = new DrizzleAttendanceDeviceRepository();
   const audit = new AuditWriter();
   const sealer = new AesGcmSecretSealer(new Map([['v1', randomBytes(32)]]), 'v1');

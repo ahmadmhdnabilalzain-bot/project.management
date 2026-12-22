@@ -29,6 +29,10 @@ export const weatherEntryContext = (
   createdBy,
 });
 
+/** Meetings are reached by record grants; the permission only says what the role may do. */
+export const meetingContext = (principal: Principal, projectId: string): ResourceContext =>
+  wholeSiteContext(principal, projectId, 'meeting');
+
 const resolverOf =
   (context: (principal: Principal, projectId: string) => ResourceContext): ResourceResolver =>
   (request) => {
@@ -46,4 +50,5 @@ export const siteSettingsResource = resolverOf((principal, projectId) =>
 export const weatherResource = resolverOf((principal, projectId) =>
   wholeSiteContext(principal, projectId, 'weather_observation'),
 );
+export const meetingResource = resolverOf(meetingContext);
 export const weatherEntryResource = resolverOf(weatherEntryContext);

@@ -66,6 +66,18 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     reason:
       'ADR-0007 slice 2: the sweeper may only move a pending upload to deleted (WITH CHECK status = deleted); its UPDATE grant covers status, updated_at and row_version only.',
   },
+  'public.grt_attachments.sweeper_select': {
+    roles: ['pm_attachment_sweeper'],
+    command: 'SELECT',
+    reason:
+      'RULINGS section 6: the same sweeper reads pending uploads of grant-protected files, bookkeeping columns only, never a filename or content type.',
+  },
+  'public.grt_attachments.sweeper_update': {
+    roles: ['pm_attachment_sweeper'],
+    command: 'UPDATE',
+    reason:
+      'RULINGS section 6: the sweeper may only move a pending upload of a grant-protected file to deleted.',
+  },
   'public.outbox_event.relay_update': {
     roles: ['pm_relay'],
     command: 'UPDATE',
@@ -137,6 +149,66 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     command: 'ALL',
     reason:
       'Leader ruling R10: the NOLOGIN owner of the two work-item SECURITY DEFINER functions reaches only the transaction tenant and project; it cannot connect and holds no other privilege. Mutation-tested in workflow-work-item.integration.test.ts.',
+  },
+  'public.contract.definer_scope': {
+    roles: ['pm_contract_definer'],
+    command: 'ALL',
+    reason:
+      'RULINGS §3 and §6: the NOLOGIN owner of the contract party functions reaches only the transaction tenant and project. Mutation-tested in contracts-money.integration.test.ts.',
+  },
+  'public.contract_party.definer_scope': {
+    roles: ['pm_contract_definer'],
+    command: 'ALL',
+    reason:
+      'RULINGS §3 and §6: the NOLOGIN owner of the contract party functions reaches only the transaction tenant and project. Mutation-tested in contracts-money.integration.test.ts.',
+  },
+  'public.contract_party_authority.definer_scope': {
+    roles: ['pm_contract_definer'],
+    command: 'ALL',
+    reason:
+      'RULINGS §3 and §6: the NOLOGIN owner of the contract party functions reaches only the transaction tenant and project. Mutation-tested in contracts-money.integration.test.ts.',
+  },
+  'public.contract_party_authority.con_contract_party': {
+    roles: ['pm_app'],
+    command: 'ALL',
+    reason:
+      'ADR-0005 Amendment 4, class CON: RESTRICTIVE, ANDs with tenant_project_scope; only participants on the contract. No OR. Mutation-tested in contracts-money.integration.test.ts.',
+  },
+  'public.contract_party_authority.con_money_side': {
+    roles: ['pm_app'],
+    command: 'ALL',
+    reason:
+      'RULINGS §14 (L-062), RESTRICTIVE: money is read by the employer and the contractor of that contract only. Mutation-tested in contracts-money.integration.test.ts.',
+  },
+  'public.contract_commercial.con_contract_party': {
+    roles: ['pm_app'],
+    command: 'ALL',
+    reason:
+      'ADR-0005 Amendment 4, class CON: RESTRICTIVE, ANDs with tenant_project_scope; only participants on the contract. No OR. Mutation-tested in contracts-money.integration.test.ts.',
+  },
+  'public.contract_commercial.con_money_side': {
+    roles: ['pm_app'],
+    command: 'ALL',
+    reason:
+      'RULINGS §14 (L-062), RESTRICTIVE: money is read by the employer and the contractor of that contract only. Mutation-tested in contracts-money.integration.test.ts.',
+  },
+  'public.contract.con_employer_update': {
+    roles: ['pm_app'],
+    command: 'UPDATE',
+    reason:
+      'RESTRICTIVE: only the employer, while active, edits a contract header. Mutation-tested in contracts-money.integration.test.ts.',
+  },
+  'public.contract_commercial.con_employer_insert': {
+    roles: ['pm_app'],
+    command: 'INSERT',
+    reason:
+      'RESTRICTIVE: only the employer, while active, records or changes a contract value. Mutation-tested in contracts-money.integration.test.ts.',
+  },
+  'public.contract_commercial.con_employer_update': {
+    roles: ['pm_app'],
+    command: 'UPDATE',
+    reason:
+      'RESTRICTIVE: only the employer, while active, records or changes a contract value. Mutation-tested in contracts-money.integration.test.ts.',
   },
   'public.contract_party.definer_read': {
     roles: ['pm_workflow_definer'],
