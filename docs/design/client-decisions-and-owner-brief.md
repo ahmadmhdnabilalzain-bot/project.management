@@ -34,7 +34,7 @@ Owners delay projects by deciding late. Finish selections, design choices and an
 | Subcontractor raising a decision directly | Out. The main contractor raises it on the subcontractor's behalf | Section 2.3, rule R-CD-2 |
 | Effect of a late decision applied to a claim for time or money | R2 | A late decision is a recorded fact and never a finding of entitlement (rule R-CD-8). EOT and variation claims stay in PR #83 |
 | Native in-app rendering of the brief from its snapshot | Later | The render snapshot is readable by the worker only (ADR-0017 D7). Question Q-CD5 |
-| AI narration of the brief | R5 | Off by default, section 7.9 |
+| AI narration of the brief | R5 | Section 7.9 |
 | Free email recipients, record-only parties as recipients | Out | Platform users on the project only, as in PR #76 section 6.2 |
 
 ### 1.3 Money and time, per L-039
@@ -616,9 +616,9 @@ The constraint "main-contract variation amounts only to contract parties" is met
 - **Subcontract money never appears**, in any appendix, because a subcontract variation sits on the subcontract, not on the main contract.
 - It ships in slice B5, **only if** ADR-0005 Amendment 4 (PR #62) is on `main` and ADR-0017 has shipped its contract templates. Otherwise it is R2, and the brief stays money-free. Question Q-CD10.
 
-### 7.9 AI narration (later, off by default)
+### 7.9 AI narration (later)
 
-AI narration of the brief is R5 (U-70). Nothing in R1 calls a model. When it is built (ADR-0008 Amendment 2, PR #85): it is opt-in per tenant and per project, off by default, behind the `ai` module. It receives **only the viewer-scoped `OwnerBriefDataset`** (never a record the recipient cannot read), writes text that is labelled "AI-written, check the figures", is never part of the record unless a human adopts it, and goes through the data-classification gate. It never decides, never states a cause of delay as a finding, and never adds a figure that is not in the dataset. The data-residency question (owner question k) applies to it as to every AI feature.
+AI narration of the brief is R5 (U-70). Nothing in R1 calls a model. When it is built (ADR-0008 Amendment 2, PR #85): it follows the AI switches per tenant and per project (on by default for commercial tenants, off and locked for government tenants, ADR-0008 Amendment 3), behind the `ai` module. It receives **only the viewer-scoped `OwnerBriefDataset`** (never a record the recipient cannot read), writes text that is labelled "AI-written, check the figures", is never part of the record unless a human adopts it, and goes through the data-classification gate. It never decides, never states a cause of delay as a finding, and never adds a figure that is not in the dataset. Where the model runs is not a constraint (L-055 k).
 
 ## 8. Permissions
 

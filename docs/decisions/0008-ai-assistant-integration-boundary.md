@@ -795,3 +795,12 @@ These actions sit outside the code. They come from the research (sections 7.3, 8
 | 6 | Confirm the governing clause numbers for the smoke-detector and slab-thickness examples from the official text (research sections 4 and 8) | Owner's local session, with the licence holder's text | Not started | The first (c) and (d) catalogue entries |
 
 The hint-schema decision of research section 8 (a citation field, validated against the corpus and not produced by the model) is made in H2, so it is not an open action.
+
+## Amendment 3 — Owner question k is closed
+
+**Date:** 2026-12-22. **Source:** L-055 k and RULINGS §8. The earlier text is kept as written; where it differs, this amendment applies.
+
+- Where the model runs is not a constraint. No region approval is needed and no platform approval flag exists.
+- The per-project switch defaults to on for commercial tenants.
+- A tenant flagged `government` defaults to off and cannot switch on until GOV-12 and GOV-21 are verified and a ruling lifts the block.
+- The processing statement, the data-classification gate, per-document exclusion and the guest terms stay.

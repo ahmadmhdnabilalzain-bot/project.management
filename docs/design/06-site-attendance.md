@@ -38,7 +38,7 @@ This is a technical design, not a spec or an ADR. It changes no catalogue and no
 | Device registry for the kinds `kiosk`, `qr_scanner`, `handheld`, `biometric`, `face`, `turnstile` and `card_reader`, with a location and an owner organisation | Spec 06 §4.1 | 2.4 |
 | Enrolment with a one-time code and two-person activation, credential rotation, revocation within 60 seconds, "report lost" | D1, R-54, R-55 | 3 |
 | Signed ingest over HTTP for managed web kiosks (signature tier) and vendor terminals (HMAC tier), with a quarantine path for revoked devices | D1, A2 | 4, 7 |
-| Pull mode for an edge gateway or a vendor API, a CSV import with a batch co-sign, and the adapter port | A2 | 5 |
+| A CSV import with a batch co-sign (pull mode and vendor adapters come after R1, L-055) | A2 | 5 |
 | Events with idempotency, skew flag, derived assurance and the review queue | A4, R-51 to R-56 | 2.5, 6 |
 | The kiosk route: clock in or out, toolbox talk and induction sign-on, offline buffer, authorisation list | D3, D4 | 8 |
 | Live on-site list, muster list, late and absent views, per-employer headcounts, manpower for the daily log and the dashboards | L-053, RULINGS §6 | 9 |
@@ -51,7 +51,7 @@ This is a technical design, not a spec or an ADR. It changes no catalogue and no
 | --- | --- |
 | `attendance_day`, `time_allocation`, timesheets, overtime, payroll, WPS | Spec 06, R3 |
 | Weighbridge, GPS, vehicle and visitor gate passes, the Emirates ID reader | Spec 06 R3 and later |
-| A brand-specific vendor adapter | Added per client behind the same port |
+| A brand-specific vendor adapter and pull mode | After R1 (L-055, ADR-0010 Amendment 2). Added per client, onto the existing ingest contract |
 | Native Android or iOS kiosk with hardware key attestation | A later release (revisit trigger of the amendment) |
 | Worker photos at the kiosk | Not in R1 (question AQ-3) |
 | Biometric lawful basis under the PDPL | UNVERIFIED, spec 06 Q-L7. This design stores no biometric data |
@@ -270,6 +270,8 @@ stateDiagram-v2
 Every event is accepted, rejected with a stated reason in its own result, or stored with a reason. **No event is dropped silently.** A duplicate returns the stored result.
 
 ## 5. Adapters and imports
+
+**Release (L-055).** R1 builds the generic push contract and the CSV import. The adapter port, pull mode (section 5.3) and any vendor adapter are designed here for later releases and are not built in R1.
 
 ### 5.1 The port
 
@@ -562,7 +564,7 @@ Each slice is one PR with its migration, code and tests, and leaves the build gr
 | 2 | `attendance_events`, `attendance_event_decisions`, `attendance_headcount`, the apply, review and grant functions, idempotency, skew and velocity flags, the review queue and its routes, manual events and co-sign | AM-1 to AM-5, AM-9 to AM-13 |
 | 3 | The kiosk route, IndexedDB queue, WebCrypto keys, the authorisation list job, `listState`, open sessions for toolbox talks | Offline and replay end to end, staleness, buffer-full refusal, no lookup by typing |
 | 4 | Presence, muster, late, absent, headcount and manpower routes, the `AttendanceManpower.get` port, the muster export job | AM-11, AM-12, the threshold and pool tests, manpower into the daily log |
-| 5 | The adapter port, the generic push contract and document, pull mode, the CSV import and mapping, the vendor worker map | AM-16, adapter contract tests, pull cursor tests |
+| 5 | The generic push contract and document, the CSV import and mapping, the vendor worker map (no adapter port or pull mode in R1, L-055) | AM-16 |
 | 6 | The demo simulator, the seed additions and the demo story (section 13) | AM-15, a scripted demo run asserted end to end |
 | 7 | The web screens: registry, enrolment approval, review queue, live list, muster, late and absent, headcount tiles | Accessibility and Playwright flows |
 

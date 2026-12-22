@@ -5,6 +5,8 @@
 - **Authority:** this page proposes. Rows marked **Decided** restate a decision that already exists in a cited document. Rows marked **Proposed** are new and need a leader ruling before they bind any spec or code. Legal readings go to counsel.
 - **Related:** `docs/security/government-compliance.md` (requirements GOV-01 to GOV-25), `docs/security/threat-model.md`, `docs/security/supplier-security-pack.md`.
 
+**One installation per client (L-059, L-060, RULINGS §13).** Each client has its own server, database, object store, identity service and keys, and an installation holds exactly one tenant: the host. There is no shared server, no operator plane for many clients and no sign-in across installations. Where this document says multi-tenant or shared product, read: each client's installation.
+
 ## 0. How to read this page
 
 ### 0.1 Citation conventions
@@ -81,7 +83,7 @@ The mapping states the **Dubai level we expect a client to assign** if it classi
 | S2 Commercial | Sensitive (Shared) | Rates, BOQ prices and contract values are Private Entities Sensitive Data (revenues, know-how, Art. 18(1), 18(6)). Disclosure for another purpose may cause significant financial loss | Not mapped | Not mapped |
 | S3 Personal data | Confidential (Shared) for identity documents, **Sensitive** for injury and health details | Personal Data other than Sensitive Personal Data is Confidential (Art. 17(1)). Injury details are health information, which is Sensitive Personal Data and therefore Sensitive (Art. 18(1)) | Not mapped | Not mapped |
 | S4 Wage and financial personal | Sensitive (Shared) | Art. 18(4) covers "significant damage to the assets of a Government Entity or a Person" and names neither wages nor bank details. Disclosure of wages and bank details is **arguably within 18(4); not named**. This is our reading. Counsel to confirm | Not mapped | Not mapped |
-| (none: out of scope) | Secret (Shared) | Our multi-tenant product must **refuse** data a client classifies Secret (section 3.4) | Not mapped | Not mapped |
+| (none: out of scope) | Secret (Shared) | The product must **refuse** data a client classifies Secret (section 3.4) | Not mapped | Not mapped |
 
 Rule for any government client: **the client's own classification of a data set always wins over this table.** The table only tells us what to expect and which questions to ask.
 
@@ -123,7 +125,7 @@ The effective handling of any field is the stricter of its S-class handling and 
 
 ### 3.4 Refusing Secret data
 
-Under the Dubai policy a government entity may not exchange Secret Data through the Dubai platform (Art. 8(c)). A shared, multi-tenant product is not a place for it either. **Proposed:** the platform refuses to onboard a tenant, project or data set classified `SECRET`. The refusal is a documented onboarding rule, not a technical filter, because only the client knows what its data is. If a client insists, the answer is a dedicated deployment (Phase 11, `ADR-0005`, `ADR-0012`), designed separately and not offered before it exists. Counsel to confirm (`GOV-04`, `GOV-11`).
+Under the Dubai policy a government entity may not exchange Secret Data through the Dubai platform (Art. 8(c)). The product is not a place for it either. **Proposed:** the platform refuses to onboard a tenant, project or data set classified `SECRET`. The refusal is a documented onboarding rule, not a technical filter, because only the client knows what its data is. If a client insists, the answer is a dedicated deployment (Phase 11, `ADR-0005`, `ADR-0012`), designed separately and not offered before it exists. Counsel to confirm (`GOV-04`, `GOV-11`).
 
 ## 4. Handling rules
 

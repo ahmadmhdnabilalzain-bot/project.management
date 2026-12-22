@@ -1,6 +1,7 @@
 import { type Mock, vi } from 'vitest';
 import type { UploadSlotRequest } from '../../src/modules/attachments/attachment.service.js';
 import { AttachmentService } from '../../src/modules/attachments/attachment.service.js';
+import type { AttachmentRuntime } from '../../src/modules/attachments/attachment.ports.js';
 import { InMemoryObjectStorage, type ObjectStorage } from '../../src/platform/storage/index.js';
 import {
   callerA1,
@@ -28,7 +29,11 @@ export interface ServiceContext {
 }
 
 export function setup(
-  options: { env?: Record<string, string>; storage?: ObjectStorage } = {},
+  options: {
+    env?: Record<string, string>;
+    storage?: ObjectStorage;
+    runtime?: AttachmentRuntime;
+  } = {},
 ): ServiceContext {
   const repository = new InMemoryAttachmentRepository();
   const memory = new InMemoryObjectStorage();
@@ -38,7 +43,7 @@ export function setup(
     repository,
     options.storage ?? memory,
     policy,
-    new FixedRuntime(),
+    options.runtime ?? new FixedRuntime(),
     testConfig(options.env),
     logger,
   );

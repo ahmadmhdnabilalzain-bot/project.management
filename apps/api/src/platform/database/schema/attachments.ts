@@ -53,6 +53,8 @@ export const attachments = pgTable(
     sizeBytes: bigint('size_bytes', { mode: 'number' }).notNull(),
     status: text('status').$type<AttachmentStatus>().notNull().default('pending_upload'),
     /** `t/<tenant_id>/<stage>/<uuid>`: random, tenant-prefixed, never a filename or a content hash (D-16). */
+    /** While in the future, one upload completion or the orphan sweep holds this pending row. */
+    completionLeaseUntil: timestamp('completion_lease_until', { withTimezone: true }),
     storageKey: text('storage_key').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

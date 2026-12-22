@@ -34,7 +34,7 @@ What each module needs, and what is still missing on `main`. `Main` means merged
 | PL-2 | Policy service, `@pm/policy`, generated permission catalogue | Main | all | The catalogue is generated from spec 01 §3.3. Every design lists catalogue requests (CR-xx). One batch PR lands them all (P-CAT below) |
 | PL-3 | Outbox, consumers, idempotency store, If-Match, `NumberingService` | Main | all | none |
 | PL-4 | Attachments slice 1 (class TEN) | Main | none alone | Slice 2 (`grt_`, `con_`, `prv_` siblings, scanning, #123) is **Open** and is a hard prerequisite of every GRT module (RULINGS §6 Attachments, document control, material samples, client decisions, staff documents) |
-| PL-5 | Auth-session BFF API (#122) | Open | M01, every web slice | The web still uses `features/auth/fake-auth.ts` and `oidc.ts` bearer tokens. P-WEB2 swaps it |
+| PL-5 | Auth-session BFF API (#198, replaces #122) | Open | M01, every web slice | The web still uses `features/auth/fake-auth.ts` and `oidc.ts` bearer tokens. P-WEB2 swaps it |
 | PL-6 | Approval and workflow engine slice 1 (#134): pure core, persistence, `lockRecord`, no routes | Open | M02, M05, M13, M14, M15, M16, M17, M12 | Slice 2 is missing (P-ENG2): routes, decisions, delegation, clarification, template publish, first consumer |
 | PL-7 | Device attendance slice 1 (#132) | Open | M10 | none |
 | PL-8 | Telemetry S2 key list (#136) | Open | all | Modules register their `pm.*` keys in their own file (section 4) |
@@ -55,7 +55,7 @@ What each module needs, and what is still missing on `main`. `Main` means merged
 | P-HOT | The hot-spot fixes of section 4 (module registry, table-class aggregation, web route entries, locale glob, per-module role SQL, per-module contracts barrels, seed contributor interface) | main | M | `apps/api/src/modules/registry.ts`, `app.module.ts`, `platform/database/table-classes.ts`, `apps/web/src/app/{router,navigation}.tsx`, `i18n/resources.ts`, `.gitattributes` |
 | P-MIG | The draft-migration lane and the renumber script of section 5, with the unit test | main | S | `apps/api/drizzle/drafts/`, `scripts/renumber_migrations.*`, `migrations-journal.test.ts` |
 | P-CAT | One PR that lands every permission string and role-template change the designs request (the CR-xx lists of designs 02, 03, 04, 06, blocker, dashboards, authority, staff documents, variations, tender, handover, material samples, forms, attendance), regenerated | designs | M | spec 01 §3.3 and §3.4, `packages/policy/generated`. Leader or one worker, not parallel |
-| P-WEB2 | Web auth swap to the BFF session, cookie client without a bearer token, project route group `/projects/$projectId/...`, picker | #122, P-HOT | M | `apps/web/src/features/auth`, `apps/web/src/api` |
+| P-WEB2 | Web auth swap to the BFF session, cookie client without a bearer token, project route group `/projects/$projectId/...`, picker | #198 and the first two parts of sign-in slice 2, P-HOT | M | `apps/web/src/features/auth`, `apps/web/src/api` |
 | P-ENG2 | Engine slice 2: decision routes under `/v1/projects/{id}`, delegation, clarification, project template publish, the `WorkItem` read for My Work, first consumer registration (the M02 submittal template) | #134 | L | `apps/api/src/modules/platform/workflow` |
 | P-NUM | A stored number pattern per project and record type, set through a permission. A later change applies to new numbers only (spec 02, AC-45). The sequence scope and its counter never change after the first issued number, so that no number repeats, in `NumberingService` | PL-3 | S | `apps/api/src/platform/numbering` |
 | P-NTF1 | ADR-0015 slices 1 to 3: registry, planner consumer, in-app list and unread count | PL-3 | L | `apps/api/src/modules/platform/notifications` |
@@ -82,12 +82,21 @@ These are additions to section 2. The leader places them in the waves. Each ship
 | L62-PAY-b | Tracker screens per portal and the demo story of a late claim | L62-PAY-a, L61-PORTAL | M |
 | L61-VISIT | Authority visit window: the two columns, the booking rule, the three notices and the overdue report item (authority design, AC-AA-44 and 45). Ships inside M12 inspections | M12-3a, P-NTF1 | S |
 | L61-FINE | Light fines in R1, pulled forward from M12-4a: cause, authority, responsible party and amount, with the amount in `authority_penalty_amounts` (GRT), closed to the consultant | M12-3a | S |
-| L61-WIDGET | Widgets W14 (claim status), W47 (fines) and W19 (labour counts by trade and company). Labour counts use a counts-only permission (`attendance_headcount:view`) | M09-3a, L62-PAY-a, L61-FINE, M10-3a, L61-PEOPLE | M |
+| L61-WIDGET | Widgets W14 (claim status), W47 (fines) and W19 (labour counts by trade and company). Labour counts use a counts-only permission (`attendance_headcount:view`); a company-and-trade cell of fewer than five people is folded, not only a small total | M09-3a, L62-PAY-a, L61-FINE, M10-3a, L61-PEOPLE | M |
 | L61-PEOPLE | Short design of how the database keeps named people and their status from a consultant or client host. Needed before L61-WIDGET, M11-4a and M10-2a | - | S |
 | L61-DELIV | Delivery log and site stock lite (material delivered on site), from `docs/design/deliveries-and-site-stock.md`. The design exists and section 2 has no slice for it | P-HOT, M07-3a | M |
 | L61-SITE | The consultant records its own site inspections (for example a weekly slab inspection) with photos and findings. No design covers a consultant-initiated inspection yet: a design comes first, probably as a forms-builder template | M18-2 | M |
 
 R1 light accounting is the claim tracker and the existing cost records. Reading documents in R1 is OCR text for search.
+
+### 1.3 Slices added for L-059 and L-060
+
+| ID | Slice | Depends on | Size |
+| --- | --- | --- | --- |
+| L59-ONE | Start-up guard: refuse to serve with more than one tenant outside `local` and `demo` (registered definer for the count) | PA-1. **Now** | S |
+| L59-SWITCH | Module on/off on the module registry: hides navigation, refuses routes, stops jobs, keeps data. Designed before the next module slices | P-HOT. **Before the next module slices** | M |
+| L59-VERSION | Client name, release version and commit in the health output for administrators and in every log line | - . **Now** | S |
+| L59-RELEASE | Release, client-copy and upgrade runbook, including how client-only migrations are numbered, how a security fix reaches every client copy and by when, secrets per client, backup and restore per client, and support access | -. **Before the first client copy** | M |
 
 ## 2. Slice list
 
@@ -213,7 +222,7 @@ Each module slice that owns a widget adds the widget provider and its leak-suite
 | M10-1 | slice 1 | Registry, enrolment, signed ingest (#132, running) | Open | item 36 | DS-5 | GRT | done |
 | M10-2a | slice 2 | `attendance_events`, decisions, headcount, review queue, manual events, co-sign, idempotency on (device, seq) | M10-1, M11-4a (`project_person`) | item 36 | DS-5 | GRT | L |
 | M10-3a | slice 4 | Presence, muster, late, absent, headcount and manpower routes, `AttendanceManpower.get`, muster export job | M10-2a, P-DOC2 | item 36 | DS-5 | GRT | M |
-| M10-4a | slice 5 | Adapter port, generic push contract, CSV import and mapping | M10-2a | item 36 | DS-5 | GRT | M |
+| M10-4a | slice 5 | Generic push contract, CSV import and mapping. No vendor adapter and no pull mode in R1 (L-055) | M10-2a | item 36 | DS-5 | GRT | M |
 | M10-5a | slice 6 | **Demo simulator** (demo profile only), seed `11-provisional-attendance.yaml`, scripted demo run (AM-15) | M10-3a, M01-2a | item 36 | DS-5 | - | M |
 | M10-6b | slice 7 | Registry, enrolment approval, review queue, live list, muster, late and absent, headcount tiles | M10-3a, P-WEB2 | item 36 | DS-5 | - | L |
 | M10-7a | slice 3 | Kiosk route, IndexedDB queue, authorisation list job. Later wave, not on the anchor path | M10-2a | item 36 | - | - | L |
@@ -336,6 +345,8 @@ M11-4a and SD-4 overlap. The leader asks the design owner which one stands befor
 | M21-4b | slice 7 | Conversation list, composer, informal-chat banner, convert to record | M21-3a, P-WEB2 | U-42 | DS-15 | - | L |
 
 ### M22 Tenant onboarding and host admin (`docs/design/tenant-onboarding-and-host-admin.md` §15.1)
+
+Narrowed by L-059: S7 (operator plane) and sign-in across hosts are not built. S2 becomes a first-administrator deployment job, and offboarding is export and hand-back of one installation.
 
 Not a sign-off row and not needed for the demo (the demo entry creates sandbox tenants itself). It is the Phase 6 pilot path. Listed so it is not forgotten: S1 contracts (S), S2 provisioning (M), S3 and S3b invitations (L), S4 accept flow (M, needs #122), S5 to S6 directory and resolver (L), S7 operator plane (L), S8 offboarding (M), S9 web (L), S10 review. Plan after wave 4.
 

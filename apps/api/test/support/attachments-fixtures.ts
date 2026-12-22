@@ -12,6 +12,8 @@ import {
 import {
   AttachmentRepository,
   type AttachmentTransition,
+  type CompletionClaim,
+  type CompletionRelease,
   type NewAttachment,
 } from '../../src/modules/attachments/attachment.repository.js';
 
@@ -39,6 +41,8 @@ export function testConfig(overrides: Record<string, string> = {}): AppConfig {
     S3_BUCKET: 'pm-files',
     S3_ACCESS_KEY_ID: 'test-key-id',
     S3_SECRET_ACCESS_KEY: 'test-secret-value',
+    S3_UPLOAD_ACCESS_KEY_ID: 'upload-key-id',
+    S3_UPLOAD_SECRET_ACCESS_KEY: 'upload-secret-value',
     ...overrides,
   });
 }
@@ -58,6 +62,14 @@ export class InMemoryAttachmentRepository extends AttachmentRepository {
     return Promise.resolve(row?.tenantId === tenantId ? row : undefined);
   }
 
+  findByStorageKey(tenantId: string, storageKey: string): Promise<AttachmentRecord | undefined> {
+    return Promise.resolve(
+      [...this.rows.values()].find(
+        (row) => row.tenantId === tenantId && row.storageKey === storageKey,
+      ),
+    );
+  }
+
   transition(change: AttachmentTransition): Promise<AttachmentRecord | undefined> {
     const row = this.rows.get(change.id);
     if (
@@ -71,11 +83,43 @@ export class InMemoryAttachmentRepository extends AttachmentRepository {
       ...row,
       status: change.to,
       storageKey: change.storageKey ?? row.storageKey,
+      completionLeaseUntil: null,
       updatedAt: change.now,
       rowVersion: row.rowVersion + 1,
     };
     this.rows.set(row.id, updated);
     return Promise.resolve(updated);
+  }
+
+  claimCompletion(claim: CompletionClaim): Promise<AttachmentRecord | undefined> {
+    const row = this.rows.get(claim.id);
+    if (
+      row?.tenantId !== claim.tenantId ||
+      row.status !== 'pending_upload' ||
+      row.rowVersion !== claim.expectedRowVersion ||
+      (row.completionLeaseUntil != null && row.completionLeaseUntil > claim.now)
+    ) {
+      return Promise.resolve(undefined);
+    }
+    const claimed: AttachmentRecord = {
+      ...row,
+      completionLeaseUntil: claim.leaseUntil,
+      updatedAt: claim.now,
+      rowVersion: row.rowVersion + 1,
+    };
+    this.rows.set(row.id, claimed);
+    return Promise.resolve(claimed);
+  }
+
+  releaseCompletion(release: CompletionRelease): Promise<void> {
+    const row = this.rows.get(release.id);
+    if (
+      row?.tenantId === release.tenantId &&
+      row.completionLeaseUntil?.getTime() === release.leaseUntil.getTime()
+    ) {
+      this.rows.set(row.id, { ...row, completionLeaseUntil: null });
+    }
+    return Promise.resolve();
   }
 }
 
