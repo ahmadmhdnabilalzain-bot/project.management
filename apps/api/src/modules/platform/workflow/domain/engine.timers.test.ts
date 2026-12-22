@@ -146,6 +146,47 @@ describe('deemed outcomes (ADR-0014 D5)', () => {
     expect(next.effects.map((e) => e.type)).toEqual(['step_decided', 'closed']);
   });
 
+  it('grants nothing when the parties could not see the step when the deemed moment passed', async () => {
+    const chain = definition(serial(deemedStep()), { deemedBasis: 'template' });
+    const { state } = await start(chain);
+    const next = await fireTimer(state, chain, timerOf(state).id, makeDeps(), { accessLost: true });
+    expect(next.state.status).toBe('open');
+    expect(stepOf(next.state, 'ack').status).toBe('open');
+    expect(next.state.decisions).toEqual([]);
+    expect(timerOf(next.state).status).toBe('cancelled');
+    expect(next.effects).toEqual([{ type: 'deemed_withheld', stepId: stepOf(state, 'ack').id }]);
+  });
+
+  const firedAfter = async (seconds: number) => {
+    const chain = definition(serial(deemedStep()), { deemedBasis: 'template' });
+    const { state } = await start(chain);
+    const timer = timerOf(state);
+    const now = new Date(timer.fireAt.getTime() + seconds * 1000);
+    return {
+      ...(await fireTimer(state, chain, timer.id, { ...makeDeps(), now })),
+      dueAt: stepOf(state, 'ack').dueAt,
+      now,
+    };
+  };
+
+  it('is granted up to exactly 24 hours late, keeping the original due date', async () => {
+    const next = await firedAfter(24 * 3600);
+    expect(next.state.closeOutcome).toBe('deemed_accepted');
+    expect(stepOf(next.state, 'ack').dueAt).toEqual(next.dueAt);
+  });
+
+  it('is withheld one second past 24 hours: the step stays open, marked overdue', async () => {
+    const next = await firedAfter(24 * 3600 + 1);
+    expect(next.state.status).toBe('open');
+    expect(next.state.decisions).toEqual([]);
+    expect(stepOf(next.state, 'ack')).toMatchObject({
+      status: 'open',
+      breachLevel: 1,
+      deemedWithheldAt: next.now,
+    });
+    expect(next.effects.map((effect) => effect.type)).toEqual(['deemed_withheld']);
+  });
+
   it('a contract basis needs the module to pass the clause; without it the timer does nothing', async () => {
     const chain = definition(serial(deemedStep()), { deemedBasis: 'contract' });
     const without = await start(chain);

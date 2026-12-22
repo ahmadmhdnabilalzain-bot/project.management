@@ -41,6 +41,8 @@ export const PROBLEM_CODES = {
   deviceStateInvalid: 'DEVICE_STATE_INVALID',
   /** 403: the device was revoked and may only use the quarantine route. */
   deviceRevoked: 'DEVICE_REVOKED',
+  /** A record-only blocking party has no main contractor to act for it (blocker register). */
+  blockerProxyRequired: 'BLOCKER_PROXY_REQUIRED',
   /** 401: no or invalid credentials. */
   unauthorized: 'UNAUTHORIZED',
   /**

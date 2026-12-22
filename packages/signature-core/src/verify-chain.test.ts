@@ -80,15 +80,36 @@ describe('verifySignature: key status', () => {
       expect(result.findings.map((f) => f.code)).toEqual(['KEY_COMPROMISED', 'STEP_NOT_CHECKED']);
     });
 
-    it('a_retired_key_still_verifies', async () => {
+    // The fixture is signed at 2026-12-07T14:03:11.482Z.
+    const retired = async (retiredAt: unknown) => {
       const { input } = await makeFixture();
       if (input.key.status !== 'ok' || input.key.value === null) throw new Error('fixture');
-      expect(
-        verifySignature({
-          ...input,
-          key: { status: 'ok', value: { ...input.key.value, status: 'retired' } },
-        }).verdict,
-      ).toBe('valid');
+      const value = { ...input.key.value, status: 'retired', retiredAt };
+      return verifySignature({ ...input, ...outside({ key: { status: 'ok', value } }) });
+    };
+
+    it.each(['2026-12-07T14:03:11.482Z', '2027-01-01T00:00:00.000Z'])(
+      'a_retired_key_verifies_what_was_signed_up_to_its_retirement_%s',
+      async (at) => {
+        expect((await retired(at)).verdict).toBe('valid');
+      },
+    );
+
+    it.each(['2026-12-07T14:03:11.481Z', null, undefined, 'soon'])(
+      'KEY_RETIRED_for_the_retirement_time_%s',
+      async (at) => {
+        expect(codesOf(await retired(at))).toEqual(['KEY_RETIRED']);
+      },
+    );
+
+    it('a_compromised_key_also_stops_at_its_retirement', async () => {
+      const { input } = await makeFixture();
+      const value = {
+        ...storedKey(input),
+        ...compromised('2027-01-01T00:00:00.000Z'),
+        retiredAt: '2026-12-01T00:00:00.000Z',
+      };
+      expect(codes({ ...input, key: { status: 'ok', value } })).toContain('KEY_RETIRED');
     });
   });
 });
