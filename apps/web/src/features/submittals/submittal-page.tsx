@@ -8,6 +8,7 @@ import { NotFoundPage } from '../../routes/not-found-page';
 import { useDocumentTitle } from '../../shell/use-document-title';
 import { useProjectId } from '../../shell/use-project-id';
 import { useSignedInUser } from '../auth/session-context';
+import { useDrawingText } from '../document-control/drawing-text';
 import { DecisionPanel } from './decision-panel';
 import { reviewStrip } from './review-steps';
 import { StepStrip } from './step-strip';
@@ -49,6 +50,7 @@ function Submittal({
   const format = useFormatters();
   const date = (iso: string) => format.date(new Date(iso));
   const title = useSubmittalTitle()(submittal);
+  const { discipline } = useDrawingText();
   useDocumentTitle(title);
   const steps = reviewStrip(
     submittal,
@@ -62,7 +64,10 @@ function Submittal({
   );
   const details = [
     [t('submittals.field.kind'), t(`submittals.kind.${submittal.kind}`)],
-    [t('submittals.field.disciplineCode'), submittal.disciplineCode],
+    [
+      t('submittals.field.disciplineCode'),
+      submittal.disciplineCode === null ? null : discipline(submittal.disciplineCode),
+    ],
     [t('submittals.field.specSection'), submittal.specSection],
     [t('submittals.field.countryOfOrigin'), submittal.countryOfOrigin],
     [t('submittals.field.drawingRef'), submittal.drawingRef],
@@ -79,7 +84,10 @@ function Submittal({
           { label: submittal.ref ?? t('submittals.noRef') },
         ]}
         subtitle={
-          <SubmittalStateBadge state={submittal.state} outcomeCode={submittal.outcomeCode} />
+          // Its own box, or the header's column stretches the badge across the page.
+          <div>
+            <SubmittalStateBadge state={submittal.state} outcomeCode={submittal.outcomeCode} />
+          </div>
         }
         actions={<SubmittalActions projectId={projectId} submittal={submittal} />}
       />
