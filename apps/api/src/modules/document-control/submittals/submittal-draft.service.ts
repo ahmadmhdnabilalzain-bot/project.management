@@ -24,6 +24,7 @@ import type { RevisionFields, SubmittalRepository } from './submittal.repository
 /** The most database pages one register request reads while it skips rows the caller may not see. */
 /** Rows read per query while a register page is filled; above the largest page. */
 const REGISTER_BATCH = 200;
+const SLOW_REGISTER_BATCHES = 5;
 
 export interface SubmittalPage {
   readonly items: readonly Submittal[];
@@ -174,6 +175,7 @@ export class SubmittalDraftService {
       // One more than asked for: only a row the caller may view proves there is a next page, and
       // only such a row goes into a cursor. Otherwise a search would answer about hidden records.
       const visible: Submittal[] = [];
+      let batches = 0;
       for (;;) {
         const page = await this.repository.page(tx, projectId, {
           limit: REGISTER_BATCH,
@@ -182,7 +184,12 @@ export class SubmittalDraftService {
         });
         visible.push(...page.items.filter((row) => access.mayView(row)));
         after = page.items.at(-1);
+        batches += 1;
         if (visible.length > limit || !page.more) break;
+      }
+      if (batches > SLOW_REGISTER_BATCHES) {
+        // Bounded by the register's size. The cure is the policy conditions in SQL.
+        this.logger.info({ projectId, batches }, 'Submittal register read many batches for a page');
       }
       const items = visible.slice(0, limit);
       const last = items.at(-1);

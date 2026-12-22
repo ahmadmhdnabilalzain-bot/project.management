@@ -332,10 +332,10 @@ describe('submittal drafts', () => {
       ...everything,
       mayView: (record) => record.id === oldest.body.id,
     };
-    const readPage = Reflect.get(
+    const readPage: SubmittalRepository['page'] = Reflect.get(
       SubmittalRepository.prototype,
       'page',
-    ) as SubmittalRepository['page'];
+    );
     const oneRowBatches = vi
       .spyOn(SubmittalRepository.prototype, 'page')
       .mockImplementation(function (this: SubmittalRepository, tx, projectId, filter) {
