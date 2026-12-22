@@ -49,7 +49,9 @@ expect(len(times) == len(set(times)), 'photos: two share a capture time')
 
 # RULINGS section 14: the client and consultant see counts, never people.
 client = words(page('report-client.html'))
-expect('<input' not in page('report-client.html'), 'client view: has a form control')
+# The consultant's decision bar is the only control: the client reads the same page without it.
+report_only = re.sub(r'<div data-state="countersign[^"]*">.*?(?=<div data-state="countersign|<section)', '', page('report-client.html'), flags=re.S)
+expect('<input' not in report_only and '<textarea' not in report_only, 'client view: has a form control')
 for word in ('passport', 'Emirates ID', 'permit no'):
     expect(word.lower() not in client.lower(), f'client view: mentions {word}')
 
@@ -70,7 +72,17 @@ ncr = words(page('ncr.html'))
 expect(f'due {fmt(plan_due)}' in ncr, 'ncr: plan due date')
 expect(('Due today' in ncr) == (plan_due == data.TODAY), 'ncr: "Due today" badge')
 
-STATES = {'default', 'offline', 'copied', 'photo', 'filled', 'result', 'answered', 'review', 'review-back'}
+STATES = {'default', 'offline', 'copied', 'photo', 'filled', 'result', 'answered', 'review', 'review-back', 'weather', 'partly', 'gate', 'stopped', 'countersign', 'countersign-return'}
+# Rules of the module designs that the screens must show.
+entry = words(page('report.html'))
+expect('Manual weather' in entry and data.WEATHER['reason'][0] in entry, 'weather: manual entry without its flag or reason')
+expect('Why work was limited or stopped (required)' in entry and data.STOP_REASON[0] in page('report.html'), 'site status: no stop reason')
+expect('Counter-sign' in words(page('report-client.html')), 'report: no counter-sign or return')
+inspection = words(page('inspection.html'))
+for phrase in ('Return as incomplete', 'Why not applicable (required)', 'Action (required)', 'Who', 'Due'):
+    expect(phrase in inspection, f'inspection: missing {phrase}')
+expect(words(page('ncr.html')).count('isposition') >= 2, 'ncr: disposition not on both sides')
+
 # A state the script does not know would hide its block on every screen.
 for file in pathlib.Path(__file__).parent.glob('*.html'):
     used = {s for value in re.findall(r'data-state="([^"]*)"', file.read_text(encoding='utf-8')) for s in value.split()}

@@ -12,7 +12,7 @@ NAV = [('work', 'My work', 'مهامي', '#'), ('report', 'Daily reports', 'ال
        ('drawings', 'Drawings', 'المخططات', '../document-control/register.html')]
 
 def page(file, title, current, body, after=''):
-    write_page(file, title, NAV, current, body, styles=('site.css',), cls='site', after=after)
+    write_page(file, title, NAV, current, body, styles=('site.css',), cls='site', after=after, menu=True)
 
 def act(en, ar, icon_name, attrs=''):
     """A text button: the accent colour and an icon say that it does something."""
@@ -45,7 +45,7 @@ def bar(*children):
 
 VIEWS = ['', 'translate(-14 -6) scale(1.35)', 'rotate(-7 40 30) translate(-6 -4) scale(1.2)', 'skewX(-10) scale(1.15)']
 
-def thumb(scene, en, ar, view=0, taken='10:24', opens=False):
+def thumb(scene, en, ar, view=0, taken='10:24', opens=False, flag=''):
     """A drawn stand-in for a site photo, with the capture stamp the design requires."""
     rebar = ''.join(f'<path d="M{x} -10v80" class="rebar"/>' for x in range(2, 90, 12)) + ''.join(f'<path d="M-10 {y}h100" class="rebar"/>' for y in range(8, 70, 12))
     scenes = {
@@ -56,6 +56,11 @@ def thumb(scene, en, ar, view=0, taken='10:24', opens=False):
         'bars': '<rect x="-10" y="-10" width="100" height="80" class="block"/><path d="M8 58L20 30 58 22 74 50 60 70z" class="void"/><path d="M26 18v48M40 18v48M54 18v48M16 46h54" class="rebar"/>',
     }
     stamp = t(f'On site · {taken}', f'داخل الموقع · {taken}', 'figcaption')
+    if flag == 'outside':
+        stamp = t(f'Outside site area · {taken}', f'خارج حدود الموقع · {taken}', 'figcaption', 'class="flag"')
+    elif flag == 'pending':
+        stamp = (t(f'On site · {taken}', f'داخل الموقع · {taken}', 'figcaption', f'data-state="{EDITING} stopped"') +
+                 t(f'Waiting to upload · device time {taken}', f'بانتظار الرفع · وقت الجهاز {taken}', 'figcaption', 'class="flag" data-state="offline"'))
     drawing = f'<svg viewBox="0 0 80 60" role="img" {label(en, ar)}><rect width="80" height="60" class="ground"/><g transform="{VIEWS[view]}">{scenes[scene]}</g></svg>'
     if opens:
         drawing = f'<button type="button" class="open-photo" data-go="photo" {label(f"Open photo: {en}, {taken}", f"فتح الصورة: {ar}، {taken}")}>{drawing}</button>'
@@ -64,6 +69,14 @@ def thumb(scene, en, ar, view=0, taken='10:24', opens=False):
 # ---------- daily report ----------
 def company_name(key):
     return t(*data.COMPANIES[key])
+
+def choices(name, legend_en, legend_ar, options, chosen):
+    """One decision among a few, none preselected. `options` are (choice, english, arabic)."""
+    radios = ''.join(f'<label><input type="radio" name="{name}" data-choice="{key}" {"checked" if key == chosen else ""}>{t(e, a)}</label>' for key, e, a in options)
+    return f'<fieldset class="choices">{t(legend_en, legend_ar, "legend")}{radios}</fieldset>'
+
+def reason(css, en, ar, value_en='', value_ar=''):
+    return f'<label class="field {css}">{t(en, ar)}<textarea rows="3" required data-ar="{value_ar}">{value_en}</textarea></label>'
 
 def trades(company):
     """(english, arabic, count today, count yesterday) of one company."""
@@ -110,13 +123,28 @@ def equipment_table(editable=False):
         heading += '<td></td>'
     return f'<table class="equipment"><thead><tr>{heading}</tr></thead><tbody>{rows}</tbody></table>'
 
+# States of the entry view in which the draft is being edited normally.
+EDITING = 'default weather partly gate'
+# (work line, photo) to the flag the server or the queue puts on it.
+PHOTO_FLAGS = {(1, 1): 'outside', (0, 2): 'pending'}
+
+def measures(i, en, ar):
+    qty, unit, unit_ar, pct = data.QUANTITIES[i]
+    out = (f'<div class="measures"><label>{t(f"Quantity ({unit})", f"الكمية ({unit_ar})")}<input type="number" inputmode="decimal" value="{qty}"></label>'
+           f'<label>{t("Progress added (%)", "نسبة التقدم المضافة (%)")}<input type="number" inputmode="decimal" min="0" max="100" value="{pct}"></label></div>')
+    if i == 0:
+        out += t(f'Not saved: hold point {data.WIR} is not released. The consultant must release it before progress is recorded.',
+                 f'لم يُحفظ: لم تُحرَّر نقطة الإيقاف {data.WIR}. على الاستشاري تحريرها قبل تسجيل التقدم.', 'p', 'class="refusal" role="alert" data-state="gate"')
+    return out
+
 def work_list(entry):
     """The entry view can add photos; the read view can open them."""
     out = ''
     for scene, (location, en, ar, times) in zip(('rebar', 'blocks', 'pipes'), data.WORK):
-        shots = ''.join(thumb(scene, en, ar, i, taken, opens=not entry) for i, taken in enumerate(times))
+        line = len(out and out.split('<li>')) - 1 if out else 0
+        shots = ''.join(thumb(scene, en, ar, i, taken, opens=not entry, flag=PHOTO_FLAGS.get((line, i), '') if entry or PHOTO_FLAGS.get((line, i)) != 'pending' else '') for i, taken in enumerate(times))
         add = f'<button type="button" class="add">{icon("plus")}{t("Add photo", "إضافة صورة")}</button>' if entry else ''
-        out += f'<li><div class="line"><span class="badge">{b(location)}</span>{t(en, ar, "strong")}</div><div class="photos {"" if entry else "large"}">{shots}{add}</div></li>'
+        out += f'<li><div class="line"><span class="badge">{b(location)}</span>{t(en, ar, "strong")}</div>{measures(line, en, ar) if entry else ""}<div class="photos {"" if entry else "large"}">{shots}{add}</div></li>'
     return f'<ul class="work">{out}</ul>'
 
 WEATHER = data.WEATHER
@@ -124,7 +152,22 @@ weather_facts = facts([
     ('Temperature', 'درجة الحرارة', t(f"{WEATHER['min']} to {WEATHER['max']} °C", f"من {WEATHER['min']} إلى {WEATHER['max']} درجة مئوية")),
     ('Humidity', 'الرطوبة', t(f"up to {WEATHER['humidity']}%", f"حتى {WEATHER['humidity']}%")),
     ('Wind', 'الرياح', t(f"up to {WEATHER['wind']} km/h", f"حتى {WEATHER['wind']} كم/س")),
+    ('Reason', 'السبب', t(*WEATHER['reason'])),
 ])
+manual_flag = badge('Manual weather', 'طقس مُدخل يدويًا', 'warn')
+
+def number(en, ar, value):
+    return f'<label class="field">{t(en, ar)}<input type="number" inputmode="numeric" value="{value}"></label>'
+
+conditions = ''.join(f'<label><input type="checkbox">{t(e, a)}</label>' for e, a in [('Rain', 'مطر'), ('Sandstorm', 'عاصفة رملية'), ('Fog', 'ضباب'), ('Thunderstorm', 'عاصفة رعدية')])
+weather_form = (
+    '<div class="grid2">' + number('Lowest °C', 'الصغرى (مئوية)', WEATHER['min']) + number('Highest °C', 'العظمى (مئوية)', WEATHER['max'])
+    + number('Humidity up to %', 'الرطوبة حتى %', WEATHER['humidity']) + number('Wind up to km/h', 'الرياح حتى كم/س', WEATHER['wind']) + '</div>'
+    + f'<fieldset class="checks"><legend data-ar="الأحوال">Conditions</legend>{conditions}</fieldset>'
+    + reason('', 'Reason for manual entry (required)', 'سبب الإدخال اليدوي (مطلوب)', *WEATHER['reason'])
+    + t('Save weather', 'حفظ الطقس', 'button', 'type="button" class="primary wide" data-go="default"')
+)
+
 report_ref = f'DSR-MT-{data.TODAY:%Y%m%d}-ALNOOR'
 report_title = ('Daily report', 'التقرير اليومي')
 visitor_total = sum(v[-1] for v in data.VISITORS)
@@ -139,16 +182,24 @@ def visitor_list():
 
 queue = ''.join(f'<li>{t(en, ar)}{badge("Waiting to upload", "بانتظار الرفع", "warn")}</li>' for en, ar in data.OFFLINE_QUEUE)
 offline_notice = f'''<div class="notice warn" role="status" data-state="offline">{t("No signal. Your changes are kept on this phone and upload when it returns. Clearing the browser data deletes them.", "لا توجد شبكة. تُحفظ تغييراتكم على هذا الهاتف وتُرفع عند عودتها. مسح بيانات المتصفح يحذفها.", "p")}<ul class="queue">{queue}</ul></div>'''
-chips = badge('Draft', 'مسودة', '', 'default offline copied') + badge('Offline', 'غير متصل', 'warn', 'offline')
-site_status = f'''<fieldset class="segmented"><legend class="sr" data-ar="حالة الموقع">Site status</legend>
-{''.join(f'<label><input type="radio" name="status" {"checked" if i == 0 else ""}>{t(e, a)}</label>' for i, (e, a) in enumerate([('Working', 'يعمل'), ('Partly', 'جزئيًا'), ('Stopped', 'متوقف')]))}</fieldset>'''
+chips = badge('Draft', 'مسودة', '', f'{EDITING} offline copied') + badge('Offline', 'غير متصل', 'warn', 'offline')
+
+def site_status(state, chosen):
+    options = [('working', 'Working', 'يعمل'), ('partial', 'Partly', 'جزئيًا'), ('stopped', 'Stopped', 'متوقف')]
+    radios = ''.join(f'<label><input type="radio" name="status-{chosen}" {"checked" if key == chosen else ""} {"data-stop" if key != "working" else ""}>{t(e, a)}</label>' for key, e, a in options)
+    why = data.STOP_REASON if chosen != 'working' else ('', '')
+    return (f'<div class="site-status" data-state="{state}"><fieldset class="segmented"><legend class="sr" data-ar="حالة الموقع">Site status</legend>{radios}</fieldset>'
+            + reason('stop-reason', 'Why work was limited or stopped (required)', 'سبب تقييد العمل أو توقفه (مطلوب)', *why) + '</div>')
+
 copied = len(data.YESTERDAY)
 
 def summary(total, state):
     return t(f'{total} on site · {len(data.WORK)} work items · due {data.SUBMIT_DUE}', f'{total} في الموقع · {len(data.WORK)} أعمال · الموعد {data.SUBMIT_DUE}', 'p', f'class="muted" data-state="{state}"')
 
+copy_button = (act('Copy yesterday', 'نسخ أمس', 'copy', f'data-go="copied" data-state="{EDITING}"')
+               + act('Copy needs a connection', 'النسخ يتطلب اتصالًا', 'copy', 'disabled data-state="offline"'))
 labour = (
-    card('Labour', 'العمالة', manpower('edit'), act('Copy yesterday', 'نسخ أمس', 'copy', 'data-go="copied"'), 'data-state="default offline"')
+    card('Labour', 'العمالة', manpower('edit'), copy_button, f'data-state="{EDITING} offline"')
     + card('Labour', 'العمالة', manpower('copied'), act('Confirm all', 'تأكيد الكل', 'check', 'data-go="default"'), 'data-state="copied"')
 )
 add_work = act('Add work', 'إضافة عمل', 'plus')
@@ -157,8 +208,9 @@ report_body = f'''{head(*report_title, report_ref, chips)}
 {offline_notice}
 <div class="columns">
 <div class="main-col">
-{card('Site today', 'الموقع اليوم', site_status)}
-{card('Weather', 'الطقس', weather_facts + t('From the weather service. Changing it needs a reason.', 'من خدمة الطقس. تغييره يتطلب ذكر السبب.', 'p', 'class="muted"'), act('Change', 'تغيير', 'pen'))}
+{card('Site today', 'الموقع اليوم', site_status(f'default weather gate offline copied', 'working') + site_status('partly', 'partial'))}
+{card('Weather', 'الطقس', manual_flag + weather_facts, act('Change', 'تغيير', 'pen', 'data-go="weather"'), 'data-state="default partly gate offline copied"')}
+{card('Weather', 'الطقس', weather_form, '', 'data-state="weather"')}
 {labour}
 {card('Work done and photos', 'الأعمال المنجزة والصور', work_list(True), add_work)}
 {card('Equipment', 'المعدات', equipment_table(True), act('Add', 'إضافة', 'plus'))}
@@ -167,9 +219,11 @@ report_body = f'''{head(*report_title, report_ref, chips)}
 </div>
 <aside class="side-col">
 {bar(
-    summary(data.total_people(), 'default offline'),
+    summary(data.total_people(), f'{EDITING} offline'),
     summary(sum(data.YESTERDAY), 'copied'),
-    t('Submit report', 'إرسال التقرير', 'button', 'type="button" class="primary" data-state="default"'),
+    t('Submit report', 'إرسال التقرير', 'button', 'type="button" class="primary" data-state="default partly"'),
+    t('Save the weather first', 'احفظوا الطقس أولًا', 'button', 'type="button" class="primary" disabled data-state="weather"'),
+    t('Fix the refused line first', 'صحّحوا البند المرفوض أولًا', 'button', 'type="button" class="primary" disabled data-state="gate"'),
     t('Submit needs a connection', 'الإرسال يتطلب اتصالًا', 'button', 'type="button" class="primary" disabled data-state="offline"'),
     t(f'Confirm {copied} copied numbers first', f'أكّدوا الأعداد المنسوخة ({copied}) أولًا', 'button', 'type="button" class="primary" disabled data-state="copied"'),
 )}
@@ -179,6 +233,17 @@ report_body = f'''{head(*report_title, report_ref, chips)}
 page('report.html', 'Daily report', 'report', report_body)
 
 # ---------- the same report as the client and the consultant see it ----------
+def countersign(state, chosen):
+    """Only the consultant's resident engineer gets this; the client reads the report without it."""
+    why = ('The steel fixer count does not match the gate count. Please check.', 'عدد حدادي التسليح لا يطابق عدد البوابة. يرجى التحقق.') if chosen else ('', '')
+    return '<div data-state="' + state + '">' + bar(
+        choices(f'sign-{state}', 'Your review', 'مراجعتكم', [('sign', 'Counter-sign', 'توقيع مقابل'), ('back', 'Return', 'إعادة')], chosen),
+        t('Counter-signing records that the report is a fair record. It is not agreement to any claim.', 'التوقيع المقابل يثبت أن التقرير سجل صادق، ولا يعني الموافقة على أي مطالبة.', 'p', 'class="muted when-sign"'),
+        reason('when-back', 'Reason for returning (required)', 'سبب الإعادة (مطلوب)', *why),
+        t('Choose counter-sign or return', 'اختاروا التوقيع أو الإعادة', 'button', 'type="button" class="primary when-none" disabled'),
+        t('Sign and counter-sign', 'التوقيع المقابل', 'button', 'type="button" class="primary when-sign"'),
+        t('Sign and return to Al Noor', 'التوقيع والإعادة إلى النور', 'button', 'type="button" class="primary when-back"'),
+    ) + '</div>'
 client_body = f'''{head(*report_title, report_ref, badge('Submitted', 'مُرسَل', 'info'))}
 <p class="sub">{when(data.TODAY)} · {company_name(data.MAIN)}</p>
 <div class="stats">
@@ -191,9 +256,11 @@ client_body = f'''{head(*report_title, report_ref, badge('Submitted', 'مُرس�
 <div class="main-col">
 {card('Work done and photos', 'الأعمال المنجزة والصور', work_list(False))}
 {card('Delays and hindrances', 'التأخيرات والمعوقات', f'<ul class="plain"><li>{t(*data.HINDRANCE)}</li></ul>')}
-{card('Weather', 'الطقس', weather_facts)}
+{card('Weather', 'الطقس', manual_flag + weather_facts)}
 </div>
 <aside class="side-col">
+{countersign('countersign', '')}
+{countersign('countersign-return', 'back')}
 {card('Labour', 'العمالة', manpower('read') + t('Counts only. Names and documents stay with the employer.', 'أعداد فقط. الأسماء والوثائق تبقى لدى جهة العمل.', 'p', 'class="muted"'))}
 {card('Equipment', 'المعدات', equipment_table())}
 </aside>
@@ -215,12 +282,17 @@ ANSWERS = [('yes', 'Yes', 'نعم'), ('no', 'No', 'لا'), ('na', 'N/A', 'لا �
 def checklist(role, filled):
     out = ''
     for i, (en, ar, answer, note_en, note_ar) in enumerate(data.CHECKLIST):
-        options = ''.join(f'<label><input type="radio" name="{role}-{int(filled)}-{i}" {"checked" if filled and key == answer else ""}>{t(e, a)}</label>' for key, e, a in ANSWERS)
-        note = t(note_en, note_ar, 'p', 'class="muted"') if note_en and (filled or role == 'inspector') else ''
+        options = ''.join(f'<label><input type="radio" name="{role}-{int(filled)}-{i}" {"checked" if filled and key == answer else ""} {"data-na" if key == "na" else ""}>{t(e, a)}</label>' for key, e, a in ANSWERS)
+        value = f' value="{note_en}" data-ar-value="{note_ar}"' if filled and note_en else ''
+        extra = f'<label class="field na-reason">{t("Why not applicable (required)", "سبب عدم الانطباق (مطلوب)")}<input type="text" required{value}></label>'
         if role == 'inspector':
             said = next((e, a) for key, e, a in ANSWERS if key == answer)
-            note = t(f'Contractor: {said[0]}', f'المقاول: {said[1]}', 'p', 'class="muted"') + note
-        out += f'<li><fieldset><legend>{t(en, ar)}</legend><div class="segmented">{options}</div></fieldset>{note}</li>'
+            line = (f'Contractor: {said[0]}' + (f'. {note_en}' if note_en else ''), f'المقاول: {said[1]}' + (f'. {note_ar}' if note_ar else ''))
+            typed = ('Spacers missing at two points near grid B.', 'كراسي الغطاء ناقصة في نقطتين قرب المحور B.') if filled and i == 2 else ('', '')
+            extra = (t(*line, 'p', 'class="muted"') + extra
+                     + f'<details class="item-comment" {"open" if typed[0] else ""}><summary class="act">{icon("plus")}{t("Comment", "ملاحظة")}</summary>'
+                     + f'<textarea rows="2" {label("Comment", "ملاحظة")} data-ar="{typed[1]}">{typed[0]}</textarea></details>')
+        out += f'<li><fieldset><legend>{t(en, ar)}</legend><div class="segmented">{options}</div></fieldset>{extra}</li>'
     return f'<ol class="checklist">{out}</ol>'
 
 def progress(done):
@@ -249,15 +321,17 @@ result_steps = steps([
     ('done', 'Booked', 'الحجز', slot_en, slot_ar),
     ('current', 'Result', 'النتيجة', 'Atlas, on site', 'أطلس، في الموقع'),
 ])
-def choices(name, legend_en, legend_ar, options, chosen):
-    """One decision among a few, none preselected. `options` are (choice, english, arabic)."""
-    radios = ''.join(f'<label><input type="radio" name="{name}" data-choice="{key}" {"checked" if key == chosen else ""}>{t(e, a)}</label>' for key, e, a in options)
-    return f'<fieldset class="choices">{t(legend_en, legend_ar, "legend")}{radios}</fieldset>'
+RESULTS = [('approve', 'Approved', 'معتمد'), ('comments', 'Approved with comments', 'معتمد مع ملاحظات'), ('reject', 'Rejected', 'مرفوض'),
+           ('return', 'Return as incomplete', 'إعادة لعدم الاكتمال')]
 
-def reason(css, en, ar, value_en='', value_ar=''):
-    return f'<label class="field {css}">{t(en, ar)}<textarea rows="3" required data-ar="{value_ar}">{value_en}</textarea></label>'
-
-RESULTS = [('approve', 'Approved', 'معتمد'), ('comments', 'Approved with comments', 'معتمد مع ملاحظات'), ('reject', 'Rejected', 'مرفوض')]
+def comment_actions(filled):
+    text = ('Add two cover spacers at grid B before the pour.', 'أضيفوا كرسيَّي غطاء عند المحور B قبل الصب.') if filled else ('', '')
+    due = (fmt(data.WIR_SLOT), fmt_ar(data.WIR_SLOT)) if filled else ('', '')
+    owners = ''.join(t(e, a, 'option') for e, a in [('Al Noor, site engineer', 'النور، مهندس الموقع'), ('Al Noor, QA/QC manager', 'النور، مدير الجودة')])
+    return (f'<div class="when-comment action-item">{reason("", "Action (required)", "الإجراء (مطلوب)", *text)}'
+            f'<label class="field">{t("Who", "المسؤول")}<select>{owners}</select></label>'
+            f'<label class="field">{t("Due", "الاستحقاق")}<input type="text" required value="{due[0]}" data-ar-value="{due[1]}"></label>'
+            f'{act("Add another action", "إضافة إجراء آخر", "plus")}</div>')
 
 def request_view(state, filled):
     send = (t('Request inspection', 'طلب الفحص', 'button', 'type="button" class="primary"') if filled else
@@ -275,15 +349,19 @@ def request_view(state, filled):
 </aside></div></div>'''
 
 def result_view(state, filled):
-    comment = ('Add two cover spacers at grid B before the pour.', 'أضيفوا كرسيَّي غطاء عند المحور B قبل الصب.') if filled else ('', '')
     decision = bar(
         choices(f'result-{state}', 'Result', 'النتيجة', RESULTS, 'comments' if filled else ''),
-        reason('when-comment', 'Comments for the contractor (required)', 'ملاحظات للمقاول (مطلوبة)', *comment),
+        comment_actions(filled),
+        reason('when-reject', 'Why it is rejected (required)', 'سبب الرفض (مطلوب)'),
+        reason('when-return', 'What is missing (required)', 'ما الناقص (مطلوب)'),
         t('Approving releases the hold point. You sign to confirm.', 'الاعتماد يحرّر نقطة الإيقاف. توقّعون للتأكيد.', 'p', 'class="muted when-pass"'),
         t('Rejecting keeps the hold point. You sign to confirm.', 'الرفض يُبقي نقطة الإيقاف. توقّعون للتأكيد.', 'p', 'class="muted when-reject"'),
+        t('The request goes back to the contractor and the clock pauses.', 'يعود الطلب إلى المقاول ويتوقف احتساب المدة.', 'p', 'class="muted when-return"'),
         t('Answer the 6 checks and choose', 'أجيبوا عن البنود واختاروا النتيجة', 'button', 'type="button" class="primary when-none" disabled'),
         t('Sign and record result', 'التوقيع وتسجيل النتيجة', 'button', 'type="button" class="primary when-chosen"'),
+        t('Return to Al Noor', 'إعادة إلى النور', 'button', 'type="button" class="primary when-return"'),
     )
+
     return f'''<div data-state="{state}">
 {head('Level 6 slab reinforcement', 'تسليح بلاطة الطابق السادس', data.WIR, badge('Scheduled', 'محجوز', 'info'))}
 {result_steps}
@@ -334,15 +412,24 @@ prevent_ar = 'صب الأعمدة على طبقات بسمك 500 مم، ويوق
 def area(en, ar, value_en, value_ar):
     return f'<label class="field">{t(en, ar)}<textarea rows="3" data-ar="{value_ar}">{value_en}</textarea></label>'
 
+def select(en, ar, options, chosen):
+    items = ''.join(t(e, a, 'option', 'selected' if key == chosen else '') for key, e, a in options)
+    return f'<label class="field">{t(en, ar)}<select>{items}</select></label>'
+
+def named(options, chosen):
+    return next((e, a) for key, e, a in options if key == chosen)
+
 plan_form = (
-    f'<label class="field">{t("Cause category", "تصنيف السبب")}<select>{t("Workmanship", "جودة التنفيذ", "option")}{t("Method", "أسلوب العمل", "option")}{t("Material", "المواد", "option")}</select></label>'
+    select('Cause category', 'تصنيف السبب', data.CAUSES, data.CAUSE)
+    + select('Proposed disposition', 'طريقة المعالجة المقترحة', data.DISPOSITIONS, data.DISPOSITION)
     + area('Root cause', 'السبب الجذري', cause_en, cause_ar)
     + area('Corrective action', 'الإجراء التصحيحي', fix_en, fix_ar)
     + area('Preventive action', 'الإجراء الوقائي', prevent_en, prevent_ar)
     + f'<label class="field">{t("Finish by", "الإنجاز قبل")}<input type="text" value="{fmt(data.CAPA_DUE)}" data-ar-value="{fmt_ar(data.CAPA_DUE)}"></label>'
 )
 plan_read = facts([
-    ('Cause', 'السبب', t('Workmanship', 'جودة التنفيذ')),
+    ('Cause', 'السبب', t(*named(data.CAUSES, data.CAUSE))),
+    ('Disposition', 'طريقة المعالجة', t(*named(data.DISPOSITIONS, data.DISPOSITION))),
     ('Root cause', 'السبب الجذري', t(cause_en, cause_ar)),
     ('Corrective action', 'الإجراء التصحيحي', t(fix_en, fix_ar)),
     ('Preventive action', 'الإجراء الوقائي', t(prevent_en, prevent_ar)),

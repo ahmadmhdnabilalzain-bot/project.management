@@ -39,7 +39,12 @@ WORK = [
     ('B01', 'Chilled water pipe supports', 'دعامات أنابيب المياه المبرَّدة', ('10:57',)),
 ]
 
-WEATHER = {'min': 17, 'max': 27, 'humidity': 58, 'wind': 21}
+# Typed by the author: R1 ships only the manual weather adapter, so a reason is mandatory.
+WEATHER = {'min': 17, 'max': 27, 'humidity': 58, 'wind': 21,
+           'reason': ('Read from the site weather station at 07:00.', 'قراءة محطة الطقس في الموقع عند 07:00.')}
+STOP_REASON = ('Crane stopped for wind from 13:10 to 13:50.', 'توقفت الرافعة بسبب الرياح من 13:10 إلى 13:50.')
+# quantity, unit en, unit ar, progress added (%), in WORK order
+QUANTITIES = [(4.2, 't', 'طن', 12), (38, 'm²', 'م²', 6), (14, 'nr', 'عدد', 5)]
 HINDRANCE = ('Crane stopped for wind, 13:10 to 13:50', 'توقفت الرافعة بسبب الرياح من 13:10 إلى 13:50')
 # visiting organisation en, ar, purpose en, ar, headcount
 VISITORS = [('Atlas Consultants', 'أطلس للاستشارات', 'Slab walk', 'جولة على البلاطة', 2),
@@ -70,6 +75,12 @@ CHECKLIST = [
 
 # Non-conformance report
 NCR = 'NCR-MT-0012'
+# The stored values of the design (04-quality section 2.6).
+CAUSES = [('material', 'Material', 'المواد'), ('method', 'Method', 'أسلوب العمل'), ('workmanship', 'Workmanship', 'جودة التنفيذ'),
+          ('design', 'Design', 'التصميم'), ('supervision', 'Supervision', 'الإشراف'), ('equipment', 'Equipment', 'المعدات'),
+          ('environment', 'Environment', 'الظروف المحيطة'), ('documentation', 'Documentation', 'المستندات')]
+DISPOSITIONS = [('rework', 'Rework', 'إعادة التنفيذ'), ('repair', 'Repair', 'إصلاح'), ('use_as_is', 'Use as is', 'قبول على حاله'), ('reject', 'Reject', 'رفض')]
+CAUSE, DISPOSITION = 'workmanship', 'repair'
 NCR_ISSUED = date(2026, 12, 16)
 NCR_ACKNOWLEDGED = date(2026, 12, 17)
 NCR_ACK_WORKING_DAYS = 2

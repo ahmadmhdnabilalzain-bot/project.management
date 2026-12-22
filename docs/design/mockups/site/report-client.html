@@ -14,7 +14,11 @@
   </head>
   <body class="site">
     <header class="top">
-      <strong>MubinFlow</strong
+      <button type="button" class="menu" aria-label="Menu" data-ar-label="القائمة">
+        <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+          <path d="M3 5h14M3 10h14M3 15h14" />
+        </svg></button
+      ><strong>MubinFlow</strong
       ><span class="project muted" data-ar="برج المارينا (تجريبي)">Marina Tower (demo)</span
       ><button type="button" class="lang end"></button>
     </header>
@@ -338,8 +342,8 @@
                           </g>
                         </svg>
                       </button>
-                      <figcaption data-ar="داخل الموقع · &#x2066;14:05&#x2069;">
-                        On site · 14:05
+                      <figcaption class="flag" data-ar="خارج حدود الموقع · &#x2066;14:05&#x2069;">
+                        Outside site area · 14:05
                       </figcaption>
                     </figure>
                   </div>
@@ -396,6 +400,7 @@
             </section>
             <section class="panel card">
               <header><h2 data-ar="الطقس">Weather</h2></header>
+              <span class="badge warn" data-ar="طقس مُدخل يدويًا">Manual weather</span>
               <dl class="facts">
                 <dt data-ar="درجة الحرارة">Temperature</dt>
                 <dd>
@@ -407,10 +412,111 @@
                 <dd><span data-ar="حتى &#x2066;58%&#x2069;">up to 58%</span></dd>
                 <dt data-ar="الرياح">Wind</dt>
                 <dd><span data-ar="حتى &#x2066;21&#x2069; كم/س">up to 21 km/h</span></dd>
+                <dt data-ar="السبب">Reason</dt>
+                <dd>
+                  <span data-ar="قراءة محطة الطقس في الموقع عند &#x2066;07:00&#x2069;."
+                    >Read from the site weather station at 07:00.</span
+                  >
+                </dd>
               </dl>
             </section>
           </div>
           <aside class="side-col">
+            <div data-state="countersign">
+              <div class="panel actionbar">
+                <fieldset class="choices">
+                  <legend data-ar="مراجعتكم">Your review</legend>
+                  <label
+                    ><input type="radio" name="sign-countersign" data-choice="sign" /><span
+                      data-ar="توقيع مقابل"
+                      >Counter-sign</span
+                    ></label
+                  ><label
+                    ><input type="radio" name="sign-countersign" data-choice="back" /><span
+                      data-ar="إعادة"
+                      >Return</span
+                    ></label
+                  >
+                </fieldset>
+                <p
+                  class="muted when-sign"
+                  data-ar="التوقيع المقابل يثبت أن التقرير سجل صادق، ولا يعني الموافقة على أي مطالبة."
+                >
+                  Counter-signing records that the report is a fair record. It is not agreement to
+                  any claim.
+                </p>
+                <label class="field when-back"
+                  ><span data-ar="سبب الإعادة (مطلوب)">Reason for returning (required)</span
+                  ><textarea rows="3" required data-ar=""></textarea></label
+                ><button
+                  type="button"
+                  class="primary when-none"
+                  disabled
+                  data-ar="اختاروا التوقيع أو الإعادة"
+                >
+                  Choose counter-sign or return</button
+                ><button type="button" class="primary when-sign" data-ar="التوقيع المقابل">
+                  Sign and counter-sign</button
+                ><button
+                  type="button"
+                  class="primary when-back"
+                  data-ar="التوقيع والإعادة إلى النور"
+                >
+                  Sign and return to Al Noor
+                </button>
+              </div>
+            </div>
+            <div data-state="countersign-return">
+              <div class="panel actionbar">
+                <fieldset class="choices">
+                  <legend data-ar="مراجعتكم">Your review</legend>
+                  <label
+                    ><input type="radio" name="sign-countersign-return" data-choice="sign" /><span
+                      data-ar="توقيع مقابل"
+                      >Counter-sign</span
+                    ></label
+                  ><label
+                    ><input
+                      type="radio"
+                      name="sign-countersign-return"
+                      data-choice="back"
+                      checked
+                    /><span data-ar="إعادة">Return</span></label
+                  >
+                </fieldset>
+                <p
+                  class="muted when-sign"
+                  data-ar="التوقيع المقابل يثبت أن التقرير سجل صادق، ولا يعني الموافقة على أي مطالبة."
+                >
+                  Counter-signing records that the report is a fair record. It is not agreement to
+                  any claim.
+                </p>
+                <label class="field when-back"
+                  ><span data-ar="سبب الإعادة (مطلوب)">Reason for returning (required)</span
+                  ><textarea
+                    rows="3"
+                    required
+                    data-ar="عدد حدادي التسليح لا يطابق عدد البوابة. يرجى التحقق."
+                  >
+The steel fixer count does not match the gate count. Please check.</textarea></label
+                ><button
+                  type="button"
+                  class="primary when-none"
+                  disabled
+                  data-ar="اختاروا التوقيع أو الإعادة"
+                >
+                  Choose counter-sign or return</button
+                ><button type="button" class="primary when-sign" data-ar="التوقيع المقابل">
+                  Sign and counter-sign</button
+                ><button
+                  type="button"
+                  class="primary when-back"
+                  data-ar="التوقيع والإعادة إلى النور"
+                >
+                  Sign and return to Al Noor
+                </button>
+              </div>
+            </div>
             <section class="panel card">
               <header><h2 data-ar="العمالة">Labour</h2></header>
               <div class="companies read">

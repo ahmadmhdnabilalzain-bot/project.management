@@ -4,8 +4,8 @@ Static pages for `docs/design/site-web.md`. All names and data are invented; pho
 
 | Page | Screen |
 | --- | --- |
-| `report.html` | Daily report entry; `?state=offline` without a signal, `copied` after *Copy yesterday* |
-| `report-client.html` | The same report as the client and the consultant read it: counts only; `?state=photo` opens a photo |
+| `report.html` | Daily report entry; `?state=offline` without a signal, `copied` after *Copy yesterday*, `weather` manual entry, `partly` a limited day, `gate` a refused work line |
+| `report-client.html` | The same report as the client and the consultant read it: counts only; `?state=photo` opens a photo; `countersign` and `countersign-return` the consultant's decision |
 | `inspection.html` | Inspection request, unanswered; `filled` answered; `result` and `answered` the consultant on site |
 | `ncr.html` | NCR, cause and action; `review` the consultant deciding, `review-back` sending back |
 

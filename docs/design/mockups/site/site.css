@@ -118,7 +118,7 @@ tfoot td {
   color: var(--warn);
 }
 .card td.confirm {
-  width: 44px;
+  width: 48px;
   padding-inline-start: 4px;
   text-align: end;
 }
@@ -126,8 +126,8 @@ tfoot td {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  min-height: 40px;
+  width: 44px;
+  min-height: 44px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -136,6 +136,82 @@ tfoot td {
 .equipment input {
   width: 56px;
   text-align: end;
+}
+/* Reasons appear only when the answer needs one. */
+.na-reason,
+.stop-reason {
+  display: none !important;
+}
+.checklist li:has(input[data-na]:checked) .na-reason,
+.site-status:has(input[data-stop]:checked) .stop-reason {
+  display: grid !important;
+}
+.item-comment summary {
+  list-style: none;
+  cursor: pointer;
+  margin-inline-start: -8px;
+}
+.item-comment summary::-webkit-details-marker {
+  display: none;
+}
+.item-comment textarea {
+  width: 100%;
+  font: inherit;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  padding: 8px 10px;
+}
+.act:disabled {
+  background: transparent;
+  border: 0;
+}
+.wide {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 10px;
+}
+.grid2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 12px;
+}
+.checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 10px;
+}
+.checks label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+}
+.measures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 6px;
+}
+.measures label {
+  display: grid;
+  gap: 2px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.measures input {
+  width: 140px;
+}
+.refusal {
+  color: var(--bad);
+}
+.photos figcaption.flag {
+  color: var(--warn);
+}
+.menu {
+  display: none;
 }
 /* A text button: its text lines up with the content edge, its target stays 44 px. */
 .act {
@@ -156,8 +232,10 @@ tfoot td {
 }
 .when-accept,
 .when-back,
+.when-sign,
 .when-pass,
 .when-reject,
+.when-return,
 .when-comment,
 .when-chosen {
   display: none !important;
@@ -166,16 +244,26 @@ tfoot td {
   display: none !important;
 }
 .actionbar:has([data-choice='accept']:checked) .when-accept,
-.actionbar:has([data-choice='back']:checked) button.when-back,
+.actionbar:has([data-choice='sign']:checked) .when-sign,
+.actionbar:has([data-choice='back']:checked) :is(button, p).when-back,
 .actionbar:has([data-choice='approve']:checked) :is(.when-pass, .when-chosen),
 .actionbar:has([data-choice='comments']:checked) :is(.when-pass, .when-chosen),
-.actionbar:has([data-choice='reject']:checked) :is(.when-reject, .when-chosen) {
+.actionbar:has([data-choice='reject']:checked) :is(p.when-reject, .when-chosen),
+.actionbar:has([data-choice='return']:checked) :is(button, p).when-return {
   display: block !important;
 }
 .actionbar:has([data-choice='back']:checked) .field.when-back,
 .actionbar:has([data-choice='comments']:checked) .when-comment,
-.actionbar:has([data-choice='reject']:checked) .when-comment {
+.actionbar:has([data-choice='reject']:checked) .field.when-reject,
+.actionbar:has([data-choice='return']:checked) .field.when-return {
   display: grid !important;
+}
+.action-item {
+  gap: 8px;
+  justify-items: stretch;
+}
+.action-item .act {
+  justify-self: start;
 }
 .actionbar .field {
   margin-top: 0;
@@ -470,10 +558,32 @@ button:disabled {
   .photos .add {
     min-height: 84px;
   }
+  .menu {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    min-height: 44px;
+    border: 0;
+    background: transparent;
+  }
+  /* A decision that opens fields is too tall to float over the record it decides. */
+  .actionbar:has(
+    :is(
+      [data-choice='comments'],
+      [data-choice='reject'],
+      [data-choice='return'],
+      [data-choice='back']
+    ):checked
+  ) {
+    position: static;
+    border-width: 1px;
+    border-radius: 12px;
+    box-shadow: none;
+  }
   .actionbar .choices {
     display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 6px;
   }
   .actionbar .choices label {
@@ -494,14 +604,7 @@ button:disabled {
     padding-bottom: 150px;
   }
   .site main:has(> div:not([hidden]) .choices) {
-    padding-bottom: 210px;
-  }
-  .site
-    main:has(
-      > div:not([hidden])
-        :is([data-choice='comments'], [data-choice='reject'], [data-choice='back']):checked
-    ) {
-    padding-bottom: 320px;
+    padding-bottom: 230px;
   }
   .site table {
     display: table !important;

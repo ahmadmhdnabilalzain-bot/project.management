@@ -14,7 +14,11 @@
   </head>
   <body class="site">
     <header class="top">
-      <strong>MubinFlow</strong
+      <button type="button" class="menu" aria-label="Menu" data-ar-label="القائمة">
+        <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+          <path d="M3 5h14M3 10h14M3 15h14" />
+        </svg></button
+      ><strong>MubinFlow</strong
       ><span class="project muted" data-ar="برج المارينا (تجريبي)">Marina Tower (demo)</span
       ><button type="button" class="lang end"></button>
     </header>
@@ -171,9 +175,22 @@
                 <label class="field"
                   ><span data-ar="تصنيف السبب">Cause category</span
                   ><select>
-                    <option data-ar="جودة التنفيذ">Workmanship</option>
-                    <option data-ar="أسلوب العمل">Method</option>
                     <option data-ar="المواد">Material</option>
+                    <option data-ar="أسلوب العمل">Method</option>
+                    <option selected data-ar="جودة التنفيذ">Workmanship</option>
+                    <option data-ar="التصميم">Design</option>
+                    <option data-ar="الإشراف">Supervision</option>
+                    <option data-ar="المعدات">Equipment</option>
+                    <option data-ar="الظروف المحيطة">Environment</option>
+                    <option data-ar="المستندات">Documentation</option>
+                  </select></label
+                ><label class="field"
+                  ><span data-ar="طريقة المعالجة المقترحة">Proposed disposition</span
+                  ><select>
+                    <option data-ar="إعادة التنفيذ">Rework</option>
+                    <option selected data-ar="إصلاح">Repair</option>
+                    <option data-ar="قبول على حاله">Use as is</option>
+                    <option data-ar="رفض">Reject</option>
                   </select></label
                 ><label class="field"
                   ><span data-ar="السبب الجذري">Root cause</span
@@ -257,6 +274,8 @@ Place columns in layers of 500 mm. A supervisor signs the vibration record for e
                 <dl class="facts">
                   <dt data-ar="السبب">Cause</dt>
                   <dd><span data-ar="جودة التنفيذ">Workmanship</span></dd>
+                  <dt data-ar="طريقة المعالجة">Disposition</dt>
+                  <dd><span data-ar="إصلاح">Repair</span></dd>
                   <dt data-ar="السبب الجذري">Root cause</dt>
                   <dd>
                     <span data-ar="صُبّت الخرسانة على دفعة واحدة ولم تُهزّ بما يكفي عند القاعدة."
@@ -433,6 +452,8 @@ Place columns in layers of 500 mm. A supervisor signs the vibration record for e
                 <dl class="facts">
                   <dt data-ar="السبب">Cause</dt>
                   <dd><span data-ar="جودة التنفيذ">Workmanship</span></dd>
+                  <dt data-ar="طريقة المعالجة">Disposition</dt>
+                  <dd><span data-ar="إصلاح">Repair</span></dd>
                   <dt data-ar="السبب الجذري">Root cause</dt>
                   <dd>
                     <span data-ar="صُبّت الخرسانة على دفعة واحدة ولم تُهزّ بما يكفي عند القاعدة."
