@@ -79,9 +79,15 @@ Guards:
 
 1. The project's host participant (`participant.is_host`, at most one per project, set when the project is created and never changed) has the type `lead_consultant` and is `active`.
 2. The caller acts for that participant's organisation, as `lead_consultant`, with the role `lead_consultant_design_manager`.
-3. No participant of class `developer` on the project has `access_mode = 'user'` and a status other than `removed`.
+3. No participant of type `developer` or `pmc` on the project has `access_mode = 'user'` and a status other than `removed`. A cost consultant does not count: it cannot open a stage, so counting it would lock the project. Both types always have a login today, so any appointment of one that is not removed counts, invited included.
 
 No other consultant may, and a project without a host mark gives no consultant anything. `reopen` is unchanged.
+
+An MEP consultant host gets nothing here. The permission is held by every lead consultant design manager, so `GET .../stage` also returns `mayOpen` and `mayMarkEarlyWorks`: what this caller's command would change now, from the same function the commands use.
+
+**The host mark.** `participant.is_host` is false by default, allowed only on `developer`, `pmc`, `lead_consultant` and `mep_consultant`, at most once per project, and never changed after the insert, for any role.
+
+**Open.** Nothing sets the mark yet. The project creation slice sets it, and checks that the host's organisation is the installation's own company. Until then the consultant rule grants nothing.
 
 A project can go **back** one step only through `POST .../stage/reopen` with a reason, a permission and an audit entry:
 
