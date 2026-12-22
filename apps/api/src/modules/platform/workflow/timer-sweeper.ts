@@ -56,7 +56,9 @@ export class DueTimerFinder {
   /** What the database counted for a timer. Only `pm_timer` can read it. */
   async attemptState({ timerId, scope }: DueTimer): Promise<AttemptState> {
     const result = await this.timerPool.query<AttemptState>(
-      `select attempts, parked_at is not null as parked from workflow_timer_attempt
+      `select attempts, error_attempts as "errorAttempts", parked_at is not null as parked,
+              limit_crossed_by::text as "limitCrossedBy"
+         from workflow_timer_attempt
         where tenant_id = $1 and participant_id = $2 and timer_id = $3`,
       [scope.tenantId, scope.participantId, timerId],
     );
@@ -69,9 +71,24 @@ export class DueTimerFinder {
 }
 
 export interface AttemptState {
+  /** Every counted try, whatever its cause. */
   readonly attempts: number;
+  /** The tries that failed for another cause than lost access. Only these park a timer. */
+  readonly errorAttempts: number;
   readonly parked: boolean;
+  /** The transaction whose try reached a limit, or null. */
+  readonly limitCrossedBy: string | null;
 }
+
+/** A failure that was counted: what the bookkeeping held before, and the counting transaction. */
+interface Counted {
+  readonly before: AttemptState;
+  readonly transactionId: string;
+}
+
+/** The tries of one cause: lost access, or anything else. */
+const triesOf = (state: AttemptState, lostAccess: boolean): number =>
+  lostAccess ? state.attempts - state.errorAttempts : state.errorAttempts;
 
 export interface ScopedRunner {
   withScope<T>(scope: RequestScope, fn: (transaction: TenantTransaction) => Promise<T>): Promise<T>;
@@ -119,6 +136,13 @@ function storedCodeOf(code: string): TimerErrorCode {
  * or, when its scope cannot see the instance, alerted once and tried hourly. A failure is returned in the result list, never swallowed.
  */
 export class TimerSweeper {
+  /**
+   * Refusals for lost access that could not be written down. A deemed outcome is contractual, so
+   * the next try is told of the loss from here and withholds it. Held in memory: a restart while
+   * the database still refuses the write loses it.
+   */
+  private readonly unrecordedLosses = new Set<string>();
+
   constructor(
     private readonly finder: DueTimerFinder,
     private readonly runner: ScopedRunner,
@@ -130,26 +154,7 @@ export class TimerSweeper {
     const due = await this.finder.findDue(limit);
     const results: (SweepResult | FailedSweep)[] = [];
     for (const timer of due) {
-      const { timerId, scope } = timer;
-      try {
-        const outcome = await this.runner.withScope(scope, (tx) =>
-          this.engine.fireTimer(tx, timerId, { accessLost: timer.accessLost }),
-        );
-        if (outcome === 'no_access') {
-          await this.defer(timer, NO_ACCESS);
-        }
-        if (outcome === 'deemed_withheld') {
-          this.alerts.deemedWithheld({
-            timerId,
-            tenantId: scope.tenantId,
-            projectId: scope.projectId,
-          });
-        }
-        results.push({ timerId, outcome });
-      } catch (error) {
-        await this.defer(timer, errorCodeOf(error));
-        results.push({ timerId, error });
-      }
+      results.push(await this.fire(timer));
     }
     return results;
   }
@@ -159,40 +164,99 @@ export class TimerSweeper {
     return this.runner.withScope(scope, (tx) => retryParkedTimer(tx, timerId));
   }
 
+  private async fire(timer: DueTimer): Promise<SweepResult | FailedSweep> {
+    const { timerId, scope } = timer;
+    const accessLost = timer.accessLost || this.unrecordedLosses.has(timerId);
+    let refused = false;
+    try {
+      const { outcome, counted } = await this.runner.withScope(scope, async (tx) => {
+        const outcome = await this.engine.fireTimer(tx, timerId, { accessLost });
+        if (outcome !== 'no_access') {
+          return { outcome, counted: null };
+        }
+        refused = true;
+        // The refusal and the record of it commit together or not at all.
+        return { outcome, counted: await this.count(tx, timer, NO_ACCESS) };
+      });
+      this.unrecordedLosses.delete(timerId);
+      if (counted !== null) {
+        await this.report(timer, NO_ACCESS, counted);
+      }
+      if (outcome === 'deemed_withheld') {
+        const { tenantId, projectId } = scope;
+        this.alerts.deemedWithheld({ timerId, tenantId, projectId });
+      }
+      return { timerId, outcome };
+    } catch (error) {
+      if (refused) {
+        this.unrecordedLosses.add(timerId);
+      }
+      await this.defer(timer, refused ? NO_ACCESS : errorCodeOf(error));
+      return { timerId, error };
+    }
+  }
+
+  private async count(
+    tx: TenantTransaction,
+    timer: DueTimer,
+    errorCode: string,
+  ): Promise<Counted | null> {
+    // Read first: the application may not read the count in the transaction that adds to it.
+    const before = await this.finder.attemptState(timer);
+    const transactionId = await recordTimerFailure(tx, timer.timerId, storedCodeOf(errorCode));
+    return transactionId === null ? null : { before, transactionId };
+  }
+
+  /** Counts a failure whose own transaction rolled back, in a transaction of its own. */
   private async defer(timer: DueTimer, errorCode: string): Promise<void> {
     const { timerId, scope } = timer;
-    const about = { timerId, tenantId: scope.tenantId, projectId: scope.projectId };
-    let before;
-    let state;
+    let counted;
     try {
-      // Read first: the application may not read the count in the transaction that adds to it.
-      before = await this.finder.attemptState(timer);
-      const counted = await this.runner.withScope(scope, (tx) =>
-        recordTimerFailure(tx, timerId, storedCodeOf(errorCode)),
-      );
-      if (!counted) {
-        return;
-      }
+      counted = await this.runner.withScope(scope, (tx) => this.count(tx, timer, errorCode));
     } catch (error) {
       // Nothing was counted. The pass goes on, and the alert says that the count is not known.
-      this.alerts.failed({ ...about, attempts: null, errorCode: errorCodeOf(error) });
+      const { tenantId, projectId } = scope;
+      const code = errorCodeOf(error);
+      this.alerts.failed({ timerId, tenantId, projectId, attempts: null, errorCode: code });
       return;
     }
-    try {
-      state = await this.finder.attemptState(timer);
-    } catch {
-      // The count is stored, so the alert must still go out, a parked one above all: it is raised
-      // once. What the count now is follows from what it was.
-      const attempts = before.attempts + 1;
-      state = { attempts, parked: attempts >= MAX_TIMER_ATTEMPTS };
+    if (errorCode === NO_ACCESS) {
+      this.unrecordedLosses.delete(timerId);
     }
-    const alert = { ...about, attempts: state.attempts, errorCode };
-    if (state.parked) {
-      this.alerts.parked(alert);
-    } else if (errorCode !== NO_ACCESS || state.attempts < MAX_TIMER_ATTEMPTS) {
+    if (counted !== null) {
+      await this.report(timer, errorCode, counted);
+    }
+  }
+
+  /** Raises the alert of a counted failure. A limit is announced by the try that reached it. */
+  private async report(timer: DueTimer, errorCode: string, counted: Counted): Promise<void> {
+    const { timerId, scope } = timer;
+    const lostAccess = errorCode === NO_ACCESS;
+    let attempts;
+    let parked;
+    let crossed;
+    try {
+      const state = await this.finder.attemptState(timer);
+      attempts = triesOf(state, lostAccess);
+      parked = state.parked;
+      crossed = state.limitCrossedBy === counted.transactionId;
+    } catch {
+      // The count is stored, so the alert must still go out, one raised only once above all.
+      // What the count now is follows from what it was.
+      attempts = triesOf(counted.before, lostAccess) + 1;
+      parked = !lostAccess && attempts >= MAX_TIMER_ATTEMPTS;
+      crossed = parked || (lostAccess && attempts === MAX_TIMER_ATTEMPTS);
+    }
+    const { tenantId, projectId } = scope;
+    const alert = { timerId, tenantId, projectId, attempts, errorCode };
+    if (crossed) {
+      if (lostAccess) {
+        this.alerts.blocked(alert);
+      } else {
+        this.alerts.parked(alert);
+      }
+    } else if (!parked && !(lostAccess && attempts >= MAX_TIMER_ATTEMPTS)) {
       this.alerts.failed(alert);
-    } else if (state.attempts === MAX_TIMER_ATTEMPTS) {
-      this.alerts.blocked(alert);
     }
   }
 }

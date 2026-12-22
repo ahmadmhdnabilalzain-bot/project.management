@@ -1,9 +1,25 @@
 -- A timer held back because its scope lost sight of the record is never parked, and a deemed outcome
 -- held back that way is not granted (ADR-0014, Amendment 4). The row remembers that it happened.
 ALTER TABLE "workflow_timer_attempt" ADD COLUMN "access_lost_at" timestamp with time zone;--> statement-breakpoint
--- The trigger of P-TMR writes it; the application gets no privilege on it, and the tick reads it.
+-- Failures other than lost access are counted apart, so that refusals never bring a timer closer
+-- to being parked. `limit_crossed_by` names the transaction whose try reached a limit, so that one
+-- try, and only that one, raises the alert.
+ALTER TABLE "workflow_timer_attempt" ADD COLUMN "error_attempts" integer DEFAULT 0 NOT NULL;--> statement-breakpoint
+ALTER TABLE "workflow_timer_attempt" ADD COLUMN "limit_crossed_by" bigint;--> statement-breakpoint
+-- Rows written under P-TMR. FORCE ROW LEVEL SECURITY is off for this transaction only. A timer it
+-- parked for lost access is released, keeps the mark of the loss and is tried at the next pass.
+ALTER TABLE "workflow_timer_attempt" NO FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+UPDATE "workflow_timer_attempt"
+   SET access_lost_at = coalesce(parked_at, next_attempt_at, now()), parked_at = NULL, next_attempt_at = NULL
+ WHERE last_error_code = 'NO_ACCESS';--> statement-breakpoint
+UPDATE "workflow_timer_attempt" SET error_attempts = attempts
+ WHERE last_error_code IS NOT NULL AND last_error_code <> 'NO_ACCESS';--> statement-breakpoint
+ALTER TABLE "workflow_timer_attempt" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+-- The trigger of P-TMR writes these; the application gets no privilege on them, and the tick reads.
 CREATE OR REPLACE FUNCTION "workflow_timer_attempt_count"() RETURNS trigger
   LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
+DECLARE
+  tries integer;
 BEGIN
   IF current_user <> 'pm_app' THEN
     RETURN NEW;
@@ -13,21 +29,33 @@ BEGIN
       RETURN NULL;
     END IF;
     NEW.attempts := 0;
+    NEW.error_attempts := 0;
     NEW.next_attempt_at := NULL;
     NEW.parked_at := NULL;
+    NEW.limit_crossed_by := NULL;
     RETURN NEW;
   END IF;
   IF OLD.parked_at IS NOT NULL THEN
     RETURN NULL;
   END IF;
   NEW.attempts := OLD.attempts + 1;
-  -- The exponent is capped: doubling stops mattering, and a blocked timer is retried for months.
-  NEW.next_attempt_at := now() + make_interval(secs => least(60 * power(2, least(OLD.attempts, 10)), 3600));
   IF NEW.last_error_code = 'NO_ACCESS' THEN
+    tries := NEW.attempts - OLD.error_attempts;
     NEW.access_lost_at := coalesce(OLD.access_lost_at, now());
-  ELSIF NEW.attempts >= 8 THEN
-    NEW.parked_at := now();
+    IF tries = 8 THEN
+      NEW.limit_crossed_by := pg_current_xact_id()::text::bigint;
+    END IF;
+  ELSE
+    tries := OLD.error_attempts + 1;
+    NEW.error_attempts := tries;
+    IF tries >= 8 THEN
+      NEW.parked_at := now();
+      NEW.limit_crossed_by := pg_current_xact_id()::text::bigint;
+    END IF;
   END IF;
+  -- The wait follows the count of this cause. The exponent is capped: doubling stops mattering,
+  -- and a blocked timer is retried for months.
+  NEW.next_attempt_at := now() + make_interval(secs => least(60 * power(2, least(tries - 1, 10)), 3600));
   RETURN NEW;
 END;
 $$;--> statement-breakpoint

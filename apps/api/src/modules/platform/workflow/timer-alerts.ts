@@ -17,7 +17,10 @@ export interface TimerAlerts {
   parked(alert: TimerAlert): void;
   /** Raised once: the scope cannot see the instance. It is tried hourly until it can or the step closes. */
   blocked(alert: TimerAlert): void;
-  /** A deemed outcome came due while the step was out of sight: a person has to decide. */
+  /**
+   * A deemed outcome was not granted: it was reached more than a day late, for any reason, or its
+   * step had been out of sight. A person has to decide.
+   */
   deemedWithheld(alert: Pick<TimerAlert, 'timerId' | 'tenantId' | 'projectId'>): void;
 }
 

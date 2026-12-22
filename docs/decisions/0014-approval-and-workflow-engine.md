@@ -466,6 +466,9 @@ Added after a review of engine slice 1. It adds to D2, D3, D4 and D8.
 
 Decided by the leader. Before this, a timer whose scope lost its record grant or contract membership was parked after 8 tries, and only an operator could bring it back.
 
+- **Each cause counts by itself.** Refusals for lost access never bring a timer closer to parking: other failures park it after 8 of their own, counted in `error_attempts`. Refusals are not reset by an error in between, and errors are not handed back by a refusal. The wait follows the count of the current cause.
+- **One alert per limit.** The database writes the counting transaction on the row when a try reaches a limit, so two ticks cannot both raise it or both skip it.
+- **Refusal and record together.** A refusal is counted in the transaction that was refused. If it cannot be written, the running tick remembers it and tells the next try, which withholds a deemed outcome. **Residual:** a tick restarted while the database still refuses the write forgets it.
 - **Never parked for this cause.** After 8 tries the tick raises one alert (`workflow.timer_blocked`, `workflow_timers_blocked_total`) and tries every hour. Closing or withdrawing the step cancels the timer. Other failures park as before.
 - **When access returns** the timer fires at the next try, so at most one hour later.
 - **Late is said.** Events caused by a timer carry `late_by_seconds`, and the audit entry carries the same.

@@ -18,19 +18,23 @@ export const MAX_TIMER_ATTEMPTS = 8;
 const stillWaiting = (timerId: string) =>
   sql`not exists (select 1 from workflow_timer_all where id = ${timerId} and status <> 'pending')`;
 
-/** Counts a failure. False when there is nothing left to count: parked, fired or cancelled. */
+/**
+ * Counts a failure and returns the id of the counting transaction, which the database also writes
+ * on the row when this try reaches a limit. Null when there is nothing left to count: parked,
+ * fired or cancelled.
+ */
 export async function recordTimerFailure(
   tx: TenantTransaction,
   timerId: string,
   errorCode: TimerErrorCode,
-): Promise<boolean> {
-  const result = await tx.execute(sql`
+): Promise<string | null> {
+  const result = await tx.execute<{ xact: string }>(sql`
     update workflow_timer_attempt
        set last_error_code = ${errorCode}
      where timer_id = ${timerId} and ${stillWaiting(timerId)}
-     returning timer_id
+     returning pg_current_xact_id()::text as xact
   `);
-  return result.rows.length > 0;
+  return result.rows[0]?.xact ?? null;
 }
 
 /** Puts a parked timer back in the tick's queue with a fresh count. False when it is not parked. */

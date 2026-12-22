@@ -336,6 +336,97 @@ describe('a timer whose scope lost access', () => {
   });
 });
 
+describe('counting lost access apart from other failures', () => {
+  it('does not park a timer for one error after many refusals, only after eight errors', async () => {
+    const hidden = await hiddenTimer();
+    later();
+    await passes(9);
+    await restoreAccess(hidden.recordId);
+    broken.add(hidden.recordId);
+
+    await passes(1);
+    expect(await rowOf(hidden.timerId)).toMatchObject({ parked: false });
+    await passes(6);
+    expect(await rowOf(hidden.timerId)).toMatchObject({ parked: false });
+
+    await passes(1);
+    expect(await rowOf(hidden.timerId)).toMatchObject({ parked: true });
+    expect(parked.map((alert) => [alert.timerId, alert.attempts])).toEqual([[hidden.timerId, 8]]);
+  });
+
+  it('raises the blocked alert at the eighth refusal, whatever errors came before', async () => {
+    const recordId = randomUUID();
+    harness.module.register(recordId, { recordClass: 'grt', contractId: null });
+    await restoreAccess(recordId);
+    const made = await madeTimer('grt', recordId);
+    broken.add(recordId);
+    later();
+    await passes(7);
+    await postgres.adminPool.query(`delete from record_party_grant where record_id = $1`, [
+      recordId,
+    ]);
+
+    await passes(7);
+    expect(blocked).toEqual([]);
+    await passes(2);
+
+    expect(blocked.map((alert) => [alert.timerId, alert.attempts])).toEqual([[made.timerId, 8]]);
+    expect(await rowOf(made.timerId)).toMatchObject({ parked: false });
+  });
+
+  it('raises the blocked alert once when two ticks try at the limit', async () => {
+    const hidden = await hiddenTimer();
+    later();
+    await passes(7);
+
+    await Promise.all([sweeper.sweep(10), sweeper.sweep(10)]);
+
+    expect(blocked.map((alert) => alert.timerId)).toEqual([hidden.timerId]);
+  });
+
+  it('keeps waiting at most an hour after thousands of refusals', async () => {
+    const hidden = await hiddenTimer();
+    await postgres.adminPool.query(
+      `update workflow_timer_attempt set attempts = 2000 where timer_id = $1`,
+      [hidden.timerId],
+    );
+    later();
+
+    await sweeper.sweep(10);
+
+    expect(await rowOf(hidden.timerId)).toMatchObject({ attempts: 2001 });
+    expect(Number((await rowOf(hidden.timerId)).delay)).toBeLessThanOrEqual(3600);
+  });
+});
+
+describe('a refusal that could not be recorded', () => {
+  const failRecording = () =>
+    postgres.adminPool.query(`
+      create function test_refuse_count() returns trigger language plpgsql as
+        $$ begin raise exception 'the count cannot be stored'; end $$;
+      create trigger zz_test_refuse_count before update on workflow_timer_attempt
+        for each row execute function test_refuse_count()`);
+  const restoreRecording = () =>
+    postgres.adminPool.query(`
+      drop trigger if exists zz_test_refuse_count on workflow_timer_attempt;
+      drop function if exists test_refuse_count`);
+
+  afterEach(restoreRecording);
+
+  it('still withholds the deemed outcome once access and the database are back', async () => {
+    const made = await deemedStepDue({ hoursAgo: 1 });
+    await postgres.adminPool.query(`delete from record_party_grant where record_id = $1`, [
+      made.recordId,
+    ]);
+    await failRecording();
+    await sweeper.sweep(10);
+    await restoreRecording();
+    await restoreAccess(made.recordId);
+
+    await expectWithheld(made.instanceId);
+  });
+});
+
 /** A GRT step whose deemed moment passed `hoursAgo` hours before now (deemed is 4 days after submit). */
 async function deemedStepDue({ hoursAgo }: { hoursAgo: number }) {
   const recordId = randomUUID();
