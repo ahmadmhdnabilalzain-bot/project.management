@@ -14,7 +14,7 @@ export const RECORD_GRANT_REASONS = {
   recordTypeNotDeclared: 'RECORD_TYPE_NOT_DECLARED',
   /** REPEATABLE READ or stricter: the functions refuse it. A caller bug. */
   isolationUnsupported: 'ISOLATION_UNSUPPORTED',
-  /** The calling organisation is not invited or active on the project with a login. */
+  /** The calling organisation is not `active` on the project with a login. */
   callerNotLive: 'CALLER_NOT_LIVE',
   /** The record is missing, or the caller holds no grant on it: one answer for both. */
   recordNotFound: 'RECORD_NOT_FOUND',
