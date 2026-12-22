@@ -31,11 +31,15 @@ const SECURITY_EVENTS: Readonly<Record<RejectionReason, SecurityEventName>> = {
   sequence_reused: 'policy.denied',
 };
 
+/** Accepted and stored, but worth a trail of its own: the device's employer is not active. */
+const EMPLOYER_INACTIVE = 'employer_inactive';
+type TrailReason = RejectionReason | typeof EMPLOYER_INACTIVE;
+
 type DeviceTarget = Pick<AuthRecord, 'tenantId' | 'projectId' | 'deviceId' | 'status'>;
 
 interface SuppressedTarget {
   readonly device: DeviceTarget;
-  readonly reason: RejectionReason;
+  readonly reason: TrailReason;
 }
 
 /**
@@ -83,6 +87,22 @@ export class IngestAuditTrail {
     }
   }
 
+  /** `events` of a device whose employer is not active on the project were stored flagged. */
+  async employerInactive(
+    tx: TenantTransaction,
+    device: DeviceTarget,
+    events: number,
+  ): Promise<void> {
+    const reason = EMPLOYER_INACTIVE;
+    this.logger.warn(
+      { deviceId: device.deviceId, reason, events },
+      'attendance events stored from a device whose employer is not active',
+    );
+    if (this.admit(device, reason, events)) {
+      await this.write(tx, device, 'attendance_ingest.employer_inactive', { reason, events });
+    }
+  }
+
   /**
    * Writes one `audit_suppressed` event for every closed window that held something back. A count
    * that cannot be written is kept for the next call, and the failure is logged.
@@ -114,11 +134,11 @@ export class IngestAuditTrail {
     }
   }
 
-  private bucket(device: DeviceTarget, reason: RejectionReason): string {
+  private bucket(device: DeviceTarget, reason: TrailReason): string {
     return `${device.deviceId}|${reason}`;
   }
 
-  private admit(device: DeviceTarget, reason: RejectionReason, weight: number): boolean {
+  private admit(device: DeviceTarget, reason: TrailReason, weight: number): boolean {
     const key = this.bucket(device, reason);
     const decision = this.throttle.hit(key);
     if (!decision.allowed) {

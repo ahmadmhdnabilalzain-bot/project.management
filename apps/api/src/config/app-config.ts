@@ -1,3 +1,5 @@
+import type { ClientSettings } from '@pm/client-config';
+import type { ModuleSwitches } from '@pm/contracts';
 import { z } from 'zod';
 import {
   type AttendanceConfig,
@@ -6,6 +8,7 @@ import {
 } from './attendance-config.js';
 import { checkCryptoEnv, cryptoEnvShape, toCryptoConfig } from './crypto-config.js';
 import { checkTelemetryEnv, telemetryEnvShape, toTelemetryConfig } from './telemetry-config.js';
+import { moduleSwitchEnvShape } from './module-switch-config.js';
 import {
   checkUploadIdentity,
   checkUploadProvider,
@@ -117,6 +120,7 @@ const baseEnvSchema = z.object({
   /** Large files hashed at once in one process; each holds memory and a storage connection. */
   ATTACHMENT_MAX_CONCURRENT_COMPLETIONS: integerVariable(1, 64).default(4),
   ...attendanceEnvShape,
+  ...moduleSwitchEnvShape,
   // Event transport (ADR-0013). Only the relay and worker processes need these; the API does not.
   VALKEY_URL: z.url({ protocol: /^rediss?$/ }).optional(),
   /** Connection of the relay's own database role (`pm_relay`), separate from the API's (T-35). */
@@ -490,6 +494,8 @@ export interface AttachmentConfig {
 
 /** Typed, immutable configuration handed to the rest of the application. */
 export interface AppConfig {
+  /** The client folder's settings and switched-off modules (`client/`, L-059). */
+  readonly clientFolder: ClientSettings;
   readonly serviceName: 'api';
   readonly version: string;
   readonly nodeEnv: Env['NODE_ENV'];
@@ -527,6 +533,8 @@ export interface AppConfig {
   readonly attachments: AttachmentConfig;
   /** Device attendance ingest (ADR-0010, L-053). */
   readonly attendance: AttendanceConfig;
+  /** Which modules this installation has off (L-059, L-060). */
+  readonly moduleSwitches: ModuleSwitches;
   /** Event transport settings (ADR-0013). The URLs are unset for a process that does not run the relay or workers. */
   readonly events: {
     readonly valkeyUrl: string | undefined;
@@ -637,7 +645,7 @@ function toAuth(env: Env): AuthConfig | null {
   };
 }
 
-export function toAppConfig(env: Env): AppConfig {
+export function toAppConfig(env: Env): Omit<AppConfig, 'clientFolder' | 'moduleSwitches'> {
   const isProduction = env.NODE_ENV === 'production';
   return {
     serviceName: 'api',

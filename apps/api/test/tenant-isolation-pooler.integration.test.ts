@@ -1,4 +1,3 @@
-import { fileURLToPath } from 'node:url';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { eq, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
@@ -14,6 +13,7 @@ import { createPool } from '../src/platform/database/create-pool.js';
 import { Database } from '../src/platform/database/database.js';
 import { projects, tenants } from '../src/platform/database/schema/index.js';
 import { POSTGRES_IMAGE } from './support/postgres-image.js';
+import { POSTGRES_INIT_FILES } from './support/postgres-init-scripts.js';
 import { applyAllMigrations } from './support/apply-migrations.js';
 
 /**
@@ -34,10 +34,6 @@ import { applyAllMigrations } from './support/apply-migrations.js';
 /** Pinned by digest; the same image is used by no other part of the stack. */
 const PGBOUNCER_IMAGE =
   'edoburu/pgbouncer:v1.26.1-p0@sha256:488422e38cff912895d0d65d8963fcd306e6ac589a724398b6eb8e294e94d624';
-const ROLES_SCRIPT = fileURLToPath(
-  new URL('../../../infra/docker/postgres/init/01-roles.sql', import.meta.url),
-);
-
 const POSTGRES_ALIAS = 'postgres';
 const POOLER_PORT = 6432;
 const DATABASE_NAME = 'pm';
@@ -100,9 +96,7 @@ beforeAll(async () => {
     .withDatabase(DATABASE_NAME)
     .withNetwork(network)
     .withNetworkAliases(POSTGRES_ALIAS)
-    .withCopyFilesToContainer([
-      { source: ROLES_SCRIPT, target: '/docker-entrypoint-initdb.d/01-roles.sql' },
-    ])
+    .withCopyFilesToContainer([...POSTGRES_INIT_FILES])
     .start();
 
   const direct = (role: string, password: string): string =>

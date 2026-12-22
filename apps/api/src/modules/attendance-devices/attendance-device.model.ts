@@ -19,6 +19,8 @@ export interface AttendanceDevice {
   readonly isSimulated: boolean;
   readonly name: string;
   readonly ownerOrgId: string;
+  /** The owning organisation has an active participation on the device's project. */
+  readonly ownerActive: boolean;
   readonly clientId: string;
   readonly enrolFingerprint: string;
   readonly enrolledBy: string;

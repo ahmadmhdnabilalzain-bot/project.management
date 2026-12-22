@@ -32,7 +32,7 @@ provisional_chat:
           sent_day: -12
           body: 'Please confirm the camera mounting height against the ceiling level on ARC-RCP-210 revision D. The two comments are in the review.'
         - id: 'msg-002'
-          author: 'u-lucia'
+          author: 'u-priya'
           sent_day: -11
           body: 'Understood. We hold the order until the corridor ceilings on L7 to L9 are confirmed, then we resubmit with the heights marked.'
         - id: 'msg-003'

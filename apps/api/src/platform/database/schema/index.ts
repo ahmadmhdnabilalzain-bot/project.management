@@ -26,6 +26,8 @@ export { locationNodes, wbsNodes } from './project-structure.js';
 export { projects } from './projects.js';
 export { identity, identityRole } from './identity.js';
 export { recordNumberCounter } from './record-number-counter.js';
+export { recordNumberIssue } from './record-number-issue.js';
+export { recordNumberingScheme } from './record-numbering-scheme.js';
 export { DEFAULT_WEEKEND_DAYS, tenantCalendar, tenantCalendarHoliday } from './tenant-calendar.js';
 export { identityTenant } from './identity-tenant.js';
 export { sessionKey } from './session-key.js';
@@ -40,6 +42,7 @@ export { inboxEvent } from '../../events/inbox.schema.js';
 export { outboxEvent } from '../../events/outbox.schema.js';
 export { idempotencyKey } from '../../idempotency/idempotency-key.schema.js';
 export { personDataKey } from '../../crypto/person-data-key.schema.js';
+export { recordPartyGrant } from '../../grants/record-party-grant.schema.js';
 export * from '../../../modules/platform/workflow/persistence/schema/index.js';
 export { authorityRequirements } from '../../../modules/authority-approvals/authority-requirements.schema.js';
 export {
