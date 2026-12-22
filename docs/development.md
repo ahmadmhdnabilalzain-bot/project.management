@@ -82,6 +82,11 @@ LibreOffice routes are off).
 | Render from a module | `apps/api/src/platform/documents/renderer/README.md` |
 | See why a render failed | The job's `DOCGEN_*` code; search the renderer's log for the correlation id (`Gotenberg-Trace`) |
 
+Any deployment that adds the renderer (no Helm chart or `render.yaml` runs it yet) takes its
+flags from that file, `HOME` included. Under an assigned user ID, as on OpenShift-like hosts,
+`HOME` is otherwise `/`, and Chromium can abort at start when the root filesystem is read-only.
+
+
 ## Database model
 
 - **`pm_migrator`** owns the schema and runs migrations. It is never used by the running API.
