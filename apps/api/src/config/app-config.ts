@@ -6,6 +6,12 @@ import {
   attendanceEnvShape,
   toAttendanceConfig,
 } from './attendance-config.js';
+import {
+  DEV_DEFAULT_OIDC_SECRETS,
+  DEV_DEFAULT_PASSWORDS,
+  DEV_DEFAULT_STORAGE_SECRETS,
+} from '../platform/redaction/development-defaults.js';
+import { MIN_REDACTABLE_LENGTH } from '../platform/redaction/registered-values.js';
 import { checkCryptoEnv, cryptoEnvShape, toCryptoConfig } from './crypto-config.js';
 import { checkKeyStoreEnv, keyStoreEnvShape, toKeyStoreConfig } from './key-store-config.js';
 import { checkTelemetryEnv, telemetryEnvShape, toTelemetryConfig } from './telemetry-config.js';
@@ -192,16 +198,6 @@ const S3_REQUIRED_KEYS = [
   'S3_SECRET_ACCESS_KEY',
 ] as const;
 
-/** Credentials shipped in infra/docker for local development; they must never reach production. */
-export const DEV_DEFAULT_PASSWORDS = new Set([
-  'pm_app_dev',
-  'pm_migrator_dev',
-  'pm_relay_dev',
-  'postgres_dev',
-]);
-const DEV_DEFAULT_STORAGE_SECRETS = new Set(['minio_dev_password', 'minio_api_dev_password']);
-/** The dev-only client secret shipped in `.env.example`; production must never use it. */
-const DEV_DEFAULT_OIDC_SECRETS = new Set(['pm-web-dev-client-secret']);
 const MIGRATION_OWNER_ROLE = 'pm_migrator';
 const EVENT_RELAY_ROLE = 'pm_relay';
 
@@ -258,16 +254,26 @@ export const envSchema = baseEnvSchema.superRefine((env, context) => {
         'must be unset when the API runs outside the local profile (it is for the pre-deploy migration only)',
     });
   }
-  const connections: [string, string | undefined][] = [
-    ['DATABASE_URL', env.DATABASE_URL],
-    ['EVENTS_RELAY_DATABASE_URL', env.EVENTS_RELAY_DATABASE_URL],
-  ];
-  for (const [variable, value] of connections) {
-    // This rule also runs when a field failed its own check. An unreadable URL is already
-    // reported under its variable name, and parsing it here would throw instead.
-    if (value !== undefined && URL.canParse(value)) {
-      checkProductionConnection(variable, new URL(value), context);
+  if (effectiveProfile(env) === 'production') {
+    checkRedactable('S3_SECRET_ACCESS_KEY', env.S3_SECRET_ACCESS_KEY, context);
+    checkRedactable('S3_UPLOAD_SECRET_ACCESS_KEY', env.S3_UPLOAD_SECRET_ACCESS_KEY, context);
+    checkRedactable('OIDC_CLIENT_SECRET', env.OIDC_CLIENT_SECRET, context);
+    for (const variable of ['DATABASE_URL', 'VALKEY_URL', 'SESSION_VALKEY_URL'] as const) {
+      checkUrlPassword(variable, env[variable], context);
     }
+  }
+  // This rule also runs when a field failed its own check. An unreadable URL is already
+  // reported under its variable name, and parsing it here would throw instead.
+  if (URL.canParse(env.DATABASE_URL)) {
+    checkProductionConnection('DATABASE_URL', new URL(env.DATABASE_URL), context);
+  }
+  if (env.EVENTS_RELAY_DATABASE_URL !== undefined && URL.canParse(env.EVENTS_RELAY_DATABASE_URL)) {
+    context.addIssue({
+      code: 'custom',
+      path: ['EVENTS_RELAY_DATABASE_URL'],
+      message:
+        'must be unset when the API runs outside the local profile (only the relay holds it)',
+    });
   }
   if (isRelayLogin(env.DATABASE_URL)) {
     context.addIssue({
@@ -453,6 +459,35 @@ export function checkRelayLease(
 
 const isRelayLogin = (url: string): boolean =>
   URL.canParse(url) && decodeURIComponent(new URL(url).username) === EVENT_RELAY_ROLE;
+
+/**
+ * The log removes a process's own passwords by value, and a shorter one cannot be removed that way
+ * (RULINGS §15), so production refuses it. No password at all is left to the server to decide.
+ */
+function checkRedactable(
+  variable: string,
+  value: string | undefined,
+  context: z.core.$RefinementCtx,
+): void {
+  if (value !== undefined && value !== '' && value.length < MIN_REDACTABLE_LENGTH) {
+    context.addIssue({
+      code: 'custom',
+      path: [variable],
+      message: `must have a password of at least ${String(MIN_REDACTABLE_LENGTH)} characters in the production profile`,
+    });
+  }
+}
+
+/** As {@link checkRedactable}, for the password inside a connection URL. */
+export function checkUrlPassword(
+  variable: string,
+  url: string | undefined,
+  context: z.core.$RefinementCtx,
+): void {
+  if (url !== undefined && URL.canParse(url)) {
+    checkRedactable(variable, decodeURIComponent(new URL(url).password), context);
+  }
+}
 
 export function checkProductionConnection(
   variable: string,

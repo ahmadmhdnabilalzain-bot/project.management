@@ -7,6 +7,8 @@ import type { HealthProbes } from './health-server.js';
 
 /** A loop that has made no progress for this long is stuck. */
 export const STALL_LIMIT_MS = 30_000;
+/** This many ticks without progress in a row mean broken, without waiting for the stall limit. */
+export const FAILED_TICK_LIMIT = 3;
 
 export interface RelayHealthDependencies {
   readonly relay: Pick<EventRelay, 'tick' | 'isReady'>;
@@ -22,22 +24,42 @@ const isProgress = (outcome: TickOutcome): boolean =>
 
 export class RelayHealth {
   private readonly now: () => number;
-  private lastProgressAt: number;
+  /** Undefined until a tick got through: a rollout must not replace good pods before that. */
+  private lastProgressAt: number | undefined;
+  private failedTicks = 0;
   private stopped = false;
 
   constructor(private readonly deps: RelayHealthDependencies) {
     this.now = deps.now ?? Date.now;
-    this.lastProgressAt = this.now();
   }
 
   /** The loop's tick, with its outcome noted. */
   readonly tick = async (): Promise<TickOutcome> => {
-    const outcome = await this.deps.relay.tick();
-    if (isProgress(outcome)) {
+    let progressed = false;
+    try {
+      const outcome = await this.deps.relay.tick();
+      progressed = isProgress(outcome);
+      return outcome;
+    } finally {
+      this.note(progressed);
+    }
+  };
+
+  private note(progressed: boolean): void {
+    this.failedTicks = progressed ? 0 : this.failedTicks + 1;
+    if (progressed) {
       this.lastProgressAt = this.now();
     }
-    return outcome;
-  };
+  }
+
+  private isPublishing(): boolean {
+    return (
+      this.deps.relay.isReady() &&
+      this.failedTicks < FAILED_TICK_LIMIT &&
+      this.lastProgressAt !== undefined &&
+      this.now() - this.lastProgressAt < STALL_LIMIT_MS
+    );
+  }
 
   loopStopped(): void {
     this.stopped = true;
@@ -47,7 +69,7 @@ export class RelayHealth {
     isAlive: () => !this.stopped || this.deps.isStopping(),
     checks: {
       relay: () =>
-        this.deps.relay.isReady() && this.now() - this.lastProgressAt < STALL_LIMIT_MS
+        this.isPublishing()
           ? Promise.resolve()
           : Promise.reject(new Error('the relay loop is not publishing')),
     },
