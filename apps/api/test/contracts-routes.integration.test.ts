@@ -3,6 +3,7 @@
  * only the two contracting parties read a value, and each read of it is audited.
  */
 import { sql } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { BASE, type Seat, startContractApp } from './support/contract-app.js';
 import { PARTY, scopeOf, seedContract } from './support/contract-fixtures.js';
@@ -231,16 +232,17 @@ describe('refusals', () => {
   });
 
   it('gives and takes a role, once per idempotency key', async () => {
+    const once = randomUUID();
     const url = `${BASE}/${subcontractId}/parties`;
     const payload = { participantId: PARTY.costConsultant, role: 'administrator' };
     const added = await world.call('mainContractor', 'POST', url, {
       payload: { participantId: PARTY.mainContractor, role: 'administrator' },
-      key: '0b9c3f7e-2b8a-4a55-9a2f-6f1c1f0f5a11',
+      key: once,
     });
     expect(added.statusCode, added.body).toBe(201);
     const again = await world.call('mainContractor', 'POST', url, {
       payload: { participantId: PARTY.mainContractor, role: 'administrator' },
-      key: '0b9c3f7e-2b8a-4a55-9a2f-6f1c1f0f5a11',
+      key: once,
     });
     expect(again.headers['idempotent-replayed']).toBe('true');
     const barred = await world.call('mainContractor', 'POST', url, { payload });
