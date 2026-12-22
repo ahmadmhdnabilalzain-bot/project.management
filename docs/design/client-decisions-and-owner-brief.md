@@ -9,6 +9,8 @@
 - **Leader rulings applied (2026-12-07):** R1 camelCase JSON and snake_case columns. R2 `row_version`, `If-Match`, `rowVersion` and an ETag. R3 409 only for `STALE_VERSION`, `STEP_NOT_OPEN` and `IDEMPOTENCY_IN_PROGRESS`, every other business rule is 422 with its own code. R4 a hidden or missing path id is 404 `NOT_FOUND`, a body id is 422 `REFERENCE_INVALID`, authorisation is 403 `FORBIDDEN`. R5 project routes under `/v1/projects/{projectId}/`. R6 the platform idempotency store. R7 anything derived from a CON record is CON and no money sits outside CON. R8 reuse the shared pieces (`NumberingService`, the money guard `MONEY_IN_TEXT`, `Blockers`, the engine). R9 one class per table, with a `security_invoker` `UNION ALL` view for readers that need two classes, and R9-GRT for grant-scoped families.
 - **Not covered:** the user interface layouts, the AI narration of the brief (R5, section 7.9 only states the limits), the valuation of a decision's cost effect (a decision stores no money, section 1.3), the variation workflow itself (PR #83), and a contract notice or instruction (spec 02 correspondence).
 
+**Record-only subcontractors (L-061, RULINGS §14).** Subcontractors and suppliers have no user. Wherever this document has a subcontractor or supplier, or one of their roles or personas, sign in, act, read or be notified, the main contractor does it instead and names that organisation on the record. Nothing is sent to it. This paragraph prevails over the text below.
+
 ## 1. Scope and deferrals
 
 ### 1.1 What the owner asked for
@@ -28,7 +30,7 @@ Owners delay projects by deciding late. Finish selections, design choices and an
 | Overdue decision raises a blocker with cause `owner`, and resolves it when decided | **R1** | Section 4 |
 | Decisions widget (id requested from PR #76, written `Wdec` below), My Work items, notifications, assistant reads | **R1** | Section 5 |
 | Monday brief as a report kind of the schedule engine, money-free, PDF, in-app first, S0 email | **R1** | Section 7 |
-| Commercial appendix of the brief (main-contract variation amounts, contract parties only) | R1 if ADR-0005 Amendment 4 and the ADR-0017 contract templates are on `main` when slice B5 starts, otherwise R2 | Section 7.8, question Q-CD10 |
+| Commercial appendix of the brief (main-contract variation amounts, contract parties only) | R2, no variation money in R1 (L-062) | Section 7.8, question Q-CD10 |
 | Subcontractor raising a decision directly | Out. The main contractor raises it on the subcontractor's behalf | Section 2.3, rule R-CD-2 |
 | Effect of a late decision applied to a claim for time or money | R2 | A late decision is a recorded fact and never a finding of entitlement (rule R-CD-8). EOT and variation claims stay in PR #83 |
 | Native in-app rendering of the brief from its snapshot | Later | The render snapshot is readable by the worker only (ADR-0017 D7). Question Q-CD5 |

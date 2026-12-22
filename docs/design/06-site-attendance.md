@@ -8,6 +8,8 @@
 
 This is a technical design, not a spec or an ADR. It changes no catalogue and no integration map. Everything it needs from them is in section 14. No permission, event or error code is used as if it already existed: new ones are marked **(requested)** or **(new)**.
 
+**Record-only subcontractors (L-061, RULINGS §14).** Subcontractors and suppliers have no user. Wherever this document has a subcontractor or supplier, or one of their roles or personas, sign in, act, read or be notified, the main contractor does it instead and names that organisation on the record. Nothing is sent to it. This paragraph prevails over the text below.
+
 ## 0. Decisions in one page
 
 | # | Decision | Why |

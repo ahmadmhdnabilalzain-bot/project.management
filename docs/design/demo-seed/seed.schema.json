@@ -3348,6 +3348,10 @@
               "source_kind": {
                 "enum": ["wir", "mir", "audit", "sample_mismatch"]
               },
+              "source": {
+                "type": ["string", "null"],
+                "pattern": "^[a-z_]+:[a-z][a-z0-9-]{1,40}$"
+              },
               "category": {
                 "type": "string",
                 "pattern": "^[a-z_]+$"
@@ -3365,7 +3369,7 @@
                 "$ref": "#/$defs/id"
               },
               "contract": {
-                "$ref": "#/$defs/id"
+                "$ref": "#/$defs/id_or_null"
               },
               "issuer_company": {
                 "$ref": "#/$defs/id"
@@ -3379,10 +3383,14 @@
                   "issued",
                   "acknowledged",
                   "responded",
+                  "rectified",
                   "accepted",
                   "closed",
                   "void"
                 ]
+              },
+              "reinspection": {
+                "enum": ["passed", "failed", null]
               },
               "raised_day": {
                 "$ref": "#/$defs/day"
@@ -3404,6 +3412,23 @@
               "cost_state": {
                 "enum": ["not_assessed", "none", "pending_decision", "decided"]
               },
+              "has_cost": {
+                "type": "boolean"
+              },
+              "no_contract_basis": {
+                "enum": ["rework_at_own_cost", "accepted_as_is", "rejected", null]
+              },
+              "no_contract_reason": {
+                "type": ["string", "null"],
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "cost_decided_by": {
+                "$ref": "#/$defs/id_or_null"
+              },
+              "closed_by": {
+                "$ref": "#/$defs/id_or_null"
+              },
               "disposition": {
                 "enum": ["rework", "use_as_is", "repair", "reject", null]
               },
@@ -3415,6 +3440,7 @@
               "id",
               "ref",
               "source_kind",
+              "source",
               "category",
               "severity",
               "description",
@@ -3424,21 +3450,69 @@
               "issuer_company",
               "raised_by",
               "status",
+              "reinspection",
               "raised_day",
               "due_day",
               "causes_delay",
               "delay_days_estimate",
               "affected_work_package",
               "cost_state",
+              "has_cost",
+              "no_contract_basis",
+              "no_contract_reason",
+              "cost_decided_by",
+              "closed_by",
               "disposition",
               "closed_day"
             ],
             "additionalProperties": false
           },
-          "minItems": 1
+          "minItems": 4
+        },
+        "ncr_costs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "ncr": {
+                "$ref": "#/$defs/id"
+              },
+              "contract": {
+                "$ref": "#/$defs/id"
+              },
+              "backcharge_decision": {
+                "enum": ["none_required", "estimated"]
+              },
+              "no_backcharge_basis": {
+                "enum": ["rework_at_own_cost", "accepted_as_is", "rejected", null]
+              },
+              "estimated_cost_aed": {
+                "type": ["integer", "null"],
+                "minimum": 1,
+                "maximum": 100000000
+              },
+              "visible_to": {
+                "enum": ["contract_parties_only"]
+              }
+            },
+            "required": [
+              "id",
+              "ncr",
+              "contract",
+              "backcharge_decision",
+              "no_backcharge_basis",
+              "estimated_cost_aed",
+              "visible_to"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0
         }
       },
-      "required": ["ncrs"],
+      "required": ["ncrs", "ncr_costs"],
       "additionalProperties": false
     },
     "provisional_attendance": {

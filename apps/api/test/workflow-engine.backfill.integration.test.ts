@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { applyAllMigrations } from './support/apply-migrations.js';
 import { startPostgres, type PostgresFixture } from './support/infrastructure.js';
 
-/** Migration 0013 on a database that already holds workflow rows written under 0011. */
+/** Migration 0014 on a database that already holds workflow rows written under 0011. */
 const DRIZZLE_DIR = fileURLToPath(new URL('../drizzle', import.meta.url));
 const AUTHOR = randomUUID();
 const SECOND = randomUUID();
@@ -101,7 +101,7 @@ async function databaseAt0011(candidates: readonly { organisationId: string }[],
   };
 }
 
-describe('migration 0013 on existing rows', () => {
+describe('migration 0014 on existing rows', () => {
   it('fills the submitters along the chain and the organisation of each decision', async () => {
     const database = await databaseAt0011([{ organisationId: ORG }]);
     try {

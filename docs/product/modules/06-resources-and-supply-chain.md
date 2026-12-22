@@ -6,6 +6,8 @@
 - **Ledger:** L-016 (attachments everywhere), L-020 (multi-tenant SaaS), L-023 (all parties first-class), L-026 (labourers are records, not users; everyone else is role- and context-scoped), L-053 (site attendance from the devices on site, built in R1)
 - **Status:** Draft
 
+**Record-only subcontractors (L-061, RULINGS §14).** Subcontractors and suppliers have no user. Wherever this document has a subcontractor or supplier, or one of their roles or personas, sign in, act, read or be notified, the main contractor does it instead and names that organisation on the record. Nothing is sent to it. This paragraph prevails over the text below.
+
 ## 1. Purpose and outcomes
 
 This module group controls the three resources a site consumes: **people** (workforce, attendance, payroll, camps), **materials** (requisition to delivery, imports, stock, concrete) and **machines** (plant and fleet, site logistics). It is where cross-module integrity (VISION principle 9) bites hardest: an expired visa, an expired trade licence or an expired crane certificate must stop work, not just show a warning.
@@ -130,7 +132,7 @@ Worker records and the consultant and client side (RULINGS §14): no consultant 
 
 | Condition | Effect |
 | --- | --- |
-| Party and organisation | A subcontractor user sees only its own workers, plant, MRs and deliveries |
+| Party and organisation | A subcontractor has no user (L-061). The main contractor sees and maintains its workers, plant, MRs and deliveries |
 | Sensitivity level | `worker:view_identity` and `worker:view_wage` are separate grants. Holding `worker:view` alone returns masked identity fields and no wage fields |
 | Trade or discipline | A consultant MEP inspector verifies MEP-related certificates only |
 | Location | A storekeeper acts only on stores assigned to them |
@@ -282,7 +284,7 @@ stateDiagram-v2
 | Item | Rule |
 | --- | --- |
 | Clocks | Alerts at 90, 60 and 30 days, on the expiry date, and weekly while expired. Offsets from rule pack `labour.expiry.alert_days` |
-| Recipients | Worker's employer HR and the worker's foreman. Subcontractor workers alert the subcontractor PM and the host contractor HR |
+| Recipients | Worker's employer HR and the worker's foreman. For a subcontractor's worker, the main contractor's HR |
 | Escalation | Expired document: HSE officer and site manager notified; worker greyed out of permit rosters (R-5) |
 | Audit | Verification and any view of the unmasked number |
 
@@ -523,7 +525,7 @@ Rules are numbered and testable. Statutory parameters are read from rule packs (
 | R-5 | A worker with an expired residence visa, labour card, Emirates ID or medical fitness, or without a valid site induction, cannot be added to a permit-to-work roster, assigned to a crew for new work, or pass a gate scan (the gate shows the specific reason, for example "visa expired" or "induction missing", not a generic error). Induction is owned by spec 04 (`induction`, spec 04 R-33); this module only reads its validity. An authorised HR user can record a time-boxed exception with reason; it is audited and expires automatically. **Offline gate staleness:** a gate device holds a cached authorisation list. When the list is older than the tenant setting `gate.auth_list_max_age_minutes` (**product default 240 minutes, not a legal value**), the gate shows a warning and every scan is stored with `verification=unverified`; those scans appear in a review queue for the timekeeper and are never silently treated as authorised. Staleness is measured as monotonic time since the list was received, not by the device clock. After a reboot with no sync the age is unknown and counts as stale. On sync the server attaches a `verification_hint` (`would_pass` or `would_fail:<reason>`) but the event stays unverified until a reviewer decides (R-52); it is never promoted automatically. Each device has an event buffer cap (tenant setting, product default 10,000 events); when it is full the device refuses new scans with a visible message and never drops events silently. Induction validity arrives by E-35 `induction.status_changed`. |
 | R-6 | The user who created a worker or document cannot verify it. Verification needs `worker_document:verify` (proposed) from a different user. |
 | R-7 | A skill certificate is valid for a task only when its `scope` matches (for example, crane class or welding process) and today is within `valid_from` to `valid_to`. The required certificate types come from `competency_requirement`. This is the check U-21 and spec 04 call. It is exposed as port P-02 `Competency.check`. |
-| R-8 | A subcontractor's workers can be created and edited only by users of that subcontractor (ABAC party condition). The host contractor sees them read-only with masked identity. |
+| R-8 | A record-only subcontractor's workers are created and edited by the main contractor, which is their record owner (L-061). A second main contractor on the project cannot read or edit them. |
 | R-9 | A worker can have only one open deployment per project and cannot be deployed to two projects with overlapping dates unless the employer is shared and both are flagged as part-time. |
 | R-10 | Attendance events are append-only and idempotent on (`device_id`, `device_seq`) (ADR-0010 Amendment 1 A4). A replay writes nothing. The same pair with a different payload hash is rejected for that event only, with the result reason `SEQUENCE_REUSED`, and audited. The batch is not rolled back. A duplicate event inside the configured debounce window (default 60 seconds, same direction) is stored, may be marked `debounced` as a best-effort hint, and counts once. Views compute the debounce on read, and presence never depends on the stored marker. Replay protection also uses the request signature timestamp and nonce enforced by the ingest API (spec 01, ADR-0010 D1). |
 | R-11 | Manual attendance correction needs a reason, is allowed only before the day is locked (default lock at 48 hours), and keeps the original event. After lock, only an approver can reopen, with a reason. |
@@ -885,7 +887,7 @@ This module has an R1 capability: the worker core and device attendance (§12.1a
 | AC-35 | **Given** a hoist whose certificate expires today **when** midnight passes **then** its status becomes Blocked and it disappears from permit selection (R-36). |
 | AC-36 | **Given** a vendor with 12 NCRs and late deliveries **when** the quarterly scorecard runs **then** the score uses R-49 weights and falls below 70, moving the vendor to re-evaluation. |
 | AC-37 | **Given** a lesson without a root cause **when** the reviewer tries to publish **then** publishing is refused (R-46). |
-| AC-38 | **Given** a subcontractor user **when** they list workers **then** only their organisation's workers appear, with masked identity (R-8). |
+| AC-38 | **Given** a second contractor on the project **when** it lists workers **then** none of the first contractor's or its subcontractors' workers appear (R-8). |
 | AC-39 | **Given** a payroll run prepared by user P and approved by user A **when** A tries to submit the SIF to the bank **then** the action is refused with "approver cannot submit"; **when** P (the preparer, who is not the approver) submits it **then** it is accepted with `payroll.sod.three_person=false`. **Given** P tries to approve the run P prepared **then** it is refused (R-30). The audit log shows preparer, approver and submitter for the run. |
 | AC-40 | **Given** a gate device whose cached authorisation list is older than `gate.auth_list_max_age_minutes` **when** a worker scans **then** the gate shows a staleness warning and the scan is stored as unverified and appears in the timekeeper review queue (R-5). |
 | AC-41 | **Given** a worker with valid documents but no valid induction (spec 04) **when** the worker scans at the gate **then** the gate shows "induction missing" (R-5). |
