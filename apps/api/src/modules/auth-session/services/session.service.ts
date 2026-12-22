@@ -167,6 +167,19 @@ export class SessionService {
     throw new SessionWriteContendedError();
   }
 
+  /**
+   * Destroys a session whose provider session a new sign-in takes over, saying so first: a refresh
+   * of the old session still under way must not end it.
+   */
+  async destroyHandingOn(hash: string, record: SessionRecord): Promise<void> {
+    await this.store.put(storeKeys.providerSessionHandedOn(hash), '1', record.absoluteExpiresAt);
+    await this.destroy(hash, record);
+  }
+
+  async providerSessionWasHandedOn(hash: string): Promise<boolean> {
+    return (await this.store.get(storeKeys.providerSessionHandedOn(hash))) !== null;
+  }
+
   /** Why a session that is gone was ended, when something other than the user ended it. */
   revocationReason(hash: string): Promise<string | null> {
     return this.store.get(storeKeys.revoked(hash));
