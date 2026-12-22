@@ -71,4 +71,5 @@ role, so it permits only what membership itself grants; the guard checks members
 | ----------------------------- | ---------------------------------------- | ----------------------------------- |
 | 401 `SESSION_REVOKED`         | The user was removed                     | `services/removed-user-sessions.ts` |
 | 403 "Choose a company first." | Member of several companies, none chosen | `POST /auth/organisation`           |
+| 409 on "mark all read"        | The screen was made for another company  | reload the screen                   |
 | 403 on a change               | Every seat of the company is suspended   | `participants.status`               |

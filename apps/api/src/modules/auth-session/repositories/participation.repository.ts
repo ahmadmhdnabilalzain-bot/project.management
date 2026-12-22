@@ -1,3 +1,4 @@
+import { MAX_SESSION_PROJECTS } from '@pm/contracts';
 import { and, asc, eq, isNull, type SQL } from 'drizzle-orm';
 import { notOnlyOnRecord } from '../../../platform/authz/index.js';
 import { findLocationPaths } from '../../../platform/database/location-paths.js';
@@ -15,35 +16,42 @@ import type { Participation } from '../domain/participation.js';
 import { locationIdsOf } from '../domain/role-conditions.js';
 
 /** The columns that decide whether a seat gives access, joined once for every reader. */
-function seatQuery(tx: TenantTransaction, userId: string, project?: SQL) {
-  return tx
-    .select({
-      memberId: projectMembers.id,
-      projectId: projects.id,
-      projectName: projects.name,
-      participantId: participants.id,
-      organisationId: participants.organisationId,
-      partyType: participants.partyType,
-      accessMode: participants.accessMode,
-      participantStatus: participants.status,
-      membershipStatus: memberships.status,
-    })
-    .from(projectMembers)
-    .innerJoin(projects, eq(projects.id, projectMembers.projectId))
-    .innerJoin(
-      participants,
-      and(eq(participants.id, projectMembers.participantId), isNull(participants.deletedAt)),
-    )
-    .leftJoin(
-      memberships,
-      and(
-        eq(memberships.userId, projectMembers.userId),
-        eq(memberships.organisationId, participants.organisationId),
-        isNull(memberships.deletedAt),
-      ),
-    )
-    .where(and(eq(projectMembers.userId, userId), isNull(projectMembers.deletedAt), project))
-    .orderBy(asc(projects.name), asc(projects.id));
+function seatQuery(tx: TenantTransaction, userId: string, only?: SQL) {
+  return (
+    tx
+      .select({
+        memberId: projectMembers.id,
+        projectId: projects.id,
+        projectName: projects.name,
+        participantId: participants.id,
+        organisationId: participants.organisationId,
+        partyType: participants.partyType,
+        accessMode: participants.accessMode,
+        participantStatus: participants.status,
+        membershipStatus: memberships.status,
+      })
+      .from(projectMembers)
+      .innerJoin(projects, eq(projects.id, projectMembers.projectId))
+      .innerJoin(
+        participants,
+        and(eq(participants.id, projectMembers.participantId), isNull(participants.deletedAt)),
+      )
+      // A deleted company gives no access, on any route.
+      .innerJoin(
+        organisations,
+        and(eq(organisations.id, participants.organisationId), isNull(organisations.deletedAt)),
+      )
+      .leftJoin(
+        memberships,
+        and(
+          eq(memberships.userId, projectMembers.userId),
+          eq(memberships.organisationId, participants.organisationId),
+          isNull(memberships.deletedAt),
+        ),
+      )
+      .where(and(eq(projectMembers.userId, userId), isNull(projectMembers.deletedAt), only))
+      .orderBy(asc(projects.name), asc(projects.id))
+  );
 }
 
 export interface StoredProfile {
@@ -97,9 +105,12 @@ export class ParticipationRepository {
     return { ...seat, locationPaths: await this.findLocationPaths(tx, projectId, ids) };
   }
 
-  /** Every live seat of the user, without roles: whether each gives access is the factory's call. */
-  listSeats(tx: TenantTransaction, userId: string) {
-    return seatQuery(tx, userId);
+  /** The live seats of the user for one company, without roles: whether each gives access is the factory's call. */
+  listSeats(tx: TenantTransaction, userId: string, organisationId: string) {
+    // One more than the bound, so that the caller can tell a full list from a cut one.
+    return seatQuery(tx, userId, eq(participants.organisationId, organisationId)).limit(
+      MAX_SESSION_PROJECTS + 1,
+    );
   }
 
   async findProjectName(tx: TenantTransaction, projectId: string): Promise<string | null> {

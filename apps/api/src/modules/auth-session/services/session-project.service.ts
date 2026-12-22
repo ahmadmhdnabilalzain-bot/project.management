@@ -1,4 +1,10 @@
-import { PROBLEM_CODES, type ProjectDetail, type SessionProject } from '@pm/contracts';
+import { NotSignedInError, SessionRevokedError } from './auth-errors.js';
+import {
+  PROBLEM_CODES,
+  type ProjectDetail,
+  type SessionProject,
+  MAX_SESSION_PROJECTS,
+} from '@pm/contracts';
 import { heldPermissions } from '@pm/policy';
 import { z } from 'zod';
 import type { Database } from '../../../platform/database/database.js';
@@ -43,12 +49,16 @@ export class SessionProjectService implements ProfileReader {
   async list(session: ActiveSession, caller: CallerContext): Promise<SessionProject[]> {
     const { tenantId, userId } = seatedUser(session);
     if (tenantId === null || userId === null) return [];
-    const { profile, value: seats } = await this.asLiveUser(session, caller, (tx) =>
-      this.deps.participations.listSeats(tx, userId),
-    );
-    const organisationId = activeOrganisation(session.record, profile);
+    const { value: seats } = await this.asLiveUser(session, caller, async (tx, profile) => {
+      const organisationId = profile && activeOrganisation(session.record, profile);
+      return organisationId === null
+        ? []
+        : this.deps.participations.listSeats(tx, userId, organisationId);
+    });
+    if (seats.length > MAX_SESSION_PROJECTS) {
+      throw new TooManySeatsError();
+    }
     return seats
-      .filter((seat) => seat.organisationId === organisationId)
       .filter(
         (seat) =>
           principalFor({ tenantId, userId, ...seat, roles: [], locationPaths: new Map() }) !== null,
@@ -97,7 +107,10 @@ export class SessionProjectService implements ProfileReader {
     if (!profile.organisations.some((own) => own.organisationId === organisationId)) {
       throw notFound();
     }
-    await this.deps.sessions.chooseOrganisation(session.hash, session.record, organisationId);
+    if (!(await this.deps.sessions.chooseOrganisation(session.hash, organisationId))) {
+      const reason = await this.deps.sessions.revocationReason(session.hash);
+      throw reason === null ? new NotSignedInError() : new SessionRevokedError(reason);
+    }
   }
 
   /**
@@ -107,19 +120,27 @@ export class SessionProjectService implements ProfileReader {
   private async asLiveUser<T>(
     session: ActiveSession,
     caller: CallerContext,
-    read: (tx: TenantTransaction) => Promise<T>,
+    read: (tx: TenantTransaction, profile: StoredProfile | null) => Promise<T>,
   ): Promise<{ readonly profile: StoredProfile; readonly value: T }> {
     const { tenantId, userId } = seatedUser(session);
     if (tenantId === null || userId === null) throw notFound();
-    const found = await readInTenant(this.deps.database, tenantId, async (tx) => ({
-      profile: await this.deps.participations.findProfile(tx, userId),
-      value: await read(tx),
-    }));
+    const found = await readInTenant(this.deps.database, tenantId, async (tx) => {
+      const profile = await this.deps.participations.findProfile(tx, userId);
+      return { profile, value: await read(tx, profile) };
+    });
     const { profile, value } = found;
     if (profile === null) {
       return this.deps.removed.end(session, tenantId, caller);
     }
     return { profile, value };
+  }
+}
+
+/** More seats than the list's stated bound: a fault to look at, never a silently shorter list. */
+class TooManySeatsError extends Error {
+  constructor() {
+    super(`One person has more than ${String(MAX_SESSION_PROJECTS)} seats in one company.`);
+    this.name = 'TooManySeatsError';
   }
 }
 

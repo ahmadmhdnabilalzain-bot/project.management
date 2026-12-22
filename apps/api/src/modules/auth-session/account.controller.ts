@@ -67,10 +67,8 @@ export class AccountController {
     await this.audit.record({
       name: 'auth.organisation.chosen',
       sidHash: sidHashPrefix(session.hash),
-      ...(session.record.activeTenantId === null
-        ? {}
-        : { tenantId: session.record.activeTenantId }),
-      ...(session.record.userId === null ? {} : { userId: session.record.userId }),
+      tenantId: session.record.activeTenantId,
+      userId: session.record.userId,
       ipHash: caller.ipHash,
       requestId: caller.requestId,
       detail: { organisationId: body.organisationId },

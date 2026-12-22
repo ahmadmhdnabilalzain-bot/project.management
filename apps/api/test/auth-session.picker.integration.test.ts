@@ -223,8 +223,11 @@ describe('a removed user', () => {
 /** Routes over the person's own data name no project: the chosen company is what they act for. */
 describe('the own-data routes in a browser', () => {
   const UNREAD = '/api/v1/me/notifications/unread-count';
-  const readAll = (browser: Browser) =>
-    browser.csrfJson('POST', '/api/v1/me/notifications/read-all', { upToSeq: 1 });
+  const readAll = async (browser: Browser) =>
+    browser.csrfJson('POST', '/api/v1/me/notifications/read-all', {
+      upToSeq: 1,
+      organisationId: (await userOf(browser)).organisationId,
+    });
 
   it('serve a signed-in person', async () => {
     const browser = await signedIn(await people.seat(TOWER));
@@ -336,5 +339,133 @@ describe('the company a project is worked in', () => {
     const response = await browser.request('GET', `/api/auth/projects/${TOWER}`);
 
     expect(projectDetailSchema.parse(response.json()).organisationId).toBe(person.organisationId);
+  });
+});
+
+/** Only a seat that gives access says whether the company is suspended. */
+describe('a suspended company on the own-data routes', () => {
+  const READ_ALL = '/api/v1/me/notifications/read-all';
+  const readAll = (browser: Browser, organisationId: string) =>
+    browser.csrfJson('POST', READ_ALL, { upToSeq: 1, organisationId });
+  const setStatus = (organisationId: string, projectId: string, status: string) =>
+    run(`update participants set status = $1 where organisation_id = $2 and project_id = $3`, [
+      status,
+      organisationId,
+      projectId,
+    ]);
+
+  it.each(['removed', 'invited'])(
+    'stays refused when its other seat is %s and gives no access',
+    async (other) => {
+      const person = await people.seat(TOWER);
+      await people.alsoSeat(person, MALL);
+      await setStatus(person.organisationId, TOWER, 'suspended');
+      await setStatus(person.organisationId, MALL, other);
+
+      const response = await readAll(await signedIn(person), person.organisationId);
+
+      expect(response.statusCode, response.body).toBe(403);
+    },
+  );
+
+  it('is not suspended when no seat gives access at all', async () => {
+    const person = await people.seat(TOWER);
+    await setStatus(person.organisationId, TOWER, 'removed');
+
+    const response = await readAll(await signedIn(person), person.organisationId);
+
+    expect(response.statusCode, response.body).toBe(204);
+  });
+
+  it('is judged by the chosen company only', async () => {
+    const person = await people.seat(TOWER);
+    const second = await people.secondCompany(person, MALL);
+    await setStatus(second, MALL, 'suspended');
+    const browser = await signedIn(person);
+
+    await choose(browser, person.organisationId);
+    expect((await readAll(browser, person.organisationId)).statusCode).toBe(204);
+    await choose(browser, second);
+    expect((await readAll(browser, second)).statusCode).toBe(403);
+  });
+
+  it('shows on the project', async () => {
+    const person = await people.seat(TOWER);
+    await setStatus(person.organisationId, TOWER, 'suspended');
+
+    const response = await (await signedIn(person)).request('GET', `/api/auth/projects/${TOWER}`);
+
+    expect(projectDetailSchema.parse(response.json()).suspended).toBe(true);
+  });
+
+  it('refuses to mark another company’s notices from a screen left open', async () => {
+    const person = await people.seat(TOWER);
+    const second = await people.secondCompany(person, MALL);
+    const browser = await signedIn(person);
+    await choose(browser, second);
+
+    const response = await readAll(browser, person.organisationId);
+
+    expect(response.statusCode, response.body).toBe(409);
+    expect(response.json()).toMatchObject({ code: 'CONFLICT' });
+  });
+});
+
+describe('a company or membership that no longer counts', () => {
+  it.each([
+    [
+      'the membership is no longer active',
+      `update memberships set status = 'inactive' where organisation_id = $1`,
+    ],
+    ['the company is deleted', `update organisations set deleted_at = now() where id = $1`],
+  ])('gives no project when %s', async (_label, statement) => {
+    const person = await people.seat(TOWER);
+    const browser = await signedIn(person);
+    await run(statement, [person.organisationId]);
+
+    expect((await userOf(browser)).organisations).toEqual(
+      expect.not.arrayContaining([
+        expect.objectContaining({ organisationId: person.organisationId }),
+      ]),
+    );
+    expect(await projectsOf(browser)).toEqual([]);
+    expect((await browser.request('GET', `/api/auth/projects/${TOWER}`)).statusCode).toBe(404);
+  });
+});
+
+describe('the three routes of the picker', () => {
+  const routes = [
+    ['the project list', (browser: Browser) => browser.request('GET', '/api/auth/projects')],
+    ['one project', (browser: Browser) => browser.request('GET', `/api/auth/projects/${TOWER}`)],
+    ['the choice', (browser: Browser) => choose(browser, randomUUID())],
+  ] as const;
+
+  it.each(routes)('tell no cache to keep %s', async (_label, ask) => {
+    const response = await ask(await signedIn(await people.seat(TOWER)));
+
+    expect(response.headers['cache-control']).toBe('no-store');
+  });
+
+  it.each(routes)('limit how often one client asks for %s', async (_label, ask) => {
+    const browser = await signedIn(await people.seat(TOWER));
+    let status = 0;
+    for (let call = 0; call < 61 && status !== 429; call += 1) {
+      status = (await ask(browser)).statusCode;
+    }
+
+    expect(status).toBe(429);
+  });
+
+  it('writes a choice of company into the tenant’s audit chain', async () => {
+    const person = await people.seat(TOWER);
+    const second = await people.secondCompany(person, MALL);
+
+    await choose(await signedIn(person), second);
+
+    const { rows } = await run(`select * from audit_event where tenant_id = $1 and actor_id = $2`, [
+      TENANT,
+      person.userId,
+    ]);
+    expect(JSON.stringify(rows)).toContain('auth.organisation.chosen');
   });
 });
