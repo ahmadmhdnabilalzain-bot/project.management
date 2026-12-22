@@ -253,7 +253,7 @@ The numbers are planning defaults to be tuned in the slice 12 load test, not leg
 - `notification_inbox` arrives with `notification_con`; until then the feed reads `notification`.
 - Change to D1: `describe` is registered once per **record type**, not per notification type, because one type such as `workflow.step_assigned` spans submittals, RFIs and others. A record type registered for workflow or notifications without a describer fails the start-up check.
 - Change to D1: there is no free `paramsSchema`. A type declares each param with a kind from a closed list (`record_ref`, `catalogue_key`, `date`, `small_count`), so free text, names and amounts cannot be declared.
-- `notification_preference` and `notification_user_settings` are written only by their own person (restrictive INSERT and UPDATE policies, and UPDATE on the choice columns only). Reading them stays tenant-wide, because the planner and the dispatcher bind no user.
+- `notification_preference` and `notification_user_settings` are written only by their own person (restrictive INSERT and UPDATE policies, and UPDATE on the choice columns only). Reading them was at first tenant-wide; the amendment of 2026-12-22 below replaces that.
 
 **Permissions** (spec 01 §3.3 catalogue changes in Required changes): the existing `my_work:read`, `notification_pref:view` and `notification_pref:edit`; new `notification:view` (own feed, in the baseline set every member holds) and `notification_admin:view` and `notification_admin:manage` (delivery failures, suppressions, rebuild, tenant policy). Every route declares its policy; a test fails the build otherwise (ADR-0005).
 

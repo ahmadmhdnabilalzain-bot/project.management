@@ -11,6 +11,9 @@ export function createRecordDescribers(
 ): RecordDescribers {
   const describers = new Map<string, DescribeRecords>();
   for (const [recordType, describe] of ports) {
+    if (typeof describe !== 'function') {
+      throw new Error(`Record source with no visibility check: "${recordType}"`);
+    }
     if (describers.has(recordType)) {
       throw new Error(`Two describers for record type "${recordType}"`);
     }

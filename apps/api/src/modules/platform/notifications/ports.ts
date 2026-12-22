@@ -44,7 +44,10 @@ export interface RecordPresentation {
 }
 
 /**
- * The owning module's content port, asked at the moment of reading. A ref that is missing or
+ * The owning module's content port, and the only thing that decides who may see a record: the
+ * planner and the feed apply no other check, so a port that answers without checking the viewer's
+ * permission and scope shows the record to whoever a recipient resolver named. It is asked at the
+ * moment of reading. A ref that is missing or
  * `null` in the answer is one the viewer may not see: no notification is planned, and a stored one
  * is left out of the list and of the unread count. A rejected promise never shows a record: the
  * planner retries the event, and a read leaves the entry out. The port binds the viewer's own

@@ -27,4 +27,9 @@ describe('createRecordDescribers', () => {
       ),
     ).toThrow('Two describers for record type "rfi"');
   });
+
+  it('refuses a port that is no visibility check', () => {
+    const ports: [string, never][] = [['rfi', undefined as never]];
+    expect(() => createRecordDescribers(['rfi'], ports)).toThrow(/no visibility check.*rfi/);
+  });
 });

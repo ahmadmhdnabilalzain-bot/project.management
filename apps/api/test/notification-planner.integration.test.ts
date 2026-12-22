@@ -82,12 +82,14 @@ interface Delivery {
   readonly types?: readonly NotificationType[];
   readonly describers?: ReadonlyMap<string, DescribeRecords>;
   readonly eventId?: string;
+  readonly database?: Harness['database'];
 }
 
 async function deliver({
   types = [workflowStepAssigned],
   describers = new Map([['submittal', describeSubmittal]]),
   eventId = randomUUID(),
+  database = harness.database,
 }: Delivery = {}) {
   const consumer = notificationPlanner({
     types: createNotificationTypeRegistry(types),
@@ -113,7 +115,7 @@ async function deliver({
   });
   return runConsumerDelivery(
     {
-      database: harness.database,
+      database,
       keys: keys.verifyOnly(),
       clock: { now: () => new Date() },
       logger: recordingLogger(),
@@ -239,6 +241,78 @@ describe('notification planner', () => {
       class: 'assignment',
       reasons: ['assignee', 'follower'],
     });
+  });
+
+  it('keeps a weaker notification whose record the person may see, when the stronger is denied', async () => {
+    const stronger = defineNotificationType({
+      ...workflowStepAssigned,
+      content: (event) => ({
+        ...workflowStepAssigned.content(event),
+        record: { type: 'rfi', id: recordId },
+      }),
+    });
+    const denied: DescribeRecords = () => Promise.resolve(new Map());
+    await deliver({
+      types: [stronger, second({})],
+      describers: new Map([
+        ['submittal', describeSubmittal],
+        ['rfi', denied],
+      ]),
+    });
+    const stored = await rows();
+    expect(stored).toHaveLength(2);
+    expect(stored[0]).toMatchObject({
+      type_key: 'workflow.step_fyi',
+      record_type: 'submittal',
+      reasons: ['follower'],
+    });
+  });
+
+  it('gives one notification when the same event is delivered twice at the same time', async () => {
+    const eventId = randomUUID();
+    const outcomes = await Promise.all([deliver({ eventId }), deliver({ eventId })]);
+    expect(outcomes.sort()).toEqual(['applied', 'duplicate']);
+    expect(await rows()).toHaveLength(2);
+  });
+
+  it('stores nothing when a plan fails half way, and everything on the retry', async () => {
+    const eventId = randomUUID();
+    await postgres.adminPool.query(`
+      create sequence plan_probe;
+      grant usage on sequence plan_probe to pm_app;
+      create function fail_second_row() returns trigger language plpgsql as $$
+      begin
+        if nextval('plan_probe') = 2 then raise exception 'probe'; end if;
+        return new;
+      end $$;
+      create trigger fail_second_row before insert on notification
+        for each row execute function fail_second_row();`);
+    try {
+      await expect(deliver({ eventId })).rejects.toThrow();
+      expect(await rows()).toEqual([]);
+      expect(await deliver({ eventId })).toBe('applied');
+      expect(await rows()).toHaveLength(2);
+    } finally {
+      await postgres.adminPool.query(
+        'drop trigger fail_second_row on notification; drop function fail_second_row; drop sequence plan_probe',
+      );
+    }
+  });
+
+  it('finishes its deliveries with one connection to spare for the describers', async () => {
+    const database = postgres.createAppDatabase(3);
+    const describeInItsOwnTransaction: DescribeRecords = (viewer, refs) =>
+      database.withTenant(viewer.tenantId, () => describeSubmittal(viewer, refs));
+    const outcomes = await Promise.all(
+      [randomUUID(), randomUUID()].map((eventId) =>
+        deliver({
+          database,
+          eventId,
+          describers: new Map([['submittal', describeInItsOwnTransaction]]),
+        }),
+      ),
+    );
+    expect(outcomes).toEqual(['applied', 'applied']);
   });
 
   it('honours a muted optional class but not a muted locked one', async () => {
