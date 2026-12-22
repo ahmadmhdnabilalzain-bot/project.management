@@ -1,5 +1,9 @@
 /** The body of every background entrypoint: check, start, then wait for SIGTERM. */
 import type { ModuleSwitches } from '@pm/contracts';
+import {
+  type DeferredDocumentJobs,
+  deferredDocumentJobs,
+} from '../platform/documents/jobs/deferred-document-jobs.js';
 import { type DeferredDatabase, deferredDatabase } from '../platform/database/deferred-database.js';
 import type { ProcessConfig, WorkerConfig } from '../config/process-config.js';
 import type { ConsumerDefinition } from '../platform/events/consumers/define-consumer.js';
@@ -27,6 +31,8 @@ export type BuildConsumers = (
   switches: ModuleSwitches,
   /** Bound by the worker once its pool exists. The relay builds definitions and runs none. */
   database: DeferredDatabase,
+  /** Bound by the worker too, when it has a storage identity for them. */
+  documents: DeferredDocumentJobs,
 ) => readonly ConsumerDefinition[];
 
 const WITH_RELAY_FLAG = '--with-relay';
@@ -86,7 +92,12 @@ export function runRelay(build: BuildConsumers, options: RunOptions = {}): void 
     const config = loadRelayConfigFromProcess();
     assertTelemetryRegistered(config);
     const logger = createProcessLogger(config, 'relay');
-    const consumers = build(logger, config.moduleSwitches, deferredDatabase());
+    const consumers = build(
+      logger,
+      config.moduleSwitches,
+      deferredDatabase(),
+      deferredDocumentJobs(),
+    );
     return [config, withTelemetryFlush(await startRelayProcess(config, consumers))];
   };
   run('relay', start, options);
@@ -99,9 +110,10 @@ export async function startWorker(
 ): Promise<RunningProcess> {
   const database = deferredDatabase();
   const logger = createProcessLogger(config, 'worker');
-  const consumers = build(logger, config.moduleSwitches, database);
+  const documents = deferredDocumentJobs();
+  const consumers = build(logger, config.moduleSwitches, database, documents);
   if (config.relay === null) {
-    const only = await startWorkerProcess(config, consumers, { database });
+    const only = await startWorkerProcess(config, consumers, { database, documents });
     return only;
   }
   // The relay first, so the worker's health routes can report it from their first answer.
@@ -109,6 +121,7 @@ export async function startWorker(
   const worker = await startWorkerProcess(config, consumers, {
     companion: relay.probes,
     database,
+    documents,
   });
   return {
     healthPort: worker.healthPort,

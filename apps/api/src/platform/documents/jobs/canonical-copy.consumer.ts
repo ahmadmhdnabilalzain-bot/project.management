@@ -28,7 +28,7 @@ const PDF = 'application/pdf';
 
 export interface CanonicalCopyDependencies {
   readonly compositor: Pick<OverlayCompositor, 'canonicalize'>;
-  readonly storage: ObjectStorage;
+  readonly storage: Pick<ObjectStorage, 'readBytes' | 'put'>;
   /** The largest upload that is read into memory. */
   readonly maxSourceBytes: number;
 }

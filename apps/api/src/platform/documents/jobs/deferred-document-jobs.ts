@@ -1,0 +1,43 @@
+import type { ObjectStorage } from '../../storage/index.js';
+import type { CanonicalCopyDependencies } from './canonical-copy.consumer.js';
+
+/** All the document jobs may do with files: their storage identity allows no more. */
+export type DocumentJobStorage = Pick<ObjectStorage, 'readBytes' | 'put'>;
+
+export interface DeferredDocumentJobs {
+  readonly storage: DocumentJobStorage;
+  /** The largest upload that is read into memory. */
+  readonly maxSourceBytes: number;
+  bind(storage: DocumentJobStorage, maxSourceBytes: number): void;
+}
+
+/**
+ * A stand-in for the worker's document storage, for consumers that are built before it exists (the
+ * relay and the republish command build them and run none). Using it unbound fails the job, which
+ * stays to be run once the settings are there.
+ */
+export function deferredDocumentJobs(): DeferredDocumentJobs {
+  let bound: { storage: DocumentJobStorage; maxSourceBytes: number } | undefined;
+  const target = () => {
+    if (bound === undefined) {
+      throw new Error(
+        'No storage identity for the document jobs: set S3_DOCUMENT_ACCESS_KEY_ID and ' +
+          'S3_DOCUMENT_SECRET_ACCESS_KEY for the worker.',
+      );
+    }
+    return bound;
+  };
+  const storage: CanonicalCopyDependencies['storage'] = {
+    readBytes: async (key, maxBytes) => target().storage.readBytes(key, maxBytes),
+    put: async (input) => target().storage.put(input),
+  };
+  return {
+    storage,
+    get maxSourceBytes() {
+      return target().maxSourceBytes;
+    },
+    bind: (held, maxSourceBytes) => {
+      bound = { storage: held, maxSourceBytes };
+    },
+  };
+}
