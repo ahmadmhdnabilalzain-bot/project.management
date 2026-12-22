@@ -11,7 +11,7 @@ export const MONEY_IN_TEXT = 'MONEY_IN_TEXT' as const;
 export const MONEY_GUARD_ISSUE_MARKER = 'moneyGuard' as const;
 
 export const MONEY_IN_TEXT_MESSAGE =
-  'This text appears to contain an amount or a price. Put the amount on a contract record and tick "has cost".';
+  'This text appears to contain an amount or a price. Put the amount on a contract record and tick "has cost". If AED means a defibrillator, write "defibrillator".';
 
 /**
  * Applies the money guard to a free-text string field of a WSH, GRT or TND record:
