@@ -47,6 +47,9 @@ async function databaseAt0011(candidates: readonly { organisationId: string }[],
   });
   const drizzleDir = join(scratch, name);
   cpSync(DRIZZLE_DIR, drizzleDir, { recursive: true });
+  // A draft runs after every numbered migration, so the old schema is built without any.
+  const drafts = join(drizzleDir, 'drafts');
+  rmSync(drafts, { recursive: true });
   const journalPath = join(drizzleDir, 'meta', '_journal.json');
   const journal = readFileSync(journalPath, 'utf8');
   const parsed = JSON.parse(journal) as { entries: { idx: number }[] };
@@ -54,6 +57,7 @@ async function databaseAt0011(candidates: readonly { organisationId: string }[],
   writeFileSync(journalPath, JSON.stringify(parsed));
   await applyAllMigrations(owner, { drizzleDir });
   writeFileSync(journalPath, journal);
+  cpSync(join(DRIZZLE_DIR, 'drafts'), drafts, { recursive: true });
 
   const [tenant, project, record, first, second, step] = Array.from({ length: 6 }, () =>
     randomUUID(),
