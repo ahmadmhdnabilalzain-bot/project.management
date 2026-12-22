@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { CONTRACT_PROBLEM_CODES, CONTRACT_PROBLEM_STATUS } from './contract/problem-codes.js';
 import {
   DOCUMENT_CONTROL_PROBLEM_CODES,
   DOCUMENT_CONTROL_PROBLEM_STATUS,
@@ -6,6 +7,7 @@ import {
 import { QUALITY_PROBLEM_CODES, QUALITY_PROBLEM_STATUS } from './quality/problem-codes.js';
 
 describe.each([
+  ['contract', CONTRACT_PROBLEM_CODES, CONTRACT_PROBLEM_STATUS],
   ['document control', DOCUMENT_CONTROL_PROBLEM_CODES, DOCUMENT_CONTROL_PROBLEM_STATUS],
   ['quality', QUALITY_PROBLEM_CODES, QUALITY_PROBLEM_STATUS],
 ] as const)('%s problem codes', (_name, codes, statuses) => {
