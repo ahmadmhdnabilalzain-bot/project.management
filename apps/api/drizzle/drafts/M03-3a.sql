@@ -3,7 +3,7 @@
 -- record and is visible to the companies holding it. Data: new empty tables only.
 -- Rollback/restore: while the tables are empty, DROP TABLE grt_signature_supersession,
 -- grt_signature_event, grt_signed_subject, grt_signature_challenge and DROP FUNCTION
--- signature_refuse_change. Once a signature exists, restore the pre-migration backup.
+-- signature_refuse_change and signature_consume_once. Once a signature exists, restore the pre-migration backup.
 
 CREATE TABLE "grt_signature_challenge" (
 	"id" uuid NOT NULL,
@@ -71,10 +71,11 @@ CREATE TABLE "grt_signature_event" (
 	"challenge_id" uuid NOT NULL,
 	"columns_hmac" jsonb NOT NULL,
 	CONSTRAINT "grt_signature_event_pk" PRIMARY KEY("tenant_id","id"),
-	CONSTRAINT "grt_signature_event_record_uq" UNIQUE("tenant_id","id","record_type","record_id"),
+	CONSTRAINT "grt_signature_event_record_uq" UNIQUE("tenant_id","project_id","id","record_type","record_id"),
 	CONSTRAINT "grt_signature_event_evidence_uq" UNIQUE("tenant_id","record_type","record_id","evidence_sha256"),
 	CONSTRAINT "grt_signature_event_chain_uq" UNIQUE NULLS NOT DISTINCT("tenant_id","record_type","record_id","prev_evidence_sha256"),
 	CONSTRAINT "grt_signature_event_challenge_uq" UNIQUE("tenant_id","challenge_id"),
+	CONSTRAINT "grt_signature_event_not_own_previous" CHECK ("grt_signature_event"."prev_evidence_sha256" <> "grt_signature_event"."evidence_sha256"),
 	CONSTRAINT "grt_signature_event_kind" CHECK ("grt_signature_event"."kind" in ('signature', 'acknowledgement', 'stamp_application')),
 	CONSTRAINT "grt_signature_event_level" CHECK ("grt_signature_event"."level" = 'basic'),
 	CONSTRAINT "grt_signature_event_acr" CHECK ("grt_signature_event"."acr" in ('pm-password', 'pm-mfa')),
@@ -96,7 +97,8 @@ CREATE TABLE "grt_signature_supersession" (
 	"superseded_by_event_id" uuid NOT NULL,
 	"at" timestamp (3) with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "grt_signature_supersession_pk" PRIMARY KEY("tenant_id","id"),
-	CONSTRAINT "grt_signature_supersession_once_uq" UNIQUE("tenant_id","signature_event_id")
+	CONSTRAINT "grt_signature_supersession_once_uq" UNIQUE("tenant_id","signature_event_id"),
+	CONSTRAINT "grt_signature_supersession_not_itself" CHECK ("grt_signature_supersession"."signature_event_id" <> "grt_signature_supersession"."superseded_by_event_id")
 );
 --> statement-breakpoint
 ALTER TABLE "grt_signature_supersession" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
@@ -112,7 +114,7 @@ CREATE TABLE "grt_signed_subject" (
 	"snapshot_sha256" text NOT NULL,
 	"attachment_manifest" jsonb NOT NULL,
 	CONSTRAINT "grt_signed_subject_pk" PRIMARY KEY("tenant_id","id"),
-	CONSTRAINT "grt_signed_subject_record_uq" UNIQUE("tenant_id","id","record_type","record_id"),
+	CONSTRAINT "grt_signed_subject_record_uq" UNIQUE("tenant_id","project_id","id","record_type","record_id"),
 	CONSTRAINT "grt_signed_subject_digest" CHECK ("grt_signed_subject"."snapshot_sha256" ~ '^[0-9a-f]{64}$')
 );
 --> statement-breakpoint
@@ -120,20 +122,26 @@ ALTER TABLE "grt_signed_subject" ENABLE ROW LEVEL SECURITY;--> statement-breakpo
 ALTER TABLE "grt_signature_challenge" ADD CONSTRAINT "grt_signature_challenge_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "grt_signature_challenge" ADD CONSTRAINT "grt_signature_challenge_project_fk" FOREIGN KEY ("tenant_id","project_id") REFERENCES "public"."projects"("tenant_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "grt_signature_event" ADD CONSTRAINT "grt_signature_event_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "grt_signature_event" ADD CONSTRAINT "grt_signature_event_subject_fk" FOREIGN KEY ("tenant_id","subject_id","record_type","record_id") REFERENCES "public"."grt_signed_subject"("tenant_id","id","record_type","record_id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "grt_signature_event" ADD CONSTRAINT "grt_signature_event_subject_fk" FOREIGN KEY ("tenant_id","project_id","subject_id","record_type","record_id") REFERENCES "public"."grt_signed_subject"("tenant_id","project_id","id","record_type","record_id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "grt_signature_event" ADD CONSTRAINT "grt_signature_event_previous_fk" FOREIGN KEY ("tenant_id","record_type","record_id","prev_evidence_sha256") REFERENCES "public"."grt_signature_event"("tenant_id","record_type","record_id","evidence_sha256") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "grt_signature_event" ADD CONSTRAINT "grt_signature_event_seal_key_fk" FOREIGN KEY ("tenant_id","seal_kid") REFERENCES "public"."signature_key"("tenant_id","kid") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "grt_signature_event" ADD CONSTRAINT "grt_signature_event_project_fk" FOREIGN KEY ("tenant_id","project_id") REFERENCES "public"."projects"("tenant_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "grt_signature_supersession" ADD CONSTRAINT "grt_signature_supersession_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "grt_signature_supersession" ADD CONSTRAINT "grt_signature_supersession_event_fk" FOREIGN KEY ("tenant_id","signature_event_id","record_type","record_id") REFERENCES "public"."grt_signature_event"("tenant_id","id","record_type","record_id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "grt_signature_supersession" ADD CONSTRAINT "grt_signature_supersession_replacement_fk" FOREIGN KEY ("tenant_id","superseded_by_event_id","record_type","record_id") REFERENCES "public"."grt_signature_event"("tenant_id","id","record_type","record_id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "grt_signature_supersession" ADD CONSTRAINT "grt_signature_supersession_event_fk" FOREIGN KEY ("tenant_id","project_id","signature_event_id","record_type","record_id") REFERENCES "public"."grt_signature_event"("tenant_id","project_id","id","record_type","record_id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "grt_signature_supersession" ADD CONSTRAINT "grt_signature_supersession_replacement_fk" FOREIGN KEY ("tenant_id","project_id","superseded_by_event_id","record_type","record_id") REFERENCES "public"."grt_signature_event"("tenant_id","project_id","id","record_type","record_id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "grt_signature_supersession" ADD CONSTRAINT "grt_signature_supersession_project_fk" FOREIGN KEY ("tenant_id","project_id") REFERENCES "public"."projects"("tenant_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "grt_signed_subject" ADD CONSTRAINT "grt_signed_subject_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "grt_signed_subject" ADD CONSTRAINT "grt_signed_subject_project_fk" FOREIGN KEY ("tenant_id","project_id") REFERENCES "public"."projects"("tenant_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "grt_signature_challenge_expiry_idx" ON "grt_signature_challenge" USING btree ("tenant_id","expires_at");--> statement-breakpoint
+CREATE POLICY "signature_own_company_insert" ON "grt_signature_challenge" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ("grt_signature_challenge"."org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);--> statement-breakpoint
+CREATE POLICY "signature_own_company_select" ON "grt_signature_challenge" AS RESTRICTIVE FOR SELECT TO "pm_app" USING ("grt_signature_challenge"."org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);--> statement-breakpoint
+CREATE POLICY "signature_own_company_update" ON "grt_signature_challenge" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING ("grt_signature_challenge"."org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "tenant_project_scope" ON "grt_signature_challenge" AS PERMISSIVE FOR ALL TO "pm_app" USING ("grt_signature_challenge"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "grt_signature_challenge"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("grt_signature_challenge"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "grt_signature_challenge"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "grt_record_grant" ON "grt_signature_challenge" AS RESTRICTIVE FOR ALL TO "pm_app" USING (exists (select 1 from record_party_grant g where g.tenant_id = "grt_signature_challenge"."tenant_id" and g.record_type = "grt_signature_challenge"."record_type" and g.record_id = "grt_signature_challenge"."record_id" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid)) WITH CHECK (exists (select 1 from record_party_grant g where g.tenant_id = "grt_signature_challenge"."tenant_id" and g.record_type = "grt_signature_challenge"."record_type" and g.record_id = "grt_signature_challenge"."record_id" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid));--> statement-breakpoint
 CREATE POLICY "grt_writer_insert" ON "grt_signature_challenge" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ((select public.grt_caller_may_write()));--> statement-breakpoint
 CREATE POLICY "grt_writer_update" ON "grt_signature_challenge" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING (true) WITH CHECK ((select public.grt_caller_may_write()));--> statement-breakpoint
 CREATE POLICY "grt_writer_delete" ON "grt_signature_challenge" AS RESTRICTIVE FOR DELETE TO "pm_app" USING ((select public.grt_caller_may_write()));--> statement-breakpoint
+CREATE POLICY "signature_own_company_insert" ON "grt_signature_event" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ("grt_signature_event"."signer_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "tenant_project_scope" ON "grt_signature_event" AS PERMISSIVE FOR ALL TO "pm_app" USING ("grt_signature_event"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "grt_signature_event"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("grt_signature_event"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "grt_signature_event"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "grt_record_grant" ON "grt_signature_event" AS RESTRICTIVE FOR ALL TO "pm_app" USING (exists (select 1 from record_party_grant g where g.tenant_id = "grt_signature_event"."tenant_id" and g.record_type = "grt_signature_event"."record_type" and g.record_id = "grt_signature_event"."record_id" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid)) WITH CHECK (exists (select 1 from record_party_grant g where g.tenant_id = "grt_signature_event"."tenant_id" and g.record_type = "grt_signature_event"."record_type" and g.record_id = "grt_signature_event"."record_id" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid));--> statement-breakpoint
 CREATE POLICY "grt_writer_insert" ON "grt_signature_event" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ((select public.grt_caller_may_write()));--> statement-breakpoint
@@ -195,3 +203,16 @@ CREATE TRIGGER "grt_signature_supersession_no_truncate" BEFORE TRUNCATE ON "grt_
 ALTER TABLE "grt_signature_supersession" ENABLE ALWAYS TRIGGER "grt_signature_supersession_append_only";
 --> statement-breakpoint
 ALTER TABLE "grt_signature_supersession" ENABLE ALWAYS TRIGGER "grt_signature_supersession_no_truncate";
+--> statement-breakpoint
+-- A consumed challenge stays consumed, for every role.
+CREATE FUNCTION "signature_consume_once"() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+	RAISE EXCEPTION 'The challenge is already consumed'
+		USING ERRCODE = 'restrict_violation', CONSTRAINT = 'signature_challenge_consumed_once';
+END
+$$;
+--> statement-breakpoint
+CREATE TRIGGER "grt_signature_challenge_consume_once" BEFORE UPDATE ON "grt_signature_challenge" FOR EACH ROW WHEN (OLD."consumed_at" IS NOT NULL) EXECUTE FUNCTION "signature_consume_once"();
+--> statement-breakpoint
+ALTER TABLE "grt_signature_challenge" ENABLE ALWAYS TRIGGER "grt_signature_challenge_consume_once";

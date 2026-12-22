@@ -8,6 +8,7 @@ import {
   index,
   integer,
   jsonb,
+  pgPolicy,
   pgTable,
   primaryKey,
   text,
@@ -15,9 +16,12 @@ import {
   unique,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { currentPartyOrgId } from '../../platform/database/schema/current-scope.js';
 import { projects } from '../../platform/database/schema/projects.js';
 import { tenants } from '../../platform/database/schema/tenants.js';
+import { APP_ROLE } from '../../platform/grants/grant-roles.js';
 import { grtSatellitePolicies } from '../../platform/grants/grt-table.js';
+import { signatureKey } from './signature-key.schema.js';
 
 /**
  * The evidence of a signature on a GRT record (signatures design 10): the challenge, what was
@@ -49,6 +53,26 @@ interface ScopeTable {
   readonly recordType: AnyPgColumn;
   readonly recordId: AnyPgColumn;
 }
+
+/** On top of the grant: a company writes a row only in its own name. */
+const ownNameOnInsert = (column: AnyPgColumn) =>
+  pgPolicy('signature_own_company_insert', {
+    as: 'restrictive',
+    for: 'insert',
+    to: APP_ROLE,
+    withCheck: sql`${column} = ${currentPartyOrgId}`,
+  });
+
+/** On top of the grant: a row only its own company reads and changes. */
+const privateTo = (column: AnyPgColumn) =>
+  (['select', 'update'] as const).map((command) =>
+    pgPolicy(`signature_own_company_${command}`, {
+      as: 'restrictive',
+      for: command,
+      to: APP_ROLE,
+      using: sql`${column} = ${currentPartyOrgId}`,
+    }),
+  );
 
 const scopeConstraints = (name: string, table: ScopeTable) => [
   primaryKey({ name: `${name}_pk`, columns: [table.tenantId, table.id] }),
@@ -83,6 +107,9 @@ export const grtSignatureChallenge = pgTable(
       sql`(${table.consumedAt} is null) = (${table.consumedByEventId} is null)`,
     ),
     index('grt_signature_challenge_expiry_idx').on(table.tenantId, table.expiresAt),
+    // A challenge holds a session hash and what one company was shown: it is nobody else's.
+    ownNameOnInsert(table.organisationId),
+    ...privateTo(table.organisationId),
     ...scopeConstraints('grt_signature_challenge', table),
   ],
 ).enableRLS();
@@ -101,6 +128,7 @@ export const grtSignedSubject = pgTable(
   (table) => [
     unique('grt_signed_subject_record_uq').on(
       table.tenantId,
+      table.projectId,
       table.id,
       table.recordType,
       table.recordId,
@@ -155,6 +183,7 @@ export const grtSignatureEvent = pgTable(
   (table) => [
     unique('grt_signature_event_record_uq').on(
       table.tenantId,
+      table.projectId,
       table.id,
       table.recordType,
       table.recordId,
@@ -172,14 +201,31 @@ export const grtSignatureEvent = pgTable(
     unique('grt_signature_event_challenge_uq').on(table.tenantId, table.challengeId),
     foreignKey({
       name: 'grt_signature_event_subject_fk',
-      columns: [table.tenantId, table.subjectId, table.recordType, table.recordId],
+      columns: [table.tenantId, table.projectId, table.subjectId, table.recordType, table.recordId],
       foreignColumns: [
         grtSignedSubject.tenantId,
+        grtSignedSubject.projectId,
         grtSignedSubject.id,
         grtSignedSubject.recordType,
         grtSignedSubject.recordId,
       ],
     }).onDelete('restrict'),
+    // The chain links only to evidence that exists on the same record.
+    foreignKey({
+      name: 'grt_signature_event_previous_fk',
+      columns: [table.tenantId, table.recordType, table.recordId, table.previousEvidenceSha256],
+      foreignColumns: [table.tenantId, table.recordType, table.recordId, table.evidenceSha256],
+    }).onDelete('restrict'),
+    check(
+      'grt_signature_event_not_own_previous',
+      sql`${table.previousEvidenceSha256} <> ${table.evidenceSha256}`,
+    ),
+    foreignKey({
+      name: 'grt_signature_event_seal_key_fk',
+      columns: [table.tenantId, table.sealKid],
+      foreignColumns: [signatureKey.tenantId, signatureKey.kid],
+    }).onDelete('restrict'),
+    ownNameOnInsert(table.signerOrganisationId),
     check(
       'grt_signature_event_kind',
       sql`${table.kind} in ('signature', 'acknowledgement', 'stamp_application')`,
@@ -213,14 +259,19 @@ export const grtSignatureSupersession = pgTable(
     ).map(([name, eventId]) =>
       foreignKey({
         name: `grt_signature_supersession_${name}_fk`,
-        columns: [table.tenantId, eventId, table.recordType, table.recordId],
+        columns: [table.tenantId, table.projectId, eventId, table.recordType, table.recordId],
         foreignColumns: [
           grtSignatureEvent.tenantId,
+          grtSignatureEvent.projectId,
           grtSignatureEvent.id,
           grtSignatureEvent.recordType,
           grtSignatureEvent.recordId,
         ],
       }).onDelete('restrict'),
+    ),
+    check(
+      'grt_signature_supersession_not_itself',
+      sql`${table.signatureEventId} <> ${table.supersededByEventId}`,
     ),
     ...scopeConstraints('grt_signature_supersession', table),
   ],

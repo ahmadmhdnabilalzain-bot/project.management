@@ -422,12 +422,18 @@ describe('what the database refuses', () => {
 
   it('a truncate, even by the schema owner', async () => {
     await keys().ensureActive(TENANT);
-    await expect(postgres.adminPool.query('truncate signature_key')).rejects.toMatchObject({
+    await expect(postgres.adminPool.query('truncate signature_key')).rejects.toThrow(
+      /referenced in a foreign key/,
+    );
+    // Naming the tables that refer to a key gets past that check, to the table's own trigger.
+    const withReferences =
+      'truncate signature_key, grt_signature_event, grt_signature_supersession';
+    await expect(postgres.adminPool.query(withReferences)).rejects.toMatchObject({
       constraint: 'signature_key_no_delete',
     });
     await expect(
       postgres.adminPool.query(
-        `set session_replication_role = replica; truncate signature_key; reset session_replication_role`,
+        `set session_replication_role = replica; ${withReferences}; reset session_replication_role`,
       ),
     ).rejects.toMatchObject({ constraint: 'signature_key_no_delete' });
     expect(await statuses()).toEqual(['active']);
