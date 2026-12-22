@@ -92,6 +92,9 @@ export async function startWorkerProcess(
     { deploymentProfile: config.deploymentProfile, consumers: consumers.length },
     'worker started',
   );
+  if (consumers.length === 0) {
+    logger.info('no consumer is registered: this worker runs none');
+  }
 
   return {
     healthPort: health.port,

@@ -58,7 +58,9 @@ const demoUrl = (role: 'pm_app' | 'pm_relay'): string => {
   return url.href;
 };
 
-async function start(role: 'relay' | 'worker' | 'demo-worker', handlerDelayMs = 0): Promise<Child> {
+type Role = 'relay' | 'worker' | 'demo-worker' | 'idle-relay' | 'idle-worker';
+
+async function start(role: Role, handlerDelayMs = 0): Promise<Child> {
   const port = await freePort();
   const shared = {
     PATH: process.env['PATH'] ?? '',
@@ -68,20 +70,19 @@ async function start(role: 'relay' | 'worker' | 'demo-worker', handlerDelayMs = 
     HOST: '127.0.0.1',
     VALKEY_URL: valkeyUrl,
   };
-  const own: Record<string, string> =
-    role === 'relay'
-      ? {
-          EVENTS_RELAY_DATABASE_URL: fixture.postgres.urlFor('pm_relay'),
-          EVENTS_RELAY_HEALTH_PORT: String(port),
-          EVENTS_RELAY_POLL_INTERVAL_MS: '50',
-          EVENTS_SIGNING_KEY_ID: 'k1',
-          EVENTS_SIGNING_PRIVATE_KEY: privateKey.toString('base64'),
-        }
-      : {
-          DATABASE_URL: fixture.postgres.urlFor('pm_app'),
-          EVENTS_WORKER_HEALTH_PORT: String(port),
-          EVENTS_VERIFY_PUBLIC_KEYS: `k1:${publicKey.toString('base64')}`,
-        };
+  const own: Record<string, string> = role.endsWith('relay')
+    ? {
+        EVENTS_RELAY_DATABASE_URL: fixture.postgres.urlFor('pm_relay'),
+        EVENTS_RELAY_HEALTH_PORT: String(port),
+        EVENTS_RELAY_POLL_INTERVAL_MS: '50',
+        EVENTS_SIGNING_KEY_ID: 'k1',
+        EVENTS_SIGNING_PRIVATE_KEY: privateKey.toString('base64'),
+      }
+    : {
+        DATABASE_URL: fixture.postgres.urlFor('pm_app'),
+        EVENTS_WORKER_HEALTH_PORT: String(port),
+        EVENTS_VERIFY_PUBLIC_KEYS: `k1:${publicKey.toString('base64')}`,
+      };
   if (role === 'demo-worker') {
     Object.assign(own, {
       DEPLOYMENT_PROFILE: 'demo',
@@ -281,6 +282,29 @@ describe('the relay and worker processes', () => {
       }
       expect(printed.join('')).not.toContain('not-the-password');
     }
+  });
+
+  it('start without any consumer, say so once, and leave no row waiting', async () => {
+    const worker = await start('idle-worker');
+    const relay = await start('idle-relay');
+
+    const [id] = await emit(1);
+    // Nobody subscribes, so the row ends as published and is never quarantined (ADR-0013).
+    await waitFor('the unsubscribed row to be published', async () => {
+      const row = await fixture.postgres.adminPool.query<{ done: boolean }>(
+        'select published_at is not null and quarantined_at is null as done from outbox_event where id = $1',
+        [id],
+      );
+      return row.rows[0]?.done === true ? true : undefined;
+    });
+
+    const notices = output
+      .join('')
+      .split('\n')
+      .filter((line) => line.includes('no consumer is registered'));
+    expect(notices).toHaveLength(1);
+    expect(JSON.parse(notices[0] ?? '{}')).toMatchObject({ level: 'info', service: 'worker' });
+    await Promise.all([stop(relay), stop(worker)]);
   });
 
   it('turn unready while Valkey is down and recover without a restart', async () => {

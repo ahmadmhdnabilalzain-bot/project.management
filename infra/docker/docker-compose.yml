@@ -37,6 +37,8 @@ services:
   # Port 6379. Queues, schedules and SLA timers (BullMQ).
   valkey:
     image: valkey/valkey:9.2.2-alpine@sha256:ae04a5023e8dcdcf6aee74542ca38e1e55769bad888e7b2fb99c232b6a63b21a
+    # The relay refuses to start without a memory limit and `noeviction` (ADR-0013 D12).
+    command: ["valkey-server", "--maxmemory", "256mb", "--maxmemory-policy", "noeviction"]
     ports:
       - "127.0.0.1:6379:6379"
     volumes:

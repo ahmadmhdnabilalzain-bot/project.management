@@ -17,6 +17,16 @@ database:
     secretRef:
       name: pm-db-migrator
       key: DATABASE_MIGRATION_URL
+  relay:
+    secretRef:
+      name: pm-db-relay
+      key: EVENTS_RELAY_DATABASE_URL
+
+events:
+  signingKey:
+    secretRef:
+      name: pm-event-signing
+  verifyPublicKeys: "k1:cGxhY2Vob2xkZXI="
 
 objectStorage:
   endpoint: https://s3.example.test

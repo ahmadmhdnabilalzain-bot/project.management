@@ -857,13 +857,11 @@ console.log("private", k.privateKey.export({type:"pkcs8",format:"der"}).toString
 console.log("public ", k.publicKey.export({type:"spki",format:"der"}).toString("base64"))'
 ```
 
-To rotate: add the new public key to every worker, switch the relay to the new key,
-and remove the old public key 35 days later.
+To rotate, follow "Rotate the signing key" in `docs/runbooks/background-processes.md`.
 
 Both processes **refuse to start** with a database login that could step around
 row-level security, or unless Valkey reports `maxmemory-policy noeviction` and a
-non-zero `maxmemory`. The stock `valkey` service in `docker-compose.yml` has no
-memory limit, so start it with `--maxmemory 256mb --maxmemory-policy noeviction`.
+non-zero `maxmemory`. The `valkey` service in `docker-compose.yml` sets both.
 The relay pauses publishing above 80 percent memory or above
 `EVENTS_QUEUE_WAITING_LIMIT` waiting jobs, and resumes below 75 percent.
 
