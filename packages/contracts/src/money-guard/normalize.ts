@@ -88,9 +88,6 @@ function mapFolded(code: number, original: string): string {
   if (code === 0x066c) {
     return ','; // Arabic thousands separator
   }
-  if (code >= 0xff01 && code <= 0xff5e) {
-    return String.fromCharCode(code - 0xfee0); // fullwidth ASCII, including digits, letters and ＄
-  }
   if (LINE_BREAKS.has(code)) {
     return '\n';
   }
@@ -106,31 +103,66 @@ function mapFolded(code: number, original: string): string {
   return original;
 }
 
-/** Fullwidth forms are ordinary letters and digits in East Asian text: `mapFolded` reads them. */
-const isFullwidth = (code: number): boolean => code >= 0xff01 && code <= 0xff5e;
+/**
+ * The ways a letter can be written other than plainly: raised (a footnote "a", "TM"), full
+ * width, or styled (mathematical capitals, ligatures, Arabic presentation forms).
+ */
+export type LetterForm = 'raised' | 'wide' | 'styled';
+
+const RAISED = /[\p{Lm}\u00aa\u00ba\u2120\u2122]/u;
+
+/** The form of a character that compatibility folding turns into letters, else undefined. */
+function letterFormOf(original: string, folded: string): LetterForm | undefined {
+  if (folded === original || INVISIBLE.test(original) || !LETTER.test(folded)) {
+    return undefined;
+  }
+  if (RAISED.test(original)) {
+    return 'raised';
+  }
+  const code = original.codePointAt(0) ?? 0;
+  return code >= 0xff00 && code <= 0xffef ? 'wide' : 'styled';
+}
+
+const fold = (code: number, original: string): string =>
+  code === RIAL_SIGN ? original : original.normalize('NFKC');
+
+/** The letter forms a text uses, in the order they first appear. */
+export function letterFormsIn(input: string): readonly LetterForm[] {
+  const forms = new Set<LetterForm>();
+  if (input.normalize('NFKC') !== input) {
+    for (const character of input) {
+      const folded = fold(character.codePointAt(0) ?? 0, character);
+      const form = letterFormOf(character, folded);
+      if (form !== undefined) {
+        forms.add(form);
+      }
+    }
+  }
+  return [...forms];
+}
 
 /**
- * Compatibility folding (NFKC) reads superscript and mathematical digits, and punctuation, as
- * the plain characters a person sees. A character that folds to LETTERS (a footnote "a", "TM",
- * a mathematical capital) could glue onto a code and hide it, so it is a space unless
- * `foldLetters` asks for the letters themselves. The scanner reads a text both ways.
+ * Compatibility folding (NFKC) reads superscript digits and punctuation as the plain characters
+ * a person sees. Letters in an unusual form are read only when `readForms` holds that form; else
+ * they are a space, so they cannot glue onto a code and hide it.
  */
-function mapCodePoint(code: number, original: string, foldLetters: boolean): string {
-  const folded = code === RIAL_SIGN ? original : original.normalize('NFKC');
+function mapCodePoint(code: number, original: string, readForms: ReadonlySet<LetterForm>): string {
+  const folded = fold(code, original);
   // Invisible fillers come first: some count as letters and must not become a space below.
-  if (folded === original || isFullwidth(code) || INVISIBLE.test(original)) {
+  if (folded === original || INVISIBLE.test(original)) {
     return mapFolded(code, original);
   }
-  if (!foldLetters && LETTER.test(folded)) {
+  const form = letterFormOf(original, folded);
+  if (form !== undefined && !readForms.has(form)) {
     return ' ';
   }
   return Array.from(folded, (part) => mapFolded(part.codePointAt(0) ?? 0, part)).join('');
 }
 
-/** True when folding can change what the guard reads. */
-export const hasCompatibilityForms = (input: string): boolean => input.normalize('NFKC') !== input;
-
-export function normaliseForMoneyScan(input: string, foldLetters = false): NormalisedText {
+export function normaliseForMoneyScan(
+  input: string,
+  readForms: ReadonlySet<LetterForm> = new Set(),
+): NormalisedText {
   // Collected in an array: reading the end of a growing string re-flattens it, which is quadratic.
   const units: string[] = [];
   const starts: number[] = [];
@@ -143,7 +175,7 @@ export function normaliseForMoneyScan(input: string, foldLetters = false): Norma
   let index = 0;
   let invisibleSeen = false;
   for (const character of input) {
-    const mapped = mapCodePoint(character.codePointAt(0) ?? 0, character, foldLetters);
+    const mapped = mapCodePoint(character.codePointAt(0) ?? 0, character, readForms);
     const end = index + character.length;
     const last = units.at(-1) ?? '';
     if (mapped === '') {

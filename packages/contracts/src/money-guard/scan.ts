@@ -1,6 +1,11 @@
 import { GUARD_TABLE, MAGNITUDES, type GuardRow, type MagnitudeRow } from './guard-table.js';
 import { hideable, MARK } from './hideable.js';
-import { hasCompatibilityForms, normaliseForMoneyScan, type NormalisedText } from './normalize.js';
+import {
+  letterFormsIn,
+  normaliseForMoneyScan,
+  type LetterForm,
+  type NormalisedText,
+} from './normalize.js';
 
 /** Where in the ORIGINAL text a rule hit, as a half-open UTF-16 range, and which table row did. */
 export interface MoneyMatch {
@@ -130,6 +135,18 @@ function compileRow(row: GuardRow, magnitudes: readonly MagnitudeRow[]): RegExp 
 }
 
 /**
+ * The ways one text is read; any of them finding money refuses it. Plainly first, with every
+ * letter in an unusual form blank; then once per form, so a code is read in its own form
+ * whatever else is glued to it; then with all of them, for a code that mixes forms. A text with
+ * no such letters is read once.
+ */
+function readingsOf(text: string): readonly ReadonlySet<LetterForm>[] {
+  const forms = letterFormsIn(text);
+  const single = forms.map((form) => new Set([form]));
+  return [new Set(), ...single, ...(forms.length > 1 ? [new Set(forms)] : [])];
+}
+
+/**
  * Builds a scanner over a table. The shipped scanner uses `GUARD_TABLE`; the mutation test builds
  * one with a row removed to prove that every row is load-bearing.
  *
@@ -172,17 +189,17 @@ export function createMoneyScanner(
     }
     return { clean: false, match: { ruleId: best.ruleId, start, end } };
   };
-  // Two readings, and either one refuses. Both fold digits. A character that stands for letters
-  // is a boundary in the first and the letters themselves in the second, so it can neither hide
-  // a code by gluing onto it nor be one unread (mathematical capitals, Arabic presentation forms).
   return (text: string): MoneyScanResult => {
     if (text.length > MONEY_GUARD_MAX_LENGTH) {
       return { clean: false, match: { ruleId: TOO_LONG_RULE, start: 0, end: text.length } };
     }
-    const plain = scanReading(text, normaliseForMoneyScan(text));
-    return plain.clean && hasCompatibilityForms(text)
-      ? scanReading(text, normaliseForMoneyScan(text, true))
-      : plain;
+    for (const readForms of readingsOf(text)) {
+      const result = scanReading(text, normaliseForMoneyScan(text, readForms));
+      if (!result.clean) {
+        return result;
+      }
+    }
+    return CLEAN;
   };
 }
 
