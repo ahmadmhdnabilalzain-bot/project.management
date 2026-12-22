@@ -78,7 +78,7 @@ The forms builder does **not** replace typed records that other specs own: the D
 
 | Entity | Purpose | Table class (ADR-0005 Amendment 2) |
 | --- | --- | --- |
-| `form_definition` | The logical form: stable `key`, kind, origin (`system` or `tenant`), status | TEN |
+| `form_definition` | The logical form: the organisation that owns it (`owner_org_id`) and whether that is the host (`owner_is_host`), stable `key`, kind, origin (`system` or `tenant`), `row_version`. It has no status: versions have | TEN |
 | `form_version_draft` | A mutable working copy of one definition, with `row_version` | TEN |
 | `form_version` | An immutable published definition document. Scope is tenant-wide or one project (an override) | TEN, with a **registry exception**: override rows carry a `project_id` and are readable by SQL from every project of the host tenant, and the policy service alone limits them by project and party (see FQ-5) |
 | `form_version_counter` | Gap-free version numbers per definition and scope | TEN |
@@ -89,7 +89,7 @@ The forms builder does **not** replace typed records that other specs own: the D
 
 Attachments are not a forms table. They are `attachment_link` rows owned by ADR-0007, and for a `contract` form `con_attachment_link` rows with `contract_id NOT NULL` (section 2.4.6). Signatures are `signature_event` rows owned by U-14, and for a `contract` form `con_signature_*` rows (section 2.4.5). **One class per table (ruling R9):** CON-derived rows always live in sibling tables, never in a table with a nullable `contract_id` and a conditional policy. The idempotency store is the single platform store of `docs/api/conventions.md` (PR #71), section 5.3.
 
-Every table has `tenant_id` as the first column of each unique index and each foreign key, composite foreign keys, `ENABLE` plus `FORCE ROW LEVEL SECURITY`, and the common envelope of design 02 §2.1 (`id`, audit columns, `row_version`). The fitness tests for RLS and the registry apply unchanged.
+Every table has `tenant_id` as the first column of each unique index and each foreign key, composite foreign keys, `ENABLE` plus `FORCE ROW LEVEL SECURITY`, and the common envelope of design 02 §2.1 (`id`, audit columns, `row_version`), with these exceptions: a version has no `row_version` and no update columns (it cannot change), and the counter is only its scope and next number. The fitness tests for RLS and the registry apply unchanged.
 
 ### 2.3 Versions, scope, publish, retire
 
@@ -113,9 +113,9 @@ stateDiagram-v2
 | Retired | no (hidden from pickers) | continue | yes, for the **retirement grace** (product default (configurable): 30 days, at least the 7 days of OFF-1), then `422 FORM_VERSION_RETIRED` | Replaced by a newer version |
 | Revoked | no | cannot submit | no, `422 FORM_VERSION_REVOKED` | For a version that is wrong in a way that matters (a missing safety item). A reason is mandatory. The user can **rebase** the draft onto the current version (section 4.5) |
 
-**Immutability is enforced in three places.** The application never updates a published row. The application role has `INSERT` and `SELECT` on `form_version` and `UPDATE` only on the status columns, through a `SECURITY DEFINER` function. A trigger rejects any `UPDATE` that changes a column other than `status`, `retired_at`, `retired_by`, `revoked_at`, `revoked_by` and `status_reason`, and rejects `DELETE`. The fitness test lists the table as append-only. `UPDATE` of a published definition returns `422 FORM_VERSION_IMMUTABLE` (AC-45).
+**Immutability is enforced in three places.** The application never updates a published row. The application role has `INSERT` and `SELECT` on `form_version` and `UPDATE` only on the status columns, by a column grant. A trigger rejects a row that is not born `published`, any `UPDATE` that changes a column other than `status`, `retired_at`, `retired_by`, `revoked_at`, `revoked_by` and `status_reason`, any status change other than published to retired or revoked and retired to revoked, and every `DELETE` and `TRUNCATE`. It holds for the schema owner too. `UPDATE` of a published definition returns `422 FORM_VERSION_IMMUTABLE` (AC-45).
 
-**The status function is a `SECURITY DEFINER` function and gets the full checklist** (the same one as the search writer in ADR-0016): a pinned `search_path` (`pg_catalog`, then the schema), `EXECUTE` revoked from `PUBLIC` and granted only to the application's runtime role, **no tenant argument** (the tenant is read from the transaction setting, so a caller cannot name another tenant), an entry in the fitness registry's definer list, and mutation tests that remove each guard and expect a failing test.
+**No `SECURITY DEFINER` function changes the status** (changed in M18-3a). The column grant and the trigger give the same limits, with no new database role to create in every installation and no definer to audit. So **the database checks no permission**: who may publish, retire or revoke, and whose template it is, is decided by the service alone. The database holds tenant isolation and immutability, and stamps the retirement and revocation times itself.
 
 **Version numbers** are gap-free per definition and scope, taken under the row lock of `form_version_counter` in the publishing transaction, the same pattern as design 02 §2.2.
 
@@ -801,7 +801,7 @@ I cannot edit the specs, the glossary, the integration map or the ADRs. These ar
 | FR-8 | Policy service (`@pm/policy`) | Resource attributes for forms (`definition_key`, `slot`, host reference), the host guard hook, and the party ceiling from `audience.parties` |
 | FR-9 | Dashboards and reports owner (U-10) | Consume `FormsReadPort.aggregate` and the canned metrics of section 4.3. Own the export writers and the rules of section 6.5 |
 | FR-10 | Search owner (ADR-0016) | Register `form_submission` with the projection of section 4.4 |
-| FR-11 | Tenancy slice (ADR-0005 Amendments 2 and 4) | Registry support for GRT and CON children of a polymorphic parent, a **registry exception** for `form_version` (TEN with a nullable `project_id`, readable by SQL across the host tenant's projects) and a ruling on question FQ-5, the CON sibling tables of section 2.2 (`con_form_*`, `con_attachment_link`, `con_signature_*`, each with `contract_id NOT NULL`), and registering `form_version`'s status function in the definer list |
+| FR-11 | Tenancy slice (ADR-0005 Amendments 2 and 4) | Registry support for GRT and CON children of a polymorphic parent, a **registry exception** for `form_version` (TEN with a nullable `project_id`, readable by SQL across the host tenant's projects) and a ruling on question FQ-5, the CON sibling tables of section 2.2 (`con_form_*`, `con_attachment_link`, `con_signature_*`, each with `contract_id NOT NULL`) |
 | FR-12 | Spec editors | The spec edits of section 8.5 |
 | FR-13 | Blockers, notifications, document jobs owners (R8) | Forms uses the `Blockers` port (PR #79) if a failed checklist item must appear in the blocker register, the ADR-0015 planner for every notification with no direct sends (PR #59) and ADR-0017 document jobs with `commercialScope` (PR #60). It builds none of them locally |
 
