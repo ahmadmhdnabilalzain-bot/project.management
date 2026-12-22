@@ -30,6 +30,9 @@ describe('findRefWrites', () => {
     ['a class field', "class Row { ref = 'X'; }"],
     ['a getter', 'const row = { get ref() { return next; } };'],
     ['an increment', 'row.ref++;'],
+    ['a cast computed key', "const row = { ['ref' as const]: next };"],
+    ['a parenthesised bracket key', "row[('ref')] = next;"],
+    ['a parameter property', 'class Row { constructor(public ref: string) {} }'],
   ])('flags_%s', (_name, source) => {
     expect(findRefWrites(source).length).toBeGreaterThan(0);
   });
@@ -44,6 +47,7 @@ describe('findRefWrites', () => {
     ['a bracket comparison', "if (row['ref'] === other) return;"],
     ['a quoted word in an argument', "compare('ref', other);"],
     ['a write inside a comment after a string', "const a = 'x'; // row.ref = y"],
+    ['a plain constructor parameter', 'class Row { constructor(ref: string) {} }'],
     ['a type', 'interface Row { ref: string }\ntype Other = { ref?: string };'],
     ['a destructuring read', 'const { ref } = row;\nfunction f({ ref: x }: Row) {}'],
   ])('does_not_flag_%s', (_name, source) => {

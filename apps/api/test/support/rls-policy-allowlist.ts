@@ -90,4 +90,52 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     reason:
       'ADR-0014 D4: the tick role lists due timers across tenants (pending and fire_at <= now() only) and holds no privilege on any other table or any write. Same documented exception as outbox_event for pm_relay.',
   },
+  'public.notification.prv_owner_org': {
+    roles: ['pm_app'],
+    command: 'SELECT',
+    reason:
+      'ADR-0015 D8 as amended: notification is class TEN so one feed can span projects; this RESTRICTIVE policy holds reads and updates to the organisation the row was made for. No OR. Mutation-tested in notifications-rls.integration.test.ts.',
+  },
+  'public.notification.prv_owner_org_update': {
+    roles: ['pm_app'],
+    command: 'UPDATE',
+    reason:
+      'ADR-0015 D8 as amended: notification is class TEN so one feed can span projects; this RESTRICTIVE policy holds reads and updates to the organisation the row was made for. No OR. Mutation-tested in notifications-rls.integration.test.ts.',
+  },
+  'public.notification.recipient_only': {
+    roles: ['pm_app'],
+    command: 'SELECT',
+    reason:
+      'ADR-0015 D8 as amended: notification is class TEN so one feed can span projects; this RESTRICTIVE policy holds reads and updates to the recipient. No OR. Mutation-tested in notifications-rls.integration.test.ts.',
+  },
+  'public.notification.recipient_only_update': {
+    roles: ['pm_app'],
+    command: 'UPDATE',
+    reason:
+      'ADR-0015 D8 as amended: notification is class TEN so one feed can span projects; this RESTRICTIVE policy holds reads and updates to the recipient. No OR. Mutation-tested in notifications-rls.integration.test.ts.',
+  },
+  'public.notification_preference.recipient_only_insert': {
+    roles: ['pm_app'],
+    command: 'INSERT',
+    reason:
+      'ADR-0015 D8 as amended: a person alone writes their own choices; this RESTRICTIVE policy holds the write to the recipient. No OR. Reading stays tenant-wide for the planner. Mutation-tested in notifications-rls.integration.test.ts.',
+  },
+  'public.notification_preference.recipient_only_update': {
+    roles: ['pm_app'],
+    command: 'UPDATE',
+    reason:
+      'ADR-0015 D8 as amended: a person alone writes their own choices; this RESTRICTIVE policy holds the write to the recipient. No OR. Reading stays tenant-wide for the planner. Mutation-tested in notifications-rls.integration.test.ts.',
+  },
+  'public.notification_user_settings.recipient_only_insert': {
+    roles: ['pm_app'],
+    command: 'INSERT',
+    reason:
+      'ADR-0015 D8 as amended: a person alone writes their own choices; this RESTRICTIVE policy holds the write to the recipient. No OR. Reading stays tenant-wide for the planner. Mutation-tested in notifications-rls.integration.test.ts.',
+  },
+  'public.notification_user_settings.recipient_only_update': {
+    roles: ['pm_app'],
+    command: 'UPDATE',
+    reason:
+      'ADR-0015 D8 as amended: a person alone writes their own choices; this RESTRICTIVE policy holds the write to the recipient. No OR. Reading stays tenant-wide for the planner. Mutation-tested in notifications-rls.integration.test.ts.',
+  },
 };
