@@ -660,7 +660,7 @@ class Rendered(unittest.TestCase):
         ]
         self.assertEqual(
             container["command"],
-            ["node", "dist/modules/attachments/sweeper/main.js"],
+            ["node", "dist/modules/attachments/cli/sweep-attachments.js"],
         )
 
     def test_migration_job_is_a_pre_install_and_pre_upgrade_hook(self) -> None:

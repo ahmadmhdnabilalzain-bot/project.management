@@ -8,8 +8,8 @@ import { Database } from '../../../platform/database/database.js';
 import { reportStartupFailure } from '../../../platform/logging/startup-failure.js';
 import { createProcessLogger } from '../../../processes/process-runtime.js';
 import { SystemAttachmentRuntime } from '../attachment.runtime.js';
-import { DrizzleAbandonedUploadStore } from './abandoned-upload.store.js';
-import { AttachmentSweeper } from './attachment-sweeper.js';
+import { DrizzleAbandonedUploadStore } from '../sweeper/abandoned-upload.store.js';
+import { AttachmentSweeper } from '../sweeper/attachment-sweeper.js';
 
 /**
  * One abandoned-upload sweep, then exit: run it as a scheduled job (the chart's CronJob). It holds

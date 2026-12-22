@@ -652,7 +652,7 @@ exists.** `ATTACHMENT_SCANNER` selects what is bound:
 - `none` binds a scanner that fails every scan, so no upload is ever served. It is the default in `demo` and `production`.
 
 **Sweeper.** A presigned slot that is never confirmed leaves a `pending_upload` row and possibly an
-object. `pnpm --filter @pm/api sweep:attachments` (built: `node dist/modules/attachments/sweeper/main.js`)
+object. `pnpm --filter @pm/api sweep:attachments` (built: `node dist/modules/attachments/cli/sweep-attachments.js`)
 closes rows older than `ATTACHMENT_PENDING_MAX_AGE_SECONDS` (marks them `deleted`) and exits
 non-zero if any row failed. It never touches storage: the orphan sweep removes the objects. The Helm
 chart runs it as a CronJob; the demo does not run it until the worker's scheduler does. It needs
