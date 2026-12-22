@@ -21,6 +21,7 @@ import {
   oversizedBesideBadMaskSheet,
   oversizedScanSheet,
   oversizedSoftMaskSheet,
+  understatedJpxSheet,
   stencilSheet,
   unembeddedFontSheet,
 } from './sheet-fixtures';
@@ -170,6 +171,7 @@ for (const [name, make, dark, reason] of [
     OVER_LIMIT,
   ],
   ['a damaged mask', damagedStencilSheet, BOX, ''],
+  ['a JPEG 2000 picture larger than the PDF says', understatedJpxSheet, BOX, OVER_LIMIT],
   ['a damaged JPEG 2000 picture', damagedJpxSheet, BOX, ''],
   ['a damaged picture inside the page content', damagedInlineSheet, BOX, ''],
   ['a picture that is not there', defectiveSheet, CIRCLE_DARK, ''],

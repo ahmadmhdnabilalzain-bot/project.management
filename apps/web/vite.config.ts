@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { clientFolder } from './vite-plugins/client-folder';
 import { pdfjsAssets } from './vite-plugins/pdfjs-assets';
-import { pdfjsMaskLimit } from './vite-plugins/pdfjs-mask-limit';
+import { pdfjsSizeLimits } from './vite-plugins/pdfjs-size-limits';
 
 /** Dev ports are fixed: the Keycloak dev realm only allows these redirect URIs. */
 const WEB_DEV_PORT = 5173;
@@ -11,9 +11,9 @@ const API_DEV_ORIGIN = 'http://127.0.0.1:3000';
 
 export default defineConfig({
   // The client folder first: it edits the stylesheet before Tailwind compiles it.
-  plugins: [clientFolder(), react(), tailwindcss(), pdfjsAssets(), pdfjsMaskLimit()],
+  plugins: [clientFolder(), react(), tailwindcss(), pdfjsAssets(), pdfjsSizeLimits()],
   // A worker is a build of its own, with its own plugins.
-  worker: { plugins: () => [pdfjsMaskLimit()] },
+  worker: { plugins: () => [pdfjsSizeLimits()] },
   // Imported only by a lazy chunk, so the dev server would otherwise find it late and reload.
   optimizeDeps: { include: ['pdfjs-dist'] },
   server: {

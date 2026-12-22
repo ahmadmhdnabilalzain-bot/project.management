@@ -4,6 +4,12 @@
  * again over it, at the screen's own resolution.
  */
 
+/**
+ * The most pixels one picture may have. Sized for a 4 GB site tablet; the measurements are in the
+ * web design of document control. A larger picture is left out, and the page says so.
+ */
+export const MAX_IMAGE_PIXELS = 40_000_000;
+
 /** A canvas larger than this on either side is more than a phone or laptop should give. */
 export const MAX_PAGE_SIDE = 4096;
 /** The canvas over the visible part: about 32 MB at four bytes a pixel. */

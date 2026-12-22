@@ -8,7 +8,7 @@ import {
 } from 'pdfjs-dist';
 import SheetWorker from './sheet.worker?worker';
 import type { SheetProblem } from './sheet-dropped';
-import { pageScale, regionRatio, type Region, type Size } from './sheet-geometry';
+import { MAX_IMAGE_PIXELS, pageScale, regionRatio, type Region, type Size } from './sheet-geometry';
 import { createSheetSource, type SheetPart, type SheetSource } from './sheet-source';
 import { watchWarnings } from './sheet-warnings';
 
@@ -16,11 +16,6 @@ import { watchWarnings } from './sheet-warnings';
 export const SHEET_CHUNK = 65_536;
 /** A first read that has not answered by then is not going to. */
 export const FIRST_READ_MS = 30_000;
-/**
- * The most pixels one picture may have. Sized for a 4 GB site tablet; the measurements are in the
- * web design of document control. A larger picture is left out, and the page says so.
- */
-export const MAX_IMAGE_PIXELS = 40_000_000;
 
 /** Served by the `pm-pdfjs-assets` Vite plugin. */
 const assets = (folder: string): string =>

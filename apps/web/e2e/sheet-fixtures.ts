@@ -195,6 +195,19 @@ export const damagedInlineSheet = () =>
     }),
   ]);
 
+/** JPEG 2000 whose own header states 11000 by 14043: its size field follows the marker FF 51. */
+const overstatedJpx = () => {
+  const data = Buffer.from(JPX, 'base64');
+  const size = data.indexOf(Buffer.from([0xff, 0x51])) + 6;
+  data.writeUInt32BE(11_000, size);
+  data.writeUInt32BE(14_043, size + 4);
+  return data.toString('base64');
+};
+
+/** The PDF says 64 by 64; the picture's data says it is over the limit. */
+export const understatedJpxSheet = () =>
+  document([withBox(picture('JPXDecode', 8, overstatedJpx()))]);
+
 /** A page on which nothing is missing. */
 export const cleanSheet = () => single([SIDE, SIDE], '0 g 20 20 60 60 re f');
 
