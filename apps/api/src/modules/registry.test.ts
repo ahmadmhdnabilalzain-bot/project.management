@@ -3,10 +3,10 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
-import { PRODUCT_MODULES } from '@pm/contracts';
+import { PRODUCT_MODULES, type ProductModuleId } from '@pm/contracts';
 import { afterAll, describe, expect, it } from 'vitest';
 import { switchesWithOff } from '../../test/support/module-switches.js';
-import { findWiringProblems, listModuleClasses } from './registry.check.js';
+import { findWiringProblems, listModuleClasses, productModuleIdOfPath } from './registry.check.js';
 import { DYNAMIC_MODULES, MODULES, modulesFor, REGISTRY } from './registry.js';
 
 const MODULES_DIR = dirname(fileURLToPath(import.meta.url));
@@ -34,6 +34,17 @@ describe('modules registry', () => {
       }),
       'add the module to MODULES in apps/api/src/modules/registry.ts',
     ).toEqual([]);
+  });
+});
+
+describe('dynamic modules', () => {
+  // They are wired outside `modulesFor`, so the switch cannot reach them.
+  it('are all core', () => {
+    const onDisk = listModuleClasses(MODULES_DIR);
+    for (const name of Object.keys(DYNAMIC_MODULES)) {
+      const id = productModuleIdOfPath(onDisk.get(name) ?? '');
+      expect(PRODUCT_MODULES[id as ProductModuleId].kind, name).toBe('core');
+    }
   });
 });
 
