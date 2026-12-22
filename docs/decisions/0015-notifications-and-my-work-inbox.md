@@ -251,6 +251,7 @@ The numbers are planning defaults to be tuned in the slice 12 load test, not leg
 - `record_type` and `record_id` are required. A row with no record could not be authorised at read time.
 - Commercial types are refused at registration until `notification_con` and the contract-party tables exist. A status notice that carries no amount is not commercial.
 - `notification_inbox` arrives with `notification_con`; until then the feed reads `notification`.
+- Change to D1: `describe` is registered once per **record type**, not per notification type, because one type such as `workflow.step_assigned` spans submittals, RFIs and others. A record type registered for workflow or notifications without a describer fails the start-up check.
 
 **Permissions** (spec 01 §3.3 catalogue changes in Required changes): the existing `my_work:read`, `notification_pref:view` and `notification_pref:edit`; new `notification:view` (own feed, in the baseline set every member holds) and `notification_admin:view` and `notification_admin:manage` (delivery failures, suppressions, rebuild, tenant policy). Every route declares its policy; a test fails the build otherwise (ADR-0005).
 

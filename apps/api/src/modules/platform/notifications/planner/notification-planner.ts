@@ -3,7 +3,7 @@ import {
   defineConsumer,
 } from '../../../../platform/events/consumers/define-consumer.js';
 import type { HandlerContext } from '../../../../platform/events/consumers/handler.js';
-import type { EventMetrics } from '../../../../platform/events/observability/ports.js';
+import type { EventLogger, EventMetrics } from '../../../../platform/events/observability/ports.js';
 import { NOTIFICATION_CLASSES, type NotificationLocale } from '../domain/notification-class.js';
 import type { NotificationTypeRegistry } from '../domain/notification-type.js';
 import {
@@ -27,6 +27,7 @@ const CONCURRENCY = 2;
 export interface PlannerDependencies {
   readonly types: NotificationTypeRegistry;
   readonly describers: RecordDescribers;
+  readonly logger: EventLogger;
   readonly metrics?: EventMetrics;
 }
 
@@ -62,6 +63,7 @@ async function plan(deps: PlannerDependencies, { tx, event }: HandlerContext): P
   const muted = await mutedInApp(tx, userIds);
   const suppressed = (reason: Suppression) =>
     deps.metrics?.increment(PLANNER_METRICS.suppressed, { reason });
+  const unknownTypes = new Set<string>();
 
   const wanted = candidates.filter(({ type, recipient }) => {
     const off =
@@ -75,6 +77,13 @@ async function plan(deps: PlannerDependencies, { tx, event }: HandlerContext): P
     const reason = await suppression(deps, candidate, tenantId, locales.get(recipient.userId));
     if (reason !== undefined) {
       suppressed(reason);
+      if (reason === 'no_describer' && !unknownTypes.has(content.record.type)) {
+        unknownTypes.add(content.record.type);
+        deps.logger.warn(
+          { recordType: content.record.type },
+          'notification not planned: no describer for this record type',
+        );
+      }
       continue;
     }
     const inserted = await insertNotification(tx, {

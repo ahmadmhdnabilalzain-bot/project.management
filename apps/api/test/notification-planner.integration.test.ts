@@ -12,6 +12,7 @@ import type { DescribeRecords } from '../src/modules/platform/notifications/port
 import { workflowStepAssigned } from '../src/modules/platform/notifications/types/workflow-step-assigned.js';
 import { definition, serial, step } from '../src/modules/platform/workflow/domain/fixtures.js';
 import { runConsumerDelivery } from '../src/platform/events/consumers/run-consumer.js';
+import { InMemoryEventMetrics } from '../src/platform/events/observability/ports.js';
 import { InMemoryEventKeys } from '../src/platform/events/testing/in-memory-key-port.js';
 import { recordingLogger, signedEnvelopeFor } from './events/support.js';
 import {
@@ -36,6 +37,8 @@ const recordId = randomUUID();
 let postgres: WorkflowPostgres;
 let harness: Harness;
 let stepId: string;
+let logger = recordingLogger();
+let metrics = new InMemoryEventMetrics();
 
 /** Who the owning module lets see the record; `fail` makes its port reject. */
 let visibleTo: Set<string>;
@@ -89,6 +92,8 @@ async function deliver({
   const consumer = notificationPlanner({
     types: createNotificationTypeRegistry(types),
     describers,
+    logger,
+    metrics,
   });
   const envelope = await signedEnvelopeFor(consumer.name, keys, {
     eventId,
@@ -149,6 +154,8 @@ beforeEach(async () => {
   visibleTo = new Set([IDS.userReviewer, IDS.userReviewer2]);
   fail = false;
   locales.length = 0;
+  logger = recordingLogger();
+  metrics = new InMemoryEventMetrics();
   await postgres.adminPool.query('delete from notification; delete from notification_preference');
   await postgres.adminPool.query('update users set deleted_at = null');
 });
@@ -194,9 +201,16 @@ describe('notification planner', () => {
     expect((await rows()).map((row) => row['recipient_user_id'])).toEqual([IDS.userReviewer2]);
   });
 
-  it('writes nothing for a record type that no module describes', async () => {
+  it('writes nothing for a record type that no module describes, and says which', async () => {
     await deliver({ describers: new Map() });
     expect(await rows()).toEqual([]);
+    expect(metrics.read('notification_suppressed_total', { reason: 'no_describer' })).toBe(2);
+    expect(logger.lines.map((line) => JSON.parse(line) as unknown)).toEqual([
+      {
+        fields: { recordType: 'submittal' },
+        message: 'notification not planned: no describer for this record type',
+      },
+    ]);
   });
 
   it('writes nothing for a removed user', async () => {
