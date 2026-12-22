@@ -12,8 +12,10 @@ import { completionLeaseMs } from './attachment.completion-admission.js';
 import {
   MIN_SWEEP_AGE_MS,
   sweepOrphanedUploads,
+  type ProtectedFileLookup,
   type SweepOptions,
 } from './attachment.orphan-sweep.js';
+import type { AttachmentStatus } from './attachment-status.js';
 
 const HOUR_MS = 3_600_000;
 const TWO_DAYS_H = 48;
@@ -29,8 +31,24 @@ const LARGEST_CONFIGURABLE_BYTES = 5_368_709_120;
 const UUID = '12345678-1234-4123-8123-123456789012';
 const ORPHAN_PENDING = `pending/${TENANT_A}/${PROJECT_1}/${UUID}`;
 const ORPHAN_STORED = `t/${TENANT_A}/${PROJECT_1}/stored/${UUID}`;
+const PROTECTED_PENDING = `pending/${TENANT_A}/${PROJECT_1}/protected-${UUID}`;
+const PROTECTED_STORED = `t/${TENANT_A}/${PROJECT_1}/stored/protected-${UUID}`;
 /** A layout from before keys named the project: its row cannot be looked up, so it stays. */
 const UNSCOPED = `t/${TENANT_A}/pending/${UUID}`;
+
+/** Stands in for `grt_attachments`, which the sweep can only ask about, one key at a time. */
+class FakeProtectedFiles implements ProtectedFileLookup {
+  readonly keys = new Map<string, AttachmentStatus>();
+  failAfter = Number.POSITIVE_INFINITY;
+  private calls = 0;
+
+  statusOfKey(_scope: unknown, storageKey: string): Promise<AttachmentStatus | undefined> {
+    this.calls += 1;
+    return this.calls > this.failAfter
+      ? Promise.reject(new Error('lookup is down'))
+      : Promise.resolve(this.keys.get(storageKey));
+  }
+}
 
 class ClockAt extends FixedRuntime {
   constructor(private readonly hours: number) {
@@ -48,10 +66,12 @@ function world() {
   const memory = new InMemoryObjectStorage(() => new Date(START + clock.hours * HOUR_MS));
   const context = setup({ storage: memory });
   const counter = { add: vi.fn() };
+  const protectedFiles = new FakeProtectedFiles();
   const sweep = (options: SweepOptions = { dryRun: false }, hoursLater = TWO_DAYS_H) =>
     sweepOrphanedUploads(
       {
         repository: context.repository,
+        protectedFiles,
         storage: memory,
         runtime: new ClockAt(hoursLater),
         logger: context.logger,
@@ -68,7 +88,7 @@ function world() {
     return attachment;
   };
   const row = (id: string) => context.repository.rows.get(id);
-  return { ...context, memory, clock, counter, sweep, put, slot, row };
+  return { ...context, memory, clock, counter, protectedFiles, sweep, put, slot, row };
 }
 
 describe('sweeping orphaned uploads', () => {
@@ -82,6 +102,53 @@ describe('sweeping orphaned uploads', () => {
     expect(memory.keys()).toEqual([]);
     expect(report).toMatchObject({ examined: keys.length, deleted: keys.length, kept: 0 });
     expect(report.nextCursor).toBeUndefined();
+  });
+
+  it.each([
+    ['pending_upload', PROTECTED_PENDING, true],
+    ['quarantined', PROTECTED_STORED, true],
+    ['clean', PROTECTED_STORED, true],
+    ['scan_failed', PROTECTED_STORED, true],
+    ['infected', PROTECTED_STORED, false],
+    ['deleted', PROTECTED_PENDING, false],
+    ['rejected', PROTECTED_STORED, true],
+  ] as const)(
+    'treats an object named by a %s grant-protected row correctly: %s',
+    async (status, key, kept) => {
+      const { put, sweep, memory, protectedFiles } = world();
+      put(key);
+      protectedFiles.keys.set(key, status);
+
+      await sweep();
+
+      expect(memory.keys()).toEqual(kept ? [key] : []);
+    },
+  );
+
+  it('removes nothing when it cannot ask about grant-protected files', async () => {
+    const { put, sweep, memory, protectedFiles } = world();
+    // The first is an ordinary orphan, judged for removal before the lookup fails.
+    const keys = [ORPHAN_PENDING, PROTECTED_STORED];
+    keys.forEach(put);
+    protectedFiles.failAfter = 0;
+
+    await expect(sweep()).rejects.toThrow('lookup is down');
+
+    expect(memory.keys().sort()).toEqual([...keys].sort());
+  });
+
+  it('keeps every grant-protected object when nothing can be asked about it', async () => {
+    const { repository, memory, logger, put } = world();
+    [ORPHAN_PENDING, ORPHAN_STORED, PROTECTED_PENDING, PROTECTED_STORED].forEach(put);
+
+    // As the worker runs it: no lookup, because it does not hold the sweeper's login.
+    const report = await sweepOrphanedUploads(
+      { repository, storage: memory, runtime: new ClockAt(TWO_DAYS_H), logger },
+      { dryRun: false },
+    );
+
+    expect(memory.keys().sort()).toEqual([PROTECTED_PENDING, PROTECTED_STORED].sort());
+    expect(report).toMatchObject({ deleted: 2, kept: 2 });
   });
 
   it('removes the object of an infected file whose delete failed at scan time', async () => {

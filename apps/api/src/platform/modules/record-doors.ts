@@ -9,8 +9,8 @@ export type DoorStatus =
 
 export const RECORD_DOORS: Readonly<Record<string, DoorStatus>> = {
   attachments: {
-    state: 'open',
-    note: 'The real access policy (#123) must ask; every request is denied until then.',
+    state: 'wired',
+    test: 'src/modules/attachments/attachment.module-switch.test.ts',
   },
   exports: { state: 'open', note: 'Module exports ask. Tenant export and erasure never do.' },
   'my-work': { state: 'open', note: 'Workflow inbox (platform/workflow).' },

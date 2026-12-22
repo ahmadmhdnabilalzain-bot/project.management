@@ -47,6 +47,13 @@ export const GRANT_DEFINER_PRIVILEGES: Readonly<Record<string, readonly string[]
     'SELECT(status)',
     'SELECT(tenant_id)',
   ],
+  // For `pm_grants.attachment_status_of_key` only (the orphan sweep).
+  'public.grt_attachments': [
+    'SELECT(project_id)',
+    'SELECT(status)',
+    'SELECT(storage_key)',
+    'SELECT(tenant_id)',
+  ],
   'public.participants': [
     'SELECT(deleted_at)',
     'SELECT(organisation_id)',
