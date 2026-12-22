@@ -46,6 +46,14 @@ import {
 } from './modules/platform/notifications/http/notification.contract.js';
 
 import {
+  addPersonRoute,
+  changePersonRoute,
+  endPersonRoute,
+  listPeopleRoute,
+  listTradesRoute,
+} from './modules/roster/roster.contract.js';
+import { headcountRoute } from './modules/attendance-headcount/headcount.contract.js';
+import {
   getStageRoute,
   markEarlyWorksRoute,
   openStageRoute,
@@ -88,6 +96,12 @@ export const API_ROUTES: readonly RouteContract[] = [
   unreadCountRoute,
   markReadRoute,
   markAllReadRoute,
+  listPeopleRoute,
+  addPersonRoute,
+  changePersonRoute,
+  endPersonRoute,
+  listTradesRoute,
+  headcountRoute,
   recordProgressEntryRoute,
   verifyProgressEntryRoute,
   getStageRoute,

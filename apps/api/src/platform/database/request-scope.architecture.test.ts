@@ -34,6 +34,13 @@ const WITH_SCOPE_CALLERS = [
   'modules/blockers/blocker.describe.ts',
   // The path of the location a raise names, for the permission check: tenant and project only.
   'modules/blockers/blockers.module.ts',
+  // Provisioning of the demo roster: binds the demo project and the holder it derived from the
+  // participant rows, never anything from a request.
+  'modules/roster/demo-seed.ts',
+  // The headcount: tenant and project of the route, no party, so no named row can be read.
+  'modules/roster/roster.headcount.ts',
+  // The holder's own roster: the principal's organisation on the route's project.
+  'modules/roster/roster.service.ts',
   // The stage gate: tenant and project of a resource `decide` has already allowed, reads only, no
   // party binding.
   'platform/authz/project-stage-reader.ts',
@@ -96,6 +103,22 @@ const PARTY_BINDING_FILES = [
   // policies decide which entries it reads and writes. Nothing comes from the request.
   'modules/site/weather/weather-entry.service.ts',
   'modules/site/weather/weather.service.ts',
+  // The demo roster: the holder of each demo company, derived from its participant rows.
+  'modules/roster/demo-seed.ts',
+  // Binds the organisation of the authenticated principal, never one from the request. The
+  // controller hands the same scope to the idempotency service.
+  'modules/roster/roster.service.ts',
+];
+
+/**
+ * `set_config` whose setting name is not a literal outside `app.`, or a `SET app.*` statement:
+ * only `platform/database` binds request settings (RULINGS §2).
+ */
+const RAW_APP_SETTING = /set_config\((?!\s*'(?!app\.))|\bset\s+(local\s+|session\s+)?app\./i;
+
+const APP_SETTING_EXCEPTIONS = [
+  // Names which system writer the grant triggers are dealing with, not a request scope.
+  'platform/grants/system-writer.ts',
 ];
 
 function filesMatching(pattern: RegExp): string[] {
@@ -113,6 +136,22 @@ describe('who may bind a request scope', () => {
 
   it('no file yet binds the writer of generated files: only the worker ever may', () => {
     expect(filesMatching(/file_generator/)).toEqual([]);
+  });
+
+  it('only platform/database sets an app.* setting by hand', () => {
+    const outside = filesMatching(RAW_APP_SETTING).filter(
+      (file) => !file.startsWith('platform/database/'),
+    );
+    expect(outside).toEqual(APP_SETTING_EXCEPTIONS);
+  });
+
+  it.each([
+    ["select set_config('app.project_id', :id, true)", true],
+    ['select set_config(:name, :value, true)', true],
+    ["set local app.party_org_id = '1'", true],
+    ["select set_config('lock_timeout', :value, true)", false],
+  ])('recognises a raw app setting in %s', (source, expected) => {
+    expect(RAW_APP_SETTING.test(source)).toBe(expected);
   });
 
   it('only the factory and the engine name the party bindings', () => {
