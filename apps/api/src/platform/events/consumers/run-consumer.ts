@@ -1,5 +1,6 @@
 import { EVENT_CONTRACTS, type EventContract, type EventEnvelope } from '@pm/contracts';
 import { runWithRequestContext } from '../../context/request-context.js';
+import type { RequestScope } from '../../database/scope-transaction.js';
 import type { TenantTransaction } from '../../database/tenant-transaction.js';
 import type { Clock } from '../clock.js';
 import { verifyEnvelope } from '../envelope.js';
@@ -28,6 +29,7 @@ export type DeliveryOutcome = 'applied' | 'duplicate' | 'tenant_gone';
 export interface ConsumerRuntime {
   readonly database: {
     withTenant<T>(tenantId: string, fn: (tx: TenantTransaction) => Promise<T>): Promise<T>;
+    withScope<T>(scope: RequestScope, fn: (tx: TenantTransaction) => Promise<T>): Promise<T>;
   };
   readonly keys: EventVerifyKeys;
   readonly clock: Clock;
@@ -144,8 +146,9 @@ async function deliver(
 ): Promise<DeliveryOutcome> {
   const { envelope } = event;
   const outbox = runtime.outbox ?? new Outbox();
+  const transaction = transactionFor(runtime, consumer, envelope);
   return runWithRequestContext({ requestId: envelope.correlationId }, () =>
-    runtime.database.withTenant(envelope.tenantId, async (tx) => {
+    transaction(async (tx) => {
       const inserted = await tx
         .insert(inboxEvent)
         .values({
@@ -171,6 +174,26 @@ async function deliver(
       return 'applied';
     }),
   );
+}
+
+/**
+ * The transaction a delivery runs in: the envelope's tenant, and its project too for an event
+ * type the consumer declared `projectBound`. Both come from the verified envelope only.
+ */
+function transactionFor(
+  runtime: ConsumerRuntime,
+  consumer: ConsumerDefinition,
+  { tenantId, projectId, eventType }: EventEnvelope,
+): <T>(fn: (tx: TenantTransaction) => Promise<T>) => Promise<T> {
+  if (!consumer.projectBound.includes(eventType)) {
+    return (fn) => runtime.database.withTenant(tenantId, fn);
+  }
+  if (projectId === null) {
+    throw new EventError(EVENT_ERROR_CODES.eventContractInvalid, {
+      cause: new Error(`"${eventType}" is project-bound and names no project`),
+    });
+  }
+  return (fn) => runtime.database.withScope({ tenantId, projectId }, fn);
 }
 
 function isTenantGone(error: unknown): boolean {

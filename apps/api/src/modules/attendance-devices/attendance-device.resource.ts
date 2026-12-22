@@ -1,4 +1,4 @@
-import { decide, type Permission, type Principal, type ResourceContext } from '@pm/policy';
+import { decide, type Principal, type ResourceContext } from '@pm/policy';
 import {
   getRequestPrincipal,
   type PrincipalRequest,
@@ -57,8 +57,9 @@ interface OwnedDevices {
 }
 
 /**
- * The attributes the policy decides on. A main contractor acts on a subcontractor's device as the
- * assigned organisation, so an own-organisation condition on a role does not shut it out.
+ * The attributes the policy decides on. A subcontractor has no login, so its main contractor acts as
+ * the owner of its devices (RULINGS §14): as the assigned organisation, so an own-organisation
+ * condition on a role does not shut it out.
  */
 function oversightResource(
   devices: OwnedDevices,
@@ -70,8 +71,7 @@ function oversightResource(
 
 /**
  * The one visibility rule of `list` and `get`: the policy's view decision per owning
- * organisation. Another organisation's devices are visible only to its main contractor, and only
- * to someone who may approve them (design 06: the main contractor approves).
+ * organisation. Another organisation's devices are visible only to its main contractor.
  */
 export function deviceViewPolicy(principal: Principal, projectId: string): DeviceViewPolicy {
   return (ownerOrgId, overseen) => {
@@ -81,56 +81,46 @@ export function deviceViewPolicy(principal: Principal, projectId: string): Devic
     }
     const devices = { tenantId: principal.tenantId, projectId, ownerOrgId };
     const resource = oversightResource(devices, principal, !own);
-    const allows = (permission: Permission): boolean =>
-      decide({ principal, permission, resource }).effect === 'allow';
-    return allows('attendance_device:view') && (own || allows('attendance_device:approve'));
+    return decide({ principal, permission: 'attendance_device:view', resource }).effect === 'allow';
   };
 }
 
-function resolveDevice(options: { readonly overseersToo: boolean }): ResourceResolver {
-  return async (request) => {
-    const principal = getRequestPrincipal(request);
-    const { projectId, deviceId } = params(request);
-    if (
-      principal === undefined ||
-      projectId === undefined ||
-      deviceId === undefined ||
-      loadDevice === undefined
-    ) {
+/** Every route on one device: its owner, or the main contractor of a subcontractor that owns it. */
+export const deviceResource: ResourceResolver = async (request) => {
+  const principal = getRequestPrincipal(request);
+  const { projectId, deviceId } = params(request);
+  if (
+    principal === undefined ||
+    projectId === undefined ||
+    deviceId === undefined ||
+    loadDevice === undefined
+  ) {
+    return undefined;
+  }
+  try {
+    const device = await loadDevice(principal.tenantId, projectId, deviceId);
+    const own = device.ownerOrgId === principal.orgId;
+    const overseen = !own && overseenOrgIds(device.parties, principal.orgId).has(device.ownerOrgId);
+    // A device the caller may not see is answered as a missing one, on every route and before
+    // the request's headers and body are looked at.
+    if (!deviceViewPolicy(principal, projectId)(device.ownerOrgId, overseen)) {
       return undefined;
     }
-    try {
-      const device = await loadDevice(principal.tenantId, projectId, deviceId);
-      const own = device.ownerOrgId === principal.orgId;
-      const overseen =
-        !own && overseenOrgIds(device.parties, principal.orgId).has(device.ownerOrgId);
-      // A device the caller may not see is answered as a missing one, on every route and before
-      // the request's headers and body are looked at.
-      if (!deviceViewPolicy(principal, projectId)(device.ownerOrgId, overseen)) {
-        return undefined;
-      }
-      return oversightResource(
-        {
-          tenantId: principal.tenantId,
-          projectId,
-          id: device.id,
-          ownerOrgId: device.ownerOrgId,
-          createdBy: device.enrolledBy,
-        },
-        principal,
-        options.overseersToo && overseen,
-      );
-    } catch (error) {
-      if (error instanceof AttendanceDeviceError && error.status === 404) {
-        return undefined;
-      }
-      throw error;
+    return oversightResource(
+      {
+        tenantId: principal.tenantId,
+        projectId,
+        id: device.id,
+        ownerOrgId: device.ownerOrgId,
+        createdBy: device.enrolledBy,
+      },
+      principal,
+      overseen,
+    );
+  } catch (error) {
+    if (error instanceof AttendanceDeviceError && error.status === 404) {
+      return undefined;
     }
-  };
-}
-
-/** Changing a device (suspend, revoke, credentials): its owning organisation only. */
-export const deviceResource: ResourceResolver = resolveDevice({ overseersToo: false });
-
-/** Reading and approving a device: also the main contractor of a subcontractor that owns it. */
-export const overseenDeviceResource: ResourceResolver = resolveDevice({ overseersToo: true });
+    throw error;
+  }
+};

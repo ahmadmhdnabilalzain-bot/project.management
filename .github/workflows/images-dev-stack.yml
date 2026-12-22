@@ -1,12 +1,14 @@
 name: Dev stack images
 
 # Informational scan of the third-party images in the compose file. They change only with
-# that file, so it runs when the file or the scan changes, and once a day for new findings.
+# that file and the renderer file it extends, so it runs when either or the scan changes, and
+# once a day for new findings.
 # Not a required check.
 on:
   pull_request:
     paths:
       - infra/docker/docker-compose.yml
+      - infra/renderer/compose.yaml
       - .github/workflows/images-dev-stack.yml
       - .github/actions/fetch-tool/**
       - scripts/ci/fetch_tool.py
@@ -14,6 +16,7 @@ on:
     branches: [main]
     paths:
       - infra/docker/docker-compose.yml
+      - infra/renderer/compose.yaml
       - .github/workflows/images-dev-stack.yml
       - .github/actions/fetch-tool/**
       - scripts/ci/fetch_tool.py

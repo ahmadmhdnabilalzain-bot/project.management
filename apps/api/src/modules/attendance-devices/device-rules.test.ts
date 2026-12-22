@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AttendanceDeviceError, DEVICE_ERROR_REASONS } from './attendance-device.errors.js';
 import {
+  type ProjectParty,
   assertCanApprove,
   assertCanRevoke,
   assertCanSuspend,
@@ -132,16 +133,55 @@ describe('parseIfMatch', () => {
 });
 
 describe('oversight of subcontractor devices', () => {
-  const parties = [
-    { organisationId: 'main', partyType: 'contractor' },
-    { organisationId: 'sub', partyType: 'subcontractor' },
-    { organisationId: 'both', partyType: 'subcontractor' },
-    { organisationId: 'both', partyType: 'contractor' },
-    { organisationId: 'developer', partyType: 'developer' },
+  const parties: ProjectParty[] = [
+    { organisationId: 'main', partyType: 'main_contractor', accessMode: 'user', active: true },
+    {
+      organisationId: 'sub',
+      partyType: 'domestic_subcontractor',
+      accessMode: 'record_only',
+      active: true,
+    },
+    {
+      organisationId: 'both',
+      partyType: 'domestic_subcontractor',
+      accessMode: 'record_only',
+      active: true,
+    },
+    { organisationId: 'both', partyType: 'main_contractor', accessMode: 'user', active: true },
+    { organisationId: 'developer', partyType: 'developer', accessMode: 'user', active: true },
   ];
 
   it("gives the project's contractor its subcontractors, and no other organisation", () => {
     expect([...overseenOrgIds(parties, 'main')]).toEqual(['sub']);
+  });
+
+  it('covers a record-only party of any tier, and none that logs in', () => {
+    const more: ProjectParty[] = [
+      ...parties,
+      {
+        organisationId: 'hire',
+        partyType: 'manpower_agency',
+        accessMode: 'record_only',
+        active: true,
+      },
+      { organisationId: 'pmc', partyType: 'pmc', accessMode: 'user', active: true },
+    ];
+
+    expect([...overseenOrgIds(more, 'main')]).toEqual(['sub', 'hire']);
+  });
+
+  it('gives an enabling contractor nothing to oversee', () => {
+    const withEnabling: ProjectParty[] = [
+      ...parties,
+      {
+        organisationId: 'enabling',
+        partyType: 'enabling_contractor',
+        accessMode: 'user',
+        active: true,
+      },
+    ];
+
+    expect([...overseenOrgIds(withEnabling, 'enabling')]).toEqual([]);
   });
 
   it.each(['sub', 'developer', 'stranger'])('gives %s nothing to oversee', (orgId) => {

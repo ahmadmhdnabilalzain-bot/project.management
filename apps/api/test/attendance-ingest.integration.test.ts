@@ -41,7 +41,7 @@ beforeAll(async () => {
   fixture = await provisionProjectStructureFixture();
   const database = fixture.database;
   await fixture.adminExec(
-    `insert into organisations (id, tenant_id, legal_name_en, party_types) values ($1, $2, 'Org A', '{contractor}')`,
+    `insert into organisations (id, tenant_id, legal_name_en, party_types) values ($1, $2, 'Org A', '{main_contractor}')`,
     [ORG, TENANT_A],
   );
   await fixture.adminExec(

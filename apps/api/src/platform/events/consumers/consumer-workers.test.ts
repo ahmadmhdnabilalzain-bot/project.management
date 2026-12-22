@@ -79,6 +79,9 @@ function harness(
       withTenant: (): never => {
         throw new Error('the database must not be reached');
       },
+      withScope: (): never => {
+        throw new Error('the database must not be reached');
+      },
     },
     keys: keys.verifyOnly(),
     clock: { now: () => new Date('2026-12-07T12:00:00.000Z') },
@@ -87,6 +90,7 @@ function harness(
   const consumers = [
     defineConsumer({
       name: 'alpha.first',
+      module: 'workflow',
       subscribes: ['workflow.closed.v1'],
       ordering: 'none',
       runAs: { systemCapability: 'test.first' },
@@ -96,6 +100,7 @@ function harness(
     }),
     defineConsumer({
       name: 'beta.second',
+      module: 'workflow',
       subscribes: ['workflow.closed.v1'],
       ordering: 'none',
       runAs: { originalActor: true },
@@ -105,6 +110,7 @@ function harness(
       ? [
           defineConsumer({
             name: 'gamma.third',
+            module: 'workflow',
             subscribes: ['workflow.closed.v1'],
             ordering: 'none',
             runAs: { originalActor: true },

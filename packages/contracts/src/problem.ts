@@ -15,8 +15,19 @@ export const PROBLEM_CODES = {
   referenceInvalid: 'REFERENCE_INVALID',
   /** 422: the project has no code yet, so its records cannot be numbered (`NumberingService`). */
   projectCodeMissing: 'PROJECT_CODE_MISSING',
+  /** 422: a number pattern is outside the closed grammar (spec 02 section 4.2). */
+  numberingPatternInvalid: 'NUMBERING_PATTERN_INVALID',
+  /** 422: the pattern could print the same reference as another series of the project. */
+  numberingPatternCollision: 'NUMBERING_PATTERN_COLLISION',
+  /** 422: a number of this series has been issued, so its pattern can no longer change. */
+  numberingSchemeFrozen: 'NUMBERING_SCHEME_FROZEN',
+  numberingNumberTaken: 'NUMBERING_NUMBER_TAKEN',
+  /** 422: the pattern or its scope needs a code (originator, discipline, type, zone) not supplied. */
+  numberingValueMissing: 'NUMBERING_VALUE_MISSING',
   /** 422: the same person may not take both parts of a maker-checker pair (device enrol and approve). */
   segregationOfDuties: 'SEGREGATION_OF_DUTIES',
+  /** 422: a record-only party (authority, master developer, FM operator, or any party set record-only) has no users, so nobody can be seated for it (spec 01 R-62). */
+  recordOnlyParticipant: 'RECORD_ONLY_PARTICIPANT',
   /** 422: a `clientId` was repeated with a different body (docs/api/conventions.md §4.5). */
   clientIdReused: 'CLIENT_ID_REUSED',
   /** 422: the record's state does not allow this transition (for example approving an active device). */
@@ -32,6 +43,8 @@ export const PROBLEM_CODES = {
    */
   forbidden: 'FORBIDDEN',
   notFound: 'NOT_FOUND',
+  /** 404 (503 for signed device ingest): this installation has the module switched off. */
+  moduleDisabled: 'MODULE_DISABLED',
   /** 422: `complete` was called before the client's upload reached storage. */
   uploadIncomplete: 'UPLOAD_INCOMPLETE',
   /** 422: the uploaded object's size or type differs from its declaration; the attachment is rejected. */
