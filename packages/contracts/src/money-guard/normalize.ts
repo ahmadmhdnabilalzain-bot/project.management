@@ -106,15 +106,22 @@ function mapFolded(code: number, original: string): string {
   return original;
 }
 
+/** Fullwidth forms are ordinary letters and digits in East Asian text: `mapFolded` reads them. */
+const isFullwidth = (code: number): boolean => code >= 0xff01 && code <= 0xff5e;
+
 /**
  * Compatibility folding (NFKC) reads superscript and mathematical digits, and punctuation, as
- * the plain characters a person sees. A character that folds to LETTERS is folded only with
- * `foldLetters`, because a letter made this way can glue onto a code and hide it.
+ * the plain characters a person sees. A character that folds to LETTERS (a footnote "a", "TM",
+ * a mathematical capital) could glue onto a code and hide it, so it is a space unless
+ * `foldLetters` asks for the letters themselves. The scanner reads a text both ways.
  */
 function mapCodePoint(code: number, original: string, foldLetters: boolean): string {
   const folded = code === RIAL_SIGN ? original : original.normalize('NFKC');
-  if (folded === original || (!foldLetters && LETTER.test(folded))) {
+  if (folded === original || isFullwidth(code)) {
     return mapFolded(code, original);
+  }
+  if (!foldLetters && LETTER.test(folded)) {
+    return ' ';
   }
   return Array.from(folded, (part) => mapFolded(part.codePointAt(0) ?? 0, part)).join('');
 }
