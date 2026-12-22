@@ -123,6 +123,19 @@ export function toContractError(error: unknown): ContractError | null {
 }
 
 /**
+ * Runs a whole transaction, so that a refusal raised at COMMIT (a deferred constraint) is answered
+ * like one raised in a statement. Anything that is not ours passes through as it is.
+ */
+export async function atCommit<T>(transaction: () => Promise<T>): Promise<T> {
+  try {
+    return await transaction();
+  } catch (error) {
+    if (error instanceof DomainError) throw error;
+    throw toContractError(error) ?? error;
+  }
+}
+
+/**
  * What replaces a database failure that stands for no refusal of ours. The driver's error carries the
  * statement's parameters and the failing row, so none of it is kept: only the SQLSTATE and constraint.
  */

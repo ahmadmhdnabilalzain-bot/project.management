@@ -48,6 +48,10 @@ afterAll(async () => {
   await world.stop();
 });
 
+const versionOf = async (contractId: string) =>
+  (await world.call('developer', 'GET', `${BASE}/${contractId}`)).json<{ rowVersion: number }>()
+    .rowVersion;
+
 const HEADERS_ONLY: readonly Seat[] = [
   'representative',
   'pmc',
@@ -175,6 +179,7 @@ describe('the value', () => {
     const url = `${BASE}/${main}/authority/${PARTY.pmc}`;
     const set = await world.call('developer', 'PUT', url, {
       payload: { role: 'pmc', delegationRef: null, approvalLimitMinor: SENTINEL },
+      ifMatch: await versionOf(main),
     });
     expect(set.statusCode, set.body).toBe(200);
     for (const seat of ['developer', 'mainContractor'] as const) {
@@ -249,6 +254,7 @@ describe('refusals', () => {
       'mainContractor',
       'DELETE',
       `${url}/${PARTY.mainContractor}/roles/administrator`,
+      { ifMatch: await versionOf(subcontractId) },
     );
     expect(removed.statusCode, removed.body).toBe(200);
   });
@@ -297,6 +303,17 @@ describe('the developer’s own contracts', () => {
 
   it('cannot be written for a company the writer does not work for', async () => {
     const response = await world.call('developer', 'POST', BASE, { payload: mainBody(PARTY.pmc) });
+    expect(response.statusCode, response.body).toBe(403);
+  });
+
+  // Naming itself beside them, in a delegated role, does not make two other companies' contract its own.
+  it('cannot be written for others by naming itself in a delegated role', async () => {
+    const response = await world.call('developer', 'POST', BASE, {
+      payload: {
+        ...mainBody(PARTY.pmc),
+        parties: [...mainBody(PARTY.pmc).parties, { participantId: PARTY.developer, role: 'pmc' }],
+      },
+    });
     expect(response.statusCode, response.body).toBe(403);
   });
 

@@ -43,12 +43,23 @@ Each step is one reviewable commit group with its tests. All under
 | Q6 | Are contract dates part of this PR? | No, a PR of their own. |
 | Q7 | May the demo seed load subcontract amounts? | Yes, with a test that the client, the consultant and an unrelated contractor find none. |
 
-## Open after the build
+| Q8 | Which role writes for the developer? | `developer_finance` holds `contract:view`, `create`, `edit` and `view_value` in R1, on contracts its own company is a party to; the routes read that as its employer when it creates. `developer_representative` sees headers only. Where the host is a consultant, no consultant role holds any of the four for the contracts of others. |
+| Q9 | A main contractor that employs subcontracts cannot have its appointment ended. Keep that? | Yes. Suspension closes access; the refusal says so. Ending comes with the closing of contracts. |
 
-| Id | Question | Recommendation |
-| --- | --- | --- |
-| Q8 | No developer role holds `contract:create` or `contract:edit` (spec 01 section 3.3), yet the developer creates the main contract and appoints consultants (`PARTIES.md` 6.1). Which role gets them? Until then those routes answer `403` to the developer. | Give `contract:view`, `create`, `edit` and `view_value` to `developer_finance` in R1. Demo steps and step 6 need it. |
-| Q9 | A main contractor that employs subcontracts holds a role on the developer's main contract, so the developer cannot end its appointment (Q5), and R1 has no way to close a contract. | Keep it for R1; suspension closes access. Contract closure lifts it in R2. |
+## Rules added by the review of the build
+
+- **Who is refused how.** The register's writes are decided in the service. A caller who sees a
+  header and may not change it gets `403`, and every decision writes the guard's "Authorization
+  decision" line.
+- **Versions.** Every change of parties or approval limits moves the contract's version and takes it
+  as `If-Match`. A `201` carries `Location` and `ETag`.
+- **References.** A typed reference is unique in any letter case and holds only visible characters
+  and ordinary spaces. Automatic numbering passes over numbers somebody typed, at most 500 in a row;
+  a passed-over number stays on the number register, which has no record column, so it points at its
+  contract by the reference alone. A typed reference itself is kept off that register: the register is
+  shared by every series, and a typed number of another series would stop that module's numbering.
+- **Approve and close.** `contract` is writable in every stage, so the first route that uses
+  `contract:approve` or `contract:close` checks the stage itself (`contract-stage-gate.test.ts`).
 
 ## Unverified
 

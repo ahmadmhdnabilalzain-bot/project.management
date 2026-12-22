@@ -4,13 +4,12 @@
  * sees the header but not the money is told so, the same whether or not anything was entered.
  */
 import type { ContractAuthority, ContractValueInput, ContractValueView } from '@pm/contracts';
-import { decide, type DecideOptions, type Permission } from '@pm/policy';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { ContractCaller } from './contract-caller.js';
+import type { ContractDecisions } from './contract-decisions.js';
 import { getContractValue, setContractValue } from './contract-commercial.repository.js';
 import {
-  contractForbidden,
   contractValueNotEntered,
   contractValueNotShown,
   redactedDatabaseError,
@@ -23,9 +22,9 @@ import { contractParties } from './contracts.repository.js';
 import { contractPartyAuthority } from './persistence/schema.js';
 
 export interface ContractMoneyDependencies {
-  readonly register: Pick<ContractRegisterService, 'get' | 'writable'>;
+  readonly register: Pick<ContractRegisterService, 'get' | 'writable' | 'bump'>;
   readonly records: ContractRecords;
-  readonly policy: DecideOptions;
+  readonly decisions: ContractDecisions;
 }
 
 /** Wire integers to the column's `bigint`. */
@@ -35,6 +34,11 @@ function toStorable(value: ContractValueInput) {
     contractSumMinor: BigInt(value.contractSumMinor),
     contractSumAedMinor: BigInt(value.contractSumAedMinor),
   };
+}
+
+export interface VersionedAuthority {
+  readonly rowVersion: number;
+  readonly items: ContractAuthority[];
 }
 
 export class ContractMoneyService {
@@ -71,17 +75,19 @@ export class ContractMoneyService {
     return { ...input, rowVersion: stored.rowVersion };
   }
 
+  /** The limits, with the version of the contract they belong to (the `If-Match` of a change). */
   async authority(
     tx: TenantTransaction,
     caller: ContractCaller,
     contractId: string,
     participantId: string,
-  ): Promise<ContractAuthority[]> {
+  ): Promise<VersionedAuthority> {
     await this.assertShown(tx, caller, contractId, 'contract:view');
     await this.deps.records.note(tx, caller, 'contract_authority.read', contractId, {
       subjectParticipantId: participantId,
     });
-    return this.delegations(tx, contractId, participantId);
+    const { rowVersion } = await this.deps.register.get(tx, contractId);
+    return { rowVersion, items: await this.delegations(tx, contractId, participantId) };
   }
 
   async setAuthority(
@@ -90,9 +96,11 @@ export class ContractMoneyService {
     contractId: string,
     participantId: string,
     input: ContractAuthority,
-  ): Promise<ContractAuthority[]> {
+    ifMatch: () => number,
+  ): Promise<VersionedAuthority> {
     await this.assertShown(tx, caller, contractId, 'contract:edit');
     await this.deps.register.writable(tx, caller, contractId);
+    const rowVersion = await this.deps.register.bump(tx, contractId, ifMatch());
     const limit = input.approvalLimitMinor === null ? null : BigInt(input.approvalLimitMinor);
     try {
       await tx.execute(sql`
@@ -105,7 +113,7 @@ export class ContractMoneyService {
       subjectParticipantId: participantId,
       role: input.role,
     });
-    return this.delegations(tx, contractId, participantId);
+    return { rowVersion, items: await this.delegations(tx, contractId, participantId) };
   }
 
   private async delegations(
@@ -141,19 +149,18 @@ export class ContractMoneyService {
     contractId: string,
     permission: 'contract:view' | 'contract:edit',
   ): Promise<void> {
-    await this.deps.register.get(tx, contractId);
+    const { register, decisions } = this.deps;
+    await register.get(tx, contractId);
     const parties = await contractParties(tx, contractId);
     const moneySide = parties.some(
       (party) =>
         party.participantId === caller.participantId && MONEY_SIDE_ROLES.includes(party.role),
     );
-    if (!moneySide || !this.may(caller, 'contract:view_value')) throw contractValueNotShown();
-    if (!this.may(caller, permission)) throw contractForbidden();
-  }
-
-  private may({ principal, projectId }: ContractCaller, permission: Permission): boolean {
-    const resource = { tenantId: principal.tenantId, projectId, ownerOrgId: principal.orgId };
-    const options = this.deps.policy;
-    return decide({ principal, permission, resource, options }).effect === 'allow';
+    if (!moneySide || !decisions.may(caller, 'contract:view_value')) {
+      const reason = 'VALUE_NOT_SHOWN';
+      const error = contractValueNotShown();
+      throw decisions.refuse(caller, 'contract:view_value', reason, contractId, error);
+    }
+    decisions.require(caller, permission, contractId);
   }
 }

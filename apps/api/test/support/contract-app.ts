@@ -34,6 +34,8 @@ const SEATS = {
   subConsultant: ['subConsultant', 'consultant', 'consultant_quantity_surveyor'],
   mainContractor: ['mainContractor', 'contractor', 'commercial_manager'],
   mepContractor: ['mepContractor', 'contractor', 'commercial_manager'],
+  // Reads the money of its company's contracts (`view_value`) and writes none of it.
+  quantitySurveyor: ['mainContractor', 'contractor', 'quantity_surveyor'],
 } as const satisfies Record<string, readonly [PartyKey, Principal['partyType'], RoleId]>;
 export type Seat = keyof typeof SEATS;
 

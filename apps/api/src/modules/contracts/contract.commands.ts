@@ -9,6 +9,7 @@ import {
   createContractRoute,
   type CreateContract,
 } from '@pm/contracts';
+import { formatRowVersionEtag } from '../../platform/concurrency/index.js';
 import type { RequestScope } from '../../platform/database/scope-transaction.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import {
@@ -19,6 +20,8 @@ import {
   type StoredResponse,
 } from '../../platform/idempotency/index.js';
 import type { ContractCaller } from './contract-caller.js';
+import type { ContractDecisions } from './contract-decisions.js';
+import { atCommit } from './contract-errors.js';
 import type { ContractMoneyService } from './contract-money.service.js';
 import type { ContractRegisterService } from './contract-register.service.js';
 
@@ -40,16 +43,20 @@ export class ContractCommands {
     private readonly register: ContractRegisterService,
     private readonly money: ContractMoneyService,
     private readonly idempotency: Pick<IdempotencyService, 'execute'>,
+    private readonly decisions: Pick<ContractDecisions, 'require'>,
   ) {}
 
   create(command: ContractCommand, body: CreateContract): Promise<ContractCommandResult> {
+    // Decided before the key is looked up, so a replay is refused to whoever lost the permission.
+    this.decisions.require(command.caller, 'contract:create');
     const route = { template: createContractRoute.path, params: {}, body };
     return this.run(command, route, async (tx) => {
       const created = await this.register.create(tx, command.caller, body);
       if (body.commercial !== undefined) {
         await this.money.setValue(tx, command.caller, created.id, body.commercial, undefined);
       }
-      return created;
+      const location = contractPath(command.caller.projectId, created.id);
+      return { body: created, rowVersion: created.rowVersion, location };
     });
   }
 
@@ -58,38 +65,58 @@ export class ContractCommands {
     contractId: string,
     body: ContractParty,
   ): Promise<ContractCommandResult> {
+    this.decisions.require(command.caller, 'contract:edit', contractId);
     const route = { template: addContractPartyRoute.path, params: { contractId }, body };
-    return this.run(command, route, (tx) =>
-      this.register.addParty(tx, command.caller, contractId, body),
-    );
+    return this.run(command, route, async (tx) => {
+      const rowVersion = await this.register.addParty(tx, command.caller, contractId, body);
+      const contractUrl = contractPath(command.caller.projectId, contractId);
+      const location = `${contractUrl}/parties/${body.participantId}/roles/${body.role}`;
+      return { body, rowVersion, location };
+    });
   }
 
   private run(
     { caller, scope, headers }: ContractCommand,
     route: { template: string; params: Record<string, string>; body: unknown },
-    work: (tx: TenantTransaction) => Promise<unknown>,
+    work: (tx: TenantTransaction) => Promise<Created>,
   ): Promise<ContractCommandResult> {
     const key = parseIdempotencyKey(headers[IDEMPOTENCY_KEY_HEADER], 'required');
     if (key === undefined) throw new Error('A required idempotency key is never undefined.');
-    return this.idempotency.execute(
-      {
-        tenantId: caller.principal.tenantId,
-        userId: caller.principal.userId,
-        projectId: caller.projectId,
-        scope,
-        key,
-        fingerprint: fingerprintRequest({
-          method: 'POST',
-          routeTemplate: route.template,
-          pathParams: { projectId: caller.projectId, ...route.params },
-          body: route.body,
-        }),
-      },
-      async (tx) => ({
-        status: HTTP_CREATED,
-        headers: { 'content-type': 'application/json' },
-        body: await work(tx),
+    const request = {
+      tenantId: caller.principal.tenantId,
+      userId: caller.principal.userId,
+      projectId: caller.projectId,
+      scope,
+      key,
+      fingerprint: fingerprintRequest({
+        method: 'POST',
+        routeTemplate: route.template,
+        pathParams: { projectId: caller.projectId, ...route.params },
+        body: route.body,
+      }),
+    };
+    return atCommit(() =>
+      this.idempotency.execute(request, async (tx) => {
+        const created = await work(tx);
+        return {
+          status: HTTP_CREATED,
+          headers: {
+            'content-type': 'application/json',
+            location: created.location,
+            etag: formatRowVersionEtag(created.rowVersion),
+          },
+          body: created.body,
+        };
       }),
     );
   }
 }
+
+interface Created {
+  readonly body: unknown;
+  readonly rowVersion: number;
+  readonly location: string;
+}
+
+const contractPath = (projectId: string, contractId: string): string =>
+  `/v1/projects/${projectId}/contracts/${contractId}`;

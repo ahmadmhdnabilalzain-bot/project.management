@@ -3,13 +3,21 @@
  * employer's side writes. No amount passes through here except to the value port on creation.
  * Every method runs in the caller's scoped transaction; the permission is the route's.
  */
-import type { Contract, ContractParty, CreateContract, UpdateContract } from '@pm/contracts';
+import {
+  CONTRACT_PROBLEM_CODES,
+  type Contract,
+  type ContractParty,
+  type CreateContract,
+  type UpdateContract,
+} from '@pm/contracts';
 import { and, eq, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { MoneyGuard } from '../../platform/money-guard/index.js';
 import type { NumberingService } from '../../platform/numbering/index.js';
 import type { ContractCaller } from './contract-caller.js';
+import type { ContractDecisions } from './contract-decisions.js';
+import { allocateReference, claimReference } from './contract-reference.js';
 import {
   contractForbidden,
   contractNotFound,
@@ -30,11 +38,12 @@ import {
 } from './contracts.repository.js';
 import { contract } from './persistence/schema.js';
 
-const CONTRACT_SERIES = 'CTR';
 const EMPLOYER: ContractRole = 'employer';
+const CONTRACTOR: ContractRole = 'contractor';
 
 export interface ContractRegisterDependencies {
   readonly numbering: Pick<NumberingService, 'allocateNumber'>;
+  readonly decisions: ContractDecisions;
   readonly moneyGuard: Pick<MoneyGuard, 'checkAll'>;
   readonly records: ContractRecords;
 }
@@ -55,14 +64,15 @@ async function refusable<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
-/**
- * The developer side writes only contracts its own company is a party to (PARTIES 6.1). A contractor
- * may also register a contract for a record-only subcontractor, which the database governs.
- */
-function assertOwnCompanyIsParty(caller: ContractCaller, input: CreateContract): void {
-  if (caller.principal.partyType !== 'developer') return;
-  if (!input.parties.some((party) => party.participantId === caller.participantId)) {
-    throw contractForbidden();
+/** Refused before anything is written; the database checks the same at COMMIT. */
+function assertContractingParties(input: CreateContract): void {
+  const roles = new Set(input.parties.map((party) => party.role));
+  if (!roles.has(EMPLOYER) || !roles.has(CONTRACTOR)) {
+    throw new ContractError(
+      CONTRACT_PROBLEM_CODES.contractPartiesRequired,
+      422,
+      'A contract needs an employer and a contractor.',
+    );
   }
 }
 
@@ -98,10 +108,17 @@ export class ContractRegisterService {
     input: CreateContract,
   ): Promise<Contract> {
     this.deps.moneyGuard.checkAll({ reference: input.reference, title: input.title });
-    assertOwnCompanyIsParty(caller, input);
+    assertContractingParties(input);
+    this.assertOwnCompanyEmploys(caller, input);
     await assertStageAllowsKind(tx, caller.projectId, input.kind);
     const id = randomUUID();
-    const reference = input.reference ?? (await this.allocateReference(tx, caller.projectId));
+    const { projectId } = caller;
+    let { reference } = input;
+    if (reference === undefined) {
+      reference = await allocateReference(tx, this.deps.numbering, projectId);
+    } else {
+      await claimReference(tx, { projectId, reference, contractId: id });
+    }
     await refusable(() =>
       tx.insert(contract).values({
         id,
@@ -135,6 +152,11 @@ export class ContractRegisterService {
     const header = await this.writable(tx, caller, contractId);
     const expected = ifMatch();
     this.deps.moneyGuard.checkAll({ reference: change.reference, title: change.title });
+    const { reference } = change;
+    if (reference !== undefined && reference.toUpperCase() !== header.reference.toUpperCase()) {
+      const claim = { projectId: caller.projectId, reference, contractId: header.id };
+      await claimReference(tx, claim);
+    }
     const updated = await refusable(() =>
       tx
         .update(contract)
@@ -149,21 +171,19 @@ export class ContractRegisterService {
     return this.get(tx, header.id);
   }
 
+  /** Resolves to the contract's new version, which the answer carries as its ETag. */
   async addParty(
     tx: TenantTransaction,
     caller: ContractCaller,
     contractId: string,
     party: ContractParty,
-  ): Promise<ContractParty> {
+  ): Promise<number> {
     await this.writable(tx, caller, contractId);
     await this.give(tx, contractId, party);
-    await this.deps.records.partyChanged(tx, caller, {
-      contractId,
-      ...party,
-      change: 'added',
-      rowVersion: await this.bump(tx, contractId),
-    });
-    return party;
+    const rowVersion = await this.bump(tx, contractId);
+    const change = { contractId, ...party, change: 'added' as const, rowVersion };
+    await this.deps.records.partyChanged(tx, caller, change);
+    return rowVersion;
   }
 
   async removeParty(
@@ -171,24 +191,24 @@ export class ContractRegisterService {
     caller: ContractCaller,
     contractId: string,
     party: ContractParty,
-  ): Promise<void> {
+    ifMatch: () => number,
+  ): Promise<number> {
     await this.writable(tx, caller, contractId);
+    // The version first: it locks the row, so a concurrent change of parties waits and then fails.
+    const rowVersion = await this.bump(tx, contractId, ifMatch());
     await refusable(() =>
       tx.execute(
         sql`select remove_contract_party(${contractId}, ${party.participantId}, ${party.role})`,
       ),
     );
-    await this.deps.records.partyChanged(tx, caller, {
-      contractId,
-      ...party,
-      change: 'removed',
-      rowVersion: await this.bump(tx, contractId),
-    });
+    const change = { contractId, ...party, change: 'removed' as const, rowVersion };
+    await this.deps.records.partyChanged(tx, caller, change);
+    return rowVersion;
   }
 
   /**
    * The header of a contract the caller may change: `404` when there is none, `403` unless the
-   * caller is its active employer, `422` while the stage keeps its kind closed.
+   * caller holds `contract:edit` as its active employer, `422` while the stage keeps its kind closed.
    */
   async writable(
     tx: TenantTransaction,
@@ -196,11 +216,15 @@ export class ContractRegisterService {
     contractId: string,
   ): Promise<Contract> {
     const header = await this.get(tx, contractId);
+    this.deps.decisions.require(caller, 'contract:edit', contractId);
     const parties = await contractParties(tx, contractId);
     const employer = parties.some(
       (party) => party.role === EMPLOYER && party.participantId === caller.participantId,
     );
-    if (!employer || caller.principal.suspended === true) throw contractForbidden();
+    if (!employer || caller.principal.suspended === true) {
+      const reason = employer ? 'PARTY_SUSPENDED' : 'NOT_EMPLOYER';
+      throw this.deps.decisions.refuse(caller, 'contract:edit', reason, contractId);
+    }
     await assertStageAllowsKind(tx, caller.projectId, header.kind);
     return header;
   }
@@ -216,22 +240,37 @@ export class ContractRegisterService {
     );
   }
 
-  /** A change of parties changes the contract: its version moves, and the events stay ordered. */
-  private async bump(tx: TenantTransaction, contractId: string): Promise<number> {
+  /**
+   * A change of parties or limits changes the contract: its version moves, and the events stay
+   * ordered. With `expected` the change is made only from that version (`409` otherwise).
+   */
+  async bump(tx: TenantTransaction, contractId: string, expected?: number): Promise<number> {
     const [row] = await tx
       .update(contract)
       .set({ rowVersion: sql`${contract.rowVersion} + 1` })
-      .where(eq(contract.id, contractId))
+      .where(
+        and(
+          eq(contract.id, contractId),
+          expected === undefined ? undefined : eq(contract.rowVersion, expected),
+        ),
+      )
       .returning({ rowVersion: contract.rowVersion });
-    if (row === undefined) throw contractForbidden();
-    return row.rowVersion;
+    if (row !== undefined) return row.rowVersion;
+    throw expected === undefined ? contractForbidden() : staleContract();
   }
 
-  private async allocateReference(tx: TenantTransaction, projectId: string): Promise<string> {
-    const { formatted } = await this.deps.numbering.allocateNumber(tx, {
-      projectId,
-      series: CONTRACT_SERIES,
-    });
-    return formatted;
+  /**
+   * The developer side registers only contracts its own company employs under (PARTIES 6.1): a
+   * delegated role beside two other companies is not enough. A contractor may also register a
+   * contract for a record-only subcontractor, which the database governs.
+   */
+  private assertOwnCompanyEmploys(caller: ContractCaller, input: CreateContract): void {
+    if (caller.principal.partyType !== 'developer') return;
+    const employs = input.parties.some(
+      (party) => party.role === EMPLOYER && party.participantId === caller.participantId,
+    );
+    if (!employs) {
+      throw this.deps.decisions.refuse(caller, 'contract:create', 'NOT_EMPLOYER');
+    }
   }
 }

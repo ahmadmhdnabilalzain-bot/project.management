@@ -110,11 +110,12 @@ export const removeContractPartyRoute = defineRoute({
   operationId: 'removeContractParty',
   method: 'delete',
   path: `${BASE}/{contractId}/parties/{participantId}/roles/{role}`,
-  summary: 'Take a non-contracting role from a participant',
+  summary: 'Take a non-contracting role from a participant (`If-Match` of the contract)',
   tags,
   responses: {
     200: { description: 'The role as taken away.', schema: contractPartySchema },
     ...writeProblems,
+    428: problem('`If-Match` is missing.'),
   },
 });
 
@@ -160,10 +161,12 @@ export const putContractAuthorityRoute = defineRoute({
   operationId: 'putContractAuthority',
   method: 'put',
   path: `${BASE}/{contractId}/authority/{participantId}`,
-  summary: "Set a delegation and approval limit; the employer's side only",
+  summary:
+    "Set a delegation and approval limit (`If-Match` of the contract); the employer's side only",
   tags,
   responses: {
     200: { description: 'The delegations.', schema: contractAuthorityListSchema },
     ...writeProblems,
+    428: problem('`If-Match` is missing.'),
   },
 });

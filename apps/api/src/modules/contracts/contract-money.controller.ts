@@ -19,6 +19,7 @@ import { Database } from '../../platform/database/database.js';
 import { Route } from '../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
 import { ContractMoneyService } from './contract-money.service.js';
+import { atCommit } from './contract-errors.js';
 import { contractRequest } from './contract.http.js';
 
 const idPipe = new ZodValidationPipe(z.uuid());
@@ -65,8 +66,10 @@ export class ContractMoneyController {
     const { caller, scope } = contractRequest(request, projectId);
     const header = request.headers['if-match'];
     const ifMatch = header === undefined ? undefined : parseIfMatch(header);
-    const value = await this.database.withScope(scope, (tx) =>
-      this.money.setValue(tx, caller, contractId, body, ifMatch),
+    const value = await atCommit(() =>
+      this.database.withScope(scope, (tx) =>
+        this.money.setValue(tx, caller, contractId, body, ifMatch),
+      ),
     );
     reply.header('cache-control', NO_STORE);
     reply.header('etag', formatRowVersionEtag(value.rowVersion));
@@ -83,10 +86,11 @@ export class ContractMoneyController {
     @Param('participantId', idPipe) participantId: string,
   ): Promise<ContractAuthorityList> {
     const { caller, scope } = contractRequest(request, projectId);
-    const items = await this.database.withScope(scope, (tx) =>
+    const { items, rowVersion } = await this.database.withScope(scope, (tx) =>
       this.money.authority(tx, caller, contractId, participantId),
     );
     reply.header('cache-control', NO_STORE);
+    reply.header('etag', formatRowVersionEtag(rowVersion));
     return { items };
   }
 
@@ -101,10 +105,14 @@ export class ContractMoneyController {
     @Body(new ZodValidationPipe(contractAuthorityInputSchema)) body: ContractAuthority,
   ): Promise<ContractAuthorityList> {
     const { caller, scope } = contractRequest(request, projectId);
-    const items = await this.database.withScope(scope, (tx) =>
-      this.money.setAuthority(tx, caller, contractId, participantId, body),
+    const ifMatch = (): number => parseIfMatch(request.headers['if-match']);
+    const { items, rowVersion } = await atCommit(() =>
+      this.database.withScope(scope, (tx) =>
+        this.money.setAuthority(tx, caller, contractId, participantId, body, ifMatch),
+      ),
     );
     reply.header('cache-control', NO_STORE);
+    reply.header('etag', formatRowVersionEtag(rowVersion));
     return { items };
   }
 }

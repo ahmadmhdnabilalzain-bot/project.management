@@ -7,6 +7,7 @@ import {
   DELEGATED_ROLES,
   PRICING_BASES,
 } from './values.js';
+import { typedNumber } from '../typed-number.js';
 
 /**
  * Wire shapes of the contract register (design `docs/design/contracts-minimal.md` §8). Amounts
@@ -18,8 +19,19 @@ const MAX_PARTIES = 20;
 export const CONTRACT_PAGE_MAX = 200;
 const CONTRACT_PAGE_DEFAULT = 100;
 
-const reference = moneyFreeText(z.string().trim().min(1).max(MAX_REFERENCE_LENGTH));
-const title = moneyFreeText(z.string().trim().min(1).max(MAX_TITLE_LENGTH));
+/** The longest base64url cursor: a reference of the register (200 characters, three bytes each). */
+export const CONTRACT_CURSOR_MAX = 800;
+
+const reference = moneyFreeText(typedNumber(MAX_REFERENCE_LENGTH));
+// PostgreSQL text holds no NUL, so it is refused here rather than by the database.
+const title = moneyFreeText(
+  z
+    .string()
+    .trim()
+    .min(1)
+    .max(MAX_TITLE_LENGTH)
+    .refine((value) => !value.includes('\u0000'), { error: 'A title holds no NUL character.' }),
+);
 /** Integer minor units (conventions §7.4). */
 const amountMinor = z.int().min(0);
 const currency = z.string().regex(/^[A-Z]{3}$/);
@@ -48,7 +60,7 @@ export const contractListQuerySchema = z.strictObject({
   parentContractId: z.uuid().optional(),
   participantId: z.uuid().optional(),
   limit: z.coerce.number().int().min(1).max(CONTRACT_PAGE_MAX).default(CONTRACT_PAGE_DEFAULT),
-  cursor: z.string().max(200).optional(),
+  cursor: z.string().max(CONTRACT_CURSOR_MAX).optional(),
 });
 
 export const contractListSchema = z.object({

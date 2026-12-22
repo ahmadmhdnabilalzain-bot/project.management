@@ -21,7 +21,7 @@ import {
 } from '@pm/contracts';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { AuthorisedInService, RequirePermission } from '../../platform/authz/index.js';
+import { AuthorisedInService } from '../../platform/authz/index.js';
 import { formatRowVersionEtag, parseIfMatch } from '../../platform/concurrency/index.js';
 import { Database } from '../../platform/database/database.js';
 import { RequestValidationError } from '../../platform/errors/request-validation.error.js';
@@ -29,8 +29,8 @@ import { Route } from '../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
 import { ContractRegisterService } from './contract-register.service.js';
 import { ContractCommands, type ContractCommandResult } from './contract.commands.js';
+import { atCommit } from './contract-errors.js';
 import { contractRequest } from './contract.http.js';
-import { registerResource } from './contract.resource.js';
 
 const idPipe = new ZodValidationPipe(z.uuid());
 
@@ -39,7 +39,7 @@ const encodeCursor = (reference: string): string => Buffer.from(reference).toStr
 function decodeCursor(cursor: string): string {
   const reference = Buffer.from(cursor, 'base64url').toString('utf8');
   // A cursor is opaque: only one this list could have issued is read.
-  if (reference === '' || encodeCursor(reference) !== cursor) {
+  if (reference === '' || reference.includes('\u0000') || encodeCursor(reference) !== cursor) {
     throw new RequestValidationError([{ path: 'cursor', message: 'Not a cursor of this list.' }]);
   }
   return reference;
@@ -109,7 +109,7 @@ export class ContractController {
   }
 
   @Route(createContractRoute)
-  @RequirePermission('contract:create', registerResource)
+  @AuthorisedInService()
   async create(
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
@@ -121,7 +121,7 @@ export class ContractController {
   }
 
   @Route(updateContractRoute)
-  @RequirePermission('contract:edit', registerResource)
+  @AuthorisedInService()
   async update(
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
@@ -130,9 +130,10 @@ export class ContractController {
     @Body(new ZodValidationPipe(updateContractSchema)) body: UpdateContract,
   ): Promise<Contract> {
     const { caller, scope } = contractRequest(request, projectId);
-    const header = await this.database.withScope(scope, (tx) =>
-      this.register.update(tx, caller, contractId, body, () =>
-        parseIfMatch(request.headers['if-match']),
+    const ifMatch = (): number => parseIfMatch(request.headers['if-match']);
+    const header = await atCommit(() =>
+      this.database.withScope(scope, (tx) =>
+        this.register.update(tx, caller, contractId, body, ifMatch),
       ),
     );
     reply.header('etag', formatRowVersionEtag(header.rowVersion));
@@ -140,7 +141,7 @@ export class ContractController {
   }
 
   @Route(addContractPartyRoute)
-  @RequirePermission('contract:edit', registerResource)
+  @AuthorisedInService()
   async addParty(
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
@@ -153,9 +154,10 @@ export class ContractController {
   }
 
   @Route(removeContractPartyRoute)
-  @RequirePermission('contract:edit', registerResource)
+  @AuthorisedInService()
   async removeParty(
     @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
     @Param('projectId', idPipe) projectId: string,
     @Param('contractId', idPipe) contractId: string,
     @Param('participantId', idPipe) participantId: string,
@@ -163,9 +165,14 @@ export class ContractController {
     role: ContractParty['role'],
   ): Promise<ContractParty> {
     const { caller, scope } = contractRequest(request, projectId);
-    await this.database.withScope(scope, (tx) =>
-      this.register.removeParty(tx, caller, contractId, { participantId, role }),
+    const party = { participantId, role };
+    const ifMatch = (): number => parseIfMatch(request.headers['if-match']);
+    const rowVersion = await atCommit(() =>
+      this.database.withScope(scope, (tx) =>
+        this.register.removeParty(tx, caller, contractId, party, ifMatch),
+      ),
     );
-    return { participantId, role };
+    reply.header('etag', formatRowVersionEtag(rowVersion));
+    return party;
   }
 }
