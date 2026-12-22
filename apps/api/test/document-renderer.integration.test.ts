@@ -5,7 +5,12 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { FONT_DIRECTORY, MAX_ITEMS, readCoverage, transmittalV1 } from '@pm/doc-templates';
-import { SAMPLE_THEME_EN, SAMPLE_TRANSMITTAL_EN } from '@pm/doc-templates/fixtures';
+import {
+  SAMPLE_THEME_AR,
+  SAMPLE_THEME_EN,
+  SAMPLE_TRANSMITTAL_AR,
+  SAMPLE_TRANSMITTAL_EN,
+} from '@pm/doc-templates/fixtures';
 import { GenericContainer, type StartedTestContainer } from 'testcontainers';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { RenderedDocument } from '../src/platform/documents/renderer/index.js';
@@ -167,6 +172,23 @@ describe('arabic and fonts', () => {
       page?.items.find((item) => item.text.includes('FRC'))?.x ?? Number.NaN;
     expect(at(englishPage)).toBeLessThan((englishPage?.width ?? 0) / 2);
     expect(at(arabicPage)).toBeGreaterThan(arabicPage.width / 2);
+  });
+
+  // Composing two marks into one glyph leaves it without a Unicode mapping: the marks drop out
+  // of the text and the file is not PDF/A. Such pairs are in everyday names.
+  it('keeps_every_arabic_vowel_mark_that_sits_with_a_shadda', async () => {
+    const subject = 'مُحمَّد بُّ بِّ بًّ بٌّ بٍّ';
+    const bundle = transmittalV1.compose({
+      data: { ...SAMPLE_TRANSMITTAL_AR, subject },
+      theme: SAMPLE_THEME_AR,
+      locale: 'ar',
+    });
+    const pages = await inspectPdf((await rendererFor(fixture).render(requestFor(bundle))).pdf);
+    const text = pages.flatMap((page) => page.items.map((item) => item.text)).join('');
+    // Fatha, damma, kasra, their three doubled forms and shadda.
+    for (const mark of '\u064B\u064C\u064D\u064E\u064F\u0650\u0651') {
+      expect(text.normalize('NFKC'), `U+${mark.codePointAt(0)?.toString(16)}`).toContain(mark);
+    }
   });
 
   // A face needed by one run of text loads late. Printing before it arrives drops the text

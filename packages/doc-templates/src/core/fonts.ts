@@ -78,7 +78,13 @@ export const FONT_STACK = FONT_FAMILIES.map(({ family }) => `'${family}'`).join(
 const face = (family: string, weight: 400 | 700, font: FontFile): string =>
   `@font-face{font-family:'${family}';font-weight:${weight};src:url('${font.name}') format('truetype')}`;
 
-export const FONT_FACE_CSS = FONT_FAMILIES.flatMap(({ family, regular, bold }) => [
+const FONT_FACES = FONT_FAMILIES.flatMap(({ family, regular, bold }) => [
   face(family, 400, regular),
   face(family, 700, bold),
 ]).join('\n');
+
+/**
+ * The `ccmp` step composes a shadda and a vowel mark into one glyph that has no Unicode
+ * mapping, so both marks vanish from the PDF's text. Without it they stay two mapped marks.
+ */
+export const FONT_FACE_CSS = `${FONT_FACES}\nhtml{font-feature-settings:'ccmp' 0}`;
