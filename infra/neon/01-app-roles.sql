@@ -130,13 +130,17 @@ BEGIN
   JOIN pg_roles g ON g.oid = m.roleid
   WHERE r.rolname IN ('pm_app', 'pm_migrator', 'pm_relay', 'pm_timer', 'pm_workflow_definer', 'pm_identity', 'pm_notification_definer')
     AND NOT (r.rolname = 'pm_migrator'
-      AND g.rolname IN ('pm_workflow_definer', 'pm_identity', 'pm_notification_definer'));
+      AND g.rolname = ANY (ARRAY['pm_workflow_definer', 'pm_identity', 'pm_notification_definer']));
   IF offender IS NOT NULL THEN
     RAISE EXCEPTION 'unexpected role membership: %', offender;
   END IF;
 
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pm_identity' AND rolcanlogin) THEN
     RAISE EXCEPTION 'pm_identity must be NOLOGIN';
+  END IF;
+
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pm_notification_definer' AND rolcanlogin) THEN
+    RAISE EXCEPTION 'pm_notification_definer must be NOLOGIN';
   END IF;
 
   IF NOT EXISTS (
