@@ -1,7 +1,7 @@
 /**
  * The standalone site checklists the product ships (design forms-builder §2.3, "System seeds").
  * Checklists that belong to a WIR, MIR or permit wait for their host record type (M18-5a).
- * Nothing seeds them yet. Once a seeder does, a changed document becomes a new version and
+ * Changing a document here gives every installation a new version the next time it is seeded;
  * a field key keeps its meaning across versions.
  */
 
