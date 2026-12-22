@@ -359,6 +359,15 @@ class RuleTests(unittest.TestCase):
         found = run(lambda d: by_id(d, "personas", "u-lucia").update(role="project_manager"))
         self.assertTrue(any(f.rule == "PARTY" and "project_manager" in f.message for f in found))
 
+    def test_party_rejects_a_role_without_the_discipline_or_location_it_needs(self) -> None:
+        for field in ("disciplines", "locations"):
+            found = run(lambda d: by_id(d, "personas", "u-petra")["conditions"].pop(field))
+            self.assertTrue(any(f.rule == "PARTY" and field in f.message for f in found), field)
+
+    def test_party_rejects_a_condition_on_a_role_that_has_none(self) -> None:
+        found = run(lambda d: by_id(d, "personas", "u-faris").update(conditions={"locations": "all"}))
+        self.assertIn("PARTY", rules(found))
+
     def test_party_rejects_a_persona_on_a_record_only_company(self) -> None:
         found = run(lambda d: by_id(d, "personas", "u-lucia").update(company="auth-building-control", role="inspector"))
         self.assertIn("PARTY", rules(found))

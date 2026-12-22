@@ -783,6 +783,19 @@ def _check_host(doc: dict, companies: dict[str, dict]) -> list[Finding]:
     return out
 
 
+ROLE_GRANTS_FILE = Path(__file__).resolve().parent.parent / "packages" / "policy" / "src" / "generated" / "role-grants.ts"
+CONDITION_FIELDS = {"A3": "disciplines", "A4": "locations"}
+
+
+def role_condition_fields() -> dict[str, frozenset[str]]:
+    """The condition fields each role needs, read from the generated permission catalogue."""
+    text = ROLE_GRANTS_FILE.read_text(encoding="utf-8")
+    found = re.findall(r"^  (\w+): \{$.*?^    abac: \[([^\]]*)\]", text, re.MULTILINE | re.DOTALL)
+    if not found:
+        raise SeedError(f"{ROLE_GRANTS_FILE}: no role grants found")
+    return {role: frozenset(field for code, field in CONDITION_FIELDS.items() if f"'{code}'" in abac) for role, abac in found}
+
+
 def check_party(doc: dict) -> list[Finding]:
     out = []
     companies = {c["id"]: c for c in _items(doc, "companies")}
@@ -802,7 +815,13 @@ def check_party(doc: dict) -> list[Finding]:
                 f"(catalogue: mode {meta[2]!r}, release {meta[3]})")))
         if company["party_type"] == "authority" and "authority_kind" not in company:
             out.append(Finding("PARTY", f"$.companies[{i}]", "an authority needs an authority_kind"))
+    needed = role_condition_fields()
     for i, persona in enumerate(_items(doc, "personas")):
+        stored = set(persona.get("conditions", {}))
+        expected = needed.get(persona["role"], frozenset())
+        if stored != expected:
+            out.append(Finding("PARTY", f"$.personas[{i}].conditions", (
+                f"role {persona['role']!r} needs exactly {sorted(expected)}, has {sorted(stored)}")))
         company = companies.get(persona["company"])
         if company is None:
             continue  # reported by REF

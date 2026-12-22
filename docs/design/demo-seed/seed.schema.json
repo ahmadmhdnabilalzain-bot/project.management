@@ -257,6 +257,18 @@
           },
           "email": {
             "$ref": "#/$defs/email"
+          },
+          "conditions": {
+            "type": "object",
+            "properties": {
+              "disciplines": {
+                "const": "all"
+              },
+              "locations": {
+                "const": "all"
+              }
+            },
+            "additionalProperties": false
           }
         },
         "required": ["id", "company", "role", "name", "email"],

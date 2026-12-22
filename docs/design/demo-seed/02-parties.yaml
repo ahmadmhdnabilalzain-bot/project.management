@@ -187,6 +187,8 @@ personas:
     role: 'lead_consultant_design_manager'
     name: 'Anouk Farouk'
     email: 'anouk.farouk@alderfinch.example.com'
+    conditions:
+      disciplines: 'all'
   - id: 'u-yusuf'
     company: 'lead-alder-finch'
     role: 'consultant_document_controller'
@@ -207,11 +209,17 @@ personas:
     role: 'resident_engineer'
     name: 'Ibrahim Novak'
     email: 'ibrahim.novak@keystone.example.com'
+    conditions:
+      disciplines: 'all'
+      locations: 'all'
   - id: 'u-salma'
     company: 'sup-keystone'
     role: 'inspector'
     name: 'Salma Reyes'
     email: 'salma.reyes@keystone.example.com'
+    conditions:
+      disciplines: 'all'
+      locations: 'all'
   - id: 'u-faris'
     company: 'gc-ironbark'
     role: 'project_manager'
@@ -227,11 +235,16 @@ personas:
     role: 'qa_qc_engineer'
     name: 'Dina Karlsson'
     email: 'dina.karlsson@ironbark.example.com'
+    conditions:
+      disciplines: 'all'
+      locations: 'all'
   - id: 'u-moussa'
     company: 'gc-ironbark'
     role: 'storekeeper'
     name: 'Moussa Ferreira'
     email: 'moussa.ferreira@ironbark.example.com'
+    conditions:
+      locations: 'all'
   - id: 'u-lucia'
     company: 'nsc-sentinel-vision'
     role: 'subcontractor_pm'
@@ -242,11 +255,16 @@ personas:
     role: 'subcontractor_foreman'
     name: 'Zaid Oyelaran'
     email: 'zaid.oyelaran@sentinelvision.example.com'
+    conditions:
+      locations: 'all'
   - id: 'u-petra'
     company: 'nsc-sentinel-vision'
     role: 'site_engineer'
     name: 'Petra Sandoval'
     email: 'petra.sandoval@sentinelvision.example.com'
+    conditions:
+      disciplines: 'all'
+      locations: 'all'
   - id: 'u-karim'
     company: 'dom-meadowlark-ceilings'
     role: 'subcontractor_pm'
@@ -257,6 +275,8 @@ personas:
     role: 'subcontractor_foreman'
     name: 'Joon Abdullah'
     email: 'joon.abdullah@meadowlark.example.com'
+    conditions:
+      locations: 'all'
   - id: 'u-reema'
     company: 'mep-palmcool'
     role: 'project_manager'
@@ -267,6 +287,9 @@ personas:
     role: 'site_engineer'
     name: 'Tomas Haddad'
     email: 'tomas.haddad@palmcool.example.com'
+    conditions:
+      disciplines: 'all'
+      locations: 'all'
   - id: 'u-corin'
     company: 'mepc-cobalt-grove'
     role: 'design_engineer'
@@ -287,6 +310,8 @@ personas:
     role: 'subcontractor_foreman'
     name: 'Ilse Mwangi'
     email: 'ilse.mwangi@emberline.example.com'
+    conditions:
+      locations: 'all'
   - id: 'u-dario'
     company: 'dom-quillon-hvac'
     role: 'subcontractor_pm'
@@ -297,6 +322,8 @@ personas:
     role: 'subcontractor_foreman'
     name: 'Nuru Castellanos'
     email: 'nuru.castellanos@quillon.example.com'
+    conditions:
+      locations: 'all'
   - id: 'u-selim'
     company: 'dom-bluewren-plumbing'
     role: 'subcontractor_pm'
@@ -307,6 +334,8 @@ personas:
     role: 'subcontractor_foreman'
     name: 'Tamsin Boateng'
     email: 'tamsin.boateng@bluewren.example.com'
+    conditions:
+      locations: 'all'
   - id: 'u-rafael'
     company: 'dom-amberfield-boards'
     role: 'subcontractor_pm'
@@ -317,6 +346,8 @@ personas:
     role: 'subcontractor_foreman'
     name: 'Yara Papadakis'
     email: 'yara.papadakis@amberfield.example.com'
+    conditions:
+      locations: 'all'
   - id: 'u-emeka'
     company: 'nsc-skyhollow-lifts'
     role: 'subcontractor_pm'
@@ -327,6 +358,8 @@ personas:
     role: 'subcontractor_foreman'
     name: 'Bettina Quraishi'
     email: 'bettina.quraishi@skyhollow.example.com'
+    conditions:
+      locations: 'all'
   - id: 'u-anselm'
     company: 'dom-glasswing-facade'
     role: 'subcontractor_pm'
@@ -337,6 +370,8 @@ personas:
     role: 'subcontractor_foreman'
     name: 'Farida Nakamura'
     email: 'farida.nakamura@glasswing.example.com'
+    conditions:
+      locations: 'all'
   - id: 'u-oskar'
     company: 'dom-tidemark-wp'
     role: 'subcontractor_pm'
@@ -347,3 +382,5 @@ personas:
     role: 'subcontractor_foreman'
     name: 'Wanjiru Eriksson'
     email: 'wanjiru.eriksson@tidemark.example.com'
+    conditions:
+      locations: 'all'
