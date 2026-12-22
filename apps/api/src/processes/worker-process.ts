@@ -1,3 +1,4 @@
+import { observePool } from '../platform/telemetry/metrics/db-pool-metrics.js';
 import type { WorkerConfig } from '../config/process-config.js';
 import { createPool } from '../platform/database/create-pool.js';
 import { Database } from '../platform/database/database.js';
@@ -59,6 +60,7 @@ export async function startWorkerProcess(
   const pool = createPool(config.database, (error) => {
     logger.error({ err: error }, 'database connection error');
   });
+  observePool(pool, 'worker');
   const database = new Database(pool, config.database.statementTimeoutMs, { logger });
   // BullMQ workers block on Valkey and require unlimited retries; probes use their own connection.
   const queues = connectValkey(config.valkeyUrl, { maxRetriesPerRequest: null }, logger);

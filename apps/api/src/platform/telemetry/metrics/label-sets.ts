@@ -41,6 +41,10 @@ export const SWEEP_OUTCOMES = ['deleted', 'would_delete', 'failed'] as const;
 export const JOB_OUTCOMES = ['succeeded', 'failed', 'timed_out', 'skipped'] as const;
 export type JobOutcome = (typeof JOB_OUTCOMES)[number];
 export const QUEUE_STATES = ['wait', 'active', 'delayed', 'failed'] as const;
+/** Which pool of the process: `--with-relay` runs two of them. */
+export const DB_POOL_ROLES = ['app', 'relay', 'worker'] as const;
+export type DbPoolRole = (typeof DB_POOL_ROLES)[number];
+export const DB_CONNECTION_STATES = ['idle', 'used'] as const;
 export const HTTP_METHODS = [
   'GET',
   'HEAD',
@@ -92,6 +96,8 @@ export const CLOSED_VALUES = {
   'pm.job.outcome': JOB_OUTCOMES,
   'db.system.name': ['postgresql'],
   'db.operation.name': DB_OPERATIONS,
+  'db.client.connection.state': DB_CONNECTION_STATES,
+  'pm.db.pool.role': DB_POOL_ROLES,
 } as const satisfies Record<string, readonly string[]>;
 
 /**
@@ -106,6 +112,8 @@ export const VALUE_PATTERNS = {
   /** Two-character SQLSTATE class. */
   'pm.db.error.class': /^[0-9A-Z]{2}$/,
   'db.collection.name': /^[a-z_][a-z0-9_]{0,62}$/,
+  /** V8's heap spaces; the set differs between Node versions. */
+  'v8js.heap.space.name': /^[a-z_]{1,40}_space$/,
 } as const satisfies Record<string, RegExp>;
 
 /**

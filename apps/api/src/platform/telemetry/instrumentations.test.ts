@@ -14,22 +14,28 @@ describe('probe paths are never traced', () => {
     expect(isProbePath(url)).toBe(true);
   });
 
-  it.each(['/api/things/1', '/api/healthzz', '/api/projects/health', undefined, ''])(
-    'traces %s',
-    (url) => {
-      expect(isProbePath(url)).toBe(false);
-    },
-  );
+  it.each([
+    '/api/things/1',
+    '/api/healthzz',
+    '/api/projects/health',
+    // An administrator's route under a probe's path is a normal request.
+    '/api/health/details',
+    undefined,
+    '',
+  ])('traces %s', (url) => {
+    expect(isProbePath(url)).toBe(false);
+  });
 });
 
 describe('instrumentation list (ADR-0018 O2)', () => {
   const instrumentations = buildInstrumentations();
   const byName = (name: string) => instrumentations.find((i) => i.instrumentationName === name);
 
-  it('names exactly HTTP, pg and undici', () => {
+  it('names exactly HTTP, pg, the Node runtime and undici', () => {
     expect(instrumentations.map((i) => i.instrumentationName).sort()).toEqual([
       '@opentelemetry/instrumentation-http',
       '@opentelemetry/instrumentation-pg',
+      '@opentelemetry/instrumentation-runtime-node',
       '@opentelemetry/instrumentation-undici',
     ]);
   });

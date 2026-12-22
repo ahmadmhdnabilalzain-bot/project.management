@@ -272,6 +272,8 @@ An instrument is created only through the typed factory with the attributes belo
 | --- | --- | --- |
 | `http.server.request.duration` | `http.request.method`, `http.route`, `http.response.status_code`, `pm.route.class` | 5,000 (limit set explicitly, O5) |
 | `db.client.operation.duration` | `db.system.name`, `db.operation.name`, `db.collection.name` | about 500 |
+| `db.client.connection.count` | `db.client.connection.state` (`idle`, `used`), `pm.db.pool.role` (`app`, `relay`, `worker`) | 6 |
+| `db.client.connection.max`, `db.client.connection.pending_requests` | `pm.db.pool.role` | 3 each |
 | `events_consumer_duration_seconds`, `events_queue_oldest_waiting_age_seconds` | `pm.consumer` | number of consumers |
 | `events_publish_latency_seconds`, `events_outbox_unpublished_total`, `events_outbox_quarantined_total`, `events_relay_oldest_unpublished_age_seconds`, `events_relay_last_success_timestamp_seconds` | none | 1 each |
 | `events_relay_paused` | `pm.reason` (`memory`, `queue_depth`) | 2 |
@@ -290,7 +292,8 @@ An instrument is created only through the typed factory with the attributes belo
 | `pm.db.errors` | `pm.db.error.class` | SQLSTATE classes in use, about 20 |
 | `pm.process.fatal` | none | 1 |
 | `pm.telemetry.attributes_dropped`, `pm.telemetry.export_failures`, `pm.telemetry.queue_full` | `pm.telemetry.signal` | 3 |
-| `nodejs.eventloop.*` (runtime instrumentation) | none | 1 each |
+| `nodejs.eventloop.utilization`, `nodejs.eventloop.delay.p50`, `nodejs.eventloop.delay.p99`, `nodejs.eventloop.delay.max` | none | 1 each |
+| `v8js.memory.heap.used` | `v8js.heap.space.name` | about 13 |
 
 #### SLOs for the R1 pilot
 
@@ -402,6 +405,22 @@ Rules:
 Adds one counter to the declared list, `workflow_timers_parked_total`, with no attributes. It counts
 timers the workflow tick has parked (ADR-0014 Amendment 2): an SLA action that has not happened, so
 any increase should page.
+
+### Amendment 3: slice 4 (2026-12-22)
+
+- **Database pools.** Three metrics are added to the declared list, read from each pool at every
+  export under a fixed role (`app`, `relay`, `worker`). The pg instrumentation's own counters are
+  discarded: they move only on pool events, so an exhausted pool with hung queries never shows.
+- **Node runtime.** `nodejs.eventloop.*` is narrowed to the four names in the table, and
+  `v8js.memory.heap.used` is added. Each process has 4 series for the event loop and about 13 for
+  the heap. The relay and worker do not start telemetry yet, so only the API exports them.
+- **Route class.** The HTTP instrumentation takes no attribute of ours, so `pm.route.class` is
+  worked out in the metric view from the method and route. No route serves files, so `file` is
+  not produced yet.
+- **Log correlation.** `trace_id`, `span_id` and `trace_flags` come from our own logger mixin. The
+  pino instrumentation named in O1, O2 and O9 is not used.
+- **Resource.** `pm.client` and `vcs.ref.head.revision` join the resource attributes of O3, with
+  the values the log lines carry.
 
 ## Threat model for this decision
 
