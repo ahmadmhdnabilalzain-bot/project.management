@@ -47,7 +47,7 @@ export const grantedToCallerOrganisation = (table: {
   readonly recordType: AnyPgColumn;
   readonly recordId: AnyPgColumn;
 }): SQL =>
-  sql`exists (select 1 from record_party_grant g where g.tenant_id = ${table.tenantId} and g.record_type = ${table.recordType} and g.record_id = ${table.recordId} and g.party_org_id = ${currentPartyOrgId})`;
+  sql`exists (select 1 from record_party_grant g where g.tenant_id = ${table.tenantId} and g.record_type = ${table.recordType} and g.record_id = ${table.recordId} and g.org_id = ${currentPartyOrgId})`;
 
 /** CON: the caller's participant is a member of the contract the row belongs to. */
 export const memberOfContract = (table: {
