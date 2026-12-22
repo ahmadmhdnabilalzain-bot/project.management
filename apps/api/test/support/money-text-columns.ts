@@ -13,7 +13,14 @@ export type TextColumnDeclaration =
   | { readonly notFreeText: string };
 
 /** Keyed `table.column`. */
-export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclaration>> = {};
+export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclaration>> = {
+  'grt_workflow_timer.kind': { notFreeText: 'One of a closed list, written by the engine.' },
+  'grt_workflow_timer.record_type': { notFreeText: 'A record type a module registered in code.' },
+  'grt_workflow_timer.status': { notFreeText: 'One of a closed list, written by the engine.' },
+  'workflow_timer_attempt.last_error_code': {
+    notFreeText: 'One of a closed list, written by the engine.',
+  },
+};
 
 /**
  * Columns that existed before this rule and are not yet declared. This list only shrinks: a
@@ -93,9 +100,7 @@ export const UNDECLARED_PENDING: readonly string[] = [
   'workflow_step.outcome',
   'workflow_step.status',
   'workflow_step.step_key',
-  'workflow_timer.instance_class',
   'workflow_timer.kind',
-  'workflow_timer.last_error_code',
   'workflow_timer.status',
 ];
 
