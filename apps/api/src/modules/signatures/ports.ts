@@ -74,3 +74,29 @@ export type StepUpPort = StepUpCheck;
 export const UNWIRED_STEP_UP: StepUpPort = {
   require: (_request, level) => Promise.reject(new StepUpRequiredError(level)),
 };
+
+/** Who the signer is, as the statement names them and as their sealed snapshot keeps them. */
+export interface SignerDescription {
+  readonly idpIssuer: string;
+  readonly idpSub: string;
+  /** The role the signer holds on the project now. */
+  readonly roleKey: string;
+  /** Personal values: stored only sealed under the signer's key. */
+  readonly name: {
+    readonly nameEn: string;
+    readonly nameAr: string | null;
+    readonly jobTitle: string | null;
+  };
+}
+
+/** Answered by the modules that own people and seats. */
+export interface SignerDirectory {
+  describe(
+    tx: TenantTransaction,
+    signer: {
+      readonly userId: string;
+      readonly organisationId: string;
+      readonly projectId: string;
+    },
+  ): Promise<SignerDescription>;
+}

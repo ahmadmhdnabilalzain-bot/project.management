@@ -24,6 +24,23 @@ it can run on a schedule. No scheduler runs it yet.
 A compromise is marked first and needs no key store. If the new key cannot be made then, nothing
 can be sealed until the same command, or the scheduled run, makes it.
 
+## Signing
+
+`ChallengeService` fixes what a person is about to sign. `CommitService` turns the challenge into
+a signature: in the signer's scope, one transaction writes the signed subject, the sealed event,
+the private row and the `signature.created` audit event, and uses up the challenge. Its caller
+passes what `StepUpCheck.require` returned for the request. No route calls either yet, and no
+module registers a record to sign.
+
+| Refusal                       | Cause                                                                                  |
+| ----------------------------- | -------------------------------------------------------------------------------------- |
+| `NOT_FOUND`                   | No such challenge for this person, company, session and project, or the record is gone |
+| `STALE_VERSION` (409)         | The record changed since the challenge, or somebody else signed it at the same time    |
+| `STEP_UP_REQUIRED`            | The sign-in is older than five minutes, too weak, or not in the tenant's audit chain   |
+| `SIGNATURE_CHALLENGE_USED`    | The challenge made a signature already                                                 |
+| `SIGNATURE_CHALLENGE_EXPIRED` | The challenge is older than five minutes                                               |
+| `SIGNATURE_KEY_UNAVAILABLE`   | No active seal key, or the key store did not seal (see the cause). Nothing is recorded |
+
 ## Troubleshooting
 
 | Symptom                                     | Cause and fix                                                                                                       |
