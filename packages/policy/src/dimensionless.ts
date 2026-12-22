@@ -6,6 +6,10 @@ import type { Permission } from './generated/catalogue.js';
  * (A4) conditions do not apply. Every other condition and limit does: scope, party role and
  * ceiling, organisation, confidentiality, separation of duties and explicit denies.
  *
+ * A resolver that declares one must also give `ownerOrgId` (for a record of the whole project, the
+ * caller's organisation): without it every own-organisation role (site engineer, foreman, quantity
+ * surveyor) is refused with `ORG_MISMATCH`.
+ *
  * Adding a type is a security decision: `dimensionless.test.ts` pins this list. A record type that
  * has the dimension but no value is not listed here, and stays refused.
  */

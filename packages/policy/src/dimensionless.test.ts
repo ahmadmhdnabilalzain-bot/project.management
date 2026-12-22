@@ -73,6 +73,18 @@ describe('a declared record type', () => {
     expect(run(consultant(), wholeSite({ locationPath: '/site/b2' })).effect).toBe('deny');
   });
 
+  it('counts an empty discipline or location as a value, and checks it', () => {
+    expect(run(consultant(), wholeSite({ discipline: '' })).effect).toBe('deny');
+    expect(run(consultant(), wholeSite({ locationPath: '' })).effect).toBe('deny');
+  });
+
+  it('is refused to an own-organisation role when the resolver gives no owner', () => {
+    const { ownerOrgId: _owner, ...unowned } = wholeSite();
+    for (const who of [siteEngineer, foreman]) {
+      expect(run(who, unowned)).toMatchObject({ effect: 'deny', reason: ReasonCode.OrgMismatch });
+    }
+  });
+
   it('is judged as usual for a permission the type does not list', () => {
     expect(run(siteEngineer, wholeSite(), 'dsr:create').effect).toBe('deny');
   });
