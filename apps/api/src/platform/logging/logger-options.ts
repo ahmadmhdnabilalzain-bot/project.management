@@ -4,6 +4,7 @@ import type { Options } from 'pino-http';
 import type { AppConfig } from '../../config/index.js';
 import { getRequestContext } from '../context/request-context.js';
 import { resolveRequestId } from '../http/request-id.js';
+import { logStamp } from './log-base.js';
 import {
   SENSITIVE_FIELD_SERIALIZERS,
   sanitizeSerializedError,
@@ -61,19 +62,20 @@ function serializeResponse(response: ServerResponse | LoggedResponse): LoggedRes
 
 /**
  * Structured JSON logging (Standards §5): one object per line with an ISO-8601
- * UTC `timestamp`, a `level` label, `service`, `version`, `message`, and the
- * `requestId` / `tenantId` of the current request.
+ * UTC `timestamp`, a `level` label, `service`, `client`, `version`, `commit`, `message`, and
+ * the `requestId` / `tenantId` of the current request.
  */
 export function createLoggerOptions(config: AppConfig): Options {
+  const stamp = logStamp(config.serviceName, config);
   return {
     level: config.logLevel,
     messageKey: 'message',
-    base: { service: config.serviceName, version: config.version },
+    base: stamp.base,
     timestamp: () => `,"timestamp":"${new Date().toISOString()}"`,
     formatters: {
       level: (label: string) => ({ level: label }),
       // Runs on every log object before serialization: S3/S4 field names and presigned URLs.
-      log: scrubLogObject,
+      log: (object) => stamp.reserve(scrubLogObject(object)),
       // pino applies this to the root logger's bindings only; `logger.child({...})` bindings
       // bypass it. Canonical S3/S4 names are blanked there by the serializers below, and the
       // rule is: never bind personal data to a child logger (Standards, logging).
@@ -109,6 +111,7 @@ export function createLoggerOptions(config: AppConfig): Options {
     serializers: {
       // Child-logger bindings bypass formatters.log; these blank canonical S3/S4 names there.
       ...SENSITIVE_FIELD_SERIALIZERS,
+      ...stamp.serializers,
       // Database errors echo values in `detail`, `where` and bound parameters (T-29).
       err: (error: Error) => sanitizeSerializedError(pino.stdSerializers.errWithCause(error)),
       req: (request: { id?: string; method?: string; url?: string }) =>

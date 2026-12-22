@@ -28,6 +28,7 @@ describe('buildOpenApiDocument', () => {
       '/auth/sessions',
       '/auth/sessions/{sessionRef}',
       '/health',
+      '/health/details',
       '/modules',
       '/openapi.json',
       '/ready',
