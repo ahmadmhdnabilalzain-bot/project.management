@@ -82,7 +82,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   man_hours
   margin
   material_check
-  meeting
   meeting_action
   midday_schedule
   milestone
@@ -170,7 +169,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   webhook
   wip
   wir_comment_action
-  worker
   worker_certificate
   worker_document
   workflow_template

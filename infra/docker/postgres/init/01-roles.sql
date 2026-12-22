@@ -66,10 +66,16 @@ CREATE ROLE pm_contract_definer NOLOGIN
   NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
 GRANT pm_contract_definer TO pm_migrator;
 
+-- Owner of the function that counts the people deployed on a project, under the small-count rule
+-- (named-people-privacy.md section 5): NOLOGIN, and it may read no name.
+CREATE ROLE pm_roster_definer NOLOGIN
+  NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+GRANT pm_roster_definer TO pm_migrator;
+
 SELECT format('ALTER DATABASE %I OWNER TO pm_migrator', current_database()) \gexec
-SELECT format('GRANT CONNECT ON DATABASE %I TO pm_app, pm_relay, pm_timer, pm_attachment_sweeper, pm_installation_definer, pm_notification_definer, pm_contract_definer', current_database()) \gexec
+SELECT format('GRANT CONNECT ON DATABASE %I TO pm_app, pm_relay, pm_timer, pm_attachment_sweeper, pm_installation_definer, pm_notification_definer, pm_contract_definer, pm_roster_definer', current_database()) \gexec
 
 ALTER SCHEMA public OWNER TO pm_migrator;
 -- Defence in depth: only the schema owner may create objects, whatever the server default.
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
-GRANT USAGE ON SCHEMA public TO pm_app, pm_relay, pm_timer, pm_attachment_sweeper, pm_identity, pm_installation_definer, pm_notification_definer, pm_contract_definer;
+GRANT USAGE ON SCHEMA public TO pm_app, pm_relay, pm_timer, pm_attachment_sweeper, pm_identity, pm_installation_definer, pm_notification_definer, pm_contract_definer, pm_roster_definer;

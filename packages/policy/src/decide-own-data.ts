@@ -1,12 +1,23 @@
 import { type Decision, type Principal, ReasonCode } from './model.js';
 
 /**
- * The permissions that open a person's own data, such as their notification feed. Such data
- * belongs to no project and no record, so `decide` has no resource to judge. Every entry must be
- * a baseline permission (spec 01 section 3.3.1), and its routes must take the person from the
- * principal only.
+ * Own-data permissions that are not baseline, each with why any active member may still use it.
+ * Adding one is a security decision: its route may return only rows that name the person.
  */
-export const OWN_DATA_PERMISSIONS = ['notification:view'] as const;
+export const NAMED_ROW_PERMISSIONS = {
+  // Leader ruling for M06-2a: a person sees the invitations that name them, whatever their role.
+  // Opening the meeting itself still needs the permission, and this never makes it baseline.
+  'meeting:view':
+    'GET /v1/me/meetings returns only meetings whose attendee row names the person, and only what an invitation says.',
+} as const;
+
+/**
+ * The permissions that open a person's own data, such as their notification feed. Such data
+ * belongs to no project and no record, so `decide` has no resource to judge. Each entry is a
+ * baseline permission (spec 01 section 3.3.1) or one of `NAMED_ROW_PERMISSIONS`, and its routes
+ * must take the person from the principal only.
+ */
+export const OWN_DATA_PERMISSIONS = ['notification:view', 'meeting:view'] as const;
 
 export type OwnDataPermission = (typeof OWN_DATA_PERMISSIONS)[number];
 

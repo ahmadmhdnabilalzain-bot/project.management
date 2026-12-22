@@ -39,7 +39,7 @@ type Suppression = 'inactive_recipient' | 'muted' | 'module_off' | 'no_describer
 async function suppression(
   { describers, switches }: PlannerDependencies,
   candidate: Candidate,
-  tenantId: string,
+  { tenantId, projectId }: { tenantId: string; projectId: string | null },
   locale: NotificationLocale | undefined,
 ): Promise<Suppression | undefined> {
   if (locale === undefined) {
@@ -53,7 +53,9 @@ async function suppression(
   if (describe === undefined) {
     return 'no_describer';
   }
-  const seen = await describe({ ...candidate.recipient, tenantId, locale }, [record]);
+  const seen = await describe({ ...candidate.recipient, tenantId, locale }, [
+    { ...record, projectId },
+  ]);
   return seen.get(record.id) ? undefined : 'authz_denied';
 }
 
@@ -61,7 +63,7 @@ async function suppression(
 async function visibleCandidates(
   deps: PlannerDependencies,
   candidates: readonly Candidate[],
-  tenantId: string,
+  event: { tenantId: string; projectId: string | null },
   locales: ReadonlyMap<string, NotificationLocale>,
 ): Promise<readonly Candidate[]> {
   const answers = new Map<string, Suppression | undefined>();
@@ -74,7 +76,7 @@ async function visibleCandidates(
     const key = `${userId}:${organisationId}:${content.record.type}:${content.record.id}`;
     if (!answers.has(key)) {
       const locale = locales.get(recipient.userId);
-      answers.set(key, await suppression(deps, candidate, tenantId, locale));
+      answers.set(key, await suppression(deps, candidate, event, locale));
     }
     const reason = answers.get(key);
     if (reason === undefined) {
@@ -117,7 +119,7 @@ async function plan(deps: PlannerDependencies, { tx, event }: HandlerContext): P
   });
   // Visibility first, then the merge: a record the person may not see must not take with it
   // another one that they may see, nor lend it a reason.
-  const visible = await visibleCandidates(deps, wanted, tenantId, locales);
+  const visible = await visibleCandidates(deps, wanted, { tenantId, projectId }, locales);
   for (const { type, recipient, content, reasons } of mergeByRecipient(visible)) {
     const inserted = await insertNotification(tx, {
       tenantId,

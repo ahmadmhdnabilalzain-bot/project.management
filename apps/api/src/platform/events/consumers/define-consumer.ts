@@ -65,6 +65,11 @@ export interface ConsumerSpec extends SubscriberSpec {
    * worker then needs a pool those deliveries cannot fill (see `assertPoolFits`).
    */
   readonly needsSecondConnection?: boolean;
+  /**
+   * What the handler uses and the process supplies only once it has started, such as a deferred
+   * database. A worker that would not bind it refuses to start (see `assertBindable`).
+   */
+  readonly lateBound?: { isBound(): boolean };
   readonly handler: ConsumerHandler;
 }
 
@@ -72,7 +77,10 @@ export interface ConsumerSpec extends SubscriberSpec {
 export type SubscriberDefinition = Required<SubscriberSpec>;
 
 export interface TransactionalConsumerDefinition
-  extends SubscriberDefinition, Required<Pick<ConsumerSpec, 'needsSecondConnection' | 'handler'>> {
+  extends
+    SubscriberDefinition,
+    Required<Pick<ConsumerSpec, 'needsSecondConnection' | 'handler'>>,
+    Pick<ConsumerSpec, 'lateBound'> {
   readonly kind: 'transactional';
 }
 
@@ -157,6 +165,22 @@ export function declareSubscriber<TSpec extends SubscriberSpec>(
   // Only a fully valid declaration becomes a valid metric label (ADR-0018 O8).
   recordConsumerName(spec.name);
   return { ...spec, scope, projectBound, concurrency, maxAttempts };
+}
+
+/** A consumer built on a stand-in that this process will not bind would fail on every event. */
+export function assertBindable(consumers: readonly ConsumerDefinition[], bound?: unknown): void {
+  const unbound = consumers.find(
+    (consumer) =>
+      consumer.kind === 'transactional' &&
+      consumer.lateBound !== undefined &&
+      !consumer.lateBound.isBound() &&
+      consumer.lateBound !== bound,
+  );
+  if (unbound !== undefined) {
+    throw new Error(
+      `Consumer "${unbound.name}" needs a database that this process does not bind for it.`,
+    );
+  }
 }
 
 /**

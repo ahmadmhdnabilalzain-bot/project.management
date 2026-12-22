@@ -51,6 +51,7 @@ export { projectStageTransitions } from './project-stage-transitions.js';
 export { projects } from './projects.js';
 export { identity, identityRole } from './identity.js';
 export { siteProjectSettings, siteWeatherEntries, weatherObservations } from './site-weather.js';
+export * from './site-meetings.js';
 export { recordNumberCounter } from './record-number-counter.js';
 export { recordNumberIssue } from './record-number-issue.js';
 export { recordNumberingScheme } from './record-numbering-scheme.js';
@@ -79,6 +80,7 @@ export {
   notifications,
   notificationUserSettings,
 } from '../../../modules/platform/notifications/persistence/notification.schema.js';
+export { projectPeople, trades, workers } from '../../../modules/roster/roster.schema.js';
 export {
   contract,
   contractCommercial,

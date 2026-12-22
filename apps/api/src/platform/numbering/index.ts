@@ -18,3 +18,4 @@ export {
   type RecordNumber,
   SERIES_PATTERN,
 } from './record-number.js';
+export { PartyShortCodes } from './party-short-codes.js';

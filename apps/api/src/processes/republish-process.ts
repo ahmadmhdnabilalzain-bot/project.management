@@ -11,6 +11,7 @@ import {
   type RepublishConfig,
 } from '../config/republish-config.js';
 import { createPool } from '../platform/database/create-pool.js';
+import { deferredDatabase } from '../platform/database/deferred-database.js';
 import { Database } from '../platform/database/database.js';
 import { assertRestrictedRuntimeRole } from '../platform/database/runtime-role.js';
 import {
@@ -122,7 +123,8 @@ export async function runRepublishCommand(
   args: RepublishArguments,
 ): Promise<RepublishReport> {
   const logger = createProcessLogger(config, 'republish');
-  const consumers = build(logger, config.moduleSwitches);
+  // It publishes and runs no handler, so the database the consumers would use stays unbound.
+  const consumers = build(logger, config.moduleSwitches, deferredDatabase());
   const consumer = createConsumerRegistry(consumers).find(args.consumer);
   if (consumer === undefined) {
     const known = consumers.map((entry) => entry.name).join(', ') || 'none';

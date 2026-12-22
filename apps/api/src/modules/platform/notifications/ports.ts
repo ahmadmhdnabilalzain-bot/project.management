@@ -6,6 +6,11 @@ import type { NotificationLocale } from './domain/notification-class.js';
 export interface NotificationRecordRef {
   readonly type: string;
   readonly id: string;
+  /**
+   * The project of the notification about it, so that a port can go straight to the record. It
+   * grants nothing: the port still decides what the viewer may see.
+   */
+  readonly projectId?: string | null;
 }
 
 /** A person to tell, with the organisation they are told as (the row is private to it). */
