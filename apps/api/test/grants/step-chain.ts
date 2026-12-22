@@ -69,8 +69,8 @@ export function stepChains(fixture: () => GrantsFixture) {
       const orgs = typeof step.org === 'string' ? [step.org] : (step.org ?? [IDS.consultant]);
       await admin().query(
         `insert into grt_workflow_step (id, tenant_id, project_id, instance_id, record_type, record_id,
-           step_key, stage_index, cycle, status, outcome, candidates)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb)`,
+           step_key, stage_index, cycle, template_version, status, outcome, candidates)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, 1, $10, $11, $12::jsonb)`,
         [
           id,
           IDS.tenantA,

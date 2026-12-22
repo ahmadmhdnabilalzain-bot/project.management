@@ -44,7 +44,7 @@ export function validateDefinition(
 ): WorkflowDefinition {
   const parsed = definitionSchema.safeParse(raw);
   if (!parsed.success) {
-    throw invalid(
+    throw templateInvalid(
       parsed.error.issues.map((issue) => ({
         path: issue.path.join('.'),
         message: issue.message,
@@ -54,12 +54,12 @@ export function validateDefinition(
   const definition = parsed.data;
   const issues = definitionIssues(definition, options);
   if (issues.length > 0) {
-    throw invalid(issues);
+    throw templateInvalid(issues);
   }
   return definition;
 }
 
-function invalid(issues: readonly WorkflowIssue[]): WorkflowRuleError {
+export function templateInvalid(issues: readonly WorkflowIssue[]): WorkflowRuleError {
   return new WorkflowRuleError(
     WORKFLOW_RULES.templateInvalid,
     'The workflow template is not valid.',

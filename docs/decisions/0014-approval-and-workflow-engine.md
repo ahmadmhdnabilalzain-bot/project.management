@@ -487,6 +487,20 @@ Decided by the leader. It narrows the request body of D1 until two later slices.
 - **The route.** `POST /v1/projects/{projectId}/workflow/steps/{stepId}/decisions` with `If-Match` (the step's version) and `Idempotency-Key`. Its permission depends on the step and the outcome, so no single route permission is right: the guard requires a signed-in caller and `StepDecisionService` calls `decide()` on the record, answering 404 for what the caller may not see. Every route of this kind is listed, with where it decides, in `route-authorisation.test.ts`.
 - **Denial audit, deferred.** The first route logs every refusal but does not yet write `workflow.denied` (D6): the separate transaction, the rate limit and its metric are one unit of work. It arrives with the comment-storage slice, before any record module is connected to the engine.
 
+## Amendment 6 (2026-12-22): the record hooks and their registration
+
+Decided by the leader and the P-ENG2 worker. It settles what D1 leaves open.
+
+- **Order within one transition.** Steps that ended (`onStepDecided`, `onStepCancelled`), then `onReturned` or `onClosed`, then steps that began (`onStepOpened`, `onUnassignable`), so a grant is revoked before the next one is given.
+- **Skipped steps.** A step the template skips never opened and has no grant, so it calls no hook. `onStepCancelled` covers the steps that were open or unassignable. This narrows D1's "a skipped step".
+- **Registration.** One registration per record type holds the module port and its assignee resolver. The types that run on the engine are declared in `WORKFLOW_ENGINE_RECORD_TYPES`. A declared type without a registration, a second registration or an undeclared one stops the start.
+
+## Amendment 7 (2026-12-22): across cycles and instances
+
+- **Maker-checker holds across a restart.** An instance that follows another records who decided which step before it (`prior_actors`, fixed at the start). A `step:<key>.actor` rule reads them with its own decisions, so withdrawing a record and starting again frees nobody. A step left with no eligible person is `unassignable`.
+- **A repeat is judged as the step was.** Each step row keeps the template version of its cycle. A replay of a stored answer asks for the permission of that version, so a later, stricter template cannot refuse it.
+- **Route markers.** A route its service authorises carries no other marker (public, permission, own data, takes a copy, step-up). The API does not start otherwise, and the guard refuses such a route.
+
 ## Sources
 
 All pages were read on 2026-12-07.
@@ -505,3 +519,14 @@ All pages were read on 2026-12-07.
 - BullMQ delayed jobs (timing not exact): <https://docs.bullmq.io/guide/jobs/delayed>
 - BullMQ stalled jobs: <https://docs.bullmq.io/guide/jobs/stalled>
 - OAuth 2.0 step-up authentication challenge (the `insufficient_user_authentication` error, `acr_values`, `max_age`): RFC 9470, <https://www.rfc-editor.org/rfc/rfc9470.html>
+
+## Amendment 8 (2026-12-22): hook contract after review
+
+- **Step keys are permanent** once an `actorNot` names them: publishing a version that drops or renames one is refused.
+- **A submitter is always a maker.** A rule naming a first-stage step also bars whoever submitted an earlier cycle or instance, under any step name. A template cannot say whether a first-stage step prepares or reviews, so other deciders count only under the step key the rule names, which is permanent. A preparing step that no rule named before it was renamed is therefore not followed.
+- **A hook may not call the engine**, so that each step is told as opened and then ended once.
+- **A hook learns its cause** (a person, or the system and the company whose scope is bound), and `onStepCancelled` learns whether the step ever opened.
+- **A failing hook** is wrapped with its site and logged once as `WORKFLOW_HOOK_FAILED`.
+- **A switched-off record module** does not register and is not required; its record type answers `MODULE_DISABLED`. The decision route says so, and logs it, before it looks for the record.
+- **A public route cannot also require a permission.** The start-up check refuses it.
+- **The stage gate applies to decisions** (RULINGS §21). After the policy allows, the decision route asks the same stage check as the guard, so a caller who may not decide learns nothing about the stage. Timers are not gated.

@@ -1,8 +1,9 @@
 import { Module } from '@nestjs/common';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_GUARD, DiscoveryModule } from '@nestjs/core';
 import { Database } from '../database/database.js';
 import { ACTIVE_MEMBERSHIP, DatabaseActiveMembership } from './active-membership.js';
 import { PolicyGuard } from './policy.guard.js';
+import { RouteMarkerCheck } from './route-marker.check.js';
 import { DatabaseProjectStageReader, PROJECT_STAGE_READER } from './project-stage-reader.js';
 
 /**
@@ -11,7 +12,9 @@ import { DatabaseProjectStageReader, PROJECT_STAGE_READER } from './project-stag
  * or `@RequireOwnData`. Import it once, in `AppModule`.
  */
 @Module({
+  imports: [DiscoveryModule],
   providers: [
+    RouteMarkerCheck,
     PolicyGuard,
     { provide: APP_GUARD, useExisting: PolicyGuard },
     {
