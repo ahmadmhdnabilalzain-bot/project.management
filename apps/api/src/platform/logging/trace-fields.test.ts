@@ -114,6 +114,7 @@ describe('trace fields in an outbox handler', () => {
     let handled: Record<string, unknown> = {};
     const consumer = defineConsumer({
       name: 'document-control.submittal-outcome',
+      module: 'workflow',
       subscribes: ['workflow.closed.v1'],
       ordering: 'none',
       runAs: { systemCapability: 'submittal.apply_workflow_outcome' },
@@ -130,7 +131,12 @@ describe('trace fields in an outbox handler', () => {
       }),
     } as unknown as TenantTransaction;
     const runtime: ConsumerRuntime = {
-      database: { withTenant: (_tenantId, run) => run(inbox) },
+      database: {
+        withTenant: (_tenantId, run) => run(inbox),
+        withScope: (): never => {
+          throw new Error('this consumer is not bound to a project');
+        },
+      },
       keys: keys.verifyOnly(),
       clock: { now: () => new Date('2026-12-07T12:00:00.000Z') },
       logger,
