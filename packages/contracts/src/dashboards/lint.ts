@@ -67,10 +67,14 @@ function nameSegments(name: string): string[] {
     .map((segment) => segment.toLowerCase());
 }
 
-/** Any `total` segment, a leading `all` segment, or a `denominator` segment needs a `scoped` annotation (design §2.1). */
+/** `total`, also glued to a word with no case or separator to split on: `grandtotal`, `totalrfis`. */
+const isTotalSegment = (segment: string): boolean =>
+  segment.startsWith('total') || segment.endsWith('total');
+
+/** A total segment, a leading `all` segment, or a `denominator` segment needs a `scoped` annotation (design §2.1). */
 const isUnscopedTotalName = (name: string): boolean => {
   const segments = nameSegments(name);
-  return segments.includes('total') || segments[0] === 'all' || segments.includes('denominator');
+  return segments.some(isTotalSegment) || segments[0] === 'all' || segments.includes('denominator');
 };
 
 /** Whole segments that carry money, rates or price-derived values, so `generatedAt` and `corporate` pass. */
