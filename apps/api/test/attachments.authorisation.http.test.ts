@@ -46,6 +46,7 @@ const subcontractor: Principal = {
   tenantId: TENANT_A,
   orgId: OWN_ORG,
   partyType: 'subcontractor',
+  partyTypeId: 'nominated_subcontractor',
   assignments: [assignmentOf('subcontractor_pm')],
 };
 
