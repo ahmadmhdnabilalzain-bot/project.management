@@ -60,6 +60,7 @@ describe('the real schema, before any GRT table exists', () => {
       grt_record_table: false,
       grt_reject_reused_id: false,
       grt_require_originator: false,
+      revoke_grants_of_removed_party: false,
       revoke_record_access: true,
     });
   });
@@ -319,6 +320,8 @@ describe('the grant functions in the definer registry', () => {
       'pm_grants.attachment_status_of_key(text)': 'text',
       'pm_grants.grant_record_access(text, uuid, uuid, text)': 'boolean',
       'pm_grants.revoke_record_access(text, uuid, uuid)': 'boolean',
+      // A trigger: nobody can call it, so it returns no row to anyone.
+      'pm_grants.revoke_grants_of_removed_party()': 'trigger',
       'pm_grants.grant_step_reviewer_access(uuid, text, uuid)':
         'TABLE(o_org_id uuid, o_changed boolean)',
     };

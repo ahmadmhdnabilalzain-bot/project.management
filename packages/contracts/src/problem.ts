@@ -53,6 +53,8 @@ export const PROBLEM_CODES = {
    * lands (spec 01); this one deliberately carries no policy meaning.
    */
   forbidden: 'FORBIDDEN',
+  /** 403: the caller's appointment on the contract no longer lets it act on the step. The timer stores the same code. */
+  noAccess: 'NO_ACCESS',
   notFound: 'NOT_FOUND',
   /** 404 (503 for signed device ingest): this installation has the module switched off. */
   moduleDisabled: 'MODULE_DISABLED',
