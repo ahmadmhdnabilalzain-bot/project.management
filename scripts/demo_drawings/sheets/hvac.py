@@ -52,7 +52,7 @@ def _fcu(v, x, y, tag, up):
     v.rect(x - 450, y - 300, x + 450, y + 300, "M-EQPM")
     v.line((x - 450, y - 300), (x + 450, y + 300), "A-DETL-THIN")
     v.circle((x, y), 170, "M-EQPM")
-    v.tag((x, y + (560 if up else -560)), tag, "box", 1.6)
+    v.tag((x + 1150, y + (150 if up else -150)), tag, "box", 1.6)
 
 
 def _diffuser(v, x, y):

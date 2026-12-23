@@ -111,7 +111,7 @@ def _plan(sheet: Sheet) -> None:
         v.rect(x, y, x + w, y + h, "S-CONC")
         v.area(x, y, x + w, y + h, "CONC", "A-DETL-PATT")
         v.text((x + w * 0.35, y + h + 250), f"{mark}  {w} x {h} x 300 HIGH", 2.0, "BC")
-    v.text((8600, 1500), "CHILLED WATER PLANT AREA", 2.4, "BC", bold=True)
+    v.text((10800, 1500), "CHILLED WATER PLANT AREA", 2.4, "BC", bold=True)
     for x in (3600, 10800, 28700, 35900):
         v.text((x, 9100), "200 SLAB", 2.4, "MC", bold=True)
         v.text((x, 8600), "SSL +39.600", 1.9, "MC")

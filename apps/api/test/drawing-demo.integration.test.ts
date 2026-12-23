@@ -107,6 +107,7 @@ const seed = () =>
     leadConsultantOrgId: IDS.consultant,
     organisationIds: new Map([
       ['lead-alder-finch', IDS.consultant],
+      ['gc-ironbark', IDS.contractor],
       ['struct-ridgeline', IDS.consultant],
       ['mep-palmcool', IDS.subcontractor],
       ['nsc-sentinel-vision', IDS.subcontractor],
@@ -115,7 +116,7 @@ const seed = () =>
   });
 
 describe('the demo drawings', () => {
-  it('are the eight sheets of the seed file', () => {
+  it('are the nine sheets of the seed file', () => {
     const fromCode = DEMO_DRAWINGS.flatMap((drawing) =>
       drawing.revisions.map((status, index) => ({
         number: drawing.number,
@@ -140,7 +141,7 @@ describe('the demo drawings', () => {
     expect(
       fromCode.sort((a, b) => a.number.localeCompare(b.number) || a.status.localeCompare(b.status)),
     ).toEqual(fromYaml);
-    expect(fromCode).toHaveLength(8);
+    expect(fromCode).toHaveLength(9);
   });
 
   it('are registered once, each revision in its state, by a company with a login', async () => {
@@ -157,7 +158,7 @@ describe('the demo drawings', () => {
     );
     expect(rows).toEqual([
       // A subcontractor on record has no login: the main contractor holds its sheets.
-      { owner_org_id: IDS.contractor, container: 'shared', revisions: 2 },
+      { owner_org_id: IDS.contractor, container: 'shared', revisions: 3 },
       { owner_org_id: IDS.consultant, container: 'archived', revisions: 1 },
       { owner_org_id: IDS.consultant, container: 'published', revisions: 5 },
     ]);
@@ -177,7 +178,12 @@ describe('the demo drawings', () => {
       return page.data.map((drawing) => drawing.disciplineCode);
     };
 
-    expect(await found(['architecture', 'ar', 'arc', 'arch'])).toEqual(['ARC', 'ARC', 'ARC']);
+    expect(await found(['architecture', 'ar', 'arc', 'arch'])).toEqual([
+      'ARC',
+      'ARC',
+      'ARC',
+      'ARC',
+    ]);
     expect(await found(['Mep'])).not.toEqual([]);
     expect(await found(['ar'])).toEqual([]);
   });
@@ -191,6 +197,7 @@ describe('the demo drawings', () => {
     expect(page.data.map((drawing) => drawing.titleEn).sort()).toEqual([
       'CCTV layout, L7 to L9 (shop drawing)',
       'HVAC ceiling void coordination, L7',
+      'Level 5 toilet core, shop drawing',
     ]);
   });
 });

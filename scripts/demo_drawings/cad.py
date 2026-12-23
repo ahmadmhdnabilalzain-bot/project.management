@@ -294,7 +294,7 @@ class Canvas:
             self.line((c[0] - r, c[1]), (c[0] + r, c[1]), "A-SECT-IDEN", 18)
             self.text((c[0], c[1] + r * 0.45), label, 2.4, "MC", bold=True)
             self.text((c[0], c[1] - r * 0.45), sheet_ref, 1.5, "MC")
-            px, py = -uy, ux
+            px, py = -look[1], look[0]
             self.solid([
                 (c[0] + look[0] * r * 1.7, c[1] + look[1] * r * 1.7),
                 (c[0] + look[0] * r + px * r * 0.7, c[1] + look[1] * r + py * r * 0.7),
