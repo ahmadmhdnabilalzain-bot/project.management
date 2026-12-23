@@ -223,5 +223,50 @@
     "title": "Fire alarm riser and layout",
     "documents": [],
     "submittal": null
+  },
+  {
+    "file": "MEP-PL-001-B.pdf",
+    "cad": "MEP-PL-001-B.dxf",
+    "number": "MEP-PL-001",
+    "revision": "B",
+    "title": "Cold and hot water riser diagram",
+    "documents": [],
+    "submittal": null
+  },
+  {
+    "file": "MEP-PL-101-A.pdf",
+    "cad": "MEP-PL-101-A.dxf",
+    "number": "MEP-PL-101",
+    "revision": "A",
+    "title": "Typical bathroom, plan and isometric",
+    "documents": [],
+    "submittal": null
+  },
+  {
+    "file": "MEP-PL-002-A.pdf",
+    "cad": "MEP-PL-002-A.dxf",
+    "number": "MEP-PL-002",
+    "revision": "A",
+    "title": "Water pump room and ground tank",
+    "documents": [],
+    "submittal": null
+  },
+  {
+    "file": "MEP-PL-003-A.pdf",
+    "cad": "MEP-PL-003-A.dxf",
+    "number": "MEP-PL-003",
+    "revision": "A",
+    "title": "Drainage riser diagram",
+    "documents": [],
+    "submittal": null
+  },
+  {
+    "file": "MEP-PL-201-A.pdf",
+    "cad": "MEP-PL-201-A.dxf",
+    "number": "MEP-PL-201",
+    "revision": "A",
+    "title": "Roof drainage",
+    "documents": [],
+    "submittal": null
   }
 ]
