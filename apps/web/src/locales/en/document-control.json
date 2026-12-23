@@ -292,7 +292,8 @@
       "whole": "The whole package",
       "partOf": "Part of {{name}}",
       "current": "The one already chosen",
-      "loadFailed": "The work packages could not be loaded"
+      "loadFailed": "The work packages could not be loaded",
+      "refused": "Your role cannot list the work packages. A project manager or site engineer of your company can choose one on this draft."
     },
     "missing": {
       "file": "File: {{role}}",

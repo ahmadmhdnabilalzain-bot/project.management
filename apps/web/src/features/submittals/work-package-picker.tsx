@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ErrorState, Select } from '../../components/ui';
 import { useSignedInUser } from '../auth/session-context';
+import { isRefusal } from '../document-control/file-access';
 import { useWorkPackages, type WorkPackage } from './work-packages';
 
 interface PickerProps {
@@ -95,14 +96,19 @@ function Level({
           else onSelect(rows.find((row) => row.wbsNodeId === id));
         }}
       />
-      {packages.error && !packages.data && (
-        <ErrorState
-          title={t('submittals.workPackage.loadFailed')}
-          error={packages.error}
-          onRetry={() => void packages.refetch()}
-          headingLevel={3}
-        />
-      )}
+      {packages.error &&
+        !packages.data &&
+        (isRefusal(packages.error) ? (
+          // Trying again would not help: someone with the right has to choose it.
+          <p className="text-sm text-attention">{t('submittals.workPackage.refused')}</p>
+        ) : (
+          <ErrorState
+            title={t('submittals.workPackage.loadFailed')}
+            error={packages.error}
+            onRetry={() => void packages.refetch()}
+            headingLevel={3}
+          />
+        ))}
     </>
   );
 }

@@ -227,6 +227,21 @@ describe('the work package of a shop drawing', () => {
   });
 });
 
+describe('a role that may not list the work packages', () => {
+  it('is_told_who_can_choose_one', async () => {
+    await open({
+      records: [draft({ kind: 'shop_drawing', countryOfOrigin: null, files: [] })],
+      failOnce: {
+        [listProgressNodesRoute.operationId]: [
+          refusal(403, 'FORBIDDEN', listProgressNodesRoute.operationId),
+        ],
+      },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    expect(await screen.findByText(/your role cannot list the work packages/i)).toBeVisible();
+  });
+});
+
 describe('trying again after a failed upload', () => {
   async function choose() {
     await userEvent.selectOptions(
