@@ -540,6 +540,13 @@
       "when": 1796690000065,
       "tag": "0076_p_auditverify",
       "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1796690000066,
+      "tag": "0077_p_install",
+      "breakpoints": true
     }
   ]
 }
