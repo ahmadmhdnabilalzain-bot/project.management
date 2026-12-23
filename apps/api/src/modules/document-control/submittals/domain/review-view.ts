@@ -60,8 +60,6 @@ const ENDED: ReadonlySet<SubmittalState> = new Set([
   'approved_with_comments',
   'returned',
   'rejected',
-  // Only a round that had ended can be withdrawn.
-  'withdrawn',
 ]);
 
 export const isSubmittalOutcome = (value: string | null): value is SubmittalOutcome =>
@@ -70,10 +68,19 @@ export const isSubmittalOutcome = (value: string | null): value is SubmittalOutc
 export function mayReadResult(
   step: Pick<ReviewStepRecord, 'stepKey' | 'organisationId'>,
   orgId: string,
-  state: SubmittalState,
+  ended: boolean,
 ): boolean {
   if (step.organisationId === orgId) return true;
-  return ENDED.has(state) && !INTERNAL_STEP_KEYS.has(step.stepKey);
+  return ended && !INTERNAL_STEP_KEYS.has(step.stepKey);
+}
+
+/** A withdrawn round had ended only if a step had sent it back: it may be withdrawn mid-review. */
+export function hasEnded(
+  state: SubmittalState,
+  steps: readonly Pick<ReviewStepRecord, 'outcome'>[],
+): boolean {
+  if (state !== 'withdrawn') return ENDED.has(state);
+  return steps.some(({ outcome }) => outcome === 'revise_and_resubmit' || outcome === 'rejected');
 }
 
 function choicesOf(
@@ -106,8 +113,9 @@ export function reviewStepsFor(
   viewer: ReviewViewer,
   round: ReviewRound,
 ): (SubmittalReviewStep & { readonly comment: string | null })[] {
+  const ended = hasEnded(round.state, steps);
   return steps.map((step) => {
-    const readable = mayReadResult(step, viewer.orgId, round.state);
+    const readable = mayReadResult(step, viewer.orgId, ended);
     const outcome = readable && isSubmittalOutcome(step.outcome) ? step.outcome : null;
     return {
       stepId: step.stepId,
@@ -138,6 +146,8 @@ export interface ReviewSheetRecord {
   readonly revisionState: SubmittalState;
   readonly stepId: string;
   readonly stepKey: string;
+  /** What the step decided, which says whether a withdrawn round had ended. */
+  readonly outcome: string | null;
   readonly organisationId: string;
   readonly organisationName: string;
   readonly jobStatus: 'queued' | 'running' | 'succeeded' | 'failed';
@@ -153,11 +163,13 @@ const DOCUMENT_STATE = {
 
 /** A document of a decision says what its result says, so the same companies are told of it. */
 function told(records: readonly ReviewSheetRecord[], orgId: string, template: string) {
+  const ended = (of: ReviewSheetRecord) =>
+    hasEnded(
+      of.revisionState,
+      records.filter((record) => record.revisionId === of.revisionId),
+    );
   return records
-    .filter(
-      (record) =>
-        record.template === template && mayReadResult(record, orgId, record.revisionState),
-    )
+    .filter((record) => record.template === template && mayReadResult(record, orgId, ended(record)))
     .map((record) => ({
       revisionId: record.revisionId,
       revisionNo: record.revisionNo,

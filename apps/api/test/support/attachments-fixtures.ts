@@ -173,6 +173,12 @@ export class InMemoryAttachmentRepository extends AttachmentRepository {
     );
   }
 
+  markObjectRemoved(file: { readonly id: string }, now: Date): Promise<void> {
+    const found = this.rows.get(file.id);
+    if (found !== undefined) this.rows.set(file.id, { ...found, objectRemovedAt: now });
+    return Promise.resolve();
+  }
+
   claimCompletion(claim: CompletionClaim): Promise<AttachmentRecord | undefined> {
     const row = this.rows.get(claim.id);
     if (
@@ -303,7 +309,7 @@ export class StubPolicy extends AttachmentAccessPolicy {
 /** A scanner whose verdict the test scripts: clean, infected, or failing. */
 export class ScriptedScanner extends VirusScanner {
   readonly engine = 'scripted';
-  next: 'clean' | 'infected' | 'fail' | 'outage' = 'clean';
+  next: 'clean' | 'infected' | 'encrypted' | 'fail' | 'outage' = 'clean';
   readonly calls: ScanInput[] = [];
 
   scan(input: ScanInput): Promise<ScanVerdict> {
@@ -313,6 +319,9 @@ export class ScriptedScanner extends VirusScanner {
     }
     if (this.next === 'fail') {
       return Promise.reject(new ScanFailedError('scripted_failure'));
+    }
+    if (this.next === 'encrypted') {
+      return Promise.resolve({ outcome: 'encrypted' });
     }
     return Promise.resolve(
       this.next === 'clean'

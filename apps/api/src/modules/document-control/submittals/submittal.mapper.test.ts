@@ -30,6 +30,7 @@ const submittal = (change: Partial<Submittal> = {}): Submittal => ({
   ownerOrgName: 'Builder LLC',
   revisions: [{ id: ID, revisionNo: 1, state: 'draft', submittedAt: null }],
   files: [],
+  sharedOutside: false,
   handlerUserId: ID,
   createdBy: ID,
   contributorIds: [],

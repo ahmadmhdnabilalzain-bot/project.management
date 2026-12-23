@@ -173,6 +173,7 @@ describe('who is told of a review sheet', () => {
     revisionNo: 1,
     stepId: 'step',
     stepKey: 'consultantReview',
+    outcome: 'approved',
     organisationId: 'consultant',
     organisationName: 'Consultant',
     jobStatus: 'succeeded' as const,
@@ -219,6 +220,12 @@ describe('who is told of a review sheet', () => {
       ]);
     },
   );
+
+  it('of a round withdrawn mid-review stays with who decided it', () => {
+    expect(listed('contractor', 'withdrawn')).toEqual([]);
+    const sentBack = { ...sheet, outcome: 'rejected', revisionState: 'withdrawn' as const };
+    expect(reviewSheetsFor([sentBack], 'contractor')).toHaveLength(1);
+  });
 
   it.each([
     ['queued', 'preparing'],

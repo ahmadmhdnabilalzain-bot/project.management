@@ -1,5 +1,4 @@
-import { and, eq, inArray, type SQL, sql } from 'drizzle-orm';
-import type { AnyPgColumn } from 'drizzle-orm/pg-core';
+import { and, type AnyColumn, eq, inArray, type SQL, sql } from 'drizzle-orm';
 import type { WorkflowStepStatus } from '@pm/contracts';
 import {
   grtAttachments,
@@ -53,7 +52,7 @@ interface RoundRow extends Record<string, unknown> {
 const dateOf = (value: string | null): Date | null => (value === null ? null : new Date(value));
 
 /** A company waits for a revision when one of its steps of it is open. */
-export const waitingOnCompany = (revisionId: AnyPgColumn | SQL, organisationId: string): SQL => sql`
+export const waitingOnCompany = (revisionId: AnyColumn | SQL, organisationId: string): SQL => sql`
   exists (
     select 1 from submittal_review_steps r
       join workflow_step_all s on s.id = r.workflow_step_id
@@ -124,6 +123,9 @@ export class SubmittalReviewRepository {
         attachmentId: grtDocumentRenderJobs.resultAttachmentId,
         filename: grtAttachments.originalFilename,
         stepKey: submittalReviewSteps.stepKey,
+        outcome: sql<string | null>`(
+          select s.outcome from workflow_step_all s
+           where s.id = ${submittalReviewSteps.workflowStepId})`,
         organisationId: submittalReviewSteps.organisationId,
         organisationName: organisations.legalNameEn,
       })

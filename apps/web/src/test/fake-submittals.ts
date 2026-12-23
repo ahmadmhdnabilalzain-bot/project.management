@@ -100,6 +100,7 @@ export function attachment(changes: Partial<AttachmentResponse> = {}): Attachmen
     contentType: 'application/pdf',
     sizeBytes: 1200,
     status: 'clean',
+    refusalReason: null,
     createdAt: '2026-12-11T06:00:00.000Z',
     ...changes,
   };
