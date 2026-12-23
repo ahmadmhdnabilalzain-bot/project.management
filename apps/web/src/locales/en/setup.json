@@ -163,7 +163,7 @@
     "chosenPlaces": "Only these places",
     "underIt": "A place includes everything under it.",
     "noPlaces": "This project has no places yet.",
-    "limitMissing": "Choose at least one, or take all."
+    "limitMissing": "Say what each limit covers: all, or at least one."
   },
   "takeOff": {
     "title": "Take {{name}} off the project?",

@@ -24,7 +24,7 @@ const active = participation({ status: 'active', waitingFor: null });
 const engineer = { roleKey: 'site_engineer', needsDisciplines: true, needsLocations: true };
 
 describe('the people of a company on a project', () => {
-  it('adds a person with the roles the server offers, for everything unless told otherwise', async () => {
+  it('adds a person with the roles the server offers, for all only when told so', async () => {
     const server = fakeSetup({
       participations: [active],
       members: [member()],
@@ -36,6 +36,11 @@ describe('the people of a company on a project', () => {
     await userEvent.selectOptions(within(dialog).getByLabelText(/Person/), member().userId);
     expect(await within(dialog).findByText(/can be limited/)).toBeVisible();
     await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Site engineer *' }));
+    // Nothing is chosen for them: saving now sends nothing.
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(server.sent('seatPerson')).toEqual([]);
+    await userEvent.click(within(dialog).getByRole('radio', { name: 'All disciplines' }));
+    await userEvent.click(await within(dialog).findByRole('radio', { name: 'All places' }));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
 
     expect(server.sent('seatPerson')).toMatchObject([

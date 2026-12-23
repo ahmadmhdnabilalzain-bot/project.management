@@ -274,4 +274,28 @@ export class ProjectSetupRepository {
       .limit(1);
     return rows.length > 0;
   }
+
+  /** Every active member of the company, and which of them administer it. One read for a list. */
+  async membersByRole(
+    tx: TenantTransaction,
+    organisationId: string,
+  ): Promise<{ active: Set<string>; administrators: Set<string> }> {
+    const rows = await tx
+      .select({ userId: memberships.userId, roleKey: organisationMemberRoles.roleKey })
+      .from(memberships)
+      .leftJoin(organisationMemberRoles, eq(organisationMemberRoles.membershipId, memberships.id))
+      .where(
+        and(
+          eq(memberships.organisationId, organisationId),
+          eq(memberships.status, 'active'),
+          isNull(memberships.deletedAt),
+        ),
+      );
+    return {
+      active: new Set(rows.map((row) => row.userId)),
+      administrators: new Set(
+        rows.filter((row) => row.roleKey === 'organisation_admin').map((row) => row.userId),
+      ),
+    };
+  }
 }

@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   addProjectMemberSchema,
   assignRoleSchema,
+  type PartyClass,
   type ProjectMember,
   type RoleAssignment,
 } from '@pm/contracts';
@@ -34,6 +35,18 @@ const ROLE_UNIQUE = 'project_member_roles_member_role_unique';
 /** Participant or user deleted between the checks and the insert. */
 const MEMBER_REFERENCE_FKS = ['project_members_participant_fk', 'project_members_user_fk'];
 const ROLE_MEMBER_FK = 'project_member_roles_member_fk';
+
+/** The seat roles a company of this class can hold, without the ones already held. */
+export function openRoles(
+  partyClass: PartyClass,
+  isHost: boolean,
+  held: ReadonlySet<string>,
+): RoleId[] {
+  return ROLE_IDS.filter(
+    (role) =>
+      !isCompanyOnlyRole(role) && !held.has(role) && roleFitsParty(role, { partyClass, isHost }),
+  );
+}
 
 /** Seats on a project and the roles held there (spec 01 §3.1, §4.2 `project_member`). */
 @Injectable()
@@ -161,13 +174,12 @@ export class ProjectMemberService {
       seat === undefined ? [] : (await this.members.listRoles(tx, seat.id)).map((r) => r.roleKey),
     );
     const isHost = await this.members.isHostCompany(tx, participant.organisationId);
-    const roles = ROLE_IDS.filter(
-      (role) =>
-        !isCompanyOnlyRole(role) &&
-        !held.has(role) &&
-        roleFitsParty(role, { partyClass: participant.partyClass, isHost }),
-    );
+    const roles = openRoles(participant.partyClass, isHost, held);
     return { isSeated: seat !== undefined, roles };
+  }
+
+  isHostCompany(tx: TenantTransaction, organisationId: string): Promise<boolean> {
+    return this.members.isHostCompany(tx, organisationId);
   }
 
   listMembers(context: ActorContext, projectId: string): Promise<ProjectMember[]> {

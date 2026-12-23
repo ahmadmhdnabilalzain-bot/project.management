@@ -4,7 +4,7 @@
  * holds it. Each project is read in the company's own scope, where its work items are visible.
  */
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, ne } from 'drizzle-orm';
+import { and, eq, inArray, ne } from 'drizzle-orm';
 import { Database } from '../../../platform/database/database.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { conWorkItem, workItem } from '../../platform/workflow/index.js';
@@ -33,6 +33,31 @@ export class OpenReviewSteps {
           }));
     });
     await this.requireNoneOnSeats(tenantId, companyId, seats);
+  }
+
+  /** Which of these people alone can act on an open step, read once in the company's scope. */
+  async heldAlone(
+    tenantId: string,
+    companyId: string,
+    projectId: string,
+    participantId: string,
+    userIds: readonly string[],
+  ): Promise<Set<string>> {
+    const alone = new Set<string>();
+    if (userIds.length === 0) return alone;
+    const scope = { tenantId, projectId, participantId, partyOrgId: companyId };
+    await this.database.withScope(scope, async (tx) => {
+      for (const table of [workItem, conWorkItem]) {
+        const holders = await tx
+          .selectDistinct({ userId: table.ownerUserId })
+          .from(table)
+          .where(and(inArray(table.ownerUserId, [...userIds]), eq(table.status, 'open')));
+        for (const { userId } of holders) {
+          if (await holdsAlone(tx, table, userId)) alone.add(userId);
+        }
+      }
+    });
+    return alone;
   }
 
   async requireNoneOnSeats(

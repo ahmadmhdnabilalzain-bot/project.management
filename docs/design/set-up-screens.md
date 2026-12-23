@@ -37,7 +37,8 @@ screen offers only what the signed-in person was told they may do.
   `GET /v1/project-register/{projectId}/participants/{participantId}/assignable-roles`, which asks the
   write's own rules. Each listed seat says whether a role may be given, which may be removed and
   whether the person may be taken off.
-- A role limited by discipline or location is given for all, or for the ones ticked. A place
+- A role limited by discipline or location is given for all, or for the ones ticked: the person
+  says which, and nothing is preselected. A place
   includes what is under it. A discipline covers its usual codes; a record under another code is
   outside the limit.
 

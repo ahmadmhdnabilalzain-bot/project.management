@@ -7,7 +7,9 @@ export interface LimitOption {
   readonly level?: number;
 }
 
-/** What a limit covers: everything (`undefined`), or the ones ticked. */
+/** What a limit covers: everything, or the ones ticked. `undefined` until the person has said. */
+export type Limit = 'all' | readonly string[] | undefined;
+
 export function LimitChoice({
   title,
   allLabel,
@@ -20,10 +22,11 @@ export function LimitChoice({
   readonly allLabel: string;
   readonly chosenLabel: string;
   readonly options: readonly LimitOption[];
-  readonly chosen: readonly string[] | undefined;
-  readonly onChange: (chosen: readonly string[] | undefined) => void;
+  readonly chosen: Limit;
+  readonly onChange: (chosen: Limit) => void;
 }) {
   const name = useId();
+  const ticked = chosen === 'all' ? undefined : chosen;
   return (
     <fieldset className="flex flex-col gap-1">
       <legend className="mb-1 text-sm font-medium">{title}</legend>
@@ -35,15 +38,15 @@ export function LimitChoice({
           <input
             type="radio"
             name={name}
-            checked={(chosen === undefined) === isAll}
+            checked={isAll ? chosen === 'all' : ticked !== undefined}
             onChange={() => {
-              onChange(isAll ? undefined : []);
+              onChange(isAll ? 'all' : []);
             }}
           />
           {label}
         </label>
       ))}
-      {chosen !== undefined && (
+      {ticked !== undefined && (
         <div className="max-h-40 overflow-y-auto ps-6">
           {options.map((option) => (
             <label
@@ -53,12 +56,12 @@ export function LimitChoice({
             >
               <input
                 type="checkbox"
-                checked={chosen.includes(option.value)}
+                checked={ticked.includes(option.value)}
                 onChange={() => {
                   onChange(
-                    chosen.includes(option.value)
-                      ? chosen.filter((one) => one !== option.value)
-                      : [...chosen, option.value],
+                    ticked.includes(option.value)
+                      ? ticked.filter((one) => one !== option.value)
+                      : [...ticked, option.value],
                   );
                 }}
               />

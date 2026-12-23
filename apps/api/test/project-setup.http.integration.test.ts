@@ -644,6 +644,25 @@ describe('who seats whom (RULINGS 32)', () => {
     });
   });
 
+  it('offers a company nothing that would strand a review step; the host may still unseat', async () => {
+    const person = await seated(rivalAdmin, rival, rivalParticipant);
+    await admin.query(
+      `insert into work_item (tenant_id, project_id, owner_org_id, owner_user_id, instance_class,
+                              instance_id, step_id, step_key, record_type, record_id)
+       select tenant_id, project_id, $2, user_id, 'PRV', gen_random_uuid(), gen_random_uuid(),
+              'review', 'submittal', gen_random_uuid()
+         from project_members where id = $1`,
+      [person.seat, rival],
+    );
+    const seenBy = async (by: Signed) =>
+      (await get(by, `${membersOf(rivalParticipant)}?limit=100`))
+        .json<{ data: { projectMemberId: string }[] }>()
+        .data.find((row) => row.projectMemberId === person.seat);
+
+    expect(await seenBy(rivalAdmin)).toMatchObject({ removableRoles: [], mayUnseat: false });
+    expect(await seenBy(hostAdmin)).toMatchObject({ mayUnseat: true });
+  });
+
   it('tells nothing about another company through the list of roles', async () => {
     const answers = [
       await get(contractorAdmin, assignable(rivalParticipant, rivalAdmin.userId)),

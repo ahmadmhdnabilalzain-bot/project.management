@@ -6,7 +6,12 @@
  * own company's other people, and sees their own company only.
  */
 import { Inject, Injectable } from '@nestjs/common';
-import { PROBLEM_CODES, projectSeatRemovedByHostV1 } from '@pm/contracts';
+import {
+  PROBLEM_CODES,
+  partyClassOf,
+  type PartyType,
+  projectSeatRemovedByHostV1,
+} from '@pm/contracts';
 import { isMoneyRole, ROLE_IDS, roleConditions, type RoleId } from '@pm/policy';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { AuditWriter } from '../../../platform/audit/audit-writer.js';
@@ -47,7 +52,7 @@ import type { ListQuery } from '@pm/contracts';
 import { cursorList, lockMembers, type PeopleActor, readPage, refused } from './company-access.js';
 import { OpenReviewSteps } from './open-review-steps.js';
 import { ParticipantService } from './participant.service.js';
-import { ProjectMemberService } from './project-member.service.js';
+import { openRoles, ProjectMemberService } from './project-member.service.js';
 
 const isRole = (key: string): key is RoleId => (ROLE_IDS as readonly string[]).includes(key);
 
@@ -80,6 +85,12 @@ const toParticipation = (
 /** A guest company's administrator sees and changes their own company's rows, and no other. */
 function requireOwnCompany(actor: PeopleActor, organisationId: string, what: string): void {
   if (!actor.isHostCompany && organisationId !== actor.orgId) throw new TenancyNotFoundError(what);
+}
+
+/** What the seating rule asks about the person, answered from a read or from a list's facts. */
+interface SeatFacts {
+  readonly isAdministrator: () => Promise<boolean>;
+  readonly hasOtherHostAdministrator: () => Promise<boolean>;
 }
 
 /** What is done to a seat: made, ended, or a role given or taken. */
@@ -277,13 +288,14 @@ export class ProjectSetupService {
     return this.participation(tx, projectId, participantId);
   }
 
-  listSeats(
+  async listSeats(
     actor: PeopleActor,
     projectId: string,
     participantId: string,
     query: ListQuery,
   ): Promise<SeatList> {
-    return readPage<ListedSeat>(
+    let organisationId = '';
+    const list = await readPage<ListedSeat>(
       this,
       {
         cursor: SEATS,
@@ -295,68 +307,130 @@ export class ProjectSetupService {
       async (tx, page) => {
         const participant = await this.requireParticipant(tx, projectId, participantId);
         requireOwnCompany(actor, participant.organisationId, 'Participant');
-        const seats = await this.setup.seats(tx, participantId, page);
-        const roles = await this.setup.rolesOf(
-          tx,
-          seats.map((seat) => seat.projectMemberId),
-        );
-        const listed: ListedSeat[] = [];
-        for (const seat of seats) {
-          const held = roles
-            .filter((role) => role.projectMemberId === seat.projectMemberId)
-            .map((role) => role.roleKey);
-          const subject = {
-            organisationId: participant.organisationId,
-            participantId,
-            userId: seat.userId,
-          };
-          listed.push({
-            ...seat,
-            roles: held,
-            ...(await this.allowedOn(tx, actor, subject, held)),
-          });
-        }
-        return listed;
+        organisationId = participant.organisationId;
+        return this.listedSeats(tx, actor, participant, page);
       },
     );
+    return {
+      ...list,
+      data: await this.withoutStranding(actor, projectId, participantId, organisationId, list.data),
+    };
   }
 
-  private async allowedOn(
+  /**
+   * The page of seats and what the caller may do to each. What the rule asks about the company is
+   * read once for the page, and it takes no lock: the write asks again.
+   */
+  private async listedSeats(
     tx: TenantTransaction,
     actor: PeopleActor,
-    subject: {
-      readonly organisationId: string;
-      readonly participantId: string;
-      readonly userId: string;
-    },
-    held: readonly string[],
-  ): Promise<Pick<ListedSeat, 'mayGiveRole' | 'removableRoles' | 'mayUnseat'>> {
-    const removableRoles: string[] = [];
-    for (const roleKey of held) {
-      if (await this.isAllowed(tx, actor, subject, 'take', [roleKey])) removableRoles.push(roleKey);
+    participant: Pick<
+      ParticipantRow,
+      'id' | 'organisationId' | 'status' | 'accessMode' | 'partyType'
+    >,
+    page: { after: string | undefined; limit: number },
+  ): Promise<ListedSeat[]> {
+    const { organisationId } = participant;
+    const seats = await this.setup.seats(tx, participant.id, page);
+    const roles = await this.setup.rolesOf(
+      tx,
+      seats.map((seat) => seat.projectMemberId),
+    );
+    const company = await this.setup.membersByRole(tx, organisationId);
+    const isHost = await this.members.isHostCompany(tx, organisationId);
+    const isOtherHostAdministrator = seats.some((seat) => seat.userId === actor.userId)
+      ? await this.setup.hasOtherHostAdministrator(tx, actor.orgId, actor.userId)
+      : false;
+    const isInForce = participant.status === 'active' && participant.accessMode !== 'record_only';
+    const listed: ListedSeat[] = [];
+    for (const seat of seats) {
+      const held = roles
+        .filter((role) => role.projectMemberId === seat.projectMemberId)
+        .map((role) => role.roleKey);
+      const subject = { organisationId, userId: seat.userId };
+      const facts: SeatFacts = {
+        isAdministrator: () => Promise.resolve(company.administrators.has(seat.userId)),
+        hasOtherHostAdministrator: () => Promise.resolve(isOtherHostAdministrator),
+      };
+      const may = (act: SeatAct, roleKeys: readonly string[] = []) =>
+        this.isAllowed(facts, actor, subject, act, roleKeys);
+      const removableRoles: string[] = [];
+      for (const roleKey of held) {
+        if (await may('take', [roleKey])) removableRoles.push(roleKey);
+      }
+      let mayGiveRole = false;
+      if (isInForce && company.active.has(seat.userId)) {
+        const partyClass = partyClassOf(participant.partyType as PartyType);
+        for (const role of openRoles(partyClass, isHost, new Set(held))) {
+          // One is enough to offer the dialog; the list of roles is its own question.
+          if ((mayGiveRole = await may('give', [role]))) break;
+        }
+      }
+      listed.push({
+        ...seat,
+        roles: held,
+        mayGiveRole,
+        removableRoles,
+        mayUnseat: await may('unseat'),
+      });
     }
-    return {
-      mayGiveRole: (await this.givableRoles(tx, actor, subject)).length > 0,
-      removableRoles,
-      mayUnseat: await this.isAllowed(tx, actor, subject, 'unseat'),
-    };
+    return listed;
+  }
+
+  /**
+   * A company's own administrator takes nothing from a person who alone can act on an open review
+   * step (`requireNoOpenStep`), so the list does not offer it.
+   */
+  private async withoutStranding(
+    actor: PeopleActor,
+    projectId: string,
+    participantId: string,
+    organisationId: string,
+    seats: readonly ListedSeat[],
+  ): Promise<ListedSeat[]> {
+    if (actor.isHostCompany) return [...seats];
+    const alone = await this.openSteps.heldAlone(
+      actor.tenantId,
+      organisationId,
+      projectId,
+      participantId,
+      seats.map((seat) => seat.userId),
+    );
+    return seats.map((seat) =>
+      alone.has(seat.userId) ? { ...seat, removableRoles: [], mayUnseat: false } : seat,
+    );
   }
 
   /** The write's own rule, asked as a question. */
   private async isAllowed(
-    tx: TenantTransaction,
+    facts: SeatFacts,
     actor: PeopleActor,
     subject: { readonly organisationId: string; readonly userId: string },
     act: SeatAct,
     roleKeys: readonly string[] = [],
   ): Promise<boolean> {
     try {
-      await this.requireMayAct(tx, actor, subject, act, roleKeys);
+      await this.requireMayAct(facts, actor, subject, act, roleKeys);
       return true;
     } catch (error) {
       if (error instanceof DomainError && error.status === 403) return false;
       throw error;
     }
+  }
+
+  /** What the rule asks, read as a write needs it: the second question takes the company's lock. */
+  private factsFor(
+    tx: TenantTransaction,
+    subject: { readonly organisationId: string; readonly userId: string },
+  ): SeatFacts {
+    const { organisationId, userId } = subject;
+    return {
+      isAdministrator: () => this.setup.isAdministratorOf(tx, organisationId, userId),
+      hasOtherHostAdministrator: async () => {
+        await lockMembers(tx, organisationId);
+        return this.setup.hasOtherHostAdministrator(tx, organisationId, userId);
+      },
+    };
   }
 
   private async givableRoles(
@@ -373,9 +447,10 @@ export class ProjectSetupService {
       subject.participantId,
       subject.userId,
     );
+    const facts = this.factsFor(tx, subject);
     const givable: RoleId[] = [];
     for (const role of roles) {
-      if (await this.isAllowed(tx, actor, subject, isSeated ? 'give' : 'seat', [role])) {
+      if (await this.isAllowed(facts, actor, subject, isSeated ? 'give' : 'seat', [role])) {
         givable.push(role);
       }
     }
@@ -420,7 +495,7 @@ export class ProjectSetupService {
       );
     }
     const { soleAdministrator } = await this.requireMayAct(
-      tx,
+      this.factsFor(tx, { organisationId: participant.organisationId, userId }),
       actor,
       { organisationId: participant.organisationId, userId },
       'seat',
@@ -458,7 +533,13 @@ export class ProjectSetupService {
       projectId,
       projectMemberId,
     );
-    await this.requireMayAct(tx, actor, { organisationId, userId: seat.userId }, 'give', [roleKey]);
+    await this.requireMayAct(
+      this.factsFor(tx, { organisationId, userId: seat.userId }),
+      actor,
+      { organisationId, userId: seat.userId },
+      'give',
+      [roleKey],
+    );
     await this.members.assignRoleIn(
       tx,
       { tenantId: actor.tenantId, actorUserId: actor.userId },
@@ -488,7 +569,7 @@ export class ProjectSetupService {
         projectMemberId,
       );
       const subject = { organisationId, userId: seat.userId };
-      await this.requireMayAct(tx, actor, subject, 'take', [roleKey]);
+      await this.requireMayAct(this.factsFor(tx, subject), actor, subject, 'take', [roleKey]);
       if (!(await this.setup.deleteRole(tx, projectMemberId, roleKey))) {
         throw new TenancyNotFoundError('Role');
       }
@@ -515,7 +596,7 @@ export class ProjectSetupService {
         projectMemberId,
       );
       const { soleAdministrator } = await this.requireMayAct(
-        tx,
+        this.factsFor(tx, { organisationId, userId: seat.userId }),
         actor,
         { organisationId, userId: seat.userId },
         'unseat',
@@ -556,7 +637,7 @@ export class ProjectSetupService {
 
   /** Who seats whom, and nobody their own roles but for the one exception (RULINGS 32). */
   private async requireMayAct(
-    tx: TenantTransaction,
+    facts: SeatFacts,
     actor: PeopleActor,
     subject: { readonly organisationId: string; readonly userId: string },
     act: SeatAct,
@@ -570,7 +651,7 @@ export class ProjectSetupService {
       if (isSelf) throw ownRoleRefused();
       // Between administrators of one company only money roles pass: the host cannot give them.
       const moneyOnly = act !== 'unseat' && money && roleKeys.every(opensMoney);
-      if (!moneyOnly && (await this.setup.isAdministratorOf(tx, organisationId, userId))) {
+      if (!moneyOnly && (await facts.isAdministrator())) {
         throw refused("The host's administrator seats a company's administrators.");
       }
       return { soleAdministrator: false };
@@ -580,15 +661,12 @@ export class ProjectSetupService {
       // Or a small client is stuck: the only administrator may seat themselves in the host.
       if (act !== 'seat' && act !== 'unseat') throw ownRoleRefused();
       if (organisationId !== actor.orgId || (gives && money)) throw ownRoleRefused();
-      await lockMembers(tx, organisationId);
-      if (await this.setup.hasOtherHostAdministrator(tx, organisationId, userId)) {
-        throw ownRoleRefused();
-      }
+      if (await facts.hasOtherHostAdministrator()) throw ownRoleRefused();
       return { soleAdministrator: true };
     }
     if (organisationId !== actor.orgId) {
       // Taking the whole seat away stays open to the host, whoever the person is.
-      if (act !== 'unseat' && !(await this.setup.isAdministratorOf(tx, organisationId, userId))) {
+      if (act !== 'unseat' && !(await facts.isAdministrator())) {
         throw refused("A company's own administrator seats its people and gives them roles.");
       }
       if (gives && money) {

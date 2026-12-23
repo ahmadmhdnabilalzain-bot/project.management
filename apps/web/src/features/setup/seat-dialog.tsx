@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Button, Dialog, ErrorState, Select, Skeleton } from '../../components/ui';
 import { useSignedInUser } from '../auth/session-context';
 import { DISCIPLINE_CODES, DISCIPLINES } from '../document-control/disciplines';
-import { LimitChoice } from './limit-choice';
+import { LimitChoice, type Limit } from './limit-choice';
 import { useAssignableRoles, useLocations, useSeatChange } from './queries';
 import { useRoleName } from './role-name';
 
@@ -12,8 +12,8 @@ import { useRoleName } from './role-name';
  * The codes a limit to these disciplines covers. A record under another code is outside it: the
  * limit fails closed.
  */
-function codesOf(chosen: readonly string[] | undefined): 'all' | string[] {
-  if (chosen === undefined) return 'all';
+function codesOf(chosen: Limit): 'all' | string[] {
+  if (chosen === undefined || chosen === 'all') return 'all';
   return DISCIPLINES.filter((key) => chosen.includes(key)).flatMap((key) =>
     DISCIPLINE_CODES[key].map((code) => code.toUpperCase()),
   );
@@ -48,14 +48,17 @@ export function SeatDialog({
   const [isAsked, setAsked] = useState(false);
   const picked = offered.data?.filter((role) => chosen.includes(role.roleKey)) ?? [];
   const isLimited = offered.data?.some((role) => role.needsDisciplines || role.needsLocations);
-  // `undefined` is all of them.
-  const [disciplines, setDisciplines] = useState<readonly string[]>();
-  const [places, setPlaces] = useState<readonly string[]>();
+  // Neither is chosen for the person: the widest grant is one they say.
+  const [disciplines, setDisciplines] = useState<Limit>();
+  const [places, setPlaces] = useState<Limit>();
   const asksDisciplines = picked.some((role) => role.needsDisciplines);
   const asksPlaces = picked.some((role) => role.needsLocations);
   const locations = useLocations(user, projectId, asksPlaces);
+  const isUnsaid = (limit: Limit) => limit === undefined || limit.length === 0;
+  // A project with no places has nothing to choose among: the limit is then all of them.
+  const hasNoPlaces = locations.data?.length === 0;
   const isLimitMissing =
-    (asksDisciplines && disciplines?.length === 0) || (asksPlaces && places?.length === 0);
+    (asksDisciplines && isUnsaid(disciplines)) || (asksPlaces && !hasNoPlaces && isUnsaid(places));
 
   const submit = (event: SyntheticEvent) => {
     event.preventDefault();
@@ -65,7 +68,9 @@ export function SeatDialog({
       roleKey: role.roleKey,
       abacConditions: {
         ...(role.needsDisciplines ? { disciplines: codesOf(disciplines) } : {}),
-        ...(role.needsLocations ? { locations: places ? [...places] : ('all' as const) } : {}),
+        ...(role.needsLocations
+          ? { locations: typeof places === 'object' ? [...places] : ('all' as const) }
+          : {}),
       },
     }));
     change.mutate(seat ? { give: seat.projectMemberId, roles } : { seat: { userId, roles } }, {
@@ -177,7 +182,7 @@ export function SeatDialog({
                   chosen={places}
                   onChange={setPlaces}
                 />
-                {places !== undefined && (
+                {typeof places === 'object' && (
                   <p className="text-sm text-text-muted">{t('seatForm.underIt')}</p>
                 )}
               </>
